@@ -657,7 +657,7 @@ The scale for gaps between blocks is 4, 8, 12, 16, 24, 32, and it stops there.
   colleague, nor a code one could hold.
 - ADspace alone, never "ADspace Studio" (a strict rule).
 - Brand names exactly as the client's record holds them: ADspace, never Adspace.
-- Chinese is localised, not translated.
+- Chinese is localised, not translated: 下午2:00, never pm; a figure and its unit with no space (42分钟); the full-width comma (2026-10-20, POR-3, VER-1).
 - No dashes in copy where avoidable. Dates `12 Sept 2026`, months `Oct 2026`,
   money `RM 8,490.00`, agreement prose `16 September 2026`.
 - Client-page cover words live in `js/words.js`:
