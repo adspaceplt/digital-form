@@ -116,7 +116,7 @@
     team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to'
   };
   var LIVE_FNS = {
-    template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key',
+    template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
     consent_lines: 'p_keys', health_wording_read: '', health_wording_save: 'p_version p_care p_terms',
@@ -6240,6 +6240,9 @@ function cardSlugFree(name, self, email) {
     feedback: ['contact name', 'client name', 'link'],
     quote: ['contact name', 'brand', 'reference', 'details', 'reply by', 'link'],
     consent: ['agency', 'agency legal name', 'months', 'date'],
+    'quotation-terms': ['agency', 'document reference', 'document date', 'prepared for', 'days', 'days in words', 'valid until', 'amount', 'items',
+      'prepay percent', 'credit fee percent', 'service terms link', 'rate card version', 'minimum term', 'minimum term in words', 'currency',
+      'ad budget', 'credit fee', 'company name'],
     candidate: ['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note', 'time', 'previous time', 'new time', 'place', 'google meet notice',
       'decision date', 'months', 'document', 'reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'],
     letter: ['name', 'company', 'months', 'total', 'date', 'number'],
@@ -6247,6 +6250,66 @@ function cardSlugFree(name, self, email) {
       'probation salary in words', 'reply days'],
     guide: ['verification link'], performance: [], 'ad-report': ['short link address']
   };
+
+  var TPL_TERMS = [
+      ['quotation.cover', 'en', "QUOTATION FOR DIGITAL MARKETING SERVICES", "We are pleased to submit our quotation for your consideration. It has been prepared based on the scope and requirements discussed, with full details set out in the following pages.\n\nShould you need any clarification or additional information, please do not hesitate to contact us. We would be pleased to provide further materials to support your evaluation."],
+      ['quotation.lead', 'en', "", "Quotation {document reference}, dated {document date}, sets out the services and fees proposed for {prepared for}."],
+      ['quotation.terms.validity', 'en', "", "This Quotation is valid for {days in words} ({days}) days from its date of issue and shall lapse on {valid until} unless accepted before that date."],
+      ['quotation.terms.fees', 'en', "", "The total Monthly Service Fee payable over the minimum term is {amount}."],
+      ['quotation.terms.fees-sst', 'en', "", "The total Monthly Service Fee payable over the minimum term is {amount}, inclusive of SST."],
+      ['quotation.terms.fees-own', 'en', "", "The total Monthly Service Fee payable over the period stated for each service is {amount}."],
+      ['quotation.terms.fees-own-sst', 'en', "", "The total Monthly Service Fee payable over the period stated for each service is {amount}, inclusive of SST."],
+      ['quotation.terms.ads', 'en', "", "The Advertising Budget shall be paid to the advertising platforms on the Client's behalf before the services commence. It includes any SST and withholding tax applicable to the advertising platforms' charges."],
+      ['quotation.terms.ads-excluded', 'en', "", "The Advertising Budget is not included in this Quotation."],
+      ['quotation.terms.ad-ways', 'en', "", "The Advertising Budget is paid either by the Client's own credit card through the Client's own ad account, or in advance to {agency} each month before the ads run. Each following month is requested when about {prepay percent}% of the current budget is spent. Where it is instead invoiced on the payment terms of this Quotation, an Agency Credit Term Fee of {credit fee percent}% of the Advertising Budget applies."],
+      ['quotation.terms.exclusions', 'en', "", "Additional footage, working files and raw footage are not included and shall be charged separately upon request."],
+      ['quotation.terms.on-request', 'en', "", "{items} shall be quoted separately upon request."],
+      ['quotation.terms.budget-above', 'en', "", "An advertising budget above the highest tier of the {agency} Rate Card"],
+      ['quotation.terms.agreement', 'en', "", "This Quotation shall become binding upon its acceptance and signature by the Client on the Acceptance of Quotation page. This Quotation shall constitute the contract between the parties."],
+      ['quotation.terms.agreement-terms', 'en', "", "This Quotation shall become binding upon its acceptance and signature by the Client on the Acceptance of Quotation page. This Quotation, together with the {agency} Service Terms at {service terms link}, shall constitute the contract between the parties."],
+      ['quotation.terms.basis', 'en', "", "All rates are based on the {agency} Rate Card Version {rate card version}. E&OE."],
+      ['quotation.notes.validity', 'en', "", "This quotation is valid for {days in words} ({days}) days from its date of issue, until {valid until}."],
+      ['quotation.notes.includes', 'en', "", "The amount per month includes {items}."],
+      ['quotation.notes.includes-own', 'en', "", "The first month's amount includes {items}."],
+      ['quotation.notes.once-items', 'en', "", "the one-time items"],
+      ['quotation.notes.ad-ways', 'en', "", "It is paid by the client's own credit card through the client's own ad account, or prepaid to {agency} each month before the ads run. Each following month is requested when about {prepay percent}% of the current budget is spent. Where the advertising budget is invoiced on this quotation's payment terms instead, an Agency Credit Term Fee of {credit fee percent}% of the advertising budget applies."],
+      ['quotation.notes.on-request', 'en', "", "The following are quoted on request: {items}."],
+      ['quotation.notes.budget-above', 'en', "", "an advertising budget above the highest tier of the {agency} Rate Card"],
+      ['quotation.notes.commitment', 'en', "", "The total commitment for {minimum term in words} ({minimum term}) months is {amount}."],
+      ['quotation.notes.commitment-once', 'en', "", "The total commitment for {minimum term in words} ({minimum term}) months is {amount}, one-time items included."],
+      ['quotation.notes.commitment-own', 'en', "", "The total commitment over the months stated for each service is {amount}."],
+      ['quotation.notes.commitment-own-once', 'en', "", "The total commitment over the months stated for each service is {amount}, one-time items included."],
+      ['quotation.notes.binding', 'en', "", "This quotation becomes binding once accepted and signed on its acceptance page."],
+      ['quotation.notes.binding-terms', 'en', "", "This quotation becomes binding once accepted and signed on its acceptance page. Together with the {agency} Service Terms at {service terms link}, it forms the contract between the parties."],
+      ['quotation.notes.basis', 'en', "", "Rates are based on the {agency} Rate Card Version {rate card version}. E&OE."],
+      ['quotation.acceptance', 'en', "", "By signing below, the Client accepts Quotation {document reference}, dated {document date}, and agrees to be bound by the terms set out in this document."],
+      ['quote.ads.own.1', 'en', "", "Meta charges the ads directly to your own credit card."],
+      ['quote.ads.own.1', 'zh', "", "Meta 直接从您自己的信用卡扣除广告费用。"],
+      ['quote.ads.own.2', 'en', "", "The account is linked to the {agency} Meta business portfolio, so {agency} runs and manages the campaigns."],
+      ['quote.ads.own.2', 'zh', "", "该账户将关联至 {agency} 的 Meta 商务资产组合，由 {agency} 投放并管理广告活动。"],
+      ['quote.ads.pre.1', 'en', "", "The first month's advertising budget is paid to {agency} before the ads start."],
+      ['quote.ads.pre.1', 'zh', "", "首月广告预算须于广告开始投放前支付予 {agency}。"],
+      ['quote.ads.pre.2', 'en', "", "Each following month is requested when about {prepay percent}% of the current budget is spent."],
+      ['quote.ads.pre.2', 'zh', "", "当月预算消耗约{prepay percent}%时，{agency} 将请款下月预算。"],
+      ['quote.ads.pre.3', 'en', "", "If payment is not received, the ads will be paused until payment is received."],
+      ['quote.ads.pre.3', 'zh', "", "如未收到款项，广告将暂停投放，直至收款为止。"],
+      ['quote.ads.term', 'en', "", "Where the advertising budget is billed with the invoice on the quotation's payment terms instead of prepaid, an Agency Credit Term Fee of {credit fee percent}% will be added to the advertising budget."],
+      ['quote.ads.term', 'zh', "", "如广告预算按报价单的付款期限随发票结算而非预付，将按广告预算另加收{credit fee percent}%的账期服务费（Agency Credit Term Fee）。"],
+      ['quote.ads.example', 'en', "", "For example, a budget of {currency}\u00a0{ad budget} carries a fee of {currency}\u00a0{credit fee}."],
+      ['quote.ads.example', 'zh', "", "例如：广告预算 {currency}\u00a0{ad budget}，账期服务费为 {currency}\u00a0{credit fee}。"],
+      ['quote.notes.ads', 'en', "", "The advertising budget is paid to the advertising platforms on the Client's behalf and is payable before the service commences."],
+      ['quote.notes.ads', 'zh', "", "广告预算由 {agency} 代客户支付予广告平台，须于服务开始前支付。"],
+      ['quote.notes.pay', 'en', "", "Payment is due within {days} days of the invoice date."],
+      ['quote.notes.pay', 'zh', "", "付款期限为发票日期起{days}天内。"],
+      ['quote.notes.pay-approve', 'en', "", "Payment is due within {days} days of the invoice date, subject to {agency}'s approval."],
+      ['quote.notes.pay-approve', 'zh', "", "付款期限为发票日期起{days}天内，须经 {agency} 批准。"],
+      ['quote.notes.managed', 'en', "", "The fees include the management of an advertising budget of up to {currency}\u00a0{ad budget} per month."],
+      ['quote.notes.managed', 'zh', "", "费用包括代为管理每月最高 {currency}\u00a0{ad budget} 的广告预算。"],
+      ['quote.notes.basis', 'en', "", "Rates are based on the {agency} Rate Card v.{rate card version}."],
+      ['quote.notes.basis', 'zh', "", "价格依据 {agency} 价目表 v.{rate card version}。"],
+      ['quote.sign.agree', 'en', "", "I am authorised to sign on behalf of {company name} and accept this quotation and the {agency} Service Terms."],
+      ['quote.sign.agree', 'zh', "", "本人获授权代表 {company name} 签署，并接受本报价及 {agency} 服务条款。"]
+  ];
 
   function agencyVals(v) {
     var A = window.ADspaceAgency || {};
@@ -6268,6 +6331,11 @@ function cardSlugFree(name, self, email) {
       if (DB.templates.some(function (x) { return x.key === 'client.' + t.kind; })) return;
       DB.templates.push({ id: nid('tp'), key: 'client.' + t.kind, kind: 'client', language: 'en', version: 1, subject: t.subject, body: t.body,
         status: 'live', effective_from: '2026-01-01', sample: false });
+    });
+    TPL_TERMS.forEach(function (r) {
+      if (!DB.templates.some(function (x) { return x.key === r[0] && x.language === r[1]; }))
+        DB.templates.push({ id: nid('tp'), key: r[0], kind: 'quotation-terms', language: r[1], version: 1, subject: r[2], body: r[3],
+          status: 'live', effective_from: '1970-01-01', sample: false });
     });
     Object.keys(HR_SEED).forEach(function (k) {
       if (DB.templates.some(function (x) { return x.key === k && x.language === 'en'; })) return;
@@ -17126,6 +17194,24 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: JSON.parse(JSON.stringify({ ok: true, set: wrSet, lang: wrLang, at: wrAt, words: wrOut })), error: null });
     }
 
+    if (name === 'template_texts') {
+      if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
+      var ttLang = args.p_lang == null ? 'en' : args.p_lang, ttKeys = args.p_keys;
+      if (ttLang !== 'en' && ttLang !== 'zh') return Promise.resolve({ data: { error: 'bad-lang' }, error: null });
+      if (!Array.isArray(ttKeys) || !ttKeys.length || ttKeys.length > 80) return Promise.resolve({ data: { error: 'bad-keys' }, error: null });
+      var ttAt = args.p_at || appToday(), ttOut = {};
+      var ttIn = function (key, lg) {
+        return tplStore().filter(function (x) { return x.key === key && x.language === lg && x.status === 'live' && x.effective_from <= ttAt; })
+          .sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version; })[0] || null;
+      };
+      for (var tti = 0; tti < ttKeys.length; tti++) {
+        var ttT = ttIn(ttKeys[tti], ttLang), ttFb = false;
+        if (!ttT && ttLang !== 'en') { ttT = ttIn(ttKeys[tti], 'en'); ttFb = !!ttT; }
+        if (!ttT || ttT.kind !== 'quotation-terms') return Promise.resolve({ data: { error: 'not-found', key: ttKeys[tti] }, error: null });
+        ttOut[ttKeys[tti]] = { subject: ttT.subject, body: ttT.body, version: ttT.version, lang: ttT.language, fallback: ttFb, effective_from: ttT.effective_from };
+      }
+      return Promise.resolve({ data: JSON.parse(JSON.stringify({ ok: true, at: ttAt, texts: ttOut })), error: null });
+    }
     if (name === 'letter_wording') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
       if (!(opsMe() || portalClientIds().length)) return Promise.resolve({ data: { error: 'denied' }, error: null });

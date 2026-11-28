@@ -80,6 +80,14 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   the branch; tests #354 changed the stand-in after the engine was last
   built. Not rebuilt here (the entry of 2026-11-27 above holds why a blind
   rebuild can drop behaviour).
+- 2026-11-28 · `demo` (390, `s=analytics`, release 13's branch after merging
+  main 2e1112c): "every route reads on sample data" failed once with
+  Analytics' own give-up line (a read unanswered at 20s) while three suites
+  shared the machine; the suite passed alone on the same commit. Analytics
+  is untouched by release 13. For the daily full gate: read whether the
+  demo engine's analytics read can take 20s under load. Release 13 rebuilt
+  `demo/engine.js` from the merged stand-in (`demo-build --check` ok, `demo`
+  ok), which also takes in tests #354's change named above.
 - 2026-11-28, `reports` (release 16, whose only Reports change is the ad
   report's notes in `js/smreport.js`): `ready()` after the role switch at
   "and downloads it" saw a visible `.skel` for 10 s with no request,
@@ -87,3 +95,9 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
+- 2026-11-28 · `weight` ("not found within its budget of 8 requests": 9),
+  found by release 13's run after merging main 9c9df20 (#1616, the
+  agency's heads). Release 13 changes neither `404.html` nor a script it
+  loads (`config`, `words`, `clock`, `maintenance`); the ninth request
+  arrived with #1616. To find which request it is and either remove it
+  or raise the budget with its reason; held here until it ships.
