@@ -233,3 +233,11 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   escaped where it is inserted (`ADspaceWords.esc`); a field with no value
   is kept as `{field}` and named in `missing`, refused `missing-field` where
   `strict`, never sent blank.
+- A consent or privacy line a person agrees to is a template of kind
+  `consent` (fields `agency`, `legal name`, `months`, `date`; release 15,
+  2026-11-28), never words in a script: a page reads its keys once through
+  `ADspaceTpl.lines(keys)` (`consent_lines`, open to a signed-out page, the
+  agency's names filled from the profile) beside its own read, an open form
+  without them its failure cover, and draws `ADspaceTpl.line(key, lang,
+  values).html` (`consent.supplier` a line an item, `consent.personnel` a
+  paragraph a blank line; `consentsql`).

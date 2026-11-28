@@ -2310,9 +2310,9 @@
   function wdBox(id, label, value, rows, hint) {
     var v = value == null ? '' : String(value);
     return '<div class="field"><label class="field-label" for="' + id + '">' + esc(label) + '</label>' +
-      (wdManage() ? '<textarea class="textarea" id="' + id + '" rows="' + (rows || 2) + '"' + (rows === 1 ? ' data-oneline' : '') + '>' + esc(v) + '</textarea>'
+      (wdManage() ? '<textarea class="' + (rows === 1 ? 'input' : 'textarea') + '" id="' + id + '" rows="' + (rows || 2) + '"' + (rows === 1 ? ' data-oneline' : '') + '>' + esc(v) + '</textarea>'
         : '<p class="readfield" id="' + id + '">' + esc(v).replace(/\n/g, '<br>') + '</p>') +
-      (hint && wdManage() ? '<p class="field-hint">' + esc(hint) + '</p>' : '') + '</div>';
+      (hint && wdManage() ? '<p class="hint">' + esc(hint) + '</p>' : '') + '</div>';
   }
   function wdVal(id) { var el = $(id); return el ? (el.value != null ? el.value : el.textContent) : ''; }
   var WD_PAINT = {
@@ -2324,15 +2324,16 @@
     feedback: function (d) {
       return ['quick', 'review'].map(function (k) {
         var rows = (d.rows || []).filter(function (q) { return q.kind === k; });
-        return '<section class="fsec"><h4 class="fsec-h">' + esc(FB_FORM[k]) + '</h4>' + rows.map(function (q) {
-          var id = 'wdq-' + q.kind + '-' + q.key, head = q.band ? FB_BAND[q.band] : 'Question ' + q.n;
-          return '<div class="wd-q" data-kind="' + esc(q.kind) + '" data-key="' + esc(q.key) + '"><p class="field-label">' + esc(head) + '</p>' +
-            '<div class="row">' + wdBox(id + '-en', 'English', q.text_en, 2, q.manager ? '{name} is the account manager\'s name.' : '') +
-            wdBox(id + '-zh', '中文', q.text_zh, 2) + '</div>' +
+        /* A section a question, headed by its form and place. */
+        return rows.map(function (q) {
+          var id = 'wdq-' + q.kind + '-' + q.key, head = FB_FORM[k] + ' · ' + (q.band ? FB_BAND[q.band] : 'Question ' + q.n);
+          return '<section class="fsec" data-kind="' + esc(q.kind) + '" data-key="' + esc(q.key) + '"><h4 class="fsec-h">' + esc(head) + '</h4>' +
+            '<div class="row">' + wdBox(id + '-en', 'English', q.text_en, 1, q.manager ? '{name} is the account manager\'s name.' : '') +
+            wdBox(id + '-zh', '中文', q.text_zh, 1) + '</div>' +
             (q.type === 'scale' ? '<div class="row">' + wdBox(id + '-low_en', 'Lowest score', q.low_en, 1) + wdBox(id + '-low_zh', 'Lowest score (中文)', q.low_zh, 1) + '</div>' +
               '<div class="row">' + wdBox(id + '-high_en', 'Highest score', q.high_en, 1) + wdBox(id + '-high_zh', 'Highest score (中文)', q.high_zh, 1) + '</div>' : '') +
-            '</div>';
-        }).join('') + '</section>';
+            '</section>';
+        }).join('');
       }).join('');
     },
     checklist: function (d) {
@@ -2344,12 +2345,12 @@
           return '<option value="' + esc(x.kind) + '"' + (x.kind === wd.list ? ' selected' : '') + '>' + esc(CK_NAME[x.kind] || x.kind) + '</option>';
         }).join('') + '</select></div></div>' +
         '<div class="row">' + wdBox('wdc-title', 'Title', t.title, 1) + wdBox('wdc-version', 'Revision', t.version, 1) + '</div>' +
-        '<div class="row">' + wdBox('wdc-lead', 'Introduction', t.lead, 2) + '</div>' +
+        '<div class="row">' + wdBox('wdc-lead', 'Introduction', t.lead, 1) + '</div>' +
         (t.sections || []).map(function (s) {
           var sid = 'wdc-s-' + s.key;
           return '<section class="fsec" data-sec="' + esc(s.key) + '"><h4 class="fsec-h">' + esc(s.title) + '</h4>' +
             '<div class="row">' + wdBox(sid + '-title', 'Part title', s.title, 1) + '</div>' +
-            '<div class="row">' + wdBox(sid + '-note', 'Note', s.note || '', 2) + '</div>' +
+            '<div class="row">' + wdBox(sid + '-note', 'Note', s.note || '', 1) + '</div>' +
             (s.items || []).map(function (i) {
               var iid = sid + '-i-' + i.key;
               return '<div class="row">' + wdBox(iid + '-label', 'Item', i.label, 1) +

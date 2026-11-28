@@ -197,7 +197,7 @@ One area per release. Sizes: **S** under half a day, **M** a day, **L** two or m
 | 12 | Letter of Offer and client letters (`documents.js`, `letters.js`) | 3 | M | Ride-along with Documents |
 | 13 | Quotation and rate card terms (`quotepdf.js`, `ratecardpdf.js`, `quote.js`) | 3 | S | Ride-along with Services |
 | 14 | HR documents and contract clauses (`hrdocs.js`, `hiring.js`, `onboard.js`) | 3 | M | Ride-along with Hiring |
-| 15 | Consent and privacy lines (careers, supplier, details, personnel); Health agreement, feedback questions and checklist template get their editor | 3 | S | Ride-along per page |
+| 15 | Consent and privacy lines (careers, supplier, details, personnel); Health agreement, feedback questions and checklist template get their editor | 3 | S | Built 2026-11-28: six `consent` templates read by `consent_lines`; the three editors in Settings (DECISIONS, 2026-11-28) |
 | 16 | First-visit guides (`admin.js` GUIDES), performance categories (`perf.js`), ad-report explainer (`smreport.js`) | 3 | S each | Ride-along |
 | 17 | AI prompts (8 functions) into the store, read by `_shared` | 3 | M | After 11 |
 | 18 | Country: time zone, currency, locale, tax labels and registration formats as profile settings; one BRN validator (one since 2026-11-28) | 2 | M | Last; only when a non-Malaysian install is sold. The BRN fix rides along with Clients |
