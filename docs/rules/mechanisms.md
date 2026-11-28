@@ -254,6 +254,13 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   `strict`, never sent blank. A page that prints a set of templates (the HR documents) reads
   them in force on the record's own day through its area's function and
   fills them with `ADspaceTpl.fill`, a field left empty printing nothing.
+  A signed-out page's wording (the quotation's terms, kind
+  `quotation-terms`, release 13) is read by `template_texts(keys, lang,
+  at)`, open to anon and answering the public kinds alone, every key in
+  force on the day asked or `not-found` naming the first missing;
+  `ADspaceTpl.texts` keeps it for the page's life, and the page refuses to
+  draw without it (the PDF refused, the quotation page Unable to load),
+  never draws a term left out (`tplterms`).
 - The agency's name in saved words is a field, never typed: `{agency}` (the
   profile's `trading_name`) and `{agency legal name}` (`legal_name`), in the
   lists of the kinds whose senders fill them (client, supplier, free,
