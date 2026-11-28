@@ -18,6 +18,12 @@ Moved whole from `CLAUDE.md` §3 Git and delivery, which keeps a one-line pointe
     is `2026-11-25-quotation-copier-opening.sql`'s, applied after the two
     later-named files (`-link-activity`, `-sent-when-opened`) that also
     define it.
+  - Just before applying, every function the migration restates is read
+    live (`md5(prosrc)`) and compared with its last definition on
+    `origin/main` fetched that minute; a difference means another release
+    restated it since the branch merged main, and the migration is rebuilt
+    from that definition before it runs (release 12 dropped release 14's
+    `hr-document` field list for minutes, 2026-11-28).
   - A statement holding `drop` or `delete` (a function body included) is
     run through the connector like any other (the user, 2026-11-26: "Run
     all sql dont care if its drop delete or what"), in small `execute_sql`
@@ -44,6 +50,7 @@ Moved whole from `CLAUDE.md` §3 Git and delivery, which keeps a one-line pointe
   writes such characters as themselves, keeping the read-back byte for byte.
   A function that imports `../_shared/` is sent with that file in the same
   call (`wa-send`, `supplier-mail`: `_shared/pdfref.ts`; `supplier-mail`,
-  `bukku-sync`: `_shared/mail.ts`, the one email layout and Resend send; every function a
+  `bukku-sync`: `_shared/mail.ts`, the one email layout and Resend send; the eight AI
+  functions: `_shared/prompts.ts`, the one read of their prompts; every function a
   browser calls: `_shared/cors.ts`, the one list of origins and the one
   answer's headers, `tests/mailfn.js`), and both read back.

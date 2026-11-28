@@ -14,8 +14,9 @@
  * escaped where it is inserted (ADspaceWords.esc), the words around it
  * too; a field with no value is kept as `{field}` and named in `missing`,
  * never left blank. The quotation's terms read it (release 13): the PDF
- * (js/quotepdf.js) and the quotation page (js/quote.js); Settings ›
- * Messages moves onto the store in release 12. */
+ * (js/quotepdf.js) and the quotation page (js/quote.js); the HR documents
+ * fill their clauses with it (release 14: js/hrdocs.js on /careers/ and
+ * the console); Settings › Messages moves onto the store in release 12. */
 (function () {
   'use strict';
   var W = function () { return window.ADspaceWords; };

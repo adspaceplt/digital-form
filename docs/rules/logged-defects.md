@@ -74,17 +74,9 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   repository's main (f69f372) does not yet, so a rebuild from today's
   stand-in would take that behaviour out of the demo. Not rebuilt here.
   Held until the stand-in and the engine agree.
-- 2026-11-28, `reqrefsql` (release 8's affected run, code it does not
-  touch): "every draw is a code held nowhere" failed once with
-  `public_request_ref: no free number` (free 0) on a month the suite fills
-  all but a few, then passed on the branch and on main. The draw is random,
-  so a run that keeps missing the few free codes runs out of tries. Not
-  re-run to green as a result: held until the draw walks the free codes
-  rather than retrying at random, or the suite seeds its own draws.
-- 2026-11-28 · `underhead` (found by release 7's run, code it did not
-  touch; fails the same on main 8980d08): the client record's View all
-  (`#crmLogAll`) stays hidden, so the suite times out waiting for it. Its
-  twelve seeded history lines are dated September 2026, and #1606 opens
-  the record's lists on the last 7 days; likely the suite's seed, not the
-  page. Held until the suite seeds lines inside the window, or the page is
-  shown wrong.
+- 2026-11-28, `demo` (release 17's affected run; the release touches
+  neither `demo/` nor `tests/stub2.js`): "demo/engine.js is the stand-in of
+  today" fails on portal main 561ccbb with tests main 808b0be exactly as on
+  the branch; tests #354 changed the stand-in after the engine was last
+  built. Not rebuilt here (the entry of 2026-11-27 above holds why a blind
+  rebuild can drop behaviour).
