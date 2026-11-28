@@ -95,7 +95,7 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 | Market literals | schema.sql `'MY'` 163, `'SG'` 138 | Branching | CODE | — |
 | Bukku doc currency | schema.sql:132203 default `'MYR'` | Default | CODE | — |
 | Locales | `ADspaceAgency.locale` (release 18); `en-SG` in money.js's SG market | `toLocale` | SETTING (profile) | — |
-| Malaysia time (SQL) | `agency_tz()` (the profile's `time_zone`) in every function's last definition, three defaults and two jobs; the literal stays only in bands before 2026-11-28 | `at time zone` | SETTING (profile) | Release 18, 2026-11-28: 213 functions restated (`tests/tzroute.js`, `countrysql`) |
+| Malaysia time (SQL) | `agency_tz()` (the profile's `time_zone`) in every function's last definition, three defaults and two jobs; the literal stays only in bands before 2026-11-28 | `at time zone` | SETTING (profile) | Release 18, 2026-11-28: 214 functions restated (`tests/tzroute.js`, `countrysql`) |
 | Malaysia time (JS) | js/clock.js reads `ADspaceAgency.time_zone` (`ZONE`, `OFFSET`, `SUFFIX`); the 17 scripts that typed `+08:00`, `8 * 3600000` or the zone read them | Clock | SETTING (profile) | Release 18. Open: a zone that moves for summer (the offset is held at load); demo/engine.js still types it |
 | Malaysia time (functions) | meet-create reads the profile's `time_zone`; brand-analysis maps a client's market to a zone | TZ | SETTING / CODE | Release 18 |
 | Public holidays | `public_holidays` schema.sql:47131; edited in js/settings.js (21 hits); read by js/ops.js (8) | Table | SETTING | Seed is Johor 2026-2027, schema.sql:47223-47229 (CODE seed). No per-state column |
