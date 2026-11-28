@@ -209,7 +209,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   report not published, as the tile does (2026-10-22, OVW-3, OVW-4).
 - What is not tied to its month (2026-11-28, restructure release 5): one
   read, `ops_month_links_missing`, two sources: Months without a service
-  line (open months from October 2026, My Work at Work and Services at
+  line (open months from October 2026, My Work at Manage and Services at
   View, opening the client's Months) and Sets and reports without a month
   in My Work (Content Review or Reports at Manage, each opening its record),
   a row tone off.

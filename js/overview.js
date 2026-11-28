@@ -615,7 +615,7 @@
        a set or a monthly report whose month My Work does not hold. One
        read (`ops_month_links_missing`), each part at its section's level. */
     { key: 'noline', word: window.ADspaceWords.line.noServiceLine, title: 'Months without a service line',
-      can: function () { return may('ops', 'work') && may('clients.services', 'view'); }, load: function () {
+      can: function () { return may('ops', 'manage') && may('clients.services', 'view'); }, load: function () {
       return monthLinks().then(function (list) {
         return list.filter(function (m) { return m.kind === 'line'; }).map(function (m) {
           return { name: m.name, meta: monthOf(m.period) + ' · ' + window.ADspaceWords.line.noServiceLine, tag: 'Task', who: m.owner || '', client: m.client,
