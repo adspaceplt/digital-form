@@ -23,7 +23,8 @@
  *           its slice as a status dot does (ok, warn, err, off).
  *   columns `labels`  each figure over its column; a category's `tone` (mute)
  *           marks the one still running (this month).
- *   line    a series' `dash` draws it dashed (a forecast); `band`, one
+ *   line    a series' `dash` draws it dashed (a forecast); a series' `level` (a target) spans
+ *           the plot where only one category holds it; `band`, one
  *           `[low, high]` a category or null, shades the likely range under
  *           the lines (Analytics, 2026-10-25).
  *
@@ -243,6 +244,9 @@
     var paths = shade + series.map(function (s, si) {
       var pts = [];
       cats.forEach(function (c, i) { if (c.values[si] != null) pts.push(xOf(i) + ',' + (100 - pct(c.values[si], max))); });
+      /* A level (a target, the same each month) with one month held spans
+         the plot, so it still reads as a line to measure against. */
+      if (pts.length === 1 && s.level) { var y = pts[0].split(',')[1]; pts = ['0,' + y, '100,' + y]; }
       return pts.length > 1
         ? '<polyline class="cl-line' + toneClass(s.tone) + (s.dash ? ' is-dash' : '') + '" points="' + pts.join(' ') + '" vector-effect="non-scaling-stroke"/>' : '';
     }).join('');
