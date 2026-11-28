@@ -9,6 +9,8 @@
  *   ADspaceTpl.said(res)                   a refusal in the team's words
  *   ADspaceTpl.lines(keys)                 a page's consent lines, read once
  *   ADspaceTpl.line(key, lang, values)     one of them filled: { text, html, missing }
+ *   ADspaceTpl.set(name, lang)             one set's words in force today, a
+ *                                          promise of { key: { subject, body } }
  *
  * A placeholder is `{field}`, read in any case and spacing. Each value is
  * escaped where it is inserted (ADspaceWords.esc), the words around it
@@ -120,5 +122,25 @@
     return x ? fill(x[lang] || x.en, values) : { text: '', html: '', missing: [] };
   }
 
-  window.ADspaceTpl = { names: names, fill: fill, render: render, said: said, lines: lines, line: line };
+
+  /* A page's set of words (release 16: the guides, the performance words,
+     the ad report's notes; `wording_read`), read once a page and kept. A
+     read that fails is not kept, so the next asks again; it answers null,
+     and the page says its words cannot be loaded, never draws without them. */
+  var sets = {};
+  function set(name, lang) {
+    var k = name + ':' + (lang === 'zh' ? 'zh' : 'en');
+    if (sets[k]) return sets[k];
+    var api = window.ADspaceAPI && window.ADspaceAPI.client;
+    if (!api) return Promise.resolve(null);
+    sets[k] = Promise.resolve(api.rpc('wording_read', { p_set: name, p_lang: lang === 'zh' ? 'zh' : 'en' })).then(function (r) {
+      var d = r && !r.error && r.data;
+      if (!d || !d.ok || !d.words) { delete sets[k]; return null; }
+      return d.words;
+    }).catch(function () { delete sets[k]; return null; });
+    return sets[k];
+  }
+
+
+  window.ADspaceTpl = { names: names, fill: fill, render: render, said: said, lines: lines, line: line, set: set };
 })();
