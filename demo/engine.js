@@ -16891,7 +16891,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     if (name === 'letter_wording') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
-      if (!(session && session.user)) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      if (!(opsMe() || portalClientIds().length)) return Promise.resolve({ data: { error: 'denied' }, error: null });
       return Promise.resolve({ data: { ok: true, words: letterWording(args.p_at || appToday()) }, error: null });
     }
     if (name === 'template_render' || name === 'templates_list' || name === 'template_draft_save' ||
