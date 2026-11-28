@@ -178089,8 +178089,8 @@ select public.functions_tidy();
 -- ORDER: this file, then the pages (js/documents.js; admin/ and client/
 --   fetching js/tpl.js before it). An open tab draws with the words it
 --   carries until it loads anew. A page before this file refuses to draw
---   (This feature is not available yet.), never a letter short of a
---   sentence.
+--   (The PDF could not be generated. Please try again.), never a letter
+--   short of a sentence.
 -- ROLLBACK: the pages first (revert js/documents.js, admin/index.html,
 --   client/index.html), then run template_fields and template_fields_all
 --   from CLIENT EMAILS IN THE TEMPLATE STORE and HR WORDING; drop function

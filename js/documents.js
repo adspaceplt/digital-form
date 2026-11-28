@@ -379,7 +379,7 @@
         say(logoWarn);
       }).catch(function (e) {
         shut(tab);
-        say('The file could not be generated: ' + ((e && e.message) || e) + ' Download it from the list.');
+        say(e && e.whole ? e.message : 'The file could not be generated: ' + ((e && e.message) || e) + ' Download it from the list.');
       });
     } catch (e) {
       shut(tab);
@@ -909,21 +909,24 @@
      store's page engine. A page whose words cannot be read draws nothing,
      never a letter short of a sentence. */
   function offerWords(doc) {
-    var api = window.ADspaceAPI && window.ADspaceAPI.client, L = window.ADspaceWords.line;
-    if (!api || !window.ADspaceTpl) return Promise.reject(new Error(L.notYet));
+    /* Whatever stops the read, the reader is told the PDF's one line, whole
+       (`whole`: Download says it as it stands), never a database's words:
+       the client portal draws this letter too. */
+    var fail = function () { var e = new Error(window.ADspaceWords.line.pdfFail); e.whole = true; return e; };
+    var api = window.ADspaceAPI && window.ADspaceAPI.client;
+    if (!api || !window.ADspaceTpl) return Promise.reject(fail());
     var at = doc.issued_at ? String(doc.issued_at).slice(0, 10) : window.ADspaceClock.today();
     return api.rpc('letter_wording', { p_at: at }).then(function (r) {
-      if (r.error) throw new Error(/function|schema cache|does not exist/i.test(String(r.error.message || '')) ? L.notYet : 'The letter\'s wording could not be read.');
-      if (!r.data || r.data.error || !r.data.words) throw new Error(L.notYet);
+      if (r.error || !r.data || r.data.error || !r.data.words) throw fail();
       return r.data.words;
-    });
+    }).catch(function (e) { throw e && e.whole ? e : fail(); });
   }
   function drawDoc(doc, words) {
     /* One sentence, its fields filled; a key the store does not hold stops
        the draw. */
     var say = function (key, vals) {
       var t = words && words[key];
-      if (!t || !t.body) throw new Error(window.ADspaceWords.line.notYet);
+      if (!t || !t.body) { var e = new Error(window.ADspaceWords.line.pdfFail); e.whole = true; throw e; }
       return window.ADspaceTpl.fill(t.body, vals || {}).text;
     };
     var PDF = window.PDFLib;
