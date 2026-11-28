@@ -800,7 +800,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   quotation's confirmed lines with no start take it), and New month marks
   the months no dated confirmed monthly line covers No service line, saying
   under the field what covers the month chosen; it refuses none (older
-  clients hold no lines yet).
+  clients hold no lines yet). The month keeps the line chosen by id
+  (`ops_engagements.service_line_id`, `docs/rules/my-work.md`).
 - A quotation is edited in place until the portal sends it out
   (`2026-11-06-quotation-edit-until-sent.sql`; the user, 2026-11-06:
   "Quotation is a serious one so it must be accurate", Download never

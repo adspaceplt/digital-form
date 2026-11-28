@@ -147,6 +147,7 @@
     'not-team': 'Your team profile could not be found. Please contact an admin.',
     'denied': 'You do not have permission to do this. Please ask an admin.',
     'no-tasks': 'That colleague cannot take tasks without My Work access. Choose another colleague.',
+    'bad-line': 'Choose one of this client\'s service lines.',
     'not-found': 'This task no longer exists.',
     'bad-code': 'Enter the code as YYMMW{week}{NN}, for example 2610W101.',
     'not-live': 'Results are recorded once the post is live.',
@@ -7767,7 +7768,7 @@
       db.from('ops_tasks').select('*, clients(name, slug)').eq('client_id', c.id).is('archived_at', null)
         .order('code_period', { ascending: false, nullsFirst: false })
         .order('current_final_due_at', { ascending: true, nullsFirst: false }).limit(600),
-      db.from('ops_engagements').select('*').eq('client_id', c.id).order('period', { ascending: false })
+      db.from('ops_engagements').select('*, client_services!ops_engagements_service_line_id_fkey(label)').eq('client_id', c.id).order('period', { ascending: false })
     ]).then(function (r) {
       var bad = (r[0] && r[0].error) || (r[1] && r[1].error);
       if (bad) { UI.failLine(box, 'This client\'s work', bad.message, readClientWork); return; }
@@ -8048,6 +8049,9 @@
          on the 9th went unseen until a report asked for 9 Oct to 8 Nov). */
       ['Period', engValue(spanDates(monthSpanOf(e)) + ' ' + e.period.slice(0, 4), can && !engShut(e), 'runs', 'Period')],
       ['Reports', engValue(engReportsWord(e), can && !engShut(e), 'reports', 'Reports')],
+      /* The month's service line, read where Services may be read; chosen
+         in Edit (2026-11-28, restructure release 5). */
+      ['Service line', e.client_services && e.client_services.label ? esc(e.client_services.label) : ''],
       ['Files', /^https:\/\//i.test(e.drive_url || '') ? '<a class="plink" href="' + esc(e.drive_url) + '" target="_blank" rel="noopener">Drive folder</a>' : '']
     ].filter(function (p) { return p[1]; });
     var n = countFor(e, cw.counts, cw.tasks);
@@ -8260,22 +8264,38 @@
      user: content months follow the services, without refusing a month
      they do not cover, since older clients have no lines yet): New month
      marks the rest Not in services and says under the field what covers
-     the month chosen. Nothing is marked for a client with no dated line. */
-  var engCovered = null, engFor = null;
-  if ($('engPeriod')) $('engPeriod').addEventListener('change', function () { engCoverSay(); });
-  function engCover(client) {
+     the month chosen. Nothing is marked for a client with no dated line.
+     The month holds its line by id (`service_line_id`, 2026-11-28,
+     restructure release 5): Service line offers the client's confirmed
+     lines, a new month prefilled with the one line covering it, else
+     None; the person's choice stands once made. */
+  var engCovered = null, engFor = null, engLineTouched = false;
+  if ($('engPeriod')) $('engPeriod').addEventListener('change', function () { engCoverSay(); engLinePick(); });
+  if ($('engLine')) $('engLine').addEventListener('change', function () { engLineTouched = true; });
+  function engCover(client, e) {
     engCovered = null;
+    engLineTouched = false;
     engFor = client ? client.id : null;
     var note = $('engCover');
     if (note) { note.hidden = true; note.textContent = ''; }
+    $('engLineRow').hidden = true;
+    $('engLine').innerHTML = '';
     if (!client || !db || !may('clients.services', 'view')) return;
-    var id = client.id;
-    db.from('client_services').select('label, tenure, start_on, term_adjust, state, archived_at')
-      .eq('client_id', id).eq('state', 'confirmed').is('archived_at', null)
+    var id = client.id, keep = (e && e.service_line_id) || '';
+    db.from('client_services').select('id, label, tenure, start_on, term_adjust, state, archived_at')
+      .eq('client_id', id).order('created_at')
       .then(function (r) {
-        if (r.error || engEditing || $('engPeriod').disabled || engFor !== id) return;
+        if (r.error || engFor !== id || (engEditing || null) !== (e || null)) return;
+        var lines = (r.data || []).filter(function (l) { return (l.state === 'confirmed' && !l.archived_at) || l.id === keep; });
+        if (!lines.length) return;
+        $('engLine').innerHTML = '<option value="">None</option>' + lines.map(function (l) {
+          return '<option value="' + esc(l.id) + '">' + esc(l.label) + '</option>';
+        }).join('');
+        $('engLine').value = keep;
+        $('engLineRow').hidden = false;
+        if (e) return;
         var map = {};
-        (r.data || []).forEach(function (l) {
+        lines.forEach(function (l) {
           var n = Math.max(1, Number(l.tenure || 1));
           if (!l.start_on || !(l.term_adjust === true || n > 1)) return;
           var y = Number(String(l.start_on).slice(0, 4)), m = Number(String(l.start_on).slice(5, 7));
@@ -8283,23 +8303,29 @@
             var mm = m + i, yy = y + Math.floor((mm - 1) / 12);
             mm = ((mm - 1) % 12) + 1;
             var k = yy + '-' + (mm < 10 ? '0' : '') + mm;
-            (map[k] = map[k] || []).push(l.label);
+            (map[k] = map[k] || []).push(l);
           }
         });
         if (!Object.keys(map).length) return;
         engCovered = map;
         Array.prototype.forEach.call($('engPeriod').options, function (o) {
-          if (!map[o.value]) { o.textContent = monthWord(o.value) + ' · No service line'; o.className = 'is-off'; }
+          if (!map[o.value]) { o.textContent = monthWord(o.value) + ' · ' + window.ADspaceWords.line.noServiceLine; o.className = 'is-off'; }
         });
         engCoverSay();
+        engLinePick();
       }).catch(function () {});
   }
   function engCoverSay() {
     var note = $('engCover'), k = $('engPeriod').value;
     if (!note || !engCovered) return;
     var on = engCovered[k];
-    note.textContent = on ? 'Services: ' + on.join(', ') + '.' : 'No confirmed service line covers this month.';
+    note.textContent = on ? 'Services: ' + on.map(function (l) { return l.label; }).join(', ') + '.' : 'No confirmed service line covers this month.';
     note.hidden = false;
+  }
+  function engLinePick() {
+    if (engLineTouched || engEditing || $('engLineRow').hidden) return;
+    var on = engCovered && engCovered[$('engPeriod').value];
+    $('engLine').value = on && on.length === 1 ? on[0].id : '';
   }
   /* The engagement's own facts: made for a month that has none, edited for
      one that has. */
@@ -8311,7 +8337,7 @@
     fillMonths($('engPeriod'), e ? e.period : null,
       e ? null : (cw.engs || []).filter(function (x) { return x.client_id === client.id; }).map(function (x) { return x.period; }));
     $('engPeriod').disabled = Boolean(e);
-    engCover(e ? null : client);
+    engCover(client, e);
     var me = bridge.me && bridge.me();
     $('engManager').innerHTML = pickable().map(function (m) {
       /* A new month, or one nobody manages yet, starts on whoever opens it:
@@ -8398,6 +8424,7 @@
       start_day: Number($('engStart').value) || 1,
       reports: repsOf($('engReports').value)
     };
+    if (!$('engLineRow').hidden) payload.service_line_id = $('engLine').value || '';
     if (!engEditing) payload['new'] = true;
     if (payload.drive_url && !/^https:\/\/[^\s"'<>`\\]+$/i.test(payload.drive_url)) {
       msg('engMsg', 'Enter the folder\'s https:// address.', 'err');

@@ -2520,6 +2520,7 @@
     loadClients(function () {
       openCampForm(editId ? state.campaign : null, true);
       campDraft.fill(d);
+      campMonths(editId ? state.campaign : null);
     });
   };
 
@@ -2538,6 +2539,7 @@
     /* A new campaign starts in the hands of whoever makes it (2026-10-01). */
     var self = bridge.me && bridge.me();
     peopleSelect($('campOwner'), state.team, c ? (c.owner_id || '') : ((self && self.id) || ''), c && c.owner);
+    campMonths(c);
     msg('campMsg', '');
     window.ADspaceSheet.show($('addCampBox'), { opener: c ? $('campMenuBtn') : $('showAddCamp') });
     if (!restoring) campDraft.note({ editing: c ? c.id : null });
@@ -2545,6 +2547,35 @@
        focus raises the keyboard and zooms the page past the rest of the
        form, and the first field is rarely the one somebody came to change. */
   }
+  /* The client's content month in My Work, chosen by id (2026-11-28,
+     restructure release 5): a new campaign prefilled with this month's,
+     else None; drawn for a reader who may see My Work and a client with
+     months. A month cancelled is offered only to the campaign holding it. */
+  var campMonthFor = null;
+  function campMonths(c) {
+    var row = $('campMonthRow'), sel = $('campMonth'), cid = $('campClient').value;
+    var keep = c && c.client_id === cid ? (c.engagement_id || '') : null;
+    row.hidden = true;
+    sel.innerHTML = '';
+    campMonthFor = cid || null;
+    if (!cid || !mayPart('ops', 'view')) return;
+    db.from('ops_engagements').select('id, period, status').eq('client_id', cid).order('period', { ascending: false }).then(function (r) {
+      if (r.error || campMonthFor !== cid) return;
+      var list = (r.data || []).filter(function (e) { return e.status !== 'cancelled' || e.id === keep; });
+      if (!list.length) return;
+      var now = window.ADspaceClock.today().slice(0, 7), mine = list.filter(function (e) { return e.period === now; })[0];
+      sel.innerHTML = '<option value="">None</option>' + list.map(function (e) {
+        return '<option value="' + esc(e.id) + '">' + esc(window.ADspaceClock.month(e.period + '-01')) + '</option>';
+      }).join('');
+      sel.value = keep != null ? keep : (mine ? mine.id : '');
+      row.hidden = false;
+    }).catch(function () {});
+  }
+  function campMonthOf(c) {
+    if ($('campMonthRow').hidden) return c && c.client_id === $('campClient').value ? (c.engagement_id || null) : null;
+    return $('campMonth').value || null;
+  }
+  $('campClient').addEventListener('change', function () { campMonths(editingCamp); });
   function parkCampForm() { if (!$('addCampBox').hidden) window.ADspaceSheet.close(); $('addCampBox').hidden = true; }
   function shutCampForm() { parkCampForm(); editingCamp = null; campDraft.clear(); }
 
@@ -2668,7 +2699,8 @@
       push_format: $('campFormat').value,
       deliverable: $('campDeliverable').value,
       owner_id: $('campOwner').value || null,
-      backups_open: $('campBackups').checked
+      backups_open: $('campBackups').checked,
+      engagement_id: campMonthOf(c)
     };
     /* Only what moved from the copy the sheet opened on is sent. */
     var patch = {};
@@ -2698,6 +2730,7 @@
       deliverable: $('campDeliverable').value,
       owner_id: $('campOwner').value || null,
       backups_open: $('campBackups').checked,
+      engagement_id: campMonthOf(null),
       access_token: token(),
       // Stated rather than left to the column default. The object we go on to
       // work with is the one we sent, so it has to be complete on its own.
@@ -7037,6 +7070,7 @@
         loadClients(function () {
           openCampForm(null);
           $('campClient').value = forClient;
+          campMonths(null);
           $('campTitle').focus();
         });
       }
