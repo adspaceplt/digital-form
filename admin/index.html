@@ -2421,11 +2421,13 @@
                 <!-- Only active clients can be proposed to. The list is the CRM's. -->
                 <select class="select" id="campClient" aria-required="true"></select>
                 <p class="hint" id="campClientNone" hidden style="margin-top:6px">No active clients.</p></div>
+              <div id="campMonthRow" hidden><label class="field-label" for="campMonth">Content month</label>
+                <select class="select" id="campMonth"></select></div>
               <div><label class="field-label" for="campOwner">Person in charge</label>
                 <select class="select" id="campOwner"></select></div>
               <div><label class="field-label" for="campTitle">Campaign name</label>
                 <input class="input" id="campTitle" aria-required="true" placeholder="Product Launch Campaign"></div>
-              <div><label class="field-label" for="campPurpose">Campaign purpose</label>
+              <div class="span-all"><label class="field-label" for="campPurpose">Campaign purpose</label>
                 <textarea class="input" id="campPurpose" placeholder="Optional" rows="1" data-oneline></textarea></div>
             </div>
           </section>
@@ -3415,6 +3417,10 @@
               <div class="field">
                 <label class="field-label" for="engStart">Starts on</label>
                 <select class="select" id="engStart"></select>
+              </div>
+              <div class="field" id="engLineRow" hidden>
+                <label class="field-label" for="engLine">Service line</label>
+                <select class="select" id="engLine"></select>
               </div>
             </div>
             <div class="row">
