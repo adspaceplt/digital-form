@@ -247,8 +247,11 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   force on the Malaysian day, 中文 going out in English where none is live
   and saying so, a record's fields bound at the reader's access by
   `template_values`, a value given never overriding a record's); `js/tpl.js`
-  (`ADspaceTpl.fill`, `names`, `render`, `said`) previews what is typed the
-  same way, and `templatesql` holds the two equal case by case. A value is
+  holds the readers a page loads (`fill`, `texts`, `lines`, `line`, `set`)
+  and `js/tpledit.js` the editor's half (`names`, `render`, `said`), loaded
+  by no page until an editor lists it as its own on-demand script (a client
+  page's weight is every visitor's); each previews what is typed the same
+  way, and `templatesql` holds the two equal case by case. A value is
   escaped where it is inserted (`ADspaceWords.esc`); a field with no value
   is kept as `{field}` and named in `missing`, refused `missing-field` where
   `strict`, never sent blank. A page that prints a set of templates (the HR documents) reads
