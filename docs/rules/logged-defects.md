@@ -95,3 +95,11 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
+- 2026-11-28 (night gate on main 76be691, tests a49764a; run 23:41 MYT 28 Nov to 01:20
+  29 Nov), `timely` (no 28 Nov release touches `js/overview.js`'s
+  `tlmonth`, `js/chart.js` or `tests/timely.js`): "its target is a dashed
+  line" found no `.cl-line.is-dash` in Analytics › Operations' On time or
+  early by month; the card and its 85% target read. Likely cause: the seed's
+  due work falls in one month of the period near a month's end, so the line
+  chart draws points and no polyline for the Target series. Held here until
+  it ships.
