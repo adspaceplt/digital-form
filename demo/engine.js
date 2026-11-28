@@ -15,11 +15,11 @@
     templates: 'id key kind language version subject body placeholders status effective_from sample created_by_id created_at updated_at published_by_id published_at',
     checklist_templates: 'kind template updated_at updated_by_id',
     app_secrets: 'key value updated_at',
-    batches: 'id client_id title note published created_at published_at period',
+    batches: 'id client_id title note published created_at published_at period engagement_id',
     campaign_confirmations: 'id campaign_id kind person source note created_at idem snapshot campaign_title client_id',
     campaign_deliverables: 'id option_id url name kind bytes round uploaded_at removed_at hidden_at hidden_by hidden_by_id',
     campaign_options: 'id campaign_id creator_id rate platforms position is_replacement state drop_reason goodwill added_at visit_date visit_time visit_location visit_pic visit_pic_phone tracking_no draft_url revision_round planned_publish confirmed_at confirmed_by notes draft_caption submitted_at changes_by submission_due creator_rating qc_second_wanted completed_at released_round earlier_job posted_on pay_by changes_by_id confirmed_by_id',
-    campaigns: 'id client_id title title_zh invoice_no slots deadline owner owner_id push_format deliverable brief brief_zh state access_token passcode created_by created_at updated_at invoice_url invoice_uploaded_at purpose purpose_zh backups_open state_log selection_closed_at moved_token campaign_code bukku_invoice_id invoice_claimed_at invoice_claimed_by created_by_id',
+    campaigns: 'id client_id title title_zh invoice_no slots deadline owner owner_id push_format deliverable brief brief_zh state access_token passcode created_by created_at updated_at invoice_url invoice_uploaded_at purpose purpose_zh backups_open state_log selection_closed_at moved_token campaign_code bukku_invoice_id invoice_claimed_at invoice_claimed_by created_by_id engagement_id',
     client_contacts: 'id client_id salutation name role phone email whatsapp lang is_primary notes created_at archived_at portal_access portal_login_at',
     client_document_deletions: 'id document_id number client_id actor reason service_ids deleted_at actor_id',
     client_document_seq: 'client_id ym next_val',
@@ -52,7 +52,7 @@
     ops_due_requests: 'id task_id kind was_at wants_at reason note asked_by asked_at decider_id state decided_by decided_at decide_note',
     ops_engagement_checks: 'id engagement_id key state owner_id note updated_by updated_at',
     ops_engagement_events: 'id engagement_id event_type actor_id actor_email detail created_at',
-    ops_engagements: 'id client_id period manager_id planned_count drive_url status meeting_at meeting_channel meeting_owner_id meeting_note meeting_na created_by created_at updated_at version meeting_minutes meeting_link meeting_event_id reports start_day outstation_told_at',
+    ops_engagements: 'id client_id period manager_id planned_count drive_url status meeting_at meeting_channel meeting_owner_id meeting_note meeting_na created_by created_at updated_at version meeting_minutes meeting_link meeting_event_id reports start_day outstation_told_at service_line_id',
     ops_notifications: 'id team_member_id task_id kind title body read_at created_at dedupe_key report_id notice_id from_name hidden_at link script_id client_id supplier_id',
     video_scripts: 'id client_id period seq code engagement_id series_id video_no kind title reference_url platform language shoot_on shoot_time venue duration_minutes cast_names context vo vo_vc vo_shot_at vo_shot_by remarks status shared_at round version idem_key created_by created_by_name created_at updated_at updated_by_name aspect length_seconds brief plan review review_version doc_code updated_by_id vo_shot_by_id',
     video_script_scenes: 'id script_id position visual line vc shot_at shot_by t_from t_to shot_size angle camera_move on_screen sound photo_url photo_by photo_at photo_thumb ai_url ai_at ai_thumb ai_frame photo_by_id shot_by_id',
@@ -111,7 +111,7 @@
     sm_report_platforms: 'id report_id platform account_name handle group_key group_label position metrics followers_start followers_end growth_override growth_reason er_basis metric_notes summary worked improve actions created_at platform_name',
     sm_report_posts: 'id report_id platform_id posted_on title caption content_type url thumb_data views reach impressions interactions engagements likes comments shares saves notable observation position created_at',
     sm_report_versions: 'id report_id version_no snapshot published_by published_at withdrawn_at withdrawn_by withdraw_reason file_key file_at file_by doc_code file_by_id published_by_id withdrawn_by_id',
-    sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id',
+    sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id engagement_id',
     team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at last_seen_at ai_on email_on whatsapp_on sensitive_on',
     team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to'
   };
@@ -394,6 +394,7 @@
     ops_script_task: 'p_script',
     ops_month_invoices_of: 'p_client',
     ops_months_not_invoiced: '',
+    ops_month_links_missing: '',
     ops_month_invoice_ask: 'p_engagement',
     ops_log: 'p_task p_detail p_to p_from p_type',
     ops_mark_live: 'p_note p_reason p_live_at p_assignee p_task p_version',
@@ -1300,6 +1301,12 @@
         var qm = DB.team_members.filter(function (m) { return m.id === r.team_member_id; })[0];
         o.team_members = qm ? pick(qm, sel.match(/team_members\s*\(([^)]*)\)/)[1]) : null;
       }
+
+      if (table === 'ops_engagements' && /client_services!ops_engagements_service_line_id_fkey\s*\(/.test(sel)) {
+        var eln = r.service_line_id && (DB.client_services || []).filter(function (l) { return l.id === r.service_line_id; })[0];
+        if (eln && session && !(opsAllowed('clients.services', 'view') && scopeSeen(eln.client_id, 'view'))) eln = null;
+        o.client_services = eln ? pick(eln, sel.match(/client_services!ops_engagements_service_line_id_fkey\s*\(([^)]*)\)/)[1]) : null;
+      }
       if (table === 'creators' && sel.indexOf('creator_profiles') > -1) {
         o.creator_profiles = DB.creator_profiles.filter(function (p) { return p.creator_id === r.id; });
       }
@@ -1555,6 +1562,33 @@
     if (!SCOPE_REMOVAL[table]) return true;
     if (table === 'ops_engagements') return scopeSeen(r.client_id, 'manage');
     return scopeOk(table, r, 'manage');
+  }
+
+  function monthLinkStub(table, r, was) {
+    var engOf = function (cid, per) { return (DB.ops_engagements || []).filter(function (e) { return e.client_id === cid && e.period === per; })[0]; };
+    if (table === 'batches') {
+      if (r.engagement_id && (!was || r.engagement_id !== was.engagement_id)) {
+        var be = (DB.ops_engagements || []).filter(function (e) { return e.id === r.engagement_id; })[0];
+        if (be && be.client_id === r.client_id) r.period = be.period; else r.engagement_id = null;
+      } else if (!was || r.period !== was.period || r.client_id !== was.client_id) {
+        var bp = r.period && engOf(r.client_id, r.period);
+        r.engagement_id = bp ? bp.id : null;
+      }
+    } else if (table === 'sm_reports') {
+      if (!was || r.period_start !== was.period_start || r.client_id !== was.client_id || r.on_request !== was.on_request) {
+        var rp = !r.on_request && r.period_start && engOf(r.client_id, String(r.period_start).slice(0, 7));
+        r.engagement_id = rp ? rp.id : null;
+      }
+    } else if (table === 'campaigns') {
+      if (was && r.client_id !== was.client_id && r.engagement_id === was.engagement_id) r.engagement_id = null;
+      if (r.engagement_id === undefined) r.engagement_id = null;
+    }
+  }
+  function monthLinkChildren(e) {
+    (DB.batches || []).forEach(function (b) { if (!b.engagement_id && b.client_id === e.client_id && b.period === e.period) b.engagement_id = e.id; });
+    (DB.sm_reports || []).forEach(function (r) {
+      if (!r.engagement_id && !r.on_request && r.client_id === e.client_id && String(r.period_start || '').slice(0, 7) === e.period) r.engagement_id = e.id;
+    });
   }
 
   function builder(table) {
@@ -2129,6 +2163,7 @@
 
           if (svcCat) r.position = svcPlace(r.category, r.slug);
           if (table === 'clients') entSync(r, api.__before[api.__before.length - 1][1]);
+          if (table === 'batches' || table === 'campaigns' || table === 'sm_reports') monthLinkStub(table, r, api.__before[api.__before.length - 1][1]);
 
           if (table === 'client_contacts' && ((pending.is_primary === false && api.__before[api.__before.length - 1][1].is_primary) ||
               (pending.archived_at && !api.__before[api.__before.length - 1][1].archived_at))) {
@@ -2297,6 +2332,7 @@
       });
 
       if (!err) arr.forEach(function (x) {
+        if (table === 'batches' || table === 'campaigns' || table === 'sm_reports') monthLinkStub(table, x, null);
         DB[table].push(x);
         if (table === 'campaign_deliverables') qcVoid(x.option_id);
 
@@ -7565,6 +7601,27 @@ function opsCodeRange(cid, period, ty, src, seq) {
           return { engagement: x.engagement_id, state: x.state, invoices: x.invoices, checked_at: x.checked_at };
         }) };
     }
+    if (name === 'ops_month_links_missing') {
+      if (!opsMe()) return [];
+      var mlOut = [], mlC = function (id) { return (DB.clients || []).filter(function (c) { return c.id === id; })[0]; };
+      if (opsAllowed('ops', 'view') && opsAllowed('clients.services', 'view')) (DB.ops_engagements || []).slice().sort(function (a, b) { return a.period.localeCompare(b.period); }).forEach(function (e) {
+        var c = mlC(e.client_id);
+        if (e.service_line_id || ['completed', 'cancelled'].indexOf(e.status) > -1 || e.period < '2026-10' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'line', id: e.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: e.period, since: e.created_at });
+      });
+      if (opsAllowed('review.sets', 'view')) (DB.batches || []).forEach(function (b) {
+        var c = mlC(b.client_id);
+        if (b.engagement_id || !b.period || b.period < '2026-10' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'set', id: b.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: b.period, title: b.title, since: b.created_at });
+      });
+      if (opsAllowed('reports', 'view')) (DB.sm_reports || []).forEach(function (r) {
+        var c = mlC(r.client_id);
+        if (r.engagement_id || r.on_request || String(r.period_start || '') < '2026-10-01' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'report', id: r.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: String(r.period_start).slice(0, 7),
+          report_kind: r.kind, brand: r.brand_name || null, since: r.created_at });
+      });
+      return mlOut;
+    }
     if (name === 'ops_months_not_invoiced') {
       if (!opsMe() || !opsAllowed('clients.billing', 'manage')) return [];
       return (DB.ops_month_invoices || []).filter(function (x) { return x.state === 'none'; }).map(function (x) {
@@ -8230,6 +8287,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       if (ep.start_day !== undefined && !(Number(ep.start_day) >= 1 && Number(ep.start_day) <= 28 && /^\d{1,2}$/.test(String(ep.start_day)))) return { error: 'bad-start-day' };
       if (ep.reports !== undefined && (!Array.isArray(ep.reports) || ep.reports.some(function (x) { return ['social', 'ads'].indexOf(x) < 0; }))) return { error: 'bad-reports' };
+
+      var eLine = ep.service_line_id ? String(ep.service_line_id) : null;
+      if (eLine && !(DB.client_services || []).some(function (l) { return l.id === eLine && l.client_id === ep.client_id && !l.archived_at; })) return { error: 'bad-line' };
       var e0 = DB.ops_engagements.filter(function (e) { return e.client_id === ep.client_id && e.period === ep.period; })[0];
 
       if (e0 && ep['new']) return { error: 'exists', period: ep.period };
@@ -8249,10 +8309,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           planned_count: Number(ep.planned_count) || 0, drive_url: ep.drive_url || null, status: 'planning',
           meeting_at: null, meeting_channel: null, meeting_owner_id: null, meeting_note: null, meeting_na: false,
           meeting_minutes: 30, meeting_link: null, meeting_event_id: null,
-          created_by: me.id, created_at: now, updated_at: now, version: 1 };
+          created_by: me.id, created_at: now, updated_at: now, version: 1, service_line_id: eLine };
 
         var firstMonth = !DB.ops_engagements.some(function (e) { return e.client_id === ep.client_id; });
         DB.ops_engagements.push(e0);
+        monthLinkChildren(e0);
         if (firstMonth) ENG_CHECKS.forEach(function (k) {
           DB.ops_engagement_checks.push({ id: opsId('ec'), engagement_id: e0.id, key: k, state: 'not_started',
             owner_id: null, note: null, updated_by: null, updated_at: now });
@@ -8262,7 +8323,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       } else {
 
         if (ep.manager_id === undefined && ep.planned_count === undefined && ep.drive_url === undefined &&
-            ep.reports === undefined && ep.start_day === undefined) {
+            ep.reports === undefined && ep.start_day === undefined && ep.service_line_id === undefined) {
           return Object.assign({}, e0, { created: false });
         }
         var wasDay = e0.start_day || 1;
@@ -8271,6 +8332,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (ep.start_day !== undefined) e0.start_day = Number(ep.start_day);
         if (ep.planned_count !== undefined) e0.planned_count = Number(ep.planned_count) || 0;
         if (ep.drive_url !== undefined) e0.drive_url = ep.drive_url || null;
+        if (ep.service_line_id !== undefined) e0.service_line_id = eLine;
         e0.version += 1; e0.updated_at = now;
         DB.ops_engagement_events.push({ id: opsId('ee'), engagement_id: e0.id, event_type: 'updated',
           actor_id: me.id, actor_email: me.email, detail: {}, created_at: now });
@@ -10438,6 +10500,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           nr.ads_totals = { prev_start: iso(ps), prev_end: iso(pe) };
         }
       }
+      monthLinkStub('sm_reports', nr, null);
       DB.sm_reports.push(nr);
       if (prev && kind !== 'ads') DB.sm_report_platforms.filter(function (p) { return p.report_id === prev.id; }).forEach(function (p) {
         DB.sm_report_platforms.push({ id: nid('smp'), report_id: nr.id, platform: p.platform, account_name: p.account_name, group_key: p.group_key,
