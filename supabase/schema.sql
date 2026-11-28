@@ -177402,6 +177402,665 @@ on conflict (key) do nothing;
 select public.functions_tidy();
 
 -- ===========================================================================
+-- HR WORDING (2026-11-28)
+-- ===========================================================================
+-- WHY: restructure release 14 (docs/MAP.md §G; DESIGN.md §7, layer 3). The
+-- Employment Offer's and the Employment Contract's words (its clauses, the
+-- offer's paragraphs, the candidate's declaration) were literals in
+-- js/hrdocs.js: a change of terms needed a deploy, and an install inherited
+-- this agency's. They move into the template store word for word; nothing
+-- is rewritten. The page keeps the order of the clauses and which apply
+-- (probation, an end date, a named place, the salary set, no statutory
+-- contributions for an internship or part-time); every sentence is a
+-- template.
+-- WHAT IT CHANGES
+--   * `template_fields`: the kind `hr-document` and its fields (the agency's
+--     name, the position, the duties, the dates, the place, the probation,
+--     the salary in figures and words, the days to reply);
+--     `template_fields_all` lists it.
+--   * Seed: 35 templates of kind `hr-document`, English, version 1, live
+--     from 2026-01-01 (before the first document was sent, so every
+--     document already sent reads the words it was drawn with): a clause a
+--     template, its heading the subject, its paragraphs the body. Each goes
+--     in only where its key holds no English version, so a run again adds
+--     nothing and a later version is never touched. The words are those
+--     js/hrdocs.js printed, already in the public repository.
+--   * `hr_wording(p_at)`: every `hr-document` template in force on a day,
+--     { key: { subject, body, version } }; closed to a page.
+--   * `hiring_doc_wording(p_doc)`: the words in force on the day a document
+--     went out (today for a draft), for the hiring part and the candidate's
+--     Owners (`hiring_role`, as `hiring_doc_record`); the caller found by
+--     `auth.uid()` through `hiring_role`.
+--   * `careers_doc_json`: the candidate's document carries the same words
+--     (`wording`), behind the code and the view token as before
+--     (`careers_doc_open`, `careers_doc_read`, which return it unchanged).
+-- ORDER: this file, then the pages (js/hrdocs.js, js/hiring.js,
+-- js/careers.js, careers/ and admin/ loading js/tpl.js). An open tab keeps
+-- its own words and draws as before: `wording` is an extra key it ignores.
+-- A page before this file refuses to draw (This feature is not available
+-- yet.), never a document short of a clause.
+-- ROLLBACK: the pages first (revert js/hrdocs.js, js/hiring.js,
+-- js/careers.js, careers/index.html, admin/index.html), then: run
+-- careers_doc_json from HIRING OFFERS AND CONTRACTS, and template_fields
+-- and template_fields_all from their last definitions before this band;
+-- drop function public.hiring_doc_wording(uuid), public.hr_wording(date);
+-- the seeded rows are live and kept by templates_guard (a later rollback
+-- that must take them out disables the trigger for that statement). Safe
+-- to run twice.
+
+-- HR WORDING ------------------------------------------------------------------
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'sender name']
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices']
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes']
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link']
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose']
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+    when 'feedback' then array['contact name', 'client name', 'link']
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.template_fields_all() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object(
+    'supplier', to_jsonb(public.template_fields('supplier')),
+    'client', to_jsonb(public.template_fields('client')),
+    'free', to_jsonb(public.template_fields('free')),
+    'invoice', to_jsonb(public.template_fields('invoice')),
+    'creator-details', to_jsonb(public.template_fields('creator-details')),
+    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
+    'meeting', to_jsonb(public.template_fields('meeting')),
+    'code', to_jsonb(public.template_fields('code')),
+    'candidate', to_jsonb(public.template_fields('candidate')),
+    'feedback', to_jsonb(public.template_fields('feedback')),
+    'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document'))) end $$;
+revoke all on function public.template_fields_all() from public, anon;
+grant execute on function public.template_fields_all() to authenticated;
+
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select x.key, 'hr-document', 'en', 1, x.subject, x.body, 'live', date '2026-01-01'
+  from (values
+    ('hr.declare', '',
+     $hr$I have read and fully understood the contents of this offer letter and contract, and I accept all the terms and conditions herein.$hr$),
+    ('hr.offer.lead', '',
+     $hr${agency name} is pleased to offer you employment, subject to the terms and conditions of the employment contract.$hr$),
+    ('hr.offer.reply', '',
+     $hr$Kindly indicate your acceptance of this offer on your application page within {reply days} from the date of this letter. Please note that this is not an employment contract. A formal employment contract will be issued upon confirmation of acceptance.
+
+Thank you.$hr$),
+    ('hr.offer.accepted', '',
+     $hr$I accept this Employment Offer.$hr$),
+    ('hr.offer.pending', '',
+     $hr$Acceptance is given on the application page.$hr$),
+    ('hr.contract.lead', '',
+     $hr$With reference to your recent application and interviews, {agency name} is pleased to offer you employment as {position} on the following terms and conditions:$hr$),
+    ('hr.contract.close', '',
+     $hr$If the above terms and conditions are agreeable to you, please sign this contract on your application page as soon as possible.
+
+This letter, when signed by the applicant, will constitute a binding contract.$hr$),
+    ('hr.contract.nature', 'NATURE OF WORKS',
+     $hr${duties} In addition to normal duties, you may from time to time be required to render such other duties and services as may be necessary to meet the needs of the company’s business.$hr$),
+    ('hr.contract.commencement', 'DATE OF COMMENCEMENT',
+     $hr$Your employment shall commence on {start}.$hr$),
+    ('hr.contract.ends', '',
+     $hr$This contract ends on {end}.$hr$),
+    ('hr.contract.hours', 'WORKING HOURS',
+     $hr$Normal hours of work are 8 hours per day for five days a week and one hour lunch break. The nature of the work may require you to extend your service beyond the normal working hours in fulfilment of your duties and responsibilities.
+
+You will not receive overtime payments in respect of any such working time unless provided for in law or you are eligible for overtime pay under the Company’s policies or guidelines.
+
+The Company additionally reserves its right to change or substitute your scheduled work hours or workdays/off days to meet business needs. The Company reserves the right to exclude office holiday(s) to staff depending on their workload / work schedule and/or programs.$hr$),
+    ('hr.contract.place', 'PLACE OF EMPLOYMENT',
+     $hr$During the term of your employment, the Management reserves the right to transfer you to other location/position within the {agency name} group of companies, departments, and associated companies.$hr$),
+    ('hr.contract.place-named', '',
+     $hr$Your place of employment will be at {place} but this location may change from time to time.$hr$),
+    ('hr.contract.place-office', '',
+     $hr$Your place of employment will be at the {agency name} registered office but this location may change from time to time.$hr$),
+    ('hr.contract.probation', 'PROBATIONARY PERIOD',
+     $hr$You are required to serve a probationary period of {probation} during which time your employment may be terminated by either party giving the other FOURTEEN (14) days' notice of termination or equivalent to FOURTEEN (14) days' salary in lieu of the notice.
+
+This probationary period may be extended on reasonable grounds.
+
+You are not entitled to paid annual leave during probationary period. If you have been absent from work for more than 3 consecutive working days without prior approval or leave from the company and without valid reason, your employment with the Company will be deemed terminated.$hr$),
+    ('hr.contract.probation-intern', '',
+     $hr$(For “Internship” position, this is equivalent to your Internship Programme)$hr$),
+    ('hr.contract.salary', 'SALARY, BONUS AND ADVANCE WAGES',
+     $hr$No advance wages will be payable.
+
+Payment of bonus and annual increment (if any) is based on your performance, the Company’s profit and the overall market/economic condition and is solely at the absolute discretion of the Company.$hr$),
+    ('hr.contract.salary-probation', '',
+     $hr$The basic salary at the commencement of the employment will be {probation salary in words} ({probation salary}) per month during probationary period; {salary in words} ({salary}) after completion of probation, payable on or before the 7th day after each calendar month.$hr$),
+    ('hr.contract.salary-basic', '',
+     $hr$The basic salary at the commencement of the employment will be {salary in words} ({salary}) per month, payable on or before the 7th day after each calendar month.$hr$),
+    ('hr.contract.salary-unset', '',
+     $hr$The basic salary is stated in the copy sent to you.$hr$),
+    ('hr.contract.deductions', 'DEDUCTIONS',
+     $hr$The Company reserves the right in its absolute discretion to deduct from your pay the Employee’s contribution to Employees’ Provident Fund (EPF), Social Security Organisation (SOCSO), Employment Insurance System (EIS) and any sums which you may owe to the Company including, but without limitation, any overpayments or losses suffered by the Company as a result of your negligence or breach of the Company’s rules or terms.$hr$),
+    ('hr.contract.deductions-no-statutory', 'DEDUCTIONS',
+     $hr$The Company reserves the right in its absolute discretion to deduct from your pay any sums which you may owe to the Company including, but without limitation, any overpayments or losses suffered by the Company as a result of your negligence or breach of the Company’s rules or terms.
+
+The Employee shall not be entitled to contributions under the Employees Provident Fund Act 1991, the Employees’ Social Security Act 1969 or the Employment Insurance System Act 2017.$hr$),
+    ('hr.contract.rest-days', 'REST DAYS AND PUBLIC HOLIDAYS',
+     $hr$You are entitled to ELEVEN (11) paid public holidays that are gazetted under the Public Holidays Ordinance and five of which, namely the National Day, Malaysia Day, the Birthday of the Yang Di-Pertuan Agong, the Birthday of Sultan of Johor and Labour Day are compulsory.
+
+The remainder will be determined by the Company. You may refer to the Company’s internal list of public holidays for more information.$hr$),
+    ('hr.contract.annual-leave', 'ANNUAL LEAVE',
+     $hr$Upon confirmation as permanent employee, you are entitled to paid annual leave of:
+
+[a] eight (8) days for every twelve (12) months of continuous service with the Company for the first two (2) years with the Company;
+
+[b] twelve (12) days for every twelve (12) months of continuous service with the Company from the third year onwards; and
+
+[c] sixteen (16) days for every twelve (12) months of continuous service with the Company from the sixth year onwards.
+
+If your employment commences or terminates part way through the year, your entitlement to the annual leave during the year will be assessed on a pro-rata basis and deductions from final salary due to your termination of employment will be made in respect of the annual leaves taken in excess of entitlement.
+
+Annual leave must be taken at times convenient to the Company and at least seven (7) days’ advance notice to take annual leave must be given to the Company. No more than seven (7) days’ annual leave may be taken at any one time unless permission is given by the Company through the Employee’s Direct Manager.
+
+Emergency Leave is strictly for emergency and limited to unavoidable circumstances such as family member in serious illness or funeral. Disciplinary action will be taken against those who do not have a valid reason for their emergency leave. You are required to inform your Direct Manager personally at the earliest time of the day.$hr$),
+    ('hr.contract.sick-leave', 'SICK LEAVE',
+     $hr$You shall, after examination by a registered medical practitioner duly appointed by the Company; or a medical officer of the General Hospital or Government Clinic, be entitled to paid sick leave of a maximum of fourteen (14) days in the aggregate in each calendar year.
+
+The Company does not provide medical expenses reimbursements in respect of the hospitalization, dental treatments, specialists, and/or Chinese Physician treatments.$hr$),
+    ('hr.contract.absence', 'NOTIFICATION OF SICKNESS OR OTHER ABSENCE',
+     $hr$If you are unable to attend work for any reason and the absence has not previously been authorized by the Company, you must inform the Company of the fact of your absence and the full reasons for it on each working day of absence until the Company is provided with a medical certificate, failing which you shall be deemed as absent without reason and may be subject to disciplinary action.
+
+If you are absent from work without any reason, that shall be considered taking unpaid leave without prejudice to the Company’s right to impose disciplinary action against you.$hr$),
+    ('hr.contract.parental-leave', 'PATERNITY / MATERNITY LEAVE',
+     $hr$You are entitled to a paid maternity leave of 98 days or paternity leave of 7 days consecutively including the public holidays and weekends/rest days during the period of childbirth in accordance with Section 37 and Section 60FA of the Employment Act.$hr$),
+    ('hr.contract.notice', 'NOTICE OF TERMINATION',
+     $hr$If your employment continues after the end of the probationary period, your employment with the Company may be terminated by giving the Company at least TWO (2) months’ notice or equivalent of TWO (2) months’ salary in lieu of the notice.$hr$),
+    ('hr.contract.breach', 'BREACH AND TERMINATION',
+     $hr$This contract is breached and terminated when you are found guilty of misconduct, whether in the course of your duties or not, inconsistent with the fulfilment of the express or implied conditions of this contract, including but not limited to the following:
+
+[a] For dishonesty particularly the misappropriation of the Company’s assets of any kind;
+
+[b] For stealing and/or taking goods without authorization of the Company;
+
+[c] Indecent and immoral acts during working hours;
+
+[d] Guilty of any criminal offences;
+
+[e] For wilful disobedience to lawful orders and instructions given by the Company and or insubordination;
+
+[f] For lack of skill which you have expressly or impliedly warrant yourself to possess;
+
+[g] For absence from work without leave from the Company or absence without any reasonable excuse.$hr$),
+    ('hr.contract.conflict', 'CONFLICT OF INTEREST',
+     $hr$You must devote the whole of your time, attention and abilities during the hours of work for the Company to your duties for the Company. You may not, under any circumstances, whether directly or indirectly undertake any other duties, of whatever kind during the hours of work for the Company.
+
+You may not without the knowledge and prior written consent of the Company engage, whether directly or indirectly, in any business or employment which could or might reasonably be considered by others to impair your ability to act at all times in the best interests of the Company.
+
+You must not own shares in a non-listed competitor.$hr$),
+    ('hr.contract.confidentiality', 'CONFIDENTIALITY',
+     $hr$You must not at any time during or after your employment, in any fashion, form, or manner, either directly or indirectly divulge, disclose, or communicate to any person, firm or corporation in any manner whatsoever any information of any kind, nature or description concerning any matters affecting or relating to the business of the Company or any information concerning the business of the Company, its manner of operation, or its plans, processes, or other facts of any kind, nature, or description without regard to whether any or all of the foregoing matters would be deemed confidential, material, or important.
+
+The parties hereby stipulate that as between them, the foregoing matters are important, material, and confidential and gravely affect the effectiveness and successful conduct of the business of the Company, and its goodwill, and that any breach of the terms of this section is a material breach of this contract.$hr$),
+    ('hr.contract.non-compete', 'NON-COMPETE CLAUSE',
+     $hr$You agree that, during your employment with the Company and for a period of two (2) years following the termination of your employment, regardless of the reason for termination, you shall not, directly or indirectly, within Malaysia:
+
+[a] Engage in or render services to any business in direct competition with the Company;
+
+[b] Solicit, divert, or appropriate, or attempt to solicit, divert, or appropriate, any customer or client of the Company with whom you had material contact during your employment;
+
+[c] Solicit, encourage, or induce any employee, consultant, or contractor of the Company to terminate or modify their relationship with the Company.
+
+This restriction shall not prevent you from working for a non-competitive organization or engaging in activities not directly related to the business of the Company.$hr$),
+    ('hr.contract.policies', 'COMPLIANCE WITH COMPANY POLICIES AND GUIDELINES',
+     $hr$[a] Compliance with Company Policies
+
+You agree to adhere and comply with all policies, guidelines, procedures, rules, and regulations established by the Company (collectively referred as the “Company Policies”), as may be updated or amended from time to time at the Company’s sole discretion.
+
+[b] Duty to Stay Informed
+
+It is your responsibility to familiarize yourself with the Company Policies and any subsequent updates or amendments. Failure to comply with the Company Policies may result in disciplinary action, up to and including termination of employment.
+
+[c] Binding Nature
+
+Compliance with the Company Policies is a condition of your continued employment. Any violation may constitute grounds for disciplinary measures, including but not limited to termination.$hr$),
+    ('hr.contract.compensation', 'COMPENSATION',
+     $hr$You shall be responsible to indemnify the Company for any loss or damages against the Company’s Property as a result of your wilful acts and/or negligence.$hr$),
+    ('hr.contract.changes', 'CHANGES TO THE TERMS OF EMPLOYMENT',
+     $hr$The Company reserves the right to make reasonable changes to any of the terms and conditions of employment and will notify you in writing of such changes at the earliest opportunity and, in any event, within one month after such changes have taken effect.
+
+Such changes will be deemed to be accepted unless you notify the Company of any objection in writing before the expiry of the notice period.$hr$)
+  ) as x (key, subject, body)
+ where not exists (select 1 from public.templates t where t.key = x.key and t.language = 'en');
+
+/* Every HR template in force on a day: { key: { subject, body, version } }. */
+create or replace function public.hr_wording(p_at date)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(k.key, jsonb_build_object('subject', t.subject, 'body', t.body, 'version', t.version)), '{}'::jsonb)
+    from (select distinct x.key from public.templates x
+           where x.kind = 'hr-document' and x.language = 'en' and x.status = 'live') k
+    cross join lateral public.template_in_force(k.key, 'en', coalesce(p_at, (now() at time zone 'Asia/Kuala_Lumpur')::date)) t
+   where t.id is not null $$;
+revoke all on function public.hr_wording(date) from public, anon, authenticated;
+
+/* The words a document is drawn with: those in force on the day it went
+   out, today's for a draft. The hiring part and the candidate's Owners. */
+create or replace function public.hiring_doc_wording(p_doc uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d public.hiring_docs; v_role text; v_at date;
+begin
+  select * into d from public.hiring_docs where id = p_doc;
+  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_role := public.hiring_role(d.candidate_id);
+  if v_role is null or v_role not in ('admin', 'owner') then return jsonb_build_object('error', 'denied'); end if;
+  v_at := (coalesce(d.sent_at, now()) at time zone 'Asia/Kuala_Lumpur')::date;
+  return jsonb_build_object('ok', true, 'at', v_at, 'wording', public.hr_wording(v_at));
+end $$;
+revoke all on function public.hiring_doc_wording(uuid) from public, anon;
+grant execute on function public.hiring_doc_wording(uuid) to authenticated;
+
+create or replace function public.careers_doc_json(d public.hiring_docs)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_strip_nulls(jsonb_build_object('ok', true, 'id', d.id, 'kind', d.kind, 'serial', d.serial,
+    'state', case when d.state = 'sent' and d.reply_by <= now() then 'expired' else d.state end,
+    'sent_at', d.sent_at, 'reply_by', d.reply_by, 'terms', d.terms, 'returned_note', case when d.state = 'sent' then d.returned_note end,
+    'name', c.name, 'signed_at', d.signed_at, 'signed_name', d.signed->>'name',
+    'signatory', jsonb_build_object('name', t.name, 'designation', t.designation),
+    'pay', jsonb_build_object('basic', p.basic, 'probation', p.probation),
+    'wording', public.hr_wording((coalesce(d.sent_at, now()) at time zone 'Asia/Kuala_Lumpur')::date)))
+    from public.hiring_candidates c
+    left join public.hiring_doc_pay p on p.doc_id = d.id
+    left join public.team_members t on t.id = d.sent_by
+   where c.id = d.candidate_id
+$$;
+revoke all on function public.careers_doc_json(public.hiring_docs) from public, anon, authenticated;
+
+-- END OF HR WORDING -------------------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- CLIENT EMAILS IN THE TEMPLATE STORE (2026-11-28)
+-- ===========================================================================
+-- WHY: restructure release 12 (docs/MAP.md §G, layer 3; the release 11
+-- handover: Settings › Messages moves onto the store a family at a time,
+-- the Letter of Offer's and client letters' emails first). And HANDOVER
+-- item 19 (the user, 28 Nov, release 8 decision 3): a saved subject or
+-- sign-off that types the agency's name reads a field filled from the
+-- agency profile, so another agency's install never sends ours.
+-- WHAT IT CHANGES
+--   * Two fields, `{agency}` (the profile's trading_name) and
+--     `{agency legal name}` (its legal_name), join the lists of the kinds
+--     whose senders fill through `supplier_email_fill` or
+--     `creator_mail_fill` (client, supplier, free, invoice, creator-details,
+--     creator-booking; `template_fields`). Both helpers fill them from the
+--     profile wherever the sender's values hold none (now `stable`: they
+--     read the profile). `template_values` gives them to the store's
+--     engine for those kinds.
+--   * The client family (a quotation's, a Letter of Offer's and a client
+--     letter's email) moves into `templates`: keys `client.quotation`,
+--     `client.offer`, `client.letter`, kind `client`, English, version 1
+--     live from the day its words were last saved, copied from
+--     `client_email_templates` as they stand (never typed here: the
+--     repository is public). `client_email_prepare` reads the version in
+--     force today; `client_email_templates_list` reads the store; a save
+--     (`client_email_template_save`, the same check and access) adds the
+--     next version, live from today, and files what changed as before.
+--     `client_email_templates` is kept, read by nothing, for the rollback.
+--   * Saved words: where a subject or a message of these families types the
+--     profile's legal name or trading name, it reads `{agency legal name}`
+--     or `{agency}` (the store's client versions, supplier_email_templates,
+--     email_templates, invoice_email_template, invoice_send_template,
+--     creator_email_templates). Filled, every email reads as it did.
+-- NOT IN THIS RELEASE: the feedback, quotation request, candidate, sign-in
+--   code and meeting families (their senders fill by their own loops, the
+--   candidate's and the code's in edge functions) and the Letter of
+--   Offer's and client letters' own words (Documents, release 12b).
+-- ORDER: after HR WORDING (2026-11-28-hr-wording.sql), whose
+--   `hr-document` list this file's template_fields keeps; then the pages (js/invoices.js fills the two fields
+--   in an invoice email it draws). An open tab's invoice email drawn before
+--   the page loads anew shows {agency} in its subject until it is sent;
+--   the database fills it at the send.
+-- ROLLBACK: restate client_email_prepare, client_email_templates_list,
+--   client_email_template_save, template_fields, template_values,
+--   supplier_email_fill and creator_mail_fill from their earlier bands;
+--   copy each in-force client.* version back into client_email_templates;
+--   replace '{agency legal name}' and '{agency}' with the profile's values
+--   in the five tables; delete from public.templates where key like
+--   'client.%' (as the table owner: templates_guard refuses a live row,
+--   so disable it for that statement); drop function
+--   public.template_agency_fields(text). Safe to run twice.
+
+-- CLIENT EMAILS IN THE TEMPLATE STORE ---------------------------------------
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name']
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name', 'agency', 'agency legal name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name']
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes', 'agency', 'agency legal name']
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name']
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose']
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+    when 'feedback' then array['contact name', 'client name', 'link']
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.supplier_email_fill(p_text text, p_values jsonb)
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  t text := coalesce(p_text, '');
+  k text;
+  v jsonb := jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'))
+             || coalesce(p_values, '{}'::jsonb);
+begin
+  for k in select jsonb_object_keys(v) loop
+    if coalesce(v->>k, '') <> '' then
+      t := regexp_replace(t, '\{\s*' || replace(k, ' ', '\s+') || '\s*\}',
+                          replace(v->>k, E'\\', E'\\\\'), 'gi');
+    end if;
+  end loop;
+  return t;
+end $$;
+revoke all on function public.supplier_email_fill(text, jsonb) from public, anon, authenticated;
+
+create or replace function public.creator_mail_fill(p_text text, p_vals jsonb)
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  v_out text := coalesce(p_text, '');
+  v_k text;
+  v jsonb := jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'))
+             || coalesce(p_vals, '{}'::jsonb);
+begin
+  for v_k in select jsonb_object_keys(v) loop
+    v_out := regexp_replace(v_out, '\{\s*' || v_k || '\s*\}', replace(coalesce(v->>v_k, ''), '\', '\\'), 'gi');
+  end loop;
+  return v_out;
+end $$;
+revoke all on function public.creator_mail_fill(text, jsonb) from public, anon, authenticated;
+
+create or replace function public.template_values(p_kind text, p_record uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_c public.clients;
+  v_su public.suppliers;
+  v_out jsonb := '{}'::jsonb;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if 'sender name' = any (coalesce(public.template_fields(p_kind), '{}'::text[])) then
+    v_out := v_out || jsonb_build_object('sender name', me.name);
+  end if;
+  if 'agency' = any (coalesce(public.template_fields(p_kind), '{}'::text[])) then
+    v_out := v_out || jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'));
+  end if;
+  if p_record is null then return v_out; end if;
+  if p_kind = 'client' then
+    if not public.allowed('clients', 'view') then return jsonb_build_object('error', 'denied'); end if;
+    select * into v_c from public.clients x where x.id = p_record;
+    if v_c.id is null or not public.client_seen(v_c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+    v_out := v_out || jsonb_build_object('client name', v_c.name, 'company name',
+      coalesce(case when public.allowed('clients.billing', 'view') then nullif(btrim(v_c.legal_name), '') end, v_c.name));
+    if public.allowed('clients.contacts', 'view') then
+      v_out := v_out || jsonb_strip_nulls(jsonb_build_object('contact name',
+        (select k.name from public.client_contacts k
+          where k.client_id = v_c.id and k.is_primary and k.archived_at is null limit 1)));
+    end if;
+  elsif p_kind = 'supplier' then
+    if not public.allowed('suppliers', 'view') then return jsonb_build_object('error', 'denied'); end if;
+    select * into v_su from public.suppliers x where x.id = p_record;
+    if v_su.id is null then return jsonb_build_object('error', 'not-found'); end if;
+    v_out := v_out || jsonb_strip_nulls(jsonb_build_object('supplier name', v_su.name, 'supplier id', v_su.code,
+      'contact name', nullif(btrim(v_su.contact_name), ''), 'payment term', v_su.payment_term, 'currency', v_su.currency));
+  else
+    return jsonb_build_object('error', 'no-record');
+  end if;
+  return v_out;
+end $$;
+revoke all on function public.template_values(text, uuid) from public, anon, authenticated;
+
+create or replace function public.client_email_prepare(p_kind text, p_ref uuid, p_contact uuid default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  c      public.clients;
+  q      public.quotations;
+  o      public.client_documents;
+  d      public.documents;
+  k      public.client_contacts;
+  t      public.templates;
+  v_cid  uuid;
+  v_ref  text;
+  v_tit  text;
+  v_day  date;
+  v_val  date;
+  v      jsonb;
+  ppl    jsonb;
+  hours  numeric;
+  r      public.client_emails;
+  v_cc   text;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
+  if p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-request'); end if;
+  if not public.client_email_may(p_kind, 'work') or not public.allowed('clients.contacts', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  if coalesce(public.app_setting('client_email_on', (now() at time zone 'Asia/Kuala_Lumpur')::date), 0) <> 1 then
+    return jsonb_build_object('error', 'email-off');
+  end if;
+  if p_kind = 'quotation' then
+    select * into q from public.quotations x where x.id = p_ref;
+    if q.id is null or q.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+    if q.status = 'not_proceeding' then return jsonb_build_object('error', 'void'); end if;
+    if q.source = 'website' and q.released_at is null then return jsonb_build_object('error', 'unreleased'); end if;
+    if q.confirmed_at is null then return jsonb_build_object('error', 'not-confirmed'); end if;
+    if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
+    v_cid := q.client_id; v_ref := q.ref; v_tit := 'Quotation';
+    v_day := (q.issued_at at time zone 'Asia/Kuala_Lumpur')::date; v_val := q.valid_until;
+  elsif p_kind = 'offer' then
+    select * into o from public.client_documents x where x.id = p_ref;
+    if o.id is null or o.kind not in ('offer', 'intent', 'cover') then return jsonb_build_object('error', 'not-found'); end if;
+    if o.voided_at is not null or o.superseded_by is not null then return jsonb_build_object('error', 'void'); end if;
+    v_cid := o.client_id; v_ref := o.number; v_tit := 'Letter of Offer'; v_day := o.issued_at;
+  else
+    select * into d from public.documents x where x.id = p_ref and x.family = 'client';
+    if d.id is null or d.client_id is null then return jsonb_build_object('error', 'not-found'); end if;
+    if d.voided_at is not null then return jsonb_build_object('error', 'void'); end if;
+    if d.source <> 'portal' then return jsonb_build_object('error', 'no-file'); end if;
+    v_cid := d.client_id; v_ref := d.serial; v_tit := coalesce(nullif(d.kind, ''), 'Letter'); v_day := d.issued_at;
+  end if;
+  select * into c from public.clients x where x.id = v_cid;
+  if c.id is null or not public.client_seen(c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+  t := public.template_in_force('client.' || p_kind, 'en', (now() at time zone 'Asia/Kuala_Lumpur')::date);
+  if t.id is null then return jsonb_build_object('error', 'needs-update'); end if;
+
+  /* The client's contacts holding an email, the billing contact first, then
+     the primary, then by name. */
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', public.contact_named(x.salutation, x.name),
+           'email', btrim(x.email), 'role', x.role, 'billing', coalesce(x.id = c.bill_contact_id, false), 'primary', x.is_primary)
+           order by (x.id = c.bill_contact_id) desc nulls last, x.is_primary desc, x.name), '[]'::jsonb)
+    into ppl
+    from public.client_contacts x
+   where x.client_id = c.id and x.archived_at is null and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+  if jsonb_array_length(ppl) = 0 then return jsonb_build_object('error', 'no-email'); end if;
+  if p_contact is not null then
+    select * into k from public.client_contacts x
+     where x.id = p_contact and x.client_id = c.id and x.archived_at is null
+       and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+    if k.id is null then return jsonb_build_object('error', 'bad-contact'); end if;
+  else
+    select * into k from public.client_contacts x where x.id = (ppl->0->>'id')::uuid;
+  end if;
+  -- The finance email and registered name are Billing's (audit 2026-11-04).
+  v_cc := case when public.allowed('clients.billing', 'view') then nullif(btrim(coalesce(c.finance_email, '')), '') end;
+  if v_cc is not null and (lower(v_cc) = lower(btrim(k.email)) or v_cc !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then v_cc := null; end if;
+
+  v := jsonb_build_object(
+    'contact name', public.contact_named(k.salutation, k.name),
+    'client name', c.name,
+    'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name),
+    'document title', v_tit, 'document reference', v_ref,
+    'document date', case when v_day is null then '' else to_char(v_day, 'FMDD FMMonth YYYY') end,
+    'valid until', case when v_val is null then '' else to_char(v_val, 'FMDD FMMonth YYYY') end,
+    'sender name', coalesce(me.name, ''));
+  hours := coalesce(public.app_setting('wa_repeat_hours', (now() at time zone 'Asia/Kuala_Lumpur')::date), 24);
+  if hours > 0 then
+    select * into r from public.client_emails x
+     where x.kind = p_kind and x.ref_id = p_ref and x.status not in ('failed', 'cancelled')
+       and x.created_at > now() - make_interval(secs => hours * 3600)
+     order by x.created_at desc limit 1;
+  end if;
+  return jsonb_build_object('ok', true,
+    'client_id', c.id, 'client', c.name,
+    'contacts', ppl,
+    'to', jsonb_build_object('id', k.id, 'name', public.contact_named(k.salutation, k.name), 'email', btrim(k.email)),
+    'cc', v_cc,
+    'reply_to', nullif(btrim(coalesce(me.email, '')), ''),
+    'values', v,
+    'subject', public.supplier_email_fill(t.subject, v),
+    'body', public.supplier_email_fill(t.body, v),
+    'document', jsonb_build_object('id', p_ref, 'kind', p_kind, 'serial', v_ref, 'title', v_tit),
+    'recent', case when r.id is null then null else jsonb_build_object('at', r.created_at, 'to', r.to_email,
+      'by', (select m.name from public.team_members m where m.id = r.sent_by)) end);
+end $$;
+revoke all on function public.client_email_prepare(text, uuid, uuid) from public, anon;
+grant execute on function public.client_email_prepare(text, uuid, uuid) to authenticated;
+
+create or replace function public.client_email_templates_list()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  return jsonb_build_object('ok', true, 'rows', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', k.kind, 'subject', t.subject, 'body', t.body,
+             'version', t.version, 'updated_at', t.created_at, 'updated_by', m.name)
+             order by k.o)
+      from unnest(array['quotation', 'offer', 'letter']) with ordinality as k (kind, o)
+      cross join lateral public.template_in_force('client.' || k.kind, 'en', v_today) t
+      left join public.team_members m on m.id = t.created_by_id
+     where t.id is not null), '[]'::jsonb));
+end $$;
+revoke all on function public.client_email_templates_list() from public, anon;
+grant execute on function public.client_email_templates_list() to authenticated;
+
+/* A client email's words saved: the next version of its key, live from
+   today (Malaysia), the one before kept for the days before. */
+create or replace function public.client_email_template_save(p_kind text, p_subject text, p_body text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
+  t   public.templates;
+  v_s text := btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g'));
+  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
+  moved text[] := '{}';
+  v_bad jsonb;
+  v_ver int;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_kind is null or p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-kind'); end if;
+  perform pg_advisory_xact_lock(hashtext('templates:client.' || p_kind));
+  t := public.template_in_force('client.' || p_kind, 'en', v_today);
+  if t.id is null then return jsonb_build_object('error', 'bad-kind'); end if;
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  v_bad := public.template_check(v_s || E'\n' || v_b, 'client');
+  if v_bad is not null then return v_bad; end if;
+  if t.subject is distinct from v_s then moved := moved || ('Subject: ' || t.subject || ' → ' || v_s); end if;
+  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
+  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
+  select coalesce(max(x.version), 0) + 1 into v_ver from public.templates x where x.key = t.key and x.language = 'en';
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  values (t.key, 'client', 'en', v_ver, v_s, v_b, 'live', v_today, me.id, me.id, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Client emails',
+          case p_kind when 'quotation' then 'Quotation' when 'offer' then 'Letter of Offer' else 'Client letter' end ||
+          ' · ' || array_to_string(moved, ' · '));
+  return jsonb_build_object('ok', true, 'version', v_ver);
+end $$;
+revoke all on function public.client_email_template_save(text, text, text) from public, anon;
+grant execute on function public.client_email_template_save(text, text, text) to authenticated;
+
+/* The agency's name in saved words becomes its field, the legal name
+   first. Filled, each email reads as before. */
+create or replace function public.template_agency_fields(p_text text) returns text
+language sql stable set search_path = public as $$
+  select case when coalesce(public.agency('trading_name'), '') = '' or coalesce(public.agency('legal_name'), '') = ''
+              then p_text
+              else replace(replace(p_text, public.agency('legal_name'), '{agency legal name}'),
+                           public.agency('trading_name'), '{agency}') end $$;
+revoke all on function public.template_agency_fields(text) from public, anon, authenticated;
+
+/* The client family, copied once from the table it was kept in. */
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                              created_by_id, created_at, updated_at, published_by_id, published_at)
+select 'client.' || c.kind, 'client', 'en', 1,
+       public.template_agency_fields(c.subject), public.template_agency_fields(c.body), 'live',
+       (c.updated_at at time zone 'Asia/Kuala_Lumpur')::date,
+       c.updated_by, c.updated_at, c.updated_at, c.updated_by, c.updated_at
+  from public.client_email_templates c
+ where not exists (select 1 from public.templates x where x.key = 'client.' || c.kind);
+
+update public.supplier_email_templates x
+   set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
+ where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
+update public.email_templates x
+   set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
+ where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
+update public.invoice_email_template x
+   set subject_one = public.template_agency_fields(x.subject_one), subject_many = public.template_agency_fields(x.subject_many),
+       body = public.template_agency_fields(x.body)
+ where (x.subject_one, x.subject_many, x.body) is distinct from
+       (public.template_agency_fields(x.subject_one), public.template_agency_fields(x.subject_many), public.template_agency_fields(x.body));
+update public.invoice_send_template x
+   set subject_one = public.template_agency_fields(x.subject_one), subject_many = public.template_agency_fields(x.subject_many),
+       body = public.template_agency_fields(x.body)
+ where (x.subject_one, x.subject_many, x.body) is distinct from
+       (public.template_agency_fields(x.subject_one), public.template_agency_fields(x.subject_many), public.template_agency_fields(x.body));
+update public.creator_email_templates x
+   set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
+ where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
+
+-- END OF CLIENT EMAILS IN THE TEMPLATE STORE --------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
 -- THE MONTH AS THE CHAIN'S HUB (2026-11-28, restructure release 5)
 -- ===========================================================================
 -- WHY: the content month (`ops_engagements`) was tied to nothing by key.
