@@ -37,6 +37,16 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   name and its zone, and a page never types the zone, `+08:00`,
   `8 * 3600000` or `en-MY` (it reads `ADspaceClock.SUFFIX`, `.OFFSET`,
   `ADspaceAgency.time_zone`, `.locale`).
+  A static file (a page's head and static markup, a manifest, robots.txt,
+  the sitemap, `js/push-sw.js`) cannot read either (release 9,
+  2026-11-28): it names a value as `%agency.<key>%` or `%config.<key>%`,
+  written by the Pages build from `js/config.js` before any stamp
+  (`.github/stamp.js`, which stops on a key the install does not hold or a
+  value needing escaping), and `tests/serve.js` and a suite reading a page
+  off the disk (`tests/published.js`) meet the same words. A browser-called
+  edge function's own origin is the `PORTAL_ORIGIN` setting, `https://` and
+  the profile's `portal_domain` (`_shared/cors.ts`, read at each call;
+  unset, the portal is refused).
 - Every prompt an edge function sends Claude (restructure release 17,
   2026-11-28) is a template in the store (`templates`, kind `ai-prompt`,
   English, key `ai.{function}.{part}`), read by `_shared/prompts.ts`
@@ -252,6 +262,13 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   `strict`, never sent blank. A page that prints a set of templates (the HR documents) reads
   them in force on the record's own day through its area's function and
   fills them with `ADspaceTpl.fill`, a field left empty printing nothing.
+  A signed-out page's wording (the quotation's terms, kind
+  `quotation-terms`, release 13) is read by `template_texts(keys, lang,
+  at)`, open to anon and answering the public kinds alone, every key in
+  force on the day asked or `not-found` naming the first missing;
+  `ADspaceTpl.texts` keeps it for the page's life, and the page refuses to
+  draw without it (the PDF refused, the quotation page Unable to load),
+  never draws a term left out (`tplterms`).
 - The agency's name in saved words is a field, never typed: `{agency}` (the
   profile's `trading_name`) and `{agency legal name}` (`legal_name`), in the
   lists of the kinds whose senders fill them (client, supplier, free,

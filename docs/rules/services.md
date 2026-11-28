@@ -244,7 +244,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   amount in its currency with per month, one-time or its months under it,
   the totals at the right ending at the one bold figure, TERMS: validity,
   SST, the advertising budget not included and how it is paid, the whole term's commitment, binding once
-  accepted and signed with the Service Terms, the rate card line); and
+  accepted and signed with the Service Terms, the rate card line; their
+  words, the lead, the acceptance line and the cover's fallback are the
+  template store's `quotation.*`, read in force on the day of issue, as
+  /quote/'s terms are its `quote.*`: a change of terms is a new version
+  from a date, never an edit in `js/quotepdf.js` or `js/quote.js`); and
   Acceptance of quotation on a page of its own (the figures agreed, every
   bold total among them, the monthly and the one-time alike, Issued
   for and on behalf of ADSPACE PLT: Prepared by and Reviewed by, then the

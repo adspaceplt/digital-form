@@ -2,7 +2,7 @@
 -- COUNTRY ON THE AGENCY PROFILE (2026-11-28)
 -- ===========================================================================
 -- WHY: the restructure's release 18 (docs/MAP.md §G). Malaysia's time zone
--- was typed into 213 functions, three column defaults and two scheduled
+-- was typed into 214 functions, three column defaults and two scheduled
 -- jobs, and the currency, locale and tax label into the pages: an install in
 -- another country would have had to edit every one.
 -- WHAT IT CHANGES
@@ -10327,6 +10327,34 @@ language sql stable security definer set search_path = public as $$
                where x.kind = 'letter' and x.language = 'en' and x.status = 'live') k
         cross join lateral public.template_in_force(k.key, 'en', coalesce(p_at, (now() at time zone public.agency_tz())::date)) t
        where t.id is not null), '{}'::jsonb)) end $$;
+
+create or replace function public.template_texts(p_keys text[], p_lang text default 'en', p_at date default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_at date := coalesce(p_at, (now() at time zone public.agency_tz())::date);
+  v_key text;
+  v_t public.templates;
+  v_fb boolean;
+  v_out jsonb := '{}'::jsonb;
+begin
+  if p_lang is null or p_lang not in ('en', 'zh') then return jsonb_build_object('error', 'bad-lang'); end if;
+  if p_keys is null or cardinality(p_keys) = 0 or cardinality(p_keys) > 80 then return jsonb_build_object('error', 'bad-keys'); end if;
+  foreach v_key in array p_keys loop
+    v_t := public.template_in_force(v_key, p_lang, v_at);
+    v_fb := false;
+    if v_t.id is null and p_lang <> 'en' then
+      v_t := public.template_in_force(v_key, 'en', v_at);
+      v_fb := v_t.id is not null;
+    end if;
+    if v_t.id is null or v_t.kind <> 'quotation-terms' then
+      return jsonb_build_object('error', 'not-found', 'key', v_key);
+    end if;
+    v_out := v_out || jsonb_build_object(v_key, jsonb_build_object('subject', v_t.subject, 'body', v_t.body,
+      'version', v_t.version, 'lang', v_t.language, 'fallback', v_fb, 'effective_from', v_t.effective_from));
+  end loop;
+  return jsonb_build_object('ok', true, 'at', v_at, 'texts', v_out);
+end $$;
 
 -- END OF COUNTRY ON THE AGENCY PROFILE -------------------------------------
 
