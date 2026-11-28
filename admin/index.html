@@ -6852,7 +6852,7 @@ raya-2026        https://example.com/raya"></textarea>
      are bumped with every other. -->
 <script type="application/json" id="lazyScripts">
 {
-  "documents": {"src": "/js/documents.js?v=dev"},
+  "documents": {"src": "/js/documents.js?v=dev", "uses": ["tpl"]},
   "letters": {"src": "/js/letters.js?v=dev", "first": ["documents"], "uses": ["documents"]},
   "tpl": {"src": "/js/tpl.js?v=dev"},
   "smreport": {"src": "/js/smreport.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl"]},

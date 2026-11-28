@@ -379,7 +379,7 @@
         say(logoWarn);
       }).catch(function (e) {
         shut(tab);
-        say('The file could not be generated: ' + ((e && e.message) || e) + ' Download it from the list.');
+        say(e && e.whole ? e.message : 'The file could not be generated: ' + ((e && e.message) || e) + ' Download it from the list.');
       });
     } catch (e) {
       shut(tab);
@@ -901,9 +901,29 @@
 
   // ---- Drawing ---------------------------------------------------------------
   function render(doc) {
-    return lib().then(function () { return drawDoc(doc); });
+    return lib().then(function () { return offerWords(doc); }).then(function (w) { return drawDoc(doc, w); });
   }
-  function drawDoc(doc) {
+  /* The Letter of Offer's sentences, in force on its issue day (kind
+     `letter`); unread, nothing is drawn and the PDF's line is said whole. */
+  function offerWords(doc) {
+    var fail = function () { var e = new Error(window.ADspaceWords.line.pdfFail); e.whole = true; return e; };
+    var api = window.ADspaceAPI && window.ADspaceAPI.client, C = window.ADspaceChrome;
+    if (!api) return Promise.reject(fail());
+    var at = doc.issued_at ? String(doc.issued_at).slice(0, 10) : window.ADspaceClock.today();
+    return (window.ADspaceTpl || !C ? Promise.resolve() : C.need(['tpl'])).then(function () {
+      if (!window.ADspaceTpl) throw fail();
+      return api.rpc('letter_wording', { p_at: at });
+    }).then(function (r) {
+      if (r.error || !r.data || r.data.error || !r.data.words) throw fail();
+      return r.data.words;
+    }).catch(function (e) { throw e && e.whole ? e : fail(); });
+  }
+  function drawDoc(doc, words) {
+    var say = function (key, vals) {
+      var t = words && words[key];
+      if (!t || !t.body) { var e = new Error(window.ADspaceWords.line.pdfFail); e.whole = true; throw e; }
+      return window.ADspaceTpl.fill(t.body, vals || {}).text;
+    };
     var PDF = window.PDFLib;
     if (!PDF) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
     var k = KIND[doc.kind] || KIND.offer;
@@ -1006,11 +1026,10 @@
       y -= LH;
 
       text(String(k.title).toUpperCase(), M, y, BODY, med, pn.strong); y -= LH * 2;
-      text('Dear ' + (who || 'Sir/Madam') + ',', M, y, BODY); y -= LH * 2;
+      text(who ? say('letter.offer.dear', { name: who }) : say('letter.offer.dear-none'), M, y, BODY); y -= LH * 2;
 
       // The offer: the services and fees, the total, the terms, the acceptance.
-      para('Thank you for your interest in our marketing services. Further to our discussion, we are pleased to set out below the services and fees proposed for ' +
-        (legalName || 'your company') + '.');
+      para(say('letter.offer.intro', { company: legalName || say('letter.offer.your-company') }));
 
       /* A service is quoted by the month, not sold by the piece, so the
          columns are Description, Rate and Amount. Quantity rides inside the
@@ -1167,19 +1186,18 @@
       var terms = [];
       if (price.term) {
         /* The term is stated once (the user, 2026-10-15). */
-        terms.push('Fees are billed monthly in advance for a minimum term of ' + price.term + ' months, a total of ' +
-                   MON.money2(price.total, doc.market) + incl + (price.once > 0 ? ', one-time items included' : '') + '.');
+        terms.push(say(price.once > 0 ? 'letter.offer.term-once' : 'letter.offer.term',
+          { months: String(price.term), total: MON.money2(price.total, doc.market) + incl }));
       } else if (price.plan) {
         /* A quoted letter whose lines run months of their own: the
            quotation's term, and the total over the months stated for each
            line, as the quotation says it (2026-10-18). */
-        terms.push('Fees are billed monthly in advance for a minimum term of ' + price.plan + ' months, a total of ' +
-                   MON.money2(price.total, doc.market) + incl + ' over the months stated for each service' +
-                   (price.planOnce ? ', one-time items included' : '') + '.');
+        terms.push(say(price.planOnce ? 'letter.offer.plan-once' : 'letter.offer.plan',
+          { months: String(price.plan), total: MON.money2(price.total, doc.market) + incl }));
       }
       /* A letter whose terms carry its validity (`terms_own`) prints them
          as typed; one issued before prints the validity it was issued with. */
-      if (!b.terms_own) terms.push('This offer is valid until ' + longDate(plusDays(doc.issued_at, k.validDays)) + '.');
+      if (!b.terms_own) terms.push(say('letter.offer.valid', { date: longDate(plusDays(doc.issued_at, k.validDays)) }));
       /* The letter's own terms, typed one point a line when it was issued
          (2026-10-23), after the ones it works out. */
       (Array.isArray(b.terms) ? b.terms : []).forEach(function (t) { if (String(t).trim()) terms.push(String(t).trim()); });
@@ -1192,7 +1210,7 @@
       });
       y -= 14;
 
-      para('Kindly confirm your acceptance by signing below and returning a copy of this letter to us.');
+      para(say('letter.offer.ask'));
 
       /* Closing, as the reference signs off: the person's name under the
          company. It is reserved on its own and drawn where it falls, because
@@ -1204,7 +1222,7 @@
          anything a client could act on. */
       var closeH = LH * (doc.issued_by ? 3 : 2) + 16;
       need(closeH);
-      text('Yours sincerely,', M, y, BODY); y -= LH;
+      text(say('letter.offer.closing'), M, y, BODY); y -= LH;
       text(ORG.name, M, y, BODY, med, pn.strong); y -= LH;
       /* The name of the person who issued it, and nothing else. It is never a
          permission: issue_letter refuses a team row named for a role, so
@@ -1250,13 +1268,11 @@
          letter from the client's own act, so the sign-off above and the acceptance under it never read
          as one run of lines (the user, 2026-10-23: "so its not so crumpled"). */
       y -= 6; rule(y); y -= 24;
-      text('Acceptance of Offer', M, y, BODY, bold); y -= LH + 8;
+      text(say('letter.offer.accept-title'), M, y, BODY, bold); y -= LH + 8;
 
       /* Plain prose, and a plain date: an ordinal reads as a letterhead
          flourish and this sentence is the operative one. */
-      wrap('By signing below, the Client accepts Letter of Offer ' + doc.number +
-           ', dated ' + longDate(doc.issued_at) +
-           ', including the services, fees, and terms set out in this document.',
+      wrap(say('letter.offer.accept', { number: String(doc.number), date: longDate(doc.issued_at) }),
            R - M, BODY).forEach(function (ln) { text(ln, M, y, BODY); y -= LH; });
       y -= 10;
 
@@ -1276,7 +1292,7 @@
       /* A registered name can be longer than the column, and this line carries
          one. Unwrapped it ran past the right margin and the tail simply was
          not on the page. */
-      wrap('Confirmed and accepted for and on behalf of ' + legalName.toUpperCase(),
+      wrap(say('letter.offer.accept-for', { company: legalName.toUpperCase() }),
            R - M, BODY, bold).forEach(function (ln) { text(ln, M, y, BODY, bold); y -= LH; });
       y -= 14;
 
@@ -1300,7 +1316,7 @@
       grid(M, tTop, M, tBot); grid(R, tTop, R, tBot);
       grid(xSig, tTop, xSig, tBot); grid(xLab, tTop, xLab, tBot);
       grid(xSig, tTop - ROWH, R, tTop - ROWH); grid(xSig, tTop - 2 * ROWH, R, tTop - 2 * ROWH);
-      text('Authorised signatory and company stamp', M + 8, tBot + 7, 8, font, mute);
+      text(say('letter.offer.sign-label'), M + 8, tBot + 7, 8, font, mute);
       fieldBoxes.push(['acceptance_authorised_signatory', M, tBot + 18, SIGW, TABH - 18, 'sig']);
       [['Name', 'acceptance_name'],
        ['Designation', 'acceptance_designation'],
