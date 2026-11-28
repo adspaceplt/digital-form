@@ -67,7 +67,7 @@ Scheduled: the coordinator's check at 21:41 MYT (13:41 UTC).
 
 ## Logged defects (fail on main, not yet fixed)
 
-`docs/rules/logged-defects.md`: load flakes in demo, crm, hiringsql, quotes, outstationsql; sql's UTC-day check and its wa_compose_prepare band check.
+`docs/rules/logged-defects.md`: load flakes in demo, crm, hiringsql, quotes, outstationsql; sql's UTC-day check and its wa_compose_prepare band check. Night gate 28 Nov: timely's target line.
 
 ## Done today (builds as the rail shows them)
 
@@ -142,6 +142,7 @@ Scheduled: the coordinator's check at 21:41 MYT (13:41 UTC).
 | #1571 A campaign's and a creator's history kept by id (`activity_log.campaign_id`, `creator_id`; migration `2026-11-27-activity-campaign-creator-id.sql`, applied by the coordinator: 155 of 417 campaign lines, 69 of 153 creator lines); a quotation's Prepared by role by `made_by_id` (`2026-11-27-quotation-made-by-id.sql` with its column grant, applied: 5 of 12 filled); `tests/sql.js` 897 s → 258 s (`lastDefs` linear, memoised). Listed, not fixed: functions still matching a colleague by `clients.owner` name or `made_by` (DECISIONS 2026-11-27) | (this PR) |
 | A quotation's brand follows its one named brand (1 row backfilled: ADP/QT2611-B02 → Lemmermeyer Malaysia); a signed company that differs from the client record is kept or taken at the check and applied on approval; a signed quotation is never deleted, with its client or alone (same migration) | (this PR) |
 | Full gate on main 7c85e8b (tests 1d34edb): 263 passed, 4 failing (words #1556, adsreport, uxaudit, pdflibhash), logged; taxcodes passes again | (this PR) |
+| Night gate on main 76be691 (tests a49764a), 28 Nov: 301 of 308 passed, 7 failing; `timely` (untouched code: Operations' target line not drawn) logged; six from 28 Nov releases left to their trains (mailfn, words, entitysql, maillogsql, and the helpers agencyfix and published missing from `NOT_SUITES`); 5,938 s (1 h 39 min) | (this PR) |
 | Full gate on main 60bb95c (tests 405b093), 28 Nov: 288 of 289 passed, 1 failing (gateself: colleagueidsql does not stop a leftover Postgres server, tests #339), logged; 5,573 s (1 h 33 min); #1593, #1595 and #1596 merged after and are not in it | (this PR) |
 | Rate Card PDF: a term discount reads −10% (true minus, no space), PDF item 13 | (this PR) |
 | Console fixes from J's review (4, 9, 10, 11, 12, 16, 17, 18, 19): One per brand partway, failed reads named (creators, email templates), view-only billing to its tab, old check-in photos retaken, Bukku PDF link, `.then(ok).catch`, migrations' apply order; `sql` stops a leftover server | (this PR) |
