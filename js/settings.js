@@ -279,7 +279,8 @@
         if (r.error || d.error) throw r.error || new Error(d.error);
         var rows = d.rows || [];
         return parts([plural(rows.length, 'checklist', 'checklists'),
-          'Revisions ' + rows.map(function (x) { return (x.template || {}).version || ''; }).join(' and ')]);
+          /* A revision code never breaks at its hyphen (U+2011). */
+          'Revisions ' + rows.map(function (x) { return String((x.template || {}).version || '').replace(/-/g, '\u2011'); }).join(' and ')]);
       });
     },
     types: function () {
