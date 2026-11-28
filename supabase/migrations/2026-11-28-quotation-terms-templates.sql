@@ -68,6 +68,7 @@ language sql immutable set search_path = public as $$
     when 'guide' then array['verification link']
     when 'performance' then array[]::text[]
     when 'ad-report' then array['short link address']
+    when 'letter' then array['name', 'company', 'months', 'total', 'date', 'number']
     when 'quotation-terms' then array['agency', 'document reference', 'document date', 'prepared for', 'days', 'days in words',
       'valid until', 'amount', 'items', 'prepay percent', 'credit fee percent', 'service terms link', 'rate card version',
       'minimum term', 'minimum term in words', 'currency', 'ad budget', 'credit fee', 'company name']
@@ -93,6 +94,7 @@ language sql stable security definer set search_path = public as $$
     'guide', to_jsonb(public.template_fields('guide')),
     'performance', to_jsonb(public.template_fields('performance')),
     'ad-report', to_jsonb(public.template_fields('ad-report')),
+    'letter', to_jsonb(public.template_fields('letter')),
     'quotation-terms', to_jsonb(public.template_fields('quotation-terms'))) end $$;
 revoke all on function public.template_fields_all() from public, anon;
 

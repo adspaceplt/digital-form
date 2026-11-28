@@ -351,7 +351,7 @@
     invoice_email_begin: 'p_actor p_client p_contact p_name p_email p_invoices p_cc p_subject p_body p_again', invoice_email_done: 'p_id p_status p_provider p_error',
     supplier_email_prepare: 'p_supplier p_purpose p_document', supplier_email_begin: 'p_supplier p_purpose p_document p_cc p_subject p_body p_again',
     supplier_email_done: 'p_id p_status p_provider p_error', supplier_emails_of: 'p_supplier',
-    client_email_templates_list: '', client_email_template_save: 'p_kind p_subject p_body',
+    client_email_templates_list: '', client_email_template_save: 'p_kind p_subject p_body', letter_wording: 'p_at',
     client_email_prepare: 'p_kind p_ref p_contact', client_email_begin: 'p_kind p_ref p_contact p_cc p_subject p_body p_again',
     client_email_done: 'p_id p_status p_provider p_error', client_emails_of: 'p_client', client_email_set: 'p_on', manual_send_set: 'p_channel p_on', auto_send_set: 'p_kind p_on', portal_switch_set: 'p_key p_on',
     delete_request_kinds: '', delete_request_file: 'p_kind p_args p_reason', delete_requests_list: '', delete_request_withdraw: 'p_id',
@@ -6245,6 +6245,7 @@ function cardSlugFree(name, self, email) {
       'ad budget', 'credit fee', 'company name'],
     candidate: ['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note', 'time', 'previous time', 'new time', 'place', 'google meet notice',
       'decision date', 'months', 'document', 'reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'],
+    letter: ['name', 'company', 'months', 'total', 'date', 'number'],
     'hr-document': ['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary', 'salary in words', 'probation salary',
       'probation salary in words', 'reply days'],
     guide: ['verification link'], performance: [], 'ad-report': ['short link address']
@@ -6341,7 +6342,25 @@ function cardSlugFree(name, self, email) {
       DB.templates.push({ id: nid('tp'), key: k, kind: 'hr-document', language: 'en', version: 1, subject: HR_SEED[k].subject, body: HR_SEED[k].body,
         status: 'live', effective_from: '2026-01-01', sample: false });
     });
+
+    Object.keys(LETTER_SEED).forEach(function (k) {
+      if (DB.templates.some(function (x) { return x.key === k && x.language === 'en'; })) return;
+      DB.templates.push({ id: nid('tp'), key: k, kind: 'letter', language: 'en', version: 1, subject: '', body: LETTER_SEED[k],
+        status: 'live', effective_from: '2026-01-01', sample: false });
+    });
     return DB.templates;
+  }
+  var LETTER_SEED = {"letter.offer.dear": "Dear {name},", "letter.offer.dear-none": "Dear Sir/Madam,", "letter.offer.intro": "Thank you for your interest in our marketing services. Further to our discussion, we are pleased to set out below the services and fees proposed for {company}.", "letter.offer.your-company": "your company", "letter.offer.term": "Fees are billed monthly in advance for a minimum term of {months} months, a total of {total}.", "letter.offer.term-once": "Fees are billed monthly in advance for a minimum term of {months} months, a total of {total}, one-time items included.", "letter.offer.plan": "Fees are billed monthly in advance for a minimum term of {months} months, a total of {total} over the months stated for each service.", "letter.offer.plan-once": "Fees are billed monthly in advance for a minimum term of {months} months, a total of {total} over the months stated for each service, one-time items included.", "letter.offer.valid": "This offer is valid until {date}.", "letter.offer.ask": "Kindly confirm your acceptance by signing below and returning a copy of this letter to us.", "letter.offer.closing": "Yours sincerely,", "letter.offer.accept-title": "Acceptance of Offer", "letter.offer.accept": "By signing below, the Client accepts Letter of Offer {number}, dated {date}, including the services, fees, and terms set out in this document.", "letter.offer.accept-for": "Confirmed and accepted for and on behalf of {company}", "letter.offer.sign-label": "Authorised signatory and company stamp"};
+
+  function letterWording(at) {
+    var out = {};
+    tplStore().forEach(function (x) {
+      if (x.kind !== 'letter' || x.language !== 'en' || x.status !== 'live' || x.effective_from > at) return;
+      var cur = out[x.key];
+      if (!cur || x.effective_from > cur.from || (x.effective_from === cur.from && x.version > cur.version)) out[x.key] = { subject: x.subject, body: x.body, version: x.version, from: x.effective_from };
+    });
+    Object.keys(out).forEach(function (k) { delete out[k].from; });
+    return out;
   }
 
   function hrWording(at) {
@@ -17190,6 +17209,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
         ttOut[ttKeys[tti]] = { subject: ttT.subject, body: ttT.body, version: ttT.version, lang: ttT.language, fallback: ttFb, effective_from: ttT.effective_from };
       }
       return Promise.resolve({ data: JSON.parse(JSON.stringify({ ok: true, at: ttAt, texts: ttOut })), error: null });
+    }
+    if (name === 'letter_wording') {
+      if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
+      if (!(opsMe() || portalClientIds().length)) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      return Promise.resolve({ data: { ok: true, words: letterWording(args.p_at || appToday()) }, error: null });
     }
     if (name === 'template_render' || name === 'templates_list' || name === 'template_draft_save' ||
         name === 'template_publish' || name === 'template_draft_delete') {
