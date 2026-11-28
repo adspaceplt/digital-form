@@ -277,8 +277,9 @@
       return db.rpc('checklist_wording_read').then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) throw r.error || new Error(d.error);
-        /* A revision code never breaks at its hyphen (a word joiner after it). */
-        return parts((d.rows || []).map(function (x) { return (CK_NAME[x.kind] || x.kind) + ' ' + String((x.template || {}).version || '').replace(/-/g, '-\u2060'); }));
+        var rows = d.rows || [];
+        return parts([plural(rows.length, 'checklist', 'checklists'),
+          'Revisions ' + rows.map(function (x) { return (x.template || {}).version || ''; }).join(' and ')]);
       });
     },
     types: function () {
