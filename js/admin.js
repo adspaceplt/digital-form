@@ -2523,7 +2523,7 @@
     Object.keys(GUIDE_AT).forEach(function (k) {
       var w = words && words['guide.' + k];
       if (!w) return;
-      var text = window.ADspaceTpl.fill(w.body, { 'verify url': AGENCY.verify_url }).text.split(/\n\n+/);
+      var text = window.ADspaceTpl.fill(w.body, { 'verification link': AGENCY.verify_url }).text.split(/\n\n+/);
       var g = { name: w.subject, steps: GUIDE_AT[k].at.map(function (at, i) { return { at: at, text: text[i] || '' }; })
         .filter(function (st) { return st.text.trim(); }) };
       if (GUIDE_AT[k].within) g.within = GUIDE_AT[k].within;

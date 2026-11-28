@@ -178073,8 +178073,8 @@ select public.functions_tidy();
 -- places on the screen, a category's key and its maximum, where each note
 -- prints.
 -- WHAT IT CHANGES
---   * `template_fields`: three kinds and their fields: `guide` (the verify
---     address), `performance` (none), `ad-report` (the link domain);
+--   * `template_fields`: three kinds and their fields: `guide` (the verification
+--     link), `performance` (none), `ad-report` (the short link address);
 --     `template_fields_all` lists them. Agency values are placeholders,
 --     filled on the page from the agency profile, never typed in the seed.
 --   * Seed: 63 templates, version 1, live from 2026-01-01, each only where
@@ -178127,9 +178127,9 @@ language sql immutable set search_path = public as $$
     when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
     when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
       'salary in words', 'probation salary', 'probation salary in words', 'reply days']
-    when 'guide' then array['verify url']
+    when 'guide' then array['verification link']
     when 'performance' then array[]::text[]
-    when 'ad-report' then array['link domain']
+    when 'ad-report' then array['short link address']
   end $$;
 revoke all on function public.template_fields(text) from public, anon, authenticated;
 
@@ -178214,7 +178214,7 @@ Open a campaign to book creators, check drafts and release them to the client.$w
     ('guide.register', 'guide', 'en', $w$Documents$w$,
      $w$Issue a letter on the letterhead. Its reference number is assigned automatically.
 
-Press a reference to copy it. Anyone can check it at {verify url}.$w$),
+Press a reference to copy it. Anyone can check it at {verification link}.$w$),
     ('guide.suppliers', 'guide', 'en', $w$Suppliers$w$,
      $w$New supplier creates a Supplier ID and a link. The supplier fills in their own details.
 
@@ -178404,9 +178404,9 @@ Hold rate is the proportion of viewers who continued watching after the opening,
 
 持续观看率指被开场吸引后继续观看的人数比例，反映内容能否从头到尾留住观众。持续观看率高代表内容奏效；偏低则显示观众开始流失的位置。$w$),
     ('ad-report.glossary', 'ad-report', 'en', $w$$w$,
-     $w$Every ad term is explained at {link domain}/fb-ad-terms.$w$),
+     $w$Every ad term is explained at {short link address}/fb-ad-terms.$w$),
     ('ad-report.glossary', 'ad-report', 'zh', $w$$w$,
-     $w$各项广告术语的说明，请参阅 {link domain}/fb-ad-terms。$w$),
+     $w$各项广告术语的说明，请参阅 {short link address}/fb-ad-terms。$w$),
     ('ad-report.tax.sg', 'ad-report', 'en', $w$$w$,
      $w$Amount spent is the total spent on ads, excluding the 5% DCC and 9% GST, which are charged separately.$w$),
     ('ad-report.tax.sg', 'ad-report', 'zh', $w$$w$,

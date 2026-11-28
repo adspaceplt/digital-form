@@ -977,7 +977,7 @@
   /* A note's words, its agency values filled from the profile. */
   function note(k, part) {
     var t = NOTES['ad-report.' + k][part || 'body'];
-    return window.ADspaceTpl.fill(t, { 'link domain': window.ADspaceAgency.link_domain }).text;
+    return window.ADspaceTpl.fill(t, { 'short link address': window.ADspaceAgency.link_domain }).text;
   }
   function noteParas(k) { return note(k).split(/\n\n+/); }
   function drawReport(snap, opts) {
