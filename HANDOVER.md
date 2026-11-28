@@ -69,7 +69,7 @@ Scheduled: the coordinator's check at 21:41 MYT (13:41 UTC).
 
 ## Logged defects (fail on main, not yet fixed)
 
-`docs/rules/logged-defects.md`: load flakes in demo, crm, hiringsql, quotes, outstationsql; sql's UTC-day check and its wa_compose_prepare band check. Night gate 28 Nov: timely's target line.
+`docs/rules/logged-defects.md`: load flakes in demo, crm, hiringsql, quotes, outstationsql; sql's UTC-day check and its wa_compose_prepare band check.
 
 ## Done today (builds as the rail shows them)
 
