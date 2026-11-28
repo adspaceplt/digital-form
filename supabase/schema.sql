@@ -177582,7 +177582,7 @@ begin
   v_next := v_w.version + 1;
   insert into public.health_wordings (version, care, terms, made_at) values (v_next, v_care, v_terms, now());
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Health agreement', 'Version ' || v_next || ': every colleague asked to agree again');
+  values (me.name, 'team.changed', 'Health agreement', 'Version ' || v_next || '. Every colleague will be asked to agree again.');
   return jsonb_build_object('ok', true, 'version', v_next);
 end $$;
 revoke all on function public.health_wording_save(int, text[], text[]) from public, anon;

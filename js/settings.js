@@ -2294,14 +2294,14 @@
   var WD_READ = { health: 'health_wording_read', feedback: 'feedback_questions_read', checklist: 'checklist_wording_read' };
   var FB_FORM = { quick: 'Service rating', review: 'Performance review' };
   var FB_BAND = { high: 'After a high score', mid: 'After a middle score', low: 'After a low score' };
-  var CK_NAME = { onboarding: 'Onboarding', pre_ads: 'Pre-advertising' };
+  var CK_NAME = { onboarding: 'New Client Onboarding Checklist', pre_ads: 'Pre-Advertising Checklist' };
   var WD_SAID = {
     denied: 'You do not have permission to change this wording. Please ask an admin.',
     stale: window.ADspaceWords.line.stale,
     'bad-care': 'Enter the introduction.', 'bad-terms': 'Enter at least one term.',
     'too-long': 'Shorten the text. It is longer than this field allows.',
     empty: 'Fill in every field.', 'no-name': 'Keep {name} in the account manager\'s question, in English and 中文.',
-    'not-found': 'This wording no longer exists.'
+    'not-found': 'This wording no longer exists. Refresh the page.'
   };
   function wdMsg(text, tone) { var m = $('wdMsg'); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
   function wdManage() { return full('team.settings'); }
@@ -2318,7 +2318,7 @@
   var WD_PAINT = {
     health: function (d) {
       return '<p class="qs-note">' + esc(parts(['Version ' + d.version, plural(d.agreed, 'colleague agreed', 'colleagues agreed')])) + '</p>' +
-        '<div class="row">' + wdBox('wdCare', 'Introduction', (d.care || []).join('\n\n'), 6, 'A blank line between paragraphs.') + '</div>' +
+        '<div class="row">' + wdBox('wdCare', 'Introduction', (d.care || []).join('\n\n'), 6, 'Leave a blank line between paragraphs.') + '</div>' +
         '<div class="row">' + wdBox('wdTerms', 'Terms', (d.terms || []).join('\n'), 8, 'One term a line.') + '</div>';
     },
     feedback: function (d) {
@@ -2349,7 +2349,7 @@
         (t.sections || []).map(function (s) {
           var sid = 'wdc-s-' + s.key;
           return '<section class="fsec" data-sec="' + esc(s.key) + '"><h4 class="fsec-h">' + esc(s.title) + '</h4>' +
-            '<div class="row">' + wdBox(sid + '-title', 'Part title', s.title, 1) + '</div>' +
+            '<div class="row">' + wdBox(sid + '-title', 'Section title', s.title, 1) + '</div>' +
             '<div class="row">' + wdBox(sid + '-note', 'Note', s.note || '', 1) + '</div>' +
             (s.items || []).map(function (i) {
               var iid = sid + '-i-' + i.key;
