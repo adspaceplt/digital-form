@@ -15,6 +15,7 @@
 (function () {
   var AGENCY = window.ADspaceAgency || {};
   var API = window.ADspaceAPI, db = API && API.client;
+  var T = window.ADspaceTpl;
   var $ = function (id) { return document.getElementById(id); };
   var esc = window.ADspaceWords.esc;
   var W = window.ADspaceWords.of({ en: {} }).en;
@@ -172,11 +173,10 @@
       AGENCY.trading_name + ' will not be proceeding with your application at this time. ' + AGENCY.trading_name + ' wishes you every success in your search.</p></section>';
     var p = d.pool;
     if (d.stage !== 'pool' || !p) return '';
-    if (p.consent === 'yes') return '<section class="qs-sec cr-iv">' + head + '<p class="cr-next">' + AGENCY.trading_name + ' will keep your application until ' +
-      esc(window.ADspaceClock.date(p.until, { long: true })) + ' and may contact you about future positions. Your details will then be deleted.</p></section>';
+    if (p.consent === 'yes') return '<section class="qs-sec cr-iv">' + head + '<p class="cr-next">' +
+      T.line('consent.careers-kept', 'en', { date: window.ADspaceClock.date(p.until, { long: true }) }).html + '</p></section>';
     return '<section class="qs-sec cr-iv" id="crPool"><h2 class="qs-sec-h">Keep your application on file?</h2>' +
-      '<p class="cr-next">There is no suitable opening for you at this time. ' + AGENCY.trading_name + ' would like to keep your application for ' + esc(p.months) +
-      ' months and may contact you about future positions. If you do not agree, your details will be deleted.</p>' +
+      '<p class="cr-next">' + T.line('consent.careers-pool', 'en', { months: p.months }).html + '</p>' +
       '<p class="msg" id="crMsg"></p>' +
       '<div class="qs-foot"><button class="btn" type="button" data-pool="no">Do not keep</button>' +
       '<button class="btn btn-primary" type="button" data-pool="yes">Keep my application</button></div></section>';
@@ -250,7 +250,7 @@
       padWire();
     } else {
       box.innerHTML = '<p class="cr-next">' + (openDoc.codeSent ? 'A code has been sent to your email address. It expires in 15 minutes.'
-          : 'For your privacy, ' + AGENCY.trading_name + ' will email a six-digit code to your email address before showing the document.') + '</p>' +
+          : T.line('consent.careers-privacy', 'en').html) + '</p>' +
         (openDoc.codeSent ? '<form class="cr-codeform" id="crCodeForm" novalidate><div class="qs-form"><div class="field"><label class="field-label" for="crCode">Code</label><input class="input cr-code" id="crCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*"></div></div>' +
           '<p class="msg" id="crDocMsg"></p>' +
           '<div class="qs-foot"><button class="btn" type="button" data-docx="code">Send a new code</button><button class="btn btn-primary" type="submit" data-docx="open">Open</button></div></form>'
@@ -500,12 +500,17 @@
   function say(t) { t = reach(t); var m = $('crMsg'); if (m) { m.textContent = t; m.className = 'msg' + (t ? ' err' : ''); } }
   if (!db) { cover(W.failTitle, W.failTextAdspace); return; }
   function load() {
-    db.rpc('careers_read', { p_key: key }).then(function (r) {
+    /* The talent pool's consent and the privacy line are the template
+       store's (release 15), read beside the application. */
+    Promise.all([db.rpc('careers_read', { p_key: key }),
+      window.ADspaceTpl.lines(['consent.careers-pool', 'consent.careers-kept', 'consent.careers-privacy']).catch(function () { return null; })]).then(function (both) {
+      var r = both[0];
       var d = r.data || {};
       if (r.error) throw r.error;
       if (d.contact) CONTACT = d.contact;
       if (d.error === 'expired') { cover('Link expired', W.contactAdspace); return; }
       if (d.error || !d.ok) { cover(W.notFound, W.contactAdspace); return; }
+      if (!both[1]) throw new Error('consent-lines');
       if (d.stage === 'received' && !d.interview && !d.missed && !(d.docs && d.docs.length) && !decision(d)) { paintReceived(d); return; }
       paint(d);
     }).catch(function () { cover(W.failTitle, W.failTextAdspace); });

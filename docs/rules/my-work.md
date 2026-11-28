@@ -586,6 +586,17 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     is supplementary: quotations and invoices are issued in Bukku). New
     month, New task and Duplicate offer last month and the next six
     (`fillMonths`).
+  - The chain's hub (2026-11-28, restructure release 5,
+    `2026-11-28-month-hub.sql`): it holds its service line by id
+    (`service_line_id`, on delete set null), Service line in the month
+    sheet offering the client's confirmed lines (Services at View), a new
+    month prefilled with the one line covering it, else None, the person's
+    choice standing (`ops_engagement_upsert` `service_line_id`, `bad-line`);
+    the card reads it as Service line. A set, a campaign and a report hold
+    their month by id (`engagement_id`); a month made later takes its
+    period's sets and monthly reports holding none
+    (`ops_engagements_link_children`). Nothing is refused for a month
+    without a line; the Dashboard lists the open ones.
   - It owes reports and starts on a day (`2026-10-04-month-reports.sql`):
     `reports` (`social` Accounts report, `ads` Advertising report, both or
     none) and `start_day` (1 to 28; the 16th runs to the 15th,

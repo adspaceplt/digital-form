@@ -26,6 +26,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     confirm."; the list row names the reviewer. A report in review from
     before keeps the earlier rule until Assign reviewer (the same ⋯) names
     one. Only the functions set the reviewer.
+  - A report holds its month by id (`sm_reports.engagement_id`,
+    2026-11-28, `month_link_follow`): its client's month of its first day's
+    month, stamped by the database on every write, none for one asked for;
+    a published one takes a month made later without its `updated_at`
+    moving (`sm_report_guard` passes the link alone).
   - The month's gate (`2026-10-04-report-month-gate.sql`, reports from
     October 2026): `sm_report_gate` finds the client's month whose span
     holds the report's last day and names what it lacks (`no-month`,
@@ -396,6 +401,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     percentage where clicks over impressions say so, and its Total of N
     results row the account's figures for Step 1, never an ad. It holds no
     reach, age or video figures: an ad level export with them is asked for.
+  - The Advertising Report's reading notes (How to read this, the video
+    figures, the variations line, the glossary, each market's tax note, the
+    ROAS and Not ranked notes) are the template store's (`ad-report.*`,
+    English and 中文; release 16), read through `ADspaceTpl.set('ad-report')`
+    on the console and the client portal alike; an Advertising Report is
+    never drawn without them. Where each prints stays in `js/smreport.js`.
   - `first_month` carries the reading guidance; a later month compares against
     the previous period: a new report takes the latest published Advertising
     Report of its client and brand not asked for that ends before it starts,
