@@ -13,12 +13,13 @@
     app_flags: 'key on_now note starts_at ends_at set_by set_at kind note_zh whatsapp set_by_id',
     app_settings: 'key from_date value set_by set_at',
     templates: 'id key kind language version subject body placeholders status effective_from sample created_by_id created_at updated_at published_by_id published_at',
+    checklist_templates: 'kind template updated_at updated_by_id',
     app_secrets: 'key value updated_at',
-    batches: 'id client_id title note published created_at published_at period',
+    batches: 'id client_id title note published created_at published_at period engagement_id',
     campaign_confirmations: 'id campaign_id kind person source note created_at idem snapshot campaign_title client_id',
     campaign_deliverables: 'id option_id url name kind bytes round uploaded_at removed_at hidden_at hidden_by hidden_by_id',
     campaign_options: 'id campaign_id creator_id rate platforms position is_replacement state drop_reason goodwill added_at visit_date visit_time visit_location visit_pic visit_pic_phone tracking_no draft_url revision_round planned_publish confirmed_at confirmed_by notes draft_caption submitted_at changes_by submission_due creator_rating qc_second_wanted completed_at released_round earlier_job posted_on pay_by changes_by_id confirmed_by_id',
-    campaigns: 'id client_id title title_zh invoice_no slots deadline owner owner_id push_format deliverable brief brief_zh state access_token passcode created_by created_at updated_at invoice_url invoice_uploaded_at purpose purpose_zh backups_open state_log selection_closed_at moved_token campaign_code bukku_invoice_id invoice_claimed_at invoice_claimed_by created_by_id',
+    campaigns: 'id client_id title title_zh invoice_no slots deadline owner owner_id push_format deliverable brief brief_zh state access_token passcode created_by created_at updated_at invoice_url invoice_uploaded_at purpose purpose_zh backups_open state_log selection_closed_at moved_token campaign_code bukku_invoice_id invoice_claimed_at invoice_claimed_by created_by_id engagement_id',
     client_contacts: 'id client_id salutation name role phone email whatsapp lang is_primary notes created_at archived_at portal_access portal_login_at',
     client_document_deletions: 'id document_id number client_id actor reason service_ids deleted_at actor_id',
     client_document_seq: 'client_id ym next_val',
@@ -51,7 +52,7 @@
     ops_due_requests: 'id task_id kind was_at wants_at reason note asked_by asked_at decider_id state decided_by decided_at decide_note',
     ops_engagement_checks: 'id engagement_id key state owner_id note updated_by updated_at',
     ops_engagement_events: 'id engagement_id event_type actor_id actor_email detail created_at',
-    ops_engagements: 'id client_id period manager_id planned_count drive_url status meeting_at meeting_channel meeting_owner_id meeting_note meeting_na created_by created_at updated_at version meeting_minutes meeting_link meeting_event_id reports start_day outstation_told_at',
+    ops_engagements: 'id client_id period manager_id planned_count drive_url status meeting_at meeting_channel meeting_owner_id meeting_note meeting_na created_by created_at updated_at version meeting_minutes meeting_link meeting_event_id reports start_day outstation_told_at service_line_id',
     ops_notifications: 'id team_member_id task_id kind title body read_at created_at dedupe_key report_id notice_id from_name hidden_at link script_id client_id supplier_id',
     video_scripts: 'id client_id period seq code engagement_id series_id video_no kind title reference_url platform language shoot_on shoot_time venue duration_minutes cast_names context vo vo_vc vo_shot_at vo_shot_by remarks status shared_at round version idem_key created_by created_by_name created_at updated_at updated_by_name aspect length_seconds brief plan review review_version doc_code updated_by_id vo_shot_by_id',
     video_script_scenes: 'id script_id position visual line vc shot_at shot_by t_from t_to shot_size angle camera_move on_screen sound photo_url photo_by photo_at photo_thumb ai_url ai_at ai_thumb ai_frame photo_by_id shot_by_id',
@@ -110,7 +111,7 @@
     sm_report_platforms: 'id report_id platform account_name handle group_key group_label position metrics followers_start followers_end growth_override growth_reason er_basis metric_notes summary worked improve actions created_at platform_name',
     sm_report_posts: 'id report_id platform_id posted_on title caption content_type url thumb_data views reach impressions interactions engagements likes comments shares saves notable observation position created_at',
     sm_report_versions: 'id report_id version_no snapshot published_by published_at withdrawn_at withdrawn_by withdraw_reason file_key file_at file_by doc_code file_by_id published_by_id withdrawn_by_id',
-    sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id',
+    sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id engagement_id',
     team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at last_seen_at ai_on email_on whatsapp_on sensitive_on',
     team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to'
   };
@@ -118,6 +119,8 @@
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
+    consent_lines: 'p_keys', health_wording_read: '', health_wording_save: 'p_version p_care p_terms',
+    feedback_questions_read: '', feedback_questions_save: 'p_rows', checklist_wording_read: '', checklist_wording_save: 'p_kind p_words p_expected',
     activity_section: 'p_action',
     ai_check_claim: 'p_report',
     client_open_tasks: 'p_client',
@@ -391,6 +394,7 @@
     ops_script_task: 'p_script',
     ops_month_invoices_of: 'p_client',
     ops_months_not_invoiced: '',
+    ops_month_links_missing: '',
     ops_month_invoice_ask: 'p_engagement',
     ops_log: 'p_task p_detail p_to p_from p_type',
     ops_mark_live: 'p_note p_reason p_live_at p_assignee p_task p_version',
@@ -740,6 +744,41 @@
     verify_letter: 'p_doc',
     verify_serial: 'p_serial', verify_file: 'p_serial p_sha', verify_details: 'p_serial p_code p_day', verify_details_name: 'p_serial p_name', doc_code_of: 'p_kind p_id', doc_code_of_key: 'p_kind p_id p_key', verify_checks_of: 'p_kind p_id', hiring_register: ''
   };
+
+  var CONSENT_SEED = [
+    ['consent.supplier', 'en', 'I / We hereby authorise {agency legal name} to credit all payments due to me / us to the account above.\n' +
+      'Any amount so credited shall constitute a valid discharge of {agency legal name}\u2019s obligations to me / us.\n' +
+      'This authorisation shall remain in force until I / we revoke it by written notice to {agency legal name}.\n' +
+      'I / We shall notify {agency legal name} in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon {agency legal name}\u2019s written acknowledgement of its receipt.\n' +
+      '{agency legal name} may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.\n' +
+      'I / We hereby declare that all the information provided above is true and correct.'],
+    ['consent.details', 'en', 'I confirm that these details are correct and consent to {agency} keeping them for business purposes.'],
+    ['consent.details', 'zh', '我确认以上资料无误，并同意 {agency} 保存这些资料作业务用途。'],
+    ['consent.personnel', 'en', 'I hereby certify that all information contained in this form is true, correct and complete to the best of my knowledge. ' +
+      'I understand that any misrepresentation or omission of facts may be grounds for dismissal.\n\n' +
+      'I consent to the collection and processing of my personal data by {agency legal name} for the purposes of my employment, and I authorise the verification of any of the information above.'],
+    ['consent.careers-pool', 'en', 'There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions. If you do not agree, your details will be deleted.'],
+    ['consent.careers-kept', 'en', '{agency} will keep your application until {date} and may contact you about future positions. Your details will then be deleted.'],
+    ['consent.careers-privacy', 'en', 'For your privacy, {agency} will email a six-digit code to your email address before showing the document.']];
+  function tplSeed() {
+    tplStore();
+    CONSENT_SEED.forEach(function (c) {
+      if (DB.templates.some(function (x) { return x.key === c[0] && x.language === c[1]; })) return;
+      DB.templates.push({ id: nid('tp'), key: c[0], kind: 'consent', language: c[1], version: 1, subject: '', body: c[2],
+
+        status: 'live', effective_from: '2026-01-01', sample: false });
+    });
+  }
+
+  var CK_SEED = {"onboarding": {"kind": "onboarding", "title": "New Client Onboarding Checklist", "version": "r1.1-26", "lead": "Digital account and platform access setup, for internal project team use.", "sections": [{"key": "pre", "title": "Pre-Onboarding", "items": [{"key": "quotation", "kind": "tick", "label": "Quotation", "detail": "Issued to client and approved."}, {"key": "invoice", "kind": "tick", "label": "Invoice", "detail": "First invoice issued per agreed payment terms."}, {"key": "msa", "kind": "tick", "label": "Client MSA / NDA", "detail": "Formalisation completed, where applicable."}, {"key": "po", "kind": "tick", "label": "Client-Side PO", "detail": "Purchase order received from client, if applicable."}, {"key": "first_meeting", "kind": "tick", "label": "First Meeting (PM)", "detail": "Introductory meeting between client and assigned PM scheduled."}]}, {"key": "basics", "title": "Client & Contract Basics", "items": [{"key": "work_order", "kind": "tick", "label": "Work Order", "detail": "Deliverables, channels and retainer scope agreed in writing."}, {"key": "work_group", "kind": "tick", "label": "Client Work Group", "detail": "Authorised members all added into the work WhatsApp group."}, {"key": "pm", "kind": "tick", "label": "PM Assignment", "detail": "Internal point of contact confirmed and introduced to client."}, {"key": "kickoff", "kind": "tick", "label": "Kick-off Call", "detail": "Calendar invite sent, agenda shared in advance."}]}, {"key": "brand", "title": "Brand & Creative Assets", "items": [{"key": "guideline", "kind": "tick", "label": "Brand Guideline", "detail": "Logo usage, colour palette, typography and tone of voice."}, {"key": "logos", "kind": "tick", "label": "Logo Files (AI / EPS / SVG, PNG)", "detail": "Vector and raster formats in all colour variants."}, {"key": "assets", "kind": "tick", "label": "Product / Service Assets", "detail": "Photography, video and any existing creative library."}, {"key": "drive", "kind": "tick", "label": "Shared Drive (View) Access", "detail": "Google Drive / Dropbox folder created and shared both ways."}, {"key": "tone", "kind": "tick", "label": "Tone of Voice Brief", "detail": "Messaging pillars, dos and don'ts, English, Chinese and Malay preferences."}, {"key": "competitors", "kind": "tick", "label": "Competitor List", "detail": "Direct competitors and reference brands for positioning."}]}, {"key": "meta_page", "title": "Meta, Facebook & Instagram Page Access", "note": "Confirm Page and Business Manager access before ad account setup begins.", "platform": "meta", "items": [{"key": "fb_page", "kind": "tick", "label": "Facebook Page", "detail": "Page name and URL verified with client."}, {"key": "partner", "kind": "tick", "label": "ADspace Partner Access", "detail": "Client adds ADspace Business Manager as Partner via Meta Business Suite."}, {"key": "page_role", "kind": "tick", "label": "Page Admin Role", "detail": "ADspace team assigned appropriate Page role, not personal profile access."}, {"key": "ig_pro", "kind": "tick", "label": "Instagram Professional Account", "detail": "Business or Creator account type confirmed."}, {"key": "ig_link", "kind": "tick", "label": "Instagram, Facebook Page Link", "detail": "Verified in Meta Business Suite, Accounts tab."}, {"key": "otp", "kind": "tick", "label": "OTP / 2FA Verification", "detail": "Client's registered mobile number verified for account security."}, {"key": "biz_verify", "kind": "tick", "label": "Meta Business Verification", "detail": "Business Manager verified where required for scaled ad spend."}]}, {"key": "meta_ads", "title": "Meta Ad Account Setup", "note": "Complete after Page and Business Manager access are confirmed above.", "platform": "meta", "items": [{"key": "ad_account", "kind": "tick", "label": "Ad Account", "detail": "New ad account or existing one linked to ADspace's Business Manager."}, {"key": "roles", "kind": "tick", "label": "Ad Account Role Assignment", "detail": "Admin, Advertiser or Analyst role set per team member."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Card or local billing threshold set up, MYR or SGD billing."}, {"key": "billing", "kind": "tick", "label": "Billing Currency & Address", "detail": "Matches client's registered business details."}, {"key": "wa_link", "kind": "tick", "label": "WhatsApp Business Link", "detail": "WhatsApp number linked to Page / ad account for click to WhatsApp ads."}, {"key": "leads_tos", "kind": "tick", "label": "Leads Terms of Service", "detail": "Client accepts in Meta Business Suite, Leads Center, before lead ads run."}, {"key": "special_ads", "kind": "tick", "label": "Locality Advertising Authorisation", "detail": "Special ad category authorisation (housing, employment, credit, social issue / electoral / political) applied where applicable."}, {"key": "phone", "kind": "tick", "label": "OTP / Phone Verification", "detail": "Ad account owner's phone verified."}, {"key": "pixel", "kind": "tick", "label": "Meta Pixel / Conversions API", "detail": "Installed on client's website, events verified in Events Manager."}, {"key": "domain", "kind": "tick", "label": "Domain Verification", "detail": "Required for iOS14+ event prioritisation and Aggregated Event Measurement."}, {"key": "pre_ads", "kind": "tick", "label": "Pre-Advertising Checklist", "detail": "Completed and signed off before the first campaign goes live."}]}, {"key": "linkedin", "title": "LinkedIn Business Manager", "platform": "linkedin", "items": [{"key": "company_page", "kind": "tick", "label": "LinkedIn Company Page", "detail": "Page name and URL verified with client."}, {"key": "page_admin", "kind": "tick", "label": "Page Admin Access", "detail": "Super Admin or Content Admin role granted on the Company Page."}]}, {"key": "tiktok", "title": "TikTok Business Manager", "platform": "tiktok", "items": [{"key": "account", "kind": "tick", "label": "TikTok Business Account", "detail": "Client's Business Center account identified."}, {"key": "center", "kind": "tick", "label": "Business Center Access", "detail": "ADspace added as partner / member with correct role assignment."}, {"key": "ads_link", "kind": "tick", "label": "Ads Manager Account Link", "detail": "Ad account linked under the Business Center."}, {"key": "access", "kind": "tick", "label": "Ad Account Access", "detail": "Team members added with appropriate permission level."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Billing currency confirmed for MY / SG ad account."}, {"key": "verify", "kind": "tick", "label": "Business / Identity Verification", "detail": "Required for certain ad account types or spend thresholds."}, {"key": "pixel", "kind": "tick", "label": "TikTok Pixel / Events API", "detail": "Installed on website and verified as firing correctly."}]}, {"key": "rednote", "title": "rednote (小红书)", "note": "rednote has limited multi-user support.", "platform": "rednote", "items": [{"key": "enterprise", "kind": "tick", "label": "Enterprise Account (企业号)", "detail": "Registered and active, where applicable."}, {"key": "verify", "kind": "tick", "label": "Business Verification (企业认证)", "detail": "Completed with the correct business licence."}, {"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}, {"key": "ads", "kind": "tick", "label": "Ad Platform Access (聚光引擎 / 蒲公英)", "detail": "Set up if paid campaigns are in scope."}, {"key": "compliance", "kind": "tick", "label": "Content Compliance Brief", "detail": "Content briefed against XHS Safe Mode guidelines where applicable."}]}, {"key": "douyin", "title": "Douyin (抖音)", "platform": "douyin", "items": [{"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}]}, {"key": "content", "title": "Content Planning", "items": [{"key": "calendar_access", "kind": "tick", "label": "Content Calendar Access", "detail": "Client added as viewer / commenter for review and sign-off."}, {"key": "pillars", "kind": "tick", "label": "First Month Content Pillars", "detail": "Themes and campaign tie-ins agreed with client (refer to the initial pitch deck)."}, {"key": "calendar_brief", "kind": "tick", "label": "Content Calendar Brief", "detail": "Client walked through ADspace's standard content calendar."}, {"key": "frequency", "kind": "tick", "label": "Posting Frequency", "detail": "Cadence agreed for each active channel."}, {"key": "approval", "kind": "tick", "label": "Content Approval Workflow", "detail": "Review rounds and turnaround time confirmed."}]}, {"key": "reporting", "title": "Reporting & Access", "items": [{"key": "cadence", "kind": "tick", "label": "Reporting Cadence", "detail": "Quarterly / Monthly / Weekly / Daily format."}, {"key": "credentials", "kind": "tick", "label": "Credentials Register", "detail": "All login credentials logged in the Content Calendar sheet."}, {"key": "handover", "kind": "tick", "label": "Internal Handover", "detail": "Onboarding PM briefs servicing team with full access list."}]}]}, "pre_ads": {"kind": "pre_ads", "title": "Pre-Advertising Checklist", "version": "r1.3-26", "lead": "Campaign readiness check completed before ads go live.", "sections": [{"key": "details", "title": "Campaign Details", "items": [{"key": "entity", "kind": "text", "label": "Entity Name", "detail": "", "rows": 1}, {"key": "quotation", "kind": "text", "label": "Quotation Reference", "detail": "", "rows": 1}, {"key": "objective", "kind": "multi", "label": "Main Objective", "choices": ["Awareness", "Leads", "Sales", "Traffic"]}, {"key": "destination", "kind": "text", "label": "Primary Destination", "detail": "", "rows": 1}, {"key": "budget", "kind": "text", "label": "Monthly Budget", "detail": "", "rows": 1}]}, {"key": "meta", "title": "Meta Campaign Setup", "platform": "meta", "items": [{"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign, ad set and ad structure built."}, {"key": "plan", "kind": "table", "label": "Campaign Setup", "detail": "One row an ad set: what it is, what it shows, who it reaches, its call to action and its ad spend.", "columns": [["item", "Item"], ["details", "Details"], ["audience", "Audience"], ["cta", "CTA"], ["spend", "A/Spend"]]}]}, {"key": "rednote", "title": "rednote Campaign Setup", "platform": "rednote", "items": [{"key": "billing", "kind": "tick", "label": "rednote Account Billing / Payment", "detail": "Payment method confirmed for 聚光引擎 / 蒲公英 ad spend."}, {"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign structure built and named."}]}, {"key": "tiktok", "title": "TikTok Campaign Setup", "platform": "tiktok", "items": [{"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign, ad group and ad structure built."}]}, {"key": "targeting", "title": "Targeting Information", "items": [{"key": "age", "kind": "text", "label": "Age Group", "detail": "", "rows": 1}, {"key": "ethnicity", "kind": "text", "label": "Ethnicity", "detail": "", "rows": 1}, {"key": "country", "kind": "text", "label": "Country", "detail": "", "rows": 2}, {"key": "frequency", "kind": "text", "label": "Ad Frequency", "detail": "", "rows": 1}, {"key": "scheduling", "kind": "text", "label": "Ad Scheduling", "detail": "", "rows": 1}, {"key": "placement", "kind": "text", "label": "Ad Placement", "detail": "", "rows": 1}, {"key": "retargeting", "kind": "text", "label": "Ad Re-Targeting", "detail": "", "rows": 2}]}, {"key": "tracking", "title": "Tracking & Analytics (External)", "items": [{"key": "pixel", "kind": "text", "label": "Pixel / Analytics Connection", "detail": "", "rows": 2}, {"key": "destination", "kind": "text", "label": "Lead Destination", "detail": "", "rows": 2}, {"key": "relevance", "kind": "text", "label": "Tracking Relevance", "detail": "", "rows": 2}, {"key": "schedule", "kind": "text", "label": "Ads Reporting Schedule", "detail": "", "rows": 1}]}, {"key": "competitors", "title": "Competitor Analysis", "note": "List competitor names, then complete the SWOT and 4Ps to compare each competitor's approach against the client's position.", "items": [{"key": "direct", "kind": "text", "label": "Direct Competitors", "detail": "", "rows": 3}, {"key": "indirect", "kind": "text", "label": "Indirect Competitors", "detail": "", "rows": 3}, {"key": "legacy", "kind": "text", "label": "Legacy Competitors", "detail": "", "rows": 3}, {"key": "disruptor", "kind": "text", "label": "Disruptor Competitors", "detail": "", "rows": 3}, {"key": "strength", "kind": "text", "label": "Strengths", "detail": "", "rows": 3}, {"key": "weakness", "kind": "text", "label": "Weaknesses", "detail": "", "rows": 3}, {"key": "opportunities", "kind": "text", "label": "Opportunities", "detail": "", "rows": 3}, {"key": "threats", "kind": "text", "label": "Threats", "detail": "", "rows": 3}, {"key": "product", "kind": "text", "label": "Product", "detail": "", "rows": 3}, {"key": "price", "kind": "text", "label": "Price", "detail": "", "rows": 3}, {"key": "promotion", "kind": "text", "label": "Promotion", "detail": "", "rows": 3}, {"key": "place", "kind": "text", "label": "Place", "detail": "", "rows": 3}]}, {"key": "remarks", "title": "Other Remarks", "items": [{"key": "remarks", "kind": "text", "label": "Other Remarks", "detail": "", "rows": 6}]}]}};
+  function ckTemplates() {
+    if (!DB.checklist_templates) DB.checklist_templates = ['onboarding', 'pre_ads'].map(function (k) {
+      return { kind: k, template: JSON.parse(JSON.stringify(CK_SEED[k])), updated_at: '2026-10-15T00:00:00Z', updated_by_id: null };
+    });
+    var o = {};
+    DB.checklist_templates.forEach(function (x) { o[x.kind] = x.template; });
+    return o;
+  }
 
   var FEEDBACK_QUESTIONS = [
     { kind: 'quick', key: 'quality', n: 1, type: 'scale', min: 1, max: 10, band: null, band_low_max: 4, band_mid_max: 7, lead: true, manager: false, required: true,
@@ -1262,6 +1301,12 @@
         var qm = DB.team_members.filter(function (m) { return m.id === r.team_member_id; })[0];
         o.team_members = qm ? pick(qm, sel.match(/team_members\s*\(([^)]*)\)/)[1]) : null;
       }
+
+      if (table === 'ops_engagements' && /client_services!ops_engagements_service_line_id_fkey\s*\(/.test(sel)) {
+        var eln = r.service_line_id && (DB.client_services || []).filter(function (l) { return l.id === r.service_line_id; })[0];
+        if (eln && session && !(opsAllowed('clients.services', 'view') && scopeSeen(eln.client_id, 'view'))) eln = null;
+        o.client_services = eln ? pick(eln, sel.match(/client_services!ops_engagements_service_line_id_fkey\s*\(([^)]*)\)/)[1]) : null;
+      }
       if (table === 'creators' && sel.indexOf('creator_profiles') > -1) {
         o.creator_profiles = DB.creator_profiles.filter(function (p) { return p.creator_id === r.id; });
       }
@@ -1517,6 +1562,33 @@
     if (!SCOPE_REMOVAL[table]) return true;
     if (table === 'ops_engagements') return scopeSeen(r.client_id, 'manage');
     return scopeOk(table, r, 'manage');
+  }
+
+  function monthLinkStub(table, r, was) {
+    var engOf = function (cid, per) { return (DB.ops_engagements || []).filter(function (e) { return e.client_id === cid && e.period === per; })[0]; };
+    if (table === 'batches') {
+      if (r.engagement_id && (!was || r.engagement_id !== was.engagement_id)) {
+        var be = (DB.ops_engagements || []).filter(function (e) { return e.id === r.engagement_id; })[0];
+        if (be && be.client_id === r.client_id) r.period = be.period; else r.engagement_id = null;
+      } else if (!was || r.period !== was.period || r.client_id !== was.client_id) {
+        var bp = r.period && engOf(r.client_id, r.period);
+        r.engagement_id = bp ? bp.id : null;
+      }
+    } else if (table === 'sm_reports') {
+      if (!was || r.period_start !== was.period_start || r.client_id !== was.client_id || r.on_request !== was.on_request) {
+        var rp = !r.on_request && r.period_start && engOf(r.client_id, String(r.period_start).slice(0, 7));
+        r.engagement_id = rp ? rp.id : null;
+      }
+    } else if (table === 'campaigns') {
+      if (was && r.client_id !== was.client_id && r.engagement_id === was.engagement_id) r.engagement_id = null;
+      if (r.engagement_id === undefined) r.engagement_id = null;
+    }
+  }
+  function monthLinkChildren(e) {
+    (DB.batches || []).forEach(function (b) { if (!b.engagement_id && b.client_id === e.client_id && b.period === e.period) b.engagement_id = e.id; });
+    (DB.sm_reports || []).forEach(function (r) {
+      if (!r.engagement_id && !r.on_request && r.client_id === e.client_id && String(r.period_start || '').slice(0, 7) === e.period) r.engagement_id = e.id;
+    });
   }
 
   function builder(table) {
@@ -2091,6 +2163,7 @@
 
           if (svcCat) r.position = svcPlace(r.category, r.slug);
           if (table === 'clients') entSync(r, api.__before[api.__before.length - 1][1]);
+          if (table === 'batches' || table === 'campaigns' || table === 'sm_reports') monthLinkStub(table, r, api.__before[api.__before.length - 1][1]);
 
           if (table === 'client_contacts' && ((pending.is_primary === false && api.__before[api.__before.length - 1][1].is_primary) ||
               (pending.archived_at && !api.__before[api.__before.length - 1][1].archived_at))) {
@@ -2259,6 +2332,7 @@
       });
 
       if (!err) arr.forEach(function (x) {
+        if (table === 'batches' || table === 'campaigns' || table === 'sm_reports') monthLinkStub(table, x, null);
         DB[table].push(x);
         if (table === 'campaign_deliverables') qcVoid(x.option_id);
 
@@ -6165,6 +6239,7 @@ function cardSlugFree(name, self, email) {
     code: ['name', 'code', 'minutes', 'purpose'],
     feedback: ['contact name', 'client name', 'link'],
     quote: ['contact name', 'brand', 'reference', 'details', 'reply by', 'link'],
+    consent: ['agency', 'agency legal name', 'months', 'date'],
     candidate: ['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note', 'time', 'previous time', 'new time', 'place', 'google meet notice',
       'decision date', 'months', 'document', 'reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'],
     'hr-document': ['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary', 'salary in words', 'probation salary',
@@ -7527,6 +7602,27 @@ function opsCodeRange(cid, period, ty, src, seq) {
           return { engagement: x.engagement_id, state: x.state, invoices: x.invoices, checked_at: x.checked_at };
         }) };
     }
+    if (name === 'ops_month_links_missing') {
+      if (!opsMe()) return [];
+      var mlOut = [], mlC = function (id) { return (DB.clients || []).filter(function (c) { return c.id === id; })[0]; };
+      if (opsAllowed('ops', 'view') && opsAllowed('clients.services', 'view')) (DB.ops_engagements || []).slice().sort(function (a, b) { return a.period.localeCompare(b.period); }).forEach(function (e) {
+        var c = mlC(e.client_id);
+        if (e.service_line_id || ['completed', 'cancelled'].indexOf(e.status) > -1 || e.period < '2026-10' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'line', id: e.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: e.period, since: e.created_at });
+      });
+      if (opsAllowed('review.sets', 'view')) (DB.batches || []).forEach(function (b) {
+        var c = mlC(b.client_id);
+        if (b.engagement_id || !b.period || b.period < '2026-10' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'set', id: b.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: b.period, title: b.title, since: b.created_at });
+      });
+      if (opsAllowed('reports', 'view')) (DB.sm_reports || []).forEach(function (r) {
+        var c = mlC(r.client_id);
+        if (r.engagement_id || r.on_request || String(r.period_start || '') < '2026-10-01' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'report', id: r.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: String(r.period_start).slice(0, 7),
+          report_kind: r.kind, brand: r.brand_name || null, since: r.created_at });
+      });
+      return mlOut;
+    }
     if (name === 'ops_months_not_invoiced') {
       if (!opsMe() || !opsAllowed('clients.billing', 'manage')) return [];
       return (DB.ops_month_invoices || []).filter(function (x) { return x.state === 'none'; }).map(function (x) {
@@ -8192,6 +8288,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       if (ep.start_day !== undefined && !(Number(ep.start_day) >= 1 && Number(ep.start_day) <= 28 && /^\d{1,2}$/.test(String(ep.start_day)))) return { error: 'bad-start-day' };
       if (ep.reports !== undefined && (!Array.isArray(ep.reports) || ep.reports.some(function (x) { return ['social', 'ads'].indexOf(x) < 0; }))) return { error: 'bad-reports' };
+
+      var eLine = ep.service_line_id ? String(ep.service_line_id) : null;
+      if (eLine && !(DB.client_services || []).some(function (l) { return l.id === eLine && l.client_id === ep.client_id && !l.archived_at; })) return { error: 'bad-line' };
       var e0 = DB.ops_engagements.filter(function (e) { return e.client_id === ep.client_id && e.period === ep.period; })[0];
 
       if (e0 && ep['new']) return { error: 'exists', period: ep.period };
@@ -8211,10 +8310,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           planned_count: Number(ep.planned_count) || 0, drive_url: ep.drive_url || null, status: 'planning',
           meeting_at: null, meeting_channel: null, meeting_owner_id: null, meeting_note: null, meeting_na: false,
           meeting_minutes: 30, meeting_link: null, meeting_event_id: null,
-          created_by: me.id, created_at: now, updated_at: now, version: 1 };
+          created_by: me.id, created_at: now, updated_at: now, version: 1, service_line_id: eLine };
 
         var firstMonth = !DB.ops_engagements.some(function (e) { return e.client_id === ep.client_id; });
         DB.ops_engagements.push(e0);
+        monthLinkChildren(e0);
         if (firstMonth) ENG_CHECKS.forEach(function (k) {
           DB.ops_engagement_checks.push({ id: opsId('ec'), engagement_id: e0.id, key: k, state: 'not_started',
             owner_id: null, note: null, updated_by: null, updated_at: now });
@@ -8224,7 +8324,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       } else {
 
         if (ep.manager_id === undefined && ep.planned_count === undefined && ep.drive_url === undefined &&
-            ep.reports === undefined && ep.start_day === undefined) {
+            ep.reports === undefined && ep.start_day === undefined && ep.service_line_id === undefined) {
           return Object.assign({}, e0, { created: false });
         }
         var wasDay = e0.start_day || 1;
@@ -8233,6 +8333,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (ep.start_day !== undefined) e0.start_day = Number(ep.start_day);
         if (ep.planned_count !== undefined) e0.planned_count = Number(ep.planned_count) || 0;
         if (ep.drive_url !== undefined) e0.drive_url = ep.drive_url || null;
+        if (ep.service_line_id !== undefined) e0.service_line_id = eLine;
         e0.version += 1; e0.updated_at = now;
         DB.ops_engagement_events.push({ id: opsId('ee'), engagement_id: e0.id, event_type: 'updated',
           actor_id: me.id, actor_email: me.email, detail: {}, created_at: now });
@@ -10400,6 +10501,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           nr.ads_totals = { prev_start: iso(ps), prev_end: iso(pe) };
         }
       }
+      monthLinkStub('sm_reports', nr, null);
       DB.sm_reports.push(nr);
       if (prev && kind !== 'ads') DB.sm_report_platforms.filter(function (p) { return p.report_id === prev.id; }).forEach(function (p) {
         DB.sm_report_platforms.push({ id: nid('smp'), report_id: nr.id, platform: p.platform, account_name: p.account_name, group_key: p.group_key,
@@ -11872,7 +11974,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       return Promise.resolve({ data: { ok: true, shared: !!shD.shared_at }, error: null });
     }
-    if (/^health_/.test(name)) {
+    if (/^health_/.test(name) && !/^health_wording_/.test(name)) {
       var hr = window.__refuseRpc && window.__refuseRpc[name];
       if (hr) return Promise.resolve({ data: { error: hr }, error: null });
       var hFresh = (session && session.amr || []).some(function (x) {
@@ -13667,7 +13769,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (ckRef) return Promise.resolve({ data: null, error: { message: ckRef } });
       DB.client_checklists = DB.client_checklists || [];
       var ckMe = opsMe();
-      var ckT = {"onboarding": {"kind": "onboarding", "title": "New Client Onboarding Checklist", "version": "r1.1-26", "lead": "Digital account and platform access setup, for internal project team use.", "sections": [{"key": "pre", "title": "Pre-Onboarding", "items": [{"key": "quotation", "kind": "tick", "label": "Quotation", "detail": "Issued to client and approved."}, {"key": "invoice", "kind": "tick", "label": "Invoice", "detail": "First invoice issued per agreed payment terms."}, {"key": "msa", "kind": "tick", "label": "Client MSA / NDA", "detail": "Formalisation completed, where applicable."}, {"key": "po", "kind": "tick", "label": "Client-Side PO", "detail": "Purchase order received from client, if applicable."}, {"key": "first_meeting", "kind": "tick", "label": "First Meeting (PM)", "detail": "Introductory meeting between client and assigned PM scheduled."}]}, {"key": "basics", "title": "Client & Contract Basics", "items": [{"key": "work_order", "kind": "tick", "label": "Work Order", "detail": "Deliverables, channels and retainer scope agreed in writing."}, {"key": "work_group", "kind": "tick", "label": "Client Work Group", "detail": "Authorised members all added into the work WhatsApp group."}, {"key": "pm", "kind": "tick", "label": "PM Assignment", "detail": "Internal point of contact confirmed and introduced to client."}, {"key": "kickoff", "kind": "tick", "label": "Kick-off Call", "detail": "Calendar invite sent, agenda shared in advance."}]}, {"key": "brand", "title": "Brand & Creative Assets", "items": [{"key": "guideline", "kind": "tick", "label": "Brand Guideline", "detail": "Logo usage, colour palette, typography and tone of voice."}, {"key": "logos", "kind": "tick", "label": "Logo Files (AI / EPS / SVG, PNG)", "detail": "Vector and raster formats in all colour variants."}, {"key": "assets", "kind": "tick", "label": "Product / Service Assets", "detail": "Photography, video and any existing creative library."}, {"key": "drive", "kind": "tick", "label": "Shared Drive (View) Access", "detail": "Google Drive / Dropbox folder created and shared both ways."}, {"key": "tone", "kind": "tick", "label": "Tone of Voice Brief", "detail": "Messaging pillars, dos and don'ts, English, Chinese and Malay preferences."}, {"key": "competitors", "kind": "tick", "label": "Competitor List", "detail": "Direct competitors and reference brands for positioning."}]}, {"key": "meta_page", "title": "Meta, Facebook & Instagram Page Access", "note": "Confirm Page and Business Manager access before ad account setup begins.", "platform": "meta", "items": [{"key": "fb_page", "kind": "tick", "label": "Facebook Page", "detail": "Page name and URL verified with client."}, {"key": "partner", "kind": "tick", "label": "ADspace Partner Access", "detail": "Client adds ADspace Business Manager as Partner via Meta Business Suite."}, {"key": "page_role", "kind": "tick", "label": "Page Admin Role", "detail": "ADspace team assigned appropriate Page role, not personal profile access."}, {"key": "ig_pro", "kind": "tick", "label": "Instagram Professional Account", "detail": "Business or Creator account type confirmed."}, {"key": "ig_link", "kind": "tick", "label": "Instagram, Facebook Page Link", "detail": "Verified in Meta Business Suite, Accounts tab."}, {"key": "otp", "kind": "tick", "label": "OTP / 2FA Verification", "detail": "Client's registered mobile number verified for account security."}, {"key": "biz_verify", "kind": "tick", "label": "Meta Business Verification", "detail": "Business Manager verified where required for scaled ad spend."}]}, {"key": "meta_ads", "title": "Meta Ad Account Setup", "note": "Complete after Page and Business Manager access are confirmed above.", "platform": "meta", "items": [{"key": "ad_account", "kind": "tick", "label": "Ad Account", "detail": "New ad account or existing one linked to ADspace's Business Manager."}, {"key": "roles", "kind": "tick", "label": "Ad Account Role Assignment", "detail": "Admin, Advertiser or Analyst role set per team member."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Card or local billing threshold set up, MYR or SGD billing."}, {"key": "billing", "kind": "tick", "label": "Billing Currency & Address", "detail": "Matches client's registered business details."}, {"key": "wa_link", "kind": "tick", "label": "WhatsApp Business Link", "detail": "WhatsApp number linked to Page / ad account for click to WhatsApp ads."}, {"key": "leads_tos", "kind": "tick", "label": "Leads Terms of Service", "detail": "Client accepts in Meta Business Suite, Leads Center, before lead ads run."}, {"key": "special_ads", "kind": "tick", "label": "Locality Advertising Authorisation", "detail": "Special ad category authorisation (housing, employment, credit, social issue / electoral / political) applied where applicable."}, {"key": "phone", "kind": "tick", "label": "OTP / Phone Verification", "detail": "Ad account owner's phone verified."}, {"key": "pixel", "kind": "tick", "label": "Meta Pixel / Conversions API", "detail": "Installed on client's website, events verified in Events Manager."}, {"key": "domain", "kind": "tick", "label": "Domain Verification", "detail": "Required for iOS14+ event prioritisation and Aggregated Event Measurement."}, {"key": "pre_ads", "kind": "tick", "label": "Pre-Advertising Checklist", "detail": "Completed and signed off before the first campaign goes live."}]}, {"key": "linkedin", "title": "LinkedIn Business Manager", "platform": "linkedin", "items": [{"key": "company_page", "kind": "tick", "label": "LinkedIn Company Page", "detail": "Page name and URL verified with client."}, {"key": "page_admin", "kind": "tick", "label": "Page Admin Access", "detail": "Super Admin or Content Admin role granted on the Company Page."}]}, {"key": "tiktok", "title": "TikTok Business Manager", "platform": "tiktok", "items": [{"key": "account", "kind": "tick", "label": "TikTok Business Account", "detail": "Client's Business Center account identified."}, {"key": "center", "kind": "tick", "label": "Business Center Access", "detail": "ADspace added as partner / member with correct role assignment."}, {"key": "ads_link", "kind": "tick", "label": "Ads Manager Account Link", "detail": "Ad account linked under the Business Center."}, {"key": "access", "kind": "tick", "label": "Ad Account Access", "detail": "Team members added with appropriate permission level."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Billing currency confirmed for MY / SG ad account."}, {"key": "verify", "kind": "tick", "label": "Business / Identity Verification", "detail": "Required for certain ad account types or spend thresholds."}, {"key": "pixel", "kind": "tick", "label": "TikTok Pixel / Events API", "detail": "Installed on website and verified as firing correctly."}]}, {"key": "rednote", "title": "rednote (小红书)", "note": "rednote has limited multi-user support.", "platform": "rednote", "items": [{"key": "enterprise", "kind": "tick", "label": "Enterprise Account (企业号)", "detail": "Registered and active, where applicable."}, {"key": "verify", "kind": "tick", "label": "Business Verification (企业认证)", "detail": "Completed with the correct business licence."}, {"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}, {"key": "ads", "kind": "tick", "label": "Ad Platform Access (聚光引擎 / 蒲公英)", "detail": "Set up if paid campaigns are in scope."}, {"key": "compliance", "kind": "tick", "label": "Content Compliance Brief", "detail": "Content briefed against XHS Safe Mode guidelines where applicable."}]}, {"key": "douyin", "title": "Douyin (抖音)", "platform": "douyin", "items": [{"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}]}, {"key": "content", "title": "Content Planning", "items": [{"key": "calendar_access", "kind": "tick", "label": "Content Calendar Access", "detail": "Client added as viewer / commenter for review and sign-off."}, {"key": "pillars", "kind": "tick", "label": "First Month Content Pillars", "detail": "Themes and campaign tie-ins agreed with client (refer to the initial pitch deck)."}, {"key": "calendar_brief", "kind": "tick", "label": "Content Calendar Brief", "detail": "Client walked through ADspace's standard content calendar."}, {"key": "frequency", "kind": "tick", "label": "Posting Frequency", "detail": "Cadence agreed for each active channel."}, {"key": "approval", "kind": "tick", "label": "Content Approval Workflow", "detail": "Review rounds and turnaround time confirmed."}]}, {"key": "reporting", "title": "Reporting & Access", "items": [{"key": "cadence", "kind": "tick", "label": "Reporting Cadence", "detail": "Quarterly / Monthly / Weekly / Daily format."}, {"key": "credentials", "kind": "tick", "label": "Credentials Register", "detail": "All login credentials logged in the Content Calendar sheet."}, {"key": "handover", "kind": "tick", "label": "Internal Handover", "detail": "Onboarding PM briefs servicing team with full access list."}]}]}, "pre_ads": {"kind": "pre_ads", "title": "Pre-Advertising Checklist", "version": "r1.3-26", "lead": "Campaign readiness check completed before ads go live.", "sections": [{"key": "details", "title": "Campaign Details", "items": [{"key": "entity", "kind": "text", "label": "Entity Name", "detail": "", "rows": 1}, {"key": "quotation", "kind": "text", "label": "Quotation Reference", "detail": "", "rows": 1}, {"key": "objective", "kind": "multi", "label": "Main Objective", "choices": ["Awareness", "Leads", "Sales", "Traffic"]}, {"key": "destination", "kind": "text", "label": "Primary Destination", "detail": "", "rows": 1}, {"key": "budget", "kind": "text", "label": "Monthly Budget", "detail": "", "rows": 1}]}, {"key": "meta", "title": "Meta Campaign Setup", "platform": "meta", "items": [{"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign, ad set and ad structure built."}, {"key": "plan", "kind": "table", "label": "Campaign Setup", "detail": "One row an ad set: what it is, what it shows, who it reaches, its call to action and its ad spend.", "columns": [["item", "Item"], ["details", "Details"], ["audience", "Audience"], ["cta", "CTA"], ["spend", "A/Spend"]]}]}, {"key": "rednote", "title": "rednote Campaign Setup", "platform": "rednote", "items": [{"key": "billing", "kind": "tick", "label": "rednote Account Billing / Payment", "detail": "Payment method confirmed for 聚光引擎 / 蒲公英 ad spend."}, {"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign structure built and named."}]}, {"key": "tiktok", "title": "TikTok Campaign Setup", "platform": "tiktok", "items": [{"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign, ad group and ad structure built."}]}, {"key": "targeting", "title": "Targeting Information", "items": [{"key": "age", "kind": "text", "label": "Age Group", "detail": "", "rows": 1}, {"key": "ethnicity", "kind": "text", "label": "Ethnicity", "detail": "", "rows": 1}, {"key": "country", "kind": "text", "label": "Country", "detail": "", "rows": 2}, {"key": "frequency", "kind": "text", "label": "Ad Frequency", "detail": "", "rows": 1}, {"key": "scheduling", "kind": "text", "label": "Ad Scheduling", "detail": "", "rows": 1}, {"key": "placement", "kind": "text", "label": "Ad Placement", "detail": "", "rows": 1}, {"key": "retargeting", "kind": "text", "label": "Ad Re-Targeting", "detail": "", "rows": 2}]}, {"key": "tracking", "title": "Tracking & Analytics (External)", "items": [{"key": "pixel", "kind": "text", "label": "Pixel / Analytics Connection", "detail": "", "rows": 2}, {"key": "destination", "kind": "text", "label": "Lead Destination", "detail": "", "rows": 2}, {"key": "relevance", "kind": "text", "label": "Tracking Relevance", "detail": "", "rows": 2}, {"key": "schedule", "kind": "text", "label": "Ads Reporting Schedule", "detail": "", "rows": 1}]}, {"key": "competitors", "title": "Competitor Analysis", "note": "List competitor names, then complete the SWOT and 4Ps to compare each competitor's approach against the client's position.", "items": [{"key": "direct", "kind": "text", "label": "Direct Competitors", "detail": "", "rows": 3}, {"key": "indirect", "kind": "text", "label": "Indirect Competitors", "detail": "", "rows": 3}, {"key": "legacy", "kind": "text", "label": "Legacy Competitors", "detail": "", "rows": 3}, {"key": "disruptor", "kind": "text", "label": "Disruptor Competitors", "detail": "", "rows": 3}, {"key": "strength", "kind": "text", "label": "Strengths", "detail": "", "rows": 3}, {"key": "weakness", "kind": "text", "label": "Weaknesses", "detail": "", "rows": 3}, {"key": "opportunities", "kind": "text", "label": "Opportunities", "detail": "", "rows": 3}, {"key": "threats", "kind": "text", "label": "Threats", "detail": "", "rows": 3}, {"key": "product", "kind": "text", "label": "Product", "detail": "", "rows": 3}, {"key": "price", "kind": "text", "label": "Price", "detail": "", "rows": 3}, {"key": "promotion", "kind": "text", "label": "Promotion", "detail": "", "rows": 3}, {"key": "place", "kind": "text", "label": "Place", "detail": "", "rows": 3}]}, {"key": "remarks", "title": "Other Remarks", "items": [{"key": "remarks", "kind": "text", "label": "Other Remarks", "detail": "", "rows": 6}]}]}};
+      var ckT = ckTemplates();
       var ckCl = DB.clients.filter(function (c) { return c.id === args.p_client; })[0];
       var ckRow = ckCl && DB.client_checklists.filter(function (r) { return r.client_id === ckCl.id && r.kind === args.p_kind; })[0];
       var ckPre = function () {
@@ -16407,6 +16509,118 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: JSON.parse(JSON.stringify({ month: mlFrom, senders: mailSenders(), items: mlItems.slice(0, 2000) })), error: null });
     }
 
+    if (name === 'consent_lines') {
+      if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
+      var ksIn = args.p_keys;
+      if (!Array.isArray(ksIn) || !ksIn.length || ksIn.length > 12) return Promise.resolve({ data: { error: 'bad-keys' }, error: null });
+      tplSeed();
+      var kAG = window.ADspaceAgency || {}, kVals = { agency: kAG.trading_name, 'agency legal name': kAG.legal_name }, kOut = {}, kDay = appToday();
+      ksIn.forEach(function (k) {
+        var one = {};
+        ['en', 'zh'].forEach(function (l) {
+          var t = DB.templates.filter(function (x) { return x.key === k && x.language === l && x.status === 'live' && x.effective_from <= kDay; })
+            .sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version; })[0];
+          if (t && t.kind === 'consent') one[l] = String(t.body).replace(/\{([^{}]*)\}/g, function (m, f) {
+            var v = kVals[String(f).toLowerCase().replace(/\s+/g, ' ').trim()];
+            return v != null && String(v).trim() ? String(v) : '{' + String(f).toLowerCase().replace(/\s+/g, ' ').trim() + '}';
+          });
+        });
+        if (one.en) kOut[k] = one;
+      });
+      return Promise.resolve({ data: JSON.parse(JSON.stringify({ ok: true, lines: kOut })), error: null });
+    }
+    if (/^(health_wording_(read|save)|feedback_questions_(read|save)|checklist_wording_(read|save))$/.test(name)) {
+      var wNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
+      var wOk = function (d) { persist(); return Promise.resolve({ data: JSON.parse(JSON.stringify(Object.assign({ ok: true }, d || {}))), error: null }); };
+      if (window.__refuseRpc && window.__refuseRpc[name]) return wNo(window.__refuseRpc[name]);
+      var wMe = opsMe();
+      if (!wMe || !opsGranted('team.settings', /_read$/.test(name) ? 'work' : 'manage')) return wNo('denied');
+      var wLog = function (subject, detail) { DB.activity_log.unshift({ id: nid('al'), actor: wMe.name, action: 'team.changed', subject: subject, detail: detail, created_at: new Date().toISOString() }); };
+      var wTrim = function (x) { return String(x == null ? '' : x).trim(); };
+      if (name === 'health_wording_read' || name === 'health_wording_save') {
+        var hv = healthWordingNow(), hw = DB.health_wordings.filter(function (w) { return w.version === hv; })[0];
+        if (!hw) return wNo('not-found');
+        if (name === 'health_wording_read') {
+          return wOk({ version: hw.version, care: hw.care, terms: hw.terms, made_at: hw.made_at,
+            agreed: (DB.health_consents || []).filter(function (c) { return !c.withdrawn_at && (c.wording || 1) >= hw.version; }).length });
+        }
+        if (args.p_version !== hw.version) return wNo('stale', { version: hw.version, care: hw.care, terms: hw.terms });
+        var hc = (args.p_care || []).map(wTrim).filter(Boolean), ht = (args.p_terms || []).map(wTrim).filter(Boolean);
+        if (hc.length < 1 || hc.length > 4) return wNo('bad-care');
+        if (ht.length < 1 || ht.length > 10) return wNo('bad-terms');
+        if (hc.concat(ht).some(function (l) { return l.length > 600; })) return wNo('too-long');
+        if (JSON.stringify(hc) === JSON.stringify(hw.care) && JSON.stringify(ht) === JSON.stringify(hw.terms)) return wOk({ version: hw.version, unchanged: true });
+        DB.health_wordings.push({ version: hw.version + 1, care: hc, terms: ht, made_at: new Date().toISOString() });
+        wLog('Health agreement', 'Version ' + (hw.version + 1) + '. Every colleague will be asked to agree again.');
+        return wOk({ version: hw.version + 1 });
+      }
+      if (name === 'feedback_questions_read') {
+        return wOk({ rows: FEEDBACK_QUESTIONS.slice().sort(function (a, b) {
+          return a.kind !== b.kind ? (a.kind === 'quick' ? -1 : 1) : a.n !== b.n ? a.n - b.n : (a.band ? 1 : 0) - (b.band ? 1 : 0);
+        }).map(function (q) {
+          return { kind: q.kind, key: q.key, n: q.n, type: q.type, band: q.band || null, manager: !!q.manager, text_en: q.en, text_zh: q.zh,
+            low_en: q.low_en, low_zh: q.low_zh, high_en: q.high_en, high_zh: q.high_zh };
+        }) });
+      }
+      if (name === 'feedback_questions_save') {
+        var fr = args.p_rows;
+        if (!Array.isArray(fr) || !fr.length) return wNo('bad-rows');
+        for (var fi = 0; fi < fr.length; fi++) {
+          var fq = FEEDBACK_QUESTIONS.filter(function (q) { return q.kind === fr[fi].kind && q.key === fr[fi].key; })[0];
+          if (!fq) return wNo('not-found');
+          var ff = ['text_en', 'text_zh'].concat(fq.type === 'scale' ? ['low_en', 'low_zh', 'high_en', 'high_zh'] : []);
+          for (var fj = 0; fj < ff.length; fj++) {
+            var fv = wTrim(fr[fi][ff[fj]]);
+            if (!fv) return wNo('empty', { kind: fq.kind, key: fq.key, field: ff[fj] });
+            if (fv.length > (fj < 2 ? 300 : 60)) return wNo('too-long', { kind: fq.kind, key: fq.key, field: ff[fj] });
+          }
+          if (fq.manager && (String(fr[fi].text_en).indexOf('{name}') < 0 || String(fr[fi].text_zh).indexOf('{name}') < 0)) return wNo('no-name', { kind: fq.kind, key: fq.key });
+        }
+        var fn2 = 0;
+        fr.forEach(function (r) {
+          var q = FEEDBACK_QUESTIONS.filter(function (x) { return x.kind === r.kind && x.key === r.key; })[0], was = JSON.stringify([q.en, q.zh, q.low_en, q.low_zh, q.high_en, q.high_zh]);
+          q.en = wTrim(r.text_en); q.zh = wTrim(r.text_zh);
+          if (q.type === 'scale') { q.low_en = wTrim(r.low_en); q.low_zh = wTrim(r.low_zh); q.high_en = wTrim(r.high_en); q.high_zh = wTrim(r.high_zh); }
+          if (JSON.stringify([q.en, q.zh, q.low_en, q.low_zh, q.high_en, q.high_zh]) !== was) fn2++;
+        });
+        if (fn2) wLog('Client feedback questions', fn2 + (fn2 === 1 ? ' question' : ' questions') + ' changed');
+        return wOk({ changed: fn2 });
+      }
+      ckTemplates();
+      if (name === 'checklist_wording_read') {
+        return wOk({ rows: DB.checklist_templates.map(function (c) { return { kind: c.kind, template: c.template, updated_at: c.updated_at }; }) });
+      }
+      var cw = args.p_words, cr = DB.checklist_templates.filter(function (c) { return c.kind === args.p_kind; })[0];
+      if (!cw || typeof cw !== 'object' || Array.isArray(cw)) return wNo('bad-words');
+      if (!cr) return wNo('not-found');
+      if (args.p_expected && args.p_expected !== cr.updated_at) return wNo('stale', { template: cr.template, updated_at: cr.updated_at });
+      var ct = JSON.parse(JSON.stringify(cr.template)), cBad = null;
+      var cSet = function (o, f, v, max, may0, where) {
+        if (cBad || v === undefined) return;
+        v = wTrim(v);
+        if (!v && !may0) { cBad = Object.assign({ error: 'empty', field: f }, where); return; }
+        if (v.length > max) { cBad = Object.assign({ error: 'too-long', field: f }, where); return; }
+        if (f === 'note' && !v) delete o.note; else o[f] = v;
+      };
+      cSet(ct, 'title', cw.title, 120, false, {}); cSet(ct, 'version', cw.version, 20, false, {}); cSet(ct, 'lead', cw.lead, 500, true, {});
+      (ct.sections || []).forEach(function (sec) {
+        var ws = (cw.sections || {})[sec.key];
+        if (!ws || typeof ws !== 'object') return;
+        cSet(sec, 'title', ws.title, 120, false, { section: sec.key }); cSet(sec, 'note', ws.note, 500, true, { section: sec.key });
+        (sec.items || []).forEach(function (it) {
+          var wi = (ws.items || {})[it.key];
+          if (!wi || typeof wi !== 'object') return;
+          cSet(it, 'label', wi.label, 120, false, { section: sec.key, item: it.key });
+          if ('detail' in it) cSet(it, 'detail', wi.detail, 500, true, { section: sec.key, item: it.key });
+        });
+      });
+      if (cBad) return Promise.resolve({ data: cBad, error: null });
+      if (JSON.stringify(ct) === JSON.stringify(cr.template)) return wOk({ unchanged: true, updated_at: cr.updated_at });
+      cr.template = ct; cr.updated_at = new Date().toISOString(); cr.updated_by_id = wMe.id;
+      wLog('Client checklists', (ct.title || cr.kind) + ' · Revision ' + (ct.version || ''));
+      return wOk({ template: ct, updated_at: cr.updated_at });
+    }
+
     if (name === 'agency_profile_read') {
       if (!opsMe()) return Promise.resolve({ data: { error: 'denied' }, error: null });
       var agp = {}, AG = window.ADspaceAgency || {};
@@ -16896,7 +17110,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var tsNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
       var tsOk = function (d) { persist(); return Promise.resolve({ data: JSON.parse(JSON.stringify(Object.assign({ ok: true }, d || {}))), error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return tsNo(window.__refuseRpc[name]);
-      tplStore();
+      tplSeed();
       var tsMe = opsMe(), tsToday = appToday();
       var tsNorm = function (x) { return String(x == null ? '' : x).toLowerCase().replace(/\s+/g, ' ').trim(); };
       var tsEsc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };

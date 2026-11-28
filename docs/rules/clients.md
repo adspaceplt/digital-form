@@ -441,7 +441,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Client Onboarding and Pre-Advertising Checklists, ver. r1.1-26, once per
   client): one `client_checklists` row a client and kind (RLS on, no
   policy, no grant), the template copied in when it is first written
-  (`checklist_template`). The pane lists both, `list=` opening one, on a
+  (`checklist_template`, reading `checklist_templates`, whose words, never
+  its shape, Settings, Templates, Client checklists changes at Business
+  settings Manage, `checklist_wording_save`; release 15, 2026-11-28). The pane lists both, `list=` opening one, on a
   record already open too, and kept in the address (2026-10-27, OVW-12) (its
   Back line and head brought under the bar, never below the fold), read
   first (the user, 2026-10-15: "the checklist is coming back in the wrong

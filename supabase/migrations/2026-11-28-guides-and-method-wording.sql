@@ -65,6 +65,7 @@ language sql immutable set search_path = public as $$
     when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
     when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
       'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
     when 'guide' then array['verification link']
     when 'performance' then array[]::text[]
     when 'ad-report' then array['short link address']
@@ -86,6 +87,7 @@ language sql stable security definer set search_path = public as $$
     'feedback', to_jsonb(public.template_fields('feedback')),
     'quote', to_jsonb(public.template_fields('quote')),
     'hr-document', to_jsonb(public.template_fields('hr-document')),
+    'consent', to_jsonb(public.template_fields('consent')),
     'guide', to_jsonb(public.template_fields('guide')),
     'performance', to_jsonb(public.template_fields('performance')),
     'ad-report', to_jsonb(public.template_fields('ad-report'))) end $$;
