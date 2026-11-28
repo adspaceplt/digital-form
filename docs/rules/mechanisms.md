@@ -125,7 +125,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   controls.
 - `js/chart.js` (`ADspaceChart.draw(host, spec)`) is the only chart, in the
   page's tokens: bars (label and figure over the bar, a mark for a limit),
-  columns, a line (one of zeros is data, never No entries.; 2026-10-20), and a ring only for two to five parts of a whole (else
+  columns, a line (one of zeros is data, never No entries.; 2026-10-20; a `level` series, a target, spans the plot when one month holds it, 2026-11-28), and a ring only for two to five parts of a whole (else
   bars), and a `meter` ring for one share of two parts (2026-10-12). Options:
   bars `inline` (label, bar and figure on one line; a row's `part` red at
   the bar's end), pie `total` (the whole in the middle) and status `tone`s
