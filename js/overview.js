@@ -1166,7 +1166,7 @@
             return { label: MON[p.mo], long: LONG[p.mo] + ' ' + p.y, values: [tlRate(m), T.pct], m: m };
           });
           return { kind: 'line', max: 100, none: 'Nothing due', cats: cats,
-            series: [{ label: 'On time or early' }, { label: 'Target', tone: 'mute', dash: true }],
+            series: [{ label: 'On time or early' }, { label: 'Target', tone: 'mute', dash: true, level: true }],
             fmt: function (v) { return Math.round(Number(v) || 0) + '%'; },
             table: { heads: ['Month', 'On time or early', 'Early', 'On the day', 'Late', 'Lateness'], rows: cats.map(function (c) {
               var m = c.m;
