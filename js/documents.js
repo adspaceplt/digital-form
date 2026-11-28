@@ -903,21 +903,13 @@
   function render(doc) {
     return lib().then(function () { return offerWords(doc); }).then(function (w) { return drawDoc(doc, w); });
   }
-  /* The Letter of Offer's sentences: the template store's, in force on the
-     day the letter was issued (today for a preview; release 12, part 2,
-     2026-11-28-letter-of-offer-wording.sql, kind `letter`), filled by the
-     store's page engine. A page whose words cannot be read draws nothing,
-     never a letter short of a sentence. */
+  /* The Letter of Offer's sentences, in force on its issue day (kind
+     `letter`); unread, nothing is drawn and the PDF's line is said whole. */
   function offerWords(doc) {
-    /* Whatever stops the read, the reader is told the PDF's one line, whole
-       (`whole`: Download says it as it stands), never a database's words:
-       the client portal draws this letter too. */
     var fail = function () { var e = new Error(window.ADspaceWords.line.pdfFail); e.whole = true; return e; };
     var api = window.ADspaceAPI && window.ADspaceAPI.client, C = window.ADspaceChrome;
     if (!api) return Promise.reject(fail());
     var at = doc.issued_at ? String(doc.issued_at).slice(0, 10) : window.ADspaceClock.today();
-    /* The store's page engine is fetched where it is not yet on the page
-       (the console and the client portal list it as `tpl`). */
     return (window.ADspaceTpl || !C ? Promise.resolve() : C.need(['tpl'])).then(function () {
       if (!window.ADspaceTpl) throw fail();
       return api.rpc('letter_wording', { p_at: at });
@@ -927,8 +919,6 @@
     }).catch(function (e) { throw e && e.whole ? e : fail(); });
   }
   function drawDoc(doc, words) {
-    /* One sentence, its fields filled; a key the store does not hold stops
-       the draw. */
     var say = function (key, vals) {
       var t = words && words[key];
       if (!t || !t.body) { var e = new Error(window.ADspaceWords.line.pdfFail); e.whole = true; throw e; }
