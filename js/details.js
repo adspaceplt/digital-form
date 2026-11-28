@@ -23,7 +23,7 @@
       brnPh: '12 digits', old: 'Old Registration No.', tin: 'Tax Identification Number (TIN)',
       sst: 'SST Registration No.', address: 'Billing address', finance: 'Finance email',
       contact: 'Billing contact', sal: 'Salutation', name: 'Name', phone: 'Mobile number', email: 'Email',
-      optional: 'Optional', consent: 'I confirm that these details are correct and consent to ' + AGENCY.trading_name + ' keeping them for business purposes.',
+      optional: 'Optional',
       submit: 'Submit',
       req: { legal_name: 'Enter the Registered Company Name.', billing_address: 'Enter the billing address.', contact_name: 'Enter the billing contact\'s name.',
         contact_phone: 'Enter the mobile number.', contact_email: 'Enter the email address.' },
@@ -43,7 +43,7 @@
       brnPh: '12位数字', old: '旧注册号码', tin: '税务识别号（TIN）',
       sst: 'SST 注册号码', address: '账单地址', finance: '财务邮箱',
       contact: '账单联系人', sal: '称谓', name: '姓名', phone: '手机号码', email: '邮箱',
-      optional: '选填', consent: '我确认以上资料无误，并同意 ' + AGENCY.trading_name + ' 保存这些资料作业务用途。',
+      optional: '选填',
       submit: '提交',
       req: { legal_name: '请填写公司注册名称。', billing_address: '请填写账单地址。',
         contact_name: '请填写账单联系人姓名。', contact_phone: '请填写手机号码。', contact_email: '请填写邮箱地址。' },
@@ -135,7 +135,7 @@
       '</section>';
     /* The answers read back, an empty one left out, then the consent. */
     return yours({ label: w.stepEdit, attrs: 'id="dfEdit"' }) +
-      '<label class="qs-consent"><input type="checkbox" id="dfConsent"' + (consent ? ' checked' : '') + '>' + MARK + '<span class="qs-text">' + esc(w.consent) + '</span></label>' +
+      '<label class="qs-consent"><input type="checkbox" id="dfConsent"' + (consent ? ' checked' : '') + '>' + MARK + '<span class="qs-text">' + window.ADspaceTpl.line('consent.details', lang).html + '</span></label>' +
       '<span class="msg" id="dfConsentMsg"></span>' +
       '<p class="qs-note">' + esc(f(w.formEnds, { d: day(info.expires_at, true) })) + '</p>';
   }
@@ -332,12 +332,17 @@
 
   if (!db) { state = 'fail'; paint(); return; }
   if (!/^[a-z0-9]{8}$/.test(key)) { state = 'bad'; paint(); return; }
-  db.rpc('client_details_read', { p_key: key }).then(function (r) {
+  /* The consent is the template store's (release 15), read beside the
+     form: an open form without it is the page's failure. */
+  Promise.all([db.rpc('client_details_read', { p_key: key }),
+    window.ADspaceTpl.lines(['consent.details']).catch(function () { return null; })]).then(function (both) {
+    var r = both[0];
     var d = r.data || {};
     if (r.error) throw r.error;
     if (d.error === 'expired') state = 'expired';
     else if (d.error === 'submitted') { state = 'submitted'; reqRef = d.request_ref || ''; }
     else if (d.error || !d.ok) state = 'bad';
+    else if (!both[1]) state = 'fail';
     else { info = d; state = 'open'; }
     paint();
   }).catch(function () { state = 'fail'; paint(); });

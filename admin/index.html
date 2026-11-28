@@ -6324,6 +6324,26 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
   </div>
 </div>
+<!-- Wording kept in Settings (2026-11-28, release 15): the Health
+     agreement, the client feedback questions, the client checklists. -->
+<div class="sheet" id="wdSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="wdHead">
+    <div class="sheet-head">
+      <h3 id="wdHead">Wording</h3>
+      <button class="iconbtn" id="wdClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="msg" id="wdMsg" role="status"></p>
+      <div id="wdBody"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" id="wdSave" type="button">Save</button>
+      <button class="btn btn-quiet" id="wdCancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
 <!-- Page availability (2026-10-29): Upgrade mode a page at a time. -->
 <div class="sheet" id="pgSheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="pgHead">
@@ -6859,7 +6879,7 @@ raya-2026        https://example.com/raya"></textarea>
   "perf": {"src": "/js/perf.js?v=dev", "uses": ["documents", "letters", "hiring", "seal", "team", "health", "personnel"]},
   "health": {"src": "/js/health.js?v=dev", "uses": ["perf"]},
   "xlsx": {"src": "/js/xlsx.js?v=dev"},
-  "personnel": {"src": "/js/personnel.js?v=dev", "uses": ["documents", "hrforms", "perf", "xlsx", "settings"]},
+  "personnel": {"src": "/js/personnel.js?v=dev", "first": ["tpl"], "uses": ["documents", "hrforms", "perf", "xlsx", "tpl", "settings"]},
   "analytics": {"src": "/js/analytics.js?v=dev", "uses": ["documents", "crm", "sales"]},
   "outstation": {"src": "/js/outstation.js?v=dev"},
   "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel"]}
