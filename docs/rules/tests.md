@@ -205,6 +205,10 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
   (2026-11-28: `weight` counted the 404 page's unstamped
   `/%agency.wordmark_url%` as a ninth request). `weight` fails a page
   asking for a file the site does not hold.
+- An origin a suite only compares (a fixture, never an address it
+  fetches) is read from the code holding it, never typed as
+  `127.0.0.1:8899`: `snap.sh` rewrites the typed one to 8898 (2026-11-28:
+  `mailfn` asked `cors.ts` for an origin its list never held).
 - The gate never tests another checkout: run alone, it refuses port 8899
   serving any folder but its own; `snap.sh` names the tests' commit beside
   the portal's (`snapshot: <sha> · tests <sha>`, `+uncommitted` where the
