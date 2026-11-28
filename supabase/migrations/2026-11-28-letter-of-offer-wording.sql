@@ -21,9 +21,10 @@
 --     no English version. The words are those js/documents.js printed,
 --     already in the public repository.
 --   * `letter_wording(p_at)`: every `letter` template in force on a day,
---     { key: { subject, body, version } }, for any signed-in reader (a
---     colleague drawing the letter, or the client downloading its own on
---     /client/): the words are those printed on every letter.
+--     { key: { subject, body, version } }, for a colleague (`is_team()`)
+--     drawing the letter or a client signed in to its portal
+--     (`portal_clients()`) downloading its own: the words are those
+--     printed on every letter.
 -- ORDER: this file, then the pages (js/documents.js; admin/ and client/
 --   fetching js/tpl.js before it). An open tab draws with the words it
 --   carries until it loads anew. A page before this file refuses to draw
@@ -83,12 +84,12 @@ language sql stable security definer set search_path = public as $$
 revoke all on function public.template_fields_all() from public, anon;
 grant execute on function public.template_fields_all() to authenticated;
 
-/* The Letter of Offer's words in force on a day: a key each, for any
-   signed-in reader. */
+/* The Letter of Offer's words in force on a day: a key each, for a
+   colleague or a client signed in to its portal. */
 create or replace function public.letter_wording(p_at date)
 returns jsonb
 language sql stable security definer set search_path = public as $$
-  select case when auth.uid() is null then jsonb_build_object('error', 'denied')
+  select case when not (public.is_team() or exists (select 1 from public.portal_clients())) then jsonb_build_object('error', 'denied')
     else jsonb_build_object('ok', true, 'words', coalesce((
       select jsonb_object_agg(k.key, jsonb_build_object('subject', t.subject, 'body', t.body, 'version', t.version))
         from (select distinct x.key from public.templates x
