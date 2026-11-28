@@ -15,11 +15,11 @@
     templates: 'id key kind language version subject body placeholders status effective_from sample created_by_id created_at updated_at published_by_id published_at',
     checklist_templates: 'kind template updated_at updated_by_id',
     app_secrets: 'key value updated_at',
-    batches: 'id client_id title note published created_at published_at period',
+    batches: 'id client_id title note published created_at published_at period engagement_id',
     campaign_confirmations: 'id campaign_id kind person source note created_at idem snapshot campaign_title client_id',
     campaign_deliverables: 'id option_id url name kind bytes round uploaded_at removed_at hidden_at hidden_by hidden_by_id',
     campaign_options: 'id campaign_id creator_id rate platforms position is_replacement state drop_reason goodwill added_at visit_date visit_time visit_location visit_pic visit_pic_phone tracking_no draft_url revision_round planned_publish confirmed_at confirmed_by notes draft_caption submitted_at changes_by submission_due creator_rating qc_second_wanted completed_at released_round earlier_job posted_on pay_by changes_by_id confirmed_by_id',
-    campaigns: 'id client_id title title_zh invoice_no slots deadline owner owner_id push_format deliverable brief brief_zh state access_token passcode created_by created_at updated_at invoice_url invoice_uploaded_at purpose purpose_zh backups_open state_log selection_closed_at moved_token campaign_code bukku_invoice_id invoice_claimed_at invoice_claimed_by created_by_id',
+    campaigns: 'id client_id title title_zh invoice_no slots deadline owner owner_id push_format deliverable brief brief_zh state access_token passcode created_by created_at updated_at invoice_url invoice_uploaded_at purpose purpose_zh backups_open state_log selection_closed_at moved_token campaign_code bukku_invoice_id invoice_claimed_at invoice_claimed_by created_by_id engagement_id',
     client_contacts: 'id client_id salutation name role phone email whatsapp lang is_primary notes created_at archived_at portal_access portal_login_at',
     client_document_deletions: 'id document_id number client_id actor reason service_ids deleted_at actor_id',
     client_document_seq: 'client_id ym next_val',
@@ -52,7 +52,7 @@
     ops_due_requests: 'id task_id kind was_at wants_at reason note asked_by asked_at decider_id state decided_by decided_at decide_note',
     ops_engagement_checks: 'id engagement_id key state owner_id note updated_by updated_at',
     ops_engagement_events: 'id engagement_id event_type actor_id actor_email detail created_at',
-    ops_engagements: 'id client_id period manager_id planned_count drive_url status meeting_at meeting_channel meeting_owner_id meeting_note meeting_na created_by created_at updated_at version meeting_minutes meeting_link meeting_event_id reports start_day outstation_told_at',
+    ops_engagements: 'id client_id period manager_id planned_count drive_url status meeting_at meeting_channel meeting_owner_id meeting_note meeting_na created_by created_at updated_at version meeting_minutes meeting_link meeting_event_id reports start_day outstation_told_at service_line_id',
     ops_notifications: 'id team_member_id task_id kind title body read_at created_at dedupe_key report_id notice_id from_name hidden_at link script_id client_id supplier_id',
     video_scripts: 'id client_id period seq code engagement_id series_id video_no kind title reference_url platform language shoot_on shoot_time venue duration_minutes cast_names context vo vo_vc vo_shot_at vo_shot_by remarks status shared_at round version idem_key created_by created_by_name created_at updated_at updated_by_name aspect length_seconds brief plan review review_version doc_code updated_by_id vo_shot_by_id',
     video_script_scenes: 'id script_id position visual line vc shot_at shot_by t_from t_to shot_size angle camera_move on_screen sound photo_url photo_by photo_at photo_thumb ai_url ai_at ai_thumb ai_frame photo_by_id shot_by_id',
@@ -111,14 +111,14 @@
     sm_report_platforms: 'id report_id platform account_name handle group_key group_label position metrics followers_start followers_end growth_override growth_reason er_basis metric_notes summary worked improve actions created_at platform_name',
     sm_report_posts: 'id report_id platform_id posted_on title caption content_type url thumb_data views reach impressions interactions engagements likes comments shares saves notable observation position created_at',
     sm_report_versions: 'id report_id version_no snapshot published_by published_at withdrawn_at withdrawn_by withdraw_reason file_key file_at file_by doc_code file_by_id published_by_id withdrawn_by_id',
-    sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id',
+    sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id engagement_id',
     team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at last_seen_at ai_on email_on whatsapp_on sensitive_on',
     team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to'
   };
   var LIVE_FNS = {
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
-    template_draft_delete: 'p_id',
+    template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
     consent_lines: 'p_keys', health_wording_read: '', health_wording_save: 'p_version p_care p_terms',
     feedback_questions_read: '', feedback_questions_save: 'p_rows', checklist_wording_read: '', checklist_wording_save: 'p_kind p_words p_expected',
     activity_section: 'p_action',
@@ -394,6 +394,7 @@
     ops_script_task: 'p_script',
     ops_month_invoices_of: 'p_client',
     ops_months_not_invoiced: '',
+    ops_month_links_missing: '',
     ops_month_invoice_ask: 'p_engagement',
     ops_log: 'p_task p_detail p_to p_from p_type',
     ops_mark_live: 'p_note p_reason p_live_at p_assignee p_task p_version',
@@ -1300,6 +1301,12 @@
         var qm = DB.team_members.filter(function (m) { return m.id === r.team_member_id; })[0];
         o.team_members = qm ? pick(qm, sel.match(/team_members\s*\(([^)]*)\)/)[1]) : null;
       }
+
+      if (table === 'ops_engagements' && /client_services!ops_engagements_service_line_id_fkey\s*\(/.test(sel)) {
+        var eln = r.service_line_id && (DB.client_services || []).filter(function (l) { return l.id === r.service_line_id; })[0];
+        if (eln && session && !(opsAllowed('clients.services', 'view') && scopeSeen(eln.client_id, 'view'))) eln = null;
+        o.client_services = eln ? pick(eln, sel.match(/client_services!ops_engagements_service_line_id_fkey\s*\(([^)]*)\)/)[1]) : null;
+      }
       if (table === 'creators' && sel.indexOf('creator_profiles') > -1) {
         o.creator_profiles = DB.creator_profiles.filter(function (p) { return p.creator_id === r.id; });
       }
@@ -1555,6 +1562,33 @@
     if (!SCOPE_REMOVAL[table]) return true;
     if (table === 'ops_engagements') return scopeSeen(r.client_id, 'manage');
     return scopeOk(table, r, 'manage');
+  }
+
+  function monthLinkStub(table, r, was) {
+    var engOf = function (cid, per) { return (DB.ops_engagements || []).filter(function (e) { return e.client_id === cid && e.period === per; })[0]; };
+    if (table === 'batches') {
+      if (r.engagement_id && (!was || r.engagement_id !== was.engagement_id)) {
+        var be = (DB.ops_engagements || []).filter(function (e) { return e.id === r.engagement_id; })[0];
+        if (be && be.client_id === r.client_id) r.period = be.period; else r.engagement_id = null;
+      } else if (!was || r.period !== was.period || r.client_id !== was.client_id) {
+        var bp = r.period && engOf(r.client_id, r.period);
+        r.engagement_id = bp ? bp.id : null;
+      }
+    } else if (table === 'sm_reports') {
+      if (!was || r.period_start !== was.period_start || r.client_id !== was.client_id || r.on_request !== was.on_request) {
+        var rp = !r.on_request && r.period_start && engOf(r.client_id, String(r.period_start).slice(0, 7));
+        r.engagement_id = rp ? rp.id : null;
+      }
+    } else if (table === 'campaigns') {
+      if (was && r.client_id !== was.client_id && r.engagement_id === was.engagement_id) r.engagement_id = null;
+      if (r.engagement_id === undefined) r.engagement_id = null;
+    }
+  }
+  function monthLinkChildren(e) {
+    (DB.batches || []).forEach(function (b) { if (!b.engagement_id && b.client_id === e.client_id && b.period === e.period) b.engagement_id = e.id; });
+    (DB.sm_reports || []).forEach(function (r) {
+      if (!r.engagement_id && !r.on_request && r.client_id === e.client_id && String(r.period_start || '').slice(0, 7) === e.period) r.engagement_id = e.id;
+    });
   }
 
   function builder(table) {
@@ -2129,6 +2163,7 @@
 
           if (svcCat) r.position = svcPlace(r.category, r.slug);
           if (table === 'clients') entSync(r, api.__before[api.__before.length - 1][1]);
+          if (table === 'batches' || table === 'campaigns' || table === 'sm_reports') monthLinkStub(table, r, api.__before[api.__before.length - 1][1]);
 
           if (table === 'client_contacts' && ((pending.is_primary === false && api.__before[api.__before.length - 1][1].is_primary) ||
               (pending.archived_at && !api.__before[api.__before.length - 1][1].archived_at))) {
@@ -2297,6 +2332,7 @@
       });
 
       if (!err) arr.forEach(function (x) {
+        if (table === 'batches' || table === 'campaigns' || table === 'sm_reports') monthLinkStub(table, x, null);
         DB[table].push(x);
         if (table === 'campaign_deliverables') qcVoid(x.option_id);
 
@@ -6210,7 +6246,8 @@ function cardSlugFree(name, self, email) {
     candidate: ['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note', 'time', 'previous time', 'new time', 'place', 'google meet notice',
       'decision date', 'months', 'document', 'reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'],
     'hr-document': ['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary', 'salary in words', 'probation salary',
-      'probation salary in words', 'reply days']
+      'probation salary in words', 'reply days'],
+    guide: ['verification link'], performance: [], 'ad-report': ['short link address']
   };
 
   var TPL_TERMS = [
@@ -7633,6 +7670,27 @@ function opsCodeRange(cid, period, ty, src, seq) {
           return { engagement: x.engagement_id, state: x.state, invoices: x.invoices, checked_at: x.checked_at };
         }) };
     }
+    if (name === 'ops_month_links_missing') {
+      if (!opsMe()) return [];
+      var mlOut = [], mlC = function (id) { return (DB.clients || []).filter(function (c) { return c.id === id; })[0]; };
+      if (opsAllowed('ops', 'view') && opsAllowed('clients.services', 'view')) (DB.ops_engagements || []).slice().sort(function (a, b) { return a.period.localeCompare(b.period); }).forEach(function (e) {
+        var c = mlC(e.client_id);
+        if (e.service_line_id || ['completed', 'cancelled'].indexOf(e.status) > -1 || e.period < '2026-10' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'line', id: e.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: e.period, since: e.created_at });
+      });
+      if (opsAllowed('review.sets', 'view')) (DB.batches || []).forEach(function (b) {
+        var c = mlC(b.client_id);
+        if (b.engagement_id || !b.period || b.period < '2026-10' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'set', id: b.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: b.period, title: b.title, since: b.created_at });
+      });
+      if (opsAllowed('reports', 'view')) (DB.sm_reports || []).forEach(function (r) {
+        var c = mlC(r.client_id);
+        if (r.engagement_id || r.on_request || String(r.period_start || '') < '2026-10-01' || !c || !scopeSeen(c.id, 'view')) return;
+        mlOut.push({ kind: 'report', id: r.id, client: c.id, name: c.name, slug: c.slug, owner: c.owner, period: String(r.period_start).slice(0, 7),
+          report_kind: r.kind, brand: r.brand_name || null, since: r.created_at });
+      });
+      return mlOut;
+    }
     if (name === 'ops_months_not_invoiced') {
       if (!opsMe() || !opsAllowed('clients.billing', 'manage')) return [];
       return (DB.ops_month_invoices || []).filter(function (x) { return x.state === 'none'; }).map(function (x) {
@@ -8298,6 +8356,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       if (ep.start_day !== undefined && !(Number(ep.start_day) >= 1 && Number(ep.start_day) <= 28 && /^\d{1,2}$/.test(String(ep.start_day)))) return { error: 'bad-start-day' };
       if (ep.reports !== undefined && (!Array.isArray(ep.reports) || ep.reports.some(function (x) { return ['social', 'ads'].indexOf(x) < 0; }))) return { error: 'bad-reports' };
+
+      var eLine = ep.service_line_id ? String(ep.service_line_id) : null;
+      if (eLine && !(DB.client_services || []).some(function (l) { return l.id === eLine && l.client_id === ep.client_id && !l.archived_at; })) return { error: 'bad-line' };
       var e0 = DB.ops_engagements.filter(function (e) { return e.client_id === ep.client_id && e.period === ep.period; })[0];
 
       if (e0 && ep['new']) return { error: 'exists', period: ep.period };
@@ -8317,10 +8378,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           planned_count: Number(ep.planned_count) || 0, drive_url: ep.drive_url || null, status: 'planning',
           meeting_at: null, meeting_channel: null, meeting_owner_id: null, meeting_note: null, meeting_na: false,
           meeting_minutes: 30, meeting_link: null, meeting_event_id: null,
-          created_by: me.id, created_at: now, updated_at: now, version: 1 };
+          created_by: me.id, created_at: now, updated_at: now, version: 1, service_line_id: eLine };
 
         var firstMonth = !DB.ops_engagements.some(function (e) { return e.client_id === ep.client_id; });
         DB.ops_engagements.push(e0);
+        monthLinkChildren(e0);
         if (firstMonth) ENG_CHECKS.forEach(function (k) {
           DB.ops_engagement_checks.push({ id: opsId('ec'), engagement_id: e0.id, key: k, state: 'not_started',
             owner_id: null, note: null, updated_by: null, updated_at: now });
@@ -8330,7 +8392,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       } else {
 
         if (ep.manager_id === undefined && ep.planned_count === undefined && ep.drive_url === undefined &&
-            ep.reports === undefined && ep.start_day === undefined) {
+            ep.reports === undefined && ep.start_day === undefined && ep.service_line_id === undefined) {
           return Object.assign({}, e0, { created: false });
         }
         var wasDay = e0.start_day || 1;
@@ -8339,6 +8401,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (ep.start_day !== undefined) e0.start_day = Number(ep.start_day);
         if (ep.planned_count !== undefined) e0.planned_count = Number(ep.planned_count) || 0;
         if (ep.drive_url !== undefined) e0.drive_url = ep.drive_url || null;
+        if (ep.service_line_id !== undefined) e0.service_line_id = eLine;
         e0.version += 1; e0.updated_at = now;
         DB.ops_engagement_events.push({ id: opsId('ee'), engagement_id: e0.id, event_type: 'updated',
           actor_id: me.id, actor_email: me.email, detail: {}, created_at: now });
@@ -10506,6 +10569,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           nr.ads_totals = { prev_start: iso(ps), prev_end: iso(pe) };
         }
       }
+      monthLinkStub('sm_reports', nr, null);
       DB.sm_reports.push(nr);
       if (prev && kind !== 'ads') DB.sm_report_platforms.filter(function (p) { return p.report_id === prev.id; }).forEach(function (p) {
         DB.sm_report_platforms.push({ id: nid('smp'), report_id: nr.id, platform: p.platform, account_name: p.account_name, group_key: p.group_key,
@@ -10830,6 +10894,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (c.stage !== 'past') return true;
     return Boolean(c.portal_kept_at) && (!c.stage_since || String(c.portal_kept_at) >= String(c.stage_since));
   }
+
+  var WORDING_SEED = [{"key":"ad-report.glossary","body":"Every ad term is explained at {short link address}/fb-ad-terms.","kind":"ad-report","lang":"en","subject":""},{"key":"ad-report.glossary","body":"各项广告术语的说明，请参阅 {short link address}/fb-ad-terms。","kind":"ad-report","lang":"zh","subject":""},{"key":"ad-report.not-ranked","body":"Not ranked: this ad recorded minimal delivery during the period, so its cost per result is not comparable.","kind":"ad-report","lang":"en","subject":""},{"key":"ad-report.performance.lead","body":"Each objective is ranked by cost per result, followed by each creative and its results across objectives.","kind":"ad-report","lang":"en","subject":""},{"key":"ad-report.performance.lead","body":"各广告目标按单次成效费用排序，随后呈现每个创意在各目标下的成效。","kind":"ad-report","lang":"zh","subject":""},{"key":"ad-report.read","body":"Cost per result is the cost of obtaining one lead, click or action; where the result is reach, it is the cost per 1,000 people reached, shown as / 1,000. It should be compared only between ads with the same objective, which is why each objective is ranked separately.\n\nEach ad is assessed only against the result its objective was set to achieve. A leads ad that also started conversations is assessed by its cost per lead; those conversations are incidental, and the budget was not spent on them.\n\nReach is the number of people who saw an ad; impressions are the number of times it was shown. Frequency is impressions divided by reach.\n\nA creative that ran under two objectives is shown on one line for each, so the lines can be compared to see which objective it served best.","kind":"ad-report","lang":"en","subject":"How to read this"},{"key":"ad-report.read","body":"单次成效费用指获得一次潜在客户、点击或行动所需的费用。此数据只宜在同一广告目标的广告之间比较，因此每个目标均单独排名。\n\n每则广告只按其投放目标所设定的成效计算费用。例如潜在客户广告即使同时带来少量对话，仍以单次潜在客户费用评估；这些对话属附带成效，预算并非为其投放。\n\n覆盖人数指看过广告的人数；展示次数指广告获得展示的总次数。频次即展示次数除以覆盖人数。\n\n同一创意若在两个广告目标下投放，将各列一行，便于比较该创意最能达成哪一个目标。","kind":"ad-report","lang":"zh","subject":"阅读说明"},{"key":"ad-report.roas","body":"Purchase value and ROAS are as reported by Meta, based on purchases its tracking attributes to these ads, and may differ from the sales your own records show.","kind":"ad-report","lang":"en","subject":""},{"key":"ad-report.tax.both","body":"Amount spent is the total spent on ads, excluding the 10% WHT and 8% SST on a Malaysian ad account and the 5% DCC and 9% GST on a Singapore ad account, which are charged separately.","kind":"ad-report","lang":"en","subject":""},{"key":"ad-report.tax.both","body":"广告花费为投放于广告的全部金额。马来西亚广告账户不包括另行收取的10%预扣税（WHT）及8%销售与服务税（SST）；新加坡广告账户不包括另行收取的5%数字服务费（DCC）及9%消费税（GST）。","kind":"ad-report","lang":"zh","subject":""},{"key":"ad-report.tax.my","body":"Amount spent is the total spent on ads, excluding the 10% WHT and 8% SST, which are charged separately.","kind":"ad-report","lang":"en","subject":""},{"key":"ad-report.tax.my","body":"广告花费为投放于广告的全部金额，不包括另行收取的10%预扣税（WHT）及8%销售与服务税（SST）。","kind":"ad-report","lang":"zh","subject":""},{"key":"ad-report.tax.sg","body":"Amount spent is the total spent on ads, excluding the 5% DCC and 9% GST, which are charged separately.","kind":"ad-report","lang":"en","subject":""},{"key":"ad-report.tax.sg","body":"广告花费为投放于广告的全部金额，不包括另行收取的5%数字服务费（DCC）及9%消费税（GST）。","kind":"ad-report","lang":"zh","subject":""},{"key":"ad-report.variations","body":"Each row combines every variation of one creative. Where a row shows a high cost per result or few results, its variations were tested together and did not perform as intended; the next round builds on the creatives that performed.","kind":"ad-report","lang":"en","subject":""},{"key":"ad-report.video","body":"Hook rate is the proportion of viewers who continued watching after the ad appeared. The opening seconds determine whether a viewer stops or scrolls past: a high hook rate indicates an effective opening, and a low one shows where the next creative should be strengthened.\n\nHold rate is the proportion of viewers who continued watching after the opening, showing whether the message holds attention to the end. A high hold rate indicates engaging content; a low one shows where viewers stop watching.","kind":"ad-report","lang":"en","subject":"How to read the video figures"},{"key":"ad-report.video","body":"吸睛率指广告出现后继续观看的人数比例。开场几秒决定观众停留还是滑过；吸睛率高代表开场奏效，偏低则说明下一则创意的开场可再加强。\n\n持续观看率指被开场吸引后继续观看的人数比例，反映内容能否从头到尾留住观众。持续观看率高代表内容奏效；偏低则显示观众开始流失的位置。","kind":"ad-report","lang":"zh","subject":"视频数据说明"},{"key":"guide.analytics","body":"Each tab covers one subject, showing the charts your access allows.\n\nEvery figure covers the period chosen here and compares it with the period of the same length before it.\n\nThe largest changes against the previous period, calculated from the figures.","kind":"guide","lang":"en","subject":"Analytics"},{"key":"guide.analytics.tab","body":"Each tile shows a figure and its change from the previous period.\n\nBetter, Worse, Steady or Above alert states how the figure moved.\n\nMonthly review and Reference hold the charts read less often. Press a heading to open it.\n\nWrite with AI analyses the figures on this tab: their health, risks, what is working and recommended actions.","kind":"guide","lang":"en","subject":"Charts"},{"key":"guide.arrange","body":"Drag a section by its grip, or press the grip and move it with the arrow keys.\n\nTurn on up to three sections for the tab bar at the bottom of your phone. Under Tab bar order, drag them and the Dashboard into any order.\n\nSave applies the order on the web and on your phone, and the tab bar on your phone. Reset restores the standard order and tab bar.","kind":"guide","lang":"en","subject":"Arrange sections"},{"key":"guide.campaigns","body":"New campaign creates a campaign for a client, with creators from the Creators List.\n\nCampaigns, and the Creators List with every creator and their rates.\n\nOpen a campaign to book creators, check drafts and release them to the client.","kind":"guide","lang":"en","subject":"Creators"},{"key":"guide.campaigns.payments","body":"Payments are grouped by stage: Details to review, Ready to bill, Draft in Bukku, Awaiting payment and Paid.\n\nThe button on each row takes its next step: Review, Create bill, Link to Bukku or Open in Bukku.\n\nRead from Bukku updates each bill's status once it is posted or paid in Bukku.","kind":"guide","lang":"en","subject":"Payments"},{"key":"guide.campaigns.record","body":"Each tab holds one part of the campaign: its creators, schedule, the client's selection and its finance.\n\nCopy the client's link to send it. The client chooses their creators on it.\n\nPublish shows the campaign's creators to the client on their link.","kind":"guide","lang":"en","subject":"Campaign"},{"key":"guide.campaigns.roster","body":"Add creator saves a creator with their profiles, rate and contact details.\n\nCreators are grouped by fee. Inactive creators are in a group of their own.\n\nOpen a creator to see their bookings, payments and payment details.","kind":"guide","lang":"en","subject":"Creators List"},{"key":"guide.clients","body":"Add a lead on the day it comes in. Billing, brand and services are added as the deal progresses.\n\nOpen a client to see its contacts, services, documents, calls and visits.\n\nFilter the list by stage or person in charge.","kind":"guide","lang":"en","subject":"Clients"},{"key":"guide.handbook","body":"Add a file or a link. A new version never replaces the old one.\n\nOpen a file. Earlier versions are in its ⋯ menu.","kind":"guide","lang":"en","subject":"Handbook"},{"key":"guide.links","body":"Add link creates a short address and its QR code.\n\nLive, Namecards and Paused, followed by the addresses the portal creates for clients and creators. Every address in use is listed, so none is used twice.","kind":"guide","lang":"en","subject":"Short Links"},{"key":"guide.mine","body":"Your reviews, recognitions, letters and health check-ins. Only you can see them here.","kind":"guide","lang":"en","subject":"My records"},{"key":"guide.mine.checkin","body":"Check in with your mood and workload. You can change your answers until the period ends.\n\nAsk a colleague for a talk. They are told who asked, but never see your note.\n\nWithdraw stops the check-ins and removes your answers from Team: Health.","kind":"guide","lang":"en","subject":"Health"},{"key":"guide.mine.health","body":"A short check-in each month, or each week while your planned work is near your weekly capacity. Management reads your answers by name to support you. They are never used in a performance review.\n\nI agree starts the check-ins. Withdraw stops them at any time.","kind":"guide","lang":"en","subject":"Health"},{"key":"guide.overview","body":"Everything that needs your action today, late items first. Select an item to open it.\n\nAsk the Assistant about your clients and work.\n\nMe is your own work. Team holds the figures of the sections you manage.\n\nEvery figure covers the period chosen here.\n\nThe main figures, each compared with the previous period.\n\nEverything that needs attention, late items first. Choose a tab above to show one section. Select an item to open it.","kind":"guide","lang":"en","subject":"Dashboard"},{"key":"guide.overview.team","body":"Open work at each stage, with the colleagues assigned to it.\n\nEach colleague's open, late and delivered work. Press a colleague to open their work.\n\nEach client's posts, report and meeting this month. Press a client to open their month in My Work.","kind":"guide","lang":"en","subject":"Team"},{"key":"guide.phone","body":"The bar holds the Dashboard and your sections. Press one to open it.\n\nMore opens the other sections, Settings, the Activity record and Arrange sections, where you choose the sections on this bar.\n\nYour name opens My records and My namecard.","kind":"guide","lang":"en","subject":"Your sections"},{"key":"guide.register","body":"Issue a letter on the letterhead. Its reference number is assigned automatically.\n\nPress a reference to copy it. Anyone can check it at {verification link}.","kind":"guide","lang":"en","subject":"Documents"},{"key":"guide.reports","body":"New report creates an Accounts Report or an Advertising Report for an active client.\n\nA report moves from Drafts to In review, Confirmed and Published. The client can read it once it is published.\n\nSelect reports to download several, or mark them as sent.","kind":"guide","lang":"en","subject":"Reports"},{"key":"guide.reports.check","body":"Report audit checks the figures against Meta and the commentary against the figures.\n\nSubmit asks who reviews the report, then sends it to them.","kind":"guide","lang":"en","subject":"Check and submit"},{"key":"guide.reports.entry","body":"Four steps, each with a summary of what it contains. Press a step to open it.\n\nPreview PDF shows the report as the client will read it, marked as a draft until it is confirmed.\n\nNext opens the following step.","kind":"guide","lang":"en","subject":"Report"},{"key":"guide.reports.review","body":"Confirm marks the report as reviewed. A manager then publishes it.\n\nPublish shows the report on the client's link and saves its PDF as published.\n\nSend back returns the report to its writer as a draft for corrections.","kind":"guide","lang":"en","subject":"Review and publish"},{"key":"guide.reports.text","body":"Write with AI drafts the commentary from the figures and your notes. Read it before submitting.\n\nNotes for the draft: reasons, changes, the goal and next month's budget. They are kept in this browser only.\n\nThe language Write with AI drafts in.","kind":"guide","lang":"en","subject":"Commentary"},{"key":"guide.review","body":"Open a client to prepare a content set and send it for approval.\n\nFind a client by name.","kind":"guide","lang":"en","subject":"Content Review"},{"key":"guide.scripts","body":"New script adds a video to a client's content month, numbered by month (for example 2610VS01).\n\nOpen a script to write it, publish it to the client's link and record each clip number on the shoot day.","kind":"guide","lang":"en","subject":"Video Scripts"},{"key":"guide.services","body":"Add a service or an add-on to the Rate Card.\n\nEach Rate Card service is the starting point for a client's service line, which can then be edited.","kind":"guide","lang":"en","subject":"Services"},{"key":"guide.settings","body":"Settings are grouped by what they change. You see only the settings you have access to.\n\nEdit and Open show the setting in full. A business figure applies from the date you enter.\n\nA switch takes effect for everyone as soon as you press it. If the change is refused, it switches back.","kind":"guide","lang":"en","subject":"Settings"},{"key":"guide.suppliers","body":"New supplier creates a Supplier ID and a link. The supplier fills in their own details.\n\nOpen a supplier to review the details they submitted, approve them and issue documents.","kind":"guide","lang":"en","subject":"Suppliers"},{"key":"guide.team","body":"Members, Hiring, the user groups that control what each member can open, Performance and Health.\n\nAdd member gives a colleague their sign-in and digital namecard.","kind":"guide","lang":"en","subject":"Team"},{"key":"guide.team.health","body":"This period's average mood, check-ins, weekly check-ins and open talks.\n\nAverage mood by week, over 12 weeks.\n\nPress a colleague to see their check-ins and this week's planned work. Answers are shown only while their agreement is in place.","kind":"guide","lang":"en","subject":"Health"},{"key":"guide.team.hiring","body":"Add candidate saves their details and CV, and creates their own page.\n\nOpen a candidate to add the colleagues who decide or interview, and to copy their page's link.","kind":"guide","lang":"en","subject":"Hiring"},{"key":"guide.whatsapp","body":"WhatsApp and Email each list what the portal has sent, month by month.\n\nNew message sends a Meta-approved template to a client contact or a creator.\n\nEvery message the portal has sent, with its status: Sent, Delivered, Read, or Failed with the reason.\n\nMessages the portal sends automatically: those waiting or sending, and those not sent or not confirmed in the last seven days.","kind":"guide","lang":"en","subject":"Messages"},{"key":"guide.whatsapp.compose","body":"Choose a client contact or a creator. Their number is shown below. A contact with only a username cannot be messaged.\n\nChoose a Meta-approved template. Its variables are filled in from the record and can be changed.\n\nThe preview shows the message as it will be sent. Send asks you to confirm the number and the category.","kind":"guide","lang":"en","subject":"New message"},{"key":"guide.whatsapp.email","body":"Every email the portal has sent, with its status. Press one to read it in full.\n\nEmails are listed by month. Type and Status narrow the list.\n\nNew email sends an email to a client, a supplier or a creator from a template.","kind":"guide","lang":"en","subject":"Email"},{"key":"guide.whatsapp.templates","body":"Edit selects the Meta-approved template for this purpose from the list Meta provides.\n\nThe switch turns a purpose on or off. When it is off, nothing is sent and its button is removed from the records.","kind":"guide","lang":"en","subject":"WhatsApp templates"},{"key":"guide.work","body":"My Work shows the same tasks as a list, a board, a calendar or months.\n\nAdd a task here, or a client's posts for the month.\n\nMove a task to its next stage here. The colleague who takes it next is notified.","kind":"guide","lang":"en","subject":"My Work"},{"key":"performance.category.accuracy","body":"Accuracy and compliance","kind":"performance","lang":"en","subject":""},{"key":"performance.category.client","body":"Client ownership","kind":"performance","lang":"en","subject":""},{"key":"performance.category.comms","body":"Communication and collaboration","kind":"performance","lang":"en","subject":""},{"key":"performance.category.delivery","body":"Delivery and reliability","kind":"performance","lang":"en","subject":""},{"key":"performance.category.initiative","body":"Initiative and improvement","kind":"performance","lang":"en","subject":""},{"key":"performance.category.output","body":"Role output quality","kind":"performance","lang":"en","subject":""},{"key":"performance.path.accountability","body":"A serious issue this month, or the month fell well short. This month's bonus, commission eligibility, trip and reward-linked benefits do not apply.","kind":"performance","lang":"en","subject":"Recovery path"},{"key":"performance.path.development","body":"A work or skills shortfall with no client harmed. Repeated months move through a documented, staged improvement process.","kind":"performance","lang":"en","subject":"Development path"},{"key":"performance.print.issue-once","body":"Each issue is recorded once, under the area it affected most. Putting it right adds no points back, but can keep it from going further; the issue stays on the record.","kind":"performance","lang":"en","subject":""},{"key":"performance.print.no-path","body":"No development or recovery path applies this month.","kind":"performance","lang":"en","subject":""},{"key":"performance.print.path-limits","body":"A month with no issue resets the recovery path. Consequences are limited to privileges, training and discretionary rewards, and never affect salary.","kind":"performance","lang":"en","subject":""}];
+
   function portalClientIds() {
     return (DB.client_contacts || []).filter(function (k) { return k.portal_access && !k.archived_at && String(k.email || '').toLowerCase() === whoNow() &&
       portalOpen(k.client_id); })
@@ -17087,6 +17154,23 @@ function opsCodeRange(cid, period, ty, src, seq) {
         uf.used_at = uf.used_at || dfNow.toISOString(); uf.used_by = uf.used_by || dfMe.id;
         return dfOk();
       }
+    }
+
+    if (name === 'wording_read') {
+      if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
+      var wrSet = args.p_set, wrLang = args.p_lang === 'zh' ? 'zh' : 'en', wrAt = appToday();
+      if (['guide', 'performance', 'ad-report'].indexOf(wrSet) < 0) return Promise.resolve({ data: { error: 'bad-set' }, error: null });
+      if (!(opsMe() || (wrSet === 'ad-report' && portalClientIds().length))) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      var wrRows = WORDING_SEED.map(function (r) { return { key: r.key, kind: r.kind, language: r.lang, version: 1, subject: r.subject, body: r.body, status: 'live', effective_from: '2026-01-01' }; })
+        .concat((DB.templates || []).filter(function (x) { return x.kind === wrSet && !(x.version === 1 && WORDING_SEED.some(function (r) { return r.key === x.key && r.lang === x.language; })); }));
+      var wrOut = {};
+      wrRows.filter(function (x) { return x.kind === wrSet && x.status === 'live' && x.effective_from <= wrAt && (x.language === 'en' || x.language === wrLang); })
+        .sort(function (a, b) {
+          return (a.language === wrLang) !== (b.language === wrLang) ? ((a.language === wrLang) ? -1 : 1)
+            : a.effective_from !== b.effective_from ? (a.effective_from < b.effective_from ? 1 : -1) : b.version - a.version;
+        })
+        .forEach(function (x) { if (!wrOut[x.key]) wrOut[x.key] = { subject: x.subject, body: x.body, version: x.version, lang: x.language }; });
+      return Promise.resolve({ data: JSON.parse(JSON.stringify({ ok: true, set: wrSet, lang: wrLang, at: wrAt, words: wrOut })), error: null });
     }
 
     if (name === 'template_texts') {

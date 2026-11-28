@@ -88,3 +88,16 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   demo engine's analytics read can take 20s under load. Release 13 rebuilt
   `demo/engine.js` from the merged stand-in (`demo-build --check` ok, `demo`
   ok), which also takes in tests #354's change named above.
+- 2026-11-28, `docmail` (release 16, which touches neither Messages nor
+  the client emails): "the words are saved and filed, from and to" reads
+  `window.__DB.client_email_templates`, which release 12 (#1610) moved to
+  the template store, so the suite throws (`reading 'filter'`) on main
+  2e1112c as on the branch. The suite is to read the store's `client.offer`
+  version; held here until it ships.
+- 2026-11-28, `reports` (release 16, whose only Reports change is the ad
+  report's notes in `js/smreport.js`): `ready()` after the role switch at
+  "and downloads it" saw a visible `.skel` for 10 s with no request,
+  timer or frame pending while 25 suites ran; it passed in the release's
+  50-suite run and alone. Its cause (which skeleton outlives its draw on
+  a report opened from its address under load) is to be found; held here
+  until it ships.

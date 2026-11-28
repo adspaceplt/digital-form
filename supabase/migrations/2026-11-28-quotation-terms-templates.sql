@@ -65,6 +65,9 @@ language sql immutable set search_path = public as $$
     when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
       'salary in words', 'probation salary', 'probation salary in words', 'reply days']
     when 'consent' then array['agency', 'agency legal name', 'months', 'date']
+    when 'guide' then array['verification link']
+    when 'performance' then array[]::text[]
+    when 'ad-report' then array['short link address']
     when 'quotation-terms' then array['agency', 'document reference', 'document date', 'prepared for', 'days', 'days in words',
       'valid until', 'amount', 'items', 'prepay percent', 'credit fee percent', 'service terms link', 'rate card version',
       'minimum term', 'minimum term in words', 'currency', 'ad budget', 'credit fee', 'company name']
@@ -87,6 +90,9 @@ language sql stable security definer set search_path = public as $$
     'quote', to_jsonb(public.template_fields('quote')),
     'hr-document', to_jsonb(public.template_fields('hr-document')),
     'consent', to_jsonb(public.template_fields('consent')),
+    'guide', to_jsonb(public.template_fields('guide')),
+    'performance', to_jsonb(public.template_fields('performance')),
+    'ad-report', to_jsonb(public.template_fields('ad-report')),
     'quotation-terms', to_jsonb(public.template_fields('quotation-terms'))) end $$;
 revoke all on function public.template_fields_all() from public, anon;
 

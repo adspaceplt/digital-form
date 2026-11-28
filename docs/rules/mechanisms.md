@@ -273,3 +273,8 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   without them its failure cover, and draws `ADspaceTpl.line(key, lang,
   values).html` (`consent.supplier` a line an item, `consent.personnel` a
   paragraph a blank line; `consentsql`).
+- A page's set of words (the guides, the performance words, the ad
+  report's notes) is read once a page through `ADspaceTpl.set(name, lang)`
+  (`wording_read`: the set in force today, the language asked where live,
+  else English; a colleague reads all three, a portal client `ad-report`
+  alone), a refused read never kept and never drawn as blanks.
