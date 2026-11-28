@@ -35,7 +35,8 @@
 --   code and meeting families (their senders fill by their own loops, the
 --   candidate's and the code's in edge functions) and the Letter of
 --   Offer's and client letters' own words (Documents, release 12b).
--- ORDER: this file, then the pages (js/invoices.js fills the two fields
+-- ORDER: after HR WORDING (2026-11-28-hr-wording.sql), whose
+--   `hr-document` list this file's template_fields keeps; then the pages (js/invoices.js fills the two fields
 --   in an invoice email it draws). An open tab's invoice email drawn before
 --   the page loads anew shows {agency} in its subject until it is sent;
 --   the database fills it at the send.
@@ -71,6 +72,8 @@ language sql immutable set search_path = public as $$
       'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
     when 'feedback' then array['contact name', 'client name', 'link']
     when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
   end $$;
 revoke all on function public.template_fields(text) from public, anon, authenticated;
 
