@@ -624,7 +624,7 @@
         }).join(', ') }) : '']);
       grp('Special terms', (Array.isArray(t.terms) ? t.terms : []).map(function (x) { return String(x).trim(); }));
       grp('Agreement', [termsUrl() ? say('quotation.terms.agreement-terms', { 'service terms link': termsUrl() }) : say('quotation.terms.agreement'),
-        say('quotation.terms.basis', { 'rate card version': q.version })]);
+        say('quotation.terms.basis', { 'Rate Card version': q.version })]);
       /* TERMS under the rates, one numbered list (the user, 2026-11-12:
          "dont categorize my terms make it under the rates as usual"). */
       var all = [];
@@ -717,7 +717,7 @@
         { 'minimum term in words': inWords(t.term), 'minimum term': t.term, amount: amt(t.commitment, q) + incl }));
     }
     notes.push(termsUrl() ? say('quotation.notes.binding-terms', { 'service terms link': termsUrl() }) : say('quotation.notes.binding'));
-    notes.push(say('quotation.notes.basis', { 'rate card version': q.version }));
+    notes.push(say('quotation.notes.basis', { 'Rate Card version': q.version }));
     room(30);
     y -= 8;
     text('TERMS', M, y, SM, book, mute);

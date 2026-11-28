@@ -1170,7 +1170,7 @@
       (Array.isArray(tt.terms) ? tt.terms : []).forEach(function (x) { if (String(x || '').trim()) notes.push(String(x).trim()); });
     }
     if (addonsOf(tt).length) notes.push(aoWord('aoTerm'));
-    notes.push(tw('quote.notes.basis', { 'rate card version': q.version }));
+    notes.push(tw('quote.notes.basis', { 'Rate Card version': q.version }));
     var aside = '<aside class="qs-side" id="qsSide">' + sideHtml(q) + '</aside>';
     return '<div class="qs-quote" data-shown><section class="qs-main">' +
       ((st !== 'quote' && st !== 'ready') || q.revised || bn || q.change ? '' : '<button class="btn btn-quiet qs-change" type="button" data-a="change">' + window.ADspaceIcons.glyph('back', '', 'width="15" height="15"') + esc(t().change) + '</button>') +

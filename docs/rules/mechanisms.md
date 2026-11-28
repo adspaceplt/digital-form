@@ -247,6 +247,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
 - A short month is `Sept`, never the browser's `Sep` (Safari): every English
   short-month format ends `.replace(/\bSep\b/, 'Sept')`, and My Work builds
   its dates from `MON_SHORT`.
+- A placeholder's name is stored lower case (`template_norm`, `js/tpl.js` `norm`); a page script passing a value writes its key with the official term's capitals (`'Rate Card version'`), which `tests/words.js` reads as words.
 - The template store (`templates`, `2026-11-28-template-store.sql`; restructure
   release 11, layer 3): agency wording a person reads is one row a version,
   a key in a language (`en`, `zh`), its `kind` naming the sender's field
