@@ -14,8 +14,9 @@
 --     for, days, days in words, valid until, amount, items, prepay percent,
 --     credit fee percent, service terms link, rate card version, minimum
 --     term, minimum term in words, currency, ad budget, credit fee, company
---     name). Every other kind as it stood (the HR documents' `hr-document`
---     and the client emails' agency fields included).
+--     name). Every other kind as it stood (the HR documents' `hr-document`,
+--     the client emails' agency fields and release 15's `consent`
+--     included); `template_fields_all` lists it.
 --   * `template_texts(keys, lang, at)`: the live versions in force on a
 --     Malaysian day (a quotation's own issue day, so a copy redrawn later
 --     reads as issued), 中文 falling back to English, of the public kinds
@@ -34,7 +35,8 @@
 -- PDF and the quotation page reads Unable to load, never terms left out.
 -- ROLLBACK: deploy the pages before this release first; then
 -- `drop function public.template_texts(text[], text, date);` restate
--- `template_fields` from 2026-11-22-interview-time-changed-email.sql; the
+-- `template_fields` and `template_fields_all` from the band before this
+-- one that last defines them; the
 -- seeded versions are live and kept by `templates_guard` (harmless: no
 -- page before this release reads them). Safe to run twice.
 
@@ -62,11 +64,31 @@ language sql immutable set search_path = public as $$
     when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
     when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
       'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
     when 'quotation-terms' then array['agency', 'document reference', 'document date', 'prepared for', 'days', 'days in words',
       'valid until', 'amount', 'items', 'prepay percent', 'credit fee percent', 'service terms link', 'rate card version',
       'minimum term', 'minimum term in words', 'currency', 'ad budget', 'credit fee', 'company name']
   end $$;
 revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.template_fields_all() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object(
+    'supplier', to_jsonb(public.template_fields('supplier')),
+    'client', to_jsonb(public.template_fields('client')),
+    'free', to_jsonb(public.template_fields('free')),
+    'invoice', to_jsonb(public.template_fields('invoice')),
+    'creator-details', to_jsonb(public.template_fields('creator-details')),
+    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
+    'meeting', to_jsonb(public.template_fields('meeting')),
+    'code', to_jsonb(public.template_fields('code')),
+    'candidate', to_jsonb(public.template_fields('candidate')),
+    'feedback', to_jsonb(public.template_fields('feedback')),
+    'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document')),
+    'consent', to_jsonb(public.template_fields('consent')),
+    'quotation-terms', to_jsonb(public.template_fields('quotation-terms'))) end $$;
+revoke all on function public.template_fields_all() from public, anon;
 
 /* The wording of the public kinds in force on a day, by key: what a
    signed-out page prints (a quotation's terms). Every key answered or
