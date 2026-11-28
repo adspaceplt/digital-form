@@ -320,7 +320,7 @@
     hiring_doc_pay_set: 'p_doc p_basic p_probation p_token', hiring_doc_pay_get: 'p_doc p_token', hiring_doc_send: 'p_doc',
     hiring_doc_withdraw: 'p_doc p_restore', hiring_doc_mark: 'p_doc p_route p_on p_path', hiring_doc_send_back: 'p_doc p_note',
     hiring_doc_confirm: 'p_doc p_stamp_no p_stamp_path', hiring_doc_signed: 'p_doc p_token', hiring_doc_seal: 'p_doc p_path p_sha p_pages_sha',
-    hiring_doc_void: 'p_doc p_note', hiring_doc_replace: 'p_doc', hiring_doc_delete: 'p_doc p_serial', hiring_doc_record: 'p_doc',
+    hiring_doc_void: 'p_doc p_note', hiring_doc_replace: 'p_doc', hiring_doc_delete: 'p_doc p_serial', hiring_doc_record: 'p_doc', hiring_doc_wording: 'p_doc',
     hiring_doc_mail_prepare: 'p_doc', hiring_doc_mail_done: 'p_doc p_status p_error',
     hiring_confirmed_mail_prepare: 'p_doc', hiring_confirmed_mail_done: 'p_doc p_status p_error',
     hiring_hire_state: 'p_id', hiring_make_colleague: 'p_id p_values', welcome_kit_get: '', welcome_kit_save: 'p_sections p_expected',
@@ -745,26 +745,22 @@
   };
 
   var CONSENT_SEED = [
-    ['consent.supplier', 'en', 'I / We hereby authorise {legal name} to credit all payments due to me / us to the account above.\n' +
-      'Any amount so credited shall constitute a valid discharge of {legal name}\u2019s obligations to me / us.\n' +
-      'This authorisation shall remain in force until I / we revoke it by written notice to {legal name}.\n' +
-      'I / We shall notify {legal name} in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon {legal name}\u2019s written acknowledgement of its receipt.\n' +
-      '{legal name} may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.\n' +
+    ['consent.supplier', 'en', 'I / We hereby authorise {agency legal name} to credit all payments due to me / us to the account above.\n' +
+      'Any amount so credited shall constitute a valid discharge of {agency legal name}\u2019s obligations to me / us.\n' +
+      'This authorisation shall remain in force until I / we revoke it by written notice to {agency legal name}.\n' +
+      'I / We shall notify {agency legal name} in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon {agency legal name}\u2019s written acknowledgement of its receipt.\n' +
+      '{agency legal name} may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.\n' +
       'I / We hereby declare that all the information provided above is true and correct.'],
     ['consent.details', 'en', 'I confirm that these details are correct and consent to {agency} keeping them for business purposes.'],
     ['consent.details', 'zh', '我确认以上资料无误，并同意 {agency} 保存这些资料作业务用途。'],
     ['consent.personnel', 'en', 'I hereby certify that all information contained in this form is true, correct and complete to the best of my knowledge. ' +
       'I understand that any misrepresentation or omission of facts may be grounds for dismissal.\n\n' +
-      'I consent to the collection and processing of my personal data by {legal name} for the purposes of my employment, and I authorise the verification of any of the information above.'],
+      'I consent to the collection and processing of my personal data by {agency legal name} for the purposes of my employment, and I authorise the verification of any of the information above.'],
     ['consent.careers-pool', 'en', 'There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions. If you do not agree, your details will be deleted.'],
     ['consent.careers-kept', 'en', '{agency} will keep your application until {date} and may contact you about future positions. Your details will then be deleted.'],
     ['consent.careers-privacy', 'en', 'For your privacy, {agency} will email a six-digit code to your email address before showing the document.']];
   function tplSeed() {
-    if (!DB.templates) DB.templates = [
-        { id: nid('tp'), key: 'sample.greeting', kind: 'client', language: 'en', version: 1, subject: 'Sample for {client name}',
-          body: 'Dear {contact name},\n\nThis is a sample template for {client name}.\n\n{sender name}', status: 'live', effective_from: '2026-01-01', sample: true },
-        { id: nid('tp'), key: 'sample.greeting', kind: 'client', language: 'zh', version: 1, subject: '{client name}示例',
-          body: '{contact name}您好：\n\n这是{client name}的示例模板。\n\n{sender name}', status: 'live', effective_from: '2026-01-01', sample: true }];
+    tplStore();
     CONSENT_SEED.forEach(function (c) {
       if (DB.templates.some(function (x) { return x.key === c[0] && x.language === c[1]; })) return;
       DB.templates.push({ id: nid('tp'), key: c[0], kind: 'consent', language: c[1], version: 1, subject: '', body: c[2],
@@ -3859,8 +3855,8 @@ function cardSlugFree(name, self, email) {
       updated_at: '2026-10-28T00:00:00Z', updated_by: null };
   }
   function invSendSeed() {
-    return { id: 1, subject_one: 'Invoice {invoice no} · ADspace', subject_many: '{count} invoices · ADspace',
-      body: 'Dear {contact name},\n\nPlease find below invoice {invoice no} for {client}, amounting to {total}.\n\n{invoices}\n\nTo view or download the invoice, please select View PDF above. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\nADspace Finance',
+    return { id: 1, subject_one: 'Invoice {invoice no} · {agency}', subject_many: '{count} invoices · {agency}',
+      body: 'Dear {contact name},\n\nPlease find below invoice {invoice no} for {client}, amounting to {total}.\n\n{invoices}\n\nTo view or download the invoice, please select View PDF above. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\n{agency} Finance',
       legal: '', disclaimer: invTemplateSeed().disclaimer, updated_at: '2026-11-04T00:00:00Z', updated_by: null };
   }
   function invRecipient(cid) {
@@ -4242,6 +4238,7 @@ function cardSlugFree(name, self, email) {
     invoices.forEach(function (x) { by[x.currency] = (by[x.currency] || 0) + Number(x.amount); });
     var vals = { 'contact name': who, client: co, 'invoice no': n === 1 ? nos[0] : nos.slice(0, -1).join(', ') + ' and ' + nos[n - 1], count: String(n),
       total: Object.keys(by).sort().map(function (c) { return invMoney(by[c], c); }).join(' and '), 'sign off': named ? 'Yours sincerely' : 'Yours faithfully' };
+    vals = agencyVals(vals);
     var fill = function (t) { return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { var v = vals[k.toLowerCase().replace(/\s+/g, ' ')]; return v != null ? v : m; }); };
     var t = purpose === 'invoice' ? DB.invoice_send_template[0] : DB.invoice_email_template[0];
     var s = fill(String(subject || '').trim() || (n === 1 ? t.subject_one : t.subject_many)).replace(/\s+/g, ' ').trim();
@@ -6196,20 +6193,68 @@ function cardSlugFree(name, self, email) {
   }
 
   var TPL_FIELDS = {
-    supplier: ['contact name', 'supplier name', 'supplier id', 'payment term', 'currency', 'document title', 'document reference', 'document date', 'sender name'],
-    client: ['contact name', 'client name', 'company name', 'document title', 'document reference', 'document date', 'valid until', 'sender name'],
-    free: ['contact name', 'company name', 'client name', 'supplier name', 'sender name'],
-    invoice: ['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices'],
-    'creator-details': ['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending', 'review link'],
-    'creator-booking': ['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by', 'payee', 'method', 'account ending', 'amount', 'bill number', 'review link'],
+    supplier: ['contact name', 'supplier name', 'supplier id', 'payment term', 'currency', 'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name'],
+    client: ['contact name', 'client name', 'company name', 'document title', 'document reference', 'document date', 'valid until', 'sender name', 'agency', 'agency legal name'],
+    free: ['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name'],
+    invoice: ['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name'],
+    'creator-details': ['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending', 'review link', 'agency', 'agency legal name'],
+    'creator-booking': ['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by', 'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name'],
     meeting: ['meeting', 'date', 'time', 'month', 'channel', 'link'],
     code: ['name', 'code', 'minutes', 'purpose'],
     feedback: ['contact name', 'client name', 'link'],
     quote: ['contact name', 'brand', 'reference', 'details', 'reply by', 'link'],
-    consent: ['agency', 'legal name', 'months', 'date'],
+    consent: ['agency', 'agency legal name', 'months', 'date'],
     candidate: ['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note', 'time', 'previous time', 'new time', 'place', 'google meet notice',
-      'decision date', 'months', 'document', 'reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+      'decision date', 'months', 'document', 'reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'],
+    'hr-document': ['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary', 'salary in words', 'probation salary',
+      'probation salary in words', 'reply days']
   };
+
+  function agencyVals(v) {
+    var A = window.ADspaceAgency || {};
+    return Object.assign({ agency: A.trading_name, 'agency legal name': A.legal_name }, v || {});
+  }
+
+  var HR_SEED = {"hr.declare": {"subject": "", "body": "I have read and fully understood the contents of this offer letter and contract, and I accept all the terms and conditions herein.", "version": 1}, "hr.offer.lead": {"subject": "", "body": "{agency name} is pleased to offer you employment, subject to the terms and conditions of the employment contract.", "version": 1}, "hr.offer.reply": {"subject": "", "body": "Kindly indicate your acceptance of this offer on your application page within {reply days} from the date of this letter. Please note that this is not an employment contract. A formal employment contract will be issued upon confirmation of acceptance.\n\nThank you.", "version": 1}, "hr.offer.accepted": {"subject": "", "body": "I accept this Employment Offer.", "version": 1}, "hr.offer.pending": {"subject": "", "body": "Acceptance is given on the application page.", "version": 1}, "hr.contract.lead": {"subject": "", "body": "With reference to your recent application and interviews, {agency name} is pleased to offer you employment as {position} on the following terms and conditions:", "version": 1}, "hr.contract.close": {"subject": "", "body": "If the above terms and conditions are agreeable to you, please sign this contract on your application page as soon as possible.\n\nThis letter, when signed by the applicant, will constitute a binding contract.", "version": 1}, "hr.contract.nature": {"subject": "NATURE OF WORKS", "body": "{duties} In addition to normal duties, you may from time to time be required to render such other duties and services as may be necessary to meet the needs of the company’s business.", "version": 1}, "hr.contract.commencement": {"subject": "DATE OF COMMENCEMENT", "body": "Your employment shall commence on {start}.", "version": 1}, "hr.contract.ends": {"subject": "", "body": "This contract ends on {end}.", "version": 1}, "hr.contract.hours": {"subject": "WORKING HOURS", "body": "Normal hours of work are 8 hours per day for five days a week and one hour lunch break. The nature of the work may require you to extend your service beyond the normal working hours in fulfilment of your duties and responsibilities.\n\nYou will not receive overtime payments in respect of any such working time unless provided for in law or you are eligible for overtime pay under the Company’s policies or guidelines.\n\nThe Company additionally reserves its right to change or substitute your scheduled work hours or workdays/off days to meet business needs. The Company reserves the right to exclude office holiday(s) to staff depending on their workload / work schedule and/or programs.", "version": 1}, "hr.contract.place": {"subject": "PLACE OF EMPLOYMENT", "body": "During the term of your employment, the Management reserves the right to transfer you to other location/position within the {agency name} group of companies, departments, and associated companies.", "version": 1}, "hr.contract.place-named": {"subject": "", "body": "Your place of employment will be at {place} but this location may change from time to time.", "version": 1}, "hr.contract.place-office": {"subject": "", "body": "Your place of employment will be at the {agency name} registered office but this location may change from time to time.", "version": 1}, "hr.contract.probation": {"subject": "PROBATIONARY PERIOD", "body": "You are required to serve a probationary period of {probation} during which time your employment may be terminated by either party giving the other FOURTEEN (14) days' notice of termination or equivalent to FOURTEEN (14) days' salary in lieu of the notice.\n\nThis probationary period may be extended on reasonable grounds.\n\nYou are not entitled to paid annual leave during probationary period. If you have been absent from work for more than 3 consecutive working days without prior approval or leave from the company and without valid reason, your employment with the Company will be deemed terminated.", "version": 1}, "hr.contract.probation-intern": {"subject": "", "body": "(For “Internship” position, this is equivalent to your Internship Programme)", "version": 1}, "hr.contract.salary": {"subject": "SALARY, BONUS AND ADVANCE WAGES", "body": "No advance wages will be payable.\n\nPayment of bonus and annual increment (if any) is based on your performance, the Company’s profit and the overall market/economic condition and is solely at the absolute discretion of the Company.", "version": 1}, "hr.contract.salary-probation": {"subject": "", "body": "The basic salary at the commencement of the employment will be {probation salary in words} ({probation salary}) per month during probationary period; {salary in words} ({salary}) after completion of probation, payable on or before the 7th day after each calendar month.", "version": 1}, "hr.contract.salary-basic": {"subject": "", "body": "The basic salary at the commencement of the employment will be {salary in words} ({salary}) per month, payable on or before the 7th day after each calendar month.", "version": 1}, "hr.contract.salary-unset": {"subject": "", "body": "The basic salary is stated in the copy sent to you.", "version": 1}, "hr.contract.deductions": {"subject": "DEDUCTIONS", "body": "The Company reserves the right in its absolute discretion to deduct from your pay the Employee’s contribution to Employees’ Provident Fund (EPF), Social Security Organisation (SOCSO), Employment Insurance System (EIS) and any sums which you may owe to the Company including, but without limitation, any overpayments or losses suffered by the Company as a result of your negligence or breach of the Company’s rules or terms.", "version": 1}, "hr.contract.deductions-no-statutory": {"subject": "DEDUCTIONS", "body": "The Company reserves the right in its absolute discretion to deduct from your pay any sums which you may owe to the Company including, but without limitation, any overpayments or losses suffered by the Company as a result of your negligence or breach of the Company’s rules or terms.\n\nThe Employee shall not be entitled to contributions under the Employees Provident Fund Act 1991, the Employees’ Social Security Act 1969 or the Employment Insurance System Act 2017.", "version": 1}, "hr.contract.rest-days": {"subject": "REST DAYS AND PUBLIC HOLIDAYS", "body": "You are entitled to ELEVEN (11) paid public holidays that are gazetted under the Public Holidays Ordinance and five of which, namely the National Day, Malaysia Day, the Birthday of the Yang Di-Pertuan Agong, the Birthday of Sultan of Johor and Labour Day are compulsory.\n\nThe remainder will be determined by the Company. You may refer to the Company’s internal list of public holidays for more information.", "version": 1}, "hr.contract.annual-leave": {"subject": "ANNUAL LEAVE", "body": "Upon confirmation as permanent employee, you are entitled to paid annual leave of:\n\n[a] eight (8) days for every twelve (12) months of continuous service with the Company for the first two (2) years with the Company;\n\n[b] twelve (12) days for every twelve (12) months of continuous service with the Company from the third year onwards; and\n\n[c] sixteen (16) days for every twelve (12) months of continuous service with the Company from the sixth year onwards.\n\nIf your employment commences or terminates part way through the year, your entitlement to the annual leave during the year will be assessed on a pro-rata basis and deductions from final salary due to your termination of employment will be made in respect of the annual leaves taken in excess of entitlement.\n\nAnnual leave must be taken at times convenient to the Company and at least seven (7) days’ advance notice to take annual leave must be given to the Company. No more than seven (7) days’ annual leave may be taken at any one time unless permission is given by the Company through the Employee’s Direct Manager.\n\nEmergency Leave is strictly for emergency and limited to unavoidable circumstances such as family member in serious illness or funeral. Disciplinary action will be taken against those who do not have a valid reason for their emergency leave. You are required to inform your Direct Manager personally at the earliest time of the day.", "version": 1}, "hr.contract.sick-leave": {"subject": "SICK LEAVE", "body": "You shall, after examination by a registered medical practitioner duly appointed by the Company; or a medical officer of the General Hospital or Government Clinic, be entitled to paid sick leave of a maximum of fourteen (14) days in the aggregate in each calendar year.\n\nThe Company does not provide medical expenses reimbursements in respect of the hospitalization, dental treatments, specialists, and/or Chinese Physician treatments.", "version": 1}, "hr.contract.absence": {"subject": "NOTIFICATION OF SICKNESS OR OTHER ABSENCE", "body": "If you are unable to attend work for any reason and the absence has not previously been authorized by the Company, you must inform the Company of the fact of your absence and the full reasons for it on each working day of absence until the Company is provided with a medical certificate, failing which you shall be deemed as absent without reason and may be subject to disciplinary action.\n\nIf you are absent from work without any reason, that shall be considered taking unpaid leave without prejudice to the Company’s right to impose disciplinary action against you.", "version": 1}, "hr.contract.parental-leave": {"subject": "PATERNITY / MATERNITY LEAVE", "body": "You are entitled to a paid maternity leave of 98 days or paternity leave of 7 days consecutively including the public holidays and weekends/rest days during the period of childbirth in accordance with Section 37 and Section 60FA of the Employment Act.", "version": 1}, "hr.contract.notice": {"subject": "NOTICE OF TERMINATION", "body": "If your employment continues after the end of the probationary period, your employment with the Company may be terminated by giving the Company at least TWO (2) months’ notice or equivalent of TWO (2) months’ salary in lieu of the notice.", "version": 1}, "hr.contract.breach": {"subject": "BREACH AND TERMINATION", "body": "This contract is breached and terminated when you are found guilty of misconduct, whether in the course of your duties or not, inconsistent with the fulfilment of the express or implied conditions of this contract, including but not limited to the following:\n\n[a] For dishonesty particularly the misappropriation of the Company’s assets of any kind;\n\n[b] For stealing and/or taking goods without authorization of the Company;\n\n[c] Indecent and immoral acts during working hours;\n\n[d] Guilty of any criminal offences;\n\n[e] For wilful disobedience to lawful orders and instructions given by the Company and or insubordination;\n\n[f] For lack of skill which you have expressly or impliedly warrant yourself to possess;\n\n[g] For absence from work without leave from the Company or absence without any reasonable excuse.", "version": 1}, "hr.contract.conflict": {"subject": "CONFLICT OF INTEREST", "body": "You must devote the whole of your time, attention and abilities during the hours of work for the Company to your duties for the Company. You may not, under any circumstances, whether directly or indirectly undertake any other duties, of whatever kind during the hours of work for the Company.\n\nYou may not without the knowledge and prior written consent of the Company engage, whether directly or indirectly, in any business or employment which could or might reasonably be considered by others to impair your ability to act at all times in the best interests of the Company.\n\nYou must not own shares in a non-listed competitor.", "version": 1}, "hr.contract.confidentiality": {"subject": "CONFIDENTIALITY", "body": "You must not at any time during or after your employment, in any fashion, form, or manner, either directly or indirectly divulge, disclose, or communicate to any person, firm or corporation in any manner whatsoever any information of any kind, nature or description concerning any matters affecting or relating to the business of the Company or any information concerning the business of the Company, its manner of operation, or its plans, processes, or other facts of any kind, nature, or description without regard to whether any or all of the foregoing matters would be deemed confidential, material, or important.\n\nThe parties hereby stipulate that as between them, the foregoing matters are important, material, and confidential and gravely affect the effectiveness and successful conduct of the business of the Company, and its goodwill, and that any breach of the terms of this section is a material breach of this contract.", "version": 1}, "hr.contract.non-compete": {"subject": "NON-COMPETE CLAUSE", "body": "You agree that, during your employment with the Company and for a period of two (2) years following the termination of your employment, regardless of the reason for termination, you shall not, directly or indirectly, within Malaysia:\n\n[a] Engage in or render services to any business in direct competition with the Company;\n\n[b] Solicit, divert, or appropriate, or attempt to solicit, divert, or appropriate, any customer or client of the Company with whom you had material contact during your employment;\n\n[c] Solicit, encourage, or induce any employee, consultant, or contractor of the Company to terminate or modify their relationship with the Company.\n\nThis restriction shall not prevent you from working for a non-competitive organization or engaging in activities not directly related to the business of the Company.", "version": 1}, "hr.contract.policies": {"subject": "COMPLIANCE WITH COMPANY POLICIES AND GUIDELINES", "body": "[a] Compliance with Company Policies\n\nYou agree to adhere and comply with all policies, guidelines, procedures, rules, and regulations established by the Company (collectively referred as the “Company Policies”), as may be updated or amended from time to time at the Company’s sole discretion.\n\n[b] Duty to Stay Informed\n\nIt is your responsibility to familiarize yourself with the Company Policies and any subsequent updates or amendments. Failure to comply with the Company Policies may result in disciplinary action, up to and including termination of employment.\n\n[c] Binding Nature\n\nCompliance with the Company Policies is a condition of your continued employment. Any violation may constitute grounds for disciplinary measures, including but not limited to termination.", "version": 1}, "hr.contract.compensation": {"subject": "COMPENSATION", "body": "You shall be responsible to indemnify the Company for any loss or damages against the Company’s Property as a result of your wilful acts and/or negligence.", "version": 1}, "hr.contract.changes": {"subject": "CHANGES TO THE TERMS OF EMPLOYMENT", "body": "The Company reserves the right to make reasonable changes to any of the terms and conditions of employment and will notify you in writing of such changes at the earliest opportunity and, in any event, within one month after such changes have taken effect.\n\nSuch changes will be deemed to be accepted unless you notify the Company of any objection in writing before the expiry of the notice period.", "version": 1}};
+
+  function tplStore() {
+    if (!DB.templates) DB.templates = [
+      { id: nid('tp'), key: 'sample.greeting', kind: 'client', language: 'en', version: 1, subject: 'Sample for {client name}',
+        body: 'Dear {contact name},\n\nThis is a sample template for {client name}.\n\n{sender name}', status: 'live', effective_from: '2026-01-01', sample: true },
+      { id: nid('tp'), key: 'sample.greeting', kind: 'client', language: 'zh', version: 1, subject: '{client name}示例',
+        body: '{contact name}您好：\n\n这是{client name}的示例模板。\n\n{sender name}', status: 'live', effective_from: '2026-01-01', sample: true }];
+    [{ kind: 'quotation', subject: 'Quotation {document reference} · {agency}', body: 'Dear {contact name},\n\nThank you for your interest in {agency}. Please find attached our Quotation {document reference} for {client name}, dated {document date} and valid until {valid until}.\n\nShould you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}' },
+      { kind: 'offer', subject: 'Letter of Offer {document reference} · {agency}', body: 'Dear {contact name},\n\nPlease find attached our Letter of Offer {document reference} for {client name}, dated {document date}.\n\nKindly sign the acceptance page and return it to us to confirm.\n\nYours sincerely,\n{sender name}\n{agency legal name}' },
+      { kind: 'letter', subject: '{document title} {document reference} · {agency}', body: 'Dear {contact name},\n\nPlease find attached our {document title} {document reference} for {client name}, dated {document date}.\n\nYours sincerely,\n{sender name}\n{agency legal name}' }
+    ].forEach(function (t) {
+      if (DB.templates.some(function (x) { return x.key === 'client.' + t.kind; })) return;
+      DB.templates.push({ id: nid('tp'), key: 'client.' + t.kind, kind: 'client', language: 'en', version: 1, subject: t.subject, body: t.body,
+        status: 'live', effective_from: '2026-01-01', sample: false });
+    });
+    Object.keys(HR_SEED).forEach(function (k) {
+      if (DB.templates.some(function (x) { return x.key === k && x.language === 'en'; })) return;
+      DB.templates.push({ id: nid('tp'), key: k, kind: 'hr-document', language: 'en', version: 1, subject: HR_SEED[k].subject, body: HR_SEED[k].body,
+        status: 'live', effective_from: '2026-01-01', sample: false });
+    });
+    return DB.templates;
+  }
+
+  function hrWording(at) {
+    var out = {};
+    tplStore().forEach(function (x) {
+      if (x.kind !== 'hr-document' || x.language !== 'en' || x.status !== 'live' || x.effective_from > at) return;
+      var cur = out[x.key];
+      if (!cur || x.effective_from > cur.from || (x.effective_from === cur.from && x.version > cur.version)) out[x.key] = { subject: x.subject, body: x.body, version: x.version, from: x.effective_from };
+    });
+    Object.keys(out).forEach(function (k) { delete out[k].from; });
+    return window.__noHrWording ? {} : out;
+  }
+
+  function tplInForce(key, lang, at) {
+    tplStore();
+    return DB.templates.filter(function (x) { return x.key === key && x.language === lang && x.status === 'live' && x.effective_from <= at; })
+      .sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version; })[0] || null;
+  }
 
   function clientRep(c, purpose) {
     if (!c) return null;
@@ -12310,14 +12355,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     function cpTpl() {
       if (!DB.creator_email_templates) DB.creator_email_templates = [
-        { purpose: 'received', on_send: true, subject: 'Payment details received: {reference}', body: 'Dear {creator name},\n\nThank you for submitting your payment details under reference {reference}.\n\nADspace will review them and inform you by email once they are approved.\n\nYours sincerely,\nADspace', to_email: null },
+        { purpose: 'received', on_send: true, subject: 'Payment details received: {reference}', body: 'Dear {creator name},\n\nThank you for submitting your payment details under reference {reference}.\n\n{agency} will review them and inform you by email once they are approved.\n\nYours sincerely,\n{agency}', to_email: null },
         { purpose: 'review', on_send: true, subject: 'Payment details to review: {creator id} {creator name}', body: '{creator name} ({creator id}) has submitted payment details under reference {reference}.\n\nPayee: {payee}\nMethod: {method}\nAccount ending: {account ending}\n\n{changes}\n\nReview them in the portal:\n{review link}', to_email: 'ap@adspacestudios.com' },
-        { purpose: 'approved', on_send: true, subject: 'Payment details approved: {reference}', body: 'Dear {creator name},\n\nYour payment details under reference {reference} have been approved. Payments will be made to the account ending {account ending}.\n\nYours sincerely,\nADspace', to_email: null },
+        { purpose: 'approved', on_send: true, subject: 'Payment details approved: {reference}', body: 'Dear {creator name},\n\nYour payment details under reference {reference} have been approved. Payments will be made to the account ending {account ending}.\n\nYours sincerely,\n{agency}', to_email: null },
 
-        { purpose: 'changed', on_send: true, subject: 'Payment details changed: {reference}', body: 'Dear {creator name},\n\nYour payment details were changed on {date}. If you did not make this change, please contact ap@adspacestudios.com.\n\n{changes}\n\n您的收款资料已于{chinese date}更改。如非本人操作，请联系 ap@adspacestudios.com。\n\nYours sincerely,\nADspace', to_email: null },
+        { purpose: 'changed', on_send: true, subject: 'Payment details changed: {reference}', body: 'Dear {creator name},\n\nYour payment details were changed on {date}. If you did not make this change, please contact ap@adspacestudios.com.\n\n{changes}\n\n您的收款资料已于{chinese date}更改。如非本人操作，请联系 ap@adspacestudios.com。\n\nYours sincerely,\n{agency}', to_email: null },
         { purpose: 'request', on_send: true, subject: 'Creator payment request: {job reference}', body: '{creator name} ({creator id}) has posted for {campaign}.\n\nJob reference: {job reference}\nPosted: {posted date}\nPay by: {pay by}\nPayee: {payee}\nMethod: {method}\nAccount ending: {account ending}\n\nOpen the creator\'s payments in the portal:\n{review link}', to_email: null },
-        { purpose: 'posted', on_send: true, subject: 'Post recorded: {job reference}', body: 'Dear {creator name},\n\nThank you. Your post for {campaign} has been recorded under job reference {job reference}.\n\nPayment will be made by {pay by} to the account ending {account ending}.\n\nYours sincerely,\nADspace', to_email: null },
-        { purpose: 'paid', on_send: true, subject: 'Payment sent: {job reference}', body: 'Dear {creator name},\n\nPayment of {amount} for {campaign}, job reference {job reference}, has been made to the account ending {account ending}.\n\nYours sincerely,\nADspace', to_email: null }];
+        { purpose: 'posted', on_send: true, subject: 'Post recorded: {job reference}', body: 'Dear {creator name},\n\nThank you. Your post for {campaign} has been recorded under job reference {job reference}.\n\nPayment will be made by {pay by} to the account ending {account ending}.\n\nYours sincerely,\n{agency}', to_email: null },
+        { purpose: 'paid', on_send: true, subject: 'Payment sent: {job reference}', body: 'Dear {creator name},\n\nPayment of {amount} for {campaign}, job reference {job reference}, has been made to the account ending {account ending}.\n\nYours sincerely,\n{agency}', to_email: null }];
       return DB.creator_email_templates;
     }
     function cpMethod(m, b) { return m === 'bank' ? 'Bank transfer' + (b ? ' · ' + b : '') : ({ duitnow: 'DuitNow', paynow: 'PayNow', tng: "Touch 'n Go eWallet" })[m] || m; }
@@ -12373,6 +12418,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'account ending': r.account.slice(-4), 'review link': 'https://digital.adspace.me/admin/?s=campaigns&tab=roster&pay=' + c.id,
         date: (function (d) { var x = new Date(d + 'T00:00:00Z'); return x.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'][x.getUTCMonth()] + ' ' + x.getUTCFullYear(); })(String(r.created_at).slice(0, 10)), 'chinese date': String(r.created_at).slice(0, 10).replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1年$2月$3日'),
         changes: (r.changes || []).join('\n') };
+      vals = agencyVals(vals);
       var fill = function (x) { Object.keys(vals).forEach(function (k) { x = x.replace(new RegExp('\\{\\s*' + k + '\\s*\\}', 'gi'), vals[k]); }); return x; };
       DB.creator_emails = DB.creator_emails || [];
       DB.creator_emails.push(autoMailRow({ id: nid('cp'), purpose: purpose, creator_id: c.id, request_id: r.id, to_email: to, subject: fill(t.subject).slice(0, 200),
@@ -16238,6 +16284,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         }
         var vals0 = { 'contact name': who0, 'client name': cl0 ? cl0.name : '', 'company name': cl0 ? ((opsAllowed('clients.billing', 'view') && cl0.legal_name) || cl0.name) : sp0 ? sp0.name : '',
           'supplier name': sp0 ? sp0.name : '', 'sender name': emMe.name };
+        vals0 = agencyVals(vals0);
         var fill0 = function (t) { return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { var v = vals0[k.toLowerCase().replace(/\s+/g, ' ')]; return v != null ? v : m; }); };
         var sj0 = fill0(args.p_subject).replace(/\s+/g, ' ').trim(), bd0 = fill0(args.p_body).replace(/\r/g, '').trim();
         if (sj0.length < 2 || sj0.length > 200) return emNo('bad-subject');
@@ -16400,7 +16447,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var ksIn = args.p_keys;
       if (!Array.isArray(ksIn) || !ksIn.length || ksIn.length > 12) return Promise.resolve({ data: { error: 'bad-keys' }, error: null });
       tplSeed();
-      var kAG = window.ADspaceAgency || {}, kVals = { agency: kAG.trading_name, 'legal name': kAG.legal_name }, kOut = {}, kDay = appToday();
+      var kAG = window.ADspaceAgency || {}, kVals = { agency: kAG.trading_name, 'agency legal name': kAG.legal_name }, kOut = {}, kDay = appToday();
       ksIn.forEach(function (k) {
         var one = {};
         ['en', 'zh'].forEach(function (l) {
@@ -16985,10 +17032,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var tsEsc = function (x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
       var tsNames = function (x) { var o = []; String(x || '').replace(/\{([^{}]*)\}/g, function (m, k) { k = tsNorm(k); if (o.indexOf(k) < 0) o.push(k); return m; }); return o; };
       var tsLang = function (l) { return l === 'zh' ? '中文' : 'English'; };
-      var tsInForce = function (key, lang, at) {
-        return DB.templates.filter(function (x) { return x.key === key && x.language === lang && x.status === 'live' && x.effective_from <= at; })
-          .sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version; })[0] || null;
-      };
+      var tsInForce = tplInForce;
       var tsFill = function (text, vals) {
         var t2 = '', h = '', miss = [], last = 0, re = /\{([^{}]*)\}/g, m, src = String(text || '');
         while ((m = re.exec(src))) {
@@ -17012,6 +17056,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!tp) return tsNo('not-found');
         var list = TPL_FIELDS[tp.kind] || [], vals = {};
         if (list.indexOf('sender name') >= 0) vals['sender name'] = tsMe.name;
+        if (list.indexOf('agency') >= 0) vals = agencyVals(vals);
         if (args.p_record) {
           if (tp.kind === 'client') {
             if (!opsAllowed('clients', 'view')) return tsNo('denied');
@@ -18135,14 +18180,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var spOk = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d || {}), error: null }); };
       var spNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return spNo(window.__refuseRpc[name]);
-      DB.client_email_templates = DB.client_email_templates || [
-        { kind: 'quotation', subject: 'Quotation {document reference} · ADspace', body: 'Dear {contact name},\n\nThank you for your interest in ADspace. Please find attached our Quotation {document reference} for {client name}, dated {document date} and valid until {valid until}.\n\nShould you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\nADSPACE PLT' },
-        { kind: 'offer', subject: 'Letter of Offer {document reference} · ADspace', body: 'Dear {contact name},\n\nPlease find attached our Letter of Offer {document reference} for {client name}, dated {document date}.\n\nKindly sign the acceptance page and return it to us to confirm.\n\nYours sincerely,\n{sender name}\nADSPACE PLT' },
-        { kind: 'letter', subject: '{document title} {document reference} · ADspace', body: 'Dear {contact name},\n\nPlease find attached our {document title} {document reference} for {client name}, dated {document date}.\n\nYours sincerely,\n{sender name}\nADSPACE PLT' }];
+      var cmToday = appToday();
+      var cmTpl = function (k) { return tplInForce('client.' + k, 'en', cmToday); };
       DB.client_emails = DB.client_emails || [];
       var cmMe = opsMe();
       if (!cmMe) return spNo('denied');
-      var cmFill = function (t, v) { return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { k = k.toLowerCase(); return v[k] ? v[k] : m; }); };
+      var cmFill = function (t, v) { v = agencyVals(v); return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { k = k.toLowerCase().replace(/\s+/g, ' '); return v[k] ? v[k] : m; }); };
       var cmMay = function (k, lv) {
         return k === 'quotation' ? opsAllowed('clients.quotes', lv) : k === 'offer' ? opsAllowed('clients.documents', lv)
           : k === 'letter' ? (opsAllowed('register.documents', lv) || opsAllowed('clients.documents', lv)) : false;
@@ -18154,11 +18197,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var cmKindWord = { quotation: 'Quotation', offer: 'Letter of Offer', letter: 'Client letter' };
       if (name === 'client_email_templates_list') {
         if (!opsGranted('team.settings', 'view')) return spNo('denied');
-        return spOk({ rows: DB.client_email_templates.map(function (t) { return { kind: t.kind, subject: t.subject, body: t.body }; }) });
+        return spOk({ rows: ['quotation', 'offer', 'letter'].map(cmTpl).filter(Boolean).map(function (t) { return { kind: t.key.slice(7), subject: t.subject, body: t.body, version: t.version }; }) });
       }
       if (name === 'client_email_template_save') {
         if (!opsGranted('team.settings', 'work')) return spNo('denied');
-        var ct = DB.client_email_templates.filter(function (t) { return t.kind === args.p_kind; })[0];
+        var ct = ['quotation', 'offer', 'letter'].indexOf(args.p_kind) >= 0 ? cmTpl(args.p_kind) : null;
         if (!ct) return spNo('bad-kind');
         var cs = String(args.p_subject || '').replace(/\s+/g, ' ').trim(), cb = String(args.p_body || '').replace(/\r/g, '').trim();
         if (cs.length < 2 || cs.length > 200) return spNo('bad-subject');
@@ -18168,7 +18211,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (ct.subject !== cs) moved.push('Subject: ' + ct.subject + ' → ' + cs);
         if (ct.body !== cb) moved.push('Message');
         if (!moved.length) return spOk();
-        ct.subject = cs; ct.body = cb;
+        var cv = DB.templates.filter(function (x) { return x.key === ct.key && x.language === 'en'; }).reduce(function (m4, x) { return Math.max(m4, x.version); }, 0) + 1;
+        DB.templates.push({ id: nid('tp'), key: ct.key, kind: 'client', language: 'en', version: cv, subject: cs, body: cb, status: 'live',
+          effective_from: cmToday, sample: false, created_by_id: cmMe.id, published_by_id: cmMe.id, created_at: new Date().toISOString() });
         DB.activity_log.unshift({ id: nid('al'), actor: cmMe.name, action: 'team.changed', subject: 'Client emails',
           detail: cmKindWord[args.p_kind] + ' · ' + moved.join(' · '), created_at: new Date().toISOString() });
         persist();
@@ -18303,7 +18348,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         }
         var cc = opsAllowed('clients.billing', 'view') ? String(c.finance_email || '').trim() || null : null;
         if (cc && (cc.toLowerCase() === String(k.email).trim().toLowerCase() || !cmMail.test(cc))) cc = null;
-        var tp = DB.client_email_templates.filter(function (t) { return t.kind === kind; })[0];
+        var tp = cmTpl(kind);
+        if (!tp) return { error: 'needs-update' };
         var v = { 'contact name': cmNamed(k), 'client name': c.name, 'company name': (opsAllowed('clients.billing', 'view') && c.legal_name) || c.name, 'document title': title,
           'document reference': sref, 'document date': cmLong(dday), 'valid until': cmLong(valid), 'sender name': cmMe.name };
         var rec = DB.client_emails.filter(function (e) { return e.kind === kind && e.ref_id === ref && e.status !== 'failed' && Date.parse(e.created_at) > Date.now() - 24 * 3600e3; })
@@ -18656,7 +18702,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return { ok: true, id: d.id, kind: d.kind, serial: d.serial, state: d.state === 'sent' && Date.parse(d.reply_by) <= Date.now() ? 'expired' : d.state,
           sent_at: d.sent_at, reply_by: d.reply_by, terms: JSON.parse(JSON.stringify(d.terms)), returned_note: d.state === 'sent' ? d.returned_note || undefined : undefined,
           name: c.name, signed_at: d.signed_at || undefined, signed_name: d.signed && d.signed.name || undefined,
-          signatory: { name: t.name, designation: t.designation }, pay: { basic: p.basic, probation: p.probation == null ? undefined : p.probation } };
+          signatory: { name: t.name, designation: t.designation }, pay: { basic: p.basic, probation: p.probation == null ? undefined : p.probation },
+          wording: hrWording(myDay(d.sent_at)) };
       };
       var hdView = function (id, v) { return DB.hiring_doc_views.filter(function (x) { return x.doc_id === id && x.view === v && x.until > Date.now(); })[0]; };
       if (name === 'careers_doc_open') {
@@ -19089,6 +19136,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
           else DB.hiring_doc_pay.push({ doc_id: hd.id, basic: bs, probation: args.p_probation == null ? null : Number(args.p_probation) });
           hd.updated_at = nowD; hLog(dc.id, 'candidate.document', 'Salary changed');
           return hOk({});
+        }
+
+        if (name === 'hiring_doc_wording') {
+          if (!keepsD) return hNo('denied');
+          var wAt = myDay(hd.sent_at);
+          return hOk({ at: wAt, wording: hrWording(wAt) });
         }
         if (name === 'hiring_doc_record') {
           if (!keepsD) return hNo('denied');
@@ -19646,10 +19699,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       if (/^supplier_email/.test(name)) {
         DB.supplier_email_templates = DB.supplier_email_templates || [
-          { purpose: 'approved', subject: 'Supplier registration approved · ADspace', body: 'Dear {contact name},\n\n{supplier name} ({supplier id}) is approved as a supplier to ADspace, on {payment term} in {currency}.\n\nRegards,\n{sender name}\nADSPACE PLT' },
-          { purpose: 'document', subject: '{document title} {document reference} · ADspace', body: 'Dear {contact name},\n\nPlease find attached {document title} {document reference} dated {document date} for {supplier name} ({supplier id}).\n\nRegards,\n{sender name}\nADSPACE PLT' }];
+          { purpose: 'approved', subject: 'Supplier registration approved · {agency}', body: 'Dear {contact name},\n\n{supplier name} ({supplier id}) is approved as a supplier to {agency}, on {payment term} in {currency}.\n\nRegards,\n{sender name}\n{agency legal name}' },
+          { purpose: 'document', subject: '{document title} {document reference} · {agency}', body: 'Dear {contact name},\n\nPlease find attached {document title} {document reference} dated {document date} for {supplier name} ({supplier id}).\n\nRegards,\n{sender name}\n{agency legal name}' }];
         DB.supplier_emails = DB.supplier_emails || [];
-        var emFill = function (t, v) { return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { k = k.toLowerCase(); return Object.prototype.hasOwnProperty.call(v, k) ? v[k] : m; }); };
+        var emFill = function (t, v) { v = agencyVals(v); return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { k = k.toLowerCase().replace(/\s+/g, ' '); return Object.prototype.hasOwnProperty.call(v, k) ? v[k] : m; }); };
         var emMe = opsMe();
         if (name === 'supplier_email_templates_list') {
           if (!(opsAllowed('suppliers', 'view') || opsAllowed('suppliers', 'manage') || opsGranted('team.settings', 'work'))) return spNo('denied');

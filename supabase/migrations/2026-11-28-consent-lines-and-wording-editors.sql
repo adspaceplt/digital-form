@@ -8,8 +8,9 @@
 -- and the two client checklists were stored, but nobody could change their
 -- words without a migration.
 -- WHAT IT CHANGES
---   * `template_fields`: a sixth sender, `consent` (agency, legal name,
---     months, date); `template_fields_all` lists it.
+--   * `template_fields`: a sender more, `consent` (agency, agency legal
+--     name, months, date), every kind before it kept as live (release 12's
+--     agency fields, release 14's `hr-document`); `template_fields_all` lists it.
 --   * Seed, live from 28 Nov 2026, into the template store (`templates`,
 --     kind `consent`), each key only where it holds no version:
 --     `consent.supplier` (the supplier form's authorisation, a line an
@@ -51,8 +52,8 @@
 --     public.feedback_questions_read(), public.feedback_questions_save(jsonb),
 --     public.checklist_wording_read(), public.checklist_wording_save(text, jsonb, timestamptz);
 --   restate `checklist_template` from the CHECKLIST R1.3 band and
---   `template_fields`, `template_fields_all` from the QUOTATION REQUEST
---   EMAILS band; drop table public.checklist_templates;
+--   `template_fields`, `template_fields_all` from the band before this one
+--   that last defines them; drop table public.checklist_templates;
 --   delete from public.templates where kind = 'consent';
 --   (each is a guard's live row: `alter table public.templates disable
 --   trigger templates_guard` around the delete); a Health agreement
@@ -65,15 +66,15 @@ create or replace function public.template_fields(p_kind text) returns text[]
 language sql immutable set search_path = public as $$
   select case p_kind
     when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
-      'document title', 'document reference', 'document date', 'sender name']
+      'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name']
     when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
-      'document date', 'valid until', 'sender name']
-    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name']
-    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices']
+      'document date', 'valid until', 'sender name', 'agency', 'agency legal name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name']
     when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
-      'review link', 'date', 'chinese date', 'changes']
+      'review link', 'date', 'chinese date', 'changes', 'agency', 'agency legal name']
     when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
-      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link']
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name']
     when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
     when 'code' then array['name', 'code', 'minutes', 'purpose']
     when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
@@ -81,7 +82,9 @@ language sql immutable set search_path = public as $$
       'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
     when 'feedback' then array['contact name', 'client name', 'link']
     when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
-    when 'consent' then array['agency', 'legal name', 'months', 'date']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
   end $$;
 revoke all on function public.template_fields(text) from public, anon, authenticated;
 
@@ -99,6 +102,7 @@ language sql stable security definer set search_path = public as $$
     'candidate', to_jsonb(public.template_fields('candidate')),
     'feedback', to_jsonb(public.template_fields('feedback')),
     'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document')),
     'consent', to_jsonb(public.template_fields('consent'))) end $$;
 revoke all on function public.template_fields_all() from public, anon;
 grant execute on function public.template_fields_all() to authenticated;
@@ -107,17 +111,17 @@ grant execute on function public.template_fields_all() to authenticated;
 insert into public.templates (key, kind, language, version, body, status, effective_from, sample)
 select x.key, 'consent', x.lang, 1, x.body, 'live', date '2026-11-28', false
   from (values
-    ('consent.supplier', 'en', 'I / We hereby authorise {legal name} to credit all payments due to me / us to the account above.' || chr(10)
-      || 'Any amount so credited shall constitute a valid discharge of {legal name}’s obligations to me / us.' || chr(10)
-      || 'This authorisation shall remain in force until I / we revoke it by written notice to {legal name}.' || chr(10)
-      || 'I / We shall notify {legal name} in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon {legal name}’s written acknowledgement of its receipt.' || chr(10)
-      || '{legal name} may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.' || chr(10)
+    ('consent.supplier', 'en', 'I / We hereby authorise {agency legal name} to credit all payments due to me / us to the account above.' || chr(10)
+      || 'Any amount so credited shall constitute a valid discharge of {agency legal name}’s obligations to me / us.' || chr(10)
+      || 'This authorisation shall remain in force until I / we revoke it by written notice to {agency legal name}.' || chr(10)
+      || 'I / We shall notify {agency legal name} in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon {agency legal name}’s written acknowledgement of its receipt.' || chr(10)
+      || '{agency legal name} may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.' || chr(10)
       || 'I / We hereby declare that all the information provided above is true and correct.'),
     ('consent.details', 'en', 'I confirm that these details are correct and consent to {agency} keeping them for business purposes.'),
     ('consent.details', 'zh', '我确认以上资料无误，并同意 {agency} 保存这些资料作业务用途。'),
     ('consent.personnel', 'en', 'I hereby certify that all information contained in this form is true, correct and complete to the best of my knowledge. '
       || 'I understand that any misrepresentation or omission of facts may be grounds for dismissal.' || chr(10) || chr(10)
-      || 'I consent to the collection and processing of my personal data by {legal name} for the purposes of my employment, and I authorise the verification of any of the information above.'),
+      || 'I consent to the collection and processing of my personal data by {agency legal name} for the purposes of my employment, and I authorise the verification of any of the information above.'),
     ('consent.careers-pool', 'en', 'There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions. If you do not agree, your details will be deleted.'),
     ('consent.careers-kept', 'en', '{agency} will keep your application until {date} and may contact you about future positions. Your details will then be deleted.'),
     ('consent.careers-privacy', 'en', 'For your privacy, {agency} will email a six-digit code to your email address before showing the document.')
@@ -133,7 +137,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare
   v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
   v_vals jsonb := jsonb_strip_nulls(jsonb_build_object('agency', public.agency('trading_name'),
-    'legal name', public.agency('legal_name')));
+    'agency legal name', public.agency('legal_name')));
   v_out jsonb := '{}'::jsonb;
   v_one jsonb;
   v_key text;

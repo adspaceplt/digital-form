@@ -13,9 +13,11 @@
  * A placeholder is `{field}`, read in any case and spacing. Each value is
  * escaped where it is inserted (ADspaceWords.esc), the words around it
  * too; a field with no value is kept as `{field}` and named in `missing`,
- * never left blank. The consent lines a page asks agreement to are the
- * store's (`consent_lines`, release 15, 2026-11-28): the supplier, details
- * and careers pages and a colleague's employee record read them here. */
+ * never left blank. The HR documents fill their clauses with it (release
+ * 14: js/hrdocs.js on /careers/ and the console); the consent lines a page
+ * asks agreement to are the store's (`consent_lines`, release 15): the
+ * supplier, details and careers pages and a colleague's employee record
+ * read them here. */
 (function () {
   'use strict';
   var W = function () { return window.ADspaceWords; };
