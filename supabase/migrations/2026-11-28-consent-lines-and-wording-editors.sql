@@ -107,16 +107,16 @@ grant execute on function public.template_fields_all() to authenticated;
 insert into public.templates (key, kind, language, version, body, status, effective_from, sample)
 select x.key, 'consent', x.lang, 1, x.body, 'live', date '2026-11-28', false
   from (values
-    ('consent.supplier', 'en', E'I / We hereby authorise {legal name} to credit all payments due to me / us to the account above.\n'
-      || E'Any amount so credited shall constitute a valid discharge of {legal name}’s obligations to me / us.\n'
-      || E'This authorisation shall remain in force until I / we revoke it by written notice to {legal name}.\n'
-      || E'I / We shall notify {legal name} in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon {legal name}’s written acknowledgement of its receipt.\n'
-      || E'{legal name} may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.\n'
+    ('consent.supplier', 'en', 'I / We hereby authorise {legal name} to credit all payments due to me / us to the account above.' || chr(10)
+      || 'Any amount so credited shall constitute a valid discharge of {legal name}’s obligations to me / us.' || chr(10)
+      || 'This authorisation shall remain in force until I / we revoke it by written notice to {legal name}.' || chr(10)
+      || 'I / We shall notify {legal name} in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon {legal name}’s written acknowledgement of its receipt.' || chr(10)
+      || '{legal name} may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.' || chr(10)
       || 'I / We hereby declare that all the information provided above is true and correct.'),
     ('consent.details', 'en', 'I confirm that these details are correct and consent to {agency} keeping them for business purposes.'),
-    ('consent.details', 'zh', E'我确认以上资料无误，并同意 {agency} 保存这些资料作业务用途。'),
+    ('consent.details', 'zh', '我确认以上资料无误，并同意 {agency} 保存这些资料作业务用途。'),
     ('consent.personnel', 'en', 'I hereby certify that all information contained in this form is true, correct and complete to the best of my knowledge. '
-      || E'I understand that any misrepresentation or omission of facts may be grounds for dismissal.\n\n'
+      || 'I understand that any misrepresentation or omission of facts may be grounds for dismissal.' || chr(10) || chr(10)
       || 'I consent to the collection and processing of my personal data by {legal name} for the purposes of my employment, and I authorise the verification of any of the information above.'),
     ('consent.careers-pool', 'en', 'There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions. If you do not agree, your details will be deleted.'),
     ('consent.careers-kept', 'en', '{agency} will keep your application until {date} and may contact you about future positions. Your details will then be deleted.'),

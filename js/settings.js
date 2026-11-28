@@ -2344,7 +2344,7 @@
       if (!row) return '';
       var t = row.template || {};
       return '<div class="row"><div class="field"><label class="field-label" for="wdList">Checklist</label>' +
-        '<select class="select" id="wdList" data-seg>' + (d.rows || []).map(function (x) {
+        '<select class="select" id="wdList" data-seg data-strip>' + (d.rows || []).map(function (x) {
           return '<option value="' + esc(x.kind) + '"' + (x.kind === wd.list ? ' selected' : '') + '>' + esc(CK_NAME[x.kind] || x.kind) + '</option>';
         }).join('') + '</select></div></div>' +
         '<div class="row">' + wdBox('wdc-title', 'Title', t.title, 1) + wdBox('wdc-version', 'Revision', t.version, 1) + '</div>' +
