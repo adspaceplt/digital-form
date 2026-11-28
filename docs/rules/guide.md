@@ -35,6 +35,10 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
     `me()` answers, so a guide met at a desk is not met on a phone; a client
     page's in this browser (`adspace-guide:{key}`). The browser keeps a copy
     either way.
+  - A guide's words are the template store's (`guide.{key}`: its name the
+    subject, a step a paragraph; release 16), read once signed in through
+    `ADspaceTpl.set('guide')`; its places are `GUIDE_AT` in `js/admin.js`,
+    in the steps' order, and nothing is offered until the words are read.
   - The console's guides are `GUIDES` in `js/admin.js`, a screen each
     (the user, 2026-10-10: "the entire portal of these sections"): a route,
     else a tab, a report's step or a sheet, as `guideKey()` reads the page

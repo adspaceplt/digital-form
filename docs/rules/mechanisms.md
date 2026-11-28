@@ -233,3 +233,8 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   escaped where it is inserted (`ADspaceWords.esc`); a field with no value
   is kept as `{field}` and named in `missing`, refused `missing-field` where
   `strict`, never sent blank.
+  A page's set of words (the guides, the performance words, the ad
+  report's notes) is read once a page through `ADspaceTpl.set(name, lang)`
+  (`wording_read`: the set in force today, the language asked where live,
+  else English; a colleague reads all three, a portal client `ad-report`
+  alone), a refused read never kept and never drawn as blanks.

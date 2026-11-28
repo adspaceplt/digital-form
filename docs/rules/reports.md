@@ -396,6 +396,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     percentage where clicks over impressions say so, and its Total of N
     results row the account's figures for Step 1, never an ad. It holds no
     reach, age or video figures: an ad level export with them is asked for.
+  - The Advertising Report's reading notes (How to read this, the video
+    figures, the variations line, the glossary, each market's tax note, the
+    ROAS and Not ranked notes) are the template store's (`ad-report.*`,
+    English and 中文; release 16), read through `ADspaceTpl.set('ad-report')`
+    on the console and the client portal alike; an Advertising Report is
+    never drawn without them. Where each prints stays in `js/smreport.js`.
   - `first_month` carries the reading guidance; a later month compares against
     the previous period: a new report takes the latest published Advertising
     Report of its client and brand not asked for that ends before it starts,
