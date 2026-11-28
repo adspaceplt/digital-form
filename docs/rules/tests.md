@@ -7,7 +7,8 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
   `tests/agencyfix.js` (`stage` and `rewrite` its imports, `intercept` its
   read, the install's copy from `js/config.js`), and gives the function the
   service role key it reads with; a Postgres fixture with no profile band
-  takes `sqlAgency`; a suite holding a function to its band's text accepts
+  takes `sqlAgency`, as does a cut-down fixture whose bands call
+  `agency()` (2026-11-29: `entitysql`, `maillogsql` after #1610); a suite holding a function to its band's text accepts
   release 8's restatement through `toAgency` alone (2026-11-28).
 - A suite reading a portal page, manifest, robots.txt or the sitemap off the
   disk reads it through `tests/published.js` (the agency's placeholders
@@ -166,7 +167,9 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
 - `all` is every `tests/*.js` but `NOT_SUITES` in `gate.sh` (modules,
   builders, screenshot diagnostics); a suite needs no list to run, one
   starting its own Postgres takes that lane, and a helper is named there
-  or fails the gate (2026-11-22: hiring and 24 more never ran in a full gate).
+  or fails the gate (2026-11-22: hiring and 24 more never ran in a full gate);
+  `gateself` fails a module that exports with no `require.main` guard and is
+  not named, and a name with no file (2026-11-29: `agencyfix`, `published`).
 - A suite starting its own Postgres first stops any server left on its
   folder (`pg_ctl -D … -m immediate stop`): a run killed partway leaves one,
   which, started over beside, shuts down a minute later and takes the shared
