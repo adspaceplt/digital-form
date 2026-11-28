@@ -26,6 +26,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     confirm."; the list row names the reviewer. A report in review from
     before keeps the earlier rule until Assign reviewer (the same ⋯) names
     one. Only the functions set the reviewer.
+  - A report holds its month by id (`sm_reports.engagement_id`,
+    2026-11-28, `month_link_follow`): its client's month of its first day's
+    month, stamped by the database on every write, none for one asked for;
+    a published one takes a month made later without its `updated_at`
+    moving (`sm_report_guard` passes the link alone).
   - The month's gate (`2026-10-04-report-month-gate.sql`, reports from
     October 2026): `sm_report_gate` finds the client's month whose span
     holds the report's last day and names what it lacks (`no-month`,

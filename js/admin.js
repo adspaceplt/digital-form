@@ -4663,6 +4663,19 @@
   function ymNow() { return ADspaceClock.today().slice(0, 7); }
   function ymAdd(ym, n) { var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + String(m + 1).padStart(2, '0'); }
   function ymWord(ym) { return /^\d{4}-\d{2}$/.test(ym || '') ? MON3[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4) : 'Ad hoc'; }
+  /* The client's content months in My Work by period, each its id: a set
+     names its month by id (2026-11-28, restructure release 5). A reader
+     who may not see them gets none, and the set's period finds its month
+     in the database. */
+  function clientMonths(cid) {
+    if (!db || !cid || !may('ops', 'view')) return Promise.resolve(null);
+    return db.from('ops_engagements').select('id, period').eq('client_id', cid).then(function (r) {
+      if (!r || r.error) return null;
+      var by = {};
+      (r.data || []).forEach(function (e) { by[e.period] = e.id; });
+      return by;
+    }).catch(function () { return null; });
+  }
 
   /* The client's sets by content month, newest first, the newest open and
      Ad hoc last (2026-10-10, the user: a client's sets grow without end);
@@ -4766,14 +4779,17 @@
     addSetAsk.press();
   });
   function makeBatch(title) {
-    db.from('batches').insert({
-      client_id: state.client.id, title: title, published: false, period: ymNow()
-    }).select().single().then(function (r) {
+    var cid = state.client.id, now = ymNow();
+    clientMonths(cid).then(function (months) {
+      return db.from('batches').insert({
+        client_id: cid, title: title, published: false, period: now, engagement_id: (months && months[now]) || null
+      }).select().single();
+    }).then(function (r) {
       if (r.error) { msg('setsMsg', r.error.message, 'err'); return; }
       logAction('set.created', state.client.name + ' — ' + title, '');
       loadBatches();
       openBatch(r.data);
-    });
+    }).catch(function (e) { msg('setsMsg', (e && e.message) || String(e), 'err'); });
   }
 
   function openBatch(b, quiet) {
@@ -7913,13 +7929,16 @@
     var b = state.batch, now = ymNow(), opts = [];
     for (var i = -1; i <= 6; i++) opts.push(ymAdd(now, i));
     if (b.period && opts.indexOf(b.period) < 0) opts.unshift(b.period);
+    clientMonths(b.client_id).then(function (months) {
     window.ADspaceConfirm.ask({
       title: 'Content month', go: 'Save',
-      field: { label: 'Month', required: false, choices: opts.map(function (m) { return [m, ymWord(m)]; }).concat([['', 'Ad hoc']]), value: b.period || '' }
+      field: { label: 'Month', required: false, choices: opts.map(function (m) {
+        return [m, ymWord(m) + (!months || months[m] ? '' : ' · ' + window.ADspaceWords.line.notInWork)];
+      }).concat([['', 'Ad hoc']]), value: b.period || '' }
     }, function (v) {
       var next = v || null;
       if ((b.period || null) === next) return;
-      db.from('batches').update({ period: next }).eq('id', b.id).select('id, period').then(function (r) {
+      db.from('batches').update({ period: next, engagement_id: (next && months && months[next]) || null }).eq('id', b.id).select('id, period').then(function (r) {
         if (r.error) { msg('setMsg', r.error.message, 'err'); return; }
         if (!(r.data || []).length) { msg('setMsg', 'Not saved. The database refused the request.', 'err'); return; }
         logAction('set.month', state.client.name + ' — ' + b.title, 'Content month: ' + ymWord(b.period) + ' → ' + ymWord(next));
@@ -7928,6 +7947,7 @@
         msg('setMsg', 'Saved.', 'ok');
         loadBatches();
       }).catch(function (e) { msg('setMsg', (e && e.message) || String(e), 'err'); });
+    });
     });
   });
   $('postBulkDone').addEventListener('click', function () { setPostPicking(false); });

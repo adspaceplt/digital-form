@@ -480,6 +480,12 @@
     /* A write refused because the record moved since it was read: the
        page repaints from the latest copy (every record's Edit). */
     stale: 'Not saved. This record was changed by someone else. The latest version is now shown.',
+    /* What is not tied to its content month (2026-11-28, restructure
+       release 5): a month with no service line (New month, the Dashboard),
+       a set or report whose month My Work does not hold (a set's month, the
+       Dashboard). Console only, English alone. */
+    noServiceLine: 'No service line',
+    notInWork: 'Not in My Work',
     subject: 'Enter a subject of 2 to 200 characters.',
     message: 'Enter a message of 2 to 5,000 characters.',
     mailOff: 'Email is not set up yet. Please contact an admin.',
