@@ -47,15 +47,15 @@ create or replace function public.template_fields(p_kind text) returns text[]
 language sql immutable set search_path = public as $$
   select case p_kind
     when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
-      'document title', 'document reference', 'document date', 'sender name']
+      'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name']
     when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
-      'document date', 'valid until', 'sender name']
-    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name']
-    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices']
+      'document date', 'valid until', 'sender name', 'agency', 'agency legal name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name']
     when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
-      'review link', 'date', 'chinese date', 'changes']
+      'review link', 'date', 'chinese date', 'changes', 'agency', 'agency legal name']
     when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
-      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link']
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name']
     when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
     when 'code' then array['name', 'code', 'minutes', 'purpose']
     when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
@@ -63,6 +63,8 @@ language sql immutable set search_path = public as $$
       'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
     when 'feedback' then array['contact name', 'client name', 'link']
     when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
     when 'guide' then array['verify url']
     when 'performance' then array[]::text[]
     when 'ad-report' then array['link domain']
@@ -83,6 +85,7 @@ language sql stable security definer set search_path = public as $$
     'candidate', to_jsonb(public.template_fields('candidate')),
     'feedback', to_jsonb(public.template_fields('feedback')),
     'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document')),
     'guide', to_jsonb(public.template_fields('guide')),
     'performance', to_jsonb(public.template_fields('performance')),
     'ad-report', to_jsonb(public.template_fields('ad-report'))) end $$;

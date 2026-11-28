@@ -1,4 +1,4 @@
-<!-- triggers: js/api.js js/money.js js/acts.js js/clock.js js/otp.js js/copy.js js/icons.js js/words.js js/captcha.js js/decide.js js/swipe.js js/chart.js js/tpl.js -->
+<!-- triggers: js/api.js js/money.js js/acts.js js/clock.js js/otp.js js/copy.js js/icons.js js/words.js js/captcha.js js/decide.js js/swipe.js js/chart.js js/tpl.js supabase/functions/_shared/prompts.ts -->
 # Shared mechanisms
 
 Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is the one copy of its mechanism: no page keeps its own.
@@ -29,6 +29,15 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   `codeEmail` are async), and the links Worker its own settings
   (`PORTAL_URL`, `HOME_URL`, `AGENCY_NAME`, `WORDMARK_URL`), set equal to
   the profile because the public key it reads with is not answered it.
+- Every prompt an edge function sends Claude (restructure release 17,
+  2026-11-28) is a template in the store (`templates`, kind `ai-prompt`,
+  English, key `ai.{function}.{part}`), read by `_shared/prompts.ts`
+  (`prompts(db, keys)` through `template_render` as the colleague, before a
+  press is counted; a prompt names another by `{ai.key}`), never a literal
+  in a function. A key not live answers `ai-not-set-up` and sends nothing;
+  the seed lives in the private tests repository (`prompts/`), never in
+  this public one (`tests/promptstore.js`). Tool and schema descriptions
+  stay with the code that reads their answers.
 - `js/api.js` is the only Supabase client. Demo content is only for a copy
   with no database configured: a configured page whose database library
   failed to load reads Unable to load and records nothing, and a review
@@ -232,8 +241,24 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   same way, and `templatesql` holds the two equal case by case. A value is
   escaped where it is inserted (`ADspaceWords.esc`); a field with no value
   is kept as `{field}` and named in `missing`, refused `missing-field` where
-  `strict`, never sent blank.
-  A page's set of words (the guides, the performance words, the ad
+  `strict`, never sent blank. A page that prints a set of templates (the HR documents) reads
+  them in force on the record's own day through its area's function and
+  fills them with `ADspaceTpl.fill`, a field left empty printing nothing.
+- The agency's name in saved words is a field, never typed: `{agency}` (the
+  profile's `trading_name`) and `{agency legal name}` (`legal_name`), in the
+  lists of the kinds whose senders fill them (client, supplier, free,
+  invoice, creator-details, creator-booking), filled from the profile by
+  `supplier_email_fill`, `creator_mail_fill`, `template_values` and
+  `js/invoices.js` wherever the sender gives none. A family whose sender
+  fills by its own loop (feedback, quote, candidate, code, meeting) takes
+  them only once it moves onto the store (`2026-11-28-client-emails-in-store.sql`).
+- A family moved onto the store is read by its sender through
+  `template_in_force(key, 'en', today)`, its Settings save adding the next
+  version live from today: the client family (`client.quotation`,
+  `client.offer`, `client.letter`); its old table is kept for the rollback
+  and read by nothing. A migration moving a family copies its words from
+  the live table, never types them (the repository is public).
+- A page's set of words (the guides, the performance words, the ad
   report's notes) is read once a page through `ADspaceTpl.set(name, lang)`
   (`wording_read`: the set in force today, the language asked where live,
   else English; a colleague reads all three, a portal client `ad-report`
