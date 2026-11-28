@@ -80,12 +80,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   the branch; tests #354 changed the stand-in after the engine was last
   built. Not rebuilt here (the entry of 2026-11-27 above holds why a blind
   rebuild can drop behaviour).
-- 2026-11-28, `docmail` (release 16, which touches neither Messages nor
-  the client emails): "the words are saved and filed, from and to" reads
-  `window.__DB.client_email_templates`, which release 12 (#1610) moved to
-  the template store, so the suite throws (`reading 'filter'`) on main
-  2e1112c as on the branch. The suite is to read the store's `client.offer`
-  version; held here until it ships.
 - 2026-11-28, `reports` (release 16, whose only Reports change is the ad
   report's notes in `js/smreport.js`): `ready()` after the role switch at
   "and downloads it" saw a visible `.skel` for 10 s with no request,
