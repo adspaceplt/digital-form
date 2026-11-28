@@ -137,6 +137,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   stays editable. A new one is refused on save.
 - The campaign's form is one sheet for New campaign and Edit (`#addCampBox`);
   the record's ⋯ holds Edit and Delete, last.
+  Content month (`#campMonth`, `campaigns.engagement_id`, 2026-11-28) offers
+  the client's months in My Work by id, a new campaign prefilled with this
+  month's, else Ad hoc; drawn where My Work is readable and the client holds
+  a month; a client changed lets the month go (`month_link_follow`).
 - The campaign record:
   - Its panes (`pane=`) are Overview, Creators, Schedule, Selection,
     Finance, Activity; the address's pane is read before the address is

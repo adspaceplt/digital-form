@@ -16,8 +16,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   weeks; ADspace management reads the answers by name, only to understand
   and support; never part of a performance review; withdraw at any time);
   then I agree, which never asks (`health_consent`). The words are the
-  database's (`health_wordings`, each version whole, a new version a
-  migration; `2026-10-18-health-terms-are-versioned.sql`): `health_mine()`
+  database's (`health_wordings`, each version whole; `2026-10-18-health-terms-are-versioned.sql`),
+  a new version saved in Settings, Company, Health agreement at Business
+  settings Manage (`health_wording_save`, asked first: everyone agrees
+  again; release 15, 2026-11-28): `health_mine()`
   sends the latest, an agreement names the version shown (`stale-wording`)
   and stands only on the latest (`health_agreed`), so a new version pauses
   the check-ins, the talks, the reminders and Team: Health (Terms changed)

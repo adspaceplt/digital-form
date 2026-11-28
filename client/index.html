@@ -44,9 +44,9 @@
 <script src="/js/money.js?v=dev"></script>
 <!-- The PDF scripts, fetched where a Download is drawn or pressed (js/chrome.js need). -->
 <script type="application/json" id="lazyScripts">{
-  "tpl": {"src": "/js/tpl.js?v=dev"},
   "documents": {"src": "/js/documents.js?v=dev", "uses": ["tpl"]},
-  "smreport": {"src": "/js/smreport.js?v=dev", "first": ["documents"]}
+  "tpl": {"src": "/js/tpl.js?v=dev"},
+  "smreport": {"src": "/js/smreport.js?v=dev", "first": ["documents", "tpl"]}
 }</script>
 <script src="/js/fbform.js?v=dev"></script>
 </head>

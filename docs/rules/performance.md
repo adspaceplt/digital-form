@@ -141,6 +141,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   averaged; Client feedback: {rate}% from {n} answers, pressed it is the
   rate; no answer, no offer, never 0; withheld where `feedback_sees_manager`
   withholds the score (`tests/feedbacksql.js`, `tests/perfui.js`).
+- The six categories' names, the two paths and the record's three print
+  lines are the template store's (`performance.*`, release 16), read as
+  `js/perf.js` loads (`wordsRead`) and waited on before Performance or My
+  records draws; refused, the view says it could not be loaded. A
+  category's key and maximum stay in `CATS`.
 - A category is scored by the letter ladder (the user, 2026-11-24), on the
   review sheet and in Rate yourself alike (`ladderHtml`, `ladderWire`): the
   letter (A Exceptional, B Strong, C Meets, D Below, E Poor; a select of

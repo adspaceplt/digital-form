@@ -5,7 +5,10 @@ Rules for this area (CLIENT FEEDBACK, 2026-11-24; the user approved the
 mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
 
 - Two forms, fixed in the database (`feedback_questions`, English and
-  Chinese): the Service rating (`quick`; never "monthly", the user,
+  Chinese; their words, never their order or scales, changed in Settings,
+  Templates, Client feedback questions at Business settings Manage,
+  `feedback_questions_save`, the manager's question keeping `{name}`;
+  release 15, 2026-11-28): the Service rating (`quick`; never "monthly", the user,
   2026-11-24: "dont make it monthly recurring") and the Performance review
   (`review`, the recommendation 0 to 10 first). Each scale names its own two
   ends. `{name}` is the account manager: the client's Person in charge when
