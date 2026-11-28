@@ -71,7 +71,8 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   (`docs/MAP.md` §B).
 - The restructure (`docs/MAP.md` §G, approved 2026-11-27): release 0, the
   three guards, and release 4, foreign keys on single-target ids, are
-  built; release 6, the agency profile, is live; release 7, its page side,
+  built; release 5, the month as the chain's hub, is built; release 6,
+  the agency profile, is live; release 7, its page side,
   and release 8, the server's agency values, are built on their draft PRs;
   release 18, the country on the profile, is built (its queue in HANDOVER.md);
   the rest are open, in the map's order.

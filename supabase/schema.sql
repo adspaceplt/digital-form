@@ -717,7 +717,7 @@ declare
     'profile_of', 'push_public_key', 'push_status', 'push_subscribe', 'push_unsubscribe',
     'quote_catalogue', 'quote_preflight', 'quote_website_preview', 'quote_change_request', 'quote_website_read', 'quote_proceed', 'quote_details_submit', 'quote_sign_finish', 'public_holidays_between', 'industries_list',
     'client_details_read', 'client_details_submit', 'supplier_form_read', 'supplier_form_submit',
-    'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit'];
+    'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit', 'consent_lines'];
   has_server constant boolean := exists (select 1 from pg_roles r where r.rolname = 'service_role');
   f record;
   sig text;
@@ -177368,10 +177368,2029 @@ revoke all on function public.public_request_ref(timestamptz) from public, anon,
 select public.functions_tidy();
 
 -- ===========================================================================
+-- AGENCY FONTS (2026-11-28)
+-- ===========================================================================
+-- WHY: the restructure's release 10 (docs/MAP.md §G). The faces a PDF is
+-- drawn in were file names typed in js/config.js beside the profile, and
+-- named for one agency's licensed faces. They are the install's files now
+-- (css/fonts/: text, bold, medium, mark), and the profile names them, so an
+-- install with other faces, or none, changes the profile and the folder.
+-- WHAT IT CHANGES
+--   * `agency_profile` gains `font_text`, `font_bold`, `font_medium` and
+--     `font_mark`, seeded with the files the pages draw today. A key already
+--     set keeps its value. A blank one draws Helvetica in a PDF (the medium
+--     face takes the bold one), as before.
+-- ORDER: the pages first or this file first, either: no page reads these
+-- keys from the database (the page's copy is `ADspaceAgency`, held equal to
+-- this seed by tests/agencysql.js), and `agency_profile_read()` answers the
+-- four extra keys to a caller that reads none of them.
+-- ROLLBACK: delete from public.agency_profile where key in ('font_text',
+-- 'font_bold', 'font_medium', 'font_mark');. Safe to run twice.
+-- ===========================================================================
+
+-- AGENCY FONTS --------------------------------------------------------------
+
+insert into public.agency_profile (key, value) values
+  ('font_text', '/css/fonts/text.ttf'),
+  ('font_bold', '/css/fonts/bold.ttf'),
+  ('font_medium', '/css/fonts/medium.ttf'),
+  ('font_mark', '/css/fonts/mark.ttf')
+on conflict (key) do nothing;
+
+-- END OF AGENCY FONTS -------------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- HR WORDING (2026-11-28)
+-- ===========================================================================
+-- WHY: restructure release 14 (docs/MAP.md §G; DESIGN.md §7, layer 3). The
+-- Employment Offer's and the Employment Contract's words (its clauses, the
+-- offer's paragraphs, the candidate's declaration) were literals in
+-- js/hrdocs.js: a change of terms needed a deploy, and an install inherited
+-- this agency's. They move into the template store word for word; nothing
+-- is rewritten. The page keeps the order of the clauses and which apply
+-- (probation, an end date, a named place, the salary set, no statutory
+-- contributions for an internship or part-time); every sentence is a
+-- template.
+-- WHAT IT CHANGES
+--   * `template_fields`: the kind `hr-document` and its fields (the agency's
+--     name, the position, the duties, the dates, the place, the probation,
+--     the salary in figures and words, the days to reply);
+--     `template_fields_all` lists it.
+--   * Seed: 35 templates of kind `hr-document`, English, version 1, live
+--     from 2026-01-01 (before the first document was sent, so every
+--     document already sent reads the words it was drawn with): a clause a
+--     template, its heading the subject, its paragraphs the body. Each goes
+--     in only where its key holds no English version, so a run again adds
+--     nothing and a later version is never touched. The words are those
+--     js/hrdocs.js printed, already in the public repository.
+--   * `hr_wording(p_at)`: every `hr-document` template in force on a day,
+--     { key: { subject, body, version } }; closed to a page.
+--   * `hiring_doc_wording(p_doc)`: the words in force on the day a document
+--     went out (today for a draft), for the hiring part and the candidate's
+--     Owners (`hiring_role`, as `hiring_doc_record`); the caller found by
+--     `auth.uid()` through `hiring_role`.
+--   * `careers_doc_json`: the candidate's document carries the same words
+--     (`wording`), behind the code and the view token as before
+--     (`careers_doc_open`, `careers_doc_read`, which return it unchanged).
+-- ORDER: this file, then the pages (js/hrdocs.js, js/hiring.js,
+-- js/careers.js, careers/ and admin/ loading js/tpl.js). An open tab keeps
+-- its own words and draws as before: `wording` is an extra key it ignores.
+-- A page before this file refuses to draw (This feature is not available
+-- yet.), never a document short of a clause.
+-- ROLLBACK: the pages first (revert js/hrdocs.js, js/hiring.js,
+-- js/careers.js, careers/index.html, admin/index.html), then: run
+-- careers_doc_json from HIRING OFFERS AND CONTRACTS, and template_fields
+-- and template_fields_all from their last definitions before this band;
+-- drop function public.hiring_doc_wording(uuid), public.hr_wording(date);
+-- the seeded rows are live and kept by templates_guard (a later rollback
+-- that must take them out disables the trigger for that statement). Safe
+-- to run twice.
+
+-- HR WORDING ------------------------------------------------------------------
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'sender name']
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices']
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes']
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link']
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose']
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+    when 'feedback' then array['contact name', 'client name', 'link']
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.template_fields_all() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object(
+    'supplier', to_jsonb(public.template_fields('supplier')),
+    'client', to_jsonb(public.template_fields('client')),
+    'free', to_jsonb(public.template_fields('free')),
+    'invoice', to_jsonb(public.template_fields('invoice')),
+    'creator-details', to_jsonb(public.template_fields('creator-details')),
+    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
+    'meeting', to_jsonb(public.template_fields('meeting')),
+    'code', to_jsonb(public.template_fields('code')),
+    'candidate', to_jsonb(public.template_fields('candidate')),
+    'feedback', to_jsonb(public.template_fields('feedback')),
+    'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document'))) end $$;
+revoke all on function public.template_fields_all() from public, anon;
+grant execute on function public.template_fields_all() to authenticated;
+
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select x.key, 'hr-document', 'en', 1, x.subject, x.body, 'live', date '2026-01-01'
+  from (values
+    ('hr.declare', '',
+     $hr$I have read and fully understood the contents of this offer letter and contract, and I accept all the terms and conditions herein.$hr$),
+    ('hr.offer.lead', '',
+     $hr${agency name} is pleased to offer you employment, subject to the terms and conditions of the employment contract.$hr$),
+    ('hr.offer.reply', '',
+     $hr$Kindly indicate your acceptance of this offer on your application page within {reply days} from the date of this letter. Please note that this is not an employment contract. A formal employment contract will be issued upon confirmation of acceptance.
+
+Thank you.$hr$),
+    ('hr.offer.accepted', '',
+     $hr$I accept this Employment Offer.$hr$),
+    ('hr.offer.pending', '',
+     $hr$Acceptance is given on the application page.$hr$),
+    ('hr.contract.lead', '',
+     $hr$With reference to your recent application and interviews, {agency name} is pleased to offer you employment as {position} on the following terms and conditions:$hr$),
+    ('hr.contract.close', '',
+     $hr$If the above terms and conditions are agreeable to you, please sign this contract on your application page as soon as possible.
+
+This letter, when signed by the applicant, will constitute a binding contract.$hr$),
+    ('hr.contract.nature', 'NATURE OF WORKS',
+     $hr${duties} In addition to normal duties, you may from time to time be required to render such other duties and services as may be necessary to meet the needs of the company’s business.$hr$),
+    ('hr.contract.commencement', 'DATE OF COMMENCEMENT',
+     $hr$Your employment shall commence on {start}.$hr$),
+    ('hr.contract.ends', '',
+     $hr$This contract ends on {end}.$hr$),
+    ('hr.contract.hours', 'WORKING HOURS',
+     $hr$Normal hours of work are 8 hours per day for five days a week and one hour lunch break. The nature of the work may require you to extend your service beyond the normal working hours in fulfilment of your duties and responsibilities.
+
+You will not receive overtime payments in respect of any such working time unless provided for in law or you are eligible for overtime pay under the Company’s policies or guidelines.
+
+The Company additionally reserves its right to change or substitute your scheduled work hours or workdays/off days to meet business needs. The Company reserves the right to exclude office holiday(s) to staff depending on their workload / work schedule and/or programs.$hr$),
+    ('hr.contract.place', 'PLACE OF EMPLOYMENT',
+     $hr$During the term of your employment, the Management reserves the right to transfer you to other location/position within the {agency name} group of companies, departments, and associated companies.$hr$),
+    ('hr.contract.place-named', '',
+     $hr$Your place of employment will be at {place} but this location may change from time to time.$hr$),
+    ('hr.contract.place-office', '',
+     $hr$Your place of employment will be at the {agency name} registered office but this location may change from time to time.$hr$),
+    ('hr.contract.probation', 'PROBATIONARY PERIOD',
+     $hr$You are required to serve a probationary period of {probation} during which time your employment may be terminated by either party giving the other FOURTEEN (14) days' notice of termination or equivalent to FOURTEEN (14) days' salary in lieu of the notice.
+
+This probationary period may be extended on reasonable grounds.
+
+You are not entitled to paid annual leave during probationary period. If you have been absent from work for more than 3 consecutive working days without prior approval or leave from the company and without valid reason, your employment with the Company will be deemed terminated.$hr$),
+    ('hr.contract.probation-intern', '',
+     $hr$(For “Internship” position, this is equivalent to your Internship Programme)$hr$),
+    ('hr.contract.salary', 'SALARY, BONUS AND ADVANCE WAGES',
+     $hr$No advance wages will be payable.
+
+Payment of bonus and annual increment (if any) is based on your performance, the Company’s profit and the overall market/economic condition and is solely at the absolute discretion of the Company.$hr$),
+    ('hr.contract.salary-probation', '',
+     $hr$The basic salary at the commencement of the employment will be {probation salary in words} ({probation salary}) per month during probationary period; {salary in words} ({salary}) after completion of probation, payable on or before the 7th day after each calendar month.$hr$),
+    ('hr.contract.salary-basic', '',
+     $hr$The basic salary at the commencement of the employment will be {salary in words} ({salary}) per month, payable on or before the 7th day after each calendar month.$hr$),
+    ('hr.contract.salary-unset', '',
+     $hr$The basic salary is stated in the copy sent to you.$hr$),
+    ('hr.contract.deductions', 'DEDUCTIONS',
+     $hr$The Company reserves the right in its absolute discretion to deduct from your pay the Employee’s contribution to Employees’ Provident Fund (EPF), Social Security Organisation (SOCSO), Employment Insurance System (EIS) and any sums which you may owe to the Company including, but without limitation, any overpayments or losses suffered by the Company as a result of your negligence or breach of the Company’s rules or terms.$hr$),
+    ('hr.contract.deductions-no-statutory', 'DEDUCTIONS',
+     $hr$The Company reserves the right in its absolute discretion to deduct from your pay any sums which you may owe to the Company including, but without limitation, any overpayments or losses suffered by the Company as a result of your negligence or breach of the Company’s rules or terms.
+
+The Employee shall not be entitled to contributions under the Employees Provident Fund Act 1991, the Employees’ Social Security Act 1969 or the Employment Insurance System Act 2017.$hr$),
+    ('hr.contract.rest-days', 'REST DAYS AND PUBLIC HOLIDAYS',
+     $hr$You are entitled to ELEVEN (11) paid public holidays that are gazetted under the Public Holidays Ordinance and five of which, namely the National Day, Malaysia Day, the Birthday of the Yang Di-Pertuan Agong, the Birthday of Sultan of Johor and Labour Day are compulsory.
+
+The remainder will be determined by the Company. You may refer to the Company’s internal list of public holidays for more information.$hr$),
+    ('hr.contract.annual-leave', 'ANNUAL LEAVE',
+     $hr$Upon confirmation as permanent employee, you are entitled to paid annual leave of:
+
+[a] eight (8) days for every twelve (12) months of continuous service with the Company for the first two (2) years with the Company;
+
+[b] twelve (12) days for every twelve (12) months of continuous service with the Company from the third year onwards; and
+
+[c] sixteen (16) days for every twelve (12) months of continuous service with the Company from the sixth year onwards.
+
+If your employment commences or terminates part way through the year, your entitlement to the annual leave during the year will be assessed on a pro-rata basis and deductions from final salary due to your termination of employment will be made in respect of the annual leaves taken in excess of entitlement.
+
+Annual leave must be taken at times convenient to the Company and at least seven (7) days’ advance notice to take annual leave must be given to the Company. No more than seven (7) days’ annual leave may be taken at any one time unless permission is given by the Company through the Employee’s Direct Manager.
+
+Emergency Leave is strictly for emergency and limited to unavoidable circumstances such as family member in serious illness or funeral. Disciplinary action will be taken against those who do not have a valid reason for their emergency leave. You are required to inform your Direct Manager personally at the earliest time of the day.$hr$),
+    ('hr.contract.sick-leave', 'SICK LEAVE',
+     $hr$You shall, after examination by a registered medical practitioner duly appointed by the Company; or a medical officer of the General Hospital or Government Clinic, be entitled to paid sick leave of a maximum of fourteen (14) days in the aggregate in each calendar year.
+
+The Company does not provide medical expenses reimbursements in respect of the hospitalization, dental treatments, specialists, and/or Chinese Physician treatments.$hr$),
+    ('hr.contract.absence', 'NOTIFICATION OF SICKNESS OR OTHER ABSENCE',
+     $hr$If you are unable to attend work for any reason and the absence has not previously been authorized by the Company, you must inform the Company of the fact of your absence and the full reasons for it on each working day of absence until the Company is provided with a medical certificate, failing which you shall be deemed as absent without reason and may be subject to disciplinary action.
+
+If you are absent from work without any reason, that shall be considered taking unpaid leave without prejudice to the Company’s right to impose disciplinary action against you.$hr$),
+    ('hr.contract.parental-leave', 'PATERNITY / MATERNITY LEAVE',
+     $hr$You are entitled to a paid maternity leave of 98 days or paternity leave of 7 days consecutively including the public holidays and weekends/rest days during the period of childbirth in accordance with Section 37 and Section 60FA of the Employment Act.$hr$),
+    ('hr.contract.notice', 'NOTICE OF TERMINATION',
+     $hr$If your employment continues after the end of the probationary period, your employment with the Company may be terminated by giving the Company at least TWO (2) months’ notice or equivalent of TWO (2) months’ salary in lieu of the notice.$hr$),
+    ('hr.contract.breach', 'BREACH AND TERMINATION',
+     $hr$This contract is breached and terminated when you are found guilty of misconduct, whether in the course of your duties or not, inconsistent with the fulfilment of the express or implied conditions of this contract, including but not limited to the following:
+
+[a] For dishonesty particularly the misappropriation of the Company’s assets of any kind;
+
+[b] For stealing and/or taking goods without authorization of the Company;
+
+[c] Indecent and immoral acts during working hours;
+
+[d] Guilty of any criminal offences;
+
+[e] For wilful disobedience to lawful orders and instructions given by the Company and or insubordination;
+
+[f] For lack of skill which you have expressly or impliedly warrant yourself to possess;
+
+[g] For absence from work without leave from the Company or absence without any reasonable excuse.$hr$),
+    ('hr.contract.conflict', 'CONFLICT OF INTEREST',
+     $hr$You must devote the whole of your time, attention and abilities during the hours of work for the Company to your duties for the Company. You may not, under any circumstances, whether directly or indirectly undertake any other duties, of whatever kind during the hours of work for the Company.
+
+You may not without the knowledge and prior written consent of the Company engage, whether directly or indirectly, in any business or employment which could or might reasonably be considered by others to impair your ability to act at all times in the best interests of the Company.
+
+You must not own shares in a non-listed competitor.$hr$),
+    ('hr.contract.confidentiality', 'CONFIDENTIALITY',
+     $hr$You must not at any time during or after your employment, in any fashion, form, or manner, either directly or indirectly divulge, disclose, or communicate to any person, firm or corporation in any manner whatsoever any information of any kind, nature or description concerning any matters affecting or relating to the business of the Company or any information concerning the business of the Company, its manner of operation, or its plans, processes, or other facts of any kind, nature, or description without regard to whether any or all of the foregoing matters would be deemed confidential, material, or important.
+
+The parties hereby stipulate that as between them, the foregoing matters are important, material, and confidential and gravely affect the effectiveness and successful conduct of the business of the Company, and its goodwill, and that any breach of the terms of this section is a material breach of this contract.$hr$),
+    ('hr.contract.non-compete', 'NON-COMPETE CLAUSE',
+     $hr$You agree that, during your employment with the Company and for a period of two (2) years following the termination of your employment, regardless of the reason for termination, you shall not, directly or indirectly, within Malaysia:
+
+[a] Engage in or render services to any business in direct competition with the Company;
+
+[b] Solicit, divert, or appropriate, or attempt to solicit, divert, or appropriate, any customer or client of the Company with whom you had material contact during your employment;
+
+[c] Solicit, encourage, or induce any employee, consultant, or contractor of the Company to terminate or modify their relationship with the Company.
+
+This restriction shall not prevent you from working for a non-competitive organization or engaging in activities not directly related to the business of the Company.$hr$),
+    ('hr.contract.policies', 'COMPLIANCE WITH COMPANY POLICIES AND GUIDELINES',
+     $hr$[a] Compliance with Company Policies
+
+You agree to adhere and comply with all policies, guidelines, procedures, rules, and regulations established by the Company (collectively referred as the “Company Policies”), as may be updated or amended from time to time at the Company’s sole discretion.
+
+[b] Duty to Stay Informed
+
+It is your responsibility to familiarize yourself with the Company Policies and any subsequent updates or amendments. Failure to comply with the Company Policies may result in disciplinary action, up to and including termination of employment.
+
+[c] Binding Nature
+
+Compliance with the Company Policies is a condition of your continued employment. Any violation may constitute grounds for disciplinary measures, including but not limited to termination.$hr$),
+    ('hr.contract.compensation', 'COMPENSATION',
+     $hr$You shall be responsible to indemnify the Company for any loss or damages against the Company’s Property as a result of your wilful acts and/or negligence.$hr$),
+    ('hr.contract.changes', 'CHANGES TO THE TERMS OF EMPLOYMENT',
+     $hr$The Company reserves the right to make reasonable changes to any of the terms and conditions of employment and will notify you in writing of such changes at the earliest opportunity and, in any event, within one month after such changes have taken effect.
+
+Such changes will be deemed to be accepted unless you notify the Company of any objection in writing before the expiry of the notice period.$hr$)
+  ) as x (key, subject, body)
+ where not exists (select 1 from public.templates t where t.key = x.key and t.language = 'en');
+
+/* Every HR template in force on a day: { key: { subject, body, version } }. */
+create or replace function public.hr_wording(p_at date)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(k.key, jsonb_build_object('subject', t.subject, 'body', t.body, 'version', t.version)), '{}'::jsonb)
+    from (select distinct x.key from public.templates x
+           where x.kind = 'hr-document' and x.language = 'en' and x.status = 'live') k
+    cross join lateral public.template_in_force(k.key, 'en', coalesce(p_at, (now() at time zone 'Asia/Kuala_Lumpur')::date)) t
+   where t.id is not null $$;
+revoke all on function public.hr_wording(date) from public, anon, authenticated;
+
+/* The words a document is drawn with: those in force on the day it went
+   out, today's for a draft. The hiring part and the candidate's Owners. */
+create or replace function public.hiring_doc_wording(p_doc uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d public.hiring_docs; v_role text; v_at date;
+begin
+  select * into d from public.hiring_docs where id = p_doc;
+  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_role := public.hiring_role(d.candidate_id);
+  if v_role is null or v_role not in ('admin', 'owner') then return jsonb_build_object('error', 'denied'); end if;
+  v_at := (coalesce(d.sent_at, now()) at time zone 'Asia/Kuala_Lumpur')::date;
+  return jsonb_build_object('ok', true, 'at', v_at, 'wording', public.hr_wording(v_at));
+end $$;
+revoke all on function public.hiring_doc_wording(uuid) from public, anon;
+grant execute on function public.hiring_doc_wording(uuid) to authenticated;
+
+create or replace function public.careers_doc_json(d public.hiring_docs)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_strip_nulls(jsonb_build_object('ok', true, 'id', d.id, 'kind', d.kind, 'serial', d.serial,
+    'state', case when d.state = 'sent' and d.reply_by <= now() then 'expired' else d.state end,
+    'sent_at', d.sent_at, 'reply_by', d.reply_by, 'terms', d.terms, 'returned_note', case when d.state = 'sent' then d.returned_note end,
+    'name', c.name, 'signed_at', d.signed_at, 'signed_name', d.signed->>'name',
+    'signatory', jsonb_build_object('name', t.name, 'designation', t.designation),
+    'pay', jsonb_build_object('basic', p.basic, 'probation', p.probation),
+    'wording', public.hr_wording((coalesce(d.sent_at, now()) at time zone 'Asia/Kuala_Lumpur')::date)))
+    from public.hiring_candidates c
+    left join public.hiring_doc_pay p on p.doc_id = d.id
+    left join public.team_members t on t.id = d.sent_by
+   where c.id = d.candidate_id
+$$;
+revoke all on function public.careers_doc_json(public.hiring_docs) from public, anon, authenticated;
+
+-- END OF HR WORDING -------------------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- CLIENT EMAILS IN THE TEMPLATE STORE (2026-11-28)
+-- ===========================================================================
+-- WHY: restructure release 12 (docs/MAP.md §G, layer 3; the release 11
+-- handover: Settings › Messages moves onto the store a family at a time,
+-- the Letter of Offer's and client letters' emails first). And HANDOVER
+-- item 19 (the user, 28 Nov, release 8 decision 3): a saved subject or
+-- sign-off that types the agency's name reads a field filled from the
+-- agency profile, so another agency's install never sends ours.
+-- WHAT IT CHANGES
+--   * Two fields, `{agency}` (the profile's trading_name) and
+--     `{agency legal name}` (its legal_name), join the lists of the kinds
+--     whose senders fill through `supplier_email_fill` or
+--     `creator_mail_fill` (client, supplier, free, invoice, creator-details,
+--     creator-booking; `template_fields`). Both helpers fill them from the
+--     profile wherever the sender's values hold none (now `stable`: they
+--     read the profile). `template_values` gives them to the store's
+--     engine for those kinds.
+--   * The client family (a quotation's, a Letter of Offer's and a client
+--     letter's email) moves into `templates`: keys `client.quotation`,
+--     `client.offer`, `client.letter`, kind `client`, English, version 1
+--     live from the day its words were last saved, copied from
+--     `client_email_templates` as they stand (never typed here: the
+--     repository is public). `client_email_prepare` reads the version in
+--     force today; `client_email_templates_list` reads the store; a save
+--     (`client_email_template_save`, the same check and access) adds the
+--     next version, live from today, and files what changed as before.
+--     `client_email_templates` is kept, read by nothing, for the rollback.
+--   * Saved words: where a subject or a message of these families types the
+--     profile's legal name or trading name, it reads `{agency legal name}`
+--     or `{agency}` (the store's client versions, supplier_email_templates,
+--     email_templates, invoice_email_template, invoice_send_template,
+--     creator_email_templates). Filled, every email reads as it did.
+-- NOT IN THIS RELEASE: the feedback, quotation request, candidate, sign-in
+--   code and meeting families (their senders fill by their own loops, the
+--   candidate's and the code's in edge functions) and the Letter of
+--   Offer's and client letters' own words (Documents, release 12b).
+-- ORDER: after HR WORDING (2026-11-28-hr-wording.sql), whose
+--   `hr-document` list this file's template_fields keeps; then the pages (js/invoices.js fills the two fields
+--   in an invoice email it draws). An open tab's invoice email drawn before
+--   the page loads anew shows {agency} in its subject until it is sent;
+--   the database fills it at the send.
+-- ROLLBACK: restate client_email_prepare, client_email_templates_list,
+--   client_email_template_save, template_fields, template_values,
+--   supplier_email_fill and creator_mail_fill from their earlier bands;
+--   copy each in-force client.* version back into client_email_templates;
+--   replace '{agency legal name}' and '{agency}' with the profile's values
+--   in the five tables; delete from public.templates where key like
+--   'client.%' (as the table owner: templates_guard refuses a live row,
+--   so disable it for that statement); drop function
+--   public.template_agency_fields(text). Safe to run twice.
+
+-- CLIENT EMAILS IN THE TEMPLATE STORE ---------------------------------------
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name']
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name', 'agency', 'agency legal name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name']
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes', 'agency', 'agency legal name']
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name']
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose']
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+    when 'feedback' then array['contact name', 'client name', 'link']
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.supplier_email_fill(p_text text, p_values jsonb)
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  t text := coalesce(p_text, '');
+  k text;
+  v jsonb := jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'))
+             || coalesce(p_values, '{}'::jsonb);
+begin
+  for k in select jsonb_object_keys(v) loop
+    if coalesce(v->>k, '') <> '' then
+      t := regexp_replace(t, '\{\s*' || replace(k, ' ', '\s+') || '\s*\}',
+                          replace(v->>k, E'\\', E'\\\\'), 'gi');
+    end if;
+  end loop;
+  return t;
+end $$;
+revoke all on function public.supplier_email_fill(text, jsonb) from public, anon, authenticated;
+
+create or replace function public.creator_mail_fill(p_text text, p_vals jsonb)
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  v_out text := coalesce(p_text, '');
+  v_k text;
+  v jsonb := jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'))
+             || coalesce(p_vals, '{}'::jsonb);
+begin
+  for v_k in select jsonb_object_keys(v) loop
+    v_out := regexp_replace(v_out, '\{\s*' || v_k || '\s*\}', replace(coalesce(v->>v_k, ''), '\', '\\'), 'gi');
+  end loop;
+  return v_out;
+end $$;
+revoke all on function public.creator_mail_fill(text, jsonb) from public, anon, authenticated;
+
+create or replace function public.template_values(p_kind text, p_record uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_c public.clients;
+  v_su public.suppliers;
+  v_out jsonb := '{}'::jsonb;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if 'sender name' = any (coalesce(public.template_fields(p_kind), '{}'::text[])) then
+    v_out := v_out || jsonb_build_object('sender name', me.name);
+  end if;
+  if 'agency' = any (coalesce(public.template_fields(p_kind), '{}'::text[])) then
+    v_out := v_out || jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'));
+  end if;
+  if p_record is null then return v_out; end if;
+  if p_kind = 'client' then
+    if not public.allowed('clients', 'view') then return jsonb_build_object('error', 'denied'); end if;
+    select * into v_c from public.clients x where x.id = p_record;
+    if v_c.id is null or not public.client_seen(v_c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+    v_out := v_out || jsonb_build_object('client name', v_c.name, 'company name',
+      coalesce(case when public.allowed('clients.billing', 'view') then nullif(btrim(v_c.legal_name), '') end, v_c.name));
+    if public.allowed('clients.contacts', 'view') then
+      v_out := v_out || jsonb_strip_nulls(jsonb_build_object('contact name',
+        (select k.name from public.client_contacts k
+          where k.client_id = v_c.id and k.is_primary and k.archived_at is null limit 1)));
+    end if;
+  elsif p_kind = 'supplier' then
+    if not public.allowed('suppliers', 'view') then return jsonb_build_object('error', 'denied'); end if;
+    select * into v_su from public.suppliers x where x.id = p_record;
+    if v_su.id is null then return jsonb_build_object('error', 'not-found'); end if;
+    v_out := v_out || jsonb_strip_nulls(jsonb_build_object('supplier name', v_su.name, 'supplier id', v_su.code,
+      'contact name', nullif(btrim(v_su.contact_name), ''), 'payment term', v_su.payment_term, 'currency', v_su.currency));
+  else
+    return jsonb_build_object('error', 'no-record');
+  end if;
+  return v_out;
+end $$;
+revoke all on function public.template_values(text, uuid) from public, anon, authenticated;
+
+create or replace function public.client_email_prepare(p_kind text, p_ref uuid, p_contact uuid default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  c      public.clients;
+  q      public.quotations;
+  o      public.client_documents;
+  d      public.documents;
+  k      public.client_contacts;
+  t      public.templates;
+  v_cid  uuid;
+  v_ref  text;
+  v_tit  text;
+  v_day  date;
+  v_val  date;
+  v      jsonb;
+  ppl    jsonb;
+  hours  numeric;
+  r      public.client_emails;
+  v_cc   text;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
+  if p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-request'); end if;
+  if not public.client_email_may(p_kind, 'work') or not public.allowed('clients.contacts', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  if coalesce(public.app_setting('client_email_on', (now() at time zone 'Asia/Kuala_Lumpur')::date), 0) <> 1 then
+    return jsonb_build_object('error', 'email-off');
+  end if;
+  if p_kind = 'quotation' then
+    select * into q from public.quotations x where x.id = p_ref;
+    if q.id is null or q.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+    if q.status = 'not_proceeding' then return jsonb_build_object('error', 'void'); end if;
+    if q.source = 'website' and q.released_at is null then return jsonb_build_object('error', 'unreleased'); end if;
+    if q.confirmed_at is null then return jsonb_build_object('error', 'not-confirmed'); end if;
+    if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
+    v_cid := q.client_id; v_ref := q.ref; v_tit := 'Quotation';
+    v_day := (q.issued_at at time zone 'Asia/Kuala_Lumpur')::date; v_val := q.valid_until;
+  elsif p_kind = 'offer' then
+    select * into o from public.client_documents x where x.id = p_ref;
+    if o.id is null or o.kind not in ('offer', 'intent', 'cover') then return jsonb_build_object('error', 'not-found'); end if;
+    if o.voided_at is not null or o.superseded_by is not null then return jsonb_build_object('error', 'void'); end if;
+    v_cid := o.client_id; v_ref := o.number; v_tit := 'Letter of Offer'; v_day := o.issued_at;
+  else
+    select * into d from public.documents x where x.id = p_ref and x.family = 'client';
+    if d.id is null or d.client_id is null then return jsonb_build_object('error', 'not-found'); end if;
+    if d.voided_at is not null then return jsonb_build_object('error', 'void'); end if;
+    if d.source <> 'portal' then return jsonb_build_object('error', 'no-file'); end if;
+    v_cid := d.client_id; v_ref := d.serial; v_tit := coalesce(nullif(d.kind, ''), 'Letter'); v_day := d.issued_at;
+  end if;
+  select * into c from public.clients x where x.id = v_cid;
+  if c.id is null or not public.client_seen(c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+  t := public.template_in_force('client.' || p_kind, 'en', (now() at time zone 'Asia/Kuala_Lumpur')::date);
+  if t.id is null then return jsonb_build_object('error', 'needs-update'); end if;
+
+  /* The client's contacts holding an email, the billing contact first, then
+     the primary, then by name. */
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', public.contact_named(x.salutation, x.name),
+           'email', btrim(x.email), 'role', x.role, 'billing', coalesce(x.id = c.bill_contact_id, false), 'primary', x.is_primary)
+           order by (x.id = c.bill_contact_id) desc nulls last, x.is_primary desc, x.name), '[]'::jsonb)
+    into ppl
+    from public.client_contacts x
+   where x.client_id = c.id and x.archived_at is null and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+  if jsonb_array_length(ppl) = 0 then return jsonb_build_object('error', 'no-email'); end if;
+  if p_contact is not null then
+    select * into k from public.client_contacts x
+     where x.id = p_contact and x.client_id = c.id and x.archived_at is null
+       and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+    if k.id is null then return jsonb_build_object('error', 'bad-contact'); end if;
+  else
+    select * into k from public.client_contacts x where x.id = (ppl->0->>'id')::uuid;
+  end if;
+  -- The finance email and registered name are Billing's (audit 2026-11-04).
+  v_cc := case when public.allowed('clients.billing', 'view') then nullif(btrim(coalesce(c.finance_email, '')), '') end;
+  if v_cc is not null and (lower(v_cc) = lower(btrim(k.email)) or v_cc !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then v_cc := null; end if;
+
+  v := jsonb_build_object(
+    'contact name', public.contact_named(k.salutation, k.name),
+    'client name', c.name,
+    'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name),
+    'document title', v_tit, 'document reference', v_ref,
+    'document date', case when v_day is null then '' else to_char(v_day, 'FMDD FMMonth YYYY') end,
+    'valid until', case when v_val is null then '' else to_char(v_val, 'FMDD FMMonth YYYY') end,
+    'sender name', coalesce(me.name, ''));
+  hours := coalesce(public.app_setting('wa_repeat_hours', (now() at time zone 'Asia/Kuala_Lumpur')::date), 24);
+  if hours > 0 then
+    select * into r from public.client_emails x
+     where x.kind = p_kind and x.ref_id = p_ref and x.status not in ('failed', 'cancelled')
+       and x.created_at > now() - make_interval(secs => hours * 3600)
+     order by x.created_at desc limit 1;
+  end if;
+  return jsonb_build_object('ok', true,
+    'client_id', c.id, 'client', c.name,
+    'contacts', ppl,
+    'to', jsonb_build_object('id', k.id, 'name', public.contact_named(k.salutation, k.name), 'email', btrim(k.email)),
+    'cc', v_cc,
+    'reply_to', nullif(btrim(coalesce(me.email, '')), ''),
+    'values', v,
+    'subject', public.supplier_email_fill(t.subject, v),
+    'body', public.supplier_email_fill(t.body, v),
+    'document', jsonb_build_object('id', p_ref, 'kind', p_kind, 'serial', v_ref, 'title', v_tit),
+    'recent', case when r.id is null then null else jsonb_build_object('at', r.created_at, 'to', r.to_email,
+      'by', (select m.name from public.team_members m where m.id = r.sent_by)) end);
+end $$;
+revoke all on function public.client_email_prepare(text, uuid, uuid) from public, anon;
+grant execute on function public.client_email_prepare(text, uuid, uuid) to authenticated;
+
+create or replace function public.client_email_templates_list()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  return jsonb_build_object('ok', true, 'rows', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', k.kind, 'subject', t.subject, 'body', t.body,
+             'version', t.version, 'updated_at', t.created_at, 'updated_by', m.name)
+             order by k.o)
+      from unnest(array['quotation', 'offer', 'letter']) with ordinality as k (kind, o)
+      cross join lateral public.template_in_force('client.' || k.kind, 'en', v_today) t
+      left join public.team_members m on m.id = t.created_by_id
+     where t.id is not null), '[]'::jsonb));
+end $$;
+revoke all on function public.client_email_templates_list() from public, anon;
+grant execute on function public.client_email_templates_list() to authenticated;
+
+/* A client email's words saved: the next version of its key, live from
+   today (Malaysia), the one before kept for the days before. */
+create or replace function public.client_email_template_save(p_kind text, p_subject text, p_body text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
+  t   public.templates;
+  v_s text := btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g'));
+  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
+  moved text[] := '{}';
+  v_bad jsonb;
+  v_ver int;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_kind is null or p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-kind'); end if;
+  perform pg_advisory_xact_lock(hashtext('templates:client.' || p_kind));
+  t := public.template_in_force('client.' || p_kind, 'en', v_today);
+  if t.id is null then return jsonb_build_object('error', 'bad-kind'); end if;
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  v_bad := public.template_check(v_s || E'\n' || v_b, 'client');
+  if v_bad is not null then return v_bad; end if;
+  if t.subject is distinct from v_s then moved := moved || ('Subject: ' || t.subject || ' → ' || v_s); end if;
+  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
+  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
+  select coalesce(max(x.version), 0) + 1 into v_ver from public.templates x where x.key = t.key and x.language = 'en';
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  values (t.key, 'client', 'en', v_ver, v_s, v_b, 'live', v_today, me.id, me.id, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Client emails',
+          case p_kind when 'quotation' then 'Quotation' when 'offer' then 'Letter of Offer' else 'Client letter' end ||
+          ' · ' || array_to_string(moved, ' · '));
+  return jsonb_build_object('ok', true, 'version', v_ver);
+end $$;
+revoke all on function public.client_email_template_save(text, text, text) from public, anon;
+grant execute on function public.client_email_template_save(text, text, text) to authenticated;
+
+/* The agency's name in saved words becomes its field, the legal name
+   first. Filled, each email reads as before. */
+create or replace function public.template_agency_fields(p_text text) returns text
+language sql stable set search_path = public as $$
+  select case when coalesce(public.agency('trading_name'), '') = '' or coalesce(public.agency('legal_name'), '') = ''
+              then p_text
+              else replace(replace(p_text, public.agency('legal_name'), '{agency legal name}'),
+                           public.agency('trading_name'), '{agency}') end $$;
+revoke all on function public.template_agency_fields(text) from public, anon, authenticated;
+
+/* The client family, copied once from the table it was kept in. */
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                              created_by_id, created_at, updated_at, published_by_id, published_at)
+select 'client.' || c.kind, 'client', 'en', 1,
+       public.template_agency_fields(c.subject), public.template_agency_fields(c.body), 'live',
+       (c.updated_at at time zone 'Asia/Kuala_Lumpur')::date,
+       c.updated_by, c.updated_at, c.updated_at, c.updated_by, c.updated_at
+  from public.client_email_templates c
+ where not exists (select 1 from public.templates x where x.key = 'client.' || c.kind);
+
+update public.supplier_email_templates x
+   set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
+ where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
+update public.email_templates x
+   set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
+ where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
+update public.invoice_email_template x
+   set subject_one = public.template_agency_fields(x.subject_one), subject_many = public.template_agency_fields(x.subject_many),
+       body = public.template_agency_fields(x.body)
+ where (x.subject_one, x.subject_many, x.body) is distinct from
+       (public.template_agency_fields(x.subject_one), public.template_agency_fields(x.subject_many), public.template_agency_fields(x.body));
+update public.invoice_send_template x
+   set subject_one = public.template_agency_fields(x.subject_one), subject_many = public.template_agency_fields(x.subject_many),
+       body = public.template_agency_fields(x.body)
+ where (x.subject_one, x.subject_many, x.body) is distinct from
+       (public.template_agency_fields(x.subject_one), public.template_agency_fields(x.subject_many), public.template_agency_fields(x.body));
+update public.creator_email_templates x
+   set subject = public.template_agency_fields(x.subject), body = public.template_agency_fields(x.body)
+ where (x.subject, x.body) is distinct from (public.template_agency_fields(x.subject), public.template_agency_fields(x.body));
+
+-- END OF CLIENT EMAILS IN THE TEMPLATE STORE --------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- CONSENT LINES IN THE TEMPLATE STORE, AND THREE WORDINGS EDITED IN SETTINGS (2026-11-28)
+-- ===========================================================================
+-- WHY: restructure release 15 (docs/MAP.md §G, layer 3; MAP-INVENTORY D.3
+-- #29, #33 to #35, #37, #39, D.4 #44). The consent and privacy lines a
+-- supplier, a client, a candidate and a colleague agree to were typed in
+-- each page's script; the Health agreement, the client feedback questions
+-- and the two client checklists were stored, but nobody could change their
+-- words without a migration.
+-- WHAT IT CHANGES
+--   * `template_fields`: a sender more, `consent` (agency, agency legal
+--     name, months, date), every kind before it kept as live (release 12's
+--     agency fields, release 14's `hr-document`); `template_fields_all` lists it.
+--   * Seed, live from 28 Nov 2026, into the template store (`templates`,
+--     kind `consent`), each key only where it holds no version:
+--     `consent.supplier` (the supplier form's authorisation, a line an
+--     item), `consent.details` (English and 中文), `consent.personnel` (the
+--     employee record's declaration, a paragraph a blank line),
+--     `consent.careers-pool`, `consent.careers-kept` and
+--     `consent.careers-privacy`. The agency's names are fields, filled from
+--     the profile; the words are the pages' own, unchanged.
+--   * `consent_lines(keys)`: a public page's one read of its consent lines
+--     (anon and the team; kind `consent` alone, twelve keys at most), each
+--     version in force today in English and, where one is live, 中文, the
+--     agency's names filled, any other field kept as `{field}` for the page
+--     to fill (`ADspaceTpl.fill`). Joins `open_to_anon`.
+--   * Health agreement: `health_wording_read()` (Business settings at
+--     Work: the version in force, its lines, how many colleagues agreed to
+--     it) and `health_wording_save(version, care, terms)` (Manage): a
+--     changed wording is a new version, which asks every colleague to agree
+--     again (`health_agreed` reads the latest); `stale` where the version
+--     read is no longer the latest.
+--   * Client feedback questions: `feedback_questions_read()` and
+--     `feedback_questions_save(rows)`: each question's words in English and
+--     中文, and a scale's two ends; the account manager's question keeps
+--     `{name}`. Every row checked before any is written.
+--   * Client checklists: `checklist_templates` (kind, template,
+--     updated_at, updated_by_id; RLS on, no policy, no grant), seeded from
+--     `checklist_template()` as it stands, which then reads the table.
+--     `checklist_wording_read()` and `checklist_wording_save(kind, words,
+--     expected)`: the title, revision, lead, each part's title and note and
+--     each item's label and detail; the form's shape (parts, items, kinds,
+--     choices, columns) is never changed by a save. A client's checklist
+--     already started keeps the copy it was started on.
+--   * Each save filed `team.changed` under its own subject.
+-- ORDER: 2026-10-07-function-hygiene.sql again (`consent_lines` joins
+-- `open_to_anon`), this file, then the pages. An open tab of the old pages
+-- reads nothing new and types its own lines until it reloads.
+-- ROLLBACK: the pages first (they read `consent_lines`); then
+--   drop function public.consent_lines(text[]),
+--     public.health_wording_read(), public.health_wording_save(int, text[], text[]),
+--     public.feedback_questions_read(), public.feedback_questions_save(jsonb),
+--     public.checklist_wording_read(), public.checklist_wording_save(text, jsonb, timestamptz);
+--   restate `checklist_template` from the CHECKLIST R1.3 band and
+--   `template_fields`, `template_fields_all` from the band before this one
+--   that last defines them; drop table public.checklist_templates;
+--   delete from public.templates where kind = 'consent';
+--   (each is a guard's live row: `alter table public.templates disable
+--   trigger templates_guard` around the delete); a Health agreement
+--   version saved here stays (`delete from public.health_wordings where
+--   version > 2` asks nobody again). Safe to run twice.
+
+-- CONSENT SENDER -------------------------------------------------------------
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name']
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name', 'agency', 'agency legal name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name']
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes', 'agency', 'agency legal name']
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name']
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose']
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+    when 'feedback' then array['contact name', 'client name', 'link']
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.template_fields_all() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object(
+    'supplier', to_jsonb(public.template_fields('supplier')),
+    'client', to_jsonb(public.template_fields('client')),
+    'free', to_jsonb(public.template_fields('free')),
+    'invoice', to_jsonb(public.template_fields('invoice')),
+    'creator-details', to_jsonb(public.template_fields('creator-details')),
+    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
+    'meeting', to_jsonb(public.template_fields('meeting')),
+    'code', to_jsonb(public.template_fields('code')),
+    'candidate', to_jsonb(public.template_fields('candidate')),
+    'feedback', to_jsonb(public.template_fields('feedback')),
+    'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document')),
+    'consent', to_jsonb(public.template_fields('consent'))) end $$;
+revoke all on function public.template_fields_all() from public, anon;
+grant execute on function public.template_fields_all() to authenticated;
+
+-- The pages' own words, each key seeded once, live from the day it moved.
+insert into public.templates (key, kind, language, version, body, status, effective_from, sample)
+select x.key, 'consent', x.lang, 1, x.body, 'live', date '2026-11-28', false
+  from (values
+    ('consent.supplier', 'en', 'I / We hereby authorise {agency legal name} to credit all payments due to me / us to the account above.' || chr(10)
+      || 'Any amount so credited shall constitute a valid discharge of {agency legal name}’s obligations to me / us.' || chr(10)
+      || 'This authorisation shall remain in force until I / we revoke it by written notice to {agency legal name}.' || chr(10)
+      || 'I / We shall notify {agency legal name} in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon {agency legal name}’s written acknowledgement of its receipt.' || chr(10)
+      || '{agency legal name} may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.' || chr(10)
+      || 'I / We hereby declare that all the information provided above is true and correct.'),
+    ('consent.details', 'en', 'I confirm that these details are correct and consent to {agency} keeping them for business purposes.'),
+    ('consent.details', 'zh', '我确认以上资料无误，并同意 {agency} 保存这些资料作业务用途。'),
+    ('consent.personnel', 'en', 'I hereby certify that all information contained in this form is true, correct and complete to the best of my knowledge. '
+      || 'I understand that any misrepresentation or omission of facts may be grounds for dismissal.' || chr(10) || chr(10)
+      || 'I consent to the collection and processing of my personal data by {agency legal name} for the purposes of my employment, and I authorise the verification of any of the information above.'),
+    ('consent.careers-pool', 'en', 'There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions. If you do not agree, your details will be deleted.'),
+    ('consent.careers-kept', 'en', '{agency} will keep your application until {date} and may contact you about future positions. Your details will then be deleted.'),
+    ('consent.careers-privacy', 'en', 'For your privacy, {agency} will email a six-digit code to your email address before showing the document.')
+  ) as x (key, lang, body)
+ where not exists (select 1 from public.templates t where t.key = x.key and t.language = x.lang);
+
+/* A public page's consent lines: each key's version in force today, in
+   English and, where one is live, 中文; the agency's names filled from the
+   profile, any other field kept as {field} for the page to fill. */
+create or replace function public.consent_lines(p_keys text[])
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
+  v_vals jsonb := jsonb_strip_nulls(jsonb_build_object('agency', public.agency('trading_name'),
+    'agency legal name', public.agency('legal_name')));
+  v_out jsonb := '{}'::jsonb;
+  v_one jsonb;
+  v_key text;
+  v_lang text;
+  v_t public.templates;
+begin
+  if p_keys is null or cardinality(p_keys) = 0 or cardinality(p_keys) > 12 then
+    return jsonb_build_object('error', 'bad-keys');
+  end if;
+  foreach v_key in array p_keys loop
+    v_one := '{}'::jsonb;
+    foreach v_lang in array array['en', 'zh'] loop
+      v_t := public.template_in_force(v_key, v_lang, v_today);
+      if v_t.id is not null and v_t.kind = 'consent' then
+        v_one := v_one || jsonb_build_object(v_lang, public.template_fill(v_t.body, v_vals) ->> 'text');
+      end if;
+    end loop;
+    if v_one ? 'en' then v_out := v_out || jsonb_build_object(v_key, v_one); end if;
+  end loop;
+  return jsonb_build_object('ok', true, 'lines', v_out);
+end $$;
+revoke all on function public.consent_lines(text[]) from public;
+grant execute on function public.consent_lines(text[]) to anon, authenticated;
+
+-- HEALTH AGREEMENT -------------------------------------------------------------
+
+/* The agreement in force: its lines and how many colleagues stand agreed
+   to it. Business settings. */
+create or replace function public.health_wording_read()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_w public.health_wordings;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into v_w from public.health_wordings w where w.version = public.health_wording_now();
+  if v_w.version is null then return jsonb_build_object('error', 'not-found'); end if;
+  return jsonb_build_object('ok', true, 'version', v_w.version, 'care', v_w.care, 'terms', v_w.terms,
+    'made_at', v_w.made_at,
+    'agreed', (select count(*) from public.health_consents c
+                where c.withdrawn_at is null and c.wording >= v_w.version));
+end $$;
+revoke all on function public.health_wording_read() from public, anon;
+grant execute on function public.health_wording_read() to authenticated;
+
+/* A changed agreement is a new version: every colleague is asked to agree
+   again. Business settings at Manage. */
+create or replace function public.health_wording_save(p_version int, p_care text[], p_terms text[])
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_w public.health_wordings;
+  v_care jsonb;
+  v_terms jsonb;
+  v_next int;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  perform pg_advisory_xact_lock(hashtext('health_wordings'));
+  select * into v_w from public.health_wordings w where w.version = public.health_wording_now();
+  if p_version is null or v_w.version is distinct from p_version then
+    return jsonb_build_object('error', 'stale', 'version', v_w.version, 'care', v_w.care, 'terms', v_w.terms);
+  end if;
+  select coalesce(jsonb_agg(btrim(x.l) order by x.o), '[]'::jsonb) into v_care
+    from unnest(coalesce(p_care, '{}'::text[])) with ordinality as x (l, o) where btrim(coalesce(x.l, '')) <> '';
+  select coalesce(jsonb_agg(btrim(x.l) order by x.o), '[]'::jsonb) into v_terms
+    from unnest(coalesce(p_terms, '{}'::text[])) with ordinality as x (l, o) where btrim(coalesce(x.l, '')) <> '';
+  if jsonb_array_length(v_care) not between 1 and 4 then return jsonb_build_object('error', 'bad-care'); end if;
+  if jsonb_array_length(v_terms) not between 1 and 10 then return jsonb_build_object('error', 'bad-terms'); end if;
+  if exists (select 1 from jsonb_array_elements_text(v_care || v_terms) x (l) where length(x.l) > 600) then
+    return jsonb_build_object('error', 'too-long');
+  end if;
+  if v_care = v_w.care and v_terms = v_w.terms then
+    return jsonb_build_object('ok', true, 'version', v_w.version, 'unchanged', true);
+  end if;
+  v_next := v_w.version + 1;
+  insert into public.health_wordings (version, care, terms, made_at) values (v_next, v_care, v_terms, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Health agreement', 'Version ' || v_next || '. Every colleague will be asked to agree again.');
+  return jsonb_build_object('ok', true, 'version', v_next);
+end $$;
+revoke all on function public.health_wording_save(int, text[], text[]) from public, anon;
+grant execute on function public.health_wording_save(int, text[], text[]) to authenticated;
+
+-- CLIENT FEEDBACK QUESTIONS ------------------------------------------------------
+
+/* Every question's words, in the forms' order. Business settings. */
+create or replace function public.feedback_questions_read()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('ok', true, 'rows', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', q.kind, 'key', q.key, 'n', q.n, 'type', q.type, 'band', q.band,
+      'manager', q.about_manager, 'text_en', q.text_en, 'text_zh', q.text_zh,
+      'low_en', q.low_en, 'low_zh', q.low_zh, 'high_en', q.high_en, 'high_zh', q.high_zh)
+      order by array_position(array['quick', 'review'], q.kind), q.n, q.band nulls first)
+      from public.feedback_questions q), '[]'::jsonb));
+end $$;
+revoke all on function public.feedback_questions_read() from public, anon;
+grant execute on function public.feedback_questions_read() to authenticated;
+
+/* The questions' words: every row checked before any is written. A
+   scale keeps its two ends; the account manager's question keeps {name}. */
+create or replace function public.feedback_questions_save(p_rows jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_r jsonb;
+  v_q public.feedback_questions;
+  v_n int := 0;
+  v_f text;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 then
+    return jsonb_build_object('error', 'bad-rows');
+  end if;
+  for v_r in select x from jsonb_array_elements(p_rows) x loop
+    select * into v_q from public.feedback_questions q where q.kind = v_r ->> 'kind' and q.key = v_r ->> 'key';
+    if v_q.key is null then return jsonb_build_object('error', 'not-found'); end if;
+    foreach v_f in array array['text_en', 'text_zh'] loop
+      if btrim(coalesce(v_r ->> v_f, '')) = '' then
+        return jsonb_build_object('error', 'empty', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+      end if;
+      if length(btrim(v_r ->> v_f)) > 300 then
+        return jsonb_build_object('error', 'too-long', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+      end if;
+    end loop;
+    if v_q.about_manager and (position('{name}' in v_r ->> 'text_en') = 0 or position('{name}' in v_r ->> 'text_zh') = 0) then
+      return jsonb_build_object('error', 'no-name', 'kind', v_q.kind, 'key', v_q.key);
+    end if;
+    if v_q.type = 'scale' then
+      foreach v_f in array array['low_en', 'low_zh', 'high_en', 'high_zh'] loop
+        if btrim(coalesce(v_r ->> v_f, '')) = '' then
+          return jsonb_build_object('error', 'empty', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+        end if;
+        if length(btrim(v_r ->> v_f)) > 60 then
+          return jsonb_build_object('error', 'too-long', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+        end if;
+      end loop;
+    end if;
+  end loop;
+  for v_r in select x from jsonb_array_elements(p_rows) x loop
+    update public.feedback_questions q
+       set text_en = btrim(v_r ->> 'text_en'), text_zh = btrim(v_r ->> 'text_zh'),
+           low_en = case when q.type = 'scale' then btrim(v_r ->> 'low_en') else q.low_en end,
+           low_zh = case when q.type = 'scale' then btrim(v_r ->> 'low_zh') else q.low_zh end,
+           high_en = case when q.type = 'scale' then btrim(v_r ->> 'high_en') else q.high_en end,
+           high_zh = case when q.type = 'scale' then btrim(v_r ->> 'high_zh') else q.high_zh end
+     where q.kind = v_r ->> 'kind' and q.key = v_r ->> 'key'
+       and (q.text_en, q.text_zh, q.low_en, q.low_zh, q.high_en, q.high_zh) is distinct from
+           (btrim(v_r ->> 'text_en'), btrim(v_r ->> 'text_zh'),
+            case when q.type = 'scale' then btrim(v_r ->> 'low_en') else q.low_en end,
+            case when q.type = 'scale' then btrim(v_r ->> 'low_zh') else q.low_zh end,
+            case when q.type = 'scale' then btrim(v_r ->> 'high_en') else q.high_en end,
+            case when q.type = 'scale' then btrim(v_r ->> 'high_zh') else q.high_zh end);
+    if found then v_n := v_n + 1; end if;
+  end loop;
+  if v_n > 0 then
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Client feedback questions',
+      v_n || case when v_n = 1 then ' question' else ' questions' end || ' changed');
+  end if;
+  return jsonb_build_object('ok', true, 'changed', v_n);
+end $$;
+revoke all on function public.feedback_questions_save(jsonb) from public, anon;
+grant execute on function public.feedback_questions_save(jsonb) to authenticated;
+
+-- CLIENT CHECKLISTS ----------------------------------------------------------------
+
+create table if not exists public.checklist_templates (
+  kind          text primary key check (kind in ('onboarding', 'pre_ads')),
+  template      jsonb not null check (jsonb_typeof(template) = 'object'),
+  updated_at    timestamptz not null default now(),
+  updated_by_id uuid references public.team_members(id) on delete set null
+);
+alter table public.checklist_templates enable row level security;
+revoke all on table public.checklist_templates from public, anon, authenticated;
+
+-- Seeded from the form as it stands, before the form reads the table.
+insert into public.checklist_templates (kind, template)
+select k.kind, public.checklist_template(k.kind)
+  from (values ('onboarding'), ('pre_ads')) as k (kind)
+ where not exists (select 1 from public.checklist_templates c where c.kind = k.kind)
+   and public.checklist_template(k.kind) is not null;
+
+create or replace function public.checklist_template(p_kind text)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select c.template from public.checklist_templates c where c.kind = p_kind
+$$;
+revoke all on function public.checklist_template(text) from public, anon, authenticated;
+
+/* Both checklists' forms as a new client's starts. Business settings. */
+create or replace function public.checklist_wording_read()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('ok', true, 'rows', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', c.kind, 'template', c.template, 'updated_at', c.updated_at)
+      order by array_position(array['onboarding', 'pre_ads'], c.kind))
+      from public.checklist_templates c), '[]'::jsonb));
+end $$;
+revoke all on function public.checklist_wording_read() from public, anon;
+grant execute on function public.checklist_wording_read() to authenticated;
+
+/* A checklist's words, laid over its form: the title, the revision, the
+   lead, each part's title and note, each item's label and detail. A key
+   the form does not hold is ignored; the shape never changes. */
+create or replace function public.checklist_wording_save(p_kind text, p_words jsonb, p_expected timestamptz default null)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_c public.checklist_templates;
+  v_t jsonb;
+  v_s jsonb;
+  v_ws jsonb;
+  v_wi jsonb;
+  v_i int;
+  v_j int;
+  v_f text;
+  v_v text;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  if p_words is null or jsonb_typeof(p_words) <> 'object' then return jsonb_build_object('error', 'bad-words'); end if;
+  select * into v_c from public.checklist_templates c where c.kind = p_kind for update;
+  if v_c.kind is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_expected is not null and v_c.updated_at is distinct from p_expected then
+    return jsonb_build_object('error', 'stale', 'template', v_c.template, 'updated_at', v_c.updated_at);
+  end if;
+  v_t := v_c.template;
+  foreach v_f in array array['title', 'version', 'lead'] loop
+    if p_words ? v_f then
+      v_v := btrim(coalesce(p_words ->> v_f, ''));
+      if v_v = '' and v_f <> 'lead' then return jsonb_build_object('error', 'empty', 'field', v_f); end if;
+      if length(v_v) > (case v_f when 'version' then 20 when 'title' then 120 else 500 end) then
+        return jsonb_build_object('error', 'too-long', 'field', v_f);
+      end if;
+      v_t := jsonb_set(v_t, array[v_f], to_jsonb(v_v));
+    end if;
+  end loop;
+  for v_i in 0 .. coalesce(jsonb_array_length(v_t -> 'sections'), 0) - 1 loop
+    v_s := v_t -> 'sections' -> v_i;
+    v_ws := p_words -> 'sections' -> (v_s ->> 'key');
+    if v_ws is null or jsonb_typeof(v_ws) <> 'object' then continue; end if;
+    if v_ws ? 'title' then
+      v_v := btrim(coalesce(v_ws ->> 'title', ''));
+      if v_v = '' then return jsonb_build_object('error', 'empty', 'section', v_s ->> 'key', 'field', 'title'); end if;
+      if length(v_v) > 120 then return jsonb_build_object('error', 'too-long', 'section', v_s ->> 'key', 'field', 'title'); end if;
+      v_t := jsonb_set(v_t, array['sections', v_i::text, 'title'], to_jsonb(v_v));
+    end if;
+    if v_ws ? 'note' then
+      v_v := btrim(coalesce(v_ws ->> 'note', ''));
+      if length(v_v) > 500 then return jsonb_build_object('error', 'too-long', 'section', v_s ->> 'key', 'field', 'note'); end if;
+      if v_v = '' then v_t := v_t #- array['sections', v_i::text, 'note'];
+      else v_t := jsonb_set(v_t, array['sections', v_i::text, 'note'], to_jsonb(v_v)); end if;
+    end if;
+    for v_j in 0 .. coalesce(jsonb_array_length(v_s -> 'items'), 0) - 1 loop
+      v_wi := v_ws -> 'items' -> (v_s -> 'items' -> v_j ->> 'key');
+      if v_wi is null or jsonb_typeof(v_wi) <> 'object' then continue; end if;
+      if v_wi ? 'label' then
+        v_v := btrim(coalesce(v_wi ->> 'label', ''));
+        if v_v = '' then return jsonb_build_object('error', 'empty', 'section', v_s ->> 'key', 'item', v_s -> 'items' -> v_j ->> 'key', 'field', 'label'); end if;
+        if length(v_v) > 120 then return jsonb_build_object('error', 'too-long', 'section', v_s ->> 'key', 'item', v_s -> 'items' -> v_j ->> 'key', 'field', 'label'); end if;
+        v_t := jsonb_set(v_t, array['sections', v_i::text, 'items', v_j::text, 'label'], to_jsonb(v_v));
+      end if;
+      if v_wi ? 'detail' and (v_s -> 'items' -> v_j) ? 'detail' then
+        v_v := btrim(coalesce(v_wi ->> 'detail', ''));
+        if length(v_v) > 500 then return jsonb_build_object('error', 'too-long', 'section', v_s ->> 'key', 'item', v_s -> 'items' -> v_j ->> 'key', 'field', 'detail'); end if;
+        v_t := jsonb_set(v_t, array['sections', v_i::text, 'items', v_j::text, 'detail'], to_jsonb(v_v));
+      end if;
+    end loop;
+  end loop;
+  if v_t = v_c.template then
+    return jsonb_build_object('ok', true, 'unchanged', true, 'updated_at', v_c.updated_at);
+  end if;
+  update public.checklist_templates c set template = v_t, updated_at = now(), updated_by_id = me.id
+   where c.kind = v_c.kind
+   returning c.updated_at into v_c.updated_at;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Client checklists', coalesce(v_t ->> 'title', v_c.kind) || ' · Revision ' || coalesce(v_t ->> 'version', ''));
+  return jsonb_build_object('ok', true, 'template', v_t, 'updated_at', v_c.updated_at);
+end $$;
+revoke all on function public.checklist_wording_save(text, jsonb, timestamptz) from public, anon;
+grant execute on function public.checklist_wording_save(text, jsonb, timestamptz) to authenticated;
+
+-- END OF CONSENT LINES IN THE TEMPLATE STORE ---------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- THE MONTH AS THE CHAIN'S HUB (2026-11-28, restructure release 5)
+-- ===========================================================================
+-- WHY: the content month (`ops_engagements`) was tied to nothing by key.
+-- Its service line was worked out on the page from dates; a Content Review
+-- set reached it by the `period` text, a report by its dates, and a
+-- creator campaign not at all (docs/MAP.md §G, release 5; top risk 3). The
+-- user released the hold on 2026-11-28.
+--
+-- WHAT IT CHANGES
+--   * `ops_engagements.service_line_id` → `client_services` (on delete set
+--     null), chosen in the month sheet by id; `ops_engagement_upsert` takes
+--     `service_line_id` (a line of the month's client, `bad-line`), every
+--     other key as before.
+--   * `batches.engagement_id`, `campaigns.engagement_id`,
+--     `sm_reports.engagement_id` → `ops_engagements` (on delete set null;
+--     the `period` text and the dates stay for display).
+--     - A set: the month chosen by id names its `period`; a period changed
+--       alone (Ad hoc included) finds the client's month of that period,
+--       else none (`month_link_follow`).
+--     - A report: its month is the client's month of its first day's
+--       month; one asked for (`on_request`) holds none.
+--     - A campaign: the month the sheet chose, else none.
+--     - Every link names a month of the row's own client (`month-client`).
+--     - A month made later takes the client's sets and reports of its
+--       period that hold none (`ops_engagements_link_children`).
+--   * `sm_report_guard` lets a published report take its month (the link
+--     alone, its `updated_at` untouched); every refusal kept.
+--   * `ops_month_links_missing()`: open months without a service line (My
+--     Work and Services at View), sets with a month but no My Work month
+--     (Content Review at View) and monthly reports without one (Reports at
+--     View), from October 2026 (the month gate's start), each held to the
+--     reader's clients. The Dashboard lists them.
+--   * Backfill by client and period: a month takes the one confirmed,
+--     dated monthly line covering it (none or several: left empty); a set
+--     its client's month of its period; a report its client's month of its
+--     first day's month. Nothing is guessed: an unmatched row stays empty.
+--     Campaigns hold no period and stay empty.
+--   Nothing is refused that was taken before: New month still marks the
+--   months no line covers and refuses none (STANDARD.md §24).
+--
+-- ORDER: this file first, then the pages: a page sending `engagement_id`
+--   or `service_line_id` to a database without them would be refused
+--   (an unknown column, a key ignored), and this file adds no second key to
+--   any pair a page embeds (embedguard). Between the two, a tab open before
+--   meets only what it knew: a set saved by its period finds its month by
+--   the trigger, a report as before, a month sheet without the key leaves
+--   the line as it stands, a campaign saved without the key keeps its
+--   month (a client changed clears it). Safe to run twice.
+-- ROLLBACK: drop the triggers `batches_month_link`, `campaigns_month_link`,
+--   `sm_reports_month_link`, `ops_engagements_link_children`, the functions
+--   `month_link_follow`, `ops_engagements_link_children`,
+--   `ops_month_links_missing`, then the four columns; restate
+--   `ops_engagement_upsert` from 2026-10-22's NEW MONTH NEVER REPLACES ONE
+--   band and `sm_report_guard` from its band before this one. The pages
+--   go back first.
+-- ===========================================================================
+
+-- THE MONTH AS THE CHAIN'S HUB ------------------------------------------------
+
+alter table public.ops_engagements add column if not exists service_line_id uuid
+  references public.client_services(id) on delete set null;
+alter table public.batches add column if not exists engagement_id uuid
+  references public.ops_engagements(id) on delete set null;
+alter table public.campaigns add column if not exists engagement_id uuid
+  references public.ops_engagements(id) on delete set null;
+alter table public.sm_reports add column if not exists engagement_id uuid
+  references public.ops_engagements(id) on delete set null;
+
+create index if not exists ops_engagements_service_line_idx on public.ops_engagements (service_line_id);
+create index if not exists batches_engagement_idx on public.batches (engagement_id);
+create index if not exists campaigns_engagement_idx on public.campaigns (engagement_id);
+create index if not exists sm_reports_engagement_idx on public.sm_reports (engagement_id);
+
+/* A row's month: a set's follows its period unless a month was chosen by
+   id, which then names the period; a report's is its client's month of its
+   first day's month, none for one asked for; a campaign's is the one
+   chosen. Every month named is the row's own client's. */
+create or replace function public.month_link_follow()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  e public.ops_engagements;
+begin
+  if tg_table_name = 'batches' then
+    if new.engagement_id is not null and (tg_op = 'INSERT' or new.engagement_id is distinct from old.engagement_id) then
+      null;
+    elsif tg_op = 'INSERT' or new.period is distinct from old.period or new.client_id is distinct from old.client_id then
+      new.engagement_id := (select x.id from public.ops_engagements x
+                             where x.client_id = new.client_id and x.period = new.period);
+    end if;
+  elsif tg_table_name = 'sm_reports' then
+    if tg_op = 'INSERT' or new.period_start is distinct from old.period_start
+       or new.client_id is distinct from old.client_id or new.on_request is distinct from old.on_request then
+      new.engagement_id := case when coalesce(new.on_request, false) then null else
+        (select x.id from public.ops_engagements x
+          where x.client_id = new.client_id and x.period = to_char(new.period_start, 'YYYY-MM')) end;
+    elsif new.engagement_id is not null and new.engagement_id is distinct from old.engagement_id
+          and (coalesce(new.on_request, false) or not exists (
+            select 1 from public.ops_engagements x where x.id = new.engagement_id
+               and x.period = to_char(new.period_start, 'YYYY-MM'))) then
+      raise exception 'month-client' using errcode = 'P0001';
+    end if;
+  elsif tg_table_name = 'campaigns' and tg_op = 'UPDATE' and new.client_id is distinct from old.client_id
+        and new.engagement_id is not distinct from old.engagement_id then
+    new.engagement_id := null;
+  end if;
+  if new.engagement_id is not null then
+    select * into e from public.ops_engagements where id = new.engagement_id;
+    if e.id is null or e.client_id <> new.client_id then
+      raise exception 'month-client' using errcode = 'P0001';
+    end if;
+    if tg_table_name = 'batches' then new.period := e.period; end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.month_link_follow() from public, anon, authenticated;
+
+drop trigger if exists batches_month_link on public.batches;
+create trigger batches_month_link before insert or update on public.batches
+  for each row execute function public.month_link_follow();
+drop trigger if exists campaigns_month_link on public.campaigns;
+create trigger campaigns_month_link before insert or update on public.campaigns
+  for each row execute function public.month_link_follow();
+drop trigger if exists sm_reports_month_link on public.sm_reports;
+create trigger sm_reports_month_link before insert or update on public.sm_reports
+  for each row execute function public.month_link_follow();
+
+/* A month made after its sets and reports takes those of its period that
+   hold none. */
+create or replace function public.ops_engagements_link_children()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.batches set engagement_id = new.id
+   where client_id = new.client_id and period = new.period and engagement_id is null;
+  update public.sm_reports set engagement_id = new.id
+   where client_id = new.client_id and not on_request and engagement_id is null
+     and to_char(period_start, 'YYYY-MM') = new.period;
+  return null;
+end $$;
+revoke all on function public.ops_engagements_link_children() from public, anon, authenticated;
+drop trigger if exists ops_engagements_link_children on public.ops_engagements;
+create trigger ops_engagements_link_children after insert on public.ops_engagements
+  for each row execute function public.ops_engagements_link_children();
+
+/* A report's own columns move only by its functions, and only while it is
+   a draft; its month is a link, not its content, and is taken at any
+   status without touching `updated_at`. */
+create or replace function public.sm_report_guard()
+returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if (to_jsonb(new) - 'engagement_id') = (to_jsonb(old) - 'engagement_id') then
+    return new;
+  end if;
+  if coalesce(current_setting('adspace.sm_fn', true), '') = 'on' then
+    new.updated_at := now();
+    return new;
+  end if;
+  if new.status is distinct from old.status or new.version_no is distinct from old.version_no
+     or new.submitted_by is distinct from old.submitted_by or new.submitted_at is distinct from old.submitted_at
+     or new.confirmed_by is distinct from old.confirmed_by or new.confirmed_at is distinct from old.confirmed_at
+     or new.return_note is distinct from old.return_note or new.client_id is distinct from old.client_id
+     or new.kind is distinct from old.kind or new.reviewer_id is distinct from old.reviewer_id
+     or new.late_reason is distinct from old.late_reason or new.gate_note is distinct from old.gate_note
+     or new.created_by is distinct from old.created_by or new.created_at is distinct from old.created_at then
+    raise exception 'sm-status-by-function' using errcode = 'P0001';
+  end if;
+  if old.status <> 'draft' then
+    raise exception 'sm-not-draft' using errcode = 'P0001';
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+revoke all on function public.sm_report_guard() from public, anon, authenticated;
+
+/* One a client a month. A second call for the same month edits the one row
+   rather than making a second; its service line is one of the client's,
+   chosen by id. */
+create or replace function public.ops_engagement_upsert(p_payload jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  m public.team_members;
+  cid uuid;
+  per text;
+  eid uuid;
+  k text;
+  fresh boolean := false;
+  prev public.ops_engagements;
+  v_day integer;
+  v_reports text[];
+  v_was_day integer;
+  v_new boolean := coalesce((p_payload ->> 'new')::boolean, false);
+  v_line uuid;
+begin
+  p_payload := p_payload - 'new';
+  m := public.ops_me();
+  if m.id is null then return jsonb_build_object('error', 'not-team'); end if;
+  if not public.allowed('ops', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  cid := (p_payload ->> 'client_id')::uuid;
+  per := p_payload ->> 'period';
+  if cid is null or not exists (select 1 from public.clients where id = cid) then
+    return jsonb_build_object('error', 'client-required');
+  end if;
+  if per is null or per !~ '^\d{4}-\d{2}$' then return jsonb_build_object('error', 'bad-period'); end if;
+  if p_payload ? 'start_day' and (nullif(p_payload ->> 'start_day', '') is null
+     or (p_payload ->> 'start_day') !~ '^\d{1,2}$' or (p_payload ->> 'start_day')::integer not between 1 and 28) then
+    return jsonb_build_object('error', 'bad-start-day');
+  end if;
+  if p_payload ? 'reports' then
+    if jsonb_typeof(p_payload -> 'reports') <> 'array' then return jsonb_build_object('error', 'bad-reports'); end if;
+    select coalesce(array_agg(distinct x), '{}') into v_reports from jsonb_array_elements_text(p_payload -> 'reports') x;
+    if not (v_reports <@ array['social', 'ads']::text[]) then return jsonb_build_object('error', 'bad-reports'); end if;
+  end if;
+  if nullif(p_payload ->> 'service_line_id', '') is not null then
+    if (p_payload ->> 'service_line_id') !~ '^[0-9a-fA-F-]{36}$' then return jsonb_build_object('error', 'bad-line'); end if;
+    v_line := (p_payload ->> 'service_line_id')::uuid;
+    if not exists (select 1 from public.client_services s
+                    where s.id = v_line and s.client_id = cid and s.archived_at is null) then
+      return jsonb_build_object('error', 'bad-line');
+    end if;
+  end if;
+
+  select e.id into eid from public.ops_engagements e where e.client_id = cid and e.period = per;
+  /* New month never edits a month the client holds (2026-10-22, WRK-1). */
+  if eid is not null and v_new then return jsonb_build_object('error', 'exists', 'period', per); end if;
+  if eid is null then
+    select * into prev from public.ops_engagements o
+     where o.client_id = cid and o.period < per order by o.period desc limit 1;
+    v_day := coalesce((p_payload ->> 'start_day')::integer, prev.start_day, 1);
+    v_reports := coalesce(v_reports, prev.reports, '{}');
+    insert into public.ops_engagements (client_id, period, manager_id, planned_count, drive_url, created_by,
+                                        reports, start_day, service_line_id)
+    values (cid, per, coalesce((p_payload ->> 'manager_id')::uuid, m.id),
+            coalesce((p_payload ->> 'planned_count')::integer, 0),
+            nullif(p_payload ->> 'drive_url', ''), m.id, v_reports, v_day, v_line)
+    on conflict (client_id, period) do nothing
+    returning id into eid;
+    /* Somebody else made it between the read and the write: theirs stands. */
+    if eid is null then
+      if v_new then return jsonb_build_object('error', 'exists', 'period', per); end if;
+      select e.id into eid from public.ops_engagements e where e.client_id = cid and e.period = per;
+    else
+      fresh := true;
+    end if;
+  end if;
+  if fresh then
+    if not exists (select 1 from public.ops_engagements o where o.client_id = cid and o.id <> eid) then
+    foreach k in array array['onboarding', 'pre_ads'] loop
+      insert into public.ops_engagement_checks (engagement_id, key) values (eid, k)
+      on conflict do nothing;
+    end loop;
+    end if;
+    perform public.ops_engagement_log(eid, 'created', p_payload - 'client_id');
+  else
+    if not public.ops_may_see_engagement(eid) then return jsonb_build_object('error', 'denied'); end if;
+    /* Asked for with nothing to change, the month is answered as it stands:
+       a task made for a month joins it without editing it. */
+    if (p_payload - 'client_id' - 'period') = '{}'::jsonb then
+      return public.ops_engagement_json(eid) || jsonb_build_object('created', false);
+    end if;
+    select o.start_day into v_was_day from public.ops_engagements o where o.id = eid;
+    update public.ops_engagements set
+      manager_id = coalesce((p_payload ->> 'manager_id')::uuid, manager_id),
+      planned_count = coalesce((p_payload ->> 'planned_count')::integer, planned_count),
+      drive_url = case when p_payload ? 'drive_url' then nullif(p_payload ->> 'drive_url', '') else drive_url end,
+      reports = coalesce(v_reports, reports),
+      start_day = coalesce((p_payload ->> 'start_day')::integer, start_day),
+      service_line_id = case when p_payload ? 'service_line_id' then v_line else service_line_id end,
+      updated_at = now(), version = version + 1
+    where id = eid;
+    perform public.ops_engagement_log(eid, 'edited', p_payload - 'client_id' - 'period');
+  end if;
+  perform public.ops_engagement_sync_reports(eid,
+    v_was_day is not null and v_was_day is distinct from (select o.start_day from public.ops_engagements o where o.id = eid));
+  return public.ops_engagement_json(eid) || jsonb_build_object('created', fresh);
+end $$;
+revoke all on function public.ops_engagement_upsert(jsonb) from public, anon;
+grant execute on function public.ops_engagement_upsert(jsonb) to authenticated;
+
+/* What is not tied to its month: open months without a service line, sets
+   with a month My Work does not hold, monthly reports without a month;
+   each part at its section's View and the reader's clients, from the
+   month gate's start (October 2026). */
+create or replace function public.ops_month_links_missing()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  out jsonb := '[]'::jsonb;
+begin
+  if me.id is null then return out; end if;
+  if public.allowed('ops', 'view') and public.allowed('clients.services', 'view') then
+    out := out || coalesce((
+      select jsonb_agg(jsonb_build_object('kind', 'line', 'id', e.id, 'client', c.id, 'name', c.name,
+               'slug', c.slug, 'owner', c.owner, 'period', e.period, 'since', e.created_at)
+               order by e.period, c.name)
+        from public.ops_engagements e
+        join public.clients c on c.id = e.client_id
+       where e.service_line_id is null and e.status not in ('completed', 'cancelled')
+         and e.period >= '2026-10' and public.client_seen(c.id, 'view')), '[]'::jsonb);
+  end if;
+  if public.allowed('review.sets', 'view') then
+    out := out || coalesce((
+      select jsonb_agg(jsonb_build_object('kind', 'set', 'id', b.id, 'client', c.id, 'name', c.name,
+               'slug', c.slug, 'owner', c.owner, 'period', b.period, 'title', b.title, 'since', b.created_at)
+               order by b.period, c.name)
+        from public.batches b
+        join public.clients c on c.id = b.client_id
+       where b.engagement_id is null and b.period is not null and b.period >= '2026-10'
+         and public.client_seen(c.id, 'view')), '[]'::jsonb);
+  end if;
+  if public.allowed('reports', 'view') then
+    out := out || coalesce((
+      select jsonb_agg(jsonb_build_object('kind', 'report', 'id', r.id, 'client', c.id, 'name', c.name,
+               'slug', c.slug, 'owner', c.owner, 'period', to_char(r.period_start, 'YYYY-MM'),
+               'report_kind', r.kind, 'brand', r.brand_name, 'since', r.created_at)
+               order by r.period_start, c.name)
+        from public.sm_reports r
+        join public.clients c on c.id = r.client_id
+       where r.engagement_id is null and not r.on_request and r.period_start >= date '2026-10-01'
+         and public.client_seen(c.id, 'view')), '[]'::jsonb);
+  end if;
+  return out;
+end $$;
+revoke all on function public.ops_month_links_missing() from public, anon;
+grant execute on function public.ops_month_links_missing() to authenticated;
+
+-- Backfill, by client and period alone; a row with no match stays empty.
+update public.ops_engagements e set service_line_id = m.line
+  from (select x.id, min(l.id::text)::uuid as line, count(*) as n
+          from public.ops_engagements x
+          join public.client_services l on l.client_id = x.client_id and l.state = 'confirmed'
+           and l.archived_at is null and l.start_on ~ '^\d{4}-\d{2}-\d{2}'
+           and (coalesce(l.term_adjust, false) or coalesce(l.tenure, 1) > 1)
+           and x.period >= left(l.start_on, 7)
+           and x.period <= to_char(date_trunc('month', left(l.start_on, 10)::date)
+                                   + make_interval(months => greatest(1, coalesce(l.tenure, 1)) - 1), 'YYYY-MM')
+         group by x.id) m
+ where m.id = e.id and m.n = 1 and e.service_line_id is null;
+update public.batches b set engagement_id = e.id
+  from public.ops_engagements e
+ where b.engagement_id is null and e.client_id = b.client_id and e.period = b.period;
+update public.sm_reports r set engagement_id = e.id
+  from public.ops_engagements e
+ where r.engagement_id is null and not r.on_request
+   and e.client_id = r.client_id and e.period = to_char(r.period_start, 'YYYY-MM');
+
+-- END OF THE MONTH AS THE CHAIN'S HUB -----------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- GUIDES AND METHOD WORDING (2026-11-28)
+-- ===========================================================================
+-- WHY: restructure release 16 (docs/MAP.md §G; DESIGN.md §7, layer 3;
+-- MAP-INVENTORY D.4 #40, #42, #43). The first-visit guides (js/admin.js
+-- GUIDES), the performance review's categories, paths and print lines
+-- (js/perf.js) and the ad report's reading notes (js/smreport.js) were
+-- literals in code: a change of words needed a deploy, and an install
+-- inherited this agency's. They move into the template store word for word;
+-- nothing is rewritten. The pages keep what is mechanism: a guide's steps'
+-- places on the screen, a category's key and its maximum, where each note
+-- prints.
+-- WHAT IT CHANGES
+--   * `template_fields`: three kinds and their fields: `guide` (the verification
+--     link), `performance` (none), `ad-report` (the short link address);
+--     `template_fields_all` lists them. Agency values are placeholders,
+--     filled on the page from the agency profile, never typed in the seed.
+--   * Seed: 63 templates, version 1, live from 2026-01-01, each only where
+--     its key and language hold no version, so a run again adds nothing and
+--     a later version is never touched. A guide is one template, its name
+--     the subject and a step a paragraph, in the order of its places on the
+--     page; a category, a path and a print line one each; an ad report note
+--     one each, in English and, where the PDF's Chinese table held it, 中文.
+--     The words are those the three scripts printed, already in the public
+--     repository.
+--   * `wording_read(p_set, p_lang)`: every template of one set (`guide`,
+--     `performance`, `ad-report`) in force on the Malaysian day, the
+--     language asked for where one is live, else English: { key: { subject,
+--     body, version, lang } }. A colleague reads the three; a client signed
+--     in to its portal reads `ad-report` alone (the portal draws the
+--     report's PDF); anyone else is refused.
+-- ORDER: this file, then the pages (js/tpl.js `ADspaceTpl.set`, js/admin.js,
+-- js/perf.js, js/smreport.js; admin/ and client/ loading js/tpl.js). An open
+-- tab keeps its own words. A page loaded before this file offers no guide,
+-- and its performance views and ad report PDF say they cannot be loaded,
+-- never drawn short of a word.
+-- ROLLBACK: the pages first (revert the four scripts and the two pages),
+-- then run template_fields and template_fields_all from their last
+-- definitions before this band; drop function public.wording_read(text,
+-- text); the seeded rows are live and kept by templates_guard (a rollback
+-- that must take them out disables the trigger for that statement). Safe to
+-- run twice.
+
+-- GUIDES AND METHOD WORDING ---------------------------------------------------
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name']
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name', 'agency', 'agency legal name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name']
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes', 'agency', 'agency legal name']
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name']
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose']
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+    when 'feedback' then array['contact name', 'client name', 'link']
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
+    when 'guide' then array['verification link']
+    when 'performance' then array[]::text[]
+    when 'ad-report' then array['short link address']
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.template_fields_all() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object(
+    'supplier', to_jsonb(public.template_fields('supplier')),
+    'client', to_jsonb(public.template_fields('client')),
+    'free', to_jsonb(public.template_fields('free')),
+    'invoice', to_jsonb(public.template_fields('invoice')),
+    'creator-details', to_jsonb(public.template_fields('creator-details')),
+    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
+    'meeting', to_jsonb(public.template_fields('meeting')),
+    'code', to_jsonb(public.template_fields('code')),
+    'candidate', to_jsonb(public.template_fields('candidate')),
+    'feedback', to_jsonb(public.template_fields('feedback')),
+    'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document')),
+    'consent', to_jsonb(public.template_fields('consent')),
+    'guide', to_jsonb(public.template_fields('guide')),
+    'performance', to_jsonb(public.template_fields('performance')),
+    'ad-report', to_jsonb(public.template_fields('ad-report'))) end $$;
+revoke all on function public.template_fields_all() from public, anon;
+grant execute on function public.template_fields_all() to authenticated;
+
+/* The seed: the words main's scripts printed, a key and language at a time,
+   only where that key and language hold no version yet. */
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from, sample)
+select x.key, x.kind, x.language, 1, x.subject, x.body, 'live', date '2026-01-01', false
+  from (values
+    ('guide.analytics', 'guide', 'en', $w$Analytics$w$,
+     $w$Each tab covers one subject, showing the charts your access allows.
+
+Every figure covers the period chosen here and compares it with the period of the same length before it.
+
+The largest changes against the previous period, calculated from the figures.$w$),
+    ('guide.overview', 'guide', 'en', $w$Dashboard$w$,
+     $w$Everything that needs your action today, late items first. Select an item to open it.
+
+Ask the Assistant about your clients and work.
+
+Me is your own work. Team holds the figures of the sections you manage.
+
+Every figure covers the period chosen here.
+
+The main figures, each compared with the previous period.
+
+Everything that needs attention, late items first. Choose a tab above to show one section. Select an item to open it.$w$),
+    ('guide.work', 'guide', 'en', $w$My Work$w$,
+     $w$My Work shows the same tasks as a list, a board, a calendar or months.
+
+Add a task here, or a client's posts for the month.
+
+Move a task to its next stage here. The colleague who takes it next is notified.$w$),
+    ('guide.clients', 'guide', 'en', $w$Clients$w$,
+     $w$Add a lead on the day it comes in. Billing, brand and services are added as the deal progresses.
+
+Open a client to see its contacts, services, documents, calls and visits.
+
+Filter the list by stage or person in charge.$w$),
+    ('guide.whatsapp', 'guide', 'en', $w$Messages$w$,
+     $w$WhatsApp and Email each list what the portal has sent, month by month.
+
+New message sends a Meta-approved template to a client contact or a creator.
+
+Every message the portal has sent, with its status: Sent, Delivered, Read, or Failed with the reason.
+
+Messages the portal sends automatically: those waiting or sending, and those not sent or not confirmed in the last seven days.$w$),
+    ('guide.review', 'guide', 'en', $w$Content Review$w$,
+     $w$Open a client to prepare a content set and send it for approval.
+
+Find a client by name.$w$),
+    ('guide.scripts', 'guide', 'en', $w$Video Scripts$w$,
+     $w$New script adds a video to a client's content month, numbered by month (for example 2610VS01).
+
+Open a script to write it, publish it to the client's link and record each clip number on the shoot day.$w$),
+    ('guide.campaigns', 'guide', 'en', $w$Creators$w$,
+     $w$New campaign creates a campaign for a client, with creators from the Creators List.
+
+Campaigns, and the Creators List with every creator and their rates.
+
+Open a campaign to book creators, check drafts and release them to the client.$w$),
+    ('guide.register', 'guide', 'en', $w$Documents$w$,
+     $w$Issue a letter on the letterhead. Its reference number is assigned automatically.
+
+Press a reference to copy it. Anyone can check it at {verification link}.$w$),
+    ('guide.suppliers', 'guide', 'en', $w$Suppliers$w$,
+     $w$New supplier creates a Supplier ID and a link. The supplier fills in their own details.
+
+Open a supplier to review the details they submitted, approve them and issue documents.$w$),
+    ('guide.team.hiring', 'guide', 'en', $w$Hiring$w$,
+     $w$Add candidate saves their details and CV, and creates their own page.
+
+Open a candidate to add the colleagues who decide or interview, and to copy their page's link.$w$),
+    ('guide.reports', 'guide', 'en', $w$Reports$w$,
+     $w$New report creates an Accounts Report or an Advertising Report for an active client.
+
+A report moves from Drafts to In review, Confirmed and Published. The client can read it once it is published.
+
+Select reports to download several, or mark them as sent.$w$),
+    ('guide.links', 'guide', 'en', $w$Short Links$w$,
+     $w$Add link creates a short address and its QR code.
+
+Live, Namecards and Paused, followed by the addresses the portal creates for clients and creators. Every address in use is listed, so none is used twice.$w$),
+    ('guide.services', 'guide', 'en', $w$Services$w$,
+     $w$Add a service or an add-on to the Rate Card.
+
+Each Rate Card service is the starting point for a client's service line, which can then be edited.$w$),
+    ('guide.team', 'guide', 'en', $w$Team$w$,
+     $w$Members, Hiring, the user groups that control what each member can open, Performance and Health.
+
+Add member gives a colleague their sign-in and digital namecard.$w$),
+    ('guide.handbook', 'guide', 'en', $w$Handbook$w$,
+     $w$Add a file or a link. A new version never replaces the old one.
+
+Open a file. Earlier versions are in its ⋯ menu.$w$),
+    ('guide.mine', 'guide', 'en', $w$My records$w$,
+     $w$Your reviews, recognitions, letters and health check-ins. Only you can see them here.$w$),
+    ('guide.settings', 'guide', 'en', $w$Settings$w$,
+     $w$Settings are grouped by what they change. You see only the settings you have access to.
+
+Edit and Open show the setting in full. A business figure applies from the date you enter.
+
+A switch takes effect for everyone as soon as you press it. If the change is refused, it switches back.$w$),
+    ('guide.whatsapp.templates', 'guide', 'en', $w$WhatsApp templates$w$,
+     $w$Edit selects the Meta-approved template for this purpose from the list Meta provides.
+
+The switch turns a purpose on or off. When it is off, nothing is sent and its button is removed from the records.$w$),
+    ('guide.whatsapp.compose', 'guide', 'en', $w$New message$w$,
+     $w$Choose a client contact or a creator. Their number is shown below. A contact with only a username cannot be messaged.
+
+Choose a Meta-approved template. Its variables are filled in from the record and can be changed.
+
+The preview shows the message as it will be sent. Send asks you to confirm the number and the category.$w$),
+    ('guide.phone', 'guide', 'en', $w$Your sections$w$,
+     $w$The bar holds the Dashboard and your sections. Press one to open it.
+
+More opens the other sections, Settings, the Activity record and Arrange sections, where you choose the sections on this bar.
+
+Your name opens My records and My namecard.$w$),
+    ('guide.arrange', 'guide', 'en', $w$Arrange sections$w$,
+     $w$Drag a section by its grip, or press the grip and move it with the arrow keys.
+
+Turn on up to three sections for the tab bar at the bottom of your phone. Under Tab bar order, drag them and the Dashboard into any order.
+
+Save applies the order on the web and on your phone, and the tab bar on your phone. Reset restores the standard order and tab bar.$w$),
+    ('guide.mine.health', 'guide', 'en', $w$Health$w$,
+     $w$A short check-in each month, or each week while your planned work is near your weekly capacity. Management reads your answers by name to support you. They are never used in a performance review.
+
+I agree starts the check-ins. Withdraw stops them at any time.$w$),
+    ('guide.mine.checkin', 'guide', 'en', $w$Health$w$,
+     $w$Check in with your mood and workload. You can change your answers until the period ends.
+
+Ask a colleague for a talk. They are told who asked, but never see your note.
+
+Withdraw stops the check-ins and removes your answers from Team: Health.$w$),
+    ('guide.team.health', 'guide', 'en', $w$Health$w$,
+     $w$This period's average mood, check-ins, weekly check-ins and open talks.
+
+Average mood by week, over 12 weeks.
+
+Press a colleague to see their check-ins and this week's planned work. Answers are shown only while their agreement is in place.$w$),
+    ('guide.reports.entry', 'guide', 'en', $w$Report$w$,
+     $w$Four steps, each with a summary of what it contains. Press a step to open it.
+
+Preview PDF shows the report as the client will read it, marked as a draft until it is confirmed.
+
+Next opens the following step.$w$),
+    ('guide.reports.text', 'guide', 'en', $w$Commentary$w$,
+     $w$Write with AI drafts the commentary from the figures and your notes. Read it before submitting.
+
+Notes for the draft: reasons, changes, the goal and next month's budget. They are kept in this browser only.
+
+The language Write with AI drafts in.$w$),
+    ('guide.reports.review', 'guide', 'en', $w$Review and publish$w$,
+     $w$Confirm marks the report as reviewed. A manager then publishes it.
+
+Publish shows the report on the client's link and saves its PDF as published.
+
+Send back returns the report to its writer as a draft for corrections.$w$),
+    ('guide.campaigns.record', 'guide', 'en', $w$Campaign$w$,
+     $w$Each tab holds one part of the campaign: its creators, schedule, the client's selection and its finance.
+
+Copy the client's link to send it. The client chooses their creators on it.
+
+Publish shows the campaign's creators to the client on their link.$w$),
+    ('guide.campaigns.roster', 'guide', 'en', $w$Creators List$w$,
+     $w$Add creator saves a creator with their profiles, rate and contact details.
+
+Creators are grouped by fee. Inactive creators are in a group of their own.
+
+Open a creator to see their bookings, payments and payment details.$w$),
+    ('guide.campaigns.payments', 'guide', 'en', $w$Payments$w$,
+     $w$Payments are grouped by stage: Details to review, Ready to bill, Draft in Bukku, Awaiting payment and Paid.
+
+The button on each row takes its next step: Review, Create bill, Link to Bukku or Open in Bukku.
+
+Read from Bukku updates each bill's status once it is posted or paid in Bukku.$w$),
+    ('guide.whatsapp.email', 'guide', 'en', $w$Email$w$,
+     $w$Every email the portal has sent, with its status. Press one to read it in full.
+
+Emails are listed by month. Type and Status narrow the list.
+
+New email sends an email to a client, a supplier or a creator from a template.$w$),
+    ('guide.overview.team', 'guide', 'en', $w$Team$w$,
+     $w$Open work at each stage, with the colleagues assigned to it.
+
+Each colleague's open, late and delivered work. Press a colleague to open their work.
+
+Each client's posts, report and meeting this month. Press a client to open their month in My Work.$w$),
+    ('guide.analytics.tab', 'guide', 'en', $w$Charts$w$,
+     $w$Each tile shows a figure and its change from the previous period.
+
+Better, Worse, Steady or Above alert states how the figure moved.
+
+Monthly review and Reference hold the charts read less often. Press a heading to open it.
+
+Write with AI analyses the figures on this tab: their health, risks, what is working and recommended actions.$w$),
+    ('guide.reports.check', 'guide', 'en', $w$Check and submit$w$,
+     $w$Report audit checks the figures against Meta and the commentary against the figures.
+
+Submit asks who reviews the report, then sends it to them.$w$),
+    ('performance.category.output', 'performance', 'en', $w$$w$,
+     $w$Role output quality$w$),
+    ('performance.category.accuracy', 'performance', 'en', $w$$w$,
+     $w$Accuracy and compliance$w$),
+    ('performance.category.delivery', 'performance', 'en', $w$$w$,
+     $w$Delivery and reliability$w$),
+    ('performance.category.client', 'performance', 'en', $w$$w$,
+     $w$Client ownership$w$),
+    ('performance.category.comms', 'performance', 'en', $w$$w$,
+     $w$Communication and collaboration$w$),
+    ('performance.category.initiative', 'performance', 'en', $w$$w$,
+     $w$Initiative and improvement$w$),
+    ('performance.path.development', 'performance', 'en', $w$Development path$w$,
+     $w$A work or skills shortfall with no client harmed. Repeated months move through a documented, staged improvement process.$w$),
+    ('performance.path.accountability', 'performance', 'en', $w$Recovery path$w$,
+     $w$A serious issue this month, or the month fell well short. This month's bonus, commission eligibility, trip and reward-linked benefits do not apply.$w$),
+    ('performance.print.issue-once', 'performance', 'en', $w$$w$,
+     $w$Each issue is recorded once, under the area it affected most. Putting it right adds no points back, but can keep it from going further; the issue stays on the record.$w$),
+    ('performance.print.no-path', 'performance', 'en', $w$$w$,
+     $w$No development or recovery path applies this month.$w$),
+    ('performance.print.path-limits', 'performance', 'en', $w$$w$,
+     $w$A month with no issue resets the recovery path. Consequences are limited to privileges, training and discretionary rewards, and never affect salary.$w$),
+    ('ad-report.performance.lead', 'ad-report', 'en', $w$$w$,
+     $w$Each objective is ranked by cost per result, followed by each creative and its results across objectives.$w$),
+    ('ad-report.performance.lead', 'ad-report', 'zh', $w$$w$,
+     $w$各广告目标按单次成效费用排序，随后呈现每个创意在各目标下的成效。$w$),
+    ('ad-report.read', 'ad-report', 'en', $w$How to read this$w$,
+     $w$Cost per result is the cost of obtaining one lead, click or action; where the result is reach, it is the cost per 1,000 people reached, shown as / 1,000. It should be compared only between ads with the same objective, which is why each objective is ranked separately.
+
+Each ad is assessed only against the result its objective was set to achieve. A leads ad that also started conversations is assessed by its cost per lead; those conversations are incidental, and the budget was not spent on them.
+
+Reach is the number of people who saw an ad; impressions are the number of times it was shown. Frequency is impressions divided by reach.
+
+A creative that ran under two objectives is shown on one line for each, so the lines can be compared to see which objective it served best.$w$),
+    ('ad-report.read', 'ad-report', 'zh', $w$阅读说明$w$,
+     $w$单次成效费用指获得一次潜在客户、点击或行动所需的费用。此数据只宜在同一广告目标的广告之间比较，因此每个目标均单独排名。
+
+每则广告只按其投放目标所设定的成效计算费用。例如潜在客户广告即使同时带来少量对话，仍以单次潜在客户费用评估；这些对话属附带成效，预算并非为其投放。
+
+覆盖人数指看过广告的人数；展示次数指广告获得展示的总次数。频次即展示次数除以覆盖人数。
+
+同一创意若在两个广告目标下投放，将各列一行，便于比较该创意最能达成哪一个目标。$w$),
+    ('ad-report.variations', 'ad-report', 'en', $w$$w$,
+     $w$Each row combines every variation of one creative. Where a row shows a high cost per result or few results, its variations were tested together and did not perform as intended; the next round builds on the creatives that performed.$w$),
+    ('ad-report.video', 'ad-report', 'en', $w$How to read the video figures$w$,
+     $w$Hook rate is the proportion of viewers who continued watching after the ad appeared. The opening seconds determine whether a viewer stops or scrolls past: a high hook rate indicates an effective opening, and a low one shows where the next creative should be strengthened.
+
+Hold rate is the proportion of viewers who continued watching after the opening, showing whether the message holds attention to the end. A high hold rate indicates engaging content; a low one shows where viewers stop watching.$w$),
+    ('ad-report.video', 'ad-report', 'zh', $w$视频数据说明$w$,
+     $w$吸睛率指广告出现后继续观看的人数比例。开场几秒决定观众停留还是滑过；吸睛率高代表开场奏效，偏低则说明下一则创意的开场可再加强。
+
+持续观看率指被开场吸引后继续观看的人数比例，反映内容能否从头到尾留住观众。持续观看率高代表内容奏效；偏低则显示观众开始流失的位置。$w$),
+    ('ad-report.glossary', 'ad-report', 'en', $w$$w$,
+     $w$Every ad term is explained at {short link address}/fb-ad-terms.$w$),
+    ('ad-report.glossary', 'ad-report', 'zh', $w$$w$,
+     $w$各项广告术语的说明，请参阅 {short link address}/fb-ad-terms。$w$),
+    ('ad-report.tax.sg', 'ad-report', 'en', $w$$w$,
+     $w$Amount spent is the total spent on ads, excluding the 5% DCC and 9% GST, which are charged separately.$w$),
+    ('ad-report.tax.sg', 'ad-report', 'zh', $w$$w$,
+     $w$广告花费为投放于广告的全部金额，不包括另行收取的5%数字服务费（DCC）及9%消费税（GST）。$w$),
+    ('ad-report.tax.my', 'ad-report', 'en', $w$$w$,
+     $w$Amount spent is the total spent on ads, excluding the 10% WHT and 8% SST, which are charged separately.$w$),
+    ('ad-report.tax.my', 'ad-report', 'zh', $w$$w$,
+     $w$广告花费为投放于广告的全部金额，不包括另行收取的10%预扣税（WHT）及8%销售与服务税（SST）。$w$),
+    ('ad-report.tax.both', 'ad-report', 'en', $w$$w$,
+     $w$Amount spent is the total spent on ads, excluding the 10% WHT and 8% SST on a Malaysian ad account and the 5% DCC and 9% GST on a Singapore ad account, which are charged separately.$w$),
+    ('ad-report.tax.both', 'ad-report', 'zh', $w$$w$,
+     $w$广告花费为投放于广告的全部金额。马来西亚广告账户不包括另行收取的10%预扣税（WHT）及8%销售与服务税（SST）；新加坡广告账户不包括另行收取的5%数字服务费（DCC）及9%消费税（GST）。$w$),
+    ('ad-report.roas', 'ad-report', 'en', $w$$w$,
+     $w$Purchase value and ROAS are as reported by Meta, based on purchases its tracking attributes to these ads, and may differ from the sales your own records show.$w$),
+    ('ad-report.not-ranked', 'ad-report', 'en', $w$$w$,
+     $w$Not ranked: this ad recorded minimal delivery during the period, so its cost per result is not comparable.$w$)
+  ) as x (key, kind, language, subject, body)
+ where not exists (select 1 from public.templates t where t.key = x.key and t.language = x.language);
+
+/* One set's words in force today (Malaysia), for the page that prints them:
+   the guides and the performance words to a colleague, the ad report's
+   notes to a colleague and to a client signed in to its portal. */
+create or replace function public.wording_read(p_set text, p_lang text default 'en')
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_at   date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
+  v_lang text := case when p_lang = 'zh' then 'zh' else 'en' end;
+begin
+  if p_set is null or p_set not in ('guide', 'performance', 'ad-report') then
+    return jsonb_build_object('error', 'bad-set');
+  end if;
+  if not (public.is_team() or (p_set = 'ad-report' and exists (select 1 from public.portal_clients()))) then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  return jsonb_build_object('ok', true, 'set', p_set, 'lang', v_lang, 'at', v_at, 'words', coalesce((
+    select jsonb_object_agg(w.key, jsonb_build_object('subject', w.subject, 'body', w.body, 'version', w.version, 'lang', w.language))
+      from (select distinct on (x.key) x.key, x.subject, x.body, x.version, x.language
+              from public.templates x
+             where x.kind = p_set and x.status = 'live' and x.effective_from <= v_at
+               and x.language in ('en', v_lang)
+             order by x.key, (x.language = v_lang) desc, x.effective_from desc, x.version desc) w), '{}'::jsonb));
+end $$;
+revoke all on function public.wording_read(text, text) from public, anon;
+grant execute on function public.wording_read(text, text) to authenticated;
+
+-- END OF GUIDES AND METHOD WORDING --------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- LETTER OF OFFER WORDING (2026-11-28)
+-- ===========================================================================
+-- WHY: restructure release 12, part 2 (docs/MAP.md §G; DESIGN.md §7, layer
+-- 3; the coordinator's brief through the user, 28 Nov: "(a)"). The Letter of
+-- Offer's sentences (the greeting, the opening, the commitment line, the
+-- validity, the request to sign, the closing and the acceptance) were
+-- literals in js/documents.js: a change of wording needed a deploy, and an
+-- install inherited this agency's. They move into the template store word
+-- for word; nothing is rewritten. The page keeps which sentence applies (a
+-- term or a plan, one-time items or none, a named contact or none) and
+-- every label (Description, Rate, Amount, TERMS, Name, Designation, Date).
+-- A client letter's words were already the database's (`doc_types`), so
+-- js/letters.js moves nothing.
+-- WHAT IT CHANGES
+--   * `template_fields`: the kind `letter` and its fields (name, company,
+--     months, total, date, number); `template_fields_all` lists it.
+--   * Seed: 15 templates of kind `letter`, English, version 1, live from
+--     2026-01-01 (before the first letter was issued, so every letter
+--     already issued redraws as it went out), each only where its key holds
+--     no English version. The words are those js/documents.js printed,
+--     already in the public repository.
+--   * `letter_wording(p_at)`: every `letter` template in force on a day,
+--     { key: { subject, body, version } }, for a colleague (`is_team()`)
+--     drawing the letter or a client signed in to its portal
+--     (`portal_clients()`) downloading its own: the words are those
+--     printed on every letter.
+-- ORDER: this file, then the pages (js/documents.js; admin/ and client/
+--   fetching js/tpl.js before it). An open tab draws with the words it
+--   carries until it loads anew. A page before this file refuses to draw
+--   (The PDF could not be generated. Please try again.), never a letter
+--   short of a sentence.
+-- ROLLBACK: the pages first (revert js/documents.js, admin/index.html,
+--   client/index.html), then run template_fields and template_fields_all
+--   from their last definitions before this band; drop function
+--   public.letter_wording(date); the seeded rows are live and kept by
+--   templates_guard (a rollback that must take them out disables the
+--   trigger for that statement). Safe to run twice.
+
+-- LETTER OF OFFER WORDING -----------------------------------------------------
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name']
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name', 'agency', 'agency legal name']
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name']
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name']
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes', 'agency', 'agency legal name']
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name']
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose']
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+    when 'feedback' then array['contact name', 'client name', 'link']
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
+    when 'guide' then array['verification link']
+    when 'performance' then array[]::text[]
+    when 'ad-report' then array['short link address']
+    when 'letter' then array['name', 'company', 'months', 'total', 'date', 'number']
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.template_fields_all() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object(
+    'supplier', to_jsonb(public.template_fields('supplier')),
+    'client', to_jsonb(public.template_fields('client')),
+    'free', to_jsonb(public.template_fields('free')),
+    'invoice', to_jsonb(public.template_fields('invoice')),
+    'creator-details', to_jsonb(public.template_fields('creator-details')),
+    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
+    'meeting', to_jsonb(public.template_fields('meeting')),
+    'code', to_jsonb(public.template_fields('code')),
+    'candidate', to_jsonb(public.template_fields('candidate')),
+    'feedback', to_jsonb(public.template_fields('feedback')),
+    'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document')),
+    'consent', to_jsonb(public.template_fields('consent')),
+    'guide', to_jsonb(public.template_fields('guide')),
+    'performance', to_jsonb(public.template_fields('performance')),
+    'ad-report', to_jsonb(public.template_fields('ad-report')),
+    'letter', to_jsonb(public.template_fields('letter'))) end $$;
+revoke all on function public.template_fields_all() from public, anon;
+grant execute on function public.template_fields_all() to authenticated;
+
+/* The Letter of Offer's words in force on a day: a key each, for a
+   colleague or a client signed in to its portal. */
+create or replace function public.letter_wording(p_at date)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when not (public.is_team() or exists (select 1 from public.portal_clients())) then jsonb_build_object('error', 'denied')
+    else jsonb_build_object('ok', true, 'words', coalesce((
+      select jsonb_object_agg(k.key, jsonb_build_object('subject', t.subject, 'body', t.body, 'version', t.version))
+        from (select distinct x.key from public.templates x
+               where x.kind = 'letter' and x.language = 'en' and x.status = 'live') k
+        cross join lateral public.template_in_force(k.key, 'en', coalesce(p_at, (now() at time zone 'Asia/Kuala_Lumpur')::date)) t
+       where t.id is not null), '{}'::jsonb)) end $$;
+revoke all on function public.letter_wording(date) from public, anon;
+grant execute on function public.letter_wording(date) to authenticated;
+
+/* The seed: each sentence where its key holds no English version. */
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from, sample)
+select x.key, 'letter', 'en', 1, '', x.body, 'live', date '2026-01-01', false
+  from (values
+    ('letter.offer.dear', 'Dear {name},'),
+    ('letter.offer.dear-none', 'Dear Sir/Madam,'),
+    ('letter.offer.intro', 'Thank you for your interest in our marketing services. Further to our discussion, we are pleased to set out below the services and fees proposed for {company}.'),
+    ('letter.offer.your-company', 'your company'),
+    ('letter.offer.term', 'Fees are billed monthly in advance for a minimum term of {months} months, a total of {total}.'),
+    ('letter.offer.term-once', 'Fees are billed monthly in advance for a minimum term of {months} months, a total of {total}, one-time items included.'),
+    ('letter.offer.plan', 'Fees are billed monthly in advance for a minimum term of {months} months, a total of {total} over the months stated for each service.'),
+    ('letter.offer.plan-once', 'Fees are billed monthly in advance for a minimum term of {months} months, a total of {total} over the months stated for each service, one-time items included.'),
+    ('letter.offer.valid', 'This offer is valid until {date}.'),
+    ('letter.offer.ask', 'Kindly confirm your acceptance by signing below and returning a copy of this letter to us.'),
+    ('letter.offer.closing', 'Yours sincerely,'),
+    ('letter.offer.accept-title', 'Acceptance of Offer'),
+    ('letter.offer.accept', 'By signing below, the Client accepts Letter of Offer {number}, dated {date}, including the services, fees, and terms set out in this document.'),
+    ('letter.offer.accept-for', 'Confirmed and accepted for and on behalf of {company}'),
+    ('letter.offer.sign-label', 'Authorised signatory and company stamp')
+  ) as x (key, body)
+ where not exists (select 1 from public.templates t where t.key = x.key and t.language = 'en');
+
+-- END OF LETTER OF OFFER WORDING ------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
 -- COUNTRY ON THE AGENCY PROFILE (2026-11-28)
 -- ===========================================================================
 -- WHY: the restructure's release 18 (docs/MAP.md §G). Malaysia's time zone
--- was typed into 205 functions, three column defaults and two scheduled
+-- was typed into 213 functions, three column defaults and two scheduled
 -- jobs, and the currency, locale and tax label into the pages: an install in
 -- another country would have had to edit every one.
 -- WHAT IT CHANGES
@@ -187044,113 +189063,6 @@ begin
       'by', (select m.name from public.team_members m where m.id = r.sent_by)) end);
 end $$;
 
-create or replace function public.client_email_prepare(p_kind text, p_ref uuid, p_contact uuid default null)
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  me     public.team_members := public.ops_me();
-  c      public.clients;
-  q      public.quotations;
-  o      public.client_documents;
-  d      public.documents;
-  k      public.client_contacts;
-  t      public.client_email_templates;
-  v_cid  uuid;
-  v_ref  text;
-  v_tit  text;
-  v_day  date;
-  v_val  date;
-  v      jsonb;
-  ppl    jsonb;
-  hours  numeric;
-  r      public.client_emails;
-  v_cc   text;
-begin
-  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
-  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
-  if p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-request'); end if;
-  if not public.client_email_may(p_kind, 'work') or not public.allowed('clients.contacts', 'view') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  if coalesce(public.app_setting('client_email_on', (now() at time zone public.agency_tz())::date), 0) <> 1 then
-    return jsonb_build_object('error', 'email-off');
-  end if;
-  if p_kind = 'quotation' then
-    select * into q from public.quotations x where x.id = p_ref;
-    if q.id is null or q.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
-    if q.status = 'not_proceeding' then return jsonb_build_object('error', 'void'); end if;
-    if q.source = 'website' and q.released_at is null then return jsonb_build_object('error', 'unreleased'); end if;
-    if q.confirmed_at is null then return jsonb_build_object('error', 'not-confirmed'); end if;
-    if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
-    v_cid := q.client_id; v_ref := q.ref; v_tit := 'Quotation';
-    v_day := (q.issued_at at time zone public.agency_tz())::date; v_val := q.valid_until;
-  elsif p_kind = 'offer' then
-    select * into o from public.client_documents x where x.id = p_ref;
-    if o.id is null or o.kind not in ('offer', 'intent', 'cover') then return jsonb_build_object('error', 'not-found'); end if;
-    if o.voided_at is not null or o.superseded_by is not null then return jsonb_build_object('error', 'void'); end if;
-    v_cid := o.client_id; v_ref := o.number; v_tit := 'Letter of Offer'; v_day := o.issued_at;
-  else
-    select * into d from public.documents x where x.id = p_ref and x.family = 'client';
-    if d.id is null or d.client_id is null then return jsonb_build_object('error', 'not-found'); end if;
-    if d.voided_at is not null then return jsonb_build_object('error', 'void'); end if;
-    if d.source <> 'portal' then return jsonb_build_object('error', 'no-file'); end if;
-    v_cid := d.client_id; v_ref := d.serial; v_tit := coalesce(nullif(d.kind, ''), 'Letter'); v_day := d.issued_at;
-  end if;
-  select * into c from public.clients x where x.id = v_cid;
-  if c.id is null or not public.client_seen(c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
-  select * into t from public.client_email_templates x where x.kind = p_kind;
-  if t.kind is null then return jsonb_build_object('error', 'needs-update'); end if;
-
-  /* The client's contacts holding an email, the billing contact first, then
-     the primary, then by name. */
-  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', public.contact_named(x.salutation, x.name),
-           'email', btrim(x.email), 'role', x.role, 'billing', coalesce(x.id = c.bill_contact_id, false), 'primary', x.is_primary)
-           order by (x.id = c.bill_contact_id) desc nulls last, x.is_primary desc, x.name), '[]'::jsonb)
-    into ppl
-    from public.client_contacts x
-   where x.client_id = c.id and x.archived_at is null and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
-  if jsonb_array_length(ppl) = 0 then return jsonb_build_object('error', 'no-email'); end if;
-  if p_contact is not null then
-    select * into k from public.client_contacts x
-     where x.id = p_contact and x.client_id = c.id and x.archived_at is null
-       and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
-    if k.id is null then return jsonb_build_object('error', 'bad-contact'); end if;
-  else
-    select * into k from public.client_contacts x where x.id = (ppl->0->>'id')::uuid;
-  end if;
-  -- The finance email and registered name are Billing's (audit 2026-11-04).
-  v_cc := case when public.allowed('clients.billing', 'view') then nullif(btrim(coalesce(c.finance_email, '')), '') end;
-  if v_cc is not null and (lower(v_cc) = lower(btrim(k.email)) or v_cc !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then v_cc := null; end if;
-
-  v := jsonb_build_object(
-    'contact name', public.contact_named(k.salutation, k.name),
-    'client name', c.name,
-    'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name),
-    'document title', v_tit, 'document reference', v_ref,
-    'document date', case when v_day is null then '' else to_char(v_day, 'FMDD FMMonth YYYY') end,
-    'valid until', case when v_val is null then '' else to_char(v_val, 'FMDD FMMonth YYYY') end,
-    'sender name', coalesce(me.name, ''));
-  hours := coalesce(public.app_setting('wa_repeat_hours', (now() at time zone public.agency_tz())::date), 24);
-  if hours > 0 then
-    select * into r from public.client_emails x
-     where x.kind = p_kind and x.ref_id = p_ref and x.status not in ('failed', 'cancelled')
-       and x.created_at > now() - make_interval(secs => hours * 3600)
-     order by x.created_at desc limit 1;
-  end if;
-  return jsonb_build_object('ok', true,
-    'client_id', c.id, 'client', c.name,
-    'contacts', ppl,
-    'to', jsonb_build_object('id', k.id, 'name', public.contact_named(k.salutation, k.name), 'email', btrim(k.email)),
-    'cc', v_cc,
-    'reply_to', nullif(btrim(coalesce(me.email, '')), ''),
-    'values', v,
-    'subject', public.supplier_email_fill(t.subject, v),
-    'body', public.supplier_email_fill(t.body, v),
-    'document', jsonb_build_object('id', p_ref, 'kind', p_kind, 'serial', v_ref, 'title', v_tit),
-    'recent', case when r.id is null then null else jsonb_build_object('at', r.created_at, 'to', r.to_email,
-      'by', (select m.name from public.team_members m where m.id = r.sent_by)) end);
-end $$;
-
 create or replace function public.invoice_mail_begin(p_purpose text, p_actor uuid, p_client uuid, p_contact bigint, p_name text,
   p_email text, p_invoices jsonb, p_cc boolean, p_subject text, p_body text, p_again boolean, p_to text, p_ccs text[])
 returns jsonb
@@ -187542,6 +189454,267 @@ begin
   end loop;
   return v_ref;
 end $$;
+
+create or replace function public.hr_wording(p_at date)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(k.key, jsonb_build_object('subject', t.subject, 'body', t.body, 'version', t.version)), '{}'::jsonb)
+    from (select distinct x.key from public.templates x
+           where x.kind = 'hr-document' and x.language = 'en' and x.status = 'live') k
+    cross join lateral public.template_in_force(k.key, 'en', coalesce(p_at, (now() at time zone public.agency_tz())::date)) t
+   where t.id is not null $$;
+
+create or replace function public.hiring_doc_wording(p_doc uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d public.hiring_docs; v_role text; v_at date;
+begin
+  select * into d from public.hiring_docs where id = p_doc;
+  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_role := public.hiring_role(d.candidate_id);
+  if v_role is null or v_role not in ('admin', 'owner') then return jsonb_build_object('error', 'denied'); end if;
+  v_at := (coalesce(d.sent_at, now()) at time zone public.agency_tz())::date;
+  return jsonb_build_object('ok', true, 'at', v_at, 'wording', public.hr_wording(v_at));
+end $$;
+
+create or replace function public.careers_doc_json(d public.hiring_docs)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_strip_nulls(jsonb_build_object('ok', true, 'id', d.id, 'kind', d.kind, 'serial', d.serial,
+    'state', case when d.state = 'sent' and d.reply_by <= now() then 'expired' else d.state end,
+    'sent_at', d.sent_at, 'reply_by', d.reply_by, 'terms', d.terms, 'returned_note', case when d.state = 'sent' then d.returned_note end,
+    'name', c.name, 'signed_at', d.signed_at, 'signed_name', d.signed->>'name',
+    'signatory', jsonb_build_object('name', t.name, 'designation', t.designation),
+    'pay', jsonb_build_object('basic', p.basic, 'probation', p.probation),
+    'wording', public.hr_wording((coalesce(d.sent_at, now()) at time zone public.agency_tz())::date)))
+    from public.hiring_candidates c
+    left join public.hiring_doc_pay p on p.doc_id = d.id
+    left join public.team_members t on t.id = d.sent_by
+   where c.id = d.candidate_id
+$$;
+
+create or replace function public.client_email_prepare(p_kind text, p_ref uuid, p_contact uuid default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  c      public.clients;
+  q      public.quotations;
+  o      public.client_documents;
+  d      public.documents;
+  k      public.client_contacts;
+  t      public.templates;
+  v_cid  uuid;
+  v_ref  text;
+  v_tit  text;
+  v_day  date;
+  v_val  date;
+  v      jsonb;
+  ppl    jsonb;
+  hours  numeric;
+  r      public.client_emails;
+  v_cc   text;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
+  if p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-request'); end if;
+  if not public.client_email_may(p_kind, 'work') or not public.allowed('clients.contacts', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  if coalesce(public.app_setting('client_email_on', (now() at time zone public.agency_tz())::date), 0) <> 1 then
+    return jsonb_build_object('error', 'email-off');
+  end if;
+  if p_kind = 'quotation' then
+    select * into q from public.quotations x where x.id = p_ref;
+    if q.id is null or q.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+    if q.status = 'not_proceeding' then return jsonb_build_object('error', 'void'); end if;
+    if q.source = 'website' and q.released_at is null then return jsonb_build_object('error', 'unreleased'); end if;
+    if q.confirmed_at is null then return jsonb_build_object('error', 'not-confirmed'); end if;
+    if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
+    v_cid := q.client_id; v_ref := q.ref; v_tit := 'Quotation';
+    v_day := (q.issued_at at time zone public.agency_tz())::date; v_val := q.valid_until;
+  elsif p_kind = 'offer' then
+    select * into o from public.client_documents x where x.id = p_ref;
+    if o.id is null or o.kind not in ('offer', 'intent', 'cover') then return jsonb_build_object('error', 'not-found'); end if;
+    if o.voided_at is not null or o.superseded_by is not null then return jsonb_build_object('error', 'void'); end if;
+    v_cid := o.client_id; v_ref := o.number; v_tit := 'Letter of Offer'; v_day := o.issued_at;
+  else
+    select * into d from public.documents x where x.id = p_ref and x.family = 'client';
+    if d.id is null or d.client_id is null then return jsonb_build_object('error', 'not-found'); end if;
+    if d.voided_at is not null then return jsonb_build_object('error', 'void'); end if;
+    if d.source <> 'portal' then return jsonb_build_object('error', 'no-file'); end if;
+    v_cid := d.client_id; v_ref := d.serial; v_tit := coalesce(nullif(d.kind, ''), 'Letter'); v_day := d.issued_at;
+  end if;
+  select * into c from public.clients x where x.id = v_cid;
+  if c.id is null or not public.client_seen(c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+  t := public.template_in_force('client.' || p_kind, 'en', (now() at time zone public.agency_tz())::date);
+  if t.id is null then return jsonb_build_object('error', 'needs-update'); end if;
+
+  /* The client's contacts holding an email, the billing contact first, then
+     the primary, then by name. */
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', public.contact_named(x.salutation, x.name),
+           'email', btrim(x.email), 'role', x.role, 'billing', coalesce(x.id = c.bill_contact_id, false), 'primary', x.is_primary)
+           order by (x.id = c.bill_contact_id) desc nulls last, x.is_primary desc, x.name), '[]'::jsonb)
+    into ppl
+    from public.client_contacts x
+   where x.client_id = c.id and x.archived_at is null and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+  if jsonb_array_length(ppl) = 0 then return jsonb_build_object('error', 'no-email'); end if;
+  if p_contact is not null then
+    select * into k from public.client_contacts x
+     where x.id = p_contact and x.client_id = c.id and x.archived_at is null
+       and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+    if k.id is null then return jsonb_build_object('error', 'bad-contact'); end if;
+  else
+    select * into k from public.client_contacts x where x.id = (ppl->0->>'id')::uuid;
+  end if;
+  -- The finance email and registered name are Billing's (audit 2026-11-04).
+  v_cc := case when public.allowed('clients.billing', 'view') then nullif(btrim(coalesce(c.finance_email, '')), '') end;
+  if v_cc is not null and (lower(v_cc) = lower(btrim(k.email)) or v_cc !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then v_cc := null; end if;
+
+  v := jsonb_build_object(
+    'contact name', public.contact_named(k.salutation, k.name),
+    'client name', c.name,
+    'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name),
+    'document title', v_tit, 'document reference', v_ref,
+    'document date', case when v_day is null then '' else to_char(v_day, 'FMDD FMMonth YYYY') end,
+    'valid until', case when v_val is null then '' else to_char(v_val, 'FMDD FMMonth YYYY') end,
+    'sender name', coalesce(me.name, ''));
+  hours := coalesce(public.app_setting('wa_repeat_hours', (now() at time zone public.agency_tz())::date), 24);
+  if hours > 0 then
+    select * into r from public.client_emails x
+     where x.kind = p_kind and x.ref_id = p_ref and x.status not in ('failed', 'cancelled')
+       and x.created_at > now() - make_interval(secs => hours * 3600)
+     order by x.created_at desc limit 1;
+  end if;
+  return jsonb_build_object('ok', true,
+    'client_id', c.id, 'client', c.name,
+    'contacts', ppl,
+    'to', jsonb_build_object('id', k.id, 'name', public.contact_named(k.salutation, k.name), 'email', btrim(k.email)),
+    'cc', v_cc,
+    'reply_to', nullif(btrim(coalesce(me.email, '')), ''),
+    'values', v,
+    'subject', public.supplier_email_fill(t.subject, v),
+    'body', public.supplier_email_fill(t.body, v),
+    'document', jsonb_build_object('id', p_ref, 'kind', p_kind, 'serial', v_ref, 'title', v_tit),
+    'recent', case when r.id is null then null else jsonb_build_object('at', r.created_at, 'to', r.to_email,
+      'by', (select m.name from public.team_members m where m.id = r.sent_by)) end);
+end $$;
+
+create or replace function public.client_email_templates_list()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  return jsonb_build_object('ok', true, 'rows', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', k.kind, 'subject', t.subject, 'body', t.body,
+             'version', t.version, 'updated_at', t.created_at, 'updated_by', m.name)
+             order by k.o)
+      from unnest(array['quotation', 'offer', 'letter']) with ordinality as k (kind, o)
+      cross join lateral public.template_in_force('client.' || k.kind, 'en', v_today) t
+      left join public.team_members m on m.id = t.created_by_id
+     where t.id is not null), '[]'::jsonb));
+end $$;
+
+create or replace function public.client_email_template_save(p_kind text, p_subject text, p_body text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  t   public.templates;
+  v_s text := btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g'));
+  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
+  moved text[] := '{}';
+  v_bad jsonb;
+  v_ver int;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_kind is null or p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-kind'); end if;
+  perform pg_advisory_xact_lock(hashtext('templates:client.' || p_kind));
+  t := public.template_in_force('client.' || p_kind, 'en', v_today);
+  if t.id is null then return jsonb_build_object('error', 'bad-kind'); end if;
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  v_bad := public.template_check(v_s || E'\n' || v_b, 'client');
+  if v_bad is not null then return v_bad; end if;
+  if t.subject is distinct from v_s then moved := moved || ('Subject: ' || t.subject || ' → ' || v_s); end if;
+  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
+  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
+  select coalesce(max(x.version), 0) + 1 into v_ver from public.templates x where x.key = t.key and x.language = 'en';
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  values (t.key, 'client', 'en', v_ver, v_s, v_b, 'live', v_today, me.id, me.id, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Client emails',
+          case p_kind when 'quotation' then 'Quotation' when 'offer' then 'Letter of Offer' else 'Client letter' end ||
+          ' · ' || array_to_string(moved, ' · '));
+  return jsonb_build_object('ok', true, 'version', v_ver);
+end $$;
+
+create or replace function public.consent_lines(p_keys text[])
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_vals jsonb := jsonb_strip_nulls(jsonb_build_object('agency', public.agency('trading_name'),
+    'agency legal name', public.agency('legal_name')));
+  v_out jsonb := '{}'::jsonb;
+  v_one jsonb;
+  v_key text;
+  v_lang text;
+  v_t public.templates;
+begin
+  if p_keys is null or cardinality(p_keys) = 0 or cardinality(p_keys) > 12 then
+    return jsonb_build_object('error', 'bad-keys');
+  end if;
+  foreach v_key in array p_keys loop
+    v_one := '{}'::jsonb;
+    foreach v_lang in array array['en', 'zh'] loop
+      v_t := public.template_in_force(v_key, v_lang, v_today);
+      if v_t.id is not null and v_t.kind = 'consent' then
+        v_one := v_one || jsonb_build_object(v_lang, public.template_fill(v_t.body, v_vals) ->> 'text');
+      end if;
+    end loop;
+    if v_one ? 'en' then v_out := v_out || jsonb_build_object(v_key, v_one); end if;
+  end loop;
+  return jsonb_build_object('ok', true, 'lines', v_out);
+end $$;
+
+create or replace function public.wording_read(p_set text, p_lang text default 'en')
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_at   date := (now() at time zone public.agency_tz())::date;
+  v_lang text := case when p_lang = 'zh' then 'zh' else 'en' end;
+begin
+  if p_set is null or p_set not in ('guide', 'performance', 'ad-report') then
+    return jsonb_build_object('error', 'bad-set');
+  end if;
+  if not (public.is_team() or (p_set = 'ad-report' and exists (select 1 from public.portal_clients()))) then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  return jsonb_build_object('ok', true, 'set', p_set, 'lang', v_lang, 'at', v_at, 'words', coalesce((
+    select jsonb_object_agg(w.key, jsonb_build_object('subject', w.subject, 'body', w.body, 'version', w.version, 'lang', w.language))
+      from (select distinct on (x.key) x.key, x.subject, x.body, x.version, x.language
+              from public.templates x
+             where x.kind = p_set and x.status = 'live' and x.effective_from <= v_at
+               and x.language in ('en', v_lang)
+             order by x.key, (x.language = v_lang) desc, x.effective_from desc, x.version desc) w), '{}'::jsonb));
+end $$;
+
+create or replace function public.letter_wording(p_at date)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when not (public.is_team() or exists (select 1 from public.portal_clients())) then jsonb_build_object('error', 'denied')
+    else jsonb_build_object('ok', true, 'words', coalesce((
+      select jsonb_object_agg(k.key, jsonb_build_object('subject', t.subject, 'body', t.body, 'version', t.version))
+        from (select distinct x.key from public.templates x
+               where x.kind = 'letter' and x.language = 'en' and x.status = 'live') k
+        cross join lateral public.template_in_force(k.key, 'en', coalesce(p_at, (now() at time zone public.agency_tz())::date)) t
+       where t.id is not null), '{}'::jsonb)) end $$;
 
 -- END OF COUNTRY ON THE AGENCY PROFILE -------------------------------------
 

@@ -22,7 +22,6 @@
  */
 (function () {
   'use strict';
-  var AGENCY = window.ADspaceAgency || {};
   var API = window.ADspaceAPI;
   var db = API && API.client;
   if (!API || !API.configured || !db) return;
@@ -569,9 +568,9 @@
           return /^spouse_/.test(f[1]) ? html.replace(/^<div/, '<div data-spouse' + (data.marital === 'Married' ? '' : ' hidden')) : html;
         }).join('') + '</div></section>';
     }).join('') + (form.own ? '<section class="fsec"><h4 class="fsec-h">Declaration</h4>' +
-      '<p class="prs-declare">I hereby certify that all information contained in this form is true, correct and complete to the best of my knowledge. ' +
-      'I understand that any misrepresentation or omission of facts may be grounds for dismissal.</p>' +
-      '<p class="prs-declare">I consent to the collection and processing of my personal data by ' + AGENCY.legal_name + ' for the purposes of my employment, and I authorise the verification of any of the information above.</p>' +
+      /* The declaration is the template store's (release 15), a paragraph
+         a blank line, read with the colleague's record. */
+      window.ADspaceTpl.line('consent.personnel', 'en').text.split('\n\n').map(function (x) { return '<p class="prs-declare">' + esc(x) + '</p>'; }).join('') +
       '<div class="row"><label class="tickline"><input type="checkbox" id="prsConsent" data-nodraft> I agree to the declaration and consent above.</label></div>' +
       '<div class="row"><div class="field"><label class="field-label" for="prsSign">Full name as signature</label>' +
       '<input class="input" id="prsSign" aria-required="true" maxlength="100" autocomplete="name" data-nodraft></div></div></section>' : '');
@@ -841,10 +840,14 @@
     var box = $('minePrsBox');
     if (!box) return;
     if (!mine.rec) UI.skeleton(box, 4);
+    var held = window.ADspaceTpl.lines(['consent.personnel']).then(function () { return true; }, function () { return false; });
     mineCall('personnel_mine', {}, function (d) {
       if (d.error) { if (d.error !== 'code-needed') UI.failLine(box, 'Your employee record', said(d), enterMine); return; }
-      mine.rec = d;
-      paintMine();
+      held.then(function (ok) {
+        if (!ok) { UI.failLine(box, 'Your employee record', '', enterMine); return; }
+        mine.rec = d;
+        paintMine();
+      });
     });
   }
   function paintMine() {

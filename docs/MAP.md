@@ -45,10 +45,10 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 | Quotation → Service line | LINKED | `client_services.quotation_id` FK, written by `quotation_offer` / `quotation_review` | schema.sql:45646; :160225 (offer, insert :160249); :166575 (review, insert :166664); js/quotes.js:258; js/documents.js:75 | Lines can also be added by hand with `quotation_id` null |
 | Service line → Month | SOFT | No key. New month lists the months a confirmed line covers (`start_on` + `tenure`) and labels the rest "No service line". It refuses nothing | js/ops.js:8256-8299; `ops_engagements` has no service-line column (schema.sql:6948-6970) | The closed loop is on hold (STANDARD §24; docs/rules/services.md) |
 | Client → Month | LINKED | `ops_engagements.client_id` FK; `period` text `YYYY-MM`, unique (client_id, period) | schema.sql:6948-6966, :6971 | — |
-| Month → Content Review | SOFT (set) / LINKED (task) | Set: `batches.period` YYYY-MM matches the month by string + `client_id`. Task: `ops_tasks.batch_id` FK, `ops_task_links.post_id` (`ops_link_post`), trigger `ops_post_follow`; the task carries `engagement_id` | schema.sql:41884 (batches.period); :4437 (batch_id); :106780; :106871; :109528; :6974; js/ops.js:4215; js/review.js:226 | — |
+| Month → Content Review | LINKED (set, 2026-11-28; task) | Set: `batches.engagement_id` FK, `batches.period` kept for display and naming the month (`month_link_follow`). Task: `ops_tasks.batch_id` FK, `ops_task_links.post_id` (`ops_link_post`), trigger `ops_post_follow`; the task carries `engagement_id` | schema.sql:41884 (batches.period); :4437 (batch_id); :106780; :106871; :109528; :6974; js/ops.js:4215; js/review.js:226 | — |
 | Month → Video Scripts | LINKED | `video_scripts.engagement_id` FK (+ `period` text) | schema.sql:38459, :38461; js/scripts.js:682 | — |
-| Month → Creator campaigns | NOT LINKED (record) | `campaigns` has no engagement or period column. Only a task can carry both `campaign_id` and `engagement_id` | schema.sql:823-845, :4436 | — |
-| Month → Report | LINKED (task) / SOFT (report row) | `ops_engagement_sync_reports` makes report tasks (`source_type 'report_social'/'report_ads'`, `engagement_id`). The `sm_reports` row matches by `client_id` + `period_start/end` dates, with no engagement key | schema.sql:30136-30210, :25643; :12108-12139 (unique client/kind/period); js/ops.js:3776, :3802 | — |
+| Month → Creator campaigns | LINKED (2026-11-28) | `campaigns.engagement_id` FK, chosen in the campaign sheet (Content month); before, only a task carried both `campaign_id` and `engagement_id` | schema.sql:823-845, :4436 | — |
+| Month → Report | LINKED (task and report row, 2026-11-28) | `ops_engagement_sync_reports` makes report tasks (`source_type 'report_social'/'report_ads'`, `engagement_id`). The `sm_reports` row holds `engagement_id`, its first day's month, stamped by `month_link_follow` | schema.sql:30136-30210, :25643; :12108-12139 (unique client/kind/period); js/ops.js:3776, :3802 | — |
 | Content Review → Report | LINKED (no FK constraint) | `sm_report_post_links` (post_id, report_id, task_id), set by `sm_report_post_link` | schema.sql:97099-97116; :123665 | The uuid columns declare no `references` |
 | Video Scripts → Report | NOT LINKED | — | — | — |
 | Creator campaigns → Report | NOT LINKED | — | — | — |
@@ -68,7 +68,7 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 **Gaps**
 - Service line → Month is the weakest link: the month only reads the line's dates, and no key ties a month to a line.
 - Report → Invoice is not linked, and neither is Invoice → feedback. Neither is planned before the closed loop.
-- The month owns its report task, but the `sm_reports` row has no `engagement_id`. It matches by client and dates only.
+- The month owns its report task and its report row (`sm_reports.engagement_id`, 2026-11-28).
 - Creator campaigns and Content Review sets reach the month only through tasks. Neither record carries a month key; the set carries only a `period` string.
 - Polymorphic keys without an FK: `bukku_links.record_id` and the three ids on `sm_report_post_links`.
 - STANDARD.md §24 is stale. All four "approved and queued" links are built (DECISIONS.md:12230-12243), and quotation → Bukku invoices is built too, although the file still lists it as on hold.
@@ -95,7 +95,7 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 | Market literals | schema.sql `'MY'` 163, `'SG'` 138 | Branching | CODE | — |
 | Bukku doc currency | schema.sql:132203 default `'MYR'` | Default | CODE | — |
 | Locales | `ADspaceAgency.locale` (release 18); `en-SG` in money.js's SG market | `toLocale` | SETTING (profile) | — |
-| Malaysia time (SQL) | `agency_tz()` (the profile's `time_zone`) in every function's last definition, three defaults and two jobs; the literal stays only in bands before 2026-11-28 | `at time zone` | SETTING (profile) | Release 18, 2026-11-28: 205 functions restated (`tests/tzroute.js`, `countrysql`) |
+| Malaysia time (SQL) | `agency_tz()` (the profile's `time_zone`) in every function's last definition, three defaults and two jobs; the literal stays only in bands before 2026-11-28 | `at time zone` | SETTING (profile) | Release 18, 2026-11-28: 213 functions restated (`tests/tzroute.js`, `countrysql`) |
 | Malaysia time (JS) | js/clock.js reads `ADspaceAgency.time_zone` (`ZONE`, `OFFSET`, `SUFFIX`); the 17 scripts that typed `+08:00`, `8 * 3600000` or the zone read them | Clock | SETTING (profile) | Release 18. Open: a zone that moves for summer (the offset is held at load); demo/engine.js still types it |
 | Malaysia time (functions) | meet-create reads the profile's `time_zone`; brand-analysis maps a client's market to a zone | TZ | SETTING / CODE | Release 18 |
 | Public holidays | `public_holidays` schema.sql:47131; edited in js/settings.js (21 hits); read by js/ops.js (8) | Table | SETTING | Seed is Johor 2026-2027, schema.sql:47223-47229 (CODE seed). No per-state column |
@@ -187,19 +187,19 @@ One area per release. Sizes: **S** under half a day, **M** a day, **L** two or m
 | 2 | Owners by id: `campaigns.owner_id`; `clients.owner` name fallback removed; `activity_log.actor_id` / `subject_id`; the 65 copied colleague names kept as display snapshots only | 1 | M | Next |
 | 3 | Lookups by id: `industries`, `tax_codes`, `ops_workflow_stages` keyed and referenced by uuid; `sm_reports.brand_id`; `campaign_options.earlier_job_id` | 1 | M | Next |
 | 4 | Foreign keys on the 73 single-target uuid columns (`not valid`, then validated after a clean-up read); `on delete` stated on the 47 | 1 | M | Next |
-| 5 | The month as the chain's hub: `ops_engagements.service_line_id`; `batches`, `campaigns`, `sm_reports` carry `engagement_id` (the `period` text kept for display) | 1, 4 | L | After 4; one link a release if needed |
+| 5 | The month as the chain's hub: `ops_engagements.service_line_id`; `batches`, `campaigns`, `sm_reports` carry `engagement_id` (the `period` text kept for display) | 1, 4 | L | Built 2026-11-28 (`2026-11-28-month-hub.sql`): all four links in one release, backfilled by client and period, the unmatched listed on the Dashboard (DECISIONS, 2026-11-28) |
 | 6 | Agency profile: one table, one read (`agency()` in SQL, `_shared/agency.ts` in functions, `ADspaceAgency` on the page), seeded from `ADSPACE_ORG`, `agencyName`, `serviceTermsUrl`, `brandLogo`, `mail_boxes`, `mail_senders`, `id_formats`; Settings › Business shows it | 2 | L | Built 2026-11-28 (`agency_profile`; `id_formats` holds no agency value and stays); the Settings view waits on the user (DECISIONS, 2026-11-28) |
 | 7 | Client-side bypasses (471) and the 24 fallbacks onto the profile | 2 | M | Area by area, ride-along allowed |
 | 8 | Server side (437): edge functions, SQL email and PDF text, workers onto the profile | 2 | M | Built 2026-11-28 on its draft PR: 20 functions, 12 edge functions, the links Worker (DECISIONS, 2026-11-28); seeded template words wait on 12, AI prompts on 17 |
 | 9 | Static heads (titles, share cards, manifest, favicons; 186 page hits): one install file and a stamp script, since a static head cannot read the database | 2 | M | After 6 |
 | 10 | Brand files and fonts per install; a free default face; Slate and Optima only where the agency holds a licence | 2, 5 | S | With 9 |
 | 11 | Template store: versioned, placeholders, EN and 中文, one engine a side (`templates`, `template_render`, `js/tpl.js`). Built 2026-11-28 ahead of 6, no wording moved; its editor in Settings and Settings › Messages onto it go with 12 | 3 | L | After 6 |
-| 12 | Letter of Offer and client letters (`documents.js`, `letters.js`) | 3 | M | Ride-along with Documents |
+| 12 | Letter of Offer and client letters (`documents.js`, `letters.js`); with it Settings › Messages onto the store a family at a time | 3 | M | Built 2026-11-28: the client family's emails and `{agency}` / `{agency legal name}` in saved words (part 1, `2026-11-28-client-emails-in-store.sql`); the Letter of Offer's sentences (part 2, `2026-11-28-letter-of-offer-wording.sql`; a client letter's words were already `doc_types`'). Open: the other email families, the store's own editor |
 | 13 | Quotation and rate card terms (`quotepdf.js`, `ratecardpdf.js`, `quote.js`) | 3 | S | Ride-along with Services |
-| 14 | HR documents and contract clauses (`hrdocs.js`, `hiring.js`, `onboard.js`) | 3 | M | Ride-along with Hiring |
-| 15 | Consent and privacy lines (careers, supplier, details, personnel); Health agreement, feedback questions and checklist template get their editor | 3 | S | Ride-along per page |
-| 16 | First-visit guides (`admin.js` GUIDES), performance categories (`perf.js`), ad-report explainer (`smreport.js`) | 3 | S each | Ride-along |
-| 17 | AI prompts (8 functions) into the store, read by `_shared` | 3 | M | After 11 |
+| 14 | HR documents and contract clauses (`hrdocs.js`, `hiring.js`, `onboard.js`) | 3 | M | Built 2026-11-28 on its draft PR: 35 templates of kind `hr-document`, read by the day a document went out; `onboard.js` held none (DECISIONS, 2026-11-28) |
+| 15 | Consent and privacy lines (careers, supplier, details, personnel); Health agreement, feedback questions and checklist template get their editor | 3 | S | Built 2026-11-28: six `consent` templates read by `consent_lines`; the three editors in Settings (DECISIONS, 2026-11-28) |
+| 16 | First-visit guides (`admin.js` GUIDES), performance categories (`perf.js`), ad-report explainer (`smreport.js`) | 3 | S each | Built 2026-11-28: 63 templates, `wording_read`, `ADspaceTpl.set` (DECISIONS, 2026-11-28) |
+| 17 | AI prompts (8 functions) into the store, read by `_shared` | 3 | M | Built 2026-11-28: 18 prompts as `ai-prompt` templates, seeded live from the private tests repository, read by `_shared/prompts.ts`; tool descriptions stay in code (DECISIONS, 2026-11-28) |
 | 18 | Country: time zone, currency, locale, tax labels and registration formats as profile settings; one BRN validator (one since 2026-11-28) | 2 | M | Built 2026-11-28 (the user: "build it together just in case"): the profile's country keys, `agency_tz()` in every function, the clock and money; registration formats, the "SST" words outside money.js, cron hours and summer time queued (HANDOVER) |
 
 Releases 1, 5, 6 and 11 carry migrations and are major releases on their own PR (CLAUDE.md §3). Everything else is a train item.
@@ -208,7 +208,7 @@ Releases 1, 5, 6 and 11 carry migrations and are major releases on their own PR 
 
 1. Identity by email: a colleague's and a client contact's access is found by `lower(email)` from the token (`allowed()` schema.sql:126476; `portal_clients` :150203). An address changed or reused moves access with it.
 2. Owners by name: `campaigns.owner` has no id at all; `clients.owner` falls back to the name (`client_rep` :164091). Two colleagues of one name, or a rename the trigger misses, route work and access to the wrong person.
-3. The month is not tied to its service line (`js/ops.js:8256-8299`), and the Content Review set, the campaign and the report row reach it by a `period` string or by dates.
+3. Closed 2026-11-28 (release 5): the month holds its service line, and the set, the campaign and the report row hold the month, each by id.
 4. 89 uuid columns hold no FK, including all of `sm_report_post_links`: a delete leaves rows pointing at nothing.
 5. Report → Invoice, Invoice → feedback, Video Scripts → Report and Campaigns → Report are not linked: the closed loop has no keys to stand on.
 6. 491 values bypass a store that already exists, so a change to `ADSPACE_ORG` or `mail_boxes` does not reach every screen.

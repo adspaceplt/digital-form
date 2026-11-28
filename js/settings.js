@@ -257,6 +257,32 @@
         return parts([plural((r.data || []).length, 'block', 'blocks'), 'published with the Rate Card']);
       });
     },
+    /* The wording kept in Settings (release 15). */
+    healthwd: function () {
+      return db.rpc('health_wording_read').then(function (r) {
+        var d = r.data || {};
+        if (r.error || d.error) throw r.error || new Error(d.error);
+        return parts(['Version ' + d.version, plural(d.agreed, 'colleague agreed', 'colleagues agreed')]);
+      });
+    },
+    fbq: function () {
+      return db.rpc('feedback_questions_read').then(function (r) {
+        var d = r.data || {}, rows = d.rows || [];
+        if (r.error || d.error) throw r.error || new Error(d.error);
+        var n = function (k) { return rows.filter(function (q) { return q.kind === k && !q.band; }).length; };
+        return parts(['Service rating ' + n('quick'), 'Performance review ' + n('review')]);
+      });
+    },
+    cklist: function () {
+      return db.rpc('checklist_wording_read').then(function (r) {
+        var d = r.data || {};
+        if (r.error || d.error) throw r.error || new Error(d.error);
+        var rows = d.rows || [];
+        return parts([plural(rows.length, 'checklist', 'checklists'),
+          /* A revision code never breaks at its hyphen (U+2011). */
+          'Revisions ' + rows.map(function (x) { return String((x.template || {}).version || '').replace(/-/g, '\u2011'); }).join(' and ')]);
+      });
+    },
     types: function () {
       return db.from('doc_types').select('id, active').then(function (r) {
         if (r.error) throw r.error;
@@ -403,7 +429,9 @@
           meta: num('health_near_pct') == null ? '' : 'Weekly from ' + num('health_near_pct') + '% of capacity · Monthly below it' },
         biz && { id: 'healthkeep', name: 'Health data kept', kind: 'edit',
           meta: num('health_keep_months') == null ? '' : parts(['Check-ins ' + plural(num('health_keep_months'), 'month', 'months'),
-            'Leavers ' + plural(num('health_leaver_months'), 'month', 'months')]) }]]]);
+            'Leavers ' + plural(num('health_leaver_months'), 'month', 'months')]) },
+        /* The agreement a colleague signs before a check-in (release 15). */
+        biz && { id: 'healthwd', name: 'Health agreement', kind: 'open', meta: line('healthwd'), open: function (btn) { openWd('health', btn); } }]]]);
     var rep = num('report_due_days'), rev = num('revision_due_days');
     /* Two parts and the task numbers (the Settings review, 2026-11-26):
        a card held eight rows. */
@@ -573,13 +601,18 @@
           open: function (btn) { W.ADspaceOnboard.openKit(btn); } }]]]);
     /* Templates: the wording that is no message (the overnight review,
        2026-11-10: the emails and WhatsApp went to Messages). */
-    add('templates', 'Templates', 'register', [['', [
+    add('templates', 'Templates', 'register', [['Documents and tasks', [
       may('register.types') && { id: 'types', name: 'Document types', kind: 'open', meta: line('types'),
         open: function (btn) { if (W.ADspaceRegister && W.ADspaceRegister.openTypes) W.ADspaceRegister.openTypes(btn); } },
       W.ADspaceOps && may('ops.workflows') && { id: 'tasktpl', name: 'Task templates', kind: 'open', meta: line('tasktpl'),
         open: function (btn) { if (W.ADspaceOps.openTemplates) W.ADspaceOps.openTemplates(btn); } },
       W.ADspaceCRM && W.ADspaceCRM.openWording && full('services') && { id: 'wording', name: 'Rate Card wording', kind: 'open', meta: line('wording'),
-        open: function (btn) { W.ADspaceCRM.openWording(btn); } }]]]);
+        open: function (btn) { W.ADspaceCRM.openWording(btn); } }]],
+      /* A client's forms (release 15): the feedback questions and the two
+         checklists, their words alone. */
+      ['Client forms', [
+        biz && { id: 'fbq', name: 'Client feedback questions', kind: 'open', meta: line('fbq'), open: function (btn) { openWd('feedback', btn); } },
+        biz && { id: 'cklist', name: 'Client checklists', kind: 'open', meta: line('cklist'), open: function (btn) { openWd('checklist', btn); } }]]]);
     /* The rail's order (2026-11-22, the rail regroup): the portal's own
        groups, then Work, Partners, then Company. */
     return out.sort(function (a, b) { return ORDER.indexOf(a.key) - ORDER.indexOf(b.key); });
@@ -2251,9 +2284,190 @@
     });
     rowKeys(list, 'h', function (row) { holSave(row.classList.contains('ind-add') ? null : row.getAttribute('data-day')); });
   }
+  /* ---- Wording kept in Settings (2026-11-28, restructure release 15) ----
+     Three wordings the database held that only a migration could change:
+     the Health agreement (`health_wording_save`: a change is a new version,
+     every colleague asked to agree again), the client feedback questions
+     (`feedback_questions_save`, English and 中文, a scale's two ends) and
+     the two client checklists (`checklist_wording_save`: the words over the
+     form's shape, which a save never changes). One sheet (`#wdSheet`), each
+     at Business settings: Work reads, Manage changes. */
+  var wd = { kind: '', data: null, err: '', list: 'onboarding', busy: false };
+  var WD_HEAD = { health: 'Health agreement', feedback: 'Client feedback questions', checklist: 'Client checklists' };
+  var WD_READ = { health: 'health_wording_read', feedback: 'feedback_questions_read', checklist: 'checklist_wording_read' };
+  var FB_FORM = { quick: 'Service rating', review: 'Performance review' };
+  var FB_BAND = { high: 'After a high score', mid: 'After a middle score', low: 'After a low score' };
+  var CK_NAME = { onboarding: 'New Client Onboarding Checklist', pre_ads: 'Pre-Advertising Checklist' };
+  var WD_SAID = {
+    denied: 'You do not have permission to change this wording. Please ask an admin.',
+    stale: window.ADspaceWords.line.stale,
+    'bad-care': 'Enter the introduction.', 'bad-terms': 'Enter at least one term.',
+    'too-long': 'Shorten the text. It is longer than this field allows.',
+    empty: 'Fill in every field.', 'no-name': 'Keep {name} in the account manager\'s question, in English and 中文.',
+    'not-found': 'This wording no longer exists. Refresh the page.'
+  };
+  function wdMsg(text, tone) { var m = $('wdMsg'); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
+  function wdManage() { return full('team.settings'); }
+  /* A box of words, or the same words read only where the reader cannot
+     change them (`.readfield`). */
+  function wdBox(id, label, value, rows, hint) {
+    var v = value == null ? '' : String(value);
+    return '<div class="field"><label class="field-label" for="' + id + '">' + esc(label) + '</label>' +
+      (wdManage() ? '<textarea class="' + (rows === 1 ? 'input' : 'textarea') + '" id="' + id + '" rows="' + (rows || 2) + '"' + (rows === 1 ? ' data-oneline' : '') + '>' + esc(v) + '</textarea>'
+        : '<p class="readfield" id="' + id + '">' + esc(v).replace(/\n/g, '<br>') + '</p>') +
+      (hint && wdManage() ? '<p class="hint">' + esc(hint) + '</p>' : '') + '</div>';
+  }
+  function wdVal(id) { var el = $(id); return el ? (el.value != null ? el.value : el.textContent) : ''; }
+  var WD_PAINT = {
+    health: function (d) {
+      return '<p class="qs-note">' + esc(parts(['Version ' + d.version, plural(d.agreed, 'colleague agreed', 'colleagues agreed')])) + '</p>' +
+        '<div class="row">' + wdBox('wdCare', 'Introduction', (d.care || []).join('\n\n'), 6, 'Leave a blank line between paragraphs.') + '</div>' +
+        '<div class="row">' + wdBox('wdTerms', 'Terms', (d.terms || []).join('\n'), 8, 'One term a line.') + '</div>';
+    },
+    feedback: function (d) {
+      return ['quick', 'review'].map(function (k) {
+        var rows = (d.rows || []).filter(function (q) { return q.kind === k; });
+        /* A section a question, headed by its form and place. */
+        return rows.map(function (q) {
+          var id = 'wdq-' + q.kind + '-' + q.key, head = FB_FORM[k] + ' · ' + (q.band ? FB_BAND[q.band] : 'Question ' + q.n);
+          return '<section class="fsec" data-kind="' + esc(q.kind) + '" data-key="' + esc(q.key) + '"><h4 class="fsec-h">' + esc(head) + '</h4>' +
+            '<div class="row">' + wdBox(id + '-en', 'English', q.text_en, 1, q.manager ? '{name} is the account manager\'s name.' : '') +
+            wdBox(id + '-zh', '中文', q.text_zh, 1) + '</div>' +
+            (q.type === 'scale' ? '<div class="row">' + wdBox(id + '-low_en', 'Lowest score', q.low_en, 1) + wdBox(id + '-low_zh', 'Lowest score (中文)', q.low_zh, 1) + '</div>' +
+              '<div class="row">' + wdBox(id + '-high_en', 'Highest score', q.high_en, 1) + wdBox(id + '-high_zh', 'Highest score (中文)', q.high_zh, 1) + '</div>' : '') +
+            '</section>';
+        }).join('');
+      }).join('');
+    },
+    checklist: function (d) {
+      var row = (d.rows || []).filter(function (x) { return x.kind === wd.list; })[0];
+      if (!row) return '';
+      var t = row.template || {};
+      return '<div class="row"><div class="field"><label class="field-label" for="wdList">Checklist</label>' +
+        '<select class="select" id="wdList" data-seg data-strip>' + (d.rows || []).map(function (x) {
+          return '<option value="' + esc(x.kind) + '"' + (x.kind === wd.list ? ' selected' : '') + '>' + esc(CK_NAME[x.kind] || x.kind) + '</option>';
+        }).join('') + '</select></div></div>' +
+        '<div class="row">' + wdBox('wdc-title', 'Title', t.title, 1) + wdBox('wdc-version', 'Revision', t.version, 1) + '</div>' +
+        '<div class="row">' + wdBox('wdc-lead', 'Introduction', t.lead, 1) + '</div>' +
+        (t.sections || []).map(function (s) {
+          var sid = 'wdc-s-' + s.key;
+          return '<section class="fsec" data-sec="' + esc(s.key) + '"><h4 class="fsec-h">' + esc(s.title) + '</h4>' +
+            '<div class="row">' + wdBox(sid + '-title', 'Section title', s.title, 1) + '</div>' +
+            '<div class="row">' + wdBox(sid + '-note', 'Note', s.note || '', 1) + '</div>' +
+            (s.items || []).map(function (i) {
+              var iid = sid + '-i-' + i.key;
+              return '<div class="row">' + wdBox(iid + '-label', 'Item', i.label, 1) +
+                (i.kind === 'tick' ? wdBox(iid + '-detail', 'Detail', i.detail, 1) : '') + '</div>';
+            }).join('') + '</section>';
+        }).join('');
+    }
+  };
+  function paintWd() {
+    var body = $('wdBody');
+    if (!body) return;
+    $('wdHead').textContent = WD_HEAD[wd.kind] || '';
+    $('wdSave').hidden = !wdManage() || !wd.data;
+    $('wdCancel').textContent = wdManage() ? 'Cancel' : 'Close';
+    if (wd.err) { window.ADspaceState.failLine(body, WD_HEAD[wd.kind], wd.err, function () { openWd(wd.kind); }); return; }
+    if (!wd.data) { window.ADspaceState.skeleton(body, 4); return; }
+    body.innerHTML = WD_PAINT[wd.kind](wd.data);
+    var sel = $('wdList');
+    if (sel) {
+      if (window.ADspaceForm && window.ADspaceForm.segment) window.ADspaceForm.segment(sel);
+      sel.addEventListener('change', function () { wd.list = sel.value; wdMsg(''); paintWd(); });
+    }
+    if (window.ADspaceGrow) window.ADspaceGrow.fit(body);
+  }
+  function readWd() {
+    return db.rpc(WD_READ[wd.kind]).then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) throw r.error || new Error(WD_SAID[d.error] || d.error);
+      return d;
+    });
+  }
+  function openWd(kind, opener) {
+    if (!biz()) return;
+    wd.kind = kind; wd.data = null; wd.err = '';
+    wdMsg('');
+    paintWd();
+    if (opener !== undefined) window.ADspaceSheet.show($('wdSheet'), { opener: opener });
+    readWd().then(function (d) { if (wd.kind === kind) { wd.data = d; paintWd(); } })
+      .catch(function (e) { if (wd.kind === kind) { wd.err = (e && e.message) || ''; paintWd(); } });
+  }
+  /* What each sheet sends, read from its fields. */
+  function wdLines(text, sep) { return String(text || '').split(sep).map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean); }
+  var WD_SEND = {
+    health: function () {
+      return ['health_wording_save', { p_version: wd.data.version, p_care: wdLines(wdVal('wdCare'), /\n\s*\n/), p_terms: wdLines(wdVal('wdTerms'), /\n/) }];
+    },
+    feedback: function () {
+      return ['feedback_questions_save', { p_rows: (wd.data.rows || []).map(function (q) {
+        var id = 'wdq-' + q.kind + '-' + q.key, o = { kind: q.kind, key: q.key, text_en: wdVal(id + '-en'), text_zh: wdVal(id + '-zh') };
+        if (q.type === 'scale') ['low_en', 'low_zh', 'high_en', 'high_zh'].forEach(function (f) { o[f] = wdVal(id + '-' + f); });
+        return o;
+      }) }];
+    },
+    checklist: function () {
+      var row = (wd.data.rows || []).filter(function (x) { return x.kind === wd.list; })[0], t = row.template || {}, w = { sections: {} };
+      ['title', 'version', 'lead'].forEach(function (f) { w[f] = wdVal('wdc-' + f); });
+      (t.sections || []).forEach(function (s) {
+        var sid = 'wdc-s-' + s.key, ws = { title: wdVal(sid + '-title'), note: wdVal(sid + '-note'), items: {} };
+        (s.items || []).forEach(function (i) {
+          var iid = sid + '-i-' + i.key;
+          ws.items[i.key] = i.kind === 'tick' ? { label: wdVal(iid + '-label'), detail: wdVal(iid + '-detail') } : { label: wdVal(iid + '-label') };
+        });
+        w.sections[s.key] = ws;
+      });
+      return ['checklist_wording_save', { p_kind: wd.list, p_words: w, p_expected: row.updated_at }];
+    }
+  };
+  function wdSaved(d) {
+    if (wd.kind === 'checklist' && d.template) {
+      wd.data.rows.forEach(function (x) { if (x.kind === wd.list) { x.template = d.template; x.updated_at = d.updated_at; } });
+    }
+    window.ADspaceSheet.close();
+    reread = wd.kind === 'health' ? 'healthwd' : wd.kind === 'feedback' ? 'fbq' : 'cklist';
+    rowSay(reread)(d.unchanged ? 'Nothing changed.' : 'Saved.', d.unchanged ? '' : 'ok');
+  }
+  function wdSave() {
+    if (wd.busy || !wd.data || !wdManage()) return Promise.resolve();
+    var s = WD_SEND[wd.kind](), btn = $('wdSave');
+    wd.busy = true; btn.disabled = true; wdMsg('');
+    return db.rpc(s[0], s[1]).then(function (r) {
+      var d = r.data || {};
+      if (r.error) throw r.error;
+      if (d.error === 'stale') {
+        if (wd.kind === 'health') { wd.data.version = d.version; wd.data.care = d.care; wd.data.terms = d.terms; }
+        else if (d.template) wd.data.rows.forEach(function (x) { if (x.kind === wd.list) { x.template = d.template; x.updated_at = d.updated_at; } });
+        paintWd(); wdMsg(WD_SAID.stale); return;
+      }
+      if (d.error) { wdMsg(WD_SAID[d.error] || window.ADspaceWords.en.notSaved); return; }
+      wdSaved(d);
+    }).catch(function () { wdMsg(window.ADspaceWords.en.notSaved); })
+      .then(function () { wd.busy = false; btn.disabled = false; });
+  }
+  var wdWired = false;
+  function wireWd() {
+    if (wdWired || !$('wdSheet')) return;
+    wdWired = true;
+    $('wdCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
+    $('wdClose').addEventListener('click', function () { $('wdCancel').click(); });
+    $('wdSave').addEventListener('click', function () {
+      /* A changed agreement asks everyone again: said before it is saved. */
+      if (wd.kind !== 'health' || !wd.data) { wdSave(); return; }
+      var care = wdLines(wdVal('wdCare'), /\n\s*\n/), terms = wdLines(wdVal('wdTerms'), /\n/);
+      if (JSON.stringify(care) === JSON.stringify(wd.data.care || []) && JSON.stringify(terms) === JSON.stringify(wd.data.terms || [])) { wdSave(); return; }
+      window.ADspaceConfirm.ask({ title: 'Ask everyone to agree again?', opener: $('wdSave'),
+        body: 'The changed terms become version ' + (wd.data.version + 1) + '. ' +
+          (wd.data.agreed ? plural(wd.data.agreed, 'colleague has', 'colleagues have') + ' agreed to version ' + wd.data.version + ' and will be asked to agree again.'
+            : 'Every colleague will be asked to agree to them.'),
+        go: 'Save' }, function () { return wdSave(); });
+    });
+  }
   wireHol();
   wireDeps();
   wireInd();
+  wireWd();
   wirePg();
   /* A press outside a list's ⋯ shuts it: one listener for every list. */
   document.addEventListener('click', function (e) {

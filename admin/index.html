@@ -96,7 +96,7 @@
 <!-- The one brand face, fetched alongside the stylesheet rather than after
      it: a heading that paints in the system face and flips a moment later
      is the page correcting itself in front of the reader. -->
-<link rel="preload" as="font" type="font/woff2" href="/css/SlateRg.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="/css/fonts/bold.woff2" crossorigin>
 <link rel="stylesheet" href="/css/portal.css?v=dev">
 <link rel="stylesheet" href="/css/console.css?v=dev">
 <!-- Read before the stylesheet paints, so neither the stored choice nor the
@@ -2421,11 +2421,13 @@
                 <!-- Only active clients can be proposed to. The list is the CRM's. -->
                 <select class="select" id="campClient" aria-required="true"></select>
                 <p class="hint" id="campClientNone" hidden style="margin-top:6px">No active clients.</p></div>
+              <div id="campMonthRow" hidden><label class="field-label" for="campMonth">Content month</label>
+                <select class="select" id="campMonth"></select></div>
               <div><label class="field-label" for="campOwner">Person in charge</label>
                 <select class="select" id="campOwner"></select></div>
               <div><label class="field-label" for="campTitle">Campaign name</label>
                 <input class="input" id="campTitle" aria-required="true" placeholder="Product Launch Campaign"></div>
-              <div><label class="field-label" for="campPurpose">Campaign purpose</label>
+              <div class="span-all"><label class="field-label" for="campPurpose">Campaign purpose</label>
                 <textarea class="input" id="campPurpose" placeholder="Optional" rows="1" data-oneline></textarea></div>
             </div>
           </section>
@@ -3415,6 +3417,10 @@
               <div class="field">
                 <label class="field-label" for="engStart">Starts on</label>
                 <select class="select" id="engStart"></select>
+              </div>
+              <div class="field" id="engLineRow" hidden>
+                <label class="field-label" for="engLine">Service line</label>
+                <select class="select" id="engLine"></select>
               </div>
             </div>
             <div class="row">
@@ -6324,6 +6330,26 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
   </div>
 </div>
+<!-- Wording kept in Settings (2026-11-28, release 15): the Health
+     agreement, the client feedback questions, the client checklists. -->
+<div class="sheet" id="wdSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="wdHead">
+    <div class="sheet-head">
+      <h3 id="wdHead">Wording</h3>
+      <button class="iconbtn" id="wdClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="msg" id="wdMsg" role="status"></p>
+      <div id="wdBody"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" id="wdSave" type="button">Save</button>
+      <button class="btn btn-quiet" id="wdCancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
 <!-- Page availability (2026-10-29): Upgrade mode a page at a time. -->
 <div class="sheet" id="pgSheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="pgHead">
@@ -6826,9 +6852,10 @@ raya-2026        https://example.com/raya"></textarea>
      are bumped with every other. -->
 <script type="application/json" id="lazyScripts">
 {
-  "documents": {"src": "/js/documents.js?v=dev"},
+  "documents": {"src": "/js/documents.js?v=dev", "uses": ["tpl"]},
   "letters": {"src": "/js/letters.js?v=dev", "first": ["documents"], "uses": ["documents"]},
-  "smreport": {"src": "/js/smreport.js?v=dev", "uses": ["documents"]},
+  "tpl": {"src": "/js/tpl.js?v=dev"},
+  "smreport": {"src": "/js/smreport.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl"]},
   "reports": {"src": "/js/reports.js?v=dev", "uses": ["documents", "smreport"]},
   "register": {"src": "/js/register.js?v=dev", "first": ["documents", "letters"], "uses": ["documents", "letters", "quotes", "seal", "crm"]},
   "suppliers": {"src": "/js/suppliers.js?v=dev", "uses": ["letters", "register", "bukku"]},
@@ -6840,7 +6867,8 @@ raya-2026        https://example.com/raya"></textarea>
   "quotes": {"src": "/js/quotes.js?v=dev", "uses": ["documents", "bukku", "quotepdf", "seal"]},
   "quotepdf": {"src": "/js/quotepdf.js?v=dev", "uses": ["documents", "seal"]},
   "seal": {"src": "/js/seal.js?v=dev", "uses": ["documents"]},
-  "hrdocs": {"src": "/js/hrdocs.js?v=dev", "uses": ["documents", "seal"]},
+  "tpl": {"src": "/js/tpl.js?v=dev"},
+  "hrdocs": {"src": "/js/hrdocs.js?v=dev", "uses": ["documents", "seal", "tpl"]},
   "hrforms": {"src": "/js/hrforms.js?v=dev", "uses": ["documents"]},
   "checklists": {"src": "/js/checklists.js?v=dev", "uses": ["documents"]},
   "crm": {"src": "/js/crm.js?v=dev", "first": ["documents", "engage"], "uses": ["documents", "register", "bukku", "invoices", "payments", "engage", "quotes", "checklists", "sales", "ratecardpdf"]},
@@ -6855,10 +6883,10 @@ raya-2026        https://example.com/raya"></textarea>
   "scriptpdf": {"src": "/js/scriptpdf.js?v=dev", "uses": ["documents"]},
   "ratecardpdf": {"src": "/js/ratecardpdf.js?v=dev", "uses": ["documents"]},
   "campaigns": {"src": "/js/campaigns.js?v=dev", "uses": ["bukku"]},
-  "perf": {"src": "/js/perf.js?v=dev", "uses": ["documents", "letters", "hiring", "seal", "team", "health", "personnel"]},
+  "perf": {"src": "/js/perf.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl", "letters", "hiring", "seal", "team", "health", "personnel"]},
   "health": {"src": "/js/health.js?v=dev", "uses": ["perf"]},
   "xlsx": {"src": "/js/xlsx.js?v=dev"},
-  "personnel": {"src": "/js/personnel.js?v=dev", "uses": ["documents", "hrforms", "perf", "xlsx", "settings"]},
+  "personnel": {"src": "/js/personnel.js?v=dev", "first": ["tpl"], "uses": ["documents", "hrforms", "perf", "xlsx", "tpl", "settings"]},
   "analytics": {"src": "/js/analytics.js?v=dev", "uses": ["documents", "crm", "sales"]},
   "outstation": {"src": "/js/outstation.js?v=dev"},
   "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel"]}

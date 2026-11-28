@@ -2,7 +2,7 @@
 -- COUNTRY ON THE AGENCY PROFILE (2026-11-28)
 -- ===========================================================================
 -- WHY: the restructure's release 18 (docs/MAP.md §G). Malaysia's time zone
--- was typed into 205 functions, three column defaults and two scheduled
+-- was typed into 213 functions, three column defaults and two scheduled
 -- jobs, and the currency, locale and tax label into the pages: an install in
 -- another country would have had to edit every one.
 -- WHAT IT CHANGES
@@ -9675,113 +9675,6 @@ begin
       'by', (select m.name from public.team_members m where m.id = r.sent_by)) end);
 end $$;
 
-create or replace function public.client_email_prepare(p_kind text, p_ref uuid, p_contact uuid default null)
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  me     public.team_members := public.ops_me();
-  c      public.clients;
-  q      public.quotations;
-  o      public.client_documents;
-  d      public.documents;
-  k      public.client_contacts;
-  t      public.client_email_templates;
-  v_cid  uuid;
-  v_ref  text;
-  v_tit  text;
-  v_day  date;
-  v_val  date;
-  v      jsonb;
-  ppl    jsonb;
-  hours  numeric;
-  r      public.client_emails;
-  v_cc   text;
-begin
-  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
-  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
-  if p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-request'); end if;
-  if not public.client_email_may(p_kind, 'work') or not public.allowed('clients.contacts', 'view') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  if coalesce(public.app_setting('client_email_on', (now() at time zone public.agency_tz())::date), 0) <> 1 then
-    return jsonb_build_object('error', 'email-off');
-  end if;
-  if p_kind = 'quotation' then
-    select * into q from public.quotations x where x.id = p_ref;
-    if q.id is null or q.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
-    if q.status = 'not_proceeding' then return jsonb_build_object('error', 'void'); end if;
-    if q.source = 'website' and q.released_at is null then return jsonb_build_object('error', 'unreleased'); end if;
-    if q.confirmed_at is null then return jsonb_build_object('error', 'not-confirmed'); end if;
-    if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
-    v_cid := q.client_id; v_ref := q.ref; v_tit := 'Quotation';
-    v_day := (q.issued_at at time zone public.agency_tz())::date; v_val := q.valid_until;
-  elsif p_kind = 'offer' then
-    select * into o from public.client_documents x where x.id = p_ref;
-    if o.id is null or o.kind not in ('offer', 'intent', 'cover') then return jsonb_build_object('error', 'not-found'); end if;
-    if o.voided_at is not null or o.superseded_by is not null then return jsonb_build_object('error', 'void'); end if;
-    v_cid := o.client_id; v_ref := o.number; v_tit := 'Letter of Offer'; v_day := o.issued_at;
-  else
-    select * into d from public.documents x where x.id = p_ref and x.family = 'client';
-    if d.id is null or d.client_id is null then return jsonb_build_object('error', 'not-found'); end if;
-    if d.voided_at is not null then return jsonb_build_object('error', 'void'); end if;
-    if d.source <> 'portal' then return jsonb_build_object('error', 'no-file'); end if;
-    v_cid := d.client_id; v_ref := d.serial; v_tit := coalesce(nullif(d.kind, ''), 'Letter'); v_day := d.issued_at;
-  end if;
-  select * into c from public.clients x where x.id = v_cid;
-  if c.id is null or not public.client_seen(c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
-  select * into t from public.client_email_templates x where x.kind = p_kind;
-  if t.kind is null then return jsonb_build_object('error', 'needs-update'); end if;
-
-  /* The client's contacts holding an email, the billing contact first, then
-     the primary, then by name. */
-  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', public.contact_named(x.salutation, x.name),
-           'email', btrim(x.email), 'role', x.role, 'billing', coalesce(x.id = c.bill_contact_id, false), 'primary', x.is_primary)
-           order by (x.id = c.bill_contact_id) desc nulls last, x.is_primary desc, x.name), '[]'::jsonb)
-    into ppl
-    from public.client_contacts x
-   where x.client_id = c.id and x.archived_at is null and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
-  if jsonb_array_length(ppl) = 0 then return jsonb_build_object('error', 'no-email'); end if;
-  if p_contact is not null then
-    select * into k from public.client_contacts x
-     where x.id = p_contact and x.client_id = c.id and x.archived_at is null
-       and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
-    if k.id is null then return jsonb_build_object('error', 'bad-contact'); end if;
-  else
-    select * into k from public.client_contacts x where x.id = (ppl->0->>'id')::uuid;
-  end if;
-  -- The finance email and registered name are Billing's (audit 2026-11-04).
-  v_cc := case when public.allowed('clients.billing', 'view') then nullif(btrim(coalesce(c.finance_email, '')), '') end;
-  if v_cc is not null and (lower(v_cc) = lower(btrim(k.email)) or v_cc !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then v_cc := null; end if;
-
-  v := jsonb_build_object(
-    'contact name', public.contact_named(k.salutation, k.name),
-    'client name', c.name,
-    'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name),
-    'document title', v_tit, 'document reference', v_ref,
-    'document date', case when v_day is null then '' else to_char(v_day, 'FMDD FMMonth YYYY') end,
-    'valid until', case when v_val is null then '' else to_char(v_val, 'FMDD FMMonth YYYY') end,
-    'sender name', coalesce(me.name, ''));
-  hours := coalesce(public.app_setting('wa_repeat_hours', (now() at time zone public.agency_tz())::date), 24);
-  if hours > 0 then
-    select * into r from public.client_emails x
-     where x.kind = p_kind and x.ref_id = p_ref and x.status not in ('failed', 'cancelled')
-       and x.created_at > now() - make_interval(secs => hours * 3600)
-     order by x.created_at desc limit 1;
-  end if;
-  return jsonb_build_object('ok', true,
-    'client_id', c.id, 'client', c.name,
-    'contacts', ppl,
-    'to', jsonb_build_object('id', k.id, 'name', public.contact_named(k.salutation, k.name), 'email', btrim(k.email)),
-    'cc', v_cc,
-    'reply_to', nullif(btrim(coalesce(me.email, '')), ''),
-    'values', v,
-    'subject', public.supplier_email_fill(t.subject, v),
-    'body', public.supplier_email_fill(t.body, v),
-    'document', jsonb_build_object('id', p_ref, 'kind', p_kind, 'serial', v_ref, 'title', v_tit),
-    'recent', case when r.id is null then null else jsonb_build_object('at', r.created_at, 'to', r.to_email,
-      'by', (select m.name from public.team_members m where m.id = r.sent_by)) end);
-end $$;
-
 create or replace function public.invoice_mail_begin(p_purpose text, p_actor uuid, p_client uuid, p_contact bigint, p_name text,
   p_email text, p_invoices jsonb, p_cc boolean, p_subject text, p_body text, p_again boolean, p_to text, p_ccs text[])
 returns jsonb
@@ -10173,6 +10066,267 @@ begin
   end loop;
   return v_ref;
 end $$;
+
+create or replace function public.hr_wording(p_at date)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(k.key, jsonb_build_object('subject', t.subject, 'body', t.body, 'version', t.version)), '{}'::jsonb)
+    from (select distinct x.key from public.templates x
+           where x.kind = 'hr-document' and x.language = 'en' and x.status = 'live') k
+    cross join lateral public.template_in_force(k.key, 'en', coalesce(p_at, (now() at time zone public.agency_tz())::date)) t
+   where t.id is not null $$;
+
+create or replace function public.hiring_doc_wording(p_doc uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d public.hiring_docs; v_role text; v_at date;
+begin
+  select * into d from public.hiring_docs where id = p_doc;
+  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_role := public.hiring_role(d.candidate_id);
+  if v_role is null or v_role not in ('admin', 'owner') then return jsonb_build_object('error', 'denied'); end if;
+  v_at := (coalesce(d.sent_at, now()) at time zone public.agency_tz())::date;
+  return jsonb_build_object('ok', true, 'at', v_at, 'wording', public.hr_wording(v_at));
+end $$;
+
+create or replace function public.careers_doc_json(d public.hiring_docs)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_strip_nulls(jsonb_build_object('ok', true, 'id', d.id, 'kind', d.kind, 'serial', d.serial,
+    'state', case when d.state = 'sent' and d.reply_by <= now() then 'expired' else d.state end,
+    'sent_at', d.sent_at, 'reply_by', d.reply_by, 'terms', d.terms, 'returned_note', case when d.state = 'sent' then d.returned_note end,
+    'name', c.name, 'signed_at', d.signed_at, 'signed_name', d.signed->>'name',
+    'signatory', jsonb_build_object('name', t.name, 'designation', t.designation),
+    'pay', jsonb_build_object('basic', p.basic, 'probation', p.probation),
+    'wording', public.hr_wording((coalesce(d.sent_at, now()) at time zone public.agency_tz())::date)))
+    from public.hiring_candidates c
+    left join public.hiring_doc_pay p on p.doc_id = d.id
+    left join public.team_members t on t.id = d.sent_by
+   where c.id = d.candidate_id
+$$;
+
+create or replace function public.client_email_prepare(p_kind text, p_ref uuid, p_contact uuid default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  c      public.clients;
+  q      public.quotations;
+  o      public.client_documents;
+  d      public.documents;
+  k      public.client_contacts;
+  t      public.templates;
+  v_cid  uuid;
+  v_ref  text;
+  v_tit  text;
+  v_day  date;
+  v_val  date;
+  v      jsonb;
+  ppl    jsonb;
+  hours  numeric;
+  r      public.client_emails;
+  v_cc   text;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
+  if p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-request'); end if;
+  if not public.client_email_may(p_kind, 'work') or not public.allowed('clients.contacts', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  if coalesce(public.app_setting('client_email_on', (now() at time zone public.agency_tz())::date), 0) <> 1 then
+    return jsonb_build_object('error', 'email-off');
+  end if;
+  if p_kind = 'quotation' then
+    select * into q from public.quotations x where x.id = p_ref;
+    if q.id is null or q.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+    if q.status = 'not_proceeding' then return jsonb_build_object('error', 'void'); end if;
+    if q.source = 'website' and q.released_at is null then return jsonb_build_object('error', 'unreleased'); end if;
+    if q.confirmed_at is null then return jsonb_build_object('error', 'not-confirmed'); end if;
+    if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
+    v_cid := q.client_id; v_ref := q.ref; v_tit := 'Quotation';
+    v_day := (q.issued_at at time zone public.agency_tz())::date; v_val := q.valid_until;
+  elsif p_kind = 'offer' then
+    select * into o from public.client_documents x where x.id = p_ref;
+    if o.id is null or o.kind not in ('offer', 'intent', 'cover') then return jsonb_build_object('error', 'not-found'); end if;
+    if o.voided_at is not null or o.superseded_by is not null then return jsonb_build_object('error', 'void'); end if;
+    v_cid := o.client_id; v_ref := o.number; v_tit := 'Letter of Offer'; v_day := o.issued_at;
+  else
+    select * into d from public.documents x where x.id = p_ref and x.family = 'client';
+    if d.id is null or d.client_id is null then return jsonb_build_object('error', 'not-found'); end if;
+    if d.voided_at is not null then return jsonb_build_object('error', 'void'); end if;
+    if d.source <> 'portal' then return jsonb_build_object('error', 'no-file'); end if;
+    v_cid := d.client_id; v_ref := d.serial; v_tit := coalesce(nullif(d.kind, ''), 'Letter'); v_day := d.issued_at;
+  end if;
+  select * into c from public.clients x where x.id = v_cid;
+  if c.id is null or not public.client_seen(c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+  t := public.template_in_force('client.' || p_kind, 'en', (now() at time zone public.agency_tz())::date);
+  if t.id is null then return jsonb_build_object('error', 'needs-update'); end if;
+
+  /* The client's contacts holding an email, the billing contact first, then
+     the primary, then by name. */
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', public.contact_named(x.salutation, x.name),
+           'email', btrim(x.email), 'role', x.role, 'billing', coalesce(x.id = c.bill_contact_id, false), 'primary', x.is_primary)
+           order by (x.id = c.bill_contact_id) desc nulls last, x.is_primary desc, x.name), '[]'::jsonb)
+    into ppl
+    from public.client_contacts x
+   where x.client_id = c.id and x.archived_at is null and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+  if jsonb_array_length(ppl) = 0 then return jsonb_build_object('error', 'no-email'); end if;
+  if p_contact is not null then
+    select * into k from public.client_contacts x
+     where x.id = p_contact and x.client_id = c.id and x.archived_at is null
+       and coalesce(btrim(x.email), '') ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+    if k.id is null then return jsonb_build_object('error', 'bad-contact'); end if;
+  else
+    select * into k from public.client_contacts x where x.id = (ppl->0->>'id')::uuid;
+  end if;
+  -- The finance email and registered name are Billing's (audit 2026-11-04).
+  v_cc := case when public.allowed('clients.billing', 'view') then nullif(btrim(coalesce(c.finance_email, '')), '') end;
+  if v_cc is not null and (lower(v_cc) = lower(btrim(k.email)) or v_cc !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then v_cc := null; end if;
+
+  v := jsonb_build_object(
+    'contact name', public.contact_named(k.salutation, k.name),
+    'client name', c.name,
+    'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name),
+    'document title', v_tit, 'document reference', v_ref,
+    'document date', case when v_day is null then '' else to_char(v_day, 'FMDD FMMonth YYYY') end,
+    'valid until', case when v_val is null then '' else to_char(v_val, 'FMDD FMMonth YYYY') end,
+    'sender name', coalesce(me.name, ''));
+  hours := coalesce(public.app_setting('wa_repeat_hours', (now() at time zone public.agency_tz())::date), 24);
+  if hours > 0 then
+    select * into r from public.client_emails x
+     where x.kind = p_kind and x.ref_id = p_ref and x.status not in ('failed', 'cancelled')
+       and x.created_at > now() - make_interval(secs => hours * 3600)
+     order by x.created_at desc limit 1;
+  end if;
+  return jsonb_build_object('ok', true,
+    'client_id', c.id, 'client', c.name,
+    'contacts', ppl,
+    'to', jsonb_build_object('id', k.id, 'name', public.contact_named(k.salutation, k.name), 'email', btrim(k.email)),
+    'cc', v_cc,
+    'reply_to', nullif(btrim(coalesce(me.email, '')), ''),
+    'values', v,
+    'subject', public.supplier_email_fill(t.subject, v),
+    'body', public.supplier_email_fill(t.body, v),
+    'document', jsonb_build_object('id', p_ref, 'kind', p_kind, 'serial', v_ref, 'title', v_tit),
+    'recent', case when r.id is null then null else jsonb_build_object('at', r.created_at, 'to', r.to_email,
+      'by', (select m.name from public.team_members m where m.id = r.sent_by)) end);
+end $$;
+
+create or replace function public.client_email_templates_list()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  return jsonb_build_object('ok', true, 'rows', coalesce((
+    select jsonb_agg(jsonb_build_object('kind', k.kind, 'subject', t.subject, 'body', t.body,
+             'version', t.version, 'updated_at', t.created_at, 'updated_by', m.name)
+             order by k.o)
+      from unnest(array['quotation', 'offer', 'letter']) with ordinality as k (kind, o)
+      cross join lateral public.template_in_force('client.' || k.kind, 'en', v_today) t
+      left join public.team_members m on m.id = t.created_by_id
+     where t.id is not null), '[]'::jsonb));
+end $$;
+
+create or replace function public.client_email_template_save(p_kind text, p_subject text, p_body text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  t   public.templates;
+  v_s text := btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g'));
+  v_b text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
+  moved text[] := '{}';
+  v_bad jsonb;
+  v_ver int;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_kind is null or p_kind not in ('quotation', 'offer', 'letter') then return jsonb_build_object('error', 'bad-kind'); end if;
+  perform pg_advisory_xact_lock(hashtext('templates:client.' || p_kind));
+  t := public.template_in_force('client.' || p_kind, 'en', v_today);
+  if t.id is null then return jsonb_build_object('error', 'bad-kind'); end if;
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  v_bad := public.template_check(v_s || E'\n' || v_b, 'client');
+  if v_bad is not null then return v_bad; end if;
+  if t.subject is distinct from v_s then moved := moved || ('Subject: ' || t.subject || ' → ' || v_s); end if;
+  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
+  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
+  select coalesce(max(x.version), 0) + 1 into v_ver from public.templates x where x.key = t.key and x.language = 'en';
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  values (t.key, 'client', 'en', v_ver, v_s, v_b, 'live', v_today, me.id, me.id, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Client emails',
+          case p_kind when 'quotation' then 'Quotation' when 'offer' then 'Letter of Offer' else 'Client letter' end ||
+          ' · ' || array_to_string(moved, ' · '));
+  return jsonb_build_object('ok', true, 'version', v_ver);
+end $$;
+
+create or replace function public.consent_lines(p_keys text[])
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_vals jsonb := jsonb_strip_nulls(jsonb_build_object('agency', public.agency('trading_name'),
+    'agency legal name', public.agency('legal_name')));
+  v_out jsonb := '{}'::jsonb;
+  v_one jsonb;
+  v_key text;
+  v_lang text;
+  v_t public.templates;
+begin
+  if p_keys is null or cardinality(p_keys) = 0 or cardinality(p_keys) > 12 then
+    return jsonb_build_object('error', 'bad-keys');
+  end if;
+  foreach v_key in array p_keys loop
+    v_one := '{}'::jsonb;
+    foreach v_lang in array array['en', 'zh'] loop
+      v_t := public.template_in_force(v_key, v_lang, v_today);
+      if v_t.id is not null and v_t.kind = 'consent' then
+        v_one := v_one || jsonb_build_object(v_lang, public.template_fill(v_t.body, v_vals) ->> 'text');
+      end if;
+    end loop;
+    if v_one ? 'en' then v_out := v_out || jsonb_build_object(v_key, v_one); end if;
+  end loop;
+  return jsonb_build_object('ok', true, 'lines', v_out);
+end $$;
+
+create or replace function public.wording_read(p_set text, p_lang text default 'en')
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_at   date := (now() at time zone public.agency_tz())::date;
+  v_lang text := case when p_lang = 'zh' then 'zh' else 'en' end;
+begin
+  if p_set is null or p_set not in ('guide', 'performance', 'ad-report') then
+    return jsonb_build_object('error', 'bad-set');
+  end if;
+  if not (public.is_team() or (p_set = 'ad-report' and exists (select 1 from public.portal_clients()))) then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  return jsonb_build_object('ok', true, 'set', p_set, 'lang', v_lang, 'at', v_at, 'words', coalesce((
+    select jsonb_object_agg(w.key, jsonb_build_object('subject', w.subject, 'body', w.body, 'version', w.version, 'lang', w.language))
+      from (select distinct on (x.key) x.key, x.subject, x.body, x.version, x.language
+              from public.templates x
+             where x.kind = p_set and x.status = 'live' and x.effective_from <= v_at
+               and x.language in ('en', v_lang)
+             order by x.key, (x.language = v_lang) desc, x.effective_from desc, x.version desc) w), '{}'::jsonb));
+end $$;
+
+create or replace function public.letter_wording(p_at date)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when not (public.is_team() or exists (select 1 from public.portal_clients())) then jsonb_build_object('error', 'denied')
+    else jsonb_build_object('ok', true, 'words', coalesce((
+      select jsonb_object_agg(k.key, jsonb_build_object('subject', t.subject, 'body', t.body, 'version', t.version))
+        from (select distinct x.key from public.templates x
+               where x.kind = 'letter' and x.language = 'en' and x.status = 'live') k
+        cross join lateral public.template_in_force(k.key, 'en', coalesce(p_at, (now() at time zone public.agency_tz())::date)) t
+       where t.id is not null), '{}'::jsonb)) end $$;
 
 -- END OF COUNTRY ON THE AGENCY PROFILE -------------------------------------
 
