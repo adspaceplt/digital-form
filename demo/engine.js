@@ -9068,7 +9068,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         partner: (function () {
           var lc = r.label_client && DB.clients.filter(function (x) { return x.id === r.label_client && x.white_label; })[0];
           var lb = r.brand_id && (DB.client_brands || []).filter(function (x) { return x.id === r.brand_id; })[0];
-          if (lb && lb.logo === 'adspace') return null;
+          if (lb && lb.logo && lb.logo !== 'partner') return null;
           return lc ? { name: lc.name, logo: lc.report_logo || null } : null;
         }()),
 
@@ -10103,16 +10103,18 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     if (name === 'client_brand_logo') {
       if (!me || !opsGranted('reports.whitelabel', 'work')) return { error: 'denied' };
-      if (['partner', 'adspace'].indexOf(a.p_logo) < 0) return { error: 'bad-logo' };
+      var blTo = a.p_logo;
+      if (['partner', 'agency'].indexOf(blTo) < 0) return { error: 'bad-logo' };
       var blB = (DB.client_brands || []).filter(function (x) { return x.id === a.p_id; })[0];
       if (!blB) return { error: 'not-found' };
       var blWas = blB.logo || 'partner';
-      if (blWas === a.p_logo) return { ok: true };
+      if (blWas !== 'partner') blWas = 'agency';
+      if (blWas === blTo) return { ok: true };
       var blC = (DB.clients || []).filter(function (c) { return c.id === blB.client_id; })[0] || {};
-      var blW = function (k) { return k === 'adspace' ? 'ADspace' : blC.name; };
-      blB.logo = a.p_logo; blB.updated_at = now;
+      var blW = function (k) { return k === 'agency' ? ((window.ADspaceAgency || {}).trading_name || '') : blC.name; };
+      blB.logo = blTo; blB.updated_at = now;
       DB.activity_log.unshift({ id: nid('al'), actor: me.name || me.email, action: 'client.brand', subject: blC.name,
-        detail: 'White label brand ' + blB.name + ' logo: ' + blW(blWas) + ' \u2192 ' + blW(a.p_logo), created_at: now });
+        detail: 'White label brand ' + blB.name + ' logo: ' + blW(blWas) + ' \u2192 ' + blW(blTo), created_at: now });
       return { ok: true };
     }
 
