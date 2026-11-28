@@ -7,12 +7,15 @@
  *   ADspaceTpl.fill(text, values)          { text, html, missing }
  *   ADspaceTpl.render(key, lang, opts)     the database's render, a promise
  *   ADspaceTpl.said(res)                   a refusal in the team's words
+ *   ADspaceTpl.lines(keys)                 a page's consent lines, read once
+ *   ADspaceTpl.line(key, lang, values)     one of them filled: { text, html, missing }
  *
  * A placeholder is `{field}`, read in any case and spacing. Each value is
  * escaped where it is inserted (ADspaceWords.esc), the words around it
  * too; a field with no value is kept as `{field}` and named in `missing`,
- * never left blank. No page loads this yet: Settings › Messages moves onto
- * the store in release 12. */
+ * never left blank. The consent lines a page asks agreement to are the
+ * store's (`consent_lines`, release 15, 2026-11-28): the supplier, details
+ * and careers pages and a colleague's employee record read them here. */
 (function () {
   'use strict';
   var W = function () { return window.ADspaceWords; };
@@ -88,5 +91,32 @@
     return SAID[d.error] || W().en.notSaved;
   }
 
-  window.ADspaceTpl = { names: names, fill: fill, render: render, said: said };
+  /* A page's consent lines (`consent_lines`, open to a signed-out page):
+     { key: { en, zh } }, the agency's names filled by the database, each
+     key read once. A refusal, or a key not answered, rejects: the page
+     draws its failure, never a form with nothing to agree to. */
+  var held = {};
+  function lines(keys) {
+    var api = window.ADspaceAPI && window.ADspaceAPI.client;
+    var want = keys.filter(function (k) { return !held[k]; });
+    if (!want.length) return Promise.resolve(held);
+    if (!api) return Promise.reject(new Error('no-client'));
+    return api.rpc('consent_lines', { p_keys: want }).then(function (r) {
+      var d = r.data || {};
+      if (r.error || !d.ok || !d.lines) throw r.error || new Error(d.error || 'consent-lines');
+      want.forEach(function (k) {
+        if (!d.lines[k] || !d.lines[k].en) throw new Error('consent-line ' + k);
+        held[k] = d.lines[k];
+      });
+      return held;
+    });
+  }
+  /* One line held, in the language asked (English where it has none),
+     its page's fields filled: { text, html, missing }. */
+  function line(key, lang, values) {
+    var x = held[key];
+    return x ? fill(x[lang] || x.en, values) : { text: '', html: '', missing: [] };
+  }
+
+  window.ADspaceTpl = { names: names, fill: fill, render: render, said: said, lines: lines, line: line };
 })();

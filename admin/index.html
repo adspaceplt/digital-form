@@ -160,6 +160,7 @@
 <script src="/js/notice.js?v=dev"></script>
 <script src="/js/whatsapp.js?v=dev"></script>
 <script src="/js/mailtpl.js?v=dev"></script>
+<script src="/js/tpl.js?v=dev"></script>
 <script src="/js/docmail.js?v=dev"></script>
 <script src="/js/push.js?v=dev"></script>
 <script src="/js/money.js?v=dev"></script>
@@ -6321,6 +6322,26 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
     <div class="sheet-foot">
       <button class="btn btn-quiet" id="indCancel" type="button">Close</button>
+    </div>
+  </div>
+</div>
+<!-- Wording kept in Settings (2026-11-28, release 15): the Health
+     agreement, the client feedback questions, the client checklists. -->
+<div class="sheet" id="wdSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="wdHead">
+    <div class="sheet-head">
+      <h3 id="wdHead">Wording</h3>
+      <button class="iconbtn" id="wdClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="msg" id="wdMsg" role="status"></p>
+      <div id="wdBody"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" id="wdSave" type="button">Save</button>
+      <button class="btn btn-quiet" id="wdCancel" type="button">Cancel</button>
     </div>
   </div>
 </div>
