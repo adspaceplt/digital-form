@@ -268,3 +268,11 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   `client.offer`, `client.letter`); its old table is kept for the rollback
   and read by nothing. A migration moving a family copies its words from
   the live table, never types them (the repository is public).
+- A consent or privacy line a person agrees to is a template of kind
+  `consent` (fields `agency`, `agency legal name`, `months`, `date`; release 15,
+  2026-11-28), never words in a script: a page reads its keys once through
+  `ADspaceTpl.lines(keys)` (`consent_lines`, open to a signed-out page, the
+  agency's names filled from the profile) beside its own read, an open form
+  without them its failure cover, and draws `ADspaceTpl.line(key, lang,
+  values).html` (`consent.supplier` a line an item, `consent.personnel` a
+  paragraph a blank line; `consentsql`).

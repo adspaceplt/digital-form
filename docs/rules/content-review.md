@@ -164,7 +164,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     Publish, equal halves on a phone) for that link with `#s-{first eight
     of the set's id}` (2026-10-12; full links since 2026-10-15); the
     sets are a card a content month (`batches.period`, YYYY-MM, empty for
-    Ad hoc; `2026-10-10-sets-by-month.sql`), newest first and open, Ad hoc
+    Ad hoc; `2026-10-10-sets-by-month.sql`; the set holds My Work's month
+    by id, `engagement_id`, the period naming it, a month My Work does not
+    hold read Not in My Work in Content month, `month_link_follow`,
+    2026-11-28), newest first and open, Ad hoc
     last, a row a set (name, the state at the right, the post count read for
     every set in one request) the page's width. A new set takes this month
     (MYT); the set's ⋯ Content month changes it (last month to six ahead, or

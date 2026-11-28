@@ -36,15 +36,9 @@
     return /^01\d{8,9}$/.test(my) || (!mobile && /^0[3-9]\d{7,8}$/.test(my));
   }
   var TERMS = ['NET 7', 'NET 14', 'NET 30', 'NET 45', 'NET 60'];
-  /* The authorisation the Jotform form carried, word for word. */
-  var AUTH = [
-    'I / We hereby authorise ' + AGENCY.legal_name + ' to credit all payments due to me / us to the account above.',
-    'Any amount so credited shall constitute a valid discharge of ' + AGENCY.legal_name + '’s obligations to me / us.',
-    'This authorisation shall remain in force until I / we revoke it by written notice to ' + AGENCY.legal_name + '.',
-    'I / We shall notify ' + AGENCY.legal_name + ' in writing at least 30 days before any change to my / our particulars, and such notice takes effect upon ' + AGENCY.legal_name + '’s written acknowledgement of its receipt.',
-    AGENCY.legal_name + ' may, at its absolute discretion, terminate this arrangement by written notice to my / our last known address or email.',
-    'I / We hereby declare that all the information provided above is true and correct.'
-  ];
+  /* The authorisation the Jotform form carried, word for word: the
+     template store's `consent.supplier`, a line an item (release 15). */
+  function auth() { return window.ADspaceTpl.line('consent.supplier', 'en').text.split('\n'); }
   var MARK = '<span class="qs-mark" aria-hidden="true">' + window.ADspaceIcons.glyph('check', '', 'width="12" height="12"') + '</span>';
 
   var key = (new URLSearchParams(location.search).get('k') || '').trim().toLowerCase();
@@ -135,7 +129,7 @@
         field('sfSwift', 'SWIFT code', input('sfSwift', 'swift', false, 'maxlength="11" autocapitalize="characters" placeholder="Optional"')) +
         field('sfBankAddr', 'Bank address', '<textarea class="textarea" id="sfBankAddr" data-k="bank_address" rows="2" maxlength="300" placeholder="Optional">' + esc(typed.bank_address || '') + '</textarea>') +
       '</section>';
-    return '<ol class="qs-notes sf-auth">' + AUTH.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+    return '<ol class="qs-notes sf-auth">' + auth().map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
       '<label class="qs-consent"><input type="checkbox" id="sfConsent"' + (consent ? ' checked' : '') + '>' + MARK + '<span class="qs-text">I agree to the authorisation above.</span></label>' +
       '<span class="msg" id="sfConsentMsg"></span>' +
       '<p class="qs-note">' + esc(W.formEnds.replace('{d}', day(info.expires_at, true))) + '</p>';
@@ -340,12 +334,17 @@
 
   if (!db) { state = 'fail'; paint(); return; }
   if (!/^[a-z0-9]{8}$/.test(key)) { state = 'bad'; paint(); return; }
-  db.rpc('supplier_form_read', { p_key: key }).then(function (r) {
+  /* The authorisation is read beside the form: an open form without it is
+     the page's failure. */
+  Promise.all([db.rpc('supplier_form_read', { p_key: key }),
+    window.ADspaceTpl.lines(['consent.supplier']).catch(function () { return null; })]).then(function (both) {
+    var r = both[0];
     var d = r.data || {};
     if (r.error) throw r.error;
     if (d.error === 'expired') state = 'expired';
     else if (d.error === 'submitted') { state = 'submitted'; reqRef = d.request_ref || ''; }
     else if (d.error || !d.ok) state = 'bad';
+    else if (!both[1]) state = 'fail';
     else {
       info = d; state = 'open'; typed.name = d.name || '';
       if (d.purpose === 'update') {

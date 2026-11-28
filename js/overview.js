@@ -177,6 +177,10 @@
   }
 
   // ---- Reads, one request each a visit ----------------------------------------
+  function monthLinks() {
+    return once('monthLinks', function () { return db.rpc('ops_month_links_missing').then(rows).then(function (l) { return l || []; }); });
+  }
+  function monthOf(ym) { return /^\d{4}-\d{2}$/.test(ym || '') ? window.ADspaceClock.month(ym + '-01') : ''; }
   var memo = {};
   function once(key, fn) {
     if (!memo[key]) {
@@ -603,6 +607,36 @@
           return { name: m.name, meta: M[Number(p[1]) - 1] + ' ' + p[0] + (m.checked_at ? ' · Checked ' + window.ADspaceClock.date(m.checked_at) : ''), tag: 'Task', who: m.owner || '',
                    client: m.client, days: daysSince(m.since), since: sinceWord(m.since), tone: 'warn',
                    url: '/admin/?s=work&view=months&wc=' + encodeURIComponent(m.slug || m.client), section: 'work' };
+        });
+      });
+    } },
+    /* What is not tied to its month (restructure release 5, 2026-11-28):
+       an open month without a service line, opening the client's Months;
+       a set or a monthly report whose month My Work does not hold. One
+       read (`ops_month_links_missing`), each part at its section's level. */
+    { key: 'noline', word: window.ADspaceWords.line.noServiceLine, title: 'Months without a service line',
+      can: function () { return may('ops', 'manage') && may('clients.services', 'view'); }, load: function () {
+      return monthLinks().then(function (list) {
+        return list.filter(function (m) { return m.kind === 'line'; }).map(function (m) {
+          return { name: m.name, meta: monthOf(m.period) + ' · ' + window.ADspaceWords.line.noServiceLine, tag: 'Task', who: m.owner || '', client: m.client,
+                   days: daysSince(m.since), since: sinceWord(m.since), tone: 'off',
+                   url: '/admin/?s=work&view=months&wc=' + encodeURIComponent(m.slug || m.client), section: 'work' };
+        });
+      });
+    } },
+    { key: 'nomonth', word: window.ADspaceWords.line.notInWork, title: 'Sets and reports without a month in My Work',
+      can: function () { return canSets() || canReports(); }, load: function () {
+      var SM = window.ADspaceSmReport;
+      return monthLinks().then(function (list) {
+        return list.filter(function (m) { return (m.kind === 'set' && canSets()) || (m.kind === 'report' && canReports()); }).map(function (m) {
+          var set = m.kind === 'set';
+          return { name: set ? m.title : (SM && SM.titleOf ? SM.titleOf({ kind: m.report_kind }) : 'Report'),
+                   meta: [m.brand || m.name, monthOf(m.period), window.ADspaceWords.line.notInWork].filter(Boolean).join(' · '),
+                   tag: set ? 'Content Review' : 'Report', who: m.owner || '', client: m.client,
+                   days: daysSince(m.since), since: sinceWord(m.since), tone: 'off',
+                   url: set ? '/admin/?s=review&client=' + encodeURIComponent(m.client) + '&set=' + encodeURIComponent(m.id)
+                     : '/admin/?s=reports&report=' + encodeURIComponent(m.id),
+                   section: set ? 'review' : 'reports' };
         });
       });
     } },
