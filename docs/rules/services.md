@@ -799,7 +799,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   line alike. Approve asks Start date (`quotation_lines_start`: the
   quotation's confirmed lines with no start take it), and New month marks
   the months no dated confirmed monthly line covers No service line, saying
-  under the field what covers the month chosen; it refuses none (older
+  under the field that none covers the month chosen (Service line names
+  what does); it refuses none (older
   clients hold no lines yet). The month keeps the line chosen by id
   (`ops_engagements.service_line_id`, `docs/rules/my-work.md`).
 - A quotation is edited in place until the portal sends it out

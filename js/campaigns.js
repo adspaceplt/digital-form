@@ -2564,7 +2564,7 @@
       var list = (r.data || []).filter(function (e) { return e.status !== 'cancelled' || e.id === keep; });
       if (!list.length) return;
       var now = window.ADspaceClock.today().slice(0, 7), mine = list.filter(function (e) { return e.period === now; })[0];
-      sel.innerHTML = '<option value="">None</option>' + list.map(function (e) {
+      sel.innerHTML = '<option value="">Ad hoc</option>' + list.map(function (e) {
         return '<option value="' + esc(e.id) + '">' + esc(window.ADspaceClock.month(e.period + '-01')) + '</option>';
       }).join('');
       sel.value = keep != null ? keep : (mine ? mine.id : '');

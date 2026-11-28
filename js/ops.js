@@ -8318,9 +8318,10 @@
   function engCoverSay() {
     var note = $('engCover'), k = $('engPeriod').value;
     if (!note || !engCovered) return;
-    var on = engCovered[k];
-    note.textContent = on ? 'Services: ' + on.map(function (l) { return l.label; }).join(', ') + '.' : 'No confirmed service line covers this month.';
-    note.hidden = false;
+    /* Service line under it names what covers the month; the note says
+       only that nothing does (copy review, 2026-11-28). */
+    note.textContent = 'No confirmed service line covers this month.';
+    note.hidden = Boolean(engCovered[k]);
   }
   function engLinePick() {
     if (engLineTouched || engEditing || $('engLineRow').hidden) return;

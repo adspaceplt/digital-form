@@ -177461,30 +177461,14 @@ select public.functions_tidy();
 
 -- THE MONTH AS THE CHAIN'S HUB ------------------------------------------------
 
-alter table public.ops_engagements add column if not exists service_line_id uuid;
-alter table public.batches add column if not exists engagement_id uuid;
-alter table public.campaigns add column if not exists engagement_id uuid;
-alter table public.sm_reports add column if not exists engagement_id uuid;
-
-do $$
-begin
-  if not exists (select 1 from pg_constraint where conname = 'ops_engagements_service_line_id_fkey') then
-    alter table public.ops_engagements add constraint ops_engagements_service_line_id_fkey
-      foreign key (service_line_id) references public.client_services(id) on delete set null;
-  end if;
-  if not exists (select 1 from pg_constraint where conname = 'batches_engagement_id_fkey') then
-    alter table public.batches add constraint batches_engagement_id_fkey
-      foreign key (engagement_id) references public.ops_engagements(id) on delete set null;
-  end if;
-  if not exists (select 1 from pg_constraint where conname = 'campaigns_engagement_id_fkey') then
-    alter table public.campaigns add constraint campaigns_engagement_id_fkey
-      foreign key (engagement_id) references public.ops_engagements(id) on delete set null;
-  end if;
-  if not exists (select 1 from pg_constraint where conname = 'sm_reports_engagement_id_fkey') then
-    alter table public.sm_reports add constraint sm_reports_engagement_id_fkey
-      foreign key (engagement_id) references public.ops_engagements(id) on delete set null;
-  end if;
-end $$;
+alter table public.ops_engagements add column if not exists service_line_id uuid
+  references public.client_services(id) on delete set null;
+alter table public.batches add column if not exists engagement_id uuid
+  references public.ops_engagements(id) on delete set null;
+alter table public.campaigns add column if not exists engagement_id uuid
+  references public.ops_engagements(id) on delete set null;
+alter table public.sm_reports add column if not exists engagement_id uuid
+  references public.ops_engagements(id) on delete set null;
 
 create index if not exists ops_engagements_service_line_idx on public.ops_engagements (service_line_id);
 create index if not exists batches_engagement_idx on public.batches (engagement_id);
