@@ -34,7 +34,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   with one line); Security: Overseas approval, Signed-in devices, Hidden
   personal details, Delete requests (the count; each request waiting is a
   row of Waiting for you for an admin, opening the requests); Health:
-  Health check-ins, Health data kept), AI (AI usage and limits, each
+  Health check-ins, Health data kept, Health agreement), AI (AI usage and limits, each
   limit read `10 per day`, Next batch runs among them; AI prices), My Work
   (Deadlines: Due dates, its first two Report due and Client revision
   due, Priority deadlines, Task reminders, Delivery targets; Outstation:
@@ -56,9 +56,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   client's and a supplier's link alike; Clients: Industries, Follow-up
   limits, Analytics; Creators: Creator payments, Creator payments sheet, read `On · 0 payments
   added`), Templates
-  (Document types, Task templates at `ops.workflows`, Rate card wording at
-  Services Full Access; a templates row reads `n of N on`, Email templates
-  alike), Accounting (Tax and terms: a term reads its range, Under 3 months, 3 to 5,
+  (Documents and tasks: Document types, Task templates at `ops.workflows`,
+  Rate card wording at Services Full Access; a templates row reads `n of N
+  on`, Email templates alike; Client forms: Client feedback questions,
+  Client checklists), Accounting (Tax and terms: a term reads its range, Under 3 months, 3 to 5,
   6 to 11, 12 to 17 and 18 to 23 months, then 24 months, with one line
   under them, A positive figure adds to the price. A negative figure is a
   discount.; Tax codes; Bukku, named by its word and read as two counts,
@@ -120,6 +121,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   This device
   (Theme, Passkeys, Notifications); Sign out. The Reports bar
   holds no AI usage (`tests/adminparts.js`, `tests/run.js`).
+- A wording the database holds and Settings changes (release 15,
+  2026-11-28: the Health agreement, the client feedback questions, the
+  client checklists) opens one sheet, `#wdSheet`, its words read at
+  Business settings Work as `.readfield`, changed at Manage with Save; a
+  stale save repaints the words as they stand; a Health agreement changed
+  asks first (Ask everyone to agree again?, naming who agreed).
 - A row that governs a whole group heads it, in a part with no heading
   above the group's parts (the user, 2026-11-22: "if a button is applied
   throughout all parts then be at the top of the tab, similar as Portal,
