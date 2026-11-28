@@ -8397,13 +8397,13 @@
   /* A line's quote details read as words: in the change log and the row. */
   function specWord(sp) {
     if (!sp || !sp.role) return '';
-    var r = sp.role;
+    var r = sp.role, A = window.ADspaceAgency, amt = function (n) { return A.currency_sign + ' ' + Number(n || 0).toLocaleString(A.locale); };
     if (r === 'plan') return 'Plan ' + sp.plan + ' · ' + sp.platforms + ' platform' + (sp.platforms == 1 ? '' : 's') + ' · ' +
-      sp.contents + ' contents · ' + (sp.ads ? 'with ads to ' + window.ADspaceAgency.currency_sign + ' ' + Number(sp.ad_budget || 0).toLocaleString(window.ADspaceAgency.locale) : 'without ads') +
+      sp.contents + ' contents · ' + (sp.ads ? 'with ads to ' + amt(sp.ad_budget) : 'without ads') +
       ' · ' + mixWord(sp.mix);
     if (r === 'platform') return 'Platform: ' + ({ meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' })[sp.platform];
-    if (r === 'ads') return 'Advertising to ' + window.ADspaceAgency.currency_sign + ' ' + Number(sp.budget).toLocaleString(window.ADspaceAgency.locale);
-    if (r === 'booster') return 'Ads booster to ' + window.ADspaceAgency.currency_sign + ' ' + Number(sp.budget).toLocaleString(window.ADspaceAgency.locale);
+    if (r === 'ads') return 'Advertising to ' + amt(sp.budget);
+    if (r === 'booster') return 'Ads booster to ' + amt(sp.budget);
     if (r === 'language') return 'Added language';
     if (r === 'content') return 'Content: ' + sp.kind;
     if (r === 'verify') return 'Verification' + (sp.fee ? ' · ' + sp.fee : '');

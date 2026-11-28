@@ -1764,7 +1764,7 @@ end $$;
 create or replace function public.doc_day_ok(p_day date)
 returns boolean
 language sql stable set search_path = public as $$
-  -- A document's own date: from ADSPACE PLT's registration to today (MYT).
+  -- A document's own date: from the agency's registration to today (MYT).
   select p_day is not null and p_day >= date '2023-08-14'
      and p_day <= (now() at time zone public.agency_tz())::date
 $$;
@@ -2831,7 +2831,7 @@ begin
   if r.period_start < date '2026-10-01' or r.on_request then
     return jsonb_build_object('applies', false, 'ok', true, 'missing', '[]'::jsonb, 'on_request', r.on_request);
   end if;
-  /* A white-label report's accounts are not ADspace's: no post is held
+  /* A white-label report's accounts are not the agency's: no post is held
      to it (2026-11-06). */
   v_wl := r.brand_id is not null or coalesce(c.white_label, false);
   select x.* into e from public.ops_engagements x
@@ -6429,7 +6429,7 @@ begin
   if v_wa !~ '^(60(1[0-9]{8,9}|7[0-9]{7,8})|65[0-9]{8})$' then return jsonb_build_object('error', 'bad-whatsapp'); end if;
   if length(v_brand) < 2 or length(v_brand) > 120 then return jsonb_build_object('error', 'bad-brand'); end if;
   -- A name or brand is never a web address: both go into the WhatsApp the
-  -- prospect is sent from ADspace's number (2026-10-26, audit).
+  -- prospect is sent from the agency's number (2026-10-26, audit).
   if v_name ~* public.quote_link_like() then return jsonb_build_object('error', 'bad-name'); end if;
   if v_brand ~* public.quote_link_like() then return jsonb_build_object('error', 'bad-brand'); end if;
   if v_sal is not null and v_sal not in ('Mr', 'Ms', 'Mrs', 'Mdm', 'Dr', 'Prof', 'Dato''', 'Datin', 'Datuk',

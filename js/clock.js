@@ -44,24 +44,15 @@
  */
 (function () {
   'use strict';
-  /* The agency's own clock: the profile's time zone (js/config.js
-     `ADspaceAgency.time_zone`, restructure release 18), held as its offset
-     from UTC. A zone that moves for summer is not read yet: its offset is
-     the one it holds when the page loads. */
   var ZONE = (window.ADspaceAgency || {}).time_zone;
-  if (!ZONE) throw new Error('ADspaceClock: the agency profile names no time zone (js/config.js).');
-  function offsetOf(zone) {
-    var t = Math.floor(Date.now() / 60000) * 60000, p = {};
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t)).forEach(function (x) { p[x.type] = Number(x.value); });
+  if (!ZONE) throw new Error('ADspaceClock: no time_zone in the agency profile');
+  /* The profile's zone, as its offset at load (no summer time yet). */
+  var OFF = (function (t, p) {
+    new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric' }).formatToParts(t).forEach(function (x) { p[x.type] = +x.value; });
     return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - t;
-  }
-  var OFF = offsetOf(ZONE);
-  /* The offset as a moment's string writes it: +08:00. */
-  var SUFFIX = (function (m) {
-    var a = Math.abs(m);
-    return (m < 0 ? '-' : '+') + (a < 600 ? '0' : '') + Math.floor(a / 60) + ':' + (a % 60 < 10 ? '0' : '') + a % 60;
-  })(OFF / 60000);
+  })(Math.floor(Date.now() / 6e4) * 6e4, {});
+  var M = Math.abs(OFF / 6e4), SUFFIX = (OFF < 0 ? '-' : '+') + ('0' + Math.floor(M / 60)).slice(-2) + ':' + ('0' + M % 60).slice(-2);
   var DAY = 86400000;
   var DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
   var NO_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;

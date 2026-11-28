@@ -14,10 +14,7 @@
  * applies at all, for a client who is genuinely exempt.
  */
 (function () {
-  /* The agency's own country, its currency, locale, time zone and tax
-     label, are its profile's (js/config.js `ADspaceAgency`, restructure
-     release 18); read at the call, so a page that sets the profile later
-     is read as it stands. */
+  /* The agency's country: its profile's (ADspaceAgency). */
   function ag(k) { return (window.ADspaceAgency || {})[k]; }
   // Currency only. The tax below is ours, not the market's.
   var MARKETS = {
