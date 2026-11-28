@@ -913,10 +913,15 @@
        (`whole`: Download says it as it stands), never a database's words:
        the client portal draws this letter too. */
     var fail = function () { var e = new Error(window.ADspaceWords.line.pdfFail); e.whole = true; return e; };
-    var api = window.ADspaceAPI && window.ADspaceAPI.client;
-    if (!api || !window.ADspaceTpl) return Promise.reject(fail());
+    var api = window.ADspaceAPI && window.ADspaceAPI.client, C = window.ADspaceChrome;
+    if (!api) return Promise.reject(fail());
     var at = doc.issued_at ? String(doc.issued_at).slice(0, 10) : window.ADspaceClock.today();
-    return api.rpc('letter_wording', { p_at: at }).then(function (r) {
+    /* The store's page engine is fetched where it is not yet on the page
+       (the console and the client portal list it as `tpl`). */
+    return (window.ADspaceTpl || !C ? Promise.resolve() : C.need(['tpl'])).then(function () {
+      if (!window.ADspaceTpl) throw fail();
+      return api.rpc('letter_wording', { p_at: at });
+    }).then(function (r) {
       if (r.error || !r.data || r.data.error || !r.data.words) throw fail();
       return r.data.words;
     }).catch(function (e) { throw e && e.whole ? e : fail(); });
