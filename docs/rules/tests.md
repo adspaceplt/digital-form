@@ -198,6 +198,13 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
     touches what it covers, said in one line. Mocked suites prove nothing
     about the live database, the CDN or a physical device.
 
+- A suite reaches the portal on 8899 by either host (`127.0.0.1`,
+  `localhost`): `snap.sh` rewrites both to the snapshot's port, and
+  `serve.js` reads the tree's `.github/stamp.js` again whenever it changes,
+  so a server left running across a merge serves pages as published
+  (2026-11-28: `weight` counted the 404 page's unstamped
+  `/%agency.wordmark_url%` as a ninth request). `weight` fails a page
+  asking for a file the site does not hold.
 - The gate never tests another checkout: run alone, it refuses port 8899
   serving any folder but its own; `snap.sh` names the tests' commit beside
   the portal's (`snapshot: <sha> · tests <sha>`, `+uncommitted` where the

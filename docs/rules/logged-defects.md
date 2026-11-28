@@ -95,12 +95,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
-- 2026-11-28 · `weight` ("not found within its budget of 8 requests": 9),
-  found by release 13's run after merging main 9c9df20 (#1616, the
-  agency's heads). Release 13 changes neither `404.html` nor a script it
-  loads (`config`, `words`, `clock`, `maintenance`); the ninth request
-  arrived with #1616. To find which request it is and either remove it
-  or raise the budget with its reason; held here until it ships.
 - 2026-11-28 (night gate on main 76be691, tests a49764a; run 23:41 MYT 28 Nov to 01:20
   29 Nov), `timely` (no 28 Nov release touches `js/overview.js`'s
   `tlmonth`, `js/chart.js` or `tests/timely.js`): "its target is a dashed

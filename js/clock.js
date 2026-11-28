@@ -44,7 +44,15 @@
  */
 (function () {
   'use strict';
-  var OFF = 8 * 3600000;
+  var ZONE = (window.ADspaceAgency || {}).time_zone;
+  if (!ZONE) throw new Error('ADspaceClock: no time_zone in the agency profile');
+  /* The profile's zone, as its offset at load (no summer time yet). */
+  var OFF = (function (t, p) {
+    new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: 'numeric' }).formatToParts(t).forEach(function (x) { p[x.type] = +x.value; });
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - t;
+  })(Math.floor(Date.now() / 6e4) * 6e4, {});
+  var M = Math.abs(OFF / 6e4), SUFFIX = (OFF < 0 ? '-' : '+') + ('0' + Math.floor(M / 60)).slice(-2) + ':' + ('0' + M % 60).slice(-2);
   var DAY = 86400000;
   var DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
   var NO_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
@@ -57,8 +65,8 @@
     else if (typeof v === 'number') t = v;
     else {
       var s = String(v).trim();
-      if (DAY_ONLY.test(s)) s += 'T00:00:00+08:00';
-      else if (NO_ZONE.test(s)) s += '+08:00';
+      if (DAY_ONLY.test(s)) s += 'T00:00:00' + SUFFIX;
+      else if (NO_ZONE.test(s)) s += SUFFIX;
       t = Date.parse(s.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
     }
     return isNaN(t) ? null : t;
@@ -161,7 +169,7 @@
   function weekday(d) { var k = split(d); return k ? new Date(Date.UTC(k.y, k.mo, k.d)).getUTCDay() : null; }
 
   window.ADspaceClock = {
-    OFFSET: OFF, moment: moment, parts: parts, day: day, today: today, start: start,
+    ZONE: ZONE, OFFSET: OFF, SUFFIX: SUFFIX, moment: moment, parts: parts, day: day, today: today, start: start,
     at: at, time: time, addDays: addDays, addMonths: addMonths, periodEnd: periodEnd, between: between, weekday: weekday,
     date: date, due: due, clock: clock, month: month, MON: MON, LONG: LONG, WDAY: WDAY
   };
