@@ -40,6 +40,13 @@ window.ADspaceAgency = {
   ink_token: '--ink',
   accent_token: '--action',
   ground_token: '--page',
+  /* Its country (release 18). */
+  time_zone: 'Asia/Kuala_Lumpur',
+  country: 'MY',
+  currency: 'MYR',
+  currency_sign: 'RM',
+  locale: 'en-MY',
+  tax_label: 'SST',
   email: 'advertise@adspacestudios.com'
 };
 
