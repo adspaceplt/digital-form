@@ -18781,6 +18781,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           : ec && !ec.removed_at && (DB.hiring_people || []).some(function (x) { return x.candidate_id === ec.id && x.team_member_id === eMe.id; }) ? 'person' : null;
         if (name === 'hiring_hire_state') {
           if (!eRole || !ec) return eNo('not-found');
+
+          if (eRole !== 'admin') return eNo('denied');
           if (ec.member_id) {
             var em = eTm(ec.member_id) || {}, ew = DB.team_welcome.filter(function (w) { return w.member_id === ec.member_id; })[0] || {};
             return eOk({ made: true, member: { id: em.id, name: em.name, staff_code: em.staff_code, email: em.email, active: em.active,
@@ -18891,7 +18893,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
           handbook_total: hbReq.length,
           handbook_done: hbReq.filter(function (d) { return (DB.handbook_reads || []).some(function (h) { return h.doc_id === d.id && h.member_id === ot.id && h.version_no === d.current_version && h.acked_at; }); }).length };
         Object.keys(known).forEach(function (k) { if (known[k] === undefined) delete known[k]; });
-        return eOk({ ticks: JSON.parse(JSON.stringify(og.ticks || {})), assets: JSON.parse(JSON.stringify(og.assets || [])), updated_at: og.updated_at || null, known: known });
+        return eOk({ ticks: JSON.parse(JSON.stringify(og.ticks || {})), assets: JSON.parse(JSON.stringify(og.assets || [])), updated_at: og.updated_at || null, known: known,
+
+          hired_from: oc ? { id: oc.id, request_ref: oc.request_ref || null } : null });
       }
       if (name === 'onboarding_tick') {
         var LBL = { doc: { nda: 'Non-Disclosure Agreement', tp: 'TP1 / TP2 / TP3', entryexit: 'Entry/Exit Form' },
@@ -18965,7 +18969,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var hDayEnd = function (iso, n) { var C = window.ADspaceClock; return C.at(C.addDays(C.day(iso), n), '18:00').toISOString(); };
 
       var hTell = function (c, kind, title, body, key) {
-        DB.hiring_people.filter(function (p) { return p.candidate_id === c.id && p.role === 'owner'; }).forEach(function (p) {
+        var toHr = ['hiring.signed', 'hiring.declined', 'hiring.doc_expired', 'hiring.pool'].indexOf(kind) >= 0, both = /^hiring\.decide_/.test(kind);
+        var hrs = (DB.team_members || []).filter(function (m) {
+          return m.active !== false && !m.removed_at && !m.system && (m.is_admin || m.role === 'admin' || ['work', 'manage'].indexOf((m.access || {})['team.hiring']) >= 0);
+        }).map(function (m) { return { team_member_id: m.id }; });
+        var owns = DB.hiring_people.filter(function (p) { return p.candidate_id === c.id && p.role === 'owner'; });
+
+        (toHr ? hrs : both ? hrs.concat(owns.filter(function (o) { return !hrs.some(function (h) { return h.team_member_id === o.team_member_id; }); })) : owns).forEach(function (p) {
+          if (p.team_member_id === (opsMe() || {}).id) return;
           var dk = key ? key + ':' + p.team_member_id : null;
           if (dk && (DB.ops_notifications || []).some(function (n) { return n.dedupe_key === dk; })) return;
           (DB.ops_notifications = DB.ops_notifications || []).push({ id: nid('n'), team_member_id: p.team_member_id, kind: kind, title: title, body: body,
@@ -19142,7 +19153,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return { id: c.id, name: c.name, position: c.position, source: c.source, stage: c.stage, created_at: c.created_at, request_ref: c.request_ref || null, last_step_at: c.last_step_at,
           removed_at: c.removed_at || null, role: role,
           owners: DB.hiring_people.filter(function (p) { return p.candidate_id === c.id && p.role === 'owner'; }).map(function (p) { return hName(p.team_member_id); }).sort(),
-          step: (hStep(c) || {}).step, step_at: (hStep(c) || {}).at };
+          step: hSeenStep(c, role).step, step_at: hSeenStep(c, role).at };
+      };
+
+      var hSeenStep = function (c, role) {
+        var st = hStep(c) || {};
+        return role === 'admin' || (role === 'owner' && ['picked', 'none'].indexOf(st.step) >= 0) ? st : {};
       };
 
       var hStep = function (c) {
@@ -19180,7 +19196,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var st = hStep(c);
           if (!st) return false;
           if (hAdmin) return true;
-          return ['picked', 'none', 'declined'].indexOf(st.step) >= 0 &&
+          return ['picked', 'none'].indexOf(st.step) >= 0 &&
             DB.hiring_people.some(function (p) { return p.candidate_id === c.id && p.team_member_id === hMe.id && p.role === 'owner'; });
         }).map(function (c) { var st = hStep(c); return { id: c.id, name: c.name, position: c.position, step: st.step, at: st.at }; })
           .sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }) });
@@ -19195,13 +19211,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!/^[A-Za-z0-9-]{8,64}$/.test(String(args.p_idem || ''))) return hNo('bad-request');
         var again = DB.hiring_candidates.filter(function (x) { return x.idem === args.p_idem; })[0];
         if (again) return hOk({ id: again.id, again: true });
-        var av = hValues(Object.assign({ name: '', email: '', position: '', source: '' }, args.p_values || {}));
+
+        var aOwn = args.p_values && 'owner' in args.p_values ? (args.p_values.owner || null) : hMe.id;
+        if (aOwn && !(DB.team_members || []).some(function (m) { return m.id === aOwn && m.active !== false && !m.removed_at && !m.system; })) return hNo('bad-colleague');
+        var aVals = Object.assign({}, args.p_values || {}); delete aVals.owner;
+        var av = hValues(Object.assign({ name: '', email: '', position: '', source: '' }, aVals));
         if (av.error) return hNo(av.error);
         var dup = DB.hiring_candidates.filter(function (x) { return x.email.toLowerCase() === av.email && !x.removed_at && x.stage !== 'hired' && x.stage !== 'closed'; })[0];
         if (dup) return hNo('taken', { id: dup.id, name: dup.name });
         var nc = Object.assign({ id: nid('hc'), stage: 'new', link_key: hKey(), request_ref: publicReqRef(), last_step_at: hNowIso, idem: args.p_idem, created_by: hMe.id, created_at: hNowIso, updated_at: hNowIso, phone: null, cv_url: null, note: null }, av);
         DB.hiring_candidates.unshift(nc);
-        DB.hiring_people.push({ candidate_id: nc.id, team_member_id: hMe.id, role: 'owner', added_by: hMe.id, added_at: hNowIso });
+        if (aOwn) DB.hiring_people.push({ candidate_id: nc.id, team_member_id: aOwn, role: 'owner', added_by: hMe.id, added_at: hNowIso });
         hLog(nc.id, 'candidate.added', nc.position + ' · ' + nc.source.charAt(0).toUpperCase() + nc.source.slice(1).replace('_', '-') + ' · ' + nc.request_ref);
         return hOk({ id: nc.id });
       }
@@ -19284,6 +19304,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (icand.outcome || icand.stage !== 'interview') return hNo('decided');
           if (Date.parse(iv.slots[iv.picked - 1]) > Date.now()) return hNo('not-yet');
           if (['times', 'close'].indexOf(args.p_next) < 0) return hNo('bad-next');
+
+          if (args.p_next === 'close' && ir !== 'admin') return hNo('denied');
           iv.state = 'missed'; iv.missed_at = hNowIso; iv.missed_by = hMe.id; iv.updated_at = hNowIso;
           var msN = DB.hiring_interviews.filter(function (i) { return i.candidate_id === icand.id && i.state === 'missed'; }).length;
           hLog(icand.id, 'candidate.interview', 'Did not attend the interview on ' + hWhen(iv.slots[iv.picked - 1]) + '.' + (msN > 1 ? ' Interviews missed: ' + msN + '.' : ''));
@@ -19309,6 +19331,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             return hOk({});
           };
           if (icand.outcome) {
+            if (ir !== 'admin') return hNo('denied');
             if (hClosedMissed(icand) !== iv.id) return hNo('decided');
             if (['sent', 'sending', 'unknown', 'failed'].indexOf(icand.outcome_mail) > -1) return hNo('mail-sent');
             return rpc('hiring_decide', { p_id: icand.id, p_outcome: 'reopen', p_note: null }).then(muBack);
@@ -19456,16 +19479,21 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var vMonth = vToday.slice(0, 7);
         var vUsed = function () { return DB.voice_calls.filter(function (x) { return x.month === 'now' || String(x.month).slice(0, 7) === vMonth; }).reduce(function (a, x) { return a + (x.seconds || 0); }, 0); };
         if (name === 'voice_screens_of') {
-          if (hRole(args.p_candidate) !== 'admin') return hNo('denied');
+
+          var vRole = hRole(args.p_candidate);
+          if (!vRole) return hNo('denied');
           var vc = hFind(args.p_candidate); if (!vc) return hNo('not-found');
+          var vHr = vRole === 'admin';
+          if (vRole === 'interviews' && !DB.hiring_scores.some(function (y) { return y.candidate_id === vc.id && y.team_member_id === (opsMe() || {}).id; }))
+            return hOk({ can_send: false, locked: true, rows: [] });
           var vsets = vLive().filter(function (v) { return vInForce('voice.' + v.id); }).sort(function (a, b) { return (b.standard - a.standard) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); })
             .map(function (v) { var f = vInForce('voice.' + v.id), fb = JSON.parse(f.body); return { id: v.id, name: v.name, standard: !!v.standard, version: f.version, count: (fb.questions || []).length, limit: fb.limit }; });
           var vOpen = DB.hiring_screens.some(function (x) { return x.candidate_id === vc.id && (x.state === 'sent' || x.state === 'calling'); });
-          return hOk({ can_send: !vc.removed_at && vc.stage === 'new' && vsets.length > 0 && !vOpen, has_set: vsets.length > 0, sets: vsets, suggested: vSuggested(vc),
+          return hOk({ can_send: vHr && !vc.removed_at && vc.stage === 'new' && vsets.length > 0 && !vOpen, has_set: vHr ? vsets.length > 0 : undefined, sets: vHr ? vsets : undefined, suggested: vHr ? vSuggested(vc) : undefined,
             rows: DB.hiring_screens.filter(function (x) { return x.candidate_id === vc.id; }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; }).map(function (x) {
               var t = DB.templates.filter(function (y) { return y.id === x.template_id; })[0] || { body: '{}' }, tb = JSON.parse(t.body || '{}');
               return JSON.parse(JSON.stringify({ id: x.id, state: (x.state === 'sent' || x.state === 'calling') && (vc.stage !== 'new' || vc.removed_at) ? 'ended' : x.state,
-                why: x.written_why || null, health: !!x.health_at, health_at: x.health_at || null, sent_at: x.sent_at, sent_by: x.sent_by || null, sent_by_id: x.sent_by_id || null, mail: x.mail || null, mail_at: x.mail_at || null,
+                why: x.written_why || null, health: vHr ? !!x.health_at : undefined, health_at: vHr ? x.health_at || null : undefined, sent_at: x.sent_at, sent_by: x.sent_by || null, sent_by_id: x.sent_by_id || null, mail: x.mail || null, mail_at: x.mail_at || null,
                 set: { id: x.set_id || null, name: ((DB.voice_sets.filter(function (v) { return v.id === x.set_id; })[0] || {}).name) || t.subject,
                   position: ((DB.voice_sets.filter(function (v) { return v.id === x.set_id; })[0] || {}).name) || t.subject, version: t.version, from: t.effective_from, weights: tb.english || null, count: (tb.questions || []).length },
                 calls: x.calls || 0, seconds: x.seconds || 0, consent_at: x.consent_at || null, result_at: x.result_at || null, written_at: x.written_at || null,
@@ -19631,6 +19659,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
 
       if (/^hiring_(unlock|docs_of|doc_|confirmed_mail_)/.test(name)) {
+
+        if (name !== 'hiring_unlock' && !hAdmin) {
+          var dCand = args.p_id || args.p_candidate || ((DB.hiring_docs || []).filter(function (d) { return d.id === args.p_doc; })[0] || {}).candidate_id;
+          return hNo(dCand && hRole(dCand) ? 'denied' : 'not-found');
+        }
         var dWord = function (k) { return k === 'offer' ? 'Employment Offer' : 'Employment Contract'; };
         var dTok = function (t) {
           if (!hAdmin) return 'denied';
@@ -19858,16 +19891,21 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       var hr = hRole(args.p_id);
       var hc = hFind(args.p_id);
+
+      var hSeen = function (c, role) {
+        return role === 'admin' || role === 'owner' || DB.hiring_scores.some(function (y) { return y.candidate_id === c.id && y.team_member_id === hMe.id; });
+      };
       if (name === 'hiring_outcome_of') {
         if (!hr || !hc) return hNo('not-found');
-        var card = hCard(hc.position);
-        return hOk({ role: hr, scorecard: { position: card.position, criteria: card.criteria.slice(), standard: card.standard },
-          scores: DB.hiring_scores.filter(function (x) { return x.candidate_id === hc.id; }).map(function (x) {
+        var card = hCard(hc.position), oSeen = hSeen(hc, hr);
+        return hOk({ role: hr, locked: !oSeen, scorecard: { position: card.position, criteria: card.criteria.slice(), standard: card.standard },
+          scores: DB.hiring_scores.filter(function (x) { return x.candidate_id === hc.id && (oSeen || x.team_member_id === hMe.id); }).map(function (x) {
             var vs = Object.keys(x.scores).map(function (k) { return Number(x.scores[k]); });
             return { id: x.team_member_id, name: hName(x.team_member_id), mine: x.team_member_id === hMe.id, scores: JSON.parse(JSON.stringify(x.scores)),
               recommend: x.recommend, note: x.note || undefined, updated_at: x.updated_at, total: Math.round(vs.reduce(function (a, b) { return a + b; }, 0) / vs.length * 10) / 10 };
           }).sort(function (a, b) { return (b.mine - a.mine) || (a.updated_at < b.updated_at ? -1 : 1); }),
-          outcome: JSON.parse(JSON.stringify({ outcome: hc.outcome || undefined, note: hc.outcome_note || undefined, at: hc.outcome_at || undefined,
+          outcome: hr === 'interviews' ? JSON.parse(JSON.stringify({ outcome: hc.outcome || undefined }))
+            : JSON.parse(JSON.stringify({ outcome: hc.outcome || undefined, note: hc.outcome_note || undefined, at: hc.outcome_at || undefined,
             by: hc.outcome_by ? hName(hc.outcome_by) : undefined, pool_consent: hc.pool_consent || undefined, pool_until: hc.pool_until || undefined,
             mail: hc.outcome_mail || undefined, mail_at: hc.outcome_mail_at || undefined })) });
       }
@@ -19909,7 +19947,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'hiring_sheets_of') {
         if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: null, error: { message: window.__refuseRpc[name] } });
         if (!hr || !hc) return hNo('not-found');
-        return hOk({ sheets: DB.hiring_sheets.filter(function (x) { return x.candidate_id === hc.id; }).map(function (x) {
+        var shSeen = hSeen(hc, hr);
+        return hOk({ locked: !shSeen, sheets: DB.hiring_sheets.filter(function (x) { return x.candidate_id === hc.id && (shSeen || x.team_member_id === hMe.id); }).map(function (x) {
           return JSON.parse(JSON.stringify({ id: x.team_member_id, name: hName(x.team_member_id), mine: x.team_member_id === hMe.id,
             rating: x.rating == null ? undefined : x.rating, answers: x.answers || {}, updated_at: x.updated_at }));
         }).sort(function (a, b) { return (b.mine - a.mine) || (a.updated_at < b.updated_at ? -1 : 1); }) });
@@ -19926,7 +19965,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'hiring_sheet_remove') {
         if (!hr || !hc || hc.removed_at) return hNo('not-found');
         var hw = args.p_member || hMe.id;
-        if (hw !== hMe.id && hr !== 'admin' && hr !== 'owner') return hNo('denied');
+        if (hw !== hMe.id && hr !== 'admin') return hNo('denied');
         if (hc.stage === 'hired' || hc.stage === 'closed') return hNo('closed');
         var hs = DB.hiring_sheets.filter(function (x) { return x.candidate_id === hc.id && x.team_member_id === hw; })[0];
         var hx = DB.hiring_scores.filter(function (x) { return x.candidate_id === hc.id && x.team_member_id === hw; })[0];
@@ -19939,7 +19978,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       if (name === 'hiring_decide') {
         if (!hr || !hc) return hNo('not-found');
-        if (hr !== 'admin' && hr !== 'owner') return hNo('denied');
+        if (hr !== 'admin') return hNo('denied');
         var oc = args.p_outcome;
         if (['proceed', 'pool', 'not', 'reopen'].indexOf(oc) < 0) return hNo('bad-outcome');
         if (hc.stage === 'hired') return hNo('closed');
@@ -19967,7 +20006,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
 
       if (name === 'hiring_outcome_mail_queue') {
-        if (!hr || (hr !== 'admin' && hr !== 'owner')) return hNo('denied');
+        if (!hr || hr !== 'admin') return hNo('denied');
         if (['pool', 'not'].indexOf(hc.outcome) < 0) return hNo('no-email');
         if (hc.outcome_mail === 'sent' || hc.outcome_mail === 'sending') return hOk({ same: true });
         var hqSecs = Math.max(10, Number(appSet('send_undo_seconds', appToday())) || 60);
@@ -19993,7 +20032,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return hOk({ due: hc.outcome_mail_due, seconds: hqSecs });
       }
       if (name === 'hiring_outcome_mail_prepare') {
-        if (!hr || (hr !== 'admin' && hr !== 'owner')) return hNo('denied');
+        if (!hr || hr !== 'admin') return hNo('denied');
         if (['pool', 'not'].indexOf(hc.outcome) < 0) return hNo('no-email');
 
         var opM = hClosedMissed(hc), opI = opM && DB.hiring_interviews.filter(function (i) { return i.id === opM; })[0];
@@ -20002,7 +20041,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           contact: opM ? mailSendersFull().careers.reply_to : undefined, sender: hMe.name, system: !!hMe.system }, error: null });
       }
       if (name === 'hiring_outcome_mail_done') {
-        if (!hr || (hr !== 'admin' && hr !== 'owner')) return hNo('denied');
+        if (!hr || hr !== 'admin') return hNo('denied');
         hc.outcome_mail = args.p_status; hc.outcome_mail_at = hNowIso;
         hLog(hc.id, 'candidate.email', 'Decision' + hMailSaid(args.p_status));
         return hOk({});
@@ -20052,22 +20091,26 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       if (name === 'hiring_get') {
         if (!hr || !hc) return hNo('not-found');
-        var gc = Object.assign(hRow(hc, hr), { email: hc.email, phone: hc.phone || undefined, cv_url: hc.cv_url || undefined, cv_path: hc.cv_path || undefined,
-          cv_name: hc.cv_name || undefined, note: hc.note || undefined, updated_at: hc.updated_at,
-          link_key: hr === 'admin' || hr === 'owner' ? hc.link_key : undefined,
-          link_ends: new Date(Date.parse(hc.last_step_at) + hDays * 864e5).toISOString() });
+        var gKeeps = hr === 'admin' || hr === 'owner';
+        var gc = Object.assign(hRow(hc, hr), { email: gKeeps ? hc.email : undefined, phone: gKeeps ? hc.phone || undefined : undefined, cv_url: hc.cv_url || undefined, cv_path: hc.cv_path || undefined,
+          cv_name: hc.cv_name || undefined, note: gKeeps ? hc.note || undefined : undefined, updated_at: hc.updated_at,
+          link_key: hr === 'admin' ? hc.link_key : undefined,
+          link_ends: hr === 'admin' ? new Date(Date.parse(hc.last_step_at) + hDays * 864e5).toISOString() : undefined });
         Object.keys(gc).forEach(function (k) { if (gc[k] === undefined) delete gc[k]; });
         return hOk({ role: hr, candidate: gc,
           people: DB.hiring_people.filter(function (p) { return p.candidate_id === hc.id; }).map(function (p) {
             var t = (DB.team_members || []).filter(function (m) { return m.id === p.team_member_id; })[0] || {};
             return { id: p.team_member_id, name: t.name, role: p.role, designation: t.designation || null };
           }).sort(function (a, b) { return a.role === b.role ? (a.name < b.name ? -1 : 1) : a.role === 'owner' ? -1 : 1; }),
-          events: DB.hiring_events.filter(function (e) { return e.candidate_id === hc.id; }).slice(0, 100)
+          events: DB.hiring_events.filter(function (e) {
+            return e.candidate_id === hc.id && (hr === 'admin' || (hr === 'owner' && ['candidate.document', 'candidate.link', 'candidate.hired'].indexOf(e.action) < 0 &&
+              !(e.action === 'candidate.email' && /^(Employment (Offer|Contract)|Confirmation of|Expiry notice)/.test(e.detail || ''))));
+          }).slice(0, 100)
             .map(function (e) { return { actor: e.actor, action: e.action, detail: e.detail, created_at: e.created_at }; }) });
       }
       if (name === 'hiring_save') {
         if (!hr) return hNo('not-found');
-        if (hr !== 'admin' && hr !== 'owner') return hNo('denied');
+        if (hr !== 'admin') return hNo('denied');
         if (!hc || hc.removed_at) return hNo('not-found');
         if (args.p_expected && hc.updated_at !== args.p_expected) return hNo('stale', { updated_at: hc.updated_at });
         var pv = Object.assign({}, args.p_values || {}), path;
@@ -20091,12 +20134,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       if (name === 'hiring_link') {
         if (!hr) return hNo('not-found');
-        if (hr !== 'admin' && hr !== 'owner') return hNo('denied');
+        if (hr !== 'admin') return hNo('denied');
         if (!hc || hc.removed_at) return hNo('not-found');
         if (args.p_reset || !hc.link_key) { hc.link_key = hKey(); hc.last_step_at = hc.updated_at = new Date().toISOString(); hLog(hc.id, 'candidate.link', args.p_reset ? 'Link reset' : 'Link created'); }
         return hOk({ key: hc.link_key, updated_at: hc.updated_at });
       }
-      if (!hAdmin) return hNo('denied');
+
+      if (!hAdmin && !((name === 'hiring_person_set' || name === 'hiring_person_remove') && hr === 'owner')) return hNo('denied');
       if (!hc) return hNo('not-found');
       if (name === 'hiring_person_set') {
         if (['owner', 'interviews'].indexOf(args.p_role) < 0) return hNo('bad-role');
@@ -20105,6 +20149,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!ht) return hNo('bad-colleague');
         var hp = DB.hiring_people.filter(function (p) { return p.candidate_id === hc.id && p.team_member_id === ht.id; })[0];
         if (hp && hp.role === args.p_role) return hOk({ same: true });
+        if (!hAdmin && (args.p_role !== 'interviews' || hp)) return hNo('denied');
         var was = hp ? hp.role : null;
         if (hp) hp.role = args.p_role; else DB.hiring_people.push({ candidate_id: hc.id, team_member_id: ht.id, role: args.p_role, added_by: hMe.id, added_at: new Date().toISOString() });
         var RW = { owner: 'Owner', interviews: 'Interviewer' };
@@ -20117,6 +20162,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'hiring_person_remove') {
         var rp = DB.hiring_people.filter(function (p) { return p.candidate_id === hc.id && p.team_member_id === args.p_member; })[0];
         if (!rp) return hNo('not-found');
+        if (!hAdmin && rp.role !== 'interviews') return hNo('denied');
         DB.hiring_people = DB.hiring_people.filter(function (p) { return p !== rp; });
         hLog(hc.id, 'candidate.people', hName(rp.team_member_id) + ' removed (' + (rp.role === 'owner' ? 'Owner' : 'Interviewer') + ')');
         return hOk({ role: rp.role });
@@ -21468,7 +21514,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         return (DB.hiring_docs || []).some(function (x) { return x.candidate_id === id && x.seal_path === path && x.confirmed_at; });
       }
-      return !!p && (!write || p.role === 'owner');
+
+      return !!p && !write && c.cv_path === path;
     };
     return {
       upload: function (path, file, opts) {
