@@ -17,7 +17,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   and support; never part of a performance review; withdraw at any time);
   then I agree, which never asks (`health_consent`). The words are the
   database's (`health_wordings`, each version whole; `2026-10-18-health-terms-are-versioned.sql`),
-  a new version saved in Settings, Company, Health agreement at Business
+  a new version saved in Settings, Forms and consent, Health agreement at Business
   settings Manage (`health_wording_save`, asked first: everyone agrees
   again; release 15, 2026-11-28): `health_mine()`
   sends the latest, an agreement names the version shown (`stale-wording`)
@@ -59,7 +59,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   week (`health.load`, Check in with {name}. / Their work this week is
   near their weekly capacity., opening Team: Health), agreed or not, never
   an answer; `health_alert` (1) turns it off. `my_hr_remind` no longer
-  reminds of health. The five figures are Settings, Portal: Health
+  reminds of health. The five figures are Settings, HR and health: Health
   check-ins (`team.settings`).
 - Terms version 2 (the same migration) says what is asked and how often;
   everyone agrees again.
@@ -106,7 +106,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   began more than `health_keep_months` (24) ago, and the check-ins,
   agreement, log and talks of a colleague no longer active who was removed
   or whose access expired more than `health_leaver_months` (6) ago; both
-  Business settings (Settings, Portal: Health data kept, `team.settings`;
+  Business settings (Settings, Access and security: Health data kept, `team.settings`;
   6 to 120 and 1 to 60 months).
 
 ## Components

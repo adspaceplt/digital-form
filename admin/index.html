@@ -6448,6 +6448,24 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
   </div>
 </div>
+<div class="sheet" id="tsSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="tsHead">
+    <div class="sheet-head">
+      <h3 id="tsHead">Wording</h3>
+      <button class="iconbtn" id="tsClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="msg" id="tsMsg" role="status"></p>
+      <div id="tsBody0"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" id="tsSave" type="button" hidden>Save</button>
+      <button class="btn btn-quiet" id="tsCancel" type="button">Close</button>
+    </div>
+  </div>
+</div>
 <!-- Page availability (2026-10-29): Upgrade mode a page at a time. -->
 <div class="sheet" id="pgSheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="pgHead">
@@ -6987,7 +7005,8 @@ raya-2026        https://example.com/raya"></textarea>
   "personnel": {"src": "/js/personnel.js?v=dev", "first": ["tpl"], "uses": ["documents", "hrforms", "perf", "xlsx", "tpl", "settings"]},
   "analytics": {"src": "/js/analytics.js?v=dev", "uses": ["documents", "crm", "sales"]},
   "outstation": {"src": "/js/outstation.js?v=dev"},
-  "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel"]}
+  "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore"]},
+  "tplstore": {"src": "/js/tplstore.js?v=dev"}
 }
 </script>
 <script src="/js/passkey.js?v=dev"></script>
