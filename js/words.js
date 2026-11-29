@@ -445,7 +445,7 @@
        client portal's Portal access; 2026-11-29). */
     lastUsed: function (zh) { return zh ? '上次使用' : 'Last used'; },
     lastSignedIn: function (o, zh) {
-      var C = window.ADspaceClock, how = { passkey: ['a passkey', '通行密钥'], code: ['an email code', '邮件验证码'], link: ['an email link', '邮件链接'] }[o && o.method];
+      var C = window.ADspaceClock, how = { passkey: ['a passkey', '通行密钥'], code: ['a sign-in code', '登录验证码'], link: ['a sign-in link', '登录链接'] }[o && o.method];
       if (!o || !o.at || !how || !C) return '';
       var on = String(o.device || '').split(' on ');
       if (zh) {
