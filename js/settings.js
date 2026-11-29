@@ -1077,7 +1077,7 @@
   var AG = {
     'ag-names': { name: 'Names', keys: [['trading_name', 'Trading name'], ['legal_name', 'Legal name']],
       meta: function () { return parts([pv('trading_name'), pv('legal_name')].filter(Boolean)); } },
-    'ag-reg': { name: 'Registration', keys: [['reg_no', 'Registration number'], ['tax_no', 'Tax registration number']],
+    'ag-reg': { name: 'Registration', keys: [['reg_no', 'Business Registration Number (BRN)'], ['tax_no', 'Tax Registration Number']],
       meta: function () { return parts([pv('reg_no'), pv('tax_no') ? pv('tax_label') + ' ' + pv('tax_no') : ''].filter(Boolean)) || 'Not set'; } },
     'ag-address': { name: 'Address', keys: [['address', 'Address', 3]],
       meta: function () { return pv('address').split('\n').join(', '); } },
@@ -1153,7 +1153,13 @@
       body: 'A new address changes every link and email. Set up its DNS and email domain check first.'
     }, function () { unlocked = true; paint(); });
   }
-  function agFieldLabel(k, label) { return k === 'tax_no' ? pv('tax_label') + ' registration number' : label; }
+  /* A registration number is named by its country's official term, as the
+     details form names a client's (SG a UEN, else a BRN). */
+  function agFieldLabel(k, label) {
+    if (k === 'tax_no') return pv('tax_label') + ' Registration Number';
+    if (k === 'reg_no') return pv('country').toUpperCase() === 'SG' ? 'Unique Entity Number (UEN)' : 'Business Registration Number (BRN)';
+    return label;
+  }
   function openAgency(id, btn) {
     var a = AG[id];
     if (!a || (a.locked && !(isAdmin() && unlocked)) || (a.admin && !isAdmin())) return;
