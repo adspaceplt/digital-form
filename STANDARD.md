@@ -89,10 +89,14 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   4. The Activity record's quotation sessions: a city on a live
      quotation link's visit is still to be seen once.
 - Voice screening for candidates (ElevenLabs): release 1 (tables, the
-  three functions, the console's part, the sets, Usage and plan) is live
-  (2026-11-29); release 2 (the candidate's /careers/ screens, `js/voice.js`,
-  the screening email, `2026-11-29-voice-candidate.sql`) is built on its
-  draft PR, waiting on the user's go. Waiting on the user: the agent set as
+  three functions, the console's part, the sets, Usage and plan) and
+  release 2 (the candidate's /careers/ screens, `js/voice.js`, the
+  screening email, `2026-11-29-voice-candidate.sql`) are live
+  (2026-11-29); release 2b (free-standing sets, the set chosen at Send,
+  HR's notices; the six role sets loaded unsuggested) is built on its
+  draft PR, not applied; the optional scorecard link (a set referencing a
+  scorecard, a question a criterion, an advisory line on the scorecard) is
+  approved and not built. Waiting on the user: the agent set as
   `docs/VOICE-SETUP.md` says (every override off, Zero Retention Mode on),
   the three secrets and the Agent ID.
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
