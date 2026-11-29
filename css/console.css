@@ -7043,7 +7043,10 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
    Content Review's set. The console's alone, so in this sheet (2026-10-22,
    SET2-14). */
 .stg.is-desk { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; }
-.stg-nav-h { margin: 10px 12px 2px; font-size: 12px; font-weight: 600; color: var(--ink-mute); line-height: 16px; }
+/* A heading in the list stands apart from the group above it, as the
+   rail's labels do: 20 over it, 4 under it (the nav's 2px gap and its own
+   2), so it reads as a heading, never as a page to press (2026-11-29). */
+.stg-nav-h { margin: 18px 12px 2px; font-size: 12px; font-weight: 600; color: var(--ink-mute); line-height: 16px; }
 .stg-nav > .stg-find + .stg-nav-h { margin-top: 4px; }
 .stg-back { justify-self: start; }
 .stg-back svg, #tsBody0 .ts-back svg { width: 15px; height: 15px; }
