@@ -134,6 +134,104 @@
 <script src="/js/demo.js?v=dev"></script>
 <script src="/js/captcha.js?v=dev"></script>
 <script src="/js/words.js?v=dev"></script>
+<!-- The console's own lines (2026-11-29): words only the console says,
+     joined to ADspaceWords.line here, so no client page downloads them. A
+     line a client page also says stays in js/words.js; one copy of each.
+     No comments inside: the page ships them on every visit (each line's
+     history is in js/words.js's git log). -->
+<script id="consoleLines">(function () {
+  var W = window.ADspaceWords, L = W.line, C = {
+    confidential: function (agency) { return 'Confidential. This system is for authorised ' + agency + ' personnel only. Unauthorised access, use or disclosure is strictly prohibited.'; },
+    confidentialShort: 'Confidential. Authorised personnel only.',
+    meetChannel: { onsite: 'On site', google_meet: 'Google Meet', zoom: 'Zoom', other: 'Other' },
+    updated: 'Updated',
+    fxUnset: 'Set the S$ exchange rate in Settings, Accounting, Tax and terms.',
+    bukkuLinkClient: 'Link this client to Bukku in Billing first.',
+    invoiceNotFiled: function (n) { return 'Invoice ' + n + ' was created in Bukku, but the portal did not save the link. Choose Link existing invoice and enter ' + n + '.'; },
+    stageFrom: function (stage, day) { return stage + ' from ' + day; },
+    docNo: function (n, r) { n = String(n || ''); r = String(r || '').trim(); return r && r !== n ? n + ' / Reference: ' + r : n; },
+    earlier: function (zh) { return zh ? '显示更多' : 'Show more'; },
+    recentNone: function (n, zh) { n = Math.floor(Number(n)); return zh ? '最近' + n + '天没有记录。' : 'Nothing recorded in the last ' + (n === 1 ? 'day.' : n + ' days.'); },
+    sendsIn: function (what, s, zh) {
+      s = Math.max(1, Math.round(Number(s) || 0));
+      var m = s % 60 === 0 ? s / 60 : 0;
+      if (zh) return what + '将在' + (m ? m + '分钟' : s + '秒') + '后发送。';
+      return what + ' will be sent in ' + (m ? (m === 1 ? '1 minute' : m + ' minutes') : (s === 1 ? '1 second' : s + ' seconds')) + '.';
+    },
+    stale: 'Not saved. This record was changed by someone else. The latest version is now shown.',
+    noServiceLine: 'No service line',
+    notInWork: 'Not in My Work',
+    subject: 'Enter a subject of 2 to 200 characters.',
+    message: 'Enter a message of 2 to 5,000 characters.',
+    mailOff: 'Email is not set up yet. Please contact an admin.',
+    mailSending: 'This email has already been sent. Please wait a minute before sending again.',
+    emailSendOff: 'Sending email is turned off for you. Please ask an admin.',
+    mailQueued: function (name, secs, zh) { return W.line.sendsIn((zh ? '发给' + (name || '收件人') + '的邮件' : 'Email to ' + (name || 'the recipient')), secs || 60, zh); },
+    mailsQueued: function (n, secs, zh) { return W.line.sendsIn(zh ? n + '封邮件' : n + ' emails', secs || 60, zh); },
+    mailCancel: 'Cancel email',
+    mailCancelled: 'Email cancelled.',
+    mailUndone: 'Undone. The email was not sent.',
+    mailTooLate: 'Not cancelled. The email has already been sent.',
+    whatsappSendOff: 'Sending WhatsApp is turned off for you. Please ask an admin.',
+    emailPortalOff: 'Email is turned off for the portal. An admin can turn it on in Settings → Portal.',
+    emailHandOff: 'Send by email is turned off. An admin can turn it on in Settings → Messages.',
+    whatsappPortalOff: 'WhatsApp is turned off for the portal. An admin can turn it on in Settings → Portal.',
+    whatsappHandOff: 'Send on WhatsApp is turned off. An admin can turn it on in Settings → Messages.',
+    aiPortalOff: 'AI is turned off for the portal. An admin can turn it on in Settings → Portal.',
+    aiUseOff: function (what) { return 'The daily limit of ' + what + ' is set to 0. An admin can change it in Settings → AI.'; },
+    aiLimit: function (n, what) {
+      return 'Today’s limit of ' + n + ' ' + (n === 1 ? what[0] : what[1]) + ' has been reached. It resets at 12:00am. An admin can change the limit in Settings → AI.';
+    },
+    bukkuOff: 'Bukku is not connected to the portal. Please contact an admin.',
+    meetOff: 'Google Meet is not set up for the portal. Please contact an admin.',
+    phoneOnly: 'Trips are recorded on a phone. Open My Work on your phone to record a trip.',
+    metaOff: 'Meta is not connected to the portal. Please contact an admin.',
+    metaChecksOff: 'Meta checks are turned off. An admin can turn them on in Settings → Reports.',
+    quoteWaOff: 'Quotations from the Quotation portal are not sent on WhatsApp. Send this quotation by email. An admin can change this in Settings → Messages.',
+    quoteWaOffAll: 'Quotations from the Quotation portal are not sent on WhatsApp. Send them by email. An admin can change this in Settings → Messages.',
+    pageOff: function (name, kind, until) {
+      return name + ' is set to ' + kind + (until ? ' until ' + until : '') + '. Anyone opening this link will see the notice page instead.';
+    },
+    pageAhead: function (name, kind, from) {
+      return name + ' will be set to ' + kind + ' from ' + from + '. From then, anyone opening this link will see the notice page instead.';
+    },
+    portalOffRow: 'Off for the whole portal',
+    autoMailOff: function (name, what, portal) {
+      return (portal ? 'Email is turned off for the portal. ' : 'Automatic emails are off. ') + name + ' will not receive ' + what + ' by email.';
+    },
+    autoWaOff: function (who, what, portal) {
+      return (portal ? 'WhatsApp is turned off for the portal. ' : 'Automatic WhatsApp is off. ') + who + ' will not receive ' + what + ' on WhatsApp.';
+    },
+    taskRemindOff: 'Task reminders are off. Nobody will be reminded of this task before it is due.',
+    noFeedback: 'No feedback requested.',
+    bukkuNotSetUp: 'Bukku is not set up yet. Please contact an admin.',
+    bukkuNoAnswer: 'Bukku did not respond. Please try again in a few minutes.',
+    bukkuRefused: 'Bukku refused the request. Please try again, or contact an admin.',
+    noSettings: 'You do not have permission to change business settings. Please ask an admin.',
+    addrGone: 'Address deleted',
+    addrGoneWhen: 'Deleted after 12 months',
+    bodyGone: 'The message was deleted after 12 months.',
+    docDate: 'Choose a date from 14 Aug 2023 to today.',
+    terms: 'Enter up to ten terms, each of up to 400 characters.',
+    issuedNoPdf: 'Issued. The PDF could not be generated. Download it from Documents.',
+    reissuedNoPdf: 'Reissued. The PDF could not be generated. Download it from Documents.',
+    serialShape: 'Enter a reference of 3 to 40 characters: letters, digits, slashes, dots, underscores or dashes.',
+    issuerName: 'Your name is not set. Set it on the Team page, then issue the letter.',
+    sentRecently: 'This was sent recently. Send it again only if it is still needed.',
+    inUse: function (name, uses) {
+      var parts = (uses || []).filter(function (u) { return u && u[0] > 0; }).map(function (u) { return u[0] + ' ' + (u[0] === 1 ? u[1] : u[2]); });
+      return name + ' is used by ' + parts.join(' and ') + ', so it cannot be deleted. Set it inactive instead.';
+    },
+    unknownField: function (field, fields) {
+      var w = (fields || []).map(function (f) { return '{' + f + '}'; });
+      return 'Unknown field ' + field + '.' + (w.length ? ' Use ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] : w[0]) + '.' : ' Remove it from the wording.');
+    },
+    sendTo: function (to, cc, file, lead) {
+      return (lead || 'To') + ' ' + to + (cc ? ', with a copy to ' + cc : '') + (file ? ', with ' + file + ' attached' : '');
+    }
+  };
+  for (var k in C) if (Object.prototype.hasOwnProperty.call(C, k)) L[k] = C[k];
+})();</script>
 <script src="/js/clock.js?v=dev"></script>
 <script src="/js/copy.js?v=dev"></script>
 <script src="/js/acts.js?v=dev"></script>
