@@ -1277,7 +1277,7 @@
      The switch, the month's minutes (no overage), the wait before a call
      with no result moves to written answers, the months a transcript is
      kept, and the ElevenLabs agent's ID; saved from today. */
-  var VOICE_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-agent': 'Enter the Agent ID as ElevenLabs shows it.',
+  var VOICE_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-agent': 'Enter the Agent ID exactly as the voice agent\'s settings show it.',
     voice_month_minutes: 'Enter minutes per month from 0 to 600.', voice_wait_minutes: 'Enter a wait of 15 to 240 minutes.',
     voice_keep_months: 'Enter 1 to 12 months.' };
   function openVoice() {
@@ -1292,7 +1292,7 @@
           { name: 'cap', label: 'Minutes per month', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.cap_min) },
           { name: 'wait', label: 'Wait for result', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
           { name: 'keep', label: 'Transcripts kept', inputMode: 'numeric', unit: 'months', half: true, value: String(d.keep_months) },
-          { name: 'agent', label: 'Agent ID', value: d.agent || '', required: false, placeholder: 'From ElevenLabs' }]
+          { name: 'agent', label: 'Agent ID', value: d.agent || '', required: false, placeholder: 'agent_…' }]
       }, function (v) {
         var num = function (x) { return Number(String(x || '').trim()); };
         var vals = {}, now = { voice_on: d.on ? 1 : 0, voice_month_minutes: d.cap_min, voice_wait_minutes: d.wait_min, voice_keep_months: d.keep_months },
