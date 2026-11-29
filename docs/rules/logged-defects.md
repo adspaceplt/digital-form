@@ -102,8 +102,3 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   restated after HR WORDING; the suite is to accept that band's
   restatement (as `toAgency` does release 8's) or hold the two to it.
   Held here until it ships.
-- 2026-11-29 · `mailfn` "every browser-called function takes its CORS from
-  _shared/cors.ts" counts 23 against its fixed 22 on main since voice
-  screening (#1637) added `voice-start`, a browser-called function on
-  `cors.ts`; the count is to read 23 (an expectation, for the user's
-  approval). Held here until it ships.

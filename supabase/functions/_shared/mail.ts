@@ -64,9 +64,9 @@ const TOKEN = /\{\s*invoices\s*\}/i;
 const STEP = /^\d{1,2}[.)]\s+\S/;
 
 /* A phone (Gmail's apps read it too): 20px at the sides, a smaller
-   heading, the button the column's width. */
+   heading, the button 46px high. */
 const PHONE = '@media (max-width:600px){.wrap{padding:32px 20px !important;}h1{font-size:23px !important;}.hide-sm{display:none !important;}}' +
-  '@media (max-width:480px){.btw{width:100% !important;}.btw a{display:block !important;min-width:0 !important;}}';
+  '@media (max-width:480px){.btw a{padding:13px 24px !important;}}';
 
 /* The dark mode a mail app honours (Apple Mail, iOS Mail, Outlook.com):
    the page dark, the words light, the light copies of the marks swapped in.
@@ -172,17 +172,17 @@ export async function layout(o: { heading: string; body: string; foot?: string; 
     '</div></td></tr></table></div><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>';
 }
 
-/* The email's one button (the action blue, words in white, 16/600, 44px
-   high (12 + 20 + 12), at least 224 wide, the 10px corner, under the
-   words at the left; the whole column's width on a phone, `PHONE`),
-   shared by every function that sends one, drawn where a paragraph reads
-   `{invoices}`, or after the numbered steps, through `layout`'s `block`.
-   `margin` sets the space around it. Outlook draws it as a filled cell
-   with square corners. */
+/* The email's one button (the action blue, words in white, 15/600, the
+   column's whole width and never wider, 44px high (12 + 20 + 12), 46 on a
+   phone, `PHONE`, the 10px corner, no shadow), shared by every function
+   that sends one, drawn where a paragraph reads `{invoices}`, or after the
+   numbered steps, through `layout`'s `block`. `margin` sets the space
+   around it. Outlook draws it as a filled cell of the same height with
+   square corners. */
 export function button(a: { label: string; url: string; margin?: string }): string {
-  return '<table role="presentation" class="btw" cellpadding="0" cellspacing="0" border="0" style="margin:' + (a.margin || '8px 0 28px') + ';"><tr>' +
-    '<td class="bt" align="center" style="background:' + BLUE + ';border-radius:10px;mso-padding-alt:12px 32px;">' +
-    '<a href="' + esc(a.url) + '" style="display:inline-block;min-width:160px;padding:12px 32px;border-radius:10px;text-align:center;font-family:' + FONT + ';font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;">' +
+  return '<table role="presentation" class="btw" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:' + (a.margin || '8px 0 28px') + ';"><tr>' +
+    '<td class="bt" align="center" style="background:' + BLUE + ';border-radius:10px;mso-padding-alt:12px 24px;">' +
+    '<a href="' + esc(a.url) + '" style="display:block;padding:12px 24px;border-radius:10px;text-align:center;font-family:' + FONT + ';font-size:15px;line-height:20px;font-weight:600;letter-spacing:normal;color:#ffffff;text-decoration:none;">' +
     esc(a.label) + '</a></td></tr></table>';
 }
 
