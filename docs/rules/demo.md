@@ -51,7 +51,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   (`.sample`), and the demo opens no chat, call or profile (wa.me, `tel:`,
   Instagram, Facebook, TikTok, rednote), saying so in its bar; the client
   pages' guides it marks met are listed (`adspace-demo-guides`) and offered
-  again on Exit demo (2026-10-29). Settings, Portal: Demo
+  again on Exit demo (2026-10-29). Settings, Access and security: Demo
   access (`team.settings`): On / Off and a PIN, a new one 6 to 8 digits
   (one of 4 or 5 set before keeps opening; audit 2026-11-15), kept as a
   bcrypt hash (`demo_state`, `demo_set`: `bad-pin`, `no-pin`; a new PIN
