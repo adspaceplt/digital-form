@@ -44,7 +44,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     kept). Usage and plan: Storage and plan (the database and files
     against the plan and what was sent, never the AI's cost), AI usage and
     limits (each limit read `10 per day`, Next batch runs among them), AI
-    prices.
+    prices, Voice screening (the month's minutes against the cap, Off and
+    Agent not set where so; its sheet the switch, Minutes a month, Result
+    waited for, Transcripts kept and the Agent ID, `voice_settings_set`
+    from today; `docs/rules/hiring.md`).
   - Work. My Work: Deadlines (Due dates, its first two Report due and
     Client revision due; Priority deadlines; Task reminders; Delivery
     targets), Tasks (Task templates at `ops.workflows`), Outstation (the
@@ -78,7 +81,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     wording at Services Full Access, HR documents. Forms and consent:
     Client feedback questions, Client checklists, Health agreement,
     Consent lines, Welcome Kit. Guides and AI: First-visit guides,
-    Performance wording, Ad report wording, AI prompts. A templates row
+    Performance wording, Ad report wording, AI prompts, Voice screening (the
+    part `team.hiring`, `#hvsSheet` in `js/hiring.js`: a row a scorecard,
+    `n of N positions set up`, Edit a dated version). A templates row
     reads `n of N on`; a store kind's row `n wordings`, then English and
     中文 where it holds both, then its next change planned.
   An address naming a group from before lands on the page holding what it

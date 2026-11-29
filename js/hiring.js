@@ -80,7 +80,14 @@
     'decided': 'Not saved. This record was changed by someone else. The latest version is now shown.',
     'not-cancelled': 'Not sent. This interview was not confirmed before it was cancelled. Send new times to arrange another interview.',
     'replaced': 'Not sent. New times have been sent to the candidate since this interview was cancelled.',
-    'not-moved': 'Not sent. The time of this interview has not been changed.'
+    'not-moved': 'Not sent. The time of this interview has not been changed.',
+    /* VOICE SCREENING (2026-11-29). */
+    'not-new': 'The voice screening is sent at the New stage only.', 'open': 'A voice screening is already open for this candidate.',
+    'no-set': 'Set up the voice screening questions in Settings first.', 'not-open': 'This voice screening has already been taken or ended.',
+    'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter the interviewer instructions, 20 to 6,000 characters.',
+    'bad-tone': 'Shorten the tone to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
+    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Enter each question in 5 to 500 characters, its follow-up in 500 and its guidance in 1,000.',
+    'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose a date on or after the version already planned.'
   };
   function said(r) {
     var m = r && r.error && (r.error.message || '');
@@ -242,6 +249,9 @@
     /* Team's strip steps away while a candidate is open, as for a colleague. */
     $('sectionTeam').classList.add('is-candidate');
     if (!state.rec || state.rec.id !== id) UI.skeleton(rec, 4);
+    /* The voice screening is read again with the record (its Send follows the stage). */
+    state.voiceFor = null;
+    if (!state.rec || state.rec.id !== id) state.voice = undefined;
     return rpc('hiring_get', { p_id: id }).then(function (r) {
       if (state.open !== id) return;
       var d = r.data || {};
@@ -315,7 +325,7 @@
             '<button class="btn btn-icon" type="button" data-h="copy">' + COPY + '<span>Copy link</span></button>' +
             '<a class="btn btn-icon" href="' + esc(url) + '" target="_blank" rel="noopener">Preview ' + OUT + '</a>' +
             '</div></div>' : '') + '</section>' : ''),
-      interview: interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
+      interview: (role === 'admin' ? '<div id="hirVoice">' + voicePart(c) + '</div>' : '') + interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
       scores: scoresPane(c, keeps && !removed),
       offer: keeps ? hireCard() + docsPane(c, !removed) : '',
       people: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">People</h4>' +
@@ -353,6 +363,8 @@
        it on a narrow phone, as every record's strip does. */
     if ($('hirTabs') && window.ADspaceForm && window.ADspaceForm.thumb) window.ADspaceForm.thumb($('hirTabs'));
     wireRec();
+    if ($('hirVsWait')) UI.skeleton($('hirVsWait'), 2);
+    if (role === 'admin' && state.voiceFor !== c.id) loadVoice(c.id);
   }
   function personRow(p) {
     var acts = state.role === 'admin' && !state.rec.removed_at;
@@ -710,6 +722,125 @@
      decision date) carries its weekday: 21 Nov 2026 (Saturday), 10:00am
      (`ADspaceClock.due`, 2026-11-20); a history time never does. */
   function due(iso) { return window.ADspaceClock.due(iso); }
+  /* ---- Voice screening (VOICE SCREENING, release 1, 2026-11-29) -----------
+     HR alone (the part): Send screening at New, by hand; each screening's
+     state, the advisory score, the English assessment, the answers and the
+     transcript; a written move by a health declaration said here alone,
+     never on a list, a score or an export (docs/rules/hiring.md). */
+  var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Written answers', 'is-off'],
+    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'] };
+  var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s minutes were used',
+    off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
+  var VS_ENG = [['fluency', 'Fluency'], ['clarity', 'Clarity'], ['grammar', 'Grammar and vocabulary'], ['comprehension', 'Comprehension']];
+  function loadVoice(id) {
+    state.voiceFor = id; state.voice = undefined;
+    return rpc('voice_screens_of', { p_candidate: id }).then(function (r) {
+      if (state.open !== id) return;
+      var d = r.data || {};
+      state.voice = r.error || d.error ? null : d;
+      state.voiceErr = r.error || d.error ? r : null;
+      paintVoice();
+    });
+  }
+  function paintVoice() {
+    var box = $('hirVoice');
+    if (!box || !state.rec) return;
+    box.innerHTML = voicePart(state.rec);
+    if ($('hirVsWait')) UI.skeleton($('hirVsWait'), 2);
+    if ($('hirVsFail')) UI.failLine($('hirVsFail'), 'The voice screening', said(state.voiceErr), function () { loadVoice(state.rec.id); });
+    if (window.ADspaceMenu && window.ADspaceMenu.tidy) Array.prototype.forEach.call(box.querySelectorAll('.kmenu'), function (m) { window.ADspaceMenu.tidy(m); });
+    wireVoice(box);
+  }
+  function mins(secs) { var m = Math.floor((secs || 0) / 60), s2 = (secs || 0) % 60; return m + ':' + (s2 < 10 ? '0' : '') + s2; }
+  function englishOf(x) {
+    var e = x.english || {}, w = (x.set && x.set.weights) || {}, tw = 0, sum = 0;
+    VS_ENG.forEach(function (k) { if (e[k[0]] > 0 && w[k[0]] >= 0) { sum += e[k[0]] * w[k[0]]; tw += w[k[0]]; } });
+    return tw ? Math.round(sum / tw * 10) / 10 : null;
+  }
+  function voicePart(c) {
+    if (state.voice === undefined) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice interview</h4></div><div id="hirVsWait"></div></section>';
+    if (!state.voice) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice interview</h4></div><div id="hirVsFail"></div></section>';
+    var v = state.voice, rows = v.rows || [];
+    return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice interview</h4>' +
+        (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">Send screening</button>' : '') + '</div>' +
+      (rows.length ? '<div class="hir-ivs">' + rows.map(vsCard).join('') + '</div>'
+        : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No voice screening questions are set up for this position.' : 'No voice screening.') + '</p>') + '</section>';
+  }
+  function vsCard(x) {
+    var st = VS_STATE[x.state] || VS_STATE.sent, eng = englishOf(x), e = x.english || {};
+    var menu = x.state === 'sent' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
+      '<div class="kmenu" hidden><button class="kmenu-item" data-g="5" type="button" data-v="cancel" data-id="' + esc(x.id) + '" role="menuitem">Cancel</button></div></span>' : '';
+    /* Each answer under its question, the agent's rating beside it. */
+    var answers = (x.answers || []).length ? '<dl class="ovfacts">' + x.answers.map(function (a) {
+      return fact(a.question, [a.answer ? esc(a.answer) : '', a.rating ? 'Rated ' + esc(a.rating) + ' of 5' : ''].filter(Boolean).join(' · '), 'is-pre');
+    }).join('') + '</dl>' : '';
+    var transcript = x.transcript && x.transcript.length ? '<details class="fmore"><summary>Transcript</summary><dl class="ovfacts">' + x.transcript.map(function (t) {
+      return fact(t.role === 'agent' ? 'Interviewer' : 'Candidate', esc(t.text), 'is-pre');
+    }).join('') + '</dl></details>' : '';
+    return '<div class="hir-iv' + (st[1] === 'is-off' && x.state !== 'written' ? ' is-off' : '') + '"><div class="hir-iv-head"><b>Voice screening</b>' +
+        '<span class="hir-iv-ctl"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + menu + '</span></div>' +
+      '<dl class="ovfacts">' +
+        fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
+        fact('Questions', esc((x.set && x.set.position) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
+        (x.state === 'written' ? fact('Written', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
+        (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in all') : '') +
+        (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
+        (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
+          return '<span class="nb">' + esc(k[1]) + ' ' + esc(e[k[0]]) + '</span>'; }).join(' · ')) : '') +
+        (e.comment ? fact('English note', esc(e.comment), 'is-pre') : '') +
+        (x.summary ? fact('Summary', esc(x.summary), 'is-pre') : '') +
+        (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
+      '</dl>' + answers + transcript + '</div>';
+  }
+  function whoIs(id, name) { return bridge.whoIs ? bridge.whoIs(id, name) : name; }
+  function wireVoice(box) {
+    var c = state.rec;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-v]'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var k = b.getAttribute('data-v');
+        if (k === 'menu') {
+          var m = b.parentNode.querySelector('.kmenu'), open = m.hidden;
+          shutMenus(); m.hidden = !open; b.setAttribute('aria-expanded', String(open));
+          if (open) window.ADspaceMenu.place(b, m);
+          return;
+        }
+        shutMenus();
+        if (k === 'send') {
+          window.ADspaceConfirm.ask({ title: 'Send screening?', go: 'Send screening', wait: true,
+            body: 'The voice screening will open on ' + c.name + '\'s candidate page.' }, function () {
+            return rpc('voice_screen_send', { p_candidate: c.id }).then(function (r) {
+              if (r.error || (r.data || {}).error) return said(r);
+              hLogged(c.id); loadVoice(c.id); return '';
+            });
+          });
+        }
+        if (k === 'cancel') {
+          var id = b.getAttribute('data-id');
+          rpc('voice_screen_cancel', { p_id: id }).then(function (r) {
+            if (r.error || (r.data || {}).error) { msg('hirRecMsg', said(r), 'err'); return; }
+            hLogged(c.id);
+            loadVoice(c.id).then(function () {
+              if (bridge.undoHere) bridge.undoHere('Voice screening cancelled.', function () {
+                return rpc('voice_screen_cancel', { p_id: id, p_undo: true }).then(function (u) {
+                  if (u.error || (u.data || {}).error) msg('hirRecMsg', said(u), 'err');
+                  loadVoice(c.id);
+                });
+              }, $('hirRecMsg'));
+            });
+          });
+        }
+      });
+    });
+  }
+  /* The history reads the step once the record is read again. */
+  function hLogged(id) {
+    return rpc('hiring_get', { p_id: id }).then(function (r) {
+      var d = r.data || {};
+      if (state.open !== id || r.error || d.error) return;
+      state.events = d.events || []; paintLog();
+    });
+  }
   function interviewPane(c, can) {
     if (state.interviews == null) return '<section class="readgroup"><div id="hirIvFail"></div></section>';
     var open = state.interviews.filter(function (i) { return i.state !== 'cancelled'; })[0];
@@ -2038,7 +2169,103 @@
     hscRead();
   }
 
-  window.ADspaceHiring = { enter: enter, urlState: urlState, openScorecards: openScorecards, STEP: STEP };
+  /* ---- Voice screening questions (Settings › Templates, 2026-11-29) -------
+     One set a scorecard, the Standard's for every position without its
+     own; each save a new dated version in the template store (kind
+     `voice`), the version a screening used kept on it. The part's, as the
+     scorecards. */
+  var hvs = { rows: null, err: null, wired: false, today: '' };
+  function hvsMsg(t, k) { msg('hvsMsg', t, k); }
+  function hvsRead() {
+    return rpc('voice_sets_read', {}).then(function (r) {
+      var d = r.data || {};
+      hvs.rows = r.error || d.error ? null : (d.sets || []);
+      hvs.err = r.error || d.error ? r : null;
+      hvs.today = d.today || window.ADspaceClock.today();
+      hvsPaint();
+    });
+  }
+  function hvsPaint() {
+    var box = $('hvsList');
+    if (!box) return;
+    if (hvs.err) { UI.failLine(box, 'The voice screening questions', said(hvs.err), hvsRead); return; }
+    if (!hvs.rows) { UI.skeleton(box, 3); return; }
+    var set = hvs.rows.filter(function (x) { return x.live; }).length;
+    $('hvsCount').textContent = set + ' of ' + hvs.rows.length + (hvs.rows.length === 1 ? ' position' : ' positions') + ' set up';
+    box.innerHTML = '<div class="ind-row ind-head is-hsc" aria-hidden="true"><span>Position</span><span>Questions</span><span></span></div>' +
+      hvs.rows.map(function (r) {
+        var l = r.live, meta = l ? [(l.set.questions || []).length + ((l.set.questions || []).length === 1 ? ' question' : ' questions'),
+            l.set.limit + ' minutes', 'Version ' + l.version + ' from ' + day(l.from)].concat(r.planned ? ['Version ' + r.planned.version + ' from ' + day(r.planned.from)] : [])
+          : [r.standard ? 'Not set up' : 'Uses the Standard questions'];
+        return '<div class="ind-row is-hsc" data-id="' + esc(r.scorecard) + '"><span class="ind-name hsc-pos">' + esc(r.position) + '</span>' +
+          '<span class="hsc-crit">' + esc(meta.join(' · ')) + '</span>' +
+          '<span class="ind-acts"><button class="iconbtn" type="button" data-k="edit" aria-label="Edit ' + esc(r.position) + '" title="Edit">' + PEN + '</button></span></div>';
+      }).join('');
+  }
+  var HVS_MAX = 10;
+  function hvsAsk(r) {
+    var std = (hvs.rows || []).filter(function (x) { return x.standard; })[0];
+    var base = (r.live && r.live.set) || (std && std.live && std.live.set) || {};
+    var qs = (base.questions || []).slice(0, HVS_MAX), w = base.english || {};
+    var slots = Math.min(HVS_MAX, qs.length + 1), fields = [
+      { name: 'opening', label: 'Opening line', rows: 2, value: base.opening || '', head: 'The call' },
+      { name: 'tone', label: 'Tone', value: base.tone || '', required: false },
+      { name: 'limit', label: 'Time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.limit || 10) },
+      { name: 'from', label: 'Applies from', type: 'date', min: hvs.today, half: true, value: hvs.today, required: true },
+      { name: 'rules', label: 'Interviewer instructions', rows: 6, value: base.rules || '' }];
+    for (var i = 0; i < slots; i++) {
+      var q = qs[i] || {};
+      fields.push({ name: 'q' + i, label: 'Question', rows: 2, value: q.q || '', required: i === 0, head: 'Question ' + (i + 1) });
+      fields.push({ name: 'f' + i, label: 'Follow-up', value: q.follow || '', required: false });
+      fields.push({ name: 'g' + i, label: 'Good answer', rows: 2, value: q.good || '', required: false });
+    }
+    VS_ENG.forEach(function (k, n) {
+      fields.push({ name: 'w_' + k[0], label: k[1], inputMode: 'numeric', unit: '%', half: true, value: String(w[k[0]] == null ? 25 : w[k[0]]), head: n === 0 ? 'English weights' : '' });
+    });
+    window.ADspaceConfirm.ask({ title: r.position, go: 'Save', wait: true, fields: fields }, function (v) {
+      var set = { opening: String(v.opening || '').trim(), tone: String(v.tone || '').trim(), rules: String(v.rules || '').trim(),
+        limit: Number(String(v.limit || '').trim()), questions: [], english: {} };
+      for (var j = 0; j < slots; j++) {
+        var qt = String(v['q' + j] || '').trim();
+        if (qt) set.questions.push({ q: qt, follow: String(v['f' + j] || '').trim(), good: String(v['g' + j] || '').trim() });
+      }
+      VS_ENG.forEach(function (k) { set.english[k[0]] = Number(String(v['w_' + k[0]] || '').trim()); });
+      return rpc('voice_set_save', { p_scorecard: r.scorecard, p_set: set, p_from: v.from }).then(function (x) {
+        if (x.error || (x.data || {}).error) return said(x);
+        hvsMsg('Saved.', 'ok'); hvsRead();
+        return '';
+      });
+    });
+  }
+  function openVoiceSets(opener) {
+    var sh = $('hvsSheet');
+    if (!sh) return;
+    if (!hvs.wired) {
+      hvs.wired = true;
+      $('hvsCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
+      $('hvsClose').addEventListener('click', function () { $('hvsCancel').click(); });
+      $('hvsList').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-k="edit"]'), row = b && b.closest('.ind-row');
+        if (!row) return;
+        var r = (hvs.rows || []).filter(function (x) { return x.scorecard === row.getAttribute('data-id'); })[0];
+        if (r) { hvsMsg(''); hvsAsk(r); }
+      });
+    }
+    hvsMsg(''); hvs.rows = null; hvs.err = null; hvsPaint();
+    window.ADspaceSheet.show(sh, { opener: opener });
+    hvsRead();
+  }
+  /* Settings' row: how many positions hold their own questions. */
+  function voiceSetsLine() {
+    return rpc('voice_sets_read', {}).then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) throw r.error || new Error(d.error);
+      var all = d.sets || [], n = all.filter(function (x) { return x.live; }).length;
+      return n ? n + ' of ' + all.length + (all.length === 1 ? ' position' : ' positions') + ' set up' : 'Not set up';
+    });
+  }
+
+  window.ADspaceHiring = { enter: enter, urlState: urlState, openScorecards: openScorecards, openVoiceSets: openVoiceSets, voiceSetsLine: voiceSetsLine, STEP: STEP };
   /* Team opened on Hiring before this script arrived. */
   if ($('teamHiringPane') && !$('teamHiringPane').hidden) enter();
 })();
