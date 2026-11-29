@@ -324,7 +324,7 @@
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'written' && !s.questions) {
       /* The clock starts at Start: the questions are shown from then. */
-      h = vsHead('pen', 'Written answers', 'Dear ' + d.name + ', you will have ' + s.written_minutes + ' minutes to answer ' + s.of + ' questions in English. The time will start when you select Start.') +
+      h = vsHead('pen', 'Written answers', 'Dear ' + d.name + ', you will have ' + s.written_minutes + ' minutes to answer ' + s.of + ' questions in English. The timer will start when you select Start.') +
         (s.why && VS.WHY[s.why] ? '<p class="msg warn" id="vsWhy">' + esc(VS.WHY[s.why]) + '</p>' : '') +
         '<dl class="ovfacts cr-facts"><div><dt>Time limit</dt><dd>' + esc(s.written_minutes) + ' minutes</dd></div>' +
         '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div></dl>' +

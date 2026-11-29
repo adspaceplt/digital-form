@@ -3905,7 +3905,7 @@ function cardSlugFree(name, self, email) {
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
     task_remind_hours: ['Task reminders', ' hours'], task_start_days: ['Not started reminder', ' days'], task_past_days: ['Past dates on new tasks', ' days'], stage_back_days: ['Past dates on stage moves', ' days'], quote_valid_days: ['Quotation validity', ' days'], details_form_days: ['Details form open', ' days'],
     wa_repeat_hours: ['WhatsApp sent again', ' hours'], quote_wa_day: ['Quotation portal on WhatsApp', ' per day'],
-    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Voice screening deadline', ' days'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'],
+    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Voice screening time', ' days'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'],
     work_start: ['Working hours start', ''], work_end: ['Working hours end', ''], work_lunch_min: ['Lunch', ' minutes'], work_weekend: ['Saturday and Sunday', ''],
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
@@ -6482,6 +6482,22 @@ function cardSlugFree(name, self, email) {
     return s.state;
   }
 
+  window.__voiceRounds = function () {
+    DB.hiring_screens = (DB.hiring_screens || []).filter(function (x) { return ['hvs-4', 'hvs-5', 'hvs-6'].indexOf(x.id) < 0; }).concat([
+
+      { id: 'hvs-4', candidate_id: 'hc-6', set_id: 'vs-std', template_id: 'tp-voice-std-2', state: 'done', sent_at: '2026-11-12T02:00:00Z', sent_by: 'Aisyah', sent_by_id: 't0',
+        calls: 1, drops: 0, seconds: 455, consent_at: '2026-11-13T03:00:00Z', call_started_at: '2026-11-13T03:01:00Z', limit_s: 480, result_at: '2026-11-13T03:09:00Z',
+        due_at: '2026-11-19T15:59:59Z', summary: 'Short answers about recent editing work; clear on deadlines.', score: 3, english: { fluency: 3, clarity: 4, grammar: 3, comprehension: 4, comment: 'Clear, with short replies.' },
+        name_given: 'Jon Smith', name_match: false, initiative: 2, initiative_comment: 'Answered what was asked and added nothing of his own.', updated_at: '2026-11-13T03:09:00Z' },
+      { id: 'hvs-5', candidate_id: 'hc-6', set_id: 'vs-std', template_id: 'tp-voice-std-2', state: 'done', sent_at: '2026-11-20T02:00:00Z', sent_by: 'Aisyah', sent_by_id: 't0',
+        calls: 1, drops: 0, seconds: 470, consent_at: '2026-11-21T03:00:00Z', call_started_at: '2026-11-21T03:01:00Z', limit_s: 480, result_at: '2026-11-21T03:09:00Z',
+        due_at: '2026-11-27T15:59:59Z', summary: 'Walked through a client edit from brief to delivery.', score: 4, english: { fluency: 4, clarity: 4, grammar: 4, comprehension: 4, comment: 'Steady and clear.' },
+        initiative: 3, initiative_comment: 'Engaged, with one question about the team.', updated_at: '2026-11-21T03:09:00Z' },
+      { id: 'hvs-6', candidate_id: 'hc-6', set_id: 'vs-std', template_id: 'tp-voice-std-2', state: 'sent', sent_at: new Date(Date.now() - 36e5).toISOString(), sent_by: 'Aisyah', sent_by_id: 't0',
+        mail: 'sent', mail_at: new Date(Date.now() - 36e5).toISOString(), calls: 0, drops: 0, seconds: 0, due_at: new Date(Date.parse(new Date(Date.now() + 8 * 36e5 + 5 * 864e5).toISOString().slice(0, 10) + 'T23:59:59+08:00')).toISOString(), updated_at: new Date().toISOString() }
+    ]);
+    if (window.__persist) window.__persist();
+  };
   function vsLive(c) { return !!c && !c.removed_at && ['new', 'invited', 'interview', 'offer'].indexOf(c.stage) > -1; }
   function vsScreenOf(c) {
     if (!vsLive(c)) return undefined;

@@ -91,15 +91,21 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
      'Mm, I see.' Never a question, never a name.`, the fallback `Mm, I
      see.`, a pause after it, off until the candidate's first reply;
    - **Silence**: end the call after `30` seconds of silence;
-   - **Expressive mode** (Voice): **off**;
+   - **Expressive mode** (Voice): **on**, gentle tones only (the user, 29
+     Nov): the suggested tags `warm`, `calm`, `interested` and `gentle`,
+     and a closing paragraph of the system prompt, `Voice:`, that bans loud
+     or excited tones. The tags (`[warm]`) are stripped from the agent's
+     lines before the transcript is stored (`voice_hook`), so HR reads it
+     clean;
    - **end_call** (Tools, system): on, its description: `End the call
      straight after you have said your closing goodbye (all questions done
      and the candidate's questions handled), or when a tool answers
      end_call. Never end the call while the candidate is still speaking or
      mid-question.`;
+   - **Voice**: **Kai** (Singaporean English, a library voice, voice_id
+     `O3B4h9iVPqH69Lunrme0`), on `eleven_v4_turbo` (the user, 29 Nov);
    - **Voice**, **Pronunciation dictionaries**: attach one named `Agency
-     name`, so the agency's name is said as the agency says it (ADspace as
-     "Adspace").
+     name`, so the agency's name is said as the agency says it;
 3. **Security** tab:
    - **Enable authentication**: **on** (calls start only from a signed link
      the portal makes);

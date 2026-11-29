@@ -460,7 +460,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   transcript; the page asks a tick, This screening is for {first name}.
   Continue only if this is you. Initiative and engagement (`initiative`,
   1 to 5, and its evidence) is HR's alone, beside the English assessment,
-  never in the advisory score or the English weights. No word a person
+  never in the advisory score or the English weights. The agent's
+  gentle-tone tags (`[warm]`) are taken out of its lines before the
+  transcript is stored (`voice_hook`). No word a person
   reads names the screening provider: the consent points to the Terms of
   Service (`contentguard`).
 - The screening is a warm conversation, never an interrogation (the user,
