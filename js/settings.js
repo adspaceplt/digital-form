@@ -193,6 +193,15 @@
     },
     bukku: function () { return window.ADspaceBukku && window.ADspaceBukku.configLine(); },
     /* Overdue reminder (2026-10-28): who last changed the words. */
+    /* Voice screening (2026-11-29): the month's minutes against the cap. */
+    voice: function () {
+      return db.rpc('voice_usage').then(function (r) {
+        var d = r.data || {};
+        if (r.error || d.error) throw r.error || new Error(d.error);
+        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
+      });
+    },
+    voicesets: function () { return window.ADspaceHiring && window.ADspaceHiring.voiceSetsLine ? window.ADspaceHiring.voiceSetsLine() : Promise.resolve(''); },
     /* Demo access (2026-10-27): on or off, and whether a PIN is held. */
     demo: function () {
       return db.rpc('demo_state').then(function (r) {
@@ -384,7 +393,11 @@
         /* A request's number, every public submission's (ONE REQUEST
            REFERENCE, 2026-11-26), and a revision's suffix (#1504). */
         biz && { id: 'quoteno', name: 'Request and quotation numbers', kind: 'edit', meta: line('quoteno'), open: function () { openQuoteNo(); } }]],
-      ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage }]]]);
+      ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage },
+        /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
+           minutes against the cap, the switch, the wait, the months a
+           transcript is kept and the agent. */
+        biz && { id: 'voice', name: 'Voice screening', kind: 'edit', meta: line('voice'), open: function () { openVoice(); } }]]]);
     /* Company (the Settings review, 2026-11-26): the office, its security
        and health, out of Portal, which keeps what changes the portal
        itself; no card holds more than five rows. Its mark is the building
@@ -629,6 +642,11 @@
       return biz && { id: 'tpl-' + k[0], name: k[1], kind: 'open', meta: line('tpl-' + k[0]),
         open: function (btn) { openStore(k[0], k[1], btn); } };
     })]]);
+    /* The voice screening's questions (2026-11-29): the part's, as the
+       scorecards. */
+    add('voicepool', 'Templates', '', [['', [may('team.hiring') &&
+      { id: 'voicesets', name: 'Voice screening', kind: 'open', meta: line('voicesets'),
+        open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openVoiceSets) W.ADspaceHiring.openVoiceSets(btn); } }]]]);
     return out;
   }
 
@@ -640,7 +658,7 @@
   var LAYOUT = [
     ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
       ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
-      ['Country', ['ag-country', 'ag-money', 'ag-tax']], ['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']]]],
+      ['Country', ['ag-country', 'ag-money', 'ag-tax']], ['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy', ['ag-deploykey']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'depts']]]],
     ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku']]]],
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa']],
@@ -649,7 +667,7 @@
       ['Sent by colleagues', ['clientmailon', 'clientwaon']]]],
     ['access', 'Access and security', 'portal', [['Access', ['teamaccess', 'delreq', 'demo']],
       ['Sign-in', ['idle', 'abroadays', 'reveal']], ['Data kept', ['actkeep', 'healthkeep']]]],
-    ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices']]]],
+    ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices', 'voice']]]],
     ['work', 'My Work', 'work', [['Deadlines', ['due', 'priority', 'nudge', 'timely']], ['Tasks', ['tasktpl']], ['Outstation', ['outstation']]]],
     ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
     ['clients', 'Clients', 'work', [['', ['details', 'industries', 'followup', 'feedback', 'analytics']]]],
@@ -662,10 +680,10 @@
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
     ['documents', 'Documents', 'templates', [['', ['types', 'tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
     ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
-    ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt']]]]
+    ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt', 'voicesets']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -1048,7 +1066,7 @@
      in the Activity record, the row offering Undo. The web addresses are an
      admin's, behind Unlock and a question naming what changes outside the
      portal; locked, each row reads its value with the lock. */
-  var prof = null, unlocked = false;
+  var prof = null, unlocked = false, wantRow = '';
   function pv(k) { var A = prof || window.ADspaceAgency || {}; return A[k] == null ? '' : String(A[k]); }
   function isAdmin() { return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()); }
   function fileOf(u) { var x = String(u || '').split('?')[0].split('/'); return x[x.length - 1] || ''; }
@@ -1069,8 +1087,16 @@
       meta: function () { return parts(['Monogram', 'Browser tab icon', 'Home screen icon', 'Install icon']); } },
     'ag-fonts': { name: 'Fonts', keys: [['font_text', 'Text font'], ['font_bold', 'Heading font'], ['font_medium', 'Medium font'], ['font_mark', 'Agency name font']],
       meta: function () { return parts([fileOf(pv('font_text')), fileOf(pv('font_bold')), fileOf(pv('font_medium')), fileOf(pv('font_mark'))].filter(Boolean)); } },
-    'ag-web': { name: 'Website and social', keys: [['website', 'Website'], ['facebook_url', 'Facebook']],
-      meta: function () { return parts([pv('website'), pv('facebook_url') ? 'Facebook' : ''].filter(Boolean)); } },
+    'ag-web': { name: 'Website and social', keys: [['website', 'Website'], ['facebook_url', 'Facebook'], ['instagram_url', 'Instagram'], ['linkedin_url', 'LinkedIn']],
+      meta: function () { return parts([pv('website'), pv('facebook_url') ? 'Facebook' : '', pv('instagram_url') ? 'Instagram' : '', pv('linkedin_url') ? 'LinkedIn' : ''].filter(Boolean)); } },
+    /* An email's own pictures (EMAIL REDESIGN, 2026-11-29): the small
+       wordmark and each social page's mark, each with its light copy for a
+       mail app's dark mode. */
+    'ag-mail': { name: 'Email images', keys: [['mail_wordmark_url', 'Wordmark'], ['mail_wordmark_light_url', 'Wordicon, dark mode'],
+      ['facebook_icon_url', 'Facebook icon'], ['facebook_icon_light_url', 'Facebook icon, dark mode'],
+      ['instagram_icon_url', 'Instagram icon'], ['instagram_icon_light_url', 'Instagram icon, dark mode'],
+      ['linkedin_icon_url', 'LinkedIn icon'], ['linkedin_icon_light_url', 'LinkedIn icon, dark mode']],
+      meta: function () { return parts([fileOf(pv('mail_wordmark_url')), pv('facebook_icon_url') || pv('instagram_icon_url') || pv('linkedin_icon_url') ? 'Social icons' : ''].filter(Boolean)); } },
     'ag-map': { name: 'Map link', keys: [['map_url', 'Map link']], meta: function () { return pv('map_url').replace(/^https:\/\//, ''); } },
     'ag-country': { name: 'Country and time zone', keys: [['country', 'Country'], ['time_zone', 'Time zone']],
       meta: function () { return parts([countryWord(pv('country')), pv('time_zone')].filter(Boolean)); } },
@@ -1079,13 +1105,23 @@
     'ag-tax': { name: 'Tax name', keys: [['tax_label', 'Tax name']], meta: function () { return pv('tax_label'); } },
     'ag-portal': { name: 'Portal address', locked: true, keys: [['portal_domain', 'Portal address'], ['verify_url', 'Verify address']],
       meta: function () { return pv('portal_domain'); } },
-    'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address']],
+    'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address'], ['privacy_url', 'Privacy Policy address']],
       meta: function () { return pv('link_domain'); } },
     'ag-sending': { name: 'Sending domain', locked: true, keys: [['sender_domain', 'Sending domain']], meta: function () { return pv('sender_domain'); } },
-    'ag-files': { name: 'Files', locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } }
+    'ag-files': { name: 'Files', locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } },
+    /* The day the pages' deploy key ends (DEPLOY KEY EXPIRY, 2026-11-29):
+       an admin's, never behind Unlock; the key itself stays a Supabase
+       function setting, never stored or shown. The Dashboard warns from
+       it, and from GitHub's last refusal. */
+    'ag-deploykey': { name: 'Deploy key expires on', admin: true, type: 'date', keys: [['deploy_key_expires', 'Deploy key expires on']],
+      meta: function () {
+        var d = pv('deploy_key_expires'), no = pv('deploy_refused_at');
+        return parts([d ? window.ADspaceClock.date(d) : 'Not set', no ? 'Refused on ' + window.ADspaceClock.date(no) : ''].filter(Boolean));
+      } }
   };
   /* What a value needs before it is sent: the database checks the same. */
-  var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', country: 'Two letters, for example MY.',
+  var AG_OPTIONAL = /^(reg_no|tax_no|deploy_key_expires)$/;
+  var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', privacy_url: 'Without https://', country: 'Two letters, for example MY.',
     currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
   var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'admin-only': 'Only an admin can change the web addresses.',
@@ -1093,7 +1129,7 @@
   function agencyRows(biz) {
     if (!biz) return [];
     var admin = isAdmin();
-    var out = Object.keys(AG).map(function (id) {
+    var out = Object.keys(AG).filter(function (id) { return !AG[id].admin || admin; }).map(function (id) {
       var a = AG[id];
       var kind = a.locked && !(admin && unlocked) ? 'lock' : 'edit';
       return { id: id, name: a.name, kind: kind, meta: a.meta() || 'Not set', open: function (btn) { openAgency(id, btn); } };
@@ -1107,6 +1143,7 @@
       if (r.error || !r.data || r.data.error) return;
       prof = r.data;
       paint();
+      if (wantRow) focusRow(wantRow);
     }).catch(function () {});
   }
   function toggleUnlock() {
@@ -1125,20 +1162,21 @@
   }
   function openAgency(id, btn) {
     var a = AG[id];
-    if (!a || (a.locked && !(isAdmin() && unlocked))) return;
+    if (!a || (a.locked && !(isAdmin() && unlocked)) || (a.admin && !isAdmin())) return;
     var seen = {};
     a.keys.forEach(function (k) { seen[k[0]] = pv(k[0]); });
     window.ADspaceConfirm.ask({
       title: a.name, go: 'Save', wait: true,
       fields: a.keys.map(function (k) {
-        var f = { name: k[0], label: agFieldLabel(k[0], k[1]), value: seen[k[0]], required: !/^(reg_no|tax_no)$/.test(k[0]), note: AG_NOTE[k[0]] || '' };
+        var f = { name: k[0], label: agFieldLabel(k[0], k[1]), value: seen[k[0]], required: !AG_OPTIONAL.test(k[0]), note: AG_NOTE[k[0]] || '' };
         if (k[2]) f.rows = k[2];
+        if (a.type) f.type = a.type;
         return f;
       }),
       check: function (v) {
         for (var i = 0; i < a.keys.length; i++) {
           var k = a.keys[i][0], x = String(v[k] == null ? '' : v[k]).trim();
-          if (!x && !/^(reg_no|tax_no)$/.test(k)) return 'Enter ' + agFieldLabel(k, a.keys[i][1]) + '.';
+          if (!x && !AG_OPTIONAL.test(k)) return 'Enter ' + agFieldLabel(k, a.keys[i][1]) + '.';
           if (/_url$/.test(k) && k !== 'verify_url' && k !== 'service_terms_url' && x && !/^(https:\/\/|\/)\S+$/.test(x)) return agFieldLabel(k, a.keys[i][1]) + ': Enter a web address.';
         }
         return '';
@@ -1184,7 +1222,7 @@
     }).catch(function () { return 'Not saved. Try again.'; });
   }
 
-  var AG_SOON = 'Pages update in about 2 minutes.', AG_LATER = 'Pages update at the next deploy.';
+  var AG_SOON = 'Pages update in about 2 minutes.', AG_LATER = window.ADspaceWords.line.deployLater;
   function agDeploy() {
     return db.functions.invoke('agency-deploy', { body: {} }).then(function (r) {
       return r && !r.error && r.data && r.data.dispatched ? AG_SOON : AG_LATER;
@@ -1235,6 +1273,44 @@
      one held). The PIN is never read back: the database keeps its hash. */
   var DEMO_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-pin': 'Enter a PIN of 6 to 8 digits.',
     'no-pin': 'Set a PIN before turning demo access on.' };
+  /* ---- Voice screening (VOICE SCREENING, 2026-11-29) ----------------------
+     The switch, the month's minutes (no overage), the wait before a call
+     with no result moves to written answers, the months a transcript is
+     kept, and the ElevenLabs agent's ID; saved from today. */
+  var VOICE_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-agent': 'Enter the Agent ID as ElevenLabs shows it.',
+    voice_month_minutes: 'Enter minutes per month from 0 to 600.', voice_wait_minutes: 'Enter a wait of 15 to 240 minutes.',
+    voice_keep_months: 'Enter 1 to 12 months.' };
+  function openVoice() {
+    db.rpc('voice_usage').then(function (r) {
+      var d = (r && r.data) || {};
+      if (r.error || d.error) { rowSay('voice')(r.error ? (/function|schema cache/i.test(r.error.message) ? window.ADspaceWords.line.notYet : r.error.message) : VOICE_SAID[d.error] || d.error, 'err'); return; }
+      var used = Math.ceil((d.used_s || 0) / 60), held = Math.ceil((d.reserved_s || 0) / 60);
+      window.ADspaceConfirm.ask({
+        title: 'Voice screening', go: 'Save', wait: true,
+        fields: [{ line: used + ' of ' + d.cap_min + ' minutes used this month' + (held ? ', ' + held + ' reserved for calls in progress.' : '.') },
+          { name: 'on', label: 'Voice screening', seg: true, value: d.on ? 'on' : 'off', choices: [['on', 'On'], ['off', 'Off']] },
+          { name: 'cap', label: 'Minutes per month', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.cap_min) },
+          { name: 'wait', label: 'Wait for result', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
+          { name: 'keep', label: 'Transcripts kept', inputMode: 'numeric', unit: 'months', half: true, value: String(d.keep_months) },
+          { name: 'agent', label: 'Agent ID', value: d.agent || '', required: false, placeholder: 'From ElevenLabs' }]
+      }, function (v) {
+        var num = function (x) { return Number(String(x || '').trim()); };
+        var vals = {}, now = { voice_on: d.on ? 1 : 0, voice_month_minutes: d.cap_min, voice_wait_minutes: d.wait_min, voice_keep_months: d.keep_months },
+          next = { voice_on: v.on === 'on' ? 1 : 0, voice_month_minutes: num(v.cap), voice_wait_minutes: num(v.wait), voice_keep_months: num(v.keep) };
+        Object.keys(next).forEach(function (k) { if (next[k] !== now[k]) vals[k] = next[k]; });
+        var agent = String(v.agent || '').trim();
+        return db.rpc('voice_settings_set', { p_values: vals, p_agent: agent === (d.agent || '') ? null : agent }).then(function (r2) {
+          var e = r2.error ? (/function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : r2.error.message)
+            : r2.data && r2.data.error ? VOICE_SAID[r2.data.key] || VOICE_SAID[r2.data.error] || r2.data.error : '';
+          if (e) return e;
+          readLine('voice');
+          rowSay('voice')('Saved.', 'ok');
+          return '';
+        }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+      });
+    }).catch(function () { rowSay('voice')('Could not load. Refresh the page.', 'err'); });
+  }
+
   function openDemo() {
     db.rpc('demo_state').then(function (r) {
       var d = (r && r.data) || {};
@@ -2815,8 +2891,12 @@
     pend = {};
     unlocked = false;
     fromUrl();
+    /* A row named by the address (`open=`, the Dashboard's Deploy key
+       row) takes the focus once its page is drawn. */
+    wantRow = new URLSearchParams(location.search).get('open') || '';
     var M = window.ADspaceMoney;
     paint();
+    if (wantRow) focusRow(wantRow);
     /* The figures are read once a page; a colleague who changed one in
        another tab sees it here on the way in. */
     if (M && M.load) M.load(true).then(paint).catch(function () {});

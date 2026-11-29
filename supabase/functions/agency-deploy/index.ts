@@ -15,7 +15,10 @@
  * Either missing, the save has already succeeded: the answer says so
  * (`dispatched: false`, `reason: 'not-set'`) and the page says the pages
  * update at the next deploy. A refusal from GitHub is answered the same
- * way with `reason: 'refused'`, never swallowed.
+ * way with `reason: 'refused'`, never swallowed. A 401 or 403 (the token
+ * lapsed or was withdrawn) is noted through `agency_deploy_note`, and a
+ * start accepted clears it, so the Dashboard can say Deploy key refused
+ * (DEPLOY KEY EXPIRY, 2026-11-29).
  *
  * Deploy: supabase functions deploy agency-deploy (Verify JWT on), with
  * ../_shared/cors.ts.
@@ -38,6 +41,9 @@ Deno.serve(async (req) => {
   const ok = await db.rpc('agency_deploy_ok');
   if (ok.error || ok.data !== true) return json({ error: 'denied' }, 403);
 
+  /* A note that fails leaves the deploy's answer as it is. */
+  const note = async (refused: boolean) => { try { await db.rpc('agency_deploy_note', { p_refused: refused }); } catch (_e) { /* kept */ } };
+
   const token = Deno.env.get('GH_DISPATCH_TOKEN') || '';
   const repo = Deno.env.get('GH_DISPATCH_REPO') || '';
   if (!token || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return json({ ok: true, dispatched: false, reason: 'not-set' });
@@ -54,7 +60,11 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({ ref: 'main' })
     });
-    if (r.status === 204) return json({ ok: true, dispatched: true });
+    if (r.status === 204) {
+      await note(false);
+      return json({ ok: true, dispatched: true });
+    }
+    if (r.status === 401 || r.status === 403) await note(true);
     return json({ ok: true, dispatched: false, reason: 'refused', status: r.status });
   } catch (_e) {
     return json({ ok: true, dispatched: false, reason: 'refused', status: 0 });

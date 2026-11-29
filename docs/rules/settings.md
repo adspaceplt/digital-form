@@ -44,7 +44,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     kept). Usage and plan: Storage and plan (the database and files
     against the plan and what was sent, never the AI's cost), AI usage and
     limits (each limit read `10 per day`, Next batch runs among them), AI
-    prices.
+    prices, Voice screening (the month's minutes against the cap, Off and
+    Agent ID not set where so; its sheet the switch, Minutes per month,
+    Wait for result, Transcripts kept (through `app_settings_set`, from
+    today) and the Agent ID, `voice_settings_set`; `docs/rules/hiring.md`).
   - Work. My Work: Deadlines (Due dates, its first two Report due and
     Client revision due; Priority deadlines; Task reminders; Delivery
     targets), Tasks (Task templates at `ops.workflows`), Outstation (the
@@ -78,7 +81,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     wording at Services Full Access, HR documents. Forms and consent:
     Client feedback questions, Client checklists, Health agreement,
     Consent lines, Welcome Kit. Guides and AI: First-visit guides,
-    Performance wording, Ad report wording, AI prompts. A templates row
+    Performance wording, Ad report wording, AI prompts, Voice screening (the
+    part `team.hiring`, `#hvsSheet` in `js/hiring.js`: a row a scorecard,
+    `n of N positions set up`, Edit a dated version). A templates row
     reads `n of N on`; a store kind's row `n wordings`, then English and
     中文 where it holds both, then its next change planned.
   An address naming a group from before lands on the page holding what it
@@ -159,6 +164,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   `agency-deploy` to rebuild the pages and says when they follow: Pages
   update in about 2 minutes., or, with no deploy token set or GitHub
   refusing, Pages update at the next deploy. (`docs/rules/mechanisms.md`).
+  Deploy, its last part, holds Deploy key expires on (`deploy_key_expires`,
+  a day or empty; DEPLOY KEY EXPIRY, 2026-11-29): an admin's alone, never
+  behind Unlock, its value the day and, once GitHub refused a start (401 or
+  403, noted by `agency-deploy` through `agency_deploy_note` as
+  `deploy_refused_at`, cleared by a start accepted), Refused on and its day.
+  The token is never stored or shown. Both keys are internal: never in
+  `agency_profile_public`. An address naming a row (`open=ag-deploykey`)
+  focuses it.
 - The template store's editors (2026-11-29): Settings › Templates holds a
   row for each kind with no editor of its own (`STORE_KINDS`: Letter of
   Offer `letter`, Quotation terms `quotation-terms`, HR documents

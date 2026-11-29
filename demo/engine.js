@@ -161,6 +161,7 @@
     mail_senders_read: '',
     agency_profile_read: '',
     agency_profile_set: 'p_values p_expected',
+    agency_deploy_note: 'p_refused',
     mail_boxes_set: 'p_values',
     wa_recipients: '',
     wa_compose_prepare: 'p_to_kind p_to p_purpose p_ref',
@@ -313,6 +314,9 @@
     hiring_interview_held: 'p_interview p_decide_by', hiring_interview_missed: 'p_interview p_next', hiring_interview_missed_undo: 'p_interview', hiring_decide_by_change: 'p_interview p_decide_by p_note', hiring_decide_by_suggest: '',
     careers_pick: 'p_key p_slot', careers_none: 'p_key p_note', careers_pool: 'p_key p_yes',
     hiring_scorecards_list: '', hiring_scorecard_save: 'p_id p_position p_criteria', hiring_scorecard_delete: 'p_id',
+
+    voice_screens_of: 'p_candidate', voice_screen_send: 'p_candidate', voice_screen_cancel: 'p_id p_undo',
+    voice_sets_read: '', voice_set_save: 'p_scorecard p_set p_from', voice_usage: '', voice_settings_set: 'p_values p_agent',
     hiring_outcome_of: 'p_id', hiring_score_save: 'p_id p_scores p_recommend p_note', hiring_score_remove: 'p_id',
     hiring_sheet_save: 'p_id p_rating p_answers', hiring_sheets_of: 'p_id', hiring_sheet_remove: 'p_id p_member',
     hiring_decide: 'p_id p_outcome p_note', hiring_outcome_mail_queue: 'p_id', hiring_outcome_mail_prepare: 'p_id', hiring_outcome_mail_done: 'p_id p_status p_error',
@@ -775,6 +779,19 @@
       DB.templates.push({ id: nid('tp'), key: c[0], kind: 'ai-prompt', language: 'en', version: 1, subject: '', body: c[1],
         status: 'live', effective_from: '2026-01-01', sample: false });
     });
+
+    if (!DB.templates.some(function (x) { return x.kind === 'voice'; })) {
+      var vSet = { opening: 'Hello, thank you for joining this short screening. It takes about ten minutes.',
+        rules: 'You are a polite screening interviewer. Call next_question for each question in turn, ask it, ask its follow-up where one is given, then call record_answer with a short note and a rating from 1 to 5 against the guidance. Never tell the candidate a rating.',
+        tone: 'Warm, plain and unhurried.', limit: 10,
+        questions: [{ q: 'Tell me about a piece of work you made recently.', follow: 'What would you change about it now?', good: 'Names a real piece of work, their own part in it and a lesson.' },
+          { q: 'How do you plan a week of posts?', follow: '', good: 'A calendar, deadlines before each post and a review step.' }],
+        english: { fluency: 30, clarity: 30, grammar: 20, comprehension: 20 } };
+      DB.templates.push({ id: 'tp-voice-std-1', key: 'voice.hsc-std', kind: 'voice', language: 'en', version: 1, subject: 'Standard', body: JSON.stringify(Object.assign({}, vSet, { tone: 'Warm.' })),
+        status: 'live', effective_from: '2026-11-01', sample: false, published_by_id: 't0' });
+      DB.templates.push({ id: 'tp-voice-std-2', key: 'voice.hsc-std', kind: 'voice', language: 'en', version: 2, subject: 'Standard', body: JSON.stringify(vSet),
+        status: 'live', effective_from: '2026-11-15', sample: false, published_by_id: 't0' });
+    }
     CONSENT_SEED.forEach(function (c) {
       if (DB.templates.some(function (x) { return x.key === c[0] && x.language === c[1]; })) return;
       DB.templates.push({ id: nid('tp'), key: c[0], kind: 'consent', language: c[1], version: 1, subject: '', body: c[2],
@@ -6242,7 +6259,7 @@ function cardSlugFree(name, self, email) {
   }
 
   var TPL_FIELDS = {
-    supplier: ['contact name', 'supplier name', 'supplier id', 'payment term', 'currency', 'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name'],
+    supplier: ['contact name', 'supplier name', 'supplier id', 'payment term', 'currency', 'document title', 'document reference', 'document date', 'reply by', 'sender name', 'agency', 'agency legal name'],
     client: ['contact name', 'client name', 'company name', 'document title', 'document reference', 'document date', 'valid until', 'sender name', 'agency', 'agency legal name'],
     free: ['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name'],
     invoice: ['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name'],
@@ -16754,12 +16771,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone',
         'currency', 'currency_sign', 'locale', 'tax_label'];
       var AP_LOCK = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
+      var AP_ADMIN = ['deploy_key_expires'];
       var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Registration number', tax_no: 'Tax registration number', address: 'Address',
         phone: 'Phone', website: 'Website', facebook_url: 'Facebook', map_url: 'Map link', wordmark_url: 'Wordmark', monogram_url: 'Monogram',
         favicon_url: 'Browser tab icon', touch_icon_url: 'Home screen icon', icon_url: 'Install icon', font_text: 'Text font', font_bold: 'Heading font',
         font_medium: 'Medium font', font_mark: 'Agency name font', country: 'Country', time_zone: 'Time zone', currency: 'Currency', currency_sign: 'Currency sign',
         locale: 'Number format', tax_label: 'Tax name', portal_domain: 'Portal address', link_domain: 'Short links', short_domain: 'File access domain',
-        sender_domain: 'Sending domain', cdn_base: 'Files', verify_url: 'Verify address', service_terms_url: 'Service Terms address' };
+        sender_domain: 'Sending domain', cdn_base: 'Files', verify_url: 'Verify address', service_terms_url: 'Service Terms address',
+        deploy_key_expires: 'Deploy key expires on' };
       var apSafe = '[^\\s"\'<>`\\\\]';
       var apOk = function (k, v) {
         if (k === 'trading_name' || k === 'legal_name') return v.length >= 1 && v.length <= 120;
@@ -16775,6 +16794,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (k === 'currency_sign') return v.length >= 1 && v.length <= 6;
         if (k === 'locale') return /^[a-z]{2}-[A-Z]{2}$/.test(v);
         if (k === 'tax_label') return v.length >= 1 && v.length <= 12;
+        if (k === 'deploy_key_expires') return v === '' || (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v) && !isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v);
         if (k === 'time_zone') { try { new Intl.DateTimeFormat('en', { timeZone: v }); return /\//.test(v); } catch (e) { return false; } }
         return false;
       };
@@ -16782,8 +16802,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var apNew = {}, apKeys = Object.keys(apV);
       for (var ai = 0; ai < apKeys.length; ai++) {
         var ak = apKeys[ai], av = String(apV[ak] == null ? '' : apV[ak]).replace(/\r/g, '').trim();
-        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
-        if (AP_LOCK.indexOf(ak) >= 0 && !(apMe.is_admin || apMe.role === 'admin')) return apNo('admin-only', { key: ak });
+        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0 && AP_ADMIN.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
+        if ((AP_LOCK.indexOf(ak) >= 0 || AP_ADMIN.indexOf(ak) >= 0) && !(apMe.is_admin || apMe.role === 'admin')) return apNo('admin-only', { key: ak });
         if (ak === 'phone') av = av.replace(/[^0-9]/g, '');
         if (/^(website|portal_domain|link_domain|short_domain|sender_domain|verify_url|service_terms_url)$/.test(ak)) av = av.replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
         if (!apOk(ak, av)) return apNo('bad-value', { key: ak });
@@ -16811,6 +16831,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
         detail: apSaid.join(' · '), created_at: new Date().toISOString() });
       persist();
       return rpc('agency_profile_read', {}).then(function (rr) { return { data: { ok: true, changed: apSaid.length, profile: rr.data }, error: null }; });
+    }
+
+    if (name === 'agency_deploy_note') {
+      if (!opsMe() || !opsGranted('team.settings', 'manage')) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      DB.agency_profile = DB.agency_profile || {};
+      DB.agency_profile.deploy_refused_at = args.p_refused ? new Date().toISOString().slice(0, 19) + 'Z' : '';
+      persist();
+      return Promise.resolve({ data: { ok: true }, error: null });
     }
     if (name === 'mail_senders_read') {
       if (!opsMe()) return Promise.resolve({ data: { error: 'denied' }, error: null });
@@ -18853,7 +18881,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return eOk({ assets: JSON.parse(JSON.stringify(aOut)), updated_at: eNow });
     }
 
-    if (/^hiring_/.test(name) || /^careers_(read|pick|none|pool|doc_open|doc_read|doc_answer)$/.test(name)) {
+    if (/^hiring_/.test(name) || /^voice_(screens_of|screen_send|screen_cancel|sets_read|set_save|usage|settings_set)$/.test(name) ||
+        /^careers_(read|pick|none|pool|doc_open|doc_read|doc_answer)$/.test(name)) {
       var hOk = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d || {}), error: null }); };
       var hNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return hNo(window.__refuseRpc[name]);
@@ -19328,6 +19357,129 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (dx.standard) return hNo('standard');
         DB.hiring_scorecards = DB.hiring_scorecards.filter(function (x) { return x !== dx; });
         return hOk({});
+      }
+
+      if (/^voice_/.test(name)) {
+        tplSeed();
+        DB.hiring_screens = DB.hiring_screens || []; DB.hiring_screen_answers = DB.hiring_screen_answers || [];
+        DB.voice_calls = DB.voice_calls || []; DB.voice_agents = DB.voice_agents || [];
+        var vToday = (window.ADspaceClock && window.ADspaceClock.today) ? window.ADspaceClock.today() : hNowIso.slice(0, 10);
+        var vSetting = function (k, d) { var r = (DB.app_settings || []).filter(function (x) { return x.key === k && x.from_date <= vToday; }).sort(function (a, b) { return a.from_date < b.from_date ? 1 : -1; })[0]; return r ? Number(r.value) : d; };
+        var vInForce = function (key) { return DB.templates.filter(function (x) { return x.key === key && x.status === 'live' && x.effective_from <= vToday; })
+          .sort(function (a, b) { return (a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version); })[0] || null; };
+        var vSetFor = function (c) { var sc = hCard(c.position); var own = DB.hiring_scorecards.filter(function (x) { return x.position.toLowerCase() === String(c.position).toLowerCase(); })[0];
+          return (own && vInForce('voice.' + own.id)) || vInForce('voice.' + (DB.hiring_scorecards.filter(function (x) { return x.standard; })[0] || sc || {}).id); };
+        var vMonth = vToday.slice(0, 7);
+        var vUsed = function () { return DB.voice_calls.filter(function (x) { return x.month === 'now' || String(x.month).slice(0, 7) === vMonth; }).reduce(function (a, x) { return a + (x.seconds || 0); }, 0); };
+        if (name === 'voice_screens_of') {
+          if (hRole(args.p_candidate) !== 'admin') return hNo('denied');
+          var vc = hFind(args.p_candidate); if (!vc) return hNo('not-found');
+          var vs = vSetFor(vc);
+          var vOpen = DB.hiring_screens.some(function (x) { return x.candidate_id === vc.id && (x.state === 'sent' || x.state === 'calling'); });
+          return hOk({ can_send: !vc.removed_at && vc.stage === 'new' && !!vs && !vOpen, has_set: !!vs,
+            rows: DB.hiring_screens.filter(function (x) { return x.candidate_id === vc.id; }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; }).map(function (x) {
+              var t = DB.templates.filter(function (y) { return y.id === x.template_id; })[0] || { body: '{}' }, tb = JSON.parse(t.body || '{}');
+              return JSON.parse(JSON.stringify({ id: x.id, state: (x.state === 'sent' || x.state === 'calling') && (vc.stage !== 'new' || vc.removed_at) ? 'ended' : x.state,
+                why: x.written_why || null, health: !!x.health_at, health_at: x.health_at || null, sent_at: x.sent_at, sent_by: x.sent_by || null, sent_by_id: x.sent_by_id || null,
+                set: { position: t.subject, version: t.version, from: t.effective_from, weights: tb.english || null, count: (tb.questions || []).length },
+                calls: x.calls || 0, seconds: x.seconds || 0, consent_at: x.consent_at || null, result_at: x.result_at || null, written_at: x.written_at || null,
+                summary: x.summary || null, score: x.score == null ? null : x.score, english: x.english || null, transcript: x.transcript || null, transcript_gone_at: x.transcript_gone_at || null,
+                answers: DB.hiring_screen_answers.filter(function (a) { return a.screen_id === x.id; }).sort(function (a, b) { return a.position - b.position; })
+                  .map(function (a) { return { position: a.position, question: a.question, answer: a.answer || null, rating: a.rating == null ? null : a.rating, source: a.source }; }) }));
+            }) });
+        }
+        if (name === 'voice_screen_send') {
+          if (hRole(args.p_candidate) !== 'admin') return hNo('denied');
+          var sc2 = hFind(args.p_candidate); if (!sc2 || sc2.removed_at) return hNo('not-found');
+          if (sc2.stage !== 'new') return hNo('not-new');
+          if (DB.hiring_screens.some(function (x) { return x.candidate_id === sc2.id && (x.state === 'sent' || x.state === 'calling'); })) return hNo('open');
+          var sv = vSetFor(sc2); if (!sv) return hNo('no-set');
+          var sid = nid('hvs');
+          DB.hiring_screens.push({ id: sid, candidate_id: sc2.id, template_id: sv.id, state: 'sent', sent_at: new Date().toISOString(), sent_by: hMe.name, sent_by_id: hMe.id, calls: 0, drops: 0, seconds: 0, updated_at: hNowIso });
+          hLog(sc2.id, 'voice.sent', 'Voice screening sent (' + sv.subject + ', version ' + sv.version + ')');
+          return hOk({ id: sid });
+        }
+        if (name === 'voice_screen_cancel') {
+          var cs = DB.hiring_screens.filter(function (x) { return x.id === args.p_id; })[0];
+          if (!cs) return hNo('not-found');
+          if (hRole(cs.candidate_id) !== 'admin') return hNo('denied');
+          var ccand = hFind(cs.candidate_id);
+          if (args.p_undo) {
+            if (cs.state !== 'cancelled' || cs.calls > 0) return hNo('not-cancelled');
+            if (!ccand || ccand.stage !== 'new' || ccand.removed_at) return hNo('not-new');
+            if (DB.hiring_screens.some(function (x) { return x.candidate_id === cs.candidate_id && (x.state === 'sent' || x.state === 'calling'); })) return hNo('open');
+            cs.state = 'sent'; hLog(cs.candidate_id, 'voice.restored', 'Voice screening cancellation undone');
+            return hOk({});
+          }
+          if (cs.state !== 'sent') return hNo('not-open');
+          cs.state = 'cancelled'; hLog(cs.candidate_id, 'voice.cancelled', 'Voice screening cancelled');
+          return hOk({});
+        }
+        if (name === 'voice_sets_read') {
+          if (!hAdmin) return hNo('denied');
+          return hOk({ today: vToday, sets: DB.hiring_scorecards.slice().sort(function (a, b) { return (b.standard - a.standard) || a.position.toLowerCase().localeCompare(b.position.toLowerCase()); }).map(function (sc) {
+            var f = vInForce('voice.' + sc.id);
+            var p = DB.templates.filter(function (x) { return x.key === 'voice.' + sc.id && x.status === 'live' && x.effective_from > vToday; }).sort(function (a, b) { return a.effective_from < b.effective_from ? -1 : 1; })[0];
+            return JSON.parse(JSON.stringify({ scorecard: sc.id, position: sc.position, standard: !!sc.standard,
+              live: f ? { id: f.id, version: f.version, from: f.effective_from, set: JSON.parse(f.body), by: hName(f.published_by_id) || null } : null,
+              planned: p ? { id: p.id, version: p.version, from: p.effective_from } : null }));
+          }) });
+        }
+        if (name === 'voice_set_save') {
+          if (!hAdmin) return hNo('denied');
+          var vsc = DB.hiring_scorecards.filter(function (x) { return x.id === args.p_scorecard; })[0];
+          if (!vsc) return hNo('not-found');
+          if (!args.p_from || args.p_from < vToday) return hNo('past', { today: vToday });
+          var ps2 = args.p_set || {}, str = function (v) { return typeof v === 'string' ? v.trim() : null; };
+          var qs = Array.isArray(ps2.questions) ? ps2.questions : null, en = ps2.english || {};
+          if (!str(ps2.opening) || str(ps2.opening).length < 5 || str(ps2.opening).length > 500) return hNo('bad-opening');
+          if (!str(ps2.rules) || str(ps2.rules).length < 20 || str(ps2.rules).length > 6000) return hNo('bad-rules');
+          if (ps2.tone != null && (typeof ps2.tone !== 'string' || ps2.tone.length > 300)) return hNo('bad-tone');
+          if (typeof ps2.limit !== 'number' || ps2.limit < 3 || ps2.limit > 30 || ps2.limit !== Math.floor(ps2.limit)) return hNo('bad-limit');
+          if (!qs || qs.length < 1 || qs.length > 10) return hNo('bad-questions');
+          if (qs.some(function (q) { return !q || !str(q.q) || str(q.q).length < 5 || str(q.q).length > 500 || (q.follow && String(q.follow).length > 500) || (q.good && String(q.good).length > 1000); })) return hNo('bad-question');
+          var wk = ['fluency', 'clarity', 'grammar', 'comprehension'];
+          if (Object.keys(en).length !== 4 || wk.some(function (k) { return typeof en[k] !== 'number' || en[k] < 0 || en[k] > 100 || en[k] !== Math.floor(en[k]); }) ||
+              wk.reduce(function (a, k) { return a + en[k]; }, 0) !== 100) return hNo('bad-weights');
+          var vkey = 'voice.' + vsc.id, vlast = DB.templates.filter(function (x) { return x.key === vkey && x.status === 'live'; }).map(function (x) { return x.effective_from; }).sort().pop();
+          if (vlast && args.p_from < vlast) return hNo('before-planned', { from: vlast });
+          var vver = DB.templates.filter(function (x) { return x.key === vkey; }).reduce(function (a, x) { return Math.max(a, x.version); }, 0) + 1;
+          var vbody = { opening: str(ps2.opening), rules: str(ps2.rules), tone: str(ps2.tone) || '', limit: ps2.limit,
+            questions: qs.map(function (q) { return { q: str(q.q), follow: String(q.follow || '').trim(), good: String(q.good || '').trim() }; }),
+            english: { fluency: en.fluency, clarity: en.clarity, grammar: en.grammar, comprehension: en.comprehension } };
+          var vid = nid('tp');
+          DB.templates.push({ id: vid, key: vkey, kind: 'voice', language: 'en', version: vver, subject: vsc.position, body: JSON.stringify(vbody), status: 'live', effective_from: args.p_from,
+            sample: false, created_by_id: hMe.id, published_by_id: hMe.id, published_at: new Date().toISOString() });
+          return hOk({ id: vid, version: vver, from: args.p_from });
+        }
+        if (name === 'voice_usage') {
+          if (!opsGranted('team.settings', 'work') && !hAdmin) return hNo('denied');
+          var vag = DB.voice_agents.filter(function (x) { return x.active; })[0];
+          var vres = DB.hiring_screens.filter(function (x) { return x.state === 'calling'; }).reduce(function (a, x) { return a + (x.limit_s || 0); }, 0);
+          return hOk({ month: vMonth + '-01', used_s: vUsed(), reserved_s: vres, calls: DB.voice_calls.length, cap_min: vSetting('voice_month_minutes', 70),
+            wait_min: vSetting('voice_wait_minutes', 30), keep_months: vSetting('voice_keep_months', 6), on: vSetting('voice_on', 1) === 1, agent: vag ? vag.agent_id : null });
+        }
+        if (name === 'voice_settings_set') {
+          if (!opsGranted('team.settings', 'work')) return hNo('denied');
+          var vv = args.p_values || {}, lim = { voice_on: [0, 1], voice_month_minutes: [0, 600], voice_wait_minutes: [15, 240], voice_keep_months: [1, 12] };
+          var vbad = Object.keys(vv).filter(function (k) { return !lim[k] || typeof vv[k] !== 'number' || vv[k] !== Math.floor(vv[k]) || vv[k] < lim[k][0] || vv[k] > lim[k][1]; })[0];
+          if (vbad) return hNo('bad-value', { key: vbad });
+          var vagent = args.p_agent == null ? null : String(args.p_agent).trim();
+          if (vagent && !/^[A-Za-z0-9_-]{8,80}$/.test(vagent)) return hNo('bad-agent');
+          DB.app_settings = DB.app_settings || [];
+          Object.keys(vv).forEach(function (k) {
+            DB.app_settings = DB.app_settings.filter(function (x) { return !(x.key === k && x.from_date === vToday); });
+            DB.app_settings.push({ key: k, from_date: vToday, value: vv[k], set_by: hMe.id, set_at: new Date().toISOString() });
+          });
+          if (args.p_agent != null) {
+            var vcur = DB.voice_agents.filter(function (x) { return x.active; })[0];
+            if ((vcur ? vcur.agent_id : '') !== vagent) {
+              DB.voice_agents.forEach(function (x) { x.active = false; });
+              if (vagent) DB.voice_agents.push({ id: nid('va'), agent_id: vagent, active: true, updated_by_id: hMe.id });
+            }
+          }
+          return hOk({});
+        }
       }
       if (name === 'hiring_files_gone_list') return hAdmin ? hOk({ paths: DB.hiring_files_gone.map(function (x) { return x.path; }) }) : hNo('denied');
       if (name === 'hiring_files_gone_done') {
@@ -19991,6 +20143,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (/^supplier_email/.test(name)) {
         DB.supplier_email_templates = DB.supplier_email_templates || [
           { purpose: 'approved', subject: 'Supplier registration approved · {agency}', body: 'Dear {contact name},\n\n{supplier name} ({supplier id}) is approved as a supplier to {agency}, on {payment term} in {currency}.\n\nRegards,\n{sender name}\n{agency legal name}' },
+
+          { purpose: 'request', subject: 'Supplier details requested · {agency}', body: 'Dear {contact name},\n\nTo register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n1. Open the form with the button below.\n2. Enter your company, contact and bank details.\n3. Check the details and submit the form.\n\nPlease provide the details by {reply by}. Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}' },
           { purpose: 'document', subject: '{document title} {document reference} · {agency}', body: 'Dear {contact name},\n\nPlease find attached {document title} {document reference} dated {document date} for {supplier name} ({supplier id}).\n\nRegards,\n{sender name}\n{agency legal name}' }];
         DB.supplier_emails = DB.supplier_emails || [];
         var emFill = function (t, v) { v = agencyVals(v); return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { k = k.toLowerCase().replace(/\s+/g, ' '); return Object.prototype.hasOwnProperty.call(v, k) ? v[k] : m; }); };
@@ -20030,6 +20184,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (!tp) return { error: 'bad-purpose' };
           if (!es2.email) return { error: 'no-email' };
           if (args.p_purpose === 'approved' && es2.status !== 'active') return { error: 'not-active' };
+          var ef = null;
+          if (args.p_purpose === 'request') {
+            if (es2.status !== 'pending') return { error: 'not-pending' };
+            ef = (DB.supplier_forms || []).filter(function (f) { return f.supplier_id === es2.id && (f.purpose || 'details') === 'details' && !f.voided_at && !f.submitted_at && Date.parse(f.expires_at) > Date.now(); })
+              .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
+            if (!ef) return { error: 'no-form' };
+          }
           var ed = null;
           if (args.p_purpose === 'document') {
             ed = (DB.documents || []).filter(function (d) { return d.id === args.p_document && d.supplier_id === es2.id; })[0];
@@ -20037,10 +20198,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           var v = { 'supplier name': es2.name || es2.code, 'supplier id': es2.code, 'contact name': es2.contact_name || '', 'designation': es2.designation || '',
             'payment term': es2.payment_term || '', 'currency': es2.currency === 'SGD' ? 'SGD' : 'MYR', 'document title': ed ? ed.kind : '',
-            'document reference': ed ? ed.serial : '', 'document date': ed && ed.issued_at ? window.ADspaceClock ? window.ADspaceClock.date(ed.issued_at) : ed.issued_at : '', 'sender name': emMe.name };
+            'document reference': ed ? ed.serial : '', 'document date': ed && ed.issued_at ? window.ADspaceClock ? window.ADspaceClock.date(ed.issued_at) : ed.issued_at : '',
+            'reply by': ef ? (window.ADspaceClock ? window.ADspaceClock.date(ef.expires_at) : ef.expires_at) : '', 'sender name': emMe.name };
           var rec = DB.supplier_emails.filter(function (e) { return e.supplier_id === es2.id && e.purpose === args.p_purpose && (e.document_id || null) === (ed ? ed.id : null) && e.status !== 'failed' && Date.parse(e.created_at) > Date.now() - 24 * 3600e3; })[0];
           return { ok: true, to: { name: es2.contact_name || es2.name || es2.code, email: es2.email }, cc: es2.finance_email && es2.finance_email !== es2.email ? es2.finance_email : null,
-            values: v, subject: emFill(tp.subject, v), body: emFill(tp.body, v), document: ed ? { id: ed.id, serial: ed.serial, kind: ed.kind } : null,
+            values: v, subject: emFill(tp.subject, v), body: emFill(tp.body, v), key: ef ? ef.access_key : null, document: ed ? { id: ed.id, serial: ed.serial, kind: ed.kind } : null,
             recent: rec ? { at: rec.created_at, to: rec.to_email, by: rec.by } : null };
         };
         if (name === 'supplier_email_prepare') { var pp = emPrep(); return pp.error ? spNo(pp.error) : spOk(pp); }
@@ -20057,7 +20219,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var row = { id: nid('se'), supplier_id: args.p_supplier, document_id: bp.document ? bp.document.id : null, document: bp.document ? bp.document.serial : null,
             purpose: args.p_purpose, to_email: bp.to.email, cc_email: args.p_cc ? bp.cc : null, subject: bs, body: bb, status: 'sending', by: emMe.name, sent_by: emMe.id, created_at: new Date().toISOString() };
           DB.supplier_emails.push(row);
-          return spOk({ id: row.id, to: bp.to, cc: row.cc_email, subject: bs, body: bb, values: bp.values, document: bp.document });
+          return spOk({ id: row.id, to: bp.to, cc: row.cc_email, subject: bs, body: bb, values: bp.values, document: bp.document, key: bp.key });
         }
         if (name === 'supplier_email_done') {
           var dr = DB.supplier_emails.filter(function (e) { return e.id === args.p_id && e.sent_by === emMe.id && e.status === 'sending'; })[0];
@@ -20065,7 +20227,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           dr.status = args.p_status;
           var ds = spFind(dr.supplier_id);
           DB.activity_log.unshift({ id: nid('al'), actor: emMe.name, action: 'supplier.edited', subject: 'Supplier emails',
-            detail: (ds ? ds.code : '') + ' · ' + (dr.document || 'Supplier approved') + (dr.status === 'sent' ? ' emailed to ' : ' not emailed to ') + dr.to_email, created_at: new Date().toISOString() });
+            detail: (ds ? ds.code : '') + ' · ' + (dr.document || (dr.purpose === 'request' ? 'Supplier details request' : 'Supplier approved')) + (dr.status === 'sent' ? ' emailed to ' : ' not emailed to ') + dr.to_email, created_at: new Date().toISOString() });
           return spOk();
         }
       }
@@ -21250,7 +21412,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         if (name === 'agency-deploy') {
           if (!opsMe() || !opsGranted('team.settings', 'manage')) return Promise.resolve({ data: null, error: { message: 'denied' } });
-          return Promise.resolve({ data: window.__agencyDispatch ? { ok: true, dispatched: true } : { ok: true, dispatched: false, reason: 'not-set' }, error: null });
+
+          if (window.__agencyDispatch === 'refused') return freshRpc('agency_deploy_note', { p_refused: true }).then(function () { return { data: { ok: true, dispatched: false, reason: 'refused', status: 401 }, error: null }; });
+          if (window.__agencyDispatch) return freshRpc('agency_deploy_note', { p_refused: false }).then(function () { return { data: { ok: true, dispatched: true }, error: null }; });
+          return Promise.resolve({ data: { ok: true, dispatched: false, reason: 'not-set' }, error: null });
         }
 
         if (name === 'sign-download' && opts && opts.body && opts.body.outstation && opts.body.outstation.trip) {
