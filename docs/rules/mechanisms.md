@@ -8,7 +8,16 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   (`agency(key)` for a function, `agency_profile_read()` for a colleague
   and the edge functions through `_shared/agency.ts`), and on the
   page `window.ADspaceAgency` in `js/config.js`, the install's copy, held
-  equal to the seed by `tests/agencysql.js`. `ADSPACE_ORG` and
+  equal to the seed by `tests/agencysql.js`. The live site's copy is the
+  build's output (2026-11-29, the user's option A): the Pages workflow
+  reads `agency_profile_public()` (anon, a fixed list of public keys, a
+  new key answered only once named there and in `agencysql`) and writes it
+  into the built `js/config.js` before stamping (`.github/agency.js`),
+  failing the run on a failed read or an empty value; a save in Settings ›
+  Agency profile starts that workflow through `agency-deploy`
+  (`GH_DISPATCH_TOKEN`, `GH_DISPATCH_REPO`, the owner's; unset, the save
+  stands and says the pages update at the next deploy), a run started so
+  waiting a minute, a later save cancelling the wait. `ADSPACE_ORG` and
   `ADSPACE_CONFIG`'s agency fields alias it (`ADspaceAgency.alias`), never a
   copy; a script reads them with no typed fallback (`brandguard` counts
   one). The General mailbox is `mail_boxes`, answered as

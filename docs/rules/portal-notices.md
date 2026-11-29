@@ -9,7 +9,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   Pages (no metered line); a build newer than the page's draws `#buildBar`
   (laid as `.upgradebar`: A new version is available., Refresh) and never
   refreshes by itself (review 2026-11-17: an unsaved commentary was lost to
-  it). Settings, Portal:
+  it). Settings, General:
   Require latest version (`team.upgrade`) stores the live build
   (`build_require(p_commit, p_built)`, `app_flags` `build:min`, `bad-build`
   for a build time ahead of now,
@@ -70,7 +70,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   - The console's row covers it for anybody but an admin (the whole screen,
     with Sign out); an admin works on under `.upgradebar` (led by the amber
     dot, Console: Upgrade in progress until …, Turn off ending the
-    console's alone). Settings, Portal: Page availability (`team.upgrade`,
+    console's alone). Settings, General: Page availability (`team.upgrade`,
     All pages available or n pages unavailable) opens `#pgSheet`: the pages
     by group (Team, Clients, Creators, Public with the Candidate page), then
     System pages (Front page, Page not found, Namecards) under their own

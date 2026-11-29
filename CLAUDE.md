@@ -189,7 +189,7 @@ is empty and only shrinks (`--write` refuses to add).
 - A new route or pane joins `tests/uxaudit.js`'s walk and `tests/matrix.js`'s
   route list in the same push that builds it.
 - A new thing joins every shared list of its kind in the same push that
-  builds it, checked before the PR opens and named in its Test plan: an email its row in Settings › Messages (`js/mailtpl.js`,
+  builds it, checked before the PR opens and named in its Test plan: an email its row in Settings › Templates › Emails (`js/mailtpl.js`,
   English alone: no email is sent in Chinese); a number or reference its Settings numbering
   (`id_formats`); a business figure its setting; a word two screens say
   `ADspaceWords.line`; a part of a client's record a place within the six
@@ -590,7 +590,7 @@ work is shaped to spend it on the fix, not on overhead.
     reminders), e-Invoice einvoice@ (e-invoice submissions alone), Legal
     and compliance legal@ (named by /verify/ where a copy does not match,
     `verify_details` `contact`); the six are
-    Settings, Messages: Reply-to mailboxes (`mail_boxes`,
+    Settings, Agency profile: Reply-to mailboxes (`mail_boxes`,
     `mail_boxes_set`, `team.settings`, filed `team.changed` under Reply-to
     mailboxes), the pages reading them through `mail_senders_read`
     (`ADspaceDocMail.showSender`) and the Email log's From through

@@ -719,7 +719,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   No. and registered name, Industry, Website or social media account,
   Planned commencement) and a Note, Send email the primary
   (`supplier-mail` `quoteAsk`, `quote_details_mail_begin`, the Details
-  needed template in the prospect's language, Settings, Messages, Client
+  needed template in the prospect's language, Settings, Emails, Client
   email templates, Quotation requests; filed as a client email, kind
   `details`) and Copy for WhatsApp beside it (the same words and the link,
   sent by hand). The row reads Waiting for details · Reply by {day}

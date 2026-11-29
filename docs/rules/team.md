@@ -84,7 +84,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Each night (pg_cron `session-idle`, 03:52 MYT) `team_sessions_idle_end`
   ends every colleague's sign-in whose latest renewal, update or start is
   older than `session_idle_days` (Business setting, 30, 0 turns this off, 1
-  to 365; Settings, Portal: Signed-in devices; the user: "yes option 2"),
+  to 365; Settings, Access and security: Signed-in devices; the user: "yes option 2"),
   never a system account's or a client contact's; one `team.changed` line by
   `system` a run that signed anybody out (`n devices signed out after 30
   days unused`), a `job_beats` beat (`session-idle`) every run, and a failed

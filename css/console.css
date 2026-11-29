@@ -7043,9 +7043,17 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
    Content Review's set. The console's alone, so in this sheet (2026-10-22,
    SET2-14). */
 .stg.is-desk { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; }
-/* On a phone the groups are the view strip, held under the head on the
-   page's ground, edge to edge in the gutters (2026-10-22, SET2-17). */
-.stg-strip { position: sticky; top: var(--head-h); z-index: 6; background: var(--page); margin: -4px -16px 12px; padding: 4px 16px 12px; }
+.stg-nav-h { margin: 10px 12px 2px; font-size: 12px; font-weight: 600; color: var(--ink-mute); line-height: 16px; }
+.stg-nav > .stg-find + .stg-nav-h { margin-top: 4px; }
+.stg-back { justify-self: start; }
+.stg-back svg, #tsBody0 .ts-back svg { width: 15px; height: 15px; }
+.stg-lock { display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-sm); height: var(--ctl-h-sm); color: var(--ink-mute); }
+.stg-lock svg { width: 15px; height: 15px; }
+#tsBody0 { display: grid; gap: 16px; }
+#tsBody0 .ts-back { justify-self: start; }
+.ts-ver { margin: 0; }
+.ts-find .input { width: 100%; }
+.ts-list .stg-meta { overflow: hidden; text-overflow: ellipsis; }
 /* The page starts where every section starts: an empty status line takes no
    room, and the strip stands at the top as every section's strip does
    (2026-11-03: it stood 16px lower). */
@@ -8481,24 +8489,13 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .stg-find { margin-bottom: 6px; }
 .stg-find .input { width: 100%; }
 .stg.is-phone .stg-find, .stg.is-single .stg-find { margin-bottom: 12px; }
-.stg-go { gap: 10px; }
-/* Every group leads with the rail's 26px tile (the user, 2026-11-12: the
-   section marks read as clipped circles beside bare glyphs): a section's
-   glyph on its own tint, any other group's on the internal grey. */
-.stg-go-g, .stg-hit-g {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
-  width: 26px; height: 26px; border-radius: var(--radius-ctl-sm);
-  background: var(--sec-int-bg); color: var(--sec-int);
-}
-.stg-go-g svg, .stg-hit-g svg { width: 15px; height: 15px; stroke-width: 2; }
-.stg-go-g svg.sec, .stg-hit-g svg.sec { padding: 5.5px; }
 .stg-sec { display: grid; gap: 16px; }
 .stg-sec > .stg-title { margin: 0; }
 .stg-part { display: grid; gap: 8px; }
 .stg-part-h { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding-left: 15px; }
 .stg-part > .undobar-here { margin: 0; }
 .stg-hit {
-  display: grid; grid-template-columns: 15px minmax(0, 1fr) 15px; align-items: center; gap: 12px; width: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) 15px; align-items: center; gap: 12px; width: 100%;
   padding: 10px 15px; min-height: 56px; border: 0; border-bottom: 1px solid var(--line-soft); background: none;
   font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
