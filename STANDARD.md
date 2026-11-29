@@ -98,12 +98,14 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   `2026-11-29-voice-due-and-written-limit.sql`) is built on its draft PR,
   waiting on the user's go; the optional scorecard link (a set referencing
   a scorecard, a question a criterion, an advisory line on the scorecard)
-  is approved and not built. Release 3 (recording by consent, declining
-  it, retry in place of written answers on a technical fault, HR's
-  summary) is built on its draft PR,
-  waiting on the user's screenshot approval; recording then waits on the
-  S3 rule, the agent's Privacy settings and consent version 4 published
-  (docs/VOICE-SETUP.md §0b). Waiting on the user: the agent set as
+  is approved and not built. The reminder, the closed email and the
+  request reference in every candidate email
+  (`2026-11-30-voice-reminders.sql`, #1653) are live. Release 3 (recording
+  by consent, declining it, retry in place of written answers on a
+  technical fault, HR's summary; `2026-11-30-voice-recording.sql`) is
+  approved (30 Nov); recording stays off until the S3 rule, the agent's
+  Privacy settings and consent version 4 published (docs/VOICE-SETUP.md
+  §0b). Waiting on the user: the agent set as
   `docs/VOICE-SETUP.md` says (every override off, Zero Retention Mode on),
   the three secrets and the Agent ID.
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside

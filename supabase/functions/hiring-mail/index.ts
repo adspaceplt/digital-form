@@ -41,6 +41,12 @@
  *                                     sent by hand with Send screening and
  *                                     at once (never queued), filed by
  *                                     `voice_mail_done`;
+ *   screen_reminder, screen_expired  (VOICE REMINDERS, 2026-11-30) the
+ *                                     drain's: a screening still open
+ *                                     `voice_remind_days` before its
+ *                                     Complete by, with Start screening; a
+ *                                     screening filed expired, with HR's
+ *                                     mailbox; each claimed once;
  *   { interviewId, kind: 'cancelled' } a confirmed interview cancelled
  *                                     (2026-11-20): its time, that the
  *                                     earlier Google Meet link no longer
@@ -126,7 +132,7 @@ export const NAMES: Record<string, string> = {
   invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed', cancelled: 'Interview cancelled',
   held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Talent pool', not: 'Application unsuccessful',
   missed: 'Interview missed', doc: 'Employment document', doc_again: 'Employment document sent again', confirmed: 'Document confirmed', expired: 'Document expired',
-  screen: 'Voice screening invitation'
+  screen: 'Voice screening invitation', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening closed'
 };
 /* The template an email is written from (CANDIDATE EMAILS, 2026-11-21). */
 export function templateOf(m: Record<string, any>): string {
@@ -134,7 +140,9 @@ export function templateOf(m: Record<string, any>): string {
 }
 
 /* The fields hiring-mail fills (`template_fields('candidate')`), from the
-   database's answer alone. */
+   database's answer alone. `{reference}` is the candidate's request
+   reference (`request_ref`, VOICE REMINDERS, 2026-11-30); an Employment
+   Offer's or Contract's own number is `{document reference}`. */
 export function fields(m: Record<string, any>): Record<string, string> {
   const contract = m.doc === 'contract';
   return {
@@ -159,7 +167,8 @@ export function fields(m: Record<string, any>): Record<string, string> {
     'decision date': String(m.decide_by || ''),
     months: m.months == null ? '' : String(m.months),
     document: contract ? 'Employment Contract' : 'Employment Offer',
-    reference: String(m.ref || ''),
+    reference: String(m.request_ref || ''),
+    'document reference': m.doc ? String(m.ref || '') : '',
     'requested action': contract ? 'sign it' : 'reply',
     purpose: contract ? 'for your signature' : 'for your reply',
     reason: m.returned_note ? 'Reason: ' + m.returned_note : '',
@@ -180,6 +189,8 @@ export function fill(text: string, v: Record<string, string>): string {
   const key = (k: string) => k.toLowerCase().replace(/\s+/g, ' ').trim();
   let t = String(text || '');
   t = t.replace(/\n\n\{\s*([^{}]*?)\s*\}(?=\n\n|$)/g, (all, k) => v[key(k)] === '' ? '' : all);
+  /* A labelled line of one field (Reference: {reference}) leaves with it too. */
+  t = t.replace(/\n\n[A-Z][A-Za-z ]{0,30}: \{\s*([^{}]*?)\s*\}(?=\n\n|$)/g, (all, k) => v[key(k)] === '' ? '' : all);
   if (!v['reply by']) t = t.replace(/ by \{\s*reply by\s*\}( \(Malaysia time\))?/gi, '');
   if (!v.position) t = t.replace(/ for the position of \{\s*position\s*\}/gi, '');
   t = t.replace(/\{\s*([^{}]*?)\s*\}/g, (all, k) => { const x = v[key(k)]; return x == null ? all : x; });
@@ -191,17 +202,21 @@ export function fill(text: string, v: Record<string, string>): string {
    the button the email's own. */
 export function words(m: Record<string, any>, tpl: { subject: string; body: string }): { subject: string; heading: string; body: string; block: string } {
   const v = fields(m), title = v.document;
+  /* A document template still in the words before `{document reference}`
+     (hiring-mail deployed before VOICE REMINDERS' migration) means the
+     document's number by `{reference}`. */
+  if (/^(doc|doc_again|confirmed|expired)$/.test(templateOf(m)) && !/\{\s*document reference\s*\}|Reference: \{\s*reference\s*\}/i.test(tpl.subject + '\n' + tpl.body)) v.reference = v['document reference'];
   const subject = fill(tpl.subject, v).replace(/\s+/g, ' ').trim(), body = fill(tpl.body, v);
   const heading = ({
     doc: 'Your ' + title, expired: title + ' expired', confirmed: title + ' confirmed', cancelled: 'Interview cancelled',
     held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Your application', not: 'Your application', missed: 'Interview missed',
     invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed',
-    screen: 'Voice screening'
+    screen: 'Voice screening', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening closed'
   } as Record<string, string>)[String(m.kind)] || 'Your application';
   const block = m.kind === 'doc' ? button(m.doc === 'contract' ? 'View contract' : 'View offer', PAGE() + m.key)
     : m.kind === 'invite' ? button('Choose a time', PAGE() + m.key)
-    : m.kind === 'screen' ? button('Start screening', PAGE() + m.key)
-    : m.kind === 'expired' || m.kind === 'cancelled' || m.kind === 'not' || m.kind === 'missed' ? ''
+    : m.kind === 'screen' || m.kind === 'screen_reminder' ? button('Start screening', PAGE() + m.key)
+    : m.kind === 'expired' || m.kind === 'screen_expired' || m.kind === 'cancelled' || m.kind === 'not' || m.kind === 'missed' ? ''
     : button('View your application', PAGE() + m.key);
   return { subject, heading, body, block };
 }
@@ -249,6 +264,15 @@ async function sendCode(req: Request, b: Record<string, any>, origin: string | n
   return alike();
 }
 
+/* The candidate's request reference (`{reference}`), the database's, read
+   as the service role from the id the email is about (`hiring_mail_ref`)
+   where the answer did not carry it; none reads as no line. */
+async function withRef(svc: any, m: Record<string, any>, id: string): Promise<void> {
+  if (m.request_ref != null) return;
+  const r = await svc.rpc('hiring_mail_ref', { p_id: id });
+  m.request_ref = r.error || typeof r.data !== 'string' ? '' : r.data;
+}
+
 /* Why an automatic email is not sent, as the Email log files it: the
    portal's Email or Automatic emails off, or its own template off. */
 export function offOf(g: Record<string, any>, tpl: Record<string, any>, kind: string): string {
@@ -273,7 +297,7 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
   /* An automatic email (CANDIDATE EMAILS, 2026-11-21): sent only while the
      portal's Email, Automatic emails and its own template are on; else
      filed Not sent, never sent later. */
-  const gate = await db.rpc('hiring_mail_gate', { p_kinds: ['expired', 'pool', 'not', 'missed'] });
+  const gate = await db.rpc('hiring_mail_gate', { p_kinds: ['expired', 'pool', 'not', 'missed', 'screen_reminder', 'screen_expired'] });
   const g = (gate.data || {}) as Record<string, any>;
   if (gate.error || g.error || !g.tpl) return json({ error: 'gate' }, 200, origin);
   const who = await sender('careers');
@@ -282,11 +306,12 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
   const one = async (m: Record<string, any>, tk: string, close: (st: string, err: string | null) => Promise<unknown>) => {
     const tpl = g.tpl[tk];
     if (!EMAIL.test(String(m.to || '')) || !tpl) { await close('failed', 'not sent: no address or template'); return; }
+    await withRef(db, m, String(m.id || ''));
     const w = words(m, tpl);
     const off = offOf(g, tpl, tk);
     if (off) {
       await fileSent({ kind: 'hiring_' + tk, ref: m.id, to: m.to, to_name: m.name, subject: w.subject,
-        body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.position, status: 'failed', error: off });
+        body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position, status: 'failed', error: off });
       await close('failed', off);
       return;
     }
@@ -296,7 +321,7 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
       text: w.body.replace('{invoices}', PAGE() + m.key)
     }, 'hire-' + tk + '-' + m.id, secret('RESEND_API_KEY'));
     await fileSent({ kind: 'hiring_' + tk, ref: m.id, to: m.to, to_name: m.name, subject: w.subject,
-      body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.position,
+      body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position,
       status: r.status, provider: r.provider, error: r.error });
     await close(r.status, r.error || null);
     if (r.status === 'sent') sent++;
@@ -308,6 +333,17 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
   const dec = await db.rpc('hiring_outcome_mail_claim');
   for (const m of (dec.error ? [] : (dec.data as Record<string, any>[]) || [])) {
     await one(m, String(m.kind), (st, err) => db.rpc('hiring_outcome_mail_close', { p_id: m.id, p_status: st, p_error: err }));
+  }
+  /* The voice screening's reminder and its closed notice (VOICE REMINDERS,
+     2026-11-30): each claimed once by the database and closed on the
+     screening. */
+  const rem = await db.rpc('voice_remind_claim');
+  for (const m of (rem.error ? [] : (rem.data as Record<string, any>[]) || [])) {
+    await one(m, 'screen_reminder', (st) => db.rpc('voice_remind_done', { p_screen: m.id, p_status: st }));
+  }
+  const gone = await db.rpc('voice_expired_mail_claim');
+  for (const m of (gone.error ? [] : (gone.data as Record<string, any>[]) || [])) {
+    await one(m, 'screen_expired', (st) => db.rpc('voice_expired_mail_done', { p_screen: m.id, p_status: st }));
   }
   return json({ ok: true, sent }, 200, origin);
 }
@@ -352,6 +388,8 @@ Deno.serve(async (req) => {
   const again = /^[0-9a-f-]{36}$/.test(String(b.againOf || '')) ? String(b.againOf) : '';
   const byHand = Boolean(again) || b.byHand === true || isScreen;
   const tk = templateOf(m);
+  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  await withRef(svc, m, id);
   const gate = await db.rpc('hiring_mail_gate', { p_kinds: [tk] });
   const g = (gate.data || {}) as Record<string, any>, tpl = g.tpl && g.tpl[tk];
   if (gate.error || g.error || !tpl) return json({ error: gate.error ? 'needs-update' : g.error || 'needs-update' }, 200, origin);
@@ -365,7 +403,7 @@ Deno.serve(async (req) => {
     : db.rpc('hiring_mail_done', { p_interview: id, p_kind: kind, p_status: st, p_error: err });
   if (off) {
     await fileSent({ kind: 'hiring_' + (outcome ? m.kind : kind), ref: id, to: m.to, to_name: m.name, subject: w.subject,
-      body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.position, by: callerEmail(auth), status: 'failed', error: off });
+      body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position, by: callerEmail(auth), status: 'failed', error: off });
     await done('failed', off);
     return json({ ok: true, skipped: g.auto ? 'template-off' : 'auto-off' }, 200, origin);
   }
@@ -397,8 +435,7 @@ Deno.serve(async (req) => {
      closes it through this email's own close, as the colleague. A queue
      that cannot take it sends at once, as before. */
   const filedAs = { kind: 'hiring_' + (outcome ? m.kind : kind), ref: id, to: m.to, to_name: m.name, subject: w.subject,
-    body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.position, by: callerEmail(auth), again_of: again || undefined };
-  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+    body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position, by: callerEmail(auth), again_of: again || undefined };
   const filed = await svc.rpc('system_email_file', { p: { ...filedAs, status: 'sending' } });
   const fid = !filed.error && typeof filed.data === 'string' ? filed.data : '';
   /* The screening's invitation goes at once: its way back is Cancel on the
