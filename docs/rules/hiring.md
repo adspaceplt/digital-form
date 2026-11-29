@@ -406,9 +406,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   with `health`, `no-mic`, `answer` → `voice_answer`: every question, 2,000
   letters, once), never a function open to anon. The call is `js/voice.js`
   alone (a WebSocket, no SDK or widget; the start carries `screen_token`
-  alone), its screens `js/screening.js`, both fetched by `#lazyScripts`
-  only when a screening is open or waits on written answers (the page's
-  weight budget stands). A call still
+  alone), its screens in the same file (`ADspaceScreening`), fetched by
+  `#lazyScripts` only when a screening is open or waits on written answers
+  (the page's weight budget stands). A call still
   open within its limit and two minutes, started again, is a drop
   (`voice_start`); the page reconnects once, the second drop moving to
   written answers. Send screening emails the invitation by hand at once

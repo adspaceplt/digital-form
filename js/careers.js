@@ -89,7 +89,7 @@
     var I = window.ADspaceIcons, chat = window.ADSPACE_CONFIG.quoteWhatsApp;
     return '<div class="cr-change"><p class="cr-next">To change the time, please contact ' + AGENCY.trading_name + ' on WhatsApp.</p>' +
       '<a class="btn btn-sm cr-chat" id="crChat" href="' + esc(chat) + '" target="_blank" rel="noopener">' + (I ? I.svg('whatsapp') : '') +
-      esc(W.chatWhatsApp || 'Chat on WhatsApp') + '</a></div>';
+      esc(W.chatWhatsApp) + '</a></div>';
   }
   function interview(i) {
     if (!i) return '';
@@ -190,7 +190,7 @@
           load();
         }).catch(function () {
           Array.prototype.forEach.call(document.querySelectorAll('[data-pool]'), function (x) { x.disabled = false; });
-          say(W.notSentAdspace || 'Not sent. Please try again.');
+          say(W.notSentAdspace);
         });
       });
     });
@@ -403,7 +403,7 @@
       }
       openDoc = { id: null, step: '', data: null, codeSent: false }; keepView(id, '');
       load();
-    }).catch(function () { btn.disabled = false; docSay(W.notSentAdspace || 'Not sent. Please try again.'); });
+    }).catch(function () { btn.disabled = false; docSay(W.notSentAdspace); });
   }
   function wireDocs() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-docopen]'), function (b) {
@@ -445,8 +445,7 @@
       reqRef: d.request_ref || '',
       steps: [
         { state: 'done', title: STATUS.received, sub: esc(window.ADspaceClock.date(d.received_at)) },
-        /* The voice screening, once taken (VOICE SCREENING, release 2). */
-        d.screen && d.screen.state === 'done' ? { state: 'done', title: 'Voice screening' } : null,
+        d.screen ? { state: 'done', title: 'Voice screening' } : null,
         { state: 'now', glyph: 'search', title: W.rcvByAdspace, now: W.rcvNow },
         { glyph: 'calendar', title: 'Interview' },
         { glyph: 'scale', title: 'Decision' }
@@ -455,7 +454,7 @@
         I.summary('Your application', [{ rows: [['Position', d.position], ['Received on', day(d.received_at)]] }]),
         I.card('Contact ' + AGENCY.trading_name, '<div class="rcv-acts">' + mail +
           '<a class="btn btn-sm cr-chat" id="crChat" href="' + esc(chat) + '" target="_blank" rel="noopener">' + I.svg('whatsapp') +
-          esc(W.chatWhatsApp || 'Chat on WhatsApp') + '</a></div>')
+          esc(W.chatWhatsApp) + '</a></div>')
       ]
     });
   }
@@ -496,26 +495,16 @@
         if (x.error === 'slot-past') { send.disabled = false; say('This time has passed. Please choose another time.'); return; }
         if (x.error) { load(); return; }
         load();
-      }).catch(function () { send.disabled = false; say(W.notSentAdspace || 'Not sent. Please try again.'); });
+      }).catch(function () { send.disabled = false; say(W.notSentAdspace); });
     });
   }
   function say(t) { t = reach(t); var m = $('crMsg'); if (m) { m.textContent = t; m.className = 'msg' + (t ? ' err' : ''); } }
-
-  /* VOICE SCREENING, release 2 (2026-11-29; docs/rules/hiring.md): the
-     screens are js/screening.js's, fetched with js/voice.js only when a
-     screening is open or waits on written answers, so the page's weight
-     stands for every other candidate. */
-  function vsOpen(d, view) {
-    window.ADspaceChrome.need(['screening', 'voice']).then(function () {
-      window.ADspaceScreening.paint({ d: d, view: view, key: key, db: db, root: root, reach: reach, load: load, mark: MARK, W: W, T: T });
-    }).catch(function () { cover(W.failTitle, W.failTextAdspace); });
-  }
   if (!db) { cover(W.failTitle, W.failTextAdspace); return; }
   function load() {
     /* The talent pool's consent and the privacy line are the template
        store's (release 15), read beside the application. */
     Promise.all([db.rpc('careers_read', { p_key: key }),
-      window.ADspaceTpl.lines(['consent.careers-pool', 'consent.careers-kept', 'consent.careers-privacy', 'consent.careers-voice', 'consent.careers-health']).catch(function () { return null; })]).then(function (both) {
+      window.ADspaceTpl.lines(['consent.careers-pool', 'consent.careers-kept', 'consent.careers-privacy']).catch(function () { return null; })]).then(function (both) {
       var r = both[0];
       var d = r.data || {};
       if (r.error) throw r.error;
@@ -523,7 +512,9 @@
       if (d.error === 'expired') { cover('Link expired', W.contactAdspace); return; }
       if (d.error || !d.ok) { cover(W.notFound, W.contactAdspace); return; }
       if (!both[1]) throw new Error('consent-lines');
-      if (d.stage === 'received' && d.screen && (d.screen.state === 'written' || d.screen.state === 'open')) { vsOpen(d, d.screen.state === 'written' ? 'written' : 'intro'); return; }
+      if (d.screen && d.screen.state !== 'done') {
+        return window.ADspaceChrome.need('voice').then(function () { return ADspaceScreening.paint(d, reach, load); });
+      }
       if (d.stage === 'received' && !d.interview && !d.missed && !(d.docs && d.docs.length) && !decision(d)) { paintReceived(d); return; }
       paint(d);
     }).catch(function () { cover(W.failTitle, W.failTextAdspace); });
