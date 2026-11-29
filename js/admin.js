@@ -2369,7 +2369,7 @@
     handbook:  'The Employee Handbook, SOPs, policies and templates the team works by.',
     noaccess:  'The sections your account can open.',
     mine:      'Your own reviews, recognitions, HR Letters and health check-ins.',
-    settings:  'Portal switches, business figures, AI limits and templates, managed by authorised colleagues.'
+    settings:  'The agency profile, portal switches, business figures and templates, managed by authorised colleagues.'
   };
   var INTRO_SHOWS = 3;
   /* FIRST-VISIT GUIDES (js/guide.js; the user, 2026-10-07: first time users
@@ -2446,7 +2446,7 @@
        entire portal of these sections"): a tab, a report's step, a sheet.
        Keyed by guideKey(), each met once. */
     settings: { at: [
-      '#setList .stg-nav, #setList .stg-strip, #setList .stg-title',
+      '#setList .stg-nav, #setList .stg-index, #setList .stg-title',
       '#setList .stg-row .btn',
       '#setList .stg-row .switch'] },
     'whatsapp.templates': { within: '#waTplSheet', at: [

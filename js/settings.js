@@ -23,6 +23,8 @@
   /* A table's add row: its Add carries the plus, as Reports' does (gate 2026-11-05). */
   var PLUS = window.ADspaceIcons.glyph('plus');
   var CHEV = window.ADspaceIcons.glyph('chevron');
+  var LOCK = window.ADspaceIcons.glyph('lock');
+  var BACK = window.ADspaceIcons.glyph('back');
   /* Who the route is offered to is js/admin.js's one list
      (`ADspaceAdmin.settingsAllowed`), asked before this script is fetched. */
   function may(k) { return Boolean(bridge.may && bridge.may(k, 'work')); }
@@ -315,7 +317,9 @@
      short headings). A row carries its own control and what a press opens
      (`open`); a row whose figures one sheet edits is a SETTING_SHEETS key
      and needs neither. `meta` says the value as it stands. */
-  function groups() {
+  /* Every row this colleague may meet, in the groups they were written in;
+     `groups()` lays them out as Settings shows them (LAYOUT). */
+  function pool() {
     var biz = may('team.settings');
     var out = [];
     function add(key, name, glyph, secs) {
@@ -614,12 +618,106 @@
       ['Client forms', [
         biz && { id: 'fbq', name: 'Client feedback questions', kind: 'open', meta: line('fbq'), open: function (btn) { openWd('feedback', btn); } },
         biz && { id: 'cklist', name: 'Client checklists', kind: 'open', meta: line('cklist'), open: function (btn) { openWd('checklist', btn); } }]]]);
-    /* The rail's order (2026-11-22, the rail regroup): the portal's own
-       groups, then Work, Partners, then Company. */
-    return out.sort(function (a, b) { return ORDER.indexOf(a.key) - ORDER.indexOf(b.key); });
+    /* The agency's own values (AGENCY PROFILE EDITOR, 2026-11-29): read
+       at Business settings Work, each part one sheet saved at Manage; the
+       web addresses an admin's, behind Unlock. */
+    var AP = agencyRows(biz);
+    add('agencypool', 'Agency profile', '', [['', AP]]);
+    /* The template store's wording with no editor of its own (2026-11-29):
+       one row a kind, each opening the store's editor on that kind. */
+    add('storepool', 'Templates', '', [['', STORE_KINDS.map(function (k) {
+      return biz && { id: 'tpl-' + k[0], name: k[1], kind: 'open', meta: line('tpl-' + k[0]),
+        open: function (btn) { openStore(k[0], k[1], btn); } };
+    })]]);
+    return out;
   }
 
-  var ORDER = ['portal', 'ai', 'work', 'reports', 'messages', 'partners', 'company', 'templates', 'accounting', 'performance', 'hiring'];
+  /* Settings' arrangement (the Settings review, approved 2026-11-29: "Settings
+     as recommended"): five headings, each of three to five pages, every page
+     cards of five rows at most. A row keeps the sheet it opened before;
+     only its place is here. */
+  var HEADS = [['agency', 'Agency'], ['portal', 'Portal'], ['work', 'Work'], ['people', 'People'], ['templates', 'Templates']];
+  var LAYOUT = [
+    ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
+      ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
+      ['Country', ['ag-country', 'ag-money', 'ag-tax']], ['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']]]],
+    ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'depts']]]],
+    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku']]]],
+    ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa']],
+      ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
+    ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
+      ['Sent by colleagues', ['clientmailon', 'clientwaon']]]],
+    ['access', 'Access and security', 'portal', [['Access', ['teamaccess', 'delreq', 'demo']],
+      ['Sign-in', ['idle', 'abroadays', 'reveal']], ['Data kept', ['actkeep', 'healthkeep']]]],
+    ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices']]]],
+    ['work', 'My Work', 'work', [['Deadlines', ['due', 'priority', 'nudge', 'timely']], ['Tasks', ['tasktpl']], ['Outstation', ['outstation']]]],
+    ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
+    ['clients', 'Clients', 'work', [['', ['details']], ['Clients', ['industries', 'followup', 'feedback', 'analytics']]]],
+    ['creators', 'Creators', 'work', [['', ['creatorpay', 'crsheet', 'billdone']]]],
+    ['numbering', 'Numbering', 'work', [['', ['numbering', 'tripno', 'ids', 'quoteno']]]],
+    ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
+    ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
+    ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
+    ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']]]],
+    ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
+    ['documents', 'Documents', 'templates', [['', ['types', 'tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
+    ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
+    ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt']]]]
+  ];
+  /* What each page holds, under its name in a phone's list of pages. */
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Tasks, trips, IDs, quotations', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts' };
+  /* An address from before the arrangement lands on the page that holds
+     what its group did (2026-11-29). */
+  var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
+  /* The store's kinds that have no editor of their own (2026-11-29). */
+  var STORE_KINDS = [['letter', 'Letter of Offer'], ['quotation-terms', 'Quotation terms'], ['hr-document', 'HR documents'],
+    ['consent', 'Consent lines'], ['guide', 'First-visit guides'], ['performance', 'Performance wording'],
+    ['ad-report', 'Ad report wording'], ['ai-prompt', 'AI prompts']];
+  /* Each kind's row reads how many wordings it holds and the next change
+     planned, from one read of the store a visit. */
+  var storeRead = null;
+  function storeList() {
+    if (!storeRead) storeRead = db.rpc('templates_list', {}).then(function (r) {
+      if (r.error || !r.data || r.data.error) throw r.error || new Error('templates');
+      return r.data.rows || [];
+    });
+    return storeRead;
+  }
+  STORE_KINDS.forEach(function (k) {
+    READ['tpl-' + k[0]] = function () {
+      if (!biz()) return Promise.resolve('');
+      return storeList().then(function (rows) {
+        var mine = rows.filter(function (x) { return x.kind === k[0]; }), keys = {}, zh = false, next = '';
+        var today = window.ADspaceClock.today();
+        mine.forEach(function (x) {
+          keys[x.key] = true;
+          if (x.lang === 'zh') zh = true;
+          if (x.status === 'live' && x.effective_from > today && (!next || x.effective_from < next)) next = x.effective_from;
+        });
+        var n = Object.keys(keys).length;
+        if (!n) return 'None yet';
+        return parts([plural(n, 'wording', 'wordings')].concat(zh ? ['English and 中文'] : [])
+          .concat(next ? ['Next change ' + window.ADspaceClock.date(next)] : []));
+      });
+    };
+  });
+
+  function groups() {
+    var by = {};
+    pool().forEach(function (g) { g.rows.forEach(function (r) { by[r.id] = r; }); });
+    var out = [];
+    LAYOUT.forEach(function (p) {
+      var secs = p[3].map(function (x) {
+        return { name: x[0], rows: x[1].map(function (id) { return by[id]; }).filter(Boolean) };
+      }).filter(function (x) { return x.rows.length; });
+      if (!secs.length) return;
+      secs.forEach(function (x) { x.rows.forEach(function (r) { r.part = x.name; }); });
+      out.push({ key: p[0], name: p[1], head: p[2], secs: secs,
+        rows: secs.reduce(function (all, x) { return all.concat(x.rows); }, []) });
+    });
+    return out;
+  }
+  function headName(k) { for (var i = 0; i < HEADS.length; i++) if (HEADS[i][0] === k) return HEADS[i][1]; return ''; }
   /* What each Performance part holds, as its sheet heads them. */
   var PERF_META = { months: 'Grades, issue points, queries, reminders', quarters: 'Prizes, flexible hours',
     company: 'Bonus pool, company trip, shares', commission: 'Score needed' };
@@ -649,6 +747,8 @@
           (r.off ? ' data-off disabled' : '') + '></button>'
       : r.kind === 'act'
         ? '<button class="btn btn-sm" type="button" data-a="' + r.id + '">' + esc(r.act) + '</button>'
+      : r.kind === 'lock'
+        ? '<span class="stg-lock" role="img" aria-label="' + esc(r.name) + ': locked">' + LOCK + '</span>'
       : r.kind === 'edit'
         ? '<button class="btn btn-sm" type="button" data-a="' + r.id + '" aria-label="Edit ' + esc(r.name) + '">' + PEN + 'Edit</button>'
         : '<button class="btn btn-sm" type="button" data-a="' + r.id + '" aria-label="Open ' + esc(r.name) + '">Open' + CHEV + '</button>';
@@ -672,20 +772,16 @@
   var phoneMedia = window.matchMedia && window.ADSPACE_TABBAR ? window.matchMedia(window.ADSPACE_TABBAR) : null;
   function phone() { return Boolean(phoneMedia && phoneMedia.matches); }
   var chosen = '';
-  function fromUrl() { chosen = new URLSearchParams(location.search).get('tab') || ''; if (chosen === 'money') chosen = 'accounting';
-    /* Clients became Partners (2026-11-22): an old link lands there. */
-    if (chosen === 'clients') chosen = 'partners'; }
+  function fromUrl() { chosen = new URLSearchParams(location.search).get('tab') || ''; if (OLD_TAB[chosen]) chosen = OLD_TAB[chosen]; }
 
+  /* The page shown: the one chosen, else the first at a desk; on a phone
+     none, the list of pages standing in its place (2026-11-29). */
   function current(list) {
-    return list.some(function (x) { return x.key === chosen; }) ? chosen : (list[0] ? list[0].key : '');
-  }
-  /* A group's mark: its section's rail glyph, the AI's spark for AI. */
-  function glyphOf(g) {
-    if (g.glyph === 'ai') return window.ADspaceConfirm && window.ADspaceConfirm.ai && window.ADspaceConfirm.ai.glyph ? window.ADspaceConfirm.ai.glyph : '';
-    return bridge.glyph ? bridge.glyph(g.glyph) : (window.ADspaceAdmin && window.ADspaceAdmin.glyph ? window.ADspaceAdmin.glyph(g.glyph) : '');
+    return list.some(function (x) { return x.key === chosen; }) ? chosen : (list[0] && !phone() ? list[0].key : '');
   }
   function sec(g, on) {
     return '<section class="stg-sec" id="stg-' + g.key + '" data-sec="' + g.key + '" aria-labelledby="stgT-' + g.key + '"' + (on ? '' : ' hidden') + '>' +
+      (phone() ? '<button class="btn btn-sm btn-quiet stg-back" type="button" data-back>' + BACK + 'Settings</button>' : '') +
       '<h3 class="stg-title" id="stgT-' + g.key + '">' + esc(g.name) + '</h3>' +
       g.secs.map(function (x) {
         return '<div class="stg-part">' + (x.name ? '<h4 class="stg-part-h">' + esc(x.name) + '</h4>' : '') +
@@ -701,7 +797,7 @@
     var q = norm(query).split(' ').filter(Boolean), out = [];
     list.forEach(function (g) {
       g.rows.forEach(function (r) {
-        var hay = norm([r.name, g.name, r.part || '', r.meta === ' ' ? '' : r.meta, lines[r.id] || ''].join(' '));
+        var hay = norm([r.name, g.name, headName(g.head), r.part || '', r.meta === ' ' ? '' : r.meta, lines[r.id] || ''].join(' '));
         if (q.every(function (w) { return hay.indexOf(w) >= 0; })) out.push({ g: g, r: r });
       });
     });
@@ -712,8 +808,8 @@
     if (!h.length) return '<p class="emptyline stg-none">No matching settings.</p>';
     return '<div class="stg-card stg-found">' + h.map(function (x) {
       return '<button class="stg-hit" type="button" data-hit="' + x.r.id + '" data-hg="' + x.g.key + '">' +
-        '<span class="stg-hit-g" aria-hidden="true">' + glyphOf(x.g) + '</span>' +
-        '<span class="stg-what"><span class="stg-name">' + esc(x.r.name) + '</span><span class="stg-meta">' + esc(x.r.part && x.r.part !== x.g.name ? x.g.name + ' · ' + x.r.part : x.g.name) + '</span></span>' +
+        '<span class="stg-what"><span class="stg-name">' + esc(x.r.name) + '</span><span class="stg-meta">' +
+          esc([headName(x.g.head), x.g.name].concat(x.r.part && x.r.part !== x.g.name ? [x.r.part] : []).join(' · ')) + '</span></span>' +
         CHEV + '</button>';
     }).join('') + '</div>';
   }
@@ -726,33 +822,32 @@
     if (!box) return;
     var list = groups();
     if (!list.length) { drawn = ''; box.className = ''; box.innerHTML = ''; window.ADspaceState.emptyLine(box, 'No settings.'); return; }
-    /* The list of groups beside them only where there are three or more
-       to move between (2026-10-14, ux-audit SET-5). */
-    var desk = !phone() && list.length >= 3;
-    /* On a phone the groups are the view strip, sticky under the head,
-       scrolling sideways; a press scrolls to the group as the desk's list
-       does (the user, 2026-10-22, SET2-17: "approve"; never a drill-down,
-       refused 2026-10-11). */
-    var strip = phone() && list.length >= 3;
-    var cls = 'stg ' + (desk ? 'is-desk' : phone() ? 'is-phone' : 'is-single');
+    /* Five headings and their pages (2026-11-29): at a desk the pages run
+       down the left under their headings, a press showing that page alone;
+       on a phone the pages are a list under their headings, a press opening
+       one page with Back to the list (the user, 2026-11-29, replacing the
+       view strip of 2026-10-22). */
+    var desk = !phone();
+    var cls = 'stg ' + (desk ? 'is-desk' : 'is-phone');
+    var key = current(list);
     var find = '<div class="stg-find"><label class="sr" for="stgFind">Search settings</label>' +
       '<input class="input" type="search" id="stgFind" placeholder="Search" autocomplete="off" value="' + esc(query) + '"></div>';
-    var html = (desk ? '<nav class="stg-nav" aria-label="Settings">' + find + list.map(function (x) {
-      return '<button class="stg-go" type="button" data-g="' + x.key + '" aria-controls="stg-' + x.key + '">' +
-        '<span class="stg-go-g" aria-hidden="true">' + glyphOf(x) + '</span>' + esc(x.name) + '</button>';
+    var heads = HEADS.map(function (h) { return { key: h[0], name: h[1], pages: list.filter(function (x) { return x.head === h[0]; }) }; })
+      .filter(function (h) { return h.pages.length; });
+    var html = (desk ? '<nav class="stg-nav" aria-label="Settings">' + find + heads.map(function (h) {
+      return '<p class="stg-nav-h">' + esc(h.name) + '</p>' + h.pages.map(function (x) {
+        return '<button class="stg-go" type="button" data-g="' + x.key + '" aria-controls="stg-' + x.key + '">' + esc(x.name) + '</button>';
+      }).join('');
     }).join('') + '</nav>' : '') +
-      (strip && !query ? '<div class="actstrip stg-strip"><span class="cmdbar-views actviews" id="stgStrip" role="group" aria-label="Settings">' + list.map(function (x) {
-        return '<button class="acttab btn-sm stg-tab" type="button" data-g="' + x.key + '" aria-controls="stg-' + x.key + '" aria-pressed="false">' + esc(x.name) + '</button>';
-      }).join('') + '</span></div>' : '') +
-      /* On a phone the strip stands where every section's does, the
-         search under it (2026-11-10, cmdbar). */
-      (!desk ? find : '') +
+      (!desk && (!key || query) ? find : '') +
       (query ? '<div class="stg-groups">' + found(list) + '</div>' :
-      '<div class="stg-groups"' + (strip ? ' data-swipe="stgStrip"' : '') + '>' + list.map(function (g) {
-        /* With fewer than three groups there is nothing to move between,
-           and every group shows (2026-10-14, SET-5). */
-        return sec(g, !(desk || strip) || g.key === current(list));
-      }).join('') + '</div>');
+      !desk && !key ? '<div class="stg-groups stg-index">' + heads.map(function (h) {
+        return '<div class="stg-part"><h4 class="stg-part-h">' + esc(h.name) + '</h4><div class="stg-card">' + h.pages.map(function (x) {
+          return '<button class="stg-hit" type="button" data-g="' + x.key + '"><span class="stg-what"><span class="stg-name">' + esc(x.name) +
+            '</span><span class="stg-meta">' + esc(PAGE_SUM[x.key] || '') + '</span></span>' + CHEV + '</button>';
+        }).join('') + '</div></div>';
+      }).join('') + '</div><div class="stg-groups" hidden>' + list.map(function (g) { return sec(g, false); }).join('') + '</div>' :
+      '<div class="stg-groups">' + list.map(function (g) { return sec(g, g.key === key); }).join('') + '</div>');
     if (html !== drawn || box.className !== cls || !box.firstChild) {
       var had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('data-a') : '';
       drawn = html;
@@ -760,11 +855,16 @@
       box.innerHTML = html;
       var back = had && box.querySelector('[data-a="' + had + '"]');
       if (back) back.focus({ preventScroll: true });
-      if ($('stgStrip') && window.ADspaceForm && window.ADspaceForm.thumb) window.ADspaceForm.thumb($('stgStrip'));
       if (window.ADspaceGuide && window.ADspaceGuide.relay) window.ADspaceGuide.relay();
     }
     mark();
+    /* A row's line is read once a visit, as its page is first drawn (a
+       phone draws one page at a time). */
+    Object.keys(READ).forEach(function (id) {
+      if (lines[id] == null && !pend[id] && box.querySelector('.stg-row[data-row="' + id + '"]')) { pend[id] = true; readLine(id); }
+    });
   }
+  var pend = {};
 
   /* The group shown wears the list's fill; never more than one. */
   function mark() {
@@ -774,19 +874,12 @@
     Array.prototype.forEach.call(box.querySelectorAll('.stg-go'), function (b) {
       if (b.getAttribute('data-g') === key) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
     });
-    /* The strip's chosen tab, its thumb sliding to it. */
-    Array.prototype.forEach.call(box.querySelectorAll('.stg-tab'), function (b) {
-      var on = b.getAttribute('data-g') === key;
-      if (b.classList.contains('is-on') === on) return;
-      b.classList.toggle('is-on', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
   }
   function shown() { var s = $('sectionSettings'); return s && !s.hidden; }
 
   function urlState() {
     var list = groups();
-    if (!chosen || !list.some(function (x) { return x.key === chosen; }) || list[0].key === chosen) return {};
+    if (!chosen || !list.some(function (x) { return x.key === chosen; }) || (list[0].key === chosen && !phone())) return {};
     return { tab: chosen };
   }
 
@@ -795,8 +888,9 @@
     chosen = key;
     say('');
     var box = $('setList');
-    if (box) Array.prototype.forEach.call(box.querySelectorAll('.stg-sec'), function (x) {
-      x.hidden = box.classList.contains('is-single') ? false : x.getAttribute('data-sec') !== key;
+    if (phone() || query) { query = ''; paint(); }
+    else if (box) Array.prototype.forEach.call(box.querySelectorAll('.stg-sec'), function (x) {
+      x.hidden = x.getAttribute('data-sec') !== key;
     });
     mark();
     window.scrollTo(0, 0);
@@ -940,6 +1034,150 @@
   var BOX_NOTE = { general: 'Replies to client emails, invitations and all other emails.', hr: 'Replies to emails sent to candidates.',
     payables: 'Replies to supplier and creator payment emails.', finance: 'Replies to invoices and overdue reminders.',
     einvoice: 'Receives e-Invoice submissions only.', legal: 'Named on the Verify document page when a document does not match.' };
+  /* ---- Agency profile (AGENCY PROFILE EDITOR, 2026-11-29) ---------------
+     The agency's own values, read once a visit (`agency_profile_read`) and
+     drawn from the install's copy (`ADspaceAgency`) until then. Each row
+     opens one sheet of its values, saved through `agency_profile_set` at
+     Business settings Manage with the values read as `p_expected`, filed
+     in the Activity record, the row offering Undo. The web addresses are an
+     admin's, behind Unlock and a question naming what changes outside the
+     portal; locked, each row reads its value with the lock. */
+  var prof = null, unlocked = false;
+  function pv(k) { var A = prof || window.ADspaceAgency || {}; return A[k] == null ? '' : String(A[k]); }
+  function isAdmin() { return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()); }
+  function fileOf(u) { var x = String(u || '').split('?')[0].split('/'); return x[x.length - 1] || ''; }
+  function countryWord(c) {
+    try { return c && window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(['en'], { type: 'region' }).of(c) : c; } catch (e) { return c; }
+  }
+  function phoneOf(d) { return window.ADspaceAPI.phoneWord ? window.ADspaceAPI.phoneWord(d) : d; }
+  var AG = {
+    'ag-names': { name: 'Names', keys: [['trading_name', 'Trading name'], ['legal_name', 'Legal name']],
+      meta: function () { return parts([pv('trading_name'), pv('legal_name')].filter(Boolean)); } },
+    'ag-reg': { name: 'Registration', keys: [['reg_no', 'Registration number'], ['tax_no', 'Tax number']],
+      meta: function () { return parts([pv('reg_no'), pv('tax_no') ? pv('tax_label') + ' ' + pv('tax_no') : ''].filter(Boolean)) || 'Not set'; } },
+    'ag-address': { name: 'Address', keys: [['address', 'Address', 3]],
+      meta: function () { return pv('address').split('\n').join(', '); } },
+    'ag-phone': { name: 'Phone', keys: [['phone', 'Phone']], meta: function () { return phoneOf(pv('phone')); } },
+    'ag-wordmark': { name: 'Wordmark', keys: [['wordmark_url', 'Wordmark']], meta: function () { return fileOf(pv('wordmark_url')); } },
+    'ag-icons': { name: 'Icons', keys: [['monogram_url', 'Monogram'], ['favicon_url', 'Favicon'], ['touch_icon_url', 'Home screen icon'], ['icon_url', 'App icon']],
+      meta: function () { return parts(['Monogram', 'Favicon', 'Home screen icon', 'App icon']); } },
+    'ag-fonts': { name: 'Fonts', keys: [['font_text', 'Text font'], ['font_bold', 'Heading font'], ['font_medium', 'Medium font'], ['font_mark', 'Name font']],
+      meta: function () { return parts([fileOf(pv('font_text')), fileOf(pv('font_bold')), fileOf(pv('font_medium')), fileOf(pv('font_mark'))].filter(Boolean)); } },
+    'ag-web': { name: 'Website and social', keys: [['website', 'Website'], ['facebook_url', 'Facebook']],
+      meta: function () { return parts([pv('website'), pv('facebook_url') ? 'Facebook' : ''].filter(Boolean)); } },
+    'ag-map': { name: 'Map link', keys: [['map_url', 'Map link']], meta: function () { return pv('map_url').replace(/^https:\/\//, ''); } },
+    'ag-country': { name: 'Country and time zone', keys: [['country', 'Country'], ['time_zone', 'Time zone']],
+      meta: function () { return parts([countryWord(pv('country')), pv('time_zone')].filter(Boolean)); } },
+    'ag-money': { name: 'Currency and number format', keys: [['currency', 'Currency'], ['currency_sign', 'Currency sign'], ['locale', 'Number format']],
+      meta: function () { return parts([pv('currency_sign'), pv('currency'), pv('locale')].filter(Boolean)); } },
+    'ag-tax': { name: 'Tax name', keys: [['tax_label', 'Tax name']], meta: function () { return pv('tax_label'); } },
+    'ag-portal': { name: 'Portal address', locked: true, keys: [['portal_domain', 'Portal address'], ['verify_url', 'Verify address']],
+      meta: function () { return pv('portal_domain'); } },
+    'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'Cookie domain'], ['service_terms_url', 'Service Terms address']],
+      meta: function () { return pv('link_domain'); } },
+    'ag-sending': { name: 'Sending domain', locked: true, keys: [['sender_domain', 'Sending domain']], meta: function () { return pv('sender_domain'); } },
+    'ag-files': { name: 'Files', locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } }
+  };
+  /* What a value needs before it is sent: the database checks the same. */
+  var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', country: 'Two letters, for example MY.',
+    currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
+    sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
+  var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'admin-only': 'Only an admin can change the web addresses.',
+    stale: 'Someone else changed this. The values shown are the latest.' };
+  function agencyRows(biz) {
+    if (!biz) return [];
+    var admin = isAdmin();
+    var out = Object.keys(AG).map(function (id) {
+      var a = AG[id];
+      var kind = a.locked && !(admin && unlocked) ? 'lock' : 'edit';
+      return { id: id, name: a.name, kind: kind, meta: a.meta() || 'Not set', open: function (btn) { openAgency(id, btn); } };
+    });
+    if (admin) out.push({ id: 'ag-unlock', name: 'Editing', kind: 'act', act: unlocked ? 'Lock' : 'Unlock',
+      meta: unlocked ? 'Unlocked' : 'Locked', open: function () { toggleUnlock(); } });
+    return out;
+  }
+  function readProfile() {
+    return db.rpc('agency_profile_read').then(function (r) {
+      if (r.error || !r.data || r.data.error) return;
+      prof = r.data;
+      paint();
+    }).catch(function () {});
+  }
+  function toggleUnlock() {
+    if (unlocked) { unlocked = false; paint(); return; }
+    window.ADspaceConfirm.ask({
+      title: 'Unlock web addresses?', go: 'Unlock', tone: 'warn',
+      body: 'A changed address moves every link and email the portal sends. Its DNS records and the email provider\'s domain check must be set up outside the portal first.'
+    }, function () { unlocked = true; paint(); });
+  }
+  function agFieldLabel(k, label) { return k === 'tax_no' ? pv('tax_label') + ' number' : label; }
+  function openAgency(id, btn) {
+    var a = AG[id];
+    if (!a || (a.locked && !(isAdmin() && unlocked))) return;
+    var seen = {};
+    a.keys.forEach(function (k) { seen[k[0]] = pv(k[0]); });
+    window.ADspaceConfirm.ask({
+      title: a.name, go: 'Save', wait: true,
+      fields: a.keys.map(function (k) {
+        var f = { name: k[0], label: agFieldLabel(k[0], k[1]), value: seen[k[0]], required: !/^(reg_no|tax_no)$/.test(k[0]), note: AG_NOTE[k[0]] || '' };
+        if (k[2]) f.rows = k[2];
+        return f;
+      }),
+      check: function (v) {
+        for (var i = 0; i < a.keys.length; i++) {
+          var k = a.keys[i][0], x = String(v[k] == null ? '' : v[k]).trim();
+          if (!x && !/^(reg_no|tax_no)$/.test(k)) return 'Enter ' + agFieldLabel(k, a.keys[i][1]) + '.';
+          if (/_url$/.test(k) && k !== 'verify_url' && k !== 'service_terms_url' && x && !/^(https:\/\/|\/)\S+$/.test(x)) return agFieldLabel(k, a.keys[i][1]) + ': Enter a web address.';
+        }
+        return '';
+      }
+    }, function (v) {
+      var vals = {}, was = {}, any = false;
+      a.keys.forEach(function (k) {
+        var x = String(v[k[0]] == null ? '' : v[k[0]]).trim();
+        if (x !== seen[k[0]]) { vals[k[0]] = x; was[k[0]] = seen[k[0]]; any = true; }
+      });
+      if (!any) return Promise.resolve('');
+      return agSave(id, vals, was);
+    });
+    void btn;
+  }
+  /* One save: the values read are the expected ones, the answer the profile
+     read back; Undo puts back what was there, expecting what was saved. */
+  function agSave(id, vals, was, undo) {
+    var expected = {};
+    Object.keys(vals).forEach(function (k) { expected[k] = undo ? vals[k] === undefined ? '' : pv(k) : was[k]; });
+    return db.rpc('agency_profile_set', { p_values: vals, p_expected: expected }).then(function (r) {
+      var d = r.data || {};
+      if (r.error) return /function|schema cache/i.test(r.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Try again.';
+      if (d.error) {
+        if (d.error === 'stale' && d.profile) { prof = d.profile; paint(); }
+        if (d.error === 'bad-value' || d.error === 'bad-key') {
+          var k = (AG[id].keys.filter(function (x) { return x[0] === d.key; })[0] || [d.key, 'A value']);
+          return agFieldLabel(k[0], k[1]) + ': ' + (AG_NOTE[k[0]] ? 'Not valid. ' + AG_NOTE[k[0]] : 'Not valid.');
+        }
+        return AG_SAID[d.error] || 'Not saved. Try again.';
+      }
+      if (d.profile) prof = d.profile;
+      if (undo) { rowSay(id)('Put back.', 'ok'); return ''; }
+      paint();
+      if (bridge.undoHere) {
+        var row = document.querySelector('#setList .stg-row[data-row="' + id + '"]');
+        if (row) bridge.undoHere('Saved.', function () { agSave(id, was, vals, true).then(function (e) { if (e) rowSay(id)(e, 'err'); }); }, row);
+      } else rowSay(id)('Saved.', 'ok');
+      return '';
+    }).catch(function () { return 'Not saved. Try again.'; });
+  }
+
+  /* ---- The template store's editors (2026-11-29) -------------------------
+     One row a kind with no editor of its own; the editor is js/tplstore.js,
+     fetched on the first press. */
+  function openStore(kind, name, btn) {
+    var go = function () { window.ADspaceTplStore.open({ kind: kind, title: name, opener: btn, done: function () { readLine('tpl-' + kind); } }); };
+    if (window.ADspaceTplStore) { go(); return; }
+    if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['tplstore']).then(go).catch(function () { rowSay('tpl-' + kind)('Could not load. Refresh the page.', 'err'); });
+  }
+
   function openMailboxes() {
     db.rpc('mail_senders_read').then(function (r) {
       var d = (r && r.data) || {};
@@ -2551,6 +2789,9 @@
     query = '';
     said = null;
     lines = {};
+    storeRead = null;
+    pend = {};
+    unlocked = false;
     fromUrl();
     var M = window.ADspaceMoney;
     paint();
@@ -2560,8 +2801,7 @@
     /* The holidays' line is filled in place: a repaint of the whole page
        after it arrived lost the place a refresh or an address had scrolled
        to, and the guide's ring. */
-    if (biz()) readHol(holLine);
-    Object.keys(READ).forEach(readLine);
+    if (biz()) { readHol(holLine); readProfile(); }
     /* The page's own scroll, within the group shown. */
     if (bridge.restoreScroll) bridge.restoreScroll();
   }
@@ -2605,7 +2845,8 @@
     $('setList').addEventListener('click', function (e) {
       var hit = e.target.closest('[data-hit]');
       if (hit) { query = ''; chosen = hit.getAttribute('data-hg'); paint(); if (bridge.setUrl) bridge.setUrl(); focusRow(hit.getAttribute('data-hit')); return; }
-      var gb = e.target.closest('[data-g]');
+      if (e.target.closest('[data-back]')) { go(''); return; }
+      var gb = e.target.closest('.stg-go, .stg-index [data-g]');
       if (gb && $('setList').contains(gb)) { go(gb.getAttribute('data-g')); return; }
       var b = e.target.closest('[data-a]');
       if (!b || b.disabled || !$('setList').contains(b)) return;
