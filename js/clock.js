@@ -54,10 +54,8 @@
   })(Math.floor(Date.now() / 6e4) * 6e4, {});
   var M = Math.abs(OFF / 6e4), SUFFIX = (OFF < 0 ? '-' : '+') + ('0' + Math.floor(M / 60)).slice(-2) + ':' + ('0' + M % 60).slice(-2);
   var DAY = 86400000;
-  /* The zone as a person reads it beside a time: GMT+8 (code audit 2026-11-29). */
-  var GMT = 'GMT' + (OFF < 0 ? '-' : '+') + Math.floor(M / 60) + (M % 60 ? ':' + ('0' + M % 60).slice(-2) : '');
-  /* A moment's day on the agency's calendar, as a count of days: two
-     moments' difference is calendar days, never whole 24 hours. */
+  /* GMT+8; dayNo: a moment's calendar day as a count. */
+  var GMT = 'GMT' + SUFFIX.replace(/^(.)0?/, '$1').replace(/:00$/, '');
   function dayNo(t) { return Math.floor((+t + OFF) / DAY); }
   var DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
   var NO_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;

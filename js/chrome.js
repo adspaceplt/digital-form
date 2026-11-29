@@ -202,9 +202,10 @@
      switch; its close hides it for this visit alone. */
   var TZ_HIDE = 'adspace-tz-hide';
   function tzWords(zh, gmt, zone) {
+    var my = window.ADspaceClock.GMT;
     return zh
-      ? '检测到时区差异：此设备使用 ' + gmt + (zone ? '（' + zone + '）' : '') + '。本门户以马来西亚时间（' + window.ADspaceClock.GMT + '）为准。'
-      : 'Time zone difference detected: this device is on ' + gmt + (zone ? ' (' + zone + ')' : '') + '. The portal follows Malaysia time (' + window.ADspaceClock.GMT + ').';
+      ? '检测到时区差异：此设备使用 ' + gmt + (zone ? '（' + zone + '）' : '') + '。本门户以马来西亚时间（' + my + '）为准。'
+      : 'Time zone difference detected: this device is on ' + gmt + (zone ? ' (' + zone + ')' : '') + '. The portal follows Malaysia time (' + my + ').';
   }
   function tzBar() {
     var off = -new Date().getTimezoneOffset();
