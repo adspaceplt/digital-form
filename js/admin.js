@@ -4442,15 +4442,10 @@
     return bar;
   }
 
-  /* Undo send (2026-11-28): an email a colleague sends waits its window
-     (`send_undo_seconds`, answered by its sender as `queued`), the bar
-     standing the whole window under `host` and naming who it goes to;
-     Undo cancels it (`mail_cancel`), refused once it has gone. The one
-     copy every sender's screen draws it with (`ADspaceAdmin.mailUndo`).
+  /* Undo send (2026-11-28): the bar under `host` for an email's window
+     (`send_undo_seconds`), naming who it goes to; Undo is `mailCancel`.
      `after(cancelled)` runs once the database has answered. */
-  /* One queued email cancelled (`mail_cancel`): answers '' once it is
-     cancelled, else why not, in the team's words (gone already:
-     `W.mailTooLate`). The one copy every Undo of an email asks. */
+  /* `mail_cancel`: '' once cancelled, else why not. */
   function mailCancel(x) {
     var W = window.ADspaceWords.line;
     var WHY = { sent: W.mailTooLate, denied: 'You do not have permission to cancel this email. Please ask an admin.' };

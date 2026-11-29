@@ -625,8 +625,6 @@
     var M = window.ADspaceMoney, s = M && M.setting ? Number(M.setting('send_undo_seconds')) : NaN;
     return (s > 0 ? s : 60) * 1000;
   }
-  /* A queued email cancelled before its step is undone ('' once
-     cancelled, else why not), through the one cancel (`ADspaceAdmin.mailCancel`). */
   function mailCancelled(q) { return q && bridge.mailCancel ? bridge.mailCancel(q) : Promise.resolve(''); }
   function mailBar(c, secs) { return window.ADspaceWords.line.sendsIn('Outcome email to ' + c.name, secs || undoMs() / 1000); }
   var MEET_KEPT = ' The Google Meet could not be removed from the shared calendar. Remove it there.';
@@ -674,13 +672,9 @@
                 (kept ? MEET_KEPT : '') + (wait && !handled ? ' The email was not sent. Use Email candidate to send it.' : ''),
                 kept || (wait && !handled) ? 'warn' : 'ok');
               if (bridge.undoHere) bridge.undoHere(queued ? mailBar(c, queued.seconds) : 'Decided: ' + REC[o] + '.', function () {
-                /* The email cancelled first: one already gone keeps the
-                   decision it told the candidate (Not cancelled …). */
                 return mailCancelled(queued).then(function (why) {
                   if (why) { msg('hirRecMsg', why, 'err'); return; }
                   return rpc('hiring_decide', { p_id: c.id, p_outcome: 'reopen', p_note: null }).then(function (x) {
-                    /* Undone only once the reopen is held: a refused one
-                       says so. */
                     if (x.error || (x.data && x.data.error)) { msg('hirRecMsg', said(x), 'err'); return; }
                     return openRec(c.id).then(function () { msg('hirRecMsg', queued ? window.ADspaceWords.line.mailUndone : 'Undone.', 'ok'); });
                   });
