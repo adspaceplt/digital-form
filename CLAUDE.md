@@ -541,7 +541,7 @@ work is shaped to spend it on the fix, not on overhead.
   (`visitSection`; `tests/visit.js`); a press on
   the section already open (the rail, the tab bar, a mark at the rail's
   foot) goes back to its list, as an iPhone's tab bar does: the open
-  record is left by its own Back, one at a time, never pressed twice, and
+  record is left by its own Back (a `.backlink` or a `button[data-back]`), one at a time, never pressed twice, and
   a press on the list takes it to its top; the bell and search still open
   the record whose address they wrote (`railPress`); only Back and
   Forward restore its scroll, and nothing is saved until the person scrolls (`bootScroll`,
