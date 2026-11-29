@@ -811,8 +811,7 @@
         }
         shutMenus();
         if (k === 'send') {
-          /* HR chooses the set; the one suggested for the position (else the
-             Standard) is drawn first, never sent without the choice. */
+          /* HR chooses; the suggested set is drawn first. */
           var vs = (state.voice && state.voice.sets) || [], sug = state.voice && state.voice.suggested;
           window.ADspaceConfirm.ask({ title: 'Send screening?', go: 'Send screening', wait: true,
             body: 'The voice screening will open on ' + c.name + '\'s candidate page.',
@@ -2179,12 +2178,8 @@
     hscRead();
   }
 
-  /* ---- Voice screening sets (Settings › Templates, 2026-11-29) -----------
-     Each set its own named record (release 2b: the user, "I'm the person
-     who sends them"), never a scorecard's; each save a new dated version in
-     the template store (kind `voice`), the version a screening used kept on
-     it. A set may be suggested for positions; HR chooses at Send. The
-     Standard is the default and is never removed. The part's. */
+  /* ---- Voice screening sets (Settings › Templates; release 2b): each its
+     own record, never a scorecard's (docs/rules/hiring.md). */
   var hvs = { rows: null, err: null, wired: false, today: '', positions: [] };
   function hvsMsg(t, k) { msg('hvsMsg', t, k); }
   function hvsRead() {
@@ -2221,8 +2216,6 @@
       }).join('');
   }
   var HVS_MAX = 10;
-  /* `r` is the set edited; with `copy`, a new set from its words; with
-     neither, a new set from the Standard's. */
   function hvsAsk(r, copy) {
     var std = (hvs.rows || []).filter(function (x) { return x.standard; })[0];
     var src = r ? (r.live || r.planned) : (std && (std.live || std.planned));
@@ -2275,8 +2268,6 @@
       });
     });
   }
-  /* Soft: the set leaves the choice; its versions and every screening that
-     used it stay. The way back is drawn where it went. */
   function hvsRemove(r) {
     rpc('voice_set_remove', { p_id: r.id }).then(function (x) {
       if (x.error || (x.data || {}).error) { hvsMsg(said(x), 'err'); return; }

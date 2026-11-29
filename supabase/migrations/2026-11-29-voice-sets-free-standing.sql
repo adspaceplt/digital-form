@@ -258,7 +258,7 @@ begin
   select * into v from public.voice_sets x where x.id = p_id and x.removed_at is null for update;
   if v.id is null then return jsonb_build_object('error', 'not-found'); end if;
   if char_length(v_name) not between 2 and 80 then return jsonb_build_object('error', 'bad-set-name'); end if;
-  if v_name = v.name then return jsonb_build_object('ok', true, 'same', true); end if;
+  if v.name = v_name then return jsonb_build_object('ok', true, 'same', true); end if;
   if exists (select 1 from public.voice_sets x where x.removed_at is null and x.id <> v.id and lower(btrim(x.name)) = lower(v_name)) then
     return jsonb_build_object('error', 'set-name-taken');
   end if;
