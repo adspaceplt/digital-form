@@ -816,8 +816,8 @@
             body: 'The voice screening will open on ' + c.name + '\'s candidate page, and ' + c.name + ' will be emailed.' }, function () {
             return rpc('voice_screen_send', { p_candidate: c.id }).then(function (r) {
               if (r.error || (r.data || {}).error) return said(r);
-              vsMail(r.data.id).then(function () { hLogged(c.id); loadVoice(c.id); });
-              return '';
+              /* The ask waits for the email too, so the card reads its outcome. */
+              return vsMail(r.data.id).then(function () { hLogged(c.id); return loadVoice(c.id); }).then(function () { return ''; });
             });
           });
         }

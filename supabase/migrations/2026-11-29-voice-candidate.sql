@@ -25,10 +25,14 @@
 --     and in the Email log as `hiring_screen`; `voice_screens_of` restated
 --     to read the email's state.
 --
--- Restates `careers_read`, `voice_start` and `voice_screens_of`.
+--   * `voice_hook` restated: a reconnected call's result is matched by the
+--     token kept before the new one (`prev_token_hash`) and filed without
+--     moving the call in progress.
+--
+-- Restates `careers_read`, `voice_start`, `voice_hook` and `voice_screens_of`.
 --
 -- Rollback: restore `careers_read` from its last definition before this
--- band, `voice_start` and `voice_screens_of` from
+-- band, `voice_start`, `voice_hook` and `voice_screens_of` from
 -- `2026-11-29-voice-screening.sql`; drop `careers_screen_of`,
 -- `voice_answer`, `voice_mail_prepare` and `voice_mail_done`; delete the
 -- `screen` row of `hiring_email_templates` and the three consent rows
@@ -38,6 +42,9 @@
 
 alter table public.hiring_screens add column if not exists mail text;
 alter table public.hiring_screens add column if not exists mail_at timestamptz;
+/* The token of the call the page reconnected from, so its result still
+   reaches the screening (voice_hook). */
+alter table public.hiring_screens add column if not exists prev_token_hash text;
 alter table public.hiring_screens drop constraint if exists hiring_screens_mail_check;
 alter table public.hiring_screens add constraint hiring_screens_mail_check
   check (mail is null or mail in ('sent', 'failed', 'unknown'));
@@ -102,10 +109,14 @@ begin
   v_state := case
     when s.state = 'written' and exists (select 1 from public.hiring_screen_answers a where a.screen_id = s.id and a.source = 'written') then 'done'
     when s.state = 'written' then 'written'
-    when s.state in ('done', 'calling') then 'done'
+    when s.state = 'done' then 'done'
+    /* A call open within its limit and two minutes is one the page left
+       (a refresh, a closed tab): the call left is offered, as voice_start
+       allows it; past that its result or the wait decides. */
+    when s.state = 'calling' and s.call_started_at + make_interval(secs => coalesce(s.limit_s, 600) + 120) < now() then 'done'
     else 'open' end;
   return jsonb_strip_nulls(jsonb_build_object('state', v_state, 'of', n, 'minutes', (v_set ->> 'limit')::int,
-    'again', case when v_state = 'open' and s.drops > 0 then true end,
+    'again', case when v_state = 'open' and (s.drops > 0 or s.state = 'calling') then true end,
     'why', case when v_state = 'written' then s.written_why end,
     'questions', case when v_state = 'written' then (select jsonb_agg(q ->> 'q' order by o)
       from jsonb_array_elements(v_set -> 'questions') with ordinality as x (q, o)) end));
@@ -202,15 +213,15 @@ begin
   if p_choice = 'written' then
     /* The declaration alone, its time; never a detail (PDPA). */
     if not coalesce(p_health, false) then return jsonb_build_object('error', 'need-declaration'); end if;
-    if s.state = 'calling' then return jsonb_build_object('error', 'calling'); end if;
-    update public.hiring_screens set state = 'written', health_at = now(), written_at = now(), token_hash = null, updated_at = now()
+    /* A call the page left still files its result (voice_hook). */
+    update public.hiring_screens set state = 'written', health_at = now(), written_at = now(),
+           prev_token_hash = coalesce(token_hash, prev_token_hash), token_hash = null, updated_at = now()
      where id = s.id;
     insert into public.hiring_events (candidate_id, actor, action, detail)
     values (c.id, 'System', 'voice.written', 'Voice screening moved to written answers');
     return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id);
   end if;
   if p_choice = 'no-mic' then
-    if s.state = 'calling' then return jsonb_build_object('error', 'calling'); end if;
     perform public.voice_to_written(s.id, 'no-mic');
     return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'no-mic');
   end if;
@@ -242,8 +253,11 @@ begin
     perform public.voice_to_written(s.id, 'cap');
     return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'cap');
   end if;
+  /* The token before it is kept, so a reconnected call's result is still
+     filed (voice_hook). */
   update public.hiring_screens
      set state = 'calling', calls = calls + 1, consent_at = now(), call_started_at = now(), limit_s = v_limit,
+         prev_token_hash = coalesce(token_hash, prev_token_hash),
          token_hash = encode(digest(p_token, 'sha256'), 'hex'), updated_at = now()
    where id = s.id;
   /* The set's words reach the agent through voice-tool's get_screening,
@@ -334,6 +348,88 @@ begin
 end $$;
 revoke all on function public.voice_mail_done(uuid, text, text) from public, anon;
 grant execute on function public.voice_mail_done(uuid, text, text) to authenticated;
+
+/* voice-hook: ElevenLabs' post-call webhook, once a conversation
+   (`voice_calls`). A call that ended short of its questions and its limit
+   is a drop: the first lets the candidate call again, the second moves
+   them to written answers. A result arriving after the wait is kept for HR
+   and leaves the written answers standing. A call the page reconnected
+   from (release 2) is matched by the token kept before it
+   (`prev_token_hash`): its transcript, summary, scores and seconds are
+   filed, and the call in progress is left as it stands. */
+create or replace function public.voice_hook(p_token text, p_conv text, p_kind text, p_data jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  s public.hiring_screens; v_secs int; v_n int; v_have int; v_turns jsonb; v_dc jsonb; v_eng jsonb := '{}'::jsonb;
+  k text; v_val numeric; v_drop boolean; v_rows int; v_prev boolean := false;
+begin
+  if p_conv is null or char_length(p_conv) not between 1 and 120 then return jsonb_build_object('error', 'bad-request'); end if;
+  v_secs := greatest(coalesce(case when jsonb_typeof(p_data -> 'metadata' -> 'call_duration_secs') = 'number'
+                                   then (p_data -> 'metadata' ->> 'call_duration_secs')::numeric end, 0), 0)::int;
+  if p_token is not null and p_token ~ '^[A-Za-z0-9_-]{32,128}$' then
+    select * into s from public.hiring_screens x where x.token_hash = encode(digest(p_token, 'sha256'), 'hex') for update;
+    if s.id is null then
+      select * into s from public.hiring_screens x where x.prev_token_hash = encode(digest(p_token, 'sha256'), 'hex') for update;
+      v_prev := s.id is not null;
+    end if;
+  end if;
+  insert into public.voice_calls (conversation_id, screen_id, month, seconds)
+  values (p_conv, s.id, date_trunc('month', coalesce(s.call_started_at, now()) at time zone public.agency_tz())::date, v_secs)
+  on conflict (conversation_id) do nothing;
+  get diagnostics v_rows = row_count;
+  if v_rows = 0 then return jsonb_build_object('ok', true, 'same', true); end if;
+  if s.id is null then return jsonb_build_object('ok', true, 'unknown', true); end if;
+  /* The transcript: who spoke and what, nothing else. */
+  select coalesce(jsonb_agg(jsonb_build_object('role', case when x ->> 'role' = 'agent' then 'agent' else 'candidate' end,
+           'text', left(x ->> 'message', 4000)) order by o), '[]'::jsonb)
+    into v_turns
+    from jsonb_array_elements(case when jsonb_typeof(p_data -> 'transcript') = 'array' then p_data -> 'transcript' else '[]'::jsonb end)
+         with ordinality as t (x, o)
+   where coalesce(x ->> 'message', '') <> '' and o <= 400;
+  v_dc := case when jsonb_typeof(p_data -> 'analysis' -> 'data_collection_results') = 'object' then p_data -> 'analysis' -> 'data_collection_results' else '{}'::jsonb end;
+  foreach k in array array['fluency', 'clarity', 'grammar', 'comprehension'] loop
+    v_val := case when (v_dc -> k ->> 'value') ~ '^\s*[1-5](\.0+)?\s*$' then (v_dc -> k ->> 'value')::numeric end;
+    if v_val is not null then v_eng := v_eng || jsonb_build_object(k, v_val::int); end if;
+  end loop;
+  if coalesce(v_dc -> 'english_comment' ->> 'value', '') <> '' then
+    v_eng := v_eng || jsonb_build_object('comment', left(btrim(v_dc -> 'english_comment' ->> 'value'), 500));
+  end if;
+  select jsonb_array_length(t.body::jsonb -> 'questions') into v_n from public.templates t where t.id = s.template_id;
+  select count(*) into v_have from public.hiring_screen_answers a where a.screen_id = s.id;
+  v_drop := not v_prev and s.state = 'calling' and (p_kind = 'failure' or (v_have < v_n and v_secs < coalesce(s.limit_s, 600) - 15));
+  if v_prev then
+    update public.hiring_screens
+       set seconds = seconds + v_secs,
+           transcript = case when jsonb_array_length(v_turns) > 0 then coalesce(transcript, '[]'::jsonb) || v_turns else transcript end,
+           summary = coalesce(nullif(left(btrim(coalesce(p_data -> 'analysis' ->> 'transcript_summary', '')), 4000), ''), summary),
+           english = case when v_eng <> '{}'::jsonb then v_eng else english end,
+           prev_token_hash = null, updated_at = now()
+     where id = s.id;
+    return jsonb_build_object('ok', true, 'earlier', true);
+  end if;
+  update public.hiring_screens
+     set seconds = seconds + v_secs,
+         transcript = case when jsonb_array_length(v_turns) > 0 then coalesce(transcript, '[]'::jsonb) || v_turns else transcript end,
+         summary = coalesce(nullif(left(btrim(coalesce(p_data -> 'analysis' ->> 'transcript_summary', '')), 4000), ''), summary),
+         english = case when v_eng <> '{}'::jsonb then v_eng else english end,
+         score = coalesce((select round(avg(a.rating), 1) from public.hiring_screen_answers a where a.screen_id = s.id and a.rating is not null), score),
+         drops = drops + case when v_drop then 1 else 0 end,
+         state = case when s.state <> 'calling' then state when v_drop then 'sent' else 'done' end,
+         result_at = case when s.state = 'calling' and not v_drop then now() else result_at end,
+         token_hash = null, updated_at = now()
+   where id = s.id;
+  if s.state = 'calling' and v_drop then
+    if s.drops + 1 >= 2 then perform public.voice_to_written(s.id, 'dropped'); end if;
+    insert into public.hiring_events (candidate_id, actor, action, detail)
+    values (s.candidate_id, 'System', 'voice.dropped', 'Voice screening call ended early');
+  elsif s.state = 'calling' then
+    insert into public.hiring_events (candidate_id, actor, action, detail)
+    values (s.candidate_id, 'System', 'voice.done', 'Voice screening completed');
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.voice_hook(text, text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.voice_hook(text, text, text, jsonb) to service_role;
 
 /* ---- The candidate's part (HR alone), with the email's state ------------ */
 create or replace function public.voice_screens_of(p_candidate uuid)

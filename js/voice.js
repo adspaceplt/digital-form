@@ -16,11 +16,16 @@
  * Never a name, an email, a CV or a salary: the page holds none to send.
  *
  *   ADspaceVoice.supported()          the browser can hold a call
+ *   ADspaceVoice.context()            the one AudioContext of the screening,
+ *                                     made (at 16 kHz where the browser can)
+ *                                     and resumed inside a press, so Safari
+ *                                     never holds it suspended; kept across
+ *                                     reconnects, closed by release()
  *   ADspaceVoice.mic(onLevel)         asks for the microphone once: resolves
  *                                     { ok, stream } or { ok: false, why }
  *                                     ('no-mic', 'denied'); onLevel(0..1)
  *                                     while the check stands
- *   ADspaceVoice.call(o)              { url, vars, limit, stream, on: {
+ *   ADspaceVoice.call(o)              { url, vars, limit, stream, muted, on: {
  *                                     state(s), tick(sec), end(kind) } }:
  *                                     s is connecting, listening or
  *                                     speaking; kind is done (the agent
@@ -36,7 +41,14 @@
 
   /* The microphone, asked once; the stream is kept for the call so the
      browser never asks twice. */
-  var held = null, meter = null;
+  var held = null, meter = null, shared = null;
+  function context() {
+    if (!shared || shared.state === 'closed') {
+      try { shared = new Ctx({ sampleRate: 16000 }); } catch (e) { shared = new Ctx(); }
+    }
+    if (shared.resume) shared.resume();
+    return shared;
+  }
   function stopMeter() { if (meter) { meter.stop(); meter = null; } }
   function mic(onLevel) {
     if (!supported()) return Promise.resolve({ ok: false, why: 'no-mic' });
@@ -47,7 +59,7 @@
       held = stream;
       if (onLevel) {
         stopMeter();
-        var ctx = new Ctx(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(), buf, raf = 0, live = true;
+        var ctx = context(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(), buf, raf = 0, live = true;
         an.fftSize = 512; buf = new Uint8Array(an.fftSize); src.connect(an);
         var step = function () {
           if (!live) return;
@@ -58,7 +70,7 @@
           raf = requestAnimationFrame(step);
         };
         step();
-        meter = { stop: function () { live = false; cancelAnimationFrame(raf); try { ctx.close(); } catch (e) {} } };
+        meter = { stop: function () { live = false; cancelAnimationFrame(raf); try { src.disconnect(); } catch (e) {} } };
       }
       return { ok: true, stream: stream };
     }).catch(function (e) {
@@ -70,6 +82,8 @@
     stopMeter();
     if (held) held.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
     held = null;
+    if (shared) try { shared.close(); } catch (e) {}
+    shared = null;
   }
 
   /* Bytes to base64 and back, in pieces a long array survives. */
@@ -104,17 +118,17 @@
 
   function call(o) {
     var on = o.on || {}, ws, ctx, src, proc, sink, timer = 0, wait = 0, quiet = 0;
-    var muted = false, over = false, began = 0, inRate = 16000, outFmt = 'pcm_16000', playhead = 0, playing = [];
+    var muted = Boolean(o.muted), over = false, began = 0, inRate = 16000, outFmt = 'pcm_16000', playhead = 0, playing = [];
     var say = function (s) { if (on.state) on.state(s); };
     var put = function (m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
     function finish(kind) {
       if (over) return;
       over = true;
       clearInterval(timer); clearTimeout(wait); clearTimeout(quiet);
-      try { if (proc) proc.disconnect(); if (src) src.disconnect(); } catch (e) {}
+      try { if (proc) proc.disconnect(); if (src) src.disconnect(); if (sink) sink.disconnect(); } catch (e) {}
       if (ws && ws.readyState < 2) try { ws.close(1000); } catch (e) {}
       stop();
-      try { if (ctx) ctx.close(); } catch (e) {}
+      /* The context and the microphone stay for the reconnect. */
       if (kind !== 'drop') release();
       if (on.end) on.end(kind);
     }
@@ -134,7 +148,9 @@
       playing.push(node); say('speaking');
       node.onended = function () { playing = playing.filter(function (x) { return x !== node; }); if (!playing.length && !over) say('listening'); };
     }
-    /* The microphone's frames, taken down to the agent's rate as 16-bit PCM. */
+    /* The microphone's frames at the agent's rate as 16-bit PCM: the
+       context runs at 16 kHz where the browser can; else each window of
+       samples is averaged, never picked, so nothing aliases. */
     function capture() {
       src = ctx.createMediaStreamSource(o.stream);
       proc = (ctx.createScriptProcessor || ctx.createJavaScriptNode).call(ctx, 4096, 1, 1);
@@ -143,7 +159,8 @@
         if (over || !began) return;
         var x = e.inputBuffer.getChannelData(0), ratio = ctx.sampleRate / inRate, n = Math.floor(x.length / ratio), pcm = new Int16Array(n);
         for (var i = 0; i < n; i++) {
-          var s = muted ? 0 : x[Math.floor(i * ratio)];
+          var a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio)), s = 0;
+          if (!muted) { for (var j = a; j < b; j++) s += x[j]; s /= (b - a); }
           pcm[i] = s < 0 ? Math.max(-1, s) * 0x8000 : Math.min(1, s) * 0x7fff;
         }
         put(SEND.audio(b64(new Uint8Array(pcm.buffer))));
@@ -152,8 +169,7 @@
     }
     say('connecting');
     try {
-      ctx = new Ctx();
-      if (ctx.resume) ctx.resume();
+      ctx = o.ctx || context();
       ws = new WebSocket(o.url);
     } catch (e) { setTimeout(function () { finish('drop'); }, 0); return { mute: function () {}, end: function () {} }; }
     /* No start answered within 15 seconds is a call that dropped. */
@@ -200,7 +216,7 @@
     };
   }
 
-  window.ADspaceVoice = { supported: supported, mic: mic, call: call, release: release, stopMeter: stopMeter, SEND: SEND };
+  window.ADspaceVoice = { supported: supported, context: context, mic: mic, call: call, release: release, stopMeter: stopMeter, SEND: SEND };
 })();
 
 /* The screens (ADspaceScreening), English alone, light only.
@@ -227,7 +243,7 @@
      the database answers (`careers_read` `screen`) holds no score, English
      assessment, summary or transcript. */
   var VS = {
-    title: 'Voice screening', d: null, view: '', consent: false, health: false, stream: null, ctl: null, drops: 0, limit: 0,
+    title: 'Voice screening', d: null, view: '', consent: false, health: false, stream: null, ctl: null, drops: 0, limit: 0, muted: false, ended: false,
     STATE: { connecting: ['Connecting', 'is-warn'], listening: ['Listening', 'is-ok'], speaking: ['Interviewer speaking', 'is-ok'], reconnecting: ['Reconnecting', 'is-warn'] },
     WHY: {
       'no-mic': 'Your microphone could not be used, so the screening continues in writing.',
@@ -271,8 +287,11 @@
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'mic') {
       h = vsStep(3) + vsTop('Check your microphone', 'Allow the microphone when your browser asks, then say a few words.') +
-        '<section class="qs-sec"><div class="qs-track" aria-hidden="true"><i id="vsLevel" style="width:0%"></i></div>' +
-        '<div><span class="chip-state is-off" id="vsMicState">Not checked</span></div></section>' +
+        /* The live level: a short meter in the status green beside its
+           status, apart from the steps' progress track. */
+        '<section class="qs-sec"><div style="display:flex;align-items:center;gap:12px">' +
+          '<span class="chip-state is-off" id="vsMicState">Not checked</span>' +
+          '<span class="qs-track" style="flex:0 0 96px" aria-hidden="true"><i id="vsLevel" style="width:0%;background:var(--dot-ok)"></i></span></div></section>' +
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], VS.stream ? 'Start screening' : 'Allow microphone', VS.stream ? 'vsGo' : 'vsAllow');
     } else if (view === 'call') {
@@ -313,9 +332,10 @@
       go('vsWrite', function () { vsPaint('health'); });
     } else if (view === 'consent') {
       go('vsBack', function () { vsPaint('intro'); });
-      go('vsNext', function () { if (!VS.consent) { vsSay('Please tick the box to agree.'); return; } vsPaint('mic'); });
+      go('vsNext', function () { if (!VS.consent) { vsSay('Please tick the box to continue.'); return; } vsPaint('mic'); });
     } else if (view === 'mic') {
-      go('vsBack', function () { vsPaint('consent'); });
+      /* Back lets the microphone go. */
+      go('vsBack', function () { vsDone(); vsPaint('consent'); });
       go('vsAllow', function () { vsMic(this); });
       go('vsGo', function () { vsStart(this); });
       if (VS.stream) vsMeter();
@@ -328,11 +348,13 @@
       });
     } else if (view === 'call') {
       go('vsMute', function () {
-        var on = this.getAttribute('aria-pressed') !== 'true';
-        this.setAttribute('aria-pressed', String(on)); this.textContent = on ? 'Unmute' : 'Mute';
-        if (VS.ctl) VS.ctl.mute(on);
+        VS.muted = this.getAttribute('aria-pressed') !== 'true';
+        this.setAttribute('aria-pressed', String(VS.muted)); this.textContent = VS.muted ? 'Unmute' : 'Mute';
+        if (VS.ctl) VS.ctl.mute(VS.muted);
       });
-      go('vsEnd', function () { this.disabled = true; if (VS.ctl) VS.ctl.end(); });
+      /* During a reconnect there is no call to end: the reconnect sees
+         `ended` and calls no more. */
+      go('vsEnd', function () { this.disabled = true; VS.ended = true; if (VS.ctl) VS.ctl.end(); });
     } else if (view === 'written') {
       go('vsSend', function () { vsAnswer(this); });
     }
@@ -358,13 +380,11 @@
     return vsAsk({ choice: 'no-mic' }).then(function (a) { if (a) load(); });
   }
   function vsMic(b) {
+    var V = window.ADspaceVoice;
     b.disabled = true;
-    Promise.resolve(window.ADspaceVoice || null).then(function (V) {
-      if (!V) { b.disabled = false; vsSay(W.failTextAdspace); return null; }
-      if (!V.supported()) return { ok: false };
-      return V.mic();
-    }).then(function (m) {
-      if (!m) return;
+    if (!V.supported()) { vsNoMic(); return; }
+    V.context();
+    V.mic().then(function (m) {
       if (!m.ok) { vsNoMic(); return; }
       VS.stream = m.stream;
       vsPaint('mic');
@@ -381,13 +401,17 @@
     });
   }
   function vsStart(b) {
+    /* The one audio context, made and resumed inside the press (Safari);
+       a reconnect reuses it. */
+    var ctx = window.ADspaceVoice.context();
     if (b) b.disabled = true;
     vsAsk({ choice: 'voice', consent: true }).then(function (a) {
+      if (VS.ended) { vsFinished(); return; }
       if (!a) { if (b) b.disabled = false; return; }
       if (a.mode !== 'voice' || !a.signed_url) { vsDone(); load(); return; }
       VS.limit = Number(a.limit_s) || 600;
       if (VS.view !== 'call') vsPaint('call');
-      VS.ctl = window.ADspaceVoice.call({ url: a.signed_url, vars: a.dynamic_variables, limit: VS.limit, stream: VS.stream, on: {
+      VS.ctl = window.ADspaceVoice.call({ url: a.signed_url, vars: a.dynamic_variables, limit: VS.limit, stream: VS.stream, ctx: ctx, muted: VS.muted, on: {
         state: function (st) { var x = VS.STATE[st], e = $('vsState'); if (x && e) { e.textContent = x[0]; e.className = 'chip-state ' + x[1]; } },
         tick: function (sec) {
           var t = $('vsTime'), bar = $('vsBar');
@@ -398,17 +422,29 @@
           VS.ctl = null;
           /* A call that dropped is called again once; the second time the
              database moves the screening to written answers. */
-          if (kind === 'drop' && VS.drops < 2) {
+          if (kind === 'drop' && VS.drops < 2 && !VS.ended) {
             VS.drops++;
             var e = $('vsState'); if (e) { e.textContent = VS.STATE.reconnecting[0]; e.className = 'chip-state is-warn'; }
             vsStart(null);
             return;
           }
-          vsDone(); load();
+          if (kind === 'drop' && !VS.ended) { vsDone(); load(); return; }
+          vsFinished();
         } } });
     });
   }
   function vsDone() { if (window.ADspaceVoice) window.ADspaceVoice.release(); VS.stream = null; }
+  /* A call ended (by the agent, its limit or End call): done here at once.
+     The page reads it open again until the call's result arrives, a
+     refresh then offering the call left (`again`). */
+  function vsFinished() {
+    var d = VS.d, I = window.ADspaceIcons, A = window.ADspaceAgency || {};
+    vsDone(); VS.view = 'ended';
+    root().innerHTML = I.received({ title: 'Screening completed', line: 'Thank you, ' + d.name + '.',
+      note: A.trading_name + ' will contact you by email about the next step.',
+      steps: [{ state: 'done', title: 'Application received' }, { state: 'done', title: VS.title },
+        { state: 'now', glyph: 'search', title: W.rcvByAdspace, now: W.rcvNow }, { glyph: 'calendar', title: 'Interview' }, { glyph: 'scale', title: 'Decision' }] });
+  }
   function vsAnswer(b) {
     var n = ((VS.d.screen || {}).questions || []).length, out = [];
     for (var i = 0; i < n; i++) {
@@ -424,7 +460,7 @@
   window.ADspaceScreening = {
     paint: function (d, rch, ld) {
       reach = rch; load = ld; VS.d = d;
-      return Promise.all([T.lines(['consent.careers-voice', 'consent.careers-health', 'consent.careers-health-note'])]).then(function () {
+      return T.lines(['consent.careers-voice', 'consent.careers-health', 'consent.careers-health-note']).then(function () {
         vsPaint(d.screen.state === 'written' ? 'written' : 'intro');
       });
     }

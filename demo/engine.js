@@ -768,7 +768,8 @@
     ['consent.careers-kept', 'en', '{agency} will keep your application until {date} and may contact you about future positions. Your details will then be deleted.'],
     ['consent.careers-privacy', 'en', 'For your privacy, {agency} will email a six-digit code to your email address before showing the document.'],
     ['consent.careers-voice', 'en', 'I agree that my voice and this conversation are processed by ElevenLabs, {agency}\'s screening provider, for this screening only. My name, email, CV and expected salary are not shared with it.'],
-    ['consent.careers-health', 'en', 'I\'m choosing written answers for a health reason.']];
+    ['consent.careers-health', 'en', 'I\'m choosing written answers for a health reason.'],
+    ['consent.careers-health-note', 'en', 'Should the application proceed, the Human Resources team may contact the candidate regarding any support required for the role. All information provided is kept confidential, and the choice of written answers does not affect the assessment of the application.']];
 
   var PROMPT_SEED = [['ai.caption-draft.system', 'You write social media captions for {brand} in its own tone.']];
   function tplSeed() {
@@ -6469,9 +6470,10 @@ function cardSlugFree(name, self, email) {
     if (!s) return undefined;
     var t = (DB.templates || []).filter(function (y) { return y.id === s.template_id; })[0] || { body: '{}' }, tb = JSON.parse(t.body || '{}'), qs = tb.questions || [];
     var wrote = (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === s.id && a.source === 'written'; });
-    var st = s.state === 'written' ? (wrote ? 'done' : 'written') : s.state === 'done' || s.state === 'calling' ? 'done' : 'open';
+    var left = s.state === 'calling' && Date.parse(s.call_started_at) + ((s.limit_s || 600) + 120) * 1000 >= Date.now();
+    var st = s.state === 'written' ? (wrote ? 'done' : 'written') : s.state === 'done' || (s.state === 'calling' && !left) ? 'done' : 'open';
     var o = { state: st, of: qs.length, minutes: tb.limit };
-    if (st === 'open' && s.drops > 0) o.again = true;
+    if (st === 'open' && (s.drops > 0 || s.state === 'calling')) o.again = true;
     if (st === 'written' && s.written_why) o.why = s.written_why;
     if (st === 'written') o.questions = qs.map(function (q) { return q.q; });
     return o;
@@ -21807,6 +21809,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (name === 'voice-start') {
           var vb = (opts && opts.body) || {};
           window.__voiceStart = (window.__voiceStart || []).concat([JSON.parse(JSON.stringify(vb))]);
+
+          if (window.__voiceStartDelay) { var vdl = window.__voiceStartDelay; window.__voiceStartDelay = 0; return new Promise(function (r) { setTimeout(r, vdl); }).then(function () { window.__voiceStart.pop(); return fnInvoke(name, opts); }); }
           var vno = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
           var vyes = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d), error: null }); };
           if (!/^[a-z0-9]{8}$/.test(String(vb.key || '')) || ['voice', 'written', 'no-mic', 'answer'].indexOf(vb.choice) < 0) return Promise.resolve({ data: { error: 'bad-request' }, error: { message: 'bad-request', context: { status: 400 } } });
@@ -21834,12 +21838,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (!vsc3 || vcand.stage !== 'new') return vno('not-open');
           if (vb.choice === 'written') {
             if (vb.health !== true) return vno('need-declaration');
-            if (vsc3.state === 'calling') return vno('calling');
             vsc3.state = 'written'; vsc3.health_at = vnow; vsc3.written_at = vnow; vsc3.updated_at = vnow;
             return vyes({ mode: 'written', why: null });
           }
           if (vb.choice === 'no-mic') {
-            if (vsc3.state === 'calling') return vno('calling');
             vtw(vsc3, 'no-mic'); return vyes({ mode: 'written', why: 'no-mic' });
           }
           if (vb.consent !== true) return vno('need-consent');
