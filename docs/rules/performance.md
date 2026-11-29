@@ -77,7 +77,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   a review profile's and a prize score's department reference it
   (`*_department_fkey`). `departments_list()` (the team) is read once
   beside `me()` (`ADspaceAdmin.depts`, `deptName`; a failed read leaves
-  the two of `W.dept`). Settings, Portal: Departments (`team.settings`):
+  the two of `W.dept`). Settings, Office: Departments (`team.settings`):
   Add department, Edit (Name, In the department prize, its five criteria,
   each 2 to 60; `department_save`: `bad-name`, `taken`, `criteria-needed`,
   `bad-criteria`), the ⋯ Set inactive / Set active (never asks; offered to

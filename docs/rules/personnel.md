@@ -40,7 +40,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   lengths, dd/MM/yyyy and lists, naming each problem and making nothing
   until none stands; never stored; each read filed by the database (a count).
   The basic rate is the salary in force today (confirmed once the Confirm
-  Date has passed). Company defaults are Settings, Portal: AutoCount HRMS
+  Date has passed). Company defaults are Settings, HR and health: AutoCount HRMS
   (`personnel_settings_set`, `team.settings`, each from its list); a
   department's AutoCount code is `departments.ac_code`
   (`department_ac_code_set`, `taken`, `bad-code`).
@@ -74,7 +74,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   filed `team.revealed` (Personal detail shown) under the colleague,
   {label} shown, never the value, once a minute a reader; a refusal
   keeps it hidden and says why. A value shown hides again after
-  `reveal_seconds` (Business setting, 30, 10 to 600; Settings, Portal:
+  `reveal_seconds` (Business setting, 30, 10 to 600; Settings, Access and security:
   Hidden personal details), on a second press, when the record is redrawn
   or left, and when the page is hidden. The salary is drawn nowhere but
   its own sheet, which edits it.

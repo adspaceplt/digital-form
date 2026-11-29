@@ -404,7 +404,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     the careers mailbox (`careers_read` `contact`, on every answer, a
     refusal's too; `mail_sender('careers')`, never typed), and every
     candidate email replies to it: the HR mailbox (hr@adspacestudios.com,
-    Settings, Messages: Reply-to mailboxes; the user, 2026-11-20);
+    Settings, Agency profile: Reply-to mailboxes; the user, 2026-11-20);
   - Keep in talent pool and Not proceed email the candidate only once the
     Undo window passes (`send_undo_seconds`, the one queue every email a
     colleague sends waits in, `docs/rules/messages.md` Undo send; the
