@@ -227,6 +227,11 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   English and Chinese, plus the tones (`W.TONE`, `W.tone`) and `W.dept`.
   - Pages merge with `ADspaceWords.of({en, zh})`; `/review/` takes
     `ADspaceWords.en`.
+  - A `W.line` only the console says lives in `admin/index.html`
+    `#consoleLines` (joined to `ADspaceWords.line` right after
+    `js/words.js`, no comments), never in `js/words.js`, which every client
+    page loads; a line a client page reads stays in `js/words.js`
+    (`tests/words.js`).
   - The console's `STAGES`, `SV_STATE`, `RQ_STATE`, `RQ_KIND`, `OPTION_WORD`
     and `STATE_WORD` are built from it, never typed again.
   - `ADspaceWords.brnCheck(value, market, kind)` is the one reading of a

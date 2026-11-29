@@ -391,10 +391,23 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `mail_queue_close` through the sender's own close as the colleague who
   queued it; pg_cron `mail-queue` every five minutes, as every drain's wake,
   wakes it only while one is due: an email goes one to six minutes after
-  it was sent) sends it.
+  it was sent) sends it. Where the sender's own close refuses (the
+  colleague who queued it no longer active), the drain still sets the
+  email's row to what Resend answered (`mail_queue_settle`, the service
+  role closed out of it) and files it; `mail_sweep` settles one claimed
+  and never closed Not confirmed, a feedback request and a candidate's
+  step alike; a wake `mail_queue_kick` cannot make is recorded
+  (`job_beat('mail-queue-kick')`), never swallowed, and `jobs_watch`
+  names it with the queued emails 15 minutes late and those closed Not
+  sent or Not confirmed (audit 2026-11-29, `tests/mailclosesql.js`).
+  Every Undo of an email cancels through `ADspaceAdmin.mailCancel` and waits
+  for it: an email already gone undoes nothing it told (`W.mailTooLate`;
+  a hiring decision or a closed application stays as it is).
   The screen that sent it draws `ADspaceAdmin.mailUndo` under its line the
   whole window (Email to {name} will be sent in 1 minute. · Undo; several at
-  once one bar); the Email log's sheet and a supplier's Emails offer Cancel email
+  once one bar, and an email sent while a bar stands joins it, {n} emails
+  naming those still waiting, each leaving it as it goes; unslop,
+  2026-11-29); the Email log's sheet and a supplier's Emails offer Cancel email
   to its sender or at Messages Full Access (`mail_cancel`, `sent` once the
   drain took it: Not cancelled. The email has already been sent.); the
   row, the Email log and the Activity record read Queued, Cancelled and

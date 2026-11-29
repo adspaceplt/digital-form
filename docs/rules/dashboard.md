@@ -207,6 +207,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   owed report's row, and a late task of a paused or past client keeps its
   late row with Urgent delivery in its meta; Reports owed counts every
   report not published, as the tile does (2026-10-22, OVW-3, OVW-4).
+- A Needs attention row's state (`state`: In review, No service line, Not
+  invoiced…) is its dot and its word after its facts, its age alone at the
+  right edge in the soft ink; a dot never stands before an age (unslop,
+  2026-11-29; `tests/overview.js`).
 - What is not tied to its month (2026-11-28, restructure release 5): one
   read, `ops_month_links_missing`, two sources: Months without a service
   line (open months from October 2026, My Work at Manage and Services at

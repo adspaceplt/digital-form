@@ -324,10 +324,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   percentage and SST rate's lines totalling the quotation's own figure to
   the cent (the group's last line carrying the sen rounding leaves,
   `2026-11-17-quotation-invoices-to-the-cent.sql`), its tax code
-  Bukku's; the budget on the account code set in Settings, Accounting, Bukku
+  Bukku's for the line's own `tax_code` (an older line's `tax`), else the
+  first at its SST rate (`quotation_cycle_lines`, audit 2026-11-29); the budget on the account code set in Settings, Accounting, Bukku
   (`bukku_invoice_set`), no tax, to the contact chosen for the client
   (`client_ad_debtor_set`), else the client's own; filed by
-  `quotation_invoice_done` (`client.billing`). `quotation_invoices` and
+  `quotation_invoice_done` (`client.billing`) only with the id Bukku
+  answered (none: `not-confirmed`, the press held), a refused filing
+  answered `not-filed` with the number made, as a campaign's is
+  (`ADspaceWords.line.invoiceNotFiled`). `quotation_invoices` and
   `client_ad_debtors` have RLS on, no policy, no grant.
   A created cycle reads Paid or Unpaid from the nightly copy (`bukku_docs`
   by the Bukku id filed, not gone; `2026-11-22-quotation-invoice-paid.sql`),

@@ -39,6 +39,8 @@
   }
   function num(k) { var M = window.ADspaceMoney; return M && M.setting ? M.setting(k) : null; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  /* A whole number of years reads in years: 36 months is 3 years. */
+  function span(months) { var m = Number(months); return m >= 12 && m % 12 === 0 ? plural(m / 12, 'year', 'years') : plural(m, 'month', 'months'); }
   /* A line of parts wraps between its parts, never inside one. */
   function parts(list) { return list.map(function (x) { return String(x).replace(/ /g, '\u00a0'); }).join(' · '); }
   /* A moment in Malaysia's day and time, from its clock (js/clock.js). */
@@ -262,7 +264,7 @@
       return db.rpc('health_wording_read').then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) throw r.error || new Error(d.error);
-        return parts(['Version ' + d.version, plural(d.agreed, 'colleague agreed', 'colleagues agreed')]);
+        return parts(['Version ' + d.version, d.agreed ? plural(d.agreed, 'colleague has agreed', 'colleagues have agreed') : 'No colleague has agreed']);
       });
     },
     fbq: function () {
@@ -416,9 +418,8 @@
            entries are kept, and the automatic runs' history. */
         biz && { id: 'actkeep', name: 'Activity history', kind: 'edit',
           meta: num('activity_window_days') == null ? '' : parts(['Lists show ' + plural(num('activity_window_days'), 'day', 'days'),
-            'Routine ' + plural(num('activity_routine_months'), 'month', 'months'),
-            'Important ' + plural(num('activity_keep_months'), 'month', 'months'),
-            'Automatic runs ' + plural(num('jobs_keep_days'), 'day', 'days')]) },
+            'Routine ' + span(num('activity_routine_months')),
+            'Important ' + span(num('activity_keep_months'))]) },
         /* Delete requests (2026-11-17): a Delete pressed at Edit waits
            here for an admin (js/delreq.js). */
         W.ADspaceAdmin && W.ADspaceAdmin.isAdmin && W.ADspaceAdmin.isAdmin() && W.ADspaceDelReq &&
@@ -2318,23 +2319,49 @@
       (hint && wdManage() ? '<p class="hint">' + esc(hint) + '</p>' : '') + '</div>';
   }
   function wdVal(id) { var el = $(id); return el ? (el.value != null ? el.value : el.textContent) : ''; }
+  /* One box with no label of its own, named to a screen reader: the grid
+     it stands in heads its columns once (unslop, 2026-11-29). */
+  function wdCell(id, name, value) {
+    var v = value == null ? '' : String(value);
+    return wdManage()
+      ? '<textarea class="input" id="' + id + '" rows="1" data-oneline aria-label="' + esc(name) + '">' + esc(v) + '</textarea>'
+      : '<p class="readfield" id="' + id + '" aria-label="' + esc(name) + '">' + esc(v) + '</p>';
+  }
+  /* A term a box, numbered by its place; Add term under them, each
+     removable by its ×. */
+  function wdTermRow(v, i) {
+    return '<div class="wd-term">' + wdCell('wdTerm-' + i, 'Term ' + (i + 1), v) +
+      (wdManage() ? '<button class="iconbtn" type="button" data-a="termx" aria-label="Remove term ' + (i + 1) + '">' + window.ADspaceIcons.glyph('x') + '</button>' : '') + '</div>';
+  }
+  function wdTerms() {
+    var box = $('wdTerms');
+    return box ? [].map.call(box.querySelectorAll('.wd-term > .input, .wd-term > .readfield'), function (el) {
+      return (el.value != null ? el.value : el.textContent).replace(/\s+/g, ' ').trim();
+    }).filter(Boolean) : [];
+  }
   var WD_PAINT = {
     health: function (d) {
-      return '<p class="qs-note">' + esc(parts(['Version ' + d.version, plural(d.agreed, 'colleague agreed', 'colleagues agreed')])) + '</p>' +
-        '<div class="row">' + wdBox('wdCare', 'Introduction', (d.care || []).join('\n\n'), 6, 'Leave a blank line between paragraphs.') + '</div>' +
-        '<div class="row">' + wdBox('wdTerms', 'Terms', (d.terms || []).join('\n'), 8, 'One term a line.') + '</div>';
+      var terms = (d.terms || []).length ? d.terms : (wdManage() ? [''] : []);
+      return '<div class="row">' + wdBox('wdCare', 'Introduction', (d.care || []).join('\n\n'), 6) + '</div>' +
+        '<div class="row"><div class="field"><span class="field-label" id="wdTermsH">Terms</span>' +
+        '<div class="wd-terms" id="wdTerms" role="group" aria-labelledby="wdTermsH">' + terms.map(wdTermRow).join('') + '</div>' +
+        (wdManage() ? '<button class="btn btn-sm btn-quiet wd-add" type="button" id="wdTermAdd">' + PLUS + 'Add term</button>' : '') + '</div></div>';
     },
     feedback: function (d) {
       return ['quick', 'review'].map(function (k) {
         var rows = (d.rows || []).filter(function (q) { return q.kind === k; });
-        /* A section a question, headed by its form and place. */
+        /* A section a question, headed by its form and place: English and
+           中文 head the two columns once, each row names its part. */
         return rows.map(function (q) {
           var id = 'wdq-' + q.kind + '-' + q.key, head = FB_FORM[k] + ' · ' + (q.band ? FB_BAND[q.band] : 'Question ' + q.n);
+          var line = function (suffix, name) {
+            return '<span class="wd-grid-l">' + esc(name) + '</span>' + wdCell(id + '-' + suffix + 'en', name + ', English', q[suffix ? suffix + 'en' : 'text_en']) +
+              wdCell(id + '-' + suffix + 'zh', name + ', 中文', q[suffix ? suffix + 'zh' : 'text_zh']);
+          };
           return '<section class="fsec" data-kind="' + esc(q.kind) + '" data-key="' + esc(q.key) + '"><h4 class="fsec-h">' + esc(head) + '</h4>' +
-            '<div class="row">' + wdBox(id + '-en', 'English', q.text_en, 1, q.manager ? '{name} is the account manager\'s name.' : '') +
-            wdBox(id + '-zh', '中文', q.text_zh, 1) + '</div>' +
-            (q.type === 'scale' ? '<div class="row">' + wdBox(id + '-low_en', 'Lowest score', q.low_en, 1) + wdBox(id + '-low_zh', 'Lowest score (中文)', q.low_zh, 1) + '</div>' +
-              '<div class="row">' + wdBox(id + '-high_en', 'Highest score', q.high_en, 1) + wdBox(id + '-high_zh', 'Highest score (中文)', q.high_zh, 1) + '</div>' : '') +
+            '<div class="wd-grid has-lead"><span class="wd-grid-h" aria-hidden="true"></span><span class="wd-grid-h">English</span><span class="wd-grid-h">中文</span>' +
+            line('', 'Question') + (q.type === 'scale' ? line('low_', 'Lowest score') + line('high_', 'Highest score') : '') + '</div>' +
+            (q.manager && wdManage() ? '<p class="hint">{name} is the account manager\'s name.</p>' : '') +
             '</section>';
         }).join('');
       }).join('');
@@ -2343,22 +2370,27 @@
       var row = (d.rows || []).filter(function (x) { return x.kind === wd.list; })[0];
       if (!row) return '';
       var t = row.template || {};
-      return '<div class="row"><div class="field"><label class="field-label" for="wdList">Checklist</label>' +
-        '<select class="select" id="wdList" data-seg data-strip>' + (d.rows || []).map(function (x) {
+      /* The view strip names itself: no label over it. */
+      return '<select class="select" id="wdList" data-seg data-strip aria-label="Checklist">' + (d.rows || []).map(function (x) {
           return '<option value="' + esc(x.kind) + '"' + (x.kind === wd.list ? ' selected' : '') + '>' + esc(CK_NAME[x.kind] || x.kind) + '</option>';
-        }).join('') + '</select></div></div>' +
+        }).join('') + '</select>' +
         '<div class="row">' + wdBox('wdc-title', 'Title', t.title, 1) + wdBox('wdc-version', 'Revision', t.version, 1) + '</div>' +
         '<div class="row">' + wdBox('wdc-lead', 'Introduction', t.lead, 1) + '</div>' +
         (t.sections || []).map(function (s) {
-          var sid = 'wdc-s-' + s.key;
-          return '<section class="fsec" data-sec="' + esc(s.key) + '"><h4 class="fsec-h">' + esc(s.title) + '</h4>' +
+          var sid = 'wdc-s-' + s.key, note = s.note || '';
+          /* The section's title box heads it (no heading saying it again);
+             Item and Detail head the rows once; a note only where held. */
+          return '<section class="fsec" data-sec="' + esc(s.key) + '">' +
             '<div class="row">' + wdBox(sid + '-title', 'Section title', s.title, 1) + '</div>' +
-            '<div class="row">' + wdBox(sid + '-note', 'Note', s.note || '', 1) + '</div>' +
-            (s.items || []).map(function (i) {
+            '<div class="wd-grid"><span class="wd-grid-h">Item</span><span class="wd-grid-h">Detail</span>' +
+            (s.items || []).map(function (i, n) {
               var iid = sid + '-i-' + i.key;
-              return '<div class="row">' + wdBox(iid + '-label', 'Item', i.label, 1) +
-                (i.kind === 'tick' ? wdBox(iid + '-detail', 'Detail', i.detail, 1) : '') + '</div>';
-            }).join('') + '</section>';
+              return wdCell(iid + '-label', 'Item ' + (n + 1), i.label) +
+                (i.kind === 'tick' ? wdCell(iid + '-detail', 'Detail ' + (n + 1), i.detail) : '<span aria-hidden="true"></span>');
+            }).join('') + '</div>' +
+            (note ? '<div class="row">' + wdBox(sid + '-note', 'Note', note, 1) + '</div>'
+              : wdManage() ? '<button class="btn btn-sm btn-quiet wd-add" type="button" data-a="note" data-sid="' + esc(sid) + '">' + PLUS + 'Add note</button>' : '') +
+            '</section>';
         }).join('');
     }
   };
@@ -2376,7 +2408,46 @@
       if (window.ADspaceForm && window.ADspaceForm.segment) window.ADspaceForm.segment(sel);
       sel.addEventListener('change', function () { wd.list = sel.value; wdMsg(''); paintWd(); });
     }
+    wireWdLists(body);
     if (window.ADspaceGrow) window.ADspaceGrow.fit(body);
+  }
+  /* Add term, a term's ×, and Add note: each in place, nothing saved
+     until Save. */
+  function wireWdLists(body) {
+    var add = $('wdTermAdd'), box = $('wdTerms');
+    var renumber = function () {
+      [].forEach.call(box.querySelectorAll('.wd-term'), function (r, i) {
+        var f = r.querySelector('.input'), x = r.querySelector('[data-a="termx"]');
+        if (f) { f.id = 'wdTerm-' + i; f.setAttribute('aria-label', 'Term ' + (i + 1)); }
+        if (x) x.setAttribute('aria-label', 'Remove term ' + (i + 1));
+      });
+    };
+    if (add && box) add.addEventListener('click', function () {
+      box.insertAdjacentHTML('beforeend', wdTermRow('', box.children.length));
+      var f = box.lastElementChild.querySelector('.input');
+      if (window.ADspaceGrow) window.ADspaceGrow.fit(box);
+      if (f) f.focus();
+    });
+    if (box) box.addEventListener('click', function (e) {
+      var x = e.target.closest('[data-a="termx"]');
+      if (!x) return;
+      var r = x.closest('.wd-term'), next = r.nextElementSibling || r.previousElementSibling;
+      r.parentNode.removeChild(r);
+      renumber();
+      var to = next && next.querySelector('.input');
+      (to || add).focus();
+    });
+    [].forEach.call(body.querySelectorAll('[data-a="note"]'), function (b) {
+      b.addEventListener('click', function () {
+        var sid = b.getAttribute('data-sid'), wrap = document.createElement('div');
+        wrap.className = 'row';
+        wrap.innerHTML = wdBox(sid + '-note', 'Note', '', 1);
+        b.parentNode.replaceChild(wrap, b);
+        if (window.ADspaceGrow) window.ADspaceGrow.fit(wrap);
+        var f = $(sid + '-note');
+        if (f) f.focus();
+      });
+    });
   }
   function readWd() {
     return db.rpc(WD_READ[wd.kind]).then(function (r) {
@@ -2398,7 +2469,7 @@
   function wdLines(text, sep) { return String(text || '').split(sep).map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean); }
   var WD_SEND = {
     health: function () {
-      return ['health_wording_save', { p_version: wd.data.version, p_care: wdLines(wdVal('wdCare'), /\n\s*\n/), p_terms: wdLines(wdVal('wdTerms'), /\n/) }];
+      return ['health_wording_save', { p_version: wd.data.version, p_care: wdLines(wdVal('wdCare'), /\n\s*\n/), p_terms: wdTerms() }];
     },
     feedback: function () {
       return ['feedback_questions_save', { p_rows: (wd.data.rows || []).map(function (q) {
@@ -2455,7 +2526,7 @@
     $('wdSave').addEventListener('click', function () {
       /* A changed agreement asks everyone again: said before it is saved. */
       if (wd.kind !== 'health' || !wd.data) { wdSave(); return; }
-      var care = wdLines(wdVal('wdCare'), /\n\s*\n/), terms = wdLines(wdVal('wdTerms'), /\n/);
+      var care = wdLines(wdVal('wdCare'), /\n\s*\n/), terms = wdTerms();
       if (JSON.stringify(care) === JSON.stringify(wd.data.care || []) && JSON.stringify(terms) === JSON.stringify(wd.data.terms || [])) { wdSave(); return; }
       window.ADspaceConfirm.ask({ title: 'Ask everyone to agree again?', opener: $('wdSave'),
         body: 'The changed terms become version ' + (wd.data.version + 1) + '. ' +

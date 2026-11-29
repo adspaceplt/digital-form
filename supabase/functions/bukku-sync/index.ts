@@ -1907,7 +1907,11 @@ Deno.serve(async (req) => {
         const made = await bukku('POST', '/sales/invoices', invoiceBody(p, items, budgetAccount));
         const t = (made && made.transaction) || {};
         const num = String(t.number || '') || 'Created';
-        await db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(t.id || 0), p_number: num, p_amount: bukkuAmount(t) });
+        /* Filed only with the id Bukku gave it: none answered, the press
+           stays held and Bukku is asked for the reference next time. */
+        if (!Number(t.id)) return json({ error: 'not-confirmed' }, 200, origin);
+        const done = await db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(t.id), p_number: num, p_amount: bukkuAmount(t) });
+        if (done.error || (done.data && done.data.error)) return json({ error: 'not-filed', number: num }, 200, origin);
         return json({ ok: true, made: num }, 200, origin);
       } catch (e) {
         const refused = e instanceof BukkuError && e.status >= 400 && e.status < 500;

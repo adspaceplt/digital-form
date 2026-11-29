@@ -6311,6 +6311,11 @@ function cardSlugFree(name, self, email) {
       ['quote.sign.agree', 'zh', "", "本人获授权代表 {company name} 签署，并接受本报价及 {agency} 服务条款。"]
   ];
 
+  var TPL_TERMS_V2 = [
+      ['quotation.terms.basis', '2026-11-29', "All rates are based on the {agency} Rate Card v.{rate card version}. E&OE."],
+      ['quotation.notes.basis', '2026-11-29', "Rates are based on the {agency} Rate Card v.{rate card version}. E&OE."]
+  ];
+
   function agencyVals(v) {
     var A = window.ADspaceAgency || {};
     return Object.assign({ agency: A.trading_name, 'agency legal name': A.legal_name }, v || {});
@@ -6336,6 +6341,11 @@ function cardSlugFree(name, self, email) {
       if (!DB.templates.some(function (x) { return x.key === r[0] && x.language === r[1]; }))
         DB.templates.push({ id: nid('tp'), key: r[0], kind: 'quotation-terms', language: r[1], version: 1, subject: r[2], body: r[3],
           status: 'live', effective_from: '1970-01-01', sample: false });
+    });
+    TPL_TERMS_V2.forEach(function (r) {
+      if (!DB.templates.some(function (x) { return x.key === r[0] && x.language === 'en' && x.version === 2; }))
+        DB.templates.push({ id: nid('tp'), key: r[0], kind: 'quotation-terms', language: 'en', version: 2, subject: '', body: r[2],
+          status: 'live', effective_from: r[1], sample: false });
     });
     Object.keys(HR_SEED).forEach(function (k) {
       if (DB.templates.some(function (x) { return x.key === k && x.language === 'en'; })) return;
