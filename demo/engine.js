@@ -6247,19 +6247,28 @@ function cardSlugFree(name, self, email) {
   }
 
   function publicReqRef() {
-    var f = (idFormats().request) || { prefix: 'REQ', width: 3 }, A = 'BCDFGHJKLMNPQRSTVWXZ', r;
+    var f = (idFormats().request) || { prefix: 'REQ', width: 3 }, L = 'BCDFGHJKLMNPQRSTVWXZ', M = L + '23456789';
+    var DENY = /FCK|FKN|SHT|KKK|XXX|WTF|STD|NGR|PKM|BBW|DCK|CNT|PSS|TTS/;
     var my = new Date(Date.now() + 8 * 3600e3).toISOString(), ym = my.slice(2, 4) + my.slice(5, 7);
-    var held = function (x) {
-      return (DB.quotations || []).some(function (q) { return q.ref === x || q.request_ref === x; }) ||
-        (DB.quotation_refs_kept || []).some(function (k) { return k.ref === x; }) ||
-        ['client_detail_forms', 'supplier_forms', 'hiring_candidates', 'client_requests', 'feedback_responses'].some(function (t) { return (DB[t] || []).some(function (y) { return y.request_ref === x; }); });
+    var head = 'ADP/' + (f.prefix || 'REQ') + ym + '-', held = {};
+    (DB.quotations || []).forEach(function (q) { held[q.ref] = 1; held[q.request_ref] = 1; });
+    (DB.quotation_refs_kept || []).forEach(function (k) { held[k.ref] = 1; });
+    ['client_detail_forms', 'supplier_forms', 'hiring_candidates', 'client_requests', 'feedback_responses'].forEach(function (t) { (DB[t] || []).forEach(function (y) { held[y.request_ref] = 1; }); });
+    var ok = function (o, mixed) {
+      return (!mixed || /[2-9]/.test(o)) && !DENY.test(o.replace(/[256789]/g, function (d) { return 'ZSGTBG'.charAt('256789'.indexOf(d)); })) && !held[head + o];
     };
-    do {
-      var o = '';
-      while (o.length < Math.max(3, Math.min(6, f.width || 3))) o += A.charAt(Math.floor(Math.random() * 20));
-      r = 'ADP/' + (f.prefix || 'REQ') + ym + '-' + o;
-    } while (held(r));
-    return r;
+    var code = function (A, w, x) { var o = ''; for (var i = 0; i < w; i++) { o += A.charAt(x % A.length); x = Math.floor(x / A.length); } return o; };
+    for (var w = Math.max(3, Math.min(6, f.width || 3)); w <= 6; w++) {
+      for (var t = 0; t < 2; t++) {
+        var A = t ? M : L, total = Math.pow(A.length, w), at = Math.floor(Math.random() * total), o;
+
+        for (var i = 0; i < Math.min(total, 30000); i++) {
+          o = code(A, w, total <= 30000 ? (at + i) % total : Math.floor(Math.random() * total));
+          if (ok(o, t)) return head + o;
+        }
+      }
+    }
+    return null;
   }
   function idBackfill() {
     if (!DB.id_formats) { idFormats(); return; }
