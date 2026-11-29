@@ -256,14 +256,24 @@
   function vsSay(t, kind) { t = reach(t); var m = $('vsMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (t ? ' ' + (kind || 'err') : ''); } }
   function vsClock(sec) { sec = Math.max(0, Math.floor(sec)); var m = Math.floor(sec / 60), x = sec % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
   function vsTick() { return '<input type="checkbox" id="vsTick">' + MARK; }
-  /* The flow's three steps before a call, counted as /details/ counts its own. */
-  function vsStep(n) {
-    return '<div class="qs-progress"><span>' + esc(W.stepOf.replace('{n}', n).replace('{m}', 3)) + '</span>' +
-      '<div class="qs-track"><i style="width:' + Math.round(n / 3 * 100) + '%"></i></div></div>';
-  }
+  var I = window.ADspaceIcons, C = window.ADspaceClock;
+  /* The flow's three steps before a call, counted as /details/ counts its
+     own (the one step track and step head, js/icons.js). */
+  function vsStep(n) { return I.stepTrack(n, 3, W.stepOf.replace('{n}', n).replace('{m}', 3)); }
   function vsTop(title, lead) {
     return '<div class="qs-top"><h1 class="qs-title">' + esc(title) + '</h1>' + (lead ? '<p class="qs-lead">' + esc(lead) + '</p>' : '') + '</div>';
   }
+  function vsHead(glyph, title, lead) { return I.stepHead(glyph, title, lead ? esc(lead) : ''); }
+  /* Complete by, on Malaysia's clock: 6 Dec 2026, 11:59pm. */
+  function vsDue(iso) { return C.date(iso) + ', ' + C.clock(iso); }
+  function vsTime(text, id) {
+    return '<p class="qs-note qs-time"' + (id ? ' id="' + id + '" aria-live="off"' : '') + '>' + I.svg('clock') + '<span>' + esc(text) + '</span></p>';
+  }
+  /* What was typed, kept in this browser while the clock runs, so a
+     refresh keeps it; gone once sent. */
+  var DRAFT = 'adspace-screen-' + key;
+  function vsKeep(v) { try { if (v) sessionStorage.setItem(DRAFT, JSON.stringify(v)); else sessionStorage.removeItem(DRAFT); } catch (e) {} }
+  function vsKept() { try { return JSON.parse(sessionStorage.getItem(DRAFT) || '[]') || []; } catch (e) { return []; } }
   function vsFoot(back, go, goId) {
     return '<div class="qs-foot">' + (back ? '<button class="btn qs-back" type="button" id="' + back[1] + '">' + esc(back[0]) + '</button>' : '') +
       '<button class="btn btn-primary" type="button" id="' + goId + '">' + esc(go) + '</button></div>';
@@ -277,16 +287,18 @@
         '<dl class="ovfacts cr-facts"><div><dt>Length</dt><dd>Up to ' + esc(s.minutes) + ' minutes</dd></div>' +
         '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div><div><dt>Language</dt><dd>English</dd></div></dl>' +
         (s.again ? '<p class="msg warn" id="vsAgain">Your last call ended early. You can call once more.</p>' : '') +
-        '<section class="qs-sec"><h2 class="qs-sec-h">Before you start</h2><ol class="qs-steps">' +
-          ['Find a quiet place.', 'Use a device with a microphone.', 'Answer each question by speaking. The interviewer will guide you.'].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></section>';
+        '<section class="qs-sec"><h2 class="qs-sec-h">Before you start</h2>' + I.stepCards([
+          { glyph: 'pin', line: 'Find a quiet place.' }, { glyph: 'device', line: 'Use a device with a microphone.' },
+          { glyph: 'chat', line: 'Answer each question by speaking. The interviewer will guide you.' }]) + '</section>' +
+        (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '');
       ft = vsFoot(['Answer in writing', 'vsWrite'], W.stepNext, 'vsNext');
     } else if (view === 'consent') {
-      h = vsStep(2) + vsTop('Your consent', '') +
+      h = vsStep(2) + vsHead('shield', 'Your consent', '') +
         '<label class="qs-consent">' + vsTick() + '<span class="qs-text">' + T.line('consent.careers-voice', 'en').html + '</span></label>' +
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'mic') {
-      h = vsStep(3) + vsTop('Check your microphone', 'Allow the microphone when your browser asks, then say a few words.') +
+      h = vsStep(3) + vsHead('device', 'Check your microphone', 'Allow the microphone when your browser asks, then say a few words.') +
         /* The live level: a short meter in the status green beside its
            status, apart from the steps' progress track. */
         '<section class="qs-sec"><div style="display:flex;align-items:center;gap:12px">' +
@@ -295,27 +307,43 @@
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], VS.stream ? 'Start screening' : 'Allow microphone', VS.stream ? 'vsGo' : 'vsAllow');
     } else if (view === 'call') {
-      h = vsTop(VS.title, 'Speak naturally. Stay on this page until the call ends.') +
+      h = vsHead('chat', VS.title, 'Speak naturally. Stay on this page until the call ends.') +
         '<section class="qs-sec" aria-live="polite"><div><span class="chip-state is-warn" id="vsState">Connecting</span></div>' +
         '<dl class="ovfacts cr-facts"><div><dt>Time</dt><dd><span id="vsTime">0:00</span> of ' + esc(vsClock(VS.limit)) + '</dd></div></dl>' +
         '<div class="qs-track" aria-hidden="true"><i id="vsBar" style="width:0%"></i></div></section>';
       ft = '<div class="qs-foot"><button class="btn" type="button" id="vsMute" aria-pressed="false">Mute</button>' +
         '<button class="btn" type="button" id="vsEnd">End call</button></div>';
     } else if (view === 'health') {
-      h = vsTop('Answer in writing', 'Written answers are for candidates who cannot take a voice screening for a health reason. No details are needed.') +
+      h = vsHead('pen', 'Answer in writing', 'Written answers are for candidates who cannot take a voice screening for a health reason. No details are needed.') +
         '<label class="qs-consent">' + vsTick() + '<span class="qs-text">' + T.line('consent.careers-health', 'en').html + '</span></label>' +
         '<p class="qs-note" id="vsHealthNote">' + window.ADspaceWords.note(T.line('consent.careers-health-note', 'en').text) + '</p>' +
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
-    } else if (view === 'written') {
-      h = vsTop('Written answers', 'Dear ' + d.name + ', please answer each question below in English.') +
+    } else if (view === 'written' && !s.questions) {
+      /* The clock starts at Start: the questions are shown from then. */
+      h = vsHead('pen', 'Written answers', 'Dear ' + d.name + ', you will have ' + s.written_minutes + ' minutes to answer ' + s.of + ' questions in English. The time starts when you select Start.') +
         (s.why && VS.WHY[s.why] ? '<p class="msg warn" id="vsWhy">' + esc(VS.WHY[s.why]) + '</p>' : '') +
-        '<div class="qs-form">' + (s.questions || []).map(function (q, n) {
+        '<dl class="ovfacts cr-facts"><div><dt>Time limit</dt><dd>' + esc(s.written_minutes) + ' minutes</dd></div>' +
+        '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div></dl>' +
+        '<p class="qs-note">Whatever you have typed is submitted when the time runs out.</p>' +
+        (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '') + '<p class="msg" id="vsMsg"></p>';
+      ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsBegin">' + esc(W.stepStart) + '</button></div>';
+    } else if (view === 'written') {
+      var kept = vsKept();
+      h = vsHead('pen', 'Written answers', 'Dear ' + d.name + ', please answer each question below in English.') +
+        (s.why && VS.WHY[s.why] ? '<p class="msg warn" id="vsWhy">' + esc(VS.WHY[s.why]) + '</p>' : '') +
+        vsTime('Time left ' + vsClock((new Date(s.ends_at) - Date.now()) / 1000), 'vsLeft') +
+        '<div class="qs-form">' + s.questions.map(function (q, n) {
           return '<div class="field"><label class="field-label" for="vsA' + n + '">' + esc((n + 1) + '. ' + q) + '</label>' +
-            '<textarea class="textarea" id="vsA' + n + '" rows="4" maxlength="2000"></textarea></div>';
+            '<textarea class="textarea" id="vsA' + n + '" rows="4" maxlength="2000">' + esc(kept[n] || '') + '</textarea></div>';
         }).join('') + '</div>' +
         '<p class="msg" id="vsMsg"></p>';
       ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsSend">Submit answers</button></div>';
+    } else if (view === 'expired') {
+      /* The cover (js/maintenance.js draws its glyph). */
+      root().innerHTML = '<section class="cover" data-shown><div class="cover-inner"><div class="cover-panel" data-glyph="hourglass">' +
+        '<h2>Screening expired</h2><p>' + esc((s.due_at ? 'This screening was to be completed by ' + vsDue(s.due_at) + '. ' : '') + reach(W.contactAdspace)) + '</p></div></div></section>';
+      return;
     }
     root().innerHTML = '<div class="qs-step cr-page cr-screen" data-view="' + view + '" data-shown>' + h + '</div>' + ft;
     vsWire(view);
@@ -356,7 +384,14 @@
          `ended` and calls no more. */
       go('vsEnd', function () { this.disabled = true; VS.ended = true; if (VS.ctl) VS.ctl.end(); });
     } else if (view === 'written') {
-      go('vsSend', function () { vsAnswer(this); });
+      go('vsBegin', function () {
+        var b = this; b.disabled = true;
+        vsAsk({ choice: 'begin' }).then(function (a) {
+          if (!a) { b.disabled = false; return; }
+          VS.d.screen.questions = a.questions; VS.d.screen.ends_at = a.ends_at; vsPaint('written');
+        });
+      });
+      if ($('vsSend')) { go('vsSend', function () { vsAnswer(this, Date.now() >= new Date(VS.d.screen.ends_at).getTime()); }); vsClockRun(); }
     }
   }
   /* voice-start, as the page asks it: the key, the choice and the ticks
@@ -367,7 +402,8 @@
     return db.functions.invoke('voice-start', { body: body }).then(function (r) {
       var a = r.data || {};
       if (r.error || a.error === 'failed') { vsSay(W.notSentAdspace); return null; }
-      if (a.error === 'not-open' || a.error === 'expired' || a.error === 'not-found' || a.error === 'answered' || a.error === 'calling') { load(); return null; }
+      if (a.error === 'not-open' || a.error === 'expired' || a.error === 'not-found' || a.error === 'answered' || a.error === 'calling' ||
+          a.error === 'late' || a.error === 'not-started') { vsStop(); load(); return null; }
       if (a.error === 'empty') { vsSay('Please answer question ' + a.position + '.'); return null; }
       if (a.error === 'too-long') { vsSay('Please shorten your answer to question ' + a.position + ' to 2,000 characters.'); return null; }
       if (a.error) { vsSay(W.notSentAdspace); return null; }
@@ -445,15 +481,35 @@
       steps: [{ state: 'done', title: 'Application received' }, { state: 'done', title: VS.title },
         { state: 'now', glyph: 'search', title: W.rcvByAdspace, now: W.rcvNow }, { glyph: 'calendar', title: 'Interview' }, { glyph: 'scale', title: 'Decision' }] });
   }
-  function vsAnswer(b) {
+  /* The written answers' clock: the time left each second, kept typed
+     words, and at zero what was typed is sent as it stands. */
+  function vsStop() { clearInterval(VS.clock); VS.clock = 0; }
+  function vsTyped() {
     var n = ((VS.d.screen || {}).questions || []).length, out = [];
-    for (var i = 0; i < n; i++) {
-      var v = ($('vsA' + i).value || '').trim();
-      if (!v) { vsSay('Please answer question ' + (i + 1) + '.'); $('vsA' + i).focus(); return; }
-      out.push(v);
+    for (var i = 0; i < n; i++) out.push((($('vsA' + i) || {}).value || '').trim());
+    return out;
+  }
+  function vsClockRun() {
+    vsStop();
+    var end = new Date(VS.d.screen.ends_at).getTime(), left = $('vsLeft');
+    Array.prototype.forEach.call(document.querySelectorAll('.cr-screen textarea'), function (x) { x.addEventListener('input', function () { vsKeep(vsTyped()); }); });
+    VS.clock = setInterval(function () {
+      var sec = (end - Date.now()) / 1000, span = left && left.querySelector('span');
+      if (span) span.textContent = 'Time left ' + vsClock(sec);
+      /* The last minute is read out to a screen reader. */
+      if (left && sec <= 60) left.setAttribute('aria-live', 'polite');
+      if (sec <= 0) { vsStop(); vsAnswer($('vsSend'), true); }
+    }, 1000);
+  }
+  function vsAnswer(b, atLimit) {
+    var out = vsTyped();
+    if (!atLimit) for (var i = 0; i < out.length; i++) {
+      if (!out[i]) { vsSay('Please answer question ' + (i + 1) + '.'); $('vsA' + i).focus(); return; }
     }
-    b.disabled = true;
-    vsAsk({ choice: 'answer', answers: out }).then(function (a) { if (a) load(); else b.disabled = false; });
+    if (b) b.disabled = true;
+    vsAsk({ choice: 'answer', answers: out, at_limit: atLimit === true }).then(function (a) {
+      if (a) { vsStop(); vsKeep(null); load(); } else if (b) b.disabled = false;
+    });
   }
   /* The page's answer, its line filler and its reload; the two
      consent lines read first, so a screen never draws without them. */
@@ -461,7 +517,7 @@
     paint: function (d, rch, ld) {
       reach = rch; load = ld; VS.d = d;
       return T.lines(['consent.careers-voice', 'consent.careers-health', 'consent.careers-health-note']).then(function () {
-        vsPaint(d.screen.state === 'written' ? 'written' : 'intro');
+        vsPaint(d.screen.state === 'expired' ? 'expired' : d.screen.state === 'written' ? 'written' : 'intro');
       });
     }
   };

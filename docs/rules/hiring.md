@@ -415,6 +415,24 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (hiring-mail `screen`, template `screen`, no switch, never queued;
   `voice_mail_prepare`, `voice_mail_done`, the card's Email and Email
   candidate; `voicecand`, `voicesql`, `hiringmailfn`).
+- Voice screening, Complete by and the written answers' time
+  (`2026-11-29-voice-due-and-written-limit.sql`, the user, 29 Nov): Send
+  screening asks Complete by, prefilled `voice_complete_days` (7, 1 to 30,
+  Settings › Hiring › Time limits) from today, never before today nor past
+  the candidate's link (`bad-due`), ending 23:59:59 on the agency's clock
+  (`voice_due_end`); the email (`{reply by}`), the invitation and the part
+  read it. Past it a screening not taken reads Expired everywhere, derived
+  on every read (`voice_screen_state`): voice-start `not-open`, the page's
+  cover (`hourglass`), the part's Expired with the date; `voice_expire`
+  files it once (`voice_screen_expire`, the bell to the owners through
+  `hiring_tell_once`) and Send goes again with a new date. Written answers
+  take `voice_written_minutes` (20, 5 to 120, Usage and plan) from
+  voice-start's `begin`, which alone answers the questions; the page shows
+  the time left and at zero sends what was typed (`at_limit`, empty answers
+  taken); `voice_answer` refuses an answer later than the limit and two
+  minutes (`late`), and HR reads Submitted at time limit. No word a person
+  reads names the screening provider: the consent points to the Terms of
+  Service (`contentguard`).
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): an Interviewer reads a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired
