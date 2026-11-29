@@ -566,6 +566,7 @@
          page's own ring stands in its place and nothing invites a second
          press of a code already spent. Whatever answers next (the portal, or
          a cover) draws over it; a cover lets the button go again. */
+      window.ADspaceSignin.signedIn('code');
       msg('stateMsg', '');
       if (!feed) { $('stateBox').hidden = true; shownState = null; }
     }).catch(function () { b.disabled = false; msg('stateMsg', t().codeFail, 'err'); });
@@ -1522,6 +1523,7 @@
       acc.forEach(function (a) {
         var row = document.createElement('div');
         row.className = 'svc-row ct-row';
+        row.setAttribute('data-email', String(a.email || '').toLowerCase());
         /* The address is what somebody signs in with, so it is read and not
            written to: a mailto drawn as this portal's outlined link chip
            offered to open a mail client, which is not what this section is
@@ -1533,6 +1535,31 @@
       });
       abox.innerHTML = ''; abox.appendChild(atb);
     }
+    paintLastSign();
+  }
+
+  /* The viewer's last sign-in, under their own name in Portal access. */
+  var lastSign = { who: null, at: null };
+  function paintLastSign() {
+    var el = $('accLast');
+    if (!el) { el = document.createElement('small'); el.id = 'accLast'; el.hidden = true; }
+    var mail = '';
+    var draw = function () {
+      var line = lastSign.at ? ADspaceSignin.line(lastSign.at, lang === 'zh') : '';
+      var own = mail && Array.prototype.filter.call(document.querySelectorAll('#accBox [data-email]'), function (r) { return r.getAttribute('data-email') === mail; })[0];
+      var cell = own && own.querySelector('.svc-name');
+      if (cell && el.parentNode !== cell) cell.appendChild(el);
+      el.textContent = line; el.hidden = !line;
+    };
+    db.auth.getSession().then(function (r) {
+      var who = r && r.data && r.data.session && r.data.session.user ? r.data.session.user.id : '';
+      mail = who ? String(r.data.session.user.email || '').toLowerCase() : '';
+      if (lastSign.who === who) { draw(); return; }
+      lastSign = { who: who, at: null };
+      draw();
+      if (!who) return;
+      ADspaceSignin.before().then(function (o) { if (lastSign.who === who) { lastSign.at = o; draw(); } });
+    }).catch(function () { el.hidden = true; });
   }
 
   $('clientPick').addEventListener('change', function () { wanted = this.value; load(); });
