@@ -572,7 +572,7 @@ clears the recording's key at the same months (`voice_retention`).
 
 ### 8a. The rule (by hand, once)
 
-S3 → **Buckets** → `myadspace` → **Management** → **Lifecycle rules** →
+S3 → **Buckets** → the portal's bucket → **Management** → **Lifecycle rules** →
 **Create lifecycle rule**.
 
 1. **Lifecycle rule name**: `voice-recordings-expire`.
@@ -629,7 +629,7 @@ bucket later must not hold `private/voice/` past it.
 
 ### 8b. Check
 
-S3 → `myadspace` → **Objects** → `private/voice/`: a screening's file appears
+S3 → the portal's bucket → **Objects** → `private/voice/`: a screening's file appears
 within a minute of its call ending, and only for a candidate who gave the
 recording consent.
 
