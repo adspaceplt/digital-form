@@ -80,8 +80,10 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
     (`schemafns.heldFile`), never band with band, and reads a function as
     the schema's one definition (`schemafns.fnDef`); a fixture once cut from
     a schema band is cut from its migration file (`schemafns.migration`),
-    the band as written, or, with no migration, given what the live
-    function needs (2026-11-29, audit finding 14).
+    the band as written; a base band no migration holds is replayed from
+    `schemafns.before()` (the file before the compaction, frozen in
+    `tests/fixtures/`), never compared with the schema (2026-11-29, audit
+    finding 14).
   - A function body is parsed only where a suite makes it with bodies
     checked: `auditfix` loads the whole schema as the live database does and
     fails a syntax error or a function the schema makes that never got
