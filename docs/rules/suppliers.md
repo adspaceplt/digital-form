@@ -117,7 +117,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `docs/SUPPLIER-EMAIL-SETUP.md`; the user, 2026-10-18), sent by hand
   through Resend from the suppliers' sender: Send email at the head of Emails (`#supMailSheet`,
   Suppliers Work, a supplier with an email) offers Supplier approved (an
-  Active supplier) and Document (a letter not void, sent as its PDF, which
+  Active supplier), Details request (a Pending supplier with its first
+  form open: Email link beside Copy link opens it; the form's link the
+  email's one button, Provide details, its {reply by} the form's last day;
+  refused `not-pending`, `no-form`; 2026-11-29) and Document (a letter not void, sent as its PDF, which
   `supplier-mail` takes only where its title names the reference), the
   words filled from the record (`supplier_email_prepare`) and editable,
   Copy the finance email ticked where it differs; Send asks first.

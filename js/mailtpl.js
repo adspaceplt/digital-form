@@ -139,7 +139,7 @@
       var CK = { quotation: 'Quotation', offer: 'Letter of Offer', letter: 'Client letter' };
       ((a[1] && a[1].rows) || []).forEach(function (t) {
         out.push({ id: 'client:' + t.kind, rec: 'clients', sec: 'Client documents', name: CK[t.kind] || t.kind, kind: 'client',
-          subject: t.subject, body: t.body,
+          pvBtn: t.kind === 'quotation' ? 'View quotation' : '', subject: t.subject, body: t.body,
           save: function (v) { return saveWith('client_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body }); } });
       });
       [[a[2], 'overdue', 'Overdue reminder', 'invoice_email_template_save'], [a[3], 'invoice', 'Invoice email', 'invoice_send_template_save']].forEach(function (x) {
@@ -160,10 +160,10 @@
         var to = t.audience === 'supplier' ? 'suppliers' : 'clients';
         if (to === r) out.push(free(t));
       });
-      var SK = { approved: 'Supplier approved', document: 'Document' };
+      var SK = { approved: 'Supplier approved', request: 'Details request', document: 'Document' };
       ((a[5] && a[5].rows) || []).forEach(function (t) {
         out.push({ id: 'supplier:' + t.purpose, rec: 'suppliers', sec: 'Supplier emails', name: SK[t.purpose] || t.purpose, kind: 'supplier',
-          subject: t.subject, body: t.body,
+          pvBtn: t.purpose === 'request' ? 'Provide details' : '', subject: t.subject, body: t.body,
           save: function (v) { return saveWith('supplier_email_template_save', { p_purpose: t.purpose, p_subject: v.subject, p_body: v.body }); } });
       });
       ((a[6] && a[6].rows) || []).forEach(function (t) {
@@ -395,14 +395,29 @@
       var el = $('mt-' + n);
       if (el) el.setAttribute('aria-invalid', String(odd(el.value, list).length > 0));
     });
+    /* As the email draws it (_shared/mail.ts, 2026-11-29): the subject as
+       its heading, a paragraph of numbered lines a list, the one button
+       after the first list, else after the message, then the footer. */
     var paras = val('body').split(/\n{2,}/).filter(Boolean);
+    var STEP = /^\d{1,2}[.)]\s+\S/;
+    var steps = function (p) { var ls = p.split('\n'); return ls.length > 1 && ls.every(function (l) { return STEP.test(l.trim()); }); };
+    var btn = val('button') ? marked(val('button'), list) : it.pvBtn ? esc(it.pvBtn) : '';
+    var at = btn ? paras.map(steps).indexOf(true) : -1;
+    var btnHtml = btn ? '<p class="mt-pv-btn"><span>' + btn + '</span></p>' : '';
+    var body = paras.map(function (p, i) {
+      var h = steps(p) ? '<ol>' + p.split('\n').map(function (l) { return '<li>' + marked(l.trim().replace(/^\d{1,2}[.)]\s+/, ''), list) + '</li>'; }).join('') + '</ol>'
+        : '<p>' + marked(p, list).replace(/\n/g, '<br>') + '</p>';
+      return h + (i === at ? btnHtml : '');
+    }).join('');
+    var links = [AGENCY.website, 'Privacy Policy', 'Service Terms'].filter(Boolean).map(esc).join(' · ');
     $('mtPreview').innerHTML = '<div class="inv-mail-card">' +
       '<p class="mt-pv-subj">' + (val('subject') ? marked(val('subject'), list) : '<span class="mt-pv-none">No subject</span>') + '</p>' +
-      (paras.length ? paras.map(function (p) { return '<p>' + marked(p, list).replace(/\n/g, '<br>') + '</p>'; }).join('') : '<p class="mt-pv-none">No message</p>') +
-      (val('button') ? '<p class="mt-pv-btn"><span>' + marked(val('button'), list) + '</span></p>' : '') +
+      (paras.length ? body : '<p class="mt-pv-none">No message</p>') +
+      (btn && at < 0 ? btnHtml : '') +
+      (val('foot') ? '<p class="mt-pv-mu">' + marked(val('foot'), list) + '</p>' : '') +
+      '<div class="inv-mail-foot"><p>' + esc(AGENCY.legal_name || '') + '</p><p>' + links + '</p>' +
       (val('legal') ? '<p class="mt-pv-fine">' + marked(val('legal'), list) + '</p>' : '') +
-      (val('disclaimer') ? '<p class="mt-pv-fine">' + marked(val('disclaimer'), list) + '</p>' : '') +
-      (val('foot') ? '<p class="mt-pv-fine">' + marked(val('foot'), list) + '</p>' : '') + '</div>';
+      (val('disclaimer') ? '<p class="mt-pv-fine">' + marked(val('disclaimer'), list) + '</p>' : '') + '</div></div>';
   }
   function insert(field) {
     var el = last && document.body.contains(last) ? last : $('mt-body');
