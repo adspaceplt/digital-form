@@ -48,7 +48,7 @@
   var HM_WORD = { invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed', cancelled: 'Interview cancelled',
     held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Talent pool', not: 'Application unsuccessful', missed: 'Interview missed',
     doc: 'Employment document', doc_again: 'Employment document sent again', confirmed: 'Document confirmed', expired: 'Document expired',
-    screen: 'Voice screening invitation' };
+    screen: 'Voice screening invitation', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening closed' };
   /* The two Supabase sends: their words are set in Supabase's dashboard
      (docs/SIGN-IN-EMAILS.md), so they are listed and never edited here. */
   var SUPABASE = [['Sign-in code', 'Your ' + AGENCY.trading_name + ' sign-in code'],
@@ -178,7 +178,8 @@
           } });
       });
       ((a[8] && a[8].rows) || []).forEach(function (t) {
-        out.push({ id: 'candidate:' + t.kind, rec: 'candidates', sec: /^(doc|doc_again|confirmed|expired)$/.test(t.kind) ? 'Offers and contracts' : 'Interviews and outcomes',
+        out.push({ id: 'candidate:' + t.kind, rec: 'candidates', sec: /^(doc|doc_again|confirmed|expired)$/.test(t.kind) ? 'Offers and contracts'
+            : /^screen/.test(t.kind) ? 'Voice screening' : 'Interviews and outcomes',
           /* The screening's invitation: by hand, no switch. */
           name: HM_WORD[t.kind] || t.kind, kind: 'candidate', sw: t.kind !== 'screen', on: t.kind === 'screen' || Boolean(t.on), subject: t.subject, body: t.body,
           save: function (v) { return saveWith('hiring_email_templates_save', { p_rows: [{ kind: t.kind, on: t.kind === 'screen' ? true : v.on, subject: v.subject, body: v.body }] }); } });

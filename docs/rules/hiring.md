@@ -514,6 +514,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   transcript is stored (`voice_hook`). No word a person
   reads names the screening provider: the consent points to the Terms of
   Service (`contentguard`).
+- Voice screening's emails after the invitation (`2026-11-30-voice-reminders.sql`, the user, 29 Nov): a screening still open (sent, or written answers not begun) `voice_remind_days` (2, 1 to 6, Settings › Hiring › Time limits) before its Complete by is emailed one reminder (`screen_reminder`, Start screening; pg_cron `voice-remind` at 08:37 Malaysia time queues it once, `voice_remind_due`, never one sent on or after its reminder day; the drain claims it again only while open, `voice_remind_claim`); a screening `voice_expire` files expired is emailed once that it closed, with the careers reply-to (`screen_expired`, trigger `hiring_screens_expired_kick`, `voice_expired_mail_claim`, filed within the day alone); never for a removed or closed candidate. Both automatic emails with their own switch, sent by hiring-mail's drain from Careers' sender, filed `hiring_screen_reminder` and `hiring_screen_expired`.
+- Every candidate email names the candidate's request reference on its own line before the sign-off (`Reference: {reference}`, `request_ref` read through `hiring_mail_ref`; a candidate with none reads no line, `fill` dropping a labelled line of one empty field); an Offer's or Contract's own number is `{document reference}`, never `{reference}` (`voicemailsql`, `hiringmailfn`).
 - The screening is a warm conversation, never an interrogation (the user,
   29 Nov, 8:40pm): the agent welcomes the candidate as the agency's
   screening assistant (an AI if asked, no other company named), one light
