@@ -88,6 +88,10 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
      `BUKKU_TOKEN` Supabase secret.
   4. The Activity record's quotation sessions: a city on a live
      quotation link's visit is still to be seen once.
+- Voice screening for candidates (ElevenLabs): release 0, the setup
+  steps, is written (`docs/VOICE-SETUP.md`); release 1 (tables, the three
+  functions, the console's part) waits on the user to confirm the
+  post-call webhook at zero-day retention on Starter (its §0).
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
   the email): mocked up and approved, held. The email reminders are built.
 - A supplier's approval email sent by itself on Approve: held until the
