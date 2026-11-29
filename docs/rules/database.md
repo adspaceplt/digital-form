@@ -59,8 +59,8 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
 - A value that depends on a change is stamped by a trigger, never by a page. A
   trigger never forces a column back to its old value.
 - Two releases restating one function merge in turn: the later one's
-  restatement holds the other's change and its band follows the other's in
-  `schema.sql` (2026-11-06: #925 restated `app_settings_set` without
+  restatement holds the other's change, and the schema's one definition is
+  the later one's (2026-11-06: #925 restated `app_settings_set` without
   #924's `report_post_links`).
 - PL/pgSQL: declared names never match a column, and lookups are qualified. A
   shadowed name fails at run time, not at create time. A `for a, b in select …`
@@ -101,7 +101,8 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   writes and refuses (2026-11-24: candidate and creator emails, Reply-to
   mailboxes, a performance query and scripts published stood half saved;
   `tests/wholesql.js` reads every function's last definition).
-- A new band joins `schema.sql` after its last line, its own `select public.functions_tidy();` after it, never inside the band before it: a suite holds each migration's whole text in the schema (2026-11-27: the quotation holds band split the made-by-id band's ending).
+- `schema.sql` is the database as it stands, each function once in its last form (tables, policies, triggers, grants, cron jobs and seeds keep the idempotent statements that build them); `supabase/migrations/` is the history (audit finding 14, 2026-11-29). A new band joins `schema.sql` after its last line, its own `select public.functions_tidy();` after it, never inside the band before it; then `node tests/schemafns.js --write` takes each function it restates out of where it stood (or puts the new form there, where something between needs it) and the file is proved by building it before and after (`pg_dump --schema-only` and the seeded rows equal). A migration's function equals its one definition in the schema, byte for byte, unless a later migration made it again; its other statements stand in the schema word for word (`schemafns.heldFile`, `tests/sql.js`). A seed that read a function's earlier form reads that form inline, never a second definition (the checklist and rate card seeds).
+- The file runs with `check_function_bodies = off` (its head), so a function stands where it is first needed; `auditfix` checks every body once the file has run (2026-11-29).
 - A seed is a first run, not a running list.
   - Catalogue rows (the rate card, `detail`, Marketing and Sales) seed only
     into an empty table.

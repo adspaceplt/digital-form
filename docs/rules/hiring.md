@@ -349,7 +349,15 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   group's Send email; `data-gate`). The verification code goes whatever
   the switches.
 - No candidate data goes to an AI service, ever (decision 10's rule for
-  salary covers every candidate field).
+  salary covers every candidate field), with one exception: the voice
+  screening (ElevenLabs; the user, 2026-11-29), by the candidate's consent,
+  sends their voice and the transcript alone, never their name, email, CV
+  or salary; written answers are an equal choice; HR sends it by hand at
+  New; its advisory score is withheld from the candidate's payload; a
+  transcript is kept 6 months (`privacy_retention`), the summary and scores
+  with the candidate; 70 minutes a month at most, no overage; English
+  alone. Setup: `docs/VOICE-SETUP.md`. Release 1 is held until the
+  post-call webhook is shown to arrive at zero-day retention on Starter.
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): an Interviewer reads a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired

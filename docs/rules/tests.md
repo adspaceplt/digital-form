@@ -76,6 +76,14 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
     md5 and stubs `auth.uid()` (`uidOf`, `UID_COL`, `UID_FN`). A check that
     a function's last definition is its band's accepts the identity band's
     restatement through `tests/identityband.js` (`sameButCaller`).
+  - A suite compares a migration with the schema function by function
+    (`schemafns.heldFile`), never band with band, and reads a function as
+    the schema's one definition (`schemafns.fnDef`); a fixture once cut from
+    a schema band is cut from its migration file (`schemafns.migration`),
+    the band as written; a base band no migration holds is replayed from
+    `schemafns.before()` (the file before the compaction, frozen in
+    `tests/fixtures/`), never compared with the schema (2026-11-29, audit
+    finding 14).
   - A function body is parsed only where a suite makes it with bodies
     checked: `auditfix` loads the whole schema as the live database does and
     fails a syntax error or a function the schema makes that never got
