@@ -531,7 +531,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     expires the file (docs/S3-STORAGE.md §8).
   - Declining it (I do not consent) is `declined`, never a way to written
     answers: one open at a time, the candidate may come back and consent
-    until its Complete by (Consent needed, Review consent), Cancel takes it
+    until its Complete by (Consent needed, Give consent), Cancel takes it
     back; HR and the Owner are told in the bell (`hiring_screens_notice`,
     the name alone); the decision names it on Scores and preselects Do not
     proceed, decided by HR alone.
@@ -540,7 +540,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     `voice_wait_minutes`) keeps the screening open (`voice_trouble`:
     `trouble`, `troubles`), the page asking the candidate to try again, on
     another device or later, until its Complete by; HR and the Owner are
-    told when voice cannot run (cap, off, no result) or keeps failing (the
+    told when voice cannot run (cap, off, no result) or fails again (the
     second fault), once a reason; the part reads Problem and how often. A
     late result is the call's result.
   - A reminder `voice_remind_days` (2, 0 to 29, 0 off; Settings › Hiring ›

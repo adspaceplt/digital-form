@@ -743,8 +743,8 @@
   var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes have been used',
     off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
   /* The last technical fault, while the candidate is asked to try again (release 3). */
-  var VS_TROUBLE = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes are used',
-    off: 'Voice screening is not available', timeout: 'No result within the time allowed' };
+  var VS_TROUBLE = { 'no-mic': 'No microphone', dropped: 'The call ended early twice', cap: 'This month\'s voice minutes have been used',
+    off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
   /* The latest round declined the recording: the decision preselects Do not
      proceed, never decided by itself (release 3). */
   function vsDeclined() {
@@ -813,7 +813,7 @@
         (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
           (state.role !== 'interviews' && x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm btn-quiet" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">' + window.ADspaceIcons.glyph('mail') + 'Email candidate</button>' : '')) : '') +
         (x.due_at && (x.state === 'sent' || x.state === 'expired' || x.state === 'declined') ? fact('Complete by', esc(due(x.due_at))) : '') +
-        (x.state === 'declined' && x.declined_at ? fact('Consent declined', esc(when(x.declined_at))) : '') +
+        (x.state === 'declined' && x.declined_at ? fact('Declined', esc(when(x.declined_at))) : '') +
         (x.state === 'sent' && x.trouble && VS_TROUBLE[x.trouble] ? fact('Problem', esc(VS_TROUBLE[x.trouble]) +
           (x.troubles > 1 ? ' · ' + esc(x.troubles) + ' times' : '') + (x.trouble_at ? ' · ' + esc(when(x.trouble_at)) : '')) : '') +
         fact('Questions', esc((x.set && (x.set.name || x.set.position)) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +

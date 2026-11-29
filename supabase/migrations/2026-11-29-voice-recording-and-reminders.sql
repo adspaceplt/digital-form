@@ -180,8 +180,8 @@ begin
     insert into public.hiring_events (candidate_id, actor, action, detail)
     values (s.candidate_id, 'System', 'voice.trouble', 'Voice screening not completed: ' || case p_why
       when 'no-mic' then 'the microphone could not be used' when 'dropped' then 'the call ended early twice'
-      when 'cap' then 'this month''s voice minutes are used' when 'off' then 'voice screening is not available'
-      else 'no result in time' end);
+      when 'cap' then 'this month''s voice minutes have been used' when 'off' then 'voice screening is not available'
+      else 'no result was received in time' end);
   end if;
 end $$;
 revoke all on function public.voice_trouble(uuid, text) from public, anon, authenticated;
@@ -318,7 +318,7 @@ begin
   if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
   insert into public.hiring_events (candidate_id, actor, action, detail)
   values (s.candidate_id, 'System', 'candidate.email',
-    case p_kind when 'screen_reminder' then 'Voice screening reminder' else 'Voice screening expiry email' end ||
+    case p_kind when 'screen_reminder' then 'Voice screening reminder' else 'Voice screening expiry notice' end ||
     case p_status when 'sent' then ' emailed to the candidate.'
     when 'unknown' then ' sent to the candidate, but its delivery could not be verified.'
     else ' could not be emailed to the candidate' || case when coalesce(p_error, '') like 'off:%' then ': ' || btrim(substr(p_error, 5)) else '.' end end);
@@ -1052,7 +1052,7 @@ begin
   elsif new.troubles > old.troubles and new.trouble is not null and (new.trouble in ('cap', 'off', 'timeout') or new.troubles >= 2) then
     v_kind := 'trouble-' || new.trouble; v_few := true;
     v_title := case when new.trouble in ('cap', 'off') then 'Voice screening cannot run'
-      when new.trouble = 'timeout' then 'Voice screening ended without a result' else 'Voice screening keeps failing' end;
+      when new.trouble = 'timeout' then 'Voice screening ended without a result' else 'Voice screening failed again' end;
   elsif new.state is not distinct from old.state then return null;
   elsif new.state = 'done' then v_kind := 'done';
     v_title := case when new.name_match is false then 'Voice screening completed, name to check' else 'Voice screening completed' end;

@@ -252,7 +252,7 @@
     /* A technical fault: try voice again (release 3). */
     TROUBLE: {
       'no-mic': 'Your microphone could not be used. Please try again on a device with a microphone.',
-      dropped: 'Your call ended early. Please try again, on another device or later.',
+      dropped: 'Your call ended early. Please try again later or on another device.',
       cap: 'Voice screening is not available at the moment. Please try again later.',
       off: 'Voice screening is not available at the moment. Please try again later.',
       timeout: 'Your last call could not be completed. Please try again.'
@@ -317,9 +317,9 @@
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'declined') {
-      h = vsHead('shield', 'Consent needed', 'The screening is recorded and can start only with your consent. You can return and give it until the date below.') +
+      h = vsHead('shield', 'Consent needed', 'You may return and give your consent by the date below.') +
         (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '') + '<p class="msg" id="vsMsg"></p>';
-      ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsReview">Review consent</button></div>';
+      ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsReview">Give consent</button></div>';
     } else if (view === 'mic') {
       h = vsStep(3) + vsHead('device', 'Check your microphone', 'Allow the microphone when your browser asks, then say a few words.') +
         /* The live level: a short meter in the status green beside its
