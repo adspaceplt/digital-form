@@ -54,7 +54,7 @@ Moved whole from `DESIGN.md` §5, which keeps a one-line pointer here; read whol
   strip of a client record does; a section's switch
   (`.tabrow`, or a view strip on its own row: My records, Performance, the Activity
   record) is its own width at a desk and the column's on a phone, up to a
-  control sharing its line (`uxaudit` `strip`). Tabs in a full strip share what is spare
+  control sharing its line (`uxaudit` `strip`). Two views on a phone are equal halves while their words fit, each never narrower than its words (`min-width: max-content`), the strip then scrolling (2026-11-29: two checklist names were drawn over each other). Tabs in a full strip share what is spare
   (`flex: 1 0 auto`). It never wraps; it scrolls sideways with the edge that
   has more beyond it faded.
 - The chosen tab always shows its word on the sliding thumb at 4.5:1: the
