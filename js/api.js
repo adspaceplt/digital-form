@@ -154,7 +154,8 @@
     const rest = q.toString();
     try { history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch (e) { /* the proof runs either way */ }
     const proof = c.auth.verifyOtp({ token_hash: hash, type: type === 'magiclink' ? 'email' : type })
-      .then(function () {}, function () {});
+      .then(function (r) { if (r && !r.error && r.data && r.data.session) signedIn('link', c); })
+      .catch(function () {});
     const getSession = c.auth.getSession.bind(c.auth);
     c.auth.getSession = function () { return proof.then(getSession); };
   }
@@ -334,6 +335,54 @@
     } catch (e) { return ''; }
   }
 
+  /* The sign-in this device used last, and the account's sign-in before
+     this one (2026-11-29, the user: "1&2, no need history").
+     - The way this device last signed in to this page (`email` or
+       `passkey`) is kept in this browser alone (`adspace-signin-way:{page}`)
+       and drawn as Last used beside its button; it is written only once a
+       sign-in has succeeded and is never sent anywhere.
+     - The account's sign-in is written by `signin_note` (its method from
+       the flow that signed in: `passkey`, `code` or `link`, and the browser
+       and system read here); `signin_previous` answers the latest sign-in
+       other than this session's: `{at, method, device}`, or null. */
+  const WAY_KEY = 'adspace-signin-way:';
+  function wayPage() { return String(location.pathname || '').split('/')[1] || 'site'; }
+  function lastWay() {
+    try { return localStorage.getItem(WAY_KEY + wayPage()) || ''; } catch (e) { return ''; }
+  }
+  function deviceLabel(ua) {
+    ua = String(ua == null ? (navigator.userAgent || '') : ua);
+    const touch = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1;
+    const os = /iPhone|iPod/.test(ua) ? 'iOS'
+      : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iPadOS'
+      : /Android/.test(ua) ? 'Android'
+      : /CrOS/.test(ua) ? 'ChromeOS'
+      : /Windows/.test(ua) ? 'Windows'
+      : /Mac OS X|Macintosh/.test(ua) ? 'macOS'
+      : /Linux/.test(ua) ? 'Linux' : '';
+    const br = /EdgA?\/|EdgiOS\//.test(ua) ? 'Edge'
+      : /OPR\/|Opera/.test(ua) ? 'Opera'
+      : /SamsungBrowser\//.test(ua) ? 'Samsung Internet'
+      : /Firefox\/|FxiOS\//.test(ua) ? 'Firefox'
+      : /Chrome\/|CriOS\/|Chromium\//.test(ua) ? 'Chrome'
+      : /Safari\//.test(ua) ? 'Safari' : '';
+    return br && os ? br + ' on ' + os : (br || os);
+  }
+  function signedIn(method, c) {
+    try { localStorage.setItem(WAY_KEY + wayPage(), method === 'passkey' ? 'passkey' : 'email'); } catch (e) { /* the tag is not drawn */ }
+    const db = c || client;
+    if (!db) return Promise.resolve(false);
+    return Promise.resolve(db.rpc('signin_note', { p_method: method, p_device: deviceLabel() }))
+      .then(function (r) { return !!(r && !r.error); })
+      .catch(function () { return false; });
+  }
+  function signinBefore() {
+    if (!client) return Promise.resolve(null);
+    return Promise.resolve(client.rpc('signin_previous'))
+      .then(function (r) { return r && !r.error && r.data && r.data.at ? r.data : null; })
+      .catch(function () { return null; });
+  }
+
   /* The key in a client's review link and a campaign's selection link: eight
      characters from the creator code's alphabet in lower case (no 0, 1, i,
      l, o), about 850 billion links, short enough to read aloud (the user,
@@ -495,6 +544,10 @@
     portalPass,
     sessionShort,
     sessionCode,
+    lastWay,
+    deviceLabel,
+    signedIn,
+    signinBefore,
     configured,
     client,
     CLIENT_COLS,

@@ -260,6 +260,7 @@
       var m = String((r && r.error && r.error.message) || '');
       if (r && r.error && /rate limit|too many/i.test(m)) { msg('authMsg', 'Too many attempts. Please wait a few minutes, then request a new code.', 'err'); return; }
       if (r && r.error) { msg('authMsg', 'The code is incorrect or has expired. Please request a new code.', 'err'); return; }
+      ADspaceAPI.signedIn('code');
       msg('authMsg', '');
     }, function () { b.disabled = false; msg('authMsg', 'Not signed in. Please try again.', 'err'); });
   }
@@ -377,12 +378,27 @@
     if (!open) { shutAcct(); return; }
     menu.hidden = false;
     this.setAttribute('aria-expanded', 'true');
+    lastSignIn();
     if (acctPhone && acctPhone.matches && window.ADspaceMenu) window.ADspaceMenu.pop(this, menu, 'right');
     /* The theme's segment was laid while the menu was hidden. */
     var seg = $('themePick') && $('themePick').__seg;
     if (seg && window.ADspaceForm && window.ADspaceForm.thumb) window.ADspaceForm.thumb(seg);
     menu.querySelector('button.kmenu-item:not([hidden])').focus();
   });
+  /* The account's sign-in before this one (2026-11-29), read once a
+     sign-in, when the menu first opens: a line under the address, none
+     where there is none or the read fails. */
+  var lastFor = null;
+  function lastSignIn() {
+    var who = $('whoami').textContent, el = $('acctLast');
+    if (!el || lastFor === who) return;
+    lastFor = who;
+    ADspaceAPI.signinBefore().then(function (o) {
+      if (lastFor !== who) return;
+      var line = o ? ADspaceWords.line.lastSignedIn(o) : '';
+      el.textContent = line; el.hidden = !line;
+    });
+  }
   if ($('acctClose')) $('acctClose').addEventListener('click', function () { shutAcct(); $('acctBtn').focus(); });
   // Crossing the phone line with the menu open shuts it rather than leave it laid for the other.
   if (acctPhone && acctPhone.addEventListener) acctPhone.addEventListener('change', function () {
@@ -663,6 +679,10 @@
     $('acctWrap').hidden = !inApp;
     if (!inApp) shutAcct();
     $('whoami').textContent = inApp ? session.user.email : '';
+    if (!inApp) {
+      lastFor = null; $('acctLast').hidden = true;
+      ADspaceChrome.lastUsed({ email: $('authSend'), passkey: $('authPasskey') });
+    }
     /* Who you are, in words. There is no profile picture by decision, so the
        control names the person: a screenshot of any screen then says whose
        account it was taken from, which a monogram of an email address did

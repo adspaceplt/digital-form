@@ -116,6 +116,7 @@
     team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to'
   };
   var LIVE_FNS = {
+    signin_note: 'p_method p_device', signin_previous: '',
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
@@ -12230,6 +12231,27 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (name === 'campaign_revert_changes') return Promise.resolve({ data: revertChanges(args), error: null });
     if (name === 'campaign_proceed') return Promise.resolve({ data: proceedDraft(args), error: null });
 
+    if (name === 'signin_note' || name === 'signin_previous') {
+      if (!session) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      var siUid = session.user.id, siSid = null;
+      try { siSid = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id || null; } catch (e) { siSid = null; }
+      var siRows = DB.signin_last || (DB.signin_last = []);
+      var si = siRows.filter(function (x) { return x.user_id === siUid; })[0];
+      if (name === 'signin_note') {
+        if (['passkey', 'code', 'link'].indexOf(args.p_method) < 0) return Promise.resolve({ data: { error: 'bad-method' }, error: null });
+        var siDev = String(args.p_device || '').replace(/[^A-Za-z0-9 .]/g, '').slice(0, 60).trim() || null;
+        if (!si) siRows.push({ user_id: siUid, session_id: siSid, at: new Date().toISOString(), method: args.p_method, device: siDev, prev_at: null, prev_method: null, prev_device: null });
+        else if (siSid == null || si.session_id !== siSid) {
+          si.prev_at = si.at; si.prev_method = si.method; si.prev_device = si.device;
+          si.session_id = siSid; si.at = new Date().toISOString(); si.method = args.p_method; si.device = siDev;
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
+      if (!si) return Promise.resolve({ data: {}, error: null });
+      if (siSid == null || si.session_id !== siSid) return Promise.resolve({ data: { at: si.at, method: si.method, device: si.device }, error: null });
+      return Promise.resolve({ data: si.prev_at ? { at: si.prev_at, method: si.prev_method, device: si.prev_device } : {}, error: null });
+    }
     if (name === 'link_moved') {
       var lmRows = args.p_kind === 'review' ? (DB.clients || []).filter(function (c) { return c.active !== false; })
         : args.p_kind === 'selection' ? (DB.campaigns || []) : [];

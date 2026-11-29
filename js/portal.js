@@ -566,6 +566,7 @@
          page's own ring stands in its place and nothing invites a second
          press of a code already spent. Whatever answers next (the portal, or
          a cover) draws over it; a cover lets the button go again. */
+      API.signedIn('code');
       msg('stateMsg', '');
       if (!feed) { $('stateBox').hidden = true; shownState = null; }
     }).catch(function () { b.disabled = false; msg('stateMsg', t().codeFail, 'err'); });
@@ -1533,6 +1534,25 @@
       });
       abox.innerHTML = ''; abox.appendChild(atb);
     }
+    paintLastSign();
+  }
+
+  /* The viewer's own sign-in before this one (2026-11-29), under who can
+     sign in: read once a sign-in, drawn in the page's language, none where
+     there is none or the read fails. */
+  var lastSign = { who: null, at: null };
+  function paintLastSign() {
+    var el = $('accLast');
+    if (!el) return;
+    var draw = function () { var line = lastSign.at ? ADspaceWords.line.lastSignedIn(lastSign.at, lang === 'zh') : ''; el.textContent = line; el.hidden = !line; };
+    db.auth.getSession().then(function (r) {
+      var who = r && r.data && r.data.session && r.data.session.user ? r.data.session.user.id : '';
+      if (lastSign.who === who) { draw(); return; }
+      lastSign = { who: who, at: null };
+      draw();
+      if (!who) return;
+      API.signinBefore().then(function (o) { if (lastSign.who === who) { lastSign.at = o; draw(); } });
+    }).catch(function () { el.hidden = true; });
   }
 
   $('clientPick').addEventListener('change', function () { wanted = this.value; load(); });

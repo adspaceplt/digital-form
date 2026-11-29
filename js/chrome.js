@@ -318,6 +318,21 @@
     }, 260);
   }
 
+  /* Last used (2026-11-29): the tag on the way in this device signed in
+     with last (`ADspaceAPI.lastWay()`, kept in this browser alone), drawn
+     only where the page offers more than one way in; `ways` maps a way
+     (`email`, `passkey`) to its button. Nothing is asked of the network. */
+  function lastUsed(ways) {
+    var shown = Object.keys(ways || {}).filter(function (k) { return ways[k] && !ways[k].hidden; });
+    shown.forEach(function (k) { var t = ways[k].querySelector('.lastused'); if (t) t.remove(); });
+    var way = window.ADspaceAPI && window.ADspaceAPI.lastWay ? window.ADspaceAPI.lastWay() : '';
+    if (shown.length < 2 || shown.indexOf(way) < 0) return;
+    var tag = document.createElement('span');
+    tag.className = 'lastused';
+    tag.textContent = window.ADspaceWords.line.lastUsed(/^zh/i.test(document.documentElement.lang || ''));
+    ways[way].appendChild(tag);
+  }
+
   /* Pages that build their own chrome (the signed-in console) still want the
      mark handled the same way, so the helper is shared rather than copied. */
   window.ADspaceChrome = {
@@ -338,6 +353,6 @@
     },
     actions: function () { return document.getElementById('chromeActions'); },
     need: need, needHeld: needHeld, needThen: needThen,
-    headRoom: headRoom, underHead: underHead
+    headRoom: headRoom, underHead: underHead, lastUsed: lastUsed
   };
 })();

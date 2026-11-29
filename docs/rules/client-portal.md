@@ -99,7 +99,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     colleague, asks its code as before.
   - Reports, Meetings and Feedback: cards drawn only once there is one. A meeting ahead with
     a link offers Join on its row, never in a ⋯ (2026-10-20, POR-2).
-  - Account: Contacts read-only, Portal access (Person · Sign-in email),
+  - Account: Contacts read-only, Portal access (Person · Sign-in email,
+    then the viewer's own Last signed in line),
     Payment only once `ADSPACE_ORG.bank` is set.
 - A Past client's portal is shut (2026-11-24, the review's finding 3,
   `2026-11-24-past-clients-leave-the-portal.sql`): `portal_client_open` is
