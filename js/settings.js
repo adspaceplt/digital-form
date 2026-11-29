@@ -193,6 +193,15 @@
     },
     bukku: function () { return window.ADspaceBukku && window.ADspaceBukku.configLine(); },
     /* Overdue reminder (2026-10-28): who last changed the words. */
+    /* Voice screening (2026-11-29): the month's minutes against the cap. */
+    voice: function () {
+      return db.rpc('voice_usage').then(function (r) {
+        var d = r.data || {};
+        if (r.error || d.error) throw r.error || new Error(d.error);
+        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
+      });
+    },
+    voicesets: function () { return window.ADspaceHiring && window.ADspaceHiring.voiceSetsLine ? window.ADspaceHiring.voiceSetsLine() : Promise.resolve(''); },
     /* Demo access (2026-10-27): on or off, and whether a PIN is held. */
     demo: function () {
       return db.rpc('demo_state').then(function (r) {
@@ -384,7 +393,11 @@
         /* A request's number, every public submission's (ONE REQUEST
            REFERENCE, 2026-11-26), and a revision's suffix (#1504). */
         biz && { id: 'quoteno', name: 'Request and quotation numbers', kind: 'edit', meta: line('quoteno'), open: function () { openQuoteNo(); } }]],
-      ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage }]]]);
+      ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage },
+        /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
+           minutes against the cap, the switch, the wait, the months a
+           transcript is kept and the agent. */
+        biz && { id: 'voice', name: 'Voice screening', kind: 'edit', meta: line('voice'), open: function () { openVoice(); } }]]]);
     /* Company (the Settings review, 2026-11-26): the office, its security
        and health, out of Portal, which keeps what changes the portal
        itself; no card holds more than five rows. Its mark is the building
@@ -629,6 +642,11 @@
       return biz && { id: 'tpl-' + k[0], name: k[1], kind: 'open', meta: line('tpl-' + k[0]),
         open: function (btn) { openStore(k[0], k[1], btn); } };
     })]]);
+    /* The voice screening's questions (2026-11-29): the part's, as the
+       scorecards. */
+    add('voicepool', 'Templates', '', [['', [may('team.hiring') &&
+      { id: 'voicesets', name: 'Voice screening', kind: 'open', meta: line('voicesets'),
+        open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openVoiceSets) W.ADspaceHiring.openVoiceSets(btn); } }]]]);
     return out;
   }
 
@@ -649,7 +667,7 @@
       ['Sent by colleagues', ['clientmailon', 'clientwaon']]]],
     ['access', 'Access and security', 'portal', [['Access', ['teamaccess', 'delreq', 'demo']],
       ['Sign-in', ['idle', 'abroadays', 'reveal']], ['Data kept', ['actkeep', 'healthkeep']]]],
-    ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices']]]],
+    ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices', 'voice']]]],
     ['work', 'My Work', 'work', [['Deadlines', ['due', 'priority', 'nudge', 'timely']], ['Tasks', ['tasktpl']], ['Outstation', ['outstation']]]],
     ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
     ['clients', 'Clients', 'work', [['', ['details', 'industries', 'followup', 'feedback', 'analytics']]]],
@@ -662,10 +680,10 @@
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
     ['documents', 'Documents', 'templates', [['', ['types', 'tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
     ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
-    ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt']]]]
+    ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt', 'voicesets']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -1237,6 +1255,44 @@
      one held). The PIN is never read back: the database keeps its hash. */
   var DEMO_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-pin': 'Enter a PIN of 6 to 8 digits.',
     'no-pin': 'Set a PIN before turning demo access on.' };
+  /* ---- Voice screening (VOICE SCREENING, 2026-11-29) ----------------------
+     The switch, the month's minutes (no overage), the wait before a call
+     with no result moves to written answers, the months a transcript is
+     kept, and the ElevenLabs agent's ID; saved from today. */
+  var VOICE_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-agent': 'Enter the Agent ID as ElevenLabs shows it.',
+    voice_month_minutes: 'Enter minutes per month from 0 to 600.', voice_wait_minutes: 'Enter a wait of 15 to 240 minutes.',
+    voice_keep_months: 'Enter 1 to 12 months.' };
+  function openVoice() {
+    db.rpc('voice_usage').then(function (r) {
+      var d = (r && r.data) || {};
+      if (r.error || d.error) { rowSay('voice')(r.error ? (/function|schema cache/i.test(r.error.message) ? window.ADspaceWords.line.notYet : r.error.message) : VOICE_SAID[d.error] || d.error, 'err'); return; }
+      var used = Math.ceil((d.used_s || 0) / 60), held = Math.ceil((d.reserved_s || 0) / 60);
+      window.ADspaceConfirm.ask({
+        title: 'Voice screening', go: 'Save', wait: true,
+        fields: [{ line: used + ' of ' + d.cap_min + ' minutes used this month' + (held ? ', ' + held + ' reserved for calls in progress.' : '.') },
+          { name: 'on', label: 'Voice screening', seg: true, value: d.on ? 'on' : 'off', choices: [['on', 'On'], ['off', 'Off']] },
+          { name: 'cap', label: 'Minutes per month', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.cap_min) },
+          { name: 'wait', label: 'Wait for result', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
+          { name: 'keep', label: 'Transcripts kept', inputMode: 'numeric', unit: 'months', half: true, value: String(d.keep_months) },
+          { name: 'agent', label: 'Agent ID', value: d.agent || '', required: false, placeholder: 'From ElevenLabs' }]
+      }, function (v) {
+        var num = function (x) { return Number(String(x || '').trim()); };
+        var vals = {}, now = { voice_on: d.on ? 1 : 0, voice_month_minutes: d.cap_min, voice_wait_minutes: d.wait_min, voice_keep_months: d.keep_months },
+          next = { voice_on: v.on === 'on' ? 1 : 0, voice_month_minutes: num(v.cap), voice_wait_minutes: num(v.wait), voice_keep_months: num(v.keep) };
+        Object.keys(next).forEach(function (k) { if (next[k] !== now[k]) vals[k] = next[k]; });
+        var agent = String(v.agent || '').trim();
+        return db.rpc('voice_settings_set', { p_values: vals, p_agent: agent === (d.agent || '') ? null : agent }).then(function (r2) {
+          var e = r2.error ? (/function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : r2.error.message)
+            : r2.data && r2.data.error ? VOICE_SAID[r2.data.key] || VOICE_SAID[r2.data.error] || r2.data.error : '';
+          if (e) return e;
+          readLine('voice');
+          rowSay('voice')('Saved.', 'ok');
+          return '';
+        }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+      });
+    }).catch(function () { rowSay('voice')('Could not load. Refresh the page.', 'err'); });
+  }
+
   function openDemo() {
     db.rpc('demo_state').then(function (r) {
       var d = (r && r.data) || {};
