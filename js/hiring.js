@@ -109,8 +109,14 @@
 
   var state = { rows: null, admin: false, find: '', open: null, rec: null, pane: 'overview', wired: false, editing: null, deleting: false, team: null };
   var PANES = [['overview', 'Overview'], ['interview', 'Interview'], ['scores', 'Scores'], ['offer', 'Offer'], ['people', 'People'], ['activity', 'Activity']];
-  /* Offer (step D) is the part's and the Owner's alone. */
-  function panesFor(role) { return PANES.filter(function (x) { return x[0] !== 'offer' || role === 'admin' || role === 'owner'; }); }
+  /* Who does what on a candidate (HIRING ROLES, 2026-11-29; the user: "the
+     Owner is built wrongly"): HR (the part) everything; the Owner arranges
+     the interviews and adds Interviewers; an Interviewer reads what is
+     arranged and fills their own sheet. Offer is HR's alone; an Interviewer
+     reads no history. */
+  function panesFor(role) {
+    return PANES.filter(function (x) { return (x[0] !== 'offer' || role === 'admin') && (x[0] !== 'activity' || role !== 'interviews'); });
+  }
   function paneOk(k) { return panesFor(state.role).some(function (x) { return x[0] === k; }); }
   /* Team's tab (`tab=hiring`): a candidate rides as `candidate=`, its pane as
      `ctab=` (Overview left out), as a colleague's does as `member=` and `mtab=`. */
@@ -275,7 +281,7 @@
           /* The interview sheets; a read that fails is said in its pane and
              the sheet stays shut, since its save replaces the whole row. */
           state.sheets = pair[1].error || sd.error ? null : (sd.sheets || []);
-          if (state.role !== 'admin' && state.role !== 'owner') { state.docs = []; paintRec(); return; }
+          if (state.role !== 'admin') { state.docs = []; state.hire = null; paintRec(); return; }
           return rpc('hiring_docs_of', { p_id: id }).then(function (x) {
             if (state.open !== id) return;
             var xd = x.data || {};
@@ -299,10 +305,10 @@
     return '<div><dt>' + esc(label) + '</dt><dd' + (value ? (cls ? ' class="' + cls + '"' : '') : ' class="is-empty"') + '>' + (value || 'Not set') + '</dd></div>';
   }
   function paintRec() {
-    var c = state.rec, rec = $('hirRec'), role = state.role, keeps = role === 'admin' || role === 'owner';
+    var c = state.rec, rec = $('hirRec'), role = state.role, keeps = role === 'admin' || role === 'owner', hr = role === 'admin';
     if (!paneOk(state.pane)) state.pane = 'overview';
     var removed = !!c.removed_at;
-    var menu = (keeps && !removed ? '<button class="kmenu-item" data-g="2" type="button" data-h="edit" role="menuitem">Edit</button>' +
+    var menu = (hr && !removed ? '<button class="kmenu-item" data-g="2" type="button" data-h="edit" role="menuitem">Edit</button>' +
         '<button class="kmenu-item" data-g="5" type="button" data-h="reset" role="menuitem">Reset link</button>' : '') +
       (role === 'admin' ? (removed ? '<button class="kmenu-item" data-g="5" type="button" data-h="restore" role="menuitem">Restore</button>' +
           '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="delete" data-need="team.hiring:manage" role="menuitem">Delete</button>'
@@ -313,23 +319,25 @@
     var ended = c.link_ends && Date.parse(c.link_ends) <= Date.now();
     var panes = {
       overview: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Details</h4></div><dl class="ovfacts">' +
-          fact('Email', esc(c.email)) + fact('Phone', c.phone ? esc(window.ADspaceAPI.phoneWord(c.phone)) : '') + fact('Position', esc(c.position)) +
+          (keeps ? fact('Email', esc(c.email)) + fact('Phone', c.phone ? esc(window.ADspaceAPI.phoneWord(c.phone)) : '') : '') + fact('Position', esc(c.position)) +
           fact('Source', esc(SOURCE[c.source] || '')) + fact('Added', esc(day(c.created_at))) +
           /* The application's reference (ONE REQUEST REFERENCE, 2026-11-26). */
           (c.request_ref ? fact('Reference', esc(c.request_ref)) : '') + fact('CV', cv) +
-          fact('Note', c.note ? esc(c.note) : '', 'is-pre') + '</dl></section>' +
-        (keeps && !removed ? '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Candidate page</h4></div>' +
+          (keeps ? fact('Note', c.note ? esc(c.note) : '', 'is-pre') : '') + '</dl></section>' +
+        (hr && !removed ? '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Candidate page</h4></div>' +
           '<dl class="ovfacts"><div><dt>State</dt><dd>' + (ended ? 'Link expired ' + esc(day(c.link_ends)) : 'Open until ' + esc(day(c.link_ends))) + '</dd></div></dl>' +
           (url && !ended ? '<div class="rec-linktools" data-page-link="careers"><div class="linkbox">' +
             '<input class="input readfield" id="hirLink" readonly aria-label="Candidate page link" value="' + esc(url) + '">' +
             '<button class="btn btn-icon" type="button" data-h="copy">' + COPY + '<span>Copy link</span></button>' +
             '<a class="btn btn-icon" href="' + esc(url) + '" target="_blank" rel="noopener">Preview ' + OUT + '</a>' +
             '</div></div>' : '') + '</section>' : ''),
-      interview: (role === 'admin' ? '<div id="hirVoice">' + voicePart(c) + '</div>' : '') + interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
-      scores: scoresPane(c, keeps && !removed),
-      offer: keeps ? hireCard() + docsPane(c, !removed) : '',
+      interview: interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
+      /* The voice screening reads beside the scorecards and the sheets,
+         for everyone on the candidate (2026-11-29). */
+      scores: scoresPane(c, keeps && !removed, hr && !removed) + '<div id="hirVoice">' + voicePart(c) + '</div>',
+      offer: hr ? hireCard() + docsPane(c, !removed) : '',
       people: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">People</h4>' +
-          (role === 'admin' && !removed ? '<button class="btn btn-sm" type="button" data-h="addperson">Add colleague</button>' : '') + '</div>' +
+          (keeps && !removed ? '<button class="btn btn-sm" type="button" data-h="addperson">' + (hr ? 'Add colleague' : 'Add interviewer') + '</button>' : '') + '</div>' +
           (state.people.length ? '<div class="hir-people">' + state.people.map(personRow).join('') + '</div>' : '<p class="emptyline">No colleagues.</p>') + '</section>',
       activity: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Activity</h4></div><div id="hirLog"></div></section>'
     };
@@ -364,16 +372,17 @@
     if ($('hirTabs') && window.ADspaceForm && window.ADspaceForm.thumb) window.ADspaceForm.thumb($('hirTabs'));
     wireRec();
     if ($('hirVsWait')) UI.skeleton($('hirVsWait'), 2);
-    if (role === 'admin' && state.voiceFor !== c.id) loadVoice(c.id);
+    if (state.voiceFor !== c.id) loadVoice(c.id);
   }
+  /* HR places anyone; an Owner takes an Interviewer off alone. */
   function personRow(p) {
-    var acts = state.role === 'admin' && !state.rec.removed_at;
+    var hr = state.role === 'admin', acts = !state.rec.removed_at && (hr || (state.role === 'owner' && p.role === 'interviews'));
     return '<div class="hir-person" data-id="' + esc(p.id) + '"><span class="hir-person-who"><b>' + esc(p.name) + '</b>' +
       (p.designation ? '<small>' + esc(p.designation) + '</small>' : '') + '</span>' +
       '<span class="chip">' + esc(ROLE[p.role] || '') + '</span>' +
       (acts ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions for ' + esc(p.name) + '" aria-expanded="false">' + DOTS + '</button>' +
-        '<div class="kmenu" hidden><button class="kmenu-item" data-g="2" type="button" data-h="role" data-id="' + esc(p.id) + '" role="menuitem">' +
-          (p.role === 'owner' ? 'Make interviewer' : 'Make owner') + '</button>' +
+        '<div class="kmenu" hidden>' + (hr ? '<button class="kmenu-item" data-g="2" type="button" data-h="role" data-id="' + esc(p.id) + '" role="menuitem">' +
+          (p.role === 'owner' ? 'Make interviewer' : 'Make owner') + '</button>' : '') +
         '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="unperson" data-id="' + esc(p.id) + '" role="menuitem">Remove</button></div></span>' : '') +
       '</div>';
   }
@@ -385,13 +394,15 @@
      decision 2). */
   /* ---- Scores and the decision (step C) -------------------------------------
      Everyone on a candidate scores them against the position's scorecard
-     (Standard for any other), 1 to 5 a criterion, with a recommendation; the
-     part or the Owner decides Proceed, Keep in talent pool or Not proceed,
-     Reopen the way back. The decision's note stays with the team. */
+     (Standard for any other), 1 to 5 a criterion, with a recommendation; HR
+     decides Proceed, Keep in talent pool or Not proceed, Reopen the way
+     back (the Owner recommends on their scorecard). The decision's note
+     stays with HR and the Owner; an Interviewer reads the others' scores
+     once their own is saved (`locked`). */
   var REC = { proceed: 'Proceed', pool: 'Talent pool', not: 'Do not proceed' };
   var OUTCOME = { proceed: ['Proceed', 'is-ok'], pool: ['Talent pool', 'is-off'], not: ['Not proceed', 'is-off'] };
   var POOL = { asked: 'Waiting for the candidate to agree', yes: 'Agreed', no: 'Declined' };
-  function scoresPane(c, keeps) {
+  function scoresPane(c, keeps, decides) {
     var o = state.outcome;
     if (!o) return '<section class="readgroup"><div id="hirScFail"></div></section>';
     var crit = o.scorecard.criteria || [], out = o.outcome || {}, open = c.stage !== 'hired' && c.stage !== 'closed';
@@ -412,12 +423,12 @@
         (out.note ? fact('Note', esc(out.note), 'is-pre') : '') +
         (out.outcome === 'pool' ? fact('Talent pool', esc(POOL[out.pool_consent] || '') + (out.pool_until ? ' · until ' + esc(day(out.pool_until)) : '')) : '') +
         (out.mail ? fact('Email', esc(MAIL[out.mail] || out.mail) + (out.mail_at ? ' · ' + esc(when(out.mail_at)) : ''), out.mail === 'sent' || out.mail === 'queued' ? '' : 'is-warn') : '') + '</dl>' +
-        (keeps ? '<div class="hir-iv-acts">' + ((out.outcome === 'pool' || out.outcome === 'not') && ['sent', 'queued', 'sending'].indexOf(out.mail) < 0
+        (decides ? '<div class="hir-iv-acts">' + ((out.outcome === 'pool' || out.outcome === 'not') && ['sent', 'queued', 'sending'].indexOf(out.mail) < 0
             ? '<button class="btn btn-sm" type="button" data-h="outmail" data-gate="email">Email candidate</button>' : '') +
           /* While its email is queued, Reopen is the decision's Undo, and
              says so (2026-11-28). */
           (c.stage !== 'hired' ? '<button class="btn btn-sm btn-quiet" type="button" data-h="reopen">' + (out.mail === 'queued' ? 'Undo' : 'Reopen') + '</button>' : '') + '</div>' : '');
-    } else if (keeps && open) {
+    } else if (decides && open) {
       decide = '<div class="hir-decide"><button class="btn btn-sm" type="button" data-h="decide" data-o="not">Do not proceed</button>' +
         '<button class="btn btn-sm" type="button" data-h="decide" data-o="pool">Keep in talent pool</button>' +
         '<button class="btn btn-sm btn-go" type="button" data-h="decide" data-o="proceed">Proceed</button></div>';
@@ -429,7 +440,7 @@
     });
     /* Every interview missed is in sight when deciding (2026-11-26). */
     var missN = (state.interviews || []).filter(function (x) { return x.state === 'missed'; }).length;
-    var head = '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">' + (!out.outcome && keeps && open ? 'Decide the outcome' : 'Decision') + '</h4></div>' +
+    var head = '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">' + (!out.outcome && decides && open ? 'Decide the outcome' : 'Decision') + '</h4></div>' +
       (missN ? '<dl class="ovfacts">' + fact('Interviews missed', esc(missN)) + '</dl>' : '') + decide + '</section>';
     if (!state.sheets) return head + '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Interviews</h4></div><div id="hirShFail"></div></section>';
     return head +
@@ -438,6 +449,7 @@
         (people.length && isAdminMe() && window.ADspaceHrForms ? '<button class="btn btn-sm" type="button" data-h="ivpdf">Download</button>' : '') +
         (open ? '<button class="btn btn-sm' + (mine || mySheet ? ' btn-quiet' : '') + '" type="button" data-h="score">Open sheet</button>' : '') + '</span></div>' +
       '<p class="hir-card-line">' + esc(o.scorecard.standard ? 'Standard scorecard' : o.scorecard.position + ' scorecard') + ' · 1 to 5 per criterion</p>' +
+      (o.locked ? '<p class="hir-card-line">' + 'Save your scorecard to see your colleagues\' scores and the voice screening.' + '</p>' : '') +
       (people.length ? (o.scores.length ? '<dl class="ovfacts">' + avg.map(function (a) { return fact(a[0], a[1] == null ? '' : a[1].toFixed(1)); }).join('') + '</dl>' : '') +
         '<div class="hir-scores">' + people.map(function (p) {
           var x = p.score, sh = p.sheet || {}, a = sh.answers || {};
@@ -723,7 +735,9 @@
      (`ADspaceClock.due`, 2026-11-20); a history time never does. */
   function due(iso) { return window.ADspaceClock.due(iso); }
   /* ---- Voice screening (VOICE SCREENING, release 1, 2026-11-29) -----------
-     HR alone (the part): Send screening at New, by hand; each screening's
+     HR (the part) sends it at New, by hand; everyone on the candidate reads
+     it on the Scores tab, an Interviewer once their scorecard is saved
+     (2026-11-29). Each screening's
      state, the advisory score, the English assessment, the answers and the
      transcript; a written move by a health declaration said here alone,
      never on a list, a score or an export (docs/rules/hiring.md). */
@@ -761,14 +775,17 @@
     if (state.voice === undefined) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsWait"></div></section>';
     if (!state.voice) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsFail"></div></section>';
     var v = state.voice, rows = v.rows || [];
+    /* An Interviewer reads it once their scorecard is saved: the Scores
+       tab's line says so, and the part waits. */
+    if (v.locked) return '';
     return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4>' +
         (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">Send screening</button>' : '') + '</div>' +
       (rows.length ? '<div class="hir-ivs">' + rows.map(function (x, n) { return vsCard(x, rows.length - n); }).join('') + '</div>'
-        : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No voice screening questions are set up for this position.' : 'No voice screening.') + '</p>') + '</section>';
+        : '<p class="emptyline">' + (c.stage === 'new' && v.has_set === false ? 'No voice screening questions are set up for this position.' : 'No voice screening.') + '</p>') + '</section>';
   }
   function vsCard(x, round) {
     var st = VS_STATE[x.state] || VS_STATE.sent, eng = englishOf(x), e = x.english || {};
-    var menu = x.state === 'sent' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
+    var menu = x.state === 'sent' && state.role === 'admin' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
       '<div class="kmenu" hidden><button class="kmenu-item" data-g="5" type="button" data-v="cancel" data-id="' + esc(x.id) + '" role="menuitem">Cancel</button></div></span>' : '';
     /* Each answer under its question, the agent's rating beside it. */
     var answers = (x.answers || []).length ? '<dl class="ovfacts">' + x.answers.map(function (a) {
@@ -782,7 +799,8 @@
       '<dl class="ovfacts">' +
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
         fact('Questions', esc((x.set && x.set.position) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
-        (x.state === 'written' ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
+        /* The health declaration is HR's alone; the function answers it to HR alone. */
+        (x.state === 'written' && (x.health || VS_WHY[x.why]) ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why])) : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
@@ -1706,14 +1724,16 @@
     var i = state.interviews.filter(function (x) { return x.id === id; })[0], c = state.rec;
     if (!i) return;
     var before = state.interviews.filter(function (x) { return x.state === 'missed'; }).length;
-    var f = [{ name: 'next', label: 'Next step', choices: [['times', 'Offer a new time'], ['close', 'Close application']], seg: true, value: 'times' }]
-      .concat(mailFields('missed', true));
+    /* Close application is a decision: HR's alone (2026-11-29). */
+    var hr = state.role === 'admin';
+    var f = hr ? [{ name: 'next', label: 'Next step', choices: [['times', 'Offer a new time'], ['close', 'Close application']], seg: true, value: 'times' }]
+      .concat(mailFields('missed', true)) : [];
     window.ADspaceConfirm.ask({ title: 'Interview missed', go: 'Continue', wait: true, fields: f,
       body: c.name + ' did not attend the interview on ' + when(i.slots[i.picked - 1]) + '.' + (before ? ' Interviews missed before: ' + before + '.' : ''),
       /* The Email tick belongs to Close application alone. */
       change: function (name) { if (name === 'next') showTick(); } },
     function (v) {
-      return rpc('hiring_interview_missed', { p_interview: id, p_next: v.next }).then(function (r) {
+      return rpc('hiring_interview_missed', { p_interview: id, p_next: hr ? v.next : 'times' }).then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) return said(r);
         state.pane = 'interview';
@@ -1723,7 +1743,7 @@
             return openRec(c.id).then(function () { msg('hirRecMsg', 'Undone.', 'ok'); });
           });
         };
-        if (v.next !== 'close') {
+        if (!hr || v.next !== 'close') {
           openRec(c.id).then(function () {
             msg('hirRecMsg', 'Saved.', 'ok');
             if (bridge.undoHere) bridge.undoHere('Marked Did not attend.', undo, $('hirRecMsg'));
@@ -1990,12 +2010,15 @@
         return [m.id, named ? named(m.staff_code, m.name) : m.name];
       });
       if (!opts.length) { msg('hirRecMsg', 'Every active colleague has already been added to this candidate.', 'warn'); return; }
-      window.ADspaceConfirm.ask({ title: 'Add colleague', go: 'Add', wait: true,
-        fields: [{ name: 'member', label: 'Colleague', choices: [['', 'Choose a colleague']].concat(opts), required: true },
-                 { name: 'role', label: 'Role', choices: [['interviews', 'Interviewer'], ['owner', 'Owner']], seg: true, value: 'interviews' }] },
+      /* HR adds an Owner or an Interviewer; an Owner adds Interviewers
+         alone (2026-11-29). */
+      var hr = state.role === 'admin';
+      window.ADspaceConfirm.ask({ title: hr ? 'Add colleague' : 'Add interviewer', go: 'Add', wait: true,
+        fields: [{ name: 'member', label: 'Colleague', choices: [['', 'Choose a colleague']].concat(opts), required: true }]
+          .concat(hr ? [{ name: 'role', label: 'Role', choices: [['interviews', 'Interviewer'], ['owner', 'Owner']], seg: true, value: 'interviews' }] : []) },
       function (v) {
         if (!v.member) return 'Choose a colleague.';
-        return rpc('hiring_person_set', { p_id: c.id, p_member: v.member, p_role: v.role }).then(function (r) {
+        return rpc('hiring_person_set', { p_id: c.id, p_member: v.member, p_role: hr ? v.role : 'interviews' }).then(function (r) {
           if (r.error || (r.data || {}).error) return said(r);
           openRec(c.id); return '';
         });
