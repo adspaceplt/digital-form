@@ -644,13 +644,15 @@
   function mailCancelled(q) { return q && bridge.mailCancel ? bridge.mailCancel(q) : Promise.resolve(''); }
   function mailBar(c, secs) { return window.ADspaceWords.line.sendsIn('Outcome email to ' + c.name, secs || undoMs() / 1000); }
   var MEET_KEPT = ' The Google Meet could not be removed from the shared calendar. Remove it there.';
-  function outcomeMail(id, hand) {
-    var c = { id: id || state.rec.id };
-    return fnCall('hiring-mail', { candidateId: c.id, kind: 'outcome', byHand: Boolean(hand) }).then(function (d) {
-      if (d.error) { msg('hirRecMsg', SAID[d.error] || said({ data: d }), d.error === 'unknown' ? 'warn' : 'err'); return false; }
-      return d.queued ? { queued: d.queued } : !d.skipped;
+  /* Every candidate email hiring-mail sends from here: a refusal said where
+     it happened; true once sent, its queue where it waits. */
+  function hMail(body, own) {
+    return fnCall('hiring-mail', body).then(function (x) {
+      if (x.error) { msg('hirRecMsg', (own && own[x.error]) || SAID[x.error] || said({ data: x }), x.error === 'unknown' ? 'warn' : 'err'); return false; }
+      return x.queued ? { queued: x.queued } : !x.skipped;
     });
   }
+  function outcomeMail(id, hand) { return hMail({ candidateId: id || state.rec.id, kind: 'outcome', byHand: Boolean(hand) }); }
   function decide(o) {
     var c = state.rec, mails = o !== 'proceed';
     var body = { proceed: c.name + ' moves to Offer. The offer will be prepared in the next step.',
@@ -785,6 +787,8 @@
         '<span class="hir-iv-ctl"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + menu + '</span></div>' +
       '<dl class="ovfacts">' +
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
+        (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
+          (x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">Email candidate</button>' : '')) : '') +
         fact('Questions', esc((x.set && (x.set.name || x.set.position)) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
         (x.state === 'written' ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
@@ -797,6 +801,7 @@
       '</dl>' + answers + transcript + '</div>';
   }
   function whoIs(id, name) { return bridge.whoIs ? bridge.whoIs(id, name) : name; }
+  function vsMail(id) { return hMail({ screenId: id, kind: 'screen', byHand: true }); }
   function wireVoice(box) {
     var c = state.rec;
     Array.prototype.forEach.call(box.querySelectorAll('[data-v]'), function (b) {
@@ -814,15 +819,20 @@
           /* HR chooses; the suggested set is drawn first. */
           var vs = (state.voice && state.voice.sets) || [], sug = state.voice && state.voice.suggested;
           window.ADspaceConfirm.ask({ title: 'Send screening?', go: 'Send screening', wait: true,
-            body: 'The voice screening will open on ' + c.name + '\'s candidate page.',
+            body: 'The voice screening will open on ' + c.name + '\'s candidate page, and ' + c.name + ' will be emailed.',
             field: { label: 'Questions', value: sug || (vs[0] && vs[0].id) || '', choices: vs.map(function (x) {
               return [x.id, x.name + (x.id === sug ? ' (suggested)' : '')];
             }) } }, function (setId) {
             return rpc('voice_screen_send', { p_candidate: c.id, p_set: setId || null }).then(function (r) {
               if (r.error || (r.data || {}).error) return said(r);
-              hLogged(c.id); loadVoice(c.id); return '';
+              /* The ask waits for the email too, so the card reads its outcome. */
+              return vsMail(r.data.id).then(function () { hLogged(c.id); return loadVoice(c.id); }).then(function () { return ''; });
             });
           });
+        }
+        if (k === 'mail') {
+          b.disabled = true;
+          vsMail(b.getAttribute('data-id')).then(function () { hLogged(c.id); loadVoice(c.id); });
         }
         if (k === 'cancel') {
           var id = b.getAttribute('data-id');
@@ -1208,20 +1218,10 @@
       return window.ADspaceDocs.save(new Blob([bytes], { type: 'application/pdf' }), window.ADspaceHrDocs.fileName(d), tab);
     }).catch(function (e) { if (tab && tab.close) try { tab.close(); } catch (x) {} msg('hirRecMsg', e && e.message ? e.message : 'The document could not be generated. Please try again.', 'err'); });
   }
-  function docMail(d, hand) {
-    return fnCall('hiring-mail', { docId: d.id, kind: 'doc', byHand: Boolean(hand) }).then(function (x) {
-      if (x.error) { msg('hirRecMsg', SAID[x.error] || said({ data: x }), x.error === 'unknown' ? 'warn' : 'err'); return false; }
-      return x.queued ? { queued: x.queued } : !x.skipped;
-    });
-  }
+  function docMail(d, hand) { return hMail({ docId: d.id, kind: 'doc', byHand: Boolean(hand) }); }
   /* The candidate told that the document was confirmed (2026-11-20): its
      name and reference, never its terms. */
-  function confirmedMail(d, hand) {
-    return fnCall('hiring-mail', { docId: d.id, kind: 'confirmed', byHand: Boolean(hand) }).then(function (x) {
-      if (x.error) { msg('hirRecMsg', (x.error === 'not-confirmed' ? DOC_SAID[x.error] : SAID[x.error]) || said({ data: x }), x.error === 'unknown' ? 'warn' : 'err'); return false; }
-      return x.queued ? { queued: x.queued } : !x.skipped;
-    });
-  }
+  function confirmedMail(d, hand) { return hMail({ docId: d.id, kind: 'confirmed', byHand: Boolean(hand) }, { 'not-confirmed': DOC_SAID['not-confirmed'] }); }
   function docSend(d, b) {
     var c = state.rec;
     window.ADspaceConfirm.ask({ title: 'Send ' + DOC_WORD[d.kind] + '?', go: 'Send', wait: true,
@@ -1450,12 +1450,7 @@
       return r.data || {};
     }).catch(function () { return { error: 'not-sent' }; });
   }
-  function sendMail(id, kind, hand) {
-    return fnCall('hiring-mail', { interviewId: id, kind: kind, byHand: Boolean(hand) }).then(function (d) {
-      if (d.error) { msg('hirRecMsg', SAID[d.error] || said({ data: d }), d.error === 'unknown' ? 'warn' : 'err'); return false; }
-      return d.queued ? { queued: d.queued } : !d.skipped;
-    });
-  }
+  function sendMail(id, kind, hand) { return hMail({ interviewId: id, kind: kind, byHand: Boolean(hand) }); }
   /* The online meetings already on the shared calendar over the next two
      weeks (`meet-create` `busy`, their times alone), or null where the
      calendar could not be read. */

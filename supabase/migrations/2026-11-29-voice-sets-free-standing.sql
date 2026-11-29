@@ -30,6 +30,8 @@
 --     (`hiring_screens_notice`, after a screening's state moves; a fault
 --     never fails the write).
 --
+-- Restates `voice_screens_of` from release 2's definition
+-- (`2026-11-29-voice-candidate.sql`: the email's `mail` and `mail_at` kept).
 -- Drops `voice_set_for(uuid)`, `voice_set_save(uuid, jsonb, date)` and
 -- `voice_screen_send(uuid)` (a changed signature drops the old one first).
 --
@@ -37,8 +39,9 @@
 -- meanwhile: its Send and its Settings save answer This feature is not
 -- available yet until it reloads; nothing is written.
 --
--- ROLLBACK: re-run release 1's definitions of the three dropped functions,
--- `voice_sets_read`, `voice_screens_of` (2026-11-29-voice-screening.sql);
+-- ROLLBACK: re-run release 1's definitions of the three dropped functions
+-- and `voice_sets_read` (2026-11-29-voice-screening.sql), and release 2's
+-- `voice_screens_of` (2026-11-29-voice-candidate.sql);
 -- drop trigger hiring_screens_notice on public.hiring_screens; drop the
 -- functions below; alter table public.hiring_screens drop column set_id;
 -- drop table public.voice_sets. The template rows are untouched either way.
@@ -333,6 +336,7 @@ begin
         'state', case when s.state in ('sent', 'calling') and (c.stage <> 'new' or c.removed_at is not null) then 'ended' else s.state end,
         'why', s.written_why, 'health', s.health_at is not null, 'health_at', s.health_at,
         'sent_at', s.sent_at, 'sent_by', s.sent_by, 'sent_by_id', s.sent_by_id,
+        'mail', s.mail, 'mail_at', s.mail_at,
         'set', jsonb_build_object('id', s.set_id, 'name', coalesce(v.name, t.subject), 'position', coalesce(v.name, t.subject),
           'version', t.version, 'from', t.effective_from,
           'weights', (t.body::jsonb) -> 'english', 'count', jsonb_array_length((t.body::jsonb) -> 'questions')),
