@@ -218,6 +218,17 @@ Deno.serve(async (req) => {
   return json(status === 'sent' ? { ok: true, id: b.id } : { error: status === 'unknown' ? 'not-confirmed' : 'not-sent' }, 200, origin);
 });
 
+/* The caller's address for a function that records it (quotation_link
+   keeps where a colleague copied a link): the Cloudflare address beside
+   the relay secret, as media-pass, sign-upload and sign-download ask. */
+async function callerHeaders(req: Request, admin: any): Promise<Record<string, string>> {
+  const xff = (req.headers.get('x-forwarded-for') || '').split(',');
+  const ip = (req.headers.get('cf-connecting-ip') || '').trim() || xff[xff.length - 1].trim();
+  if (!/^[0-9A-Fa-f.:]{3,45}$/.test(ip)) return {};
+  const { data } = await admin.from('app_secrets').select('value').eq('key', 'ip_relay_secret').maybeSingle();
+  return data && data.value ? { 'x-adspace-ip': ip, 'x-adspace-relay': String(data.value) } : {};
+}
+
 /* A client's quotation, Letter of Offer or client letter, emailed by hand
    (2026-10-31): the PDF read and checked before anything is filed, then
    filed, sent and closed as the supplier's email is. */
@@ -251,7 +262,10 @@ async function clientMail(req: Request, body: Record<string, any>, origin: strin
      asked as the sender; where it cannot be had, the email goes without. */
   let quoteUrl = '';
   if (kind === 'quotation') {
-    const link = await db.rpc('quotation_link', { p_id: ref });
+    const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+    const asker = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerHeaders(req, svc)) } } });
+    const link = await asker.rpc('quotation_link', { p_id: ref });
     const key = link.error ? '' : String(((link.data || {}) as Record<string, unknown>).key || '');
     if (key) quoteUrl = (await PORTAL()) + '/quote/?q=' + encodeURIComponent(key);
   }
