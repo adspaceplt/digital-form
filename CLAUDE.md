@@ -200,7 +200,8 @@ is empty and only shrinks (`--write` refuses to add).
 - A new state (a second row, a file, an error) is seeded in the walk, because a
   pane that walks empty is a pane nobody has measured.
 - The deploy is confirmed from the GitHub Pages workflow run for the merge
-  commit (`Deploy the site`, success; `pages build and deployment` until
+  commit: its `deploy` job a success, never the run's conclusion alone (a
+  skipped job reads success; `Deploy the site`; `pages build and deployment` until
   Settings › Pages › Source reads GitHub Actions). A deploy GitHub cancelled on its
   timeout is never re-run (the re-run reuses the cancelled deployment): the
   next commit on main deploys the site whole. `curl` to the site returns
