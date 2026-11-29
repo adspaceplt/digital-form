@@ -333,8 +333,6 @@
             '<button class="btn btn-icon" type="button" data-h="copy">' + COPY + '<span>Copy link</span></button>' +
             '<a class="btn btn-icon" href="' + esc(url) + '" target="_blank" rel="noopener">Preview ' + OUT + '</a>' +
             '</div></div>' : '') + '</section>' : ''),
-      /* Voice screening is the first round, with the interviews; its results
-         stand on Scores (the user, 29 Nov, 10:08pm). */
       interview: '<div id="hirVoice">' + voicePart(c) + '</div>' + interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
       scores: scoresPane(c, keeps && !removed, hr && !removed) + '<div id="hirVoiceRes">' + voiceResults() + '</div>',
       offer: hr ? hireCard() + docsPane(c, !removed) : '',
@@ -781,7 +779,6 @@
   }
   function vsCard(x, round) {
     var st = VS_STATE[x.state] || VS_STATE.sent;
-    /* HR and the Owner arrange every round (the user, 29 Nov, 10:10pm). */
     var menu = x.state === 'sent' && state.role !== 'interviews' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
       '<div class="kmenu" hidden><button class="kmenu-item" data-g="5" type="button" data-v="cancel" data-id="' + esc(x.id) + '" role="menuitem">Cancel</button></div></span>' : '';
     return '<div class="hir-iv' + (st[1] === 'is-off' && x.state !== 'written' ? ' is-off' : '') + '"><div class="hir-iv-head"><b>Screening ' + esc(round) + '</b>' +
@@ -790,16 +787,12 @@
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
         (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
           (state.role !== 'interviews' && x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm btn-quiet" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">' + window.ADspaceIcons.glyph('mail') + 'Email candidate</button>' : '')) : '') +
-        /* Complete by: while it is open, and once it has passed. */
         (x.due_at && (x.state === 'sent' || x.state === 'expired') ? fact('Complete by', esc(due(x.due_at))) : '') +
         fact('Questions', esc((x.set && (x.set.name || x.set.position)) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
         (x.state === 'written' && VS_WHY[x.why] ? fact('Reason', esc(VS_WHY[x.why])) : '') +
       '</dl></div>';
   }
-  /* Scores: each finished screening's results, newest first with its
-     round, read-only; the health declaration and the name check HR's
-     alone (the payload holds them for HR alone); an Interviewer reads them
-     once their own scorecard is saved (`locked`). */
+  /* Scores: finished rounds' results (docs/rules/hiring.md). */
   function voiceResults() {
     var v = state.voice;
     if (!v || v.locked) return '';
@@ -829,10 +822,7 @@
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
           return '<span class="nb">' + esc(k[1]) + ' ' + esc(e[k[0]]) + '</span>'; }).join(' · ')) : '') +
         (e.comment ? fact('English note', esc(e.comment), 'is-pre') : '') +
-        /* Initiative and engagement: its own reading, apart from the advisory
-           score and the English weights (29 Nov). */
         (x.initiative ? fact('Initiative and engagement', esc(x.initiative) + ' of 5' + (x.initiative_comment ? ' · ' + esc(x.initiative_comment) : ''), 'is-pre') : '') +
-        /* The name check: HR's alone, nothing rejected by itself. */
         (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the record</span>' : '')) : '') +
         (x.summary ? fact('Summary', esc(x.summary), 'is-pre') : '') +
         (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
