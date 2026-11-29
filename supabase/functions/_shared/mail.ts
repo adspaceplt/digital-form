@@ -63,6 +63,9 @@ function company(a: Record<string, string>): string {
 
 export async function layout(o: { heading: string; body: string; foot?: string; preheader?: string; block?: string; fine?: string[] }): Promise<string> {
   const a = await agencyProfile(), site = mailSite(a);
+  /* No profile, no email: a send without the agency's name fails where it
+     is seen, never goes out blank (code audit 2026-11-29). */
+  if (!a.trading_name) throw new Error('agency profile not available');
   const body = o.block ? String(o.body || '').replace(TOKEN, '\n\n{invoices}\n\n') : o.body;
   const ps = paras(body).map((p) => (o.block && BLOCK.test(p)) ? o.block :
     '<p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#1a1a1a;">' + p.split('\n').map((l) => joinMoney(esc(l))).join('<br>') + '</p>').join('');

@@ -44,8 +44,9 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   `js/clock.js` its offset from `ADspaceAgency.time_zone` (`ADspaceClock.ZONE`,
   `OFFSET`, `SUFFIX`), `js/money.js` the home currency, locale, the tax's
   name and its zone, and a page never types the zone, `+08:00`,
-  `8 * 3600000` or `en-MY` (it reads `ADspaceClock.SUFFIX`, `.OFFSET`,
-  `ADspaceAgency.time_zone`, `.locale`).
+  `8 * 3600000`, `GMT+8` or `en-MY` (it reads `ADspaceClock.SUFFIX`, `.OFFSET`,
+  `.GMT` the label beside a time, `.dayNo(t)` a moment's calendar day as a
+  count, `ADspaceAgency.time_zone`, `.locale`; 2026-11-29).
   A static file (a page's head and static markup, a manifest, robots.txt,
   the sitemap, `js/push-sw.js`) cannot read either (release 9,
   2026-11-28): it names a value as `%agency.<key>%` or `%config.<key>%`,
