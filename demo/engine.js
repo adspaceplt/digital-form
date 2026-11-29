@@ -16772,7 +16772,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'currency', 'currency_sign', 'locale', 'tax_label'];
       var AP_LOCK = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
       var AP_ADMIN = ['deploy_key_expires'];
-      var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Registration number', tax_no: 'Tax registration number', address: 'Address',
+      var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Business Registration Number (BRN)', tax_no: 'Tax Registration Number', address: 'Address',
         phone: 'Phone', website: 'Website', facebook_url: 'Facebook', map_url: 'Map link', wordmark_url: 'Wordmark', monogram_url: 'Monogram',
         favicon_url: 'Browser tab icon', touch_icon_url: 'Home screen icon', icon_url: 'Install icon', font_text: 'Text font', font_bold: 'Heading font',
         font_medium: 'Medium font', font_mark: 'Agency name font', country: 'Country', time_zone: 'Time zone', currency: 'Currency', currency_sign: 'Currency sign',
