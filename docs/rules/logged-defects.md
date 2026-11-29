@@ -112,3 +112,9 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   word. The suite is to read the last restating band through
   `schemafns.heldFn`, as `hrwordingsql`'s entry above. Held here until it
   ships.
+- 2026-11-29, `weight` (voice screening release 2's affected run): the
+  console stands 17 bytes over its budget on main 937b4f9 itself; release
+  2 adds about 150 bytes to the console (the screening card's Email line
+  and Email candidate, the template row, the Email log name, after one
+  mail helper took back about 220), so the branch reads 0.2 KB over. The
+  budget is not raised by the release; the user decides (PR #1646).

@@ -332,7 +332,7 @@
       go('vsWrite', function () { vsPaint('health'); });
     } else if (view === 'consent') {
       go('vsBack', function () { vsPaint('intro'); });
-      go('vsNext', function () { if (!VS.consent) { vsSay('Please tick the box to continue.'); return; } vsPaint('mic'); });
+      go('vsNext', function () { if (!VS.consent) { vsSay(W.tickToContinue); return; } vsPaint('mic'); });
     } else if (view === 'mic') {
       /* Back lets the microphone go. */
       go('vsBack', function () { vsDone(); vsPaint('consent'); });
@@ -342,7 +342,7 @@
     } else if (view === 'health') {
       go('vsBack', function () { vsPaint('intro'); });
       go('vsNext', function () {
-        if (!VS.health) { vsSay('Please tick the box to continue.'); return; }
+        if (!VS.health) { vsSay(W.tickToContinue); return; }
         var b = this; b.disabled = true;
         vsAsk({ choice: 'written', health: true }).then(function (a) { if (a) load(); else b.disabled = false; });
       });
