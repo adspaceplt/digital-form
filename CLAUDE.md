@@ -427,7 +427,7 @@ Every sign-in and security rule: `docs/rules/security.md`.
   - The Turnstile secret, the Google refresh token, the Meta system user's
     token and the performance master code live only in Supabase.
   - The delete code lives in the database.
-- Nothing deletes from S3: every uploaded file is kept, Content Review files and creator drafts included (`docs/rules/security.md`, S3).
+- Nothing deletes from S3: every uploaded file is kept, Content Review files and creator drafts included, a voice screening's recording alone expired by the bucket's rule (`docs/rules/security.md`, S3).
 
 ## 3. Workflow and constraints
 

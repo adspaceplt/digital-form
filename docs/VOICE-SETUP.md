@@ -4,14 +4,19 @@ A candidate at New takes a short spoken screening in English, by consent,
 in the browser on their candidate page (no phone number, no outbound call).
 HR sends it by hand. Voice is the default; written answers are offered only
 to a candidate who ticks that they choose them for a health reason (stored
-as a tick and its time, never a detail, and seen by HR alone), or when
-something technical stops the call (no microphone, a call dropped twice,
-the month's minutes used, voice switched off, no result within 30
-minutes). The voice and the transcript go to ElevenLabs; the candidate's
+as a tick and its time, never a detail, and seen by HR alone). Something
+technical that stops the call (no microphone, a call dropped twice, the
+month's minutes used, voice switched off, no result within 30 minutes)
+asks the candidate to try voice again until the Complete by date, and
+tells HR and the Owner when it cannot run or keeps failing (release 3);
+it never moves to written answers. The voice and the transcript go to ElevenLabs; the candidate's
 name, email, CV and salary never do. The advisory score and the English
 assessment (fluency, clarity, grammar and vocabulary, comprehension, 1 to
 5 each) are HR's alone and decide nothing by themselves. Transcripts are
-kept 6 months; the summary and scores stay with the candidate.
+kept 6 months; the summary and scores stay with the candidate. Once
+recording goes live (section 0b), each call is recorded with the
+candidate's consent, kept in the agency's private storage for HR to play
+for 6 months, and deleted from ElevenLabs after every call.
 
 Plan: ElevenLabs **Starter**, US$6 a month, 75 agent minutes. The portal
 holds its own cap of **70 minutes a month** (Settings, Usage and plan,
@@ -19,8 +24,8 @@ Voice screening) and each role's time limit (10 minutes unless the role's
 questions say otherwise); past the cap every candidate is offered the
 written questions.
 
-Until the secrets and the Agent ID below are set, the portal offers the
-written questions alone. Nothing else changes.
+Until the secrets and the Agent ID below are set, voice is not available
+and the candidate is asked to try again later; HR and the Owner are told.
 
 Every secret is set by the owner, in Supabase alone. Never paste one into
 the repository, a ticket or a chat.
@@ -33,6 +38,27 @@ no transcript or audio and documents the post-call webhook as the way to
 read a call, so the portal's webhook is the primary path. A call with no
 result within 30 minutes moves the candidate to written answers, so a
 missing webhook loses no candidate.
+
+## 0b. Recording (release 3, the user's decision of 29 Nov 2026)
+
+Purpose: quality, coaching and assessment review by the hiring team, never
+AI training. The portal reads each call's audio through the API, stores it
+in its private S3 (`private/voice/`), then deletes ElevenLabs' copy of the
+conversation; HR alone plays it, and the bucket's rule deletes it after 6
+months (docs/S3-STORAGE.md §8). Go live in this order, all by hand:
+
+1. The S3 rule `voice-recordings-expire` (docs/S3-STORAGE.md §8a).
+2. The agent's **Privacy** tab: **Zero Retention Mode** **off** and **Record
+   voice** **on** (section 2, step 4), so a call's audio can be read once.
+   The portal deletes every conversation after the webhook files it, and
+   the copy is never kept by ElevenLabs past that.
+3. The data collection item `hr_summary` (section 2, step 5).
+4. Publish consent version 4 (the release's handover gives the one
+   statement): from then the page shows it, the call is recorded, and a
+   candidate who declines it waits as Declined recording consent for HR.
+
+Rolling back: unpublish version 4 first (no call is recorded from then),
+then Zero Retention Mode on and Record voice off.
 
 ## 1. Account (once)
 
@@ -115,10 +141,13 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
      the English assessment or the health-declaration rule;
    - **Allowlist**: leave it empty (it is not used with authentication).
 4. **Privacy** (or **Advanced**) tab:
-   - **Record voice**: **off**;
-   - **Zero Retention Mode**: **on** (available on this workspace's plan):
-     ElevenLabs keeps no transcript or audio, and the post-call webhook
-     (section 4) is the one way the result reaches the portal;
+   - **Record voice**: **off** until recording goes live, then **on**
+     (section 0b);
+   - **Zero Retention Mode**: **on** (available on this workspace's plan)
+     until recording goes live, then **off** (section 0b): ElevenLabs then
+     keeps a call until the portal deletes it, straight after the webhook;
+     the post-call webhook (section 4) stays the way the result reaches
+     the portal;
    - **Max conversation duration**: `600` seconds (10 minutes; each set's
      own limit, 8 minutes since 29 Nov, ends the call sooner).
 5. **Analysis** tab, **Data collection**: add eight items, named exactly,
@@ -169,6 +198,17 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
      it (or, if never asked, the name they introduced themselves with),
      spelled as heard. Empty if they gave none. Nothing else. The portal
      compares it with the record (HR's alone); the provider never does.
+   - `hr_summary` (string, release 3): A short, factual summary for the
+     hiring team, in four labelled lines and nothing else: 'Strengths: ',
+     'Concerns: ', 'Initiative: ' and 'English: ', each one or two sentences
+     drawn only from what was said in this conversation. Refer to the
+     candidate only as 'the candidate', never by name, and give no personal
+     details (age, religion, race, health, family, address, salary). Never
+     mention the AI, the interviewer, the screening service or any company
+     other than the agency. Write 'None noted.' where a line has nothing.
+     Never a hiring recommendation, a decision or a score. The portal
+     stores it in place of the provider's summary; empty, it keeps the
+     provider's summary with the candidate's name taken out.
    Leave the evaluation criteria empty.
 6. **Tools** tab: add three **Webhook** tools, each POST to
    `https://{project}.supabase.co/functions/v1/voice-tool` (`{project}` is the

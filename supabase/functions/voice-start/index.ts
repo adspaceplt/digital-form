@@ -4,31 +4,38 @@
  *
  * Called from the candidate's own page (/careers/?k=, release 2) with their
  * page's key and their choice:
- *   - `voice` with `consent`: the database (`voice_start`, the service
- *     role's alone) checks the screening is open at New, the switch, the
- *     agent, two drops at most and the month's minutes (no overage), and
- *     opens the call; this function then mints ElevenLabs' signed link
- *     server-side (the key never reaches the browser) and answers it with
- *     the call's own token as a dynamic variable, nothing else. The agent
- *     takes no client override (docs/VOICE-SETUP.md §2): the set's words
- *     reach it through voice-tool's get_screening. Any failure here moves
- *     the candidate to written answers (`voice_start_failed`), never a retry;
+ *   - `voice` with `consent` (and `record` where the page showed consent
+ *     version 4, the recording's: `voice-record` to the database): the
+ *     database (`voice_start`, the service role's alone) checks the
+ *     screening is open, the switch, the agent and the month's minutes (no
+ *     overage), and opens the call; this function then mints ElevenLabs'
+ *     signed link server-side (the key never reaches the browser) and
+ *     answers it with the call's own token as a dynamic variable, nothing
+ *     else. The agent takes no client override (docs/VOICE-SETUP.md §2):
+ *     the set's words reach it through voice-tool's get_screening. A
+ *     technical fault here, or the database's, answers `retry` with its
+ *     reason (release 3): the candidate tries voice again, never written
+ *     answers by itself (`voice_start_failed`); a page that showed the
+ *     earlier consent reads `consent-changed` and loads again;
+ *   - `decline`: the recording's consent declined (release 3); the
+ *     screening waits for the candidate's consent until its Complete by;
  *   - `written` with `health`: the declaration alone, its time, never a
  *     detail (PDPA);
- *   - `no-mic`: the browser found no microphone: written answers;
+ *   - `no-mic`: the browser found no microphone: `retry` (release 3);
  *   - `begin`: the written answers' clock starts (once, `voice_written_minutes`)
  *     and the questions are answered;
  *   - `answer` with `answers` (release 2): the written answers, once, an
  *     answer a question (`voice_answer`, the service role's), `at_limit`
  *     when the page sends what was typed as the time ran out.
  * A call still open within its limit is one that dropped: `voice` again
- * counts the drop and opens a new call, the page reconnecting once.
+ * counts the drop and opens a new call, the page reconnecting once; a
+ * second drop asks the candidate to try again.
  * The answer holds what the call needs and nothing about the candidate:
  * never their name, email, CV or salary (tests/voicefn.js).
  *
  * Deploy:  supabase functions deploy voice-start (with ../_shared/cors.ts)
  * Secrets: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (the platform's);
- *          ELEVENLABS_API_KEY (unset: every call moves to written answers).
+ *          ELEVENLABS_API_KEY (unset: every call answers `retry`, voice off).
  * Verify JWT: OFF. The candidate has no account; their page's key is the
  * access, as `careers_read`.
  */
@@ -68,7 +75,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
   const key = String(body.key || '');
   const choice = String(body.choice || '');
-  if (!/^[a-z0-9]{8}$/.test(key) || !['voice', 'written', 'no-mic', 'answer', 'begin'].includes(choice)) return json({ error: 'bad-request' }, 400, origin);
+  if (!/^[a-z0-9]{8}$/.test(key) || !['voice', 'written', 'no-mic', 'answer', 'begin', 'decline'].includes(choice)) return json({ error: 'bad-request' }, 400, origin);
 
   const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
   if (choice === 'answer') {
@@ -91,17 +98,20 @@ Deno.serve(async (req) => {
   }
   const tok = choice === 'voice' ? token() : null;
   const r = await db.rpc('voice_start', {
-    p_key: key, p_choice: choice, p_consent: body.consent === true, p_health: body.health === true, p_token: tok
+    p_key: key, p_choice: choice === 'voice' && body.record === true ? 'voice-record' : choice,
+    p_consent: body.consent === true, p_health: body.health === true, p_token: tok
   });
   const d = (r.data || {}) as Record<string, unknown>;
   if (r.error) { console.error('voice-start: voice_start failed', r.error.code || ''); return json({ error: 'failed' }, 500, origin); }
   if (d.error) return json({ error: d.error }, 200, origin);
+  if (d.mode === 'declined') return json({ ok: true, mode: 'declined' }, 200, origin);
+  if (d.mode === 'retry') return json({ ok: true, mode: 'retry', why: d.why || null }, 200, origin);
   if (d.mode !== 'voice') return json({ ok: true, mode: 'written', why: d.why || null }, 200, origin);
 
   const url = await signedUrl(String(d.agent || ''));
   if (!url) {
     await db.rpc('voice_start_failed', { p_screen: d.screen });
-    return json({ ok: true, mode: 'written', why: 'off' }, 200, origin);
+    return json({ ok: true, mode: 'retry', why: 'off' }, 200, origin);
   }
   /* The link and the call's token alone: the agent takes no client
      override, and reads the set's words through voice-tool. */
