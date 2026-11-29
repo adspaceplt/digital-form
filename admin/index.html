@@ -6364,6 +6364,26 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
   </div>
 </div>
+<!-- Voice screening questions (js/hiring.js, VOICE SCREENING, 2026-11-29):
+     one set a scorecard, each save a new dated version. -->
+<div class="sheet" id="hvsSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="hvsHead">
+    <div class="sheet-head">
+      <h3 id="hvsHead">Voice screening</h3>
+      <button class="iconbtn" id="hvsClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="msg" id="hvsMsg" role="status"></p>
+      <div class="tax-bar"><span class="tax-count" id="hvsCount"></span></div>
+      <div id="hvsList"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-quiet" id="hvsCancel" type="button">Close</button>
+    </div>
+  </div>
+</div>
 <!-- The Interviewer's Sheet (js/hiring.js, 2026-11-17): filled during the
      interview in a panel beside the candidate's record, saved as each field
      is left; the scorecard and the recommendation at its foot. -->

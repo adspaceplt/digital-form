@@ -314,6 +314,9 @@
     hiring_interview_held: 'p_interview p_decide_by', hiring_interview_missed: 'p_interview p_next', hiring_interview_missed_undo: 'p_interview', hiring_decide_by_change: 'p_interview p_decide_by p_note', hiring_decide_by_suggest: '',
     careers_pick: 'p_key p_slot', careers_none: 'p_key p_note', careers_pool: 'p_key p_yes',
     hiring_scorecards_list: '', hiring_scorecard_save: 'p_id p_position p_criteria', hiring_scorecard_delete: 'p_id',
+
+    voice_screens_of: 'p_candidate', voice_screen_send: 'p_candidate', voice_screen_cancel: 'p_id p_undo',
+    voice_sets_read: '', voice_set_save: 'p_scorecard p_set p_from', voice_usage: '', voice_settings_set: 'p_values p_agent',
     hiring_outcome_of: 'p_id', hiring_score_save: 'p_id p_scores p_recommend p_note', hiring_score_remove: 'p_id',
     hiring_sheet_save: 'p_id p_rating p_answers', hiring_sheets_of: 'p_id', hiring_sheet_remove: 'p_id p_member',
     hiring_decide: 'p_id p_outcome p_note', hiring_outcome_mail_queue: 'p_id', hiring_outcome_mail_prepare: 'p_id', hiring_outcome_mail_done: 'p_id p_status p_error',
@@ -776,6 +779,19 @@
       DB.templates.push({ id: nid('tp'), key: c[0], kind: 'ai-prompt', language: 'en', version: 1, subject: '', body: c[1],
         status: 'live', effective_from: '2026-01-01', sample: false });
     });
+
+    if (!DB.templates.some(function (x) { return x.kind === 'voice'; })) {
+      var vSet = { opening: 'Hello, thank you for joining this short screening. It takes about ten minutes.',
+        rules: 'You are a polite screening interviewer. Call next_question for each question in turn, ask it, ask its follow-up where one is given, then call record_answer with a short note and a rating from 1 to 5 against the guidance. Never tell the candidate a rating.',
+        tone: 'Warm, plain and unhurried.', limit: 10,
+        questions: [{ q: 'Tell me about a piece of work you made recently.', follow: 'What would you change about it now?', good: 'Names a real piece of work, their own part in it and a lesson.' },
+          { q: 'How do you plan a week of posts?', follow: '', good: 'A calendar, deadlines before each post and a review step.' }],
+        english: { fluency: 30, clarity: 30, grammar: 20, comprehension: 20 } };
+      DB.templates.push({ id: 'tp-voice-std-1', key: 'voice.hsc-std', kind: 'voice', language: 'en', version: 1, subject: 'Standard', body: JSON.stringify(Object.assign({}, vSet, { tone: 'Warm.' })),
+        status: 'live', effective_from: '2026-11-01', sample: false, published_by_id: 't0' });
+      DB.templates.push({ id: 'tp-voice-std-2', key: 'voice.hsc-std', kind: 'voice', language: 'en', version: 2, subject: 'Standard', body: JSON.stringify(vSet),
+        status: 'live', effective_from: '2026-11-15', sample: false, published_by_id: 't0' });
+    }
     CONSENT_SEED.forEach(function (c) {
       if (DB.templates.some(function (x) { return x.key === c[0] && x.language === c[1]; })) return;
       DB.templates.push({ id: nid('tp'), key: c[0], kind: 'consent', language: c[1], version: 1, subject: '', body: c[2],
@@ -18865,7 +18881,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return eOk({ assets: JSON.parse(JSON.stringify(aOut)), updated_at: eNow });
     }
 
-    if (/^hiring_/.test(name) || /^careers_(read|pick|none|pool|doc_open|doc_read|doc_answer)$/.test(name)) {
+    if (/^hiring_/.test(name) || /^voice_(screens_of|screen_send|screen_cancel|sets_read|set_save|usage|settings_set)$/.test(name) ||
+        /^careers_(read|pick|none|pool|doc_open|doc_read|doc_answer)$/.test(name)) {
       var hOk = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d || {}), error: null }); };
       var hNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return hNo(window.__refuseRpc[name]);
@@ -19340,6 +19357,129 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (dx.standard) return hNo('standard');
         DB.hiring_scorecards = DB.hiring_scorecards.filter(function (x) { return x !== dx; });
         return hOk({});
+      }
+
+      if (/^voice_/.test(name)) {
+        tplSeed();
+        DB.hiring_screens = DB.hiring_screens || []; DB.hiring_screen_answers = DB.hiring_screen_answers || [];
+        DB.voice_calls = DB.voice_calls || []; DB.voice_agents = DB.voice_agents || [];
+        var vToday = (window.ADspaceClock && window.ADspaceClock.today) ? window.ADspaceClock.today() : hNowIso.slice(0, 10);
+        var vSetting = function (k, d) { var r = (DB.app_settings || []).filter(function (x) { return x.key === k && x.from_date <= vToday; }).sort(function (a, b) { return a.from_date < b.from_date ? 1 : -1; })[0]; return r ? Number(r.value) : d; };
+        var vInForce = function (key) { return DB.templates.filter(function (x) { return x.key === key && x.status === 'live' && x.effective_from <= vToday; })
+          .sort(function (a, b) { return (a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version); })[0] || null; };
+        var vSetFor = function (c) { var sc = hCard(c.position); var own = DB.hiring_scorecards.filter(function (x) { return x.position.toLowerCase() === String(c.position).toLowerCase(); })[0];
+          return (own && vInForce('voice.' + own.id)) || vInForce('voice.' + (DB.hiring_scorecards.filter(function (x) { return x.standard; })[0] || sc || {}).id); };
+        var vMonth = vToday.slice(0, 7);
+        var vUsed = function () { return DB.voice_calls.filter(function (x) { return x.month === 'now' || String(x.month).slice(0, 7) === vMonth; }).reduce(function (a, x) { return a + (x.seconds || 0); }, 0); };
+        if (name === 'voice_screens_of') {
+          if (hRole(args.p_candidate) !== 'admin') return hNo('denied');
+          var vc = hFind(args.p_candidate); if (!vc) return hNo('not-found');
+          var vs = vSetFor(vc);
+          var vOpen = DB.hiring_screens.some(function (x) { return x.candidate_id === vc.id && (x.state === 'sent' || x.state === 'calling'); });
+          return hOk({ can_send: !vc.removed_at && vc.stage === 'new' && !!vs && !vOpen, has_set: !!vs,
+            rows: DB.hiring_screens.filter(function (x) { return x.candidate_id === vc.id; }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; }).map(function (x) {
+              var t = DB.templates.filter(function (y) { return y.id === x.template_id; })[0] || { body: '{}' }, tb = JSON.parse(t.body || '{}');
+              return JSON.parse(JSON.stringify({ id: x.id, state: (x.state === 'sent' || x.state === 'calling') && (vc.stage !== 'new' || vc.removed_at) ? 'ended' : x.state,
+                why: x.written_why || null, health: !!x.health_at, health_at: x.health_at || null, sent_at: x.sent_at, sent_by: x.sent_by || null, sent_by_id: x.sent_by_id || null,
+                set: { position: t.subject, version: t.version, from: t.effective_from, weights: tb.english || null, count: (tb.questions || []).length },
+                calls: x.calls || 0, seconds: x.seconds || 0, consent_at: x.consent_at || null, result_at: x.result_at || null, written_at: x.written_at || null,
+                summary: x.summary || null, score: x.score == null ? null : x.score, english: x.english || null, transcript: x.transcript || null, transcript_gone_at: x.transcript_gone_at || null,
+                answers: DB.hiring_screen_answers.filter(function (a) { return a.screen_id === x.id; }).sort(function (a, b) { return a.position - b.position; })
+                  .map(function (a) { return { position: a.position, question: a.question, answer: a.answer || null, rating: a.rating == null ? null : a.rating, source: a.source }; }) }));
+            }) });
+        }
+        if (name === 'voice_screen_send') {
+          if (hRole(args.p_candidate) !== 'admin') return hNo('denied');
+          var sc2 = hFind(args.p_candidate); if (!sc2 || sc2.removed_at) return hNo('not-found');
+          if (sc2.stage !== 'new') return hNo('not-new');
+          if (DB.hiring_screens.some(function (x) { return x.candidate_id === sc2.id && (x.state === 'sent' || x.state === 'calling'); })) return hNo('open');
+          var sv = vSetFor(sc2); if (!sv) return hNo('no-set');
+          var sid = nid('hvs');
+          DB.hiring_screens.push({ id: sid, candidate_id: sc2.id, template_id: sv.id, state: 'sent', sent_at: new Date().toISOString(), sent_by: hMe.name, sent_by_id: hMe.id, calls: 0, drops: 0, seconds: 0, updated_at: hNowIso });
+          hLog(sc2.id, 'voice.sent', 'Voice screening sent (' + sv.subject + ', version ' + sv.version + ')');
+          return hOk({ id: sid });
+        }
+        if (name === 'voice_screen_cancel') {
+          var cs = DB.hiring_screens.filter(function (x) { return x.id === args.p_id; })[0];
+          if (!cs) return hNo('not-found');
+          if (hRole(cs.candidate_id) !== 'admin') return hNo('denied');
+          var ccand = hFind(cs.candidate_id);
+          if (args.p_undo) {
+            if (cs.state !== 'cancelled' || cs.calls > 0) return hNo('not-cancelled');
+            if (!ccand || ccand.stage !== 'new' || ccand.removed_at) return hNo('not-new');
+            if (DB.hiring_screens.some(function (x) { return x.candidate_id === cs.candidate_id && (x.state === 'sent' || x.state === 'calling'); })) return hNo('open');
+            cs.state = 'sent'; hLog(cs.candidate_id, 'voice.restored', 'Voice screening cancellation undone');
+            return hOk({});
+          }
+          if (cs.state !== 'sent') return hNo('not-open');
+          cs.state = 'cancelled'; hLog(cs.candidate_id, 'voice.cancelled', 'Voice screening cancelled');
+          return hOk({});
+        }
+        if (name === 'voice_sets_read') {
+          if (!hAdmin) return hNo('denied');
+          return hOk({ today: vToday, sets: DB.hiring_scorecards.slice().sort(function (a, b) { return (b.standard - a.standard) || a.position.toLowerCase().localeCompare(b.position.toLowerCase()); }).map(function (sc) {
+            var f = vInForce('voice.' + sc.id);
+            var p = DB.templates.filter(function (x) { return x.key === 'voice.' + sc.id && x.status === 'live' && x.effective_from > vToday; }).sort(function (a, b) { return a.effective_from < b.effective_from ? -1 : 1; })[0];
+            return JSON.parse(JSON.stringify({ scorecard: sc.id, position: sc.position, standard: !!sc.standard,
+              live: f ? { id: f.id, version: f.version, from: f.effective_from, set: JSON.parse(f.body), by: hName(f.published_by_id) || null } : null,
+              planned: p ? { id: p.id, version: p.version, from: p.effective_from } : null }));
+          }) });
+        }
+        if (name === 'voice_set_save') {
+          if (!hAdmin) return hNo('denied');
+          var vsc = DB.hiring_scorecards.filter(function (x) { return x.id === args.p_scorecard; })[0];
+          if (!vsc) return hNo('not-found');
+          if (!args.p_from || args.p_from < vToday) return hNo('past', { today: vToday });
+          var ps2 = args.p_set || {}, str = function (v) { return typeof v === 'string' ? v.trim() : null; };
+          var qs = Array.isArray(ps2.questions) ? ps2.questions : null, en = ps2.english || {};
+          if (!str(ps2.opening) || str(ps2.opening).length < 5 || str(ps2.opening).length > 500) return hNo('bad-opening');
+          if (!str(ps2.rules) || str(ps2.rules).length < 20 || str(ps2.rules).length > 6000) return hNo('bad-rules');
+          if (ps2.tone != null && (typeof ps2.tone !== 'string' || ps2.tone.length > 300)) return hNo('bad-tone');
+          if (typeof ps2.limit !== 'number' || ps2.limit < 3 || ps2.limit > 30 || ps2.limit !== Math.floor(ps2.limit)) return hNo('bad-limit');
+          if (!qs || qs.length < 1 || qs.length > 10) return hNo('bad-questions');
+          if (qs.some(function (q) { return !q || !str(q.q) || str(q.q).length < 5 || str(q.q).length > 500 || (q.follow && String(q.follow).length > 500) || (q.good && String(q.good).length > 1000); })) return hNo('bad-question');
+          var wk = ['fluency', 'clarity', 'grammar', 'comprehension'];
+          if (Object.keys(en).length !== 4 || wk.some(function (k) { return typeof en[k] !== 'number' || en[k] < 0 || en[k] > 100 || en[k] !== Math.floor(en[k]); }) ||
+              wk.reduce(function (a, k) { return a + en[k]; }, 0) !== 100) return hNo('bad-weights');
+          var vkey = 'voice.' + vsc.id, vlast = DB.templates.filter(function (x) { return x.key === vkey && x.status === 'live'; }).map(function (x) { return x.effective_from; }).sort().pop();
+          if (vlast && args.p_from < vlast) return hNo('before-planned', { from: vlast });
+          var vver = DB.templates.filter(function (x) { return x.key === vkey; }).reduce(function (a, x) { return Math.max(a, x.version); }, 0) + 1;
+          var vbody = { opening: str(ps2.opening), rules: str(ps2.rules), tone: str(ps2.tone) || '', limit: ps2.limit,
+            questions: qs.map(function (q) { return { q: str(q.q), follow: String(q.follow || '').trim(), good: String(q.good || '').trim() }; }),
+            english: { fluency: en.fluency, clarity: en.clarity, grammar: en.grammar, comprehension: en.comprehension } };
+          var vid = nid('tp');
+          DB.templates.push({ id: vid, key: vkey, kind: 'voice', language: 'en', version: vver, subject: vsc.position, body: JSON.stringify(vbody), status: 'live', effective_from: args.p_from,
+            sample: false, created_by_id: hMe.id, published_by_id: hMe.id, published_at: new Date().toISOString() });
+          return hOk({ id: vid, version: vver, from: args.p_from });
+        }
+        if (name === 'voice_usage') {
+          if (!opsGranted('team.settings', 'work') && !hAdmin) return hNo('denied');
+          var vag = DB.voice_agents.filter(function (x) { return x.active; })[0];
+          var vres = DB.hiring_screens.filter(function (x) { return x.state === 'calling'; }).reduce(function (a, x) { return a + (x.limit_s || 0); }, 0);
+          return hOk({ month: vMonth + '-01', used_s: vUsed(), reserved_s: vres, calls: DB.voice_calls.length, cap_min: vSetting('voice_month_minutes', 70),
+            wait_min: vSetting('voice_wait_minutes', 30), keep_months: vSetting('voice_keep_months', 6), on: vSetting('voice_on', 1) === 1, agent: vag ? vag.agent_id : null });
+        }
+        if (name === 'voice_settings_set') {
+          if (!opsGranted('team.settings', 'work')) return hNo('denied');
+          var vv = args.p_values || {}, lim = { voice_on: [0, 1], voice_month_minutes: [0, 600], voice_wait_minutes: [15, 240], voice_keep_months: [1, 12] };
+          var vbad = Object.keys(vv).filter(function (k) { return !lim[k] || typeof vv[k] !== 'number' || vv[k] !== Math.floor(vv[k]) || vv[k] < lim[k][0] || vv[k] > lim[k][1]; })[0];
+          if (vbad) return hNo('bad-value', { key: vbad });
+          var vagent = args.p_agent == null ? null : String(args.p_agent).trim();
+          if (vagent && !/^[A-Za-z0-9_-]{8,80}$/.test(vagent)) return hNo('bad-agent');
+          DB.app_settings = DB.app_settings || [];
+          Object.keys(vv).forEach(function (k) {
+            DB.app_settings = DB.app_settings.filter(function (x) { return !(x.key === k && x.from_date === vToday); });
+            DB.app_settings.push({ key: k, from_date: vToday, value: vv[k], set_by: hMe.id, set_at: new Date().toISOString() });
+          });
+          if (args.p_agent != null) {
+            var vcur = DB.voice_agents.filter(function (x) { return x.active; })[0];
+            if ((vcur ? vcur.agent_id : '') !== vagent) {
+              DB.voice_agents.forEach(function (x) { x.active = false; });
+              if (vagent) DB.voice_agents.push({ id: nid('va'), agent_id: vagent, active: true, updated_by_id: hMe.id });
+            }
+          }
+          return hOk({});
+        }
       }
       if (name === 'hiring_files_gone_list') return hAdmin ? hOk({ paths: DB.hiring_files_gone.map(function (x) { return x.path; }) }) : hNo('denied');
       if (name === 'hiring_files_gone_done') {
