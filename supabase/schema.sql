@@ -48232,39 +48232,6 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.onboarding_may() from public, anon, authenticated;
 
-create or replace function public.onboarding_get(p_member uuid)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare
-  t public.team_members;
-  o public.team_onboarding;
-  r public.personnel_records;
-  w public.team_welcome;
-  c public.hiring_candidates;
-begin
-  if not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
-  select * into t from public.team_members where id = p_member;
-  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  select * into o from public.team_onboarding where member_id = p_member;
-  select * into r from public.personnel_records where team_member_id = p_member;
-  select * into w from public.team_welcome where member_id = p_member;
-  select * into c from public.hiring_candidates where member_id = p_member order by hired_at desc limit 1;
-  return jsonb_build_object('ok', true, 'updated_at', o.updated_at,
-    'ticks', coalesce(o.ticks, '{}'::jsonb), 'assets', coalesce(o.assets, '[]'::jsonb),
-    'known', jsonb_strip_nulls(jsonb_build_object(
-      'offer', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'offer' and d.state = 'confirmed'),
-      'contract', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'contract' and d.state = 'confirmed'),
-      'record', r.declared_at,
-      'nric', case when r.files ? 'nric_front' and r.files ? 'nric_back'
-                   then greatest((r.files->'nric_front'->>'at')::timestamptz, (r.files->'nric_back'->>'at')::timestamptz) end,
-      'welcome', w.acked_at, 'welcome_due', w.member_id is not null and w.acked_at is null,
-      'handbook_total', (select count(*) from public.handbook_docs d where d.required and d.archived_at is null
-                          and (d.current_version > 0 or d.link_url is not null)),
-      'handbook_done', (select count(*) from public.handbook_docs d join public.handbook_reads h
-                          on h.doc_id = d.id and h.member_id = p_member and h.version_no = d.current_version and h.acked_at is not null
-                         where d.required and d.archived_at is null and (d.current_version > 0 or d.link_url is not null)))));
-end $$;
-revoke all on function public.onboarding_get(uuid) from public, anon;
-grant execute on function public.onboarding_get(uuid) to authenticated;
 
 /* A tick on or off: the manual checklist items (`doc`) and the internal
    entry and exit steps; each keeps who and when. */
@@ -85090,6 +85057,57 @@ begin
 end $$;
 revoke all on function public.voice_screens_of(uuid) from public, anon;
 grant execute on function public.voice_screens_of(uuid) to authenticated;
+
+/* The candidate's reference is their application's request reference
+   (ADP/REQ{YYMM}-{AAA}; the user, 29 Nov 2026: no separate candidate
+   code), stamped on every insert by `request_ref_on_add`. Candidates added
+   before it carry none: each takes one from the month it was added, one
+   statement a candidate so each sees the one before. Safe to run twice. */
+do $rr$
+declare r record;
+begin
+  for r in select id, created_at from public.hiring_candidates where request_ref is null order by created_at, id loop
+    update public.hiring_candidates set request_ref = public.public_request_ref(r.created_at)
+     where id = r.id and request_ref is null;
+  end loop;
+end $rr$;
+
+create or replace function public.onboarding_get(p_member uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  t public.team_members;
+  o public.team_onboarding;
+  r public.personnel_records;
+  w public.team_welcome;
+  c public.hiring_candidates;
+begin
+  if not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
+  select * into t from public.team_members where id = p_member;
+  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into o from public.team_onboarding where member_id = p_member;
+  select * into r from public.personnel_records where team_member_id = p_member;
+  select * into w from public.team_welcome where member_id = p_member;
+  select * into c from public.hiring_candidates where member_id = p_member order by hired_at desc limit 1;
+  return jsonb_build_object('ok', true, 'updated_at', o.updated_at,
+    /* The application they were hired from: the candidate's id, its
+       reference for display (2026-11-29). */
+    'hired_from', case when c.id is not null then jsonb_build_object('id', c.id, 'request_ref', c.request_ref) end,
+    'ticks', coalesce(o.ticks, '{}'::jsonb), 'assets', coalesce(o.assets, '[]'::jsonb),
+    'known', jsonb_strip_nulls(jsonb_build_object(
+      'offer', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'offer' and d.state = 'confirmed'),
+      'contract', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'contract' and d.state = 'confirmed'),
+      'record', r.declared_at,
+      'nric', case when r.files ? 'nric_front' and r.files ? 'nric_back'
+                   then greatest((r.files->'nric_front'->>'at')::timestamptz, (r.files->'nric_back'->>'at')::timestamptz) end,
+      'welcome', w.acked_at, 'welcome_due', w.member_id is not null and w.acked_at is null,
+      'handbook_total', (select count(*) from public.handbook_docs d where d.required and d.archived_at is null
+                          and (d.current_version > 0 or d.link_url is not null)),
+      'handbook_done', (select count(*) from public.handbook_docs d join public.handbook_reads h
+                          on h.doc_id = d.id and h.member_id = p_member and h.version_no = d.current_version and h.acked_at is not null
+                         where d.required and d.archived_at is null and (d.current_version > 0 or d.link_url is not null)))));
+end $$;
+revoke all on function public.onboarding_get(uuid) from public, anon;
+grant execute on function public.onboarding_get(uuid) to authenticated;
 
 -- END OF HIRING ROLES -----------------------------------------------------------
 

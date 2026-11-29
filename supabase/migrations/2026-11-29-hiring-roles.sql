@@ -26,6 +26,11 @@
 --   * Voice screening (`voice_screens_of`): read by the Owner and, once
 --     their scorecard is saved, an Interviewer; Send, the set and the
 --     health declaration HR's alone.
+--   * The candidate's reference is their request reference: candidates
+--     added before it was stamped take one from their month (one
+--     statement each, `public_request_ref`); Onboarding names the
+--     application a colleague was hired from (`onboarding_get`
+--     `hired_from`, by the candidate's id).
 --   * The bell: an offer accepted or declined, a contract signed, a
 --     document expired and the talent pool's answer tell HR
 --     (`hiring_hr_is`), never the Owners.
@@ -61,7 +66,10 @@
 --     hiring_outcome_mail_queue, hiring_doc_mark, hiring_get
 --   2026-11-28-hr-wording.sql: hiring_doc_wording
 --   2026-11-29-voice-screening.sql: voice_screens_of
--- No table, column, grant or row changes. Safe to run twice.
+--   2026-11-17-hiring-onboarding.sql: onboarding_get
+-- The backfill of `request_ref` is kept (a reference given is never taken
+-- back: it may have been read on a page or in an email). No table, column
+-- or grant changes. Safe to run twice.
 
 -- HIRING ROLES ------------------------------------------------------------------
 
@@ -973,6 +981,55 @@ begin
       from public.hiring_screens s join public.templates t on t.id = s.template_id
      where s.candidate_id = c.id), '[]'::jsonb))
     || case when v_hr then jsonb_build_object('has_set', v_set.id is not null) else '{}'::jsonb end;
+end $$;
+
+/* The candidate's reference is their application's request reference
+   (ADP/REQ{YYMM}-{AAA}; the user, 29 Nov 2026: no separate candidate
+   code), stamped on every insert by `request_ref_on_add`. Candidates added
+   before it carry none: each takes one from the month it was added, one
+   statement a candidate so each sees the one before. Safe to run twice. */
+do $rr$
+declare r record;
+begin
+  for r in select id, created_at from public.hiring_candidates where request_ref is null order by created_at, id loop
+    update public.hiring_candidates set request_ref = public.public_request_ref(r.created_at)
+     where id = r.id and request_ref is null;
+  end loop;
+end $rr$;
+
+create or replace function public.onboarding_get(p_member uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  t public.team_members;
+  o public.team_onboarding;
+  r public.personnel_records;
+  w public.team_welcome;
+  c public.hiring_candidates;
+begin
+  if not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
+  select * into t from public.team_members where id = p_member;
+  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into o from public.team_onboarding where member_id = p_member;
+  select * into r from public.personnel_records where team_member_id = p_member;
+  select * into w from public.team_welcome where member_id = p_member;
+  select * into c from public.hiring_candidates where member_id = p_member order by hired_at desc limit 1;
+  return jsonb_build_object('ok', true, 'updated_at', o.updated_at,
+    /* The application they were hired from: the candidate's id, its
+       reference for display (2026-11-29). */
+    'hired_from', case when c.id is not null then jsonb_build_object('id', c.id, 'request_ref', c.request_ref) end,
+    'ticks', coalesce(o.ticks, '{}'::jsonb), 'assets', coalesce(o.assets, '[]'::jsonb),
+    'known', jsonb_strip_nulls(jsonb_build_object(
+      'offer', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'offer' and d.state = 'confirmed'),
+      'contract', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'contract' and d.state = 'confirmed'),
+      'record', r.declared_at,
+      'nric', case when r.files ? 'nric_front' and r.files ? 'nric_back'
+                   then greatest((r.files->'nric_front'->>'at')::timestamptz, (r.files->'nric_back'->>'at')::timestamptz) end,
+      'welcome', w.acked_at, 'welcome_due', w.member_id is not null and w.acked_at is null,
+      'handbook_total', (select count(*) from public.handbook_docs d where d.required and d.archived_at is null
+                          and (d.current_version > 0 or d.link_url is not null)),
+      'handbook_done', (select count(*) from public.handbook_docs d join public.handbook_reads h
+                          on h.doc_id = d.id and h.member_id = p_member and h.version_no = d.current_version and h.acked_at is not null
+                         where d.required and d.archived_at is null and (d.current_version > 0 or d.link_url is not null)))));
 end $$;
 
 -- END OF HIRING ROLES -----------------------------------------------------------

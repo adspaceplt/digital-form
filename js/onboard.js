@@ -316,7 +316,14 @@
     var grp = function (title, inner, act, cls) {
       return '<section class="readgroup' + (cls ? ' ' + cls : '') + '"><div class="readgroup-head"><h4 class="fsec-h">' + title + '</h4>' + (act || '') + '</div>' + inner + '</section>';
     };
-    box.innerHTML = '<div class="onb-grid"><div class="onb-main readgroups">' +
+    /* The application this colleague was hired from, by the candidate's
+       id; its reference is display alone (2026-11-29). Opened where Hiring
+       is readable. */
+    var hf = r.hired_from, A = window.ADspaceAdmin, hOpen = hf && A && A.may && A.may('team.hiring', 'work');
+    var from = hf && hf.request_ref ? '<dl class="ovfacts"><div><dt>Hired from</dt><dd>' + (hOpen
+      ? '<a class="plink" href="/admin/?s=team&amp;tab=hiring&amp;candidate=' + encodeURIComponent(hf.id) + '">' + esc(hf.request_ref) + '</a>'
+      : esc(hf.request_ref)) + '</dd></div></dl>' : '';
+    box.innerHTML = '<div class="onb-grid"><div class="onb-main readgroups">' + from +
       grp('Checklist <span class="tab-n">' + done + ' of ' + all + '</span>', '<div class="onb-list">' + rows.join('') + '</div>',
         isAdminMe() && window.ADspaceHrForms ? '<button class="btn btn-sm" type="button" id="onbPdf">Download</button>' : '') +
       grp('Assets', assets.length ? '<div class="onb-assets">' +

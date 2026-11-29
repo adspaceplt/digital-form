@@ -236,13 +236,13 @@
     b.type = 'button';
     b.className = 'svc-row hir-row' + (c.removed_at ? ' is-off' : '') + (one ? ' is-upd' : '');
     var owners = (c.owners || []).join(', ');
-    b.innerHTML = '<span class="svc-name"><b>' + esc(c.name) + '</b><small>' + esc(c.position) + '</small></span>' +
+    b.innerHTML = '<span class="svc-name"><b>' + esc(c.name) + '</b><small>' + esc([c.position, c.request_ref].filter(Boolean).join(' · ')) + '</small></span>' +
       '<span class="hir-src">' + esc(SOURCE[c.source] || '') + '</span>' +
       '<span class="hir-own' + (owners ? '' : ' is-none') + '">' + (owners ? esc(owners) : '<span class="muted">—</span>') + '</span>' +
       '<span class="hir-day">' + esc(day(c.created_at)) + '</span>' +
       '<span class="hir-state">' + (one ? window.ADspaceGroup.upd(c.removed_at || c.last_step_at || c.created_at) : chip(c, true)) + '</span>' +
       /* A phone's second line: the position, then the source, each kept whole. */
-      '<span class="hir-line">' + [c.position, SOURCE[c.source]].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</span>' +
+      '<span class="hir-line">' + [c.position, SOURCE[c.source], c.request_ref].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</span>' +
       '<span class="hir-go">' + CHEV + '</span>';
     b.addEventListener('click', function () { state.open = c.id; state.pane = 'overview'; setUrl(); openRec(c.id); });
     return b;
@@ -346,7 +346,9 @@
       '<div class="panel hir-headcard">' +
         '<div class="rec-id is-nomark hir-head">' +
           '<div class="rec-who"><div class="rec-name"><h2>' + esc(c.name) + '</h2></div><p class="rec-id-meta">' +
-            [c.position, SOURCE[c.source]].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') +
+            /* The application's reference is the candidate's reference
+               wherever they appear (2026-11-29); the uuid stays the key. */
+            [c.request_ref, c.position, SOURCE[c.source]].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') +
             (role !== 'admin' ? ' · <span class="nb">' + esc(ROLE[role] || '') + '</span>' : '') + '</p></div>' +
           '<div class="rec-ctl">' + chip(c) +
             (menu ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions" aria-expanded="false">' + DOTS + '</button>' +
@@ -574,7 +576,7 @@
       for (var i = 1; i <= n; i++) h += '<option value="' + i + '"' + (String(val) === String(i) ? ' selected' : '') + '>' + i + '</option>';
       return h;
     };
-    $('hivCtx').textContent = [c.name, c.position].filter(Boolean).join(' · ');
+    $('hivCtx').textContent = [c.name, c.position, c.request_ref].filter(Boolean).join(' · ');
     $('hivBody').innerHTML =
       '<section class="qcard"><h3 class="qcard-title">Assessment</h3><div class="iv-fields">' +
         '<div class="field"><label class="field-label" for="hivRating">Rating (out of 10)</label><select class="select" id="hivRating">' + opts(10, ms.rating, 'Choose') + '</select></div>' +
@@ -1098,6 +1100,9 @@
         (d.serial ? ' <span class="nb hir-doc-ref">' + esc(d.serial) + '</span>' : '') + '</b>' +
         '<span class="hir-iv-ctl"><span class="chip-state ' + label[1] + '">' + esc(label[0]) + '</span>' + menu + '</span></div>' +
       '<dl class="ovfacts">' +
+        /* The candidate's application, read from the record by its id,
+           never a copy on the document (2026-11-29). */
+        (state.rec && state.rec.request_ref ? fact('Application', esc(state.rec.request_ref)) : '') +
         fact('Position', esc(t.position || '')) + fact('Employment', esc(EMP_TYPE[t.type] || '')) +
         fact('Commencement', esc(day(t.start))) + (t.end ? fact('End of contract', esc(day(t.end))) : '') +
         fact('Probation', t.probation_months ? esc(t.probation_months) + ' month' + (t.probation_months === 1 ? '' : 's') : 'None') +

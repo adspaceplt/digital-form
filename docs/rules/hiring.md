@@ -41,6 +41,15 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     sheets and the voice screening once their own scorecard is saved
     (`locked`, the Scores tab saying so); the decision without its note;
     no email, phone, note, history or list step.
+- The candidate's reference is their application's request reference
+  (`request_ref`, `ADP/REQ{YYMM}-{AAA}`, stamped on every insert by
+  `request_ref_on_add`, the ones added before it given theirs by
+  `2026-11-29-hiring-roles.sql`; the user, 29 Nov 2026: no separate
+  candidate code), display and search alone, the uuid the key: the record's
+  head, the list, the Interview sheet, a document's Application line (read
+  from the record by its id, never copied onto the document), /careers/
+  and, once hired, the colleague's Onboarding (Hired from, `onboarding_get`
+  `hired_from`), whose own code is their Employee ID.
 - The candidate's step (`2026-11-21-candidate-step.sql`; the user,
   2026-11-21): while the candidate's latest step on their page waits on the
   team (`hiring_step`: a time chosen, other times asked for, an offer
