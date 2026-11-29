@@ -164,6 +164,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   `agency-deploy` to rebuild the pages and says when they follow: Pages
   update in about 2 minutes., or, with no deploy token set or GitHub
   refusing, Pages update at the next deploy. (`docs/rules/mechanisms.md`).
+  Deploy, its last part, holds Deploy key expires on (`deploy_key_expires`,
+  a day or empty; DEPLOY KEY EXPIRY, 2026-11-29): an admin's alone, never
+  behind Unlock, its value the day and, once GitHub refused a start (401 or
+  403, noted by `agency-deploy` through `agency_deploy_note` as
+  `deploy_refused_at`, cleared by a start accepted), Refused on and its day.
+  The token is never stored or shown. Both keys are internal: never in
+  `agency_profile_public`. An address naming a row (`open=ag-deploykey`)
+  focuses it.
 - The template store's editors (2026-11-29): Settings › Templates holds a
   row for each kind with no editor of its own (`STORE_KINDS`: Letter of
   Offer `letter`, Quotation terms `quotation-terms`, HR documents
