@@ -38,14 +38,18 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     interviews (invite, approve, change the time, cancel, Interview
     completed, Did not attend with Offer a new time, the decision date),
     adds and removes Interviewers (Add interviewer, no role to choose), and
-    recommends on their scorecard; reads the email, phone and note, every
-    score and sheet, the voice screening and the history without its
+    recommends on their scorecard; arranges every voice screening round as
+    HR does (Send, Cancel and its Undo, Email candidate; 29 Nov, 10:10pm);
+    reads the email, phone and note, every score and sheet, the voice
+    screening's results (never the health declaration or the name check)
+    and the history without its
     document, link and hire lines; never an offer, salary, document or the
     link.
   - An Interviewer (`interviews`): the name, position, CV and what is
     arranged, and their own sheet and scorecard; the others' scores,
-    sheets and the voice screening once their own scorecard is saved
-    (`locked`, the Scores tab saying so); the decision without its note;
+    sheets and the voice screening's results once their own scorecard is
+    saved (`locked`, the Scores tab saying so), each screening round's state
+    and dates always, read-only; the decision without its note;
     no email, phone, note, history or list step.
 - The candidate's reference is their application's request reference
   (`request_ref`, `ADP/REQ{YYMM}-{AAA}`, stamped on every insert by
@@ -394,10 +398,15 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Voice screening (release 1, `2026-11-29-voice-screening.sql`, the user's
   decisions of 29 Nov): in the browser on /careers/ alone (no phone
   provider, number or outbound call), English alone. HR (the part
-  `team.hiring`) sends it by hand at New (`voice_screen_send`: `not-new`,
-  `open`, `no-set`; Cancel with Undo where it happened), never by itself;
-  a screening sent ends when the candidate moves past New (read `ended`,
-  `voice_start` `not-open`). Voice is the default: written answers only by
+  `team.hiring`) sends it by hand at any live stage, a later round
+  included (New, Invited, Interview, Offer: `voice_candidate_live`;
+  `voice_screen_send`: `not-live`, `open`, `pick-set`, `no-set`, `bad-due`;
+  one open at a time, each round its own set, date and email; Cancel with
+  Undo where it happened, the earlier rounds' results standing), never by
+  itself; a screening open ends when the candidate is closed, hired or
+  removed (read `ended`, `voice_start` `not-open`), at its Complete by, or
+  by Cancel; the candidate's page reads the latest open round at any live
+  stage, else the latest finished one (an expired one at New alone). Voice is the default: written answers only by
   the candidate ticking I'm choosing written answers for a health reason.,
   stored as its time alone (`health_at`, PDPA: never a detail), read by HR
   alone as Reason: Health reason declared on the screening part, never in
@@ -411,9 +420,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   assessment (fluency, clarity, grammar and vocabulary, comprehension, 1 to
   5 each and a note, from ElevenLabs' data collection, weighted by the
   set) read on the Scores tab beside the scorecards and the sheets
-  (`voice_screens_of`, `#hirVoice`): by HR, the Owner and an Interviewer
-  once their scorecard is saved (2026-11-29); Send, Cancel, the set and
-  the health declaration HR's alone; nothing passes or rejects by itself. Transcripts and answers are kept `voice_keep_months`
+  (`voice_screens_of`, `#hirVoiceRes`, each finished round newest first):
+  by HR, the Owner and an Interviewer once their scorecard is saved; the
+  screening itself is the first round on the Interview tab, with the
+  interviews (`#hirVoice`: Send screening, each round's set, state, sent
+  and Complete by dates, the email with Email candidate, Cancel with Undo;
+  the user, 29 Nov, 10:08pm), read by everyone on the candidate and
+  arranged by HR and the Owner; the health declaration and the name check
+  HR's alone; nothing passes or rejects by itself. Transcripts and answers are kept `voice_keep_months`
   (6, `voice_retention` from `privacy_retention`), the summary and scores
   with the candidate. The month holds `voice_month_minutes` (70) at most,
   calls in flight reserved at their limit, no overage (Settings, Usage and
@@ -449,7 +463,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   their phone (`hiring.voice`, `hiring_screens_notice`) when a screening
   finishes, moves to written answers or ends without a result: the
   candidate's name and the state alone, never a score, an answer or why
-  (the declaration), opening the candidate's Scores tab, where the part stands (2026-11-29).
+  (the declaration), opening the candidate's Scores tab for a result and
+  the Interview tab for a state change (written answers, no result,
+  expired; 29 Nov, 10:08pm).
   `voice_calls`); each fails closed until its secret is set.
 - Voice screening, release 2 (`2026-11-29-voice-candidate.sql`): the
   candidate's page reads its screening in `careers_read` `screen`
@@ -468,6 +484,47 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (hiring-mail `screen`, template `screen`, no switch, never queued;
   `voice_mail_prepare`, `voice_mail_done`, the card's Email and Email
   candidate; `voicecand`, `voicesql`, `hiringmailfn`).
+- Voice screening, Complete by and the written answers' time
+  (`2026-11-29-voice-due-and-written-limit.sql`, the user, 29 Nov): Send
+  screening asks Complete by, prefilled `voice_complete_days` (7, 1 to 30,
+  Settings › Hiring › Time limits) from today, never before today nor past
+  the candidate's link (`bad-due`), ending 23:59:59 on the agency's clock
+  (`voice_due_end`); the email (`{reply by}`), the invitation and the part
+  read it. Past it a screening not taken reads Expired everywhere, derived
+  on every read (`voice_screen_state`): voice-start `not-open`, the page's
+  cover (`hourglass`), the part's Expired with the date; `voice_expire`
+  files it once (`voice_screen_expire`, the bell to the owners through
+  `hiring_tell_once`) and Send goes again with a new date. Written answers
+  take `voice_written_minutes` (18, 5 to 120, Usage and plan) from
+  voice-start's `begin`, which alone answers the questions; the page shows
+  the time left and at zero sends what was typed (`at_limit`, empty answers
+  taken); `voice_answer` refuses an answer later than the limit and two
+  minutes (`late`), and HR reads Submitted at time limit. The name check
+  (29 Nov): the agent asks once for the full name, for the record;
+  voice-hook keeps `name_given` and the database compares it with the record
+  (`voice_name_match`: case, spaces and punctuation aside, any word in
+  common; nothing given reads not given), HR's part alone reading Name given
+  and, red, Does not match the record; nothing is rejected by itself, the
+  bell says name to check and never the name, retention takes it with the
+  transcript; the page asks a tick, This screening is for {first name}.
+  Continue only if this is you. Initiative and engagement (`initiative`,
+  1 to 5, and its evidence) is HR's alone, beside the English assessment,
+  never in the advisory score or the English weights. The agent's
+  gentle-tone tags (`[warm]`) are taken out of its lines before the
+  transcript is stored (`voice_hook`). No word a person
+  reads names the screening provider: the consent points to the Terms of
+  Service (`contentguard`).
+- The screening is a warm conversation, never an interrogation (the user,
+  29 Nov, 8:40pm): the agent welcomes the candidate as the agency's
+  screening assistant (an AI if asked, no other company named), one light
+  exchange of small talk, the candidate's own introduction, then the set's
+  questions in its own conversational words with their meaning kept, a
+  varied acknowledgement specific to the answer and a natural transition,
+  the candidate's own questions welcomed (answered where they concern the
+  screening, else passed to the hiring team), never addressed by name, then
+  a warm close that asks for their questions;
+  every set's rules say the same (`seed/voice-sets.json`), the agent's text
+  in `docs/VOICE-SETUP.md` §2.
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): the Owner and an Interviewer read a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired

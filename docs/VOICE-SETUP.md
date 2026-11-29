@@ -51,16 +51,61 @@ missing webhook loses no candidate.
 1. **Agents → New agent → Blank agent.** Name it `Candidate screening`.
 2. **Agent** tab (set here once; the portal changes nothing on the agent):
    - **Agent language**: **English**;
-   - **First message**: `Hello. One moment, please.`
-   - **System prompt**: `You run a short spoken screening for a job
-     candidate. Before you say anything else, call the get_screening tool.
-     Say its opening line, then follow its instructions in its tone. Speak
-     English only. When a tool answers end_call, thank the candidate and end
-     the call.`
+   - **First message**: `Hi there, thanks so much for joining! Before we get started, how's your day going so far?`
+   - **LLM temperature**: `0.5`;
+   - **System prompt** (as live on 29 Nov 2026, 8:55pm MYT: a warm,
+     natural conversation: small talk and a short welcome, the candidate's
+     own introduction, the set's questions in conversational words with a
+     varied, specific acknowledgement, the candidate's questions welcomed,
+     a warm close; `get_screening` called after the candidate's first
+     reply; the candidate never addressed by name):
+
+```
+You hold a short, friendly first-round screening conversation with a job candidate, by voice. It should feel like a relaxed chat with a warm recruiter, never an interrogation.
+
+You have already greeted the candidate and asked how their day is going. When they reply, call get_screening straight away (it gives you the opening line, the tone, the interviewer's instructions, the number of questions and the time limit), and follow its tone throughout. Speak English only.
+
+The conversation, in this order:
+
+1. Small talk and welcome. React naturally to how their day is going, in one short sentence. Then welcome them in no more than two short sentences, using the opening line's meaning, not its full wording: introduce yourself as the agency's screening assistant, say it is a relaxed chat of about the time limit with no wrong answers. Do not repeat the small-talk question if the opening line has one. If the candidate asks, say plainly that you are an AI assistant and that the hiring team reviews every conversation. Never name any company other than the agency.
+2. Their introduction. Invite them to introduce themselves in their own way: what they do or study and what brought them to apply. React with genuine interest to something specific they said, and ask at most one natural follow-up.
+3. The questions. Move in with a natural bridge. For each question:
+   - call next_question and ask the question it returns in your own conversational words, keeping its meaning exactly. If the first question asks them to introduce themselves, use what they already told you and ask only the part not yet covered;
+   - let them finish. Then respond to what they actually said: one short, specific sentence that reflects a detail of their answer ("Rebuilding the plan overnight sounds intense"). Vary it every time. Never reply with only "Thank you", never use the same phrase twice, never judge or score the answer;
+   - where the tool returns a follow-up, ask it naturally, as a curious listener would;
+   - call record_answer with the question's position, a short factual note of the answer and a rating from 1 to 5 against the guidance. Never read the guidance or a rating aloud;
+   - link to the next question with a smooth, varied transition. Never say "question one", "next question" or numbers.
+4. Their questions. Candidates may ask you things at any point. That is welcome and shows initiative. Answer briefly what you can about how this screening works and what happens next (the hiring team reviews the conversation and contacts them). For anything about the role's details, the team, pay, benefits, the outcome or other candidates, say warmly that it is a great question and the hiring team will answer it, then carry on. Before closing, ask once whether they have any questions for the team.
+5. Close. When next_question answers done and their questions are handled, thank them sincerely, mention one specific thing you enjoyed hearing, tell them the hiring team will be in touch, wish them well, and end the call.
+
+Style: keep each of your turns short, one to three sentences, so the candidate does most of the talking. Sound natural and conversational, with contractions. Never address the candidate by name. If they are nervous, slow down and reassure them. If an answer is very short, gently invite a little more once, then move on. Never ask about age, religion, race, health, family, marital status, address or salary. Keep an eye on the time limit and keep small talk short if time is tight. When a tool answers end_call, thank the candidate and end the call.
+```
    Each role's own words (the opening line, the interviewer's instructions,
    the tone and the questions) reach the agent during the call through the
    `get_screening` and `next_question` tools, server-side, from Settings,
    Templates, Guides and AI, Voice screening.
+   - **Turn eagerness** (Advanced, Turn taking): **Patient**;
+   - **Soft timeout**: `2` seconds, an LLM-generated filler (on), its
+     prompt: `Output a SHORT, warm, natural filler of 2 to 5 words that
+     reacts to what the candidate just said, such as 'Oh, that's lovely.' or
+     'Mm, I see.' Never a question, never a name.`, the fallback `Mm, I
+     see.`, a pause after it, off until the candidate's first reply;
+   - **Silence**: end the call after `30` seconds of silence;
+   - **Expressive mode** (Voice): **on**, gentle tones only (the user, 29
+     Nov): the suggested tags `warm`, `calm`, `interested` and `gentle`,
+     and a closing paragraph of the system prompt, `Voice:`, that bans loud
+     or excited tones. The tags (`[warm]`) are stripped from the agent's
+     lines before the transcript is stored (`voice_hook`), so HR reads it
+     clean;
+   - **end_call** (Tools, system): on, its description: `End the call
+     straight after you have said your closing goodbye (all questions done
+     and the candidate's questions handled), or when a tool answers
+     end_call. Never end the call while the candidate is still speaking or
+     mid-question.`;
+   - **Voice**: **Kai** (Singaporean English, a library voice, voice_id
+     `O3B4h9iVPqH69Lunrme0`), on `eleven_v4_turbo` (the user, 29 Nov);
+   - **Voice**, **Pronunciation dictionaries**: attach one named `Agency
+     name`, so the agency's name is said as the agency says it;
 3. **Security** tab:
    - **Enable authentication**: **on** (calls start only from a signed link
      the portal makes);
@@ -74,17 +119,56 @@ missing webhook loses no candidate.
    - **Zero Retention Mode**: **on** (available on this workspace's plan):
      ElevenLabs keeps no transcript or audio, and the post-call webhook
      (section 4) is the one way the result reaches the portal;
-   - **Max conversation duration**: `600` seconds (10 minutes).
-5. **Analysis** tab, **Data collection**: add five items, named exactly:
-   - `fluency` (integer): How fluently the candidate speaks English, from 1
-     (halting) to 5 (natural and steady).
-   - `clarity` (integer): How clearly the candidate expresses ideas, from 1
-     to 5.
-   - `grammar` (integer): Grammar and vocabulary, from 1 to 5.
-   - `comprehension` (integer): How well the candidate understood the
-     questions, from 1 to 5.
+   - **Max conversation duration**: `600` seconds (10 minutes; each set's
+     own limit, 8 minutes since 29 Nov, ends the call sooner).
+5. **Analysis** tab, **Data collection**: add eight items, named exactly,
+   each with its description as live on 29 Nov 2026 (the English ratings
+   judge the language alone, never the content of the answers):
+   - `fluency` (integer): Spoken English fluency only, 1 to 5: how smoothly
+     and naturally the candidate speaks, across the whole conversation
+     including small talk. 1 halting, long searches for words; 3
+     understandable with frequent pauses or restarts; 5 natural, steady,
+     native-like flow. Judge the language, never whether the answers were
+     good, relevant or serious. Fillers like 'um' are normal and barely
+     lower the rating.
+   - `clarity` (integer): Spoken English clarity only, 1 to 5: how easily a
+     listener understands what the candidate says (pronunciation, sentence
+     structure, getting a point across). Judge the language, never the
+     content or seriousness of the answers. A candidate who speaks clearly
+     and articulately is 4 or 5 even if their answers are off topic.
+   - `grammar` (integer): English grammar and vocabulary only, 1 to 5:
+     accuracy and range of the candidate's spoken English. 1 frequent
+     errors that block meaning; 3 regular errors but meaning clear; 5
+     accurate with a good range. Judge the language, never the content.
+     Switching to another language briefly lowers this a little, not to
+     the bottom.
+   - `comprehension` (integer): English listening comprehension only, 1 to
+     5: how well the candidate understood what the interviewer said, shown
+     by replying to what was asked without needing repeats or rephrasing. A
+     candidate who understands the question but chooses a playful, unusual
+     or off-topic answer still understood it: rate on understanding, never
+     on answer quality.
    - `english_comment` (string): One sentence on the candidate's spoken
-     English. Never their name or personal details.
+     English only (fluency, clarity, grammar, listening), consistent with
+     the four ratings. Never the content of the answers, their name or any
+     personal detail.
+   - `initiative` (integer): Initiative and engagement across the WHOLE
+     conversation, small talk included, 1 to 5, separate from answer
+     quality and from English: how proactive, spontaneous and curious the
+     candidate is. Count: asking the interviewer questions, steering or
+     extending the chat, humour and personality, volunteering detail or
+     ideas unprompted, warmth in small talk. 1 only answers what is asked,
+     minimally; 3 engaged and responsive with some own input; 5 clearly
+     proactive, asks questions, brings ideas and energy. Judge behaviour,
+     never whether the answers were correct, relevant or work-related, and
+     never their English level.
+   - `initiative_comment` (string): One sentence giving the evidence for
+     the initiative rating (what the candidate did that showed or lacked
+     initiative), consistent with it. Never their name or personal details.
+   - `name_given` (string): The full name the candidate said when asked for
+     it (or, if never asked, the name they introduced themselves with),
+     spelled as heard. Empty if they gave none. Nothing else. The portal
+     compares it with the record (HR's alone); the provider never does.
    Leave the evaluation criteria empty.
 6. **Tools** tab: add three **Webhook** tools, each POST to
    `https://{project}.supabase.co/functions/v1/voice-tool` (`{project}` is the

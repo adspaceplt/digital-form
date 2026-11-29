@@ -83,7 +83,9 @@
     'not-moved': 'Not sent. The time of this interview has not been changed.',
     /* VOICE SCREENING (2026-11-29). */
     'not-new': 'A voice screening can be sent at the New stage only.', 'open': 'A voice screening is already open for this candidate. Cancel it to send another.',
-    'no-set': 'This set is no longer available. Choose another set.', 'not-open': 'This voice screening has already been taken or ended.',
+    'no-set': 'This set is no longer available. Choose another set.', 'not-open': 'This voice screening has already been completed or has ended. Refresh the page.',
+    'bad-due': 'Choose a Complete by date from today to the day the candidate\'s link expires.',
+    'not-live': 'A voice screening cannot be sent to a closed or hired candidate. Reopen the application first.',
     'pick-set': 'Choose a set of questions.', 'bad-set-name': 'Enter a name of 2 to 80 characters.',
     'set-name-taken': 'A set already has this name. Enter another name.', 'bad-suggest': 'Enter up to 20 positions, each 2 to 80 characters.',
     'standard-set': 'The Standard set cannot be removed.',
@@ -331,8 +333,8 @@
             '<button class="btn btn-icon" type="button" data-h="copy">' + COPY + '<span>Copy link</span></button>' +
             '<a class="btn btn-icon" href="' + esc(url) + '" target="_blank" rel="noopener">Preview ' + OUT + '</a>' +
             '</div></div>' : '') + '</section>' : ''),
-      interview: interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
-      scores: scoresPane(c, keeps && !removed, hr && !removed) + '<div id="hirVoice">' + voicePart(c) + '</div>',
+      interview: '<div id="hirVoice">' + voicePart(c) + '</div>' + interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
+      scores: scoresPane(c, keeps && !removed, hr && !removed) + '<div id="hirVoiceRes">' + voiceResults() + '</div>',
       offer: hr ? hireCard() + docsPane(c, !removed) : '',
       people: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">People</h4>' +
           (keeps && !removed ? '<button class="btn btn-sm" type="button" data-h="addperson">' + (hr ? 'Add colleague' : 'Add interviewer') + '</button>' : '') + '</div>' +
@@ -736,7 +738,7 @@
      transcript; a written move by a health declaration said here alone,
      never on a list, a score or an export (docs/rules/hiring.md). */
   var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Written answers', 'is-off'],
-    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'] };
+    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'], expired: ['Expired', 'is-off'] };
   var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes have been used',
     off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
   var VS_ENG = [['fluency', 'Fluency'], ['clarity', 'Clarity'], ['grammar', 'Grammar and vocabulary'], ['comprehension', 'Comprehension']];
@@ -754,6 +756,7 @@
     var box = $('hirVoice');
     if (!box || !state.rec) return;
     box.innerHTML = voicePart(state.rec);
+    if ($('hirVoiceRes')) $('hirVoiceRes').innerHTML = voiceResults();
     if ($('hirVsWait')) UI.skeleton($('hirVsWait'), 2);
     if ($('hirVsFail')) UI.failLine($('hirVsFail'), 'The voice screening', said(state.voiceErr), function () { loadVoice(state.rec.id); });
     if (window.ADspaceMenu && window.ADspaceMenu.tidy) Array.prototype.forEach.call(box.querySelectorAll('.kmenu'), function (m) { window.ADspaceMenu.tidy(m); });
@@ -769,16 +772,39 @@
     if (state.voice === undefined) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsWait"></div></section>';
     if (!state.voice) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsFail"></div></section>';
     var v = state.voice, rows = v.rows || [];
-    if (v.locked) return '';
     return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4>' +
-        (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">Send screening</button>' : '') + '</div>' +
+        (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">' + window.ADspaceIcons.glyph('send') + 'Send screening</button>' : '') + '</div>' +
       (rows.length ? '<div class="hir-ivs">' + rows.map(function (x, n) { return vsCard(x, rows.length - n); }).join('') + '</div>'
         : '<p class="emptyline">' + (c.stage === 'new' && v.has_set === false ? 'No question sets.' : 'No voice screening.') + '</p>') + '</section>';
   }
   function vsCard(x, round) {
-    var st = VS_STATE[x.state] || VS_STATE.sent, eng = englishOf(x), e = x.english || {};
-    var menu = x.state === 'sent' && state.role === 'admin' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
+    var st = VS_STATE[x.state] || VS_STATE.sent;
+    var menu = x.state === 'sent' && state.role !== 'interviews' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
       '<div class="kmenu" hidden><button class="kmenu-item" data-g="5" type="button" data-v="cancel" data-id="' + esc(x.id) + '" role="menuitem">Cancel</button></div></span>' : '';
+    return '<div class="hir-iv' + (st[1] === 'is-off' && x.state !== 'written' ? ' is-off' : '') + '"><div class="hir-iv-head"><b>Screening ' + esc(round) + '</b>' +
+        '<span class="hir-iv-ctl"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + menu + '</span></div>' +
+      '<dl class="ovfacts">' +
+        fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
+        (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
+          (state.role !== 'interviews' && x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm btn-quiet" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">' + window.ADspaceIcons.glyph('mail') + 'Email candidate</button>' : '')) : '') +
+        (x.due_at && (x.state === 'sent' || x.state === 'expired') ? fact('Complete by', esc(due(x.due_at))) : '') +
+        fact('Questions', esc((x.set && (x.set.name || x.set.position)) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
+        (x.state === 'written' && VS_WHY[x.why] ? fact('Reason', esc(VS_WHY[x.why])) : '') +
+      '</dl></div>';
+  }
+  /* Scores: finished rounds' results (docs/rules/hiring.md). */
+  function voiceResults() {
+    var v = state.voice;
+    if (!v || v.locked) return '';
+    var rows = v.rows || [], done = rows.map(function (x, n) { return [x, rows.length - n]; }).filter(function (p) {
+      var x = p[0]; return x.score != null || x.summary || x.english || x.initiative || (x.answers || []).length || x.transcript || x.health;
+    });
+    if (!done.length) return '';
+    return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening results</h4></div><div class="hir-ivs">' +
+      done.map(function (p) { return vsResult(p[0], p[1]); }).join('') + '</div></section>';
+  }
+  function vsResult(x, round) {
+    var eng = englishOf(x), e = x.english || {};
     /* Each answer under its question, the agent's rating beside it. */
     var answers = (x.answers || []).length ? '<dl class="ovfacts">' + x.answers.map(function (a) {
       return fact(a.question, [a.answer ? esc(a.answer) : '', a.rating ? 'Rated ' + esc(a.rating) + ' of 5' : ''].filter(Boolean).join(' · '), 'is-pre');
@@ -786,19 +812,18 @@
     var transcript = x.transcript && x.transcript.length ? '<details class="fmore"><summary>Transcript</summary><dl class="ovfacts">' + x.transcript.map(function (t) {
       return fact(t.role === 'agent' ? 'Interviewer' : 'Candidate', esc(t.text), 'is-pre');
     }).join('') + '</dl></details>' : '';
-    return '<div class="hir-iv' + (st[1] === 'is-off' && x.state !== 'written' ? ' is-off' : '') + '"><div class="hir-iv-head"><b>Screening ' + esc(round) + '</b>' +
-        '<span class="hir-iv-ctl"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + menu + '</span></div>' +
+    return '<div class="hir-iv"><div class="hir-iv-head"><b>Screening ' + esc(round) + '</b>' +
+        '<span class="hir-iv-ctl"><span class="chip-state ' + (VS_STATE[x.state] || VS_STATE.done)[1] + '">' + esc((VS_STATE[x.state] || VS_STATE.done)[0]) + '</span></span></div>' +
       '<dl class="ovfacts">' +
-        fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
-        (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
-          (state.role === 'admin' && x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">Email candidate</button>' : '')) : '') +
-        fact('Questions', esc((x.set && (x.set.name || x.set.position)) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
-        (x.state === 'written' && (x.health || VS_WHY[x.why]) ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why])) : '') +
+        (x.health ? fact('Reason', 'Health reason declared') : '') +
+        (x.at_limit ? fact('Written answers', 'Submitted at time limit') : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
           return '<span class="nb">' + esc(k[1]) + ' ' + esc(e[k[0]]) + '</span>'; }).join(' · ')) : '') +
         (e.comment ? fact('English note', esc(e.comment), 'is-pre') : '') +
+        (x.initiative ? fact('Initiative and engagement', esc(x.initiative) + ' of 5' + (x.initiative_comment ? ' · ' + esc(x.initiative_comment) : ''), 'is-pre') : '') +
+        (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the record</span>' : '')) : '') +
         (x.summary ? fact('Summary', esc(x.summary), 'is-pre') : '') +
         (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
       '</dl>' + answers + transcript + '</div>';
@@ -819,14 +844,18 @@
         }
         shutMenus();
         if (k === 'send') {
-          /* HR chooses; the suggested set is drawn first. */
-          var vs = (state.voice && state.voice.sets) || [], sug = state.voice && state.voice.suggested;
+          /* HR chooses the set (the suggested one first) and Complete by:
+             prefilled, never fixed, never before today. */
+          var v0 = state.voice || {}, vs = v0.sets || [], sug = v0.suggested, today = window.ADspaceClock.today();
           window.ADspaceConfirm.ask({ title: 'Send screening?', go: 'Send screening', wait: true,
             body: 'The voice screening will open on ' + c.name + '\'s candidate page, and ' + c.name + ' will be emailed.',
-            field: { label: 'Questions', value: sug || (vs[0] && vs[0].id) || '', choices: vs.map(function (x) {
-              return [x.id, x.name + (x.id === sug ? ' (suggested)' : '')];
-            }) } }, function (setId) {
-            return rpc('voice_screen_send', { p_candidate: c.id, p_set: setId || null }).then(function (r) {
+            fields: [{ name: 'set', label: 'Questions', value: sug || (vs[0] && vs[0].id) || '', choices: vs.map(function (x) {
+                return [x.id, x.name + (x.id === sug ? ' (suggested)' : '')];
+              }) },
+              { name: 'due', label: 'Complete by', type: 'date', value: v0.due_default || today, min: today, max: v0.due_max || '', required: true,
+                note: 'Ends at 11:59pm, Malaysia time.' }],
+            check: function (v) { return !v.due || v.due < today || (v0.due_max && v.due > v0.due_max) ? SAID['bad-due'] : ''; } }, function (v) {
+            return rpc('voice_screen_send', { p_candidate: c.id, p_set: v.set || null, p_due: v.due }).then(function (r) {
               if (r.error || (r.data || {}).error) return said(r);
               /* The ask waits for the email too, so the card reads its outcome. */
               return vsMail(r.data.id).then(function () { hLogged(c.id); return loadVoice(c.id); }).then(function () { return ''; });
