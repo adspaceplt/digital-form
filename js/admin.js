@@ -260,7 +260,7 @@
       var m = String((r && r.error && r.error.message) || '');
       if (r && r.error && /rate limit|too many/i.test(m)) { msg('authMsg', 'Too many attempts. Please wait a few minutes, then request a new code.', 'err'); return; }
       if (r && r.error) { msg('authMsg', 'The code is incorrect or has expired. Please request a new code.', 'err'); return; }
-      ADspaceAPI.signedIn('code');
+      ADspaceSignin.signedIn('code');
       msg('authMsg', '');
     }, function () { b.disabled = false; msg('authMsg', 'Not signed in. Please try again.', 'err'); });
   }
@@ -393,9 +393,9 @@
     var who = $('whoami').textContent, el = $('acctLast');
     if (!el || lastFor === who) return;
     lastFor = who;
-    ADspaceAPI.signinBefore().then(function (o) {
+    ADspaceSignin.before().then(function (o) {
       if (lastFor !== who) return;
-      var line = o ? ADspaceWords.line.lastSignedIn(o) : '';
+      var line = o ? ADspaceSignin.line(o) : '';
       el.textContent = line; el.hidden = !line;
     });
   }
@@ -681,7 +681,7 @@
     $('whoami').textContent = inApp ? session.user.email : '';
     if (!inApp) {
       lastFor = null; $('acctLast').hidden = true;
-      ADspaceChrome.lastUsed({ email: $('authSend'), passkey: $('authPasskey') });
+      ADspaceSignin.lastUsed({ email: $('authSend'), passkey: $('authPasskey') });
     }
     /* Who you are, in words. There is no profile picture by decision, so the
        control names the person: a screenshot of any screen then says whose

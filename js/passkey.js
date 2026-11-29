@@ -71,7 +71,7 @@
   var inBtn = $('authPasskey');
   if (inBtn && on) {
     inBtn.hidden = false;
-    if (window.ADspaceChrome && window.ADspaceChrome.lastUsed) window.ADspaceChrome.lastUsed({ email: $('authSend'), passkey: inBtn });
+    if (window.ADspaceSignin) window.ADspaceSignin.lastUsed({ email: $('authSend'), passkey: inBtn });
     inBtn.addEventListener('click', function () {
       var b = inBtn;
       b.disabled = true;
@@ -87,7 +87,7 @@
         /* Signed in with one, so this browser need never be asked to add one.
            The console draws itself from the auth event, as after a code. */
         remember();
-        API.signedIn('passkey');
+        window.ADspaceSignin.signedIn('passkey');
       }, function (e) {
         b.disabled = false;
         if (!e || !cancelled(e)) say('authMsg', 'Not signed in. Please try again.');

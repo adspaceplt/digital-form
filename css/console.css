@@ -3311,6 +3311,15 @@ button.appver {
   border-bottom: 1px solid var(--line-soft);
 }
 .acct-who-text b[hidden] + span { font-size: 13px; color: var(--ink); }
+/* Last used, on its button's top edge (ADspaceSignin.lastUsed). */
+.btn:has(> .lastused) { position: relative; }
+.signin-last { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-mute); overflow-wrap: anywhere; }
+.lastused {
+  position: absolute; top: -9px; right: 10px;
+  font-size: 11px; font-weight: 600; line-height: 14px; padding: 0 6px;
+  border-radius: 5px; white-space: nowrap; pointer-events: none;
+  background: var(--raised); color: var(--ink-soft); border: 1px solid var(--line-lift);
+}
 .acct-x { display: none; }
 /* The group's rows run the menu's width, as the menu's own rows do: a block
    wrapper let a button shrink to its words, its hover a short slab. */

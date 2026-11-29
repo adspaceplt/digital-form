@@ -440,17 +440,6 @@
     /* A sign-in's code step, the console's and the client portal's alike
        (the cover family, 2026-11-22). */
     codeSent: 'If {email} is registered, a sign-in code and link have been sent to it.',
-    lastUsed: function (zh) { return zh ? '上次使用' : 'Last used'; },
-    lastSignedIn: function (o, zh) {
-      var C = window.ADspaceClock, how = { passkey: ['a passkey', '通行密钥'], code: ['a sign-in code', '登录验证码'], link: ['a sign-in link', '登录链接'] }[o && o.method];
-      if (!o || !o.at || !how || !C) return '';
-      var on = String(o.device || '').split(' on ');
-      if (zh) {
-        return '上次登录：' + C.date(o.at, { zh: true }) + ' ' + C.clock(o.at, { zh: true }) + '，使用' + how[1] +
-          (o.device ? '，' + (on.length === 2 ? on[1] + ' 上的 ' + on[0] : o.device) : '');
-      }
-      return 'Last signed in: ' + C.date(o.at) + ', ' + C.clock(o.at) + ', with ' + how[0] + (o.device ? ', ' + o.device : '');
-    },
     dateFloor: 'Choose a date from 14 Aug 2023.',
     /* A notice's or a page's window (Page availability, Upgrade,
        Announcements). */

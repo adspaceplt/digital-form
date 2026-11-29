@@ -1,4 +1,4 @@
-<!-- triggers: supabase/functions/ client/ admin/index.html js/passkey.js js/portal.js workers/ js/trace.js -->
+<!-- triggers: supabase/functions/ client/ admin/index.html js/passkey.js js/portal.js workers/ js/trace.js js/signin.js -->
 # Sign-in, security, secrets
 
 Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets and the rule that nothing deletes from S3 stay loaded in `CLAUDE.md`.
@@ -58,13 +58,14 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
   history"): the way this device last signed in to a page (`email`,
   `passkey`) is kept in this browser alone (`adspace-signin-way:{page}`,
   written once a sign-in succeeds, never sent) and drawn as Last used on its
-  button only where the page offers two ways in (`ADspaceChrome.lastUsed`;
+  button only where the page offers two ways in (`ADspaceSignin.lastUsed`;
   the client portal offers one, so none). The account's sign-in is noted by
   `signin_note` (by `auth.uid()`, the method from the flow that signed in:
   `passkey`, `code`, `link`; the browser and system read on the page) and
   `signin_previous` answers the latest other than this session's, drawn in
   the account menu and the client portal's Portal access
-  (`ADspaceWords.line.lastSignedIn`). One row a login (`signin_last`, RLS on,
+  (`ADspaceSignin.line`). All of it is `js/signin.js`, loaded by `admin/` and
+  `client/` alone, so no other page carries its weight. One row a login (`signin_last`, RLS on,
   no policy, no grant, on delete cascade): no history, no address, no place
   (`tests/lastsignin.js`, `tests/lastsigninsql.js`).
 - Sign-in never says whether an address has an account ("If {email} is

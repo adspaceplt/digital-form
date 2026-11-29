@@ -566,7 +566,7 @@
          page's own ring stands in its place and nothing invites a second
          press of a code already spent. Whatever answers next (the portal, or
          a cover) draws over it; a cover lets the button go again. */
-      API.signedIn('code');
+      window.ADspaceSignin.signedIn('code');
       msg('stateMsg', '');
       if (!feed) { $('stateBox').hidden = true; shownState = null; }
     }).catch(function () { b.disabled = false; msg('stateMsg', t().codeFail, 'err'); });
@@ -1542,14 +1542,13 @@
   var lastSign = { who: null, at: null };
   function paintLastSign() {
     var el = $('accLast');
-    if (!el) { el = document.createElement('p'); el.className = 'signin-last'; el.id = 'accLast'; el.hidden = true; }
+    if (!el) { el = document.createElement('small'); el.id = 'accLast'; el.hidden = true; }
     var mail = '';
     var draw = function () {
-      var line = lastSign.at ? ADspaceWords.line.lastSignedIn(lastSign.at, lang === 'zh') : '';
+      var line = lastSign.at ? ADspaceSignin.line(lastSign.at, lang === 'zh') : '';
       var own = mail && Array.prototype.filter.call(document.querySelectorAll('#accBox [data-email]'), function (r) { return r.getAttribute('data-email') === mail; })[0];
       var cell = own && own.querySelector('.svc-name');
       if (cell && el.parentNode !== cell) cell.appendChild(el);
-      else if (!cell && !el.parentNode) $('accBox').parentNode.appendChild(el);
       el.textContent = line; el.hidden = !line;
     };
     db.auth.getSession().then(function (r) {
@@ -1559,7 +1558,7 @@
       lastSign = { who: who, at: null };
       draw();
       if (!who) return;
-      API.signinBefore().then(function (o) { if (lastSign.who === who) { lastSign.at = o; draw(); } });
+      ADspaceSignin.before().then(function (o) { if (lastSign.who === who) { lastSign.at = o; draw(); } });
     }).catch(function () { el.hidden = true; });
   }
 
