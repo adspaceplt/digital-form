@@ -24,6 +24,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Who does what on a candidate (`2026-11-29-hiring-roles.sql`; the user,
   29 Nov 2026: "the Owner is built wrongly"), withheld in each function's
   payload, never only on the page (`hiringrolesql`):
+  - Every admin is HR, with or without the part (the user, 29 Nov 2026:
+    "all admins should also have full HR rights in Team > Hiring"): the one
+    predicate is `ops_granted`'s (the admin mark or the admin group), read
+    by `hiring_role` and `hiring_hr_is` alike (`hiringrolesql`).
   - HR (the part `team.hiring`, `hiring_role` `admin`) does everything, and
     alone: Edit (`hiring_save`, over the row as read, `stale`), the link and
     Reset link (`hiring_link`; `hiring_get` `link_key`, `link_ends`), the
