@@ -63,6 +63,11 @@ const TOKEN = /\{\s*invoices\s*\}/i;
 /* A numbered step: its number, a full stop or bracket, then its words. */
 const STEP = /^\d{1,2}[.)]\s+\S/;
 
+/* A phone (Gmail's apps read it too): 20px at the sides, a smaller
+   heading, the button 46px high. */
+const PHONE = '@media (max-width:600px){.wrap{padding:32px 20px !important;}h1{font-size:23px !important;}.hide-sm{display:none !important;}}' +
+  '@media (max-width:480px){.btw a{padding:13px 24px !important;}}';
+
 /* The dark mode a mail app honours (Apple Mail, iOS Mail, Outlook.com):
    the page dark, the words light, the light copies of the marks swapped in.
    Gmail inverts by itself and keeps the blue button blue. */
@@ -140,14 +145,17 @@ export async function layout(o: { heading: string; body: string; foot?: string; 
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">' +
     '<meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><title>' + esc(o.heading) + '</title>' +
-    '<style>a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !important;font:inherit !important;}' +
-    '@media (max-width:600px){.wrap{padding:32px 20px !important;}h1{font-size:23px !important;}.hide-sm{display:none !important;}}' +
-    '@media (prefers-color-scheme:dark){' + DARK + '}</style></head>' +
+    /* Two style blocks: Gmail drops a whole block over a selector it does
+       not read (the attribute one), so the phone and dark rules stand apart
+       from it. */
+    '<style>' + PHONE + '@media (prefers-color-scheme:dark){' + DARK + '}</style>' +
+    '<style>a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !important;font:inherit !important;}</style></head>' +
     '<body class="pg" style="margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;">' +
     '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' + esc(o.preheader || o.heading) + '</div>' +
     '<table role="presentation" class="pg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;"><tr><td align="center">' +
     '<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">' +
+    '<div style="max-width:560px;margin:0 auto;">' +
+    '<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;">' +
     '<tr><td class="wrap" style="padding:48px 0;font-family:' + FONT + ';text-align:left;">' +
     '<a href="https://' + esc(site) + '" style="display:inline-block;text-decoration:none;border:0;">' +
       mark(wordmark, a.mail_wordmark_light_url || '', a.trading_name || '', 91, 26) + '</a>' +
@@ -161,18 +169,20 @@ export async function layout(o: { heading: string; body: string; foot?: string; 
        agency's at the send. */
     '<p class="fn" style="margin:16px 0 0;font-size:11px;line-height:1.5;color:' + FINE + ';">&copy; ' +
       new Date(Date.now() + 8 * 3600e3).getUTCFullYear() + ' ' + esc(a.legal_name || '') + '. All Rights Reserved.</p>' +
-    '</div></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>';
+    '</div></td></tr></table></div><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>';
 }
 
-/* The email's one button (the action blue, words in white, 16/600, full
-   width and 48px high, the 10px corner), shared by every function that
-   sends one, drawn where a paragraph reads `{invoices}`, or after the
+/* The email's one button (the action blue, words in white, 15/600, the
+   column's whole width and never wider, 44px high (12 + 20 + 12), 46 on a
+   phone, `PHONE`, the 10px corner, no shadow), shared by every function
+   that sends one, drawn where a paragraph reads `{invoices}`, or after the
    numbered steps, through `layout`'s `block`. `margin` sets the space
-   around it. Outlook draws it as a filled cell with square corners. */
+   around it. Outlook draws it as a filled cell of the same height with
+   square corners. */
 export function button(a: { label: string; url: string; margin?: string }): string {
-  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:' + (a.margin || '8px 0 28px') + ';"><tr>' +
-    '<td class="bt" align="center" style="background:' + BLUE + ';border-radius:10px;">' +
-    '<a href="' + esc(a.url) + '" style="display:block;padding:14px 24px;text-align:center;font-family:' + FONT + ';font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;">' +
+  return '<table role="presentation" class="btw" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:' + (a.margin || '8px 0 28px') + ';"><tr>' +
+    '<td class="bt" align="center" style="background:' + BLUE + ';border-radius:10px;mso-padding-alt:12px 24px;">' +
+    '<a href="' + esc(a.url) + '" style="display:block;padding:12px 24px;border-radius:10px;text-align:center;font-family:' + FONT + ';font-size:15px;line-height:20px;font-weight:600;letter-spacing:normal;color:#ffffff;text-decoration:none;">' +
     esc(a.label) + '</a></td></tr></table>';
 }
 
