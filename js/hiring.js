@@ -82,12 +82,12 @@
     'replaced': 'Not sent. New times have been sent to the candidate since this interview was cancelled.',
     'not-moved': 'Not sent. The time of this interview has not been changed.',
     /* VOICE SCREENING (2026-11-29). */
-    'not-new': 'The voice screening is sent at the New stage only.', 'open': 'A voice screening is already open for this candidate.',
+    'not-new': 'A voice screening can be sent at the New stage only.', 'open': 'A voice screening is already open for this candidate. Cancel it to send another.',
     'no-set': 'Set up the voice screening questions in Settings first.', 'not-open': 'This voice screening has already been taken or ended.',
-    'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter the interviewer instructions, 20 to 6,000 characters.',
-    'bad-tone': 'Shorten the tone to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
-    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Enter each question in 5 to 500 characters, its follow-up in 500 and its guidance in 1,000.',
-    'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose a date on or after the version already planned.'
+    'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter interviewer instructions of 20 to 6,000 characters.',
+    'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
+    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Enter each question in 5 to 500 characters, its follow-up in up to 500 and its good answer in up to 1,000.',
+    'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose an Applies from date on or after that of the next version.'
   };
   function said(r) {
     var m = r && r.error && (r.error.message || '');
@@ -729,7 +729,7 @@
      never on a list, a score or an export (docs/rules/hiring.md). */
   var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Written answers', 'is-off'],
     cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'] };
-  var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s minutes were used',
+  var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes have been used',
     off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
   var VS_ENG = [['fluency', 'Fluency'], ['clarity', 'Clarity'], ['grammar', 'Grammar and vocabulary'], ['comprehension', 'Comprehension']];
   function loadVoice(id) {
@@ -758,15 +758,15 @@
     return tw ? Math.round(sum / tw * 10) / 10 : null;
   }
   function voicePart(c) {
-    if (state.voice === undefined) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice interview</h4></div><div id="hirVsWait"></div></section>';
-    if (!state.voice) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice interview</h4></div><div id="hirVsFail"></div></section>';
+    if (state.voice === undefined) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsWait"></div></section>';
+    if (!state.voice) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsFail"></div></section>';
     var v = state.voice, rows = v.rows || [];
-    return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice interview</h4>' +
+    return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4>' +
         (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">Send screening</button>' : '') + '</div>' +
-      (rows.length ? '<div class="hir-ivs">' + rows.map(vsCard).join('') + '</div>'
+      (rows.length ? '<div class="hir-ivs">' + rows.map(function (x, n) { return vsCard(x, rows.length - n); }).join('') + '</div>'
         : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No voice screening questions are set up for this position.' : 'No voice screening.') + '</p>') + '</section>';
   }
-  function vsCard(x) {
+  function vsCard(x, round) {
     var st = VS_STATE[x.state] || VS_STATE.sent, eng = englishOf(x), e = x.english || {};
     var menu = x.state === 'sent' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
       '<div class="kmenu" hidden><button class="kmenu-item" data-g="5" type="button" data-v="cancel" data-id="' + esc(x.id) + '" role="menuitem">Cancel</button></div></span>' : '';
@@ -777,13 +777,13 @@
     var transcript = x.transcript && x.transcript.length ? '<details class="fmore"><summary>Transcript</summary><dl class="ovfacts">' + x.transcript.map(function (t) {
       return fact(t.role === 'agent' ? 'Interviewer' : 'Candidate', esc(t.text), 'is-pre');
     }).join('') + '</dl></details>' : '';
-    return '<div class="hir-iv' + (st[1] === 'is-off' && x.state !== 'written' ? ' is-off' : '') + '"><div class="hir-iv-head"><b>Voice screening</b>' +
+    return '<div class="hir-iv' + (st[1] === 'is-off' && x.state !== 'written' ? ' is-off' : '') + '"><div class="hir-iv-head"><b>Screening ' + esc(round) + '</b>' +
         '<span class="hir-iv-ctl"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + menu + '</span></div>' +
       '<dl class="ovfacts">' +
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
         fact('Questions', esc((x.set && x.set.position) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
-        (x.state === 'written' ? fact('Written', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
-        (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in all') : '') +
+        (x.state === 'written' ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
+        (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
           return '<span class="nb">' + esc(k[1]) + ' ' + esc(e[k[0]]) + '</span>'; }).join(' · ')) : '') +

@@ -198,7 +198,7 @@
       return db.rpc('voice_usage').then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) throw r.error || new Error(d.error);
-        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent not set']));
+        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
       });
     },
     voicesets: function () { return window.ADspaceHiring && window.ADspaceHiring.voiceSetsLine ? window.ADspaceHiring.voiceSetsLine() : Promise.resolve(''); },
@@ -1252,7 +1252,8 @@
      with no result moves to written answers, the months a transcript is
      kept, and the ElevenLabs agent's ID; saved from today. */
   var VOICE_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-agent': 'Enter the Agent ID as ElevenLabs shows it.',
-    'bad-value': 'Enter whole numbers: minutes a month 0 to 600, the wait 15 to 240 minutes, transcripts kept 1 to 12 months.' };
+    voice_month_minutes: 'Enter minutes per month from 0 to 600.', voice_wait_minutes: 'Enter a wait of 15 to 240 minutes.',
+    voice_keep_months: 'Enter 1 to 12 months.' };
   function openVoice() {
     db.rpc('voice_usage').then(function (r) {
       var d = (r && r.data) || {};
@@ -1260,10 +1261,10 @@
       var used = Math.ceil((d.used_s || 0) / 60), held = Math.ceil((d.reserved_s || 0) / 60);
       window.ADspaceConfirm.ask({
         title: 'Voice screening', go: 'Save', wait: true,
-        fields: [{ line: used + ' of ' + d.cap_min + ' minutes used this month' + (held ? ', ' + held + ' held for calls in progress.' : '.') },
+        fields: [{ line: used + ' of ' + d.cap_min + ' minutes used this month' + (held ? ', ' + held + ' reserved for calls in progress.' : '.') },
           { name: 'on', label: 'Voice screening', seg: true, value: d.on ? 'on' : 'off', choices: [['on', 'On'], ['off', 'Off']] },
-          { name: 'cap', label: 'Minutes a month', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.cap_min) },
-          { name: 'wait', label: 'Result waited for', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
+          { name: 'cap', label: 'Minutes per month', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.cap_min) },
+          { name: 'wait', label: 'Wait for result', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
           { name: 'keep', label: 'Transcripts kept', inputMode: 'numeric', unit: 'months', half: true, value: String(d.keep_months) },
           { name: 'agent', label: 'Agent ID', value: d.agent || '', required: false, placeholder: 'From ElevenLabs' }]
       }, function (v) {
@@ -1274,7 +1275,7 @@
         var agent = String(v.agent || '').trim();
         return db.rpc('voice_settings_set', { p_values: vals, p_agent: agent === (d.agent || '') ? null : agent }).then(function (r2) {
           var e = r2.error ? (/function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : r2.error.message)
-            : r2.data && r2.data.error ? VOICE_SAID[r2.data.error] || r2.data.error : '';
+            : r2.data && r2.data.error ? VOICE_SAID[r2.data.key] || VOICE_SAID[r2.data.error] || r2.data.error : '';
           if (e) return e;
           readLine('voice');
           rowSay('voice')('Saved.', 'ok');

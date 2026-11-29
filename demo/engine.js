@@ -19396,7 +19396,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (cs.state !== 'cancelled' || cs.calls > 0) return hNo('not-cancelled');
             if (!ccand || ccand.stage !== 'new' || ccand.removed_at) return hNo('not-new');
             if (DB.hiring_screens.some(function (x) { return x.candidate_id === cs.candidate_id && (x.state === 'sent' || x.state === 'calling'); })) return hNo('open');
-            cs.state = 'sent'; hLog(cs.candidate_id, 'voice.restored', 'Voice screening sent again');
+            cs.state = 'sent'; hLog(cs.candidate_id, 'voice.restored', 'Voice screening cancellation undone');
             return hOk({});
           }
           if (cs.state !== 'sent') return hNo('not-open');

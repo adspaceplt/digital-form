@@ -45,9 +45,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     against the plan and what was sent, never the AI's cost), AI usage and
     limits (each limit read `10 per day`, Next batch runs among them), AI
     prices, Voice screening (the month's minutes against the cap, Off and
-    Agent not set where so; its sheet the switch, Minutes a month, Result
-    waited for, Transcripts kept and the Agent ID, `voice_settings_set`
-    from today; `docs/rules/hiring.md`).
+    Agent ID not set where so; its sheet the switch, Minutes per month,
+    Wait for result, Transcripts kept (through `app_settings_set`, from
+    today) and the Agent ID, `voice_settings_set`; `docs/rules/hiring.md`).
   - Work. My Work: Deadlines (Due dates, its first two Report due and
     Client revision due; Priority deadlines; Task reminders; Delivery
     targets), Tasks (Task templates at `ops.workflows`), Outstation (the

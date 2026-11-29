@@ -95,3 +95,16 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
+- 2026-11-29, `words` (voice screening release 1, which does not touch
+  these lines): `js/settings.js` (the Agency profile editor, #1634) reads
+  'Registration number' and 'Tax registration number' at its fields'
+  labels and a refusal; `words` asks the official term in its capitals
+  (Business Registration Number (BRN), SST Registration Number or Tax
+  Identification Number (TIN), as the field means). Held here until it
+  ships.
+- 2026-11-29, `hrwordingsql` (same release): "every function of the band
+  is the schema's last definition" fails on `template_fields` and
+  `template_fields_all`, which the Agency profile editor's band (#1634)
+  restated after HR WORDING; the suite is to accept that band's
+  restatement (as `toAgency` does release 8's) or hold the two to it.
+  Held here until it ships.

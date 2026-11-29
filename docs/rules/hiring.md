@@ -363,7 +363,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `voice_start` `not-open`). Voice is the default: written answers only by
   the candidate ticking I'm choosing written answers for a health reason.,
   stored as its time alone (`health_at`, PDPA: never a detail), read by HR
-  alone as Written: Health reason declared on the screening part, never in
+  alone as Reason: Health reason declared on the screening part, never in
   a score, list, history line or export, and deleted with the transcript.
   A technical failure moves to written answers without it
   (`written_why`): no microphone, a call dropped twice (a call ending short
@@ -374,13 +374,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   assessment (fluency, clarity, grammar and vocabulary, comprehension, 1 to
   5 each and a note, from ElevenLabs' data collection, weighted by the
   set) are HR's alone (`voice_screens_of`; the Interview tab's Voice
-  interview part, an Owner or Interviewer meeting none); nothing passes or
+  screening part, an Owner or Interviewer meeting none); nothing passes or
   rejects by itself. Transcripts and answers are kept `voice_keep_months`
   (6, `voice_retention` from `privacy_retention`), the summary and scores
   with the candidate. The month holds `voice_month_minutes` (70) at most,
   calls in flight reserved at their limit, no overage (Settings, Usage and
   plan: Voice screening, `team.settings`, with the switch, the wait, the
-  months and the Agent ID, `voice_settings_set`). Each role's set
+  months (`app_settings_set`) and the Agent ID, `voice_settings_set`). Each role's set
   (Settings, Templates: Guides and AI, Voice screening; the part's) is the
   template store's kind `voice`, key `voice.{scorecard id}`, the Standard's
   for a position without its own: the opening line, the tone, the

@@ -84,7 +84,8 @@ setting is chosen at go-live from one of:
      English. Never their name or personal details.
    Leave the evaluation criteria empty.
 6. **Tools** tab: add two **Webhook** tools, each POST to
-   `https://hwwuigvdfubuymchsvyx.supabase.co/functions/v1/voice-tool`, each
+   `https://{project}.supabase.co/functions/v1/voice-tool` (`{project}` is the
+   Supabase project's Reference ID, Project settings → General), each
    with a header `x-voice-secret` set as a **secret** (the value of section
    4b) and a body of:
    - `next_question`: description "Get the next screening question.";
@@ -100,7 +101,7 @@ setting is chosen at go-live from one of:
 
 ## 3. The API key
 
-1. Profile → **API keys → Create API key.** Name it `ADspace portal`.
+1. Profile → **API keys → Create API key.** Name it `Portal`.
 2. Restrict it to **ElevenAgents: Read and write**; turn every other
    permission off. Set a credit limit of **0** for text to speech.
 3. Copy the key once. In Supabase: **Project settings → Edge Functions →
@@ -111,7 +112,8 @@ setting is chosen at go-live from one of:
 1. **Agents → Settings** (workspace) → **Post-call webhook → Create
    webhook**.
 2. URL:
-   `https://hwwuigvdfubuymchsvyx.supabase.co/functions/v1/voice-hook`
+   `https://{project}.supabase.co/functions/v1/voice-hook` (`{project}` as in
+   section 2)
 3. Authentication **HMAC**. Events: **Transcription** only; leave **Send
    audio data** off.
 4. Copy the **webhook secret** shown once. In Supabase, add a secret named
