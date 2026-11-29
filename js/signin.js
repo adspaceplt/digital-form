@@ -1,16 +1,5 @@
-/* ADspaceSignin: Last used and Last signed in (2026-11-29, the user: "1&2,
- * no need history"), loaded only by the pages that sign in (admin/, client/).
- *
- *   ADspaceSignin.signedIn(method, c)  after a sign-in succeeds: the way kept
- *                                      in this browser alone, and the account's
- *                                      sign-in noted (signin_note)
- *   ADspaceSignin.lastUsed(ways)       the Last used tag on the way this device
- *                                      used last, where a page offers two
- *   ADspaceSignin.before()             the latest sign-in other than this
- *                                      session's (signin_previous), or null
- *   ADspaceSignin.line(o, zh)          its words
- * Loaded before js/api.js (a sign-in link is read off the address first).
- * Rules: docs/rules/security.md. */
+/* ADspaceSignin: Last used and Last signed in, on the two pages that sign
+ * in; loaded before js/api.js. Rules: docs/rules/security.md. */
 (function () {
   'use strict';
   var KEY = 'adspace-signin-way:';
@@ -63,9 +52,7 @@
     }
     return 'Last signed in: ' + C.date(o.at) + ', ' + C.clock(o.at) + ', with ' + how[0] + (o.device ? ', ' + o.device : '');
   }
-  /* A sign-in link (`?token_hash=`): loaded before js/api.js, which takes
-     the words out of the address and proves them; the session that proof
-     leaves is noted as a link's. */
+  /* A sign-in link: js/api.js proves it; its session is noted as a link's. */
   if (/[?&]token_hash=/.test(location.search)) {
     document.addEventListener('DOMContentLoaded', function () {
       var d = db();
