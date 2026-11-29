@@ -25,7 +25,8 @@
 --     decision without its note or email.
 --   * Voice screening (`voice_screens_of`): read by the Owner and, once
 --     their scorecard is saved, an Interviewer; Send, the set and the
---     health declaration HR's alone.
+--     health declaration HR's alone; its notice opens the Scores tab
+--     (`hiring_screens_notice`).
 --   * The candidate's reference is their request reference: candidates
 --     added before it was stamped take one from their month (one
 --     statement each, `public_request_ref`); Onboarding names the
@@ -70,7 +71,8 @@
 --   2026-11-28-country-profile.sql: hiring_outcome_mail_prepare,
 --     hiring_outcome_mail_queue, hiring_doc_mark, hiring_get
 --   2026-11-28-hr-wording.sql: hiring_doc_wording
---   2026-11-29-voice-screening.sql: voice_screens_of
+--   2026-11-29-voice-sets-free-standing.sql: voice_screens_of,
+--     hiring_screens_notice
 --   2026-11-17-hiring-onboarding.sql: onboarding_get
 --   2026-11-26-public-request-ref.sql: hiring_add
 --   2026-11-23-deletes-for-what-is-added.sql: hiring_sheet_remove
@@ -954,22 +956,30 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 declare
   me public.team_members := public.ops_me();
   c public.hiring_candidates;
-  v_set public.templates;
+  v_sets jsonb;
+  v_today date := (now() at time zone public.agency_tz())::date;
   v_role text := public.hiring_role(p_candidate);
   v_hr boolean := v_role = 'admin';
 begin
   /* Everyone on the candidate reads the screening; an Interviewer once
-     their own scorecard is saved; Send, the set and the health
+     their own scorecard is saved; Send, the sets and the health
      declaration are HR's alone (2026-11-29). */
   if v_role is null then return jsonb_build_object('error', 'denied'); end if;
   select * into c from public.hiring_candidates x where x.id = p_candidate;
   if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  v_set := public.voice_set_for(c.id);
   if v_role = 'interviews' and not exists (select 1 from public.hiring_scores y where y.candidate_id = c.id and y.team_member_id = me.id) then
     return jsonb_build_object('ok', true, 'can_send', false, 'locked', true, 'rows', '[]'::jsonb);
   end if;
+  /* The sets HR may send: each with a version in force. */
+  select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'name', v.name, 'standard', v.standard, 'version', f.version,
+           'count', jsonb_array_length(f.body::jsonb -> 'questions'), 'limit', (f.body::jsonb ->> 'limit')::int)
+           order by v.standard desc, lower(v.name)), '[]'::jsonb)
+    into v_sets
+    from public.voice_sets v
+    cross join lateral public.template_in_force('voice.' || v.id::text, 'en', v_today) f
+   where v.removed_at is null and f.id is not null;
   return jsonb_build_object('ok', true,
-    'can_send', v_hr and c.removed_at is null and c.stage = 'new' and v_set.id is not null
+    'can_send', v_hr and c.removed_at is null and c.stage = 'new' and jsonb_array_length(v_sets) > 0
       and not exists (select 1 from public.hiring_screens s where s.candidate_id = c.id and s.state in ('sent', 'calling')),
     'rows', coalesce((select jsonb_agg(jsonb_build_object(
         'id', s.id,
@@ -978,7 +988,9 @@ begin
         'state', case when s.state in ('sent', 'calling') and (c.stage <> 'new' or c.removed_at is not null) then 'ended' else s.state end,
         'why', s.written_why,
         'sent_at', s.sent_at, 'sent_by', s.sent_by, 'sent_by_id', s.sent_by_id,
-        'set', jsonb_build_object('position', t.subject, 'version', t.version, 'from', t.effective_from,
+        'mail', s.mail, 'mail_at', s.mail_at,
+        'set', jsonb_build_object('id', s.set_id, 'name', coalesce(v.name, t.subject), 'position', coalesce(v.name, t.subject),
+          'version', t.version, 'from', t.effective_from,
           'weights', (t.body::jsonb) -> 'english', 'count', jsonb_array_length((t.body::jsonb) -> 'questions')),
         'calls', s.calls, 'seconds', s.seconds, 'consent_at', s.consent_at, 'result_at', s.result_at, 'written_at', s.written_at,
         'summary', s.summary, 'score', s.score, 'english', s.english,
@@ -990,8 +1002,10 @@ begin
         || case when v_hr then jsonb_build_object('health', s.health_at is not null, 'health_at', s.health_at) else '{}'::jsonb end
         order by s.sent_at desc)
       from public.hiring_screens s join public.templates t on t.id = s.template_id
+      left join public.voice_sets v on v.id = s.set_id
      where s.candidate_id = c.id), '[]'::jsonb))
-    || case when v_hr then jsonb_build_object('has_set', v_set.id is not null) else '{}'::jsonb end;
+    || case when v_hr then jsonb_build_object('has_set', jsonb_array_length(v_sets) > 0, 'sets', v_sets,
+         'suggested', public.voice_set_suggested(c.id)) else '{}'::jsonb end;
 end $$;
 
 /* The candidate's reference is their application's request reference
@@ -1122,6 +1136,40 @@ begin
     case when v_who = me.id then 'Interview sheet removed' else 'Interview sheet of ' || coalesce(v_name, 'a colleague') || ' deleted' end);
   return jsonb_build_object('ok', true, 'sheet', s.candidate_id is not null, 'rating', s.rating, 'answers', s.answers,
     'scored', x.candidate_id is not null, 'scores', x.scores, 'recommend', x.recommend, 'note', x.note);
+end $$;
+
+/* The screening's notice opens the Scores tab, where its part now stands. */
+create or replace function public.hiring_screens_notice()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare c public.hiring_candidates; v_title text; v_kind text;
+begin
+  if new.state is not distinct from old.state then return null; end if;
+  if new.state = 'done' then v_kind := 'done'; v_title := 'Voice screening completed';
+  elsif new.state = 'written' and new.written_why = 'timeout' then v_kind := 'timeout'; v_title := 'Voice screening ended without a result';
+  elsif new.state = 'written' then v_kind := 'written'; v_title := 'Voice screening moved to written answers';
+  else return null;
+  end if;
+  begin
+    select * into c from public.hiring_candidates x where x.id = new.candidate_id;
+    /* The candidate's name and the state alone: never a score, an answer
+       or why a screening moved to written answers (the health declaration). */
+    insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+    select tm.id, 'hiring.voice', v_title || ' · ' || c.name, null,
+           'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=hiring&candidate=' || c.id || '&ctab=scores',
+           'hiring.voice:' || new.id || ':' || v_kind || ':' || tm.id
+      from public.team_members tm
+     where tm.active and tm.removed_at is null and not coalesce(tm.system, false)
+       /* The part, as `ops_granted` reads it for HR's own reads: never the
+          section's level standing in for it. */
+       and (tm.is_admin or tm.role = 'admin'
+            or ((tm.access_until is null or public.team_access_ends(tm.access_until, tm.access_until_time) > now())
+                and public.level_rank(tm.access ->> 'team.hiring') >= public.level_rank('work')))
+    on conflict (dedupe_key) do nothing;
+  exception when others then
+    return null;
+  end;
+  return null;
 end $$;
 
 -- END OF HIRING ROLES -----------------------------------------------------------

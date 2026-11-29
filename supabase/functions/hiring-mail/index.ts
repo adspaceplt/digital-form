@@ -35,6 +35,12 @@
  *                                     (2026-11-20): its name and reference
  *                                     and the candidate's page, never the
  *                                     terms or the salary, no attachment;
+ *   { screenId, kind: 'screen' }     the voice screening opened on the
+ *                                     candidate's page (VOICE SCREENING,
+ *                                     release 2), with Start screening:
+ *                                     sent by hand with Send screening and
+ *                                     at once (never queued), filed by
+ *                                     `voice_mail_done`;
  *   { interviewId, kind: 'cancelled' } a confirmed interview cancelled
  *                                     (2026-11-20): its time, that the
  *                                     earlier Google Meet link no longer
@@ -119,7 +125,8 @@ function signOff(m: Record<string, any>): string {
 export const NAMES: Record<string, string> = {
   invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed', cancelled: 'Interview cancelled',
   held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Talent pool', not: 'Application unsuccessful',
-  missed: 'Interview missed', doc: 'Employment document', doc_again: 'Employment document sent again', confirmed: 'Document confirmed', expired: 'Document expired'
+  missed: 'Interview missed', doc: 'Employment document', doc_again: 'Employment document sent again', confirmed: 'Document confirmed', expired: 'Document expired',
+  screen: 'Voice screening invitation'
 };
 /* The template an email is written from (CANDIDATE EMAILS, 2026-11-21). */
 export function templateOf(m: Record<string, any>): string {
@@ -188,10 +195,12 @@ export function words(m: Record<string, any>, tpl: { subject: string; body: stri
   const heading = ({
     doc: 'Your ' + title, expired: title + ' expired', confirmed: title + ' confirmed', cancelled: 'Interview cancelled',
     held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Your application', not: 'Your application', missed: 'Interview missed',
-    invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed'
+    invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed',
+    screen: 'Voice screening'
   } as Record<string, string>)[String(m.kind)] || 'Your application';
   const block = m.kind === 'doc' ? button(m.doc === 'contract' ? 'View contract' : 'View offer', PAGE() + m.key)
     : m.kind === 'invite' ? button('Choose a time', PAGE() + m.key)
+    : m.kind === 'screen' ? button('Start screening', PAGE() + m.key)
     : m.kind === 'expired' || m.kind === 'cancelled' || m.kind === 'not' || m.kind === 'missed' ? ''
     : button('View your application', PAGE() + m.key);
   return { subject, heading, body, block };
@@ -315,9 +324,9 @@ Deno.serve(async (req) => {
   if (b && b.action === 'drain') return drain(req, origin);
   const auth = req.headers.get('Authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
-  const kind = String(b.kind || ''), outcome = kind === 'outcome', isDoc = kind === 'doc', isConfirmed = kind === 'confirmed';
-  const id = String((outcome ? b.candidateId : isDoc || isConfirmed ? b.docId : b.interviewId) || '');
-  if (!/^[0-9a-f-]{36}$/.test(id) || !['invite', 'confirm', 'rescheduled', 'held', 'moved', 'cancelled', 'outcome', 'doc', 'confirmed'].includes(kind)) return json({ error: 'bad-request' }, 400, origin);
+  const kind = String(b.kind || ''), outcome = kind === 'outcome', isDoc = kind === 'doc', isConfirmed = kind === 'confirmed', isScreen = kind === 'screen';
+  const id = String((outcome ? b.candidateId : isDoc || isConfirmed ? b.docId : isScreen ? b.screenId : b.interviewId) || '');
+  if (!/^[0-9a-f-]{36}$/.test(id) || !['invite', 'confirm', 'rescheduled', 'held', 'moved', 'cancelled', 'outcome', 'doc', 'confirmed', 'screen'].includes(kind)) return json({ error: 'bad-request' }, 400, origin);
   if (!secret('RESEND_API_KEY')) return json({ error: 'mail-not-set-up' }, 200, origin);
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
@@ -325,6 +334,9 @@ Deno.serve(async (req) => {
   const prep = outcome ? await db.rpc('hiring_outcome_mail_prepare', { p_id: id })
     : isDoc ? await db.rpc('hiring_doc_mail_prepare', { p_doc: id })
     : isConfirmed ? await db.rpc('hiring_confirmed_mail_prepare', { p_doc: id })
+    /* The voice screening's invitation (VOICE SCREENING, release 2): sent
+       by hand with Send screening, the part alone. */
+    : isScreen ? await db.rpc('voice_mail_prepare', { p_screen: id })
     : await db.rpc('hiring_mail_prepare', { p_interview: id, p_kind: kind });
   if (prep.error) return json({ error: 'denied' }, 200, origin);
   const m = prep.data as Record<string, any>;
@@ -338,7 +350,7 @@ Deno.serve(async (req) => {
      hand, asking the portal's Email, Send by email and the group's Send
      email. */
   const again = /^[0-9a-f-]{36}$/.test(String(b.againOf || '')) ? String(b.againOf) : '';
-  const byHand = Boolean(again) || b.byHand === true;
+  const byHand = Boolean(again) || b.byHand === true || isScreen;
   const tk = templateOf(m);
   const gate = await db.rpc('hiring_mail_gate', { p_kinds: [tk] });
   const g = (gate.data || {}) as Record<string, any>, tpl = g.tpl && g.tpl[tk];
@@ -349,6 +361,7 @@ Deno.serve(async (req) => {
   const done = (st: string, err: string | null) => isDoc ? db.rpc('hiring_doc_mail_done', { p_doc: id, p_status: st, p_error: err })
     : isConfirmed ? db.rpc('hiring_confirmed_mail_done', { p_doc: id, p_status: st, p_error: err })
     : outcome ? db.rpc('hiring_outcome_mail_done', { p_id: id, p_status: st, p_error: err })
+    : isScreen ? db.rpc('voice_mail_done', { p_screen: id, p_status: st, p_error: err })
     : db.rpc('hiring_mail_done', { p_interview: id, p_kind: kind, p_status: st, p_error: err });
   if (off) {
     await fileSent({ kind: 'hiring_' + (outcome ? m.kind : kind), ref: id, to: m.to, to_name: m.name, subject: w.subject,
@@ -388,7 +401,9 @@ Deno.serve(async (req) => {
   const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const filed = await svc.rpc('system_email_file', { p: { ...filedAs, status: 'sending' } });
   const fid = !filed.error && typeof filed.data === 'string' ? filed.data : '';
-  if (fid) {
+  /* The screening's invitation goes at once: its way back is Cancel on the
+     screening, and the queue's close knows no screening. */
+  if (fid && !isScreen) {
     const q = await queue({ source: 'system', log_id: fid, msg, idem, to_name: m.name, what: NAMES[tk] || 'Email', by: callerId(auth),
       close: { fn: outcome ? 'outcome' : isDoc ? 'doc' : isConfirmed ? 'confirmed' : 'interview', ref: id, kind } });
     if (q) return json({ ok: true, queued: q }, 200, origin);

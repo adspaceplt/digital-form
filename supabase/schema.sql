@@ -78434,68 +78434,6 @@ end $$;
 revoke all on function public.hiring_outcome_mail_claim() from public, anon, authenticated;
 grant execute on function public.hiring_outcome_mail_claim() to service_role;
 
-create or replace function public.careers_read(p_key text)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare
-  v_contact text := public.mail_sender('careers')->>'reply_to';
-  c public.hiring_candidates;
-  i public.hiring_interviews;
-  m public.hiring_interviews;
-  v_state text;
-  v_missed jsonb;
-  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
-begin
-  if coalesce(p_key, '') !~ '^[a-z0-9]{8}$' then return jsonb_build_object('error', 'not_found', 'contact', v_contact); end if;
-  select * into c from public.hiring_candidates where link_key = p_key and removed_at is null;
-  if c.id is null then return jsonb_build_object('error', 'not_found', 'contact', v_contact); end if;
-  if c.last_step_at + make_interval(days => v_days) <= now() and not (c.stage = 'pool' and c.pool_consent = 'yes') then
-    return jsonb_build_object('error', 'expired', 'contact', v_contact);
-  end if;
-  select * into i from public.hiring_interviews where candidate_id = c.id and state <> 'replaced'
-   order by invited_at desc limit 1;
-  v_state := case when i.id is null then null else public.hiring_interview_state(i) end;
-  /* Interview missed (2026-11-26): its time, while no later interview has
-     been confirmed and the candidate is still in the running, or where it
-     closed the application. */
-  select * into m from public.hiring_interviews where candidate_id = c.id and state = 'missed'
-   order by invited_at desc limit 1;
-  v_missed := case when m.id is not null
-      and not exists (select 1 from public.hiring_interviews j where j.candidate_id = c.id and j.invited_at > m.invited_at and j.state = 'confirmed')
-      and ((c.stage in ('new', 'invited', 'interview') and c.outcome is null) or public.hiring_closed_missed(c.id) = m.id)
-    then jsonb_strip_nulls(jsonb_build_object('at', m.slots[m.picked], 'closed', case when c.outcome = 'not' then true end)) end;
-  return jsonb_strip_nulls(jsonb_build_object('missed', v_missed)) || jsonb_build_object('ok', true, 'contact', v_contact, 'name', c.name, 'position', c.position, 'stage',
-    case when c.stage = 'new' or (c.stage = 'pool' and c.outcome is null) then 'received' else c.stage end, 'received_at', c.created_at,
-    'request_ref', c.request_ref,
-    'pool_declined', case when c.outcome = 'pool' and c.pool_consent = 'no' then true end,
-    'pool', case when c.stage = 'pool' and c.outcome = 'pool' then jsonb_strip_nulls(jsonb_build_object('consent', c.pool_consent,
-      'until', c.pool_until, 'months', coalesce(public.app_setting('hiring_pool_months', (now() at time zone public.agency_tz())::date)::int, 12))) end,
-    'interview', case when i.id is null or c.stage in ('pool', 'closed') or i.state = 'missed' then null
-      /* Cancelled: the state alone, never its time or link (2026-11-20). */
-      when i.state = 'cancelled' then case when c.stage in ('new', 'invited', 'interview') and c.outcome is null
-        then jsonb_build_object('state', 'cancelled') end
-      /* A time chosen, not yet confirmed: the time, its length and online or
-         at the office alone, never the note or a link (2026-11-22). */
-      when v_state = 'picked' then jsonb_strip_nulls(jsonb_build_object('state', v_state, 'minutes', i.minutes, 'mode', i.mode,
-        'at', i.slots[i.picked]))
-      else jsonb_strip_nulls(jsonb_build_object(
-      'state', v_state, 'slots', case when v_state = 'invited' then to_jsonb(i.slots) end, 'minutes', i.minutes,
-      'mode', i.mode, 'note', i.note, 'at', case when i.picked is not null then i.slots[i.picked] end,
-      'reply_by', case when v_state = 'invited' then i.reply_by end,
-      'link', case when i.state = 'confirmed' and i.held_at is null then i.meeting_link end,
-      /* Moved by the team (2026-11-22): the time it held before, while the
-         interview is confirmed and not yet held. */
-      'was', case when i.state = 'confirmed' and i.held_at is null then i.moved_from end,
-      'held', case when i.held_at is not null then true end,
-      'decide_by', case when i.held_at is not null and c.outcome is null then c.decide_by end,
-      /* Past it with no decision: the careers mailbox to contact (2026-11-20). */
-      'contact', case when i.held_at is not null and c.outcome is null and c.decide_by <= now() then v_contact end)) end,
-    'docs', case when c.stage in ('offer', 'hired') then coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', d.id, 'kind', d.kind,
-        'serial', d.serial, 'state', case when d.state = 'sent' and d.reply_by <= now() then 'expired' else d.state end,
-        'sent_at', d.sent_at, 'reply_by', d.reply_by, 'signed_at', d.signed_at)) order by d.sent_at)
-      from public.hiring_docs d where d.candidate_id = c.id and d.state in ('sent', 'signed', 'confirmed', 'declined')), '[]'::jsonb) end);
-end $$;
-revoke all on function public.careers_read(text) from public;
-grant execute on function public.careers_read(text) to anon, authenticated;
 
 create or replace function public.quote_details_state(p public.quotations)
 returns text
@@ -83031,77 +82969,9 @@ revoke all on function public.voice_set_check(jsonb) from public, anon, authenti
 
 /* The set a candidate meets: their position's scorecard's, else the
    Standard's, the version in force today. */
-create or replace function public.voice_set_for(p_candidate uuid)
-returns public.templates language sql stable security definer set search_path = public as $$
-  select t.* from public.hiring_candidates c
-    cross join lateral (
-      select x.* from public.hiring_scorecards s
-       cross join lateral public.template_in_force('voice.' || s.id::text, 'en', (now() at time zone public.agency_tz())::date) x
-       where x.id is not null and (lower(s.position) = lower(c.position) or s.standard)
-       order by (lower(s.position) = lower(c.position)) desc
-       limit 1) t
-   where c.id = p_candidate
-$$;
-revoke all on function public.voice_set_for(uuid) from public, anon, authenticated;
 
 /* ---- Settings: the sets (the part, as the scorecards) ------------------- */
-create or replace function public.voice_sets_read()
-returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v_today date := (now() at time zone public.agency_tz())::date;
-begin
-  if not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  return jsonb_build_object('ok', true, 'today', v_today, 'sets', coalesce((
-    select jsonb_agg(jsonb_build_object('scorecard', s.id, 'position', s.position, 'standard', s.standard,
-             'live', case when f.id is not null then jsonb_build_object('id', f.id, 'version', f.version, 'from', f.effective_from,
-                        'set', f.body::jsonb, 'by', (select m.name from public.team_members m where m.id = f.published_by_id)) end,
-             'planned', (select jsonb_build_object('id', p.id, 'version', p.version, 'from', p.effective_from)
-                           from public.templates p where p.key = 'voice.' || s.id::text and p.language = 'en'
-                            and p.status = 'live' and p.effective_from > v_today
-                          order by p.effective_from, p.version desc limit 1))
-           order by s.standard desc, lower(s.position))
-      from public.hiring_scorecards s
-      left join lateral public.template_in_force('voice.' || s.id::text, 'en', v_today) f on true), '[]'::jsonb));
-end $$;
-revoke all on function public.voice_sets_read() from public, anon;
-grant execute on function public.voice_sets_read() to authenticated;
 
-create or replace function public.voice_set_save(p_scorecard uuid, p_set jsonb, p_from date)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_today date := (now() at time zone public.agency_tz())::date;
-  s public.hiring_scorecards;
-  v_key text; v_err text; v_ver int; v_last date; v_id uuid; v_set jsonb;
-begin
-  if me.id is null or not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into s from public.hiring_scorecards x where x.id = p_scorecard;
-  if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if p_from is null or p_from < v_today then return jsonb_build_object('error', 'past', 'today', v_today); end if;
-  v_err := public.voice_set_check(p_set);
-  if v_err is not null then return jsonb_build_object('error', v_err); end if;
-  /* Kept as typed, the blanks trimmed; nothing else is stored. */
-  v_set := jsonb_build_object('opening', btrim(p_set ->> 'opening'), 'rules', btrim(p_set ->> 'rules'),
-    'tone', btrim(coalesce(p_set ->> 'tone', '')), 'limit', (p_set ->> 'limit')::int,
-    'questions', (select jsonb_agg(jsonb_build_object('q', btrim(q ->> 'q'), 'follow', btrim(coalesce(q ->> 'follow', '')),
-                    'good', btrim(coalesce(q ->> 'good', ''))) order by o)
-                    from jsonb_array_elements(p_set -> 'questions') with ordinality as x (q, o)),
-    'english', jsonb_build_object('fluency', (p_set -> 'english' ->> 'fluency')::int, 'clarity', (p_set -> 'english' ->> 'clarity')::int,
-      'grammar', (p_set -> 'english' ->> 'grammar')::int, 'comprehension', (p_set -> 'english' ->> 'comprehension')::int));
-  v_key := 'voice.' || s.id::text;
-  perform pg_advisory_xact_lock(hashtext(v_key));
-  select max(x.effective_from) into v_last from public.templates x where x.key = v_key and x.language = 'en' and x.status = 'live';
-  if v_last is not null and p_from < v_last then return jsonb_build_object('error', 'before-planned', 'from', v_last); end if;
-  select coalesce(max(x.version), 0) + 1 into v_ver from public.templates x where x.key = v_key and x.language = 'en';
-  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
-                                created_by_id, published_by_id, published_at)
-  values (v_key, 'voice', 'en', v_ver, left(s.position, 200), v_set::text, 'live', p_from, me.id, me.id, now())
-  returning id into v_id;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || s.position || ' · version ' || v_ver || ' from ' || public.register_day(p_from));
-  return jsonb_build_object('ok', true, 'id', v_id, 'version', v_ver, 'from', p_from);
-end $$;
-revoke all on function public.voice_set_save(uuid, jsonb, date) from public, anon;
-grant execute on function public.voice_set_save(uuid, jsonb, date) to authenticated;
 
 /* ---- Settings: the switch, the figures and the agent (Business settings) - */
 create or replace function public.voice_usage()
@@ -83396,26 +83266,6 @@ grant execute on function public.voice_settings_set(jsonb, text) to authenticate
 
 /* ---- The candidate's part (HR alone) ------------------------------------ */
 
-create or replace function public.voice_screen_send(p_candidate uuid)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare me public.team_members := public.ops_me(); c public.hiring_candidates; v_set public.templates; v_id uuid;
-begin
-  if me.id is null or public.hiring_role(p_candidate) is distinct from 'admin' then return jsonb_build_object('error', 'denied'); end if;
-  select * into c from public.hiring_candidates x where x.id = p_candidate for update;
-  if c.id is null or c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
-  if c.stage <> 'new' then return jsonb_build_object('error', 'not-new'); end if;
-  if exists (select 1 from public.hiring_screens s where s.candidate_id = c.id and s.state in ('sent', 'calling')) then
-    return jsonb_build_object('error', 'open');
-  end if;
-  v_set := public.voice_set_for(c.id);
-  if v_set.id is null then return jsonb_build_object('error', 'no-set'); end if;
-  insert into public.hiring_screens (candidate_id, template_id, sent_by_id, sent_by)
-  values (c.id, v_set.id, me.id, me.name) returning id into v_id;
-  perform public.hiring_log(c.id, 'voice.sent', 'Voice screening sent (' || v_set.subject || ', version ' || v_set.version || ')');
-  return jsonb_build_object('ok', true, 'id', v_id);
-end $$;
-revoke all on function public.voice_screen_send(uuid) from public, anon;
-grant execute on function public.voice_screen_send(uuid) to authenticated;
 
 /* Cancel a screening not yet taken; its Undo sends it back while the
    candidate is still at New and nothing else is open. */
@@ -83469,64 +83319,6 @@ revoke all on function public.voice_to_written(uuid, text) from public, anon, au
 /* voice-start: the candidate's choice, by their page's key. Answers what
    the call needs and nothing about the candidate: never a name, email,
    CV or salary (tests/voicesql.js). */
-create or replace function public.voice_start(p_key text, p_choice text, p_consent boolean default false,
-                                              p_health boolean default false, p_token text default null)
-returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
-declare
-  c public.hiring_candidates; s public.hiring_screens; t public.templates; v_set jsonb;
-  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
-  v_limit int; v_cap int; v_agent text;
-begin
-  if p_key is null or p_key !~ '^[a-z0-9]{8}$' then return jsonb_build_object('error', 'not-found'); end if;
-  select * into c from public.hiring_candidates x where x.link_key = p_key and x.removed_at is null;
-  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if c.last_step_at + make_interval(days => v_days) <= now() then return jsonb_build_object('error', 'expired'); end if;
-  select * into s from public.hiring_screens x where x.candidate_id = c.id and x.state in ('sent', 'calling') for update;
-  if s.id is null or c.stage <> 'new' then return jsonb_build_object('error', 'not-open'); end if;
-  select * into t from public.templates x where x.id = s.template_id;
-  v_set := t.body::jsonb;
-  if p_choice = 'written' then
-    /* The declaration alone, its time; never a detail (PDPA). */
-    if not coalesce(p_health, false) then return jsonb_build_object('error', 'need-declaration'); end if;
-    update public.hiring_screens set state = 'written', health_at = now(), written_at = now(), token_hash = null, updated_at = now()
-     where id = s.id;
-    insert into public.hiring_events (candidate_id, actor, action, detail)
-    values (c.id, 'System', 'voice.written', 'Voice screening moved to written answers');
-    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id);
-  end if;
-  if p_choice = 'no-mic' then
-    perform public.voice_to_written(s.id, 'no-mic');
-    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'no-mic');
-  end if;
-  if p_choice is distinct from 'voice' then return jsonb_build_object('error', 'bad-choice'); end if;
-  if not coalesce(p_consent, false) then return jsonb_build_object('error', 'need-consent'); end if;
-  if s.state = 'calling' then return jsonb_build_object('error', 'calling'); end if;
-  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{32,128}$' then return jsonb_build_object('error', 'bad-token'); end if;
-  select a.agent_id into v_agent from public.voice_agents a where a.active;
-  if public.voice_setting('voice_on', 1) <> 1 or v_agent is null then
-    perform public.voice_to_written(s.id, 'off');
-    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'off');
-  end if;
-  if s.drops >= 2 then
-    perform public.voice_to_written(s.id, 'dropped');
-    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'dropped');
-  end if;
-  v_limit := (v_set ->> 'limit')::int * 60;
-  v_cap := (public.voice_setting('voice_month_minutes', 70) * 60)::int;
-  if public.voice_month_seconds() + v_limit > v_cap then
-    perform public.voice_to_written(s.id, 'cap');
-    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'cap');
-  end if;
-  update public.hiring_screens
-     set state = 'calling', calls = calls + 1, consent_at = now(), call_started_at = now(), limit_s = v_limit,
-         token_hash = encode(digest(p_token, 'sha256'), 'hex'), updated_at = now()
-   where id = s.id;
-  /* The set's words reach the agent through voice-tool's get_screening,
-     never the browser: the agent takes no client override. */
-  return jsonb_build_object('ok', true, 'mode', 'voice', 'screen', s.id, 'agent', v_agent, 'limit_s', v_limit);
-end $$;
-revoke all on function public.voice_start(text, text, boolean, boolean, text) from public, anon, authenticated;
-grant execute on function public.voice_start(text, text, boolean, boolean, text) to service_role;
 
 /* voice-start, when ElevenLabs would not give a signed link: written. */
 create or replace function public.voice_start_failed(p_screen uuid)
@@ -83583,65 +83375,6 @@ grant execute on function public.voice_tool(text, text, jsonb) to service_role;
    is a drop: the first lets the candidate call again, the second moves
    them to written answers. A result arriving after the wait is kept for HR
    and leaves the written answers standing. */
-create or replace function public.voice_hook(p_token text, p_conv text, p_kind text, p_data jsonb)
-returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
-declare
-  s public.hiring_screens; v_secs int; v_n int; v_have int; v_turns jsonb; v_dc jsonb; v_eng jsonb := '{}'::jsonb;
-  k text; v_val numeric; v_drop boolean; v_rows int;
-begin
-  if p_conv is null or char_length(p_conv) not between 1 and 120 then return jsonb_build_object('error', 'bad-request'); end if;
-  v_secs := greatest(coalesce(case when jsonb_typeof(p_data -> 'metadata' -> 'call_duration_secs') = 'number'
-                                   then (p_data -> 'metadata' ->> 'call_duration_secs')::numeric end, 0), 0)::int;
-  if p_token is not null and p_token ~ '^[A-Za-z0-9_-]{32,128}$' then
-    select * into s from public.hiring_screens x where x.token_hash = encode(digest(p_token, 'sha256'), 'hex') for update;
-  end if;
-  insert into public.voice_calls (conversation_id, screen_id, month, seconds)
-  values (p_conv, s.id, date_trunc('month', coalesce(s.call_started_at, now()) at time zone public.agency_tz())::date, v_secs)
-  on conflict (conversation_id) do nothing;
-  get diagnostics v_rows = row_count;
-  if v_rows = 0 then return jsonb_build_object('ok', true, 'same', true); end if;
-  if s.id is null then return jsonb_build_object('ok', true, 'unknown', true); end if;
-  /* The transcript: who spoke and what, nothing else. */
-  select coalesce(jsonb_agg(jsonb_build_object('role', case when x ->> 'role' = 'agent' then 'agent' else 'candidate' end,
-           'text', left(x ->> 'message', 4000)) order by o), '[]'::jsonb)
-    into v_turns
-    from jsonb_array_elements(case when jsonb_typeof(p_data -> 'transcript') = 'array' then p_data -> 'transcript' else '[]'::jsonb end)
-         with ordinality as t (x, o)
-   where coalesce(x ->> 'message', '') <> '' and o <= 400;
-  v_dc := case when jsonb_typeof(p_data -> 'analysis' -> 'data_collection_results') = 'object' then p_data -> 'analysis' -> 'data_collection_results' else '{}'::jsonb end;
-  foreach k in array array['fluency', 'clarity', 'grammar', 'comprehension'] loop
-    v_val := case when (v_dc -> k ->> 'value') ~ '^\s*[1-5](\.0+)?\s*$' then (v_dc -> k ->> 'value')::numeric end;
-    if v_val is not null then v_eng := v_eng || jsonb_build_object(k, v_val::int); end if;
-  end loop;
-  if coalesce(v_dc -> 'english_comment' ->> 'value', '') <> '' then
-    v_eng := v_eng || jsonb_build_object('comment', left(btrim(v_dc -> 'english_comment' ->> 'value'), 500));
-  end if;
-  select jsonb_array_length(t.body::jsonb -> 'questions') into v_n from public.templates t where t.id = s.template_id;
-  select count(*) into v_have from public.hiring_screen_answers a where a.screen_id = s.id;
-  v_drop := s.state = 'calling' and (p_kind = 'failure' or (v_have < v_n and v_secs < coalesce(s.limit_s, 600) - 15));
-  update public.hiring_screens
-     set seconds = seconds + v_secs,
-         transcript = case when jsonb_array_length(v_turns) > 0 then coalesce(transcript, '[]'::jsonb) || v_turns else transcript end,
-         summary = coalesce(nullif(left(btrim(coalesce(p_data -> 'analysis' ->> 'transcript_summary', '')), 4000), ''), summary),
-         english = case when v_eng <> '{}'::jsonb then v_eng else english end,
-         score = coalesce((select round(avg(a.rating), 1) from public.hiring_screen_answers a where a.screen_id = s.id and a.rating is not null), score),
-         drops = drops + case when v_drop then 1 else 0 end,
-         state = case when s.state <> 'calling' then state when v_drop then 'sent' else 'done' end,
-         result_at = case when s.state = 'calling' and not v_drop then now() else result_at end,
-         token_hash = null, updated_at = now()
-   where id = s.id;
-  if s.state = 'calling' and v_drop then
-    if s.drops + 1 >= 2 then perform public.voice_to_written(s.id, 'dropped'); end if;
-    insert into public.hiring_events (candidate_id, actor, action, detail)
-    values (s.candidate_id, 'System', 'voice.dropped', 'Voice screening call ended early');
-  elsif s.state = 'calling' then
-    insert into public.hiring_events (candidate_id, actor, action, detail)
-    values (s.candidate_id, 'System', 'voice.done', 'Voice screening completed');
-  end if;
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.voice_hook(text, text, text, jsonb) from public, anon, authenticated;
-grant execute on function public.voice_hook(text, text, text, jsonb) to service_role;
 
 /* A call with no result within the wait moves to written answers
    (pg_cron `voice-expire`, every fifteen minutes). */
@@ -84057,6 +83790,824 @@ revoke all on function public.signin_previous() from public, anon;
 grant execute on function public.signin_previous() to authenticated;
 
 -- END OF LAST SIGN-IN --------------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- VOICE SCREENING — release 2: the candidate's side (2026-11-29)
+-- ===========================================================================
+-- WHY: the user's decisions of 29 Nov (docs/VOICE-SETUP.md,
+-- docs/rules/hiring.md). Safe to run twice.
+--
+-- Release 1 opened a screening for HR to send. This band lets the candidate
+-- take it on /careers/ and tells them it was sent:
+--   * `careers_read` answers `screen`: where the candidate's screening
+--     stands at New (`careers_screen_of`), its length, its number of
+--     questions and, once moved to written answers, the questions' words
+--     alone; never a score, the English assessment, the summary, the
+--     transcript, a question's follow-up or its guidance;
+--   * `voice_answer` (voice-start's, the service role's): the written
+--     answers, once, every question answered, each held to 2,000 letters;
+--   * `voice_start` restated: a call still `calling` within its limit is a
+--     call that dropped (the page reconnects once): counted as a drop and a
+--     new call opened, or written answers after the second;
+--   * the consent lines `consent.careers-voice` (the call's consent),
+--     `consent.careers-health` (the declaration) and
+--     `consent.careers-health-note` (the two lines under it), seeded once;
+--   * the screening email: the candidate template `screen` (Settings,
+--     Messages: Email templates, Candidates), `voice_mail_prepare` and
+--     `voice_mail_done` (the part alone), filed on the screening (`mail`)
+--     and in the Email log as `hiring_screen`; `voice_screens_of` restated
+--     to read the email's state.
+--
+--   * `voice_hook` restated: a reconnected call's result is matched by the
+--     token kept before the new one (`prev_token_hash`) and filed without
+--     moving the call in progress.
+--
+-- Restates `careers_read`, `voice_start`, `voice_hook` and `voice_screens_of`.
+--
+-- Rollback: restore `careers_read` from its last definition before this
+-- band, `voice_start`, `voice_hook` and `voice_screens_of` from
+-- `2026-11-29-voice-screening.sql`; drop `careers_screen_of`,
+-- `voice_answer`, `voice_mail_prepare` and `voice_mail_done`; delete the
+-- `screen` row of `hiring_email_templates` and the three consent rows
+-- (their guard off around it); the two columns and the checks
+-- may stay.
+-- ===========================================================================
+
+alter table public.hiring_screens add column if not exists mail text;
+alter table public.hiring_screens add column if not exists mail_at timestamptz;
+/* The token of the call the page reconnected from, so its result still
+   reaches the screening (voice_hook). */
+alter table public.hiring_screens add column if not exists prev_token_hash text;
+alter table public.hiring_screens drop constraint if exists hiring_screens_mail_check;
+alter table public.hiring_screens add constraint hiring_screens_mail_check
+  check (mail is null or mail in ('sent', 'failed', 'unknown'));
+
+alter table public.hiring_email_templates drop constraint if exists hiring_email_templates_kind_check;
+alter table public.hiring_email_templates add constraint hiring_email_templates_kind_check
+  check (kind in ('invite', 'confirm', 'rescheduled', 'held', 'moved', 'cancelled', 'pool', 'not', 'missed',
+                  'doc', 'doc_again', 'confirmed', 'expired', 'screen'));
+insert into public.hiring_email_templates (kind, subject, body) values
+  ('screen', 'Voice screening: {position}',
+   E'Dear {candidate name},\n\n'
+   || E'Thank you for applying for the position of {position}. '
+   || E'The next step is a short voice screening in English, on your application page.\n\n'
+   || E'You will answer a few questions by speaking. Please use a device with a microphone, in a quiet place. '
+   || E'Your voice and the conversation are processed by our screening provider for this screening only.\n\n'
+   || E'If you have any questions, please email {contact}.\n\n{button}\n\n{sign-off}')
+on conflict (kind) do nothing;
+
+do $$
+begin
+  if to_regclass('public.system_emails') is not null then
+    alter table public.system_emails drop constraint if exists system_emails_kind_check;
+    alter table public.system_emails add constraint system_emails_kind_check
+      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
+                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
+                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
+                      'hiring_screen'));
+  end if;
+end $$;
+
+/* The screening's two lines a candidate agrees to (the template store's
+   kind `consent`): the call's consent, the health declaration's words
+   as the user gave them (29 Nov), and the two lines under it the user
+   approved the same day (one sentence a line, ADspaceWords.note). */
+insert into public.templates (key, kind, language, version, body, status, effective_from, sample)
+select x.key, 'consent', x.lang, 1, x.body, 'live', date '2026-11-29', false
+  from (values
+    ('consent.careers-voice', 'en', 'I agree that my voice and this conversation are processed by {agency}''s screening provider, as set out in our Terms of Service, for this screening only. My name, email, CV and expected salary are not shared with it.'),
+    ('consent.careers-health', 'en', 'I''m choosing written answers for a health reason.'),
+    ('consent.careers-health-note', 'en', 'Should the application proceed, the Human Resources team may contact the candidate regarding any support required for the role.'
+      || ' All information provided is kept confidential, and the choice of written answers does not affect the assessment of the application.')
+  ) as x (key, lang, body)
+ where not exists (select 1 from public.templates t where t.key = x.key and t.language = x.lang);
+
+/* Where a candidate's screening stands, as their page reads it: at New
+   alone, the latest one not cancelled. `open` (sent, or a call that ended
+   early: `again`), `written` (its questions' words alone, `why` a technical
+   reason, never the declaration), `done` (a call made, or the written
+   answers sent). Never a score, the English assessment, the summary, the
+   transcript, a follow-up or guidance (tests/voicesql.js). */
+create or replace function public.careers_screen_of(p_candidate uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare c public.hiring_candidates; s public.hiring_screens; v_set jsonb; n int; v_state text;
+begin
+  select * into c from public.hiring_candidates x where x.id = p_candidate;
+  if c.id is null or c.removed_at is not null or c.stage <> 'new' then return null; end if;
+  select * into s from public.hiring_screens x where x.candidate_id = c.id and x.state <> 'cancelled'
+   order by x.sent_at desc limit 1;
+  if s.id is null then return null; end if;
+  select t.body::jsonb into v_set from public.templates t where t.id = s.template_id;
+  n := jsonb_array_length(v_set -> 'questions');
+  v_state := case
+    when s.state = 'written' and exists (select 1 from public.hiring_screen_answers a where a.screen_id = s.id and a.source = 'written') then 'done'
+    when s.state = 'written' then 'written'
+    when s.state = 'done' then 'done'
+    /* A call open within its limit and two minutes is one the page left
+       (a refresh, a closed tab): the call left is offered, as voice_start
+       allows it; past that its result or the wait decides. */
+    when s.state = 'calling' and s.call_started_at + make_interval(secs => coalesce(s.limit_s, 600) + 120) < now() then 'done'
+    else 'open' end;
+  return jsonb_strip_nulls(jsonb_build_object('state', v_state, 'of', n, 'minutes', (v_set ->> 'limit')::int,
+    'again', case when v_state = 'open' and (s.drops > 0 or s.state = 'calling') then true end,
+    'why', case when v_state = 'written' then s.written_why end,
+    'questions', case when v_state = 'written' then (select jsonb_agg(q ->> 'q' order by o)
+      from jsonb_array_elements(v_set -> 'questions') with ordinality as x (q, o)) end));
+end $$;
+revoke all on function public.careers_screen_of(uuid) from public, anon, authenticated;
+
+create or replace function public.careers_read(p_key text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_contact text := public.mail_sender('careers')->>'reply_to';
+  c public.hiring_candidates;
+  i public.hiring_interviews;
+  m public.hiring_interviews;
+  v_state text;
+  v_missed jsonb;
+  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
+begin
+  if coalesce(p_key, '') !~ '^[a-z0-9]{8}$' then return jsonb_build_object('error', 'not_found', 'contact', v_contact); end if;
+  select * into c from public.hiring_candidates where link_key = p_key and removed_at is null;
+  if c.id is null then return jsonb_build_object('error', 'not_found', 'contact', v_contact); end if;
+  if c.last_step_at + make_interval(days => v_days) <= now() and not (c.stage = 'pool' and c.pool_consent = 'yes') then
+    return jsonb_build_object('error', 'expired', 'contact', v_contact);
+  end if;
+  select * into i from public.hiring_interviews where candidate_id = c.id and state <> 'replaced'
+   order by invited_at desc limit 1;
+  v_state := case when i.id is null then null else public.hiring_interview_state(i) end;
+  /* Interview missed (2026-11-26): its time, while no later interview has
+     been confirmed and the candidate is still in the running, or where it
+     closed the application. */
+  select * into m from public.hiring_interviews where candidate_id = c.id and state = 'missed'
+   order by invited_at desc limit 1;
+  v_missed := case when m.id is not null
+      and not exists (select 1 from public.hiring_interviews j where j.candidate_id = c.id and j.invited_at > m.invited_at and j.state = 'confirmed')
+      and ((c.stage in ('new', 'invited', 'interview') and c.outcome is null) or public.hiring_closed_missed(c.id) = m.id)
+    then jsonb_strip_nulls(jsonb_build_object('at', m.slots[m.picked], 'closed', case when c.outcome = 'not' then true end)) end;
+  return jsonb_strip_nulls(jsonb_build_object('missed', v_missed,
+    /* The voice screening at New (VOICE SCREENING, release 2). */
+    'screen', public.careers_screen_of(c.id))) || jsonb_build_object('ok', true, 'contact', v_contact, 'name', c.name, 'position', c.position, 'stage',
+    case when c.stage = 'new' or (c.stage = 'pool' and c.outcome is null) then 'received' else c.stage end, 'received_at', c.created_at,
+    'request_ref', c.request_ref,
+    'pool_declined', case when c.outcome = 'pool' and c.pool_consent = 'no' then true end,
+    'pool', case when c.stage = 'pool' and c.outcome = 'pool' then jsonb_strip_nulls(jsonb_build_object('consent', c.pool_consent,
+      'until', c.pool_until, 'months', coalesce(public.app_setting('hiring_pool_months', (now() at time zone public.agency_tz())::date)::int, 12))) end,
+    'interview', case when i.id is null or c.stage in ('pool', 'closed') or i.state = 'missed' then null
+      /* Cancelled: the state alone, never its time or link (2026-11-20). */
+      when i.state = 'cancelled' then case when c.stage in ('new', 'invited', 'interview') and c.outcome is null
+        then jsonb_build_object('state', 'cancelled') end
+      /* A time chosen, not yet confirmed: the time, its length and online or
+         at the office alone, never the note or a link (2026-11-22). */
+      when v_state = 'picked' then jsonb_strip_nulls(jsonb_build_object('state', v_state, 'minutes', i.minutes, 'mode', i.mode,
+        'at', i.slots[i.picked]))
+      else jsonb_strip_nulls(jsonb_build_object(
+      'state', v_state, 'slots', case when v_state = 'invited' then to_jsonb(i.slots) end, 'minutes', i.minutes,
+      'mode', i.mode, 'note', i.note, 'at', case when i.picked is not null then i.slots[i.picked] end,
+      'reply_by', case when v_state = 'invited' then i.reply_by end,
+      'link', case when i.state = 'confirmed' and i.held_at is null then i.meeting_link end,
+      /* Moved by the team (2026-11-22): the time it held before, while the
+         interview is confirmed and not yet held. */
+      'was', case when i.state = 'confirmed' and i.held_at is null then i.moved_from end,
+      'held', case when i.held_at is not null then true end,
+      'decide_by', case when i.held_at is not null and c.outcome is null then c.decide_by end,
+      /* Past it with no decision: the careers mailbox to contact (2026-11-20). */
+      'contact', case when i.held_at is not null and c.outcome is null and c.decide_by <= now() then v_contact end)) end,
+    'docs', case when c.stage in ('offer', 'hired') then coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', d.id, 'kind', d.kind,
+        'serial', d.serial, 'state', case when d.state = 'sent' and d.reply_by <= now() then 'expired' else d.state end,
+        'sent_at', d.sent_at, 'reply_by', d.reply_by, 'signed_at', d.signed_at)) order by d.sent_at)
+      from public.hiring_docs d where d.candidate_id = c.id and d.state in ('sent', 'signed', 'confirmed', 'declined')), '[]'::jsonb) end);
+end $$;
+revoke all on function public.careers_read(text) from public;
+grant execute on function public.careers_read(text) to anon, authenticated;
+
+/* voice-start: the candidate's choice, by their page's key. Answers what
+   the call needs and nothing about the candidate: never a name, email,
+   CV or salary (tests/voicesql.js). A call still `calling` within its
+   limit (and two minutes) is one that dropped, the page reconnecting
+   once (release 2): counted as a drop, then a new call, or written
+   answers after the second. */
+create or replace function public.voice_start(p_key text, p_choice text, p_consent boolean default false,
+                                              p_health boolean default false, p_token text default null)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  c public.hiring_candidates; s public.hiring_screens; t public.templates; v_set jsonb;
+  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
+  v_limit int; v_cap int; v_agent text;
+begin
+  if p_key is null or p_key !~ '^[a-z0-9]{8}$' then return jsonb_build_object('error', 'not-found'); end if;
+  select * into c from public.hiring_candidates x where x.link_key = p_key and x.removed_at is null;
+  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if c.last_step_at + make_interval(days => v_days) <= now() then return jsonb_build_object('error', 'expired'); end if;
+  select * into s from public.hiring_screens x where x.candidate_id = c.id and x.state in ('sent', 'calling') for update;
+  if s.id is null or c.stage <> 'new' then return jsonb_build_object('error', 'not-open'); end if;
+  select * into t from public.templates x where x.id = s.template_id;
+  v_set := t.body::jsonb;
+  if p_choice = 'written' then
+    /* The declaration alone, its time; never a detail (PDPA). */
+    if not coalesce(p_health, false) then return jsonb_build_object('error', 'need-declaration'); end if;
+    /* A call the page left still files its result (voice_hook). */
+    update public.hiring_screens set state = 'written', health_at = now(), written_at = now(),
+           prev_token_hash = coalesce(token_hash, prev_token_hash), token_hash = null, updated_at = now()
+     where id = s.id;
+    insert into public.hiring_events (candidate_id, actor, action, detail)
+    values (c.id, 'System', 'voice.written', 'Voice screening moved to written answers');
+    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id);
+  end if;
+  if p_choice = 'no-mic' then
+    perform public.voice_to_written(s.id, 'no-mic');
+    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'no-mic');
+  end if;
+  if p_choice is distinct from 'voice' then return jsonb_build_object('error', 'bad-choice'); end if;
+  if not coalesce(p_consent, false) then return jsonb_build_object('error', 'need-consent'); end if;
+  if s.state = 'calling' then
+    if s.call_started_at + make_interval(secs => coalesce(s.limit_s, 600) + 120) < now() then
+      return jsonb_build_object('error', 'calling');
+    end if;
+    /* The call dropped and the page reconnects: a drop, its token kept
+       until the next call replaces it. */
+    update public.hiring_screens set state = 'sent', drops = drops + 1, updated_at = now() where id = s.id returning * into s;
+    insert into public.hiring_events (candidate_id, actor, action, detail)
+    values (c.id, 'System', 'voice.dropped', 'Voice screening call ended early');
+  end if;
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{32,128}$' then return jsonb_build_object('error', 'bad-token'); end if;
+  select a.agent_id into v_agent from public.voice_agents a where a.active;
+  if public.voice_setting('voice_on', 1) <> 1 or v_agent is null then
+    perform public.voice_to_written(s.id, 'off');
+    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'off');
+  end if;
+  if s.drops >= 2 then
+    perform public.voice_to_written(s.id, 'dropped');
+    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'dropped');
+  end if;
+  v_limit := (v_set ->> 'limit')::int * 60;
+  v_cap := (public.voice_setting('voice_month_minutes', 70) * 60)::int;
+  if public.voice_month_seconds() + v_limit > v_cap then
+    perform public.voice_to_written(s.id, 'cap');
+    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id, 'why', 'cap');
+  end if;
+  /* The token before it is kept, so a reconnected call's result is still
+     filed (voice_hook). */
+  update public.hiring_screens
+     set state = 'calling', calls = calls + 1, consent_at = now(), call_started_at = now(), limit_s = v_limit,
+         prev_token_hash = coalesce(token_hash, prev_token_hash),
+         token_hash = encode(digest(p_token, 'sha256'), 'hex'), updated_at = now()
+   where id = s.id;
+  /* The set's words reach the agent through voice-tool's get_screening,
+     never the browser: the agent takes no client override. */
+  return jsonb_build_object('ok', true, 'mode', 'voice', 'screen', s.id, 'agent', v_agent, 'limit_s', v_limit);
+end $$;
+revoke all on function public.voice_start(text, text, boolean, boolean, text) from public, anon, authenticated;
+grant execute on function public.voice_start(text, text, boolean, boolean, text) to service_role;
+
+/* voice-start's `answer`: the written answers, by the page's key, once,
+   every question answered, each held to 2,000 letters, checked whole
+   before anything is written. An answer the agent noted in a call that
+   dropped gives way to the written one. */
+create or replace function public.voice_answer(p_key text, p_answers jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  c public.hiring_candidates; s public.hiring_screens; v_set jsonb; n int; k int; v text;
+  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
+begin
+  if p_key is null or p_key !~ '^[a-z0-9]{8}$' then return jsonb_build_object('error', 'not-found'); end if;
+  select * into c from public.hiring_candidates x where x.link_key = p_key and x.removed_at is null;
+  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if c.last_step_at + make_interval(days => v_days) <= now() then return jsonb_build_object('error', 'expired'); end if;
+  select * into s from public.hiring_screens x where x.candidate_id = c.id and x.state <> 'cancelled'
+   order by x.sent_at desc limit 1 for update;
+  if s.id is null or c.stage <> 'new' or s.state <> 'written' then return jsonb_build_object('error', 'not-open'); end if;
+  if exists (select 1 from public.hiring_screen_answers a where a.screen_id = s.id and a.source = 'written') then
+    return jsonb_build_object('error', 'answered');
+  end if;
+  select t.body::jsonb into v_set from public.templates t where t.id = s.template_id;
+  n := jsonb_array_length(v_set -> 'questions');
+  if jsonb_typeof(p_answers) is distinct from 'array' or jsonb_array_length(p_answers) <> n then
+    return jsonb_build_object('error', 'bad-request');
+  end if;
+  for k in 0 .. n - 1 loop
+    if jsonb_typeof(p_answers -> k) is distinct from 'string' then return jsonb_build_object('error', 'bad-request'); end if;
+    v := btrim(p_answers ->> k);
+    if v = '' then return jsonb_build_object('error', 'empty', 'position', k + 1); end if;
+    if char_length(v) > 2000 then return jsonb_build_object('error', 'too-long', 'position', k + 1); end if;
+  end loop;
+  for k in 0 .. n - 1 loop
+    insert into public.hiring_screen_answers (screen_id, position, question, answer, rating, source)
+    values (s.id, k + 1, v_set -> 'questions' -> k ->> 'q', btrim(p_answers ->> k), null, 'written')
+    on conflict (screen_id, position) do update
+      set question = excluded.question, answer = excluded.answer, rating = null, source = 'written', updated_at = now();
+  end loop;
+  update public.hiring_screens set updated_at = now() where id = s.id;
+  perform public.hiring_log(c.id, 'voice.answered', 'Written answers received');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.voice_answer(text, jsonb) from public, anon, authenticated;
+grant execute on function public.voice_answer(text, jsonb) to service_role;
+
+/* The screening email (hiring-mail `screen`): asked as the caller, the
+   part alone, while the screening is open at New; the address, the name
+   and the link are the database's. */
+create or replace function public.voice_mail_prepare(p_screen uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare me public.team_members := public.ops_me(); s public.hiring_screens; c public.hiring_candidates;
+begin
+  select * into s from public.hiring_screens x where x.id = p_screen;
+  if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if public.hiring_role(s.candidate_id) is distinct from 'admin' then return jsonb_build_object('error', 'denied'); end if;
+  select * into c from public.hiring_candidates x where x.id = s.candidate_id;
+  if c.removed_at is not null or c.link_key is null then return jsonb_build_object('error', 'not-found'); end if;
+  if s.state <> 'sent' or c.stage <> 'new' then return jsonb_build_object('error', 'not-open'); end if;
+  return jsonb_build_object('id', s.id, 'kind', 'screen', 'to', c.email, 'name', c.name, 'position', c.position,
+    'ref', c.request_ref, 'key', c.link_key, 'contact', public.mail_sender('careers')->>'reply_to',
+    'sender', me.name, 'system', coalesce(me.system, false));
+end $$;
+revoke all on function public.voice_mail_prepare(uuid) from public, anon;
+grant execute on function public.voice_mail_prepare(uuid) to authenticated;
+
+create or replace function public.voice_mail_done(p_screen uuid, p_status text, p_error text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare s public.hiring_screens;
+begin
+  select * into s from public.hiring_screens x where x.id = p_screen for update;
+  if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if public.hiring_role(s.candidate_id) is distinct from 'admin' then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_status, '') not in ('sent', 'failed', 'unknown') then return jsonb_build_object('error', 'bad-request'); end if;
+  update public.hiring_screens set mail = p_status, mail_at = now(), updated_at = now() where id = s.id;
+  perform public.hiring_log(s.candidate_id, 'candidate.email', 'Voice screening invitation' ||
+    case p_status when 'sent' then ' emailed to the candidate.'
+    when 'unknown' then ' sent to the candidate, but its delivery could not be verified.'
+    else ' could not be emailed to the candidate.' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.voice_mail_done(uuid, text, text) from public, anon;
+grant execute on function public.voice_mail_done(uuid, text, text) to authenticated;
+
+/* voice-hook: ElevenLabs' post-call webhook, once a conversation
+   (`voice_calls`). A call that ended short of its questions and its limit
+   is a drop: the first lets the candidate call again, the second moves
+   them to written answers. A result arriving after the wait is kept for HR
+   and leaves the written answers standing. A call the page reconnected
+   from (release 2) is matched by the token kept before it
+   (`prev_token_hash`): its transcript, summary, scores and seconds are
+   filed, and the call in progress is left as it stands. */
+create or replace function public.voice_hook(p_token text, p_conv text, p_kind text, p_data jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  s public.hiring_screens; v_secs int; v_n int; v_have int; v_turns jsonb; v_dc jsonb; v_eng jsonb := '{}'::jsonb;
+  k text; v_val numeric; v_drop boolean; v_rows int; v_prev boolean := false;
+begin
+  if p_conv is null or char_length(p_conv) not between 1 and 120 then return jsonb_build_object('error', 'bad-request'); end if;
+  v_secs := greatest(coalesce(case when jsonb_typeof(p_data -> 'metadata' -> 'call_duration_secs') = 'number'
+                                   then (p_data -> 'metadata' ->> 'call_duration_secs')::numeric end, 0), 0)::int;
+  if p_token is not null and p_token ~ '^[A-Za-z0-9_-]{32,128}$' then
+    select * into s from public.hiring_screens x where x.token_hash = encode(digest(p_token, 'sha256'), 'hex') for update;
+    if s.id is null then
+      select * into s from public.hiring_screens x where x.prev_token_hash = encode(digest(p_token, 'sha256'), 'hex') for update;
+      v_prev := s.id is not null;
+    end if;
+  end if;
+  insert into public.voice_calls (conversation_id, screen_id, month, seconds)
+  values (p_conv, s.id, date_trunc('month', coalesce(s.call_started_at, now()) at time zone public.agency_tz())::date, v_secs)
+  on conflict (conversation_id) do nothing;
+  get diagnostics v_rows = row_count;
+  if v_rows = 0 then return jsonb_build_object('ok', true, 'same', true); end if;
+  if s.id is null then return jsonb_build_object('ok', true, 'unknown', true); end if;
+  /* The transcript: who spoke and what, nothing else. */
+  select coalesce(jsonb_agg(jsonb_build_object('role', case when x ->> 'role' = 'agent' then 'agent' else 'candidate' end,
+           'text', left(x ->> 'message', 4000)) order by o), '[]'::jsonb)
+    into v_turns
+    from jsonb_array_elements(case when jsonb_typeof(p_data -> 'transcript') = 'array' then p_data -> 'transcript' else '[]'::jsonb end)
+         with ordinality as t (x, o)
+   where coalesce(x ->> 'message', '') <> '' and o <= 400;
+  v_dc := case when jsonb_typeof(p_data -> 'analysis' -> 'data_collection_results') = 'object' then p_data -> 'analysis' -> 'data_collection_results' else '{}'::jsonb end;
+  foreach k in array array['fluency', 'clarity', 'grammar', 'comprehension'] loop
+    v_val := case when (v_dc -> k ->> 'value') ~ '^\s*[1-5](\.0+)?\s*$' then (v_dc -> k ->> 'value')::numeric end;
+    if v_val is not null then v_eng := v_eng || jsonb_build_object(k, v_val::int); end if;
+  end loop;
+  if coalesce(v_dc -> 'english_comment' ->> 'value', '') <> '' then
+    v_eng := v_eng || jsonb_build_object('comment', left(btrim(v_dc -> 'english_comment' ->> 'value'), 500));
+  end if;
+  select jsonb_array_length(t.body::jsonb -> 'questions') into v_n from public.templates t where t.id = s.template_id;
+  select count(*) into v_have from public.hiring_screen_answers a where a.screen_id = s.id;
+  v_drop := not v_prev and s.state = 'calling' and (p_kind = 'failure' or (v_have < v_n and v_secs < coalesce(s.limit_s, 600) - 15));
+  if v_prev then
+    update public.hiring_screens
+       set seconds = seconds + v_secs,
+           transcript = case when jsonb_array_length(v_turns) > 0 then coalesce(transcript, '[]'::jsonb) || v_turns else transcript end,
+           summary = coalesce(nullif(left(btrim(coalesce(p_data -> 'analysis' ->> 'transcript_summary', '')), 4000), ''), summary),
+           english = case when v_eng <> '{}'::jsonb then v_eng else english end,
+           prev_token_hash = null, updated_at = now()
+     where id = s.id;
+    return jsonb_build_object('ok', true, 'earlier', true);
+  end if;
+  update public.hiring_screens
+     set seconds = seconds + v_secs,
+         transcript = case when jsonb_array_length(v_turns) > 0 then coalesce(transcript, '[]'::jsonb) || v_turns else transcript end,
+         summary = coalesce(nullif(left(btrim(coalesce(p_data -> 'analysis' ->> 'transcript_summary', '')), 4000), ''), summary),
+         english = case when v_eng <> '{}'::jsonb then v_eng else english end,
+         score = coalesce((select round(avg(a.rating), 1) from public.hiring_screen_answers a where a.screen_id = s.id and a.rating is not null), score),
+         drops = drops + case when v_drop then 1 else 0 end,
+         state = case when s.state <> 'calling' then state when v_drop then 'sent' else 'done' end,
+         result_at = case when s.state = 'calling' and not v_drop then now() else result_at end,
+         token_hash = null, updated_at = now()
+   where id = s.id;
+  if s.state = 'calling' and v_drop then
+    if s.drops + 1 >= 2 then perform public.voice_to_written(s.id, 'dropped'); end if;
+    insert into public.hiring_events (candidate_id, actor, action, detail)
+    values (s.candidate_id, 'System', 'voice.dropped', 'Voice screening call ended early');
+  elsif s.state = 'calling' then
+    insert into public.hiring_events (candidate_id, actor, action, detail)
+    values (s.candidate_id, 'System', 'voice.done', 'Voice screening completed');
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.voice_hook(text, text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.voice_hook(text, text, text, jsonb) to service_role;
+
+/* ---- The candidate's part (HR alone), with the email's state ------------ */
+
+-- END OF VOICE SCREENING RELEASE 2 -------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- VOICE SETS FREE STANDING — release 2b (2026-11-29)
+-- ===========================================================================
+-- WHY: the user, 29 Nov: "Don't hardcode, die-code and assume this and
+-- that. I'm the person who sends them to voice screening." Release 1 keyed
+-- each voice screening set to a scorecard (`voice.{scorecard id}`) and
+-- chose it silently from the candidate's position. Safe to run twice.
+--
+--   * `voice_sets`: a set is its own named record. Its versions stay in
+--     the template store, kind `voice`, key `voice.{set id}`, each save a
+--     new dated version. The Standard is the default and is never removed;
+--     any other is removed softly (Undo) and never deleted, so a past
+--     screening keeps the version it used. A set may be suggested for one
+--     or more positions (`suggest`, as typed; one set a position): a
+--     suggestion only.
+--   * Release 1's sets move over without loss: each `voice.{uuid}` key
+--     becomes the set of that id (its scorecard's position as its name, the
+--     Standard's flag kept, a non-Standard scorecard's position as its
+--     suggestion), so every version and every screening's `template_id`
+--     stands as it was.
+--   * `hiring_screens.set_id`: the set HR chose at Send, beside the version
+--     (`template_id`). Send takes the set (`voice_screen_send(p_candidate,
+--     p_set)`); nothing is chosen for HR. `voice_screens_of` answers the
+--     sets to choose from and the one suggested (the candidate's position's,
+--     else the Standard).
+--   * HR is told in the bell and on their phone (`ops_notifications`,
+--     `hiring.voice`) when a screening finishes, moves to written answers or
+--     ends without a result: the candidate's name and the state alone, never
+--     a score, an answer or the health declaration
+--     (`hiring_screens_notice`, after a screening's state moves; a fault
+--     never fails the write).
+--
+-- Restates `voice_screens_of` from release 2's definition
+-- (`2026-11-29-voice-candidate.sql`: the email's `mail` and `mail_at` kept).
+-- Drops `voice_set_for(uuid)`, `voice_set_save(uuid, jsonb, date)` and
+-- `voice_screen_send(uuid)` (a changed signature drops the old one first).
+--
+-- ORDER: this file (Management API), then the pages. An open console tab
+-- meanwhile: its Send and its Settings save answer This feature is not
+-- available yet until it reloads; nothing is written.
+--
+-- ROLLBACK: re-run release 1's definitions of the three dropped functions
+-- and `voice_sets_read` (2026-11-29-voice-screening.sql), and release 2's
+-- `voice_screens_of` (2026-11-29-voice-candidate.sql);
+-- drop trigger hiring_screens_notice on public.hiring_screens; drop the
+-- functions below; alter table public.hiring_screens drop column set_id;
+-- drop table public.voice_sets. The template rows are untouched either way.
+-- ===========================================================================
+
+-- VOICE SETS FREE STANDING ----------------------------------------------------
+
+create table if not exists public.voice_sets (
+  id            uuid primary key default gen_random_uuid(),
+  name          text not null check (char_length(btrim(name)) between 2 and 80),
+  standard      boolean not null default false,
+  suggest       text[] not null default '{}' check (cardinality(suggest) <= 20),
+  removed_at    timestamptz,
+  removed_by_id uuid references public.team_members(id) on delete set null,
+  created_by_id uuid references public.team_members(id) on delete set null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  constraint voice_sets_standard_kept check (not (standard and removed_at is not null))
+);
+create unique index if not exists voice_sets_name_idx on public.voice_sets (lower(btrim(name))) where removed_at is null;
+create unique index if not exists voice_sets_standard_idx on public.voice_sets (standard) where standard;
+alter table public.voice_sets enable row level security;
+revoke all on table public.voice_sets from public, anon, authenticated;
+
+/* Release 1's sets, each its own record under the id its key already
+   carries. */
+insert into public.voice_sets (id, name, standard, suggest)
+select k.id, left(coalesce(s.position, nullif(btrim(k.subject), ''), 'Standard'), 80), coalesce(s.standard, false),
+       case when s.id is not null and not s.standard then array[s.position] else '{}'::text[] end
+  from (select distinct on (t.key) substring(t.key from 7)::uuid as id, t.subject
+          from public.templates t
+         where t.kind = 'voice' and t.key ~ '^voice\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         order by t.key, t.version desc) k
+  left join public.hiring_scorecards s on s.id = k.id
+ where not exists (select 1 from public.voice_sets v where v.id = k.id)
+on conflict do nothing;
+insert into public.voice_sets (name, standard)
+select 'Standard', true where not exists (select 1 from public.voice_sets v where v.standard);
+
+alter table public.hiring_screens add column if not exists set_id uuid references public.voice_sets(id) on delete restrict;
+update public.hiring_screens s set set_id = substring(t.key from 7)::uuid
+  from public.templates t
+ where t.id = s.template_id and s.set_id is null
+   and exists (select 1 from public.voice_sets v where v.id = substring(t.key from 7)::uuid);
+create index if not exists hiring_screens_set_idx on public.hiring_screens (set_id);
+
+drop function if exists public.voice_set_for(uuid);
+drop function if exists public.voice_set_save(uuid, jsonb, date);
+drop function if exists public.voice_screen_send(uuid);
+
+/* A set as stored: kept as typed, the blanks trimmed; nothing else. */
+create or replace function public.voice_set_norm(p jsonb)
+returns jsonb language sql immutable set search_path = public as $$
+  select jsonb_build_object('opening', btrim(p ->> 'opening'), 'rules', btrim(p ->> 'rules'),
+    'tone', btrim(coalesce(p ->> 'tone', '')), 'limit', (p ->> 'limit')::int,
+    'questions', (select jsonb_agg(jsonb_build_object('q', btrim(q ->> 'q'), 'follow', btrim(coalesce(q ->> 'follow', '')),
+                    'good', btrim(coalesce(q ->> 'good', ''))) order by o)
+                    from jsonb_array_elements(p -> 'questions') with ordinality as x (q, o)),
+    'english', jsonb_build_object('fluency', (p -> 'english' ->> 'fluency')::int, 'clarity', (p -> 'english' ->> 'clarity')::int,
+      'grammar', (p -> 'english' ->> 'grammar')::int, 'comprehension', (p -> 'english' ->> 'comprehension')::int))
+$$;
+revoke all on function public.voice_set_norm(jsonb) from public, anon, authenticated;
+
+/* The positions a set is suggested for, as typed: trimmed, each once,
+   2 to 80 characters, 20 at most, and no position another set holds.
+   Answers the list, or the refusal. */
+create or replace function public.voice_suggest_check(p_id uuid, p text[])
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_list text[]; v_name text; v_pos text;
+begin
+  select coalesce(array_agg(x order by o), '{}') into v_list
+    from (select distinct on (lower(btrim(y))) btrim(y) as x, o
+            from unnest(coalesce(p, '{}'::text[])) with ordinality as u (y, o)
+           where btrim(coalesce(y, '')) <> ''
+           order by lower(btrim(y)), o) z;
+  if cardinality(v_list) > 20 or exists (select 1 from unnest(v_list) x where char_length(x) not between 2 and 80) then
+    return jsonb_build_object('error', 'bad-suggest');
+  end if;
+  select v.name, x into v_name, v_pos
+    from public.voice_sets v cross join unnest(v_list) x
+   where v.removed_at is null and v.id is distinct from p_id
+     and exists (select 1 from unnest(v.suggest) y where lower(btrim(y)) = lower(x))
+   limit 1;
+  if v_name is not null then return jsonb_build_object('error', 'suggest-taken', 'set', v_name, 'position', v_pos); end if;
+  return jsonb_build_object('ok', true, 'list', to_jsonb(v_list));
+end $$;
+revoke all on function public.voice_suggest_check(uuid, text[]) from public, anon, authenticated;
+
+/* The set suggested for a candidate: the one suggested for their position,
+   else the Standard; either only while it has a version in force. HR
+   chooses at Send; this is the choice drawn first. */
+create or replace function public.voice_set_suggested(p_candidate uuid)
+returns uuid language sql stable security definer set search_path = public as $$
+  select v.id from public.hiring_candidates c
+    join public.voice_sets v on v.removed_at is null
+     and (v.standard or exists (select 1 from unnest(v.suggest) y where lower(btrim(y)) = lower(btrim(c.position))))
+   where c.id = p_candidate
+     and (public.template_in_force('voice.' || v.id::text, 'en', (now() at time zone public.agency_tz())::date)).id is not null
+   order by v.standard, v.name
+   limit 1
+$$;
+revoke all on function public.voice_set_suggested(uuid) from public, anon, authenticated;
+
+/* ---- Settings: the sets ----------------------------------------------- */
+create or replace function public.voice_sets_read()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_today date := (now() at time zone public.agency_tz())::date;
+begin
+  if not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('ok', true, 'today', v_today, 'sets', coalesce((
+    select jsonb_agg(jsonb_build_object('id', v.id, 'name', v.name, 'standard', v.standard, 'suggest', to_jsonb(v.suggest),
+             'used', (select count(*) from public.hiring_screens s where s.set_id = v.id),
+             'live', case when f.id is not null then jsonb_build_object('id', f.id, 'version', f.version, 'from', f.effective_from,
+                        'set', f.body::jsonb, 'by', (select m.name from public.team_members m where m.id = f.published_by_id)) end,
+             'planned', (select jsonb_build_object('id', p.id, 'version', p.version, 'from', p.effective_from, 'set', p.body::jsonb)
+                           from public.templates p where p.key = 'voice.' || v.id::text and p.language = 'en'
+                            and p.status = 'live' and p.effective_from > v_today
+                          order by p.effective_from desc, p.version desc limit 1))
+           order by v.standard desc, lower(v.name))
+      from public.voice_sets v
+      left join lateral public.template_in_force('voice.' || v.id::text, 'en', v_today) f on true
+     where v.removed_at is null), '[]'::jsonb),
+    /* The positions on file, for a suggestion; typed freely beside them. */
+    'positions', coalesce((select jsonb_agg(p order by lower(p)) from (
+        select distinct on (lower(btrim(x.p))) btrim(x.p) as p from (
+          select s.position as p from public.hiring_scorecards s where not s.standard
+          union all select c.position from public.hiring_candidates c where c.removed_at is null) x
+         order by lower(btrim(x.p))) y), '[]'::jsonb));
+end $$;
+revoke all on function public.voice_sets_read() from public, anon;
+grant execute on function public.voice_sets_read() to authenticated;
+
+/* Add a set (or a copy of one, the page sending its words): its first
+   version from today. */
+create or replace function public.voice_set_add(p_name text, p_suggest text[], p_set jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_err text; v_sug jsonb; v_id uuid; v_tid uuid; v_name text := btrim(coalesce(p_name, ''));
+begin
+  if me.id is null or not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if char_length(v_name) not between 2 and 80 then return jsonb_build_object('error', 'bad-set-name'); end if;
+  v_err := public.voice_set_check(p_set);
+  if v_err is not null then return jsonb_build_object('error', v_err); end if;
+  perform pg_advisory_xact_lock(hashtext('voice_sets'));
+  if exists (select 1 from public.voice_sets v where v.removed_at is null and lower(btrim(v.name)) = lower(v_name)) then
+    return jsonb_build_object('error', 'set-name-taken');
+  end if;
+  v_sug := public.voice_suggest_check(null, p_suggest);
+  if v_sug ? 'error' then return v_sug; end if;
+  insert into public.voice_sets (name, suggest, created_by_id)
+  values (v_name, array(select jsonb_array_elements_text(v_sug -> 'list')), me.id) returning id into v_id;
+  insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                created_by_id, published_by_id, published_at)
+  values ('voice.' || v_id::text, 'voice', 'en', 1, v_name, public.voice_set_norm(p_set)::text, 'live', v_today, me.id, me.id, now())
+  returning id into v_tid;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v_name || ' added');
+  return jsonb_build_object('ok', true, 'id', v_id, 'version', 1, 'from', v_today);
+end $$;
+revoke all on function public.voice_set_add(text, text[], jsonb) from public, anon;
+grant execute on function public.voice_set_add(text, text[], jsonb) to authenticated;
+
+/* Save a set: its words a new dated version (none when they are the
+   latest version's already), and its suggestions. */
+create or replace function public.voice_set_save(p_id uuid, p_set jsonb, p_from date, p_suggest text[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v public.voice_sets;
+  v_key text; v_err text; v_ver int; v_last date; v_id uuid; v_set jsonb; v_sug jsonb; v_list text[]; v_new boolean;
+begin
+  if me.id is null or not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into v from public.voice_sets x where x.id = p_id and x.removed_at is null;
+  if v.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_err := public.voice_set_check(p_set);
+  if v_err is not null then return jsonb_build_object('error', v_err); end if;
+  v_set := public.voice_set_norm(p_set);
+  v_key := 'voice.' || v.id::text;
+  perform pg_advisory_xact_lock(hashtext('voice_sets'));
+  v_sug := public.voice_suggest_check(v.id, p_suggest);
+  if v_sug ? 'error' then return v_sug; end if;
+  v_list := array(select jsonb_array_elements_text(v_sug -> 'list'));
+  v_new := not exists (select 1 from public.templates x where x.key = v_key and x.language = 'en' and x.status = 'live'
+                        and x.body::jsonb = v_set
+                        and x.version = (select max(y.version) from public.templates y where y.key = v_key and y.language = 'en'));
+  if v_new then
+    if p_from is null or p_from < v_today then return jsonb_build_object('error', 'past', 'today', v_today); end if;
+    select max(x.effective_from) into v_last from public.templates x where x.key = v_key and x.language = 'en' and x.status = 'live';
+    if v_last is not null and p_from < v_last then return jsonb_build_object('error', 'before-planned', 'from', v_last); end if;
+    select coalesce(max(x.version), 0) + 1 into v_ver from public.templates x where x.key = v_key and x.language = 'en';
+    insert into public.templates (key, kind, language, version, subject, body, status, effective_from,
+                                  created_by_id, published_by_id, published_at)
+    values (v_key, 'voice', 'en', v_ver, left(v.name, 200), v_set::text, 'live', p_from, me.id, me.id, now())
+    returning id into v_id;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v.name || ' · version ' || v_ver || ' from ' || public.register_day(p_from));
+  end if;
+  if v_list is distinct from v.suggest then
+    update public.voice_sets set suggest = v_list, updated_at = now() where id = v.id;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v.name
+            || coalesce(' suggested for ' || nullif(array_to_string(v_list, ', '), ''), ' no longer suggested for a position'));
+  end if;
+  return jsonb_build_object('ok', true, 'id', v_id, 'version', v_ver, 'from', case when v_new then p_from end, 'same', not v_new);
+end $$;
+revoke all on function public.voice_set_save(uuid, jsonb, date, text[]) from public, anon;
+grant execute on function public.voice_set_save(uuid, jsonb, date, text[]) to authenticated;
+
+create or replace function public.voice_set_rename(p_id uuid, p_name text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare me public.team_members := public.ops_me(); v public.voice_sets; v_name text := btrim(coalesce(p_name, ''));
+begin
+  if me.id is null or not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into v from public.voice_sets x where x.id = p_id and x.removed_at is null for update;
+  if v.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if char_length(v_name) not between 2 and 80 then return jsonb_build_object('error', 'bad-set-name'); end if;
+  if v.name = v_name then return jsonb_build_object('ok', true, 'same', true); end if;
+  if exists (select 1 from public.voice_sets x where x.removed_at is null and x.id <> v.id and lower(btrim(x.name)) = lower(v_name)) then
+    return jsonb_build_object('error', 'set-name-taken');
+  end if;
+  update public.voice_sets set name = v_name, updated_at = now() where id = v.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v.name || ' renamed ' || v_name);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.voice_set_rename(uuid, text) from public, anon;
+grant execute on function public.voice_set_rename(uuid, text) to authenticated;
+
+/* Remove a set (soft: its versions and every screening that used it stay);
+   its Undo brings it back while its name and suggestions are still free.
+   The Standard is never removed. */
+create or replace function public.voice_set_remove(p_id uuid, p_undo boolean default false)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare me public.team_members := public.ops_me(); v public.voice_sets; v_sug jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  perform pg_advisory_xact_lock(hashtext('voice_sets'));
+  select * into v from public.voice_sets x where x.id = p_id for update;
+  if v.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v.standard then return jsonb_build_object('error', 'standard-set'); end if;
+  if coalesce(p_undo, false) then
+    if v.removed_at is null then return jsonb_build_object('ok', true, 'same', true); end if;
+    if exists (select 1 from public.voice_sets x where x.removed_at is null and lower(btrim(x.name)) = lower(btrim(v.name))) then
+      return jsonb_build_object('error', 'set-name-taken');
+    end if;
+    v_sug := public.voice_suggest_check(v.id, v.suggest);
+    if v_sug ? 'error' then return v_sug; end if;
+    update public.voice_sets set removed_at = null, removed_by_id = null, updated_at = now() where id = v.id;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v.name || ' restored');
+    return jsonb_build_object('ok', true);
+  end if;
+  if v.removed_at is not null then return jsonb_build_object('ok', true, 'same', true); end if;
+  update public.voice_sets set removed_at = now(), removed_by_id = me.id, updated_at = now() where id = v.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v.name || ' removed');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.voice_set_remove(uuid, boolean) from public, anon;
+grant execute on function public.voice_set_remove(uuid, boolean) to authenticated;
+
+/* ---- The candidate's part (HR alone) ------------------------------------ */
+
+/* Send: the set HR chose, its version in force today, both kept on the
+   screening. */
+create or replace function public.voice_screen_send(p_candidate uuid, p_set uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me(); c public.hiring_candidates; v public.voice_sets; t public.templates; v_id uuid;
+begin
+  if me.id is null or public.hiring_role(p_candidate) is distinct from 'admin' then return jsonb_build_object('error', 'denied'); end if;
+  select * into c from public.hiring_candidates x where x.id = p_candidate for update;
+  if c.id is null or c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+  if c.stage <> 'new' then return jsonb_build_object('error', 'not-new'); end if;
+  if exists (select 1 from public.hiring_screens s where s.candidate_id = c.id and s.state in ('sent', 'calling')) then
+    return jsonb_build_object('error', 'open');
+  end if;
+  if p_set is null then return jsonb_build_object('error', 'pick-set'); end if;
+  select * into v from public.voice_sets x where x.id = p_set and x.removed_at is null;
+  if v.id is null then return jsonb_build_object('error', 'no-set'); end if;
+  t := public.template_in_force('voice.' || v.id::text, 'en', (now() at time zone public.agency_tz())::date);
+  if t.id is null then return jsonb_build_object('error', 'no-set'); end if;
+  insert into public.hiring_screens (candidate_id, set_id, template_id, sent_by_id, sent_by)
+  values (c.id, v.id, t.id, me.id, me.name) returning id into v_id;
+  perform public.hiring_log(c.id, 'voice.sent', 'Voice screening sent (' || v.name || ', version ' || t.version || ')');
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+revoke all on function public.voice_screen_send(uuid, uuid) from public, anon;
+grant execute on function public.voice_screen_send(uuid, uuid) to authenticated;
+
+/* ---- HR told: finished, written answers, or no result ------------------- */
+create or replace function public.hiring_screens_notice()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare c public.hiring_candidates; v_title text; v_kind text;
+begin
+  if new.state is not distinct from old.state then return null; end if;
+  if new.state = 'done' then v_kind := 'done'; v_title := 'Voice screening completed';
+  elsif new.state = 'written' and new.written_why = 'timeout' then v_kind := 'timeout'; v_title := 'Voice screening ended without a result';
+  elsif new.state = 'written' then v_kind := 'written'; v_title := 'Voice screening moved to written answers';
+  else return null;
+  end if;
+  begin
+    select * into c from public.hiring_candidates x where x.id = new.candidate_id;
+    /* The candidate's name and the state alone: never a score, an answer
+       or why a screening moved to written answers (the health declaration). */
+    insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+    select tm.id, 'hiring.voice', v_title || ' · ' || c.name, null,
+           'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=hiring&candidate=' || c.id || '&ctab=scores',
+           'hiring.voice:' || new.id || ':' || v_kind || ':' || tm.id
+      from public.team_members tm
+     where tm.active and tm.removed_at is null and not coalesce(tm.system, false)
+       /* The part, as `ops_granted` reads it for HR's own reads: never the
+          section's level standing in for it. */
+       and (tm.is_admin or tm.role = 'admin'
+            or ((tm.access_until is null or public.team_access_ends(tm.access_until, tm.access_until_time) > now())
+                and public.level_rank(tm.access ->> 'team.hiring') >= public.level_rank('work')))
+    on conflict (dedupe_key) do nothing;
+  exception when others then
+    return null;
+  end;
+  return null;
+end $$;
+revoke all on function public.hiring_screens_notice() from public, anon, authenticated;
+drop trigger if exists hiring_screens_notice on public.hiring_screens;
+create trigger hiring_screens_notice after update on public.hiring_screens
+  for each row execute function public.hiring_screens_notice();
+
+-- END OF VOICE SETS FREE STANDING ---------------------------------------------
 
 select public.functions_tidy();
 
@@ -84958,22 +85509,30 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 declare
   me public.team_members := public.ops_me();
   c public.hiring_candidates;
-  v_set public.templates;
+  v_sets jsonb;
+  v_today date := (now() at time zone public.agency_tz())::date;
   v_role text := public.hiring_role(p_candidate);
   v_hr boolean := v_role = 'admin';
 begin
   /* Everyone on the candidate reads the screening; an Interviewer once
-     their own scorecard is saved; Send, the set and the health
+     their own scorecard is saved; Send, the sets and the health
      declaration are HR's alone (2026-11-29). */
   if v_role is null then return jsonb_build_object('error', 'denied'); end if;
   select * into c from public.hiring_candidates x where x.id = p_candidate;
   if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  v_set := public.voice_set_for(c.id);
   if v_role = 'interviews' and not exists (select 1 from public.hiring_scores y where y.candidate_id = c.id and y.team_member_id = me.id) then
     return jsonb_build_object('ok', true, 'can_send', false, 'locked', true, 'rows', '[]'::jsonb);
   end if;
+  /* The sets HR may send: each with a version in force. */
+  select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'name', v.name, 'standard', v.standard, 'version', f.version,
+           'count', jsonb_array_length(f.body::jsonb -> 'questions'), 'limit', (f.body::jsonb ->> 'limit')::int)
+           order by v.standard desc, lower(v.name)), '[]'::jsonb)
+    into v_sets
+    from public.voice_sets v
+    cross join lateral public.template_in_force('voice.' || v.id::text, 'en', v_today) f
+   where v.removed_at is null and f.id is not null;
   return jsonb_build_object('ok', true,
-    'can_send', v_hr and c.removed_at is null and c.stage = 'new' and v_set.id is not null
+    'can_send', v_hr and c.removed_at is null and c.stage = 'new' and jsonb_array_length(v_sets) > 0
       and not exists (select 1 from public.hiring_screens s where s.candidate_id = c.id and s.state in ('sent', 'calling')),
     'rows', coalesce((select jsonb_agg(jsonb_build_object(
         'id', s.id,
@@ -84982,7 +85541,9 @@ begin
         'state', case when s.state in ('sent', 'calling') and (c.stage <> 'new' or c.removed_at is not null) then 'ended' else s.state end,
         'why', s.written_why,
         'sent_at', s.sent_at, 'sent_by', s.sent_by, 'sent_by_id', s.sent_by_id,
-        'set', jsonb_build_object('position', t.subject, 'version', t.version, 'from', t.effective_from,
+        'mail', s.mail, 'mail_at', s.mail_at,
+        'set', jsonb_build_object('id', s.set_id, 'name', coalesce(v.name, t.subject), 'position', coalesce(v.name, t.subject),
+          'version', t.version, 'from', t.effective_from,
           'weights', (t.body::jsonb) -> 'english', 'count', jsonb_array_length((t.body::jsonb) -> 'questions')),
         'calls', s.calls, 'seconds', s.seconds, 'consent_at', s.consent_at, 'result_at', s.result_at, 'written_at', s.written_at,
         'summary', s.summary, 'score', s.score, 'english', s.english,
@@ -84994,8 +85555,10 @@ begin
         || case when v_hr then jsonb_build_object('health', s.health_at is not null, 'health_at', s.health_at) else '{}'::jsonb end
         order by s.sent_at desc)
       from public.hiring_screens s join public.templates t on t.id = s.template_id
+      left join public.voice_sets v on v.id = s.set_id
      where s.candidate_id = c.id), '[]'::jsonb))
-    || case when v_hr then jsonb_build_object('has_set', v_set.id is not null) else '{}'::jsonb end;
+    || case when v_hr then jsonb_build_object('has_set', jsonb_array_length(v_sets) > 0, 'sets', v_sets,
+         'suggested', public.voice_set_suggested(c.id)) else '{}'::jsonb end;
 end $$;
 revoke all on function public.voice_screens_of(uuid) from public, anon;
 grant execute on function public.voice_screens_of(uuid) to authenticated;
@@ -85134,6 +85697,8 @@ begin
 end $$;
 revoke all on function public.hiring_sheet_remove(uuid, uuid) from public, anon;
 grant execute on function public.hiring_sheet_remove(uuid, uuid) to authenticated;
+
+/* The screening's notice opens the Scores tab, where its part now stands. */
 
 -- END OF HIRING ROLES -----------------------------------------------------------
 
