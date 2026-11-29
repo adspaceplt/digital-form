@@ -8495,7 +8495,7 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
    headings, as System Settings does. */
 .stg-find { margin-bottom: 6px; }
 .stg-find .input { width: 100%; }
-.stg.is-phone .stg-find { margin-bottom: 12px; }
+.stg.is-phone .stg-find, .stg.is-single .stg-find { margin-bottom: 12px; }
 .stg-sec { display: grid; gap: 16px; }
 .stg-sec > .stg-title { margin: 0; }
 .stg-part { display: grid; gap: 8px; }

@@ -652,7 +652,7 @@
     ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices']]]],
     ['work', 'My Work', 'work', [['Deadlines', ['due', 'priority', 'nudge', 'timely']], ['Tasks', ['tasktpl']], ['Outstation', ['outstation']]]],
     ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
-    ['clients', 'Clients', 'work', [['', ['details']], ['Clients', ['industries', 'followup', 'feedback', 'analytics']]]],
+    ['clients', 'Clients', 'work', [['', ['details', 'industries', 'followup', 'feedback', 'analytics']]]],
     ['creators', 'Creators', 'work', [['', ['creatorpay', 'crsheet', 'billdone']]]],
     ['numbering', 'Numbering', 'work', [['', ['numbering', 'tripno', 'ids', 'quoteno']]]],
     ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
@@ -779,9 +779,10 @@
   function current(list) {
     return list.some(function (x) { return x.key === chosen; }) ? chosen : (list[0] && !phone() ? list[0].key : '');
   }
+  var secBack = false;
   function sec(g, on) {
     return '<section class="stg-sec" id="stg-' + g.key + '" data-sec="' + g.key + '" aria-labelledby="stgT-' + g.key + '"' + (on ? '' : ' hidden') + '>' +
-      (phone() ? '<button class="btn btn-sm btn-quiet stg-back" type="button" data-back>' + BACK + 'Settings</button>' : '') +
+      (secBack ? '<button class="btn btn-sm btn-quiet stg-back" type="button" data-back>' + BACK + 'Settings</button>' : '') +
       '<h3 class="stg-title" id="stgT-' + g.key + '">' + esc(g.name) + '</h3>' +
       g.secs.map(function (x) {
         return '<div class="stg-part">' + (x.name ? '<h4 class="stg-part-h">' + esc(x.name) + '</h4>' : '') +
@@ -827,9 +828,13 @@
        on a phone the pages are a list under their headings, a press opening
        one page with Back to the list (the user, 2026-11-29, replacing the
        view strip of 2026-10-22). */
-    var desk = !phone();
-    var cls = 'stg ' + (desk ? 'is-desk' : 'is-phone');
-    var key = current(list);
+    /* With fewer than three pages there is nothing to move between, and
+       every page shows, with no list beside them (2026-10-14, SET-5). */
+    var single = list.length < 3;
+    var desk = !phone() && !single;
+    var cls = 'stg ' + (single ? 'is-single' : desk ? 'is-desk' : 'is-phone');
+    var key = single ? '' : current(list);
+    secBack = phone() && !single;
     var find = '<div class="stg-find"><label class="sr" for="stgFind">Search settings</label>' +
       '<input class="input" type="search" id="stgFind" placeholder="Search" autocomplete="off" value="' + esc(query) + '"></div>';
     var heads = HEADS.map(function (h) { return { key: h[0], name: h[1], pages: list.filter(function (x) { return x.head === h[0]; }) }; })
@@ -839,8 +844,9 @@
         return '<button class="stg-go" type="button" data-g="' + x.key + '" aria-controls="stg-' + x.key + '">' + esc(x.name) + '</button>';
       }).join('');
     }).join('') + '</nav>' : '') +
-      (!desk && (!key || query) ? find : '') +
+      (!desk && (!key || query || single) ? find : '') +
       (query ? '<div class="stg-groups">' + found(list) + '</div>' :
+      single ? '<div class="stg-groups">' + list.map(function (g) { return sec(g, true); }).join('') + '</div>' :
       !desk && !key ? '<div class="stg-groups stg-index">' + heads.map(function (h) {
         return '<div class="stg-part"><h4 class="stg-part-h">' + esc(h.name) + '</h4><div class="stg-card">' + h.pages.map(function (x) {
           return '<button class="stg-hit" type="button" data-g="' + x.key + '"><span class="stg-what"><span class="stg-name">' + esc(x.name) +
