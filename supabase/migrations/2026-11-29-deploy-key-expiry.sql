@@ -20,8 +20,7 @@
 --   first, its call is refused and the deploy answers as before), then the
 --   pages (an old tab never sends the new key; the new page before this
 --   file is refused `bad-key` on that one row alone).
--- ROLLBACK: restate `agency_profile_set` as AGENCY PROFILE EDITOR states
---   it; `drop function public.agency_deploy_note(boolean); delete from
+-- ROLLBACK: restate `agency_profile_set` as EMAIL REDESIGN states it; `drop function public.agency_deploy_note(boolean); delete from
 --   public.agency_profile where key in ('deploy_key_expires',
 --   'deploy_refused_at');`. Safe to run twice.
 -- ===========================================================================
@@ -34,22 +33,28 @@ language plpgsql volatile security definer set search_path = public as $$
 declare
   me public.team_members := public.ops_me();
   v_edit text[] := array['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website',
-    'facebook_url', 'map_url', 'wordmark_url', 'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url',
+    'facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'wordmark_url', 'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url',
     'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone', 'currency', 'currency_sign',
-    'locale', 'tax_label'];
+    'locale', 'tax_label', 'mail_wordmark_url', 'mail_wordmark_light_url', 'facebook_icon_url', 'facebook_icon_light_url',
+    'instagram_icon_url', 'instagram_icon_light_url', 'linkedin_icon_url', 'linkedin_icon_light_url'];
   v_lock text[] := array['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base',
-    'verify_url', 'service_terms_url'];
+    'verify_url', 'service_terms_url', 'privacy_url'];
   v_admin text[] := array['deploy_key_expires'];
   v_label jsonb := jsonb_build_object('trading_name', 'Trading name', 'legal_name', 'Legal name',
     'reg_no', 'Registration number', 'tax_no', 'Tax registration number', 'address', 'Address', 'phone', 'Phone',
-    'website', 'Website', 'facebook_url', 'Facebook', 'map_url', 'Map link', 'wordmark_url', 'Wordmark',
+    'website', 'Website', 'facebook_url', 'Facebook', 'instagram_url', 'Instagram', 'linkedin_url', 'LinkedIn', 'map_url', 'Map link', 'wordmark_url', 'Wordmark',
     'monogram_url', 'Monogram', 'favicon_url', 'Browser tab icon', 'touch_icon_url', 'Home screen icon',
     'icon_url', 'Install icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
     'font_mark', 'Agency name font', 'country', 'Country', 'time_zone', 'Time zone', 'currency', 'Currency',
     'currency_sign', 'Currency sign', 'locale', 'Number format', 'tax_label', 'Tax name',
     'portal_domain', 'Portal address', 'link_domain', 'Short links', 'short_domain', 'File access domain',
     'sender_domain', 'Sending domain', 'cdn_base', 'Files', 'verify_url', 'Verify address',
-    'service_terms_url', 'Service Terms address', 'deploy_key_expires', 'Deploy key expires on');
+    'service_terms_url', 'Service Terms address', 'privacy_url', 'Privacy Policy address',
+    'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordicon, dark mode',
+    'facebook_icon_url', 'Facebook icon', 'facebook_icon_light_url', 'Facebook icon, dark mode',
+    'instagram_icon_url', 'Instagram icon', 'instagram_icon_light_url', 'Instagram icon, dark mode',
+    'linkedin_icon_url', 'LinkedIn icon', 'linkedin_icon_light_url', 'LinkedIn icon, dark mode',
+    'deploy_key_expires', 'Deploy key expires on');
   v_k text;
   v_v text;
   v_old text;
@@ -74,7 +79,7 @@ begin
       return jsonb_build_object('error', 'admin-only', 'key', v_k);
     end if;
     if v_k = 'phone' then v_v := regexp_replace(v_v, '[^0-9]', '', 'g'); end if;
-    if v_k in ('website', 'portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'verify_url', 'service_terms_url') then
+    if v_k in ('website', 'portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'verify_url', 'service_terms_url', 'privacy_url') then
       v_v := lower(regexp_replace(v_v, '^https?://', '', 'i'));
       v_v := regexp_replace(v_v, '/+$', '');
     end if;
@@ -84,8 +89,13 @@ begin
       when v_k = 'address' then length(v_v) between 1 and 400
       when v_k = 'phone' then v_v ~ '^[0-9]{8,15}$'
       when v_k in ('portal_domain', 'link_domain', 'short_domain', 'sender_domain') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+$'
-      when v_k in ('website', 'verify_url', 'service_terms_url') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s"''<>`\\]*)?$'
-      when v_k in ('facebook_url', 'map_url', 'cdn_base', 'wordmark_url') then v_v ~ '^https://[^\s"''<>`\\]+$'
+      when v_k in ('website', 'verify_url', 'service_terms_url', 'privacy_url') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s"''<>`\\]*)?$'
+      when v_k in ('facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'cdn_base', 'wordmark_url') then v_v ~ '^https://[^\s"''<>`\\]+$'
+      -- An email's pictures: an address on the web alone, a mail app
+      -- loading no other (2026-11-29).
+      when v_k in ('mail_wordmark_url', 'mail_wordmark_light_url', 'facebook_icon_url', 'facebook_icon_light_url',
+        'instagram_icon_url', 'instagram_icon_light_url', 'linkedin_icon_url', 'linkedin_icon_light_url')
+        then v_v ~ '^https://[^\s"''<>`\\]+\.png$'
       when v_k in ('monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark')
         then v_v ~ '^(https://|/)[^\s"''<>`\\]+$'
       when v_k = 'country' then v_v ~ '^[A-Z]{2}$'

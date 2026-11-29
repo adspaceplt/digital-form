@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
   if (body.quoteAsk === true) return quoteAskMail(req, body, origin, uuid);
   const supplier = String(body.supplier || ''), purpose = String(body.purpose || '');
   const document = body.document ? String(body.document) : null;
-  if (!uuid.test(supplier) || (document && !uuid.test(document)) || !['approved', 'document'].includes(purpose)) {
+  if (!uuid.test(supplier) || (document && !uuid.test(document)) || !['approved', 'document', 'request'].includes(purpose)) {
     return json({ error: 'bad-request' }, 400, origin);
   }
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
@@ -190,22 +190,26 @@ Deno.serve(async (req) => {
 
   const doc = (b.document || null) as Record<string, string> | null;
   const heading = (await headingOf(b.subject)) ||
-    (purpose === 'approved' ? 'Supplier registration approved' : String((doc && doc.kind) || 'Document'));
+    (purpose === 'approved' ? 'Supplier registration approved' : purpose === 'request' ? 'Supplier details requested' : String((doc && doc.kind) || 'Document'));
+  /* A details request carries its form's own link as the one button
+     (SUPPLIER DETAILS REQUEST, 2026-11-29), the key the database answered. */
+  const formUrl = purpose === 'request' && b.key ? (await PORTAL()) + '/supplier/?k=' + encodeURIComponent(String(b.key)) : '';
   const html = await layout({
     heading,
     body: String(b.body || ''),
+    block: formUrl ? button({ label: 'Provide details', url: formUrl }) : undefined,
     foot: doc ? 'Verify this document at ' + (await verifyUrl()) + '.' : '',
     preheader: String(b.subject || '')
   });
   const who = await sender('suppliers');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String((b.to || {}).email || '')], reply_to: who.reply_to,
-    subject: String(b.subject || ''), html, text: String(b.body || '')
+    subject: String(b.subject || ''), html, text: String(b.body || '') + (formUrl ? '\n\n' + formUrl : '')
   };
   if (b.cc) msg.cc = [String(b.cc)];
   if (attach) msg.attachments = [attach];
 
-  const q = await queue({ source: 'supplier', log_id: String(b.id), msg, idem: String(b.id), to_name: String((b.to || {}).name || ''), what: doc ? String(doc.kind || 'Document') + ' ' + String(doc.serial || '') : 'Supplier approved' });
+  const q = await queue({ source: 'supplier', log_id: String(b.id), msg, idem: String(b.id), to_name: String((b.to || {}).name || ''), what: doc ? String(doc.kind || 'Document') + ' ' + String(doc.serial || '') : purpose === 'request' ? 'Supplier details request' : 'Supplier approved' });
   if (q) return json({ ok: true, id: b.id, queued: q }, 200, origin);
   const { status, provider, error } = await resend(msg, String(b.id), secret('RESEND_API_KEY'));
   const done = await db.rpc('supplier_email_done', { p_id: b.id, p_status: status, p_provider: provider || null, p_error: error || null });
@@ -242,16 +246,26 @@ async function clientMail(req: Request, body: Record<string, any>, origin: strin
 
   const doc = (b.document || {}) as Record<string, string>;
   const heading = (await headingOf(b.subject)) || String(doc.title || 'Document');
+  /* A quotation's email opens the quotation's own page, where it is read
+     and signed (2026-11-29): its link as the sender's copy would give it,
+     asked as the sender; where it cannot be had, the email goes without. */
+  let quoteUrl = '';
+  if (kind === 'quotation') {
+    const link = await db.rpc('quotation_link', { p_id: ref });
+    const key = link.error ? '' : String(((link.data || {}) as Record<string, unknown>).key || '');
+    if (key) quoteUrl = (await PORTAL()) + '/quote/?q=' + encodeURIComponent(key);
+  }
   const html = await layout({
     heading,
     body: String(b.body || ''),
+    block: quoteUrl ? button({ label: 'View quotation', url: quoteUrl }) : undefined,
     foot: kind === 'quotation' ? '' : 'Verify this document at ' + (await verifyUrl()) + '.',
     preheader: String(b.subject || '')
   });
   const who = await sender('clients');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String((b.to || {}).email || '')], reply_to: who.reply_to,
-    subject: String(b.subject || ''), html, text: String(b.body || ''), attachments: [attach]
+    subject: String(b.subject || ''), html, text: String(b.body || '') + (quoteUrl ? '\n\n' + quoteUrl : ''), attachments: [attach]
   };
   if (b.cc) msg.cc = [String(b.cc)];
 

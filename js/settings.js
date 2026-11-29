@@ -1069,8 +1069,16 @@
       meta: function () { return parts(['Monogram', 'Browser tab icon', 'Home screen icon', 'Install icon']); } },
     'ag-fonts': { name: 'Fonts', keys: [['font_text', 'Text font'], ['font_bold', 'Heading font'], ['font_medium', 'Medium font'], ['font_mark', 'Agency name font']],
       meta: function () { return parts([fileOf(pv('font_text')), fileOf(pv('font_bold')), fileOf(pv('font_medium')), fileOf(pv('font_mark'))].filter(Boolean)); } },
-    'ag-web': { name: 'Website and social', keys: [['website', 'Website'], ['facebook_url', 'Facebook']],
-      meta: function () { return parts([pv('website'), pv('facebook_url') ? 'Facebook' : ''].filter(Boolean)); } },
+    'ag-web': { name: 'Website and social', keys: [['website', 'Website'], ['facebook_url', 'Facebook'], ['instagram_url', 'Instagram'], ['linkedin_url', 'LinkedIn']],
+      meta: function () { return parts([pv('website'), pv('facebook_url') ? 'Facebook' : '', pv('instagram_url') ? 'Instagram' : '', pv('linkedin_url') ? 'LinkedIn' : ''].filter(Boolean)); } },
+    /* An email's own pictures (EMAIL REDESIGN, 2026-11-29): the small
+       wordmark and each social page's mark, each with its light copy for a
+       mail app's dark mode. */
+    'ag-mail': { name: 'Email images', keys: [['mail_wordmark_url', 'Wordmark'], ['mail_wordmark_light_url', 'Wordicon, dark mode'],
+      ['facebook_icon_url', 'Facebook icon'], ['facebook_icon_light_url', 'Facebook icon, dark mode'],
+      ['instagram_icon_url', 'Instagram icon'], ['instagram_icon_light_url', 'Instagram icon, dark mode'],
+      ['linkedin_icon_url', 'LinkedIn icon'], ['linkedin_icon_light_url', 'LinkedIn icon, dark mode']],
+      meta: function () { return parts([fileOf(pv('mail_wordmark_url')), pv('facebook_icon_url') || pv('instagram_icon_url') || pv('linkedin_icon_url') ? 'Social icons' : ''].filter(Boolean)); } },
     'ag-map': { name: 'Map link', keys: [['map_url', 'Map link']], meta: function () { return pv('map_url').replace(/^https:\/\//, ''); } },
     'ag-country': { name: 'Country and time zone', keys: [['country', 'Country'], ['time_zone', 'Time zone']],
       meta: function () { return parts([countryWord(pv('country')), pv('time_zone')].filter(Boolean)); } },
@@ -1079,7 +1087,7 @@
     'ag-tax': { name: 'Tax name', keys: [['tax_label', 'Tax name']], meta: function () { return pv('tax_label'); } },
     'ag-portal': { name: 'Portal address', locked: true, keys: [['portal_domain', 'Portal address'], ['verify_url', 'Verify address']],
       meta: function () { return pv('portal_domain'); } },
-    'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address']],
+    'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address'], ['privacy_url', 'Privacy Policy address']],
       meta: function () { return pv('link_domain'); } },
     'ag-sending': { name: 'Sending domain', locked: true, keys: [['sender_domain', 'Sending domain']], meta: function () { return pv('sender_domain'); } },
     'ag-files': { name: 'Files', locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } },
@@ -1095,7 +1103,7 @@
   };
   /* What a value needs before it is sent: the database checks the same. */
   var AG_OPTIONAL = /^(reg_no|tax_no|deploy_key_expires)$/;
-  var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', country: 'Two letters, for example MY.',
+  var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', privacy_url: 'Without https://', country: 'Two letters, for example MY.',
     currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
   var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'admin-only': 'Only an admin can change the web addresses.',

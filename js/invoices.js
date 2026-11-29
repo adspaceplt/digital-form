@@ -455,20 +455,24 @@
     readOptions(g);
     var f = filled(g), to = toOf(g), cc = ccOf(g), d = rv.done[g.contact];
     var paras = String(f.body).replace(/\r/g, '').replace(/\{\s*invoices\s*\}/i, '\n\n{invoices}\n\n').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+    /* As bukku-sync draws it (2026-11-29): a reminder's one View invoices
+       button to the client portal; an invoice email's View PDF. */
+    var remind = rv.purpose !== 'invoice', many = g.lines.length > 1 && !remind;
     var table = '<div class="inv-mail-t"><div class="r hd"><span>Invoice</span><span>Due</span><span class="n">Amount due</span>' +
-      (g.lines.length > 1 ? '<span></span>' : '') + '</div>' +
+      (many ? '<span></span>' : '') + '</div>' +
       g.lines.map(function (l) {
         return '<div class="r"><span>' + esc(l.number) + (l.part ? '<small>' + esc(partWord(l.part)) + '</small>' : '') + '</span>' +
           '<span>' + esc(day(l.due)) + '</span><span class="n">' + esc(money(l.amount, l.currency)) + '</span>' +
-          (g.lines.length > 1 ? '<span class="lk">View PDF</span>' : '') + '</div>';
+          (many ? '<span class="lk">View PDF</span>' : '') + '</div>';
       }).join('') +
-      '<div class="r tot"><span>Total due</span><span></span><span class="n">' + esc(totals(g.lines).join(' · ')) + '</span>' + (g.lines.length > 1 ? '<span></span>' : '') + '</div></div>' +
-      (g.lines.length === 1 && g.lines[0].link ? '<span class="inv-mail-btn">View PDF</span>' : '');
+      '<div class="r tot"><span>Total due</span><span></span><span class="n">' + esc(totals(g.lines).join(' · ')) + '</span>' + (many ? '<span></span>' : '') + '</div></div>' +
+      (remind ? '<span class="inv-mail-btn">View invoices</span>' : g.lines.length === 1 && g.lines[0].link ? '<span class="inv-mail-btn">View PDF</span>' : '');
     var mail = '<div class="inv-mail"><div class="inv-mail-card"><div class="inv-mail-mark">' + AGENCY.trading_name + '</div>' +
       '<h4>' + esc(String(f.subject).split(/\s+·\s+/)[0]) + '</h4>' +
       paras.map(function (p) { return /^\{\s*invoices\s*\}$/i.test(p) ? table : '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>'; }).join('') +
+      '<div class="inv-mail-foot"><p>' + esc(AGENCY.legal_name || '') + '</p>' +
       '<p class="inv-mail-fine">' + esc((rv.tpl && rv.tpl.legal) || '') + '</p>' +
-      '<p class="inv-mail-fine">' + esc((rv.tpl && rv.tpl.disclaimer) || '') + '</p></div></div>';
+      '<p class="inv-mail-fine">' + esc((rv.tpl && rv.tpl.disclaimer) || '') + '</p></div></div></div>';
     var sent = sentTo(g.contact);
     var log = sent.length ? '<div class="inv-log"><h4 class="fsec-h">Sent before</h4><div class="inv-log-t">' +
       '<div class="r hd"><span>When</span><span>Email</span><span>Sent by</span><span>Status</span></div>' +
