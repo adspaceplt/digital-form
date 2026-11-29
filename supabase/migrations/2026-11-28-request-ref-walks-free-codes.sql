@@ -1,3 +1,6 @@
+-- SUPERSEDED, DO NOT APPLY: `public_request_ref` went live through
+-- 2026-11-28-country-profile.sql, which restates it with the zone read from
+-- the profile. This file stays as the band `schema.sql` keeps.
 -- ===========================================================================
 -- A REQUEST NUMBER WHILE ANY IS FREE (2026-11-28)
 -- ===========================================================================

@@ -357,7 +357,7 @@
       dots = [];
     };
     var heading = function () {
-      txt(day + ' · GMT+8', xTime, base(y, T.day, T.dayLead), T.day, fm, pn.ink);
+      txt(day + ' · ' + window.ADspaceClock.GMT, xTime, base(y, T.day, T.dayLead), T.day, fm, pn.ink);
       y -= T.dayLead + T.under;
     };
     var turn = function () {

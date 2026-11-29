@@ -203,12 +203,12 @@
   var TZ_HIDE = 'adspace-tz-hide';
   function tzWords(zh, gmt, zone) {
     return zh
-      ? '检测到时区差异：此设备使用 ' + gmt + (zone ? '（' + zone + '）' : '') + '。本门户以马来西亚时间（GMT+8）为准。'
-      : 'Time zone difference detected: this device is on ' + gmt + (zone ? ' (' + zone + ')' : '') + '. The portal follows Malaysia time (GMT+8).';
+      ? '检测到时区差异：此设备使用 ' + gmt + (zone ? '（' + zone + '）' : '') + '。本门户以马来西亚时间（' + window.ADspaceClock.GMT + '）为准。'
+      : 'Time zone difference detected: this device is on ' + gmt + (zone ? ' (' + zone + ')' : '') + '. The portal follows Malaysia time (' + window.ADspaceClock.GMT + ').';
   }
   function tzBar() {
     var off = -new Date().getTimezoneOffset();
-    if (off === 480 || document.getElementById('tzBar')) return;
+    if (!window.ADspaceClock || off === window.ADspaceClock.OFFSET / 6e4 || document.getElementById('tzBar')) return;
     /* An automated browser (the test suites, which run on UTC) is not a
        person to tell; tests/tzbar.js asks for the bar with window.__tzBar. */
     if (navigator.webdriver && !window.__tzBar) return;
