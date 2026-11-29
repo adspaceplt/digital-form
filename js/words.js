@@ -412,27 +412,10 @@
   /* The console's standard lines (2026-11-04, the user: "every new build
      didnt follow your tone"): a line two screens say is written once here
      and read by each, never typed again (`tests/words.js` fails a script
-     that types one). A new line said on a second screen joins it. */
+     that types one). A new line said on a second screen joins it. A line
+     only the console says lives in the console's own lines
+     (admin/index.html, #consoleLines), so no client page downloads it. */
   W.line = {
-    /* The console's confidentiality line, at the top of every console page
-       signed in and out (2026-11-27, the user's option A; "authorised" is
-       British on purpose). English in every language setting: the user
-       chose no Chinese for it, so it has no 中文 copy. */
-    confidential: function (agency) { return 'Confidential. This system is for authorised ' + agency + ' personnel only. Unauthorised access, use or disclosure is strictly prohibited.'; },
-    confidentialShort: 'Confidential. Authorised personnel only.',
-    /* Where a meeting is held (a month's `meeting_channel`): My Work, the
-       Assistant and a client's Calls and visits say it alike (2026-11-27). */
-    meetChannel: { onsite: 'On site', google_meet: 'Google Meet', zoom: 'Zoom', other: 'Other' },
-    /* A list's state column where its card holds one state: the card's
-       heading already names it, so the row says when it last moved
-       (Creators, Suppliers, Hiring; 2026-11-26). */
-    updated: 'Updated',
-    /* The S$ rate not set (2026-11-25, copy review): one refusal for
-       every screen that prices a Singapore client. */
-    fxUnset: 'Set the S$ exchange rate in Settings, Accounting, Tax and terms.',
-    /* A client not linked to Bukku (2026-11-25): Build quote's and a
-       campaign invoice's refusal alike. */
-    bukkuLinkClient: 'Link this client to Bukku in Billing first.',
     /* A quotation's add-on rates (QUOTATION ADD-ON RATES, 2026-11-25): the
        PDF and the quotation link say them alike; Build quote's ticks read
        the group words. */
@@ -453,147 +436,25 @@
     periodTotal: function (n, incl) { return 'Total for ' + n + ' months' + (incl ? ' incl. SST' : ''); },
     periodAll: function (incl) { return incl ? 'Total incl. SST' : 'Total'; },
     periodNote: function (n) { return n + ' months of the monthly fee, plus one-time fees. Advertising budget not included.'; },
-    stageFrom: function (stage, day) { return stage + ' from ' + day; },
+    checked: function (n, zh) { n = Math.floor(Number(n)); return zh ? '已核验' + n + '次' : n === 1 ? 'Checked once' : 'Checked ' + n + ' times'; },
     /* A sign-in's code step, the console's and the client portal's alike
        (the cover family, 2026-11-22). */
-    docNo: function (n, r) { n = String(n || ''); r = String(r || '').trim(); return r && r !== n ? n + ' / Reference: ' + r : n; },
-    /* Every history opens on its last days (ACTIVITY KEPT BY KIND,
-       2026-11-28): the press for older entries, and the line where the
-       days hold none (js/records.js). */
-    earlier: function (zh) { return zh ? '显示更多' : 'Show more'; },
-    recentNone: function (n, zh) { n = Math.floor(Number(n)); return zh ? '最近' + n + '天没有记录。' : 'Nothing recorded in the last ' + (n === 1 ? 'day.' : n + ' days.'); },
-    /* An email a colleague's act queued, while its Undo stands
-       (`send_undo_seconds`, 2026-11-28): Outcome email to Ali will be sent
-       in 1 minute. */
-    sendsIn: function (what, s, zh) {
-      s = Math.max(1, Math.round(Number(s) || 0));
-      var m = s % 60 === 0 ? s / 60 : 0;
-      if (zh) return what + '将在' + (m ? m + '分钟' : s + '秒') + '后发送。';
-      return what + ' will be sent in ' + (m ? (m === 1 ? '1 minute' : m + ' minutes') : (s === 1 ? '1 second' : s + ' seconds')) + '.';
-    },
-    checked: function (n, zh) { n = Math.floor(Number(n)); return zh ? '已核验' + n + '次' : n === 1 ? 'Checked once' : 'Checked ' + n + ' times'; },
     codeSent: 'If {email} is registered, a sign-in code and link have been sent to it.',
     dateFloor: 'Choose a date from 14 Aug 2023.',
     /* A notice's or a page's window (Page availability, Upgrade,
        Announcements). */
     badWindow: 'Choose an end date later than the start date and the current time.',
-    /* A write refused because the record moved since it was read: the
-       page repaints from the latest copy (every record's Edit). */
-    stale: 'Not saved. This record was changed by someone else. The latest version is now shown.',
-    /* What is not tied to its content month (2026-11-28, restructure
-       release 5): a month with no service line (New month, the Dashboard),
-       a set or report whose month My Work does not hold (a set's month, the
-       Dashboard). Console only, English alone. */
-    noServiceLine: 'No service line',
-    notInWork: 'Not in My Work',
-    subject: 'Enter a subject of 2 to 200 characters.',
-    message: 'Enter a message of 2 to 5,000 characters.',
-    mailOff: 'Email is not set up yet. Please contact an admin.',
-    mailSending: 'This email has already been sent. Please wait a minute before sending again.',
-    /* A send refused by the portal's switch or the group's (GROUP
-       SWITCHES, 2026-11-17). */
-    emailSendOff: 'Sending email is turned off for you. Please ask an admin.',
-    /* Undo send (2026-11-28): every email a colleague sends waits its
-       window (`send_undo_seconds`) with a way to cancel it. */
-    mailQueued: function (name, secs, zh) { return W.line.sendsIn((zh ? '发给' + (name || '收件人') + '的邮件' : 'Email to ' + (name || 'the recipient')), secs || 60, zh); },
-    mailsQueued: function (n, secs, zh) { return W.line.sendsIn(zh ? n + '封邮件' : n + ' emails', secs || 60, zh); },
-    mailCancel: 'Cancel email',
-    mailCancelled: 'Email cancelled.',
-    mailUndone: 'Undone. The email was not sent.',
-    mailTooLate: 'Not cancelled. The email has already been sent.',
-    whatsappSendOff: 'Sending WhatsApp is turned off for you. Please ask an admin.',
-    /* A send by hand drawn off by Settings (SEND SWITCHES, 2026-11-21): the
-       act stays drawn, disabled, and says which switch and where. */
-    emailPortalOff: 'Email is turned off for the portal. An admin can turn it on in Settings → Portal.',
-    emailHandOff: 'Send by email is turned off. An admin can turn it on in Settings → Messages.',
-    whatsappPortalOff: 'WhatsApp is turned off for the portal. An admin can turn it on in Settings → Portal.',
-    whatsappHandOff: 'Send on WhatsApp is turned off. An admin can turn it on in Settings → Messages.',
-    /* SWITCHED-OFF ACTS (2026-11-21): an AI act, a Bukku act. */
-    aiPortalOff: 'AI is turned off for the portal. An admin can turn it on in Settings → Portal.',
-    aiUseOff: function (what) { return 'The daily limit of ' + what + ' is set to 0. An admin can change it in Settings → AI.'; },
-    aiLimit: function (n, what) {
-      return 'Today’s limit of ' + n + ' ' + (n === 1 ? what[0] : what[1]) + ' has been reached. It resets at 12:00am. An admin can change the limit in Settings → AI.';
-    },
-    bukkuOff: 'Bukku is not connected to the portal. Please contact an admin.',
-    /* Release B: Google Meet, Meta, a website quotation on WhatsApp, and a
-       link whose page is set unavailable or upgrading. */
-    meetOff: 'Google Meet is not set up for the portal. Please contact an admin.',
-    /* Outstation's recording acts at a desk (2026-11-25). */
-    phoneOnly: 'Trips are recorded on a phone. Open My Work on your phone to record a trip.',
-    metaOff: 'Meta is not connected to the portal. Please contact an admin.',
-    metaChecksOff: 'Meta checks are turned off. An admin can turn them on in Settings → Reports.',
-    quoteWaOff: 'Quotations from the Quotation portal are not sent on WhatsApp. Send this quotation by email. An admin can change this in Settings → Messages.',
-    quoteWaOffAll: 'Quotations from the Quotation portal are not sent on WhatsApp. Send them by email. An admin can change this in Settings → Messages.',
-    pageOff: function (name, kind, until) {
-      return name + ' is set to ' + kind + (until ? ' until ' + until : '') + '. Anyone opening this link will see the notice page instead.';
-    },
-    pageAhead: function (name, kind, from) {
-      return name + ' will be set to ' + kind + ' from ' + from + '. From then, anyone opening this link will see the notice page instead.';
-    },
-    portalOffRow: 'Off for the whole portal',
-    /* An automatic email a step would send, said before the step while it
-       will not go (CANDIDATE EMAILS, 2026-11-21): "Automatic emails are
-       off. Jane Doe will not receive the interview invitation by email." */
-    autoMailOff: function (name, what, portal) {
-      return (portal ? 'Email is turned off for the portal. ' : 'Automatic emails are off. ') + name + ' will not receive ' + what + ' by email.';
-    },
-    /* What Automatic WhatsApp sends by itself, warned where the team
-       relies on it (SWITCHED-OFF ACTS, 2026-11-21). */
-    autoWaOff: function (who, what, portal) {
-      return (portal ? 'WhatsApp is turned off for the portal. ' : 'Automatic WhatsApp is off. ') + who + ' will not receive ' + what + ' on WhatsApp.';
-    },
-    taskRemindOff: 'Task reminders are off. Nobody will be reminded of this task before it is due.',
     /* A function the database does not hold yet, and a Settings refusal
        (2026-11-10: each was typed on every Settings sheet). */
     notYet: 'This feature is not available yet. Please contact an admin.',
-    /* A client never asked for feedback: its Feedback part and its Overview (2026-11-27). */
-    noFeedback: 'No feedback requested.',
-    /* Bukku's refusals, said alike on every screen that asks it (2026-11-22). */
-    bukkuNotSetUp: 'Bukku is not set up yet. Please contact an admin.',
-    bukkuNoAnswer: 'Bukku did not respond. Please try again in a few minutes.',
-    bukkuRefused: 'Bukku refused the request. Please try again, or contact an admin.',
-    noSettings: 'You do not have permission to change business settings. Please ask an admin.',
-    addrGone: 'Address deleted',
-    addrGoneWhen: 'Deleted after 12 months',
-    bodyGone: 'The message was deleted after 12 months.',
-    /* A document's own date (2026-11-12): backdated where chosen, never
-       before the agency's registration or after today. */
-    docDate: 'Choose a date from 14 Aug 2023 to today.',
-    /* A document's own terms (2026-11-12): a quotation's and a letter's. */
-    terms: 'Enter up to ten terms, each of up to 400 characters.',
     /* The Next Batch page's line under its title (2026-11-13): the PDF
        and the report's Next batch step print it alike. */
     /* A PDF that could not be generated, and one whose Chinese could not be
        drawn (2026-11-20, tone sweep 3: each PDF worded them its own way). */
     pdfLib: 'The PDF could not be generated. Check the connection and refresh the page.',
     pdfFail: 'The PDF could not be generated. Please try again.',
-    issuedNoPdf: 'Issued. The PDF could not be generated. Download it from Documents.',
-    reissuedNoPdf: 'Reissued. The PDF could not be generated. Download it from Documents.',
     pdfCjk: 'The Chinese text could not be added to the PDF. Check the connection and try again.',
-    /* A document's reference out of shape (the letters and the register). */
-    serialShape: 'Enter a reference of 3 to 40 characters: letters, digits, slashes, dots, underscores or dashes.',
-    issuerName: 'Your name is not set. Set it on the Team page, then issue the letter.',
     nextBatchLead: 'Planned creatives for the next period, based on this period\'s results.',
-    /* A template naming a field its sender does not fill (2026-11-10):
-       "Unknown field {chanel}. Use {meeting}, {date} or {link}." */
-    /* A message sent again within its window (the Assistant's WhatsApp
-       send, its refusal and its warning alike). */
-    sentRecently: 'This was sent recently. Send it again only if it is still needed.',
-    /* A delete refused while something still uses it (2026-11-23): the
-       count of each, then the way that keeps the history. */
-    inUse: function (name, uses) {
-      var parts = (uses || []).filter(function (u) { return u && u[0] > 0; }).map(function (u) { return u[0] + ' ' + (u[0] === 1 ? u[1] : u[2]); });
-      return name + ' is used by ' + parts.join(' and ') + ', so it cannot be deleted. Set it inactive instead.';
-    },
-    unknownField: function (field, fields) {
-      var w = (fields || []).map(function (f) { return '{' + f + '}'; });
-      return 'Unknown field ' + field + '.' + (w.length ? ' Use ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] : w[0]) + '.' : ' Remove it from the wording.');
-    },
-    /* Who an email goes to: "To x, with a copy to y, with f attached"
-       (no full stop; the caller ends the sentence). */
-    sendTo: function (to, cc, file, lead) {
-      return (lead || 'To') + ' ' + to + (cc ? ', with a copy to ' + cc : '') + (file ? ', with ' + file + ' attached' : '');
-    }
   };
   /* A notice's glyph by its title, English or 中文 (the cover family,
      2026-11-22): js/maintenance.js draws it in the locks' disc wherever a
