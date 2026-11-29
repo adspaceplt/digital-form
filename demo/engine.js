@@ -6242,7 +6242,7 @@ function cardSlugFree(name, self, email) {
   }
 
   var TPL_FIELDS = {
-    supplier: ['contact name', 'supplier name', 'supplier id', 'payment term', 'currency', 'document title', 'document reference', 'document date', 'sender name', 'agency', 'agency legal name'],
+    supplier: ['contact name', 'supplier name', 'supplier id', 'payment term', 'currency', 'document title', 'document reference', 'document date', 'reply by', 'sender name', 'agency', 'agency legal name'],
     client: ['contact name', 'client name', 'company name', 'document title', 'document reference', 'document date', 'valid until', 'sender name', 'agency', 'agency legal name'],
     free: ['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name'],
     invoice: ['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name'],
@@ -19991,6 +19991,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (/^supplier_email/.test(name)) {
         DB.supplier_email_templates = DB.supplier_email_templates || [
           { purpose: 'approved', subject: 'Supplier registration approved · {agency}', body: 'Dear {contact name},\n\n{supplier name} ({supplier id}) is approved as a supplier to {agency}, on {payment term} in {currency}.\n\nRegards,\n{sender name}\n{agency legal name}' },
+
+          { purpose: 'request', subject: 'Supplier details requested · {agency}', body: 'Dear {contact name},\n\nTo register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n1. Open the form with the button below.\n2. Enter your company, contact and bank details.\n3. Check the details and submit the form.\n\nPlease provide the details by {reply by}. Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}' },
           { purpose: 'document', subject: '{document title} {document reference} · {agency}', body: 'Dear {contact name},\n\nPlease find attached {document title} {document reference} dated {document date} for {supplier name} ({supplier id}).\n\nRegards,\n{sender name}\n{agency legal name}' }];
         DB.supplier_emails = DB.supplier_emails || [];
         var emFill = function (t, v) { v = agencyVals(v); return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { k = k.toLowerCase().replace(/\s+/g, ' '); return Object.prototype.hasOwnProperty.call(v, k) ? v[k] : m; }); };
@@ -20030,6 +20032,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (!tp) return { error: 'bad-purpose' };
           if (!es2.email) return { error: 'no-email' };
           if (args.p_purpose === 'approved' && es2.status !== 'active') return { error: 'not-active' };
+          var ef = null;
+          if (args.p_purpose === 'request') {
+            if (es2.status !== 'pending') return { error: 'not-pending' };
+            ef = (DB.supplier_forms || []).filter(function (f) { return f.supplier_id === es2.id && (f.purpose || 'details') === 'details' && !f.voided_at && !f.submitted_at && Date.parse(f.expires_at) > Date.now(); })
+              .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
+            if (!ef) return { error: 'no-form' };
+          }
           var ed = null;
           if (args.p_purpose === 'document') {
             ed = (DB.documents || []).filter(function (d) { return d.id === args.p_document && d.supplier_id === es2.id; })[0];
@@ -20037,10 +20046,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           var v = { 'supplier name': es2.name || es2.code, 'supplier id': es2.code, 'contact name': es2.contact_name || '', 'designation': es2.designation || '',
             'payment term': es2.payment_term || '', 'currency': es2.currency === 'SGD' ? 'SGD' : 'MYR', 'document title': ed ? ed.kind : '',
-            'document reference': ed ? ed.serial : '', 'document date': ed && ed.issued_at ? window.ADspaceClock ? window.ADspaceClock.date(ed.issued_at) : ed.issued_at : '', 'sender name': emMe.name };
+            'document reference': ed ? ed.serial : '', 'document date': ed && ed.issued_at ? window.ADspaceClock ? window.ADspaceClock.date(ed.issued_at) : ed.issued_at : '',
+            'reply by': ef ? (window.ADspaceClock ? window.ADspaceClock.date(ef.expires_at) : ef.expires_at) : '', 'sender name': emMe.name };
           var rec = DB.supplier_emails.filter(function (e) { return e.supplier_id === es2.id && e.purpose === args.p_purpose && (e.document_id || null) === (ed ? ed.id : null) && e.status !== 'failed' && Date.parse(e.created_at) > Date.now() - 24 * 3600e3; })[0];
           return { ok: true, to: { name: es2.contact_name || es2.name || es2.code, email: es2.email }, cc: es2.finance_email && es2.finance_email !== es2.email ? es2.finance_email : null,
-            values: v, subject: emFill(tp.subject, v), body: emFill(tp.body, v), document: ed ? { id: ed.id, serial: ed.serial, kind: ed.kind } : null,
+            values: v, subject: emFill(tp.subject, v), body: emFill(tp.body, v), key: ef ? ef.access_key : null, document: ed ? { id: ed.id, serial: ed.serial, kind: ed.kind } : null,
             recent: rec ? { at: rec.created_at, to: rec.to_email, by: rec.by } : null };
         };
         if (name === 'supplier_email_prepare') { var pp = emPrep(); return pp.error ? spNo(pp.error) : spOk(pp); }
@@ -20057,7 +20067,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var row = { id: nid('se'), supplier_id: args.p_supplier, document_id: bp.document ? bp.document.id : null, document: bp.document ? bp.document.serial : null,
             purpose: args.p_purpose, to_email: bp.to.email, cc_email: args.p_cc ? bp.cc : null, subject: bs, body: bb, status: 'sending', by: emMe.name, sent_by: emMe.id, created_at: new Date().toISOString() };
           DB.supplier_emails.push(row);
-          return spOk({ id: row.id, to: bp.to, cc: row.cc_email, subject: bs, body: bb, values: bp.values, document: bp.document });
+          return spOk({ id: row.id, to: bp.to, cc: row.cc_email, subject: bs, body: bb, values: bp.values, document: bp.document, key: bp.key });
         }
         if (name === 'supplier_email_done') {
           var dr = DB.supplier_emails.filter(function (e) { return e.id === args.p_id && e.sent_by === emMe.id && e.status === 'sending'; })[0];
@@ -20065,7 +20075,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           dr.status = args.p_status;
           var ds = spFind(dr.supplier_id);
           DB.activity_log.unshift({ id: nid('al'), actor: emMe.name, action: 'supplier.edited', subject: 'Supplier emails',
-            detail: (ds ? ds.code : '') + ' · ' + (dr.document || 'Supplier approved') + (dr.status === 'sent' ? ' emailed to ' : ' not emailed to ') + dr.to_email, created_at: new Date().toISOString() });
+            detail: (ds ? ds.code : '') + ' · ' + (dr.document || (dr.purpose === 'request' ? 'Supplier details request' : 'Supplier approved')) + (dr.status === 'sent' ? ' emailed to ' : ' not emailed to ') + dr.to_email, created_at: new Date().toISOString() });
           return spOk();
         }
       }

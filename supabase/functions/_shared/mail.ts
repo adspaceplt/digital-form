@@ -1,22 +1,28 @@
 /*
- * The portal's one email (2026-10-28): its layout and its send through
- * Resend, shared by supplier-mail (a supplier's email) and bukku-sync (an
- * overdue invoice reminder), so the two never drift apart.
+ * The portal's one email (2026-10-28; redrawn 2026-11-29, the user's
+ * approved mock-up): its layout and its send through Resend, shared by
+ * every function that sends one (supplier-mail, bukku-sync, creator-mail,
+ * hiring-mail, invite-member, quote-request), so they never drift apart.
  *
  *   layout({ heading, body, foot, preheader, block, fine })
- *     the sign-in emails' white card on the light grey page
- *     (docs/SIGN-IN-EMAILS.md): the wordmark, the heading, the message as
- *     typed (escaped, a blank line between paragraphs), `block` (HTML the
- *     server built, never a page's) in place of a paragraph reading
- *     `{invoices}`, then `foot` under a hairline; under the card the
- *     company's line and the fine print (`fine`, else the standing
- *     confidentiality line) in the palette's light grey #a1a1a1, very light
- *     as fine print reads (the user, 2026-11-11), the company's line in the
- *     dark grey. Text is #1a1a1a, never true black, the rest the palette's
- *     #515151, #f5f5f5 and #ffffff (the user, 2026-11-09); the address breaks before its postcode, and Apple
- *     Mail's number and address detection is kept from recolouring it. The
- *     wordmark, the company's line and the site are the agency profile's
- *     (`_shared/agency.ts`), never typed here; `layout` is async.
+ *     a white page edge to edge, one 560 column: the email's small wordmark
+ *     (its light copy swapped in by a mail app's dark mode), the heading at
+ *     26/700, the message as typed (escaped, a blank line between
+ *     paragraphs, at 16/1.6; a paragraph whose every line opens with its
+ *     number, `1. `, is a numbered list), `block` (HTML the server built,
+ *     never a page's) in place of a paragraph reading `{invoices}`, else
+ *     after the first numbered list, else at the message's end; `foot` a
+ *     quiet line under it. Under a hairline, centred: the agency's social
+ *     pages as bare grey marks, each through its own short link; the legal
+ *     name (no registration number: the PDFs carry it), the address broken
+ *     before its postcode and the phone; the website, the Privacy Policy
+ *     and the Service Terms; the fine print (`fine`, else the standing
+ *     confidentiality line) and the copyright line. Text #1a1a1a, never
+ *     true black; secondary #515151, the footer #666666, fine print
+ *     #8a8a8a, hairlines #e0e0e0, the one button the action blue. Every
+ *     agency value is the profile's (`_shared/agency.ts`); `layout` is async.
+ *   button({ label, url, margin })
+ *     the email's one button: full width, 48px high, the 10px corner.
  *   resend(msg, key)
  *     posts one email with an idempotency key; answers sent with Resend's
  *     id, failed, or unknown where the answer never came (filed as Not
@@ -30,6 +36,11 @@ export const esc = (s: unknown) => String(s == null ? '' : s).replace(/[&<>"']/g
 export const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const CONFIDENTIAL = 'This email and any attachments are confidential and may be privileged. ' +
   'If you are not the intended recipient, please do not disclose, copy or rely on it; notify the sender and delete it from your system.';
+
+/* The email's palette (docs/rules/messages.md): one place for each colour. */
+export const INK = '#1a1a1a', SOFT = '#515151', FOOT = '#666666', FINE = '#8a8a8a', RULE = '#e0e0e0', BLUE = '#0071e3';
+/* A line of words in the message, its class the dark mode's hook. */
+export const TX = 'margin:0 0 20px;font-size:16px;line-height:1.6;color:' + INK + ';';
 
 /* A currency and its figure never part at a line's end: RM and S$ are
    joined to the figure by a no-break space, made from its code so the
@@ -49,16 +60,62 @@ export const BLOCK = /^\{\s*invoices\s*\}$/i;
 /* `{invoices}` set in a line of its own words stands as its own paragraph,
    so the table is drawn wherever it was typed (review 2026-10-29, 3). */
 const TOKEN = /\{\s*invoices\s*\}/i;
+/* A numbered step: its number, a full stop or bracket, then its words. */
+const STEP = /^\d{1,2}[.)]\s+\S/;
 
-/* The company's line under the card: the legal name and its registration,
-   the address broken before its postcode, the phone and the site. */
+/* The dark mode a mail app honours (Apple Mail, iOS Mail, Outlook.com):
+   the page dark, the words light, the light copies of the marks swapped in.
+   Gmail inverts by itself and keeps the blue button blue. */
+const DARK = 'body,.pg{background:#1a1a1a !important;}.tx,.tx li,h1,.cd{color:#f0f0f0 !important;}' +
+  '.mu,.ft,.ft a{color:#a9a9a9 !important;}.fn{color:' + FINE + ' !important;}.hr{border-color:#3c3c3c !important;}' +
+  '.wm-l{display:none !important;}.wm-d{display:block !important;max-height:none !important;overflow:visible !important;}' +
+  '.rw td{border-color:#3c3c3c !important;color:#f0f0f0 !important;}.rw th{color:#a9a9a9 !important;}';
+
+/* A mark and its light copy for dark mode, at its drawn size. */
+function mark(src: string, light: string, alt: string, w: number, h: number): string {
+  const size = 'width:' + w + 'px;height:' + h + 'px;border:0;outline:none;';
+  return '<img class="wm-l" src="' + esc(src) + '" alt="' + esc(alt) + '" width="' + w + '" height="' + h + '" style="display:block;' + size + '">' +
+    (light ? '<!--[if !mso]><!--><img class="wm-d" src="' + esc(light) + '" alt="' + esc(alt) + '" width="' + w + '" height="' + h +
+      '" style="display:none;' + size + 'max-height:0;overflow:hidden;"><!--<![endif]-->' : '');
+}
+
+/* The agency's social pages under the hairline: each one the profile holds
+   with its mark, through its own short link on the profile's links domain
+   (`/facebook`, `/instagram`, `/linkedin`, the Short Links table's), so no
+   link leaves the sending domain. A page or a mark not set is left out. */
+const SOCIAL: [string, string][] = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['linkedin', 'LinkedIn']];
+function social(a: Record<string, string>): string {
+  const cells = SOCIAL.filter(([k]) => a[k + '_url'] && a[k + '_icon_url'] && a.link_domain).map(([k, name]) =>
+    '<td style="padding:0 10px;"><a href="https://' + esc(a.link_domain) + '/' + k + '" style="display:inline-block;text-decoration:none;">' +
+      mark(a[k + '_icon_url'], a[k + '_icon_light_url'] || '', name, 20, 20) + '</a></td>');
+  return cells.length ? '<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 16px;"><tr>' +
+    cells.join('') + '</tr></table>' : '';
+}
+
+/* The company's lines under the hairline: the legal name, the address
+   broken before its postcode, and the phone; then the website (the
+   profile's name for it, opening the sending domain's own site), the
+   Privacy Policy and the Service Terms. */
 function company(a: Record<string, string>): string {
   const ls = addressLines(a), at = ls.findIndex((l) => /^\d{4,6}\s/.test(l));
   const addr = at > 0 ? esc(ls.slice(0, at).join(', ')) + ',<br>' + esc(ls.slice(at).join(', ')) : esc(ls.join(', '));
   const site = mailSite(a), phone = phoneLine(a);
-  return esc(a.legal_name || '') + (a.reg_no ? ' (' + esc(a.reg_no) + ')' : '') + '<br>' + (addr ? addr + '<br>' : '') +
-    [phone ? esc(phone) : '', site ? '<a href="https://' + esc(site) + '" style="color:#515151;text-decoration:none;">' + esc(site) + '</a>' : '']
-      .filter(Boolean).join(' · ');
+  const link = (href: string, words: string) => '<a href="https://' + esc(href) + '" style="color:' + FOOT + ';text-decoration:underline;">' + esc(words) + '</a>';
+  const links = [site ? link(site, a.website || site) : '', a.privacy_url ? link(a.privacy_url, 'Privacy Policy') : '',
+    a.service_terms_url ? link(a.service_terms_url, 'Service Terms') : ''].filter(Boolean);
+  const p = 'font-size:12px;line-height:1.6;color:' + FOOT + ';';
+  return '<p class="ft" style="margin:0;' + p + '">' + [esc(a.legal_name || ''), addr, phone ? esc(phone) : ''].filter(Boolean).join('<br>') + '</p>' +
+    (links.length ? '<p class="ft" style="margin:12px 0 0;' + p + '">' + links.join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</p>' : '');
+}
+
+/* A paragraph of the message: a numbered list where every line is a step. */
+function para(p: string): string {
+  const ls = p.split('\n');
+  if (ls.length > 1 && ls.every((l) => STEP.test(l.trim()))) {
+    return '<ol class="tx" style="margin:0 0 20px;padding:0 0 0 22px;font-size:16px;line-height:1.6;color:' + INK + ';">' +
+      ls.map((l) => '<li style="margin:0 0 8px;padding-left:4px;">' + joinMoney(esc(l.trim().replace(/^\d{1,2}[.)]\s+/, ''))) + '</li>').join('') + '</ol>';
+  }
+  return '<p class="tx" style="' + TX + '">' + ls.map((l) => joinMoney(esc(l))).join('<br>') + '</p>';
 }
 
 export async function layout(o: { heading: string; body: string; foot?: string; preheader?: string; block?: string; fine?: string[] }): Promise<string> {
@@ -66,43 +123,56 @@ export async function layout(o: { heading: string; body: string; foot?: string; 
   /* No profile, no email: a send without the agency's name fails where it
      is seen, never goes out blank (code audit 2026-11-29). */
   if (!a.trading_name) throw new Error('agency profile not available');
-  const body = o.block ? String(o.body || '').replace(TOKEN, '\n\n{invoices}\n\n') : o.body;
-  const ps = paras(body).map((p) => (o.block && BLOCK.test(p)) ? o.block :
-    '<p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#1a1a1a;">' + p.split('\n').map((l) => joinMoney(esc(l))).join('<br>') + '</p>').join('');
+  const body = o.block ? String(o.body || '').replace(TOKEN, '\n\n{invoices}\n\n') : String(o.body || '');
+  const list = paras(body);
+  /* The block's place: where `{invoices}` stands, else after the first
+     numbered steps, else at the message's end. */
+  let at = o.block ? list.findIndex((p) => BLOCK.test(p)) : -1;
+  if (o.block && at < 0) {
+    const step = list.findIndex((p) => p.split('\n').length > 1 && p.split('\n').every((l) => STEP.test(l.trim())));
+    list.splice(step < 0 ? list.length : step + 1, 0, '{invoices}');
+    at = step < 0 ? list.length - 1 : step + 1;
+  }
+  const ps = list.map((p, i) => i === at ? String(o.block) : BLOCK.test(p) ? '' : para(p)).join('');
   const fine = (o.fine && o.fine.filter(Boolean).length ? o.fine.filter(Boolean) : [CONFIDENTIAL])
-    .map((t) => '<p style="margin:12px 0 0;font-size:11px;line-height:1.5;color:#a1a1a1;">' + esc(t) + '</p>').join('');
+    .map((t) => '<p class="fn" style="margin:12px 0 0;font-size:11px;line-height:1.5;color:' + FINE + ';">' + esc(t) + '</p>').join('');
+  const wordmark = a.mail_wordmark_url || a.wordmark_url || '';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">' +
+    '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">' +
     '<meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><title>' + esc(o.heading) + '</title>' +
-    '<style>a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !important;font:inherit !important;}@media (max-width:600px){.card{padding:24px !important;}.foot{padding:24px 24px 0 !important;}h1{font-size:21px !important;}.hide-sm{display:none !important;}}</style></head>' +
-    '<body style="margin:0;padding:0;background:#f5f5f5;-webkit-text-size-adjust:100%;">' +
+    '<style>a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !important;font:inherit !important;}' +
+    '@media (max-width:600px){.wrap{padding:32px 20px !important;}h1{font-size:23px !important;}.hide-sm{display:none !important;}}' +
+    '@media (prefers-color-scheme:dark){' + DARK + '}</style></head>' +
+    '<body class="pg" style="margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;">' +
     '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' + esc(o.preheader || o.heading) + '</div>' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f5f5;"><tr><td align="center" style="padding:32px 16px;">' +
+    '<table role="presentation" class="pg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;"><tr><td align="center">' +
+    '<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">' +
-    '<tr><td class="card" style="background:#ffffff;border-radius:14px;padding:32px;font-family:' + FONT + ';color:#1a1a1a;">' +
-    '<a href="https://' + esc(site) + '" style="display:inline-block;text-decoration:none;border:0;"><img src="' + esc(a.wordmark_url || '') + '" alt="' + esc(a.trading_name || '') + '" width="91" height="26" style="display:block;width:91px;height:26px;border:0;outline:none;"></a>' +
-    '<h1 style="margin:24px 0 16px;font-size:24px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#1a1a1a;">' + esc(o.heading) + '</h1>' +
+    '<tr><td class="wrap" style="padding:48px 0;font-family:' + FONT + ';text-align:left;">' +
+    '<a href="https://' + esc(site) + '" style="display:inline-block;text-decoration:none;border:0;">' +
+      mark(wordmark, a.mail_wordmark_light_url || '', a.trading_name || '', 91, 26) + '</a>' +
+    '<h1 style="margin:40px 0 24px;font-size:26px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:' + INK + ';">' + esc(o.heading) + '</h1>' +
     ps +
-    (o.foot ? '<p style="margin:8px 0 0;padding-top:16px;border-top:1px solid #ececec;font-size:13px;line-height:1.55;color:#515151;">' + esc(o.foot) + '</p>' : '') +
-    '</td></tr>' +
-    '<tr><td class="foot" style="padding:24px 32px 0;font-family:' + FONT + ';font-size:12px;line-height:1.6;color:#515151;">' +
-    company(a) +
-    fine +
-    /* The portal's own line (the user, 2026-11-18), a row under the fine
-       print in its light grey: the year is Malaysia's at the send. */
-    '<p style="margin:24px 0 0;font-size:11px;line-height:1.5;color:#a1a1a1;">&copy; ' +
+    (o.foot ? '<p class="mu" style="margin:28px 0 0;font-size:14px;line-height:1.6;color:' + SOFT + ';">' + esc(o.foot) + '</p>' : '') +
+    '<div class="hr" style="margin:40px 0 0;border-top:1px solid ' + RULE + ';font-size:0;line-height:0;">&nbsp;</div>' +
+    '<div class="ft" style="padding-top:32px;text-align:center;font-size:12px;line-height:1.6;color:' + FOOT + ';">' +
+    social(a) + company(a) + fine +
+    /* The portal's own line (the user, 2026-11-18): the year is the
+       agency's at the send. */
+    '<p class="fn" style="margin:16px 0 0;font-size:11px;line-height:1.5;color:' + FINE + ';">&copy; ' +
       new Date(Date.now() + 8 * 3600e3).getUTCFullYear() + ' ' + esc(a.legal_name || '') + '. All Rights Reserved.</p>' +
-    '</td></tr></table></td></tr></table></body></html>';
+    '</div></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>';
 }
 
-/* The email's one button (the action blue, words in white, 15/500, 12px
-   24px, the 10px corner), shared by every function that sends one
-   (supplier-mail, creator-mail, hiring-mail, invite-member, bukku-sync;
-   unslop 2, 2026-11-26), drawn where a paragraph reads `{invoices}` through
-   `layout`'s `block`. `margin` sets the space around it. */
+/* The email's one button (the action blue, words in white, 16/600, full
+   width and 48px high, the 10px corner), shared by every function that
+   sends one, drawn where a paragraph reads `{invoices}`, or after the
+   numbered steps, through `layout`'s `block`. `margin` sets the space
+   around it. Outlook draws it as a filled cell with square corners. */
 export function button(a: { label: string; url: string; margin?: string }): string {
-  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:' + (a.margin || '8px 0 16px') + ';"><tr><td style="background:#0071e3;border-radius:10px;">' +
-    '<a href="' + esc(a.url) + '" style="display:inline-block;padding:12px 24px;text-align:center;font-family:' + FONT + ';font-size:15px;line-height:20px;font-weight:500;color:#ffffff;text-decoration:none;">' +
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:' + (a.margin || '8px 0 28px') + ';"><tr>' +
+    '<td class="bt" align="center" style="background:' + BLUE + ';border-radius:10px;">' +
+    '<a href="' + esc(a.url) + '" style="display:block;padding:14px 24px;text-align:center;font-family:' + FONT + ';font-size:16px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;">' +
     esc(a.label) + '</a></td></tr></table>';
 }
 
@@ -157,7 +227,8 @@ export async function codeEmail(t: { subject?: string; body?: string; foot?: str
   const subject = fill(w.subject.replace(/\{\s*code\s*\}/gi, '')).replace(/\s+/g, ' ').trim();
   const body = fill(w.body);
   const foot = fill(w.foot).trim();
-  const box = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f5f5;border-radius:10px;margin:4px 0 24px;"><tr><td align="center" style="padding:16px 24px 16px 28px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:28px;line-height:1.2;font-weight:600;letter-spacing:4px;color:#1a1a1a;">' + esc(v.code) + '</td></tr></table>';
+  /* The code as large digits of its own (the user, 2026-11-29), never in a box. */
+  const box = '<p class="cd" style="margin:0 0 28px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:36px;line-height:1.2;font-weight:600;letter-spacing:8px;color:' + INK + ';">' + esc(v.code) + '</p>';
   const own = paras(body).some((p) => /^\{\s*code\s*\}$/i.test(p));
   const html = await layout({
     heading: 'Your verification code', preheader: subject + '.', block: own ? box : undefined,

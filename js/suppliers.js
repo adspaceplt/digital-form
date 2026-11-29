@@ -54,7 +54,7 @@
     'mail-not-set-up': window.ADspaceWords.line.mailOff, 'not-sent': 'Not sent. Please try again.', sending: window.ADspaceWords.line.mailSending,
     'not-confirmed': 'Not confirmed. Check with the supplier before sending again.', 'bad-request': 'Refresh the page and try again.',
     'no-client': 'This client no longer exists, or you do not have access to it.',
-    'no-link': 'No link is open.'
+    'no-link': 'No link is open.', 'no-form': 'Create the supplier\'s link first.', 'not-pending': 'This supplier is already approved.'
   };
   function said(r) {
     var m = r && r.error && (r.error.message || '');
@@ -729,6 +729,8 @@
         (url ? '<div class="rec-linktools" data-page-link="supplier"><div class="linkbox">' +
           '<input class="input readfield" id="supLink" readonly aria-label="' + (update ? 'Details update form link' : 'Request from supplier link') + '" value="' + esc(url) + '">' +
           '<button class="btn btn-icon" type="button" data-s="copy">' + window.ADspaceIcons.glyph('copy') + '<span>Copy link</span></button>' +
+          /* The first form's link sent by email (SUPPLIER DETAILS REQUEST, 2026-11-29). */
+          (!update && work && s.email ? '<button class="btn btn-icon" type="button" data-s="email-link" data-gate="email">' + window.ADspaceIcons.glyph('mail') + '<span>Email link</span></button>' : '') +
           '<a class="btn btn-icon" href="' + esc(url) + '" target="_blank" rel="noopener">Preview ' + window.ADspaceIcons.glyph('out') + '</a>' +
           '</div></div>' : '');
     }
@@ -935,7 +937,8 @@
       history.pushState(null, '', '?s=clients&client=' + encodeURIComponent(state.client.slug || state.client.id));
       if (bridge.show) bridge.show('clients');
     });
-    on('mail', function () { openMail(s.status === 'active' ? 'approved' : 'document'); });
+    on('mail', function () { openMail(s.status === 'active' ? 'approved' : requestOpen() ? 'request' : 'document'); });
+    on('email-link', function () { openMail('request'); });
     on('off', function () { status('inactive'); });
     on('on', function () { status('active'); });
     on('issue', function () {
@@ -1082,6 +1085,12 @@
      by supplier_email_prepare, changed here if need be, sent by
      supplier-mail; a letter is drawn here and goes as its PDF. */
   var mail = null;
+  /* The supplier's first form, open, while it waits to be approved: what a
+     Details request sends (supplier_email_prepare refuses it otherwise). */
+  function requestOpen() {
+    var f = state.form, s = state.rec;
+    return Boolean(s && s.status === 'pending' && f && f.state === 'open' && f.purpose !== 'update' && f.key);
+  }
   /* Opened from Approve's question, the sheet's Send sends without asking
      again: the question was asked once (the user, 2026-10-27, SUP-11: it
      asks, never sends by itself, until the portal's flows are settled). */
@@ -1092,6 +1101,7 @@
     $('supMailTo').textContent = 'Loading…';
     var tpl = $('supMailTpl');
     tpl.querySelector('option[value="approved"]').disabled = s.status !== 'active';
+    tpl.querySelector('option[value="request"]').disabled = !requestOpen();
     db.from('documents').select('id, serial, kind, issued_at, voided_at, void_reason, source, family, type_id, title, salutation, closing, recipient, body, languages, signatory, signed, client_id, member_id, supplier_id, created_at')
       .eq('supplier_id', s.id).is('voided_at', null).order('created_at', { ascending: false }).then(function (r) {
         /* An entry added by hand has no letter to send. */
@@ -1101,7 +1111,8 @@
         }).join('');
         tpl.querySelector('option[value="document"]').disabled = !mail.docs.length;
         if (docId) $('supMailDoc').value = docId;
-        tpl.value = purpose === 'document' && mail.docs.length ? 'document' : (s.status === 'active' ? 'approved' : (mail.docs.length ? 'document' : 'approved'));
+        tpl.value = purpose === 'request' && requestOpen() ? 'request' : purpose === 'document' && mail.docs.length ? 'document'
+          : (s.status === 'active' ? 'approved' : requestOpen() ? 'request' : (mail.docs.length ? 'document' : 'approved'));
         tpl.dispatchEvent(new Event('change'));
         prepare();
       });
