@@ -316,9 +316,7 @@
     var grp = function (title, inner, act, cls) {
       return '<section class="readgroup' + (cls ? ' ' + cls : '') + '"><div class="readgroup-head"><h4 class="fsec-h">' + title + '</h4>' + (act || '') + '</div>' + inner + '</section>';
     };
-    /* The application this colleague was hired from, by the candidate's
-       id; its reference is display alone (2026-11-29). Opened where Hiring
-       is readable. */
+    /* Hired from: the candidate by id (2026-11-29). */
     var hf = r.hired_from, A = window.ADspaceAdmin, hOpen = hf && A && A.may && A.may('team.hiring', 'work');
     var from = hf && hf.request_ref ? '<dl class="ovfacts"><div><dt>Hired from</dt><dd>' + (hOpen
       ? '<a class="plink" href="/admin/?s=team&amp;tab=hiring&amp;candidate=' + encodeURIComponent(hf.id) + '">' + esc(hf.request_ref) + '</a>'

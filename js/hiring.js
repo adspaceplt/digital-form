@@ -109,11 +109,7 @@
 
   var state = { rows: null, admin: false, find: '', open: null, rec: null, pane: 'overview', wired: false, editing: null, deleting: false, team: null };
   var PANES = [['overview', 'Overview'], ['interview', 'Interview'], ['scores', 'Scores'], ['offer', 'Offer'], ['people', 'People'], ['activity', 'Activity']];
-  /* Who does what on a candidate (HIRING ROLES, 2026-11-29; the user: "the
-     Owner is built wrongly"): HR (the part) everything; the Owner arranges
-     the interviews and adds Interviewers; an Interviewer reads what is
-     arranged and fills their own sheet. Offer is HR's alone; an Interviewer
-     reads no history. */
+  /* HIRING ROLES (docs/rules/hiring.md). */
   function panesFor(role) {
     return PANES.filter(function (x) { return (x[0] !== 'offer' || role === 'admin') && (x[0] !== 'activity' || role !== 'interviews'); });
   }
@@ -332,8 +328,6 @@
             '<a class="btn btn-icon" href="' + esc(url) + '" target="_blank" rel="noopener">Preview ' + OUT + '</a>' +
             '</div></div>' : '') + '</section>' : ''),
       interview: interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
-      /* The voice screening reads beside the scorecards and the sheets,
-         for everyone on the candidate (2026-11-29). */
       scores: scoresPane(c, keeps && !removed, hr && !removed) + '<div id="hirVoice">' + voicePart(c) + '</div>',
       offer: hr ? hireCard() + docsPane(c, !removed) : '',
       people: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">People</h4>' +
@@ -346,8 +340,6 @@
       '<div class="panel hir-headcard">' +
         '<div class="rec-id is-nomark hir-head">' +
           '<div class="rec-who"><div class="rec-name"><h2>' + esc(c.name) + '</h2></div><p class="rec-id-meta">' +
-            /* The application's reference is the candidate's reference
-               wherever they appear (2026-11-29); the uuid stays the key. */
             [c.request_ref, c.position, SOURCE[c.source]].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') +
             (role !== 'admin' ? ' · <span class="nb">' + esc(ROLE[role] || '') + '</span>' : '') + '</p></div>' +
           '<div class="rec-ctl">' + chip(c) +
@@ -376,7 +368,6 @@
     if ($('hirVsWait')) UI.skeleton($('hirVsWait'), 2);
     if (state.voiceFor !== c.id) loadVoice(c.id);
   }
-  /* HR places anyone; an Owner takes an Interviewer off alone. */
   function personRow(p) {
     var hr = state.role === 'admin', acts = !state.rec.removed_at && (hr || (state.role === 'owner' && p.role === 'interviews'));
     return '<div class="hir-person" data-id="' + esc(p.id) + '"><span class="hir-person-who"><b>' + esc(p.name) + '</b>' +
@@ -397,10 +388,7 @@
   /* ---- Scores and the decision (step C) -------------------------------------
      Everyone on a candidate scores them against the position's scorecard
      (Standard for any other), 1 to 5 a criterion, with a recommendation; HR
-     decides Proceed, Keep in talent pool or Not proceed, Reopen the way
-     back (the Owner recommends on their scorecard). The decision's note
-     stays with HR and the Owner; an Interviewer reads the others' scores
-     once their own is saved (`locked`). */
+     decides, Reopen the way back; the Owner recommends. */
   var REC = { proceed: 'Proceed', pool: 'Talent pool', not: 'Do not proceed' };
   var OUTCOME = { proceed: ['Proceed', 'is-ok'], pool: ['Talent pool', 'is-off'], not: ['Not proceed', 'is-off'] };
   var POOL = { asked: 'Waiting for the candidate to agree', yes: 'Agreed', no: 'Declined' };
@@ -737,9 +725,7 @@
      (`ADspaceClock.due`, 2026-11-20); a history time never does. */
   function due(iso) { return window.ADspaceClock.due(iso); }
   /* ---- Voice screening (VOICE SCREENING, release 1, 2026-11-29) -----------
-     HR (the part) sends it at New, by hand; everyone on the candidate reads
-     it on the Scores tab, an Interviewer once their scorecard is saved
-     (2026-11-29). Each screening's
+     HR sends it at New, by hand; read on the Scores tab. Each screening's
      state, the advisory score, the English assessment, the answers and the
      transcript; a written move by a health declaration said here alone,
      never on a list, a score or an export (docs/rules/hiring.md). */
@@ -777,8 +763,6 @@
     if (state.voice === undefined) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsWait"></div></section>';
     if (!state.voice) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsFail"></div></section>';
     var v = state.voice, rows = v.rows || [];
-    /* An Interviewer reads it once their scorecard is saved: the Scores
-       tab's line says so, and the part waits. */
     if (v.locked) return '';
     return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4>' +
         (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">Send screening</button>' : '') + '</div>' +
@@ -801,7 +785,6 @@
       '<dl class="ovfacts">' +
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
         fact('Questions', esc((x.set && x.set.position) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
-        /* The health declaration is HR's alone; the function answers it to HR alone. */
         (x.state === 'written' && (x.health || VS_WHY[x.why]) ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why])) : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
@@ -1100,8 +1083,6 @@
         (d.serial ? ' <span class="nb hir-doc-ref">' + esc(d.serial) + '</span>' : '') + '</b>' +
         '<span class="hir-iv-ctl"><span class="chip-state ' + label[1] + '">' + esc(label[0]) + '</span>' + menu + '</span></div>' +
       '<dl class="ovfacts">' +
-        /* The candidate's application, read from the record by its id,
-           never a copy on the document (2026-11-29). */
         (state.rec && state.rec.request_ref ? fact('Application', esc(state.rec.request_ref)) : '') +
         fact('Position', esc(t.position || '')) + fact('Employment', esc(EMP_TYPE[t.type] || '')) +
         fact('Commencement', esc(day(t.start))) + (t.end ? fact('End of contract', esc(day(t.end))) : '') +
@@ -1729,7 +1710,6 @@
     var i = state.interviews.filter(function (x) { return x.id === id; })[0], c = state.rec;
     if (!i) return;
     var before = state.interviews.filter(function (x) { return x.state === 'missed'; }).length;
-    /* Close application is a decision: HR's alone (2026-11-29). */
     var hr = state.role === 'admin';
     var f = hr ? [{ name: 'next', label: 'Next step', choices: [['times', 'Offer a new time'], ['close', 'Close application']], seg: true, value: 'times' }]
       .concat(mailFields('missed', true)) : [];
@@ -2015,8 +1995,6 @@
         return [m.id, named ? named(m.staff_code, m.name) : m.name];
       });
       if (!opts.length) { msg('hirRecMsg', 'Every active colleague has already been added to this candidate.', 'warn'); return; }
-      /* HR adds an Owner or an Interviewer; an Owner adds Interviewers
-         alone (2026-11-29). */
       var hr = state.role === 'admin';
       window.ADspaceConfirm.ask({ title: hr ? 'Add colleague' : 'Add interviewer', go: 'Add', wait: true,
         fields: [{ name: 'member', label: 'Colleague', choices: [['', 'Choose a colleague']].concat(opts), required: true }]
