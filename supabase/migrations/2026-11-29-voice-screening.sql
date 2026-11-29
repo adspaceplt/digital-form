@@ -501,6 +501,8 @@ begin
   end loop;
   return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
 end $$;
+revoke all on function public.app_settings_set(date, jsonb) from public, anon;
+grant execute on function public.app_settings_set(date, jsonb) to authenticated;
 
 /* The sheet's one save: the figures through `app_settings_set` (checked
    and filed there, from today), then the agent. */
@@ -954,6 +956,7 @@ begin
     'verify_checks_removed', v_vc, 'quotation_copiers_cleared', v_qc, 'feedback_hits_removed', v_fh, 'quote_hits_removed', v_qh,
     'verify_name_tries_removed', v_vn, 'voice_transcripts_removed', v_vs);
 end $$;
+revoke all on function public.privacy_retention(timestamptz) from public, anon, authenticated;
 
 -- END OF VOICE SCREENING -----------------------------------------------------
 
