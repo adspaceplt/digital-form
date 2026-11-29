@@ -726,9 +726,6 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
    (`--field-edge`, --line-ctl, 3:1 on --sunk in both themes; the user,
    2026-10-31, option A). Every grey card that holds a field is named here,
    one list. */
-/* The quotation's Summary (`.qs-side`) is a white card on every v3 page,
-   so its fields keep the filled ground; only a shaded page's grey Summary
-   takes the white field (unslop, 2026-11-29). */
 :where(:root[data-layout="shaded"] .qs-side, .verify-ask, .kstep, .postgroup, .zone-draft, .saved.is-editing, .paircard, .sca-row, .rcw-pt.is-cols, .rp-aidraft, .qb-cus, .is-narrow .ck-tr:not(.ck-th)) {
   --field: var(--card); --select-ground: var(--card); --field-edge: var(--line-ctl);
 }
@@ -1615,8 +1612,6 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
    on WhatsApp touched the quotations card). */
 .viewhead + .msg { margin-top: 0; }
 .viewhead + .msg:not(:empty) { margin-bottom: 12px; }
-/* The same under a command bar, where an Undo bar stood before it: the
-   list keeps its place when the bar becomes its line (unslop, 2026-11-29). */
 .cmdbar + .msg { margin-top: 0; }
 .cmdbar + .msg:not(:empty) { margin-bottom: 12px; }
 .msg.err { color: var(--err); }
@@ -6924,8 +6919,6 @@ input[type=radio]:checked ~ .qs-mark::after { transform: scale(1); }
 .qs-signform .textarea { width: 100%; }
 .qs-sform-h { margin: 8px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
 .qs-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-/* One column on a phone, as `.fgrid`: an official name wrapping in a half
-   stood its box lower than its neighbour's (unslop, 2026-11-29). */
 @media (max-width: 560px) { .qs-pair { grid-template-columns: minmax(0, 1fr); } }
 .qs-sfoot { display: flex; gap: 8px; padding-top: 4px; }
 .qs-sfoot > .btn { flex: 1 1 50%; min-width: 0; }

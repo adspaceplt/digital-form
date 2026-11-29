@@ -264,7 +264,7 @@
       return db.rpc('health_wording_read').then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) throw r.error || new Error(d.error);
-        return parts(['Version ' + d.version, d.agreed ? plural(d.agreed, 'colleague agreed', 'colleagues agreed') : 'No colleague agreed']);
+        return parts(['Version ' + d.version, d.agreed ? plural(d.agreed, 'colleague has agreed', 'colleagues have agreed') : 'No colleague has agreed']);
       });
     },
     fbq: function () {
