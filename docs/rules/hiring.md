@@ -380,10 +380,19 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   with the candidate. The month holds `voice_month_minutes` (70) at most,
   calls in flight reserved at their limit, no overage (Settings, Usage and
   plan: Voice screening, `team.settings`, with the switch, the wait, the
-  months (`app_settings_set`) and the Agent ID, `voice_settings_set`). Each role's set
-  (Settings, Templates: Guides and AI, Voice screening; the part's) is the
-  template store's kind `voice`, key `voice.{scorecard id}`, the Standard's
-  for a position without its own: the opening line, the tone, the
+  months (`app_settings_set`) and the Agent ID, `voice_settings_set`). A set
+  is its own named record (`voice_sets`, release 2b,
+  `2026-11-29-voice-sets-free-standing.sql`), never a scorecard's: Settings,
+  Templates: Guides and AI, Voice screening (the part's) holds Add set, edit,
+  Duplicate, Rename and Remove with Undo (soft; never deleted, a past
+  screening keeping its version), the Standard the default and never
+  removed; a set may be suggested for positions as typed (`suggest`, one set
+  a position, `suggest-taken`), a suggestion only. HR chooses the set at Send
+  screening: the set suggested for the candidate's position, else the
+  Standard, preselected (`voice_set_suggested`), any other set selectable;
+  the choice is recorded (`hiring_screens.set_id`) and Send refuses no set
+  (`pick-set`). Its versions are the template store's kind `voice`, key
+  `voice.{set id}`: the opening line, the tone, the
   interviewer's instructions, the time limit (3 to 30 minutes, 10 by
   default), 1 to 10 questions in order each with an optional follow-up and
   good-answer guidance, and the four English weights adding to 100
@@ -397,7 +406,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   link minted server-side), `voice-tool` (the agent's `get_screening`,
   the set's words server-side, `next_question` and `record_answer`, by
   the call's hashed token and the tools' secret header) and `voice-hook` (HMAC-verified, once a conversation,
-  `voice_calls`); each fails closed until its secret is set.
+  `voice_calls`); each fails closed until its secret is set. The hiring
+  team (the part, as `ops_granted` reads it) is told in the bell and on
+  their phone (`hiring.voice`, `hiring_screens_notice`) when a screening
+  finishes, moves to written answers or ends without a result: the
+  candidate's name and the state alone, never a score, an answer or why
+  (the declaration), opening the candidate's Interview tab.
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): an Interviewer reads a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired

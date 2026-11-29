@@ -9392,6 +9392,7 @@
     if (!x.task_id && x.kind === 'hr.letter') return 'mine';
     if (!x.task_id && x.kind === 'personnel.request') return 'mine';
     if (!x.task_id && x.kind === 'personnel.probation') return 'team';
+    if (!x.task_id && /^hiring\./.test(x.kind || '')) return 'team';
     if (!x.task_id && /^creator\./.test(x.kind || '')) return 'campaigns';
     if (!x.task_id && x.report_id) return 'reports';
     if (!x.task_id && x.script_id) return 'scripts';
