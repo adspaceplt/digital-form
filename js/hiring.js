@@ -781,6 +781,8 @@
         '<span class="hir-iv-ctl"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + menu + '</span></div>' +
       '<dl class="ovfacts">' +
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
+        (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
+          (x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">Email candidate</button>' : '')) : '') +
         fact('Questions', esc((x.set && x.set.position) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
         (x.state === 'written' ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
@@ -793,6 +795,13 @@
       '</dl>' + answers + transcript + '</div>';
   }
   function whoIs(id, name) { return bridge.whoIs ? bridge.whoIs(id, name) : name; }
+  /* The screening's invitation email, sent by hand (hiring-mail `screen`). */
+  function vsMail(id) {
+    return fnCall('hiring-mail', { screenId: id, kind: 'screen', byHand: true }).then(function (x) {
+      if (x.error) { msg('hirRecMsg', SAID[x.error] || said({ data: x }), x.error === 'unknown' ? 'warn' : 'err'); return false; }
+      return true;
+    });
+  }
   function wireVoice(box) {
     var c = state.rec;
     Array.prototype.forEach.call(box.querySelectorAll('[data-v]'), function (b) {
@@ -808,12 +817,20 @@
         shutMenus();
         if (k === 'send') {
           window.ADspaceConfirm.ask({ title: 'Send screening?', go: 'Send screening', wait: true,
-            body: 'The voice screening will open on ' + c.name + '\'s candidate page.' }, function () {
+            body: 'The voice screening will open on ' + c.name + '\'s candidate page, and ' + c.name + ' will be emailed.' }, function () {
             return rpc('voice_screen_send', { p_candidate: c.id }).then(function (r) {
               if (r.error || (r.data || {}).error) return said(r);
-              hLogged(c.id); loadVoice(c.id); return '';
+              /* The invitation by email (VOICE SCREENING, release 2): a
+                 refusal is said where it happened, the screening kept open
+                 with Email candidate on its card. */
+              vsMail(r.data.id).then(function () { hLogged(c.id); loadVoice(c.id); });
+              return '';
             });
           });
+        }
+        if (k === 'mail') {
+          b.disabled = true;
+          vsMail(b.getAttribute('data-id')).then(function () { hLogged(c.id); loadVoice(c.id); });
         }
         if (k === 'cancel') {
           var id = b.getAttribute('data-id');
@@ -1409,7 +1426,7 @@
     confirmed: 'the confirmation' };
   var MAIL_NAME = { invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed', cancelled: 'Interview cancelled',
     held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Talent pool', not: 'Application unsuccessful', missed: 'Interview missed',
-    doc: 'Employment document', doc_again: 'Employment document sent again', confirmed: 'Document confirmed' };
+    doc: 'Employment document', doc_again: 'Employment document sent again', confirmed: 'Document confirmed', screen: 'Voice screening invitation' };
   function readGate() {
     state.gate = null;
     rpc('hiring_mail_gate', { p_kinds: GATE_KINDS }).then(function (r) {

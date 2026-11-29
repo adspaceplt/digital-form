@@ -398,6 +398,21 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the set's words server-side, `next_question` and `record_answer`, by
   the call's hashed token and the tools' secret header) and `voice-hook` (HMAC-verified, once a conversation,
   `voice_calls`); each fails closed until its secret is set.
+- Voice screening, release 2 (`2026-11-29-voice-candidate.sql`): the
+  candidate's page reads its screening in `careers_read` `screen`
+  (`careers_screen_of`: `open`, `written` with the questions' words and a
+  technical `why`, `done`; never a score, assessment, summary, transcript,
+  follow-up or guidance); every write is voice-start's (`voice`, `written`
+  with `health`, `no-mic`, `answer` → `voice_answer`: every question, 2,000
+  letters, once), never a function open to anon. The call is `js/voice.js`
+  alone (a WebSocket, no SDK or widget; the start carries `screen_token`
+  alone), fetched by `#lazyScripts` when a screening opens. A call still
+  open within its limit and two minutes, started again, is a drop
+  (`voice_start`); the page reconnects once, the second drop moving to
+  written answers. Send screening emails the invitation by hand at once
+  (hiring-mail `screen`, template `screen`, no switch, never queued;
+  `voice_mail_prepare`, `voice_mail_done`, the card's Email and Email
+  candidate; `voicecand`, `voicesql`, `hiringmailfn`).
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): an Interviewer reads a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired
