@@ -158,8 +158,9 @@ begin
           jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
             coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
 exception when others then
-  -- Recorded, never swallowed: the morning check of scheduled jobs names it.
-  perform public.job_beat('mail-queue-kick', false, sqlerrm);
+  -- Recorded, never swallowed: the morning check of scheduled jobs names it
+  -- (the database's words stay in job_beats, never in the notice).
+  perform public.job_beat('mail-queue-kick', false, left(sqlerrm, 300));
 end $$;
 revoke all on function public.mail_queue_kick() from public, anon, authenticated;
 
@@ -309,7 +310,7 @@ begin
    where q.status = 'queued' and q.send_at < p_now - interval '15 minutes';
   select count(*)::int into v_qfail from public.mail_queue q
    where q.status in ('failed', 'unknown') and q.closed_at >= v_since and q.closed_at < p_now;
-  select 'the email queue could not wake its sender: ' || coalesce(b.detail, 'no reason given') into v_kick
+  select 'emails waiting to send could not be sent' into v_kick
     from public.job_beats b where b.job = 'mail-queue-kick' and not b.ok and b.ran_at >= v_since and b.ran_at < p_now;
   if to_regclass('cron.job') is not null then
     if exists (select 1 from cron.job j where j.jobname = 'bukku-read-nightly' and j.active) then
@@ -335,10 +336,10 @@ begin
                             || ' failed to send' end,
     v_bukku,
     v_kick,
-    case when v_qlate > 0 then v_qlate || case when v_qlate = 1 then ' queued email is' else ' queued emails are' end
-                               || ' waiting more than 15 minutes past its time to send' end,
-    case when v_qfail > 0 then v_qfail || case when v_qfail = 1 then ' email a colleague sent was not sent or not confirmed'
-                                              else ' emails colleagues sent were not sent or not confirmed' end end,
+    case when v_qlate > 0 then v_qlate || case when v_qlate = 1 then ' email is' else ' emails are' end
+                               || ' more than 15 minutes late to send' end,
+    case when v_qfail > 0 then v_qfail || case when v_qfail = 1 then ' email from a colleague was not sent or not confirmed'
+                                              else ' emails from colleagues were not sent or not confirmed' end end,
     case when v_mail > 0 then v_mail || case when v_mail = 1 then ' creator email was not sent or not confirmed'
                                             else ' creator emails were not sent or not confirmed' end end,
     case when v_hire > 0 then v_hire || case when v_hire = 1 then ' candidate email was not sent or not confirmed'

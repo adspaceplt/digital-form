@@ -682,7 +682,7 @@
                     /* Undone only once the reopen is held: a refused one
                        says so. */
                     if (x.error || (x.data && x.data.error)) { msg('hirRecMsg', said(x), 'err'); return; }
-                    return openRec(c.id).then(function () { msg('hirRecMsg', 'Undone.', 'ok'); });
+                    return openRec(c.id).then(function () { msg('hirRecMsg', queued ? window.ADspaceWords.line.mailUndone : 'Undone.', 'ok'); });
                   });
                 });
               }, $('hirRecMsg'), winMs);
