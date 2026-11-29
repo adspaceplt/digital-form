@@ -85123,8 +85123,8 @@ begin
   if v_list is distinct from v.suggest then
     update public.voice_sets set suggest = v_list, updated_at = now() where id = v.id;
     insert into public.activity_log (actor, action, subject, detail)
-    values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v.name || ' suggested for '
-            || coalesce(nullif(array_to_string(v_list, ', '), ''), 'no position'));
+    values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v.name
+            || coalesce(' suggested for ' || nullif(array_to_string(v_list, ', '), ''), ' no longer suggested for a position'));
   end if;
   return jsonb_build_object('ok', true, 'id', v_id, 'version', v_ver, 'from', case when v_new then p_from end, 'same', not v_new);
 end $$;

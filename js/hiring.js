@@ -98,7 +98,7 @@
     var k = (r && r.data && r.data.error) || m;
     if (k === 'taken') return r.data && r.data.name ? r.data.name + ' has already been added with this email address. Enter another email address.' : 'A candidate has already been added with this email address. Enter another email address.';
     if (k === 'bad-name' && state.deleting) return 'Type the candidate\'s name exactly as shown.';
-    if (k === 'suggest-taken' && r.data.set) return r.data.set + ' is already suggested for ' + r.data.position + '. Take it off that set first.';
+    if (k === 'suggest-taken' && r.data.set) return r.data.set + ' is already suggested for ' + r.data.position + '. Remove the position from ' + r.data.set + ' first.';
     return SAID[k] || k || 'The request failed. Please try again.';
   }
   function rpc(fn, args) {
@@ -768,7 +768,7 @@
     return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4>' +
         (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">Send screening</button>' : '') + '</div>' +
       (rows.length ? '<div class="hir-ivs">' + rows.map(function (x, n) { return vsCard(x, rows.length - n); }).join('') + '</div>'
-        : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No voice screening questions are set up.' : 'No voice screening.') + '</p>') + '</section>';
+        : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No question sets.' : 'No voice screening.') + '</p>') + '</section>';
   }
   function vsCard(x, round) {
     var st = VS_STATE[x.state] || VS_STATE.sent, eng = englishOf(x), e = x.english || {};
@@ -2231,7 +2231,7 @@
     var slots = Math.min(HVS_MAX, qs.length + 1), fields = (edit ? [] : [
       { name: 'name', label: 'Name', value: copy ? r.name + ' (copy)' : '', placeholder: 'Video Editor', head: 'The set' }]).concat([
       { name: 'suggest', label: 'Suggested for', rows: 2, required: false, value: edit ? (r.suggest || []).join('\n') : '',
-        placeholder: hvs.positions.slice(0, 2).join('\n') || 'Video Editor', note: 'One position a line. You choose the set when you send a screening.', head: edit ? 'The set' : '' },
+        placeholder: hvs.positions.slice(0, 2).join('\n') || 'Video Editor', note: 'One position a line.', head: edit ? 'The set' : '' },
       { name: 'opening', label: 'Opening line', rows: 2, value: base.opening || '', head: 'The call' },
       { name: 'tone', label: 'Tone', value: base.tone || '', required: false },
       { name: 'limit', label: 'Time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.limit || 10) }])
