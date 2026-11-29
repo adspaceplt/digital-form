@@ -1555,10 +1555,11 @@
     if (k === 'no-sku' && d.line) w = d.line + ' has no SKU on the Rate Card. Add its SKU in Services.';
     if (k === 'no-product' && d.sku) w = 'Bukku has no product with SKU ' + d.sku + (d.line ? ' (' + d.line + ')' : '') + '. Add it in Bukku first.';
     if (k === 'invoiced' && d.number) w = 'Invoice ' + d.number + ' has already been created in Bukku.';
+    if (k === 'not-filed') w = window.ADspaceWords.line.invoiceNotFiled(d.number || '');
     if (k === 'no-invoice') w = 'Bukku has no invoice ' + (d.number || '') + ' for this client. Check the number, then try again.';
     if (k === 'taken') w = 'Invoice ' + (d.number || '') + ' is already linked to ' + (d.on || 'another quotation or campaign') + '. Unlink it there first.';
     if (k === 'nothing' && d.linking) w = 'Nothing is billed in this cycle, so no invoice can be linked to it.';
-    if (!QI_SAID[k] && k !== 'no-invoice' && k !== 'taken' && window.ADspaceBukku && /^(bukku|needs-update|not-set)/.test(k)) w = window.ADspaceBukku.said(d);
+    if (!QI_SAID[k] && k !== 'no-invoice' && k !== 'taken' && k !== 'not-filed' && window.ADspaceBukku && /^(bukku|needs-update|not-set)/.test(k)) w = window.ADspaceBukku.said(d);
     return w;
   }
   function openInvoices(q, ctx, opener) {
