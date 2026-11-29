@@ -16,6 +16,11 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     (`id_formats`);
   - a request `ADP/REQ{YYMM}-{AAA}`, three random letters, never a
     running count, so nobody can read how many requests came in;
+    a month whose codes of one tier are all held steps up by itself, with
+    no alert, from the Settings width: letters, then letters and digits 2
+    to 9 (no 0 or 1), then one wider, to 6 letters and digits; each month
+    starts again at the first tier, the deny list holding a word read
+    through its digits too (`2026-11-29-request-ref-tiers.sql`, `reqrefsql`);
   - every request that reaches ADspace from a public page or the client
     portal takes one ADP/REQ reference at submission (a website quotation
     request, a details form, a supplier form, a careers application, a
