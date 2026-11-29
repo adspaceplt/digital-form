@@ -658,7 +658,7 @@
   var LAYOUT = [
     ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
       ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
-      ['Country', ['ag-country', 'ag-money', 'ag-tax']], ['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']]]],
+      ['Country', ['ag-country', 'ag-money', 'ag-tax']], ['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy', ['ag-deploykey']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'depts']]]],
     ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku']]]],
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa']],
@@ -1066,7 +1066,7 @@
      in the Activity record, the row offering Undo. The web addresses are an
      admin's, behind Unlock and a question naming what changes outside the
      portal; locked, each row reads its value with the lock. */
-  var prof = null, unlocked = false;
+  var prof = null, unlocked = false, wantRow = '';
   function pv(k) { var A = prof || window.ADspaceAgency || {}; return A[k] == null ? '' : String(A[k]); }
   function isAdmin() { return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()); }
   function fileOf(u) { var x = String(u || '').split('?')[0].split('/'); return x[x.length - 1] || ''; }
@@ -1108,9 +1108,19 @@
     'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address'], ['privacy_url', 'Privacy Policy address']],
       meta: function () { return pv('link_domain'); } },
     'ag-sending': { name: 'Sending domain', locked: true, keys: [['sender_domain', 'Sending domain']], meta: function () { return pv('sender_domain'); } },
-    'ag-files': { name: 'Files', locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } }
+    'ag-files': { name: 'Files', locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } },
+    /* The day the pages' deploy key ends (DEPLOY KEY EXPIRY, 2026-11-29):
+       an admin's, never behind Unlock; the key itself stays a Supabase
+       function setting, never stored or shown. The Dashboard warns from
+       it, and from GitHub's last refusal. */
+    'ag-deploykey': { name: 'Deploy key expires on', admin: true, type: 'date', keys: [['deploy_key_expires', 'Deploy key expires on']],
+      meta: function () {
+        var d = pv('deploy_key_expires'), no = pv('deploy_refused_at');
+        return parts([d ? window.ADspaceClock.date(d) : 'Not set', no ? 'Refused on ' + window.ADspaceClock.date(no) : ''].filter(Boolean));
+      } }
   };
   /* What a value needs before it is sent: the database checks the same. */
+  var AG_OPTIONAL = /^(reg_no|tax_no|deploy_key_expires)$/;
   var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', privacy_url: 'Without https://', country: 'Two letters, for example MY.',
     currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
@@ -1119,7 +1129,7 @@
   function agencyRows(biz) {
     if (!biz) return [];
     var admin = isAdmin();
-    var out = Object.keys(AG).map(function (id) {
+    var out = Object.keys(AG).filter(function (id) { return !AG[id].admin || admin; }).map(function (id) {
       var a = AG[id];
       var kind = a.locked && !(admin && unlocked) ? 'lock' : 'edit';
       return { id: id, name: a.name, kind: kind, meta: a.meta() || 'Not set', open: function (btn) { openAgency(id, btn); } };
@@ -1133,6 +1143,7 @@
       if (r.error || !r.data || r.data.error) return;
       prof = r.data;
       paint();
+      if (wantRow) focusRow(wantRow);
     }).catch(function () {});
   }
   function toggleUnlock() {
@@ -1145,20 +1156,21 @@
   function agFieldLabel(k, label) { return k === 'tax_no' ? pv('tax_label') + ' registration number' : label; }
   function openAgency(id, btn) {
     var a = AG[id];
-    if (!a || (a.locked && !(isAdmin() && unlocked))) return;
+    if (!a || (a.locked && !(isAdmin() && unlocked)) || (a.admin && !isAdmin())) return;
     var seen = {};
     a.keys.forEach(function (k) { seen[k[0]] = pv(k[0]); });
     window.ADspaceConfirm.ask({
       title: a.name, go: 'Save', wait: true,
       fields: a.keys.map(function (k) {
-        var f = { name: k[0], label: agFieldLabel(k[0], k[1]), value: seen[k[0]], required: !/^(reg_no|tax_no)$/.test(k[0]), note: AG_NOTE[k[0]] || '' };
+        var f = { name: k[0], label: agFieldLabel(k[0], k[1]), value: seen[k[0]], required: !AG_OPTIONAL.test(k[0]), note: AG_NOTE[k[0]] || '' };
         if (k[2]) f.rows = k[2];
+        if (a.type) f.type = a.type;
         return f;
       }),
       check: function (v) {
         for (var i = 0; i < a.keys.length; i++) {
           var k = a.keys[i][0], x = String(v[k] == null ? '' : v[k]).trim();
-          if (!x && !/^(reg_no|tax_no)$/.test(k)) return 'Enter ' + agFieldLabel(k, a.keys[i][1]) + '.';
+          if (!x && !AG_OPTIONAL.test(k)) return 'Enter ' + agFieldLabel(k, a.keys[i][1]) + '.';
           if (/_url$/.test(k) && k !== 'verify_url' && k !== 'service_terms_url' && x && !/^(https:\/\/|\/)\S+$/.test(x)) return agFieldLabel(k, a.keys[i][1]) + ': Enter a web address.';
         }
         return '';
@@ -1204,7 +1216,7 @@
     }).catch(function () { return 'Not saved. Try again.'; });
   }
 
-  var AG_SOON = 'Pages update in about 2 minutes.', AG_LATER = 'Pages update at the next deploy.';
+  var AG_SOON = 'Pages update in about 2 minutes.', AG_LATER = window.ADspaceWords.line.deployLater;
   function agDeploy() {
     return db.functions.invoke('agency-deploy', { body: {} }).then(function (r) {
       return r && !r.error && r.data && r.data.dispatched ? AG_SOON : AG_LATER;
@@ -2873,8 +2885,12 @@
     pend = {};
     unlocked = false;
     fromUrl();
+    /* A row named by the address (`open=`, the Dashboard's Deploy key
+       row) takes the focus once its page is drawn. */
+    wantRow = new URLSearchParams(location.search).get('open') || '';
     var M = window.ADspaceMoney;
     paint();
+    if (wantRow) focusRow(wantRow);
     /* The figures are read once a page; a colleague who changed one in
        another tab sees it here on the way in. */
     if (M && M.load) M.load(true).then(paint).catch(function () {});
