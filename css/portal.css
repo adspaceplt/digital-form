@@ -726,7 +726,7 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
    (`--field-edge`, --line-ctl, 3:1 on --sunk in both themes; the user,
    2026-10-31, option A). Every grey card that holds a field is named here,
    one list. */
-:where(.qs-side, .verify-ask, .kstep, .postgroup, .zone-draft, .saved.is-editing, .paircard, .sca-row, .rcw-pt.is-cols, .rp-aidraft, .qb-cus, .is-narrow .ck-tr:not(.ck-th)) {
+:where(:root[data-layout="shaded"] .qs-side, .verify-ask, .kstep, .postgroup, .zone-draft, .saved.is-editing, .paircard, .sca-row, .rcw-pt.is-cols, .rp-aidraft, .qb-cus, .is-narrow .ck-tr:not(.ck-th)) {
   --field: var(--card); --select-ground: var(--card); --field-edge: var(--line-ctl);
 }
 /* A field the browser filled keeps our ground. Safari paints an autofilled
@@ -1543,7 +1543,8 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
    the first, and one that follows the choice a sheet opens on (the kind of
    task, What in Bulk add), takes no rule. */
 .fsec { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line-soft); }
-.sheet-body > .fsec:first-child, .sheet-body > :first-child > .fsec:first-child, .sheet-body > [hidden]:first-child + .fsec, .panelhead + .fsec, .panelhead + .hint + .fsec { margin-top: 0; padding-top: 0; border-top: 0; }
+.sheet-body > .fsec:first-child, .sheet-body > :first-child > .fsec:first-child, .sheet-body > [hidden]:first-child + .fsec,
+.sheet-body > .msg:empty:first-child + .fsec, .sheet-body > .msg:empty:first-child + * > .fsec:first-child, .panelhead + .fsec, .panelhead + .hint + .fsec { margin-top: 0; padding-top: 0; border-top: 0; }
 .kindseg + .fsec, .sheet-body > .row:first-child + .fsec { margin-top: 20px; padding-top: 0; border-top: 0; }
 .fsec-h {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
@@ -1552,7 +1553,7 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
 .fsec-h small { font-size: 12px; font-weight: 400; color: var(--ink-mute); text-align: right; }
 /* The section's title is the step above its first field; the sheet's 16px
    between rows starts after it. */
-.fsec > .fsec-h + .row { margin-top: 0; }
+.fsec > .fsec-h + .row, .fsec > .row:first-child { margin-top: 0; }
 /* A tick under a section's fields is a field of its own, on the same step. */
 .fsec > .tickline, .fsec > .tickstack { margin-top: 16px; }
 .fsec > .fsec-h + .tickline, .fsec > .fsec-h + .tickstack { margin-top: 0; }
@@ -1611,6 +1612,8 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
    on WhatsApp touched the quotations card). */
 .viewhead + .msg { margin-top: 0; }
 .viewhead + .msg:not(:empty) { margin-bottom: 12px; }
+.cmdbar + .msg { margin-top: 0; }
+.cmdbar + .msg:not(:empty) { margin-bottom: 12px; }
 .msg.err { color: var(--err); }
 .msg.ok  { color: var(--ok); }
 .msg.mute { color: var(--ink-mute); }
@@ -2787,7 +2790,7 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   :root[data-face="client"] .actstrip > .cmdbar-views.actviews { display: flex; width: 100%; }
   :root[data-face="client"] .actstrip > .cmdbar-views.actviews > .acttab { flex: 1 0 auto; justify-content: center; }
   :root[data-face="client"] .actstrip > .cmdbar-views.actviews > .acttab:first-child:nth-last-child(2),
-  :root[data-face="client"] .actstrip > .cmdbar-views.actviews > .acttab:last-child:nth-child(2) { flex: 1 1 50%; min-width: 0; }
+  :root[data-face="client"] .actstrip > .cmdbar-views.actviews > .acttab:last-child:nth-child(2) { flex: 1 1 50%; min-width: max-content; }
 }
 .cs-main > .actstrip[hidden] { display: none; }
 .cs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -6916,6 +6919,7 @@ input[type=radio]:checked ~ .qs-mark::after { transform: scale(1); }
 .qs-signform .textarea { width: 100%; }
 .qs-sform-h { margin: 8px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
 .qs-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 560px) { .qs-pair { grid-template-columns: minmax(0, 1fr); } }
 .qs-sfoot { display: flex; gap: 8px; padding-top: 4px; }
 .qs-sfoot > .btn { flex: 1 1 50%; min-width: 0; }
 /* A label that would break in a half takes the row, the primary under Cancel, nearest the thumb (the change request). */

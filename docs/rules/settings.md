@@ -126,7 +126,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   client checklists) opens one sheet, `#wdSheet`, its words read at
   Business settings Work as `.readfield`, changed at Manage with Save; a
   stale save repaints the words as they stand; a Health agreement changed
-  asks first (Ask everyone to agree again?, naming who agreed).
+  asks first (Ask everyone to agree again?, naming who agreed). Each list
+  heads its columns once (`.wd-grid`: English and 中文 over a question's
+  Question, Lowest score and Highest score; Item and Detail over a
+  section's rows), a section's title box its head (no heading saying it
+  again), a note drawn only where held (Add note), a term a one-line box
+  with its × and Add term; the checklist switch a view strip with no label
+  (unslop, 2026-11-29). Activity history reads a whole number of years in
+  years.
 - A row that governs a whole group heads it, in a part with no heading
   above the group's parts (the user, 2026-11-22: "if a button is applied
   throughout all parts then be at the top of the tab, similar as Portal,

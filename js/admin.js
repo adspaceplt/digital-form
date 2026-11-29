@@ -4451,30 +4451,52 @@
   function mailUndo(q, name, host, after) {
     var list = (Array.isArray(q) ? q : [q]).filter(function (x) { return x && x.source && x.id; });
     if (!list.length || !host) return null;
-    var W = window.ADspaceWords.line, secs = Number(list[0].seconds) || 60;
+    var W = window.ADspaceWords.line, secs = Number(list[0].seconds) || 60, now = Date.now();
+    /* A second email sent while the first's bar stands joins it (unslop,
+       2026-11-29: the second bar took the first one's Undo away): one bar
+       naming how many go, its Undo cancelling every one still waiting. */
+    var held = host.parentNode && host.parentNode.querySelector(':scope > .undobar-here');
+    var prior = held && held.__mail ? held.__mail.filter(function (x) { return x.until > now; }) : [];
+    var mine = prior.concat(list.map(function (x) { return { source: x.source, id: x.id, name: name, until: now + secs * 1000 }; }));
     var say = function (t, tone) { host.hidden = !t; host.textContent = t || ''; host.className = 'msg' + (t && tone ? ' ' + tone : ''); };
     var WHY = { sent: W.mailTooLate, denied: 'You do not have permission to cancel this email. Please ask an admin.' };
-    var bar = undoHere(list.length > 1 ? W.mailsQueued(list.length, secs) : W.mailQueued(name, secs), function () {
-      Promise.all(list.map(function (x) {
-        return db.rpc('mail_cancel', { p_source: x.source, p_id: x.id }).then(function (r) {
-          var d = r.data || {};
-          return r.error ? (/function|schema cache/i.test(r.error.message || '') ? W.notYet : r.error.message) : d.error ? (WHY[d.error] || W.mailTooLate) : '';
-        }).catch(function (e) { return (e && e.message) || String(e); });
-      })).then(function (why) {
-        var bad = why.filter(Boolean);
-        say(bad.length ? bad[0] : W.mailUndone, bad.length ? 'err' : 'ok');
-        if (after) after(!bad.length);
-      });
-    }, host, secs * 1000);
-    if (bar) list.forEach(function (x) { mailBars[x.source + ':' + x.id] = bar; });
-    return bar;
+    var draw = function (left, ms) {
+      var bar = undoHere(left.length > 1 ? W.mailsQueued(left.length, Math.ceil(ms / 1000)) : W.mailQueued(left[0].name, Math.ceil(ms / 1000)), function () {
+        Promise.all(left.map(function (x) {
+          return db.rpc('mail_cancel', { p_source: x.source, p_id: x.id }).then(function (r) {
+            var d = r.data || {};
+            return r.error ? (/function|schema cache/i.test(r.error.message || '') ? W.notYet : r.error.message) : d.error ? (WHY[d.error] || W.mailTooLate) : '';
+          }).catch(function (e) { return (e && e.message) || String(e); });
+        })).then(function (why) {
+          var bad = why.filter(Boolean);
+          say(bad.length ? bad[0] : W.mailUndone, bad.length ? 'err' : 'ok');
+          if (after) after(!bad.length);
+        });
+      }, host, ms);
+      if (!bar) return null;
+      bar.__mail = left;
+      bar.__redraw = function (rest) { var t = Date.now(), live = rest.filter(function (x) { return x.until > t; }); return live.length ? draw(live, Math.max.apply(null, live.map(function (x) { return x.until; })) - t) : null; };
+      left.forEach(function (x) { mailBars[x.source + ':' + x.id] = bar; });
+      /* The first to go leaves the count when it goes. */
+      clearTimeout(bar.__tick);
+      var first = Math.min.apply(null, left.map(function (x) { return x.until; }));
+      if (left.length > 1 && first < Date.now() + ms - 500) bar.__tick = setTimeout(function () {
+        if (bar.parentNode && !bar.hidden && bar.__mail === left) bar.__redraw(left);
+      }, first - Date.now() + 50);
+      return bar;
+    };
+    return draw(mine, secs * 1000);
   }
-  /* An email cancelled elsewhere (its sheet, its record) takes its bar away. */
+  /* An email cancelled elsewhere (its sheet, its record) leaves its bar;
+     a bar naming other emails still waiting stays for them. */
   var mailBars = {};
   function mailUndoShut(source, id) {
     var bar = mailBars[source + ':' + id];
     delete mailBars[source + ':' + id];
-    if (bar && bar.parentNode) { clearTimeout(bar.undoTimer); bar.parentNode.removeChild(bar); }
+    if (!bar || !bar.parentNode) return;
+    var rest = (bar.__mail || []).filter(function (x) { return !(x.source === source && x.id === id); });
+    if (rest.length && bar.__redraw && bar.__redraw(rest)) return;
+    clearTimeout(bar.undoTimer); bar.parentNode.removeChild(bar);
   }
 
   $('copyLink').addEventListener('click', function () {

@@ -2958,6 +2958,10 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 .ovw-att-what { display: grid; gap: 2px; min-width: 0; }
 .ovw-att-what b { font-weight: 600; overflow-wrap: anywhere; }
 .ovw-att-what small { font-size: 12.5px; color: var(--ink-mute); overflow-wrap: anywhere; }
+/* A row's state after its facts: the dot and its word in ink, kept whole;
+   the age at the right edge in the soft ink (unslop, 2026-11-29). */
+.ovw-att-what small > .chip-state { white-space: nowrap; margin-left: 4px; }
+.ovw-att-age { color: var(--ink-soft); }
 .ovw-att-who { min-width: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
 .ovw-att-since b.is-err { font-weight: 600; color: var(--err); }
 .ovw-more-chev { width: 15px; height: 15px; transition: transform var(--t) var(--ease); }
@@ -5606,7 +5610,7 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
   /* Two views are equal halves (2026-10-29, the user: Clients and Overdue
      invoices "are not equal.. seriously"). */
   .actstrip > .cmdbar-views.actviews > .acttab:first-child:nth-last-child(2),
-  .actstrip > .cmdbar-views.actviews > .acttab:last-child:nth-child(2) { flex: 1 1 50%; min-width: 0; }
+  .actstrip > .cmdbar-views.actviews > .acttab:last-child:nth-child(2) { flex: 1 1 50%; min-width: max-content; }
   .perf-views:has(> .perf-tools.is-in-views) > .cmdbar-views.actviews { flex: 1 1 auto; width: auto; }
 }
 .rw-row { padding-top: 10px; padding-bottom: 10px; }
@@ -8509,6 +8513,26 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .sheet-body > .actstrip.seg-strip:first-child, .sheet-body > :first-child > .actstrip.seg-strip { padding-top: 0; }
 .sheet-body .actstrip.seg-strip > .actviews { width: 100%; }
 .sheet-body .actstrip.seg-strip > .actviews > .acttab { flex: 1 0 auto; }
+/* Words kept in Settings (`#wdSheet`, unslop 2026-11-29): boxes in a grid
+   whose columns are headed once (English and 中文, Item and Detail), a
+   row's name before it where it has one; one column on a phone, the heads
+   leaving and each row's name over its pair. Terms a box each with its ×,
+   the add act quiet under them. */
+.wd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; align-items: start; }
+.wd-grid.has-lead { grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1fr); }
+.wd-grid-h { font-size: 12px; color: var(--ink-mute); }
+.wd-grid-l { font-size: 13px; color: var(--ink-soft); align-self: center; }
+.fsec > .row + .wd-grid { margin-top: 16px; }
+.fsec > .wd-grid + .hint { margin: 8px 0 0; }
+.wd-terms { display: grid; gap: 8px; }
+.wd-term { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: start; }
+.wd-add { margin-top: 12px; width: max-content; align-self: flex-start; justify-self: start; }
+@media (max-width: 560px) {
+  .wd-grid, .wd-grid.has-lead { grid-template-columns: minmax(0, 1fr); }
+  .wd-grid > .wd-grid-h { display: none; }
+  .wd-grid > .wd-grid-l { margin-top: 8px; }
+  .wd-grid > span[aria-hidden="true"]:empty { display: none; }
+}
 
 /* A script's task (the content loop, 2026-11-10): its stage a mute line under it. */
 .vs-facts .vs-task-stage { display: block; font-size: 12.5px; color: var(--ink-mute); margin-top: 2px; }
