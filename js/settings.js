@@ -1074,11 +1074,11 @@
     /* An email's own pictures (EMAIL REDESIGN, 2026-11-29): the small
        wordmark and each social page's mark, each with its light copy for a
        mail app's dark mode. */
-    'ag-mail': { name: 'Email images', keys: [['mail_wordmark_url', 'Wordmark'], ['mail_wordmark_light_url', 'Wordmark, dark mode'],
-      ['facebook_icon_url', 'Facebook mark'], ['facebook_icon_light_url', 'Facebook mark, dark mode'],
-      ['instagram_icon_url', 'Instagram mark'], ['instagram_icon_light_url', 'Instagram mark, dark mode'],
-      ['linkedin_icon_url', 'LinkedIn mark'], ['linkedin_icon_light_url', 'LinkedIn mark, dark mode']],
-      meta: function () { return parts([fileOf(pv('mail_wordmark_url')), pv('facebook_icon_url') || pv('instagram_icon_url') || pv('linkedin_icon_url') ? 'Social marks' : ''].filter(Boolean)); } },
+    'ag-mail': { name: 'Email images', keys: [['mail_wordmark_url', 'Wordmark'], ['mail_wordmark_light_url', 'Wordicon, dark mode'],
+      ['facebook_icon_url', 'Facebook icon'], ['facebook_icon_light_url', 'Facebook icon, dark mode'],
+      ['instagram_icon_url', 'Instagram icon'], ['instagram_icon_light_url', 'Instagram icon, dark mode'],
+      ['linkedin_icon_url', 'LinkedIn icon'], ['linkedin_icon_light_url', 'LinkedIn icon, dark mode']],
+      meta: function () { return parts([fileOf(pv('mail_wordmark_url')), pv('facebook_icon_url') || pv('instagram_icon_url') || pv('linkedin_icon_url') ? 'Social icons' : ''].filter(Boolean)); } },
     'ag-map': { name: 'Map link', keys: [['map_url', 'Map link']], meta: function () { return pv('map_url').replace(/^https:\/\//, ''); } },
     'ag-country': { name: 'Country and time zone', keys: [['country', 'Country'], ['time_zone', 'Time zone']],
       meta: function () { return parts([countryWord(pv('country')), pv('time_zone')].filter(Boolean)); } },

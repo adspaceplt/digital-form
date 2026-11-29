@@ -86,10 +86,10 @@ declare
     'portal_domain', 'Portal address', 'link_domain', 'Short links', 'short_domain', 'File access domain',
     'sender_domain', 'Sending domain', 'cdn_base', 'Files', 'verify_url', 'Verify address',
     'service_terms_url', 'Service Terms address', 'privacy_url', 'Privacy Policy address',
-    'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordmark, dark mode',
-    'facebook_icon_url', 'Facebook mark', 'facebook_icon_light_url', 'Facebook mark, dark mode',
-    'instagram_icon_url', 'Instagram mark', 'instagram_icon_light_url', 'Instagram mark, dark mode',
-    'linkedin_icon_url', 'LinkedIn mark', 'linkedin_icon_light_url', 'LinkedIn mark, dark mode');
+    'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordicon, dark mode',
+    'facebook_icon_url', 'Facebook icon', 'facebook_icon_light_url', 'Facebook icon, dark mode',
+    'instagram_icon_url', 'Instagram icon', 'instagram_icon_light_url', 'Instagram icon, dark mode',
+    'linkedin_icon_url', 'LinkedIn icon', 'linkedin_icon_light_url', 'LinkedIn icon, dark mode');
   v_k text;
   v_v text;
   v_old text;
@@ -246,8 +246,8 @@ on conflict (purpose) do nothing;
 -- The quotation's email, version 2: the steps to confirm it.
 insert into public.templates (key, kind, language, version, subject, body, status, effective_from, published_at)
 select 'client.quotation', 'client', 'en', 2, t.subject,
-  E'Dear {contact name},\n\nThank you for your interest in {agency}. Please find attached our Quotation {document reference} for {client name}, dated {document date} and valid until {valid until}.\n\n'
-  || E'To confirm the quotation:\n\n1. Open the quotation with the button below.\n2. Review the services and the total.\n3. Sign it on the page with the code sent to this email address.\n\n'
+  E'Dear {contact name},\n\nThank you for your interest in {agency}. Please find attached our quotation {document reference} for {client name}, dated {document date} and valid until {valid until}.\n\n'
+  || E'To confirm the quotation:\n\n1. Open the quotation with the button below.\n2. Review the services and the total.\n3. Sign the quotation with the code that will be emailed to you.\n\n'
   || E'Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}',
   'live', (now() at time zone public.agency_tz())::date, now()
   from public.templates t
@@ -378,7 +378,7 @@ begin
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'supplier.edited', coalesce(s.name, s.code, 'Supplier'),
           coalesce(s.code, '') || ' · ' ||
-          case e.purpose when 'approved' then 'Supplier approved' when 'request' then 'Details request'
+          case e.purpose when 'approved' then 'Supplier approved' when 'request' then 'Supplier details request'
             else coalesce((select d.kind || ' ' || d.serial from public.documents d where d.id = e.document_id), 'Document') end ||
           case p_status when 'sent' then ' emailed to ' when 'unknown' then ' emailed (not confirmed) to ' else ' not emailed to ' end ||
           case when lower(btrim(coalesce(s.email, ''))) = lower(btrim(e.to_email)) then coalesce(nullif(btrim(s.contact_name), ''), 'the supplier')
@@ -414,7 +414,7 @@ begin
    where x.purpose = p_purpose;
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'supplier.edited', 'Supplier emails',
-          case p_purpose when 'approved' then 'Supplier approved' when 'request' then 'Details request' else 'Document' end || ' · ' || array_to_string(moved, ' · '));
+          case p_purpose when 'approved' then 'Supplier approved' when 'request' then 'Supplier details request' else 'Document' end || ' · ' || array_to_string(moved, ' · '));
   return jsonb_build_object('ok', true);
 end $$;
 
