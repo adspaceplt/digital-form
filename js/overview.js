@@ -455,7 +455,7 @@
       return R.inReview().then(function (list) {
         return list.map(function (r) {
           return { name: SM && SM.titleOf ? SM.titleOf(r) : r.title,
-                   meta: [(r.clients && r.clients.name) || 'Client', 'In review'].join(' · '), tag: 'Report', client: r.client_id,
+                   meta: (r.clients && r.clients.name) || 'Client', state: 'In review', tag: 'Report', client: r.client_id,
                    who: (r.clients && r.clients.owner) || '', days: daysSince(r.submitted_at), since: sinceWord(r.submitted_at), tone: 'warn',
                    url: '/admin/?s=reports&report=' + encodeURIComponent(r.id), section: 'reports' };
         });
@@ -511,7 +511,7 @@
         return list.map(function (q) {
           var c = q.clients || {};
           return { name: [(W.rqKind || {})[q.kind] || q.kind, q.service_label].filter(Boolean).join(': '),
-                   meta: [c.name || 'Client', (W.rqState || {})[q.state] || q.state].join(' · '), tag: 'Request', who: c.owner || '', client: q.client_id,
+                   meta: c.name || 'Client', state: (W.rqState || {})[q.state] || q.state, tag: 'Request', who: c.owner || '', client: q.client_id,
                    days: daysSince(q.created_at), since: sinceWord(q.created_at), tone: 'warn', url: clientUrl(c, 'services'), section: 'clients' };
         });
       });
@@ -520,7 +520,7 @@
       return R.sets().then(function (list) {
         return list.map(function (x) {
           var c = x.s.clients || {};
-          return { name: x.s.title, meta: [c.name || 'Client', x.ok + ' of ' + x.n + ' approved', x.ch ? x.ch + ' changes requested' : ''].filter(Boolean).join(' · '),
+          return { name: x.s.title, meta: [c.name || 'Client', x.ok + ' of ' + x.n + ' approved', x.ch ? x.ch + ' changes requested' : ''].filter(Boolean).join(' · '), state: 'Awaiting approval',
                    tag: 'Content Review', who: c.owner || '', client: c.id || x.s.client_id, days: daysSince(x.s.published_at || x.s.created_at),
                    since: sinceWord(x.s.published_at || x.s.created_at), tone: 'warn',
                    url: '/admin/?s=review&client=' + encodeURIComponent(c.id || x.s.client_id) + '&set=' + encodeURIComponent(x.s.id), section: 'review' };
@@ -554,7 +554,7 @@
       return R.bookings().then(function (list) {
         return list.filter(function (o) { return o.state === 'submitted'; }).map(function (o) {
           var cp = o.campaigns || {};
-          return { name: (o.creators && o.creators.name) || 'Creator', meta: [cp.title, (W.step || {}).submitted || 'Submitted'].filter(Boolean).join(' · '),
+          return { name: (o.creators && o.creators.name) || 'Creator', meta: cp.title || '', state: (W.step || {}).submitted || 'Submitted',
                    tag: 'Campaign', who: cp.owner || '', client: cp.client_id, days: daysSince(o.submitted_at), since: sinceWord(o.submitted_at), tone: 'warn',
                    url: '/admin/?s=campaigns&campaign=' + encodeURIComponent(o.campaign_id) + '&pane=creators', section: 'campaigns' };
         });
@@ -565,7 +565,7 @@
         return (list || []).map(function (c) {
           var what = c.kind === 'pre_ads' ? 'Pre-Advertising Checklist' : 'New Client Onboarding Checklist';
           var st = c.status === 'prepared' ? 'Waiting for sign-off' : c.started ? 'In progress' : 'Not started';
-          return { name: what, meta: [c.name, st].join(' · '), tag: 'Client', who: c.owner || '', client: c.client_id,
+          return { name: what, meta: c.name, state: st, tag: 'Client', who: c.owner || '', client: c.client_id,
                    days: daysSince(c.since), since: sinceWord(c.since), tone: c.started ? 'warn' : 'off',
                    url: clientUrl({ slug: c.slug, id: c.client_id }, 'checklists') + '&list=' + c.kind, section: 'clients' };
         });
@@ -575,7 +575,7 @@
       return R.letters().then(function (list) {
         return list.map(function (d) {
           var c = d.clients || {};
-          return { name: d.number, meta: [c.name || 'Client', 'Issued ' + dateWord(d.issued_at)].join(' · '), tag: 'Document', who: c.owner || '', client: c.id || d.client_id,
+          return { name: d.number, meta: [c.name || 'Client', 'Issued ' + dateWord(d.issued_at)].join(' · '), state: 'Not signed', tag: 'Document', who: c.owner || '', client: c.id || d.client_id,
                    days: daysSince(d.issued_at), since: daysWord(daysSince(d.issued_at)), tone: 'warn', url: clientUrl(c, 'documents'), section: 'clients' };
         });
       });
@@ -604,7 +604,7 @@
       return db.rpc('ops_months_not_invoiced').then(rows).then(function (list) {
         return (list || []).map(function (m) {
           var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'], p = String(m.period).split('-');
-          return { name: m.name, meta: M[Number(p[1]) - 1] + ' ' + p[0] + (m.checked_at ? ' · Checked ' + window.ADspaceClock.date(m.checked_at) : ''), tag: 'Task', who: m.owner || '',
+          return { name: m.name, meta: M[Number(p[1]) - 1] + ' ' + p[0] + (m.checked_at ? ' · Checked ' + window.ADspaceClock.date(m.checked_at) : ''), state: 'Not invoiced', tag: 'Task', who: m.owner || '',
                    client: m.client, days: daysSince(m.since), since: sinceWord(m.since), tone: 'warn',
                    url: '/admin/?s=work&view=months&wc=' + encodeURIComponent(m.slug || m.client), section: 'work' };
         });
@@ -618,7 +618,7 @@
       can: function () { return may('ops', 'manage') && may('clients.services', 'view'); }, load: function () {
       return monthLinks().then(function (list) {
         return list.filter(function (m) { return m.kind === 'line'; }).map(function (m) {
-          return { name: m.name, meta: monthOf(m.period) + ' · ' + window.ADspaceWords.line.noServiceLine, tag: 'Task', who: m.owner || '', client: m.client,
+          return { name: m.name, meta: 'Content month · ' + monthOf(m.period), state: window.ADspaceWords.line.noServiceLine, tag: 'Task', who: m.owner || '', client: m.client,
                    days: daysSince(m.since), since: sinceWord(m.since), tone: 'off',
                    url: '/admin/?s=work&view=months&wc=' + encodeURIComponent(m.slug || m.client), section: 'work' };
         });
@@ -631,7 +631,7 @@
         return list.filter(function (m) { return (m.kind === 'set' && canSets()) || (m.kind === 'report' && canReports()); }).map(function (m) {
           var set = m.kind === 'set';
           return { name: set ? m.title : (SM && SM.titleOf ? SM.titleOf({ kind: m.report_kind }) : 'Report'),
-                   meta: [m.brand || m.name, monthOf(m.period), window.ADspaceWords.line.notInWork].filter(Boolean).join(' · '),
+                   meta: [m.brand || m.name, monthOf(m.period)].filter(Boolean).join(' · '), state: window.ADspaceWords.line.notInWork,
                    tag: set ? 'Content Review' : 'Report', who: m.owner || '', client: m.client,
                    days: daysSince(m.since), since: sinceWord(m.since), tone: 'off',
                    url: set ? '/admin/?s=review&client=' + encodeURIComponent(m.client) + '&set=' + encodeURIComponent(m.id)
@@ -1717,10 +1717,15 @@
          kind (2026-10-20, OVW-3). */
       var head = '<div class="ovw-att-head" aria-hidden="true"><span>What</span><span>Section</span><span>Who</span><span>Since</span></div>';
       var html = list.map(function (r, i) {
+        /* A row's state is its dot and its word, after what it is; its
+           age then stands alone (unslop, 2026-11-29: a dot before "9 days"
+           named nothing). */
+        var state = r.state ? '<span class="chip-state tone is-' + (r.tone || 'warn') + '">' + esc(r.state) + '</span>' : '';
         var since = r.late ? '<b class="is-err">' + esc(r.since) + '</b>'
+          : state ? '<span class="ovw-att-age">' + esc(r.since) + '</span>'
           : '<span class="chip-state tone is-' + (r.tone || 'warn') + '">' + esc(r.since) + '</span>';
         return '<button class="ovw-att-row" type="button" data-i="' + i + '"' + (i >= SHOWN ? ' hidden' : '') + '>' +
-          '<span class="ovw-att-what"><b>' + esc(r.name) + (r.vic && window.ADspaceAdmin ? window.ADspaceAdmin.vicTag(r.vic, true) : '') + '</b>' + (r.meta ? '<small>' + esc(r.meta) + '</small>' : '') + '</span>' +
+          '<span class="ovw-att-what"><b>' + esc(r.name) + (r.vic && window.ADspaceAdmin ? window.ADspaceAdmin.vicTag(r.vic, true) : '') + '</b>' + (r.meta || state ? '<small>' + esc(r.meta || '') + (r.meta && state ? ' ' : '') + state + '</small>' : '') + '</span>' +
           '<span class="ovw-att-sec">' + secMark(SEC_OF[r.tag] || r.tag) + '<span class="ovw-att-secword">' + esc(SEC_OF[r.tag] || r.tag) + '</span></span>' +
           '<span class="ovw-att-who">' + (r.who ? esc(r.who) : '<span class="ovw-dash" aria-label="No one">—</span>') + '</span>' +
           '<span class="ovw-att-since">' + since + '</span></button>';

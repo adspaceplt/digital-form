@@ -394,7 +394,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   it was sent) sends it.
   The screen that sent it draws `ADspaceAdmin.mailUndo` under its line the
   whole window (Email to {name} will be sent in 1 minute. · Undo; several at
-  once one bar); the Email log's sheet and a supplier's Emails offer Cancel email
+  once one bar, and an email sent while a bar stands joins it, {n} emails
+  naming those still waiting, each leaving it as it goes; unslop,
+  2026-11-29); the Email log's sheet and a supplier's Emails offer Cancel email
   to its sender or at Messages Full Access (`mail_cancel`, `sent` once the
   drain took it: Not cancelled. The email has already been sent.); the
   row, the Email log and the Activity record read Queued, Cancelled and
