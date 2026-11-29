@@ -95,3 +95,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
+- 2026-11-29, the full gate on `claude/schema-compact` (main 11ef506 merged in; the release changes no page): `words` (js/settings.js:1062 reads 'Registration number' and 'Tax registration number', not the official terms), `cmdbar` ("Settings' groups start at 390 where every section starts": top null) and `billdone` ("Settings › Accounting holds Bill creators on Completed": the click times out) fail the same on main 11ef506 with its suites (8171017), all from Settings in five headings (#1634); `uxaudit` timed out in the same run. Held here until each ships.
