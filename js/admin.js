@@ -2446,7 +2446,7 @@
        entire portal of these sections"): a tab, a report's step, a sheet.
        Keyed by guideKey(), each met once. */
     settings: { at: [
-      '#setList .stg-nav, #setList .stg-index, #setList .stg-title',
+      '#setList .stg-nav-h, #setList .stg-index, #setList .stg-title',
       '#setList .stg-row .btn',
       '#setList .stg-row .switch'] },
     'whatsapp.templates': { within: '#waTplSheet', at: [
