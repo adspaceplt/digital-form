@@ -425,9 +425,7 @@
              says so (2026-11-28). */
           (c.stage !== 'hired' ? '<button class="btn btn-sm btn-quiet" type="button" data-h="reopen">' + (out.mail === 'queued' ? 'Undo' : 'Reopen') + '</button>' : '') + '</div>' : '');
     } else if (decides && open) {
-      decide = '<div class="hir-decide"><button class="btn btn-sm" type="button" data-h="decide" data-o="not">Do not proceed</button>' +
-        '<button class="btn btn-sm" type="button" data-h="decide" data-o="pool">Keep in talent pool</button>' +
-        '<button class="btn btn-sm btn-go" type="button" data-h="decide" data-o="proceed">Proceed</button></div>';
+      decide = decideButtons();
     } else decide = '<p class="emptyline">Not decided.</p>';
     /* Each criterion's average over every colleague's scores. */
     var avg = crit.map(function (k) {
@@ -437,7 +435,8 @@
     /* Every interview missed is in sight when deciding (2026-11-26). */
     var missN = (state.interviews || []).filter(function (x) { return x.state === 'missed'; }).length;
     var head = '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">' + (!out.outcome && decides && open ? 'Decide the outcome' : 'Decision') + '</h4></div>' +
-      (missN ? '<dl class="ovfacts">' + fact('Interviews missed', esc(missN)) + '</dl>' : '') + decide + '</section>';
+      (missN ? '<dl class="ovfacts">' + fact('Interviews missed', esc(missN)) + '</dl>' : '') +
+      (!out.outcome && decides && open ? '<div id="hirDecVs">' + decVs() + '</div>' : '') + decide + '</section>';
     if (!state.sheets) return head + '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Interviews</h4></div><div id="hirShFail"></div></section>';
     return head +
       '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Interviews</h4>' +
@@ -738,9 +737,27 @@
      transcript; a written move by a health declaration said here alone,
      never on a list, a score or an export (docs/rules/hiring.md). */
   var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Written answers', 'is-off'],
-    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'], expired: ['Expired', 'is-off'] };
+    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'], expired: ['Expired', 'is-off'],
+    /* Release 3: the candidate declined the recording's consent; HR decides. */
+    declined: ['Declined recording consent', 'is-danger'] };
   var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes have been used',
     off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
+  /* The last technical fault, while the candidate is asked to try again (release 3). */
+  var VS_TROUBLE = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes are used',
+    off: 'Voice screening is not available', timeout: 'No result within the time allowed' };
+  /* The latest round declined the recording: the decision preselects Do not
+     proceed, never decided by itself (release 3). */
+  function vsDeclined() {
+    var rows = (state.voice && state.voice.rows) || [];
+    return Boolean(rows[0] && rows[0].state === 'declined');
+  }
+  function decVs() { return vsDeclined() ? '<dl class="ovfacts">' + fact('Voice screening', 'Declined recording consent') + '</dl>' : ''; }
+  function decideButtons() {
+    var no = vsDeclined();
+    return '<div class="hir-decide"><button class="btn btn-sm' + (no ? ' btn-go' : '') + '" type="button" data-h="decide" data-o="not">Do not proceed</button>' +
+      '<button class="btn btn-sm" type="button" data-h="decide" data-o="pool">Keep in talent pool</button>' +
+      '<button class="btn btn-sm' + (no ? '' : ' btn-go') + '" type="button" data-h="decide" data-o="proceed">Proceed</button></div>';
+  }
   var VS_ENG = [['fluency', 'Fluency'], ['clarity', 'Clarity'], ['grammar', 'Grammar and vocabulary'], ['comprehension', 'Comprehension']];
   function loadVoice(id) {
     state.voiceFor = id; state.voice = undefined;
@@ -754,9 +771,17 @@
   }
   function paintVoice() {
     var box = $('hirVoice');
-    if (!box || !state.rec) return;
-    box.innerHTML = voicePart(state.rec);
+    if (!state.rec) return;
     if ($('hirVoiceRes')) $('hirVoiceRes').innerHTML = voiceResults();
+    /* The decision's preselection follows the latest round (release 3). */
+    var no = vsDeclined();
+    if ($('hirDecVs')) $('hirDecVs').innerHTML = decVs();
+    Array.prototype.forEach.call(document.querySelectorAll('.hir-decide [data-o]'), function (x) {
+      var o = x.getAttribute('data-o');
+      if (o !== 'pool') x.classList.toggle('btn-go', o === (no ? 'not' : 'proceed'));
+    });
+    if (!box) return;
+    box.innerHTML = voicePart(state.rec);
     if ($('hirVsWait')) UI.skeleton($('hirVsWait'), 2);
     if ($('hirVsFail')) UI.failLine($('hirVsFail'), 'The voice screening', said(state.voiceErr), function () { loadVoice(state.rec.id); });
     if (window.ADspaceMenu && window.ADspaceMenu.tidy) Array.prototype.forEach.call(box.querySelectorAll('.kmenu'), function (m) { window.ADspaceMenu.tidy(m); });
@@ -779,7 +804,7 @@
   }
   function vsCard(x, round) {
     var st = VS_STATE[x.state] || VS_STATE.sent;
-    var menu = x.state === 'sent' && state.role !== 'interviews' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
+    var menu = (x.state === 'sent' || x.state === 'declined') && state.role !== 'interviews' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
       '<div class="kmenu" hidden><button class="kmenu-item" data-g="5" type="button" data-v="cancel" data-id="' + esc(x.id) + '" role="menuitem">Cancel</button></div></span>' : '';
     return '<div class="hir-iv' + (st[1] === 'is-off' && x.state !== 'written' ? ' is-off' : '') + '"><div class="hir-iv-head"><b>Screening ' + esc(round) + '</b>' +
         '<span class="hir-iv-ctl"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + menu + '</span></div>' +
@@ -787,7 +812,10 @@
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
         (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
           (state.role !== 'interviews' && x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm btn-quiet" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">' + window.ADspaceIcons.glyph('mail') + 'Email candidate</button>' : '')) : '') +
-        (x.due_at && (x.state === 'sent' || x.state === 'expired') ? fact('Complete by', esc(due(x.due_at))) : '') +
+        (x.due_at && (x.state === 'sent' || x.state === 'expired' || x.state === 'declined') ? fact('Complete by', esc(due(x.due_at))) : '') +
+        (x.state === 'declined' && x.declined_at ? fact('Consent declined', esc(when(x.declined_at))) : '') +
+        (x.state === 'sent' && x.trouble && VS_TROUBLE[x.trouble] ? fact('Problem', esc(VS_TROUBLE[x.trouble]) +
+          (x.troubles > 1 ? ' · ' + esc(x.troubles) + ' times' : '') + (x.trouble_at ? ' · ' + esc(when(x.trouble_at)) : '')) : '') +
         fact('Questions', esc((x.set && (x.set.name || x.set.position)) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
         (x.state === 'written' && VS_WHY[x.why] ? fact('Reason', esc(VS_WHY[x.why])) : '') +
       '</dl></div>';
@@ -825,9 +853,25 @@
         (x.initiative ? fact('Initiative and engagement', esc(x.initiative) + ' of 5' + (x.initiative_comment ? ' · ' + esc(x.initiative_comment) : ''), 'is-pre') : '') +
         (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the record</span>' : '')) : '') +
         (x.summary ? fact('Summary', esc(x.summary), 'is-pre') : '') +
+        /* The recording: HR's alone, a five-minute link at Play (release 3). */
+        (x.recording ? fact('Recording', '<span id="hirVsRec' + esc(x.id) + '"><button class="btn btn-sm btn-quiet" type="button" data-v="play" data-id="' + esc(x.id) + '">' +
+          window.ADspaceIcons.glyph('play') + 'Play recording</button></span>') : x.recording_gone_at ? fact('Recording', 'Deleted ' + esc(day(x.recording_gone_at))) : '') +
         (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
       '</dl>' + answers + transcript + '</div>';
   }
+  /* Play recording (release 3), on Scores however its pane was drawn: a
+     five-minute link from sign-download, played in place. */
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#hirVoiceRes [data-v="play"]') : null;
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    var sid = b.getAttribute('data-id');
+    fnCall('sign-download', { voice: sid }).then(function (d) {
+      var host = $('hirVsRec' + sid);
+      if (!d.url || !host) { b.disabled = false; msg('hirRecMsg', 'The recording could not be opened. Try again.', 'err'); return; }
+      host.innerHTML = '<audio controls autoplay preload="none" src="' + esc(d.url) + '" aria-label="Voice screening recording"></audio>';
+    });
+  });
   function whoIs(id, name) { return bridge.whoIs ? bridge.whoIs(id, name) : name; }
   function vsMail(id) { return hMail({ screenId: id, kind: 'screen', byHand: true }); }
   function wireVoice(box) {

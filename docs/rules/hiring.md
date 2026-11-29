@@ -41,7 +41,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     recommends on their scorecard; arranges every voice screening round as
     HR does (Send, Cancel and its Undo, Email candidate; 29 Nov, 10:10pm);
     reads the email, phone and note, every score and sheet, the voice
-    screening's results (never the health declaration or the name check)
+    screening's results (never the health declaration, the name check or
+    the recording)
     and the history without its
     document, link and hire lines; never an offer, salary, document or the
     link.
@@ -411,11 +412,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   stored as its time alone (`health_at`, PDPA: never a detail), read by HR
   alone as Reason: Health reason declared on the screening part, never in
   a score, list, history line or export, and deleted with the transcript.
-  A technical failure moves to written answers without it
-  (`written_why`): no microphone, a call dropped twice (a call ending short
-  of its questions and its limit is a drop), the month's minutes used, the
-  switch off or no agent, and no result within `voice_wait_minutes` (30,
-  `voice_expire`, pg_cron `voice-expire`; a later result is kept for HR).
+  Written answers come from the health tick alone (release 3): a technical
+  fault never moves to them (`written_why` stands on rows before it).
   The advisory score (the agent's 1 to 5 ratings averaged) and the English
   assessment (fluency, clarity, grammar and vocabulary, comprehension, 1 to
   5 each and a note, from ElevenLabs' data collection, weighted by the
@@ -479,8 +477,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `#lazyScripts` only when a screening is open or waits on written answers
   (the page's weight budget stands). A call still
   open within its limit and two minutes, started again, is a drop
-  (`voice_start`); the page reconnects once, the second drop moving to
-  written answers. Send screening emails the invitation by hand at once
+  (`voice_start`); the page reconnects once, the second drop asking the
+  candidate to try again (release 3). Send screening emails the invitation by hand at once
   (hiring-mail `screen`, template `screen`, no switch, never queued;
   `voice_mail_prepare`, `voice_mail_done`, the card's Email and Email
   candidate; `voicecand`, `voicesql`, `hiringmailfn`).
@@ -514,6 +512,51 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   transcript is stored (`voice_hook`). No word a person
   reads names the screening provider: the consent points to the Terms of
   Service (`contentguard`).
+- Voice screening, release 3 (`2026-11-29-voice-recording-and-reminders.sql`,
+  the user's decisions of 29 Nov):
+  - Recording, by consent, for quality, coaching and assessment review by
+    the hiring team, never AI training: live only once consent version 4
+    (`consent.careers-voice`, a draft until then) is published
+    (`voice_recording_live`); the page then says the screening is recorded
+    and starts only with the consent, and sends it (`record`, the database's
+    `voice-record`; a page that showed the earlier consent reads
+    `consent-changed`). voice-hook (`voice_call_after`) keeps a result
+    call's audio at `private/voice/{screen id}.mp3` (`voice_audio_filed`)
+    and deletes the provider's copy of every call (`voice_purged`). HR alone
+    plays it (Scores, Recording, Play recording: sign-download `voice`,
+    `voice_recording_key`, five minutes, each play in the history), never
+    the Owner or an Interviewer, whose reads hold nothing of it; the key is
+    never in a payload. Kept `voice_keep_months`: `voice_retention` clears
+    the key (Recording, Deleted {day}); the bucket's rule on private/voice/
+    expires the file (docs/S3-STORAGE.md §8).
+  - Declining it (I do not consent) is `declined`, never a way to written
+    answers: one open at a time, the candidate may come back and consent
+    until its Complete by (Consent needed, Review consent), Cancel takes it
+    back; HR and the Owner are told in the bell (`hiring_screens_notice`,
+    the name alone); the decision names it on Scores and preselects Do not
+    proceed, decided by HR alone.
+  - A technical fault (no microphone, a call dropped twice, the month's
+    minutes used, voice off or no agent, no result within
+    `voice_wait_minutes`) keeps the screening open (`voice_trouble`:
+    `trouble`, `troubles`), the page asking the candidate to try again, on
+    another device or later, until its Complete by; HR and the Owner are
+    told when voice cannot run (cap, off, no result) or keeps failing (the
+    second fault), once a reason; the part reads Problem and how often. A
+    late result is the call's result.
+  - A reminder `voice_remind_days` (2, 0 to 29, 0 off; Settings › Hiring ›
+    Time limits) before Complete by while the screening is not done, once,
+    never on its first day, and an expiry email naming the careers mailbox
+    (templates `screen_reminder`, `screen_expired`, automatic emails with
+    their switches, English alone; `voice_mail_claim`, `voice_mail_close`,
+    hiring-mail's drain woken by `voice_expire`); a screening expired before
+    release 3 is never emailed.
+  - {reference} in every candidate email is the candidate's request
+    reference (`hiring_mail_ref`), first as Reference: ADP/REQ…, the line
+    leaving with its field; an offer's or contract's own number is
+    {document reference}.
+  - HR's summary is the agent's `hr_summary` (Strengths, Concerns,
+    Initiative, English; no name, no provider wording), else the provider's
+    summary with the candidate's name taken out (`voice_name_strip`).
 - The screening is a warm conversation, never an interrogation (the user,
   29 Nov, 8:40pm): the agent welcomes the candidate as the agency's
   screening assistant (an AI if asked, no other company named), one light

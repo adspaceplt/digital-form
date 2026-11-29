@@ -30,8 +30,8 @@
  *                                     s is connecting, listening or
  *                                     speaking; kind is done (the agent
  *                                     ended it), limit, user or drop (the
- *                                     page reconnects once, then written
- *                                     answers). Returns { mute(b), end() }.
+ *                                     page reconnects once, then asks to try
+ *                                     again). Returns { mute(b), end() }.
  */
 (function () {
   var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -235,16 +235,29 @@
   /* VOICE SCREENING, release 2 (2026-11-29; docs/rules/hiring.md): the
      screening HR sent at New, taken here by voice (js/voice.js), in English
      alone. Voice is the default: written answers only with the health
-     declaration ticked (stored as its time alone, never a detail), or by
-     themselves where something technical stops the call (no microphone or
-     one refused, a call dropped twice, the month's minutes used, voice
-     switched off, no result in time, voice-start refusing a link). The page
+     declaration ticked (stored as its time alone, never a detail). Where
+     something technical stops the call (no microphone or one refused, a
+     call dropped twice, the month's minutes used, voice switched off, no
+     result in time, voice-start refusing a link) the candidate is asked to
+     try voice again until its Complete by, never moved to writing (release
+     3, `trouble`). Once the recording is live (`record`, consent version 4)
+     the screening starts only with its consent; declining it reads
+     `declined`, and the candidate may come back and consent. The page
      sends voice-start the page's key, the choice and the ticks alone; what
      the database answers (`careers_read` `screen`) holds no score, English
      assessment, summary or transcript. */
   var VS = {
     title: 'Voice screening', d: null, view: '', consent: false, self: false, health: false, stream: null, ctl: null, drops: 0, limit: 0, muted: false, ended: false,
     STATE: { connecting: ['Connecting', 'is-warn'], listening: ['Listening', 'is-ok'], speaking: ['Interviewer speaking', 'is-ok'], reconnecting: ['Reconnecting', 'is-warn'] },
+    /* A technical fault: try voice again (release 3). */
+    TROUBLE: {
+      'no-mic': 'Your microphone could not be used. Please try again on a device with a microphone.',
+      dropped: 'Your call ended early. Please try again, on another device or later.',
+      cap: 'Voice screening is not available at the moment. Please try again later.',
+      off: 'Voice screening is not available at the moment. Please try again later.',
+      timeout: 'Your last call could not be completed. Please try again.'
+    },
+    /* Written answers a technical fault gave before release 3. */
     WHY: {
       'no-mic': 'Your microphone could not be used, so the screening continues in writing.',
       dropped: 'The call ended early twice, so the screening continues in writing.',
@@ -286,20 +299,27 @@
       h = vsStep(1) + vsTop(VS.title, 'Dear ' + d.name + ', the next step for the position of ' + d.position + ' is a short voice screening in English.') +
         '<dl class="ovfacts cr-facts"><div><dt>Length</dt><dd>Up to ' + esc(s.minutes) + ' minutes</dd></div>' +
         '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div><div><dt>Language</dt><dd>English</dd></div></dl>' +
-        (s.again ? '<p class="msg warn" id="vsAgain">Your last call ended early. You can call once more.</p>' : '') +
+        (VS.TROUBLE[s.trouble || (VS.dropped ? 'dropped' : '')] ? '<p class="msg warn" id="vsTrouble">' + esc(VS.TROUBLE[s.trouble || 'dropped']) + '</p>'
+          : s.again ? '<p class="msg warn" id="vsAgain">Your last call ended early. Please start again.</p>' : '') +
         '<section class="qs-sec"><h2 class="qs-sec-h">Before you start</h2>' + I.stepCards([
           { glyph: 'pin', line: 'Find a quiet place.' }, { glyph: 'device', line: 'Use a device with a microphone.' },
           { glyph: 'chat', line: 'Answer each question by speaking. The interviewer will guide you.' }]) + '</section>' +
         (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '');
       ft = vsFoot(['Answer in writing', 'vsWrite'], W.stepNext, 'vsNext');
     } else if (view === 'consent') {
-      h = vsStep(2) + vsHead('shield', 'Your consent', '') +
+      h = vsStep(2) + vsHead('shield', 'Your consent', s.record ? 'The screening is recorded and starts only with your consent.' : '') +
         /* The name check's confirmation (29 Nov): the record's first name alone. */
         '<label class="qs-consent" id="vsSelfRow"><input type="checkbox" id="vsSelf">' + MARK + '<span class="qs-text">' +
           esc('This screening is for ' + String(d.name || '').trim().split(/\s+/)[0] + '. Continue only if this is you.') + '</span></label>' +
         '<label class="qs-consent">' + vsTick() + '<span class="qs-text">' + T.line('consent.careers-voice', 'en').html + '</span></label>' +
+        /* Declining the recording (release 3): never a way to written answers. */
+        (s.record ? '<div><button class="btn btn-sm btn-quiet" type="button" id="vsDecline">I do not consent</button></div>' : '') +
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
+    } else if (view === 'declined') {
+      h = vsHead('shield', 'Consent needed', 'The screening is recorded and can start only with your consent. You can return and give it until the date below.') +
+        (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '') + '<p class="msg" id="vsMsg"></p>';
+      ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsReview">Review consent</button></div>';
     } else if (view === 'mic') {
       h = vsStep(3) + vsHead('device', 'Check your microphone', 'Allow the microphone when your browser asks, then say a few words.') +
         /* The live level: a short meter in the status green beside its
@@ -369,6 +389,12 @@
     } else if (view === 'consent') {
       go('vsBack', function () { vsPaint('intro'); });
       go('vsNext', function () { if (!VS.consent || !VS.self) { vsSay(W.tickToContinue); return; } vsPaint('mic'); });
+      go('vsDecline', function () {
+        var b = this; b.disabled = true;
+        vsAsk({ choice: 'decline' }).then(function (a) { if (a) load(); else b.disabled = false; });
+      });
+    } else if (view === 'declined') {
+      go('vsReview', function () { VS.consent = false; vsPaint('consent'); });
     } else if (view === 'mic') {
       /* Back lets the microphone go. */
       go('vsBack', function () { vsDone(); vsPaint('consent'); });
@@ -411,7 +437,7 @@
       var a = r.data || {};
       if (r.error || a.error === 'failed') { vsSay(W.notSentAdspace); return null; }
       if (a.error === 'not-open' || a.error === 'expired' || a.error === 'not-found' || a.error === 'answered' || a.error === 'calling' ||
-          a.error === 'late' || a.error === 'not-started') { vsStop(); load(); return null; }
+          a.error === 'late' || a.error === 'not-started' || a.error === 'consent-changed' || a.error === 'need-consent') { vsStop(); vsDone(); load(); return null; }
       if (a.error === 'empty') { vsSay('Please answer question ' + a.position + '.'); return null; }
       if (a.error === 'too-long') { vsSay('Please shorten your answer to question ' + a.position + ' to 2,000 characters.'); return null; }
       if (a.error) { vsSay(W.notSentAdspace); return null; }
@@ -419,7 +445,7 @@
     }).catch(function () { vsSay(W.notSentAdspace); return null; });
   }
   /* No microphone, one refused, or a browser that cannot hold a call: the
-     screening moves to written answers by itself. */
+     candidate is asked to try again (release 3). */
   function vsNoMic() {
     return vsAsk({ choice: 'no-mic' }).then(function (a) { if (a) load(); });
   }
@@ -449,7 +475,10 @@
        a reconnect reuses it. */
     var ctx = window.ADspaceVoice.context();
     if (b) b.disabled = true;
-    vsAsk({ choice: 'voice', consent: true }).then(function (a) {
+    var ask = { choice: 'voice', consent: true };
+    /* The recording's consent, sent only where the page showed it. */
+    if ((VS.d.screen || {}).record) ask.record = true;
+    vsAsk(ask).then(function (a) {
       if (VS.ended) { vsFinished(); return; }
       if (!a) { if (b) b.disabled = false; return; }
       if (a.mode !== 'voice' || !a.signed_url) { vsDone(); load(); return; }
@@ -465,14 +494,14 @@
         end: function (kind) {
           VS.ctl = null;
           /* A call that dropped is called again once; the second time the
-             database moves the screening to written answers. */
-          if (kind === 'drop' && VS.drops < 2 && !VS.ended) {
+             candidate is asked to try again (release 3). */
+          if (kind === 'drop' && VS.drops < 1 && !VS.ended) {
             VS.drops++;
             var e = $('vsState'); if (e) { e.textContent = VS.STATE.reconnecting[0]; e.className = 'chip-state is-warn'; }
             vsStart(null);
             return;
           }
-          if (kind === 'drop' && !VS.ended) { vsDone(); load(); return; }
+          if (kind === 'drop' && !VS.ended) { VS.dropped = true; vsDone(); load(); return; }
           vsFinished();
         } } });
     });
@@ -525,7 +554,7 @@
     paint: function (d, rch, ld) {
       reach = rch; load = ld; VS.d = d;
       return T.lines(['consent.careers-voice', 'consent.careers-health', 'consent.careers-health-note']).then(function () {
-        vsPaint(d.screen.state === 'expired' ? 'expired' : d.screen.state === 'written' ? 'written' : 'intro');
+        vsPaint(d.screen.state === 'expired' ? 'expired' : d.screen.state === 'written' ? 'written' : d.screen.state === 'declined' ? 'declined' : 'intro');
       });
     }
   };

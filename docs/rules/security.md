@@ -181,7 +181,10 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
   key it made and keeps in `app_secrets`, `cf_media_private`; CloudFront's
   ID for it is `cf_media_key_id`, and until it is stored the function
   answers `{ off: true }`).
-  Nothing deletes from S3 (loaded in `CLAUDE.md`). `s3-sweep` is a daily report only (pg_cron,
+  Nothing deletes from S3 (loaded in `CLAUDE.md`), with one exception the
+  user approved (29 Nov 2026, PDPA): a voice screening's recording under
+  `private/voice/` is expired by the bucket's own rule `voice-recordings-expire`
+  after `voice_keep_months` (docs/S3-STORAGE.md §8), never by the portal's code. `s3-sweep` is a daily report only (pg_cron,
   03:17 MYT, `s3-sweep-daily`): with a list-only key it lists `content/`,
   asks `s3_keys_in_use()` (service role only; each column read once a run,
   `2026-10-18-s3-keys-read-once.sql`) which files a row still names,
