@@ -66,8 +66,11 @@ jobs:
           grep -q "\"commit\":\"${GITHUB_SHA}\"" _site/version.json || { echo "version.json does not name ${GITHUB_SHA}"; cat _site/version.json; exit 1; }
       - uses: actions/upload-pages-artifact@v3
 
+  # A skipped `wait` (every push) would skip this job too without its own
+  # condition, the run still reading success (2026-11-29, #1634).
   deploy:
     needs: build
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     concurrency:
       group: pages-deploy
