@@ -62,7 +62,7 @@
   var loading = null;
   function today() {
     try { return new Date().toLocaleDateString('en-CA', { timeZone: ag('time_zone') }); }
-    catch (e) { return new Date().toISOString().slice(0, 10); }
+    catch (e) { return window.ADspaceClock.today(); }
   }
   /* A day is read in Malaysia: a timestamp (an issued letter's) becomes its
      MYT date, so a change from a day applies from that day's midnight here. */

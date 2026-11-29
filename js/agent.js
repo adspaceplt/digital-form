@@ -94,7 +94,7 @@
   function validTime(v) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')); }
 
   /* ---- Days, Malaysia's ------------------------------------------------------ */
-  function today() { return CLOCK ? CLOCK.today() : new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10); }
+  function today() { return CLOCK.today(); }
   function dayWord(v) {
     if (!v) return '';
     var d = String(v).slice(0, 10);

@@ -342,7 +342,8 @@ async function resolve(env, slug, code) {
 /* A day's visit counted after the visitor is on their way (SHORT LINK
    CLICKS, 2026-11-27): the redirect never waits on it, and a count that
    fails is lost, never retried. Counts only: the slug and the QR code,
-   nothing about the visitor. */
+   nothing about the visitor. The relay secret alone tells the database the
+   count is this Worker's (code audit 2026-11-29): without it nothing counts. */
 async function hit(env, slug, code) {
   try {
     await fetch(env.SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/rpc/link_hit', {
@@ -350,7 +351,8 @@ async function hit(env, slug, code) {
       headers: {
         'content-type': 'application/json',
         apikey: env.SUPABASE_ANON_KEY,
-        authorization: 'Bearer ' + env.SUPABASE_ANON_KEY
+        authorization: 'Bearer ' + env.SUPABASE_ANON_KEY,
+        ...(env.IP_RELAY_SECRET ? { 'x-adspace-relay': env.IP_RELAY_SECRET } : {})
       },
       body: JSON.stringify({ p_slug: slug, p_qr: code || null }),
       signal: AbortSignal.timeout(5000)

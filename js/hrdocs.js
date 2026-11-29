@@ -219,7 +219,7 @@
         var s = doc.signed || null, rec = (s && s.record) || {};
         var how = function () {
           if (!s) return [];
-          if (s.via === 'online') return ['Signed electronically on ' + D.letterDate(rec.at) + ', ' + window.ADspaceClock.clock(rec.at) + ' (GMT+8), confirmed by a code sent to ' + (rec.email || '') + '.',
+          if (s.via === 'online') return ['Signed electronically on ' + D.letterDate(rec.at) + ', ' + window.ADspaceClock.clock(rec.at) + ' (' + window.ADspaceClock.GMT + '), confirmed by a code sent to ' + (rec.email || '') + '.',
             'IP address ' + (rec.ip || 'not recorded') + (rec.country ? ' (' + rec.country + ')' : '') + (rec.fingerprint ? ' · Document fingerprint ' + rec.fingerprint : '') + '.'];
           return ['Signed ' + (s.via === 'scan' ? 'and returned as a scan' : 'on paper') + (s.on ? ' on ' + D.letterDate(s.on) : '') + '; the signed copy is kept by ' + AGENCY.trading_name + '.'];
         };

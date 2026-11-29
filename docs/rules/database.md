@@ -45,7 +45,9 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   keeps its `{column}_id` beside it, stamped by `whom_ids` (the trigger's
   arguments are its pairs) from the caller alone; a new one joins its
   table's trigger in the same push, and a page shows it through
-  `ADspaceAdmin.whoIs(id, name)` (`whomidsql`).
+  `ADspaceAdmin.whoIs(id, name)` (`whomidsql`). A page's own Activity line
+  takes the caller's id whatever it wrote (`activity_log_stamp`; 2026-11-29,
+  `audit1129sql`).
 - A uuid column naming one record holds a foreign key stating its `on delete`:
   cascade only where the row cannot stand without its parent, set null where
   the history must survive, restrict where the delete is refused; added `not
@@ -66,8 +68,8 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   time, never at create time (2026-11-12, `review_revert_confirm`, caught
   live before it was applied).
 - A function's today, and a column's default day, is the agency's, `(now() at time zone public.agency_tz())::date`,
-  the zone read from the profile and never typed (`agency_tz()`, immutable so a plan folds it to the literal;
-  `tests/countrysql.js` fails a last definition typing a zone; 2026-11-28, release 18), and
+  the zone read from the profile and never typed (`agency_tz()`, stable, never immutable: the profile's zone can change;
+  `tests/countrysql.js` fails a last definition typing a zone; 2026-11-28, release 18; 2026-11-29), and
   never `current_date` or `now()::date` (`tests/sql.js` reads every
   column's default; 2026-10-22, BE-9) (the database runs on UTC: yesterday
   until 8am; 2026-10-17, `tests/sql.js` reads every function's last
