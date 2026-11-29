@@ -4031,7 +4031,7 @@
   function factsOf(a) {
     var m = a.meta;
     if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
-    var at = a.created_at ? ADspaceClock.date(a.created_at) + ', ' + ADspaceClock.clock(a.created_at, { sec: true }) + ' (GMT+8)' : '';
+    var at = a.created_at ? ADspaceClock.date(a.created_at) + ', ' + ADspaceClock.clock(a.created_at, { sec: true }) + ' (' + ADspaceClock.GMT + ')' : '';
     var f = [['Reference', m.ref], [FACT_WHO[a.action] || 'Contact', m.name], ['Email', m.email],
       ['Device', m.device], ['Location', placeOf(m)], ['Time', at], ['Visit reference', m.session]]
       .filter(function (x) { return x[1] != null && String(x[1]) !== ''; })

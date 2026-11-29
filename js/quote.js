@@ -193,7 +193,7 @@
         codeL: 'Enter the code sent to {e}', digit: 'Digit {n} of 6', resendQ: 'Did not receive it?', resend: 'Send again',
         resendIn: 'Send again ({s}s)', resent: 'A new code has been sent.', finish: 'Accept and sign', finishing: 'Signing…',
         rec: 'The time, IP address and device will be recorded with your signature.',
-        waitT: 'Accepted', waitP: 'Signed by {n} on {d} at {t} (GMT+8).',
+        waitT: 'Accepted', waitP: 'Signed by {n} on {d} at {t} (' + window.ADspaceClock.GMT + ').',
         confT: 'Confirmed', confP: 'Confirmed by ' + AGENCY.trading_name + ' on {d}.', docId: 'Document ID {id}', sealDl: 'Download signed copy',
         doneP: AGENCY.trading_name + ' will review your details and confirm your start date within two working days.',
         say: {
@@ -360,7 +360,7 @@
         codeL: '请输入发送至 {e} 的验证码', digit: '第{n}位，共6位', resendQ: '没有收到？', resend: '重新发送',
         resendIn: '重新发送（{s}秒）', resent: '新的验证码已发送。', finish: '接受并签署', finishing: '签署中…',
         rec: '签署时间、IP 地址及设备将与您的签名一并记录。',
-        waitT: '已接受', waitP: '由{n}于{d} {t}（GMT+8）签署。',
+        waitT: '已接受', waitP: '由{n}于{d} {t}（' + window.ADspaceClock.GMT + '）签署。',
         confT: '已确认', confP: AGENCY.trading_name + ' 已于{d}确认。', docId: '文件识别码 {id}', sealDl: '下载已签署副本',
         doneP: AGENCY.trading_name + ' 将审核您的资料，并于2个工作日内确认开始日期。',
         say: {

@@ -1713,7 +1713,7 @@
       a.absent = cmp.absent; a.absentFixes = cmp.absentFixes;
       /* An ad account whose own time zone is not GMT+8 counts the period's
          days in it (2026-10-12), so the card names it. */
-      a.tzOff = got.reads.filter(function (x) { return x.tz && x.tz.name && Number(x.tz.offset) !== 8; })
+      a.tzOff = got.reads.filter(function (x) { return x.tz && x.tz.name && Number(x.tz.offset) !== window.ADspaceClock.OFFSET / 3600000; })
         .map(function (x) { return x.tz.name; }).filter(function (v, i, l) { return l.indexOf(v) === i; });
       /* While the period runs Meta's figures still move: the reading is
          shown for reference and nothing is filed or counted (2026-10-12). */
@@ -1985,7 +1985,7 @@
           (al.may_override && metaOpen(r) && may('work') ? ', or continue without Meta with a reason.' : '.'));
         if (al.may_override && metaOpen(r) && may('work')) acts = '<button class="btn btn-sm" type="button" data-a="metaskip">Continue without Meta</button>';
       }
-      if (a.tzOff && a.tzOff.length && !a.busy) notes.push('This ad account counts its days in ' + a.tzOff.join(', ') + ' time, not Malaysia time (GMT+8).');
+      if (a.tzOff && a.tzOff.length && !a.busy) notes.push('This ad account counts its days in ' + a.tzOff.join(', ') + ' time, not Malaysia time (' + window.ADspaceClock.GMT + ').');
       var showRows = !a.busy && (runs ? !!a.rows : lst && lst.outcome === 'mismatch');
       if (!a.busy && a.rows && (showRows || absent.length)) {
         var fixable = fixes.concat(absentFixes).filter(function (f) { return f && f.t !== 'ad-remove' && f.t !== 'post-remove'; }).length;

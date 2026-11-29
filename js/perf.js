@@ -2222,7 +2222,7 @@
     table([{ w: stW }, { w: rest / (1 + RPHI) }, { w: rest - rest / (1 + RPHI) }, { w: tmW }],
       ['Step', 'Name', 'Email', 'Date and time'], rows);
     y -= SP.line;
-    para('Download reference ' + stamp.id + '. All times are in Malaysia time (GMT+8). ' +
+    para('Download reference ' + stamp.id + '. All times are in Malaysia time (' + window.ADspaceClock.GMT + '). ' +
       (r.serial ? 'Verify the reference ' + r.serial + ' at ' + window.ADspaceAgency.verify_url + '.' : ''), TY.small, book, SOFT);
   }
 

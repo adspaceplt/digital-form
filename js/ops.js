@@ -1279,8 +1279,8 @@
      report's due moment (23:59 of its day) reads the same either way
      (audit 2026-11-15). */
   function lateDaysOf(due) {
-    var my = function (t) { return Math.floor((t + 8 * 3600e3) / 86400000); };
-    return my(Date.now()) - my(due.getTime());
+    var C = window.ADspaceClock;
+    return C.dayNo(Date.now()) - C.dayNo(due.getTime());
   }
   function lateWord(due) {
     var d = Math.max(1, lateDaysOf(due));

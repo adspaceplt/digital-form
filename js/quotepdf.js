@@ -817,7 +817,7 @@
     if (signer && signer.via) {
       var lines2 = [];
       if (signer.via === 'online' && rec) {
-        lines2.push('Signed electronically on ' + longDay(dayOf(rec.at)) + ', ' + clockOf(rec.at) + ' (GMT+8), confirmed by a code sent to ' + rec.email + '.');
+        lines2.push('Signed electronically on ' + longDay(dayOf(rec.at)) + ', ' + clockOf(rec.at) + ' (' + window.ADspaceClock.GMT + '), confirmed by a code sent to ' + rec.email + '.');
         lines2.push(['IP address ' + (rec.ip || 'not recorded') + (rec.country ? ' (' + rec.country + ')' : ''),
           rec.fingerprint ? 'Document fingerprint ' + rec.fingerprint : ''].filter(Boolean).join(' · ') + '.');
       } else if (signer.via === 'paper') {

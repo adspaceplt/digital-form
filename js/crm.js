@@ -296,7 +296,7 @@
   /* Calendar days in Malaysia, as the dates beside them read (2026-10-10:
      a stage begun at 3:59pm on 9 Oct read Today at noon on 10 Oct, because
      whole 24 hours were counted rather than days on the calendar). */
-  function myDay(t) { return Math.floor((t + 8 * 3600e3) / 86400000); }
+  function myDay(t) { return window.ADspaceClock.dayNo(t); }
   function daysBetween(from, to) { return Math.max(0, myDay(to) - myDay(from)); }
   function daysSince(iso) {
     if (!iso) return null;

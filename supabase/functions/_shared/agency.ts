@@ -6,7 +6,8 @@
  * an instance. Never typed in a function.
  *
  *   agencyProfile()  the whole profile ({} where the database did not
- *                    answer; asked again on the next call)
+ *                    answer, refused, or held no trading name; asked again
+ *                    on the next call)
  *   agency(key)      one value, '' where the profile holds none
  */
 let held: Promise<Record<string, string>> | null = null;
@@ -19,7 +20,9 @@ async function read(): Promise<Record<string, string>> {
       method: 'POST', headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: '{}'
     });
     const d = res.ok ? await res.json().catch(() => null) : null;
-    return d && typeof d === 'object' && !Array.isArray(d) ? d as Record<string, string> : {};
+    /* A refusal, or a profile with no name, is no profile: asked again on
+       the next call, never sent as blanks (code audit 2026-11-29). */
+    return d && typeof d === 'object' && !Array.isArray(d) && !d.error && d.trading_name ? d as Record<string, string> : {};
   } catch (_e) { return {}; }
 }
 

@@ -1528,7 +1528,7 @@
     var url = URL.createObjectURL(file);
     var box = document.createElement('div');
     box.className = 'sheet'; box.id = 'pdfViewSheet'; box.hidden = true;
-    var e = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    var e = window.ADspaceWords.esc;
     box.innerHTML = '<div class="sheet-card sheet-wide pdfview-card" role="dialog" aria-modal="true" aria-labelledby="pdfViewTitle"' + (trace ? ' data-trace' : '') + '>' +
       '<div class="sheet-head"><h3 id="pdfViewTitle">' + e(name) + '</h3>' +
       '<button class="iconbtn" type="button" data-a="x" aria-label="' + (zh ? '关闭' : 'Close') + '">' +
@@ -1609,7 +1609,7 @@
     if (!host) return;
     var frame = function () {
       host.className = 'pdfview';
-      host.innerHTML = '<iframe class="pdfview" title="' + String(name).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }) + '" src="' + url + '"></iframe>';
+      host.innerHTML = '<iframe class="pdfview" title="' + window.ADspaceWords.esc(name) + '" src="' + url + '"></iframe>';
       host.removeAttribute('aria-busy');
     };
     var bytes = file.arrayBuffer ? file.arrayBuffer() : new Response(file).arrayBuffer();

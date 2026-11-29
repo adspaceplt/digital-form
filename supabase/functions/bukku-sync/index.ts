@@ -980,7 +980,7 @@ async function invoiceHolding(contact: number, ref: string): Promise<{ id: numbe
       /* Bukku's own total (the review of 2026-11-24): an invoice found there
          is filed at what Bukku holds, never the portal's sum. */
       return { id: Number(x.id || 0), number: String(x.number || x.id),
-        amount: x.amount == null || x.amount === '' || !Number.isFinite(Number(x.amount)) ? null : cents(x.amount) };
+        amount: bukkuAmount(x) };
   }
   return null;
 }
@@ -1164,6 +1164,11 @@ async function contactsAction(action: string, body: Record<string, any>, db: any
 /* Malaysia's day: the one a due date is counted against. */
 export function todayMY(now = Date.now()): string { return new Date(now + 8 * 3600e3).toISOString().slice(0, 10); }
 const cents = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+/* The total Bukku answers for an invoice, null where it names none: a
+   quotation's invoice is filed at what Bukku holds, never the portal's
+   sum (code audit 2026-11-29). */
+const bukkuAmount = (x: any): number | null =>
+  !x || x.amount == null || x.amount === '' || !Number.isFinite(Number(x.amount)) ? null : cents(x.amount);
 const LINK = /^https:\/\/[a-z0-9-]+\.bukku\.my\/[A-Za-z0-9/_-]+$/;
 /* What of an invoice is overdue: the unpaid part of every instalment whose
    date has passed, else (one date) the balance once its date has passed.
@@ -1880,13 +1885,12 @@ Deno.serve(async (req) => {
       const p = prep.data || {};
       if (p.error) return json({ error: p.error, number: p.number }, 200, origin);
       const letGo = () => db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: null, p_number: null, p_amount: null });
-      const total = ((p.lines || []) as any[]).reduce((t, l) => t + Math.round(Number(l.qty || 1) * Number(l.unit) * 100) / 100, 0);
       let sent = false;
       try {
         const had = await invoiceHolding(Number(p.contact_id), String(p.ref));
         if (had) {
           await db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: had.id, p_number: had.number,
-            p_amount: had.amount ?? total });
+            p_amount: had.amount });
           return json({ ok: true, error: 'in-bukku', number: had.number }, 200, origin);
         }
         let items: any[] | null = null, budgetAccount: number | null = null;
@@ -1906,7 +1910,7 @@ Deno.serve(async (req) => {
         /* Filed only with the id Bukku gave it: none answered, the press
            stays held and Bukku is asked for the reference next time. */
         if (!Number(t.id)) return json({ error: 'not-confirmed' }, 200, origin);
-        const done = await db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(t.id), p_number: num, p_amount: total });
+        const done = await db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(t.id), p_number: num, p_amount: bukkuAmount(t) });
         if (done.error || (done.data && done.data.error)) return json({ error: 'not-filed', number: num }, 200, origin);
         return json({ ok: true, made: num }, 200, origin);
       } catch (e) {
@@ -1937,7 +1941,7 @@ Deno.serve(async (req) => {
       const hit = ((r && r.transactions) || []).find((x: any) => x && String(x.number || '').toUpperCase() === num &&
         Number(x.contact_id) === contact && !['void', 'voided'].includes(String(x.status || '')));
       if (!hit) return json({ error: 'no-invoice', number: num }, 200, origin);
-      const amount = hit.amount == null || hit.amount === '' || !Number.isFinite(Number(hit.amount)) ? null : cents(hit.amount);
+      const amount = bukkuAmount(hit);
       const t = await db.rpc('quotation_invoice_link', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(hit.id),
         p_number: String(hit.number), p_amount: amount });
       if (t.error) return json({ error: 'needs-update' }, 200, origin);

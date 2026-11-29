@@ -36,14 +36,16 @@ an unset one is read as nothing.
 - `AGENCY_NAME` — the profile's `trading_name` (the link previews' "… by {name}", a refused link's "Please contact {name}.")
 - `WORDMARK_URL` — the profile's `wordmark_url` (a refused link's mark)
 
-One secret, optional: `IP_RELAY_SECRET`, the database's `ip_relay_secret`
+One secret, required for visit counts: `IP_RELAY_SECRET`, the database's `ip_relay_secret`
 (read it in the SQL Editor: `select value from app_secrets where key =
 'ip_relay_secret'`; add it under Settings > Variables as a Secret, never in
 the repo or a chat). With it the Worker passes a visitor's address on when
 it asks for a creator link's preview, so wrong codes are counted against
 that visitor; without it they are counted against the Worker's own
 address, and five in 15 minutes switch every creator preview to its plain
-title for a while (2026-10-29).
+title for a while (2026-10-29). A visit's count (`link_hit`) is sent with the
+secret alone, nothing of the visitor; without it nothing is counted (code
+audit 2026-11-29).
 
 There is no service role key here, and that is the point. See the comment at
 the top of `worker.js`: `link_resolve` answers one exact slug with one
