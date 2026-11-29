@@ -625,6 +625,9 @@
     var M = window.ADspaceMoney, s = M && M.setting ? Number(M.setting('send_undo_seconds')) : NaN;
     return (s > 0 ? s : 60) * 1000;
   }
+  /* A queued email cancelled before its step is undone ('' once
+     cancelled, else why not), through the one cancel (`ADspaceAdmin.mailCancel`). */
+  function mailCancelled(q) { return q && bridge.mailCancel ? bridge.mailCancel(q) : Promise.resolve(''); }
   function mailBar(c, secs) { return window.ADspaceWords.line.sendsIn('Outcome email to ' + c.name, secs || undoMs() / 1000); }
   var MEET_KEPT = ' The Google Meet could not be removed from the shared calendar. Remove it there.';
   function outcomeMail(id, hand) {
@@ -671,12 +674,16 @@
                 (kept ? MEET_KEPT : '') + (wait && !handled ? ' The email was not sent. Use Email candidate to send it.' : ''),
                 kept || (wait && !handled) ? 'warn' : 'ok');
               if (bridge.undoHere) bridge.undoHere(queued ? mailBar(c, queued.seconds) : 'Decided: ' + REC[o] + '.', function () {
-                if (queued) rpc('mail_cancel', { p_source: queued.source, p_id: queued.id });
-                return rpc('hiring_decide', { p_id: c.id, p_outcome: 'reopen', p_note: null }).then(function (x) {
-                  /* Undone only once the reopen is held: a refused one
-                     says so, and the queued email still goes. */
-                  if (x.error || (x.data && x.data.error)) { msg('hirRecMsg', said(x), 'err'); return; }
-                  return openRec(c.id).then(function () { msg('hirRecMsg', 'Undone.', 'ok'); });
+                /* The email cancelled first: one already gone keeps the
+                   decision it told the candidate (Not cancelled …). */
+                return mailCancelled(queued).then(function (why) {
+                  if (why) { msg('hirRecMsg', why, 'err'); return; }
+                  return rpc('hiring_decide', { p_id: c.id, p_outcome: 'reopen', p_note: null }).then(function (x) {
+                    /* Undone only once the reopen is held: a refused one
+                       says so. */
+                    if (x.error || (x.data && x.data.error)) { msg('hirRecMsg', said(x), 'err'); return; }
+                    return openRec(c.id).then(function () { msg('hirRecMsg', 'Undone.', 'ok'); });
+                  });
                 });
               }, $('hirRecMsg'), winMs);
               /* The record is read again once the email is due, and a minute
@@ -1609,8 +1616,10 @@
                 (kept ? MEET_KEPT : '') + (wait && !handled ? ' The email was not sent. Use Email candidate to send it.' : ''),
                 kept || (wait && !handled) ? 'warn' : 'ok');
               if (bridge.undoHere) bridge.undoHere(queued ? mailBar(c, queued.seconds) : 'Application closed.', function () {
-                if (queued) rpc('mail_cancel', { p_source: queued.source, p_id: queued.id });
-                return undo();
+                return mailCancelled(queued).then(function (why) {
+                  if (why) { msg('hirRecMsg', why, 'err'); return; }
+                  return undo();
+                });
               }, $('hirRecMsg'), queued ? (Number(queued.seconds) || 60) * 1000 : 0);
             });
             return '';

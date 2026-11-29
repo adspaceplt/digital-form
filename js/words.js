@@ -433,6 +433,9 @@
     /* A client not linked to Bukku (2026-11-25): Build quote's and a
        campaign invoice's refusal alike. */
     bukkuLinkClient: 'Link this client to Bukku in Billing first.',
+    /* An invoice Bukku made whose link the portal could not save: a
+       campaign's and a quotation's alike. */
+    invoiceNotFiled: function (n) { return 'Invoice ' + n + ' was created in Bukku, but the portal did not save the link. Choose Link existing invoice and enter ' + n + '.'; },
     /* A quotation's add-on rates (QUOTATION ADD-ON RATES, 2026-11-25): the
        PDF and the quotation link say them alike; Build quote's ticks read
        the group words. */

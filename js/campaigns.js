@@ -6663,7 +6663,7 @@
     if (x.error === 'no-fx') return W.fxUnset;
     if (x.error === 'no-model' && x.number) return 'Invoice ' + x.number + ', the sample invoice in Settings (Accounting, Bukku), was not found in Bukku. Check the number in Settings.';
     if (x.error === 'no-invoice') return 'Bukku has no invoice ' + x.number + ' for this client. Check the number, then try again.';
-    if (x.error === 'not-filed') return 'Invoice ' + x.number + ' was created in Bukku, but the portal did not save the link. Choose Link existing invoice and enter ' + x.number + '.';
+    if (x.error === 'not-filed') return W.invoiceNotFiled(x.number);
     return INV_SAID[x.error] || (window.ADspaceBukku ? window.ADspaceBukku.said(x) : W.notSent);
   }
   function invCall(body) {
