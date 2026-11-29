@@ -191110,6 +191110,8 @@ select public.functions_tidy();
 
 -- EMAIL REDESIGN -------------------------------------------------------------
 
+-- AGENCY PROFILE EMAIL FIELDS -----------------------------------------------
+
 insert into public.agency_profile (key, value) values
   ('instagram_url', 'https://instagram.com/adspace.advertising'),
   ('linkedin_url', 'https://www.linkedin.com/company/adspacestudios'),
@@ -191123,6 +191125,8 @@ insert into public.agency_profile (key, value) values
   ('linkedin_icon_url', 'https://digital.adspace.me/img/mail/linkedin.png'),
   ('linkedin_icon_light_url', 'https://digital.adspace.me/img/mail/linkedin-light.png')
 on conflict (key) do nothing;
+
+-- END OF AGENCY PROFILE EMAIL FIELDS ----------------------------------------
 
 create or replace function public.agency_profile_set(p_values jsonb, p_expected jsonb default null)
 returns jsonb
@@ -191298,16 +191302,22 @@ alter table public.supplier_emails add constraint supplier_emails_purpose_check
 
 insert into public.supplier_email_templates (purpose, subject, body)
 values ('request', 'Supplier details requested · {agency}',
-  E'Dear {contact name},\n\nTo register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n'
-  || E'1. Open the form with the button below.\n2. Enter your company, contact and bank details.\n3. Check the details and submit the form.\n\n'
-  || E'Please provide the details by {reply by}. Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}')
+  E'Dear {contact name},\n\n'
+  || E'To register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n'
+  || E'1. Open the form with the button below.\n2. Enter your company, contact and bank details.\n'
+  || E'3. Check the details and submit the form.\n\n'
+  || E'Please provide the details by {reply by}. Should you have any questions, please reply to this email.\n\n'
+  || E'Yours sincerely,\n{sender name}\n{agency legal name}')
 on conflict (purpose) do nothing;
 
 -- The quotation's email, version 2: the steps to confirm it.
 insert into public.templates (key, kind, language, version, subject, body, status, effective_from, published_at)
 select 'client.quotation', 'client', 'en', 2, t.subject,
-  E'Dear {contact name},\n\nThank you for your interest in {agency}. Please find attached our quotation {document reference} for {client name}, dated {document date} and valid until {valid until}.\n\n'
-  || E'To confirm the quotation:\n\n1. Open the quotation with the button below.\n2. Review the services and the total.\n3. Sign the quotation with the code that will be emailed to you.\n\n'
+  E'Dear {contact name},\n\nThank you for your interest in {agency}. '
+  || E'Please find attached our quotation {document reference} for {client name}, '
+  || E'dated {document date} and valid until {valid until}.\n\n'
+  || E'To confirm the quotation:\n\n1. Open the quotation with the button below.\n2. Review the services and the total.\n'
+  || E'3. Sign the quotation with the code that will be emailed to you.\n\n'
   || E'Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}',
   'live', (now() at time zone public.agency_tz())::date, now()
   from public.templates t
