@@ -161,6 +161,7 @@
     mail_senders_read: '',
     agency_profile_read: '',
     agency_profile_set: 'p_values p_expected',
+    agency_deploy_note: 'p_refused',
     mail_boxes_set: 'p_values',
     wa_recipients: '',
     wa_compose_prepare: 'p_to_kind p_to p_purpose p_ref',
@@ -16754,12 +16755,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone',
         'currency', 'currency_sign', 'locale', 'tax_label'];
       var AP_LOCK = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
+      var AP_ADMIN = ['deploy_key_expires'];
       var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Registration number', tax_no: 'Tax registration number', address: 'Address',
         phone: 'Phone', website: 'Website', facebook_url: 'Facebook', map_url: 'Map link', wordmark_url: 'Wordmark', monogram_url: 'Monogram',
         favicon_url: 'Browser tab icon', touch_icon_url: 'Home screen icon', icon_url: 'Install icon', font_text: 'Text font', font_bold: 'Heading font',
         font_medium: 'Medium font', font_mark: 'Agency name font', country: 'Country', time_zone: 'Time zone', currency: 'Currency', currency_sign: 'Currency sign',
         locale: 'Number format', tax_label: 'Tax name', portal_domain: 'Portal address', link_domain: 'Short links', short_domain: 'File access domain',
-        sender_domain: 'Sending domain', cdn_base: 'Files', verify_url: 'Verify address', service_terms_url: 'Service Terms address' };
+        sender_domain: 'Sending domain', cdn_base: 'Files', verify_url: 'Verify address', service_terms_url: 'Service Terms address',
+        deploy_key_expires: 'Deploy key expires on' };
       var apSafe = '[^\\s"\'<>`\\\\]';
       var apOk = function (k, v) {
         if (k === 'trading_name' || k === 'legal_name') return v.length >= 1 && v.length <= 120;
@@ -16775,6 +16778,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (k === 'currency_sign') return v.length >= 1 && v.length <= 6;
         if (k === 'locale') return /^[a-z]{2}-[A-Z]{2}$/.test(v);
         if (k === 'tax_label') return v.length >= 1 && v.length <= 12;
+        if (k === 'deploy_key_expires') return v === '' || (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v) && !isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v);
         if (k === 'time_zone') { try { new Intl.DateTimeFormat('en', { timeZone: v }); return /\//.test(v); } catch (e) { return false; } }
         return false;
       };
@@ -16782,8 +16786,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var apNew = {}, apKeys = Object.keys(apV);
       for (var ai = 0; ai < apKeys.length; ai++) {
         var ak = apKeys[ai], av = String(apV[ak] == null ? '' : apV[ak]).replace(/\r/g, '').trim();
-        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
-        if (AP_LOCK.indexOf(ak) >= 0 && !(apMe.is_admin || apMe.role === 'admin')) return apNo('admin-only', { key: ak });
+        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0 && AP_ADMIN.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
+        if ((AP_LOCK.indexOf(ak) >= 0 || AP_ADMIN.indexOf(ak) >= 0) && !(apMe.is_admin || apMe.role === 'admin')) return apNo('admin-only', { key: ak });
         if (ak === 'phone') av = av.replace(/[^0-9]/g, '');
         if (/^(website|portal_domain|link_domain|short_domain|sender_domain|verify_url|service_terms_url)$/.test(ak)) av = av.replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
         if (!apOk(ak, av)) return apNo('bad-value', { key: ak });
@@ -16811,6 +16815,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
         detail: apSaid.join(' · '), created_at: new Date().toISOString() });
       persist();
       return rpc('agency_profile_read', {}).then(function (rr) { return { data: { ok: true, changed: apSaid.length, profile: rr.data }, error: null }; });
+    }
+
+    if (name === 'agency_deploy_note') {
+      if (!opsMe() || !opsGranted('team.settings', 'manage')) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      DB.agency_profile = DB.agency_profile || {};
+      DB.agency_profile.deploy_refused_at = args.p_refused ? new Date().toISOString().slice(0, 19) + 'Z' : '';
+      persist();
+      return Promise.resolve({ data: { ok: true }, error: null });
     }
     if (name === 'mail_senders_read') {
       if (!opsMe()) return Promise.resolve({ data: { error: 'denied' }, error: null });
@@ -21260,7 +21272,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         if (name === 'agency-deploy') {
           if (!opsMe() || !opsGranted('team.settings', 'manage')) return Promise.resolve({ data: null, error: { message: 'denied' } });
-          return Promise.resolve({ data: window.__agencyDispatch ? { ok: true, dispatched: true } : { ok: true, dispatched: false, reason: 'not-set' }, error: null });
+
+          if (window.__agencyDispatch === 'refused') return freshRpc('agency_deploy_note', { p_refused: true }).then(function () { return { data: { ok: true, dispatched: false, reason: 'refused', status: 401 }, error: null }; });
+          if (window.__agencyDispatch) return freshRpc('agency_deploy_note', { p_refused: false }).then(function () { return { data: { ok: true, dispatched: true }, error: null }; });
+          return Promise.resolve({ data: { ok: true, dispatched: false, reason: 'not-set' }, error: null });
         }
 
         if (name === 'sign-download' && opts && opts.body && opts.body.outstation && opts.body.outstation.trip) {
