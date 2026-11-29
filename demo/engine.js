@@ -18944,11 +18944,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var hDayEnd = function (iso, n) { var C = window.ADspaceClock; return C.at(C.addDays(C.day(iso), n), '18:00').toISOString(); };
 
       var hTell = function (c, kind, title, body, key) {
-        var toHr = ['hiring.signed', 'hiring.declined', 'hiring.doc_expired', 'hiring.pool'].indexOf(kind) >= 0;
-        (toHr ? (DB.team_members || []).filter(function (m) {
+        var toHr = ['hiring.signed', 'hiring.declined', 'hiring.doc_expired', 'hiring.pool'].indexOf(kind) >= 0, both = /^hiring\.decide_/.test(kind);
+        var hrs = (DB.team_members || []).filter(function (m) {
           return m.active !== false && !m.removed_at && !m.system && (m.is_admin || m.role === 'admin' || ['work', 'manage'].indexOf((m.access || {})['team.hiring']) >= 0);
-        }).map(function (m) { return { team_member_id: m.id }; })
-          : DB.hiring_people.filter(function (p) { return p.candidate_id === c.id && p.role === 'owner'; })).forEach(function (p) {
+        }).map(function (m) { return { team_member_id: m.id }; });
+        var owns = DB.hiring_people.filter(function (p) { return p.candidate_id === c.id && p.role === 'owner'; });
+
+        (toHr ? hrs : both ? hrs.concat(owns.filter(function (o) { return !hrs.some(function (h) { return h.team_member_id === o.team_member_id; }); })) : owns).forEach(function (p) {
           if (p.team_member_id === (opsMe() || {}).id) return;
           var dk = key ? key + ':' + p.team_member_id : null;
           if (dk && (DB.ops_notifications || []).some(function (n) { return n.dedupe_key === dk; })) return;
@@ -19184,13 +19186,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!/^[A-Za-z0-9-]{8,64}$/.test(String(args.p_idem || ''))) return hNo('bad-request');
         var again = DB.hiring_candidates.filter(function (x) { return x.idem === args.p_idem; })[0];
         if (again) return hOk({ id: again.id, again: true });
-        var av = hValues(Object.assign({ name: '', email: '', position: '', source: '' }, args.p_values || {}));
+
+        var aOwn = args.p_values && 'owner' in args.p_values ? (args.p_values.owner || null) : hMe.id;
+        if (aOwn && !(DB.team_members || []).some(function (m) { return m.id === aOwn && m.active !== false && !m.removed_at && !m.system; })) return hNo('bad-colleague');
+        var aVals = Object.assign({}, args.p_values || {}); delete aVals.owner;
+        var av = hValues(Object.assign({ name: '', email: '', position: '', source: '' }, aVals));
         if (av.error) return hNo(av.error);
         var dup = DB.hiring_candidates.filter(function (x) { return x.email.toLowerCase() === av.email && !x.removed_at && x.stage !== 'hired' && x.stage !== 'closed'; })[0];
         if (dup) return hNo('taken', { id: dup.id, name: dup.name });
         var nc = Object.assign({ id: nid('hc'), stage: 'new', link_key: hKey(), request_ref: publicReqRef(), last_step_at: hNowIso, idem: args.p_idem, created_by: hMe.id, created_at: hNowIso, updated_at: hNowIso, phone: null, cv_url: null, note: null }, av);
         DB.hiring_candidates.unshift(nc);
-        DB.hiring_people.push({ candidate_id: nc.id, team_member_id: hMe.id, role: 'owner', added_by: hMe.id, added_at: hNowIso });
+        if (aOwn) DB.hiring_people.push({ candidate_id: nc.id, team_member_id: aOwn, role: 'owner', added_by: hMe.id, added_at: hNowIso });
         hLog(nc.id, 'candidate.added', nc.position + ' · ' + nc.source.charAt(0).toUpperCase() + nc.source.slice(1).replace('_', '-') + ' · ' + nc.request_ref);
         return hOk({ id: nc.id });
       }
@@ -19840,7 +19846,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'hiring_sheet_remove') {
         if (!hr || !hc || hc.removed_at) return hNo('not-found');
         var hw = args.p_member || hMe.id;
-        if (hw !== hMe.id && hr !== 'admin' && hr !== 'owner') return hNo('denied');
+        if (hw !== hMe.id && hr !== 'admin') return hNo('denied');
         if (hc.stage === 'hired' || hc.stage === 'closed') return hNo('closed');
         var hs = DB.hiring_sheets.filter(function (x) { return x.candidate_id === hc.id && x.team_member_id === hw; })[0];
         var hx = DB.hiring_scores.filter(function (x) { return x.candidate_id === hc.id && x.team_member_id === hw; })[0];
