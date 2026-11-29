@@ -95,3 +95,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
+- 2026-11-29, `affected.js --run` on `claude/settings-gate-fixes` (main 3ff2666, the release touching no doc): `brandguard` (Name and Cloud ids: `docs/VOICE-SETUP.md` 0 → 1) and `guardself` (its brandguard checks) fail on the page of setup steps #1636 added, a name and a cloud id typed in it. Held here until it ships.
