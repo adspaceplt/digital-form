@@ -15,7 +15,11 @@
  *     the candidate to written answers (`voice_start_failed`), never a retry;
  *   - `written` with `health`: the declaration alone, its time, never a
  *     detail (PDPA);
- *   - `no-mic`: the browser found no microphone: written answers.
+ *   - `no-mic`: the browser found no microphone: written answers;
+ *   - `answer` with `answers` (release 2): the written answers, once, an
+ *     answer a question (`voice_answer`, the service role's).
+ * A call still open within its limit is one that dropped: `voice` again
+ * counts the drop and opens a new call, the page reconnecting once.
  * The answer holds what the call needs and nothing about the candidate:
  * never their name, email, CV or salary (tests/voicefn.js).
  *
@@ -61,9 +65,17 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
   const key = String(body.key || '');
   const choice = String(body.choice || '');
-  if (!/^[a-z0-9]{8}$/.test(key) || !['voice', 'written', 'no-mic'].includes(choice)) return json({ error: 'bad-request' }, 400, origin);
+  if (!/^[a-z0-9]{8}$/.test(key) || !['voice', 'written', 'no-mic', 'answer'].includes(choice)) return json({ error: 'bad-request' }, 400, origin);
 
   const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  if (choice === 'answer') {
+    const answers = Array.isArray(body.answers) ? body.answers.slice(0, 10).map((x) => String(x ?? '').slice(0, 4000)) : null;
+    if (!answers) return json({ error: 'bad-request' }, 400, origin);
+    const a = await db.rpc('voice_answer', { p_key: key, p_answers: answers });
+    if (a.error) { console.error('voice-start: voice_answer failed', a.error.code || ''); return json({ error: 'failed' }, 500, origin); }
+    const ad = (a.data || {}) as Record<string, unknown>;
+    return json(ad.error ? { error: ad.error, position: ad.position ?? null } : { ok: true }, 200, origin);
+  }
   const tok = choice === 'voice' ? token() : null;
   const r = await db.rpc('voice_start', {
     p_key: key, p_choice: choice, p_consent: body.consent === true, p_health: body.health === true, p_token: tok

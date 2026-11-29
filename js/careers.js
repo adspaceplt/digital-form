@@ -89,7 +89,7 @@
     var I = window.ADspaceIcons, chat = window.ADSPACE_CONFIG.quoteWhatsApp;
     return '<div class="cr-change"><p class="cr-next">To change the time, please contact ' + AGENCY.trading_name + ' on WhatsApp.</p>' +
       '<a class="btn btn-sm cr-chat" id="crChat" href="' + esc(chat) + '" target="_blank" rel="noopener">' + (I ? I.svg('whatsapp') : '') +
-      esc(W.chatWhatsApp || 'Chat on WhatsApp') + '</a></div>';
+      esc(W.chatWhatsApp) + '</a></div>';
   }
   function interview(i) {
     if (!i) return '';
@@ -190,7 +190,7 @@
           load();
         }).catch(function () {
           Array.prototype.forEach.call(document.querySelectorAll('[data-pool]'), function (x) { x.disabled = false; });
-          say(W.notSentAdspace || 'Not sent. Please try again.');
+          say(W.notSentAdspace);
         });
       });
     });
@@ -403,7 +403,7 @@
       }
       openDoc = { id: null, step: '', data: null, codeSent: false }; keepView(id, '');
       load();
-    }).catch(function () { btn.disabled = false; docSay(W.notSentAdspace || 'Not sent. Please try again.'); });
+    }).catch(function () { btn.disabled = false; docSay(W.notSentAdspace); });
   }
   function wireDocs() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-docopen]'), function (b) {
@@ -445,6 +445,7 @@
       reqRef: d.request_ref || '',
       steps: [
         { state: 'done', title: STATUS.received, sub: esc(window.ADspaceClock.date(d.received_at)) },
+        d.screen ? { state: 'done', title: 'Voice screening' } : null,
         { state: 'now', glyph: 'search', title: W.rcvByAdspace, now: W.rcvNow },
         { glyph: 'calendar', title: 'Interview' },
         { glyph: 'scale', title: 'Decision' }
@@ -453,7 +454,7 @@
         I.summary('Your application', [{ rows: [['Position', d.position], ['Received on', day(d.received_at)]] }]),
         I.card('Contact ' + AGENCY.trading_name, '<div class="rcv-acts">' + mail +
           '<a class="btn btn-sm cr-chat" id="crChat" href="' + esc(chat) + '" target="_blank" rel="noopener">' + I.svg('whatsapp') +
-          esc(W.chatWhatsApp || 'Chat on WhatsApp') + '</a></div>')
+          esc(W.chatWhatsApp) + '</a></div>')
       ]
     });
   }
@@ -494,7 +495,7 @@
         if (x.error === 'slot-past') { send.disabled = false; say('This time has passed. Please choose another time.'); return; }
         if (x.error) { load(); return; }
         load();
-      }).catch(function () { send.disabled = false; say(W.notSentAdspace || 'Not sent. Please try again.'); });
+      }).catch(function () { send.disabled = false; say(W.notSentAdspace); });
     });
   }
   function say(t) { t = reach(t); var m = $('crMsg'); if (m) { m.textContent = t; m.className = 'msg' + (t ? ' err' : ''); } }
@@ -511,6 +512,9 @@
       if (d.error === 'expired') { cover('Link expired', W.contactAdspace); return; }
       if (d.error || !d.ok) { cover(W.notFound, W.contactAdspace); return; }
       if (!both[1]) throw new Error('consent-lines');
+      if (d.screen && d.screen.state !== 'done') {
+        return window.ADspaceChrome.need('voice').then(function () { return ADspaceScreening.paint(d, reach, load); });
+      }
       if (d.stage === 'received' && !d.interview && !d.missed && !(d.docs && d.docs.length) && !decision(d)) { paintReceived(d); return; }
       paint(d);
     }).catch(function () { cover(W.failTitle, W.failTextAdspace); });
