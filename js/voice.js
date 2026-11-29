@@ -285,6 +285,7 @@
     } else if (view === 'health') {
       h = vsTop('Answer in writing', 'Written answers are for candidates who cannot take a voice screening for a health reason. No details are needed.') +
         '<label class="qs-consent">' + vsTick() + '<span class="qs-text">' + T.line('consent.careers-health', 'en').html + '</span></label>' +
+        '<p class="qs-note" id="vsHealthNote">' + window.ADspaceWords.note(T.line('consent.careers-health-note', 'en').text) + '</p>' +
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'written') {
@@ -423,7 +424,7 @@
   window.ADspaceScreening = {
     paint: function (d, rch, ld) {
       reach = rch; load = ld; VS.d = d;
-      return Promise.all([T.lines(['consent.careers-voice', 'consent.careers-health'])]).then(function () {
+      return Promise.all([T.lines(['consent.careers-voice', 'consent.careers-health', 'consent.careers-health-note'])]).then(function () {
         vsPaint(d.screen.state === 'written' ? 'written' : 'intro');
       });
     }

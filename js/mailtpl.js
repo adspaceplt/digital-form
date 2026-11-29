@@ -179,8 +179,7 @@
       });
       ((a[8] && a[8].rows) || []).forEach(function (t) {
         out.push({ id: 'candidate:' + t.kind, rec: 'candidates', sec: /^(doc|doc_again|confirmed|expired)$/.test(t.kind) ? 'Offers and contracts' : 'Interviews and outcomes',
-          /* The screening's invitation goes by hand with Send screening
-             (VOICE SCREENING, release 2): no switch of its own. */
+          /* The screening's invitation: by hand, no switch. */
           name: HM_WORD[t.kind] || t.kind, kind: 'candidate', sw: t.kind !== 'screen', on: t.kind === 'screen' || Boolean(t.on), subject: t.subject, body: t.body,
           save: function (v) { return saveWith('hiring_email_templates_save', { p_rows: [{ kind: t.kind, on: t.kind === 'screen' ? true : v.on, subject: v.subject, body: v.body }] }); } });
       });

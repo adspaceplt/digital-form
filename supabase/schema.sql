@@ -84865,8 +84865,9 @@ select public.functions_tidy();
 --   * `voice_start` restated: a call still `calling` within its limit is a
 --     call that dropped (the page reconnects once): counted as a drop and a
 --     new call opened, or written answers after the second;
---   * the consent lines `consent.careers-voice` (the call's consent) and
---     `consent.careers-health` (the declaration), seeded once;
+--   * the consent lines `consent.careers-voice` (the call's consent),
+--     `consent.careers-health` (the declaration) and
+--     `consent.careers-health-note` (the two lines under it), seeded once;
 --   * the screening email: the candidate template `screen` (Settings,
 --     Messages: Email templates, Candidates), `voice_mail_prepare` and
 --     `voice_mail_done` (the part alone), filed on the screening (`mail`)
@@ -84879,7 +84880,7 @@ select public.functions_tidy();
 -- band, `voice_start` and `voice_screens_of` from
 -- `2026-11-29-voice-screening.sql`; drop `careers_screen_of`,
 -- `voice_answer`, `voice_mail_prepare` and `voice_mail_done`; delete the
--- `screen` row of `hiring_email_templates` and the two consent rows
+-- `screen` row of `hiring_email_templates` and the three consent rows
 -- (their guard off around it); the two columns and the checks
 -- may stay.
 -- ===========================================================================
@@ -84917,13 +84918,16 @@ begin
 end $$;
 
 /* The screening's two lines a candidate agrees to (the template store's
-   kind `consent`): the call's consent, and the health declaration's words
-   as the user gave them (29 Nov). */
+   kind `consent`): the call's consent, the health declaration's words
+   as the user gave them (29 Nov), and the two lines under it the user
+   approved the same day (one sentence a line, ADspaceWords.note). */
 insert into public.templates (key, kind, language, version, body, status, effective_from, sample)
 select x.key, 'consent', x.lang, 1, x.body, 'live', date '2026-11-29', false
   from (values
     ('consent.careers-voice', 'en', 'I agree that my voice and this conversation are processed by ElevenLabs, {agency}''s screening provider, for this screening only. My name, email, CV and expected salary are not shared with it.'),
-    ('consent.careers-health', 'en', 'I''m choosing written answers for a health reason.')
+    ('consent.careers-health', 'en', 'I''m choosing written answers for a health reason.'),
+    ('consent.careers-health-note', 'en', 'Should the application proceed, the Human Resources team may contact the candidate regarding any support required for the role.'
+      || ' All information provided is kept confidential, and the choice of written answers does not affect the assessment of the application.')
   ) as x (key, lang, body)
  where not exists (select 1 from public.templates t where t.key = x.key and t.language = x.lang);
 
