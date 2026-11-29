@@ -83,7 +83,12 @@
     'not-moved': 'Not sent. The time of this interview has not been changed.',
     /* VOICE SCREENING (2026-11-29). */
     'not-new': 'A voice screening can be sent at the New stage only.', 'open': 'A voice screening is already open for this candidate. Cancel it to send another.',
-    'no-set': 'Set up the voice screening questions in Settings first.', 'bad-due': 'Choose a Complete by date from today to the day the candidate\'s link ends.', 'not-open': 'This voice screening has already been taken or ended.',
+    'no-set': 'This set is no longer available. Choose another set.', 'not-open': 'This voice screening has already been completed or has ended. Refresh the page.',
+    'bad-due': 'Choose a Complete by date from today to the day the candidate\'s link ends.',
+    'not-live': 'A voice screening cannot be sent once the application is closed or the candidate is hired.',
+    'pick-set': 'Choose a set of questions.', 'bad-set-name': 'Enter a name of 2 to 80 characters.',
+    'set-name-taken': 'A set already has this name. Enter another name.', 'bad-suggest': 'Enter up to 20 positions, each 2 to 80 characters.',
+    'standard-set': 'The Standard set cannot be removed.',
     'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter interviewer instructions of 20 to 6,000 characters.',
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
     'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its good answer to 1,000.',
@@ -95,6 +100,7 @@
     var k = (r && r.data && r.data.error) || m;
     if (k === 'taken') return r.data && r.data.name ? r.data.name + ' has already been added with this email address. Enter another email address.' : 'A candidate has already been added with this email address. Enter another email address.';
     if (k === 'bad-name' && state.deleting) return 'Type the candidate\'s name exactly as shown.';
+    if (k === 'suggest-taken' && r.data.set) return r.data.set + ' is already suggested for ' + r.data.position + '. Remove the position from ' + r.data.set + ' first.';
     return SAID[k] || k || 'The request failed. Please try again.';
   }
   function rpc(fn, args) {
@@ -766,7 +772,7 @@
     return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4>' +
         (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">' + window.ADspaceIcons.glyph('send') + 'Send screening</button>' : '') + '</div>' +
       (rows.length ? '<div class="hir-ivs">' + rows.map(function (x, n) { return vsCard(x, rows.length - n); }).join('') + '</div>'
-        : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No voice screening questions are set up for this position.' : 'No voice screening.') + '</p>') + '</section>';
+        : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No question sets.' : 'No voice screening.') + '</p>') + '</section>';
   }
   function vsCard(x, round) {
     var st = VS_STATE[x.state] || VS_STATE.sent, eng = englishOf(x), e = x.english || {};
@@ -787,7 +793,7 @@
           (x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm btn-quiet" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">' + window.ADspaceIcons.glyph('mail') + 'Email candidate</button>' : '')) : '') +
         /* Complete by: while it is open, and once it has passed. */
         (x.due_at && (x.state === 'sent' || x.state === 'expired') ? fact('Complete by', esc(due(x.due_at))) : '') +
-        fact('Questions', esc((x.set && x.set.position) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
+        fact('Questions', esc((x.set && (x.set.name || x.set.position)) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
         (x.state === 'written' ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
         (x.at_limit ? fact('Written answers', 'Submitted at time limit') : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
@@ -795,6 +801,11 @@
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
           return '<span class="nb">' + esc(k[1]) + ' ' + esc(e[k[0]]) + '</span>'; }).join(' · ')) : '') +
         (e.comment ? fact('English note', esc(e.comment), 'is-pre') : '') +
+        /* Initiative and engagement: its own reading, apart from the advisory
+           score and the English weights (29 Nov). */
+        (x.initiative ? fact('Initiative and engagement', esc(x.initiative) + ' of 5' + (x.initiative_comment ? ' · ' + esc(x.initiative_comment) : ''), 'is-pre') : '') +
+        /* The name check: HR's alone, nothing rejected by itself. */
+        (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the record</span>' : '')) : '') +
         (x.summary ? fact('Summary', esc(x.summary), 'is-pre') : '') +
         (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
       '</dl>' + answers + transcript + '</div>';
@@ -815,14 +826,18 @@
         }
         shutMenus();
         if (k === 'send') {
-          /* Complete by: prefilled, never fixed, never before today. */
-          var v0 = state.voice || {}, today = window.ADspaceClock.today();
+          /* HR chooses the set (the suggested one first) and Complete by:
+             prefilled, never fixed, never before today. */
+          var v0 = state.voice || {}, vs = v0.sets || [], sug = v0.suggested, today = window.ADspaceClock.today();
           window.ADspaceConfirm.ask({ title: 'Send screening?', go: 'Send screening', wait: true,
             body: 'The voice screening will open on ' + c.name + '\'s candidate page, and ' + c.name + ' will be emailed.',
-            fields: [{ name: 'due', label: 'Complete by', type: 'date', value: v0.due_default || today, min: today, max: v0.due_max || '', required: true,
-              note: 'Ends at 11:59pm, Malaysia time.' }],
+            fields: [{ name: 'set', label: 'Questions', value: sug || (vs[0] && vs[0].id) || '', choices: vs.map(function (x) {
+                return [x.id, x.name + (x.id === sug ? ' (suggested)' : '')];
+              }) },
+              { name: 'due', label: 'Complete by', type: 'date', value: v0.due_default || today, min: today, max: v0.due_max || '', required: true,
+                note: 'Ends at 11:59pm, Malaysia time.' }],
             check: function (v) { return !v.due || v.due < today || (v0.due_max && v.due > v0.due_max) ? SAID['bad-due'] : ''; } }, function (v) {
-            return rpc('voice_screen_send', { p_candidate: c.id, p_due: v.due }).then(function (r) {
+            return rpc('voice_screen_send', { p_candidate: c.id, p_set: v.set || null, p_due: v.due }).then(function (r) {
               if (r.error || (r.data || {}).error) return said(r);
               /* The ask waits for the email too, so the card reads its outcome. */
               return vsMail(r.data.id).then(function () { hLogged(c.id); return loadVoice(c.id); }).then(function () { return ''; });
@@ -2172,12 +2187,9 @@
     hscRead();
   }
 
-  /* ---- Voice screening questions (Settings › Templates, 2026-11-29) -------
-     One set a scorecard, the Standard's for every position without its
-     own; each save a new dated version in the template store (kind
-     `voice`), the version a screening used kept on it. The part's, as the
-     scorecards. */
-  var hvs = { rows: null, err: null, wired: false, today: '' };
+  /* ---- Voice screening sets (Settings › Templates; release 2b): each its
+     own record, never a scorecard's (docs/rules/hiring.md). */
+  var hvs = { rows: null, err: null, wired: false, today: '', positions: [] };
   function hvsMsg(t, k) { msg('hvsMsg', t, k); }
   function hvsRead() {
     return rpc('voice_sets_read', {}).then(function (r) {
@@ -2185,37 +2197,48 @@
       hvs.rows = r.error || d.error ? null : (d.sets || []);
       hvs.err = r.error || d.error ? r : null;
       hvs.today = d.today || window.ADspaceClock.today();
+      hvs.positions = d.positions || [];
       hvsPaint();
     });
   }
   function hvsPaint() {
     var box = $('hvsList');
     if (!box) return;
-    if (hvs.err) { UI.failLine(box, 'The voice screening questions', said(hvs.err), hvsRead); return; }
+    if (hvs.err) { UI.failLine(box, 'The voice screening sets', said(hvs.err), hvsRead); return; }
     if (!hvs.rows) { UI.skeleton(box, 3); return; }
-    var set = hvs.rows.filter(function (x) { return x.live; }).length;
-    $('hvsCount').textContent = set + ' of ' + hvs.rows.length + (hvs.rows.length === 1 ? ' position' : ' positions') + ' set up';
-    box.innerHTML = '<div class="ind-row ind-head is-hsc" aria-hidden="true"><span>Position</span><span>Questions</span><span></span></div>' +
+    $('hvsCount').textContent = hvs.rows.length + (hvs.rows.length === 1 ? ' set' : ' sets');
+    box.innerHTML = '<div class="ind-row ind-head is-hsc" aria-hidden="true"><span>Set</span><span>Questions</span><span></span></div>' +
       hvs.rows.map(function (r) {
-        var l = r.live, meta = l ? [(l.set.questions || []).length + ((l.set.questions || []).length === 1 ? ' question' : ' questions'),
-            l.set.limit + ' minutes', 'Version ' + l.version + ' from ' + day(l.from)].concat(r.planned ? ['Version ' + r.planned.version + ' from ' + day(r.planned.from)] : [])
-          : [r.standard ? 'Not set up' : 'Uses the Standard questions'];
-        return '<div class="ind-row is-hsc" data-id="' + esc(r.scorecard) + '"><span class="ind-name hsc-pos">' + esc(r.position) + '</span>' +
+        var l = r.live, n = l ? (l.set.questions || []).length : 0;
+        var meta = (l ? [n + (n === 1 ? ' question' : ' questions'), l.set.limit + ' minutes', 'Version ' + l.version + ' from ' + day(l.from)]
+            : r.planned ? [] : ['Not set up']).concat(r.planned ? ['Version ' + r.planned.version + ' from ' + day(r.planned.from)] : [])
+          .concat((r.suggest || []).length ? ['Suggested for ' + r.suggest.join(', ')] : []);
+        return '<div class="ind-row is-hsc" data-id="' + esc(r.id) + '"><span class="ind-name hsc-pos">' + esc(r.name) + '</span>' +
           '<span class="hsc-crit">' + esc(meta.join(' · ')) + '</span>' +
-          '<span class="ind-acts"><button class="iconbtn" type="button" data-k="edit" aria-label="Edit ' + esc(r.position) + '" title="Edit">' + PEN + '</button></span></div>';
+          '<span class="ind-acts"><button class="iconbtn" type="button" data-k="edit" aria-label="Edit ' + esc(r.name) + '" title="Edit">' + PEN + '</button>' +
+          '<span class="team-act"><button class="kmenu-btn" type="button" data-k="menu" aria-label="More actions for ' + esc(r.name) + '" aria-expanded="false">' + DOTS + '</button>' +
+            '<div class="kmenu" hidden role="menu">' +
+              '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-k="copy">Duplicate</button>' +
+              '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-k="rename">Rename</button>' +
+              (r.standard ? '' : '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-k="remove">Remove</button>') +
+            '</div></span></span></div>';
       }).join('');
   }
   var HVS_MAX = 10;
-  function hvsAsk(r) {
+  function hvsAsk(r, copy) {
     var std = (hvs.rows || []).filter(function (x) { return x.standard; })[0];
-    var base = (r.live && r.live.set) || (std && std.live && std.live.set) || {};
-    var qs = (base.questions || []).slice(0, HVS_MAX), w = base.english || {};
-    var slots = Math.min(HVS_MAX, qs.length + 1), fields = [
+    var src = r ? (r.live || r.planned) : (std && (std.live || std.planned));
+    var base = (r && r.planned && !copy ? r.planned.set : src && src.set) || {};
+    var qs = (base.questions || []).slice(0, HVS_MAX), w = base.english || {}, edit = r && !copy;
+    var slots = Math.min(HVS_MAX, qs.length + 1), fields = (edit ? [] : [
+      { name: 'name', label: 'Name', value: copy ? r.name + ' (copy)' : '', placeholder: 'Video Editor', head: 'The set' }]).concat([
+      { name: 'suggest', label: 'Suggested for', rows: 2, required: false, value: edit ? (r.suggest || []).join('\n') : '',
+        placeholder: hvs.positions.slice(0, 2).join('\n') || 'Video Editor', note: 'One position a line.', head: edit ? 'The set' : '' },
       { name: 'opening', label: 'Opening line', rows: 2, value: base.opening || '', head: 'The call' },
       { name: 'tone', label: 'Tone', value: base.tone || '', required: false },
-      { name: 'limit', label: 'Time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.limit || 10) },
-      { name: 'from', label: 'Applies from', type: 'date', min: hvs.today, half: true, value: hvs.today, required: true },
-      { name: 'rules', label: 'Interviewer instructions', rows: 6, value: base.rules || '' }];
+      { name: 'limit', label: 'Time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.limit || 10) }])
+      .concat(edit ? [{ name: 'from', label: 'Applies from', type: 'date', min: hvs.today, half: true, value: hvs.today, required: true }] : [])
+      .concat([{ name: 'rules', label: 'Interviewer instructions', rows: 6, value: base.rules || '' }]);
     for (var i = 0; i < slots; i++) {
       var q = qs[i] || {};
       fields.push({ name: 'q' + i, label: 'Question', rows: 2, value: q.q || '', required: i === 0, head: 'Question ' + (i + 1) });
@@ -2225,7 +2248,7 @@
     VS_ENG.forEach(function (k, n) {
       fields.push({ name: 'w_' + k[0], label: k[1], inputMode: 'numeric', unit: '%', half: true, value: String(w[k[0]] == null ? 25 : w[k[0]]), head: n === 0 ? 'English weights' : '' });
     });
-    window.ADspaceConfirm.ask({ title: r.position, go: 'Save', wait: true, fields: fields }, function (v) {
+    window.ADspaceConfirm.ask({ title: edit ? r.name : 'Add set', go: edit ? 'Save' : 'Add set', wait: true, fields: fields }, function (v) {
       var set = { opening: String(v.opening || '').trim(), tone: String(v.tone || '').trim(), rules: String(v.rules || '').trim(),
         limit: Number(String(v.limit || '').trim()), questions: [], english: {} };
       for (var j = 0; j < slots; j++) {
@@ -2233,10 +2256,37 @@
         if (qt) set.questions.push({ q: qt, follow: String(v['f' + j] || '').trim(), good: String(v['g' + j] || '').trim() });
       }
       VS_ENG.forEach(function (k) { set.english[k[0]] = Number(String(v['w_' + k[0]] || '').trim()); });
-      return rpc('voice_set_save', { p_scorecard: r.scorecard, p_set: set, p_from: v.from }).then(function (x) {
-        if (x.error || (x.data || {}).error) return said(x);
-        hvsMsg('Saved.', 'ok'); hvsRead();
+      var sug = String(v.suggest || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      var call = edit ? rpc('voice_set_save', { p_id: r.id, p_set: set, p_from: v.from, p_suggest: sug })
+        : rpc('voice_set_add', { p_name: String(v.name || '').trim(), p_suggest: sug, p_set: set });
+      return call.then(function (x) {
+        var d = x.data || {};
+        if (d.error === 'past') return 'Choose an Applies from date of today or later.';
+        if (x.error || d.error) return said(x);
+        hvsMsg(edit ? 'Saved.' : 'Set added.', 'ok'); hvsRead();
         return '';
+      });
+    });
+  }
+  function hvsRename(r) {
+    window.ADspaceConfirm.ask({ title: 'Rename set', go: 'Save', wait: true,
+      field: { label: 'Name', value: r.name, need: 'Enter a name.' } }, function (v) {
+      return rpc('voice_set_rename', { p_id: r.id, p_name: String(v || '').trim() }).then(function (x) {
+        if (x.error || (x.data || {}).error) return said(x);
+        hvsMsg('Saved.', 'ok'); hvsRead(); return '';
+      });
+    });
+  }
+  function hvsRemove(r) {
+    rpc('voice_set_remove', { p_id: r.id }).then(function (x) {
+      if (x.error || (x.data || {}).error) { hvsMsg(said(x), 'err'); return; }
+      hvsRead().then(function () {
+        if (bridge.undoHere) bridge.undoHere(r.name + ' removed.', function () {
+          return rpc('voice_set_remove', { p_id: r.id, p_undo: true }).then(function (u) {
+            if (u.error || (u.data || {}).error) hvsMsg(said(u), 'err');
+            hvsRead();
+          });
+        }, $('hvsMsg'));
       });
     });
   }
@@ -2247,24 +2297,40 @@
       hvs.wired = true;
       $('hvsCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
       $('hvsClose').addEventListener('click', function () { $('hvsCancel').click(); });
+      $('hvsAdd').addEventListener('click', function () { hvsMsg(''); hvsAsk(null); });
       $('hvsList').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-k="edit"]'), row = b && b.closest('.ind-row');
+        var b = e.target.closest('[data-k]'), row = b && b.closest('.ind-row');
         if (!row) return;
-        var r = (hvs.rows || []).filter(function (x) { return x.scorecard === row.getAttribute('data-id'); })[0];
-        if (r) { hvsMsg(''); hvsAsk(r); }
+        var r = (hvs.rows || []).filter(function (x) { return x.id === row.getAttribute('data-id'); })[0];
+        if (!r) return;
+        var k = b.getAttribute('data-k');
+        if (k === 'menu') {
+          e.stopPropagation();
+          var mn = row.querySelector('.kmenu'), open = mn.hidden;
+          Array.prototype.forEach.call(document.querySelectorAll('#hvsList .kmenu'), function (m) { m.hidden = true; });
+          mn.hidden = !open; b.setAttribute('aria-expanded', String(open));
+          if (open) { window.ADspaceMenu.tidy && window.ADspaceMenu.tidy(mn); window.ADspaceMenu.place(b, mn); }
+          return;
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('#hvsList .kmenu'), function (m) { m.hidden = true; });
+        hvsMsg('');
+        if (k === 'edit') hvsAsk(r);
+        if (k === 'copy') hvsAsk(r, true);
+        if (k === 'rename') hvsRename(r);
+        if (k === 'remove') hvsRemove(r);
       });
     }
     hvsMsg(''); hvs.rows = null; hvs.err = null; hvsPaint();
     window.ADspaceSheet.show(sh, { opener: opener });
     hvsRead();
   }
-  /* Settings' row: how many positions hold their own questions. */
+  /* Settings' row: how many sets there are. */
   function voiceSetsLine() {
     return rpc('voice_sets_read', {}).then(function (r) {
       var d = r.data || {};
       if (r.error || d.error) throw r.error || new Error(d.error);
-      var all = d.sets || [], n = all.filter(function (x) { return x.live; }).length;
-      return n ? n + ' of ' + all.length + (all.length === 1 ? ' position' : ' positions') + ' set up' : 'Not set up';
+      var n = (d.sets || []).length;
+      return n + (n === 1 ? ' set' : ' sets');
     });
   }
 

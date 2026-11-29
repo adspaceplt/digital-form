@@ -90,6 +90,13 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
      reacts to what the candidate just said, such as 'Oh, that's lovely.' or
      'Mm, I see.' Never a question, never a name.`, the fallback `Mm, I
      see.`, a pause after it, off until the candidate's first reply;
+   - **Silence**: end the call after `30` seconds of silence;
+   - **Expressive mode** (Voice): **off**;
+   - **end_call** (Tools, system): on, its description: `End the call
+     straight after you have said your closing goodbye (all questions done
+     and the candidate's questions handled), or when a tool answers
+     end_call. Never end the call while the candidate is still speaking or
+     mid-question.`;
    - **Voice**, **Pronunciation dictionaries**: attach one named `Agency
      name`, so the agency's name is said as the agency says it (ADspace as
      "Adspace").
@@ -106,17 +113,56 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
    - **Zero Retention Mode**: **on** (available on this workspace's plan):
      ElevenLabs keeps no transcript or audio, and the post-call webhook
      (section 4) is the one way the result reaches the portal;
-   - **Max conversation duration**: `600` seconds (10 minutes).
-5. **Analysis** tab, **Data collection**: add five items, named exactly:
-   - `fluency` (integer): How fluently the candidate speaks English, from 1
-     (halting) to 5 (natural and steady).
-   - `clarity` (integer): How clearly the candidate expresses ideas, from 1
-     to 5.
-   - `grammar` (integer): Grammar and vocabulary, from 1 to 5.
-   - `comprehension` (integer): How well the candidate understood the
-     questions, from 1 to 5.
+   - **Max conversation duration**: `600` seconds (10 minutes; each set's
+     own limit, 8 minutes since 29 Nov, ends the call sooner).
+5. **Analysis** tab, **Data collection**: add eight items, named exactly,
+   each with its description as live on 29 Nov 2026 (the English ratings
+   judge the language alone, never the content of the answers):
+   - `fluency` (integer): Spoken English fluency only, 1 to 5: how smoothly
+     and naturally the candidate speaks, across the whole conversation
+     including small talk. 1 halting, long searches for words; 3
+     understandable with frequent pauses or restarts; 5 natural, steady,
+     native-like flow. Judge the language, never whether the answers were
+     good, relevant or serious. Fillers like 'um' are normal and barely
+     lower the rating.
+   - `clarity` (integer): Spoken English clarity only, 1 to 5: how easily a
+     listener understands what the candidate says (pronunciation, sentence
+     structure, getting a point across). Judge the language, never the
+     content or seriousness of the answers. A candidate who speaks clearly
+     and articulately is 4 or 5 even if their answers are off topic.
+   - `grammar` (integer): English grammar and vocabulary only, 1 to 5:
+     accuracy and range of the candidate's spoken English. 1 frequent
+     errors that block meaning; 3 regular errors but meaning clear; 5
+     accurate with a good range. Judge the language, never the content.
+     Switching to another language briefly lowers this a little, not to
+     the bottom.
+   - `comprehension` (integer): English listening comprehension only, 1 to
+     5: how well the candidate understood what the interviewer said, shown
+     by replying to what was asked without needing repeats or rephrasing. A
+     candidate who understands the question but chooses a playful, unusual
+     or off-topic answer still understood it: rate on understanding, never
+     on answer quality.
    - `english_comment` (string): One sentence on the candidate's spoken
-     English. Never their name or personal details.
+     English only (fluency, clarity, grammar, listening), consistent with
+     the four ratings. Never the content of the answers, their name or any
+     personal detail.
+   - `initiative` (integer): Initiative and engagement across the WHOLE
+     conversation, small talk included, 1 to 5, separate from answer
+     quality and from English: how proactive, spontaneous and curious the
+     candidate is. Count: asking the interviewer questions, steering or
+     extending the chat, humour and personality, volunteering detail or
+     ideas unprompted, warmth in small talk. 1 only answers what is asked,
+     minimally; 3 engaged and responsive with some own input; 5 clearly
+     proactive, asks questions, brings ideas and energy. Judge behaviour,
+     never whether the answers were correct, relevant or work-related, and
+     never their English level.
+   - `initiative_comment` (string): One sentence giving the evidence for
+     the initiative rating (what the candidate did that showed or lacked
+     initiative), consistent with it. Never their name or personal details.
+   - `name_given` (string): The full name the candidate said when asked for
+     it (or, if never asked, the name they introduced themselves with),
+     spelled as heard. Empty if they gave none. Nothing else. The portal
+     compares it with the record (HR's alone); the provider never does.
    Leave the evaluation criteria empty.
 6. **Tools** tab: add three **Webhook** tools, each POST to
    `https://{project}.supabase.co/functions/v1/voice-tool` (`{project}` is the
