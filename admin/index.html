@@ -147,6 +147,7 @@
     updated: 'Updated',
     fxUnset: 'Set the S$ exchange rate in Settings, Accounting, Tax and terms.',
     bukkuLinkClient: 'Link this client to Bukku in Billing first.',
+    invoiceNotFiled: function (n) { return 'Invoice ' + n + ' was created in Bukku, but the portal did not save the link. Choose Link existing invoice and enter ' + n + '.'; },
     stageFrom: function (stage, day) { return stage + ' from ' + day; },
     docNo: function (n, r) { n = String(n || ''); r = String(r || '').trim(); return r && r !== n ? n + ' / Reference: ' + r : n; },
     earlier: function (zh) { return zh ? '显示更多' : 'Show more'; },

@@ -4442,11 +4442,17 @@
     return bar;
   }
 
-  /* Undo send (2026-11-28): an email a colleague sends waits its window
-     (`send_undo_seconds`, answered by its sender as `queued`), the bar
-     standing the whole window under `host` and naming who it goes to;
-     Undo cancels it (`mail_cancel`), refused once it has gone. The one
-     copy every sender's screen draws it with (`ADspaceAdmin.mailUndo`).
+  /* `mail_cancel`: '' once cancelled, else why not. */
+  function mailCancel(x) {
+    var W = window.ADspaceWords.line;
+    var WHY = { sent: W.mailTooLate, denied: 'You do not have permission to cancel this email. Please ask an admin.' };
+    return db.rpc('mail_cancel', { p_source: x.source, p_id: x.id }).then(function (r) {
+      var d = r.data || {};
+      return r.error ? (/function|schema cache/i.test(r.error.message || '') ? W.notYet : r.error.message) : d.error ? (WHY[d.error] || W.mailTooLate) : '';
+    }).catch(function (e) { return (e && e.message) || String(e); });
+  }
+  /* Undo send (2026-11-28): the bar under `host` for an email's window
+     (`send_undo_seconds`), naming who it goes to; Undo is `mailCancel`.
      `after(cancelled)` runs once the database has answered. */
   function mailUndo(q, name, host, after) {
     var list = (Array.isArray(q) ? q : [q]).filter(function (x) { return x && x.source && x.id; });
@@ -4459,15 +4465,9 @@
     var prior = held && held.__mail ? held.__mail.filter(function (x) { return x.until > now; }) : [];
     var mine = prior.concat(list.map(function (x) { return { source: x.source, id: x.id, name: name, until: now + secs * 1000 }; }));
     var say = function (t, tone) { host.hidden = !t; host.textContent = t || ''; host.className = 'msg' + (t && tone ? ' ' + tone : ''); };
-    var WHY = { sent: W.mailTooLate, denied: 'You do not have permission to cancel this email. Please ask an admin.' };
     var draw = function (left, ms) {
       var bar = undoHere(left.length > 1 ? W.mailsQueued(left.length, Math.ceil(ms / 1000)) : W.mailQueued(left[0].name, Math.ceil(ms / 1000)), function () {
-        Promise.all(left.map(function (x) {
-          return db.rpc('mail_cancel', { p_source: x.source, p_id: x.id }).then(function (r) {
-            var d = r.data || {};
-            return r.error ? (/function|schema cache/i.test(r.error.message || '') ? W.notYet : r.error.message) : d.error ? (WHY[d.error] || W.mailTooLate) : '';
-          }).catch(function (e) { return (e && e.message) || String(e); });
-        })).then(function (why) {
+        Promise.all(left.map(mailCancel)).then(function (why) {
           var bad = why.filter(Boolean);
           say(bad.length ? bad[0] : W.mailUndone, bad.length ? 'err' : 'ok');
           if (after) after(!bad.length);
@@ -7432,6 +7432,7 @@
     figsHidden: figsHidden,
     undoHere: undoHere,
     mailUndo: mailUndo,
+    mailCancel: mailCancel,
     mailUndoShut: mailUndoShut,
     /* The latest build (2026-11-17): what this page loaded, what Pages
        serves now, and the build required. */
