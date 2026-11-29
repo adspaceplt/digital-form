@@ -357,10 +357,15 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Voice screening (release 1, `2026-11-29-voice-screening.sql`, the user's
   decisions of 29 Nov): in the browser on /careers/ alone (no phone
   provider, number or outbound call), English alone. HR (the part
-  `team.hiring`) sends it by hand at New (`voice_screen_send`: `not-new`,
-  `open`, `no-set`; Cancel with Undo where it happened), never by itself;
-  a screening sent ends when the candidate moves past New (read `ended`,
-  `voice_start` `not-open`). Voice is the default: written answers only by
+  `team.hiring`) sends it by hand at any live stage, a later round
+  included (New, Invited, Interview, Offer: `voice_candidate_live`;
+  `voice_screen_send`: `not-live`, `open`, `pick-set`, `no-set`, `bad-due`;
+  one open at a time, each round its own set, date and email; Cancel with
+  Undo where it happened, the earlier rounds' results standing), never by
+  itself; a screening open ends when the candidate is closed, hired or
+  removed (read `ended`, `voice_start` `not-open`), at its Complete by, or
+  by Cancel; the candidate's page reads the latest open round at any live
+  stage, else the latest finished one (an expired one at New alone). Voice is the default: written answers only by
   the candidate ticking I'm choosing written answers for a health reason.,
   stored as its time alone (`health_at`, PDPA: never a detail), read by HR
   alone as Reason: Health reason declared on the screening part, never in
@@ -380,10 +385,19 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   with the candidate. The month holds `voice_month_minutes` (70) at most,
   calls in flight reserved at their limit, no overage (Settings, Usage and
   plan: Voice screening, `team.settings`, with the switch, the wait, the
-  months (`app_settings_set`) and the Agent ID, `voice_settings_set`). Each role's set
-  (Settings, Templates: Guides and AI, Voice screening; the part's) is the
-  template store's kind `voice`, key `voice.{scorecard id}`, the Standard's
-  for a position without its own: the opening line, the tone, the
+  months (`app_settings_set`) and the Agent ID, `voice_settings_set`). A set
+  is its own named record (`voice_sets`, release 2b,
+  `2026-11-29-voice-sets-free-standing.sql`), never a scorecard's: Settings,
+  Templates: Guides and AI, Voice screening (the part's) holds Add set, edit,
+  Duplicate, Rename and Remove with Undo (soft; never deleted, a past
+  screening keeping its version), the Standard the default and never
+  removed; a set may be suggested for positions as typed (`suggest`, one set
+  a position, `suggest-taken`), a suggestion only. HR chooses the set at Send
+  screening: the set suggested for the candidate's position, else the
+  Standard, preselected (`voice_set_suggested`), any other set selectable;
+  the choice is recorded (`hiring_screens.set_id`) and Send refuses no set
+  (`pick-set`). Its versions are the template store's kind `voice`, key
+  `voice.{set id}`: the opening line, the tone, the
   interviewer's instructions, the time limit (3 to 30 minutes, 10 by
   default), 1 to 10 questions in order each with an optional follow-up and
   good-answer guidance, and the four English weights adding to 100
@@ -397,6 +411,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   link minted server-side), `voice-tool` (the agent's `get_screening`,
   the set's words server-side, `next_question` and `record_answer`, by
   the call's hashed token and the tools' secret header) and `voice-hook` (HMAC-verified, once a conversation,
+  `voice_calls`); each fails closed until its secret is set. The hiring
+  team (the part, as `ops_granted` reads it) is told in the bell and on
+  their phone (`hiring.voice`, `hiring_screens_notice`) when a screening
+  finishes, moves to written answers or ends without a result: the
+  candidate's name and the state alone, never a score, an answer or why
+  (the declaration), opening the candidate's Interview tab.
   `voice_calls`); each fails closed until its secret is set.
 - Voice screening, release 2 (`2026-11-29-voice-candidate.sql`): the
   candidate's page reads its screening in `careers_read` `screen`
@@ -426,11 +446,21 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   cover (`hourglass`), the part's Expired with the date; `voice_expire`
   files it once (`voice_screen_expire`, the bell to the owners through
   `hiring_tell_once`) and Send goes again with a new date. Written answers
-  take `voice_written_minutes` (20, 5 to 120, Usage and plan) from
+  take `voice_written_minutes` (18, 5 to 120, Usage and plan) from
   voice-start's `begin`, which alone answers the questions; the page shows
   the time left and at zero sends what was typed (`at_limit`, empty answers
   taken); `voice_answer` refuses an answer later than the limit and two
-  minutes (`late`), and HR reads Submitted at time limit. No word a person
+  minutes (`late`), and HR reads Submitted at time limit. The name check
+  (29 Nov): the agent asks once for the full name, for the record;
+  voice-hook keeps `name_given` and the database compares it with the record
+  (`voice_name_match`: case, spaces and punctuation aside, any word in
+  common; nothing given reads not given), HR's part alone reading Name given
+  and, red, Does not match the record; nothing is rejected by itself, the
+  bell says name to check and never the name, retention takes it with the
+  transcript; the page asks a tick, This screening is for {first name}.
+  Continue only if this is you. Initiative and engagement (`initiative`,
+  1 to 5, and its evidence) is HR's alone, beside the English assessment,
+  never in the advisory score or the English weights. No word a person
   reads names the screening provider: the consent points to the Terms of
   Service (`contentguard`).
 - The screening is a warm conversation, never an interrogation (the user,

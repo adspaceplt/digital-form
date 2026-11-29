@@ -7137,7 +7137,7 @@
     reveal: { title: 'Hidden personal details', keys: [['reveal_seconds', 'Hidden again after', 'reveal', '', 'Hidden again after', function (v) { return setPlural(v, 'second', 'seconds'); }]] },
     hiring: { title: 'Time limits', keys: [['hiring_invite_days', 'Interview times at most', 'inv', '', 'Interview times within', per('day')],
       ['hiring_reply_days', 'Interview reply time', 'inv', '', 'Interview reply time', per('day')],
-      ['voice_complete_days', 'Voice screening complete within', 'away', '', 'Voice screening complete within', per('day')],
+      ['voice_complete_days', 'Voice screening deadline', 'away', '', 'Voice screening deadline', per('day')],
       ['hiring_decision_days', 'Decision due after the interview', 'away', '', 'Decision time', per('working day')],
       ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')],
       ['hiring_pool_months', 'Talent pool kept for', 'months', '', 'Talent pool kept', per('month')],

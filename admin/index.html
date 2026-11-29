@@ -6365,8 +6365,8 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
   </div>
 </div>
-<!-- Voice screening questions (js/hiring.js, VOICE SCREENING, 2026-11-29):
-     one set a scorecard, each save a new dated version. -->
+<!-- Voice screening sets (js/hiring.js, VOICE SCREENING, 2026-11-29):
+     each set its own named record, each save a new dated version. -->
 <div class="sheet" id="hvsSheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="hvsHead">
     <div class="sheet-head">
@@ -6377,7 +6377,8 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
     <div class="sheet-body">
       <p class="msg" id="hvsMsg" role="status"></p>
-      <div class="tax-bar"><span class="tax-count" id="hvsCount"></span></div>
+      <div class="tax-bar"><span class="tax-count" id="hvsCount"></span>
+        <span class="tax-acts"><button class="btn btn-sm" id="hvsAdd" type="button">Add set</button></span></div>
       <div id="hvsList"></div>
     </div>
     <div class="sheet-foot">

@@ -606,11 +606,11 @@
         biz && { id: 'hiring', name: 'Time limits', kind: 'edit',
           meta: num('hiring_invite_days') == null ? '' : parts(['Interview times within ' + plural(num('hiring_invite_days'), 'day', 'days'),
             'Interview reply time ' + plural(num('hiring_reply_days'), 'day', 'days'),
-            'Voice screening complete within ' + plural(num('voice_complete_days'), 'day', 'days'),
+            num('voice_complete_days') == null ? '' : 'Voice screening deadline ' + plural(num('voice_complete_days'), 'day', 'days'),
             'Decision time ' + plural(num('hiring_decision_days'), 'working day', 'working days'),
             'Candidate link open ' + plural(num('hiring_link_days'), 'day', 'days'),
             'Talent pool kept ' + plural(num('hiring_pool_months'), 'month', 'months'),
-            'Closed candidates kept ' + plural(num('hiring_keep_months'), 'month', 'months')]) },
+            'Closed candidates kept ' + plural(num('hiring_keep_months'), 'month', 'months')].filter(Boolean)) },
         may('team.hiring') && { id: 'scorecards', name: 'Interview scorecards', kind: 'open', meta: line('scorecards'),
           open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openScorecards) W.ADspaceHiring.openScorecards(btn); } }]],
       /* The Welcome Kit (step E1): the words a new colleague reads at first
@@ -1279,7 +1279,7 @@
      with no result moves to written answers, the months a transcript is
      kept, the written answers' time limit (release 2) and the agent's ID;
      saved from today. */
-  var VOICE_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-agent': 'Enter the Agent ID as your screening provider shows it.',
+  var VOICE_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-agent': 'Enter the Agent ID exactly as the voice agent\'s settings show it.',
     voice_month_minutes: 'Enter minutes per month from 0 to 600.', voice_wait_minutes: 'Enter a wait of 15 to 240 minutes.',
     voice_keep_months: 'Enter 1 to 12 months.', voice_written_minutes: 'Enter a time limit of 5 to 120 minutes.' };
   function openVoice() {
@@ -1295,7 +1295,7 @@
           { name: 'wait', label: 'Wait for result', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
           { name: 'keep', label: 'Transcripts kept', inputMode: 'numeric', unit: 'months', half: true, value: String(d.keep_months) },
           d.written_min != null && { name: 'written', label: 'Written answers time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.written_min) },
-          { name: 'agent', label: 'Agent ID', value: d.agent || '', required: false, placeholder: 'From your screening provider' }].filter(Boolean)
+          { name: 'agent', label: 'Agent ID', value: d.agent || '', required: false, placeholder: 'agent_…' }].filter(Boolean)
       }, function (v) {
         var num = function (x) { return Number(String(x || '').trim()); };
         var vals = {}, now = { voice_on: d.on ? 1 : 0, voice_month_minutes: d.cap_min, voice_wait_minutes: d.wait_min, voice_keep_months: d.keep_months, voice_written_minutes: d.written_min },

@@ -243,7 +243,7 @@
      the database answers (`careers_read` `screen`) holds no score, English
      assessment, summary or transcript. */
   var VS = {
-    title: 'Voice screening', d: null, view: '', consent: false, health: false, stream: null, ctl: null, drops: 0, limit: 0, muted: false, ended: false,
+    title: 'Voice screening', d: null, view: '', consent: false, self: false, health: false, stream: null, ctl: null, drops: 0, limit: 0, muted: false, ended: false,
     STATE: { connecting: ['Connecting', 'is-warn'], listening: ['Listening', 'is-ok'], speaking: ['Interviewer speaking', 'is-ok'], reconnecting: ['Reconnecting', 'is-warn'] },
     WHY: {
       'no-mic': 'Your microphone could not be used, so the screening continues in writing.',
@@ -265,7 +265,7 @@
   }
   function vsHead(glyph, title, lead) { return I.stepHead(glyph, title, lead ? esc(lead) : ''); }
   /* Complete by, on Malaysia's clock: 6 Dec 2026, 11:59pm. */
-  function vsDue(iso) { return C.date(iso) + ', ' + C.clock(iso); }
+  function vsDue(iso) { return C.date(iso).replace(/ /g, '\u00a0') + ', ' + C.clock(iso); }
   function vsTime(text, id) {
     return '<p class="qs-note qs-time"' + (id ? ' id="' + id + '" aria-live="off"' : '') + '>' + I.svg('clock') + '<span>' + esc(text) + '</span></p>';
   }
@@ -294,6 +294,9 @@
       ft = vsFoot(['Answer in writing', 'vsWrite'], W.stepNext, 'vsNext');
     } else if (view === 'consent') {
       h = vsStep(2) + vsHead('shield', 'Your consent', '') +
+        /* The name check's confirmation (29 Nov): the record's first name alone. */
+        '<label class="qs-consent" id="vsSelfRow"><input type="checkbox" id="vsSelf">' + MARK + '<span class="qs-text">' +
+          esc('This screening is for ' + String(d.name || '').trim().split(/\s+/)[0] + '. Continue only if this is you.') + '</span></label>' +
         '<label class="qs-consent">' + vsTick() + '<span class="qs-text">' + T.line('consent.careers-voice', 'en').html + '</span></label>' +
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
@@ -321,11 +324,11 @@
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'written' && !s.questions) {
       /* The clock starts at Start: the questions are shown from then. */
-      h = vsHead('pen', 'Written answers', 'Dear ' + d.name + ', you will have ' + s.written_minutes + ' minutes to answer ' + s.of + ' questions in English. The time starts when you select Start.') +
+      h = vsHead('pen', 'Written answers', 'Dear ' + d.name + ', you will have ' + s.written_minutes + ' minutes to answer ' + s.of + ' questions in English. The time will start when you select Start.') +
         (s.why && VS.WHY[s.why] ? '<p class="msg warn" id="vsWhy">' + esc(VS.WHY[s.why]) + '</p>' : '') +
         '<dl class="ovfacts cr-facts"><div><dt>Time limit</dt><dd>' + esc(s.written_minutes) + ' minutes</dd></div>' +
         '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div></dl>' +
-        '<p class="qs-note">Whatever you have typed is submitted when the time runs out.</p>' +
+        '<p class="qs-note">Your answers will be submitted automatically when the time runs out.</p>' +
         (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '') + '<p class="msg" id="vsMsg"></p>';
       ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsBegin">' + esc(W.stepStart) + '</button></div>';
     } else if (view === 'written') {
@@ -355,12 +358,17 @@
       tick.checked = view === 'consent' ? VS.consent : VS.health;
       tick.addEventListener('change', function () { if (view === 'consent') VS.consent = tick.checked; else VS.health = tick.checked; vsSay(''); });
     }
+    var self = $('vsSelf');
+    if (self) {
+      self.checked = VS.self;
+      self.addEventListener('change', function () { VS.self = self.checked; vsSay(''); });
+    }
     if (view === 'intro') {
       go('vsNext', function () { vsPaint('consent'); });
       go('vsWrite', function () { vsPaint('health'); });
     } else if (view === 'consent') {
       go('vsBack', function () { vsPaint('intro'); });
-      go('vsNext', function () { if (!VS.consent) { vsSay(W.tickToContinue); return; } vsPaint('mic'); });
+      go('vsNext', function () { if (!VS.consent || !VS.self) { vsSay(W.tickToContinue); return; } vsPaint('mic'); });
     } else if (view === 'mic') {
       /* Back lets the microphone go. */
       go('vsBack', function () { vsDone(); vsPaint('consent'); });

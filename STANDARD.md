@@ -88,13 +88,17 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
      `BUKKU_TOKEN` Supabase secret.
   4. The Activity record's quotation sessions: a city on a live
      quotation link's visit is still to be seen once.
-- Voice screening for candidates: release 1 (tables, the
-  three functions, the console's part, the sets, Usage and plan) is live
-  (2026-11-29); release 2 (the candidate's /careers/ screens, `js/voice.js`,
-  the screening email, `2026-11-29-voice-candidate.sql`) is merged
-  (#1646, 29 Nov); its follow-up (glyphs, Complete by, the written answers'
-  time, `2026-11-29-voice-due-and-written-limit.sql`) is built on its draft
-  PR, waiting on the user's go. Waiting on the user: the agent set as
+- Voice screening for candidates: release 1 (tables, the three functions,
+  the console's part, the sets, Usage and plan), release 2 (the candidate's
+  /careers/ screens, `js/voice.js`, the screening email,
+  `2026-11-29-voice-candidate.sql`, #1646) and release 2b (free-standing
+  sets, the set chosen at Send, HR's notices, #1647) are live (2026-11-29);
+  their follow-up (glyphs, Complete by, the written answers' time, later
+  rounds, the name check, initiative and engagement,
+  `2026-11-29-voice-due-and-written-limit.sql`) is built on its draft PR,
+  waiting on the user's go; the optional scorecard link (a set referencing
+  a scorecard, a question a criterion, an advisory line on the scorecard)
+  is approved and not built. Waiting on the user: the agent set as
   `docs/VOICE-SETUP.md` says (every override off, Zero Retention Mode on),
   the three secrets and the Agent ID.
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
