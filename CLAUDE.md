@@ -16,7 +16,8 @@ selection), `creator/` (a creator's own page), `review/` (content review),
 `js/api.js`; schema in `supabase/schema.sql` (re-runnable). Migrations are
 applied by Claude through the Supabase connector (§3). A change to one function or one
 column ships as a dated file in `supabase/migrations/`: narrowly scoped, safe to
-run twice, its own rollback, mirrored in `schema.sql`.
+run twice, its own rollback, mirrored in `schema.sql` (which holds each function
+once, in its last form: `docs/rules/database.md`).
 
 `DESIGN.md` holds the design system and architecture; its components, laws,
 copy and print rules are `docs/rules/components.md`, `laws.md`, `copy.md` and
@@ -134,7 +135,7 @@ npm ci --prefix /home/user/digital-form-tests/pdfx
 | Copy, markup a script draws, a state of one screen | The above, plus screenshots at 1280 and 390 of every touched screen (both themes in the console), each opened and read against the phone checklist (`docs/rules/laws.md`). `SHOTS=1 node tests/uxaudit.js tests` writes the walk to `tests/walk/` |
 | Shared layout, navigation, `css/portal.css` or `css/console.css`, a component | The above for every screen it reaches, plus `cssguard` (and `geom` and `fit` for a layout change); `ui` waits for the daily run |
 | A shared script: `js/api.js`, `js/admin.js`, `js/sheet.js`, `js/form.js`, `js/menu.js`, `js/state.js`, `js/group.js`, `js/cmdbar.js`, `js/words.js`, `js/chrome.js`, `js/confirm.js`, `js/ask.js`, `js/guide.js`, `tests/stub2.js` | The suites that call what changed (`grep -l`), plus screenshots where what it draws changed; `all` (with `ui`) once a day after the merges |
-| `supabase/schema.sql` or a migration | `sql` and `policies`, plus the area's Postgres suite (`ops`, `perf`, `smsql`, `levels`, `trail`, `s3sql`, `confirmonce`, `meetmsgsql`). These run the file twice against a throwaway Postgres 16 and compare each canonical section with its migration byte for byte |
+| `supabase/schema.sql` or a migration | `sql` and `policies`, plus the area's Postgres suite (`ops`, `perf`, `smsql`, `levels`, `trail`, `s3sql`, `confirmonce`, `meetmsgsql`). These run the file twice against a throwaway Postgres 16 and hold each migration's functions to their one definition in the schema, byte for byte |
 | A PDF (`documents.js`, `letters.js`, `smreport.js`, a perf print) | The area's suite, plus `pdfreal` and `pdfcases` (need `npm i pdfjs-dist@3.11.174 --prefix tests/pdfx`) |
 | Once the day's requests are merged | `all` on main, `ui` included; its findings are the next batch |
 

@@ -701,8 +701,9 @@ begin
      set state = 'calling', calls = calls + 1, consent_at = now(), call_started_at = now(), limit_s = v_limit,
          token_hash = encode(digest(p_token, 'sha256'), 'hex'), updated_at = now()
    where id = s.id;
-  return jsonb_build_object('ok', true, 'mode', 'voice', 'screen', s.id, 'agent', v_agent, 'limit_s', v_limit,
-    'opening', v_set ->> 'opening', 'rules', v_set ->> 'rules', 'tone', v_set ->> 'tone');
+  /* The set's words reach the agent through voice-tool's get_screening,
+     never the browser: the agent takes no client override. */
+  return jsonb_build_object('ok', true, 'mode', 'voice', 'screen', s.id, 'agent', v_agent, 'limit_s', v_limit);
 end $$;
 revoke all on function public.voice_start(text, text, boolean, boolean, text) from public, anon, authenticated;
 grant execute on function public.voice_start(text, text, boolean, boolean, text) to service_role;
@@ -718,8 +719,10 @@ end $$;
 revoke all on function public.voice_start_failed(uuid) from public, anon, authenticated;
 grant execute on function public.voice_start_failed(uuid) to service_role;
 
-/* voice-tool: the agent's two tools during a call, by the call's token.
-   Answers a question's words alone. */
+/* voice-tool: the agent's tools during a call, by the call's token: the
+   set's opening, instructions and tone (get_screening), each question in
+   turn (next_question), each answer (record_answer). Answers the set's
+   words alone. */
 create or replace function public.voice_tool(p_token text, p_action text, p_args jsonb default '{}'::jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
 declare s public.hiring_screens; v_set jsonb; n int; v_pos int; q jsonb; v_note text; v_rate int;
@@ -730,7 +733,10 @@ begin
   if s.id is null then return jsonb_build_object('error', 'not-open'); end if;
   select t.body::jsonb into v_set from public.templates t where t.id = s.template_id;
   n := jsonb_array_length(v_set -> 'questions');
-  if p_action = 'next_question' then
+  if p_action = 'get_screening' then
+    return jsonb_build_object('ok', true, 'opening', v_set ->> 'opening', 'rules', v_set ->> 'rules',
+      'tone', nullif(v_set ->> 'tone', ''), 'of', n, 'limit_minutes', (v_set ->> 'limit')::int);
+  elsif p_action = 'next_question' then
     select coalesce(max(a.position), 0) + 1 into v_pos from public.hiring_screen_answers a where a.screen_id = s.id;
     if v_pos > n then return jsonb_build_object('ok', true, 'done', true, 'of', n); end if;
     q := v_set -> 'questions' -> (v_pos - 1);

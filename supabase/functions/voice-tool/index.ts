@@ -1,7 +1,11 @@
 /*
- * voice-tool — the two tools the screening agent calls during a call
+ * voice-tool — the tools the screening agent calls during a call
  * (VOICE SCREENING, release 1, 2026-11-29; docs/VOICE-SETUP.md §2).
  *
+ *   get_screening  answers the set's opening line, the interviewer's
+ *                  instructions, the tone, the number of questions and the
+ *                  time limit: the agent takes no client override, so the
+ *                  role's words reach it here, server-side;
  *   next_question  answers the next question of the set in turn, its
  *                  follow-up and its good-answer guidance, or done;
  *   record_answer  keeps the agent's short note of the answer and its
@@ -11,7 +15,7 @@
  * variable voice-start handed the browser) and the tool's secret header;
  * both are checked, the token by the database (`voice_tool`, the service
  * role's alone, kept hashed and open only while the call is). The answer
- * holds a question's words alone: never the candidate's name, email, CV or
+ * holds the set's words alone: never the candidate's name, email, CV or
  * salary (tests/voicefn.js). A refusal reads as the agent's cue to end the
  * call politely, never the database's words.
  *
@@ -43,7 +47,7 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { return answer({ error: 'bad-request' }, 400); }
   const action = String(body.action || new URL(req.url).searchParams.get('action') || '');
-  if (!['next_question', 'record_answer'].includes(action)) return answer({ error: 'bad-action' }, 400);
+  if (!['get_screening', 'next_question', 'record_answer'].includes(action)) return answer({ error: 'bad-action' }, 400);
   const args: Record<string, unknown> = {};
   if (action === 'record_answer') {
     args.position = Number(body.position);
@@ -55,7 +59,10 @@ Deno.serve(async (req) => {
   if (r.error) { console.error('voice-tool: voice_tool failed', r.error.code || ''); return answer({ error: 'failed' }, 500); }
   const d = (r.data || {}) as Record<string, unknown>;
   if (d.error) return answer({ error: d.error, end_call: d.error === 'not-open' });
-  /* The question's words, and nothing but what the agent asks with. */
+  /* The set's words, and nothing but what the agent asks with. */
+  if (action === 'get_screening') {
+    return answer({ opening: d.opening, instructions: d.rules, tone: d.tone || null, questions: d.of, limit_minutes: d.limit_minutes });
+  }
   if (action === 'next_question') {
     return answer(d.done ? { done: true, of: d.of }
       : { done: false, position: d.position, of: d.of, question: d.question, follow_up: d.follow_up || null, guidance: d.guidance || null });

@@ -47,6 +47,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   where its section (or `campaigns.creators`) is at View, a failed read
   `Could not load the {group} links.` with Try again; Copy and Open, no ⋯
   (changed where the record is). The count and the search take them in.
+- An email's social marks open `/facebook`, `/instagram` and `/linkedin`
+  (`_shared/mail.ts`; 2026-11-29), short links to the profile's pages:
+  never removed or retargeted elsewhere while emails carry them.
 - A short link never takes a colleague's card slug (`links_card_clash`,
   named `/{slug} is a colleague's namecard.`).
 - A slug, a short link's or a card's, is three characters at least

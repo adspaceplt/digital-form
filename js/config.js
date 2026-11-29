@@ -21,6 +21,8 @@ window.ADspaceAgency = {
   website: 'adspacestudios.com',
   short_domain: 'adspace.me',
   facebook_url: 'https://facebook.com/adspacestudios',
+  instagram_url: 'https://instagram.com/adspace.advertising',
+  linkedin_url: 'https://www.linkedin.com/company/adspacestudios',
   map_url: 'https://hi.adspace.me/map',
   portal_domain: 'digital.adspace.me',
   link_domain: 'hi.adspace.me',
@@ -180,17 +182,16 @@ window.ADSPACE_CONFIG = {
      answered (CLIENT FEEDBACK, 2026-11-24). */
   socialLinks: [
     window.ADspaceAgency.alias({ name: 'Facebook' }, { url: 'facebook_url' }),
-    { name: 'Instagram', url: 'https://www.instagram.com/adspace.advertising' },
-    { name: 'LinkedIn', url: 'https://www.linkedin.com/company/adspacestudios' }
+    window.ADspaceAgency.alias({ name: 'Instagram' }, { url: 'instagram_url' }),
+    window.ADspaceAgency.alias({ name: 'LinkedIn' }, { url: 'linkedin_url' })
   ],
   // The quotation website's Chat on WhatsApp (2026-10-14), the front door's own.
   quoteWhatsApp: 'https://wa.me/adspace',
   /* The agency's own domain and accounts, named as a field's example (a
      placeholder: an email, a website, a profile link). */
   examples: window.ADspaceAgency.alias({
-    instagram: 'https://www.instagram.com/adspace.advertising',
     tiktok: 'https://www.tiktok.com/@adspace.advertising'
-  }, { domain: 'short_domain', facebook: 'facebook_url' }),
+  }, { domain: 'short_domain', facebook: 'facebook_url', instagram: 'instagram_url' }),
   // Directions to a place: the map's search, the place's words after it.
   mapSearch: 'https://www.google.com/maps/search/?api=1&query='
 

@@ -86,7 +86,7 @@
     'no-set': 'Set up the voice screening questions in Settings first.', 'not-open': 'This voice screening has already been taken or ended.',
     'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter interviewer instructions of 20 to 6,000 characters.',
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
-    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Enter each question in 5 to 500 characters, its follow-up in up to 500 and its good answer in up to 1,000.',
+    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its good answer to 1,000.',
     'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose an Applies from date on or after that of the next version.'
   };
   function said(r) {

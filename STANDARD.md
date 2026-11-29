@@ -91,9 +91,9 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
 - Voice screening for candidates (ElevenLabs): release 1 (tables, the
   three functions, the console's part, the sets, Usage and plan) is built
   (2026-11-29); release 2 (the candidate's /careers/ screens, `js/voice.js`,
-  the screening email) is not. Waiting on the user: whether the post-call
-  webhook is sent at zero-day retention on Starter (`docs/VOICE-SETUP.md`
-  §0, decided at go-live), and the three secrets and the Agent ID.
+  the screening email) is not. Waiting on the user: the agent set as
+  `docs/VOICE-SETUP.md` says (every override off, Zero Retention Mode on),
+  the three secrets and the Agent ID.
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
   the email): mocked up and approved, held. The email reminders are built.
 - A supplier's approval email sent by itself on Approve: held until the

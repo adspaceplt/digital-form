@@ -9,9 +9,10 @@
  *     agent, two drops at most and the month's minutes (no overage), and
  *     opens the call; this function then mints ElevenLabs' signed link
  *     server-side (the key never reaches the browser) and answers it with
- *     the set's opening line and the interviewer's instructions, and the
- *     call's own token as a dynamic variable. Any failure there moves the
- *     candidate to written answers (`voice_start_failed`), never a retry;
+ *     the call's own token as a dynamic variable, nothing else. The agent
+ *     takes no client override (docs/VOICE-SETUP.md §2): the set's words
+ *     reach it through voice-tool's get_screening. Any failure here moves
+ *     the candidate to written answers (`voice_start_failed`), never a retry;
  *   - `written` with `health`: the declaration alone, its time, never a
  *     detail (PDPA);
  *   - `no-mic`: the browser found no microphone: written answers.
@@ -77,11 +78,10 @@ Deno.serve(async (req) => {
     await db.rpc('voice_start_failed', { p_screen: d.screen });
     return json({ ok: true, mode: 'written', why: 'off' }, 200, origin);
   }
-  /* The set's own words: the instructions, then the tone. */
-  const prompt = [String(d.rules || ''), String(d.tone || '')].filter((x) => x.trim()).join('\n\n');
+  /* The link and the call's token alone: the agent takes no client
+     override, and reads the set's words through voice-tool. */
   return json({
     ok: true, mode: 'voice', signed_url: url, limit_s: d.limit_s,
-    overrides: { agent: { prompt: { prompt }, first_message: String(d.opening || ''), language: 'en' } },
     dynamic_variables: { screen_token: tok }
   }, 200, origin, { 'Cache-Control': 'no-store' });
 });

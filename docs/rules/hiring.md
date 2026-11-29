@@ -390,10 +390,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (`voice_set_check`); each save a new dated version (`voice_set_save`),
   each screening recording the version it used (`template_id`). The seed
   is the tests repository's (`seed/voice-sets.json`), never the schema's.
+  The agent takes no client override (all off, Text only included: the
+  browser cannot skip the voice, the English assessment or the declaration
+  rule); the browser holds the signed link and the call's token alone.
   The edge functions: `voice-start` (anon by the page's key; the signed
-  link minted server-side), `voice-tool` (the agent's `next_question` and
-  `record_answer`, by the call's hashed token and the tools' secret
-  header) and `voice-hook` (HMAC-verified, once a conversation,
+  link minted server-side), `voice-tool` (the agent's `get_screening`,
+  the set's words server-side, `next_question` and `record_answer`, by
+  the call's hashed token and the tools' secret header) and `voice-hook` (HMAC-verified, once a conversation,
   `voice_calls`); each fails closed until its secret is set.
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): an Interviewer reads a candidate's CV alone in Storage

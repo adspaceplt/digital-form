@@ -25,23 +25,14 @@ written questions alone. Nothing else changes.
 Every secret is set by the owner, in Supabase alone. Never paste one into
 the repository, a ticket or a chat.
 
-## 0. Confirm before go-live (open, 29 Nov 2026)
+## 0. Retention (settled, 29 Nov 2026)
 
-ElevenLabs documents post-call webhooks as delivered under **Zero Retention
-Mode**, but that mode is for selected Enterprise customers and is not on
-Starter. Starter's nearest setting is **Data Retention: 0 days**
-(scheduled deletion), and ElevenLabs does not document whether the post-call
-webhook is still sent with it. Release 1 is built with the webhook as the
-primary path; a call with no result within 30 minutes moves the candidate to
-written answers, so a missing webhook loses no candidate. The retention
-setting is chosen at go-live from one of:
-
-1. A test call on Starter with retention at 0 and the webhook pointed at a
-   test receiver, showing the `post_call_transcription` payload arrives with
-   its transcript and analysis; or
-2. ElevenLabs support confirming it in writing; or
-3. Your choice of a short retention instead (for example 1 day), accepting
-   that ElevenLabs keeps the call for that day.
+**Zero Retention Mode** is available on this workspace's plan and is turned
+on (section 2, step 4), with **Record voice** off. Under it ElevenLabs keeps
+no transcript or audio and documents the post-call webhook as the way to
+read a call, so the portal's webhook is the primary path. A call with no
+result within 30 minutes moves the candidate to written answers, so a
+missing webhook loses no candidate.
 
 ## 1. Account (once)
 
@@ -58,20 +49,32 @@ setting is chosen at go-live from one of:
 ## 2. The agent
 
 1. **Agents → New agent → Blank agent.** Name it `Candidate screening`.
-2. **Agent** tab: language **English**; leave the first message and the
-   system prompt as they are (the portal sends both at each call from
-   Settings, Templates, Guides and AI, Voice screening).
+2. **Agent** tab (set here once; the portal changes nothing on the agent):
+   - **Agent language**: **English**;
+   - **First message**: `Hello. One moment, please.`
+   - **System prompt**: `You run a short spoken screening for a job
+     candidate. Before you say anything else, call the get_screening tool.
+     Say its opening line, then follow its instructions in its tone. Speak
+     English only. When a tool answers end_call, thank the candidate and end
+     the call.`
+   Each role's own words (the opening line, the interviewer's instructions,
+   the tone and the questions) reach the agent during the call through the
+   `get_screening` and `next_question` tools, server-side, from Settings,
+   Templates, Guides and AI, Voice screening.
 3. **Security** tab:
-   - turn on **Enable authentication** (calls start only from a signed link
+   - **Enable authentication**: **on** (calls start only from a signed link
      the portal makes);
-   - turn on **overrides** for **First message**, **System prompt** and
-     **Language**;
-   - leave the allowlist empty (it is not used with authentication).
-4. **Advanced** tab:
-   - **Max conversation duration**: `600` seconds (10 minutes);
-   - **Data Retention**: transcripts `0` days and audio `0` days, as
-     section 0 settles; tick **apply to existing data**;
-   - **Zero Retention Mode**: turn it on only if your workspace offers it.
+   - **Overrides**: **all off**: First message, System prompt, Language,
+     Voice and Text only. The candidate's browser can change nothing about
+     the agent, so it cannot switch the call to text and skip the voice,
+     the English assessment or the health-declaration rule;
+   - **Allowlist**: leave it empty (it is not used with authentication).
+4. **Privacy** (or **Advanced**) tab:
+   - **Record voice**: **off**;
+   - **Zero Retention Mode**: **on** (available on this workspace's plan):
+     ElevenLabs keeps no transcript or audio, and the post-call webhook
+     (section 4) is the one way the result reaches the portal;
+   - **Max conversation duration**: `600` seconds (10 minutes).
 5. **Analysis** tab, **Data collection**: add five items, named exactly:
    - `fluency` (integer): How fluently the candidate speaks English, from 1
      (halting) to 5 (natural and steady).
@@ -83,11 +86,15 @@ setting is chosen at go-live from one of:
    - `english_comment` (string): One sentence on the candidate's spoken
      English. Never their name or personal details.
    Leave the evaluation criteria empty.
-6. **Tools** tab: add two **Webhook** tools, each POST to
+6. **Tools** tab: add three **Webhook** tools, each POST to
    `https://{project}.supabase.co/functions/v1/voice-tool` (`{project}` is the
    Supabase project's Reference ID, Project settings → General), each
    with a header `x-voice-secret` set as a **secret** (the value of section
    4b) and a body of:
+   - `get_screening`: description "Get this screening's opening line,
+     instructions, tone and number of questions. Call it first."; body
+     `action` = `get_screening` (constant), `screen_token` =
+     `{{screen_token}}`;
    - `next_question`: description "Get the next screening question.";
      body `action` = `next_question` (constant), `screen_token` = the
      dynamic variable `{{screen_token}}`;
@@ -136,8 +143,8 @@ keeps the version it used.
 
 ## 6. Tell the release session
 
-Reply with: which of section 0's three you chose, and that the three
-secrets (`ELEVENLABS_API_KEY`, `ELEVENLABS_WEBHOOK_SECRET`,
+Reply with: that Zero Retention Mode is on and every override off, and
+that the three secrets (`ELEVENLABS_API_KEY`, `ELEVENLABS_WEBHOOK_SECRET`,
 `ELEVENLABS_TOOL_SECRET`) and the Agent ID are set (never the secrets'
 values).
 

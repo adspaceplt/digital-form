@@ -95,14 +95,8 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
-- 2026-11-29, `words` (voice screening release 1, which does not touch
-  these lines): `js/settings.js` (the Agency profile editor, #1634) reads
-  'Registration number' and 'Tax registration number' at its fields'
-  labels and a refusal; `words` asks the official term in its capitals
-  (Business Registration Number (BRN), SST Registration Number or Tax
-  Identification Number (TIN), as the field means). Held here until it
-  ships.
-- 2026-11-29, `hrwordingsql` (same release): "every function of the band
+- 2026-11-29, the full gate on `claude/schema-compact` (main 11ef506 merged in; the release changes no page): `words` (js/settings.js:1062 reads 'Registration number' and 'Tax registration number', not the official terms), `cmdbar` ("Settings' groups start at 390 where every section starts": top null) and `billdone` ("Settings › Accounting holds Bill creators on Completed": the click times out) fail the same on main 11ef506 with its suites (8171017), all from Settings in five headings (#1634); `uxaudit` timed out in the same run. Held here until each ships.
+- 2026-11-29, `hrwordingsql` (voice screening release 1, which does not touch it): "every function of the band
   is the schema's last definition" fails on `template_fields` and
   `template_fields_all`, which the Agency profile editor's band (#1634)
   restated after HR WORDING; the suite is to accept that band's
