@@ -767,7 +767,7 @@
     ['consent.careers-pool', 'en', 'There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions. If you do not agree, your details will be deleted.'],
     ['consent.careers-kept', 'en', '{agency} will keep your application until {date} and may contact you about future positions. Your details will then be deleted.'],
     ['consent.careers-privacy', 'en', 'For your privacy, {agency} will email a six-digit code to your email address before showing the document.'],
-    ['consent.careers-voice', 'en', 'I agree that my voice and this conversation are processed by ElevenLabs, {agency}\'s screening provider, for this screening only. My name, email, CV and expected salary are not shared with it.'],
+    ['consent.careers-voice', 'en', 'I agree that my voice and this conversation are processed by {agency}\'s screening provider, as set out in our Terms of Service, for this screening only. My name, email, CV and expected salary are not shared with it.'],
     ['consent.careers-health', 'en', 'I\'m choosing written answers for a health reason.'],
     ['consent.careers-health-note', 'en', 'Should the application proceed, the Human Resources team may contact the candidate regarding any support required for the role. All information provided is kept confidential, and the choice of written answers does not affect the assessment of the application.']];
 

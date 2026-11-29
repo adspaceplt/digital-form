@@ -82,7 +82,7 @@ end $$;
 insert into public.templates (key, kind, language, version, body, status, effective_from, sample)
 select x.key, 'consent', x.lang, 1, x.body, 'live', date '2026-11-29', false
   from (values
-    ('consent.careers-voice', 'en', 'I agree that my voice and this conversation are processed by ElevenLabs, {agency}''s screening provider, for this screening only. My name, email, CV and expected salary are not shared with it.'),
+    ('consent.careers-voice', 'en', 'I agree that my voice and this conversation are processed by {agency}''s screening provider, as set out in our Terms of Service, for this screening only. My name, email, CV and expected salary are not shared with it.'),
     ('consent.careers-health', 'en', 'I''m choosing written answers for a health reason.'),
     ('consent.careers-health-note', 'en', 'Should the application proceed, the Human Resources team may contact the candidate regarding any support required for the role.'
       || ' All information provided is kept confidential, and the choice of written answers does not affect the assessment of the application.')
