@@ -1,4 +1,4 @@
-<!-- triggers: js/hiring.js js/careers.js js/hrdocs.js js/onboard.js careers/ supabase/functions/hiring-mail -->
+<!-- triggers: js/hiring.js js/careers.js js/hrdocs.js js/onboard.js careers/ supabase/functions/hiring-mail supabase/functions/voice-start supabase/functions/voice-tool supabase/functions/voice-hook -->
 # Hiring (`js/hiring.js`, `?s=hiring`; `careers/`, `js/careers.js`, `js/hrdocs.js`; `2026-11-16-hiring.sql`, `2026-11-17-hiring-interviews.sql`, `2026-11-17-hiring-outcomes.sql`, `2026-11-17-hiring-offers.sql`, `2026-11-20-interview-held.sql`, `2026-11-20-hiring-emails-confirmed-cancelled.sql`, `2026-11-20-hiring-before-first-hire.sql`, `2026-11-22-interview-time-pending.sql`, `2026-11-22-interview-time-changed-email.sql`, `2026-11-26-interview-missed.sql`, `hiring-mail`)
 
 Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the area is changed (a hook names this file on the first edit of a matching path). One place per fact, as CLAUDE.md §0.
@@ -351,13 +351,53 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - No candidate data goes to an AI service, ever (decision 10's rule for
   salary covers every candidate field), with one exception: the voice
   screening (ElevenLabs; the user, 2026-11-29), by the candidate's consent,
-  sends their voice and the transcript alone, never their name, email, CV
-  or salary; written answers are an equal choice; HR sends it by hand at
-  New; its advisory score is withheld from the candidate's payload; a
-  transcript is kept 6 months (`privacy_retention`), the summary and scores
-  with the candidate; 70 minutes a month at most, no overage; English
-  alone. Setup: `docs/VOICE-SETUP.md`. Release 1 is held until the
-  post-call webhook is shown to arrive at zero-day retention on Starter.
+  sends their voice and the transcript alone, never their name, email, CV,
+  phone, position or salary (`voice_start` and `voice_tool` answer none;
+  `voicesql`, `voicefn`). Setup: `docs/VOICE-SETUP.md`.
+- Voice screening (release 1, `2026-11-29-voice-screening.sql`, the user's
+  decisions of 29 Nov): in the browser on /careers/ alone (no phone
+  provider, number or outbound call), English alone. HR (the part
+  `team.hiring`) sends it by hand at New (`voice_screen_send`: `not-new`,
+  `open`, `no-set`; Cancel with Undo where it happened), never by itself;
+  a screening sent ends when the candidate moves past New (read `ended`,
+  `voice_start` `not-open`). Voice is the default: written answers only by
+  the candidate ticking I'm choosing written answers for a health reason.,
+  stored as its time alone (`health_at`, PDPA: never a detail), read by HR
+  alone as Reason: Health reason declared on the screening part, never in
+  a score, list, history line or export, and deleted with the transcript.
+  A technical failure moves to written answers without it
+  (`written_why`): no microphone, a call dropped twice (a call ending short
+  of its questions and its limit is a drop), the month's minutes used, the
+  switch off or no agent, and no result within `voice_wait_minutes` (30,
+  `voice_expire`, pg_cron `voice-expire`; a later result is kept for HR).
+  The advisory score (the agent's 1 to 5 ratings averaged) and the English
+  assessment (fluency, clarity, grammar and vocabulary, comprehension, 1 to
+  5 each and a note, from ElevenLabs' data collection, weighted by the
+  set) are HR's alone (`voice_screens_of`; the Interview tab's Voice
+  screening part, an Owner or Interviewer meeting none); nothing passes or
+  rejects by itself. Transcripts and answers are kept `voice_keep_months`
+  (6, `voice_retention` from `privacy_retention`), the summary and scores
+  with the candidate. The month holds `voice_month_minutes` (70) at most,
+  calls in flight reserved at their limit, no overage (Settings, Usage and
+  plan: Voice screening, `team.settings`, with the switch, the wait, the
+  months (`app_settings_set`) and the Agent ID, `voice_settings_set`). Each role's set
+  (Settings, Templates: Guides and AI, Voice screening; the part's) is the
+  template store's kind `voice`, key `voice.{scorecard id}`, the Standard's
+  for a position without its own: the opening line, the tone, the
+  interviewer's instructions, the time limit (3 to 30 minutes, 10 by
+  default), 1 to 10 questions in order each with an optional follow-up and
+  good-answer guidance, and the four English weights adding to 100
+  (`voice_set_check`); each save a new dated version (`voice_set_save`),
+  each screening recording the version it used (`template_id`). The seed
+  is the tests repository's (`seed/voice-sets.json`), never the schema's.
+  The agent takes no client override (all off, Text only included: the
+  browser cannot skip the voice, the English assessment or the declaration
+  rule); the browser holds the signed link and the call's token alone.
+  The edge functions: `voice-start` (anon by the page's key; the signed
+  link minted server-side), `voice-tool` (the agent's `get_screening`,
+  the set's words server-side, `next_question` and `record_answer`, by
+  the call's hashed token and the tools' secret header) and `voice-hook` (HMAC-verified, once a conversation,
+  `voice_calls`); each fails closed until its secret is set.
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): an Interviewer reads a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired
