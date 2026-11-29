@@ -37,6 +37,8 @@
 --   * Initiative and engagement (9:15pm): its 1 to 5 and its evidence,
 --     HR's alone, apart from the advisory score and the English weights.
 --   * The call's consent, version 3, in the user's formal words (9:28pm).
+--   * The agent's gentle-tone tags ([warm], [calm]) are taken out of its
+--     lines before the transcript is stored (`voice_hook`), 9:50pm.
 --
 -- Restates `careers_screen_of`, `voice_start`, `voice_answer` (a new
 -- signature), `voice_mail_prepare`, `voice_screens_of`, `voice_screen_send`
@@ -318,7 +320,7 @@ begin
         when 'analytics_change_pct' then 'Analytics change threshold' when 'analytics_churn_pct' then 'Analytics quarterly churn alert'
         when 'voice_on' then 'Voice screening' when 'voice_month_minutes' then 'Voice minutes per month'
         when 'voice_wait_minutes' then 'Voice screening wait for result' when 'voice_keep_months' then 'Voice transcripts kept'
-        when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Voice screening deadline'
+        when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Voice screening time'
         else 'Report due' end;
       v_pre := case when v_k = 'fx_sgd' then 'RM ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then 'RM ' else '' end;
       v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
@@ -662,7 +664,11 @@ begin
   if s.id is null then return jsonb_build_object('ok', true, 'unknown', true); end if;
   /* The transcript: who spoke and what, nothing else. */
   select coalesce(jsonb_agg(jsonb_build_object('role', case when x ->> 'role' = 'agent' then 'agent' else 'candidate' end,
-           'text', left(x ->> 'message', 4000)) order by o), '[]'::jsonb)
+           /* An agent line's gentle-tone tags ([warm], [calm]) taken out, so
+              HR reads it clean (the user, 29 Nov). */
+           'text', left(case when x ->> 'role' = 'agent'
+             then btrim(regexp_replace(regexp_replace(x ->> 'message', '\[[A-Za-z]+( [A-Za-z]+)?\]', '', 'g'), '\s{2,}', ' ', 'g'))
+             else x ->> 'message' end, 4000)) order by o), '[]'::jsonb)
     into v_turns
     from jsonb_array_elements(case when jsonb_typeof(p_data -> 'transcript') = 'array' then p_data -> 'transcript' else '[]'::jsonb end)
          with ordinality as t (x, o)

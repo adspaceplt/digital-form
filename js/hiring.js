@@ -84,8 +84,8 @@
     /* VOICE SCREENING (2026-11-29). */
     'not-new': 'A voice screening can be sent at the New stage only.', 'open': 'A voice screening is already open for this candidate. Cancel it to send another.',
     'no-set': 'This set is no longer available. Choose another set.', 'not-open': 'This voice screening has already been completed or has ended. Refresh the page.',
-    'bad-due': 'Choose a Complete by date from today to the day the candidate\'s link ends.',
-    'not-live': 'A voice screening cannot be sent once the application is closed or the candidate is hired.',
+    'bad-due': 'Choose a Complete by date from today to the day the candidate\'s link expires.',
+    'not-live': 'A voice screening cannot be sent to a closed or hired candidate. Reopen the application first.',
     'pick-set': 'Choose a set of questions.', 'bad-set-name': 'Enter a name of 2 to 80 characters.',
     'set-name-taken': 'A set already has this name. Enter another name.', 'bad-suggest': 'Enter up to 20 positions, each 2 to 80 characters.',
     'standard-set': 'The Standard set cannot be removed.',
