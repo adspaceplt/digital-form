@@ -98,7 +98,10 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   `2026-11-29-voice-due-and-written-limit.sql`) is built on its draft PR,
   waiting on the user's go; the optional scorecard link (a set referencing
   a scorecard, a question a criterion, an advisory line on the scorecard)
-  is approved and not built. Waiting on the user: the agent set as
+  is approved and not built; the reminder, the closed email and the
+  request reference in every candidate email
+  (`2026-11-30-voice-reminders.sql`) are built on their draft PR, waiting
+  on the user's approval of the screenshots. Waiting on the user: the agent set as
   `docs/VOICE-SETUP.md` says (every override off, Zero Retention Mode on),
   the three secrets and the Agent ID.
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
