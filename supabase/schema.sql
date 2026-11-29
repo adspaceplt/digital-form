@@ -84750,6 +84750,48 @@ select public.functions_tidy();
 
 -- DEPLOY KEY EXPIRY --------------------------------------------------------
 
+
+/* What the pages' rebuild met at GitHub (DEPLOY KEY EXPIRY, 2026-11-29):
+   `agency-deploy` notes a refusal (401 or 403) as its time, and a start
+   accepted clears it, so the Dashboard says Deploy key refused until the
+   key works again. The profile's own editors alone, as the deploy. */
+create or replace function public.agency_deploy_note(p_refused boolean)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'manage') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  insert into public.agency_profile (key, value)
+  values ('deploy_refused_at', case when coalesce(p_refused, false) then to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') else '' end)
+  on conflict (key) do update set value = excluded.value, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.agency_deploy_note(boolean) from public, anon;
+grant execute on function public.agency_deploy_note(boolean) to authenticated;
+
+-- END OF DEPLOY KEY EXPIRY ------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- REGISTRATION LABELS — Settings › Agency › Agency profile (2026-11-29)
+-- ===========================================================================
+-- WHY: Settings names the agency's registration numbers by their official
+-- terms (#1641); the change line `agency_profile_set` files still read
+-- "Registration number" and "Tax registration number".
+-- WHAT IT CHANGES
+--   * `agency_profile_set`: the change line names `reg_no` Business
+--     Registration Number (BRN) and `tax_no` Tax Registration Number, as
+--     Settings' Registration card does; every key, check and refusal as
+--     DEPLOY KEY EXPIRY left them.
+-- ORDER: this file alone (no page or function reads the label).
+-- ROLLBACK: restate `agency_profile_set` as DEPLOY KEY EXPIRY states it.
+--   Safe to run twice.
+-- ===========================================================================
+
+-- REGISTRATION LABELS ------------------------------------------------------
+
 create or replace function public.agency_profile_set(p_values jsonb, p_expected jsonb default null)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -84764,7 +84806,7 @@ declare
     'verify_url', 'service_terms_url', 'privacy_url'];
   v_admin text[] := array['deploy_key_expires'];
   v_label jsonb := jsonb_build_object('trading_name', 'Trading name', 'legal_name', 'Legal name',
-    'reg_no', 'Registration number', 'tax_no', 'Tax registration number', 'address', 'Address', 'phone', 'Phone',
+    'reg_no', 'Business Registration Number (BRN)', 'tax_no', 'Tax Registration Number', 'address', 'Address', 'phone', 'Phone',
     'website', 'Website', 'facebook_url', 'Facebook', 'instagram_url', 'Instagram', 'linkedin_url', 'LinkedIn', 'map_url', 'Map link', 'wordmark_url', 'Wordmark',
     'monogram_url', 'Monogram', 'favicon_url', 'Browser tab icon', 'touch_icon_url', 'Home screen icon',
     'icon_url', 'Install icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
@@ -84860,28 +84902,10 @@ begin
   v_prof := public.agency_profile_read();
   return jsonb_build_object('ok', true, 'changed', coalesce(array_length(v_said, 1), 0), 'profile', v_prof);
 end $$;
+
 revoke all on function public.agency_profile_set(jsonb, jsonb) from public, anon;
 grant execute on function public.agency_profile_set(jsonb, jsonb) to authenticated;
 
-/* What the pages' rebuild met at GitHub (DEPLOY KEY EXPIRY, 2026-11-29):
-   `agency-deploy` notes a refusal (401 or 403) as its time, and a start
-   accepted clears it, so the Dashboard says Deploy key refused until the
-   key works again. The profile's own editors alone, as the deploy. */
-create or replace function public.agency_deploy_note(p_refused boolean)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-begin
-  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'manage') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  insert into public.agency_profile (key, value)
-  values ('deploy_refused_at', case when coalesce(p_refused, false) then to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') else '' end)
-  on conflict (key) do update set value = excluded.value, updated_at = now();
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.agency_deploy_note(boolean) from public, anon;
-grant execute on function public.agency_deploy_note(boolean) to authenticated;
-
--- END OF DEPLOY KEY EXPIRY ------------------------------------------------
+-- END OF REGISTRATION LABELS -----------------------------------------------
 
 select public.functions_tidy();

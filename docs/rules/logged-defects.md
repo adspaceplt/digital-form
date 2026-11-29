@@ -95,10 +95,3 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
-- 2026-11-29, `brandguard` on `claude/settings-gate-fixes` with main a4fbe3c merged in (the release touches no email, doc or migration): Domain (`docs/SIGN-IN-EMAILS.md` 11 → 35, `2026-11-29-email-redesign.sql` 0 → 9, `schema.sql` 30 → 39) and Social or map (the migration 0 → 2, `schema.sql` 9 → 11) are new hits from the email redesign (#1639), and its baseline still holds `docs/SIGN-IN-EMAILS.md`'s Registration and Logo files hits that are gone (`--write`); `guardself` fails with it. Held here until it ships.
-- 2026-11-29, `hrwordingsql` (voice screening release 1, which does not touch it): "every function of the band
-  is the schema's last definition" fails on `template_fields` and
-  `template_fields_all`, which the Agency profile editor's band (#1634)
-  restated after HR WORDING; the suite is to accept that band's
-  restatement (as `toAgency` does release 8's) or hold the two to it.
-  Held here until it ships.
