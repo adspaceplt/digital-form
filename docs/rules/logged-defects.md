@@ -102,6 +102,8 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   restated after HR WORDING; the suite is to accept that band's
   restatement (as `toAgency` does release 8's) or hold the two to it.
   Held here until it ships.
+- 2026-11-29, the full gate on `claude/schema-compact` (main 11ef506 merged in; the release changes no page): `words` (js/settings.js:1062 reads 'Registration number' and 'Tax registration number', not the official terms), `cmdbar` ("Settings' groups start at 390 where every section starts": top null) and `billdone` ("Settings › Accounting holds Bill creators on Completed": the click times out) fail the same on main 11ef506 with its suites (8171017), all from Settings in five headings (#1634); `uxaudit` timed out in the same run. Held here until each ships.
+- 2026-11-29, `affected.js --run` on `claude/last-signin` (each also failing on main bb9439a, which the release does not touch): `brandguard` and `guardself` (docs/VOICE-SETUP.md adds one agency name and one cloud id hit); `iprelay` (supplier-mail asks `quotation_link` on a client carrying no `x-adspace-ip`); `quoteintakesql` and `wordingsql` (`template_fields` restated by the agency profile editor, the suites still naming the earlier band). Held here until each ships.
 - 2026-11-29, `consentsql` (voice screening release 2, which does not touch
   `template_fields`): "every function of the band is the schema's last
   definition, template_fields and template_fields_all the last band's"

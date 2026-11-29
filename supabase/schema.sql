@@ -84596,6 +84596,48 @@ select public.functions_tidy();
 
 -- DEPLOY KEY EXPIRY --------------------------------------------------------
 
+
+/* What the pages' rebuild met at GitHub (DEPLOY KEY EXPIRY, 2026-11-29):
+   `agency-deploy` notes a refusal (401 or 403) as its time, and a start
+   accepted clears it, so the Dashboard says Deploy key refused until the
+   key works again. The profile's own editors alone, as the deploy. */
+create or replace function public.agency_deploy_note(p_refused boolean)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'manage') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  insert into public.agency_profile (key, value)
+  values ('deploy_refused_at', case when coalesce(p_refused, false) then to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') else '' end)
+  on conflict (key) do update set value = excluded.value, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.agency_deploy_note(boolean) from public, anon;
+grant execute on function public.agency_deploy_note(boolean) to authenticated;
+
+-- END OF DEPLOY KEY EXPIRY ------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- REGISTRATION LABELS — Settings › Agency › Agency profile (2026-11-29)
+-- ===========================================================================
+-- WHY: Settings names the agency's registration numbers by their official
+-- terms (#1641); the change line `agency_profile_set` files still read
+-- "Registration number" and "Tax registration number".
+-- WHAT IT CHANGES
+--   * `agency_profile_set`: the change line names `reg_no` Business
+--     Registration Number (BRN) and `tax_no` Tax Registration Number, as
+--     Settings' Registration card does; every key, check and refusal as
+--     DEPLOY KEY EXPIRY left them.
+-- ORDER: this file alone (no page or function reads the label).
+-- ROLLBACK: restate `agency_profile_set` as DEPLOY KEY EXPIRY states it.
+--   Safe to run twice.
+-- ===========================================================================
+
+-- REGISTRATION LABELS ------------------------------------------------------
+
 create or replace function public.agency_profile_set(p_values jsonb, p_expected jsonb default null)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -84610,7 +84652,7 @@ declare
     'verify_url', 'service_terms_url', 'privacy_url'];
   v_admin text[] := array['deploy_key_expires'];
   v_label jsonb := jsonb_build_object('trading_name', 'Trading name', 'legal_name', 'Legal name',
-    'reg_no', 'Registration number', 'tax_no', 'Tax registration number', 'address', 'Address', 'phone', 'Phone',
+    'reg_no', 'Business Registration Number (BRN)', 'tax_no', 'Tax Registration Number', 'address', 'Address', 'phone', 'Phone',
     'website', 'Website', 'facebook_url', 'Facebook', 'instagram_url', 'Instagram', 'linkedin_url', 'LinkedIn', 'map_url', 'Map link', 'wordmark_url', 'Wordmark',
     'monogram_url', 'Monogram', 'favicon_url', 'Browser tab icon', 'touch_icon_url', 'Home screen icon',
     'icon_url', 'Install icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
@@ -84706,29 +84748,102 @@ begin
   v_prof := public.agency_profile_read();
   return jsonb_build_object('ok', true, 'changed', coalesce(array_length(v_said, 1), 0), 'profile', v_prof);
 end $$;
+
 revoke all on function public.agency_profile_set(jsonb, jsonb) from public, anon;
 grant execute on function public.agency_profile_set(jsonb, jsonb) to authenticated;
 
-/* What the pages' rebuild met at GitHub (DEPLOY KEY EXPIRY, 2026-11-29):
-   `agency-deploy` notes a refusal (401 or 403) as its time, and a start
-   accepted clears it, so the Dashboard says Deploy key refused until the
-   key works again. The profile's own editors alone, as the deploy. */
-create or replace function public.agency_deploy_note(p_refused boolean)
+-- END OF REGISTRATION LABELS -----------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- LAST SIGN-IN — the account's sign-in before this one (2026-11-29)
+-- ===========================================================================
+-- WHY: the user, 2026-11-29 ("1&2, no need history"): the console's
+-- account menu and the client portal's Portal access say when this account
+-- last signed in, how and on what, so a person can spot a sign-in that was
+-- not theirs. Only the latest sign-in is kept: no history, no address, no
+-- place (PDPA 2010).
+-- WHAT IT CHANGES
+--   * `signin_last`: one row a login (`user_id`, foreign key to auth.users,
+--     on delete cascade: removed with the login), the newest sign-in (its
+--     session, time, method, browser and system) and the one before it.
+--     RLS on, no policy, no grant: read and written by the two functions.
+--   * `signin_note(p_method, p_device)`: the caller's sign-in, by
+--     `auth.uid()`, written by the page right after a sign-in succeeds
+--     (`passkey`, `code`, `link`; `bad-method` else). The row standing is
+--     moved to the previous columns before the new one is saved; a second
+--     note from the same session writes nothing.
+--   * `signin_previous()`: the latest sign-in other than this session's
+--     (the newest where it is another session's, else the one before it):
+--     `{at, method, device}`, or `{}` where there is none.
+-- ORDER: this file, then the pages (an old tab never calls either; a page
+--   before this file meets PGRST202, which it ignores and draws no line).
+-- ROLLBACK: `drop function public.signin_previous(); drop function
+--   public.signin_note(text, text); drop table public.signin_last;`.
+--   Safe to run twice.
+-- ===========================================================================
+
+-- LAST SIGN-IN ---------------------------------------------------------------
+
+create table if not exists public.signin_last (
+  user_id     uuid primary key references auth.users(id) on delete cascade,
+  session_id  text,
+  at          timestamptz not null default now(),
+  method      text not null check (method in ('passkey', 'code', 'link')),
+  device      text check (char_length(device) <= 60),
+  prev_at     timestamptz,
+  prev_method text check (prev_method in ('passkey', 'code', 'link')),
+  prev_device text check (char_length(prev_device) <= 60)
+);
+alter table public.signin_last enable row level security;
+revoke all on table public.signin_last from public, anon, authenticated;
+
+create or replace function public.signin_note(p_method text, p_device text default null)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_sid text := nullif(auth.jwt() ->> 'session_id', '');
+  v_dev text := nullif(btrim(left(regexp_replace(coalesce(p_device, ''), '[^A-Za-z0-9 .]', '', 'g'), 60)), '');
 begin
-  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'manage') then
-    return jsonb_build_object('error', 'denied');
+  if v_uid is null then return jsonb_build_object('error', 'denied'); end if;
+  if p_method is null or p_method not in ('passkey', 'code', 'link') then
+    return jsonb_build_object('error', 'bad-method');
   end if;
-  insert into public.agency_profile (key, value)
-  values ('deploy_refused_at', case when coalesce(p_refused, false) then to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') else '' end)
-  on conflict (key) do update set value = excluded.value, updated_at = now();
+  insert into public.signin_last as s (user_id, session_id, at, method, device)
+  values (v_uid, v_sid, now(), p_method, v_dev)
+  on conflict (user_id) do update
+     set prev_at = s.at, prev_method = s.method, prev_device = s.device,
+         session_id = excluded.session_id, at = excluded.at,
+         method = excluded.method, device = excluded.device
+   where excluded.session_id is null or s.session_id is distinct from excluded.session_id;
   return jsonb_build_object('ok', true);
 end $$;
-revoke all on function public.agency_deploy_note(boolean) from public, anon;
-grant execute on function public.agency_deploy_note(boolean) to authenticated;
+revoke all on function public.signin_note(text, text) from public, anon;
+grant execute on function public.signin_note(text, text) to authenticated;
 
--- END OF DEPLOY KEY EXPIRY ------------------------------------------------
+create or replace function public.signin_previous()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_sid text := nullif(auth.jwt() ->> 'session_id', '');
+  r public.signin_last;
+begin
+  if v_uid is null then return jsonb_build_object('error', 'denied'); end if;
+  select * into r from public.signin_last x where x.user_id = v_uid;
+  if r.user_id is null then return '{}'::jsonb; end if;
+  if v_sid is null or r.session_id is distinct from v_sid then
+    return jsonb_build_object('at', r.at, 'method', r.method, 'device', r.device);
+  end if;
+  if r.prev_at is null then return '{}'::jsonb; end if;
+  return jsonb_build_object('at', r.prev_at, 'method', r.prev_method, 'device', r.prev_device);
+end $$;
+revoke all on function public.signin_previous() from public, anon;
+grant execute on function public.signin_previous() to authenticated;
+
+-- END OF LAST SIGN-IN --------------------------------------------------------
 
 select public.functions_tidy();
 
