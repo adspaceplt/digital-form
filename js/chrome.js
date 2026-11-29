@@ -318,10 +318,7 @@
     }, 260);
   }
 
-  /* Last used (2026-11-29): the tag on the way in this device signed in
-     with last (`ADspaceAPI.lastWay()`, kept in this browser alone), drawn
-     only where the page offers more than one way in; `ways` maps a way
-     (`email`, `passkey`) to its button. Nothing is asked of the network. */
+  /* Last used: the way in this device used last, where a page offers two. */
   function lastUsed(ways) {
     var shown = Object.keys(ways || {}).filter(function (k) { return ways[k] && !ways[k].hidden; });
     shown.forEach(function (k) { var t = ways[k].querySelector('.lastused'); if (t) t.remove(); });

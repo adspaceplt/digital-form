@@ -440,9 +440,6 @@
     /* A sign-in's code step, the console's and the client portal's alike
        (the cover family, 2026-11-22). */
     codeSent: 'If {email} is registered, a sign-in code and link have been sent to it.',
-    /* The sign-in this device used last (its button's tag) and the
-       account's sign-in before this one (the console's account menu, the
-       client portal's Portal access; 2026-11-29). */
     lastUsed: function (zh) { return zh ? '上次使用' : 'Last used'; },
     lastSignedIn: function (o, zh) {
       var C = window.ADspaceClock, how = { passkey: ['a passkey', '通行密钥'], code: ['a sign-in code', '登录验证码'], link: ['a sign-in link', '登录链接'] }[o && o.method];

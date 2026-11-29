@@ -335,16 +335,8 @@
     } catch (e) { return ''; }
   }
 
-  /* The sign-in this device used last, and the account's sign-in before
-     this one (2026-11-29, the user: "1&2, no need history").
-     - The way this device last signed in to this page (`email` or
-       `passkey`) is kept in this browser alone (`adspace-signin-way:{page}`)
-       and drawn as Last used beside its button; it is written only once a
-       sign-in has succeeded and is never sent anywhere.
-     - The account's sign-in is written by `signin_note` (its method from
-       the flow that signed in: `passkey`, `code` or `link`, and the browser
-       and system read here); `signin_previous` answers the latest sign-in
-       other than this session's: `{at, method, device}`, or null. */
+  /* Last used (this browser alone) and the account's last sign-in
+     (signin_note, signin_previous): docs/rules/security.md. */
   const WAY_KEY = 'adspace-signin-way:';
   function wayPage() { return String(location.pathname || '').split('/')[1] || 'site'; }
   function lastWay() {

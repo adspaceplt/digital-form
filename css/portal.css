@@ -2097,9 +2097,7 @@ dd > .linkbtn::before { inset: 3px 0; }
   background: var(--line-soft); color: var(--ink-soft);
 }
 .chip { display: inline-flex; align-self: flex-start; }
-/* Last used (2026-11-29): the way in this device signed in with last, a
-   tag on its button's top right corner, standing on the edge
-   (`ADspaceChrome.lastUsed`). */
+/* Last used, on its button's top edge (ADspaceChrome.lastUsed). */
 .btn:has(> .lastused) { position: relative; }
 .lastused {
   position: absolute; top: -9px; right: 10px;
@@ -2107,8 +2105,6 @@ dd > .linkbtn::before { inset: 3px 0; }
   border-radius: 5px; white-space: nowrap; pointer-events: none;
   background: var(--raised); color: var(--ink-soft); border: 1px solid var(--line-lift);
 }
-/* The account's sign-in before this one (2026-11-29): one mute line, the
-   console's account menu and the client portal's Portal access alike. */
 .signin-last { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-mute); overflow-wrap: anywhere; }
 .tone { flex: 0 0 auto; }
 .chip-state,

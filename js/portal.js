@@ -1538,13 +1538,10 @@
     paintLastSign();
   }
 
-  /* The viewer's own sign-in before this one (2026-11-29), under their own
-     name in Portal access: read once a sign-in, drawn in the page's
-     language, none where there is none or the read fails. */
+  /* The viewer's last sign-in, under their own name in Portal access. */
   var lastSign = { who: null, at: null };
   function paintLastSign() {
     var el = $('accLast');
-    /* A redraw of the rows takes the line with them: it is made again. */
     if (!el) { el = document.createElement('p'); el.className = 'signin-last'; el.id = 'accLast'; el.hidden = true; }
     var mail = '';
     var draw = function () {
