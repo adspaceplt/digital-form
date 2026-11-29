@@ -512,7 +512,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   transcript is stored (`voice_hook`). No word a person
   reads names the screening provider: the consent points to the Terms of
   Service (`contentguard`).
-- Voice screening, release 3 (`2026-11-29-voice-recording-and-reminders.sql`,
+- Voice screening, release 3 (`2026-11-30-voice-recording.sql`,
   the user's decisions of 29 Nov):
   - Recording, by consent, for quality, coaching and assessment review by
     the hiring team, never AI training: live only once consent version 4
@@ -543,17 +543,6 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     told when voice cannot run (cap, off, no result) or fails again (the
     second fault), once a reason; the part reads Problem and how often. A
     late result is the call's result.
-  - A reminder `voice_remind_days` (2, 0 to 29, 0 off; Settings › Hiring ›
-    Time limits) before Complete by while the screening is not done, once,
-    never on its first day, and an expiry email naming the careers mailbox
-    (templates `screen_reminder`, `screen_expired`, automatic emails with
-    their switches, English alone; `voice_mail_claim`, `voice_mail_close`,
-    hiring-mail's drain woken by `voice_expire`); a screening expired before
-    release 3 is never emailed.
-  - {reference} in every candidate email is the candidate's request
-    reference (`hiring_mail_ref`), first as Reference: ADP/REQ…, the line
-    leaving with its field; an offer's or contract's own number is
-    {document reference}.
   - HR's summary is the agent's `hr_summary` (Strengths, Concerns,
     Initiative, English; no name, no provider wording), else the provider's
     summary with the candidate's name taken out (`voice_name_strip`).

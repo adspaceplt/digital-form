@@ -60,15 +60,7 @@
  *                                     (`hiring_expire_mail_done`); and each
  *                                     decision email queued 30 seconds
  *                                     before (`hiring_outcome_mail_claim`,
- *                                     `hiring_outcome_mail_close`); and
- *                                     each voice screening's reminder,
- *                                     `voice_remind_days` before its
- *                                     Complete by while not done, and its
- *                                     expiry email naming the careers
- *                                     mailbox (release 3, `voice_mail_claim`,
- *                                     `voice_mail_close`, templates
- *                                     `screen_reminder`, `screen_expired`,
- *                                     woken by `voice_expire`);
+ *                                     `hiring_outcome_mail_close`);
  *   againOf (with any of these)    the Email log's Send again: the same
  *                                     email drawn afresh, filed as sent again;
  *   byHand (with any of these)     a card's Email candidate where the email
@@ -89,11 +81,6 @@
  *                                     alone, in the one Verification code
  *                                     email (`codeEmail`); answered alike
  *                                     whatever befalls.
- *
- * {reference} in every candidate email is the candidate's request
- * reference (`request_ref`, `hiring_mail_ref` by the id the email is
- * about; the user, 29 Nov 2026), shown as Reference: ADP/REQ…; an offer's
- * or contract's own number is {document reference}.
  *
  * Every question is asked as the caller (`hiring_mail_prepare`, the part or
  * the candidate's Owner); the address, the words' facts and the link are the
@@ -139,7 +126,7 @@ export const NAMES: Record<string, string> = {
   invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed', cancelled: 'Interview cancelled',
   held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Talent pool', not: 'Application unsuccessful',
   missed: 'Interview missed', doc: 'Employment document', doc_again: 'Employment document sent again', confirmed: 'Document confirmed', expired: 'Document expired',
-  screen: 'Voice screening invitation', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening expired'
+  screen: 'Voice screening invitation'
 };
 /* The template an email is written from (CANDIDATE EMAILS, 2026-11-21). */
 export function templateOf(m: Record<string, any>): string {
@@ -172,9 +159,7 @@ export function fields(m: Record<string, any>): Record<string, string> {
     'decision date': String(m.decide_by || ''),
     months: m.months == null ? '' : String(m.months),
     document: contract ? 'Employment Contract' : 'Employment Offer',
-    /* The candidate's request reference; a document's own number apart. */
-    reference: String(m.request_ref || ''),
-    'document reference': String(m.ref || ''),
+    reference: String(m.ref || ''),
     'requested action': contract ? 'sign it' : 'reply',
     purpose: contract ? 'for your signature' : 'for your reply',
     reason: m.returned_note ? 'Reason: ' + m.returned_note : '',
@@ -195,9 +180,6 @@ export function fill(text: string, v: Record<string, string>): string {
   const key = (k: string) => k.toLowerCase().replace(/\s+/g, ' ').trim();
   let t = String(text || '');
   t = t.replace(/\n\n\{\s*([^{}]*?)\s*\}(?=\n\n|$)/g, (all, k) => v[key(k)] === '' ? '' : all);
-  /* A labelled line standing alone (Reference: {reference}) leaves with its
-     field when the field is empty. */
-  t = t.replace(/(^|\n\n)[A-Z][A-Za-z ]{0,30}: \{\s*([^{}]*?)\s*\}(?=\n\n|$)/g, (all, p, k) => v[key(k)] === '' ? p : all).replace(/^\n+/, '');
   if (!v['reply by']) t = t.replace(/ by \{\s*reply by\s*\}( \(Malaysia time\))?/gi, '');
   if (!v.position) t = t.replace(/ for the position of \{\s*position\s*\}/gi, '');
   t = t.replace(/\{\s*([^{}]*?)\s*\}/g, (all, k) => { const x = v[key(k)]; return x == null ? all : x; });
@@ -214,12 +196,12 @@ export function words(m: Record<string, any>, tpl: { subject: string; body: stri
     doc: 'Your ' + title, expired: title + ' expired', confirmed: title + ' confirmed', cancelled: 'Interview cancelled',
     held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Your application', not: 'Your application', missed: 'Interview missed',
     invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed',
-    screen: 'Voice screening', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening expired'
+    screen: 'Voice screening'
   } as Record<string, string>)[String(m.kind)] || 'Your application';
   const block = m.kind === 'doc' ? button(m.doc === 'contract' ? 'View contract' : 'View offer', PAGE() + m.key)
     : m.kind === 'invite' ? button('Choose a time', PAGE() + m.key)
-    : m.kind === 'screen' || m.kind === 'screen_reminder' ? button('Start screening', PAGE() + m.key)
-    : m.kind === 'expired' || m.kind === 'screen_expired' || m.kind === 'cancelled' || m.kind === 'not' || m.kind === 'missed' ? ''
+    : m.kind === 'screen' ? button('Start screening', PAGE() + m.key)
+    : m.kind === 'expired' || m.kind === 'cancelled' || m.kind === 'not' || m.kind === 'missed' ? ''
     : button('View your application', PAGE() + m.key);
   return { subject, heading, body, block };
 }
@@ -291,7 +273,7 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
   /* An automatic email (CANDIDATE EMAILS, 2026-11-21): sent only while the
      portal's Email, Automatic emails and its own template are on; else
      filed Not sent, never sent later. */
-  const gate = await db.rpc('hiring_mail_gate', { p_kinds: ['expired', 'pool', 'not', 'missed', 'screen_reminder', 'screen_expired'] });
+  const gate = await db.rpc('hiring_mail_gate', { p_kinds: ['expired', 'pool', 'not', 'missed'] });
   const g = (gate.data || {}) as Record<string, any>;
   if (gate.error || g.error || !g.tpl) return json({ error: 'gate' }, 200, origin);
   const who = await sender('careers');
@@ -300,12 +282,11 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
   const one = async (m: Record<string, any>, tk: string, close: (st: string, err: string | null) => Promise<unknown>) => {
     const tpl = g.tpl[tk];
     if (!EMAIL.test(String(m.to || '')) || !tpl) { await close('failed', 'not sent: no address or template'); return; }
-    if (m.request_ref == null) { const rf = await db.rpc('hiring_mail_ref', { p_id: m.id }); m.request_ref = rf.error ? '' : rf.data || ''; }
     const w = words(m, tpl);
     const off = offOf(g, tpl, tk);
     if (off) {
       await fileSent({ kind: 'hiring_' + tk, ref: m.id, to: m.to, to_name: m.name, subject: w.subject,
-        body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position, status: 'failed', error: off });
+        body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.position, status: 'failed', error: off });
       await close('failed', off);
       return;
     }
@@ -315,7 +296,7 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
       text: w.body.replace('{invoices}', PAGE() + m.key)
     }, 'hire-' + tk + '-' + m.id, secret('RESEND_API_KEY'));
     await fileSent({ kind: 'hiring_' + tk, ref: m.id, to: m.to, to_name: m.name, subject: w.subject,
-      body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position,
+      body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.position,
       status: r.status, provider: r.provider, error: r.error });
     await close(r.status, r.error || null);
     if (r.status === 'sent') sent++;
@@ -327,11 +308,6 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
   const dec = await db.rpc('hiring_outcome_mail_claim');
   for (const m of (dec.error ? [] : (dec.data as Record<string, any>[]) || [])) {
     await one(m, String(m.kind), (st, err) => db.rpc('hiring_outcome_mail_close', { p_id: m.id, p_status: st, p_error: err }));
-  }
-  /* The voice screenings' reminders and expiry emails (release 3). */
-  const vm = await db.rpc('voice_mail_claim');
-  for (const m of (vm.error ? [] : (vm.data as Record<string, any>[]) || [])) {
-    await one(m, String(m.kind), (st, err) => db.rpc('voice_mail_close', { p_id: m.id, p_kind: m.kind, p_status: st, p_error: err }));
   }
   return json({ ok: true, sent }, 200, origin);
 }
@@ -365,11 +341,6 @@ Deno.serve(async (req) => {
   if (prep.error) return json({ error: 'denied' }, 200, origin);
   const m = prep.data as Record<string, any>;
   if (!m || m.error) return json({ error: (m && m.error) || 'denied' }, 200, origin);
-  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-  /* {reference}: the candidate's request reference, by the id the caller
-     was just allowed (release 3). */
-  const rf = await svc.rpc('hiring_mail_ref', { p_id: id });
-  m.request_ref = rf.error ? '' : rf.data || '';
   if (!EMAIL.test(String(m.to || ''))) return json({ error: 'bad-email' }, 200, origin);
 
   /* Automatic, or by hand (CANDIDATE EMAILS, 2026-11-21): a step's email is
@@ -394,7 +365,7 @@ Deno.serve(async (req) => {
     : db.rpc('hiring_mail_done', { p_interview: id, p_kind: kind, p_status: st, p_error: err });
   if (off) {
     await fileSent({ kind: 'hiring_' + (outcome ? m.kind : kind), ref: id, to: m.to, to_name: m.name, subject: w.subject,
-      body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position, by: callerEmail(auth), status: 'failed', error: off });
+      body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.position, by: callerEmail(auth), status: 'failed', error: off });
     await done('failed', off);
     return json({ ok: true, skipped: g.auto ? 'template-off' : 'auto-off' }, 200, origin);
   }
@@ -426,7 +397,8 @@ Deno.serve(async (req) => {
      closes it through this email's own close, as the colleague. A queue
      that cannot take it sends at once, as before. */
   const filedAs = { kind: 'hiring_' + (outcome ? m.kind : kind), ref: id, to: m.to, to_name: m.name, subject: w.subject,
-    body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position, by: callerEmail(auth), again_of: again || undefined };
+    body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.position, by: callerEmail(auth), again_of: again || undefined };
+  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const filed = await svc.rpc('system_email_file', { p: { ...filedAs, status: 'sending' } });
   const fid = !filed.error && typeof filed.data === 'string' ? filed.data : '';
   /* The screening's invitation goes at once: its way back is Cancel on the

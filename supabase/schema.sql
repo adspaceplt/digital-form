@@ -62196,9 +62196,7 @@ begin
         when 'moved' then 'Decision date changed' when 'pool' then 'Talent pool' when 'not' then 'Application unsuccessful'
         when 'missed' then 'Interview missed'
         when 'doc' then 'Employment document' when 'doc_again' then 'Employment document sent again'
-        when 'confirmed' then 'Document confirmed' when 'screen' then 'Voice screening invitation'
-        when 'screen_reminder' then 'Voice screening reminder' when 'screen_expired' then 'Voice screening expired'
-        else 'Document expired' end;
+        when 'confirmed' then 'Document confirmed' else 'Document expired' end;
       v_moved := v_moved || (v_word ||
         case when t.on_send is distinct from coalesce((x->>'on')::boolean, true)
              then ': ' || case when t.on_send then 'Sent → Not sent' else 'Not sent → Sent' end
@@ -82582,7 +82580,7 @@ language sql immutable set search_path = public as $$
     when 'code' then array['name', 'code', 'minutes', 'purpose']
     when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
       'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
-      'document reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
+      'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
     when 'feedback' then array['contact name', 'client name', 'link']
     when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
     when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
@@ -85251,7 +85249,7 @@ declare
     'outstation_office_radius_m', 'outstation_remind_hours',
     'reveal_seconds', 'ad_prepay_pct', 'ad_credit_fee_pct',
     'activity_routine_months', 'activity_keep_months', 'jobs_keep_days', 'activity_window_days', 'send_undo_seconds',
-    'voice_on', 'voice_month_minutes', 'voice_wait_minutes', 'voice_keep_months', 'voice_written_minutes', 'voice_complete_days', 'voice_remind_days'];
+    'voice_on', 'voice_month_minutes', 'voice_wait_minutes', 'voice_keep_months', 'voice_written_minutes', 'voice_complete_days'];
   v_moved text[] := '{}';
   v_drop boolean; v_fw text; v_fv text;
 begin
@@ -85315,7 +85313,6 @@ begin
        or (v_k = 'voice_keep_months' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
        or (v_k = 'voice_written_minutes' and (v_v < 5 or v_v > 120 or v_v <> trunc(v_v)))
        or (v_k = 'voice_complete_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_remind_days' and (v_v < 0 or v_v > 29 or v_v <> trunc(v_v)))
        or (v_k = 'health_cap_default' and (v_v < 1 or v_v > 80 or v_v <> trunc(v_v)))
        or (v_k = 'health_near_pct' and (v_v < 50 or v_v > 100 or v_v <> trunc(v_v)))
        or (v_k = 'health_task_hours' and (v_v < 0.5 or v_v > 40 or v_v * 2 <> trunc(v_v * 2)))
@@ -85416,11 +85413,10 @@ begin
         when 'voice_on' then 'Voice screening' when 'voice_month_minutes' then 'Voice minutes per month'
         when 'voice_wait_minutes' then 'Voice screening wait for result' when 'voice_keep_months' then 'Voice transcripts kept'
         when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Voice screening time'
-        when 'voice_remind_days' then 'Voice screening reminder'
         else 'Report due' end;
       v_pre := case when v_k = 'fx_sgd' then 'RM ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then 'RM ' else '' end;
       v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
-        when v_k in ('proposal_followup_days', 'vic_proposal_followup_days', 'report_due_days', 'revision_due_days', 'approval_reminder_days', 'task_start_days', 'task_past_days', 'quote_valid_days', 'details_form_days', 'quote_details_close_days', 'abroad_days', 'hiring_invite_days', 'hiring_link_days', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'health_remind_days', 'jobs_keep_days', 'activity_window_days', 'voice_complete_days', 'voice_remind_days') then ' days'
+        when v_k in ('proposal_followup_days', 'vic_proposal_followup_days', 'report_due_days', 'revision_due_days', 'approval_reminder_days', 'task_start_days', 'task_past_days', 'quote_valid_days', 'details_form_days', 'quote_details_close_days', 'abroad_days', 'hiring_invite_days', 'hiring_link_days', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'health_remind_days', 'jobs_keep_days', 'activity_window_days', 'voice_complete_days') then ' days'
         when v_k in ('quote_reply_days', 'quote_details_days', 'creator_pay_days_myr', 'creator_pay_days_other', 'hiring_decision_days') then ' working days'
         when v_k = 'quote_wa_day' then ' per day'
         when v_k = 'plan_db_mb' then ' MB'
@@ -86141,11 +86137,6 @@ begin
     perform public.voice_screen_expire(r.id);
     n := n + 1;
   end loop;
-  /* A reminder or an expiry email due wakes hiring-mail's drain (release 3). */
-  if exists (select 1 from public.hiring_screens s where (s.remind_mail is null or s.expired_mail is null)
-               and public.voice_mail_due(s, p_now) is not null) then
-    perform public.hiring_mail_kick();
-  end if;
   return n;
 end $$;
 revoke all on function public.voice_expire(timestamptz) from public, anon, authenticated;
@@ -86232,7 +86223,7 @@ revoke all on function public.public_request_ref(timestamptz) from public, anon,
 -- END OF A REQUEST NUMBER STEPS UP WHEN A MONTH'S CODES RUN OUT ---------------
 
 -- ===========================================================================
--- VOICE SCREENING — release 3: recording, retry, reminders (2026-11-29)
+-- VOICE SCREENING — release 3: recording, retry, HR's summary (2026-11-30)
 -- ===========================================================================
 -- WHY: the user's decisions of 29 Nov (MYT). Safe to run twice.
 --
@@ -86255,30 +86246,23 @@ revoke all on function public.public_request_ref(timestamptz) from public, anon,
 --     no microphone, a call dropped twice, the month's minutes used, voice
 --     off, no result in time leave the screening open, the page asking the
 --     candidate to try again; HR and the Owner are told when voice cannot
---     run or keeps failing. Written answers come from the health tick alone.
---   * Reminder and expiry emails (`voice_remind_days`, 2; templates
---     `screen_reminder`, `screen_expired`; `voice_mail_claim`,
---     `voice_mail_close`, woken by `voice_expire` through `hiring_mail_kick`).
+--     run or fails again. Written answers come from the health tick alone.
 --   * HR's summary: the agent's `hr_summary` data collection first, else the
 --     provider's summary with the candidate's name taken out (`voice_name_strip`).
---   * {reference} is the candidate's request reference in every candidate
---     email (`hiring_mail_ref`); a document's own number is {document
---     reference}.
 --
 -- Restates `voice_screen_state`, `voice_screen_expire`, `careers_screen_of`,
 -- `voice_start` (the choices `voice-record` and `decline`), `voice_start_failed`,
 -- `voice_hook`, `voice_mail_prepare`, `voice_screen_send(uuid, uuid, date)`,
 -- `voice_screens_of`, `voice_screen_cancel`, `hiring_screens_notice`,
--- `voice_expire`, `voice_retention`, `app_settings_set`,
--- `hiring_email_templates_save` and `template_fields`, each from its last
--- definition on main.
+-- `voice_expire` and `voice_retention`, each from its last definition on
+-- main. The reminder and expiry emails and {reference} are their own
+-- release (2026-11-30-voice-reminders.sql).
 --
 -- ORDER: the pages first (a new page reads `declined`, `trouble` and
 -- `record` as absent until this file runs, and sends `record` and
 -- `decline`, which the old voice-start drops or refuses as a bad request),
 -- then this file, then voice-start, voice-hook (with nothing shared),
--- sign-download (with _shared/cors.ts and _shared/agency.ts) and
--- hiring-mail (with _shared/cors.ts, _shared/mail.ts and _shared/agency.ts).
+-- and sign-download (with _shared/cors.ts and _shared/agency.ts).
 -- Between this file and the new voice-start, a technical fault already
 -- reads `retry` (the old function answers it as written answers with its
 -- reason; the page then reloads and shows the retry line). Recording stays
@@ -86287,25 +86271,18 @@ revoke all on function public.public_request_ref(timestamptz) from public, anon,
 --
 -- ROLLBACK, in reverse: unpublish consent version 4 (status 'draft',
 -- effective_from null) first, which stops every new recording; redeploy the
--- previous voice-start, voice-hook, sign-download and hiring-mail; re-run,
--- from 2026-11-29-voice-due-and-written-limit.sql, every function this file
--- restates but `template_fields` and `hiring_email_templates_save` (from
--- 2026-11-29-email-redesign.sql and 2026-11-26-interview-missed.sql);
--- set `declined` screenings back to `sent` before restoring the
+-- previous voice-start, voice-hook and sign-download; re-run, from
+-- 2026-11-29-voice-due-and-written-limit.sql, every function this file
+-- restates; set `declined` screenings back to `sent` before restoring the
 -- old state check; drop voice_recording_live, voice_trouble,
 -- voice_call_after, voice_audio_filed, voice_purged, voice_recording_key,
--- voice_mail_due, voice_mail_claim, voice_mail_close, hiring_mail_ref and
--- voice_name_strip.
--- The columns, the setting, the two templates and the renamed
--- {document reference} may stay (hiring-mail's previous copy then reads
--- {document reference} as typed: rename it back to {reference} in the four
--- document emails with the rollback). Recordings already stored stay in
+-- and voice_name_strip. The columns may stay. Recordings already stored stay in
 -- private/voice/ until the bucket's rule expires them.
 -- ===========================================================================
 
 -- VOICE SCREENING RELEASE 3 ------------------------------------------------
 /* The recording (with consent version 4), declining it, a technical fault
-   the candidate retries, and the reminder and expiry emails. */
+   the candidate retries. */
 alter table public.hiring_screens add column if not exists recording_consent_at timestamptz;
 alter table public.hiring_screens add column if not exists declined_at timestamptz;
 alter table public.hiring_screens add column if not exists recording_key text;
@@ -86314,20 +86291,12 @@ alter table public.hiring_screens add column if not exists recording_gone_at tim
 alter table public.hiring_screens add column if not exists trouble text;
 alter table public.hiring_screens add column if not exists trouble_at timestamptz;
 alter table public.hiring_screens add column if not exists troubles int not null default 0;
-alter table public.hiring_screens add column if not exists remind_mail text;
-alter table public.hiring_screens add column if not exists remind_mail_at timestamptz;
-alter table public.hiring_screens add column if not exists expired_mail text;
-alter table public.hiring_screens add column if not exists expired_mail_at timestamptz;
 alter table public.hiring_screens drop constraint if exists hiring_screens_recording_key_check;
 alter table public.hiring_screens add constraint hiring_screens_recording_key_check
   check (recording_key is null or recording_key ~ '^private/voice/[0-9a-f-]{36}\.mp3$');
 alter table public.hiring_screens drop constraint if exists hiring_screens_trouble_check;
 alter table public.hiring_screens add constraint hiring_screens_trouble_check
   check ((trouble is null or trouble in ('no-mic', 'dropped', 'cap', 'off', 'timeout')) and troubles >= 0);
-alter table public.hiring_screens drop constraint if exists hiring_screens_voice_mails_check;
-alter table public.hiring_screens add constraint hiring_screens_voice_mails_check
-  check ((remind_mail is null or remind_mail in ('sending', 'sent', 'failed', 'unknown', 'skipped'))
-     and (expired_mail is null or expired_mail in ('sending', 'sent', 'failed', 'unknown', 'skipped')));
 alter table public.hiring_screens drop constraint if exists hiring_screens_state_check;
 alter table public.hiring_screens add constraint hiring_screens_state_check
   check (state in ('sent', 'calling', 'done', 'written', 'cancelled', 'expired', 'declined'));
@@ -86343,14 +86312,6 @@ alter table public.voice_calls add column if not exists purged_at timestamptz;
 alter table public.voice_calls drop constraint if exists voice_calls_audio_check;
 alter table public.voice_calls add constraint voice_calls_audio_check check (audio is null or audio in ('stored', 'none', 'failed'));
 
-/* A screening already expired is never emailed about it now. */
-update public.hiring_screens set expired_mail = 'skipped', expired_mail_at = now() where state = 'expired' and expired_mail is null;
-
-/* The reminder's days before Complete by (Settings, Hiring, Time limits). */
-insert into public.app_settings (key, from_date, value)
-select 'voice_remind_days', date '2023-08-14', 2
- where not exists (select 1 from public.app_settings s where s.key = 'voice_remind_days');
-
 /* The call's consent, version 4, in the user's words (29 Nov): a draft,
    live only when recording goes live (its publishing turns the recording
    on: `voice_recording_live`). */
@@ -86359,31 +86320,6 @@ select 'consent.careers-voice', 'consent', 'en', 4,
        'I consent to my voice and responses in this conversation being recorded and processed by {agency}''s screening service provider, solely for this screening and for quality and coaching review, in accordance with the Terms of Service.',
        'draft', null, false
  where not exists (select 1 from public.templates t where t.key = 'consent.careers-voice' and t.language = 'en' and t.version = 4);
-
-/* The two automatic screening emails, English alone. */
-alter table public.hiring_email_templates drop constraint if exists hiring_email_templates_kind_check;
-alter table public.hiring_email_templates add constraint hiring_email_templates_kind_check
-  check (kind in ('invite', 'confirm', 'rescheduled', 'held', 'moved', 'cancelled', 'pool', 'not', 'missed',
-                  'doc', 'doc_again', 'confirmed', 'expired', 'screen', 'screen_reminder', 'screen_expired'));
-insert into public.hiring_email_templates (kind, subject, body) values
-  ('screen_reminder', 'Reminder: voice screening for {position}',
-   E'Dear {candidate name},\n\nThis is a reminder to complete your voice screening for the position of {position} by {reply by} (Malaysia time).\n\n'
-   || E'Please use a device with a microphone, in a quiet place.\n\nIf you have any questions, please email {contact}.\n\n{button}\n\n{sign-off}'),
-  ('screen_expired', 'Voice screening expired: {position}',
-   E'Dear {candidate name},\n\nYour voice screening for the position of {position} has expired, as it was not completed by {reply by} (Malaysia time).\n\n'
-   || E'If you would like to continue with your application, please email {contact}.\n\n{sign-off}')
-on conflict (kind) do nothing;
-
-/* {reference} is the candidate's request reference in every candidate
-   email (the user, 29 Nov); an offer's or contract's own number is
-   {document reference}, renamed where its emails held {reference}. */
-update public.hiring_email_templates
-   set subject = replace(subject, '{reference}', '{document reference}'), body = replace(body, '{reference}', '{document reference}')
- where kind in ('doc', 'doc_again', 'confirmed', 'expired')
-   and position('{document reference}' in subject || body) = 0;
-update public.hiring_email_templates
-   set body = E'Reference: {reference}\n\n' || body
- where position('{reference}' in body) = 0;
 
 /* Recording is live once consent version 4 is in force: the page shows it,
    voice-start records it, voice-hook keeps the audio. */
@@ -86484,95 +86420,6 @@ end $$;
 revoke all on function public.voice_recording_key(uuid) from public, anon;
 grant execute on function public.voice_recording_key(uuid) to authenticated;
 
-/* Which automatic email a screening is due, if any: the reminder
-   `voice_remind_days` (2) before its Complete by, while not done (sent,
-   declined, or written answers not begun), once, never on its first day;
-   the expiry email once it expired. */
-create or replace function public.voice_mail_due(s public.hiring_screens, p_now timestamptz default now())
-returns text language sql stable set search_path = public as $$
-  select case
-    when s.expired_mail is null and s.state = 'expired' then 'screen_expired'
-    when s.remind_mail is null and s.due_at > p_now and s.sent_at < p_now - interval '1 day'
-      and public.voice_setting('voice_remind_days', 2) > 0
-      and s.due_at - make_interval(days => public.voice_setting('voice_remind_days', 2)::int) <= p_now
-      and (s.state in ('sent', 'declined')
-        or (s.state = 'written' and s.written_started_at is null
-            and not exists (select 1 from public.hiring_screen_answers a where a.screen_id = s.id and a.source = 'written')))
-      then 'screen_reminder'
-  end
-$$;
-revoke all on function public.voice_mail_due(public.hiring_screens, timestamptz) from public, anon, authenticated;
-
-/* hiring-mail's drain: the screening emails due, claimed once each (the
-   candidate's link, address and request reference the database's); one
-   left sending ten minutes is filed not confirmed. A candidate no longer
-   in the running is skipped. */
-create or replace function public.voice_mail_claim()
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare r public.hiring_screens; c public.hiring_candidates; k text; v jsonb := '[]'::jsonb;
-begin
-  update public.hiring_screens set remind_mail = 'unknown' where remind_mail = 'sending' and remind_mail_at < now() - interval '10 minutes';
-  update public.hiring_screens set expired_mail = 'unknown' where expired_mail = 'sending' and expired_mail_at < now() - interval '10 minutes';
-  for r in select s.* from public.hiring_screens s
-            where (s.remind_mail is null or s.expired_mail is null) and s.state in ('sent', 'declined', 'written', 'expired')
-            order by s.due_at limit 50 for update skip locked loop
-    k := public.voice_mail_due(r);
-    continue when k is null;
-    select * into c from public.hiring_candidates x where x.id = r.candidate_id;
-    if not coalesce(public.voice_candidate_live(c), false) or c.link_key is null or coalesce(c.email, '') = '' then
-      if k = 'screen_reminder' then update public.hiring_screens set remind_mail = 'skipped', remind_mail_at = now() where id = r.id;
-      else update public.hiring_screens set expired_mail = 'skipped', expired_mail_at = now() where id = r.id; end if;
-      continue;
-    end if;
-    if k = 'screen_reminder' then update public.hiring_screens set remind_mail = 'sending', remind_mail_at = now() where id = r.id;
-    else update public.hiring_screens set expired_mail = 'sending', expired_mail_at = now() where id = r.id; end if;
-    v := v || jsonb_build_object('id', r.id, 'kind', k, 'to', c.email, 'name', c.name, 'position', c.position,
-      'key', c.link_key, 'request_ref', c.request_ref,
-      'reply_by', public.register_day((r.due_at at time zone public.agency_tz())::date) || ', ' || to_char(r.due_at at time zone public.agency_tz(), 'FMHH12:MIam'),
-      'contact', public.mail_sender('careers')->>'reply_to', 'system', true);
-  end loop;
-  return v;
-end $$;
-revoke all on function public.voice_mail_claim() from public, anon, authenticated;
-grant execute on function public.voice_mail_claim() to service_role;
-
-/* A claimed screening email's outcome, filed in the candidate's history. */
-create or replace function public.voice_mail_close(p_id uuid, p_kind text, p_status text, p_error text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare s public.hiring_screens;
-begin
-  if coalesce(p_status, '') not in ('sent', 'failed', 'unknown') or coalesce(p_kind, '') not in ('screen_reminder', 'screen_expired') then
-    return jsonb_build_object('error', 'bad-request');
-  end if;
-  if p_kind = 'screen_reminder' then
-    update public.hiring_screens set remind_mail = p_status, remind_mail_at = now() where id = p_id and remind_mail = 'sending' returning * into s;
-  else
-    update public.hiring_screens set expired_mail = p_status, expired_mail_at = now() where id = p_id and expired_mail = 'sending' returning * into s;
-  end if;
-  if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  insert into public.hiring_events (candidate_id, actor, action, detail)
-  values (s.candidate_id, 'System', 'candidate.email',
-    case p_kind when 'screen_reminder' then 'Voice screening reminder' else 'Voice screening expiry notice' end ||
-    case p_status when 'sent' then ' emailed to the candidate.'
-    when 'unknown' then ' sent to the candidate, but its delivery could not be verified.'
-    else ' could not be emailed to the candidate' || case when coalesce(p_error, '') like 'off:%' then ': ' || btrim(substr(p_error, 5)) else '.' end end);
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.voice_mail_close(uuid, text, text, text) from public, anon, authenticated;
-grant execute on function public.voice_mail_close(uuid, text, text, text) to service_role;
-
-/* The candidate's request reference for an email hiring-mail sends, by
-   the id it was asked about (a candidate, an interview, a document or a
-   screening): {reference} in every candidate email. */
-create or replace function public.hiring_mail_ref(p_id uuid)
-returns text language sql stable security definer set search_path = public as $$
-  select c.request_ref from public.hiring_candidates c
-   where c.id = coalesce((select s.candidate_id from public.hiring_screens s where s.id = p_id),
-                         (select i.candidate_id from public.hiring_interviews i where i.id = p_id),
-                         (select d.candidate_id from public.hiring_docs d where d.id = p_id), p_id)
-$$;
-revoke all on function public.hiring_mail_ref(uuid) from public, anon, authenticated;
-grant execute on function public.hiring_mail_ref(uuid) to service_role;
 
 /* The provider's summary, as a fallback for HR's own (release 3): the
    candidate's full name, then each word of it, taken out, case aside. */

@@ -99,8 +99,8 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   waiting on the user's go; the optional scorecard link (a set referencing
   a scorecard, a question a criterion, an advisory line on the scorecard)
   is approved and not built. Release 3 (recording by consent, declining
-  it, retry in place of written answers on a technical fault, reminder and
-  expiry emails, {reference}, HR's summary) is built on its draft PR,
+  it, retry in place of written answers on a technical fault, HR's
+  summary) is built on its draft PR,
   waiting on the user's screenshot approval; recording then waits on the
   S3 rule, the agent's Privacy settings and consent version 4 published
   (docs/VOICE-SETUP.md §0b). Waiting on the user: the agent set as
