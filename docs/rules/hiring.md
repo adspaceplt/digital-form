@@ -438,7 +438,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   screening assistant (an AI if asked, no other company named), one light
   exchange of small talk, the candidate's own introduction, then the set's
   questions in its own conversational words with their meaning kept, a
-  brief warm acknowledgement and a natural transition, then a warm close;
+  varied acknowledgement specific to the answer and a natural transition,
+  the candidate's own questions welcomed (answered where they concern the
+  screening, else passed to the hiring team), never addressed by name, then
+  a warm close that asks for their questions;
   every set's rules say the same (`seed/voice-sets.json`), the agent's text
   in `docs/VOICE-SETUP.md` §2.
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
