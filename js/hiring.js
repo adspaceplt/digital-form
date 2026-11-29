@@ -83,7 +83,7 @@
     'not-moved': 'Not sent. The time of this interview has not been changed.',
     /* VOICE SCREENING (2026-11-29). */
     'not-new': 'A voice screening can be sent at the New stage only.', 'open': 'A voice screening is already open for this candidate. Cancel it to send another.',
-    'no-set': 'Set up the voice screening questions in Settings first.', 'not-open': 'This voice screening has already been taken or ended.',
+    'no-set': 'Set up the voice screening questions in Settings first.', 'bad-due': 'Choose a Complete by date from today to the day the candidate\'s link ends.', 'not-open': 'This voice screening has already been taken or ended.',
     'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter interviewer instructions of 20 to 6,000 characters.',
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
     'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its good answer to 1,000.',
@@ -730,7 +730,7 @@
      transcript; a written move by a health declaration said here alone,
      never on a list, a score or an export (docs/rules/hiring.md). */
   var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Written answers', 'is-off'],
-    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'] };
+    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'], expired: ['Expired', 'is-off'] };
   var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes have been used',
     off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
   var VS_ENG = [['fluency', 'Fluency'], ['clarity', 'Clarity'], ['grammar', 'Grammar and vocabulary'], ['comprehension', 'Comprehension']];
@@ -764,7 +764,7 @@
     if (!state.voice) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsFail"></div></section>';
     var v = state.voice, rows = v.rows || [];
     return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4>' +
-        (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">Send screening</button>' : '') + '</div>' +
+        (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">' + window.ADspaceIcons.glyph('send') + 'Send screening</button>' : '') + '</div>' +
       (rows.length ? '<div class="hir-ivs">' + rows.map(function (x, n) { return vsCard(x, rows.length - n); }).join('') + '</div>'
         : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No voice screening questions are set up for this position.' : 'No voice screening.') + '</p>') + '</section>';
   }
@@ -784,9 +784,12 @@
       '<dl class="ovfacts">' +
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
         (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
-          (x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">Email candidate</button>' : '')) : '') +
+          (x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm btn-quiet" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">' + window.ADspaceIcons.glyph('mail') + 'Email candidate</button>' : '')) : '') +
+        /* Complete by: while it is open, and once it has passed. */
+        (x.due_at && (x.state === 'sent' || x.state === 'expired') ? fact('Complete by', esc(due(x.due_at))) : '') +
         fact('Questions', esc((x.set && x.set.position) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
         (x.state === 'written' ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
+        (x.at_limit ? fact('Written answers', 'Submitted at time limit') : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
@@ -812,9 +815,14 @@
         }
         shutMenus();
         if (k === 'send') {
+          /* Complete by: prefilled, never fixed, never before today. */
+          var v0 = state.voice || {}, today = window.ADspaceClock.today();
           window.ADspaceConfirm.ask({ title: 'Send screening?', go: 'Send screening', wait: true,
-            body: 'The voice screening will open on ' + c.name + '\'s candidate page, and ' + c.name + ' will be emailed.' }, function () {
-            return rpc('voice_screen_send', { p_candidate: c.id }).then(function (r) {
+            body: 'The voice screening will open on ' + c.name + '\'s candidate page, and ' + c.name + ' will be emailed.',
+            fields: [{ name: 'due', label: 'Complete by', type: 'date', value: v0.due_default || today, min: today, max: v0.due_max || '', required: true,
+              note: 'Ends at 11:59pm, Malaysia time.' }],
+            check: function (v) { return !v.due || v.due < today || (v0.due_max && v.due > v0.due_max) ? SAID['bad-due'] : ''; } }, function (v) {
+            return rpc('voice_screen_send', { p_candidate: c.id, p_due: v.due }).then(function (r) {
               if (r.error || (r.data || {}).error) return said(r);
               /* The ask waits for the email too, so the card reads its outcome. */
               return vsMail(r.data.id).then(function () { hLogged(c.id); return loadVoice(c.id); }).then(function () { return ''; });

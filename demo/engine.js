@@ -316,7 +316,7 @@
     careers_pick: 'p_key p_slot', careers_none: 'p_key p_note', careers_pool: 'p_key p_yes',
     hiring_scorecards_list: '', hiring_scorecard_save: 'p_id p_position p_criteria', hiring_scorecard_delete: 'p_id',
 
-    voice_screens_of: 'p_candidate', voice_screen_send: 'p_candidate', voice_screen_cancel: 'p_id p_undo',
+    voice_screens_of: 'p_candidate', voice_screen_send: 'p_candidate p_due', voice_screen_cancel: 'p_id p_undo',
     voice_mail_prepare: 'p_screen', voice_mail_done: 'p_screen p_status p_error',
     voice_sets_read: '', voice_set_save: 'p_scorecard p_set p_from', voice_usage: '', voice_settings_set: 'p_values p_agent',
     hiring_outcome_of: 'p_id', hiring_score_save: 'p_id p_scores p_recommend p_note', hiring_score_remove: 'p_id',
@@ -3883,6 +3883,8 @@ function cardSlugFree(name, self, email) {
 
     hiring_decision_days: 7,
 
+    voice_complete_days: 7, voice_written_minutes: 20,
+
     work_start: 1000, work_end: 1900, work_lunch_min: 60, work_weekend: 1,
 
     analytics_from: 202308, analytics_change_pct: 10, analytics_churn_pct: 10,
@@ -3897,7 +3899,7 @@ function cardSlugFree(name, self, email) {
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
     task_remind_hours: ['Task reminders', ' hours'], task_start_days: ['Not started reminder', ' days'], task_past_days: ['Past dates on new tasks', ' days'], stage_back_days: ['Past dates on stage moves', ' days'], quote_valid_days: ['Quotation validity', ' days'], details_form_days: ['Details form open', ' days'],
     wa_repeat_hours: ['WhatsApp sent again', ' hours'], quote_wa_day: ['Quotation portal on WhatsApp', ' per day'],
-    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], feedback_quiet_months: ['Feedback last requested within', ' months'],
+    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Voice screening complete within', ' days'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'],
     work_start: ['Working hours start', ''], work_end: ['Working hours end', ''], work_lunch_min: ['Lunch', ' minutes'], work_weekend: ['Saturday and Sunday', ''],
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
@@ -4566,6 +4568,7 @@ function cardSlugFree(name, self, email) {
           (k === 'wa_repeat_hours' && (v < 0 || v > 168 || v % 1)) || (k === 'quote_wa_day' && (v < 0 || v > 500 || v % 1)) ||
           (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) ||
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
+          (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
           (k === 'analytics_change_pct' && (v < 1 || v > 50 || v % 1)) ||
@@ -6463,19 +6466,33 @@ function cardSlugFree(name, self, email) {
   function hDocFor(d) { var p = String((d.terms && d.terms.position) || '').trim(); return p ? ' for the position of ' + p : ''; }
   var HM_SEED = [{"kind": "invite", "on_send": true, "subject": "Interview invitation: {position}", "body": "Dear {candidate name},\n\nThank you for your application for the position of {position}. ADspace would like to invite you to an interview of {interview length} minutes {where} at one of the following times:\n\n{times}\n\n{note}\n\nPlease choose a time on your application page by {reply by} (Malaysia time). If none of these times is suitable, please indicate this on the same page.\n\n{button}\n\n{sign-off}"}, {"kind": "confirm", "on_send": true, "subject": "Interview confirmed: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} is confirmed for {time} (Malaysia time), for {interview length} minutes.\n\n{place}\n\n{note}\n\nIf you are unable to attend at this time, please contact ADspace to reschedule:\nWhatsApp: https://hi.adspace.me/whatsapp\nEmail: {contact}\n\nThe details are also on your application page.\n\n{button}\n\n{sign-off}"}, {"kind": "rescheduled", "on_send": true, "subject": "Interview time changed: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} has been rescheduled. Please note the new date and time below.\n\nPrevious time: {previous time} (no longer applies)\nNew time: {new time} (Malaysia time), for {interview length} minutes\n\n{place}\n\nIf you are unable to attend at this time, please contact ADspace to reschedule:\nWhatsApp: https://hi.adspace.me/whatsapp\nEmail: {contact}\n\n{button}\n\n{sign-off}"}, {"kind": "held", "on_send": true, "subject": "Thank you for your interview: {position}", "body": "Dear {candidate name},\n\nThank you for attending the interview for the position of {position}.\n\nADspace will inform you of the outcome by {decision date} (Malaysia time).\n\nThe details are also on your application page.\n\n{button}\n\n{sign-off}"}, {"kind": "moved", "on_send": true, "subject": "Decision date changed: {position}", "body": "Dear {candidate name},\n\nThank you for your patience following the interview for the position of {position}. ADspace requires additional time to consider your application.\n\nADspace will now inform you of the outcome by {decision date} (Malaysia time).\n\n{note}\n\nThe details are also on your application page.\n\n{button}\n\n{sign-off}"}, {"kind": "cancelled", "on_send": true, "subject": "Interview cancelled: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} on {time} (Malaysia time) has been cancelled. {google meet notice}\n\nADspace will contact you to arrange another time.\n\n{sign-off}"}, {"kind": "pool", "on_send": true, "subject": "Your application: {position}", "body": "Dear {candidate name},\n\nThank you for your interest in the position of {position} and for the time you have given ADspace. There is no suitable opening for you at this time. ADspace would like to keep your application for {months} months and may contact you about future positions.\n\nPlease indicate on your application page whether you agree. If you do not agree, your details will be deleted.\n\n{button}\n\n{sign-off}"}, {"kind": "not", "on_send": true, "subject": "Your application: {position}", "body": "Dear {candidate name},\n\nThank you for your interest in the position of {position} and for the time you have given ADspace. After careful consideration, ADspace will not be proceeding with your application.\n\nADspace wishes you every success in your search.\n\n{sign-off}"}, {"kind": "missed", "on_send": true, "subject": "We missed you at your interview for {position}", "body": "Dear {candidate name},\n\nAs you did not attend your interview for the position of {position}, arranged for {time} (Malaysia time), your application has been closed.\n\nThank you for your interest in joining ADspace. Should you wish to apply again in the future, please contact ADspace at {contact}.\n\n{sign-off}"}, {"kind": "doc", "on_send": true, "subject": "{document}: {reference}", "body": "Dear {candidate name},\n\nADspace is pleased to send you an {document} for the position of {position}, reference {reference}.\n\nPlease read it on your application page and {requested action} by {reply by}. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\n{sign-off}"}, {"kind": "doc_again", "on_send": true, "subject": "{document}: {reference}", "body": "Dear {candidate name},\n\nYour {document} {reference} has been sent to you again {purpose}.\n\n{reason}\n\nPlease read it on your application page and {requested action} by {reply by}. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\n{sign-off}"}, {"kind": "confirmed", "on_send": true, "subject": "{document} confirmed: {reference}", "body": "Dear {candidate name},\n\nYour {document} {reference} for the position of {position} has been confirmed and countersigned by ADSPACE PLT.\n\nThe confirmed copy may be read on your application page. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\n{sign-off}"}, {"kind": "expired", "on_send": true, "subject": "{document} expired: {reference}", "body": "Dear {candidate name},\n\nThe {document} {reference} dated {document date} has expired, as no reply was received by {reply by} (Malaysia time).\n\nShould you wish to discuss the position, please contact ADspace at {contact}.\n\n{sign-off}"}, {"kind": "screen", "on_send": true, "subject": "Voice screening: {position}", "body": "Dear {candidate name},\n\nThank you for applying for the position of {position}. The next step is a short voice screening in English, on your application page.\n\nYou will answer a few questions by speaking. Please use a device with a microphone, in a quiet place. Your voice and the conversation are processed by our screening provider for this screening only.\n\nIf you have any questions, please email {contact}.\n\n{button}\n\n{sign-off}"}];
 
+  function vsWrote(s) { return (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === s.id && a.source === 'written'; }); }
+  function vsState(s, now) {
+    now = now || Date.now();
+    var past = s.due_at && Date.parse(s.due_at) < now;
+    if (s.state === 'sent' && past) return 'expired';
+    if (s.state === 'written' && !vsWrote(s) && ((!s.written_started_at && past) ||
+      (s.written_started_at && Date.parse(s.written_started_at) + (s.written_limit_s + 120) * 1000 < now))) return 'expired';
+    return s.state;
+  }
   function vsScreenOf(c) {
     if (!c || c.removed_at || c.stage !== 'new') return undefined;
     var s = (DB.hiring_screens || []).filter(function (x) { return x.candidate_id === c.id && x.state !== 'cancelled'; })
       .sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; })[0];
     if (!s) return undefined;
     var t = (DB.templates || []).filter(function (y) { return y.id === s.template_id; })[0] || { body: '{}' }, tb = JSON.parse(t.body || '{}'), qs = tb.questions || [];
-    var wrote = (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === s.id && a.source === 'written'; });
     var left = s.state === 'calling' && Date.parse(s.call_started_at) + ((s.limit_s || 600) + 120) * 1000 >= Date.now();
-    var st = s.state === 'written' ? (wrote ? 'done' : 'written') : s.state === 'done' || (s.state === 'calling' && !left) ? 'done' : 'open';
+    var ds = vsState(s);
+    var st = ds === 'expired' ? 'expired' : s.state === 'written' ? (vsWrote(s) ? 'done' : 'written') : s.state === 'done' || (s.state === 'calling' && !left) ? 'done' : 'open';
     var o = { state: st, of: qs.length, minutes: tb.limit };
     if (st === 'open' && (s.drops > 0 || s.state === 'calling')) o.again = true;
     if (st === 'written' && s.written_why) o.why = s.written_why;
-    if (st === 'written') o.questions = qs.map(function (q) { return q.q; });
+    if ((st === 'open' || st === 'written' || st === 'expired') && s.due_at) o.due_at = s.due_at;
+    if (st === 'written') o.written_minutes = s.written_limit_s ? s.written_limit_s / 60 : Number(appSet('voice_written_minutes', appToday())) || 20;
+    if (st === 'written' && s.written_started_at) {
+      o.ends_at = new Date(Date.parse(s.written_started_at) + s.written_limit_s * 1000).toISOString();
+      o.questions = qs.map(function (q) { return q.q; });
+    }
     return o;
   }
   function hmTpl() {
@@ -19417,11 +19434,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (hRole(args.p_candidate) !== 'admin') return hNo('denied');
           var vc = hFind(args.p_candidate); if (!vc) return hNo('not-found');
           var vs = vSetFor(vc);
-          var vOpen = DB.hiring_screens.some(function (x) { return x.candidate_id === vc.id && (x.state === 'sent' || x.state === 'calling'); });
+          var vOpen = DB.hiring_screens.some(function (x) { return x.candidate_id === vc.id && (x.state === 'sent' || x.state === 'calling') && vsState(x) !== 'expired'; });
+          var vAdd = function (n) { var d = new Date(vToday + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
           return hOk({ can_send: !vc.removed_at && vc.stage === 'new' && !!vs && !vOpen, has_set: !!vs,
+            due_default: vAdd(vSetting('voice_complete_days', 7)), due_max: vAdd(Number(appSet('hiring_link_days', vToday)) || 30),
             rows: DB.hiring_screens.filter(function (x) { return x.candidate_id === vc.id; }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; }).map(function (x) {
               var t = DB.templates.filter(function (y) { return y.id === x.template_id; })[0] || { body: '{}' }, tb = JSON.parse(t.body || '{}');
-              return JSON.parse(JSON.stringify({ id: x.id, state: (x.state === 'sent' || x.state === 'calling') && (vc.stage !== 'new' || vc.removed_at) ? 'ended' : x.state,
+              return JSON.parse(JSON.stringify({ id: x.id, state: (x.state === 'sent' || x.state === 'calling') && (vc.stage !== 'new' || vc.removed_at) ? 'ended' : vsState(x),
+                due_at: x.due_at || null, expired_at: x.expired_at || null, written_started_at: x.written_started_at || null, written_limit_s: x.written_limit_s || null, at_limit: !!x.written_at_limit,
                 why: x.written_why || null, health: !!x.health_at, health_at: x.health_at || null, sent_at: x.sent_at, sent_by: x.sent_by || null, sent_by_id: x.sent_by_id || null, mail: x.mail || null, mail_at: x.mail_at || null,
                 set: { position: t.subject, version: t.version, from: t.effective_from, weights: tb.english || null, count: (tb.questions || []).length },
                 calls: x.calls || 0, seconds: x.seconds || 0, consent_at: x.consent_at || null, result_at: x.result_at || null, written_at: x.written_at || null,
@@ -19434,11 +19454,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (hRole(args.p_candidate) !== 'admin') return hNo('denied');
           var sc2 = hFind(args.p_candidate); if (!sc2 || sc2.removed_at) return hNo('not-found');
           if (sc2.stage !== 'new') return hNo('not-new');
+          var vAdd2 = function (n) { var d = new Date(vToday + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+          var vDue = args.p_due || vAdd2(vSetting('voice_complete_days', 7));
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(vDue) || vDue < vToday || vDue > vAdd2(Number(appSet('hiring_link_days', vToday)) || 30)) return hNo('bad-due');
+          DB.hiring_screens.forEach(function (x) { if (x.candidate_id === sc2.id && (x.state === 'sent' || x.state === 'written') && vsState(x) === 'expired') { x.state = 'expired'; x.expired_at = new Date().toISOString(); } });
           if (DB.hiring_screens.some(function (x) { return x.candidate_id === sc2.id && (x.state === 'sent' || x.state === 'calling'); })) return hNo('open');
           var sv = vSetFor(sc2); if (!sv) return hNo('no-set');
           var sid = nid('hvs');
-          DB.hiring_screens.push({ id: sid, candidate_id: sc2.id, template_id: sv.id, state: 'sent', sent_at: new Date().toISOString(), sent_by: hMe.name, sent_by_id: hMe.id, calls: 0, drops: 0, seconds: 0, updated_at: hNowIso });
-          hLog(sc2.id, 'voice.sent', 'Voice screening sent (' + sv.subject + ', version ' + sv.version + ')');
+
+          DB.hiring_screens.push({ id: sid, candidate_id: sc2.id, template_id: sv.id, state: 'sent', sent_at: new Date().toISOString(), sent_by: hMe.name, sent_by_id: hMe.id, calls: 0, drops: 0, seconds: 0, updated_at: hNowIso,
+            due_at: new Date(Date.parse(vDue + 'T23:59:59+08:00')).toISOString() });
+          hLog(sc2.id, 'voice.sent', 'Voice screening sent (' + sv.subject + ', version ' + sv.version + '), complete by ' + vDue);
           return hOk({ id: sid });
         }
         if (name === 'voice_screen_cancel') {
@@ -19499,7 +19525,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var vag = DB.voice_agents.filter(function (x) { return x.active; })[0];
           var vres = DB.hiring_screens.filter(function (x) { return x.state === 'calling'; }).reduce(function (a, x) { return a + (x.limit_s || 0); }, 0);
           return hOk({ month: vMonth + '-01', used_s: vUsed(), reserved_s: vres, calls: DB.voice_calls.length, cap_min: vSetting('voice_month_minutes', 70),
-            wait_min: vSetting('voice_wait_minutes', 30), keep_months: vSetting('voice_keep_months', 6), on: vSetting('voice_on', 1) === 1, agent: vag ? vag.agent_id : null });
+            wait_min: vSetting('voice_wait_minutes', 30), keep_months: vSetting('voice_keep_months', 6), written_min: vSetting('voice_written_minutes', 20), on: vSetting('voice_on', 1) === 1, agent: vag ? vag.agent_id : null });
         }
 
         if (name === 'voice_mail_prepare' || name === 'voice_mail_done') {
@@ -19515,13 +19541,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
             return hOk({});
           }
           if (!mc || mc.removed_at || !mc.link_key) return hNo('not-found');
-          if (ms.state !== 'sent' || mc.stage !== 'new') return hNo('not-open');
+          if (ms.state !== 'sent' || mc.stage !== 'new' || vsState(ms) === 'expired') return hNo('not-open');
           return Promise.resolve({ data: { id: ms.id, kind: 'screen', to: mc.email, name: mc.name, position: mc.position, ref: mc.request_ref || null, key: mc.link_key,
+            reply_by: ms.due_at ? window.ADspaceClock.date(ms.due_at) + ', ' + window.ADspaceClock.clock(ms.due_at) : null,
             contact: mailSendersFull().careers.reply_to, sender: hMe.name, system: !!hMe.system }, error: null });
         }
         if (name === 'voice_settings_set') {
           if (!opsGranted('team.settings', 'work')) return hNo('denied');
-          var vv = args.p_values || {}, lim = { voice_on: [0, 1], voice_month_minutes: [0, 600], voice_wait_minutes: [15, 240], voice_keep_months: [1, 12] };
+          var vv = args.p_values || {}, lim = { voice_on: [0, 1], voice_month_minutes: [0, 600], voice_wait_minutes: [15, 240], voice_keep_months: [1, 12], voice_written_minutes: [5, 120] };
           var vbad = Object.keys(vv).filter(function (k) { return !lim[k] || typeof vv[k] !== 'number' || vv[k] !== Math.floor(vv[k]) || vv[k] < lim[k][0] || vv[k] > lim[k][1]; })[0];
           if (vbad) return hNo('bad-value', { key: vbad });
           var vagent = args.p_agent == null ? null : String(args.p_agent).trim();
@@ -21813,29 +21840,44 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (window.__voiceStartDelay) { var vdl = window.__voiceStartDelay; window.__voiceStartDelay = 0; return new Promise(function (r) { setTimeout(r, vdl); }).then(function () { window.__voiceStart.pop(); return fnInvoke(name, opts); }); }
           var vno = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
           var vyes = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d), error: null }); };
-          if (!/^[a-z0-9]{8}$/.test(String(vb.key || '')) || ['voice', 'written', 'no-mic', 'answer'].indexOf(vb.choice) < 0) return Promise.resolve({ data: { error: 'bad-request' }, error: { message: 'bad-request', context: { status: 400 } } });
+          if (!/^[a-z0-9]{8}$/.test(String(vb.key || '')) || ['voice', 'written', 'no-mic', 'answer', 'begin'].indexOf(vb.choice) < 0) return Promise.resolve({ data: { error: 'bad-request' }, error: { message: 'bad-request', context: { status: 400 } } });
           var vcand = (DB.hiring_candidates || []).filter(function (x) { return x.link_key === vb.key && !x.removed_at; })[0];
           if (!vcand) return vno('not-found');
           var vnow = new Date().toISOString();
           var vtw = function (sc, why) { sc.state = 'written'; sc.written_why = why || null; sc.written_at = sc.written_at || vnow; sc.updated_at = vnow; };
+          var vlast = (DB.hiring_screens || []).filter(function (x) { return x.candidate_id === vcand.id && x.state !== 'cancelled'; }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; })[0];
+          var vqsOf = function (s) { return JSON.parse(((DB.templates || []).filter(function (y) { return y.id === s.template_id; })[0] || { body: '{}' }).body).questions || []; };
+
+          if (vb.choice === 'begin') {
+            if (!vlast || vcand.stage !== 'new' || vlast.state !== 'written' || vsState(vlast) !== 'written') return vno('not-open');
+            if (vsWrote(vlast)) return vno('answered');
+            if (!vlast.written_started_at) { vlast.written_started_at = vnow; vlast.written_limit_s = (Number(appSet('voice_written_minutes', appToday())) || 20) * 60; }
+            return vyes({ mode: 'written', ends_at: new Date(Date.parse(vlast.written_started_at) + vlast.written_limit_s * 1000).toISOString(),
+              questions: vqsOf(vlast).map(function (q) { return q.q; }) });
+          }
           if (vb.choice === 'answer') {
-            var va = (DB.hiring_screens || []).filter(function (x) { return x.candidate_id === vcand.id && x.state !== 'cancelled'; }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; })[0];
+            var va = vlast, vat = vb.at_limit === true;
             if (!va || vcand.stage !== 'new' || va.state !== 'written') return vno('not-open');
-            if (DB.hiring_screen_answers.some(function (a) { return a.screen_id === va.id && a.source === 'written'; })) return vno('answered');
-            var vqs = JSON.parse(((DB.templates || []).filter(function (y) { return y.id === va.template_id; })[0] || { body: '{}' }).body).questions || [];
+            if (vsWrote(va)) return vno('answered');
+            if (!va.written_started_at) return vno('not-started');
+            var vend = Date.parse(va.written_started_at) + va.written_limit_s * 1000;
+            if (Date.now() > vend + 120000) return vno('late');
+            if (vat && Date.now() < vend - 120000) return vno('bad-request');
+            var vqs = vqsOf(va);
             var vans = Array.isArray(vb.answers) ? vb.answers : null;
             if (!vans || vans.length !== vqs.length) return vno('bad-request');
             for (var vi = 0; vi < vans.length; vi++) {
-              if (!String(vans[vi] || '').trim()) return vno('empty', { position: vi + 1 });
-              if (String(vans[vi]).trim().length > 2000) return vno('too-long', { position: vi + 1 });
+              if (!vat && !String(vans[vi] || '').trim()) return vno('empty', { position: vi + 1 });
+              if (String(vans[vi] || '').trim().length > 2000) return vno('too-long', { position: vi + 1 });
             }
             DB.hiring_screen_answers = DB.hiring_screen_answers.filter(function (a) { return a.screen_id !== va.id; });
-            vans.forEach(function (x, n) { DB.hiring_screen_answers.push({ screen_id: va.id, position: n + 1, question: vqs[n].q, answer: String(x).trim(), rating: null, source: 'written' }); });
-            DB.hiring_events.unshift({ id: nid('he'), candidate_id: vcand.id, actor: 'System', action: 'voice.answered', detail: 'Written answers received', created_at: vnow });
+            vans.forEach(function (x, n) { DB.hiring_screen_answers.push({ screen_id: va.id, position: n + 1, question: vqs[n].q, answer: String(x || '').trim() || null, rating: null, source: 'written' }); });
+            va.written_at_limit = vat;
+            DB.hiring_events.unshift({ id: nid('he'), candidate_id: vcand.id, actor: 'System', action: 'voice.answered', detail: vat ? 'Written answers submitted at the time limit' : 'Written answers received', created_at: vnow });
             return vyes({ position: null });
           }
           var vsc3 = (DB.hiring_screens || []).filter(function (x) { return x.candidate_id === vcand.id && (x.state === 'sent' || x.state === 'calling'); })[0];
-          if (!vsc3 || vcand.stage !== 'new') return vno('not-open');
+          if (!vsc3 || vcand.stage !== 'new' || vsState(vsc3) === 'expired') return vno('not-open');
           if (vb.choice === 'written') {
             if (vb.health !== true) return vno('need-declaration');
             vsc3.state = 'written'; vsc3.health_at = vnow; vsc3.written_at = vnow; vsc3.updated_at = vnow;

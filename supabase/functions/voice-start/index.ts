@@ -16,8 +16,11 @@
  *   - `written` with `health`: the declaration alone, its time, never a
  *     detail (PDPA);
  *   - `no-mic`: the browser found no microphone: written answers;
+ *   - `begin`: the written answers' clock starts (once, `voice_written_minutes`)
+ *     and the questions are answered;
  *   - `answer` with `answers` (release 2): the written answers, once, an
- *     answer a question (`voice_answer`, the service role's).
+ *     answer a question (`voice_answer`, the service role's), `at_limit`
+ *     when the page sends what was typed as the time ran out.
  * A call still open within its limit is one that dropped: `voice` again
  * counts the drop and opens a new call, the page reconnecting once.
  * The answer holds what the call needs and nothing about the candidate:
@@ -65,16 +68,26 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
   const key = String(body.key || '');
   const choice = String(body.choice || '');
-  if (!/^[a-z0-9]{8}$/.test(key) || !['voice', 'written', 'no-mic', 'answer'].includes(choice)) return json({ error: 'bad-request' }, 400, origin);
+  if (!/^[a-z0-9]{8}$/.test(key) || !['voice', 'written', 'no-mic', 'answer', 'begin'].includes(choice)) return json({ error: 'bad-request' }, 400, origin);
 
   const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
   if (choice === 'answer') {
     const answers = Array.isArray(body.answers) ? body.answers.slice(0, 10).map((x) => String(x ?? '').slice(0, 4000)) : null;
     if (!answers) return json({ error: 'bad-request' }, 400, origin);
-    const a = await db.rpc('voice_answer', { p_key: key, p_answers: answers });
+    /* Sent at the time limit: what was typed, as it stands. */
+    const a = await db.rpc('voice_answer', { p_key: key, p_answers: answers, p_at_limit: body.at_limit === true });
     if (a.error) { console.error('voice-start: voice_answer failed', a.error.code || ''); return json({ error: 'failed' }, 500, origin); }
     const ad = (a.data || {}) as Record<string, unknown>;
     return json(ad.error ? { error: ad.error, position: ad.position ?? null } : { ok: true }, 200, origin);
+  }
+  /* The written answers begun: their clock starts once, and the questions
+     reach the page from then. */
+  if (choice === 'begin') {
+    const g = await db.rpc('voice_start', { p_key: key, p_choice: 'begin' });
+    if (g.error) { console.error('voice-start: begin failed', g.error.code || ''); return json({ error: 'failed' }, 500, origin); }
+    const gd = (g.data || {}) as Record<string, unknown>;
+    if (gd.error) return json({ error: gd.error }, 200, origin);
+    return json({ ok: true, mode: 'written', ends_at: gd.ends_at, questions: Array.isArray(gd.questions) ? gd.questions : [] }, 200, origin);
   }
   const tok = choice === 'voice' ? token() : null;
   const r = await db.rpc('voice_start', {
