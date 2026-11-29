@@ -1523,6 +1523,7 @@
       acc.forEach(function (a) {
         var row = document.createElement('div');
         row.className = 'svc-row ct-row';
+        row.setAttribute('data-email', String(a.email || '').toLowerCase());
         /* The address is what somebody signs in with, so it is read and not
            written to: a mailto drawn as this portal's outlined link chip
            offered to open a mail client, which is not what this section is
@@ -1537,16 +1538,26 @@
     paintLastSign();
   }
 
-  /* The viewer's own sign-in before this one (2026-11-29), under who can
-     sign in: read once a sign-in, drawn in the page's language, none where
-     there is none or the read fails. */
+  /* The viewer's own sign-in before this one (2026-11-29), under their own
+     name in Portal access: read once a sign-in, drawn in the page's
+     language, none where there is none or the read fails. */
   var lastSign = { who: null, at: null };
   function paintLastSign() {
     var el = $('accLast');
-    if (!el) return;
-    var draw = function () { var line = lastSign.at ? ADspaceWords.line.lastSignedIn(lastSign.at, lang === 'zh') : ''; el.textContent = line; el.hidden = !line; };
+    /* A redraw of the rows takes the line with them: it is made again. */
+    if (!el) { el = document.createElement('p'); el.className = 'signin-last'; el.id = 'accLast'; el.hidden = true; }
+    var mail = '';
+    var draw = function () {
+      var line = lastSign.at ? ADspaceWords.line.lastSignedIn(lastSign.at, lang === 'zh') : '';
+      var own = mail && Array.prototype.filter.call(document.querySelectorAll('#accBox [data-email]'), function (r) { return r.getAttribute('data-email') === mail; })[0];
+      var cell = own && own.querySelector('.svc-name');
+      if (cell && el.parentNode !== cell) cell.appendChild(el);
+      else if (!cell && !el.parentNode) $('accBox').parentNode.appendChild(el);
+      el.textContent = line; el.hidden = !line;
+    };
     db.auth.getSession().then(function (r) {
       var who = r && r.data && r.data.session && r.data.session.user ? r.data.session.user.id : '';
+      mail = who ? String(r.data.session.user.email || '').toLowerCase() : '';
       if (lastSign.who === who) { draw(); return; }
       lastSign = { who: who, at: null };
       draw();
