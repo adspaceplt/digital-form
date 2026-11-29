@@ -1,10 +1,14 @@
 -- ADspace Content Review Portal
 -- Run this once in the Supabase SQL editor (Dashboard > SQL Editor > New query).
 -- Safe to re-run: every statement is idempotent.
+--
+-- The database as it stands: each function once, in its last form
+-- (supabase/migrations/ holds the history). A function stands where it is
+-- first needed, so a body may name what is made further down: bodies are
+-- checked once the whole file has run (tests/auditfix.js), not here.
 
 create extension if not exists "pgcrypto";
 
--- Function bodies are checked once everything exists (see the foot).
 set check_function_bodies = off;
 
 -- ---------------------------------------------------------------------------
