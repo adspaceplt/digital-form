@@ -31,6 +31,11 @@
 --     statement each, `public_request_ref`); Onboarding names the
 --     application a colleague was hired from (`onboarding_get`
 --     `hired_from`, by the candidate's id).
+--   * Add candidate takes its Owner from the sheet (the adder unless
+--     another or none is chosen, `hiring_add` `owner`); a decision date's
+--     reminders tell HR and the Owners; another colleague's interview
+--     sheet is deleted by HR alone (`hiring_sheet_remove`). The user's
+--     choices 1 to 3 of 29 Nov.
 --   * The bell: an offer accepted or declined, a contract signed, a
 --     document expired and the talent pool's answer tell HR
 --     (`hiring_hr_is`), never the Owners.
@@ -67,6 +72,8 @@
 --   2026-11-28-hr-wording.sql: hiring_doc_wording
 --   2026-11-29-voice-screening.sql: voice_screens_of
 --   2026-11-17-hiring-onboarding.sql: onboarding_get
+--   2026-11-26-public-request-ref.sql: hiring_add
+--   2026-11-23-deletes-for-what-is-added.sql: hiring_sheet_remove
 -- The backfill of `request_ref` is kept (a reference given is never taken
 -- back: it may have been read on a page or in an email). No table, column
 -- or grant changes. Safe to run twice.
@@ -842,9 +849,11 @@ begin
     from public.team_members t
    where t.active and t.removed_at is null and not t.system and (me.id is null or t.id <> me.id)
      /* An offer's or contract's answer, its expiry and the talent pool's
-        answer reach HR; every other step the candidate's Owners
-        (2026-11-29). */
+        answer reach HR; a decision date's reminder HR and the Owners;
+        every other step the candidate's Owners (2026-11-29). */
      and case when p_kind in ('hiring.signed', 'hiring.declined', 'hiring.doc_expired', 'hiring.pool') then public.hiring_hr_is(t.id)
+              when p_kind like 'hiring.decide\_%' then public.hiring_hr_is(t.id) or exists (select 1 from public.hiring_people p
+                where p.candidate_id = p_candidate and p.team_member_id = t.id and p.role = 'owner')
               else exists (select 1 from public.hiring_people p where p.candidate_id = p_candidate and p.team_member_id = t.id and p.role = 'owner') end;
 end $$;
 
@@ -858,9 +867,11 @@ begin
     from public.team_members t
    where t.active and t.removed_at is null and not t.system and (me.id is null or t.id <> me.id)
      /* An offer's or contract's answer, its expiry and the talent pool's
-        answer reach HR; every other step the candidate's Owners
-        (2026-11-29). */
+        answer reach HR; a decision date's reminder HR and the Owners;
+        every other step the candidate's Owners (2026-11-29). */
      and case when p_kind in ('hiring.signed', 'hiring.declined', 'hiring.doc_expired', 'hiring.pool') then public.hiring_hr_is(t.id)
+              when p_kind like 'hiring.decide\_%' then public.hiring_hr_is(t.id) or exists (select 1 from public.hiring_people p
+                where p.candidate_id = p_candidate and p.team_member_id = t.id and p.role = 'owner')
               else exists (select 1 from public.hiring_people p where p.candidate_id = p_candidate and p.team_member_id = t.id and p.role = 'owner') end
   on conflict (dedupe_key) do nothing;
 end $$;
@@ -1030,6 +1041,87 @@ begin
       'handbook_done', (select count(*) from public.handbook_docs d join public.handbook_reads h
                           on h.doc_id = d.id and h.member_id = p_member and h.version_no = d.current_version and h.acked_at is not null
                          where d.required and d.archived_at is null and (d.current_version > 0 or d.link_url is not null)))));
+end $$;
+
+create or replace function public.hiring_add(p_values jsonb, p_idem text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v jsonb;
+  c public.hiring_candidates;
+  v_dup public.hiring_candidates;
+  v_owner uuid;
+begin
+  if me.id is null or not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_idem, '') !~ '^[A-Za-z0-9-]{8,64}$' then return jsonb_build_object('error', 'bad-request'); end if;
+  perform pg_advisory_xact_lock(hashtext('hiring_add:' || p_idem));
+  select * into c from public.hiring_candidates where idem = p_idem;
+  if c.id is not null then return jsonb_build_object('ok', true, 'id', c.id, 'again', true); end if;
+  /* The Owner: the colleague adding it unless the sheet names another, or
+     none (HR may leave it; 2026-11-29, the user: the portal suggests, the
+     person decides). */
+  if p_values ? 'owner' then
+    if nullif(p_values->>'owner', '') is not null then
+      begin v_owner := (p_values->>'owner')::uuid; exception when others then return jsonb_build_object('error', 'bad-colleague'); end;
+      if not exists (select 1 from public.team_members t where t.id = v_owner and t.active and t.removed_at is null and not t.system) then
+        return jsonb_build_object('error', 'bad-colleague');
+      end if;
+    end if;
+  else
+    v_owner := me.id;
+  end if;
+  v := public.hiring_values((p_values - 'owner') || jsonb_build_object(
+    'name', coalesce(p_values->>'name', ''), 'email', coalesce(p_values->>'email', ''),
+    'position', coalesce(p_values->>'position', ''), 'source', coalesce(p_values->>'source', '')));
+  if v ? 'error' then return v; end if;
+  select * into v_dup from public.hiring_candidates
+   where lower(email) = v->>'email' and removed_at is null and stage not in ('hired', 'closed') limit 1;
+  if v_dup.id is not null then
+    return jsonb_build_object('error', 'taken', 'id', v_dup.id, 'name', v_dup.name);
+  end if;
+  insert into public.hiring_candidates (name, email, phone, position, source, cv_url, note, link_key, idem, created_by)
+  values (v->>'name', v->>'email', v->>'phone', v->>'position', v->>'source', v->>'cv_url', v->>'note',
+          public.new_link_key(), p_idem, me.id)
+  returning * into c;
+  if v_owner is not null then
+    insert into public.hiring_people (candidate_id, team_member_id, role, added_by) values (c.id, v_owner, 'owner', me.id);
+    if v_owner <> me.id then
+      insert into public.ops_notifications (team_member_id, kind, title, body, link)
+      values (v_owner, 'hiring.added', 'You were added to a candidate', c.position || ' · Owner · added by ' || me.name,
+              'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=hiring&candidate=' || c.id);
+    end if;
+  end if;
+  perform public.hiring_log(c.id, 'candidate.added', c.position || ' · ' || initcap(replace(c.source, '_', '-')) || coalesce(' · ' || c.request_ref, ''));
+  return jsonb_build_object('ok', true, 'id', c.id);
+end $$;
+
+create or replace function public.hiring_sheet_remove(p_id uuid, p_member uuid default null)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_role text := public.hiring_role(p_id);
+  v_who uuid;
+  c public.hiring_candidates;
+  s public.hiring_sheets;
+  x public.hiring_scores;
+  v_name text;
+begin
+  if me.id is null or v_role is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_who := coalesce(p_member, me.id);
+  /* Another colleague's sheet is HR's to delete; one's own anyone's
+     (2026-11-29). */
+  if v_who <> me.id and v_role <> 'admin' then return jsonb_build_object('error', 'denied'); end if;
+  select * into c from public.hiring_candidates where id = p_id for update;
+  if c.id is null or c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+  if c.stage in ('hired', 'closed') then return jsonb_build_object('error', 'closed'); end if;
+  delete from public.hiring_sheets where candidate_id = p_id and team_member_id = v_who returning * into s;
+  delete from public.hiring_scores where candidate_id = p_id and team_member_id = v_who returning * into x;
+  if s.candidate_id is null and x.candidate_id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select t.name into v_name from public.team_members t where t.id = v_who;
+  perform public.hiring_log(p_id, 'candidate.scored',
+    case when v_who = me.id then 'Interview sheet removed' else 'Interview sheet of ' || coalesce(v_name, 'a colleague') || ' deleted' end);
+  return jsonb_build_object('ok', true, 'sheet', s.candidate_id is not null, 'rating', s.rating, 'answers', s.answers,
+    'scored', x.candidate_id is not null, 'scores', x.scores, 'recommend', x.recommend, 'note', x.note);
 end $$;
 
 -- END OF HIRING ROLES -----------------------------------------------------------

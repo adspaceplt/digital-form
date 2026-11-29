@@ -15,8 +15,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - A candidate (`hiring_candidates`, `hiring_people`, `hiring_events`; RLS on,
   no policy, no grant) is added at the part alone (`hiring_add(p_values,
   p_idem)`: name, email, phone, position, source, CV link; one live candidate
-  an email, `taken` naming it; the same key twice one candidate), its adder
-  its Owner. A colleague on a candidate sees that candidate alone
+  an email, `taken` naming it; the same key twice one candidate), its Owner
+  chosen in the sheet: the colleague adding it unless another or none is
+  chosen (`hiring_add` `owner`, `bad-colleague`; the user, 29 Nov 2026:
+  the portal suggests, the person decides). A colleague on a candidate sees that candidate alone
   (`hiring_role`), added with Undo where it happened (`hiring_person_set`,
   told in the bell with no candidate's name; `hiring_person_remove`).
 - Who does what on a candidate (`2026-11-29-hiring-roles.sql`; the user,
@@ -197,7 +199,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   The candidate's page reads Status Interview completed, the interview's date
   and ADspace will inform you of the outcome by {date in full}., never the
   way to join. `hiring_decide_remind()` (pg_cron `hiring-decide-remind`,
-  8:30am MYT) tells the Owners two working days before and on the day,
+  8:30am MYT) tells HR and the Owners two working days before and on the day,
   each once (`hiring.decide_soon`, `hiring.decide_due`, the position
   alone); any decision clears the date and its reminders, and Reopen keeps
   them cleared.
@@ -450,7 +452,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   same table; `not-workday`, Choose a working
   day.); the morning reminder counts the working days left (due tomorrow,
   on the next working day, in 2 working days), and past the date with no
-  decision tells the Owners each working morning, once (`hiring.decide_over`,
+  decision tells HR and the Owners each working morning, once (`hiring.decide_over`,
   `decide_over_on`), until a decision or a new date; the candidate is never
   told it is overdue: their page keeps the date and, once it has passed,
   adds If you have not heard from ADspace by then, please contact ADspace at
@@ -524,4 +526,4 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   - the employment type reads in words (Permanent, full-time), and a
     document sent back carries its reason in the email.
 
-- A colleague's interview sheet and scores are one card and are taken off as one (`hiring_sheet_remove`, 2026-11-23, the user: "interview sheet couldnt be deleted"): one's own from its ⋯, Remove with Undo where it happened (the sheet and the scores written back); another colleague's by the candidate's Owner or an admin, Delete, asked first; never once the candidate is hired or closed. Filed on the candidate.
+- A colleague's interview sheet and scores are one card and are taken off as one (`hiring_sheet_remove`, 2026-11-23, the user: "interview sheet couldnt be deleted"): one's own from its ⋯, Remove with Undo where it happened (the sheet and the scores written back); another colleague's by HR alone (2026-11-29), Delete, asked first; never once the candidate is hired or closed. Filed on the candidate.

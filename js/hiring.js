@@ -450,8 +450,8 @@
             /* A colleague's sheet and scores are one card, taken off as
                one (2026-11-23, the user: "interview sheet couldnt be
                deleted"): one's own Removed with Undo, another's Deleted
-               by the Owner or an admin, asked first. */
-            (open && ((x && x.mine) || sh.mine || keeps) ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions for ' + esc((x && x.mine) || sh.mine ? 'your interview sheet' : p.name + '\'s interview sheet') + '" aria-expanded="false">' + DOTS + '</button>' +
+               by HR, asked first (2026-11-29). */
+            (open && ((x && x.mine) || sh.mine || state.role === 'admin') ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions for ' + esc((x && x.mine) || sh.mine ? 'your interview sheet' : p.name + '\'s interview sheet') + '" aria-expanded="false">' + DOTS + '</button>' +
               '<div class="kmenu" hidden>' + ((x && x.mine) || sh.mine
                 ? '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="unsheet" role="menuitem">Remove</button>'
                 : '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="delsheet" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '" role="menuitem">Delete</button>') + '</div></span>' : '') +
@@ -2022,6 +2022,14 @@
     $('hirSheetGo').textContent = c ? 'Save' : 'Add candidate';
     msg('hirSheetMsg', '');
     $('hirSheet').hidden = false;
+    /* Owner: the colleague adding it, changeable, or none (2026-11-29). */
+    $('hirOwnerRow').hidden = !!c;
+    if (!c) team().then(function (list) {
+      var me = bridge.me ? bridge.me() : {}, F = window.ADspaceForm, named = F && F.named ? F.named : null;
+      $('hirOwner').innerHTML = '<option value="">No owner</option>' + list.slice().sort(F && F.sequence ? F.sequence('staff_code') : undefined).map(function (m) {
+        return '<option value="' + esc(m.id) + '"' + (m.id === me.id ? ' selected' : '') + '>' + esc(named ? named(m.staff_code, m.name) : m.name) + '</option>';
+      }).join('');
+    }).catch(function () {});
   }
   function shutSheet() { $('hirSheet').hidden = true; state.editing = null; }
   function newKey() {
@@ -2045,7 +2053,7 @@
     var go = $('hirSheetGo');
     go.disabled = true;
     var write = ed.id ? rpc('hiring_save', { p_id: ed.id, p_values: v, p_expected: ed.updated_at || null })
-      : rpc('hiring_add', { p_values: v, p_idem: ed.idem });
+      : rpc('hiring_add', { p_values: Object.assign(v, { owner: $('hirOwner').value }), p_idem: ed.idem });
     write.then(function (r) {
       var d = r.data || {};
       if (r.error || d.error) {
