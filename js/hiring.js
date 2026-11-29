@@ -113,8 +113,10 @@
 
   var state = { rows: null, admin: false, find: '', open: null, rec: null, pane: 'overview', wired: false, editing: null, deleting: false, team: null };
   var PANES = [['overview', 'Overview'], ['interview', 'Interview'], ['scores', 'Scores'], ['offer', 'Offer'], ['people', 'People'], ['activity', 'Activity']];
-  /* Offer (step D) is the part's and the Owner's alone. */
-  function panesFor(role) { return PANES.filter(function (x) { return x[0] !== 'offer' || role === 'admin' || role === 'owner'; }); }
+  /* HIRING ROLES (docs/rules/hiring.md). */
+  function panesFor(role) {
+    return PANES.filter(function (x) { return (x[0] !== 'offer' || role === 'admin') && (x[0] !== 'activity' || role !== 'interviews'); });
+  }
   function paneOk(k) { return panesFor(state.role).some(function (x) { return x[0] === k; }); }
   /* Team's tab (`tab=hiring`): a candidate rides as `candidate=`, its pane as
      `ctab=` (Overview left out), as a colleague's does as `member=` and `mtab=`. */
@@ -234,13 +236,13 @@
     b.type = 'button';
     b.className = 'svc-row hir-row' + (c.removed_at ? ' is-off' : '') + (one ? ' is-upd' : '');
     var owners = (c.owners || []).join(', ');
-    b.innerHTML = '<span class="svc-name"><b>' + esc(c.name) + '</b><small>' + esc(c.position) + '</small></span>' +
+    b.innerHTML = '<span class="svc-name"><b>' + esc(c.name) + '</b><small>' + esc([c.position, c.request_ref].filter(Boolean).join(' · ')) + '</small></span>' +
       '<span class="hir-src">' + esc(SOURCE[c.source] || '') + '</span>' +
       '<span class="hir-own' + (owners ? '' : ' is-none') + '">' + (owners ? esc(owners) : '<span class="muted">—</span>') + '</span>' +
       '<span class="hir-day">' + esc(day(c.created_at)) + '</span>' +
       '<span class="hir-state">' + (one ? window.ADspaceGroup.upd(c.removed_at || c.last_step_at || c.created_at) : chip(c, true)) + '</span>' +
       /* A phone's second line: the position, then the source, each kept whole. */
-      '<span class="hir-line">' + [c.position, SOURCE[c.source]].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</span>' +
+      '<span class="hir-line">' + [c.position, SOURCE[c.source], c.request_ref].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</span>' +
       '<span class="hir-go">' + CHEV + '</span>';
     b.addEventListener('click', function () { state.open = c.id; state.pane = 'overview'; setUrl(); openRec(c.id); });
     return b;
@@ -279,7 +281,7 @@
           /* The interview sheets; a read that fails is said in its pane and
              the sheet stays shut, since its save replaces the whole row. */
           state.sheets = pair[1].error || sd.error ? null : (sd.sheets || []);
-          if (state.role !== 'admin' && state.role !== 'owner') { state.docs = []; paintRec(); return; }
+          if (state.role !== 'admin') { state.docs = []; state.hire = null; paintRec(); return; }
           return rpc('hiring_docs_of', { p_id: id }).then(function (x) {
             if (state.open !== id) return;
             var xd = x.data || {};
@@ -303,10 +305,10 @@
     return '<div><dt>' + esc(label) + '</dt><dd' + (value ? (cls ? ' class="' + cls + '"' : '') : ' class="is-empty"') + '>' + (value || 'Not set') + '</dd></div>';
   }
   function paintRec() {
-    var c = state.rec, rec = $('hirRec'), role = state.role, keeps = role === 'admin' || role === 'owner';
+    var c = state.rec, rec = $('hirRec'), role = state.role, keeps = role === 'admin' || role === 'owner', hr = role === 'admin';
     if (!paneOk(state.pane)) state.pane = 'overview';
     var removed = !!c.removed_at;
-    var menu = (keeps && !removed ? '<button class="kmenu-item" data-g="2" type="button" data-h="edit" role="menuitem">Edit</button>' +
+    var menu = (hr && !removed ? '<button class="kmenu-item" data-g="2" type="button" data-h="edit" role="menuitem">Edit</button>' +
         '<button class="kmenu-item" data-g="5" type="button" data-h="reset" role="menuitem">Reset link</button>' : '') +
       (role === 'admin' ? (removed ? '<button class="kmenu-item" data-g="5" type="button" data-h="restore" role="menuitem">Restore</button>' +
           '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="delete" data-need="team.hiring:manage" role="menuitem">Delete</button>'
@@ -317,23 +319,23 @@
     var ended = c.link_ends && Date.parse(c.link_ends) <= Date.now();
     var panes = {
       overview: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Details</h4></div><dl class="ovfacts">' +
-          fact('Email', esc(c.email)) + fact('Phone', c.phone ? esc(window.ADspaceAPI.phoneWord(c.phone)) : '') + fact('Position', esc(c.position)) +
+          (keeps ? fact('Email', esc(c.email)) + fact('Phone', c.phone ? esc(window.ADspaceAPI.phoneWord(c.phone)) : '') : '') + fact('Position', esc(c.position)) +
           fact('Source', esc(SOURCE[c.source] || '')) + fact('Added', esc(day(c.created_at))) +
           /* The application's reference (ONE REQUEST REFERENCE, 2026-11-26). */
           (c.request_ref ? fact('Reference', esc(c.request_ref)) : '') + fact('CV', cv) +
-          fact('Note', c.note ? esc(c.note) : '', 'is-pre') + '</dl></section>' +
-        (keeps && !removed ? '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Candidate page</h4></div>' +
+          (keeps ? fact('Note', c.note ? esc(c.note) : '', 'is-pre') : '') + '</dl></section>' +
+        (hr && !removed ? '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Candidate page</h4></div>' +
           '<dl class="ovfacts"><div><dt>State</dt><dd>' + (ended ? 'Link expired ' + esc(day(c.link_ends)) : 'Open until ' + esc(day(c.link_ends))) + '</dd></div></dl>' +
           (url && !ended ? '<div class="rec-linktools" data-page-link="careers"><div class="linkbox">' +
             '<input class="input readfield" id="hirLink" readonly aria-label="Candidate page link" value="' + esc(url) + '">' +
             '<button class="btn btn-icon" type="button" data-h="copy">' + COPY + '<span>Copy link</span></button>' +
             '<a class="btn btn-icon" href="' + esc(url) + '" target="_blank" rel="noopener">Preview ' + OUT + '</a>' +
             '</div></div>' : '') + '</section>' : ''),
-      interview: (role === 'admin' ? '<div id="hirVoice">' + voicePart(c) + '</div>' : '') + interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
-      scores: scoresPane(c, keeps && !removed),
-      offer: keeps ? hireCard() + docsPane(c, !removed) : '',
+      interview: interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
+      scores: scoresPane(c, keeps && !removed, hr && !removed) + '<div id="hirVoice">' + voicePart(c) + '</div>',
+      offer: hr ? hireCard() + docsPane(c, !removed) : '',
       people: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">People</h4>' +
-          (role === 'admin' && !removed ? '<button class="btn btn-sm" type="button" data-h="addperson">Add colleague</button>' : '') + '</div>' +
+          (keeps && !removed ? '<button class="btn btn-sm" type="button" data-h="addperson">' + (hr ? 'Add colleague' : 'Add interviewer') + '</button>' : '') + '</div>' +
           (state.people.length ? '<div class="hir-people">' + state.people.map(personRow).join('') + '</div>' : '<p class="emptyline">No colleagues.</p>') + '</section>',
       activity: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Activity</h4></div><div id="hirLog"></div></section>'
     };
@@ -342,7 +344,7 @@
       '<div class="panel hir-headcard">' +
         '<div class="rec-id is-nomark hir-head">' +
           '<div class="rec-who"><div class="rec-name"><h2>' + esc(c.name) + '</h2></div><p class="rec-id-meta">' +
-            [c.position, SOURCE[c.source]].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') +
+            [c.request_ref, c.position, SOURCE[c.source]].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') +
             (role !== 'admin' ? ' · <span class="nb">' + esc(ROLE[role] || '') + '</span>' : '') + '</p></div>' +
           '<div class="rec-ctl">' + chip(c) +
             (menu ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions" aria-expanded="false">' + DOTS + '</button>' +
@@ -368,16 +370,16 @@
     if ($('hirTabs') && window.ADspaceForm && window.ADspaceForm.thumb) window.ADspaceForm.thumb($('hirTabs'));
     wireRec();
     if ($('hirVsWait')) UI.skeleton($('hirVsWait'), 2);
-    if (role === 'admin' && state.voiceFor !== c.id) loadVoice(c.id);
+    if (state.voiceFor !== c.id) loadVoice(c.id);
   }
   function personRow(p) {
-    var acts = state.role === 'admin' && !state.rec.removed_at;
+    var hr = state.role === 'admin', acts = !state.rec.removed_at && (hr || (state.role === 'owner' && p.role === 'interviews'));
     return '<div class="hir-person" data-id="' + esc(p.id) + '"><span class="hir-person-who"><b>' + esc(p.name) + '</b>' +
       (p.designation ? '<small>' + esc(p.designation) + '</small>' : '') + '</span>' +
       '<span class="chip">' + esc(ROLE[p.role] || '') + '</span>' +
       (acts ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions for ' + esc(p.name) + '" aria-expanded="false">' + DOTS + '</button>' +
-        '<div class="kmenu" hidden><button class="kmenu-item" data-g="2" type="button" data-h="role" data-id="' + esc(p.id) + '" role="menuitem">' +
-          (p.role === 'owner' ? 'Make interviewer' : 'Make owner') + '</button>' +
+        '<div class="kmenu" hidden>' + (hr ? '<button class="kmenu-item" data-g="2" type="button" data-h="role" data-id="' + esc(p.id) + '" role="menuitem">' +
+          (p.role === 'owner' ? 'Make interviewer' : 'Make owner') + '</button>' : '') +
         '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="unperson" data-id="' + esc(p.id) + '" role="menuitem">Remove</button></div></span>' : '') +
       '</div>';
   }
@@ -389,13 +391,12 @@
      decision 2). */
   /* ---- Scores and the decision (step C) -------------------------------------
      Everyone on a candidate scores them against the position's scorecard
-     (Standard for any other), 1 to 5 a criterion, with a recommendation; the
-     part or the Owner decides Proceed, Keep in talent pool or Not proceed,
-     Reopen the way back. The decision's note stays with the team. */
+     (Standard for any other), 1 to 5 a criterion, with a recommendation; HR
+     decides, Reopen the way back; the Owner recommends. */
   var REC = { proceed: 'Proceed', pool: 'Talent pool', not: 'Do not proceed' };
   var OUTCOME = { proceed: ['Proceed', 'is-ok'], pool: ['Talent pool', 'is-off'], not: ['Not proceed', 'is-off'] };
   var POOL = { asked: 'Waiting for the candidate to agree', yes: 'Agreed', no: 'Declined' };
-  function scoresPane(c, keeps) {
+  function scoresPane(c, keeps, decides) {
     var o = state.outcome;
     if (!o) return '<section class="readgroup"><div id="hirScFail"></div></section>';
     var crit = o.scorecard.criteria || [], out = o.outcome || {}, open = c.stage !== 'hired' && c.stage !== 'closed';
@@ -416,12 +417,12 @@
         (out.note ? fact('Note', esc(out.note), 'is-pre') : '') +
         (out.outcome === 'pool' ? fact('Talent pool', esc(POOL[out.pool_consent] || '') + (out.pool_until ? ' · until ' + esc(day(out.pool_until)) : '')) : '') +
         (out.mail ? fact('Email', esc(MAIL[out.mail] || out.mail) + (out.mail_at ? ' · ' + esc(when(out.mail_at)) : ''), out.mail === 'sent' || out.mail === 'queued' ? '' : 'is-warn') : '') + '</dl>' +
-        (keeps ? '<div class="hir-iv-acts">' + ((out.outcome === 'pool' || out.outcome === 'not') && ['sent', 'queued', 'sending'].indexOf(out.mail) < 0
+        (decides ? '<div class="hir-iv-acts">' + ((out.outcome === 'pool' || out.outcome === 'not') && ['sent', 'queued', 'sending'].indexOf(out.mail) < 0
             ? '<button class="btn btn-sm" type="button" data-h="outmail" data-gate="email">Email candidate</button>' : '') +
           /* While its email is queued, Reopen is the decision's Undo, and
              says so (2026-11-28). */
           (c.stage !== 'hired' ? '<button class="btn btn-sm btn-quiet" type="button" data-h="reopen">' + (out.mail === 'queued' ? 'Undo' : 'Reopen') + '</button>' : '') + '</div>' : '');
-    } else if (keeps && open) {
+    } else if (decides && open) {
       decide = '<div class="hir-decide"><button class="btn btn-sm" type="button" data-h="decide" data-o="not">Do not proceed</button>' +
         '<button class="btn btn-sm" type="button" data-h="decide" data-o="pool">Keep in talent pool</button>' +
         '<button class="btn btn-sm btn-go" type="button" data-h="decide" data-o="proceed">Proceed</button></div>';
@@ -433,7 +434,7 @@
     });
     /* Every interview missed is in sight when deciding (2026-11-26). */
     var missN = (state.interviews || []).filter(function (x) { return x.state === 'missed'; }).length;
-    var head = '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">' + (!out.outcome && keeps && open ? 'Decide the outcome' : 'Decision') + '</h4></div>' +
+    var head = '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">' + (!out.outcome && decides && open ? 'Decide the outcome' : 'Decision') + '</h4></div>' +
       (missN ? '<dl class="ovfacts">' + fact('Interviews missed', esc(missN)) + '</dl>' : '') + decide + '</section>';
     if (!state.sheets) return head + '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Interviews</h4></div><div id="hirShFail"></div></section>';
     return head +
@@ -442,6 +443,7 @@
         (people.length && isAdminMe() && window.ADspaceHrForms ? '<button class="btn btn-sm" type="button" data-h="ivpdf">Download</button>' : '') +
         (open ? '<button class="btn btn-sm' + (mine || mySheet ? ' btn-quiet' : '') + '" type="button" data-h="score">Open sheet</button>' : '') + '</span></div>' +
       '<p class="hir-card-line">' + esc(o.scorecard.standard ? 'Standard scorecard' : o.scorecard.position + ' scorecard') + ' · 1 to 5 per criterion</p>' +
+      (o.locked ? '<p class="hir-card-line">' + 'Save your scorecard to see your colleagues\' scores and the voice screening.' + '</p>' : '') +
       (people.length ? (o.scores.length ? '<dl class="ovfacts">' + avg.map(function (a) { return fact(a[0], a[1] == null ? '' : a[1].toFixed(1)); }).join('') + '</dl>' : '') +
         '<div class="hir-scores">' + people.map(function (p) {
           var x = p.score, sh = p.sheet || {}, a = sh.answers || {};
@@ -452,8 +454,8 @@
             /* A colleague's sheet and scores are one card, taken off as
                one (2026-11-23, the user: "interview sheet couldnt be
                deleted"): one's own Removed with Undo, another's Deleted
-               by the Owner or an admin, asked first. */
-            (open && ((x && x.mine) || sh.mine || keeps) ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions for ' + esc((x && x.mine) || sh.mine ? 'your interview sheet' : p.name + '\'s interview sheet') + '" aria-expanded="false">' + DOTS + '</button>' +
+               by HR, asked first (2026-11-29). */
+            (open && ((x && x.mine) || sh.mine || state.role === 'admin') ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions for ' + esc((x && x.mine) || sh.mine ? 'your interview sheet' : p.name + '\'s interview sheet') + '" aria-expanded="false">' + DOTS + '</button>' +
               '<div class="kmenu" hidden>' + ((x && x.mine) || sh.mine
                 ? '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="unsheet" role="menuitem">Remove</button>'
                 : '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="delsheet" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '" role="menuitem">Delete</button>') + '</div></span>' : '') +
@@ -566,7 +568,7 @@
       for (var i = 1; i <= n; i++) h += '<option value="' + i + '"' + (String(val) === String(i) ? ' selected' : '') + '>' + i + '</option>';
       return h;
     };
-    $('hivCtx').textContent = [c.name, c.position].filter(Boolean).join(' · ');
+    $('hivCtx').textContent = [c.name, c.position, c.request_ref].filter(Boolean).join(' · ');
     $('hivBody').innerHTML =
       '<section class="qcard"><h3 class="qcard-title">Assessment</h3><div class="iv-fields">' +
         '<div class="field"><label class="field-label" for="hivRating">Rating (out of 10)</label><select class="select" id="hivRating">' + opts(10, ms.rating, 'Choose') + '</select></div>' +
@@ -729,7 +731,7 @@
      (`ADspaceClock.due`, 2026-11-20); a history time never does. */
   function due(iso) { return window.ADspaceClock.due(iso); }
   /* ---- Voice screening (VOICE SCREENING, release 1, 2026-11-29) -----------
-     HR alone (the part): Send screening at New, by hand; each screening's
+     HR sends it at New, by hand; read on the Scores tab. Each screening's
      state, the advisory score, the English assessment, the answers and the
      transcript; a written move by a health declaration said here alone,
      never on a list, a score or an export (docs/rules/hiring.md). */
@@ -767,14 +769,15 @@
     if (state.voice === undefined) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsWait"></div></section>';
     if (!state.voice) return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4></div><div id="hirVsFail"></div></section>';
     var v = state.voice, rows = v.rows || [];
+    if (v.locked) return '';
     return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Voice screening</h4>' +
         (v.can_send ? '<button class="btn btn-sm' + (rows.length ? ' btn-quiet' : '') + '" type="button" data-v="send">Send screening</button>' : '') + '</div>' +
       (rows.length ? '<div class="hir-ivs">' + rows.map(function (x, n) { return vsCard(x, rows.length - n); }).join('') + '</div>'
-        : '<p class="emptyline">' + (c.stage === 'new' && !v.has_set ? 'No question sets.' : 'No voice screening.') + '</p>') + '</section>';
+        : '<p class="emptyline">' + (c.stage === 'new' && v.has_set === false ? 'No question sets.' : 'No voice screening.') + '</p>') + '</section>';
   }
   function vsCard(x, round) {
     var st = VS_STATE[x.state] || VS_STATE.sent, eng = englishOf(x), e = x.english || {};
-    var menu = x.state === 'sent' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
+    var menu = x.state === 'sent' && state.role === 'admin' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-v="menu" aria-label="More actions for the voice screening" aria-expanded="false">' + DOTS + '</button>' +
       '<div class="kmenu" hidden><button class="kmenu-item" data-g="5" type="button" data-v="cancel" data-id="' + esc(x.id) + '" role="menuitem">Cancel</button></div></span>' : '';
     /* Each answer under its question, the agent's rating beside it. */
     var answers = (x.answers || []).length ? '<dl class="ovfacts">' + x.answers.map(function (a) {
@@ -788,9 +791,9 @@
       '<dl class="ovfacts">' +
         fact('Sent', esc([x.sent_by ? whoIs(x.sent_by_id, x.sent_by) : '', when(x.sent_at)].filter(Boolean).join(' · '))) +
         (x.mail || x.state === 'sent' ? fact('Email', esc(MAIL[x.mail || 'failed'] || x.mail) + (x.mail_at ? ' · ' + esc(when(x.mail_at)) : '') +
-          (x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">Email candidate</button>' : '')) : '') +
+          (state.role === 'admin' && x.mail !== 'sent' && x.state === 'sent' ? ' <button class="btn btn-sm" type="button" data-v="mail" data-gate="email" data-id="' + esc(x.id) + '">Email candidate</button>' : '')) : '') +
         fact('Questions', esc((x.set && (x.set.name || x.set.position)) || '') + ' · version ' + esc((x.set && x.set.version) || '')) +
-        (x.state === 'written' ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why] || '')) : '') +
+        (x.state === 'written' && (x.health || VS_WHY[x.why]) ? fact('Reason', x.health ? 'Health reason declared' : esc(VS_WHY[x.why])) : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
@@ -1099,6 +1102,7 @@
         (d.serial ? ' <span class="nb hir-doc-ref">' + esc(d.serial) + '</span>' : '') + '</b>' +
         '<span class="hir-iv-ctl"><span class="chip-state ' + label[1] + '">' + esc(label[0]) + '</span>' + menu + '</span></div>' +
       '<dl class="ovfacts">' +
+        (state.rec && state.rec.request_ref ? fact('Application', esc(state.rec.request_ref)) : '') +
         fact('Position', esc(t.position || '')) + fact('Employment', esc(EMP_TYPE[t.type] || '')) +
         fact('Commencement', esc(day(t.start))) + (t.end ? fact('End of contract', esc(day(t.end))) : '') +
         fact('Probation', t.probation_months ? esc(t.probation_months) + ' month' + (t.probation_months === 1 ? '' : 's') : 'None') +
@@ -1710,14 +1714,15 @@
     var i = state.interviews.filter(function (x) { return x.id === id; })[0], c = state.rec;
     if (!i) return;
     var before = state.interviews.filter(function (x) { return x.state === 'missed'; }).length;
-    var f = [{ name: 'next', label: 'Next step', choices: [['times', 'Offer a new time'], ['close', 'Close application']], seg: true, value: 'times' }]
-      .concat(mailFields('missed', true));
+    var hr = state.role === 'admin';
+    var f = hr ? [{ name: 'next', label: 'Next step', choices: [['times', 'Offer a new time'], ['close', 'Close application']], seg: true, value: 'times' }]
+      .concat(mailFields('missed', true)) : [];
     window.ADspaceConfirm.ask({ title: 'Interview missed', go: 'Continue', wait: true, fields: f,
       body: c.name + ' did not attend the interview on ' + when(i.slots[i.picked - 1]) + '.' + (before ? ' Interviews missed before: ' + before + '.' : ''),
       /* The Email tick belongs to Close application alone. */
       change: function (name) { if (name === 'next') showTick(); } },
     function (v) {
-      return rpc('hiring_interview_missed', { p_interview: id, p_next: v.next }).then(function (r) {
+      return rpc('hiring_interview_missed', { p_interview: id, p_next: hr ? v.next : 'times' }).then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) return said(r);
         state.pane = 'interview';
@@ -1727,7 +1732,7 @@
             return openRec(c.id).then(function () { msg('hirRecMsg', 'Undone.', 'ok'); });
           });
         };
-        if (v.next !== 'close') {
+        if (!hr || v.next !== 'close') {
           openRec(c.id).then(function () {
             msg('hirRecMsg', 'Saved.', 'ok');
             if (bridge.undoHere) bridge.undoHere('Marked Did not attend.', undo, $('hirRecMsg'));
@@ -1994,12 +1999,13 @@
         return [m.id, named ? named(m.staff_code, m.name) : m.name];
       });
       if (!opts.length) { msg('hirRecMsg', 'Every active colleague has already been added to this candidate.', 'warn'); return; }
-      window.ADspaceConfirm.ask({ title: 'Add colleague', go: 'Add', wait: true,
-        fields: [{ name: 'member', label: 'Colleague', choices: [['', 'Choose a colleague']].concat(opts), required: true },
-                 { name: 'role', label: 'Role', choices: [['interviews', 'Interviewer'], ['owner', 'Owner']], seg: true, value: 'interviews' }] },
+      var hr = state.role === 'admin';
+      window.ADspaceConfirm.ask({ title: hr ? 'Add colleague' : 'Add interviewer', go: 'Add', wait: true,
+        fields: [{ name: 'member', label: 'Colleague', choices: [['', 'Choose a colleague']].concat(opts), required: true }]
+          .concat(hr ? [{ name: 'role', label: 'Role', choices: [['interviews', 'Interviewer'], ['owner', 'Owner']], seg: true, value: 'interviews' }] : []) },
       function (v) {
         if (!v.member) return 'Choose a colleague.';
-        return rpc('hiring_person_set', { p_id: c.id, p_member: v.member, p_role: v.role }).then(function (r) {
+        return rpc('hiring_person_set', { p_id: c.id, p_member: v.member, p_role: hr ? v.role : 'interviews' }).then(function (r) {
           if (r.error || (r.data || {}).error) return said(r);
           openRec(c.id); return '';
         });
@@ -2020,6 +2026,14 @@
     $('hirSheetGo').textContent = c ? 'Save' : 'Add candidate';
     msg('hirSheetMsg', '');
     $('hirSheet').hidden = false;
+    /* Owner: the colleague adding it, changeable, or none (2026-11-29). */
+    $('hirOwnerRow').hidden = !!c;
+    if (!c) team().then(function (list) {
+      var me = bridge.me ? bridge.me() : {}, F = window.ADspaceForm, named = F && F.named ? F.named : null;
+      $('hirOwner').innerHTML = '<option value="">No owner</option>' + list.slice().sort(F && F.sequence ? F.sequence('staff_code') : undefined).map(function (m) {
+        return '<option value="' + esc(m.id) + '"' + (m.id === me.id ? ' selected' : '') + '>' + esc(named ? named(m.staff_code, m.name) : m.name) + '</option>';
+      }).join('');
+    }).catch(function () {});
   }
   function shutSheet() { $('hirSheet').hidden = true; state.editing = null; }
   function newKey() {
@@ -2043,7 +2057,7 @@
     var go = $('hirSheetGo');
     go.disabled = true;
     var write = ed.id ? rpc('hiring_save', { p_id: ed.id, p_values: v, p_expected: ed.updated_at || null })
-      : rpc('hiring_add', { p_values: v, p_idem: ed.idem });
+      : rpc('hiring_add', { p_values: Object.assign(v, { owner: $('hirOwner').value }), p_idem: ed.idem });
     write.then(function (r) {
       var d = r.data || {};
       if (r.error || d.error) {

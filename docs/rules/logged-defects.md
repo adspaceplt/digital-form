@@ -119,3 +119,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   and Email candidate, the template row, the Email log name, after one
   mail helper took back about 220), so the branch reads 0.2 KB over. The
   budget is not raised by the release; the user decides (PR #1646).
+- 2026-11-29, `affected.js --run` on `claude/hiring-roles` (485f58b): `settings` read `.stg-row[data-row="ag-deploykey"] .stg-meta` once after `go('settings&tab=agency')` without waiting for the row, and met null while a screenshot walk loaded the same machine; it passed alone (147 checks) and in the run before. The suite is to wait for the row before reading it. Held here until it ships.

@@ -15,14 +15,43 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - A candidate (`hiring_candidates`, `hiring_people`, `hiring_events`; RLS on,
   no policy, no grant) is added at the part alone (`hiring_add(p_values,
   p_idem)`: name, email, phone, position, source, CV link; one live candidate
-  an email, `taken` naming it; the same key twice one candidate), its adder
-  its Owner. On a candidate the part adds colleagues as Owner (decides and
-  sends) or Interviewer (sees it and scores; stored `interviews`; `hiring_person_set`, told in the
-  bell with no candidate's name, `hiring_person_remove` with Undo where it
-  happened); a colleague on it sees that candidate alone (`hiring_role`).
-  Edit (`hiring_save`, over the row as read, `stale`) and the link
-  (`hiring_link`, Reset link) are the part's or the Owner's; an Interviewer
-  reads no link.
+  an email, `taken` naming it; the same key twice one candidate), its Owner
+  chosen in the sheet: the colleague adding it unless another or none is
+  chosen (`hiring_add` `owner`, `bad-colleague`; the user, 29 Nov 2026:
+  the portal suggests, the person decides). A colleague on a candidate sees that candidate alone
+  (`hiring_role`), added with Undo where it happened (`hiring_person_set`,
+  told in the bell with no candidate's name; `hiring_person_remove`).
+- Who does what on a candidate (`2026-11-29-hiring-roles.sql`; the user,
+  29 Nov 2026: "the Owner is built wrongly"), withheld in each function's
+  payload, never only on the page (`hiringrolesql`):
+  - HR (the part `team.hiring`, `hiring_role` `admin`) does everything, and
+    alone: Edit (`hiring_save`, over the row as read, `stale`), the link and
+    Reset link (`hiring_link`; `hiring_get` `link_key`, `link_ends`), the
+    decision and its email (`hiring_decide`), Close application, every
+    offer, contract, salary and onboarding step, the hire, Remove, any file
+    but the CV, and adding or removing an Owner.
+  - The Owner (`owner`, the manager judging team fit): arranges the
+    interviews (invite, approve, change the time, cancel, Interview
+    completed, Did not attend with Offer a new time, the decision date),
+    adds and removes Interviewers (Add interviewer, no role to choose), and
+    recommends on their scorecard; reads the email, phone and note, every
+    score and sheet, the voice screening and the history without its
+    document, link and hire lines; never an offer, salary, document or the
+    link.
+  - An Interviewer (`interviews`): the name, position, CV and what is
+    arranged, and their own sheet and scorecard; the others' scores,
+    sheets and the voice screening once their own scorecard is saved
+    (`locked`, the Scores tab saying so); the decision without its note;
+    no email, phone, note, history or list step.
+- The candidate's reference is their application's request reference
+  (`request_ref`, `ADP/REQ{YYMM}-{AAA}`, stamped on every insert by
+  `request_ref_on_add`, the ones added before it given theirs by
+  `2026-11-29-hiring-roles.sql`; the user, 29 Nov 2026: no separate
+  candidate code), display and search alone, the uuid the key: the record's
+  head, the list, the Interview sheet, a document's Application line (read
+  from the record by its id, never copied onto the document), /careers/
+  and, once hired, the colleague's Onboarding (Hired from, `onboarding_get`
+  `hired_from`), whose own code is their Employee ID.
 - The candidate's step (`2026-11-21-candidate-step.sql`; the user,
   2026-11-21): while the candidate's latest step on their page waits on the
   team (`hiring_step`: a time chosen, other times asked for, an offer
@@ -31,8 +60,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   requested, Offer accepted, Contract signed, Offer declined) in place of
   the stage, the record's head keeping the stage; it waits in the
   Dashboard's Waiting for you (`hiring_waiting()`, never an email or a note)
-  for whoever may act: the part and the Owners, an accepted offer or signed
-  contract the part alone (Confirm is the part's). An invitation's New
+  for whoever may act: HR and the Owners a time chosen or new times asked
+  for, an offer accepted or declined and a contract signed HR alone. An invitation's New
   times requested is amber in the record too, as everything waiting on the
   team.
 - The list is a card a stage (New first, Removed last and shut); a record
@@ -42,7 +71,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - A CV is a link (https) or a file in the private Storage bucket `hiring`
   (20 MB, PDF or Word, `{candidate id}/{time}-{name}`), read by anyone on the
   candidate through a 60-second signed link opened at the press, added and
-  removed by the part or the Owner (`hiring_file_ok`).
+  removed by HR alone (`hiring_file_ok`).
 - Remove (the part) hides a candidate from everyone else and its page, Undo
   where it happened, Restore in its ⋯; Delete once removed, the name typed
   back, takes its people, history and CV file.
@@ -170,12 +199,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   The candidate's page reads Status Interview completed, the interview's date
   and ADspace will inform you of the outcome by {date in full}., never the
   way to join. `hiring_decide_remind()` (pg_cron `hiring-decide-remind`,
-  8:30am MYT) tells the Owners two working days before and on the day,
+  8:30am MYT) tells HR and the Owners two working days before and on the day,
   each once (`hiring.decide_soon`, `hiring.decide_due`, the position
   alone); any decision clears the date and its reminders, and Reopen keeps
   them cleared.
 - Did not attend (`2026-11-26-interview-missed.sql`; the user, 2026-11-26:
   "interview flow ok"): beside Interview completed, the part or an Owner
+  (an Owner offers a new time alone; Close application and its Undo are
+  HR's)
   (`hiring_interview_missed`, `not-yet`, `held`, `decided`, `bad-next`);
   one question, What next?: Offer a new time (the interview `missed`,
   `missed_at`, the candidate where their interviews now leave them by
@@ -207,7 +238,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `tests/hiringsql.js`), then the scorecard and the recommendation, saved by
   Save; `hiring_sheets` (RLS on, no policy, no grant) goes with its
   candidate. Each colleague's scores and sheet are one card on the tab
-  (`hiring_sheets_of`).
+  (`hiring_sheets_of`), an Interviewer's own alone until their scorecard
+  is saved.
 - Scores and the decision (step C): everyone on a candidate scores them on
   the Scores tab against their position's scorecard (`hiring_scorecards`,
   3 to 8 criteria, one a position, Standard for any other and never
@@ -215,7 +247,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   1 to 5 with a recommendation and a note (`hiring_score_save`, one a
   colleague, `incomplete` naming the criterion; Remove with Undo); the tab
   reads every score, its total and each criterion's average
-  (`hiring_outcome_of`). The part or the Owner decides (`hiring_decide`):
+  (`hiring_outcome_of`; an Interviewer's own alone until it is saved). HR
+  decides (`hiring_decide`), the Owner recommending on their scorecard:
   Proceed (stage Offer), Keep in talent pool (the candidate asked on their
   page, `careers_pool`, anon: agreed kept `hiring_pool_months`, 12, from
   then; declined closed) or Not proceed (closed); Reopen is the way back,
@@ -228,7 +261,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   PDPA 2010; their CV files wait in `hiring_files_gone` for the part's
   console to take out of Storage once a visit.
 - Offer and contract (step D, decisions 4, 5, 10, 14): the record's Offer
-  tab (the part and the Owner alone) drafts the Employment Offer once the
+  tab (HR alone) drafts the Employment Offer once the
   candidate is to proceed, and the Employment Contract once an offer is
   confirmed, one live of each (`hiring_doc_save`: position, employment
   type, commencement, an end for a contract or internship, probation
@@ -253,7 +286,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   optional), a contract signed (name, NRIC or passport number, a
   signature drawn in a 300 by 100 box), the code's email, address,
   country, device and the document's fingerprint kept
-  (`careers_doc_answer`), the Owners told. Signed outside the page: Mark
+  (`careers_doc_answer`), HR told (`hiring_hr_is`). Signed outside the page: Mark
   signed (by scan or on paper, the PDF in the candidate's private folder,
   `hiring_doc_mark`); Send back with a reason keeps the signing in its
   history; Withdraw / Restore while the days run; Replace drafts a copy
@@ -281,7 +314,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   a clause a template, its heading the subject; restructure release 14,
   `2026-11-28-hr-wording.sql`, `hrwordingsql`), the version in force on the
   Malaysian day the document went out (today for a draft), read by
-  `hiring_doc_wording` (the part and the Owner) and `careers_doc_json`
+  `hiring_doc_wording` (HR) and `careers_doc_json`
   `wording` (behind the code), filled on the page by `ADspaceTpl.fill`;
   `js/hrdocs.js` keeps the order of the clauses and which apply, never a
   sentence, and refuses to draw where a key is missing. Its
@@ -296,7 +329,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   View read that file alone).
 - Make colleague and onboarding (step E1, `2026-11-17-hiring-onboarding.sql`,
   `js/onboard.js`): a candidate whose contract is confirmed offers Make
-  colleague (the part or the Owner, `hiring_hire_state`): one question of
+  colleague (HR, `hiring_hire_state`): one question of
   sign-in email, Employee ID, user group, department, position, first day
   and direct manager, the terms read from the contract and never retyped
   (`hiring_make_colleague`: `not-ready`, `taken` by field, `again` once
@@ -373,9 +406,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   The advisory score (the agent's 1 to 5 ratings averaged) and the English
   assessment (fluency, clarity, grammar and vocabulary, comprehension, 1 to
   5 each and a note, from ElevenLabs' data collection, weighted by the
-  set) are HR's alone (`voice_screens_of`; the Interview tab's Voice
-  screening part, an Owner or Interviewer meeting none); nothing passes or
-  rejects by itself. Transcripts and answers are kept `voice_keep_months`
+  set) read on the Scores tab beside the scorecards and the sheets
+  (`voice_screens_of`, `#hirVoice`): by HR, the Owner and an Interviewer
+  once their scorecard is saved (2026-11-29); Send, Cancel, the set and
+  the health declaration HR's alone; nothing passes or rejects by itself. Transcripts and answers are kept `voice_keep_months`
   (6, `voice_retention` from `privacy_retention`), the summary and scores
   with the candidate. The month holds `voice_month_minutes` (70) at most,
   calls in flight reserved at their limit, no overage (Settings, Usage and
@@ -411,7 +445,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   their phone (`hiring.voice`, `hiring_screens_notice`) when a screening
   finishes, moves to written answers or ends without a result: the
   candidate's name and the state alone, never a score, an answer or why
-  (the declaration), opening the candidate's Interview tab.
+  (the declaration), opening the candidate's Scores tab, where the part stands (2026-11-29).
   `voice_calls`); each fails closed until its secret is set.
 - Voice screening, release 2 (`2026-11-29-voice-candidate.sql`): the
   candidate's page reads its screening in `careers_read` `screen`
@@ -431,7 +465,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `voice_mail_prepare`, `voice_mail_done`, the card's Email and Email
   candidate; `voicecand`, `voicesql`, `hiringmailfn`).
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
-  since #1134): an Interviewer reads a candidate's CV alone in Storage
+  since #1134): the Owner and an Interviewer read a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired
   candidate, or one holding a signed or confirmed document, is never
   deleted (`hiring_delete` `has-contract`); any outcome but Proceed, Reopen
@@ -450,7 +484,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   same table; `not-workday`, Choose a working
   day.); the morning reminder counts the working days left (due tomorrow,
   on the next working day, in 2 working days), and past the date with no
-  decision tells the Owners each working morning, once (`hiring.decide_over`,
+  decision tells HR and the Owners each working morning, once (`hiring.decide_over`,
   `decide_over_on`), until a decision or a new date; the candidate is never
   told it is overdue: their page keeps the date and, once it has passed,
   adds If you have not heard from ADspace by then, please contact ADspace at
@@ -509,10 +543,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   - an offer or contract past its reply-by with no answer is filed once
     (`hiring_docs_expire`, every fifteen minutes) and the candidate emailed
     by `hiring-mail`'s drain (woken by the database with the wake secret;
-    `hiring_expire_mail_claim` takes each row once), and its Owners told
-    once (`hiring.doc_expired`, An offer or A contract expired with no
-    reply); a declined offer tells them once too (`hiring.declined`): each
-    through `hiring_tell_once`, `dedupe_key` `{kind}:{document}:{colleague}`,
+    `hiring_expire_mail_claim` takes each row once), and HR told once
+    (`hiring.doc_expired`, An offer or A contract expired with no reply); a
+    declined offer tells HR once too (`hiring.declined`): each through
+    `hiring_tell_once` (who is told is the kind's: an offer's answer, its
+    expiry and the talent pool's answer HR, `hiring_hr_is`; every other
+    step the Owners; 2026-11-29), `dedupe_key` `{kind}:{document}:{colleague}`,
     the notice opening the candidate, never its name
     (`2026-11-21-offer-declined-or-expired-told.sql`; the user, 2026-11-21:
     "yess", reversing 2026-11-20's email alone);
@@ -522,4 +558,4 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   - the employment type reads in words (Permanent, full-time), and a
     document sent back carries its reason in the email.
 
-- A colleague's interview sheet and scores are one card and are taken off as one (`hiring_sheet_remove`, 2026-11-23, the user: "interview sheet couldnt be deleted"): one's own from its ⋯, Remove with Undo where it happened (the sheet and the scores written back); another colleague's by the candidate's Owner or an admin, Delete, asked first; never once the candidate is hired or closed. Filed on the candidate.
+- A colleague's interview sheet and scores are one card and are taken off as one (`hiring_sheet_remove`, 2026-11-23, the user: "interview sheet couldnt be deleted"): one's own from its ⋯, Remove with Undo where it happened (the sheet and the scores written back); another colleague's by HR alone (2026-11-29), Delete, asked first; never once the candidate is hired or closed. Filed on the candidate.
