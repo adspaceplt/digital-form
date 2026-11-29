@@ -433,6 +433,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   minutes (`late`), and HR reads Submitted at time limit. No word a person
   reads names the screening provider: the consent points to the Terms of
   Service (`contentguard`).
+- The screening is a warm conversation, never an interrogation (the user,
+  29 Nov, 8:40pm): the agent welcomes the candidate as the agency's
+  screening assistant (an AI if asked, no other company named), one light
+  exchange of small talk, the candidate's own introduction, then the set's
+  questions in its own conversational words with their meaning kept, a
+  brief warm acknowledgement and a natural transition, then a warm close;
+  every set's rules say the same (`seed/voice-sets.json`), the agent's text
+  in `docs/VOICE-SETUP.md` §2.
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): an Interviewer reads a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired
