@@ -52,7 +52,7 @@ alter table public.hiring_screens add constraint hiring_screens_mail_check
 alter table public.hiring_email_templates drop constraint if exists hiring_email_templates_kind_check;
 alter table public.hiring_email_templates add constraint hiring_email_templates_kind_check
   check (kind in ('invite', 'confirm', 'rescheduled', 'held', 'moved', 'cancelled', 'pool', 'not', 'missed',
-                  'doc', 'doc_again', 'confirmed', 'expired', 'screen'));
+                  'doc', 'doc_again', 'confirmed', 'expired', 'screen')) not valid;
 insert into public.hiring_email_templates (kind, subject, body) values
   ('screen', 'Voice screening: {position}',
    E'Dear {candidate name},\n\n'
@@ -71,7 +71,7 @@ begin
       check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
                       'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
                       'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
-                      'hiring_screen'));
+                      'hiring_screen')) not valid;
   end if;
 end $$;
 
