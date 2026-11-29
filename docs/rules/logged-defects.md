@@ -95,5 +95,12 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   50-suite run and alone. Its cause (which skeleton outlives its draw on
   a report opened from its address under load) is to be found; held here
   until it ships.
+- 2026-11-29, `brandguard` on `claude/settings-gate-fixes` with main a4fbe3c merged in (the release touches no email, doc or migration): Domain (`docs/SIGN-IN-EMAILS.md` 11 → 35, `2026-11-29-email-redesign.sql` 0 → 9, `schema.sql` 30 → 39) and Social or map (the migration 0 → 2, `schema.sql` 9 → 11) are new hits from the email redesign (#1639), and its baseline still holds `docs/SIGN-IN-EMAILS.md`'s Registration and Logo files hits that are gone (`--write`); `guardself` fails with it. Held here until it ships.
+- 2026-11-29, `hrwordingsql` (voice screening release 1, which does not touch it): "every function of the band
+  is the schema's last definition" fails on `template_fields` and
+  `template_fields_all`, which the Agency profile editor's band (#1634)
+  restated after HR WORDING; the suite is to accept that band's
+  restatement (as `toAgency` does release 8's) or hold the two to it.
+  Held here until it ships.
 - 2026-11-29, the full gate on `claude/schema-compact` (main 11ef506 merged in; the release changes no page): `words` (js/settings.js:1062 reads 'Registration number' and 'Tax registration number', not the official terms), `cmdbar` ("Settings' groups start at 390 where every section starts": top null) and `billdone` ("Settings › Accounting holds Bill creators on Completed": the click times out) fail the same on main 11ef506 with its suites (8171017), all from Settings in five headings (#1634); `uxaudit` timed out in the same run. Held here until each ships.
 - 2026-11-29, `affected.js --run` on `claude/last-signin` (each also failing on main bb9439a, which the release does not touch): `brandguard` and `guardself` (docs/VOICE-SETUP.md adds one agency name and one cloud id hit); `iprelay` (supplier-mail asks `quotation_link` on a client carrying no `x-adspace-ip`); `quoteintakesql` and `wordingsql` (`template_fields` restated by the agency profile editor, the suites still naming the earlier band). Held here until each ships.

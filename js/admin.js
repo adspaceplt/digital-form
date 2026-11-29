@@ -3011,7 +3011,9 @@
     if (!meLoaded || name !== section) { visitSection(name); return; }
     var main = document.querySelector('.console-main'), last = null;
     for (var i = 0; i < 4; i++) {
-      var back = main && [].filter.call(main.querySelectorAll('button.backlink'), function (b) {
+      /* A Back is the record's `.backlink` or a page's own Back drawn as a
+         button (`data-back`: Settings' Back to Settings on a phone). */
+      var back = main && [].filter.call(main.querySelectorAll('button.backlink, button[data-back]'), function (b) {
         return b.offsetParent && !b.disabled && !b.closest('.sheet');
       })[0];
       /* A Back still on screen after its press asked something first, or

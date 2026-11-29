@@ -143,6 +143,7 @@
   var W = window.ADspaceWords, L = W.line, C = {
     confidential: function (agency) { return 'Confidential. This system is for authorised ' + agency + ' personnel only. Unauthorised access, use or disclosure is strictly prohibited.'; },
     confidentialShort: 'Confidential. Authorised personnel only.',
+    deployLater: 'Pages update at the next deploy.',
     meetChannel: { onsite: 'On site', google_meet: 'Google Meet', zoom: 'Zoom', other: 'Other' },
     updated: 'Updated',
     fxUnset: 'Set the S$ exchange rate in Settings, Accounting, Tax and terms.',
@@ -6361,6 +6362,26 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
     <div class="sheet-foot">
       <button class="btn btn-quiet" id="hscCancel" type="button">Close</button>
+    </div>
+  </div>
+</div>
+<!-- Voice screening questions (js/hiring.js, VOICE SCREENING, 2026-11-29):
+     one set a scorecard, each save a new dated version. -->
+<div class="sheet" id="hvsSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="hvsHead">
+    <div class="sheet-head">
+      <h3 id="hvsHead">Voice screening</h3>
+      <button class="iconbtn" id="hvsClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="msg" id="hvsMsg" role="status"></p>
+      <div class="tax-bar"><span class="tax-count" id="hvsCount"></span></div>
+      <div id="hvsList"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-quiet" id="hvsCancel" type="button">Close</button>
     </div>
   </div>
 </div>

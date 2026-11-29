@@ -381,7 +381,7 @@ only a one-line pointer to it.
 | Documents | `docs/rules/documents.md` | `js/documents.js`, `js/letters.js`, `js/register.js`, `js/verify.js`, `verify/`, `js/docmail.js` |
 | Suppliers | `docs/rules/suppliers.md` | `js/suppliers.js`, `js/supplierform.js`, `supplier/`, `supabase/functions/supplier-mail` |
 | Signed documents | `docs/rules/signed-documents.md` | `js/seal.js` |
-| Hiring | `docs/rules/hiring.md` | `js/hiring.js`, `js/careers.js`, `js/hrdocs.js`, `js/onboard.js`, `careers/`, `supabase/functions/hiring-mail` |
+| Hiring | `docs/rules/hiring.md` | `js/hiring.js`, `js/careers.js`, `js/hrdocs.js`, `js/onboard.js`, `careers/`, `supabase/functions/hiring-mail`, `supabase/functions/voice-start`, `supabase/functions/voice-tool`, `supabase/functions/voice-hook` |
 | Bukku | `docs/rules/bukku.md` | `js/bukku.js`, `js/invoices.js`, `supabase/functions/bukku-sync` |
 | Content Review | `docs/rules/content-review.md` | `review/`, `js/review.js`, `js/mockups.js`, `js/media.js`, `supabase/functions/caption-draft` |
 | Creators | `docs/rules/creator-campaigns.md` | `js/campaigns.js`, `js/creators.js`, `js/creator.js`, `js/decide.js`, `creators/`, `creator/`, `supabase/functions/creator-mail` |
@@ -542,7 +542,7 @@ work is shaped to spend it on the fix, not on overhead.
   (`visitSection`; `tests/visit.js`); a press on
   the section already open (the rail, the tab bar, a mark at the rail's
   foot) goes back to its list, as an iPhone's tab bar does: the open
-  record is left by its own Back, one at a time, never pressed twice, and
+  record is left by its own Back (a `.backlink` or a `button[data-back]`), one at a time, never pressed twice, and
   a press on the list takes it to its top; the bell and search still open
   the record whose address they wrote (`railPress`); only Back and
   Forward restore its scroll, and nothing is saved until the person scrolls (`bootScroll`,

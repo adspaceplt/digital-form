@@ -650,8 +650,28 @@
                    url: '/admin/?s=team&tab=performance&m=' + lastMonth().key, section: 'team' };
         });
       });
+    } },
+    /* The pages' deploy key (DEPLOY KEY EXPIRY, 2026-11-29; the user: "warn
+       on expiry"): an admin's row from DEPLOY_WARN days before the day set
+       in Settings › Agency profile, and once GitHub refused it, until a
+       deploy is accepted again; amber before, red after. Opens the field. */
+    { key: 'deploykey', word: 'Deploy key', title: 'Deploy key',
+      can: function () { return may('team.settings', 'manage') && Boolean(bridge.isAdmin && bridge.isAdmin()); }, load: function () {
+      return db.rpc('agency_profile_read').then(rows).then(function (p) {
+        p = p || {};
+        var exp = String(p.deploy_key_expires || '').slice(0, 10), no = String(p.deploy_refused_at || '');
+        var n = exp ? CK.between(CK.today(), exp) : null;
+        var gone = n !== null && n < 0, soon = n !== null && n >= 0 && n <= DEPLOY_WARN;
+        if (!gone && !soon && !no) return [];
+        var name = gone ? 'Deploy key expired' : no ? 'Deploy key refused'
+          : n === 0 ? 'Deploy key expires today' : 'Deploy key expires in ' + daysWord(n);
+        return [{ name: name, meta: gone || no ? 'Saves still work. ' + window.ADspaceWords.line.deployLater : 'Renew the key before it ends.', tag: 'Settings', who: '', days: gone ? -n : no ? daysSince(no) : 0,
+                  since: gone || !no ? dateWord(exp) : dateWord(no), tone: gone || no ? 'danger' : 'warn',
+                  url: '/admin/?s=settings&open=ag-deploykey', section: 'settings' }];
+      });
     } }
   ];
+  var DEPLOY_WARN = 5;
   function rank(r) { return r.late ? 0 : r.tone === 'off' ? 2 : 1; }
   /* A VIC client's row (2026-10-15): by its client's id, else (the late
      tasks, which name their client alone) by its name. */
@@ -1642,9 +1662,9 @@
     var body = card.querySelector('.ovw-body'), host = card.querySelector('.ovw-srcs-host');
     var pick = '';
     var SEC_OF = { Task: 'My Work', Report: 'Reports', Lead: 'Clients', Client: 'Clients', Request: 'Clients',
-      Document: 'Clients', Campaign: 'Creators', Performance: 'Team' };
+      Document: 'Clients', Campaign: 'Creators', Performance: 'Team', Settings: 'Settings' };
     /* The section's mark before its name (the revamp, 2026-11-12). */
-    var SEC_KEY = { 'My Work': 'work', Reports: 'reports', Clients: 'clients', Creators: 'campaigns', Team: 'team' };
+    var SEC_KEY = { 'My Work': 'work', Reports: 'reports', Clients: 'clients', Creators: 'campaigns', Team: 'team', Settings: 'settings' };
     function secMark(word) {
       var k = SEC_KEY[word], A = window.ADspaceAdmin;
       return k && A && A.glyph ? '<span class="ovw-att-mark" aria-hidden="true">' + A.glyph(k) + '</span>' : '';
