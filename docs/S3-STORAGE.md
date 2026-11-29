@@ -547,6 +547,94 @@ deletes from S3, and a row changed meanwhile is left as it is.
 
 ---
 
+## 8. Voice screening recordings (2026-11-29)
+
+A candidate's voice screening is recorded only with their consent (consent
+version 4) and kept for the hiring team's quality, coaching and assessment
+review, never for AI training. After each call `voice-hook` reads the
+audio from ElevenLabs, puts it here with the upload key, and deletes
+ElevenLabs' copy:
+
+```
+private/voice/{screen id}.mp3            one screening's recording
+```
+
+HR alone plays it: `sign-download` (`{ voice: screenId }`) answers a link
+signed for five minutes, after `voice_recording_key` checks the caller is
+HR on that candidate. It needs nothing beyond 5a's grant (`s3:PutObject`
+and `s3:GetObject` on `private/*`) and 5b's deny, which already cover the
+prefix.
+
+**The one exception to "nothing deletes"** (the user, 29 Nov 2026, PDPA):
+a recording is kept `voice_keep_months` (6) and then deleted by the
+bucket's own lifecycle rule, never by the portal's code. The database
+clears the recording's key at the same months (`voice_retention`).
+
+### 8a. The rule (by hand, once)
+
+S3 → **Buckets** → the portal's bucket → **Management** → **Lifecycle rules** →
+**Create lifecycle rule**.
+
+1. **Lifecycle rule name**: `voice-recordings-expire`.
+2. **Choose a rule scope**: **Limit the scope of this rule using one or more
+   filters**. **Prefix**: `private/voice/` (with the slash; nothing else
+   under `private/` is touched).
+3. **Lifecycle rule actions**, tick these three:
+   - **Expire current versions of objects**
+   - **Permanently delete noncurrent versions of objects**
+   - **Delete expired object delete markers or incomplete multipart uploads**
+     (its multipart half alone, step 6)
+4. **Expire current versions of objects**: **Days after object creation**
+   `184` (six months and a few days, after the database has cleared the
+   key).
+5. **Permanently delete noncurrent versions of objects**: **Days after
+   objects become noncurrent** `1`. Versioning is on, so without this the
+   expired recording would stay as a noncurrent version.
+6. **Delete expired object delete markers or incomplete multipart
+   uploads**: tick **Delete incomplete multipart uploads**, `1` day (S3
+   offers the delete markers only on a rule without step 4's expiry).
+7. **Create rule**. It shows as **Enabled**.
+8. Create a second rule, `voice-recordings-markers`, the same prefix,
+   ticking **Delete expired object delete markers** alone, so the markers
+   the first rule leaves are cleared too.
+
+The same rule as JSON:
+
+```json
+{
+  "ID": "voice-recordings-expire",
+  "Status": "Enabled",
+  "Filter": { "Prefix": "private/voice/" },
+  "Expiration": { "Days": 184 },
+  "NoncurrentVersionExpiration": { "NoncurrentDays": 1 },
+  "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+}
+```
+
+and once more for the delete markers it leaves behind (a separate rule,
+as S3 refuses `ExpiredObjectDeleteMarker` beside `Days`):
+
+```json
+{
+  "ID": "voice-recordings-markers",
+  "Status": "Enabled",
+  "Filter": { "Prefix": "private/voice/" },
+  "Expiration": { "ExpiredObjectDeleteMarker": true }
+}
+```
+
+If **Voice transcripts kept** (Settings, Usage and plan) is changed, change
+`Days` to that many months times 31, rounded up. An Object Lock added to the
+bucket later must not hold `private/voice/` past it.
+
+### 8b. Check
+
+S3 → the portal's bucket → **Objects** → `private/voice/`: a screening's file appears
+within a minute of its call ending, and only for a candidate who gave the
+recording consent.
+
+---
+
 ## Seeing what is in there
 
 ```sh

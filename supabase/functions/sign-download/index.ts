@@ -47,6 +47,13 @@
  * (`cf_media_private`, `cf_media_key_id`) only while private/'s own is not
  * yet stored. Until then it is an S3 presigned link.
  *
+ * A voice screening's recording (release 3, 2026-11-29) is played by HR
+ * alone: the caller sends { voice: screenId } with their sign-in,
+ * `voice_recording_key` answers them as themselves (HR on that candidate,
+ * never the Owner or an Interviewer, each play filed in the candidate's
+ * history), and the answer is an S3 link to `private/voice/{screen}.mp3`
+ * signed for five minutes, the screening's own key alone.
+ *
  * AWS credentials are the upload key's (`AWS_ACCESS_KEY_ID`,
  * `AWS_SECRET_ACCESS_KEY`), which needs s3:GetObject on `private/*`
  * (docs/S3-STORAGE.md §5). They never reach the browser.
@@ -158,6 +165,7 @@ Deno.serve(async (req) => {
   let body: { campaignId?: string; token?: string; passcode?: string; reportVersion?: string; quotation?: string; quoteKey?: string;
     thumbs?: { report?: string; keys?: unknown };
     personnel?: { member?: string | null; kind?: string };
+    voice?: string;
     outstation?: { photo?: string; trip?: string } };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400, origin); }
 
@@ -228,6 +236,35 @@ Deno.serve(async (req) => {
       urls[k] = signed.url;
     }
     return json({ urls, expires_in: THUMB_EXPIRES }, 200, origin);
+  }
+
+  if (body.voice) {
+    const auth = req.headers.get('Authorization') ?? '';
+    if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
+    const screen = String(body.voice);
+    if (!UUID.test(screen)) return json({ error: 'bad_request' }, 400, origin);
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const { data, error } = await supa.rpc('voice_recording_key', { p_screen: screen });
+    if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
+    if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
+    const key = String(data.key || '');
+    if (key !== `private/voice/${screen}.mp3`) return json({ error: 'bad_key' }, 400, origin);
+    const bucket = Deno.env.get('S3_BUCKET')!;
+    const region = Deno.env.get('S3_REGION')!;
+    const target = new URL(`https://${bucket}.s3.${region}.amazonaws.com/${key}`);
+    target.searchParams.set('X-Amz-Expires', String(EXPIRES));
+    target.searchParams.set('response-content-type', 'audio/mpeg');
+    const aws = new AwsClient({
+      accessKeyId: Deno.env.get('AWS_ACCESS_KEY_ID')!,
+      secretAccessKey: Deno.env.get('AWS_SECRET_ACCESS_KEY')!,
+      region,
+      service: 's3'
+    });
+    const signed = await aws.sign(new Request(target.toString(), { method: 'GET' }), {
+      aws: { signQuery: true, allHeaders: false },
+      headers: {}
+    });
+    return json({ url: signed.url, expires_in: EXPIRES }, 200, origin);
   }
 
   if (body.reportVersion) {
