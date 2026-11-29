@@ -163,7 +163,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   a day or empty; DEPLOY KEY EXPIRY, 2026-11-29): an admin's alone, never
   behind Unlock, its value the day and, once GitHub refused a start (401 or
   403, noted by `agency-deploy` through `agency_deploy_note` as
-  `deploy_refused_at`, cleared by a start accepted), Refused and its day.
+  `deploy_refused_at`, cleared by a start accepted), Refused on and its day.
   The token is never stored or shown. Both keys are internal: never in
   `agency_profile_public`. An address naming a row (`open=ag-deploykey`)
   focuses it.

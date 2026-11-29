@@ -1090,7 +1090,7 @@
     'ag-deploykey': { name: 'Deploy key expires on', admin: true, type: 'date', keys: [['deploy_key_expires', 'Deploy key expires on']],
       meta: function () {
         var d = pv('deploy_key_expires'), no = pv('deploy_refused_at');
-        return parts([d ? window.ADspaceClock.date(d) : 'Not set', no ? 'Refused ' + window.ADspaceClock.date(no) : ''].filter(Boolean));
+        return parts([d ? window.ADspaceClock.date(d) : 'Not set', no ? 'Refused on ' + window.ADspaceClock.date(no) : ''].filter(Boolean));
       } }
   };
   /* What a value needs before it is sent: the database checks the same. */

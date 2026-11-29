@@ -665,7 +665,7 @@
         if (!gone && !soon && !no) return [];
         var name = gone ? 'Deploy key expired' : no ? 'Deploy key refused'
           : n === 0 ? 'Deploy key expires today' : 'Deploy key expires in ' + daysWord(n);
-        return [{ name: name, meta: (gone || no ? 'Saves still work. ' : 'Once it ends, saves still work. ') + window.ADspaceWords.line.deployLater, tag: 'Settings', who: '', days: gone ? -n : no ? daysSince(no) : 0,
+        return [{ name: name, meta: gone || no ? 'Saves still work. ' + window.ADspaceWords.line.deployLater : 'Renew the key before it ends.', tag: 'Settings', who: '', days: gone ? -n : no ? daysSince(no) : 0,
                   since: gone || !no ? dateWord(exp) : dateWord(no), tone: gone || no ? 'danger' : 'warn',
                   url: '/admin/?s=settings&open=ag-deploykey', section: 'settings' }];
       });

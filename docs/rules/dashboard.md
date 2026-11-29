@@ -216,7 +216,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `agency_profile_read`: from 5 days before Deploy key expires on (`DEPLOY_WARN`)
   Deploy key expires in N days (today: expires today), its day an amber
   status; past it Deploy key expired, red; GitHub's last refusal standing
-  Deploy key refused, red, with no day set too; the meta says saves still
+  Deploy key refused, red, with no day set too; the meta says Renew the
+  key before it ends., then once it passed or was refused, saves still
   work and `ADspaceWords.line.deployLater`; Section Settings with its gear;
   the row opens Settings on the field (`open=ag-deploykey`).
 - What is not tied to its month (2026-11-28, restructure release 5): one
