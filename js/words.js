@@ -447,6 +447,9 @@
     /* A function the database does not hold yet, and a Settings refusal
        (2026-11-10: each was typed on every Settings sheet). */
     notYet: 'This feature is not available yet. Please contact an admin.',
+    /* A profile save whose rebuild did not start, and the Dashboard's
+       Deploy key row (DEPLOY KEY EXPIRY, 2026-11-29). */
+    deployLater: 'Pages update at the next deploy.',
     /* The Next Batch page's line under its title (2026-11-13): the PDF
        and the report's Next batch step print it alike. */
     /* A PDF that could not be generated, and one whose Chinese could not be
