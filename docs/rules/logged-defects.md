@@ -102,3 +102,11 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   restated after HR WORDING; the suite is to accept that band's
   restatement (as `toAgency` does release 8's) or hold the two to it.
   Held here until it ships.
+- 2026-11-29, `consentsql` (voice screening release 2, which does not touch
+  `template_fields`): "every function of the band is the schema's last
+  definition, template_fields and template_fields_all the last band's"
+  fails on `template_fields` on main d7fd5cb as on the branch: the schema's
+  one definition is no longer the Agency profile editor band's word for
+  word. The suite is to read the last restating band through
+  `schemafns.heldFn`, as `hrwordingsql`'s entry above. Held here until it
+  ships.

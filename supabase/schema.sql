@@ -84781,7 +84781,12 @@ alter table public.hiring_email_templates add constraint hiring_email_templates_
                   'doc', 'doc_again', 'confirmed', 'expired', 'screen'));
 insert into public.hiring_email_templates (kind, subject, body) values
   ('screen', 'Voice screening: {position}',
-   E'Dear {candidate name},\n\nThank you for applying for the position of {position}. The next step is a short voice screening in English, on your application page.\n\nYou will answer a few questions by speaking. Please use a device with a microphone, in a quiet place. Your voice and the conversation are processed by our screening provider for this screening only.\n\nIf you have any questions, please email {contact}.\n\n{button}\n\n{sign-off}')
+   E'Dear {candidate name},\n\n'
+   || E'Thank you for applying for the position of {position}. '
+   || E'The next step is a short voice screening in English, on your application page.\n\n'
+   || E'You will answer a few questions by speaking. Please use a device with a microphone, in a quiet place. '
+   || E'Your voice and the conversation are processed by our screening provider for this screening only.\n\n'
+   || E'If you have any questions, please email {contact}.\n\n{button}\n\n{sign-off}')
 on conflict (kind) do nothing;
 
 do $$

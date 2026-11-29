@@ -547,8 +547,8 @@
         '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div><div><dt>Language</dt><dd>English</dd></div></dl>' +
         (s.again ? '<p class="msg warn" id="vsAgain">Your last call ended early. You can call once more.</p>' : '') +
         '<section class="qs-sec"><h2 class="qs-sec-h">Before you start</h2><ol class="qs-steps">' +
-          '<li>Find a quiet place.</li><li>Use a device with a microphone.</li><li>Answer each question by speaking. The interviewer will guide you.</li></ol></section>';
-      ft = vsFoot(['Answer in writing instead', 'vsWrite'], W.stepNext || 'Continue', 'vsNext');
+          ['Find a quiet place.', 'Use a device with a microphone.', 'Answer each question by speaking. The interviewer will guide you.'].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></section>';
+      ft = vsFoot(['Answer in writing', 'vsWrite'], W.stepNext || 'Continue', 'vsNext');
     } else if (view === 'consent') {
       h = vsStep(2) + vsTop('Your consent', '') +
         '<label class="qs-consent">' + vsTick() + '<span class="qs-text">' + T.line('consent.careers-voice', 'en').html + '</span></label>' +
@@ -556,14 +556,14 @@
       ft = vsFoot([W.stepBack || 'Back', 'vsBack'], W.stepNext || 'Continue', 'vsNext');
     } else if (view === 'mic') {
       h = vsStep(3) + vsTop('Check your microphone', 'Allow the microphone when your browser asks, then say a few words.') +
-        '<section class="qs-sec vs-mic"><div class="qs-track vs-level" aria-hidden="true"><i id="vsLevel" style="width:0%"></i></div>' +
-        '<p class="vs-state"><span class="chip-state is-off" id="vsMicState">Not checked yet</span></p></section>' +
+        '<section class="qs-sec"><div class="qs-track" aria-hidden="true"><i id="vsLevel" style="width:0%"></i></div>' +
+        '<div><span class="chip-state is-off" id="vsMicState">Not checked</span></div></section>' +
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack || 'Back', 'vsBack'], VS.stream ? 'Start screening' : 'Allow microphone', VS.stream ? 'vsGo' : 'vsAllow');
     } else if (view === 'call') {
       h = vsTop(VS.title, 'Speak naturally. Stay on this page until the call ends.') +
-        '<section class="qs-sec vs-call" aria-live="polite"><p class="vs-state"><span class="chip-state is-warn" id="vsState">Connecting</span></p>' +
-        '<p class="vs-time"><b id="vsTime">0:00</b><span> of ' + esc(vsClock(VS.limit)) + '</span></p>' +
+        '<section class="qs-sec" aria-live="polite"><div><span class="chip-state is-warn" id="vsState">Connecting</span></div>' +
+        '<dl class="ovfacts cr-facts"><div><dt>Time</dt><dd><span id="vsTime">0:00</span> of ' + esc(vsClock(VS.limit)) + '</dd></div></dl>' +
         '<div class="qs-track" aria-hidden="true"><i id="vsBar" style="width:0%"></i></div></section>';
       ft = '<div class="qs-foot"><button class="btn" type="button" id="vsMute" aria-pressed="false">Mute</button>' +
         '<button class="btn" type="button" id="vsEnd">End call</button></div>';
@@ -575,14 +575,14 @@
     } else if (view === 'written') {
       h = vsTop('Written answers', 'Dear ' + d.name + ', please answer each question below in English.') +
         (s.why && VS.WHY[s.why] ? '<p class="msg warn" id="vsWhy">' + esc(VS.WHY[s.why]) + '</p>' : '') +
-        '<div class="qs-form vs-answers">' + (s.questions || []).map(function (q, n) {
+        '<div class="qs-form">' + (s.questions || []).map(function (q, n) {
           return '<div class="field"><label class="field-label" for="vsA' + n + '">' + esc((n + 1) + '. ' + q) + '</label>' +
             '<textarea class="textarea" id="vsA' + n + '" rows="4" maxlength="2000"></textarea></div>';
         }).join('') + '</div>' +
         '<p class="msg" id="vsMsg"></p>';
       ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsSend">Submit answers</button></div>';
     }
-    root().innerHTML = '<div class="qs-step cr-page vs-page" data-view="' + view + '" data-shown>' + h + '</div>' + ft;
+    root().innerHTML = '<div class="qs-step cr-page cr-screen" data-view="' + view + '" data-shown>' + h + '</div>' + ft;
     vsWire(view);
   }
   function vsWire(view) {
