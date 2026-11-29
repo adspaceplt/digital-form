@@ -107,7 +107,7 @@
         '<p class="stg-meta">' + esc(meta.join(' · ')) + '</p></div><div class="stg-ctl">' +
         '<button class="btn btn-sm" type="button" data-tk="' + esc(k) + '" aria-label="' + (may('manage') ? 'Edit ' : 'Open ') + esc(nameOf(k)) + '">' +
           (may('manage') ? PEN + 'Edit' : 'Open') + '</button></div></div>';
-    }).join('') + '</div>' : '<p class="emptyline">' + (q ? 'No matching wording.' : 'No wording yet.') + '</p>');
+    }).join('') + '</div>' : '<p class="emptyline">' + (q ? 'No matching wording.' : 'No wording.') + '</p>');
   }
 
   function paintEdit(body) {

@@ -665,7 +665,7 @@
     ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Tasks, trips, IDs, quotations', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -695,7 +695,7 @@
           if (x.status === 'live' && x.effective_from > today && (!next || x.effective_from < next)) next = x.effective_from;
         });
         var n = Object.keys(keys).length;
-        if (!n) return 'None yet';
+        if (!n) return 'No wording.';
         return parts([plural(n, 'wording', 'wordings')].concat(zh ? ['English and 中文'] : [])
           .concat(next ? ['Next change ' + window.ADspaceClock.date(next)] : []));
       });
@@ -1059,15 +1059,15 @@
   var AG = {
     'ag-names': { name: 'Names', keys: [['trading_name', 'Trading name'], ['legal_name', 'Legal name']],
       meta: function () { return parts([pv('trading_name'), pv('legal_name')].filter(Boolean)); } },
-    'ag-reg': { name: 'Registration', keys: [['reg_no', 'Registration number'], ['tax_no', 'Tax number']],
+    'ag-reg': { name: 'Registration', keys: [['reg_no', 'Registration number'], ['tax_no', 'Tax registration number']],
       meta: function () { return parts([pv('reg_no'), pv('tax_no') ? pv('tax_label') + ' ' + pv('tax_no') : ''].filter(Boolean)) || 'Not set'; } },
     'ag-address': { name: 'Address', keys: [['address', 'Address', 3]],
       meta: function () { return pv('address').split('\n').join(', '); } },
     'ag-phone': { name: 'Phone', keys: [['phone', 'Phone']], meta: function () { return phoneOf(pv('phone')); } },
     'ag-wordmark': { name: 'Wordmark', keys: [['wordmark_url', 'Wordmark']], meta: function () { return fileOf(pv('wordmark_url')); } },
-    'ag-icons': { name: 'Icons', keys: [['monogram_url', 'Monogram'], ['favicon_url', 'Favicon'], ['touch_icon_url', 'Home screen icon'], ['icon_url', 'App icon']],
-      meta: function () { return parts(['Monogram', 'Favicon', 'Home screen icon', 'App icon']); } },
-    'ag-fonts': { name: 'Fonts', keys: [['font_text', 'Text font'], ['font_bold', 'Heading font'], ['font_medium', 'Medium font'], ['font_mark', 'Name font']],
+    'ag-icons': { name: 'Icons', keys: [['monogram_url', 'Monogram'], ['favicon_url', 'Browser tab icon'], ['touch_icon_url', 'Home screen icon'], ['icon_url', 'Install icon']],
+      meta: function () { return parts(['Monogram', 'Browser tab icon', 'Home screen icon', 'Install icon']); } },
+    'ag-fonts': { name: 'Fonts', keys: [['font_text', 'Text font'], ['font_bold', 'Heading font'], ['font_medium', 'Medium font'], ['font_mark', 'Agency name font']],
       meta: function () { return parts([fileOf(pv('font_text')), fileOf(pv('font_bold')), fileOf(pv('font_medium')), fileOf(pv('font_mark'))].filter(Boolean)); } },
     'ag-web': { name: 'Website and social', keys: [['website', 'Website'], ['facebook_url', 'Facebook']],
       meta: function () { return parts([pv('website'), pv('facebook_url') ? 'Facebook' : ''].filter(Boolean)); } },
@@ -1079,7 +1079,7 @@
     'ag-tax': { name: 'Tax name', keys: [['tax_label', 'Tax name']], meta: function () { return pv('tax_label'); } },
     'ag-portal': { name: 'Portal address', locked: true, keys: [['portal_domain', 'Portal address'], ['verify_url', 'Verify address']],
       meta: function () { return pv('portal_domain'); } },
-    'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'Cookie domain'], ['service_terms_url', 'Service Terms address']],
+    'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address']],
       meta: function () { return pv('link_domain'); } },
     'ag-sending': { name: 'Sending domain', locked: true, keys: [['sender_domain', 'Sending domain']], meta: function () { return pv('sender_domain'); } },
     'ag-files': { name: 'Files', locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } }
@@ -1089,7 +1089,7 @@
     currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
   var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'admin-only': 'Only an admin can change the web addresses.',
-    stale: 'Someone else changed this. The values shown are the latest.' };
+    stale: 'Not saved. This record was changed by someone else. The latest version is now shown.' };
   function agencyRows(biz) {
     if (!biz) return [];
     var admin = isAdmin();
@@ -1098,7 +1098,7 @@
       var kind = a.locked && !(admin && unlocked) ? 'lock' : 'edit';
       return { id: id, name: a.name, kind: kind, meta: a.meta() || 'Not set', open: function (btn) { openAgency(id, btn); } };
     });
-    if (admin) out.push({ id: 'ag-unlock', name: 'Editing', kind: 'act', act: unlocked ? 'Lock' : 'Unlock',
+    if (admin) out.push({ id: 'ag-unlock', name: 'Web address editing', kind: 'act', act: unlocked ? 'Lock' : 'Unlock',
       meta: unlocked ? 'Unlocked' : 'Locked', open: function () { toggleUnlock(); } });
     return out;
   }
@@ -1113,10 +1113,10 @@
     if (unlocked) { unlocked = false; paint(); return; }
     window.ADspaceConfirm.ask({
       title: 'Unlock web addresses?', go: 'Unlock', tone: 'warn',
-      body: 'A changed address moves every link and email the portal sends. Its DNS records and the email provider\'s domain check must be set up outside the portal first.'
+      body: 'A new address changes every link and email. Set up its DNS and email domain check first.'
     }, function () { unlocked = true; paint(); });
   }
-  function agFieldLabel(k, label) { return k === 'tax_no' ? pv('tax_label') + ' number' : label; }
+  function agFieldLabel(k, label) { return k === 'tax_no' ? pv('tax_label') + ' registration number' : label; }
   function openAgency(id, btn) {
     var a = AG[id];
     if (!a || (a.locked && !(isAdmin() && unlocked))) return;
@@ -1160,19 +1160,29 @@
         if (d.error === 'stale' && d.profile) { prof = d.profile; paint(); }
         if (d.error === 'bad-value' || d.error === 'bad-key') {
           var k = (AG[id].keys.filter(function (x) { return x[0] === d.key; })[0] || [d.key, 'A value']);
-          return agFieldLabel(k[0], k[1]) + ': ' + (AG_NOTE[k[0]] ? 'Not valid. ' + AG_NOTE[k[0]] : 'Not valid.');
+          return agFieldLabel(k[0], k[1]) + ': Enter a valid value.' + (AG_NOTE[k[0]] ? ' ' + AG_NOTE[k[0]] : '');
         }
         return AG_SAID[d.error] || 'Not saved. Try again.';
       }
       if (d.profile) prof = d.profile;
-      if (undo) { rowSay(id)('Put back.', 'ok'); return ''; }
       paint();
-      if (bridge.undoHere) {
+      /* The pages read the profile at their next build: the save starts
+         one (`agency-deploy`), and says when the pages follow. */
+      agDeploy().then(function (word) {
+        if (undo) { rowSay(id)('Undone. ' + word, 'ok'); return; }
         var row = document.querySelector('#setList .stg-row[data-row="' + id + '"]');
-        if (row) bridge.undoHere('Saved.', function () { agSave(id, was, vals, true).then(function (e) { if (e) rowSay(id)(e, 'err'); }); }, row);
-      } else rowSay(id)('Saved.', 'ok');
+        if (bridge.undoHere && row) bridge.undoHere('Saved. ' + word, function () { agSave(id, was, vals, true).then(function (e) { if (e) rowSay(id)(e, 'err'); }); }, row);
+        else rowSay(id)('Saved. ' + word, 'ok');
+      });
       return '';
     }).catch(function () { return 'Not saved. Try again.'; });
+  }
+
+  var AG_SOON = 'Pages update in about 2 minutes.', AG_LATER = 'Pages update at the next deploy.';
+  function agDeploy() {
+    return db.functions.invoke('agency-deploy', { body: {} }).then(function (r) {
+      return r && !r.error && r.data && r.data.dispatched ? AG_SOON : AG_LATER;
+    }).catch(function () { return AG_LATER; });
   }
 
   /* ---- The template store's editors (2026-11-29) -------------------------

@@ -2369,7 +2369,7 @@
     handbook:  'The Employee Handbook, SOPs, policies and templates the team works by.',
     noaccess:  'The sections your account can open.',
     mine:      'Your own reviews, recognitions, HR Letters and health check-ins.',
-    settings:  'The agency profile, portal switches, business figures and templates, managed by authorised colleagues.'
+    settings:  'The agency profile, portal switches, business figures and templates.'
   };
   var INTRO_SHOWS = 3;
   /* FIRST-VISIT GUIDES (js/guide.js; the user, 2026-10-07: first time users

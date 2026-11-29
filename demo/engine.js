@@ -160,6 +160,7 @@
     mail_cancel: 'p_source p_id',
     mail_senders_read: '',
     agency_profile_read: '',
+    agency_profile_set: 'p_values p_expected',
     mail_boxes_set: 'p_values',
     wa_recipients: '',
     wa_compose_prepare: 'p_to_kind p_to p_purpose p_ref',
@@ -760,8 +761,20 @@
     ['consent.careers-pool', 'en', 'There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions. If you do not agree, your details will be deleted.'],
     ['consent.careers-kept', 'en', '{agency} will keep your application until {date} and may contact you about future positions. Your details will then be deleted.'],
     ['consent.careers-privacy', 'en', 'For your privacy, {agency} will email a six-digit code to your email address before showing the document.']];
+
+  var PROMPT_SEED = [['ai.caption-draft.system', 'You write social media captions for {brand} in its own tone.']];
   function tplSeed() {
     tplStore();
+    WORDING_SEED.forEach(function (r) {
+      if (DB.templates.some(function (x) { return x.key === r.key && x.language === r.lang; })) return;
+      DB.templates.push({ id: nid('tp'), key: r.key, kind: r.kind, language: r.lang, version: 1, subject: r.subject || '', body: r.body,
+        status: 'live', effective_from: '2026-01-01', sample: false });
+    });
+    PROMPT_SEED.forEach(function (c) {
+      if (DB.templates.some(function (x) { return x.key === c[0]; })) return;
+      DB.templates.push({ id: nid('tp'), key: c[0], kind: 'ai-prompt', language: 'en', version: 1, subject: '', body: c[1],
+        status: 'live', effective_from: '2026-01-01', sample: false });
+    });
     CONSENT_SEED.forEach(function (c) {
       if (DB.templates.some(function (x) { return x.key === c[0] && x.language === c[1]; })) return;
       DB.templates.push({ id: nid('tp'), key: c[0], kind: 'consent', language: c[1], version: 1, subject: '', body: c[2],
@@ -6248,7 +6261,8 @@ function cardSlugFree(name, self, email) {
     letter: ['name', 'company', 'months', 'total', 'date', 'number'],
     'hr-document': ['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary', 'salary in words', 'probation salary',
       'probation salary in words', 'reply days'],
-    guide: ['verification link'], performance: [], 'ad-report': ['short link address']
+    guide: ['verification link'], performance: [], 'ad-report': ['short link address'],
+    'ai-prompt': ['brand', 'handle', 'what', 'ai.report-draft.avoid']
   };
 
   var TPL_TERMS = [
@@ -16724,8 +16738,79 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (!opsMe()) return Promise.resolve({ data: { error: 'denied' }, error: null });
       var agp = {}, AG = window.ADspaceAgency || {};
       Object.keys(AG).forEach(function (k) { if (typeof AG[k] !== 'function' && k !== 'email') agp[k] = AG[k]; });
+      Object.keys(DB.agency_profile || {}).forEach(function (k) { agp[k] = DB.agency_profile[k]; });
       agp.email = (mailBoxes().filter(function (b) { return b.key === 'general'; })[0] || {}).address || null;
       return Promise.resolve({ data: JSON.parse(JSON.stringify(agp)), error: null });
+    }
+
+    if (name === 'agency_profile_set') {
+      var apNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
+      if (window.__refuseRpc && window.__refuseRpc[name]) return apNo(window.__refuseRpc[name]);
+      var apMe = opsMe();
+      if (!apMe || !opsGranted('team.settings', 'manage')) return apNo('denied');
+      var apV = args.p_values;
+      if (!apV || typeof apV !== 'object' || Array.isArray(apV)) return apNo('bad-request');
+      var AP_EDIT = ['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website', 'facebook_url', 'map_url', 'wordmark_url',
+        'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone',
+        'currency', 'currency_sign', 'locale', 'tax_label'];
+      var AP_LOCK = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
+      var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Registration number', tax_no: 'Tax registration number', address: 'Address',
+        phone: 'Phone', website: 'Website', facebook_url: 'Facebook', map_url: 'Map link', wordmark_url: 'Wordmark', monogram_url: 'Monogram',
+        favicon_url: 'Browser tab icon', touch_icon_url: 'Home screen icon', icon_url: 'Install icon', font_text: 'Text font', font_bold: 'Heading font',
+        font_medium: 'Medium font', font_mark: 'Agency name font', country: 'Country', time_zone: 'Time zone', currency: 'Currency', currency_sign: 'Currency sign',
+        locale: 'Number format', tax_label: 'Tax name', portal_domain: 'Portal address', link_domain: 'Short links', short_domain: 'File access domain',
+        sender_domain: 'Sending domain', cdn_base: 'Files', verify_url: 'Verify address', service_terms_url: 'Service Terms address' };
+      var apSafe = '[^\\s"\'<>`\\\\]';
+      var apOk = function (k, v) {
+        if (k === 'trading_name' || k === 'legal_name') return v.length >= 1 && v.length <= 120;
+        if (k === 'reg_no' || k === 'tax_no') return v.length <= 40;
+        if (k === 'address') return v.length >= 1 && v.length <= 400;
+        if (k === 'phone') return /^[0-9]{8,15}$/.test(v);
+        if (/^(portal|link|short|sender)_domain$/.test(k)) return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v);
+        if (k === 'website' || k === 'verify_url' || k === 'service_terms_url') return new RegExp('^[a-z0-9-]+(\\.[a-z0-9-]+)+(/' + apSafe + '*)?$').test(v);
+        if (/^(facebook_url|map_url|cdn_base|wordmark_url)$/.test(k)) return new RegExp('^https://' + apSafe + '+$').test(v);
+        if (/^(monogram_url|favicon_url|touch_icon_url|icon_url|font_text|font_bold|font_medium|font_mark)$/.test(k)) return new RegExp('^(https://|/)' + apSafe + '+$').test(v);
+        if (k === 'country') return /^[A-Z]{2}$/.test(v);
+        if (k === 'currency') return /^[A-Z]{3}$/.test(v);
+        if (k === 'currency_sign') return v.length >= 1 && v.length <= 6;
+        if (k === 'locale') return /^[a-z]{2}-[A-Z]{2}$/.test(v);
+        if (k === 'tax_label') return v.length >= 1 && v.length <= 12;
+        if (k === 'time_zone') { try { new Intl.DateTimeFormat('en', { timeZone: v }); return /\//.test(v); } catch (e) { return false; } }
+        return false;
+      };
+      var apCur = function (k) { var o = DB.agency_profile || {}; if (k in o) return o[k]; var A = window.ADspaceAgency || {}; return A[k] == null ? null : String(A[k]); };
+      var apNew = {}, apKeys = Object.keys(apV);
+      for (var ai = 0; ai < apKeys.length; ai++) {
+        var ak = apKeys[ai], av = String(apV[ak] == null ? '' : apV[ak]).replace(/\r/g, '').trim();
+        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
+        if (AP_LOCK.indexOf(ak) >= 0 && !(apMe.is_admin || apMe.role === 'admin')) return apNo('admin-only', { key: ak });
+        if (ak === 'phone') av = av.replace(/[^0-9]/g, '');
+        if (/^(website|portal_domain|link_domain|short_domain|sender_domain|verify_url|service_terms_url)$/.test(ak)) av = av.replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
+        if (!apOk(ak, av)) return apNo('bad-value', { key: ak });
+        apNew[ak] = av;
+      }
+      var apE = args.p_expected;
+      if (apE && typeof apE === 'object') {
+        var ek = Object.keys(apE);
+        for (var ei = 0; ei < ek.length; ei++) {
+          if (apCur(ek[ei]) !== (apE[ek[ei]] == null ? null : String(apE[ek[ei]]))) {
+            return Promise.resolve({ data: null, error: null }).then(function () { return rpc('agency_profile_read', {}); })
+              .then(function (rr) { return { data: { error: 'stale', profile: rr.data }, error: null }; });
+          }
+        }
+      }
+      var apSaid = [];
+      DB.agency_profile = DB.agency_profile || {};
+      Object.keys(apNew).forEach(function (k) {
+        var was = apCur(k);
+        if (was === apNew[k]) return;
+        DB.agency_profile[k] = apNew[k];
+        apSaid.push(AP_LABEL[k] + ': ' + (String(was || '').replace(/\n/g, ', ') || 'Not set') + ' → ' + (apNew[k].replace(/\n/g, ', ') || 'Not set'));
+      });
+      if (apSaid.length) DB.activity_log.unshift({ id: nid('al'), actor: apMe.name, action: 'team.changed', subject: 'Agency profile',
+        detail: apSaid.join(' · '), created_at: new Date().toISOString() });
+      persist();
+      return rpc('agency_profile_read', {}).then(function (rr) { return { data: { ok: true, changed: apSaid.length, profile: rr.data }, error: null }; });
     }
     if (name === 'mail_senders_read') {
       if (!opsMe()) return Promise.resolve({ data: { error: 'denied' }, error: null });
@@ -21162,6 +21247,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
     return { from: builder, rpc: freshRpc, storage: storage,
       functions: { invoke: function fnInvoke(name, opts) {
         window.__signed = (window.__signed || []).concat([{ name: name, body: opts && opts.body }]);
+
+        if (name === 'agency-deploy') {
+          if (!opsMe() || !opsGranted('team.settings', 'manage')) return Promise.resolve({ data: null, error: { message: 'denied' } });
+          return Promise.resolve({ data: window.__agencyDispatch ? { ok: true, dispatched: true } : { ok: true, dispatched: false, reason: 'not-set' }, error: null });
+        }
 
         if (name === 'sign-download' && opts && opts.body && opts.body.outstation && opts.body.outstation.trip) {
           window.__ostSigns = (window.__ostSigns || 0) + 1;

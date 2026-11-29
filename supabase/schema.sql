@@ -717,7 +717,7 @@ declare
     'profile_of', 'push_public_key', 'push_status', 'push_subscribe', 'push_unsubscribe',
     'quote_catalogue', 'quote_preflight', 'quote_website_preview', 'quote_change_request', 'quote_website_read', 'quote_proceed', 'quote_details_submit', 'quote_sign_finish', 'public_holidays_between', 'industries_list',
     'client_details_read', 'client_details_submit', 'supplier_form_read', 'supplier_form_submit',
-    'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit', 'consent_lines', 'template_texts'];
+    'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit', 'consent_lines', 'template_texts', 'agency_profile_public'];
   has_server constant boolean := exists (select 1 from pg_roles r where r.rolname = 'service_role');
   f record;
   sig text;
@@ -190602,7 +190602,7 @@ select public.functions_tidy();
 -- WHAT IT CHANGES
 --   * `agency_profile_set(p_values jsonb, p_expected jsonb)`: Business
 --     settings at Manage (`ops_granted('team.settings', 'manage')`); the
---     web addresses (portal, short links, cookie domain, sending domain,
+--     web addresses (portal, short links, file access domain, sending domain,
 --     files, the verify and Service Terms addresses) an admin's alone
 --     (`admin-only`). Every value is checked before any is written
 --     (`bad-key`, `bad-value` naming the key); `p_expected` holds the
@@ -190615,8 +190615,19 @@ select public.functions_tidy();
 --     fields (brand, handle, what, ai.report-draft.avoid: the ones its
 --     versions hold), so Settings › Templates saves an AI prompt as every
 --     other kind; every other kind's list unchanged.
--- ORDER: this file, then the pages (an old tab never calls it).
--- ROLLBACK: `drop function public.agency_profile_set(jsonb, jsonb);`, and
+--   * `agency_profile_public()` (anon): the profile's public values on a
+--     fixed list, and the General mailbox as `email`: what the Pages build
+--     reads before it stamps (`.github/agency.js`), so `js/config.js` is
+--     its output. Joins `open_to_anon`.
+--   * `agency_deploy_ok()`: whether the caller may start the pages'
+--     rebuild (`agency-deploy`), Business settings at Manage.
+-- ORDER: FUNCTION HYGIENE (open_to_anon names agency_profile_public), this
+--   file, the `agency-deploy` function, then the pages and the workflow
+--   (an old tab never calls any of it; a build before this file fails at
+--   its profile read and deploys nothing, the site staying as it was).
+-- ROLLBACK: `drop function public.agency_profile_set(jsonb, jsonb); drop
+--   function public.agency_profile_public(); drop function
+--   public.agency_deploy_ok();`, and
 --   the two template field functions from UNDO SEND (their last
 --   definitions before this band).
 --   Safe to run twice.
@@ -190636,13 +190647,13 @@ declare
   v_lock text[] := array['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base',
     'verify_url', 'service_terms_url'];
   v_label jsonb := jsonb_build_object('trading_name', 'Trading name', 'legal_name', 'Legal name',
-    'reg_no', 'Registration number', 'tax_no', 'Tax number', 'address', 'Address', 'phone', 'Phone',
+    'reg_no', 'Registration number', 'tax_no', 'Tax registration number', 'address', 'Address', 'phone', 'Phone',
     'website', 'Website', 'facebook_url', 'Facebook', 'map_url', 'Map link', 'wordmark_url', 'Wordmark',
-    'monogram_url', 'Monogram', 'favicon_url', 'Favicon', 'touch_icon_url', 'Home screen icon',
-    'icon_url', 'App icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
-    'font_mark', 'Name font', 'country', 'Country', 'time_zone', 'Time zone', 'currency', 'Currency',
+    'monogram_url', 'Monogram', 'favicon_url', 'Browser tab icon', 'touch_icon_url', 'Home screen icon',
+    'icon_url', 'Install icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
+    'font_mark', 'Agency name font', 'country', 'Country', 'time_zone', 'Time zone', 'currency', 'Currency',
     'currency_sign', 'Currency sign', 'locale', 'Number format', 'tax_label', 'Tax name',
-    'portal_domain', 'Portal address', 'link_domain', 'Short links', 'short_domain', 'Cookie domain',
+    'portal_domain', 'Portal address', 'link_domain', 'Short links', 'short_domain', 'File access domain',
     'sender_domain', 'Sending domain', 'cdn_base', 'Files', 'verify_url', 'Verify address',
     'service_terms_url', 'Service Terms address');
   v_k text;
@@ -190784,6 +190795,36 @@ language sql stable security definer set search_path = public as $$
     'quotation-terms', to_jsonb(public.template_fields('quotation-terms')),
     'ai-prompt', to_jsonb(public.template_fields('ai-prompt'))) end $$;
 revoke all on function public.template_fields_all() from public, anon;
+
+/* The profile's public values (2026-11-29, the user's option A): what the
+   Pages build reads before it stamps, so `js/config.js` is the build's
+   output. A fixed list of keys, each public by nature (names, address,
+   registration, domains, files, faces, tokens, country), and the General
+   mailbox as `email`; anything added to the profile later is answered only
+   once named here (`agencysql` fails on a key it does not list). */
+create or replace function public.agency_profile_public()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce((select jsonb_object_agg(a.key, a.value) from public.agency_profile a
+     where a.key = any (array['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website',
+       'short_domain', 'facebook_url', 'map_url', 'portal_domain', 'link_domain', 'sender_domain', 'cdn_base',
+       'wordmark_url', 'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold',
+       'font_medium', 'font_mark', 'verify_url', 'service_terms_url', 'ink_token', 'accent_token', 'ground_token',
+       'time_zone', 'country', 'currency', 'currency_sign', 'locale', 'tax_label'])), '{}'::jsonb)
+    || jsonb_build_object('email', (select b.address from public.mail_boxes b where b.key = 'general'));
+$$;
+revoke all on function public.agency_profile_public() from public;
+grant execute on function public.agency_profile_public() to anon, authenticated, service_role;
+
+/* Who may start the pages' rebuild after a save (`agency-deploy`): the
+   profile's own editors, Business settings at Manage. */
+create or replace function public.agency_deploy_ok()
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select (public.ops_me()).id is not null and public.ops_granted('team.settings', 'manage');
+$$;
+revoke all on function public.agency_deploy_ok() from public, anon;
+grant execute on function public.agency_deploy_ok() to authenticated;
 
 -- END OF AGENCY PROFILE EDITOR -----------------------------------------------
 

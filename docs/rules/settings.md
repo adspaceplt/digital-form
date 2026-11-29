@@ -20,7 +20,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     Registration, Address, Phone), Brand (Wordmark, Icons, Fonts, Website
     and social), Contact (Reply-to mailboxes, Map link), Country (Country
     and time zone, Currency and number format, Tax name), Web addresses
-    (Editing, an admin's Unlock; Portal address, Short links, Sending
+    (Web address editing, an admin's Unlock; Portal address, Short links, Sending
     domain, Files). Office: Working hours, Public holidays, Departments
     (the row's prize count `2 in the performance prize`, the sheet's Status
     naming Inactive alone). Accounting: Tax and terms (a term reads its
@@ -152,10 +152,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   what was saved. The web addresses (portal, short links and the cookie
   domain, sending domain, files, the verify and Service Terms addresses)
   are an admin's (`admin-only`): locked rows read their value with the
-  lock, Editing's Unlock asks first (Unlock web addresses?, naming the DNS
+  lock, Web address editing's Unlock asks first (Unlock web addresses?, naming the DNS
   records and the email provider's domain check done outside the portal)
   and lasts the visit; a changed sending domain moves every section's
-  sender to it in the same transaction.
+  sender to it in the same transaction. A save (and its Undo) asks
+  `agency-deploy` to rebuild the pages and says when they follow: Pages
+  update in about 2 minutes., or, with no deploy token set or GitHub
+  refusing, Pages update at the next deploy. (`docs/rules/mechanisms.md`).
 - The template store's editors (2026-11-29): Settings › Templates holds a
   row for each kind with no editor of its own (`STORE_KINDS`: Letter of
   Offer `letter`, Quotation terms `quotation-terms`, HR documents

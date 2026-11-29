@@ -1,7 +1,10 @@
 # Publishes digital.adspace.me (2026-11-27). It replaces the branch build
 # ("Deploy from a branch"): the same Jekyll build, then every ?v= placeholder
 # is written as its file's own content stamp (.github/stamp.js), then the site
-# is deployed. Live only once Settings, Pages, Build and deployment, Source
+# is deployed. The agency's values are read from the database first
+# (.github/agency.js, 2026-11-29): a save in Settings › Agency profile starts
+# this workflow (`agency-deploy`), and a run that cannot read the profile
+# fails before anything is stamped. Live only once Settings, Pages, Build and deployment, Source
 # reads "GitHub Actions". A failed step deploys nothing; the site stays as it
 # was.
 name: Deploy the site
@@ -16,14 +19,28 @@ permissions:
   pages: write
   id-token: write
 
-# One deploy at a time; a newer push waits rather than cancelling one in flight.
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
-  build:
+  # A run started by a profile save waits a minute; a later save within it
+  # cancels the wait and starts its own, so several saves make one build.
+  # A push never waits.
+  wait:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    concurrency:
+      group: agency-wait
+      cancel-in-progress: true
+    steps:
+      - run: sleep 60
+
+  build:
+    needs: wait
+    if: always() && (needs.wait.result == 'success' || needs.wait.result == 'skipped')
+    runs-on: ubuntu-latest
+    # One build and one deploy at a time; a newer run waits rather than
+    # cancelling one in flight.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/configure-pages@v5
@@ -34,6 +51,11 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      - name: Read the agency profile
+        # Fails the run, deploying nothing, where the read fails or a value is empty.
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" _site
+          node .github/agency.js _site
       - name: Write each file's stamp
         # The Jekyll action writes _site as root from its container; the runner's user takes it back first.
         run: |
@@ -47,6 +69,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
