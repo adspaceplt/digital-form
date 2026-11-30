@@ -83058,15 +83058,16 @@ begin
   -- A value changed since the page read it refuses the save whole.
   if p_expected is not null and jsonb_typeof(p_expected) = 'object' then
     for v_k, v_v in select e.key, e.value from jsonb_each_text(p_expected) e loop
+      -- A key never saved reads as empty on the page: absent and empty agree.
       select a.value into v_old from public.agency_profile a where a.key = v_k;
-      if v_old is distinct from v_v then
+      if coalesce(v_old, '') is distinct from coalesce(v_v, '') then
         return jsonb_build_object('error', 'stale', 'profile', public.agency_profile_read());
       end if;
     end loop;
   end if;
   for v_k, v_v in select e.key, e.value from jsonb_each_text(v_new) e loop
     select a.value into v_old from public.agency_profile a where a.key = v_k;
-    if v_old is not distinct from v_v then continue; end if;
+    if coalesce(v_old, '') = v_v then continue; end if;
     insert into public.agency_profile (key, value) values (v_k, v_v)
       on conflict (key) do update set value = excluded.value;
     v_said := v_said || ((v_label ->> v_k) || ': ' || coalesce(nullif(replace(v_old, E'\n', ', '), ''), 'Not set')
