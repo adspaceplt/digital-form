@@ -109,9 +109,10 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   `docs/VOICE-SETUP.md` says (every override off, Zero Retention Mode on),
   the three secrets and the Agent ID.
 - Modules and plan limits (multi-company release 2, 2026-11-30): built and
-  recorded; enforcing the limits, the Assistant's tool list filtered on the
-  server, `perf_mine_gate` and the Handbook's reads refusing a module off,
-  and the edge functions asking the switch are the next releases.
+  recorded; the server side (release 3 part C: the Assistant's tools, a
+  colleague's own pages, the Handbook, the edge functions) is built.
+  Enforcing the limits is the next release; public and client pages'
+  functions still answer while their module is off (the user's call).
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
   the email): mocked up and approved, held. The email reminders are built.
 - A supplier's approval email sent by itself on Approve: held until the

@@ -34,7 +34,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - The page holds the conversation and posts it whole to `portal-agent`, which
   asks Claude (`AGENT_MODEL`, unset `claude-opus-5-5`; server-side fallback
   on) with a fixed list of tools and runs none of them: every tool runs on the
-  page as the colleague. A read (`find_clients`, `client_summary`,
+  page as the colleague. A tool belongs to one module or to none
+  (`TOOL_MODULE`, `NO_MODULE`); a tool of a module switched off is not
+  offered, and a result of one is passed on as `module-off`, read from the
+  caller's `modules_read` (`modulefn`). A read (`find_clients`, `client_summary`,
   `list_tasks`, `waiting_on_me`, `list_reports`, `find_colleagues`,
   `client_months`, `list_sets`, `list_campaigns`, `find_contacts`, and
   every other section since 2026-11-19, the user: "some questions it doesnt
