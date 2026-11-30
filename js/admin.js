@@ -1158,7 +1158,7 @@
      first Bukku act is drawn, again on return after ten minutes. */
   var bukku = { connected: null, at: 0, out: false };
   function readBukku(force) {
-    if (bukku.out || !me) return;
+    if (bukku.out || !me || !moduleOn('bukku')) return;
     if (bukku.at && (!force || Date.now() - bukku.at < 600000)) return;
     bukku.out = true; bukku.at = Date.now();
     db.rpc('bukku_ready').then(function (r) {
@@ -7536,6 +7536,9 @@
        own read of the modules and limits (null for anyone else); and a
        fresh read after a switch, the rail and every control redrawn. */
     moduleOn: moduleOn,
+    /* The module an access key belongs to, for a screen tagging a part of
+       another section (`data-module`, hidden by the one rule above). */
+    moduleOf: moduleOf,
     modules: function () { return MODS.detail; },
     reloadModules: function () {
       return loadModules().then(function () { applyAccess(); gateActivity(); wearGate(); });

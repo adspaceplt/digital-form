@@ -912,15 +912,20 @@
      all from `team_work_held` (TEAM2-3, 2026-10-24): the clients and open
      campaigns they are person in charge of, listed, and the rest of their
      live work counted, whatever the caller's own client scope. */
-  var HELD_KINDS = [['tasks', 'Open tasks'], ['months', 'Months they manage'], ['meetings', 'Meetings they lead'],
-    ['repeats', 'Repeating tasks'], ['reviews', 'Reports waiting for their review'], ['extensions', 'Extension requests waiting on them'],
-    ['templates', 'Task templates assigned to them']];
+  /* Each kind's module (MODULES, part B, 2026-11-30): a module switched
+     off takes its kinds, its clients and its campaigns off the record, the
+     hand-over and the rail, as though none were held. */
+  var HELD_KINDS = [['tasks', 'Open tasks', 'ops'], ['months', 'Months they manage', 'ops'], ['meetings', 'Meetings they lead', 'ops'],
+    ['repeats', 'Repeating tasks', 'ops'], ['reviews', 'Reports waiting for their review', 'reports'], ['extensions', 'Extension requests waiting on them', 'ops'],
+    ['templates', 'Task templates assigned to them', 'ops']];
+  function modOn(k) { var A = window.ADspaceAdmin; return !(A && A.moduleOn) || A.moduleOn(k); }
   function heldBy(m, then) {
     var none = { clients: [], campaigns: [] };
     db.rpc('team_work_held', { p_member: m.id }).then(function (r) {
       var d = (r && r.data) || {};
       if (r.error || d.error) { then(none, {}, true); return; }
-      then({ clients: d.client_list || [], campaigns: d.campaign_list || [] }, d, false);
+      HELD_KINDS.forEach(function (k) { if (!modOn(k[2])) d[k[0]] = 0; });
+      then({ clients: modOn('clients') && d.client_list || [], campaigns: modOn('campaigns') && d.campaign_list || [] }, d, false);
     }).catch(function () { then(none, {}, true); });
   }
   function takers(m) {
@@ -1447,7 +1452,7 @@
   var FOLD_CHEV = window.ADspaceIcons.glyph('go', 'permsec-chev');
   function partRow(sec, p) {
     var key = sec[0] + '.' + p[0], granted = isGranted(key);
-    return '<label class="permpart"><span class="permpart-name">' + esc(p[1]) +
+    return '<label class="permpart"' + modTag(key) + '><span class="permpart-name">' + esc(p[1]) +
       (PART_DESC[key] ? '<small>' + esc(PART_DESC[key]) + '</small>' : '') + '</span>' +
       '<select class="select select-sm" data-part="' + key + '" aria-label="' + esc(sec[1] + ': ' + p[1]) + ' access">' +
       /* A granted part is not inherited, so its unset state is No Access,
@@ -1486,14 +1491,17 @@
     return out;
   }
   function advName(it) { return it.kind === 'tool' ? partName(it.key) : it.p[1]; }
+  /* A section's or part's place in a group's access, tagged with its
+     module: one switched off is hidden, its stored level kept. */
+  function modTag(key) { var A = window.ADspaceAdmin; return A && A.moduleOf ? ' data-module="' + esc(A.moduleOf(key)) + '"' : ''; }
   function toolRow(k) {
-    return '<div class="permpart"><span class="permpart-name" id="grTool-' + k.replace('.', '-') + '">' + esc(partName(k)) +
+    return '<div class="permpart"' + modTag(k) + '><span class="permpart-name" id="grTool-' + k.replace('.', '-') + '">' + esc(partName(k)) +
       (PART_DESC[k] ? '<small>' + esc(PART_DESC[k]) + '</small>' : '') + '</span>' +
       '<button class="switch" type="button" role="switch" aria-checked="false" data-tool="' + k + '" aria-labelledby="grTool-' + k.replace('.', '-') + '"></button></div>';
   }
   function secBlock(key) {
     var sec = secOf(key), items = advItems(key), fold = items.length;
-    return '<div class="permsec" data-sec="' + key + '">' +
+    return '<div class="permsec" data-sec="' + key + '"' + modTag(key) + '>' +
       '<span class="permsec-name">' + esc(sec[1]) + '</span>' +
       '<select class="select select-sm" data-seg data-seg-value data-sec="' + key + '" aria-label="' + esc(sec[1]) + ' access">' +
         LEVELS.filter(function (l) { return sec[2].indexOf(l[0]) > -1; }).map(function (l) {
@@ -1521,7 +1529,7 @@
         return '<div class="permpart"><span class="permpart-name" id="grSw-' + g[0] + '">' + esc(g[1]) + '<small>' + esc(g[2]) + '</small></span>' +
           '<button class="switch" type="button" role="switch" aria-checked="false" data-gsw="' + g[0] + '" aria-labelledby="grSw-' + g[0] + '"></button></div>';
       }).join('') +
-      '<div class="permpart"><span class="permpart-name" id="grScopeName">Clients they see' +
+      '<div class="permpart" data-module="clients"><span class="permpart-name" id="grScopeName">Clients they see' +
         '<small>Own clients only: clients where they are Person in charge or Sales by, and leads nobody has taken.</small></span>' +
         '<select class="select select-sm" id="grScope" aria-labelledby="grScopeName">' +
         '<option value="all">All clients</option><option value="own">Own clients only</option></select></div>' +
@@ -1737,7 +1745,7 @@
     if (!box) return;
     if (admin) { box.innerHTML = '<p class="permprev-off">Admin: Full control of every section.</p>'; return; }
     var off = [];
-    var rows = SECTIONS.filter(function (s) { return DESC[s[0]]; }).map(function (s) {
+    var rows = SECTIONS.filter(function (s) { return DESC[s[0]] && modOn(s[0]); }).map(function (s) {
       var lv = access[s[0]] || 'none';
       if (lv === 'none') { off.push(s[1]); return ''; }
       var d = diffs[s[0]] || [];
@@ -1927,7 +1935,7 @@
     CHUNKS.forEach(function (c) {
       html += '<div class="permcmp-chunk">' + esc(c[0]) + '</div>';
       c[1].forEach(function (sec) {
-        html += '<div class="permcmp-row" ' + cols + '><span class="permcmp-sec">' + esc(secOf(sec)[1]) + '</span>' +
+        html += '<div class="permcmp-row" ' + cols + modTag(sec) + '><span class="permcmp-sec">' + esc(secOf(sec)[1]) + '</span>' +
           roles.map(function (r) {
             var v = cmpCell(r, sec);
             return cell(r.name, '<b>' + esc(v.word) + '</b>' + (v.n ? '<small>' + v.n + ' customised</small>' : ''), v.off ? 'is-off' : '');
@@ -2309,8 +2317,7 @@
     /* Onboarding (2026-11-17, release H2 step E1): the Hiring or Personnel part. */
     if (k === 'onboarding') return (may('team.personnel', 'work') || may('team.hiring', 'work')) && Boolean(window.ADspaceOnboard);
     if (k === 'performance') return may('team.performance', 'view');
-    if (k === 'health') return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()) &&
-      !(window.ADspaceAdmin.moduleOn && !window.ADspaceAdmin.moduleOn('health'));
+    if (k === 'health') return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()) && modOn('health');
     return true;
   }
   (function () {

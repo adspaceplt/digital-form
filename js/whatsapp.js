@@ -194,6 +194,29 @@
   /* A send asks the portal's WhatsApp switch and the group's Send WhatsApp
      (GROUP SWITCHES, 2026-11-17), then the record it is about, as
      `wa_may_send` does; the five WhatsApp parts are no longer read. */
+  /* Each purpose's and each party's module (MODULES, part B, 2026-11-30):
+     a module switched off takes its messages, its emails, its filters, its
+     templates and its recipients out of Messages, never a refusal. */
+  function modOn(k) { var A = window.ADspaceAdmin; return !k || !(A && A.moduleOn) || A.moduleOn(k); }
+  var PURPOSE_MOD = { report: 'reports', feedback: 'clients', creator: 'campaigns', creator_changed: 'campaigns', quotation: 'services',
+    quote_ready: 'services', offer: 'clients', representative: 'clients' };
+  function purposeOn(p) { return p === 'approval' ? modOn('review') || modOn('campaigns') : modOn(PURPOSE_MOD[p]); }
+  var PARTY_MOD = { contact: 'clients', creator: 'campaigns' };
+  function waOn(x) { return purposeOn(x.purpose) && modOn(PARTY_MOD[x.to_kind]); }
+  /* An email's module, by who it went to and why. */
+  function mlMod(x) {
+    if (x.source === 'supplier' || (x.source === 'manual' && x.supplier_id)) return 'suppliers';
+    if (x.source === 'creator' || /^creator_/.test(x.kind)) return 'campaigns';
+    if (/^hiring/.test(x.kind)) return 'hiring';
+    if (x.source === 'invoice' || x.kind === 'invoice' || x.kind === 'reminder') return 'bukku';
+    if (x.kind === 'quotation') return 'services';
+    if (x.kind === 'invite_team') return '';
+    return x.client_id || x.client || x.source === 'signing' || /^(offer|letter|details|invite_client)$/.test(x.kind) ? 'clients' : '';
+  }
+  function mlOn(x) { return modOn(mlMod(x)) && (!x.client_id || modOn('clients')); }
+  var ML_KIND_MOD = { reminder: 'bukku', invoice: 'bukku', quotation: 'services', offer: 'clients', letter: 'clients', details: 'clients',
+    approved: 'suppliers', request: 'suppliers', document: 'suppliers', signing: 'clients', invite_client: 'clients' };
+  function mlKindOn(k) { return modOn(/^hiring/.test(k) ? 'hiring' : /^creator_/.test(k) ? 'campaigns' : ML_KIND_MOD[k]); }
   function maySend(purpose) {
     if (!may('send.whatsapp', 'work')) return false;
     if (purpose === 'message') return may('clients.contacts', 'view') || may('campaigns.creators', 'view');
@@ -278,7 +301,7 @@
     sel.innerHTML = opts.join('');
     sel.value = st.month;
     sel.setAttribute('data-default', st.month);
-    $('waPurpose').innerHTML = '<option value="">All types</option>' + ['report', 'feedback', 'creator', 'approval', 'representative', 'reminder', 'message'].map(function (k) {
+    $('waPurpose').innerHTML = '<option value="">All types</option>' + ['report', 'feedback', 'creator', 'approval', 'representative', 'reminder', 'message'].filter(purposeOn).map(function (k) {
       return '<option value="' + k + '">' + esc(KIND[k]) + '</option>';
     }).join('');
     $('waStatus').innerHTML = '<option value="">All statuses</option>' + STATUS.map(function (s) {
@@ -374,7 +397,7 @@
     $('emlMonth').innerHTML = $('waMonth').innerHTML;
     $('emlMonth').value = ml.month;
     $('emlMonth').setAttribute('data-default', ml.month);
-    $('emlKind').innerHTML = '<option value="">All types</option>' + Object.keys(ML_KIND).map(function (k) {
+    $('emlKind').innerHTML = '<option value="">All types</option>' + Object.keys(ML_KIND).filter(mlKindOn).map(function (k) {
       return '<option value="' + k + '">' + esc(ML_KIND[k]) + '</option>';
     }).join('');
     $('emlStatus').innerHTML = '<option value="">All statuses</option>' + Object.keys(ML_STATE).map(function (k) {
@@ -414,6 +437,7 @@
     var month = ml.month;
     rpc('mail_log', { p_month: month }).then(function (d) {
       if (month !== ml.month) return;
+      if (d && d.items) d.items = d.items.filter(mlOn);
       ml.data = d;
       mlPaint();
     }).catch(function (e) {
@@ -674,6 +698,7 @@
     rpc('wa_messages', { p_month: month }).then(function (d) {
       if (month !== st.month) return;
       st.loading = false;
+      if (d && d.items) d.items = d.items.filter(waOn);
       st.data = d;
       paintList();
     }).catch(function (e) {
@@ -819,7 +844,7 @@
          list, its heading the count. */
       box.innerHTML = '';
       var table = G.table('wat-row', ['Purpose', 'On', ''], 'wat-table');
-      k.list.forEach(function (t) { table.appendChild(tplRow(t, m)); });
+      k.list.filter(function (t) { return purposeOn(t.purpose); }).forEach(function (t) { table.appendChild(tplRow(t, m)); });
       box.appendChild(table);
     });
   }
@@ -959,7 +984,7 @@
       return;
     }
     var list = [], narrow = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
-    (d.contacts || []).forEach(function (k) {
+    (modOn('clients') ? d.contacts || [] : []).forEach(function (k) {
       if (forClient(o) && k.client_id !== o.clientId) return;
       if (o.purpose === 'creator') return;
       list.push({ kind: 'contact', id: k.id, name: k.name, client: k.client, client_id: k.client_id, greeting: k.greeting,
@@ -968,7 +993,7 @@
            left to the number shown under it (2026-10-20, WA-3). */
         label: k.name + ' · ' + k.client + (k.is_primary && !narrow ? ' · Primary contact' : '') });
     });
-    (d.creators || []).forEach(function (k) {
+    (modOn('campaigns') ? d.creators || [] : []).forEach(function (k) {
       if (forClient(o)) return;
       if (o.purpose === 'creator' && k.id !== o.creatorId) return;
       list.push({ kind: 'creator', id: k.id, name: k.name, client: '', greeting: k.greeting, number: k.number, code: k.code,
@@ -1202,6 +1227,7 @@
   /* A published report of the recipient's client, newest first. */
   function loadReports(clientId) {
     var sel = $('waReport');
+    if (!modOn('reports')) { cx.reports[clientId] = { list: [] }; fillReports(clientId); return; }
     if (cx.reports[clientId]) { fillReports(clientId); return; }
     sel.innerHTML = '<option value="">Loading…</option>';
     sel.disabled = true;
@@ -1479,7 +1505,10 @@
     pre = pre || {};
     ne.key = neKey(); ne.file = null; ne.opts = []; ne.busy = false; ne.lastTpl = null; ne.parties = null;
     ne.pre = pre.party || pre.to ? { party: pre.party || '', to: pre.to || '', ccs: pre.ccs || [] } : null;
-    $('nemFor').value = pre.audience || 'client';
+    /* A party whose module is off is no choice (MODULES, part B). */
+    var audOn = { client: modOn('clients'), supplier: modOn('suppliers'), other: true };
+    Array.prototype.forEach.call($('nemFor').options, function (o) { o.hidden = !audOn[o.value]; });
+    $('nemFor').value = audOn[pre.audience] ? pre.audience : audOn.client ? 'client' : audOn.supplier ? 'supplier' : 'other';
     $('nemSubject').value = pre.subject || ''; $('nemBody').value = pre.body || '';
     $('nemToTyped').value = pre.audience === 'other' ? pre.to || '' : '';
     $('nemCcTyped').value = pre.audience === 'other' && pre.ccs && pre.ccs[0] ? pre.ccs[0] : '';
@@ -1508,7 +1537,7 @@
     $('nemParty').disabled = !list;
     if (list && ne.pre && ne.pre.party) keep = ne.pre.party;
     if (list && list.some(function (x) { return x.id === keep; })) $('nemParty').value = keep;
-    var tpls = (ne.tpls || []).filter(function (t) { return other || t.audience === aud; });
+    var tpls = (ne.tpls || []).filter(function (t) { return (other || t.audience === aud) && modOn(t.audience === 'supplier' ? 'suppliers' : 'clients'); });
     var group = function (a, w) {
       var g = tpls.filter(function (t) { return t.audience === a; });
       return g.length ? (other ? '<optgroup label="' + w + '">' : '') + g.map(function (t) {
