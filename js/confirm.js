@@ -31,6 +31,7 @@
  *   ADspaceConfirm.ask({ …, fields: […], check: function (values) { return 'Why not' or '' } }, onYes)
  *   ADspaceConfirm.ask({ …, wait: true }, function (v) { return promiseOf('' or 'Why not') })
  *   ADspaceConfirm.ask({ …, alt: { label, run: function (v, btn) { return promiseOf('' or 'Why not') } } }, onYes)
+ *   ADspaceConfirm.dup({ what, did, at, by, auto, to, note, go, wait, gate }, onYes)
  *
  * A field may be `tick: true` (a checkbox with its label, answering 'on' or
  * '', never required), and a field of two to four `choices` may be
@@ -42,7 +43,7 @@
 (function () {
   'use strict';
 
-  var sheet = null, card = null, elTitle, elBody, elFields,
+  var sheet = null, card = null, elTitle, elBody, elFields, elDup,
       elGo, elAlt, elCancel, elClose, elMsg;
   var open = false, cb = null, opts = null, lastFocus = null;
   /* One row a field: { spec, input }. A question asks for nothing, for one
@@ -89,6 +90,11 @@
     elBody = el('p', 'askline');
     elFields = el('div', 'askfields');
     elFields.hidden = true;
+    /* A possible duplicate's box (`dup`): what was done before, led by the
+       amber dot, its facts under it. */
+    elDup = el('div', 'askdup');
+    elDup.hidden = true;
+    body.appendChild(elDup);
     body.appendChild(elBody);
     body.appendChild(elFields);
 
@@ -150,6 +156,9 @@
     /* The chord (Cmd or Ctrl + Enter) never presses a red answer, as
        js/sheet.js holds for every sheet: a delete is pressed, never chorded. */
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && opts && opts.tone === 'danger') { e.preventDefault(); return; }
+    /* A possible duplicate is answered by a press on Send again alone: an
+       Enter from the card, or the chord, never sends it twice. */
+    if (e.key === 'Enter' && opts && opts.dup && e.target !== elGo && e.target !== elAlt) { e.preventDefault(); return; }
     if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229
         && e.target !== elCancel && e.target !== elClose
         && (e.target.tagName !== 'TEXTAREA' || e.target.hasAttribute('data-oneline'))) {
@@ -281,6 +290,34 @@
     lastFocus = null;
   }
 
+  /* The duplicate's box: one entry a thing done before ({ lead, facts:
+     [[label, value]] }), several where a batch holds several. */
+  function paintDup(d) {
+    elDup.innerHTML = '';
+    var list = d ? (Array.isArray(d) ? d : [d]) : [];
+    elDup.hidden = !list.length;
+    list.forEach(function (x) {
+      var item = el('div', 'askdup-item');
+      item.appendChild(el('p', 'askdup-lead', x.lead || ''));
+      var facts = (x.facts || []).filter(function (f) { return f && f[1]; });
+      if (facts.length) {
+        var dl = el('dl', 'askdup-facts');
+        facts.forEach(function (f) { dl.appendChild(el('dt', null, f[0])); dl.appendChild(el('dd', null, f[1])); });
+        item.appendChild(dl);
+      }
+      elDup.appendChild(item);
+    });
+  }
+
+  /* A repeat asked before it goes (Sent recently, Copied recently): one
+     shape on every screen. `items` asks of several at once (a batch). */
+  function dup(o, onYes) {
+    var L = window.ADspaceWords.line;
+    var items = (o.items || [o]).map(function (x) { return L.dup(x); });
+    return ask({ title: L.dupTitle, dup: items, body: o.note || '', go: o.go || L.dupGo,
+      wait: o.wait, gate: o.gate, no: o.no }, onYes);
+  }
+
   function gateOn(b, key) {
     if (key) { b.setAttribute('data-gate', key); return; }
     ['data-gate', 'data-gate-off', 'aria-disabled', 'aria-description'].forEach(function (a) { b.removeAttribute(a); });
@@ -305,7 +342,13 @@
     elGo.disabled = false;
     elGo.textContent = o.go || 'Confirm';
     elGo.className = 'btn ' + (o.tone === 'danger' ? 'btn-danger'
-                             : o.tone === 'warn' ? 'btn-warn' : 'btn-primary');
+                             : o.tone === 'warn' || o.dup ? 'btn-warn' : 'btn-primary');
+    /* `dup`: a possible duplicate (2026-11-30, the user: "it should be like
+       some warning (could be duplicate) look"): its title, a shaded box led
+       by the amber dot saying what was done before (its channel, how long
+       ago, by whom, to whom), the answer tonal and no answer the default. */
+    card.classList.toggle('is-dup', !!o.dup);
+    paintDup(o.dup);
     elGo.id = 'askGo';
     /* `gate` (and `alt.gate`): a send Settings can stop is drawn disabled
        with its reason, as every such act (`data-gate`, js/admin.js). */
@@ -553,7 +596,7 @@
        focus even after other fields (Delete on a colleague, 2026-10-14). */
     var typed = rows.filter(function (x) { return x.spec.match != null && !x.spec.choices; })[0] ||
                 rows.filter(function (x) { return !x.spec.tick && !x.spec.seg; })[0];
-    var land = (typed && typed.input) || (o.tone === 'danger' ? elCancel : elGo);
+    var land = (typed && typed.input) || (o.tone === 'danger' ? elCancel : o.dup ? card : elGo);
     /* `focus` names the field a sheet opens on (a sheet of figures opens on
        its first figure, never its From day); under a finger the card takes
        focus instead, so no keyboard or date picker rises unasked (a sheet
@@ -592,6 +635,6 @@
       fields: [aiField(what)], check: aiRefused }, function () { onYes(); });
   }
 
-  window.ADspaceConfirm = { ask: ask, close: shut,
+  window.ADspaceConfirm = { ask: ask, dup: dup, close: shut,
     ai: { glyph: AI_GLYPH, line: aiLine, field: aiField, refused: aiRefused, declare: declare } };
 }());

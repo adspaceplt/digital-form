@@ -890,10 +890,9 @@
           var d = r.data || {};
           if (btn) btn.disabled = false;
           if (d.error === 'recent') {
-            var rc = d.recent || {}, at = rc.at ? window.ADspaceClock.date(rc.at) + ', ' + window.ADspaceClock.clock(rc.at) : '';
-            window.ADspaceConfirm.ask({ title: 'Sent recently', tone: 'warn',
-              body: q.ref + ' was sent to ' + to + ' on WhatsApp' + (rc.by ? ' by ' + rc.by : ' automatically') + (at ? ' on ' + at : '') + '.',
-              go: 'Send again' }, function () { go(true); });
+            var rc = d.recent || {};
+            window.ADspaceConfirm.dup({ what: q.ref, did: 'was sent on WhatsApp', at: rc.at, by: rc.by, auto: !rc.by, to: to },
+              function () { go(true); });
             return;
           }
           if (r.error || d.error) { ctx.msg('qtMsg', said(r.error || d.error), 'err'); return; }
