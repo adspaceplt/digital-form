@@ -3,6 +3,19 @@
 
 Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is the one copy of its mechanism: no page keeps its own.
 
+- Stored words name the agency by its fields, never its values (AGENCY
+  WORDING, 2026-11-30): {agency}, {agency legal name}, {agency registration
+  no}, {agency tax no}, {agency address}, {agency phone}, {agency email}
+  (the General mailbox), {agency website}, {agency portal}, {agency link
+  domain}, {agency short domain}; another mailbox is its name at {agency
+  website}. One list a side: `agency_field_keys()` in the database
+  (`agency_fill`, `agency_unfill`, the `agency_fields` trigger on every
+  wording table), `AGENCY_KEYS` in `js/api.js` (every read a page makes is
+  filled, a template's editor reading the fields as they stand: `RAW_READ`;
+  `ADspaceAPI.agencyFill` for a page's own words, the stand-in calling the
+  same), `FIELD_KEYS` in `_shared/agency.ts` (`fillAgency` where a function
+  sends stored words on). A copy made from a wording table (a client's
+  checklist, a signed quotation's cover) is filled as it is made.
 - The agency profile (restructure release 6, 2026-11-28) is the one source
   of every value that names the agency: `agency_profile` in the database
   (`agency(key)` for a function, `agency_profile_read()` for a colleague

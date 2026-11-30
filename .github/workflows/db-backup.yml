@@ -32,6 +32,8 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
-          S3_BUCKET: myadspace
-          S3_REGION: ap-southeast-5
-        run: bash workers/db-backup/backup.sh
+        # The bucket and its region are the install's (js/config.js, s3).
+        run: |
+          export S3_BUCKET="$(node -e "const vm=require('vm'),fs=require('fs'),p={window:{}};vm.runInNewContext(fs.readFileSync('js/config.js','utf8'),p);process.stdout.write(p.window.ADSPACE_CONFIG.s3.bucket||'')")"
+          export S3_REGION="$(node -e "const vm=require('vm'),fs=require('fs'),p={window:{}};vm.runInNewContext(fs.readFileSync('js/config.js','utf8'),p);process.stdout.write(p.window.ADSPACE_CONFIG.s3.region||'')")"
+          bash workers/db-backup/backup.sh

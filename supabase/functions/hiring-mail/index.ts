@@ -104,7 +104,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { layout, resend, esc, FONT, button as mailButton, codeEmail, sender, fileSent, callerEmail, callerId, queue } from '../_shared/mail.ts';
-import { agencyProfile, addressLocal, portalUrl } from '../_shared/agency.ts';
+import { agencyProfile, addressLocal, portalUrl, agencyFields } from '../_shared/agency.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 /* The agency profile (`_shared/agency.ts`), read at each request before any
@@ -147,6 +147,8 @@ export function templateOf(m: Record<string, any>): string {
 export function fields(m: Record<string, any>): Record<string, string> {
   const contract = m.doc === 'contract';
   return {
+    /* The agency's own fields, the profile's (AGENCY WORDING, 2026-11-30). */
+    ...agencyFields(A),
     'candidate name': String(m.name || ''),
     position: String(m.position || ''),
     'interview length': m.minutes == null ? '' : String(m.minutes),

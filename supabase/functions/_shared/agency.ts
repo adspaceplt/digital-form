@@ -65,3 +65,41 @@ export function mailSite(a: Profile): string {
   return (parts.length > 2 ? parts.slice(1) : parts).join('.');
 }
 export const portalUrl = (a: Profile): string => a.portal_domain ? 'https://' + a.portal_domain : '';
+
+/*
+ * The agency's fields in stored words (AGENCY WORDING, 2026-11-30): the
+ * database keeps {agency}, {agency legal name} and the rest, never the
+ * values (`agency_field_keys()`, the list this copies). Filled here from
+ * the profile wherever a function sends stored words on.
+ *   agencyFields(a)       { field: value } for every field the profile holds
+ *   fillAgency(text, a)   the words with those fields filled
+ *   fillAgencyAll(v, a)   the same through every string of an answer
+ */
+const FIELD_KEYS: Record<string, string> = {
+  'agency': 'trading_name', 'agency legal name': 'legal_name', 'agency registration no': 'reg_no',
+  'agency tax no': 'tax_no', 'agency address': 'address', 'agency phone': 'phone', 'agency email': 'email',
+  'agency website': 'website', 'agency portal': 'portal_domain', 'agency link domain': 'link_domain',
+  'agency short domain': 'short_domain',
+};
+export function agencyFields(a: Profile): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [f, k] of Object.entries(FIELD_KEYS)) {
+    const v = String((a || {})[k] ?? '').trim();
+    if (v) out[f] = v;
+  }
+  return out;
+}
+export function fillAgency(text: string, a: Profile): string {
+  const v = agencyFields(a);
+  return String(text ?? '').replace(/\{\s*(agency(?:\s+[a-z]+)*)\s*\}/gi, (all, k) => v[k.toLowerCase().replace(/\s+/g, ' ')] ?? all);
+}
+export function fillAgencyAll(v: unknown, a: Profile): unknown {
+  if (typeof v === 'string') return fillAgency(v, a);
+  if (Array.isArray(v)) return v.map((x) => fillAgencyAll(x, a));
+  if (v && typeof v === 'object') {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) o[k] = fillAgencyAll(x, a);
+    return o;
+  }
+  return v;
+}

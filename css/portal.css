@@ -205,7 +205,7 @@
           Helvetica, Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
   /* The wordmark's face (css/fonts/mark.ttf), after the system's own copy
      of it; each rule adds its own last fallback. */
-  --font-mark: "Agency Mark", Optima, Candara;
+  --font-mark: "Agency Mark", Candara;
 }
 /* Surface is one attribute on <html> (the user, 2026-11-26: pages built
    "like Lego… css global, parent, child then only adjust the details"):
@@ -5414,7 +5414,7 @@ body.is-canvas { overflow: hidden; }
    ========================================================================= */
 @font-face {
   font-family: 'Agency Mark';
-  src: local('Optima'), local('Optima-Regular'), url('/css/fonts/mark.ttf') format('truetype');
+  src: url('/css/fonts/mark.ttf') format('truetype');
   font-display: swap;
 }
 body.lp { --lp-col: 980px; --lp-gut: 24px; }

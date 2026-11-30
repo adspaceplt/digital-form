@@ -1,4 +1,4 @@
-# What GitHub Pages publishes at digital.adspace.me.
+# What GitHub Pages publishes at the portal's domain (CNAME).
 #
 # Everything in this repository was being served: the test harness, the
 # database schema, the working notes. None of it is part of the site, all of it
