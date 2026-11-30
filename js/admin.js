@@ -1840,11 +1840,12 @@
     }).catch(function () {});
   }
   function tabbarOn() { return Boolean(tabMedia && tabMedia.matches); }
-  /* The iPhone Duo's front screen keeps Safari's own controls in a column
-     at its right, so the page is narrower than the screen: there the bar
-     stands upright at the right edge, in that column's line (the user,
-     2026-10-27: "it should be at the right as portrait tabs"). The head
-     script's `ADSPACE_TABSIDE` decides it before first paint. */
+  /* The bar stands upright at the right edge as a slim rail under a finger
+     at 744 or wider (the user, 2026-11-30, the iPhone Duo open: "a slim
+     rail at the right"), and on the Duo's front screen, whose page is
+     narrower than the screen (2026-10-27: "it should be at the right as
+     portrait tabs"). The head script's `ADSPACE_TABSIDE` decides it before
+     first paint; a turn or a resize asks it again. */
   function sideOn() { return tabbarOn() && typeof window.ADSPACE_TABSIDE === 'function' && window.ADSPACE_TABSIDE(); }
   function wearBar() {
     document.documentElement.classList.toggle('has-tabbar', tabbarOn());
