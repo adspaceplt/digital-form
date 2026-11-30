@@ -945,6 +945,114 @@ exception when others then
 end $$;
 revoke all on function public.hiring_mail_kick() from public, anon, authenticated;
 
+/* An editor reads the words filled (js/api.js); a save turns them back
+   into their fields before it is compared, so a save that changed nothing
+   is still nothing (a new Health agreement asks everyone to agree again). */
+
+create or replace function public.health_wording_save(p_version int, p_care text[], p_terms text[])
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_w public.health_wordings;
+  v_care jsonb;
+  v_terms jsonb;
+  v_next int;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  perform pg_advisory_xact_lock(hashtext('health_wordings'));
+  select * into v_w from public.health_wordings w where w.version = public.health_wording_now();
+  if p_version is null or v_w.version is distinct from p_version then
+    return jsonb_build_object('error', 'stale', 'version', v_w.version, 'care', v_w.care, 'terms', v_w.terms);
+  end if;
+  select coalesce(jsonb_agg(btrim(x.l) order by x.o), '[]'::jsonb) into v_care
+    from unnest(coalesce(p_care, '{}'::text[])) with ordinality as x (l, o) where btrim(coalesce(x.l, '')) <> '';
+  select coalesce(jsonb_agg(btrim(x.l) order by x.o), '[]'::jsonb) into v_terms
+    from unnest(coalesce(p_terms, '{}'::text[])) with ordinality as x (l, o) where btrim(coalesce(x.l, '')) <> '';
+  if jsonb_array_length(v_care) not between 1 and 4 then return jsonb_build_object('error', 'bad-care'); end if;
+  if jsonb_array_length(v_terms) not between 1 and 10 then return jsonb_build_object('error', 'bad-terms'); end if;
+  if exists (select 1 from jsonb_array_elements_text(v_care || v_terms) x (l) where length(x.l) > 600) then
+    return jsonb_build_object('error', 'too-long');
+  end if;
+  v_care := public.agency_unfill_json(v_care);
+  v_terms := public.agency_unfill_json(v_terms);
+  if v_care = v_w.care and v_terms = v_w.terms then
+    return jsonb_build_object('ok', true, 'version', v_w.version, 'unchanged', true);
+  end if;
+  v_next := v_w.version + 1;
+  insert into public.health_wordings (version, care, terms, made_at) values (v_next, v_care, v_terms, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Health agreement', 'Version ' || v_next || '. Every colleague will be asked to agree again.');
+  return jsonb_build_object('ok', true, 'version', v_next);
+end $$;
+revoke all on function public.health_wording_save(int, text[], text[]) from public, anon;
+grant execute on function public.health_wording_save(int, text[], text[]) to authenticated;
+
+create or replace function public.feedback_questions_save(p_rows jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_r jsonb;
+  v_q public.feedback_questions;
+  v_n int := 0;
+  v_f text;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 then
+    return jsonb_build_object('error', 'bad-rows');
+  end if;
+  for v_r in select x from jsonb_array_elements(p_rows) x loop
+    select * into v_q from public.feedback_questions q where q.kind = v_r ->> 'kind' and q.key = v_r ->> 'key';
+    if v_q.key is null then return jsonb_build_object('error', 'not-found'); end if;
+    foreach v_f in array array['text_en', 'text_zh'] loop
+      if btrim(coalesce(v_r ->> v_f, '')) = '' then
+        return jsonb_build_object('error', 'empty', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+      end if;
+      if length(btrim(v_r ->> v_f)) > 300 then
+        return jsonb_build_object('error', 'too-long', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+      end if;
+    end loop;
+    if v_q.about_manager and (position('{name}' in v_r ->> 'text_en') = 0 or position('{name}' in v_r ->> 'text_zh') = 0) then
+      return jsonb_build_object('error', 'no-name', 'kind', v_q.kind, 'key', v_q.key);
+    end if;
+    if v_q.type = 'scale' then
+      foreach v_f in array array['low_en', 'low_zh', 'high_en', 'high_zh'] loop
+        if btrim(coalesce(v_r ->> v_f, '')) = '' then
+          return jsonb_build_object('error', 'empty', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+        end if;
+        if length(btrim(v_r ->> v_f)) > 60 then
+          return jsonb_build_object('error', 'too-long', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+        end if;
+      end loop;
+    end if;
+  end loop;
+  for v_r in select public.agency_unfill_json(x) from jsonb_array_elements(p_rows) x loop
+    update public.feedback_questions q
+       set text_en = btrim(v_r ->> 'text_en'), text_zh = btrim(v_r ->> 'text_zh'),
+           low_en = case when q.type = 'scale' then btrim(v_r ->> 'low_en') else q.low_en end,
+           low_zh = case when q.type = 'scale' then btrim(v_r ->> 'low_zh') else q.low_zh end,
+           high_en = case when q.type = 'scale' then btrim(v_r ->> 'high_en') else q.high_en end,
+           high_zh = case when q.type = 'scale' then btrim(v_r ->> 'high_zh') else q.high_zh end
+     where q.kind = v_r ->> 'kind' and q.key = v_r ->> 'key'
+       and (q.text_en, q.text_zh, q.low_en, q.low_zh, q.high_en, q.high_zh) is distinct from
+           (btrim(v_r ->> 'text_en'), btrim(v_r ->> 'text_zh'),
+            case when q.type = 'scale' then btrim(v_r ->> 'low_en') else q.low_en end,
+            case when q.type = 'scale' then btrim(v_r ->> 'low_zh') else q.low_zh end,
+            case when q.type = 'scale' then btrim(v_r ->> 'high_en') else q.high_en end,
+            case when q.type = 'scale' then btrim(v_r ->> 'high_zh') else q.high_zh end);
+    if found then v_n := v_n + 1; end if;
+  end loop;
+  if v_n > 0 then
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Client feedback questions',
+      v_n || case when v_n = 1 then ' question' else ' questions' end || ' changed');
+  end if;
+  return jsonb_build_object('ok', true, 'changed', v_n);
+end $$;
+revoke all on function public.feedback_questions_save(jsonb) from public, anon;
+grant execute on function public.feedback_questions_save(jsonb) to authenticated;
+
 -- The rollback's restore, after the triggers are dropped (as the owner):
 -- do $rb$
 -- declare b record; v_key text;
