@@ -64,7 +64,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   extension requests) and `team_workload` (`ops.all`: each colleague's
   open, late, due this week and without a due date, delivered this month
   by `ops_reports` where the Dashboard's figures are allowed). The prompt
-  (version 3) names which read answers which question and asks for every
+  (version 4) names which read answers which question and asks for every
   read a question needs in one turn; the page runs a turn's reads
   together.
 - No bare "unable to answer" (the user, 2026-11-19): a question no tool
