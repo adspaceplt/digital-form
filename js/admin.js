@@ -1158,7 +1158,7 @@
      first Bukku act is drawn, again on return after ten minutes. */
   var bukku = { connected: null, at: 0, out: false };
   function readBukku(force) {
-    if (bukku.out || !me) return;
+    if (bukku.out || !me || !moduleOn('bukku')) return;
     if (bukku.at && (!force || Date.now() - bukku.at < 600000)) return;
     bukku.out = true; bukku.at = Date.now();
     db.rpc('bukku_ready').then(function (r) {
@@ -3262,9 +3262,10 @@
     if (!SECTION_TITLE[where]) where = firstAllowed();
 
     if (where !== 'review') {
-      // Content Review still needs its list painted for when they come back.
+      // Content Review still needs its list painted for when they come back;
+      // switched off, it is never read (MODULES AND PLAN LIMITS).
       $('clientsView').hidden = false;
-      loadClients();
+      if (moduleOn('review')) loadClients();
       showSection(where);
       return;
     }

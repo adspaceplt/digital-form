@@ -372,3 +372,10 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   records a plan limit (`module_set`, `plan_limit_set`, `denied`
   otherwise); each change is filed `team.changed` under Features or Plan
   limits.
+- What one section shows of another (a "shows" link: the record's Open or
+  Enable Content Review, a month line, the Bukku band, a Dashboard card)
+  asks the other's level or `moduleOn` before it is drawn and before its
+  read, so a module off leaves it hidden, never disabled, and nothing of
+  it is read (`tests/modshows.js` walks each module off). A read made for
+  a section's later visit (Content Review's list at boot, Bukku's
+  readiness) is not made while its module is off.
