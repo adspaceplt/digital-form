@@ -64,12 +64,18 @@ const scrub = (s: string) => {
 
 /* ---- What Claude is told ------------------------------------------------- */
 const SYSTEM = 'ai.portal-agent.system';
+/* The prompt in force, kept for five minutes in this instance so a
+   question's later steps do not read the store again; a new version
+   published reaches every question within that time. Only a caller the
+   database counts (ai_agent_claim, ai_agent_turn) is ever answered. */
+const PROMPT_TTL = 5 * 60 * 1000;
+let promptHeld: { text: string; version: number; at: number } | null = null;
 
 /* ---- The tools: the page runs every one ----------------------------------- */
 const str = { type: 'string' };
 const opt = { type: ['string', 'null'] };
-const day = { type: 'string', description: 'A date as YYYY-MM-DD, Malaysia time.' };
-const optDay = { type: ['string', 'null'], description: 'A date as YYYY-MM-DD, Malaysia time, or null.' };
+const day = { type: 'string', description: 'A date as YYYY-MM-DD, in the agency\'s time zone.' };
+const optDay = { type: ['string', 'null'], description: 'A date as YYYY-MM-DD, in the agency\'s time zone, or null.' };
 // A nullable choice: strict tools refuse an enum on a type list, so it is one of the words or null.
 function optEnum(values: string[]) { return { anyOf: [{ type: 'string', enum: values }, { type: 'null' }] }; }
 /* Strict is kept to the changes drawn as a card: Claude's API takes 20 strict
@@ -120,7 +126,7 @@ const TOOLS = [
   tool('list_sets', 'A client\'s content sets in Content Review, newest first: Draft or Published, and how many posts are approved, have changes requested or are not decided.', { client_id: str }),
   tool('list_campaigns', 'Creator campaigns, newest first, of one client or all.', { client_id: opt }),
   tool('find_contacts', 'A client\'s contacts: name, role, the primary contact, and whether WhatsApp can reach them.', { client_id: str }),
-  tool('propose_meeting', 'Propose booking a client month\'s meeting. month as YYYY-MM, a month the client has; time as HH:MM, Malaysia time; minutes 15 to 240; channel google_meet (the shared calendar makes the link) or onsite; led_by a person_id or null for the colleague asking.',
+  tool('propose_meeting', 'Propose booking a client month\'s meeting. month as YYYY-MM, a month the client has; time as HH:MM, in the agency\'s time zone; minutes 15 to 240; channel google_meet (the shared calendar makes the link) or onsite; led_by a person_id or null for the colleague asking.',
     { client_id: str, month: str, date: day, time: str, minutes: { type: 'integer' },
       channel: { type: 'string', enum: ['google_meet', 'onsite'] }, led_by: opt }),
   tool('propose_campaign', 'Propose creating a creator campaign as a draft for an Active client. creators is how many creators it books. person_in_charge a person_id or null for the colleague asking. format and deliverable null for Site visit and Video.',
@@ -131,7 +137,7 @@ const TOOLS = [
   tool('propose_unpublish_set', 'Propose unpublishing a content set, so the client no longer sees it.', { set_id: str }),
   tool('propose_whatsapp', 'Propose sending a WhatsApp template to a client\'s contact. purpose approval (a reminder that a set or a creator\'s draft waits; ref the set_id or the booking), feedback (asks an Active client for feedback), representative (introduces a lead\'s Sales by colleague) or message (template names the approved template). The card shows the message as it will read.',
     { contact_id: str, purpose: { type: 'string', enum: ['approval', 'feedback', 'representative', 'message'] }, ref: opt, template: opt }),
-  tool('propose_schedule', 'Propose doing something later, at a date and time (Malaysia time). kind reminder (message is what to be reminded of; client_id, task_id or report_id what it opens), mark_sent (report_id), add_task (task_title, client_id, owner_id, due_date, priority, message as the brief), publish_set or unpublish_set (set_id), whatsapp (contact_id, purpose approval, feedback or representative, ref). title is a short name for the list. condition null, or set_undecided (set_id or ref), report_not_sent (report_id) or task_open (task_id). Fields a kind does not use are null.',
+  tool('propose_schedule', 'Propose doing something later, at a date and time (the agency\'s time zone). kind reminder (message is what to be reminded of; client_id, task_id or report_id what it opens), mark_sent (report_id), add_task (task_title, client_id, owner_id, due_date, priority, message as the brief), publish_set or unpublish_set (set_id), whatsapp (contact_id, purpose approval, feedback or representative, ref). title is a short name for the list. condition null, or set_undecided (set_id or ref), report_not_sent (report_id) or task_open (task_id). Fields a kind does not use are null.',
     { kind: { type: 'string', enum: ['reminder', 'mark_sent', 'add_task', 'publish_set', 'unpublish_set', 'whatsapp'] },
       date: day, time: str, title: str, message: opt, client_id: opt, task_id: opt, report_id: opt, set_id: opt,
       contact_id: opt, purpose: optEnum(['approval', 'feedback', 'representative']), ref: opt,
@@ -209,7 +215,11 @@ function clean(messages: any): any[] | null {
       if (!b || !BLOCKS.has(b.type)) return null;
       if (m.role === 'user' && b.type === 'text') return { type: 'text', text: scrub(String(b.text || '').slice(0, 4000)) };
       if (b.type === 'tool_result') {
-        const c = typeof b.content === 'string' ? scrub(b.content.slice(0, 30000)) : '';
+        /* Whole or not at all: the page cuts its answer by rows
+           (js/agent.js fit), so one past the bound is refused as too long,
+           never cut mid-JSON. */
+        const c = typeof b.content === 'string'
+          ? (b.content.length > 30000 ? '{"error":"too-long","hint":"Ask with a narrower filter."}' : scrub(b.content)) : '';
         return { type: 'tool_result', tool_use_id: String(b.tool_use_id || ''), content: c, ...(b.is_error ? { is_error: true } : {}) };
       }
       return b;
@@ -260,9 +270,14 @@ Deno.serve(async (req) => {
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
 
   /* Its prompts from the template store, before a press is counted. */
-  let P: Record<string, string>;
-  try { P = await prompts(db, [SYSTEM]); }
-  catch (e) { const no = promptRefusal(e); if (no) return json(no, 200, origin); throw e; }
+  if (!promptHeld || Date.now() - promptHeld.at > PROMPT_TTL) {
+    const v: Record<string, number> = {};
+    let P: Record<string, string>;
+    try { P = await prompts(db, [SYSTEM], v); }
+    catch (e) { const no = promptRefusal(e); if (no) return json(no, 200, origin); throw e; }
+    promptHeld = { text: P[SYSTEM], version: v[SYSTEM] || 0, at: Date.now() };
+  }
+  const system = promptHeld.text, promptVersion = promptHeld.version;
   /* A new question is counted; a step of one already counted names it. */
   let pressId = typeof body.press === 'string' ? body.press : '';
   let left: unknown = null;
@@ -288,7 +303,9 @@ Deno.serve(async (req) => {
     let res: any = null;
     try {
       res = await client.beta.messages.create({
-        model, max_tokens: 6000, system: P[SYSTEM], tools: TOOLS, tool_choice: { type: 'auto' },
+        // The prompt is cached with the tools before it: the same for every question.
+        model, max_tokens: 6000, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+        tools: TOOLS, tool_choice: { type: 'auto' },
         // Each step resends the whole conversation: cached, so a step pays for what is new.
         cache_control: { type: 'ephemeral' },
         output_config: { effort: 'medium' },
@@ -313,12 +330,13 @@ Deno.serve(async (req) => {
         await db.rpc('ai_agent_tokens', { p_press: pressId, p_in: 1, p_out: 0, p_model: usedModel }).then(() => null, () => null);
       }
       await done(false);
+      console.error('portal-agent: prompt version', promptVersion);
       return { error: err.status === 401 || err.status === 403 ? 'ai-key' : err.status === 429 || err.status === 529 ? 'ai-busy'
         : /credit balance/i.test(msg) ? 'ai-credit' : err.status === 404 ? 'ai-model' : /timed? ?out/i.test(msg) ? 'ai-slow' : 'ai-failed' };
     }
     await db.rpc('ai_agent_tokens', { p_press: pressId, p_in: input, p_out: output, p_model: usedModel }).then(() => null, () => null);
     if (res.stop_reason === 'refusal') { await done(false); return { error: 'ai-refused' }; }
     if (res.stop_reason !== 'tool_use') await done(true);
-    return { press: pressId, left, stop: res.stop_reason, content: res.content };
+    return { press: pressId, left, stop: res.stop_reason, content: res.content, prompt: promptVersion };
   })(), origin);
 });

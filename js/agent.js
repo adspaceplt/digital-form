@@ -95,13 +95,23 @@
 
   /* ---- Days, Malaysia's ------------------------------------------------------ */
   function today() { return CLOCK.today(); }
+  /* A moment is read on the agency's day, never its first ten characters
+     (UTC): a due at the agency's midnight is the evening before in UTC. */
+  function dayOf(v) {
+    var s = String(v || '');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    return (CLOCK && CLOCK.day ? CLOCK.day(s) : '') || s.slice(0, 10);
+  }
   function dayWord(v) {
     if (!v) return '';
-    var d = String(v).slice(0, 10);
+    var d = dayOf(v);
     return CLOCK && CLOCK.date ? CLOCK.date(d) : d;
   }
-  function addDays(d, n) { return CLOCK && CLOCK.addDays ? CLOCK.addDays(d, n) : new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
-  function validDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(v + 'T00:00:00Z')); }
+  function addDays(d, n) { return CLOCK.addDays(d, n); }
+  function validDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && CLOCK.addDays(v, 0) === v; }
+  /* A day's start in the agency's time zone (Settings, Agency profile, read
+     by ADspaceClock): never a typed offset or a Z midnight, which is UTC. */
+  function dayStart(d) { return d + 'T00:00:00' + CLOCK.SUFFIX; }
   function taskNo(n) { return n ? '#WT' + String(n).padStart(5, '0') : ''; }
 
   /* ---- Who is who ------------------------------------------------------------ */
@@ -135,6 +145,19 @@
      control to view or manage that"); Claude says it in the portal's words. */
   function noAccess(what, section) { return { error: 'no-access', what: what || 'this', section: section || null }; }
   function rows(r) { if (r.error) throw r.error; return r.data || []; }
+  /* A list as Claude reads it: the first n rows, how many were shown and
+     how many were found, so a count is never read off a cut list. A read
+     asks for up to READ_CAP rows; found_more says there were at least
+     that many. */
+  var READ_CAP = 200;
+  function listed(key, list, n, extra) {
+    var o = {};
+    o[key] = list.slice(0, n);
+    o.shown = o[key].length;
+    o.found = list.length;
+    if (list.length >= READ_CAP) o.found_more = true;
+    return Object.assign(o, extra || {});
+  }
 
   var stages = null;
   function stageOf(t) {
@@ -153,7 +176,7 @@
     return { task_id: t.id, number: taskNo(t.task_no), code: t.code || null, title: t.title || t.content_desc || '',
       client: (t.clients && t.clients.name) || (t.client_id ? '' : 'Internal'), stage: stageOf(t),
       due: t.current_final_due_at ? dayWord(t.current_final_due_at) : 'No due date',
-      past_due: !!(t.current_final_due_at && String(t.current_final_due_at).slice(0, 10) < today() && !t.completed_at),
+      past_due: !!(t.current_final_due_at && dayOf(t.current_final_due_at) < today() && !t.completed_at && !t.cancelled_at),
       priority: PRIORITY_WORD[t.priority_level] || 'Normal', assigned_to: owners[t.id] || 'Unassigned',
       done: t.completed_at ? dayWord(t.completed_at) : undefined };
   }
@@ -198,12 +221,12 @@
       var v = q.replace(/_/g, '\\\\_');
       return team().then(function () {
         return db.from('clients').select('id, name, client_code, stage, owner, sales_by, industry, market')
-          .or('name.ilike."%' + v + '%",client_code.ilike."%' + v + '%"').limit(10);
+          .or('name.ilike."%' + v + '%",client_code.ilike."%' + v + '%"').limit(READ_CAP);
       }).then(rows).then(function (list) {
-        return { clients: list.map(function (c) {
+        return listed('clients', list.map(function (c) {
           return { client_id: c.id, name: c.name, client_id_code: c.client_code || null, stage: STAGE[c.stage] || c.stage,
                    person_in_charge: c.owner || null, sales_by: nameOf(c.sales_by) || null, industry: c.industry || null, market: c.market || null };
-        }) };
+        }), 15);
       });
     },
     client_summary: function (a) {
@@ -255,16 +278,18 @@
         if (only) q = q.in('id', only.slice(0, 400));
         if (a.client_id) q = q.eq('client_id', a.client_id);
         var t = today();
-        if (a.show === 'done_this_month') q = q.gte('completed_at', t.slice(0, 7) + '-01T00:00:00' + window.ADspaceClock.SUFFIX).order('completed_at', { ascending: false });
+        if (a.show === 'done_this_month') q = q.gte('completed_at', dayStart(t.slice(0, 7) + '-01')).order('completed_at', { ascending: false });
         else {
           q = q.is('completed_at', null);
-          if (a.show === 'past_due') q = q.lt('current_final_due_at', t + 'T00:00:00Z');
-          if (a.show === 'due_this_week') q = q.gte('current_final_due_at', t + 'T00:00:00Z').lte('current_final_due_at', addDays(t, 7) + 'T23:59:59Z');
+          /* The agency's day, as My Work counts late and this week. */
+          if (a.show === 'past_due') q = q.lt('current_final_due_at', dayStart(t));
+          if (a.show === 'due_this_week') q = q.gte('current_final_due_at', dayStart(t)).lt('current_final_due_at', dayStart(addDays(t, 8)));
           q = q.order('current_final_due_at', { ascending: true, nullsFirst: false });
         }
-        return q.limit(40).then(rows).then(function (list) {
+        return q.limit(READ_CAP).then(rows).then(function (all) {
+          var list = all.slice(0, 40);
           return ownersOf(list.map(function (x) { return x.id; })).then(function (o) {
-            return { tasks: list.map(function (x) { return taskRow(x, o); }), shown: list.length, more: list.length === 40 };
+            return listed('tasks', all, 40, { tasks: list.map(function (x) { return taskRow(x, o); }) });
           });
         });
       });
@@ -302,7 +327,7 @@
         q = q.gte('period_end', a.period + '-01');
         if (next) q = q.lt('period_end', next + '-01');
       }
-      return q.order('period_start', { ascending: false }).limit(30).then(rows).then(function (list) { return { reports: list.map(reportRow) }; });
+      return q.order('period_start', { ascending: false }).limit(READ_CAP).then(rows).then(function (list) { return listed('reports', list.map(reportRow), 30); });
     },
     /* A client's content months in My Work: whether each is confirmed,
        and its meeting, so a meeting is booked on the right month. */
@@ -324,18 +349,19 @@
     list_sets: function (a) {
       if (!may('review.sets')) return Promise.resolve(noAccess('content sets', 'Content Review'));
       return db.from('batches').select('id, title, period, published, created_at').eq('client_id', a.client_id)
-        .order('created_at', { ascending: false }).limit(12).then(rows).then(function (list) {
-          if (!list.length) return { sets: [] };
+        .order('created_at', { ascending: false }).limit(READ_CAP).then(rows).then(function (all) {
+          if (!all.length) return { sets: [], shown: 0, found: 0 };
+          var list = all.slice(0, 12);
           return db.rpc('review_set_counts', { p_sets: list.map(function (b) { return b.id; }) }).then(function (r) {
             /* A count that failed is never read as no posts. */
             if (r.error) throw new Error(r.error.message);
             var n = {};
             (r.data || []).forEach(function (x) { n[x.set_id] = x; });
-            return { sets: list.map(function (b) {
+            return listed('sets', all, 12, { sets: list.map(function (b) {
               var c = n[b.id] || {};
               return { set_id: b.id, title: b.title, month: b.period ? monthName(b.period) : 'Ad hoc', state: b.published ? 'Published' : 'Draft',
                 posts: c.n_posts || 0, approved: c.n_approved || 0, changes_requested: c.n_changes || 0, not_decided: c.n_undecided || 0 };
-            }) };
+            }) });
           });
         });
     },
@@ -343,11 +369,11 @@
       if (!may('campaigns.campaigns')) return Promise.resolve(noAccess('creator campaigns', 'Creators'));
       var q = db.from('campaigns').select('id, title, state, slots, owner, campaign_code, clients(name)');
       if (a.client_id) q = q.eq('client_id', a.client_id);
-      return q.order('created_at', { ascending: false }).limit(15).then(rows).then(function (list) {
-        return { campaigns: list.map(function (c) {
+      return q.order('created_at', { ascending: false }).limit(READ_CAP).then(rows).then(function (list) {
+        return listed('campaigns', list.map(function (c) {
           return { campaign_id: c.id, title: c.title || 'Untitled campaign', campaign_id_code: c.campaign_code || null,
             client: (c.clients && c.clients.name) || null, state: CAMP_STATE[c.state] || c.state, creators: c.slots, person_in_charge: c.owner || null };
-        }) };
+        }), 25);
       });
     },
     /* A client's contacts, to name who a WhatsApp goes to: never a number
@@ -355,21 +381,21 @@
     find_contacts: function (a) {
       if (!may('clients.contacts')) return Promise.resolve(noAccess('client contacts', 'Clients'));
       return db.from('client_contacts').select('id, salutation, name, role, is_primary, whatsapp, phone').eq('client_id', a.client_id)
-        .is('archived_at', null).limit(20).then(rows).then(function (list) {
-          return { contacts: list.map(function (k) {
+        .is('archived_at', null).limit(READ_CAP).then(rows).then(function (list) {
+          return listed('contacts', list.map(function (k) {
             return { contact_id: k.id, name: [k.salutation, k.name].filter(Boolean).join(' '), role: k.role || null, primary: !!k.is_primary,
               whatsapp: !!((k.whatsapp && !/^@/.test(k.whatsapp)) || k.phone) };
-          }) };
+          }), 25);
         });
     },
     find_colleagues: function (a) {
       return Promise.all([team(), db.rpc('team_task_takers')]).then(function (g) {
         var takers = Array.isArray(g[1].data) ? g[1].data : null;
         var q = clean(a.query).toLowerCase();
-        return { colleagues: (people || []).filter(function (m) {
+        return listed('colleagues', (people || []).filter(function (m) {
           return m.active && (!takers || takers.indexOf(m.id) > -1) &&
             (!q || String(m.name || '').toLowerCase().indexOf(q) > -1 || String(m.staff_code || '').toLowerCase() === q);
-        }).slice(0, 10).map(function (m) { return { person_id: m.id, name: m.name, employee_id: m.staff_code || null }; }) };
+        }).map(function (m) { return { person_id: m.id, name: m.name, employee_id: m.staff_code || null }; }), 25);
       });
     }
   };
@@ -874,7 +900,7 @@
       run: function (a) {
         var payload = { title: String(a.title || '').trim().slice(0, 200), workflow_key: 'task', scope: a.client_id ? 'client' : 'internal',
           client_id: a.client_id || null, engagement_id: null, task_type: 'adhoc', owner_id: a.owner_id || (me() || {}).id,
-          final_due_at: a.due_date + 'T00:00:00Z', description: a.description || null, priority_level: PRIORITY[a.priority] || 3, checklist: [] };
+          final_due_at: dayStart(a.due_date), description: a.description || null, priority_level: PRIORITY[a.priority] || 3, checklist: [] };
         return db.rpc('ops_create_task', { p_payload: payload, p_idem: a._idem || (a._idem = idem()) }).then(rpcOk).then(function (t) {
           file('assistant.task', a._client ? a._client.name : 'Internal', 'Task added: ' + payload.title);
           return { said: 'Task added.', open: t && t.id ? { kind: 'task', id: t.id, label: 'Open task' } : null };
@@ -912,7 +938,7 @@
         });
       },
       run: function (a) {
-        return db.rpc('ops_request_due_change', { p_task: a.task_id, p_kind: 'final', p_value: a.due_date + 'T00:00:00Z',
+        return db.rpc('ops_request_due_change', { p_task: a.task_id, p_kind: 'final', p_value: dayStart(a.due_date),
           p_reason: a.reason, p_note: a.note || null, p_version: a._task.version }).then(rpcOk).then(function (d) {
           file('assistant.task', (a._task.clients && a._task.clients.name) || 'Internal',
             taskName(a._task) + (d && d.asked ? ' · extension requested to ' : ' · due date moved to ') + dayWord(a.due_date));
@@ -1597,7 +1623,7 @@
       return CHANGE.propose_add_task.card(t).then(function (f) {
         var payload = { title: String(t.title || '').trim().slice(0, 200), workflow_key: 'task', scope: t.client_id ? 'client' : 'internal',
           client_id: t.client_id, engagement_id: null, task_type: 'adhoc', owner_id: t.owner_id || (me() || {}).id,
-          final_due_at: t.due_date + 'T00:00:00Z', description: t.description, priority_level: PRIORITY[t.priority] || 3, checklist: [] };
+          final_due_at: dayStart(t.due_date), description: t.description, priority_level: PRIORITY[t.priority] || 3, checklist: [] };
         return done(f.filter(Boolean), 'Add task: ' + payload.title, payload);
       });
     }
@@ -1851,11 +1877,32 @@
     if (on && !w) add('<span class="ag-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="sr">Writing</span>', 'ag-wait');
     if (!on && w) w.remove();
   }
+  /* What the colleague has open, read from the address (the console keeps
+     its state there): the section as its head names it and the record's
+     ids, so "this client" needs no search. */
+  var ON_SCREEN = [['client', 'client_id'], ['campaign', 'campaign_id'], ['creator', 'creator_id'], ['open', 'task_id'], ['task', 'task_id'],
+    ['report', 'report_id'], ['set', 'set_id'], ['script', 'script_id'], ['supplier', 'supplier_id']];
+  function onScreen() {
+    var q;
+    try { q = new URLSearchParams(location.search); } catch (e) { return ''; }
+    var t = document.querySelector('#sectionTitle .console-title-word');
+    var bits = [];
+    var sec = t && String(t.textContent || '').trim();
+    if (sec) bits.push(sec);
+    ON_SCREEN.forEach(function (k) {
+      var v = q.get(k[0]);
+      if (v && /^[\w-]{1,64}$/.test(v) && !bits.some(function (b) { return b.indexOf(k[1] + ' ') === 0; })) bits.push(k[1] + ' ' + v);
+    });
+    ['tab', 'pane', 'view'].forEach(function (k) { var v = q.get(k); if (v && /^[\w-]{1,32}$/.test(v)) bits.push(k + ' ' + v); });
+    return bits.length ? ' On screen: ' + bits.join(', ') + '.' : '';
+  }
+  /* Sent with every question, kept in the conversation beside it, so the
+     day, the asker and the page survive a trimmed conversation. */
   function context() {
     var m = me() || {};
     var now = CLOCK && CLOCK.clock ? CLOCK.clock(new Date()) : '';
-    return '\n\n(Today is ' + (CLOCK && CLOCK.weekday ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][CLOCK.weekday(today())] + ', ' : '') + dayWord(today()) + (now ? ', ' + now : '') +
-      ' Malaysia time. The colleague asking is ' + (m.name || 'a colleague') + (m.id ? ', person_id ' + m.id : '') + '.)';
+    return '(Today is ' + (CLOCK && CLOCK.weekday ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][CLOCK.weekday(today())] + ', ' : '') + dayWord(today()) + (now ? ', ' + now : '') +
+      ' (' + CLOCK.GMT + '). The colleague asking is ' + (m.name || 'a colleague') + (m.id ? ', person_id ' + m.id : '') + '.' + onScreen() + ')';
   }
   function ask(text) {
     text = String(text || '').trim();
@@ -1863,7 +1910,8 @@
     add('<p>' + esc(text) + '</p>', 'ag-me');
     var content = [];
     if (state.notes.length) { content.push({ type: 'text', text: '[' + state.notes.join(' ') + ']' }); state.notes = []; }
-    content.push({ type: 'text', text: text + (state.messages.length ? '' : context()) });
+    content.push({ type: 'text', text: text });
+    content.push({ type: 'text', text: context() });
     trim();
     state.mark = state.messages.length;
     state.messages.push({ role: 'user', content: content });
@@ -1948,8 +1996,43 @@
     state.press = '';
     field.disabled = false;
   }
+  /* A tool's answer is cut by whole rows, never mid-JSON: the longest list
+     loses its last rows until the answer fits, and says how many it kept
+     (shown) of how many (found). */
+  var RESULT_CHARS = 28000;
+  function fit(body) {
+    var text = JSON.stringify(body);
+    if (text == null) return '{}';
+    if (text.length <= RESULT_CHARS) return text;
+    var o = JSON.parse(text);
+    var lists = [];
+    (function walk(x, depth) {
+      if (!x || typeof x !== 'object' || depth > 2) return;
+      Object.keys(x).forEach(function (k) {
+        if (Array.isArray(x[k])) { lists.push({ host: x, key: k, was: x[k].length }); x[k].forEach(function (y) { walk(y, depth + 1); }); }
+        else walk(x[k], depth + 1);
+      });
+    })(o, 0);
+    while (text.length > RESULT_CHARS) {
+      var big = null, bigN = 0;
+      lists.forEach(function (l) { var n = l.host[l.key].length ? JSON.stringify(l.host[l.key]).length : 0; if (n > bigN) { big = l; bigN = n; } });
+      if (!big) break;
+      var keep = Math.max(0, Math.floor(big.host[big.key].length * Math.min(0.9, RESULT_CHARS / text.length)));
+      big.host[big.key] = big.host[big.key].slice(0, Math.min(keep, big.host[big.key].length - 1));
+      big.host.cut = true;
+      text = JSON.stringify(o);
+    }
+    lists.forEach(function (l) {
+      if (l.host[l.key].length >= l.was || Array.isArray(l.host)) return;
+      var alone = lists.filter(function (x) { return x.host === l.host; }).length === 1;
+      if (alone) { l.host.shown = l.host[l.key].length; if (l.host.found == null) l.host.found = l.was; }
+      else { l.host[l.key + '_shown'] = l.host[l.key].length; l.host[l.key + '_found'] = l.was; }
+    });
+    text = JSON.stringify(o);
+    return text.length <= RESULT_CHARS ? text : JSON.stringify({ error: 'too-long', hint: 'Ask with a narrower filter.' });
+  }
   function result(use, body, isErr) {
-    var r = { type: 'tool_result', tool_use_id: use.id, content: JSON.stringify(body).slice(0, 28000) };
+    var r = { type: 'tool_result', tool_use_id: use.id, content: fit(body) };
     if (isErr) r.is_error = true;
     return r;
   }
@@ -2047,5 +2130,5 @@
     }
   });
 
-  window.ADspaceAgent = { open: open, ask: function (t) { var A = window.ADspaceAdmin; open(); if (!(A && A.gateState && !A.gateState('ai:agent').on)) ask(t); }, _tools: { read: READ, change: CHANGE }, scheduled: readSched };
+  window.ADspaceAgent = { open: open, ask: function (t) { var A = window.ADspaceAdmin; open(); if (!(A && A.gateState && !A.gateState('ai:agent').on)) ask(t); }, _tools: { read: READ, change: CHANGE, fit: fit, context: context }, scheduled: readSched };
 })();
