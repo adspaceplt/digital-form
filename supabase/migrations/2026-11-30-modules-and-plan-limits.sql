@@ -2,7 +2,7 @@
 -- MODULES AND PLAN LIMITS (2026-11-30)
 -- ===========================================================================
 -- WHY: multi-company release 2 (the user, 30 Nov): each company runs its own
--- copy of the portal and ADspace signs in with the System account. A copy
+-- copy of the portal and the agency keeping its code signs in with the System account. A copy
 -- may run without some of the console's sections, and its plan names how
 -- much of the paid services it may use. The System account alone switches a
 -- module and records the plan's limits (Settings › System).
@@ -33,7 +33,7 @@
 --   * `module_set(p_key, p_on, p_confirm)` and `plan_limit_set(p_key,
 --     p_value)`: the System account's alone (`team_members.system`, the
 --     caller's own row), re-checked here; each change filed `team.changed`
---     under Modules or Plan limits.
+--     under Features or Plan limits.
 --
 -- ORDER: this file (connector), then the pages. Every module is on, so the
 -- live portal changes nothing at either step. An old open tab never asks
@@ -100,8 +100,8 @@ insert into public.portal_modules (key, label, sort, needs) values
 on conflict (key) do update set label = excluded.label, sort = excluded.sort, needs = excluded.needs;
 
 insert into public.plan_limits (key, label, sort) values
-  ('voice_minutes_month',   'Voice screening minutes a month', 10),
-  ('agent_questions_month', 'Assistant questions a month',     20),
+  ('voice_minutes_month',   'Voice screening minutes per month', 10),
+  ('agent_questions_month', 'Assistant questions per month',     20),
   ('active_colleagues',     'Active colleagues',               30)
 on conflict (key) do update set label = excluded.label, sort = excluded.sort;
 
@@ -319,7 +319,7 @@ begin
   if v_keys is null then return jsonb_build_object('ok', true, 'changed', '[]'::jsonb); end if;
   update public.portal_modules m set is_on = v_on, set_by = me.id, set_at = now() where m.key = any (v_keys);
   insert into public.activity_log (actor, action, subject, detail)
-  select me.name, 'team.changed', 'Modules',
+  select me.name, 'team.changed', 'Features',
          string_agg(m.label, ', ' order by m.sort) || ': ' || case when v_on then 'Off → On' else 'On → Off' end
     from public.portal_modules m where m.key = any (v_keys);
   return jsonb_build_object('ok', true, 'changed', to_jsonb(v_keys));

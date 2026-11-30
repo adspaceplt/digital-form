@@ -235,8 +235,8 @@ Moved from DESIGN.md §4 on 2026-11-22.
 | A short list kept in Settings (Industries, Public holidays, Tax codes, Departments) | One table in its sheet (`.ind-row`, `.is-hol`, `.is-tax`, `.is-dep`): the heads (12/600 mute) over its columns (English, 中文, Clients; Date, Holiday; Code, Rate, Name, Offered; Department, Colleagues, Prize, Status) and the pen (an icon button named Edit {name}); the pen turns its row into its fields with Cancel and Save on the line under them, Delete red among them only where nothing holds it (a tax code's and a department's in its ⋯, their edit asked in a question); the last row adds one (fields and Add); on a phone the heads leave, the name stands over its second fact and the figure takes its word. WhatsApp templates and Page availability are the same plain list in their sheet: no fold, the pen alone |
 - Settings › System (multi-company releases 1 and 2) is the System
   account's alone (`ADspaceAdmin.isSystemMe`, `isSys()` here; re-checked by
-  each function): Modules (a switch a module, under Work, Partners,
+  each function): Features (a switch a module, under Work, Partners,
   Company and People, then Always on; a module others need asks first and
   Undo puts back every module the press moved) and Plan limits (voice
-  screening minutes a month, Assistant questions a month, active
+  screening minutes per month, Assistant questions per month, active
   colleagues; blank is No limit; recorded and shown, never enforced yet).

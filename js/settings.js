@@ -687,14 +687,14 @@
     ['documents', 'Documents', 'templates', [['', ['types', 'tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
     ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
     ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt', 'voicesets']]]],
-    ['modules', 'Modules', 'system', [['Work', ['mod-ops', 'mod-review', 'mod-scripts', 'mod-reports', 'mod-whatsapp']],
+    ['modules', 'Features', 'system', [['Work', ['mod-ops', 'mod-review', 'mod-scripts', 'mod-reports', 'mod-whatsapp']],
       ['Partners', ['mod-clients', 'mod-campaigns', 'mod-suppliers', 'mod-bukku']],
       ['Company', ['mod-register', 'mod-services', 'mod-links', 'mod-handbook', 'mod-outstation']],
       ['People', ['mod-hiring', 'mod-health', 'mod-personnel', 'mod-performance']], ['Always on', ['mod-core']]]],
     ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', modules: 'Sections this portal runs', plan: 'Voice minutes, Assistant questions, colleagues' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -1017,14 +1017,14 @@
      press, a module others need asking first and naming them; each limit
      a figure, blank for no limit, recorded and shown only. */
   function isSys() { return Boolean(bridge.isSystemMe && bridge.isSystemMe()); }
-  var MOD_SAID = { denied: 'You do not have permission to change modules or plan limits. Please ask an admin.',
+  var MOD_SAID = { denied: 'You do not have permission to change features or plan limits. Please ask an admin.',
     'bad-key': 'This feature is not available yet. Please contact an admin.',
     'bad-value': 'Enter a whole number from 0 to 10,000,000, or leave it blank for no limit.' };
   var LIM_UNIT = { voice_minutes_month: ['minute', 'minutes'], agent_questions_month: ['question', 'questions'], active_colleagues: ['colleague', 'colleagues'] };
   function modSaid(r) {
     var d = (r && r.data) || {};
     return r.error ? (/function|schema cache/i.test(r.error.message) ? window.ADspaceWords.line.notYet : r.error.message)
-      : d.error ? MOD_SAID[d.error] || d.error : '';
+      : d.error ? MOD_SAID[d.error] || 'Not saved.' : '';
   }
   function andList(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
   function sysRows() {
@@ -1036,7 +1036,7 @@
       return { id: 'mod-' + m.key, name: m.label, kind: 'switch', on: m.on !== false,
         meta: m.needs && m.needs.length ? 'Needs ' + andList(m.needs.map(function (k) { return name[k] || k; })) : '',
         open: function (sw) { flipModule(sw, m, name); } };
-    }).concat([{ id: 'mod-core', name: 'Dashboard, Analytics, Activity record and Team', kind: 'lock', meta: 'Always on' }])
+    }).concat([{ id: 'mod-core', name: 'Dashboard, Analytics, Activity record and Team', kind: 'lock' }])
       .concat(d.limits.map(function (l) {
         var u = LIM_UNIT[l.key] || ['', ''];
         return { id: 'lim-' + l.key, name: l.label, kind: 'edit',
@@ -1092,9 +1092,9 @@
   }
   function editLimit(l) {
     var id = 'lim-' + l.key, u = LIM_UNIT[l.key] || ['', ''];
-    window.ADspaceConfirm.ask({ title: l.label, go: 'Save', wait: true,
+    window.ADspaceConfirm.ask({ title: 'Edit', go: 'Save', wait: true,
       fields: [{ name: 'v', label: l.label, type: 'text', inputMode: 'numeric', unit: u[1], required: false, placeholder: 'No limit',
-        value: l.value == null ? '' : String(l.value), note: 'Leave blank for no limit.' }] }, function (v) {
+        value: l.value == null ? '' : String(l.value) }] }, function (v) {
       var t = String(v.v || '').replace(/,/g, '').trim();
       if (t && !/^\d+$/.test(t)) return MOD_SAID['bad-value'];
       var val = t ? Number(t) : null;
