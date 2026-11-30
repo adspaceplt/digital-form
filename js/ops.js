@@ -9637,6 +9637,8 @@
   wire();
   window.ADspaceOps = {
     taskSearch: taskSearch,
+    /* A task's remarks as they now stand, for the Assistant's task_detail too. */
+    commentsOf: commentsOf,
     /* A date move's reason in words, for a report's delayed post too (2026-11-05). */
     reasonWord: function (k) { return reasonWord(k); },
     /* A Meet answer in the team's words, for the client's Calls and visits too. */
