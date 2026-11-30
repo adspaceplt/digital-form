@@ -817,7 +817,7 @@
       'priority-not-yours': 'Only the person who set the task can change its priority.', 'no-tasks': 'That colleague does not take tasks. Choose another colleague.',
       'bad-date': 'Choose a date from 14 Aug 2023 to 31 Dec 2099.', 'client-scope': 'You do not have permission to work on that client. Please ask an admin.',
       'not-yours': 'Only the person asked, or an admin, can decide this extension.', decided: 'This extension has already been approved or declined.',
-      'not-open': 'Only a task marked Open to take can be taken. Ask the person it is assigned to to offer it to the team.', 'already-yours': 'This task is already assigned to you.',
+      'not-open': 'Only a task marked Open to take can be taken. Ask whoever it is assigned to to offer it.', 'already-yours': 'This task is already assigned to you.',
       finished: 'This task is finished. Reopen it in My Work first.', 'title-required': 'Enter the new title.',
       'too-long': 'Keep the brief to 4,000 characters.', 'bad-priority': 'Choose Urgent, High, Medium or Normal.' };
     return m[code] || 'Not saved. Please try again.';
