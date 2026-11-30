@@ -1633,6 +1633,8 @@
   }
 
   function builder(table) {
+
+    (window.__fromLog = window.__fromLog || []).push(table);
     if (table === 'clients' || table === 'campaigns') stampHandOwners();
     if (table === 'clients' || table === 'client_services') stampHandLookups();
 
