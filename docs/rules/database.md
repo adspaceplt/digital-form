@@ -192,3 +192,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   row, a colleague deleted clearing the id alone; `template_draft_save`,
   `template_publish`, `template_draft_delete` at Business settings Manage,
   filed `team.changed` under Templates; `templatesql`).
+- A function comparing a value the page read (`p_expected`) to the row
+  reads a key or column never saved as empty, `coalesce(…, '')` on both
+  sides, as the page draws it: a null against `''` is no change by
+  someone else (`agency_profile_set`; `agencysql`).
