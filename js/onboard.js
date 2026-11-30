@@ -265,20 +265,24 @@
       ' aria-label="' + esc(words || label) + (who ? ', ticked by ' + esc(who) : '') + '"' + (who ? ' title="' + esc(who) + '"' : '') + '>';
   }
   /* The Onboarding Checklist as the paper reads it (js/hrforms.js). */
+  /* A row of another module (Hiring's documents, Personnel's form, the
+     Handbook's files) leaves with its module (MODULES, part B). */
+  function modOn(m) { var A = window.ADspaceAdmin; return !m || !(A && A.moduleOn) || A.moduleOn(m); }
+  function mods(list) { return list.filter(function (x) { return modOn(x[0]); }).map(function (x) { return x[1]; }); }
   function isAdminMe() { var A = window.ADspaceAdmin; return Boolean(A && A.isAdmin && A.isAdmin()); }
   function checklistForm() {
     var r = team.rec, m = team.m, k = r.known || {}, ticks = r.ticks || {};
     var hbTotal = Number(k.handbook_total) || 0, hbDone = Number(k.handbook_done) || 0;
     var kn = function (label, at, word, note) { return [label, at ? word + ' ' + day(at) : note]; };
     var by = function (t) { return t ? day(t.at) + (t.by ? ', ' + t.by : '') : ''; };
-    var items = [
-      kn('Employment Offer', k.offer, 'Confirmed', 'Not confirmed'),
-      kn('Employment Contract', k.contract, 'Confirmed', 'Not confirmed'),
-      kn('Employee Record Form', k.record, 'Declared', 'Not declared'),
-      kn('NRIC (front and back)', k.nric, 'Uploaded', 'Not uploaded'),
-      kn('Welcome Kit', k.welcome, 'Acknowledged', k.welcome_due ? 'Not acknowledged' : 'Not required'),
-      ['Handbook files', hbTotal ? hbDone + ' of ' + hbTotal + ' acknowledged' : 'None required']
-    ].concat(DOCS.map(function (x) { var t = ticks['doc:' + x[0]]; return [x[1], t ? 'Received ' + by(t) : 'Not received']; }));
+    var items = mods([
+      ['hiring', kn('Employment Offer', k.offer, 'Confirmed', 'Not confirmed')],
+      ['hiring', kn('Employment Contract', k.contract, 'Confirmed', 'Not confirmed')],
+      ['personnel', kn('Employee Record Form', k.record, 'Declared', 'Not declared')],
+      ['', kn('NRIC (front and back)', k.nric, 'Uploaded', 'Not uploaded')],
+      ['', kn('Welcome Kit', k.welcome, 'Acknowledged', k.welcome_due ? 'Not acknowledged' : 'Not required')],
+      ['handbook', ['Handbook files', hbTotal ? hbDone + ' of ' + hbTotal + ' acknowledged' : 'None required']]
+    ]).concat(DOCS.map(function (x) { var t = ticks['doc:' + x[0]]; return [x[1], t ? 'Received ' + by(t) : 'Not received']; }));
     var sections = [{ h: 'Checklist', table: { cols: ['Item', 'Status'], rows: items } }];
     var assets = r.assets || [];
     sections.push(assets.length ? { h: 'Assets', table: { cols: ['Item', 'Detail', 'Issued', 'Returned'],
@@ -294,23 +298,24 @@
     if (!box || !r) return;
     var k = r.known || {}, ticks = r.ticks || {};
     var hbTotal = Number(k.handbook_total) || 0, hbDone = Number(k.handbook_done) || 0;
-    var rows = [
-      known('Employment Offer', k.offer, 'Confirmed', 'Not confirmed'),
-      known('Employment Contract', k.contract, 'Confirmed', 'Not confirmed'),
-      known('Employee Record Form', k.record, 'Declared', 'Not declared'),
-      known('NRIC (front and back)', k.nric, 'Uploaded', 'Not uploaded'),
-      known('Welcome Kit', k.welcome, 'Acknowledged', k.welcome_due ? 'Not acknowledged' : 'Not required'),
-      '<div class="onb-row is-known"><span class="onb-mark' + (hbTotal && hbDone >= hbTotal ? ' is-on' : '') + '" aria-hidden="true"></span>' +
+    var rows = mods([
+      ['hiring', known('Employment Offer', k.offer, 'Confirmed', 'Not confirmed')],
+      ['hiring', known('Employment Contract', k.contract, 'Confirmed', 'Not confirmed')],
+      ['personnel', known('Employee Record Form', k.record, 'Declared', 'Not declared')],
+      ['', known('NRIC (front and back)', k.nric, 'Uploaded', 'Not uploaded')],
+      ['', known('Welcome Kit', k.welcome, 'Acknowledged', k.welcome_due ? 'Not acknowledged' : 'Not required')],
+      ['handbook', '<div class="onb-row is-known"><span class="onb-mark' + (hbTotal && hbDone >= hbTotal ? ' is-on' : '') + '" aria-hidden="true"></span>' +
         '<span class="onb-name">Handbook files</span><span class="onb-when"><span class="chip-state ' + (hbTotal && hbDone >= hbTotal ? 'is-ok' : 'is-off') + '">' +
-        esc(hbTotal ? hbDone + ' of ' + hbTotal + ' acknowledged' : 'None required') + '</span></span></div>'
-    ].concat(DOCS.map(function (x) {
+        esc(hbTotal ? hbDone + ' of ' + hbTotal + ' acknowledged' : 'None required') + '</span></span></div>']
+    ]).concat(DOCS.map(function (x) {
       var t = ticks['doc:' + x[0]];
       return '<label class="onb-row" for="onb-doc-' + x[0] + '">' + tick('doc', x[0], x[1], ticks) +
         '<span class="onb-name">' + esc(x[1]) + '</span><span class="onb-when onb-by">' + (t ? esc(day(t.at) + (t.by ? ' · ' + t.by : '')) : '') + '</span></label>';
     }));
-    var done = 0, all = 6 + DOCS.length;
-    ['offer', 'contract', 'record', 'nric', 'welcome'].forEach(function (x) { if (k[x]) done++; });
-    if (hbTotal && hbDone >= hbTotal) done++;
+    var KNOWN_MOD = { offer: 'hiring', contract: 'hiring', record: 'personnel', nric: '', welcome: '' };
+    var done = 0, all = rows.length;
+    Object.keys(KNOWN_MOD).forEach(function (x) { if (modOn(KNOWN_MOD[x]) && k[x]) done++; });
+    if (modOn('handbook') && hbTotal && hbDone >= hbTotal) done++;
     DOCS.forEach(function (x) { if (ticks['doc:' + x[0]]) done++; });
     var assets = (r.assets || []);
     var grp = function (title, inner, act, cls) {
@@ -318,7 +323,7 @@
     };
     /* Hired from: the candidate by id (2026-11-29). */
     var hf = r.hired_from, A = window.ADspaceAdmin, hOpen = hf && A && A.may && A.may('team.hiring', 'work');
-    var from = hf && hf.request_ref ? '<dl class="ovfacts"><div><dt>Hired from</dt><dd>' + (hOpen
+    var from = hf && hf.request_ref && modOn('hiring') ? '<dl class="ovfacts"><div><dt>Hired from</dt><dd>' + (hOpen
       ? '<a class="plink" href="/admin/?s=team&amp;tab=hiring&amp;candidate=' + encodeURIComponent(hf.id) + '">' + esc(hf.request_ref) + '</a>'
       : esc(hf.request_ref)) + '</dd></div></dl>' : '';
     box.innerHTML = '<div class="onb-grid"><div class="onb-main readgroups">' + from +

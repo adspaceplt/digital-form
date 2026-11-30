@@ -736,9 +736,28 @@
     };
   });
 
+  /* Each row of a module that may be switched off (MODULES, part B,
+     2026-11-30): a module off takes its rows, and a page left empty, out of
+     Settings, its figures kept. A row named nowhere here belongs to no
+     module and stays. */
+  var ROW_MOD = {
+    due: 'ops', priority: 'ops', nudge: 'ops', timely: 'ops', tasktpl: 'ops', numbering: 'ops', meetmsg: 'ops',
+    outstation: 'outstation', tripno: 'outstation',
+    meta: 'reports', postlinks: 'reports', reach: 'reports', bench: 'reports', 'tpl-ad-report': 'reports',
+    details: 'clients', industries: 'clients', followup: 'clients', feedback: 'clients', fbq: 'clients', cklist: 'clients',
+    'mail-clients': 'clients', 'tpl-letter': 'clients',
+    creatorpay: 'campaigns', crsheet: 'campaigns', billdone: 'campaigns', ids: 'campaigns', 'mail-creators': 'campaigns',
+    quoteno: 'services', quotewa: 'services', 'tpl-quotation-terms': 'services',
+    'mail-suppliers': 'suppliers', bukku: 'bukku', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
+    types: 'register', wording: 'register',
+    hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring',
+    'perf-months': 'performance', 'perf-quarters': 'performance', 'perf-company': 'performance', 'perf-commission': 'performance', 'tpl-performance': 'performance',
+    autocount: 'personnel', healthcheck: 'health', healthwd: 'health'
+  };
+  function rowOn(r) { var A = window.ADspaceAdmin, m = ROW_MOD[r.id]; return !m || !(A && A.moduleOn) || A.moduleOn(m); }
   function groups() {
     var by = {};
-    pool().forEach(function (g) { g.rows.forEach(function (r) { by[r.id] = r; }); });
+    pool().forEach(function (g) { g.rows.forEach(function (r) { if (rowOn(r)) by[r.id] = r; }); });
     var out = [];
     LAYOUT.forEach(function (p) {
       var secs = p[3].map(function (x) {
@@ -746,7 +765,10 @@
       }).filter(function (x) { return x.rows.length; });
       if (!secs.length) return;
       secs.forEach(function (x) { x.rows.forEach(function (r) { r.part = x.name; }); });
-      out.push({ key: p[0], name: p[1], head: p[2], secs: secs,
+      /* A page a module took rows from is summed up by the rows left, so its
+         line names nothing switched off. */
+      var lost = p[3].some(function (x) { return x[1].some(function (id) { return !rowOn({ id: id }); }); });
+      out.push({ key: p[0], name: p[1], head: p[2], secs: secs, lost: lost,
         rows: secs.reduce(function (all, x) { return all.concat(x.rows); }, []) });
     });
     return out;
@@ -884,7 +906,7 @@
       !desk && !key ? '<div class="stg-groups stg-index">' + heads.map(function (h) {
         return '<div class="stg-part"><h4 class="stg-part-h">' + esc(h.name) + '</h4><div class="stg-card">' + h.pages.map(function (x) {
           return '<button class="stg-hit" type="button" data-g="' + x.key + '"><span class="stg-what"><span class="stg-name">' + esc(x.name) +
-            '</span><span class="stg-meta">' + esc(PAGE_SUM[x.key] || '') + '</span></span>' + CHEV + '</button>';
+            '</span><span class="stg-meta">' + esc(x.lost ? x.rows.slice(0, 4).map(function (r) { return r.name; }).join(', ') : PAGE_SUM[x.key] || '') + '</span></span>' + CHEV + '</button>';
         }).join('') + '</div></div>';
       }).join('') + '</div><div class="stg-groups" hidden>' + list.map(function (g) { return sec(g, false); }).join('') + '</div>' :
       '<div class="stg-groups">' + list.map(function (g) { return sec(g, g.key === key); }).join('') + '</div>');
@@ -2188,6 +2210,9 @@
   var PG_GROUPS = [['Team', ['admin']], ['Clients', ['client', 'review', 'script', 'details', 'feedback']],
     ['Creators', ['creators', 'creator']], ['Public', ['quote', 'supplier', 'verify', 'careers']], ['Other pages', ['home', 'notfound', 'card']]];
   var PG_SYS = { home: '/', notfound: 'Page not found', card: '/card/' };
+  /* A page of a module switched off is not listed (MODULES, part B). */
+  var PG_MOD = { client: 'clients', details: 'clients', feedback: 'clients', review: 'review', script: 'scripts', creators: 'campaigns',
+    creator: 'campaigns', quote: 'services', supplier: 'suppliers', verify: 'register', careers: 'hiring' };
   function pgMain() { return (pg.rows || []).filter(function (p) { return !PG_SYS[p.key]; }); }
   function pgSys() { return (pg.rows || []).filter(function (p) { return PG_SYS[p.key]; }); }
   var PG_WORD = { upgrade: 'Upgrade in progress', paused: 'Temporarily unavailable' };
@@ -2197,7 +2222,8 @@
   function readPg() {
     return db.rpc('page_states_all').then(function (r) {
       if (r.error || (r.data && r.data.error)) throw r.error || new Error(PG_SAID[r.data.error] || r.data.error);
-      pg.rows = r.data || []; pg.err = null;
+      var A = window.ADspaceAdmin;
+      pg.rows = (r.data || []).filter(function (p) { return !PG_MOD[p.key] || !(A && A.moduleOn) || A.moduleOn(PG_MOD[p.key]); }); pg.err = null;
       return pg.rows;
     });
   }

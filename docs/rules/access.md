@@ -372,10 +372,26 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   records a plan limit (`module_set`, `plan_limit_set`, `denied`
   otherwise); each change is filed `team.changed` under Features or Plan
   limits.
-- What one section shows of another (a "shows" link: the record's Open or
-  Enable Content Review, a month line, the Bukku band, a Dashboard card)
-  asks the other's level or `moduleOn` before it is drawn and before its
-  read, so a module off leaves it hidden, never disabled, and nothing of
-  it is read (`tests/modshows.js` walks each module off). A read made for
-  a section's later visit (Content Review's list at boot, Bukku's
-  readiness) is not made while its module is off.
+- What asks neither `allowed()` nor `ops_granted()` asks the module itself
+  (`2026-11-30-modules-on-the-server.sql`): a colleague's own pages through
+  `mine_gate(module)` (Performance, Health, Personnel, their letters under
+  Documents; `perf_mine_gate()` is Performance's), each other function a
+  module's page calls by `module_on` at its start, refusing `module-off`;
+  the Handbook's tables by policy. Every edge function acting for one
+  module asks once at its start through `_shared/module.ts` (`moduleOff`,
+  the service role's read; a failed read keeps the module on), a part of
+  another module asking its own; a provider's webhook records what arrives
+  and asks nothing. A new function of a module joins one of these, and
+  `moduleoffsql` or `modulefn` walks it.
+- A part of one section that shows another module (a colleague's work,
+  a group's access, Onboarding's rows, a log's rows, a filter's options,
+  a picker's parties, a Settings row or page, a Register family, Bukku's
+  bills) leaves with that module, hidden, never disabled or refused, and
+  its read is not made: tagged `data-module` (its key through
+  `ADspaceAdmin.moduleOf`) or filtered by `ADspaceAdmin.moduleOn` before
+  the read, each screen's map of what belongs to which module beside it
+  (`HELD_KINDS`, `ROW_MOD`, `PG_MOD`, `PURPOSE_MOD`, `mlMod`,
+  `FAMILY_MOD`; `tests/moduleshows.js`; the client-side sections,
+  `tests/modshows.js`). A read made for a section's later visit (Content
+  Review's list at boot, Bukku's readiness) is not made while its module
+  is off.

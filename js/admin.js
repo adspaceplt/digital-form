@@ -7537,6 +7537,9 @@
        own read of the modules and limits (null for anyone else); and a
        fresh read after a switch, the rail and every control redrawn. */
     moduleOn: moduleOn,
+    /* The module an access key belongs to, for a screen tagging a part of
+       another section (`data-module`, hidden by the one rule above). */
+    moduleOf: moduleOf,
     modules: function () { return MODS.detail; },
     reloadModules: function () {
       return loadModules().then(function () { applyAccess(); gateActivity(); wearGate(); });

@@ -37,6 +37,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 import { codeEmail, resend, sender } from '../_shared/mail.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
@@ -66,6 +67,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, origin);
+  if (await moduleOff('services')) return json({ error: 'module-off' }, 200, origin);
 
   let body: { sel?: unknown; contact?: unknown; idem?: string; token?: string; action?: string; key?: string; payload?: unknown } = {};
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }

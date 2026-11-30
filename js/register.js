@@ -65,8 +65,16 @@
     /* A quotation is read from `quotations` itself, at Clients: Quotations
        (QUOTATION WAYS OUT, 2026-11-17), and acted on from the client's
        record. */
-    if (family === 'quotation') return may('clients.quotes', level);
-    return may('register.documents', level) || may('clients.documents', level);
+    if (family === 'quotation') return modOn('services') && may('clients.quotes', level);
+    return modOn('clients') && (may('register.documents', level) || may('clients.documents', level));
+  }
+  /* A family or a source of another module leaves the Register with it
+     (MODULES, part B, 2026-11-30): its rows, its card, its issue. */
+  function modOn(k) { var A = window.ADspaceAdmin; return !(A && A.moduleOn) || A.moduleOn(k); }
+  var FAMILY_MOD = { quotation: 'services', quote_cover: 'services', offer: 'clients', client: 'clients', supplier: 'suppliers' };
+  var SOURCE_MOD = { hiring: 'hiring', perf: 'performance' };
+  function docOn(d) {
+    return modOn(FAMILY_MOD[d.family] || 'register') && (!SOURCE_MOD[d.source] || modOn(SOURCE_MOD[d.source]));
   }
   /* The part a row's acts name in `data-need`, on the Register. */
   function needOf(family) {
@@ -157,7 +165,7 @@
     Promise.all([
       /* The registered name and the billing address are Billing's columns,
          answered to Documents at Work by `client_billing()`. */
-      API.readPages(function () { return db.from('clients').select('id, name, client_code, market, bill_sgd, stage, created_at').order('name').order('id'); })
+      !modOn('clients') ? Promise.resolve({ data: [] }) : API.readPages(function () { return db.from('clients').select('id, name, client_code, market, bill_sgd, stage, created_at').order('name').order('id'); })
         .then(function (r) { return r.error ? r : API.withBilling(r.data || []).then(function () { return r; }); }),
       db.from('team_members').select(MEM).order('name'),
       LET.types ? new Promise(function (res) { LET.types(function (rows) { res(rows); }); }) : Promise.resolve([]),
@@ -223,7 +231,7 @@
         perfRows(function (pr) {
           quoteRows(function (qr) {
             hiringRows(function (hr) {
-              state.docs = (rows || []).concat(pr, qr, hr);
+              state.docs = (rows || []).concat(pr, qr, hr).filter(docOn);
               paint();
             });
           });
@@ -256,7 +264,7 @@
   var SIGNED_FAIL = 'The signed copy could not be opened. Please try again.';
   var HIRING_KIND = { offer: 'Employment Offer', contract: 'Employment Contract' };
   function hiringRows(then) {
-    if (!mayFamily('hr', 'view')) { then([]); return; }
+    if (!mayFamily('hr', 'view') || !modOn('hiring')) { then([]); return; }
     db.rpc('hiring_register').then(function (r) {
       var rows = (!r.error && r.data && r.data.rows) || [];
       then(rows.map(function (x) {

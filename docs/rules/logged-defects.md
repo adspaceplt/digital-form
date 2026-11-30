@@ -111,3 +111,15 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   schema's last definition, from this band"): `2026-11-30-feedback-second-channel.sql`
   restated `feedback_request` after the colleague-id band, and the suite
   still holds it to its own band's text. Not touched by this release.
+- 2026-11-30, `colleagueidsql` (modules on the server, which does not
+  restate `feedback_request`): "feedback_request is the schema's last
+  definition, from this band" fails on `main` 8e1b439 as it stands: a
+  later band restated it and the suite does not yet read that band's
+  change undone. Held here until it ships.
+- 2026-11-30, `perf` (multi-company release 3 part B, which touches no
+  SQL): "the admin health migration is held by the schema, function by
+  function" fails: release 2 (#1664) restated `health_check` in
+  `supabase/schema.sql` with its `module_on` line, so the older admin
+  health migration's copy no longer matches its one definition. To be
+  fixed where the suite compares a function superseded by a later
+  migration; held here until it ships.

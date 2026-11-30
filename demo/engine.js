@@ -1576,8 +1576,8 @@
     doc_types: { r: 'team' },
     documents: { r: 'team' },
     ops_engagements: { r: 'team' },
-    handbook_docs: { r: 'team' },
-    handbook_versions: { r: 'team' },
+    handbook_docs: { r: 'team@handbook' },
+    handbook_versions: { r: 'team@handbook' },
     ops_workflows: { r: 'ops:view' },
     ops_workflow_stages: { r: 'ops:view' },
     ops_task_templates: { r: 'ops:view' },
@@ -1592,6 +1592,8 @@
     var spec = t[cmd]; if (!spec) return false;
     return spec.split('|').some(function (alt) {
       if (alt === 'team') return Boolean(opsMe());
+
+      if (alt.indexOf('team@') === 0) return Boolean(opsMe()) && moduleOn(alt.slice(5));
       var g = alt.charAt(0) === '+', kl = (g ? alt.slice(1) : alt).split(':');
       return g ? opsGranted(kl[0], kl[1]) : opsAllowed(kl[0], kl[1]);
     });
@@ -1633,6 +1635,8 @@
   }
 
   function builder(table) {
+
+    (window.__fromLog = window.__fromLog || []).push(table);
     if (table === 'clients' || table === 'campaigns') stampHandOwners();
     if (table === 'clients' || table === 'client_services') stampHandLookups();
 
@@ -6256,6 +6260,24 @@ function cardSlugFree(name, self, email) {
     return p[0] === 'activity' && p[1] ? p[1] : p[0];
   }
   function moduleOn(m) { var r = modRows().filter(function (x) { return x.key === m; })[0]; return !r || r.is_on !== false; }
+
+  var MOD_FN = { perf_initiatives_mine: 'performance', perf_initiative_save: 'performance', perf_initiative_withdraw: 'performance',
+    perf_reflection_mine: 'performance', perf_reflection_save: 'performance', perf_reflection_share: 'performance',
+    perf_self_mine: 'performance', perf_self_save: 'performance', perf_seen: 'performance', perf_printed: 'performance',
+    perf_recognition_give: 'performance', perf_recognition_withdraw: 'performance', perf_recognitions_mine: 'performance',
+    perf_rewards_mine: 'performance',
+    health_mine: 'health', health_talk_ask: 'health', health_consent: 'health', health_checkin_save: 'health',
+    health_talk_delete: 'health', health_talk_set: 'health', health_mood_save: 'health',
+    personnel_mine: 'personnel', personnel_save_mine: 'personnel', personnel_revealed: 'personnel', my_letters: 'register',
+    handbook_ack: 'handbook', handbook_opened: 'handbook', handbook_due: 'handbook',
+    hiring_decide_by_suggest: 'hiring', hiring_mail_gate: 'hiring', creator_bill_auto_ok: 'campaigns', reset_creator_code: 'campaigns',
+    bukku_send_sent: 'bukku', bukku_send_release: 'bukku', bukku_ready: 'bukku', meeting_message_get: 'ops',
+    override_service_state: 'clients', wa_templates_read: 'whatsapp' };
+  function moduleOffAnswer(name) {
+    var m = MOD_FN[name];
+    if (!m || moduleOn(m)) return null;
+    return name === 'handbook_due' ? { ok: true, due: [] } : { error: 'module-off' };
+  }
   function opsAllowed(key, level) {
     if (!moduleOn(moduleOf(key))) return false;
     var m = opsMe(); if (!m) return false;
@@ -11134,6 +11156,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (CLOSED_FNS[name]) {
       return Promise.resolve({ data: null, error: { code: '42501', message: 'permission denied for function ' + name } });
     }
+    var modOff = moduleOffAnswer(name);
+    if (modOff) return Promise.resolve({ data: modOff, error: null });
 
     var slow = window.__slowRpc && (window.__slowRpc[name] || window.__slowRpc['*']);
     if (slow) return new Promise(function (r) { setTimeout(r, slow); }).then(function () { return rpcInner(name, args); });
