@@ -9637,12 +9637,36 @@
   wire();
   window.ADspaceOps = {
     taskSearch: taskSearch,
+    /* A task's remarks as they now stand, for the Assistant's task_detail too. */
+    commentsOf: commentsOf,
     /* A date move's reason in words, for a report's delayed post too (2026-11-05). */
     reasonWord: function (k) { return reasonWord(k); },
     /* A Meet answer in the team's words, for the client's Calls and visits too. */
     meetSaid: function (d) { return meetSaid(d); },
     /* The message to a client for a meeting outside a month (2026-10-31). */
     meetingMessage: meetingMessage,
+    /* The step a task takes next, as the task's own step card names it, and
+       a refusal in My Work's words: for the Assistant's Move card (release
+       3, 2026-11-30). The workflows are read once where My Work has not. */
+    nextStage: function (t) {
+      var ready = state.workflows.length && Object.keys(state.stages).length ? Promise.resolve() : Promise.all([
+        db.from('ops_workflows').select('id, key, name, active').order('key'),
+        db.from('ops_workflow_stages').select('*').order('position')
+      ]).then(function (r) {
+        if (r[0].error || r[1].error) throw new Error('The workflow could not be read. Try again.');
+        state.workflows = r[0].data || [];
+        (r[1].data || []).forEach(function (s) { state.stages[s.workflow_id + '|' + s.key] = s; });
+      });
+      return ready.then(function () {
+        var k = nextOf(t);
+        if (!k) return null;
+        var word = function (key) { return isEveryday(t) ? (PLAIN[plainOfKey(key)] || {}).word || labelOfStage(t, key) : labelOfStage(t, key); };
+        var to = state.stages[t.workflow_id + '|' + k];
+        return { key: k, word: word(k), from: t.stage_key, fromWord: word(t.stage_key),
+          back: nextsOf(Object.assign({}, t, { stage_key: k }), to).indexOf(t.stage_key) > -1 };
+      });
+    },
+    said: function (code, t, d) { return said(code, t, d); },
     enter: enter, urlState: urlState, signedIn: signedIn, openNumbering: openNumbering,
     /* Task templates, from Settings' Templates group (2026-10-29). */
     openTemplates: function () { openTpl(); },

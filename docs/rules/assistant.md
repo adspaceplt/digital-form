@@ -47,6 +47,26 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   in fewer words before saying a task is not there (the user, 2026-11-13:
   "find the xhs account renewal task" found nothing). A client's name and its work go to
   Claude (approved by the user for the assistant, 2026-11-13).
+- One read for a question asked whole (R2, 2026-11-30; audit 2026-11-29:
+  2.9 model steps an answer, a question across clients one call a client):
+  `list_clients` (every client the colleague may see, a stage, `leads`,
+  a colleague in charge or Sales by, industry, market, `past_follow_up`,
+  by the Clients list's own limits in Settings; how many in each stage),
+  `client_overview` (`client_summary` and the client's months, sets,
+  campaigns, billing, quotations and unpaid invoices, each part at its own
+  access, a part refused named in place), `sets_waiting`
+  (`review_sets_waiting`, as the Dashboard reads it), `follow_ups` (leads
+  past their follow-up time and calls' next actions due within seven days
+  or late; me, everyone or a person), `my_day` (`ADspaceOps.mine`, the
+  Dashboard's Me tab, with the asker's meetings this week and follow-ups;
+  a candidate waiting is A candidate, never a name), `task_detail` (the
+  task, others on it, its remarks through `ADspaceOps.commentsOf`, its
+  extension requests) and `team_workload` (`ops.all`: each colleague's
+  open, late, due this week and without a due date, delivered this month
+  by `ops_reports` where the Dashboard's figures are allowed). The prompt
+  (version 4) names which read answers which question and asks for every
+  read a question needs in one turn; the page runs a turn's reads
+  together.
 - No bare "unable to answer" (the user, 2026-11-19): a question no tool
   answers is met by naming the section that holds it and `open_page` to it
   (`kind` section: every route, a section's tab such as Overdue invoices,
@@ -115,6 +135,30 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     or client); a WhatsApp is queued through `wa_enqueue` under the
     colleague's name after Sent recently is asked; `jobs_watch` counts the
     failed runs for the admins' morning notice.
+  - Release 3 (the user, 2026-11-30), each through its screen's own
+    function, the database asking again at Confirm, checked on the page
+    (`LOOSE`): `propose_decide_extension` (Approve or Decline, the request
+    asked of the colleague, an admin at Manage; `ops_decide_due_change`;
+    filed `assistant.extension`, key); `propose_next_stage` (Move, the step
+    My Work's step card offers, `ADspaceOps.nextStage`;
+    `ops_transition_task`, a step needing the draft's link left to My
+    Work; Undo where the workflow goes back; `assistant.stage`);
+    `propose_edit_task` (one of title, brief or priority a card;
+    `ops_set_content_desc` the words after a code, `ops_update_task` the
+    rest, a priority only its setter's or at Manage; Undo;
+    `assistant.task`); `propose_take_task` (Take, a task offered to the
+    team, its owner named as told; `ops_take_task`; no Undo, as the screen;
+    `assistant.taken`); `propose_tick_item` (Tick, an item named by its
+    words or id, unclear words listing the checklist to Claude;
+    `ops_set_checklist`; Undo unticks; `assistant.checklist`);
+    `propose_followup_done` (Mark done, a client's open follow-up by its
+    `follow_up_id` or words, as the Clients list's Done, filed
+    `client.action_done` beside `assistant.followup`; Undo reopens it);
+    `propose_meeting_not_needed` (a month as needing no meeting,
+    `ops_engagement_set_meeting` with `p_na`; a month on the shared
+    calendar left to its Meeting sheet; Undo brings back the meeting it
+    had; `assistant.meeting`). Labels and sections:
+    `2026-11-30-assistant-r3-activity.sql`.
   - The sheet's head holds Scheduled n (`#agentSched`, drawn while the
     colleague has any, n those waiting) opening the list (`#agentSchedBox`:
     each run's name, when and kind, Cancel while it waits, else its state
@@ -129,7 +173,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `window.__agentReplies` (`tests/agent.js`).
 - A strict tool's field that may be one of a list or null is `anyOf` a
   string enum and null (`optEnum`), never an enum on a type list; strict is
-  kept to the change cards and `open_page` but `propose_schedule`; every
+  kept to the change cards and `open_page` but `propose_schedule` and
+  release 3's seven (`PAGE_CHECKED` in `tests/agent.js`), each card on the
+  page checking its own input; every
   read is `LOOSE`, since Claude's
   API takes 20 strict tools, 24 optional and 16 nullable fields a request
   and refuses every question past them (2026-11-13; `tests/agent.js` reads
@@ -150,6 +196,32 @@ Moved from DESIGN.md §4 on 2026-11-22.
 | Need | Component |
 |---|---|
 | Asking the portal in words (the Assistant) | `#agentSheet` (`js/agent.js`): the task card's side sheet, 420px, at a desk; a card above the tab bar on a phone; a head (the AI mark in the action ink, Assistant at 600, Clear, the close mark), the conversation (`.ag-log`: the colleague's words right on the field's ground, the Assistant's left in ink, a list as a list, a word in weight, an Open button `.btn-sm` with the chevron), a change as `.ag-confirm` on `--raised` (its title 13/600, `.ag-facts` label beside value, from → to, Confirm the one blue at the right, Cancel quiet; then the green dot and its word with Open and Undo, the card on `--sunk`), a refusal led by the amber rule, the writing as three dots; the foot: three starting questions as tonal pills while empty, the box on the field's ground with the round blue send, the count left in 12px mute |
+- Every question carries, as a text block of its own after the words
+  typed, today and the time (the zone as `ADspaceClock.GMT`), the colleague asking with their
+  `person_id`, and what is on screen (`onScreen()`: the section as its head
+  names it, a record's id from the address, `client`, `campaign`,
+  `creator`, `open`/`task`, `report`, `set`, `script`, `supplier`, an id
+  alone, and `tab`, `pane`, `view`); kept in the conversation, so a trim
+  never loses it (audit 2026-11-29). The prompt says "this client" is the
+  record on screen.
+- A list read answers `shown` and `found` (`listed()`: up to `READ_CAP`
+  200 rows read, the display bound listed, `found_more` at the cap); a
+  tool's answer over 28,000 characters is cut by whole rows (`fit()`: the
+  longest list loses its last rows, its `shown`, `found` and `cut` said),
+  never mid-JSON; the function refuses one over 30,000 as too long rather
+  than cut it.
+- Every day the Assistant reads or writes is the agency's (Settings, Agency
+  profile's time zone, through `ADspaceClock`): late (`past_due`) is before
+  today's start (`dayStart`), Due this week from it to the eighth day's, a
+  due written is that day's start, a due read is its day (`dayOf`), never
+  its first ten characters; no `Z` midnight, offset or zone is typed in
+  `js/agent.js` or `portal-agent` (`tests/agent.js` fails one; the
+  coordinator, 2026-11-30).
+- The prompt is `ai.portal-agent.system`, the store's version in force,
+  held five minutes in the function's instance and sent as a cached block
+  after the tools; the answer names its version (`prompt`). A new version
+  is a seed in the tests repository (`prompts/2026-11-30-portal-agent-v2.sql`,
+  its text `prompts/portal-agent-v2.txt`), applied through the connector.
 - The conversation sent is kept to its last forty messages and to
   `TRIM_CHARS` (100,000) characters, the oldest whole questions dropped
   first; a 400 (`bad-request`) reads This conversation is too long. Press

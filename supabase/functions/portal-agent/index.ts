@@ -64,12 +64,18 @@ const scrub = (s: string) => {
 
 /* ---- What Claude is told ------------------------------------------------- */
 const SYSTEM = 'ai.portal-agent.system';
+/* The prompt in force, kept for five minutes in this instance so a
+   question's later steps do not read the store again; a new version
+   published reaches every question within that time. Only a caller the
+   database counts (ai_agent_claim, ai_agent_turn) is ever answered. */
+const PROMPT_TTL = 5 * 60 * 1000;
+let promptHeld: { text: string; version: number; at: number } | null = null;
 
 /* ---- The tools: the page runs every one ----------------------------------- */
 const str = { type: 'string' };
 const opt = { type: ['string', 'null'] };
-const day = { type: 'string', description: 'A date as YYYY-MM-DD, Malaysia time.' };
-const optDay = { type: ['string', 'null'], description: 'A date as YYYY-MM-DD, Malaysia time, or null.' };
+const day = { type: 'string', description: 'A date as YYYY-MM-DD, in the agency\'s time zone.' };
+const optDay = { type: ['string', 'null'], description: 'A date as YYYY-MM-DD, in the agency\'s time zone, or null.' };
 // A nullable choice: strict tools refuse an enum on a type list, so it is one of the words or null.
 function optEnum(values: string[]) { return { anyOf: [{ type: 'string', enum: values }, { type: 'null' }] }; }
 /* Strict is kept to the changes drawn as a card: Claude's API takes 20 strict
@@ -81,7 +87,14 @@ const LOOSE = new Set(['find_clients', 'client_summary', 'list_tasks', 'waiting_
   // Every other section (2026-11-19): reads alone, never strict.
   'overdue_invoices', 'client_billing', 'list_quotations', 'creator_payments', 'find_creators', 'creator_bookings',
   'find_suppliers', 'dashboard_figures', 'find_documents', 'list_scripts', 'find_links', 'activity_record',
-  'message_log', 'handbook', 'search_portal']);
+  'message_log', 'handbook', 'search_portal',
+  // One read for a question asked whole (R2, 2026-11-30).
+  'list_clients', 'client_overview', 'sets_waiting', 'follow_ups', 'my_day', 'task_detail', 'team_workload',
+  /* Release 3's changes (2026-11-30): the strict tools already hold 15 of
+     the 16 nullable fields, so these seven are checked on the page, as
+     propose_schedule is. */
+  'propose_decide_extension', 'propose_next_stage', 'propose_edit_task', 'propose_take_task', 'propose_tick_item',
+  'propose_followup_done', 'propose_meeting_not_needed']);
 function tool(name: string, description: string, props: Record<string, unknown>) {
   return { name, description, ...(LOOSE.has(name) ? {} : { strict: true }),
     input_schema: { type: 'object', additionalProperties: false, required: Object.keys(props), properties: props } };
@@ -115,7 +128,7 @@ const TOOLS = [
   tool('list_sets', 'A client\'s content sets in Content Review, newest first: Draft or Published, and how many posts are approved, have changes requested or are not decided.', { client_id: str }),
   tool('list_campaigns', 'Creator campaigns, newest first, of one client or all.', { client_id: opt }),
   tool('find_contacts', 'A client\'s contacts: name, role, the primary contact, and whether WhatsApp can reach them.', { client_id: str }),
-  tool('propose_meeting', 'Propose booking a client month\'s meeting. month as YYYY-MM, a month the client has; time as HH:MM, Malaysia time; minutes 15 to 240; channel google_meet (the shared calendar makes the link) or onsite; led_by a person_id or null for the colleague asking.',
+  tool('propose_meeting', 'Propose booking a client month\'s meeting. month as YYYY-MM, a month the client has; time as HH:MM, in the agency\'s time zone; minutes 15 to 240; channel google_meet (the shared calendar makes the link) or onsite; led_by a person_id or null for the colleague asking.',
     { client_id: str, month: str, date: day, time: str, minutes: { type: 'integer' },
       channel: { type: 'string', enum: ['google_meet', 'onsite'] }, led_by: opt }),
   tool('propose_campaign', 'Propose creating a creator campaign as a draft for an Active client. creators is how many creators it books. person_in_charge a person_id or null for the colleague asking. format and deliverable null for Site visit and Video.',
@@ -126,13 +139,27 @@ const TOOLS = [
   tool('propose_unpublish_set', 'Propose unpublishing a content set, so the client no longer sees it.', { set_id: str }),
   tool('propose_whatsapp', 'Propose sending a WhatsApp template to a client\'s contact. purpose approval (a reminder that a set or a creator\'s draft waits; ref the set_id or the booking), feedback (asks an Active client for feedback), representative (introduces a lead\'s Sales by colleague) or message (template names the approved template). The card shows the message as it will read.',
     { contact_id: str, purpose: { type: 'string', enum: ['approval', 'feedback', 'representative', 'message'] }, ref: opt, template: opt }),
-  tool('propose_schedule', 'Propose doing something later, at a date and time (Malaysia time). kind reminder (message is what to be reminded of; client_id, task_id or report_id what it opens), mark_sent (report_id), add_task (task_title, client_id, owner_id, due_date, priority, message as the brief), publish_set or unpublish_set (set_id), whatsapp (contact_id, purpose approval, feedback or representative, ref). title is a short name for the list. condition null, or set_undecided (set_id or ref), report_not_sent (report_id) or task_open (task_id). Fields a kind does not use are null.',
+  tool('propose_schedule', 'Propose doing something later, at a date and time (the agency\'s time zone). kind reminder (message is what to be reminded of; client_id, task_id or report_id what it opens), mark_sent (report_id), add_task (task_title, client_id, owner_id, due_date, priority, message as the brief), publish_set or unpublish_set (set_id), whatsapp (contact_id, purpose approval, feedback or representative, ref). title is a short name for the list. condition null, or set_undecided (set_id or ref), report_not_sent (report_id) or task_open (task_id). Fields a kind does not use are null.',
     { kind: { type: 'string', enum: ['reminder', 'mark_sent', 'add_task', 'publish_set', 'unpublish_set', 'whatsapp'] },
       date: day, time: str, title: str, message: opt, client_id: opt, task_id: opt, report_id: opt, set_id: opt,
       contact_id: opt, purpose: optEnum(['approval', 'feedback', 'representative']), ref: opt,
       task_title: opt, owner_id: opt, due_date: optDay,
       priority: optEnum(['normal', 'medium', 'high', 'urgent']),
       condition: optEnum(['set_undecided', 'report_not_sent', 'task_open']) }),
+  tool('propose_decide_extension', 'Approve or decline an extension asked of this colleague (see waiting_on_me).',
+    { task_id: str, decision: { type: 'string', enum: ['approve', 'decline'] } }),
+  tool('propose_next_stage', 'Move a task to the next step My Work offers.',
+    { task_id: str }),
+  tool('propose_edit_task', 'Change a task title, brief or priority (urgent, high, medium, normal).',
+    { task_id: str, field: { type: 'string', enum: ['title', 'brief', 'priority'] }, value: str }),
+  tool('propose_take_task', 'Take a task offered to the team (Open to take).',
+    { task_id: str }),
+  tool('propose_tick_item', 'Tick a checklist item, named by its words or id.',
+    { task_id: str, item: str }),
+  tool('propose_followup_done', 'Mark a client follow-up done, by follow_up_id or its words.',
+    { client_id: str, follow_up: str }),
+  tool('propose_meeting_not_needed', 'Mark a client content month (YYYY-MM) as needing no meeting.',
+    { client_id: str, month: str }),
   tool('overdue_invoices', 'Invoices overdue in Bukku, the most overdue first, with amount, due date and days overdue; given client_id, that client\'s unpaid invoices, due or not. Clients: Billing access.',
     { client_id: opt }),
   tool('client_billing', 'A client\'s billing: its registered company name, the currency it is billed in, whether SST applies, and whether its billing details are complete or which are missing. Never its numbers or addresses.',
@@ -161,6 +188,21 @@ const TOOLS = [
   tool('handbook', 'The Handbook: its documents by title or summary (query), each with its category and whether it must be read.', { query: opt }),
   tool('search_portal', 'Find a record by its name or code across every section the colleague may read, as console search does. Use it when no other tool fits. Each result has a key to open with open_page kind result.',
     { query: str }),
+  tool('list_clients', 'Every client or lead, filtered; counts by stage.',
+    { stage: { type: ['string', 'null'], description: 'any, leads, lead, contacted, proposal, active, paused or past.' },
+      person_id: { type: ['string', 'null'], description: 'A colleague in charge or Sales by.' }, industry: opt, market: opt,
+      past_follow_up: { type: ['boolean', 'null'], description: 'Leads past their follow-up time alone.' } }),
+  tool('client_overview', 'Everything about one client in one read.',
+    { client_id: str }),
+  tool('sets_waiting', 'Published sets still waiting on clients, longest waiting first.',
+    { client_id: opt }),
+  tool('follow_ups', 'Stale leads and late or due next actions, by whose.',
+    { whose: optEnum(['me', 'everyone', 'person']), person_id: opt }),
+  tool('my_day', 'The asker\'s late and due tasks, approvals, meetings, follow-ups.', {}),
+  tool('task_detail', 'One task whole: people, dates, brief, remarks, extensions.',
+    { task_id: str }),
+  tool('team_workload', 'Each colleague\'s open, late and due-this-week tasks; needs the team view.',
+    { person_id: opt }),
   tool('open_page', 'Offer the colleague a button that opens a page: a record (client with pane overview, calls, services, billing, brand, engagements; client_month with id the client_id; task; report; set; script; campaign; creator; supplier), a search_portal result (kind result, id its key), or a section (kind section, id one of dashboard, analytics, my_work, clients, overdue_invoices, content_review, video_scripts, creator_campaigns, creators, creator_payments, reports, whatsapp, email_log, documents, suppliers, short_links, services, team, hiring, handbook, settings, my_records, activity_record).',
     { kind: { type: 'string', enum: ['client', 'client_month', 'task', 'report', 'set', 'script', 'campaign', 'creator', 'supplier', 'result', 'section', 'my_work', 'dashboard'] },
       id: opt, pane: opt, label: str })
@@ -190,7 +232,11 @@ function clean(messages: any): any[] | null {
       if (!b || !BLOCKS.has(b.type)) return null;
       if (m.role === 'user' && b.type === 'text') return { type: 'text', text: scrub(String(b.text || '').slice(0, 4000)) };
       if (b.type === 'tool_result') {
-        const c = typeof b.content === 'string' ? scrub(b.content.slice(0, 30000)) : '';
+        /* Whole or not at all: the page cuts its answer by rows
+           (js/agent.js fit), so one past the bound is refused as too long,
+           never cut mid-JSON. */
+        const c = typeof b.content === 'string'
+          ? (b.content.length > 30000 ? '{"error":"too-long","hint":"Ask with a narrower filter."}' : scrub(b.content)) : '';
         return { type: 'tool_result', tool_use_id: String(b.tool_use_id || ''), content: c, ...(b.is_error ? { is_error: true } : {}) };
       }
       return b;
@@ -241,9 +287,14 @@ Deno.serve(async (req) => {
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
 
   /* Its prompts from the template store, before a press is counted. */
-  let P: Record<string, string>;
-  try { P = await prompts(db, [SYSTEM]); }
-  catch (e) { const no = promptRefusal(e); if (no) return json(no, 200, origin); throw e; }
+  if (!promptHeld || Date.now() - promptHeld.at > PROMPT_TTL) {
+    const v: Record<string, number> = {};
+    let P: Record<string, string>;
+    try { P = await prompts(db, [SYSTEM], v); }
+    catch (e) { const no = promptRefusal(e); if (no) return json(no, 200, origin); throw e; }
+    promptHeld = { text: P[SYSTEM], version: v[SYSTEM] || 0, at: Date.now() };
+  }
+  const system = promptHeld.text, promptVersion = promptHeld.version;
   /* A new question is counted; a step of one already counted names it. */
   let pressId = typeof body.press === 'string' ? body.press : '';
   let left: unknown = null;
@@ -269,7 +320,9 @@ Deno.serve(async (req) => {
     let res: any = null;
     try {
       res = await client.beta.messages.create({
-        model, max_tokens: 6000, system: P[SYSTEM], tools: TOOLS, tool_choice: { type: 'auto' },
+        // The prompt is cached with the tools before it: the same for every question.
+        model, max_tokens: 6000, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+        tools: TOOLS, tool_choice: { type: 'auto' },
         // Each step resends the whole conversation: cached, so a step pays for what is new.
         cache_control: { type: 'ephemeral' },
         output_config: { effort: 'medium' },
@@ -294,12 +347,13 @@ Deno.serve(async (req) => {
         await db.rpc('ai_agent_tokens', { p_press: pressId, p_in: 1, p_out: 0, p_model: usedModel }).then(() => null, () => null);
       }
       await done(false);
+      console.error('portal-agent: prompt version', promptVersion);
       return { error: err.status === 401 || err.status === 403 ? 'ai-key' : err.status === 429 || err.status === 529 ? 'ai-busy'
         : /credit balance/i.test(msg) ? 'ai-credit' : err.status === 404 ? 'ai-model' : /timed? ?out/i.test(msg) ? 'ai-slow' : 'ai-failed' };
     }
     await db.rpc('ai_agent_tokens', { p_press: pressId, p_in: input, p_out: output, p_model: usedModel }).then(() => null, () => null);
     if (res.stop_reason === 'refusal') { await done(false); return { error: 'ai-refused' }; }
     if (res.stop_reason !== 'tool_use') await done(true);
-    return { press: pressId, left, stop: res.stop_reason, content: res.content };
+    return { press: pressId, left, stop: res.stop_reason, content: res.content, prompt: promptVersion };
   })(), origin);
 });
