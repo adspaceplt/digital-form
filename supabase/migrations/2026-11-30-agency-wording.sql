@@ -30,7 +30,11 @@
 --     notice's address), a copy made from them (a client's checklist, a
 --     signed quotation's cover words), the personnel form's labels; the
 --     pages fill what they read (js/api.js), the edge functions what they
---     send (_shared/agency.ts). Every mail family and the AI prompts take
+--     send (_shared/agency.ts). An editor reads the words filled, as it
+--     always did (but the template store and release 12's email families,
+--     which showed the fields already); the Health agreement's and the
+--     feedback questions' saves turn them back before they compare, so an
+--     unchanged save stays unchanged. Every mail family and the AI prompts take
 --     the fields (`template_fields`).
 --   * The five wakes read the project's address from Vault (`project_url`,
 --     as the mail queue and s3-sweep do), never typed.
