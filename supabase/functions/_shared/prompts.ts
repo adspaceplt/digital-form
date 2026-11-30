@@ -8,7 +8,8 @@
  * same read. Never typed in a function.
  *
  *   prompts(db, keys)  each key's words, or throws PromptMissing where one
- *                      is not live, blank or not read
+ *                      is not live, blank or not read; given a versions
+ *                      object, each key's version in force is written to it
  *   promptRefusal(e)   the answer a function gives for that: denied where
  *                      the caller is no colleague, else ai-not-set-up,
  *                      which every page words as not set up yet (the key is
@@ -25,13 +26,14 @@ export class PromptMissing extends Error {
   constructor(keys: string[], denied = false) { super('prompt-missing: ' + keys.join(', ')); this.keys = keys; this.denied = denied; }
 }
 
-export async function prompts(db: Rpc, keys: string[]): Promise<Record<string, string>> {
+export async function prompts(db: Rpc, keys: string[], versions?: Record<string, number>): Promise<Record<string, string>> {
   let denied = false;
   const read = await Promise.all(keys.map(async (k) => {
     try {
       const r = await db.rpc('template_render', { p_key: k, p_lang: 'en' });
       const d = r && !r.error ? r.data as Record<string, unknown> | null : null;
       if (d && d.error === 'denied') denied = true;
+      if (versions && d && d.ok === true) versions[k] = Number(d.version) || 0;
       return d && d.ok === true && typeof d.text === 'string' && d.text.trim() ? d.text : null;
     } catch (_e) { return null; }
   }));
