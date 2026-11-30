@@ -3498,6 +3498,12 @@
     'assistant.campaign':    ['Changed through the Assistant', '', 'campaigns'],
     'assistant.set':         ['Changed through the Assistant', '', 'review'],
     'assistant.whatsapp':    ['Sent through the Assistant', '', 'whatsapp'],
+    /* Release 3's acts (2026-11-30), each its own line. */
+    'assistant.extension':   ['Extension decided through the Assistant', '', 'ops'],
+    'assistant.stage':       ['Moved through the Assistant', '', 'ops'],
+    'assistant.taken':       ['Taken through the Assistant', '', 'ops'],
+    'assistant.checklist':   ['Ticked through the Assistant', '', 'ops'],
+    'assistant.followup':    ['Follow-up done through the Assistant', '', 'clients'],
     /* A run a colleague scheduled through the Assistant, or cancelled. */
     'assistant.schedule':    ['Scheduled through the Assistant', '', 'ops'],
     'client.added':          ['Client added', 'is-ok', 'clients'],
@@ -3710,8 +3716,9 @@
      booking; never money, a document, a delete, access, Settings, a
      client's or a creator's decision. */
   var ACTION_ROUTINE = [
-    'assistant.call', 'assistant.campaign', 'assistant.meeting', 'assistant.report', 'assistant.schedule',
-    'assistant.set', 'assistant.task', 'assistant.whatsapp',
+    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.followup', 'assistant.meeting',
+    'assistant.report', 'assistant.schedule', 'assistant.set', 'assistant.stage', 'assistant.taken',
+    'assistant.task', 'assistant.whatsapp',
     'campaign.bulk', 'campaign.closed', 'campaign.dates', 'campaign.file_added', 'campaign.file_hidden',
     'campaign.file_shown', 'campaign.keyed', 'campaign.offered', 'campaign.opened', 'campaign.qc',
     'campaign.rated', 'campaign.results', 'campaign.stage', 'campaign.task_linked', 'campaign.task_unlinked',

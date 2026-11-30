@@ -81,7 +81,12 @@ const LOOSE = new Set(['find_clients', 'client_summary', 'list_tasks', 'waiting_
   // Every other section (2026-11-19): reads alone, never strict.
   'overdue_invoices', 'client_billing', 'list_quotations', 'creator_payments', 'find_creators', 'creator_bookings',
   'find_suppliers', 'dashboard_figures', 'find_documents', 'list_scripts', 'find_links', 'activity_record',
-  'message_log', 'handbook', 'search_portal']);
+  'message_log', 'handbook', 'search_portal',
+  /* Release 3's changes (2026-11-30): the strict tools already hold 15 of
+     the 16 nullable fields, so these seven are checked on the page, as
+     propose_schedule is. */
+  'propose_decide_extension', 'propose_next_stage', 'propose_edit_task', 'propose_take_task', 'propose_tick_item',
+  'propose_followup_done', 'propose_meeting_not_needed']);
 function tool(name: string, description: string, props: Record<string, unknown>) {
   return { name, description, ...(LOOSE.has(name) ? {} : { strict: true }),
     input_schema: { type: 'object', additionalProperties: false, required: Object.keys(props), properties: props } };
@@ -133,6 +138,20 @@ const TOOLS = [
       task_title: opt, owner_id: opt, due_date: optDay,
       priority: optEnum(['normal', 'medium', 'high', 'urgent']),
       condition: optEnum(['set_undecided', 'report_not_sent', 'task_open']) }),
+  tool('propose_decide_extension', 'Propose approving or declining the extension (a new Due date or Draft due) a colleague asked of this colleague on a task. Read waiting_on_me first.',
+    { task_id: str, decision: { type: 'string', enum: ['approve', 'decline'] } }),
+  tool('propose_next_stage', 'Propose moving a task to its next step, the one its step card in My Work offers (for example To do to In progress). The card names the step.',
+    { task_id: str }),
+  tool('propose_edit_task', 'Propose changing one thing about a task: field title (its words after any code), brief (its description; an empty value clears it) or priority (value urgent, high, medium or normal). One field a card.',
+    { task_id: str, field: { type: 'string', enum: ['title', 'brief', 'priority'] }, value: str }),
+  tool('propose_take_task', 'Propose that this colleague takes a task another colleague offered to the team (Open to take).',
+    { task_id: str }),
+  tool('propose_tick_item', 'Propose ticking an item on a task\'s checklist. item is the item\'s words or its id; where it is not clear, the card lists the checklist.',
+    { task_id: str, item: str }),
+  tool('propose_followup_done', 'Propose marking a client\'s follow-up (the next action of a call or visit) done. follow_up is its follow_up_id from client_summary or its words.',
+    { client_id: str, follow_up: str }),
+  tool('propose_meeting_not_needed', 'Propose marking a client\'s content month as needing no meeting. month as YYYY-MM, a month the client has (read client_months first).',
+    { client_id: str, month: str }),
   tool('overdue_invoices', 'Invoices overdue in Bukku, the most overdue first, with amount, due date and days overdue; given client_id, that client\'s unpaid invoices, due or not. Clients: Billing access.',
     { client_id: opt }),
   tool('client_billing', 'A client\'s billing: its registered company name, the currency it is billed in, whether SST applies, and whether its billing details are complete or which are missing. Never its numbers or addresses.',
