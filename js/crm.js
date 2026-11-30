@@ -2967,13 +2967,12 @@
     'needs-update': ADspaceWords.line.notYet, sending: ADspaceWords.line.mailSending,
     'no-primary': 'The client has no primary contact. Add one under Account first.',
     'not-copied': 'Not copied. Please try again.', 'copy-again': 'Not copied. Press Copy again.' };
-  /* A request made within the repeat hours, either way it went. */
-  function fbRecentLine(rc) {
-    var when = (rc.at ? ' on ' + ADspaceClock.date(rc.at) : '') + (rc.by ? ' by ' + rc.by : '') + '.';
-    return rc.channel === 'whatsapp' ? 'A request was copied for WhatsApp' + when
-      : 'A request was emailed to ' + (rc.to || 'the primary contact') + when;
+  /* A request made within the repeat hours, either way it went, asked as
+     a possible duplicate (ADspaceConfirm.dup). */
+  function fbDup(rc, kind) {
+    return { what: 'The ' + (FB_KIND[kind] || 'feedback request'), at: rc.at, by: rc.by, to: rc.to,
+      did: rc.channel === 'whatsapp' ? 'was copied for WhatsApp' : rc.channel === 'both' ? 'was emailed and copied for WhatsApp' : 'was emailed' };
   }
-  function fbRecentTitle(rc) { return rc.channel === 'whatsapp' ? 'Copied recently' : 'Sent recently'; }
   /* Sends the request; answers the refusal's words, or '' once sent or
      once a request sent within the repeat hours has asked first
      (RETENTION AND JOBS HELD, 2026-11-25: when, by whom and to whom, then
@@ -2985,8 +2984,7 @@
       if (d.error === 'recent' && !again) {
         var rc = d.recent || {};
         setTimeout(function () {
-          window.ADspaceConfirm.ask({ title: fbRecentTitle(rc), tone: 'warn', go: 'Send again', wait: true, gate: 'email',
-            body: fbRecentLine(rc) },
+          window.ADspaceConfirm.dup(Object.assign(fbDup(rc, kind), { wait: true, gate: 'email' }),
             function () { return sendFeedback(c, kind, true); });
         }, 0);
         return '';
@@ -3017,8 +3015,7 @@
     return ADspaceCopy.later(btn, words).then(function (copied) {
       if (why === 'recent') {
         setTimeout(function () {
-          window.ADspaceConfirm.ask({ title: fbRecentTitle(fbAgain), tone: 'warn', go: 'Copy again', wait: true, gate: 'whatsapp',
-            body: fbRecentLine(fbAgain) },
+          window.ADspaceConfirm.dup(Object.assign(fbDup(fbAgain, kind), { go: 'Copy again', wait: true, gate: 'whatsapp' }),
             function (v, b) { return copyFeedback(c, kind, true, b); });
         }, 0);
         return '';
@@ -3171,7 +3168,7 @@
         var st = fbState(q), s = q.response;
         return '<details class="fbc-item" data-id="' + esc(q.id) + '"><summary class="fbc-row prow">' +
           '<span class="pr-main"><b>' + esc(FB_KIND[q.kind] || '') + '</b><small>' + esc((s && s.request_ref ? s.request_ref + ' · ' : '') + (q.channel === 'whatsapp'
-            ? 'Copied for WhatsApp ' + niceDate(q.created_at) : 'Sent ' + niceDate(q.created_at) + (q.to_name ? ' to ' + q.to_name : ''))) + '</small></span>' +
+            ? 'Copied for WhatsApp ' + niceDate(q.created_at) : (q.channel === 'both' ? 'Emailed and copied for WhatsApp ' : 'Sent ') + niceDate(q.created_at) + (q.to_name ? ' to ' + q.to_name : ''))) + '</small></span>' +
           '<span>' + esc(niceDate(q.created_at)) + '</span><span>' + (s ? esc(niceDate(s.submitted_at)) : '<span class="mute">\u2014</span>') + '</span>' +
           '<span class="pr-state"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span></span>' +
           '<span class="pr-end fbc-score' + (s && s.band === 'low' ? ' is-late' : '') + '">' + (s ? esc(fbScore(s)) : '<span class="mute">\u2014</span>') + '</span>' +
@@ -3187,7 +3184,7 @@
       if (a.type === 'scale') return '<div>' + head + '<p class="fbread-a"><b>' + esc(a.value) + '</b><span>of ' + esc(a.max) + '</span></p></div>';
       return '<div>' + head + '<p class="fbread-t">' + esc(a.value) + '</p></div>';
     }).join('');
-    var by = [s.by ? 'Submitted by ' + s.by + ' (signed in)' : q.channel === 'whatsapp' ? 'Submitted through the link shared on WhatsApp' : 'Submitted through the emailed link', q.manager ? 'Person in charge when sent: ' + q.manager : ''].filter(Boolean).join(' · ');
+    var by = [s.by ? 'Submitted by ' + s.by + ' (signed in)' : q.channel === 'whatsapp' ? 'Submitted through the link shared on WhatsApp' : q.channel === 'both' ? 'Submitted through the link emailed and shared on WhatsApp' : 'Submitted through the emailed link', q.manager ? 'Person in charge when sent: ' + q.manager : ''].filter(Boolean).join(' · ');
     var act = s.band === 'low' && !s.task_id && mayPart('ops', 'work')
       ? '<div class="fbc-acts"><button class="btn btn-sm btn-primary" type="button" data-fb="task" data-r="' + esc(s.id) + '">Create follow-up task</button></div>' : '';
     return '<div class="fbread fbc-read">' + body + '<p class="fbc-by">' + esc(by) + '</p>' + act + '</div>';

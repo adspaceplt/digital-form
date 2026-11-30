@@ -1340,10 +1340,8 @@
        in warn, naming who sent it and when; `wa-send` refuses it unless
        the second question was answered (`again`). */
     var ask = function (rec) {
-      window.ADspaceConfirm.ask(rec ? {
-        title: 'Sent recently', go: 'Send again', tone: 'warn',
-        body: recentLine(rec, r) + ' Send it again? ' + costLine
-      } : {
+      if (rec) { window.ADspaceConfirm.dup(recentDup(rec, r, costLine), function () { go(true); }); return; }
+      window.ADspaceConfirm.ask({
         title: 'Send on WhatsApp?', go: 'Send',
         body: 'The message will be sent to ' + r.name + (r.kind === 'contact' && r.client ? ' of ' + r.client : '') + ' on ' + phone(r.number) +
           '. ' + costLine
@@ -1395,22 +1393,14 @@
       .catch(function () { return null; })
       .then(function (rec) { if (cx && cx.o === o && !cx.sending) ask(rec); });
   }
-  /* "Sent on WhatsApp to Lim Wei Ming by Qiao Rou on 14 Oct 14:05, 3 hours
-     ago." A queued one is waiting to send; the queue's own is Automatic. */
-  function recentLine(rec, r) {
-    var mins = Math.max(0, Math.round((Date.now() - Date.parse(rec.at)) / 60000));
-    var ago = mins < 60 ? (mins <= 1 ? 'a minute ago' : mins + ' minutes ago')
-      : Math.round(mins / 60) === 1 ? 'an hour ago' : Math.round(mins / 60) + ' hours ago';
-    var who = rec.to || r.name;
-    var by = rec.by ? ' by ' + rec.by : ' automatically';
-    /* A message Not confirmed may already have been delivered: never said
-       to be waiting (2026-10-17, the review's finding 11). */
-    if (rec.state === 'unknown') {
-      return 'Sent on WhatsApp to ' + who + by + ' on ' + whenOf(rec.at) + ', ' + ago +
-        ', and not confirmed. It may already have been delivered.';
-    }
-    return (rec.state === 'sent' ? 'Sent on WhatsApp to ' + who : 'Already waiting to send on WhatsApp to ' + who) +
-      by + ' on ' + whenOf(rec.at) + ', ' + ago + '.';
+  /* The message sent before, asked as a possible duplicate: who sent it
+     (the queue's own is Automatic), when and to whom. A queued one is
+     waiting to send; one Not confirmed may already have been delivered
+     (2026-10-17, the review's finding 11). */
+  function recentDup(rec, r, note) {
+    return { what: 'This message', at: rec.at, by: rec.by, auto: !rec.by, to: rec.to || r.name, note: note,
+      did: rec.state === 'sent' || rec.state === 'unknown' ? 'was sent on WhatsApp' : 'was queued on WhatsApp',
+      after: rec.state === 'unknown' ? 'It was not confirmed and may already have been delivered.' : '' };
   }
 
   function wireComposer() {

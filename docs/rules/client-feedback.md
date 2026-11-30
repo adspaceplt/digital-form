@@ -24,7 +24,15 @@ mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
   `channel` (email, whatsapp) says how it went, on the record's row and in
   the Activity record. A new request of the same form closes the open one
   (`replaced`), whichever way either went; another form stands beside it.
-  Sending and Sent recently hold across both ways.
+  Sending and Sent recently hold across both ways, but for one case
+  (FEEDBACK ON A SECOND CHANNEL, 2026-11-30): an email of the same form by
+  the same colleague to the same primary contact within
+  `feedback_reuse_minutes` (10, 0 to 120, 0 off; Settings, Client
+  feedback: Same feedback request by email within) of a WhatsApp copy never emailed sends that request (its row
+  and link, `channel` both, `reused`), queued with Undo as any email and
+  asking nothing; its email failed or cancelled leaves the copy open as it
+  was (`feedback_mail_done`, `mail_queue_settle`, `mail_queue_mark`). One
+  request, one row: the figures count it once (`tests/feedbackreusesql.js`).
 - Request feedback is the Feedback part's head act, and the client record's
   ⋯ on every other tab (Clients at Work, Send email or Send WhatsApp
   for this colleague, a client never a lead; drawn only where one way can
@@ -36,7 +44,8 @@ mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
   as its one button, and closes it (`feedback_mail_done`); a failed send
   withdraws the request. One still going out is refused `sending`, and one
   of the same form within the repeat hours (`wa_repeat_hours`) asks first
-  as Sent recently (when, by whom, to whom), sent on Send again
+  as a possible duplicate (`ADspaceConfirm.dup`: the channel, how long ago
+  and when, by whom, to whom), sent on Send again
   (`again`, `p_again`; RETENTION AND JOBS HELD, 2026-11-25). Copy for WhatsApp stands beside Send in the same
   sheet (where this colleague may send WhatsApp by hand, `send_ok('whatsapp')`;
   alone as the primary where they may not email): `feedback_wa_copy` makes

@@ -280,8 +280,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   p_template)` for the newest message not failed to that recipient for that
   purpose and record (a feedback request its client, a plain message its
   template) within `wa_repeat_hours` (24; Settings, Messages: Sent again; 0
-  to 168, 0 asks nothing); found, Send asks in warn instead (Sent recently:
-  to whom, by whom or automatically, when and how long ago; Send again),
+  to 168, 0 asks nothing); found, Send asks as a possible duplicate instead
+  (`ADspaceConfirm.dup`, docs/rules/sheets.md: to whom, by whom or
+  Automatic, how long ago and when; Send again),
   and `wa-send` refuses `recent` unless that question was answered
   (`again`), so a send made meanwhile asks too. A queued booking counts.
   The check and the filing are one step (`wa_send_begin`, 2026-10-19): a
@@ -412,7 +413,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   drain took it: Not cancelled. The email has already been sent.); the
   row, the Email log and the Activity record read Queued, Cancelled and
   Sent. A cancelled email is never Sent recently, a feedback request's is
-  withdrawn, a decision reopened cancels its email. Immediate, never
+  withdrawn (one also copied for WhatsApp stays open as the copy), a decision reopened cancels its email. Immediate, never
   queued: codes, sign-in links and invitations, what a client or visitor
   sends themselves, and what the portal sends by itself (reminders it
   sends on its schedule, expiry emails, creator emails, alerts). A queue

@@ -106,6 +106,15 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   - `#askGo` and `#askCancel` are stable ids. `#askSheet` sits at z-index 95,
     above any sheet.
   - The way back (reinstate, set active, restore) never asks.
+  - A repeat asked before it goes (Sent recently, Copied recently) is
+    `ADspaceConfirm.dup({ what, did, at, by, auto, to, note, go, items }, onYes)`
+    on every screen, never a plain question (2026-11-30, the user: "this is
+    too normal modal window that i would usually see n cancel"): titled
+    Possible duplicate (`ADspaceWords.line.dupTitle`), a shaded box
+    (`.askdup`) led by the amber dot saying what was done before
+    (`line.dup`: "{what} {did} {n minutes ago}.") over When, By and To,
+    `items` one entry each for a batch; Send again tonal, never blue;
+    focus on the card and Enter from it sends nothing (`tests/feedbackui.js`).
 - `js/ask.js` asks for one value.
   - `rename(host, btn)` edits in place. The pen becomes the ink tick. Enter
     saves, Escape restores (before any sheet's Escape), an empty value keeps

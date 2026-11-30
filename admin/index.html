@@ -219,6 +219,21 @@
     serialShape: 'Enter a reference of 3 to 40 characters: letters, digits, slashes, dots, underscores or dashes.',
     issuerName: 'Your name is not set. Set it on the Team page, then issue the letter.',
     sentRecently: 'This was sent recently. Send it again only if it is still needed.',
+    dupTitle: 'Possible duplicate',
+    dupGo: 'Send again',
+    ago: function (at) {
+      var m = Math.floor((Date.now() - Date.parse(at)) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+      if (isNaN(m)) return '';
+      if (m < 1) return 'less than a minute ago';
+      if (m < 60) return m === 1 ? '1 minute ago' : m + ' minutes ago';
+      if (h < 24) return h === 1 ? '1 hour ago' : h + ' hours ago';
+      return d === 1 ? '1 day ago' : d + ' days ago';
+    },
+    dup: function (o) {
+      var C = window.ADspaceClock, ago = o.at ? L.ago(o.at) : '';
+      return { lead: o.what + ' ' + o.did + (ago ? ' ' + ago : '') + '.' + (o.after ? ' ' + o.after : ''),
+        facts: [['When', o.at ? C.date(o.at) + ', ' + C.clock(o.at) : ''], ['By', o.by || (o.auto ? 'Automatic' : '')], ['To', o.to || '']] };
+    },
     inUse: function (name, uses) {
       var parts = (uses || []).filter(function (u) { return u && u[0] > 0; }).map(function (u) { return u[0] + ' ' + (u[0] === 1 ? u[1] : u[2]); });
       return name + ' is used by ' + parts.join(' and ') + ', so it cannot be deleted. Set it inactive instead.';

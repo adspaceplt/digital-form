@@ -567,12 +567,19 @@
     var inv = rv.purpose === 'invoice';
     var recent = left.filter(function (g) { return hours > 0 && sentTo(g.contact, rv.purpose).some(function (e) { return e.status !== 'failed' && Date.parse(e.at) > since; }); });
     var names = left.map(function (g) { return g.name + ' (' + (toOf(g) || 'no email') + ')'; });
-    window.ADspaceConfirm.ask({
-      title: 'Send ' + (inv ? plural(left.length, 'invoice email', 'invoice emails') : plural(left.length, 'reminder', 'reminders')) + '?',
-      body: names.join(', ') + '.' + (recent.length ? ' ' + recent.map(function (g) { return g.name; }).join(', ') +
-        (recent.length === 1 ? ' was' : ' were') + (inv ? ' emailed an invoice' : ' reminded') + ' in the last ' + plural(hours, 'hour', 'hours') + '.' : ''),
-      go: recent.length ? 'Send again' : 'Send', tone: recent.length ? 'warn' : undefined
-    }, function () { run(left, recent); });
+    var title = 'Send ' + (inv ? plural(left.length, 'invoice email', 'invoice emails') : plural(left.length, 'reminder', 'reminders'));
+    /* A client emailed within the repeat hours is asked as a possible
+       duplicate, each one's last email named (ADspaceConfirm.dup). */
+    if (recent.length) {
+      window.ADspaceConfirm.dup({ note: title + ': ' + names.join(', ') + '.',
+        items: recent.map(function (g) {
+          var e = sentTo(g.contact, rv.purpose).filter(function (x) { return x.status !== 'failed'; })
+            .sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); })[0] || {};
+          return { what: g.name, did: inv ? 'was emailed an invoice' : 'was sent a reminder', at: e.at, by: e.by, to: e.to };
+        }) }, function () { run(left, recent); });
+      return;
+    }
+    window.ADspaceConfirm.ask({ title: title + '?', body: names.join(', ') + '.', go: 'Send' }, function () { run(left, recent); });
   }
   function run(left, recent) {
     var go = $('odGo');
