@@ -3262,9 +3262,10 @@
     if (!SECTION_TITLE[where]) where = firstAllowed();
 
     if (where !== 'review') {
-      // Content Review still needs its list painted for when they come back.
+      // Content Review still needs its list painted for when they come back;
+      // switched off, it is never read (MODULES AND PLAN LIMITS).
       $('clientsView').hidden = false;
-      loadClients();
+      if (moduleOn('review')) loadClients();
       showSection(where);
       return;
     }

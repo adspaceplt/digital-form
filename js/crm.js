@@ -3324,6 +3324,8 @@
         }
       }, function (v) { return then({ reason: v.reason, note: v.note || null, on: v.on || day }) || ''; });
     };
+    /* My Work switched off: no tasks are asked of it (MODULES AND PLAN LIMITS). */
+    if (bridge.moduleOn && !bridge.moduleOn('ops')) { ask(0); return; }
     db.rpc('client_open_tasks', { p_client: c.id }).then(function (r) {
       ask(r && !r.error && typeof r.data === 'number' ? r.data : 0);
     }).catch(function () { ask(0); });
@@ -6609,7 +6611,7 @@
        at Work, as `clients_update` asks), New campaign makes one (Campaigns
        at Work). A View group was offered both (audit, 2026-10-03). */
     var canReview = c.review_hidden
-      ? (bandMay(c.stage, 'work') || mayPart('review.settings', 'work'))
+      ? (bandMay(c.stage, 'work') || mayPart('review.settings', 'work')) && (!bridge.moduleOn || bridge.moduleOn('review'))
       : mayPart('review', 'view');
     var canCamp = mayPart('campaigns.campaigns', 'work');
     act.innerHTML =

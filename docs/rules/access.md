@@ -391,4 +391,7 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   `ADspaceAdmin.moduleOf`) or filtered by `ADspaceAdmin.moduleOn` before
   the read, each screen's map of what belongs to which module beside it
   (`HELD_KINDS`, `ROW_MOD`, `PG_MOD`, `PURPOSE_MOD`, `mlMod`,
-  `FAMILY_MOD`; `tests/moduleshows.js`).
+  `FAMILY_MOD`; `tests/moduleshows.js`; the client-side sections,
+  `tests/modshows.js`). A read made for a section's later visit (Content
+  Review's list at boot, Bukku's readiness) is not made while its module
+  is off.
