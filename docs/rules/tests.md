@@ -169,7 +169,13 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
   - Browser suites run on Malaysia's clock (`gate.sh` sets
     `TZ=Asia/Kuala_Lumpur`; the Postgres lane keeps the machine's), so a
     suite's today is the page's; one that wants another zone names it
-    (`timezoneId`, `tests/myclock.js`, `tests/tzbar.js`).
+    (`timezoneId`, `tests/myclock.js`, `tests/tzbar.js`). The walks
+    (uxaudit, matrix) read one clock, `tests/walkclock.js`: Node, every
+    page and the stand-in in it start at its `PIN` (30 Nov 2026, 12:00
+    MYT) and run on in real time, so a month or day turning mid-run moves
+    no dated view; a walk seed dated on a fixed day is on or before `PIN`'s
+    day, and moving `PIN` moves the whole walk (2026-12-01: from 1 Dec the
+    Email log opened on December and the walk timed out).
 
 
 - `all` is every `tests/*.js` but `NOT_SUITES` in `gate.sh` (modules,
