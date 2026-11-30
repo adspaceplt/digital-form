@@ -168,7 +168,6 @@ end $$;
 -- Nothing in the CRM is deleted by a click. A contact or a log entry that is
 -- removed is hidden with a timestamp and can be put back; a next action that
 -- is dealt with is marked done rather than erased. Reversible, every time.
-alter table public.client_contacts add column if not exists archived_at timestamptz;
 alter table public.client_touches  add column if not exists archived_at timestamptz;
 alter table public.client_touches  add column if not exists done_at     timestamptz;
 alter table public.client_touches  add column if not exists updated_at  timestamptz;
@@ -197,6 +196,9 @@ create index if not exists client_contacts_client_idx on public.client_contacts(
 -- One primary per client, enforced rather than merely intended.
 create unique index if not exists client_contacts_one_primary
   on public.client_contacts(client_id) where is_primary;
+-- Removed is hidden, never erased (the CRM's rule above), made here after
+-- the table so a first run on an empty database holds it.
+alter table public.client_contacts add column if not exists archived_at timestamptz;
 
 -- The people who can be an owner. A fixed list makes "my clients" a filter;
 -- anyone not on it can still be typed in, which is why owner above is text.
@@ -47233,10 +47235,15 @@ begin
      where is_admin or slug = 'admin';
     update public.team_roles set ai_on = true, email_on = true, whatsapp_on = true, sensitive_on = true,
            reports_to = 'admin' where slug = 'managers';
-    update public.team_roles set ai_on = true, sensitive_on = true, reports_to = 'managers',
+    -- A group reports to Managers only where it stands: a first run on an
+    -- empty database seeds no Managers group.
+    update public.team_roles set ai_on = true, sensitive_on = true,
+           reports_to = (select m.slug from public.team_roles m where m.slug = 'managers'),
            access = access - 'review.sets' where slug = 'account';
-    update public.team_roles set ai_on = true, reports_to = 'managers' where slug = 'marketing-ads';
-    update public.team_roles set sensitive_on = true, reports_to = 'managers' where slug = 'sales-executive';
+    update public.team_roles set ai_on = true, reports_to = (select m.slug from public.team_roles m where m.slug = 'managers')
+     where slug = 'marketing-ads';
+    update public.team_roles set sensitive_on = true, reports_to = (select m.slug from public.team_roles m where m.slug = 'managers')
+     where slug = 'sales-executive';
   end if;
 end $$;
 update public.team_members set role = role;

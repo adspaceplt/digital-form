@@ -13,6 +13,7 @@ exclude:
   - tests
   - drafts
   - supabase
+  - tools
   - docs
   - CLAUDE.md
   - DESIGN.md
