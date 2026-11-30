@@ -150,6 +150,29 @@ Moved from DESIGN.md §4 on 2026-11-22.
 | Need | Component |
 |---|---|
 | Asking the portal in words (the Assistant) | `#agentSheet` (`js/agent.js`): the task card's side sheet, 420px, at a desk; a card above the tab bar on a phone; a head (the AI mark in the action ink, Assistant at 600, Clear, the close mark), the conversation (`.ag-log`: the colleague's words right on the field's ground, the Assistant's left in ink, a list as a list, a word in weight, an Open button `.btn-sm` with the chevron), a change as `.ag-confirm` on `--raised` (its title 13/600, `.ag-facts` label beside value, from → to, Confirm the one blue at the right, Cancel quiet; then the green dot and its word with Open and Undo, the card on `--sunk`), a refusal led by the amber rule, the writing as three dots; the foot: three starting questions as tonal pills while empty, the box on the field's ground with the round blue send, the count left in 12px mute |
+- Every question carries, as a text block of its own after the words
+  typed, today and the time (Malaysia), the colleague asking with their
+  `person_id`, and what is on screen (`onScreen()`: the section as its head
+  names it, a record's id from the address, `client`, `campaign`,
+  `creator`, `open`/`task`, `report`, `set`, `script`, `supplier`, an id
+  alone, and `tab`, `pane`, `view`); kept in the conversation, so a trim
+  never loses it (audit 2026-11-29). The prompt says "this client" is the
+  record on screen.
+- A list read answers `shown` and `found` (`listed()`: up to `READ_CAP`
+  200 rows read, the display bound listed, `found_more` at the cap); a
+  tool's answer over 28,000 characters is cut by whole rows (`fit()`: the
+  longest list loses its last rows, its `shown`, `found` and `cut` said),
+  never mid-JSON; the function refuses one over 30,000 as too long rather
+  than cut it.
+- Late (`past_due`) and Due this week are Malaysia's days, as My Work
+  counts them: before today's Malaysia midnight, and from it to the eighth
+  day's; a due is read on Malaysia's day (`dayOf`), never its first ten
+  characters.
+- The prompt is `ai.portal-agent.system`, the store's version in force,
+  held five minutes in the function's instance and sent as a cached block
+  after the tools; the answer names its version (`prompt`). A new version
+  is a seed in the tests repository (`prompts/2026-11-30-portal-agent-v2.sql`,
+  its text `prompts/portal-agent-v2.txt`), applied through the connector.
 - The conversation sent is kept to its last forty messages and to
   `TRIM_CHARS` (100,000) characters, the oldest whole questions dropped
   first; a 400 (`bad-request`) reads This conversation is too long. Press

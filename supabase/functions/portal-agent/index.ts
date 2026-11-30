@@ -64,6 +64,12 @@ const scrub = (s: string) => {
 
 /* ---- What Claude is told ------------------------------------------------- */
 const SYSTEM = 'ai.portal-agent.system';
+/* The prompt in force, kept for five minutes in this instance so a
+   question's later steps do not read the store again; a new version
+   published reaches every question within that time. Only a caller the
+   database counts (ai_agent_claim, ai_agent_turn) is ever answered. */
+const PROMPT_TTL = 5 * 60 * 1000;
+let promptHeld: { text: string; version: number; at: number } | null = null;
 
 /* ---- The tools: the page runs every one ----------------------------------- */
 const str = { type: 'string' };
@@ -190,7 +196,11 @@ function clean(messages: any): any[] | null {
       if (!b || !BLOCKS.has(b.type)) return null;
       if (m.role === 'user' && b.type === 'text') return { type: 'text', text: scrub(String(b.text || '').slice(0, 4000)) };
       if (b.type === 'tool_result') {
-        const c = typeof b.content === 'string' ? scrub(b.content.slice(0, 30000)) : '';
+        /* Whole or not at all: the page cuts its answer by rows
+           (js/agent.js fit), so one past the bound is refused as too long,
+           never cut mid-JSON. */
+        const c = typeof b.content === 'string'
+          ? (b.content.length > 30000 ? '{"error":"too-long","hint":"Ask with a narrower filter."}' : scrub(b.content)) : '';
         return { type: 'tool_result', tool_use_id: String(b.tool_use_id || ''), content: c, ...(b.is_error ? { is_error: true } : {}) };
       }
       return b;
@@ -241,9 +251,14 @@ Deno.serve(async (req) => {
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
 
   /* Its prompts from the template store, before a press is counted. */
-  let P: Record<string, string>;
-  try { P = await prompts(db, [SYSTEM]); }
-  catch (e) { const no = promptRefusal(e); if (no) return json(no, 200, origin); throw e; }
+  if (!promptHeld || Date.now() - promptHeld.at > PROMPT_TTL) {
+    const v: Record<string, number> = {};
+    let P: Record<string, string>;
+    try { P = await prompts(db, [SYSTEM], v); }
+    catch (e) { const no = promptRefusal(e); if (no) return json(no, 200, origin); throw e; }
+    promptHeld = { text: P[SYSTEM], version: v[SYSTEM] || 0, at: Date.now() };
+  }
+  const system = promptHeld.text, promptVersion = promptHeld.version;
   /* A new question is counted; a step of one already counted names it. */
   let pressId = typeof body.press === 'string' ? body.press : '';
   let left: unknown = null;
@@ -269,7 +284,9 @@ Deno.serve(async (req) => {
     let res: any = null;
     try {
       res = await client.beta.messages.create({
-        model, max_tokens: 6000, system: P[SYSTEM], tools: TOOLS, tool_choice: { type: 'auto' },
+        // The prompt is cached with the tools before it: the same for every question.
+        model, max_tokens: 6000, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+        tools: TOOLS, tool_choice: { type: 'auto' },
         // Each step resends the whole conversation: cached, so a step pays for what is new.
         cache_control: { type: 'ephemeral' },
         output_config: { effort: 'medium' },
@@ -294,12 +311,13 @@ Deno.serve(async (req) => {
         await db.rpc('ai_agent_tokens', { p_press: pressId, p_in: 1, p_out: 0, p_model: usedModel }).then(() => null, () => null);
       }
       await done(false);
+      console.error('portal-agent: prompt version', promptVersion);
       return { error: err.status === 401 || err.status === 403 ? 'ai-key' : err.status === 429 || err.status === 529 ? 'ai-busy'
         : /credit balance/i.test(msg) ? 'ai-credit' : err.status === 404 ? 'ai-model' : /timed? ?out/i.test(msg) ? 'ai-slow' : 'ai-failed' };
     }
     await db.rpc('ai_agent_tokens', { p_press: pressId, p_in: input, p_out: output, p_model: usedModel }).then(() => null, () => null);
     if (res.stop_reason === 'refusal') { await done(false); return { error: 'ai-refused' }; }
     if (res.stop_reason !== 'tool_use') await done(true);
-    return { press: pressId, left, stop: res.stop_reason, content: res.content };
+    return { press: pressId, left, stop: res.stop_reason, content: res.content, prompt: promptVersion };
   })(), origin);
 });
