@@ -123,7 +123,10 @@
     if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach((k) => { o[k] = agencyFillAll(v[k]); }); return o; }
     return v;
   }
-  const RAW_READ = /\/rest\/v1\/rpc\/([a-z_]*template[a-z_]*|health_wording_read|feedback_questions_read|checklist_wording_read|welcome_kit_get|voice_sets_read)(\?|$)/;
+  /* Raw: the template store, and the email families whose editors showed
+     the fields before (release 12); every other editor reads the words as
+     it always did, a save keeping their fields (the database's trigger). */
+  const RAW_READ = /\/rest\/v1\/(templates\?|rpc\/(templates?_[a-z_]*|client_email_templates_list|supplier_email_templates_list|email_templates_list|invoice_email_template_get|invoice_send_template_get|creator_email_templates_get)(\?|$))/;
   function agencyRead(input, r) {
     const url = urlOf(input);
     if (!r || !r.ok || url.indexOf('/rest/v1/') < 0 || RAW_READ.test(url) || [204, 205, 304].indexOf(r.status) >= 0) return r;

@@ -1899,17 +1899,24 @@ update public.clients
 -- anyone back with one click, which a delete would not. Never an admin and
 -- never one of our own addresses, so a colleague who is also recorded as a
 -- contact somewhere is only ever stood down, never lost.
+-- Our own addresses are the agency's website's (its profile), read once the
+-- profile stands; before it does, nobody is stood down.
+do $own$
+begin
+  if to_regclass('public.agency_profile') is null then return; end if;
+  execute $q$
 update public.team_members t
    set active = false
  where t.active
    and t.email is not null
    and coalesce(t.is_admin, false) = false
    and t.role <> 'admin'
-   and not exists (select 1 from public.agency_profile a
-                    where a.key = 'website' and a.value <> '' and t.email ilike '%@' || a.value)
+   and exists (select 1 from public.agency_profile a
+                where a.key = 'website' and a.value <> '' and t.email not ilike '%@' || a.value)
    and exists (select 1 from public.client_contacts c
                 where lower(c.email) = lower(t.email)
-                  and c.archived_at is null);
+                  and c.archived_at is null)$q$;
+end $own$;
 
 -- ============================================================================
 -- ONE PERSON, ONE SIDE: the team or a client's portal, never both.
@@ -5846,7 +5853,7 @@ create trigger ops_engagements_hand_on_checks before delete on public.ops_engage
 --
 -- WHAT THIS IS.
 --
---   The the agency Performance Framework v2.0 and its calculator workbook, as a
+--   The ADspace Performance Framework v2.0 and its calculator workbook, as a
 --   record: six categories out of 100, breaches that deduct (capped at 35),
 --   grade caps for a Level 3 or 4 breach, the five grades, reward
 --   eligibility, the development and accountability paths. Decided with the
@@ -11131,7 +11138,7 @@ end $$;
 -- WHAT CHANGED
 --   The user, 2026-10-03: "why not just use the login email". Every active
 --   colleague keeps a card, interns signing in with a personal address
---   included (the user: "cannot restrict @the website").
+--   included (the user: "cannot restrict @adspacestudios.com").
 --   1. `namecard_get` and `namecard_mine` give the sign-in address as the
 --      card's email; `card_email` is no longer read (the column stays,
 --      unread).
@@ -13999,16 +14006,16 @@ create or replace trigger ops_tasks_revision_due after update of stage_key on pu
 
 -- ===========================================================================
 -- REPORT PARTNERS — a partner's clients' reports carry the partner's logo at
--- the top of every page, in place of the agency's wordmark.
+-- the top of every page, in place of ADspace's wordmark.
 -- 2026-10-06. Safe to run twice. Rollback at the foot. Mirrored byte for byte
 -- in supabase/schema.sql under the same banner; tests/smsql.js compares the
 -- two. Runs after CLIENT SCOPE (sm_report_snapshot, client_seen).
 --
 -- WHAT CHANGED (the user, 2026-10-06)
---   the agency subcontracts white-label work: one partner hands over several of
+--   ADspace subcontracts white-label work: one partner hands over several of
 --   its own clients, and their reports go out as a courtesy under the
 --   partner's logo (landscape, never the client's round mark). Everything
---   else stays the agency's: the clients know who does the work.
+--   else stays ADspace's: the clients know who does the work.
 --   1. `report_partners` (name, a landscape logo kept as a PNG data address,
 --      active) and `report_partner_clients` (one row a client, the partner
 --      or none; no foreign key to the client, so removing a client never
@@ -14016,7 +14023,7 @@ create or replace trigger ops_tasks_revision_due after update of stage_key on pu
 --      the client scope), written only through the functions below.
 --   2. `report_partner_save(p_id, p_name, p_logo, p_clients)` adds or edits a
 --      partner and sets its clients (a client moves from another partner;
---      one taken off reads the agency again); `report_partner_set_active` stands
+--      one taken off reads ADspace again); `report_partner_set_active` stands
 --      a partner down or back. Both an admin's or Reports Full Access, filed
 --      `report.saved` under Partners.
 --   3. `sm_report_snapshot` sends the client's active partner (name, logo),
@@ -14079,7 +14086,7 @@ end $$;
 --
 -- WHAT CHANGED (the user, 2026-10-06)
 --   The partner is the client: Example Partner Creative is billed and has its
---   portal, and the agency services Example Partner's own clients (Example City Mall)
+--   portal, and ADspace services Example Partner's own clients (Example City Mall)
 --   under Example Partner's name. So the report is made under Example Partner and set, report
 --   by report, to the partner's logo and the brand it covers.
 --   1. `sm_reports.partner_id` (the partner whose logo the PDF carries) and
@@ -14284,7 +14291,7 @@ create or replace trigger clients_white_label_guard before update on public.clie
   for each row execute function public.clients_white_label_guard();
 
 -- No foreign key, as `posts.cover_for`: a client gone leaves the report on
--- the agency's wordmark (the snapshot finds no ticked client).
+-- ADspace's wordmark (the snapshot finds no ticked client).
 alter table public.sm_reports add column if not exists label_client uuid;
 
 update public.team_roles set access = access || '{"reports.whitelabel": "work"}'::jsonb
@@ -14443,16 +14450,16 @@ alter table public.sm_reports add column if not exists sent_by text;
 
 -- ===========================================================================
 -- WHITE LABEL BRAND LOGO — each brand says whose mark heads its reports: the
--- white-label client's wide logo, or the agency's own wordmark.
+-- white-label client's wide logo, or ADspace's own wordmark.
 -- 2026-10-07. Safe to run twice. Rollback at the foot. Mirrored byte for byte
 -- in supabase/schema.sql under the same banner; tests/smsql.js compares the
 -- two. Runs after WHITE LABEL BRANDS.
 --
 -- WHAT CHANGED (the user, 2026-10-07)
 --   Some of a partner's brands go out under the partner's logo, some under
---   the agency's own mark; the brand is still named as the client either way.
+--   ADspace's own mark; the brand is still named as the client either way.
 --   1. `client_brands.logo`: 'partner' (the client's wide logo, the default)
---      or the agency's own (since renamed 'agency').
+--      or 'adspace'.
 --   2. `client_brand_logo(p_id, p_logo)`: Reports: White label at Work;
 --      `bad-logo`; filed `client.brand` from and to.
 --   3. `client_brands_list` sends each brand's logo.
@@ -16582,7 +16589,7 @@ revoke all on function public.sm_report_may_review(uuid) from public, anon, auth
 -- two. Runs after WHITE LABEL BRANDS.
 --
 -- WHAT CHANGED (the user, 2026-10-08: "1 2 ok", "4 meta marketing api ok")
---   the agency works in its own Meta business portfolio, and clients share
+--   ADspace works in its own Meta business portfolio, and clients share
 --   their ad accounts, Pages and Instagram accounts with it as a partner. A
 --   client, and each of a white-label client's brands, links one or more ad
 --   accounts, one Facebook Page and one Instagram account, picked from what
@@ -17171,7 +17178,7 @@ revoke all on function public.sm_reports_task_reset() from public, anon, authent
 -- WHAT CHANGED
 --   The user, 2026-10-09: "on-site please allow add past date. and add one
 --   more reminder for on-site to submit the outstation record
---   (the old short domain/outstation)".
+--   (go.adspace.me/outstation)".
 --   1. `ops_engagement_set_meeting` accepts a first date in the past for an
 --      on-site meeting (channel `onsite`): it was held, and is written down
 --      afterwards. An online meeting is still put in the diary from today.
@@ -17900,7 +17907,7 @@ end $$;
 -- and their link for them for full details"; "does the whatsapp number
 -- supports singapore number?")
 --   1. `wa_outbox.button`: the variable part of a template's link button
---      (the creator's access code: the portal/creator/?k={{1}}),
+--      (the creator's access code: digital.adspace.me/creator/?k={{1}}),
 --      sent by `wa-send` as the button's parameter.
 --   2. `wa_enqueue(…, p_button)` queues a message with it; `wa_queue` keeps
 --      its arguments and queues with none.
@@ -19692,12 +19699,12 @@ grant execute on function public.ops_create_pieces(jsonb, text) to authenticated
 -- two.
 --
 -- WHAT CHANGED (the user, 2026-10-12: "is it possible to do dynamic title:
--- {Content Set} {client brand name} - Content Review Portal by the agency")
+-- {Content Set} {client brand name} - Content Review Portal by ADspace")
 --   1. `review_link_preview(p_key, p_set)` answers, for a live review key
 --      (the client active, shown in Content Review, no passcode), the
 --      client's name as `brand` and, where `p_set` is the first eight
 --      characters of a published set's id, that set's title as `set`;
---      else nothing. The links Worker (the link domain/r/{key}/{set}) asks it
+--      else nothing. The links Worker (hi.adspace.me/r/{key}/{set}) asks it
 --      with the public key to fill the preview, and sends people on to the
 --      review page. Nothing is stored: a short link is the key and the set,
 --      so there is nothing to clean up. It says no more than the link
@@ -19810,7 +19817,7 @@ grant execute on function public.ai_brand_ready(uuid) to authenticated;
 -- two.
 --
 -- WHAT CHANGED (the user, 2026-10-12: "video script and creator campaigns and
--- creator portal are not changed to the link domain … so we can show client
+-- creator portal are not changed to hi.adspace.me … so we can show client
 -- brand name instead"; the client portal left as it is)
 --   1. `share_link_preview(p_kind, p_key)` answers, for a key a page would
 --      open, what its preview may name and nothing more:
@@ -19821,7 +19828,7 @@ grant execute on function public.ai_brand_ready(uuid) to authenticated;
 --        `creator`  a creator's code (the creator active) with one open
 --                   booking: that campaign's `brand` and `title`; with none
 --                   or several, nothing.
---      Else nothing. The links Worker (the link domain/s/, /c/, /p/) asks it
+--      Else nothing. The links Worker (hi.adspace.me/s/, /c/, /p/) asks it
 --      with the public key to fill the preview, and sends people on to the
 --      page itself. Nothing is stored: the short link is the key the link
 --      already carried. Joins `open_to_anon`: run
@@ -20737,8 +20744,8 @@ end $$;
 -- the portal's own (2026-10-14)
 -- ===========================================================================
 -- WHY (the user, 2026-10-14: "when creating short links, the slug requires
--- to have minimum 3 letters; 1 and 2 letters eg. the link domain/q,
--- the link domain/qr are all blocked")
+-- to have minimum 3 letters; 1 and 2 letters eg. hi.adspace.me/q,
+-- hi.adspace.me/qr are all blocked")
 --   The links host already answers /r/, /s/, /c/ and /p/ itself. Keeping
 --   every address under three characters out of the team's hands leaves room
 --   for the next without a clash. Live on 2026-10-14 no short link and no
@@ -22441,8 +22448,8 @@ create or replace trigger ops_engagements_takes_tasks
 -- SHORT LINKS RE-LETTERED — a campaign's creator selection is /s/, Video
 -- Scripts /v/, and /c opens the client portal (2026-10-15)
 -- ===========================================================================
--- WHY (the user, 2026-10-15: "Can creator campaign use the link domain/s
---   instead of /c, reserve the link domain/c to client portal"; "use v for
+-- WHY (the user, 2026-10-15: "Can creator campaign use hi.adspace.me/s
+--   instead of /c, reserve hi.adspace.me/c to client portal"; "use v for
 --   video script, take s back for selection")
 --   Links already sent keep working: an /s/ key that is a client's Video
 --   Scripts key still opens their scripts, and /c/{key} still opens its
@@ -22705,7 +22712,7 @@ grant execute on function public.sm_report_assign(uuid, uuid) to authenticated;
 --      page draw the address inside src and href: an address holding a
 --      quote ran script in a colleague's console with no press. It now takes
 --      only the address `sign-upload` gives a creator for that booking
---      (`the CDN/content/creator/{booking}/{uuid}.{ext}`,
+--      (`https://mycdn.adspace.me/content/creator/{booking}/{uuid}.{ext}`,
 --      CDN_BASE and S3_PREFIX as set, docs/S3-UPLOAD-SETUP.md), refused
 --      `bad-file`; a name of 1 to 255 characters (`bad-name`); and a kind the
 --      creator's page sends, image, video or file (`bad-kind`; none is file).
@@ -25268,7 +25275,7 @@ revoke all on function public.ops_takes_tasks(uuid) from public, anon, authentic
 -- ===========================================================================
 -- WHY (the user, 2026-10-18: "for the email yes use resend"; "dont automate
 -- first, propose me the build and mockups"; then, on the mockups: "ok build
--- it", replies to ap@ (the agency's mailbox), delivery status now, and after
+-- it", replies to ap@adspacestudios.com, delivery status now, and after
 -- Approve "prompt to either send or not, also keep the manual send option")
 --
 -- WHAT IT ADDS
@@ -31190,7 +31197,7 @@ create or replace trigger client_documents_billing before insert on public.clien
 --     first quotation's validity, so a revised one still valid was refused).
 --   * `quote_website_create` refuses a name or brand that is a web address
 --     (`bad-name`, `bad-brand`): both go into the `quote_ready` WhatsApp sent
---     from the agency's number to the number typed.
+--     from ADspace's number to the number typed.
 --
 -- ORDER: this file (connector), then the pages (the page reads `closed`).
 -- ROLLBACK: restate the three functions from QUOTATION WEBSITE FOLLOW-UP and
@@ -32060,7 +32067,7 @@ end $$;
 -- messages a day than a Business setting allows (2026-10-29)
 -- ===========================================================================
 -- WHY (the whole-repo audit of 2026-10-29, finding 3): every quotation made
--- on /quote/ queues the `quote_ready` WhatsApp, paid for by the agency, to the
+-- on /quote/ queues the `quote_ready` WhatsApp, paid for by ADspace, to the
 -- number typed. Turnstile and five a contact a day were the only limits, so
 -- a run of new emails and numbers could send without end.
 --
@@ -32115,7 +32122,7 @@ select 'quote_wa_day', date '2023-08-14', 30
 -- its fine print is every email's (2026-10-29)
 -- ===========================================================================
 -- WHY (the review of the Overdue invoices section, 2026-10-28; the user,
--- 2026-10-29: "1-5"): "payment of {total} for {client}" read as if the agency
+-- 2026-10-29: "1-5"): "payment of {total} for {client}" read as if ADspace
 -- owed the money; a company with no named contact was greeted by its
 -- registered name above "Yours faithfully"; the legal note spoke of overdue
 -- interest that no agreement states; the disclaimer differed from the
@@ -32795,7 +32802,7 @@ revoke all on function public.quote_commence_word(text) from public, anon, authe
 -- ===========================================================================
 -- WHY (the user, 2026-10-29: "the price shouldnt send out straight", then
 -- Option 1): a quotation the website made was shown to the prospect, and
--- sent on WhatsApp, the moment it was priced, with nobody at the agency having
+-- sent on WhatsApp, the moment it was priced, with nobody at ADspace having
 -- read it (a KOL campaign alone made an empty one the same day).
 --
 -- WHAT IT CHANGES
@@ -35604,7 +35611,7 @@ create or replace trigger sm_reports_published_notice
 -- 2026-11-04, the user: "is it possible to build a send invoice (pulled data
 -- and pdf from bukku) send to clients email?", approved with "attach link for
 -- now": a colleague at Clients: Billing Work sends a client's unpaid invoice
--- (due or not) by email from its Billing, from the agency Finance, the invoice
+-- (due or not) by email from its Billing, from ADspace Finance, the invoice
 -- read again from Bukku at the press and its View invoice button Bukku's own
 -- share link (Bukku's API holds no PDF to attach).
 --
@@ -36649,7 +36656,7 @@ end $$;
 -- is marked delayed and linked in the next month's report. The report keeps
 -- the task's stage as it keeps its own report task, by itself, and a person
 -- may still move the task by hand. White label is left out (its accounts are
--- not the agency's). A Business setting turns the whole of it off.
+-- not ADspace's). A Business setting turns the whole of it off.
 --
 -- WHAT IT CHANGES
 --   `report_post_links` (0 Off, 1 On, from a day; seeded On), read by
@@ -37463,7 +37470,7 @@ create or replace trigger sm_report_post_removed after delete on public.sm_repor
 -- WHAT IT CHANGES
 --   `ops_engagement_set_meeting` (restated whole from MALAYSIA TIME IN THE
 --   DATABASE): a first meeting on any channel may be on a day before today;
---   a day before 14 Aug 2023 (the agency's registration, the portal's
+--   a day before 14 Aug 2023 (ADSPACE PLT's registration, the portal's
 --   date floor) is refused `meeting-before-floor`. Nothing else changes.
 --
 -- ORDER: the pages, then this file (an old page refuses a past day on an
@@ -38434,7 +38441,7 @@ grant execute on function public.issue_letter(uuid, uuid[], text, numeric, numer
 -- Mirrored byte for byte in supabase/schema.sql under the same banner;
 -- tests/sql.js compares the two.
 --
--- WHAT CHANGED (the user, 2026-11-08: "USE ADCXXXX for [the agency's] creator, ACC
+-- WHAT CHANGED (the user, 2026-11-08: "USE ADCXXXX for adspace creator, ACC
 -- for each creator campaign"; "dont hardcode anything")
 -- * `id_formats` (RLS on, no policy, no grant): a row a kind, `creator` and
 --   `campaign` a prefix (capital letters, 1 to 6), a width (2 to 6 digits)
@@ -44784,7 +44791,7 @@ grant execute on function public.rail_order_set(text[]) to authenticated;
 --   * `quotation_seal_key(p_id)` (as the caller, for sign-download) and
 --     `quote_seal_key(p_key)` (the service role's): the sealed file's key.
 --   * `quote_seal_state(p_key)` (anon): the link's Document ID and whether it
---     is sealed, once the agency has confirmed it.
+--     is sealed, once ADspace has confirmed it.
 --
 -- ORDER: 2026-10-07-function-hygiene.sql again (`quote_opened` and
 -- `quote_seal_state` join `open_to_anon`), this file (connector), then
@@ -48228,7 +48235,7 @@ end $$;
 revoke all on function public.verify_file(text, text) from public;
 grant execute on function public.verify_file(text, text) to anon, authenticated;
 
-/* Documents lists every offer and contract the agency confirmed under HR
+/* Documents lists every offer and contract ADspace confirmed under HR
    Letters (HR-SPEC decision 4): the reference, the kind, the person and the
    day, never a term or a figure. HR Letters at View. */
 create or replace function public.hiring_register()
@@ -49063,7 +49070,7 @@ grant execute on function public.get_campaign(text, text) to anon, authenticated
 -- WHY: the user, 2026-11-17: "The email sent out from Hiring did not log
 -- inside Messages. All outgoing WhatsApp messages and emails should be
 -- logged inside." Reply-to goes to a company mailbox, never a colleague's
--- own address, and every system sender is noreply-{section}@ (the sending domain).
+-- own address, and every system sender is noreply-{section}@sc.adspace.me.
 --
 -- WHAT IT CHANGES
 --   * `system_emails` (RLS on, no policy, no grant): the emails no other log
@@ -49849,8 +49856,8 @@ end $$;
 -- inbox's trust. The user: "use portal@ then".
 --
 -- WHAT IT CHANGES
---   * `mail_senders`: every section sends from portal@ (the sending domain), each
---     keeping its own name (the agency, the agency Finance, the agency Digital
+--   * `mail_senders`: every section sends from portal@sc.adspace.me, each
+--     keeping its own name (ADspace, ADspace Finance, ADspace Digital
 --     Portal) and the company mailbox it replies to; the address check
 --     takes any plain address on the three sending domains, never a
 --     noreply- one.
@@ -49859,7 +49866,7 @@ end $$;
 -- fallback reads portal@ too). An email sent meanwhile goes from the old
 -- address, which still sends. Safe to run twice.
 --
--- ROLLBACK: update the six rows back to noreply-{key}@ (the sending domain) and put
+-- ROLLBACK: update the six rows back to noreply-{key}@sc.adspace.me and put
 -- the check back as EVERY EMAIL IN MESSAGES states it.
 -- ===========================================================================
 
@@ -50804,7 +50811,7 @@ end $$;
 -- ===========================================================================
 -- WHY: the user, 2026-11-20: a step between the interview and the decision.
 -- An Owner (or the Hiring part) marks a confirmed interview held; the
--- candidate is thanked and told by when the agency will inform them of the
+-- candidate is thanked and told by when ADspace will inform them of the
 -- outcome; the Owners are reminded before that date; the date can be moved,
 -- the candidate told again; any decision clears it.
 --
@@ -50952,7 +50959,7 @@ update public.meeting_message_template x set body =
 -- HIRING: CONFIRMED AND CANCELLED EMAILS (2026-11-20)
 -- ===========================================================================
 -- WHY: the user, 2026-11-20: "yes fix the 3 hiring issues too". A candidate
--- whose offer or contract the agency confirmed was told by their page that
+-- whose offer or contract ADspace confirmed was told by their page that
 -- they would hear by email, and was never emailed; a confirmed interview
 -- cancelled left the candidate's page reading Interview confirmed and the
 -- candidate holding the Google Meet link, unemailed. Hiring dates read in
@@ -50987,7 +50994,7 @@ update public.meeting_message_template x set body =
 --     `hiring_candidates.decide_over_on`); `careers_read` answers, past the
 --     decision date with no decision, the careers mailbox to contact; every hiring email's prepare
 --     answers `system` (the sender a system account: the email closes as
---     the the agency Hiring Team), never the colleague's own address.
+--     the ADspace Hiring Team), never the colleague's own address.
 --   * An email that did not go is filed in the candidate's history as not
 --     emailed, never with the mail provider's own words.
 --   * Left on their own reading of a working day, unchanged here: My Work's
@@ -51111,7 +51118,7 @@ drop function if exists public.hiring_decide_remind();
 --     `hiring_doc_send_back`); `hiring_doc_mail_prepare` writes it with its
 --     weekday and time, and answers the reason a document was sent back.
 --   * `careers_read` answers the careers mailbox (`contact`) on every answer,
---     a refusal's too, for the candidate page's "Please contact the agency at
+--     a refusal's too, for the candidate page's "Please contact ADspace at
 --     {address}."; and `pool_declined` where the candidate declined the
 --     talent pool.
 --   * `hiring_invite` and `hiring_decide` (Keep in talent pool, Not proceed)
@@ -51123,7 +51130,7 @@ drop function if exists public.hiring_decide_remind();
 --     `drain`, woken by `hiring_mail_kick` with the wake secret;
 --     `hiring_expire_mail_claim`, `hiring_expire_mail_done`, the service
 --     role's; `expire_mail`). No notice to colleagues (the user).
---   * Careers replies go to a fifth mailbox, HR (hr@ (the agency's mailbox),
+--   * Careers replies go to a fifth mailbox, HR (hr@adspacestudios.com,
 --     `mail_boxes`, Settings, Messages: Reply-to mailboxes); the careers
 --     sender points at it; `mail_senders_read` and `mail_boxes_set` list it.
 --   * `hiring_mail_prepare`: a cancellation is no longer refused for a
@@ -51256,7 +51263,7 @@ update public.welcome_kit k set sections = (
 -- VERIFY DETAILS (2026-11-20)
 -- ===========================================================================
 -- WHY: the user approved the /verify/ revamp from its mockups (A1 to A6):
--- the first answer says only that the agency issued a document with this
+-- the first answer says only that ADSPACE PLT issued a document with this
 -- reference; its days and steps are shown only to somebody holding the
 -- copy, proved by the Document ID printed on every page of it.
 --
@@ -51287,7 +51294,7 @@ update public.welcome_kit k set sections = (
 --     `locked` with the minutes. Every answer names `contact`, the Legal and
 --     compliance mailbox. Never a name, a term, a figure or a recipient.
 --   * A sixth company mailbox, Legal and compliance
---     (legal@ (the agency's mailbox), `mail_boxes` key `legal`); `mail_boxes_set`
+--     (legal@adspacestudios.com, `mail_boxes` key `legal`); `mail_boxes_set`
 --     and `mail_senders_read` list it.
 --   * `app_settings_set` takes `verify_code_from` (Document IDs printed from).
 --   * `privacy_retention` lets go of a connection's detail count 30 days
@@ -51397,7 +51404,7 @@ revoke all on function public.verify_steps(jsonb) from public, anon, authenticat
 /* The day of issue may stand for the Document ID: a document issued before
    every copy carried one (`verify_code_from`), or one that holds none. */
 
-/* The first answer: that the agency issued a document with this reference,
+/* The first answer: that ADSPACE PLT issued a document with this reference,
    its kind, its standing and its month. Its days and steps wait for the
    Document ID (`verify_details`). */
 
@@ -51721,7 +51728,7 @@ language sql stable set search_path = public as $$
 $$;
 revoke all on function public.verify_check_count(text, uuid) from public, anon, authenticated;
 
-/* The first answer: that the agency issued a document with this reference,
+/* The first answer: that ADSPACE PLT issued a document with this reference,
    its kind, its standing and its month. Its days and steps wait for the
    Document ID (`verify_details`). A lookup that finds one is counted. */
 
@@ -52154,8 +52161,8 @@ revoke all on function public.hiring_step(uuid) from public, anon, authenticated
 -- refusal, grant and revoke kept, same signature; only the words move)
 --   * The expired-document email's closing line, where the template still
 --     reads as seeded (a template the team edited is left alone): Please
---     contact the agency at {contact}. → Should you wish to discuss the
---     position, please contact the agency at {contact}.
+--     contact ADspace at {contact}. → Should you wish to discuss the
+--     position, please contact ADspace at {contact}.
 --   * The bell notices on an offer or contract declined, accepted, signed
 --     or expired (`careers_doc_answer`, `hiring_docs_expire`) name the
 --     document and the position before its reference: Employment Offer
@@ -54021,17 +54028,17 @@ grant execute on function public.hiring_interview_move(uuid, timestamptz) to aut
 
 -- ===========================================================================
 -- WHATSAPP SHORT LINK (2026-11-22, the user: "How bout use new short link
--- the link domain/whatsapp", "Redirects to wa.me/(the agency)"). 2026-11-22. Safe to
+-- hi.adspace.me/whatsapp", "Redirects to wa.me/adspace"). 2026-11-22. Safe to
 -- run twice. Rollback at the foot. Mirrored byte for byte in
 -- supabase/schema.sql under the same banner; tests/hiringsql.js compares the
 -- two.
 --
 -- WHAT CHANGED
---   * Short Links holds `whatsapp` (the link domain/whatsapp → wa.me/(the agency)),
+--   * Short Links holds `whatsapp` (hi.adspace.me/whatsapp → wa.me/adspace),
 --     made only where no link holds the slug; the team edits or pauses it in
 --     Short Links like any other.
 --   * Interview time changed and Interview confirmed give that link in their
---     way to reschedule, in place of wa.me/(the agency), so every link a
+--     way to reschedule, in place of wa.me/adspace, so every link a
 --     candidate email carries is on the sending domain again (CLAUDE.md,
 --     Emails). Only the link moves; any other words the team set stay.
 --
@@ -54040,7 +54047,7 @@ grant execute on function public.hiring_interview_move(uuid, timestamptz) to aut
 --
 -- ROLLBACK
 --   update public.hiring_email_templates set body = replace(body,
---   'WhatsApp: the link domain/whatsapp', 'WhatsApp: https://wa.me/(the agency)')
+--   'WhatsApp: https://hi.adspace.me/whatsapp', 'WhatsApp: https://wa.me/adspace')
 --   where kind in ('confirm', 'rescheduled'); the link may stay.
 -- ===========================================================================
 
@@ -54707,7 +54714,7 @@ update public.health_wordings
 -- OUTSTATION RECORD (2026-11-23)
 -- ===========================================================================
 -- WHY: the user, 2026-11-23, approving the outstation mockup (screens 1, 2
--- and 5): the Lark form "Outstation Record Form" (the old short domain/outstation)
+-- and 5): the Lark form "Outstation Record Form" (go.adspace.me/outstation)
 -- moves into My Work. The driver checks in at the first stop with the
 -- colleagues going together, adds each next stop and its photos, and checks
 -- out; the visit date and the hours on site come from the times, the place
@@ -55546,7 +55553,7 @@ language sql stable set search_path = public as $$
 $$;
 revoke all on function public.verify_answer(jsonb, text) from public, anon, authenticated;
 
-/* The first answer: that the agency issued a document with this reference,
+/* The first answer: that ADSPACE PLT issued a document with this reference,
    its kind and its standing; its month only where its name cannot stand
    for the Document ID (a reference may carry its day). A lookup that finds
    one is counted. */
@@ -57040,7 +57047,7 @@ end $$;
    every copy carried one (`verify_code_from`), or one that holds none;
    never one found by its code. */
 
-/* The first answer: that the agency issued a document with this reference,
+/* The first answer: that ADSPACE PLT issued a document with this reference,
    its kind and its standing; its month only where its name cannot stand
    for the Document ID (a reference may carry its day); `by_code` where the
    reference typed is the Document ID itself. A lookup that finds one is
@@ -58452,7 +58459,7 @@ grant execute on function public.rate_card_move(text, int, text[]) to authentica
 --     insert). A line without it does not open. `activity_log_meta_check`
 --     holds it an object that never carries an `ip` key: the caller's
 --     address is never kept with a line (PDPA; the 30-day address rule).
---   * `request_relayed(p_name)`: an `x-adspace-name` header, taken only
+--   * `request_relayed(p_name)`: an `x-adspace-{name}` header, taken only
 --     beside the relay secret (as `request_ip()` takes the address).
 --   * `ua_device(p)`: the device and browser read from a user agent
 --     (iPhone · Safari).
@@ -58502,7 +58509,7 @@ insert into public.app_secrets (key, value)
 select 'activity_session_salt', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
  where not exists (select 1 from public.app_secrets s where s.key = 'activity_session_salt');
 
-/* A header an edge function relays for its caller (`x-adspace-name`),
+/* A header an edge function relays for its caller (`x-adspace-{name}`),
    taken only beside the relay secret, as request_ip() takes the address. */
 create or replace function public.request_relayed(p_name text)
 returns text
@@ -61354,18 +61361,18 @@ grant execute on function public.quotation_issued(public.quotations) to authenti
 
 -- END OF QUOTATIONS CONFIRMED BEFORE THEY GO ------------------------------------
 
--- OUTSTATION LINK ON THE LINK DOMAIN (2026-11-26)
+-- OUTSTATION LINK ON HI.ADSPACE.ME (2026-11-26)
 -- ===========================================================================
--- WHY: the old short domain is being phased out (2026-11-26); the outstation
--- reminder still linked the old short domain/outstation. The user: "move
--- the outstation link to the link domain/outstation", the short link the team
+-- WHY: go.adspace.me is being phased out (2026-11-26); the outstation
+-- reminder still linked https://go.adspace.me/outstation. The user: "move
+-- the outstation link to hi.adspace.me/outstation", the short link the team
 -- keeps under Short Links, which opens the portal's Outstation.
 --
 -- WHAT IT CHANGES
 --   * `ops_outstation_remind()`: the reminder's link is
---     the link domain/outstation. Everything else stands.
+--     https://hi.adspace.me/outstation. Everything else stands.
 --   * Reminders already sent (`ops_notifications`, kind `outstation`) that
---     still carry the the old short domain link take the new one.
+--     still carry the go.adspace.me link take the new one.
 --
 -- ORDER: this file alone; no page reads the address. Safe to run twice.
 -- Holds no drop or delete.
@@ -61373,14 +61380,14 @@ grant execute on function public.quotation_issued(public.quotations) to authenti
 -- set the link back on the rows this file moved.
 -- ===========================================================================
 
--- OUTSTATION LINK ON THE LINK DOMAIN -----------------------------------------
+-- OUTSTATION LINK ON HI.ADSPACE.ME -----------------------------------------
 
 
 update public.ops_notifications
    set link = 'https://hi.adspace.me/outstation'
  where kind = 'outstation' and link = 'https://go.adspace.me/outstation';
 
--- END OF OUTSTATION LINK ON THE LINK DOMAIN ----------------------------------
+-- END OF OUTSTATION LINK ON HI.ADSPACE.ME ----------------------------------
 
 -- ===========================================================================
 -- INTERVIEW MISSED (2026-11-26)
@@ -61528,11 +61535,11 @@ revoke all on function public.hiring_interview_row(public.hiring_interviews) fro
 -- ONE REQUEST REFERENCE FOR EVERY PUBLIC SUBMISSION (2026-11-26)
 -- ===========================================================================
 -- WHY: the user, 2026-11-26 ("ok"; then "all outward incoming requests
--- carry one REQ"): every request that reaches the agency from a public page or
+-- carry one REQ"): every request that reaches ADspace from a public page or
 -- the client portal takes one reference, ADP/REQ{YYMM}-{AAA}, as a website
 -- quotation request already does, so a code is unique across every kind
 -- within a month and the team finds the record by it. Decisions on work
--- the agency sent (Content Review, Video Scripts, creator selection) take none.
+-- ADspace sent (Content Review, Video Scripts, creator selection) take none.
 --
 -- WHAT IT CHANGES
 --   * `client_detail_forms`, `supplier_forms`, `hiring_candidates`,
@@ -69975,42 +69982,6 @@ grant execute on function public.health_wording_read() to authenticated;
 
 /* A changed agreement is a new version: every colleague is asked to agree
    again. Business settings at Manage. */
-create or replace function public.health_wording_save(p_version int, p_care text[], p_terms text[])
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_w public.health_wordings;
-  v_care jsonb;
-  v_terms jsonb;
-  v_next int;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
-  perform pg_advisory_xact_lock(hashtext('health_wordings'));
-  select * into v_w from public.health_wordings w where w.version = public.health_wording_now();
-  if p_version is null or v_w.version is distinct from p_version then
-    return jsonb_build_object('error', 'stale', 'version', v_w.version, 'care', v_w.care, 'terms', v_w.terms);
-  end if;
-  select coalesce(jsonb_agg(btrim(x.l) order by x.o), '[]'::jsonb) into v_care
-    from unnest(coalesce(p_care, '{}'::text[])) with ordinality as x (l, o) where btrim(coalesce(x.l, '')) <> '';
-  select coalesce(jsonb_agg(btrim(x.l) order by x.o), '[]'::jsonb) into v_terms
-    from unnest(coalesce(p_terms, '{}'::text[])) with ordinality as x (l, o) where btrim(coalesce(x.l, '')) <> '';
-  if jsonb_array_length(v_care) not between 1 and 4 then return jsonb_build_object('error', 'bad-care'); end if;
-  if jsonb_array_length(v_terms) not between 1 and 10 then return jsonb_build_object('error', 'bad-terms'); end if;
-  if exists (select 1 from jsonb_array_elements_text(v_care || v_terms) x (l) where length(x.l) > 600) then
-    return jsonb_build_object('error', 'too-long');
-  end if;
-  if v_care = v_w.care and v_terms = v_w.terms then
-    return jsonb_build_object('ok', true, 'version', v_w.version, 'unchanged', true);
-  end if;
-  v_next := v_w.version + 1;
-  insert into public.health_wordings (version, care, terms, made_at) values (v_next, v_care, v_terms, now());
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', 'Health agreement', 'Version ' || v_next || '. Every colleague will be asked to agree again.');
-  return jsonb_build_object('ok', true, 'version', v_next);
-end $$;
-revoke all on function public.health_wording_save(int, text[], text[]) from public, anon;
-grant execute on function public.health_wording_save(int, text[], text[]) to authenticated;
 
 -- CLIENT FEEDBACK QUESTIONS ------------------------------------------------------
 
@@ -70034,70 +70005,6 @@ grant execute on function public.feedback_questions_read() to authenticated;
 
 /* The questions' words: every row checked before any is written. A
    scale keeps its two ends; the account manager's question keeps {name}. */
-create or replace function public.feedback_questions_save(p_rows jsonb)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_r jsonb;
-  v_q public.feedback_questions;
-  v_n int := 0;
-  v_f text;
-begin
-  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
-  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 then
-    return jsonb_build_object('error', 'bad-rows');
-  end if;
-  for v_r in select x from jsonb_array_elements(p_rows) x loop
-    select * into v_q from public.feedback_questions q where q.kind = v_r ->> 'kind' and q.key = v_r ->> 'key';
-    if v_q.key is null then return jsonb_build_object('error', 'not-found'); end if;
-    foreach v_f in array array['text_en', 'text_zh'] loop
-      if btrim(coalesce(v_r ->> v_f, '')) = '' then
-        return jsonb_build_object('error', 'empty', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
-      end if;
-      if length(btrim(v_r ->> v_f)) > 300 then
-        return jsonb_build_object('error', 'too-long', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
-      end if;
-    end loop;
-    if v_q.about_manager and (position('{name}' in v_r ->> 'text_en') = 0 or position('{name}' in v_r ->> 'text_zh') = 0) then
-      return jsonb_build_object('error', 'no-name', 'kind', v_q.kind, 'key', v_q.key);
-    end if;
-    if v_q.type = 'scale' then
-      foreach v_f in array array['low_en', 'low_zh', 'high_en', 'high_zh'] loop
-        if btrim(coalesce(v_r ->> v_f, '')) = '' then
-          return jsonb_build_object('error', 'empty', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
-        end if;
-        if length(btrim(v_r ->> v_f)) > 60 then
-          return jsonb_build_object('error', 'too-long', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
-        end if;
-      end loop;
-    end if;
-  end loop;
-  for v_r in select x from jsonb_array_elements(p_rows) x loop
-    update public.feedback_questions q
-       set text_en = btrim(v_r ->> 'text_en'), text_zh = btrim(v_r ->> 'text_zh'),
-           low_en = case when q.type = 'scale' then btrim(v_r ->> 'low_en') else q.low_en end,
-           low_zh = case when q.type = 'scale' then btrim(v_r ->> 'low_zh') else q.low_zh end,
-           high_en = case when q.type = 'scale' then btrim(v_r ->> 'high_en') else q.high_en end,
-           high_zh = case when q.type = 'scale' then btrim(v_r ->> 'high_zh') else q.high_zh end
-     where q.kind = v_r ->> 'kind' and q.key = v_r ->> 'key'
-       and (q.text_en, q.text_zh, q.low_en, q.low_zh, q.high_en, q.high_zh) is distinct from
-           (btrim(v_r ->> 'text_en'), btrim(v_r ->> 'text_zh'),
-            case when q.type = 'scale' then btrim(v_r ->> 'low_en') else q.low_en end,
-            case when q.type = 'scale' then btrim(v_r ->> 'low_zh') else q.low_zh end,
-            case when q.type = 'scale' then btrim(v_r ->> 'high_en') else q.high_en end,
-            case when q.type = 'scale' then btrim(v_r ->> 'high_zh') else q.high_zh end);
-    if found then v_n := v_n + 1; end if;
-  end loop;
-  if v_n > 0 then
-    insert into public.activity_log (actor, action, subject, detail)
-    values (me.name, 'team.changed', 'Client feedback questions',
-      v_n || case when v_n = 1 then ' question' else ' questions' end || ' changed');
-  end if;
-  return jsonb_build_object('ok', true, 'changed', v_n);
-end $$;
-revoke all on function public.feedback_questions_save(jsonb) from public, anon;
-grant execute on function public.feedback_questions_save(jsonb) to authenticated;
 
 -- CLIENT CHECKLISTS ----------------------------------------------------------------
 
@@ -87517,6 +87424,114 @@ exception when others then
   return;
 end $$;
 revoke all on function public.hiring_mail_kick() from public, anon, authenticated;
+
+/* An editor reads the words filled (js/api.js); a save turns them back
+   into their fields before it is compared, so a save that changed nothing
+   is still nothing (a new Health agreement asks everyone to agree again). */
+
+create or replace function public.health_wording_save(p_version int, p_care text[], p_terms text[])
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_w public.health_wordings;
+  v_care jsonb;
+  v_terms jsonb;
+  v_next int;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  perform pg_advisory_xact_lock(hashtext('health_wordings'));
+  select * into v_w from public.health_wordings w where w.version = public.health_wording_now();
+  if p_version is null or v_w.version is distinct from p_version then
+    return jsonb_build_object('error', 'stale', 'version', v_w.version, 'care', v_w.care, 'terms', v_w.terms);
+  end if;
+  select coalesce(jsonb_agg(btrim(x.l) order by x.o), '[]'::jsonb) into v_care
+    from unnest(coalesce(p_care, '{}'::text[])) with ordinality as x (l, o) where btrim(coalesce(x.l, '')) <> '';
+  select coalesce(jsonb_agg(btrim(x.l) order by x.o), '[]'::jsonb) into v_terms
+    from unnest(coalesce(p_terms, '{}'::text[])) with ordinality as x (l, o) where btrim(coalesce(x.l, '')) <> '';
+  if jsonb_array_length(v_care) not between 1 and 4 then return jsonb_build_object('error', 'bad-care'); end if;
+  if jsonb_array_length(v_terms) not between 1 and 10 then return jsonb_build_object('error', 'bad-terms'); end if;
+  if exists (select 1 from jsonb_array_elements_text(v_care || v_terms) x (l) where length(x.l) > 600) then
+    return jsonb_build_object('error', 'too-long');
+  end if;
+  v_care := public.agency_unfill_json(v_care);
+  v_terms := public.agency_unfill_json(v_terms);
+  if v_care = v_w.care and v_terms = v_w.terms then
+    return jsonb_build_object('ok', true, 'version', v_w.version, 'unchanged', true);
+  end if;
+  v_next := v_w.version + 1;
+  insert into public.health_wordings (version, care, terms, made_at) values (v_next, v_care, v_terms, now());
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Health agreement', 'Version ' || v_next || '. Every colleague will be asked to agree again.');
+  return jsonb_build_object('ok', true, 'version', v_next);
+end $$;
+revoke all on function public.health_wording_save(int, text[], text[]) from public, anon;
+grant execute on function public.health_wording_save(int, text[], text[]) to authenticated;
+
+create or replace function public.feedback_questions_save(p_rows jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_r jsonb;
+  v_q public.feedback_questions;
+  v_n int := 0;
+  v_f text;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  if p_rows is null or jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 then
+    return jsonb_build_object('error', 'bad-rows');
+  end if;
+  for v_r in select x from jsonb_array_elements(p_rows) x loop
+    select * into v_q from public.feedback_questions q where q.kind = v_r ->> 'kind' and q.key = v_r ->> 'key';
+    if v_q.key is null then return jsonb_build_object('error', 'not-found'); end if;
+    foreach v_f in array array['text_en', 'text_zh'] loop
+      if btrim(coalesce(v_r ->> v_f, '')) = '' then
+        return jsonb_build_object('error', 'empty', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+      end if;
+      if length(btrim(v_r ->> v_f)) > 300 then
+        return jsonb_build_object('error', 'too-long', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+      end if;
+    end loop;
+    if v_q.about_manager and (position('{name}' in v_r ->> 'text_en') = 0 or position('{name}' in v_r ->> 'text_zh') = 0) then
+      return jsonb_build_object('error', 'no-name', 'kind', v_q.kind, 'key', v_q.key);
+    end if;
+    if v_q.type = 'scale' then
+      foreach v_f in array array['low_en', 'low_zh', 'high_en', 'high_zh'] loop
+        if btrim(coalesce(v_r ->> v_f, '')) = '' then
+          return jsonb_build_object('error', 'empty', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+        end if;
+        if length(btrim(v_r ->> v_f)) > 60 then
+          return jsonb_build_object('error', 'too-long', 'kind', v_q.kind, 'key', v_q.key, 'field', v_f);
+        end if;
+      end loop;
+    end if;
+  end loop;
+  for v_r in select public.agency_unfill_json(x) from jsonb_array_elements(p_rows) x loop
+    update public.feedback_questions q
+       set text_en = btrim(v_r ->> 'text_en'), text_zh = btrim(v_r ->> 'text_zh'),
+           low_en = case when q.type = 'scale' then btrim(v_r ->> 'low_en') else q.low_en end,
+           low_zh = case when q.type = 'scale' then btrim(v_r ->> 'low_zh') else q.low_zh end,
+           high_en = case when q.type = 'scale' then btrim(v_r ->> 'high_en') else q.high_en end,
+           high_zh = case when q.type = 'scale' then btrim(v_r ->> 'high_zh') else q.high_zh end
+     where q.kind = v_r ->> 'kind' and q.key = v_r ->> 'key'
+       and (q.text_en, q.text_zh, q.low_en, q.low_zh, q.high_en, q.high_zh) is distinct from
+           (btrim(v_r ->> 'text_en'), btrim(v_r ->> 'text_zh'),
+            case when q.type = 'scale' then btrim(v_r ->> 'low_en') else q.low_en end,
+            case when q.type = 'scale' then btrim(v_r ->> 'low_zh') else q.low_zh end,
+            case when q.type = 'scale' then btrim(v_r ->> 'high_en') else q.high_en end,
+            case when q.type = 'scale' then btrim(v_r ->> 'high_zh') else q.high_zh end);
+    if found then v_n := v_n + 1; end if;
+  end loop;
+  if v_n > 0 then
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'team.changed', 'Client feedback questions',
+      v_n || case when v_n = 1 then ' question' else ' questions' end || ' changed');
+  end if;
+  return jsonb_build_object('ok', true, 'changed', v_n);
+end $$;
+revoke all on function public.feedback_questions_save(jsonb) from public, anon;
+grant execute on function public.feedback_questions_save(jsonb) to authenticated;
 
 -- The rollback's restore, after the triggers are dropped (as the owner):
 -- do $rb$
