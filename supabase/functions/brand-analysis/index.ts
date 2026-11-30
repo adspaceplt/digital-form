@@ -45,6 +45,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 
 /* A Business setting as app_setting(key, at) answers it: the newest row
@@ -268,6 +269,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
+  if (await moduleOff('clients')) return json({ error: 'module-off' }, 200, origin);
 
   if (!secret('ANTHROPIC_API_KEY')) return json({ error: 'ai-not-set-up', missing: ['ANTHROPIC_API_KEY'] }, 200, origin);
   const model = secret('ANALYSIS_MODEL') || 'claude-opus-5-5';

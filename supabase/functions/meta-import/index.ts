@@ -79,6 +79,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { adsText, ageText, reachWithAges, facebookText, instagramText, periodWindow, refusalOf, insightOf, resultOf } from './shape.mjs';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -309,6 +310,8 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({})) as Record<string, unknown>;
   const action = String(body.action || '');
   if (['assets', 'ads', 'posts', 'pictures', 'creatives', 'daily'].indexOf(action) < 0) return json({ error: 'bad-request' }, 400, origin);
+  /* The picker serves Clients: Brand; every other action, Reports. */
+  if (await moduleOff(action === 'assets' ? 'clients' : 'reports')) return json({ error: 'module-off' }, 200, origin);
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });

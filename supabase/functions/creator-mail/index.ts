@@ -51,6 +51,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { layout, resend, esc, FONT, sender, button } from '../_shared/mail.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 import { cors, json as cjson } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const PORTAL = async () => (secret('PORTAL_URL') || portalUrl(await agencyProfile())).replace(/\/+$/, '');
@@ -208,6 +209,7 @@ async function sheetRows(db: any, began: number): Promise<{ added: number; faile
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
+  if (await moduleOff('campaigns')) return cjson({ error: 'module-off' }, 200, origin);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     { auth: { persistSession: false } });
   let body: Record<string, any> = {};

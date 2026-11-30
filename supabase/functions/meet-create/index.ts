@@ -27,6 +27,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile } from '../_shared/agency.ts';
 
 const CAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
@@ -113,6 +114,9 @@ Deno.serve(async (req) => {
   const SET = kind === 'hire' ? 'hiring_interview_set_meet' : touch ? 'client_touch_set_meet' : 'ops_engagement_set_meet';
   const KEY = kind === 'hire' ? 'p_interview' : touch ? 'p_touch' : 'p_engagement';
   if (!['create', 'update', 'delete', 'busy'].includes(action)) return json({ error: 'bad_action' }, 400, origin);
+  /* An interview, and the busy times keyed beside it, are Hiring's; a logged
+     call or visit Clients'; a month's meeting My Work's. */
+  if (await moduleOff(kind === 'hire' || action === 'busy' ? 'hiring' : touch ? 'clients' : 'ops')) return json({ error: 'module-off' }, 200, origin);
 
   const auth = req.headers.get('Authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);

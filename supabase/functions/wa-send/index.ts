@@ -48,6 +48,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { isPdf, pdfFrom, namesRef } from '../_shared/pdfref.ts';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 
 /* The portal's own address, the agency profile's (an approval reminder's
@@ -305,6 +306,9 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
+  /* Messages switched off sends nothing, the queue's drain included: what
+     waits is sent once it is on again. */
+  if (await moduleOff('whatsapp')) return json({ error: 'module-off' }, 200, origin);
   const body = await req.json().catch(() => ({})) as Record<string, any>;
   const action = String(body.action || '');
   const missing = [!PHONE() && 'WHATSAPP_PHONE_ID', !TOKEN() && 'WHATSAPP_TOKEN'].filter(Boolean) as string[];

@@ -372,6 +372,17 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   records a plan limit (`module_set`, `plan_limit_set`, `denied`
   otherwise); each change is filed `team.changed` under Features or Plan
   limits.
+- What asks neither `allowed()` nor `ops_granted()` asks the module itself
+  (`2026-11-30-modules-on-the-server.sql`): a colleague's own pages through
+  `mine_gate(module)` (Performance, Health, Personnel, their letters under
+  Documents; `perf_mine_gate()` is Performance's), each other function a
+  module's page calls by `module_on` at its start, refusing `module-off`;
+  the Handbook's tables by policy. Every edge function acting for one
+  module asks once at its start through `_shared/module.ts` (`moduleOff`,
+  the service role's read; a failed read keeps the module on), a part of
+  another module asking its own; a provider's webhook records what arrives
+  and asks nothing. A new function of a module joins one of these, and
+  `moduleoffsql` or `modulefn` walks it.
 - A part of one section that shows another module (a colleague's work,
   a group's access, Onboarding's rows, a log's rows, a filter's options,
   a picker's parties, a Settings row or page, a Register family, Bukku's
