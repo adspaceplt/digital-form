@@ -34,6 +34,8 @@
   var SM = function () { return window.ADspaceSmReport; };
 
   function may(key) { return Boolean(bridge.may && bridge.may(key, 'view')); }
+  /* A module switched off (MODULES AND PLAN LIMITS): what shows it leaves. */
+  function on(m) { return !bridge.moduleOn || bridge.moduleOn(m); }
   function esc(s) { return window.ADspaceWords.esc(s); }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
 
@@ -149,7 +151,7 @@
     if (may('campaigns.campaigns')) out.push('camps');
     if (may('scripts')) out.push('scripts');
     /* The month's invoice rides with My Work's months, at Billing View. */
-    if (may('ops') && may('clients.billing')) out.push('invoice');
+    if (may('ops') && may('clients.billing') && on('bukku')) out.push('invoice');
     return out;
   }
   function readBlock(key, c, out) {

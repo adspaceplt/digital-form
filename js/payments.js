@@ -59,7 +59,9 @@
 
   /* ---- State ------------------------------------------------------------ */
   var st = { on: false, d: null, err: null, cur: null, q: '', loading: false, reading: false, wired: false };
-  function mayView() { return may('clients.billing', 'manage') && Boolean(API && API.client); }
+  /* Bukku switched off (MODULES AND PLAN LIMITS): no payment is read or drawn. */
+  function bukkuOn() { var A = window.ADspaceAdmin; return !A || !A.moduleOn || A.moduleOn('bukku'); }
+  function mayView() { return may('clients.billing', 'manage') && bukkuOn() && Boolean(API && API.client); }
 
   function wire() {
     if (st.wired) return;
