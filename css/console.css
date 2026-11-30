@@ -3073,16 +3073,11 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 :root.has-tabbar .sidebar-brand,
 :root.has-tabbar .navitem.is-tabbed,
 :root.has-tabbar .navgroup.is-tabbed { display: none; }
-/* Upright at the right edge, a slim rail (the user, 2026-11-30, the iPhone
-   Duo open: "a slim rail at the right"; 2026-10-27, its front screen: "it
-   should be at the right as portrait tabs"). Under a finger at 744 or
-   wider, and where a phone's page stands narrower than its screen (Safari
-   keeping its own controls in a column at the right), the bar takes that
-   line: the same tabs one over another, its foot on the bar's usual floor.
-   The page keeps the bar's column clear (`--tabbar-room`) in place of the
-   foot; More is a card beside it, 320px at most, and every panel opens
-   beside it; it is never drawn in. Its tabs are their glyphs alone, each
-   still named for a screen reader ("just the glyphs icons"). */
+/* Upright at the right edge, a slim rail (the user, 2026-11-30; the Duo's
+   front screen, 2026-10-27): under a finger at 744 or wider, and where a
+   phone's page stands narrower than its screen. The page keeps its column
+   clear (`--tabbar-room`); More is a card beside it; never drawn in; its
+   tabs glyphs alone, named for a screen reader. */
 :root.has-tabbar.tabbar-side {
   --tabbar-w: 56px;
   --tabbar-right: max(8px, env(safe-area-inset-right, 0px));
