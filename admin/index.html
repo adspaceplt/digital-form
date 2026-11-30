@@ -4225,8 +4225,8 @@
           <button class="tab is-on" id="teamTabMembers" data-tab="members" type="button" role="tab">Members</button>
           <button class="tab" id="teamTabHiring" data-tab="hiring" type="button" role="tab" hidden>Hiring</button>
           <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Groups</button>
-          <button class="tab" id="teamTabPerf" data-tab="performance" type="button" role="tab">Performance</button>
-          <button class="tab tab-health" id="teamTabHealth" data-tab="health" type="button" role="tab" hidden><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
+          <button class="tab" id="teamTabPerf" data-module="performance" data-tab="performance" type="button" role="tab">Performance</button>
+          <button class="tab tab-health" id="teamTabHealth" data-module="health" data-tab="health" type="button" role="tab" hidden><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
         </div>
         <!-- The lock's state, at the row's right end and outside the strip, so
              it never reads as a third tab (the user, 2026-09-27): shut while
@@ -5396,11 +5396,11 @@
            employee record and health, one view each. -->
       <div id="mineOpen" data-swipe="mineViews" hidden>
         <div class="actstrip perf-views"><span class="cmdbar-views actviews" id="mineViews" role="group" aria-label="View">
-          <button class="acttab btn-sm is-on" data-mv="reviews" type="button" aria-pressed="true">Reviews</button>
-          <button class="acttab btn-sm" data-mv="recognition" type="button" aria-pressed="false">Recognition</button>
+          <button class="acttab btn-sm is-on" data-module="performance" data-mv="reviews" type="button" aria-pressed="true">Reviews</button>
+          <button class="acttab btn-sm" data-module="performance" data-mv="recognition" type="button" aria-pressed="false">Recognition</button>
           <button class="acttab btn-sm" data-mv="letters" type="button" aria-pressed="false">Letters</button>
-          <button class="acttab btn-sm" data-mv="personnel" type="button" aria-pressed="false">Personnel</button>
-          <button class="acttab btn-sm acttab-health" data-mv="health" type="button" aria-pressed="false"><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
+          <button class="acttab btn-sm" data-module="personnel" data-mv="personnel" type="button" aria-pressed="false">Personnel</button>
+          <button class="acttab btn-sm acttab-health" data-module="health" data-mv="health" type="button" aria-pressed="false"><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
         </span></div>
         <div id="mineReviews" data-trace>
           <!-- Rate yourself (js/perf.js, 2026-10-07): a month that has ended,

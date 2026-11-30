@@ -362,7 +362,7 @@
     supplier_email_done: 'p_id p_status p_provider p_error', supplier_emails_of: 'p_supplier',
     client_email_templates_list: '', client_email_template_save: 'p_kind p_subject p_body', letter_wording: 'p_at',
     client_email_prepare: 'p_kind p_ref p_contact', client_email_begin: 'p_kind p_ref p_contact p_cc p_subject p_body p_again',
-    client_email_done: 'p_id p_status p_provider p_error', client_emails_of: 'p_client', client_email_set: 'p_on', manual_send_set: 'p_channel p_on', auto_send_set: 'p_kind p_on', portal_switch_set: 'p_key p_on',
+    client_email_done: 'p_id p_status p_provider p_error', client_emails_of: 'p_client', client_email_set: 'p_on', manual_send_set: 'p_channel p_on', auto_send_set: 'p_kind p_on', portal_switch_set: 'p_key p_on', modules_read: '', module_set: 'p_key p_on p_confirm', plan_limit_set: 'p_key p_value',
     delete_request_kinds: '', delete_request_file: 'p_kind p_args p_reason', delete_requests_list: '', delete_request_withdraw: 'p_id',
     delete_request_decide: 'p_id p_approve p_note', delete_request_done: 'p_id p_ok p_error',
     get_scripts: 'p_token',
@@ -6231,7 +6231,33 @@ function cardSlugFree(name, self, email) {
     return null;
   }
   var RANK = { none: 0, view: 1, work: 2, manage: 3 };
+
+  var MOD_SEED = [['ops', 'My Work', ['clients']], ['review', 'Content Review', ['clients']], ['scripts', 'Video Scripts', ['clients']],
+    ['reports', 'Reports', ['clients']], ['whatsapp', 'Messages', []], ['clients', 'Clients', []], ['campaigns', 'Creators', ['clients']],
+    ['suppliers', 'Suppliers', []], ['register', 'Documents', []], ['services', 'Services', ['clients']], ['links', 'Short Links', []],
+    ['hiring', 'Hiring', []], ['health', 'Health', []], ['personnel', 'Personnel', []], ['performance', 'Performance', []],
+    ['handbook', 'Handbook', []], ['outstation', 'Outstation', ['ops']], ['bukku', 'Bukku', ['clients']]];
+  var LIM_SEED = [['voice_minutes_month', 'Voice screening minutes per month'], ['agent_questions_month', 'Assistant questions per month'],
+    ['active_colleagues', 'Active colleagues']];
+  function modRows() {
+    if (!DB.portal_modules) DB.portal_modules = MOD_SEED.map(function (x, i) { return { key: x[0], label: x[1], sort: (i + 1) * 10, needs: x[2].slice(), is_on: true, set_by: null, set_at: null }; });
+    return DB.portal_modules;
+  }
+  function limRows() {
+    if (!DB.plan_limits) DB.plan_limits = LIM_SEED.map(function (x, i) { return { key: x[0], label: x[1], sort: (i + 1) * 10, value: null, set_by: null, set_at: null }; });
+    return DB.plan_limits;
+  }
+  var MOD_PART = { 'team.hiring': 'hiring', 'team.personnel': 'personnel', 'team.performance': 'performance', 'team.perfadmin': 'performance',
+    'team.handbook': 'handbook', 'ops.outstation': 'outstation', 'activity.hr': 'register' };
+  function moduleOf(key) {
+    var k = String(key || '').toLowerCase();
+    if (MOD_PART[k]) return MOD_PART[k];
+    var p = k.split('.');
+    return p[0] === 'activity' && p[1] ? p[1] : p[0];
+  }
+  function moduleOn(m) { var r = modRows().filter(function (x) { return x.key === m; })[0]; return !r || r.is_on !== false; }
   function opsAllowed(key, level) {
+    if (!moduleOn(moduleOf(key))) return false;
     var m = opsMe(); if (!m) return false;
     var a = opsAccess(m);
     if (a.admin) return true;
@@ -6594,6 +6620,7 @@ function cardSlugFree(name, self, email) {
     return v;
   }
   function opsGranted(key, level) {
+    if (!moduleOn(moduleOf(key))) return false;
     var m = opsMe(); if (!m) return false;
     var a = opsAccess(m);
     if (a.admin) return true;
@@ -16906,7 +16933,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone',
         'currency', 'currency_sign', 'locale', 'tax_label'];
       var AP_LOCK = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
-      var AP_ADMIN = ['deploy_key_expires'];
+      var AP_SYSTEM = ['deploy_key_expires'];
       var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Business Registration Number (BRN)', tax_no: 'Tax Registration Number', address: 'Address',
         phone: 'Phone', website: 'Website', facebook_url: 'Facebook', map_url: 'Map link', wordmark_url: 'Wordmark', monogram_url: 'Monogram',
         favicon_url: 'Browser tab icon', touch_icon_url: 'Home screen icon', icon_url: 'Install icon', font_text: 'Text font', font_bold: 'Heading font',
@@ -16937,8 +16964,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var apNew = {}, apKeys = Object.keys(apV);
       for (var ai = 0; ai < apKeys.length; ai++) {
         var ak = apKeys[ai], av = String(apV[ak] == null ? '' : apV[ak]).replace(/\r/g, '').trim();
-        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0 && AP_ADMIN.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
-        if ((AP_LOCK.indexOf(ak) >= 0 || AP_ADMIN.indexOf(ak) >= 0) && !(apMe.is_admin || apMe.role === 'admin')) return apNo('admin-only', { key: ak });
+        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0 && AP_SYSTEM.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
+
+        if ((AP_LOCK.indexOf(ak) >= 0 || AP_SYSTEM.indexOf(ak) >= 0) && !apMe.system) return apNo('system-only', { key: ak });
         if (ak === 'phone') av = av.replace(/[^0-9]/g, '');
         if (/^(website|portal_domain|link_domain|short_domain|sender_domain|verify_url|service_terms_url)$/.test(ak)) av = av.replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
         if (!apOk(ak, av)) return apNo('bad-value', { key: ak });
@@ -21415,6 +21443,58 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: { key: mineRow.card_key || null, slug: mineRow.card_slug || null, name: mineRow.name, designation: mineRow.designation || null,
         mobile: mineRow.mobile || null, email: String(mineRow.email).toLowerCase(), on: mineRow.card_on !== false,
         show_mobile: mineRow.card_mobile !== false }, error: null });
+    }
+
+    if (name === 'modules_read' || name === 'module_set' || name === 'plan_limit_set') {
+      var mdMe = opsMe();
+      var mdOk = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d || {}), error: null }); };
+      var mdNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
+      if (!mdMe) return mdNo('denied');
+      var byName = function (id) { var t = DB.team_members.filter(function (x) { return x.id === id; })[0]; return t ? t.name : null; };
+      var mods = modRows().slice().sort(function (a, b) { return a.sort - b.sort; }), lims = limRows();
+      if (name === 'modules_read') {
+        var mdOn = {};
+        mods.forEach(function (m) { mdOn[m.key] = m.is_on !== false; });
+        var mdOut = { on: mdOn, system: Boolean(mdMe.system) };
+        if (mdMe.system) {
+          mdOut.modules = mods.map(function (m) { return { key: m.key, label: m.label, on: m.is_on !== false, needs: m.needs.slice(), set_at: m.set_at, set_by: byName(m.set_by) }; });
+          mdOut.limits = lims.map(function (l) { return { key: l.key, label: l.label, value: l.value, set_at: l.set_at, set_by: byName(l.set_by) }; });
+        }
+        return Promise.resolve({ data: Object.assign({ ok: true }, mdOut), error: null });
+      }
+      if (!mdMe.system) return mdNo('denied');
+      var mdNow = new Date().toISOString();
+      if (name === 'plan_limit_set') {
+        var lr = lims.filter(function (l) { return l.key === args.p_key; })[0];
+        if (!lr) return mdNo('bad-key');
+        var lv = args.p_value == null ? null : Number(args.p_value);
+        if (lv != null && (!(lv >= 0) || lv > 10000000 || lv % 1)) return mdNo('bad-value');
+        if (lr.value === lv) return mdOk();
+        var fmt = function (v) { return v == null ? 'No limit' : Number(v).toLocaleString('en-US'); };
+        DB.activity_log.unshift({ id: nid('al'), actor: mdMe.name, action: 'team.changed', subject: 'Plan limits',
+          detail: lr.label + ': ' + fmt(lr.value) + ' → ' + fmt(lv), created_at: mdNow });
+        lr.value = lv; lr.set_by = mdMe.id; lr.set_at = mdNow;
+        return mdOk();
+      }
+      if (!mods.some(function (m) { return m.key === args.p_key; })) return mdNo('bad-key');
+      var mdTo = Boolean(args.p_on), mdKeys = [];
+      var mdGet = function (k) { return mods.filter(function (m) { return m.key === k; })[0]; };
+      if (mdTo) {
+        var need = [args.p_key], seen = {};
+        while (need.length) { var nk = need.shift(); if (seen[nk]) continue; seen[nk] = 1; (mdGet(nk) || { needs: [] }).needs.forEach(function (x) { need.push(x); }); }
+        mdKeys = mods.filter(function (m) { return seen[m.key] && m.is_on === false; }).map(function (m) { return m.key; });
+      } else {
+        var dep = {}; dep[args.p_key] = 1;
+        for (var grew = true; grew;) { grew = false; mods.forEach(function (m) { if (!dep[m.key] && m.needs.some(function (x) { return dep[x]; })) { dep[m.key] = 1; grew = true; } }); }
+        var by = mods.filter(function (m) { return dep[m.key] && m.is_on !== false && m.key !== args.p_key; }).map(function (m) { return m.key; });
+        if (by.length && !args.p_confirm) return mdNo('needed', { by: by });
+        mdKeys = mods.filter(function (m) { return dep[m.key] && m.is_on !== false; }).map(function (m) { return m.key; });
+      }
+      if (!mdKeys.length) return mdOk({ changed: [] });
+      mdKeys.forEach(function (k) { var m = mdGet(k); m.is_on = mdTo; m.set_by = mdMe.id; m.set_at = mdNow; });
+      DB.activity_log.unshift({ id: nid('al'), actor: mdMe.name, action: 'team.changed', subject: 'Features',
+        detail: mdKeys.map(function (k) { return mdGet(k).label; }).join(', ') + ': ' + (mdTo ? 'Off → On' : 'On → Off'), created_at: mdNow });
+      return mdOk({ changed: mdKeys });
     }
     if (name === 'me') {
 
