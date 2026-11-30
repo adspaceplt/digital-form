@@ -151,7 +151,7 @@ Moved from DESIGN.md §4 on 2026-11-22.
 |---|---|
 | Asking the portal in words (the Assistant) | `#agentSheet` (`js/agent.js`): the task card's side sheet, 420px, at a desk; a card above the tab bar on a phone; a head (the AI mark in the action ink, Assistant at 600, Clear, the close mark), the conversation (`.ag-log`: the colleague's words right on the field's ground, the Assistant's left in ink, a list as a list, a word in weight, an Open button `.btn-sm` with the chevron), a change as `.ag-confirm` on `--raised` (its title 13/600, `.ag-facts` label beside value, from → to, Confirm the one blue at the right, Cancel quiet; then the green dot and its word with Open and Undo, the card on `--sunk`), a refusal led by the amber rule, the writing as three dots; the foot: three starting questions as tonal pills while empty, the box on the field's ground with the round blue send, the count left in 12px mute |
 - Every question carries, as a text block of its own after the words
-  typed, today and the time (Malaysia), the colleague asking with their
+  typed, today and the time (the zone as `ADspaceClock.GMT`), the colleague asking with their
   `person_id`, and what is on screen (`onScreen()`: the section as its head
   names it, a record's id from the address, `client`, `campaign`,
   `creator`, `open`/`task`, `report`, `set`, `script`, `supplier`, an id
@@ -164,10 +164,13 @@ Moved from DESIGN.md §4 on 2026-11-22.
   longest list loses its last rows, its `shown`, `found` and `cut` said),
   never mid-JSON; the function refuses one over 30,000 as too long rather
   than cut it.
-- Late (`past_due`) and Due this week are Malaysia's days, as My Work
-  counts them: before today's Malaysia midnight, and from it to the eighth
-  day's; a due is read on Malaysia's day (`dayOf`), never its first ten
-  characters.
+- Every day the Assistant reads or writes is the agency's (Settings, Agency
+  profile's time zone, through `ADspaceClock`): late (`past_due`) is before
+  today's start (`dayStart`), Due this week from it to the eighth day's, a
+  due written is that day's start, a due read is its day (`dayOf`), never
+  its first ten characters; no `Z` midnight, offset or zone is typed in
+  `js/agent.js` or `portal-agent` (`tests/agent.js` fails one; the
+  coordinator, 2026-11-30).
 - The prompt is `ai.portal-agent.system`, the store's version in force,
   held five minutes in the function's instance and sent as a cached block
   after the tools; the answer names its version (`prompt`). A new version

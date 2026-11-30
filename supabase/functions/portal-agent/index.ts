@@ -74,8 +74,8 @@ let promptHeld: { text: string; version: number; at: number } | null = null;
 /* ---- The tools: the page runs every one ----------------------------------- */
 const str = { type: 'string' };
 const opt = { type: ['string', 'null'] };
-const day = { type: 'string', description: 'A date as YYYY-MM-DD, Malaysia time.' };
-const optDay = { type: ['string', 'null'], description: 'A date as YYYY-MM-DD, Malaysia time, or null.' };
+const day = { type: 'string', description: 'A date as YYYY-MM-DD, in the agency\'s time zone.' };
+const optDay = { type: ['string', 'null'], description: 'A date as YYYY-MM-DD, in the agency\'s time zone, or null.' };
 // A nullable choice: strict tools refuse an enum on a type list, so it is one of the words or null.
 function optEnum(values: string[]) { return { anyOf: [{ type: 'string', enum: values }, { type: 'null' }] }; }
 /* Strict is kept to the changes drawn as a card: Claude's API takes 20 strict
@@ -121,7 +121,7 @@ const TOOLS = [
   tool('list_sets', 'A client\'s content sets in Content Review, newest first: Draft or Published, and how many posts are approved, have changes requested or are not decided.', { client_id: str }),
   tool('list_campaigns', 'Creator campaigns, newest first, of one client or all.', { client_id: opt }),
   tool('find_contacts', 'A client\'s contacts: name, role, the primary contact, and whether WhatsApp can reach them.', { client_id: str }),
-  tool('propose_meeting', 'Propose booking a client month\'s meeting. month as YYYY-MM, a month the client has; time as HH:MM, Malaysia time; minutes 15 to 240; channel google_meet (the shared calendar makes the link) or onsite; led_by a person_id or null for the colleague asking.',
+  tool('propose_meeting', 'Propose booking a client month\'s meeting. month as YYYY-MM, a month the client has; time as HH:MM, in the agency\'s time zone; minutes 15 to 240; channel google_meet (the shared calendar makes the link) or onsite; led_by a person_id or null for the colleague asking.',
     { client_id: str, month: str, date: day, time: str, minutes: { type: 'integer' },
       channel: { type: 'string', enum: ['google_meet', 'onsite'] }, led_by: opt }),
   tool('propose_campaign', 'Propose creating a creator campaign as a draft for an Active client. creators is how many creators it books. person_in_charge a person_id or null for the colleague asking. format and deliverable null for Site visit and Video.',
@@ -132,7 +132,7 @@ const TOOLS = [
   tool('propose_unpublish_set', 'Propose unpublishing a content set, so the client no longer sees it.', { set_id: str }),
   tool('propose_whatsapp', 'Propose sending a WhatsApp template to a client\'s contact. purpose approval (a reminder that a set or a creator\'s draft waits; ref the set_id or the booking), feedback (asks an Active client for feedback), representative (introduces a lead\'s Sales by colleague) or message (template names the approved template). The card shows the message as it will read.',
     { contact_id: str, purpose: { type: 'string', enum: ['approval', 'feedback', 'representative', 'message'] }, ref: opt, template: opt }),
-  tool('propose_schedule', 'Propose doing something later, at a date and time (Malaysia time). kind reminder (message is what to be reminded of; client_id, task_id or report_id what it opens), mark_sent (report_id), add_task (task_title, client_id, owner_id, due_date, priority, message as the brief), publish_set or unpublish_set (set_id), whatsapp (contact_id, purpose approval, feedback or representative, ref). title is a short name for the list. condition null, or set_undecided (set_id or ref), report_not_sent (report_id) or task_open (task_id). Fields a kind does not use are null.',
+  tool('propose_schedule', 'Propose doing something later, at a date and time (the agency\'s time zone). kind reminder (message is what to be reminded of; client_id, task_id or report_id what it opens), mark_sent (report_id), add_task (task_title, client_id, owner_id, due_date, priority, message as the brief), publish_set or unpublish_set (set_id), whatsapp (contact_id, purpose approval, feedback or representative, ref). title is a short name for the list. condition null, or set_undecided (set_id or ref), report_not_sent (report_id) or task_open (task_id). Fields a kind does not use are null.',
     { kind: { type: 'string', enum: ['reminder', 'mark_sent', 'add_task', 'publish_set', 'unpublish_set', 'whatsapp'] },
       date: day, time: str, title: str, message: opt, client_id: opt, task_id: opt, report_id: opt, set_id: opt,
       contact_id: opt, purpose: optEnum(['approval', 'feedback', 'representative']), ref: opt,
