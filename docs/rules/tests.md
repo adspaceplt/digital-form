@@ -194,6 +194,11 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
   sign-in, ten seconds at most; `settle` lets two frames render first, so a
   ResizeObserver's refit after a resize is read, 2026-11-20); a fixed sleep
   stays only where the thing measured is time itself.
+- A step that acts on a row waits for that row first, and a wait that
+  times out names what the screen held (the address, the pane shown, the
+  rows drawn, the page's errors), never a bare locator timeout: a stall seen
+  once under the full gate's load is otherwise lost (`settings` `stgShow`,
+  2026-11-30).
 - It prints one line per suite, ending in its wall time, then the total,
   and ends `gate: ok` or `gate: PROBLEM (n)`
   (also written to `$OUT`, default `/tmp/gate.txt`); a pass that warned
