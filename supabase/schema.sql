@@ -62951,7 +62951,7 @@ alter table public.feedback_requests add column if not exists channel text not n
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'feedback_requests_channel_check') then
     alter table public.feedback_requests add constraint feedback_requests_channel_check
-      check (channel in ('email', 'whatsapp')) not valid;
+      check (channel in ('email', 'whatsapp'));
   end if;
 end $$;
 
