@@ -16948,7 +16948,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (apE && typeof apE === 'object') {
         var ek = Object.keys(apE);
         for (var ei = 0; ei < ek.length; ei++) {
-          if (apCur(ek[ei]) !== (apE[ek[ei]] == null ? null : String(apE[ek[ei]]))) {
+          if (String(apCur(ek[ei]) == null ? '' : apCur(ek[ei])) !== (apE[ek[ei]] == null ? '' : String(apE[ek[ei]]))) {
             return Promise.resolve({ data: null, error: null }).then(function () { return rpc('agency_profile_read', {}); })
               .then(function (rr) { return { data: { error: 'stale', profile: rr.data }, error: null }; });
           }
@@ -16958,7 +16958,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       DB.agency_profile = DB.agency_profile || {};
       Object.keys(apNew).forEach(function (k) {
         var was = apCur(k);
-        if (was === apNew[k]) return;
+        if ((was == null ? '' : String(was)) === apNew[k]) return;
         DB.agency_profile[k] = apNew[k];
         apSaid.push(AP_LABEL[k] + ': ' + (String(was || '').replace(/\n/g, ', ') || 'Not set') + ' → ' + (apNew[k].replace(/\n/g, ', ') || 'Not set'));
       });
