@@ -168,7 +168,6 @@ end $$;
 -- Nothing in the CRM is deleted by a click. A contact or a log entry that is
 -- removed is hidden with a timestamp and can be put back; a next action that
 -- is dealt with is marked done rather than erased. Reversible, every time.
-alter table public.client_contacts add column if not exists archived_at timestamptz;
 alter table public.client_touches  add column if not exists archived_at timestamptz;
 alter table public.client_touches  add column if not exists done_at     timestamptz;
 alter table public.client_touches  add column if not exists updated_at  timestamptz;
@@ -197,6 +196,9 @@ create index if not exists client_contacts_client_idx on public.client_contacts(
 -- One primary per client, enforced rather than merely intended.
 create unique index if not exists client_contacts_one_primary
   on public.client_contacts(client_id) where is_primary;
+-- Removed is hidden, never erased (the CRM's rule above), made here after
+-- the table so a first run on an empty database holds it.
+alter table public.client_contacts add column if not exists archived_at timestamptz;
 
 -- The people who can be an owner. A fixed list makes "my clients" a filter;
 -- anyone not on it can still be typed in, which is why owner above is text.
@@ -47223,6 +47225,22 @@ revoke all on function public.team_roles_reports_to_check() from public, anon, a
 create or replace trigger team_roles_reports_to_check before insert or update of reports_to, slug on public.team_roles
   for each row execute function public.team_roles_reports_to_check();
 
+
+/* A first run on an empty database, which seeds no Managers group: the
+   plan's section below would set a group reporting to it and be refused, so
+   the same switches are set here without the reporting line, and the
+   section finds them set. A database holding any switch is left alone. */
+do $$
+begin
+  if not exists (select 1 from public.team_roles where slug = 'managers')
+     and not exists (select 1 from public.team_roles where ai_on or email_on or whatsapp_on or sensitive_on) then
+    update public.team_roles set ai_on = true, email_on = true, whatsapp_on = true, sensitive_on = true
+     where is_admin or slug = 'admin';
+    update public.team_roles set ai_on = true, sensitive_on = true, access = access - 'review.sets' where slug = 'account';
+    update public.team_roles set ai_on = true where slug = 'marketing-ads';
+    update public.team_roles set sensitive_on = true where slug = 'sales-executive';
+  end if;
+end $$;
 
 /* Section 4 of the plan, once: while no group holds a switch (the columns
    just added), so a group an admin has since set keeps its own. */

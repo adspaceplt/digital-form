@@ -113,6 +113,7 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   colleague's own pages, the Handbook, the edge functions) is built.
   Enforcing the limits is the next release; public and client pages'
   functions still answer while their module is off (the user's call).
+- New-company setup (multi-company release 4, 2026-11-30): built (`tools/new-company/`, `docs/NEW-COMPANY-SETUP.md`). Open: applying each release's migrations to every copy (by hand, per copy, today).
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
   the email): mocked up and approved, held. The email reminders are built.
 - A supplier's approval email sent by itself on Approve: held until the
