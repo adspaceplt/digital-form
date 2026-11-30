@@ -804,6 +804,240 @@
       status: REPORT_STATE[r.status] || r.status, sent: r.sent_on ? dayWord(r.sent_on) : (r.status === 'published' ? 'Not sent' : null) };
   }
 
+  /* ---- One read for a question asked whole (R2, audit 2026-11-29: an
+     answer took 2.9 model steps, a question across clients one call a
+     client). Each reads what its screen reads, behind the same may(), and
+     names what it could not read rather than failing whole. ------------- */
+  var LEAD_STAGES = ['lead', 'contacted', 'proposal'];
+  /* Past its follow-up time, as the Clients list marks it: the stage's
+     limit in hours (Settings, Follow-up limits; a VIC's own). */
+  function pastFollowUp(c) {
+    var S = window.ADspaceMoney && window.ADspaceMoney.setting;
+    if (!S || !c || !c.stage_since) return false;
+    var vic = bridge.vic && bridge.vic(c.id);
+    var lim = c.stage === 'lead' ? Number(S(vic ? 'vic_lead_followup_hours' : 'lead_followup_hours'))
+      : c.stage === 'proposal' ? Number(S(vic ? 'vic_proposal_followup_days' : 'proposal_followup_days')) * 24 : 0;
+    var t = Date.parse(c.stage_since);
+    return !!lim && !isNaN(t) && (Date.now() - t) / 3600000 >= lim;
+  }
+  /* A part of a bundle: its answer, or what stopped it, never the whole lost. */
+  function part(p) { return Promise.resolve(p).catch(function (e) { return { error: 'could-not-read', why: (e && e.message) || '' }; }); }
+  function idOk(v) { return /^[\w-]{1,64}$/.test(String(v || '')); }
+  Object.assign(READ, {
+    list_clients: function (a) {
+      if (!may('clients')) return Promise.resolve(noAccess('clients', 'Clients'));
+      var st = String(a.stage || 'any');
+      return team().then(function () {
+        return API.readPages(function () {
+          var q = db.from('clients').select('id, name, client_code, stage, stage_since, owner, owner_id, sales_by, industry, market').order('name').order('id');
+          if (st === 'leads') q = q.in('stage', LEAD_STAGES);
+          else if (STAGE[st]) q = q.eq('stage', st);
+          if (a.person_id) q = q.or('owner_id.eq.' + (idOk(a.person_id) ? a.person_id : 'x') + ',sales_by.eq.' + (idOk(a.person_id) ? a.person_id : 'x'));
+          return q;
+        });
+      }).then(rows).then(function (list) {
+        var t = clean(a.industry || '').toLowerCase(), m = clean(a.market || '').toLowerCase();
+        list = list.filter(function (c) { return (!t || has(c.industry, t)) && (!m || has(c.market, m)); });
+        if (a.past_follow_up) list = list.filter(pastFollowUp);
+        var by = {};
+        list.forEach(function (c) { var w = STAGE[c.stage] || c.stage; by[w] = (by[w] || 0) + 1; });
+        return listed('clients', list.map(function (c) {
+          return { client_id: c.id, name: c.name, client_id_code: c.client_code || null, stage: STAGE[c.stage] || c.stage, since: dayWord(c.stage_since),
+            person_in_charge: c.owner || nameOf(c.owner_id) || null, sales_by: nameOf(c.sales_by) || null, industry: c.industry || null, market: c.market || null,
+            vic: !!(bridge.vic && bridge.vic(c.id)) || undefined, past_follow_up: LEAD_STAGES.indexOf(c.stage) > -1 ? pastFollowUp(c) : undefined };
+        }), 60, { by_stage: by });
+      });
+    },
+    client_overview: function (a) {
+      if (!may('clients')) return Promise.resolve(noAccess('clients', 'Clients'));
+      var id = { client_id: a.client_id };
+      return READ.client_summary(id).then(function (out) {
+        if (!out || out.error) return out;
+        var short = function (k, n) { return function (r) { if (r && Array.isArray(r[k])) { r[k] = r[k].slice(0, n); r.shown = r[k].length; } return r; }; };
+        return Promise.all([
+          part(READ.client_months(id).then(short('months', 4))),
+          part(READ.list_sets(id).then(short('sets', 6))),
+          part(READ.list_campaigns(id).then(short('campaigns', 5))),
+          part(READ.client_billing(id)),
+          part(READ.list_quotations(id).then(short('quotations', 3))),
+          part(READ.overdue_invoices(id).then(short('invoices', 5)))
+        ]).then(function (g) {
+          out.months = g[0]; out.content_sets = g[1]; out.campaigns = g[2]; out.billing = g[3]; out.quotations = g[4]; out.unpaid_invoices = g[5];
+          return out;
+        });
+      });
+    },
+    sets_waiting: function (a) {
+      if (!may('review.sets')) return Promise.resolve(noAccess('content sets', 'Content Review'));
+      return API.readPages(function () { return db.rpc('review_sets_waiting').order('set_id'); }).then(rows).then(function (counts) {
+        if (!counts.length) return { sets: [], shown: 0, found: 0 };
+        var n = {}, ids = counts.map(function (c) { n[c.set_id] = c; return c.set_id; }), parts = [];
+        for (var i = 0; i < ids.length; i += 200) parts.push(ids.slice(i, i + 200));
+        return Promise.all(parts.map(function (p) {
+          var q = db.from('batches').select('id, title, period, client_id, published_at, created_at, clients(name)').eq('published', true).in('id', p);
+          return (a.client_id ? q.eq('client_id', a.client_id) : q).then(rows);
+        })).then(function (got) {
+          var list = [].concat.apply([], got).sort(function (x, y) { return String(x.published_at || x.created_at).localeCompare(String(y.published_at || y.created_at)); });
+          return listed('sets', list.map(function (b) {
+            var c = n[b.id] || {}, since = dayOf(b.published_at || b.created_at);
+            return { set_id: b.id, title: b.title, client: (b.clients && b.clients.name) || null, month: b.period ? monthName(b.period) : 'Ad hoc',
+              published: dayWord(since), days_waiting: since && CLOCK.between ? CLOCK.between(since, today()) : null,
+              posts: c.n_posts || 0, approved: c.n_approved || 0, changes_requested: c.n_changes || 0,
+              not_decided: Math.max(0, (c.n_posts || 0) - (c.n_approved || 0) - (c.n_changes || 0)) };
+          }), 40);
+        });
+      });
+    },
+    follow_ups: function (a) {
+      if (!may('clients')) return Promise.resolve(noAccess('clients', 'Clients'));
+      var m = me() || {}, who = a.whose === 'person' && idOk(a.person_id) ? a.person_id : a.whose === 'everyone' ? null : m.id;
+      var end = addDays(today(), 7), out = {};
+      var leads = API.readPages(function () {
+        return db.from('clients').select('id, name, stage, stage_since, owner, owner_id, sales_by').in('stage', LEAD_STAGES).order('id');
+      }).then(rows).then(function (list) {
+        list = list.filter(function (c) { return (!who || c.sales_by === who || c.owner_id === who) && pastFollowUp(c); });
+        return team().then(function () {
+          out.leads_past_follow_up = list.map(function (c) {
+            return { client_id: c.id, name: c.name, stage: STAGE[c.stage], since: dayWord(c.stage_since), sales_by: nameOf(c.sales_by) || null };
+          });
+        });
+      });
+      var next = !may('clients.calls') ? Promise.resolve(out.next_actions = noAccess('calls and visits', 'Clients')) : API.readPages(function () {
+        var q = db.from('client_touches').select('id, client_id, kind, happened_at, next_action, next_at, by_whom, by_whom_id, clients(name)')
+          .is('archived_at', null).is('done_at', null).not('next_at', 'is', null).lt('next_at', dayStart(addDays(end, 1))).order('next_at').order('id');
+        return who ? q.eq('by_whom_id', who) : q;
+      }).then(rows).then(function (list) {
+        out.next_actions = list.map(function (x) {
+          var d = dayOf(x.next_at);
+          return { client_id: x.client_id, client: (x.clients && x.clients.name) || null, action: mask(x.next_action) || KIND[x.kind] || 'Follow up',
+            by: dayWord(d), late: d < today(), from: (KIND[x.kind] || x.kind) + ' on ' + dayWord(x.happened_at),
+            who: x.by_whom ? bridge.whoIs(x.by_whom_id, x.by_whom) : null };
+        });
+      });
+      return Promise.all([part(leads), part(next)]).then(function (g) {
+        if (g[0] && g[0].error) out.leads_past_follow_up = g[0];
+        if (g[1] && g[1].error) out.next_actions = g[1];
+        out.whose = who ? (who === m.id ? 'the colleague asking' : nameOf(who) || 'that colleague') : 'everyone';
+        out.through = dayWord(end);
+        return fit2(out);
+      });
+    },
+    my_day: function () {
+      var O = window.ADspaceOps, m = me() || {};
+      if (!may('ops')) return Promise.resolve(noAccess('tasks', 'My Work'));
+      var t = today(), wk = addDays(t, 7);
+      /* The Dashboard's Me tab, My Work's own read (ADspaceOps.mine). */
+      var mine = O && O.mine ? Promise.resolve().then(function () { return O.mine(); }) : Promise.reject(new Error('unavailable'));
+      var meets = API.readPages(function () {
+        return db.from('ops_engagements').select('id, client_id, period, meeting_at, meeting_channel, meeting_owner_id, clients(name)')
+          .eq('meeting_owner_id', m.id).gte('meeting_at', dayStart(t)).lt('meeting_at', dayStart(addDays(t, 8))).order('meeting_at').order('id');
+      }).then(rows);
+      return Promise.all([part(mine), part(meets), part(READ.follow_ups({ whose: 'me' }))]).then(function (g) {
+        var out = { today: dayWord(t) };
+        var d = g[0] || {};
+        if (d.error) out.tasks = d;
+        else {
+          var tk = (d.tasks || []).map(function (x) {
+            return { task_id: x.id, task: x.name, client: x.client || 'Internal', stage: x.stage, due: x.due ? dayWord(x.due) : 'No due date',
+              late: !!x.late, late_by: x.lateWord || undefined, deadline: x.deadline || undefined };
+          });
+          var dueDay = function (x) { return x.due ? dayOf(x.due) : ''; };
+          var raw = d.tasks || [];
+          out.late = tk.filter(function (x) { return x.late; });
+          out.due_today = tk.filter(function (x, i) { return !x.late && dueDay(raw[i]) === t; });
+          out.due_this_week = tk.filter(function (x, i) { var k = dueDay(raw[i]); return !x.late && k > t && k <= wk; });
+          out.open_tasks = tk.length;
+          out.waiting_on_me = (d.waiting || []).map(function (w) {
+            return { what: /^hir:/.test(w.key || '') ? 'A candidate' : w.title, state: w.state || null, detail: w.meta || null,
+              since: w.at ? dayWord(w.at) : null, late: !!w.late || undefined };
+          });
+          if ((d.failed || []).length) out.not_read = d.failed;
+        }
+        out.meetings = g[1] && g[1].error ? g[1] : (g[1] || []).map(function (e) {
+          return { client: (e.clients && e.clients.name) || null, month: monthName(e.period), when: whenWord(e.meeting_at), channel: CHANNEL[e.meeting_channel] || 'Meeting' };
+        });
+        out.follow_ups = g[2];
+        return fit2(out);
+      });
+    },
+    task_detail: function (a) {
+      if (!may('ops')) return Promise.resolve(noAccess('tasks', 'My Work'));
+      if (!idOk(a.task_id)) return Promise.resolve({ error: 'not-found' });
+      return Promise.all([team(), loadStages()]).then(function () {
+        return Promise.all([
+          db.from('ops_tasks').select(TASK_COLS + ', description, publish_at, current_first_draft_due_at, blocked_category, blocked_note, created_at').eq('id', a.task_id).maybeSingle(),
+          db.from('ops_task_assignees').select('team_member_id, responsibility').eq('task_id', a.task_id).is('ended_at', null),
+          db.from('ops_task_events').select('*').eq('task_id', a.task_id).order('created_at', { ascending: false }).order('id').limit(READ_CAP),
+          db.from('ops_due_requests').select('wants_at, reason, state, asked_at, decider_id').eq('task_id', a.task_id).order('asked_at', { ascending: false }).limit(5)
+        ]);
+      }).then(function (g) {
+        if (g[0].error) throw g[0].error;
+        var t = g[0].data;
+        if (!t) return { error: 'not-found' };
+        var own = {}, people = [];
+        (g[1].data || []).forEach(function (x) { if (x.responsibility === 'owner') own[t.id] = nameOf(x.team_member_id); else people.push({ name: nameOf(x.team_member_id), role: words2(x.responsibility) }); });
+        var out = taskRow(t, own);
+        out.brief = mask(t.description) || null;
+        if (t.current_first_draft_due_at) out.draft_due = dayWord(t.current_first_draft_due_at);
+        if (t.publish_at) out.post_date = dayWord(t.publish_at);
+        if (t.blocked_category) out.blocked = words2(t.blocked_category) + (t.blocked_note ? ': ' + mask(t.blocked_note) : '');
+        out.added = dayWord(t.created_at);
+        if (people.length) out.others = people;
+        var O = window.ADspaceOps;
+        var ev = g[2].error ? [] : (g[2].data || []);
+        var remarks = O && O.commentsOf ? O.commentsOf(ev) : ev.filter(function (e) { return e.event_type === 'commented'; }).map(function (e) { return { body: (e.detail && e.detail.note) || '', actor_id: e.actor_id, at: e.created_at }; });
+        out.remarks = remarks.slice(-8).map(function (c) { return { by: nameOf(c.actor_id) || null, on: dayWord(c.at), text: mask(c.body) }; });
+        if (g[2].error) out.remarks = { error: 'could-not-read' };
+        out.extension_requests = (g[3].data || []).map(function (q) {
+          return { to: dayWord(q.wants_at), reason: O && O.reasonWord ? O.reasonWord(q.reason) : words2(q.reason), state: words2(q.state), asked: dayWord(q.asked_at), of: nameOf(q.decider_id) || null };
+        });
+        return out;
+      });
+    },
+    team_workload: function (a) {
+      var O = window.ADspaceOverview;
+      if (!may('ops.all')) return Promise.resolve(noAccess("the whole team's tasks", 'My Work'));
+      var t = today(), wk = addDays(t, 8);
+      var open = API.readPages(function () {
+        return db.from('ops_tasks').select('id, current_final_due_at').is('archived_at', null).is('cancelled_at', null).is('completed_at', null).order('id');
+      }).then(rows).then(function (list) {
+        var ids = list.map(function (x) { return x.id; }), due = {}, parts = [];
+        list.forEach(function (x) { due[x.id] = x.current_final_due_at ? dayOf(x.current_final_due_at) : ''; });
+        for (var i = 0; i < ids.length; i += 150) parts.push(ids.slice(i, i + 150));
+        return Promise.all(parts.map(function (p) {
+          return db.from('ops_task_assignees').select('task_id, team_member_id').in('task_id', p).eq('responsibility', 'owner').is('ended_at', null).then(rows);
+        })).then(function (got) {
+          var by = {};
+          [].concat.apply([], got).forEach(function (x) {
+            var q = by[x.team_member_id] || (by[x.team_member_id] = { open: 0, late: 0, due_this_week: 0, no_due_date: 0 });
+            var d = due[x.task_id];
+            q.open++;
+            if (!d) q.no_due_date++; else if (d < t) q.late++; else if (d < wk) q.due_this_week++;
+          });
+          return by;
+        });
+      });
+      var done = O && O.span && O.can && O.can.figures() ? db.rpc('ops_reports', { p_ranges: [O.span('month').now].map(function (r) { return { from: r.from.toISOString(), to: r.to.toISOString() }; }) })
+        .then(function (r) { if (r.error || !Array.isArray(r.data)) throw r.error || new Error(''); return (r.data[0] || {}).by_person || []; }) : Promise.resolve(null);
+      return Promise.all([team(), open, part(done)]).then(function (g) {
+        var by = g[1], dn = {};
+        if (Array.isArray(g[2])) g[2].forEach(function (x) { dn[x.team_member_id || x.id] = Number(x.completed) || 0; });
+        Object.keys(dn).forEach(function (k) { if (!by[k]) by[k] = { open: 0, late: 0, due_this_week: 0, no_due_date: 0 }; });
+        var list = Object.keys(by).filter(function (k) { return !a.person_id || k === a.person_id; }).map(function (k) {
+          return Object.assign({ person_id: k, name: nameOf(k) || 'Unassigned' }, by[k], Array.isArray(g[2]) ? { delivered_this_month: dn[k] || 0 } : {});
+        }).sort(function (x, y) { return y.late - x.late || y.open - x.open; });
+        return listed('people', list, 40, Array.isArray(g[2]) ? {} : { delivered_this_month: noAccess('the work figures', 'Dashboard') });
+      });
+    }
+  });
+  /* A bundle's lists, each kept to a bound and its count said. */
+  function fit2(o) {
+    Object.keys(o).forEach(function (k) {
+      if (Array.isArray(o[k]) && o[k].length > 25) { o[k + '_found'] = o[k].length; o[k] = o[k].slice(0, 25); }
+    });
+    return o;
+  }
+
   /* ---- The changes: drawn first, written only on Confirm --------------------- */
   function idem() { return 'ag-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8); }
   /* A row a card makes carries an id the page chose, once for the card: a
