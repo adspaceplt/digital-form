@@ -26,6 +26,9 @@
   function $(id) { return document.getElementById(id); }
   var esc = window.ADspaceWords.esc;
   function may(k, l) { return Boolean(bridge.may && bridge.may(k, l)); }
+  /* Bukku's bills and the linked client leave with their module (MODULES,
+     part B, 2026-11-30): no view, no band, no read. */
+  function modOn(k) { var A = window.ADspaceAdmin; return !(A && A.moduleOn) || A.moduleOn(k); }
   function day(iso) { return iso ? window.ADspaceClock.date(iso) : ''; }
   function msg(id, text, kind) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (kind && text ? ' ' + kind : ''); }
 
@@ -110,7 +113,7 @@
     var q = new URLSearchParams(location.search);
     state.open = q.get('supplier') || null;
     state.pane = state.open && paneOk(q.get('tab')) ? q.get('tab') : 'overview';
-    state.view = q.get('view') === 'payments' ? 'payments' : 'list';
+    state.view = q.get('view') === 'payments' && modOn('bukku') ? 'payments' : 'list';
     $('supNew').hidden = !may('suppliers', 'work');
     load();
     loadBills();
@@ -253,7 +256,7 @@
   function strip() {
     var box = $('supViewsBox');
     if (!box) return;
-    box.hidden = Boolean(state.open);
+    box.hidden = Boolean(state.open) || !modOn('bukku');
     Array.prototype.forEach.call(document.querySelectorAll('#supViews .acttab'), function (b) {
       var on = b.getAttribute('data-sv') === state.view;
       b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on));
@@ -283,6 +286,7 @@
      bill owing, and those settled since the earlier of the period's start
      and this month's 1st (Paid this month). */
   function loadBills() {
+    if (!modOn('bukku')) { bills.data = null; bills.err = null; strip(); return Promise.resolve(); }
     var r = range(bills.period), first = window.ADspaceClock.today().slice(0, 8) + '01';
     if (state.view === 'payments' && !bills.data) UI.skeleton($('spyList'), 4);
     return rpc('supplier_bills', { p_supplier: null, p_paid_from: r.from < first ? r.from : first, p_doc: null }).then(function (x) {
@@ -480,6 +484,7 @@
      in red; the rail holds the totals and the record. */
   function recBills(id) {
     state.recBills = null;
+    if (!modOn('bukku')) return;
     paintRail();
     if ($('supBillList')) UI.skeleton($('supBillList'), 3);
     rpc('supplier_bills', { p_supplier: id, p_paid_from: null, p_doc: null }).then(function (x) {
@@ -753,7 +758,7 @@
   function clientBlock() {
     var c = state.client, m = state.match || [], cv = may('clients', 'view');
     var act = may('suppliers', 'work') && cv;
-    if (!c && !act) return '';
+    if (!modOn('clients') || (!c && !act)) return '';
     var name = function (x) { return esc(window.ADspaceForm.named(x.code, x.name)); };
     var dd = !c ? '' : c.hidden ? '<dd>Not in your clients</dd>'
       : '<dd>' + (cv ? '<button class="linkbtn" type="button" data-s="client-open">' + name(c) + window.ADspaceIcons.glyph('chevron', 'ovgo-chev') + '</button>' : name(c)) + '</dd>';
@@ -812,10 +817,10 @@
           : group(GROUPS[0]) + group(GROUPS[1])),
       payment: (noDetails ? '' : group(GROUPS[2])) +
         (fb && quiet ? '<section class="readgroup sup-form">' + fb + '</section>' : '') +
-        (s.status === 'active' ? '<section class="readgroup bk-group" id="supBukku" hidden></section>' : '') +
+        (s.status === 'active' && modOn('bukku') ? '<section class="readgroup bk-group" id="supBukku" hidden></section>' : '') +
         /* The supplier's bills from Bukku (SUPPLIER BILLS, 2026-11-22): after
            the Bukku band, as a creator's Payment pane holds its payments. */
-        (s.status !== 'pending' ? '<section class="readgroup" id="supBills"><div class="readgroup-head"><h4 class="fsec-h">Bills</h4>' +
+        (s.status !== 'pending' && modOn('bukku') ? '<section class="readgroup" id="supBills"><div class="readgroup-head"><h4 class="fsec-h">Bills</h4>' +
           '<span class="cpay-acts"><button class="btn btn-sm" type="button" id="supBillRead" data-gate="bukku" hidden>Read from Bukku</button></span></div>' +
           '<div class="msg" id="supBillMsg" role="status"></div><div id="supBillList"></div></section>' : ''),
       documents: '<section class="readgroup" id="supLetters"><div class="readgroup-head"><h4 class="fsec-h">Documents</h4>' +

@@ -372,3 +372,12 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   records a plan limit (`module_set`, `plan_limit_set`, `denied`
   otherwise); each change is filed `team.changed` under Features or Plan
   limits.
+- A part of one section that shows another module (a colleague's work,
+  a group's access, Onboarding's rows, a log's rows, a filter's options,
+  a picker's parties, a Settings row or page, a Register family, Bukku's
+  bills) leaves with that module, hidden, never disabled or refused, and
+  its read is not made: tagged `data-module` (its key through
+  `ADspaceAdmin.moduleOf`) or filtered by `ADspaceAdmin.moduleOn` before
+  the read, each screen's map of what belongs to which module beside it
+  (`HELD_KINDS`, `ROW_MOD`, `PG_MOD`, `PURPOSE_MOD`, `mlMod`,
+  `FAMILY_MOD`; `tests/moduleshows.js`).
