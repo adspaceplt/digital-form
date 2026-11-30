@@ -420,16 +420,16 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   assessment (fluency, clarity, grammar and vocabulary, comprehension, 1 to
   5 each and a note, from ElevenLabs' data collection, weighted by the
   set) read on the Scores tab beside the scorecards and the sheets
-  (`voice_screens_of`, `#hirVoiceRes`, each finished round newest first)
-  and inside each finished round on the Interview tab, drawn by one
-  `vsFacts`: by everyone on the candidate, an Interviewer before their
-  scorecard included, so the interview builds on them (the user, 30 Nov,
-  `2026-11-30-voice-results-everyone.sql`); the screening itself is the
-  first round on the Interview tab, with the interviews (`#hirVoice`: Send
-  screening, each round's set, state, sent and Complete by dates, the
-  email with Email candidate, Cancel with Undo; the user, 29 Nov,
-  10:08pm), arranged by HR and the Owner; the health declaration, the
-  name check and the recording HR's alone, on Scores alone; nothing passes or rejects by itself. Transcripts and answers are kept `voice_keep_months`
+  (`voice_screens_of`, `#hirVoiceRes`, each finished round newest first):
+  by everyone on the candidate, an Interviewer before their scorecard
+  included, so the interview builds on them (the user, 30 Nov,
+  `2026-11-30-voice-results-everyone.sql`), on Scores alone; the
+  screening itself is the first round on the Interview tab, with the
+  interviews (`#hirVoice`: Send screening, each round's set, state, sent
+  and Complete by dates, the email with Email candidate, Cancel with Undo;
+  the user, 29 Nov, 10:08pm), no results there, read by everyone on the
+  candidate and arranged by HR and the Owner; the health declaration, the
+  name check and the recording HR's alone; nothing passes or rejects by itself. Transcripts and answers are kept `voice_keep_months`
   (6, `voice_retention` from `privacy_retention`), the summary and scores
   with the candidate. The month holds `voice_month_minutes` (70) at most,
   calls in flight reserved at their limit, no overage (Settings, Usage and

@@ -87056,10 +87056,11 @@ select public.functions_tidy();
 -- VOICE SCREENING RESULTS FOR EVERYONE ON THE CANDIDATE (2026-11-30)
 -- ===========================================================================
 -- WHY (the user, 30 Nov): "You should have access to the voice screening
--- results inside Interview and Scores tab, so they can base on that to
--- further evaluate them through the physical or online interview." An
--- Interviewer read no result until their own scorecard was saved, so they
--- went into the interview without it. Safe to run twice.
+-- results ... so they can base on that to further evaluate them through
+-- the physical or online interview." An Interviewer read no result until
+-- their own scorecard was saved, so they went into the interview without
+-- it. The results stay on the Scores tab (the coordinator, 30 Nov, as
+-- decided 29 Nov). Safe to run twice.
 --
 -- WHAT IT CHANGES
 --   * `voice_screens_of`: each round's results (calls, seconds, the advisory
@@ -87077,16 +87078,15 @@ select public.functions_tidy();
 -- applied, the new page draws the results wherever the function sends them
 -- (an Interviewer without a scorecard still sees none, as today). An old
 -- open tab after it: Scores draws the results for an Interviewer without a
--- scorecard (no `locked` key), the Interview tab its states alone, as
--- before.
+-- scorecard (no `locked` key), as the new page does.
 --
 -- ROLLBACK: restore `voice_screens_of` from 2026-11-30-voice-recording.sql
 -- (the `v_locked` declaration, its key and the results' case).
 
 /* ---- The candidate's voice screening, by role (Hiring roles, 29 Nov):
    every round, newest first. Everyone on the candidate reads each round's
-   state and dates and its results (the Interview and Scores tabs, whether
-   or not their own scorecard is saved: the user, 30 Nov); HR and the Owner
+   state and dates (the Interview tab) and its results (the Scores tab),
+   whether or not their own scorecard is saved (the user, 30 Nov); HR and the Owner
    arrange them (the sets, Send's dates); the health declaration, the name
    check and the recording are HR's alone. ---------- */
 create or replace function public.voice_screens_of(p_candidate uuid)
