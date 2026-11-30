@@ -45,6 +45,28 @@ function held(work: Promise<unknown>, origin: string | null) {
   });
   return new Response(stream, { status: 200, headers: { 'Content-Type': 'application/json', ...cors(origin) } });
 }
+/* The answer as it is written (R4, 2026-11-30), asked with stream: true:
+   one JSON line an event, {"t":"start"} first, {"t":"text","d":…} as words
+   arrive, {"t":"tool","name":…} as a read is asked for, and {"t":"end",…}
+   last, holding what held() would have sent. A blank line every few seconds
+   keeps the connection open. The page's Stop cancels the stream, which
+   stops the request to Claude. */
+// deno-lint-ignore no-explicit-any
+function streamed(run: (emit: (ev: Record<string, unknown>) => void) => Promise<any>, ctl: AbortController, origin: string | null) {
+  const enc = new TextEncoder();
+  let open = true;
+  const stream = new ReadableStream({
+    start(c) {
+      const put = (ev: unknown) => { if (open) { try { c.enqueue(enc.encode(JSON.stringify(ev) + '\n')); } catch { open = false; } } };
+      const tick = setInterval(() => { if (open) { try { c.enqueue(enc.encode('\n')); } catch { open = false; } } }, 8000);
+      put({ t: 'start' });
+      run((ev) => put(ev)).then((b) => b, (e) => { console.error('portal-agent: failed', String((e as Error)?.message || e)); return { error: 'ai-failed' }; })
+        .then((b) => { clearInterval(tick); put(Object.assign({ t: 'end' }, b)); if (open) { open = false; try { c.close(); } catch { /* gone */ } } });
+    },
+    cancel() { open = false; ctl.abort(); }
+  });
+  return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', ...cors(origin) } });
+}
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 /* An email or a phone number in a question or a tool's answer: a number is
    nine digits or more, or a Singapore number's 4 and 4. A date, a time, a
@@ -313,22 +335,34 @@ Deno.serve(async (req) => {
   }
   const done = (ok: boolean) => db.rpc('ai_draft_done', { p_id: pressId, p_ok: ok }).then(() => null, () => null);
 
-  return held((async () => {
+  const live = body.stream === true, ctl = new AbortController();
+  const ask = async (emit: ((ev: Record<string, unknown>) => void) | null) => {
     const client = new Anthropic({ apiKey: secret('ANTHROPIC_API_KEY') });
     let input = 0, output = 0, usedModel = model;
     // deno-lint-ignore no-explicit-any
     let res: any = null;
+    const params = {
+      // The prompt is cached with the tools before it: the same for every question.
+      model, max_tokens: 6000, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+      tools: TOOLS, tool_choice: { type: 'auto' },
+      // Each step resends the whole conversation: cached, so a step pays for what is new.
+      cache_control: { type: 'ephemeral' },
+      output_config: { effort: 'medium' },
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      messages
+    };
     try {
-      res = await client.beta.messages.create({
-        // The prompt is cached with the tools before it: the same for every question.
-        model, max_tokens: 6000, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-        tools: TOOLS, tool_choice: { type: 'auto' },
-        // Each step resends the whole conversation: cached, so a step pays for what is new.
-        cache_control: { type: 'ephemeral' },
-        output_config: { effort: 'medium' },
-        betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-        messages
-      } as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming, { timeout: 110000 });
+      if (emit) {
+        // deno-lint-ignore no-explicit-any
+        const st: any = client.beta.messages.stream(params as unknown as Anthropic.Beta.Messages.MessageCreateParamsStreaming, { timeout: 110000, signal: ctl.signal });
+        for await (const ev of st) {
+          if (ev.type === 'content_block_start' && ev.content_block?.type === 'tool_use') emit({ t: 'tool', name: ev.content_block.name });
+          else if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && ev.delta.text) emit({ t: 'text', d: ev.delta.text });
+        }
+        res = await st.finalMessage();
+      } else {
+        res = await client.beta.messages.create(params as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming, { timeout: 110000 });
+      }
       // deno-lint-ignore no-explicit-any
       const u: any = res.usage || {};
       input = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
@@ -343,11 +377,13 @@ Deno.serve(async (req) => {
          long run cannot be asked again without limit. One token marks it
          (ai_draft_done reads a row with input as incomplete); a refusal (a
          status) or a request that never left stays failed. */
-      if (!err.status && (err.name === 'APIConnectionTimeoutError' || /timed? ?out/i.test(msg))) {
+      /* Stopped by the colleague: incomplete, as a timeout is. */
+      if (ctl.signal.aborted || (!err.status && (err.name === 'APIConnectionTimeoutError' || err.name === 'APIUserAbortError' || /timed? ?out/i.test(msg)))) {
         await db.rpc('ai_agent_tokens', { p_press: pressId, p_in: 1, p_out: 0, p_model: usedModel }).then(() => null, () => null);
       }
       await done(false);
       console.error('portal-agent: prompt version', promptVersion);
+      if (ctl.signal.aborted) return { error: 'stopped' };
       return { error: err.status === 401 || err.status === 403 ? 'ai-key' : err.status === 429 || err.status === 529 ? 'ai-busy'
         : /credit balance/i.test(msg) ? 'ai-credit' : err.status === 404 ? 'ai-model' : /timed? ?out/i.test(msg) ? 'ai-slow' : 'ai-failed' };
     }
@@ -355,5 +391,6 @@ Deno.serve(async (req) => {
     if (res.stop_reason === 'refusal') { await done(false); return { error: 'ai-refused' }; }
     if (res.stop_reason !== 'tool_use') await done(true);
     return { press: pressId, left, stop: res.stop_reason, content: res.content, prompt: promptVersion };
-  })(), origin);
+  };
+  return live ? streamed(ask, ctl, origin) : held(ask(null), origin);
 });
