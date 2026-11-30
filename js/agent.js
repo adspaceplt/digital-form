@@ -816,8 +816,8 @@
       'no-month': 'A client task needs a confirmed content month. Confirm the month in My Work first.',
       'priority-not-yours': 'Only the person who set the task can change its priority.', 'no-tasks': 'That colleague does not take tasks. Choose another colleague.',
       'bad-date': 'Choose a date from 14 Aug 2023 to 31 Dec 2099.', 'client-scope': 'You do not have permission to work on that client. Please ask an admin.',
-      'not-yours': 'Only the person asked, or an admin, can decide this extension.', decided: 'This extension was already decided.',
-      'not-open': 'Only a task offered to the team can be taken. Ask its owner to offer it.', 'already-yours': 'This task is already assigned to you.',
+      'not-yours': 'Only the person asked, or an admin, can decide this extension.', decided: 'This extension has already been approved or declined.',
+      'not-open': 'Only a task marked Open to take can be taken. Ask the person it is assigned to to offer it to the team.', 'already-yours': 'This task is already assigned to you.',
       finished: 'This task is finished. Reopen it in My Work first.', 'title-required': 'Enter the new title.',
       'too-long': 'Keep the brief to 4,000 characters.', 'bad-priority': 'Choose Urgent, High, Medium or Normal.' };
     return m[code] || 'Not saved. Please try again.';
@@ -1099,7 +1099,7 @@
           }
           a._to = v || null; a._was = t.description || null;
           if (a._to === a._was) throw new Error('The brief is already that.');
-          return [['Task', taskName(t)], ['Brief was', a._was || 'Not set'], ['Brief', a._to || 'Not set']];
+          return [['Task', taskName(t)], ['Previous brief', a._was || 'Not set'], ['New brief', a._to || 'Not set']];
         });
       },
       run: function (a) {
@@ -1129,7 +1129,7 @@
           if (!t.open_at) throw new Error(refusal('not-open'));
           a._task = t;
           return [['Task', taskName(t)], ['Assigned to', (nameOf(was) || 'Unassigned') + ' → ' + (m.name || 'You')],
-                  was ? ['Told', nameOf(was)] : null];
+                  was ? ['Notified', nameOf(was)] : null];
         });
       },
       run: function (a) {
@@ -1179,7 +1179,7 @@
           if (!g[0].data) throw new Error('That client could not be found.');
           if (g[1].error) throw new Error('The follow-ups could not be read. Try again.');
           var open = (g[1].data || []).filter(function (x) { return x.next_action; });
-          if (!open.length) throw new Error(g[0].data.name + ' has no follow-up open.');
+          if (!open.length) throw new Error(g[0].data.name + ' has no open follow-ups.');
           var hit = pick(open, a.follow_up, function (x) { return x.next_action; });
           if (hit.length !== 1) {
             state.notes.push('The open follow-ups of ' + g[0].data.name + ' are: ' + open.map(function (x) {
@@ -1212,7 +1212,7 @@
       title: 'No meeting this month', go: 'Confirm',
       card: function (a) {
         if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to change meetings. Please ask an admin.'));
-        if (!/^\d{4}-\d{2}/.test(String(a.month || ''))) return Promise.reject(new Error('Name the month as YYYY-MM.'));
+        if (!/^\d{4}-\d{2}/.test(String(a.month || ''))) return Promise.reject(new Error('Choose a month the client has.'));
         return Promise.all([team(), db.from('clients').select('id, name, slug').eq('id', a.client_id).maybeSingle(),
           db.from('ops_engagements').select('id, period, status, meeting_at, meeting_channel, meeting_minutes, meeting_link, meeting_owner_id, meeting_event_id, meeting_na')
             .eq('client_id', a.client_id).eq('period', String(a.month).slice(0, 7)).maybeSingle()]).then(function (g) {
@@ -1221,7 +1221,7 @@
           if (!e) throw new Error(c.name + ' has no content month for ' + monthName(String(a.month).slice(0, 7)) + '.');
           if (e.status === 'completed' || e.status === 'cancelled') throw new Error('That month is closed.');
           if (e.meeting_na) throw new Error('That month is already marked as needing no meeting.');
-          if (e.meeting_event_id) throw new Error('This month\'s meeting is on the shared calendar. Mark it in the month\'s Meeting sheet, which takes it off the calendar.');
+          if (e.meeting_event_id) throw new Error('This month\'s meeting is on the shared calendar. Change it from the month\'s meeting in My Work.');
           a._client = c; a._eng = e;
           return [['Client', c.name], ['Month', monthName(e.period)],
                   ['Meeting', (e.meeting_at ? whenWord(e.meeting_at) : 'Not set') + ' → No meeting this month']];

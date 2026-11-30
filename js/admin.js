@@ -3500,9 +3500,9 @@
     'assistant.whatsapp':    ['Sent through the Assistant', '', 'whatsapp'],
     /* Release 3's acts (2026-11-30), each its own line. */
     'assistant.extension':   ['Extension decided through the Assistant', '', 'ops'],
-    'assistant.stage':       ['Moved through the Assistant', '', 'ops'],
-    'assistant.taken':       ['Taken through the Assistant', '', 'ops'],
-    'assistant.checklist':   ['Ticked through the Assistant', '', 'ops'],
+    'assistant.stage':       ['Task moved through the Assistant', '', 'ops'],
+    'assistant.taken':       ['Task taken through the Assistant', '', 'ops'],
+    'assistant.checklist':   ['Checklist item ticked through the Assistant', '', 'ops'],
     'assistant.followup':    ['Follow-up done through the Assistant', '', 'clients'],
     /* A run a colleague scheduled through the Assistant, or cancelled. */
     'assistant.schedule':    ['Scheduled through the Assistant', '', 'ops'],
