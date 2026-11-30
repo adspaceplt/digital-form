@@ -49,7 +49,7 @@
   function may(key, level) { return Boolean(bridge.may && bridge.may(key, level || 'view')); }
   function me() { return (bridge.me && bridge.me()) || null; }
 
-  var state = { messages: [], press: '', busy: false, notes: [], said: 0 };
+  var state = { messages: [], press: '', busy: false, notes: [], said: 0, shown: [], reader: null, lastQ: '' };
   var AI_GLYPH = window.ADspaceIcons.glyph('sparkle', 'spark ai-mark');
 
   /* ---- Words ---------------------------------------------------------------- */
@@ -2103,13 +2103,37 @@
   }
 
   /* ---- Asking -------------------------------------------------------------- */
-  function busy(on) {
+  /* While an answer is made the send button is Stop (R4, 2026-11-30); the
+     dots name the step under way (Reading tasks), a read Claude asks for
+     named as it is asked and as the page runs it. */
+  var STEP = { my_day: 'Reading your day', list_tasks: 'Reading tasks', task_detail: 'Reading the task', waiting_on_me: 'Reading Waiting for you',
+    find_clients: 'Finding the client', list_clients: 'Reading clients', client_summary: 'Reading the client', client_overview: 'Reading the client',
+    client_months: 'Reading content months', list_sets: 'Reading content sets', sets_waiting: 'Reading content sets', follow_ups: 'Reading follow-ups',
+    list_reports: 'Reading reports', find_colleagues: 'Finding the colleague', team_workload: 'Reading the team\'s tasks', list_campaigns: 'Reading campaigns',
+    find_contacts: 'Reading contacts', overdue_invoices: 'Reading invoices', client_billing: 'Reading billing', list_quotations: 'Reading quotations',
+    creator_payments: 'Reading payments', find_creators: 'Reading creators', creator_bookings: 'Reading bookings', find_suppliers: 'Reading suppliers',
+    dashboard_figures: 'Reading the Dashboard', find_documents: 'Reading documents', list_scripts: 'Reading video scripts', find_links: 'Reading short links',
+    activity_record: 'Reading the Activity record', message_log: 'Reading messages', handbook: 'Reading the Handbook', search_portal: 'Searching' };
+  function stepWord(name) { return STEP[name] || (/^propose_/.test(name) ? 'Preparing a change' : 'Working'); }
+  function busy(on, word) {
     state.busy = on;
-    sendBtn.disabled = on;
     field.disabled = on;
+    sendBtn.disabled = false;
+    sendBtn.classList.toggle('is-stop', !!on);
+    sendBtn.setAttribute('aria-label', on ? 'Stop' : 'Send');
+    sendBtn.innerHTML = window.ADspaceIcons ? window.ADspaceIcons.svg(on ? 'halt' : 'arrowup') : '';
     var w = log.querySelector('.ag-wait');
-    if (on && !w) add('<span class="ag-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="sr">Writing</span>', 'ag-wait');
+    if (on && !w) w = add('<span class="ag-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ag-step"></span>', 'ag-wait');
+    if (on) { w.querySelector('.ag-step').textContent = word || 'Writing'; log.appendChild(w); log.scrollTop = log.scrollHeight; }
     if (!on && w) w.remove();
+  }
+  function stop() {
+    if (!state.busy) return;
+    state.said++;
+    if (state.reader) { try { state.reader.cancel(); } catch (e) { /* gone */ } state.reader = null; }
+    var live = log.querySelector('.ag-live');
+    if (live) live.remove();
+    fail('Stopped.', true);
   }
   /* What the colleague has open, read from the address (the console keeps
      its state there): the section as its head names it and the record's
@@ -2138,10 +2162,11 @@
     return '(Today is ' + (CLOCK && CLOCK.weekday ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][CLOCK.weekday(today())] + ', ' : '') + dayWord(today()) + (now ? ', ' + now : '') +
       ' (' + CLOCK.GMT + '). The colleague asking is ' + (m.name || 'a colleague') + (m.id ? ', person_id ' + m.id : '') + '.' + onScreen() + ')';
   }
-  function ask(text) {
+  function ask(text, again) {
     text = String(text || '').trim();
     if (!text || state.busy) return;
-    add('<p>' + esc(text) + '</p>', 'ag-me');
+    state.lastQ = text;
+    if (!again) { add('<p>' + esc(text) + '</p>', 'ag-me'); state.shown.push({ c: 'me', t: text }); }
     var content = [];
     if (state.notes.length) { content.push({ type: 'text', text: '[' + state.notes.join(' ') + ']' }); state.notes = []; }
     content.push({ type: 'text', text: text });
@@ -2188,42 +2213,95 @@
     }
     state.messages = list;
   }
+  /* The answer as it is written (R4): the function sends one JSON line an
+     event when asked with stream (supabase-js hands back the Response for
+     text/event-stream); words are shown as they arrive and each read named
+     as it is asked. A function that answers whole (before R4) is read as
+     before. */
+  function readStream(resp, mine) {
+    var reader = resp.body.getReader(), dec = new TextDecoder(), buf = '', end = null, live = null, said = '';
+    state.reader = reader;
+    function line(l) {
+      if (!l.trim()) return;
+      var ev;
+      try { ev = JSON.parse(l); } catch (e) { return; }
+      if (mine !== state.said) return;
+      if (ev.t === 'text' && typeof ev.d === 'string') {
+        said += ev.d;
+        if (!live) { live = add('', 'ag-ai ag-live'); var w = log.querySelector('.ag-wait'); if (w) w.remove(); }
+        live.innerHTML = words(said);
+        log.scrollTop = log.scrollHeight;
+      } else if (ev.t === 'tool') { said = ''; if (live) { live.remove(); live = null; } busy(true, stepWord(ev.name)); }
+      else if (ev.t === 'end') end = ev;
+    }
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) return;
+        buf += dec.decode(r.value, { stream: true });
+        var i;
+        while ((i = buf.indexOf('\n')) > -1) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
+        return pump();
+      });
+    }
+    return pump().then(function () {
+      line(buf);
+      if (live) live.remove();
+      if (state.reader === reader) state.reader = null;
+      return end;
+    });
+  }
   function step(n) {
-    busy(true);
+    busy(true, n ? 'Writing' : 'Reading the question');
     var mine = ++state.said;
-    db.functions.invoke('portal-agent', { body: { messages: state.messages, press: state.press || undefined } }).then(function (res) {
+    db.functions.invoke('portal-agent', { body: { messages: state.messages, press: state.press || undefined, stream: true } }).then(function (res) {
       if (mine !== state.said) return;
       var d = res.data;
-      if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
-      if (res.error || !d) {
-        /* Refused as too long (400): the conversation is cleared by its own
-           control, never sent again as it stands. */
-        return window.ADspaceAPI.fnRefusal(res).then(function (code) {
-          if (mine !== state.said) return;
-          fail(code === 'bad-request' ? SAID['too-long'] : 'The Assistant could not be reached. Try again.');
-        });
+      if (d && d.body && typeof d.body.getReader === 'function') {
+        return readStream(d, mine).then(function (end) { if (mine === state.said) answer(n, mine, res, end); });
       }
-      if (d.error) { if (d.error === 'ai-limit') showLeft(0); return fail(saidOf(d.error)); }
-      if (d.press) state.press = d.press;
-      if (typeof d.left === 'number') showLeft(d.left);
-      var content = Array.isArray(d.content) ? d.content : [];
-      state.messages.push({ role: 'assistant', content: content });
-      busy(false);
-      content.forEach(function (b) { if (b.type === 'text' && b.text) add(words(b.text), 'ag-ai'); });
-      var uses = content.filter(function (b) { return b.type === 'tool_use'; });
-      if (d.stop !== 'tool_use' || !uses.length) { field.disabled = false; if (!matchMedia('(pointer: coarse)').matches) field.focus(); return; }
-      busy(true);
-      Promise.all(uses.map(runTool)).then(function (results) {
-        if (mine !== state.said) return;
-        state.messages.push({ role: 'user', content: results });
-        if (n >= 11) return fail(saidOf('too-many-steps'));
-        step(n + 1);
-      });
-    }).catch(function () { if (mine === state.said) fail('The Assistant could not be reached. Try again.'); });
+      answer(n, mine, res, d);
+    }).catch(function () { if (mine === state.said) fail('The Assistant could not be reached. Try again.', true); });
   }
-  function fail(words0) {
+  function answer(n, mine, res, d) {
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
+    if (res.error || !d) {
+      /* Refused as too long (400): the conversation is cleared by its own
+         control, never sent again as it stands. */
+      return window.ADspaceAPI.fnRefusal(res).then(function (code) {
+        if (mine !== state.said) return;
+        fail(code === 'bad-request' ? SAID['too-long'] : 'The Assistant could not be reached. Try again.', code !== 'bad-request');
+      });
+    }
+    if (d.error) { if (d.error === 'ai-limit') showLeft(0); return fail(saidOf(d.error), RETRY[d.error]); }
+    if (d.press) state.press = d.press;
+    if (typeof d.left === 'number') showLeft(d.left);
+    var content = Array.isArray(d.content) ? d.content : [];
+    state.messages.push({ role: 'assistant', content: content });
     busy(false);
-    add('<p>' + esc(words0) + '</p>', 'ag-ai is-err');
+    content.forEach(function (b) { if (b.type === 'text' && b.text) { add(words(b.text), 'ag-ai'); state.shown.push({ c: 'ai', t: b.text }); } });
+    var uses = content.filter(function (b) { return b.type === 'tool_use'; });
+    if (d.stop !== 'tool_use' || !uses.length) { keep(); field.disabled = false; if (!matchMedia('(pointer: coarse)').matches) field.focus(); return; }
+    busy(true, stepWord(uses[0].name));
+    Promise.all(uses.map(runTool)).then(function (results) {
+      if (mine !== state.said) return;
+      state.messages.push({ role: 'user', content: results });
+      if (n >= 11) return fail(saidOf('too-many-steps'));
+      step(n + 1);
+    });
+  }
+  /* A refusal that may pass on its own offers Try again, which asks the same
+     question again; one that will not (the limit, set-up, too long) does not. */
+  var RETRY = { 'ai-busy': true, 'ai-slow': true, 'ai-failed': true, expired: true };
+  function fail(words0, retry) {
+    busy(false);
+    var el = add('<p>' + esc(words0) + '</p>', 'ag-ai is-err');
+    if (retry && state.lastQ) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn btn-sm ag-retry'; b.textContent = 'Try again';
+      var q = state.lastQ;
+      b.addEventListener('click', function () { if (state.busy) return; el.remove(); ask(q, true); });
+      el.appendChild(b);
+    }
     /* The question that failed is taken out, so the next one starts clean
        (the conversation must end on a whole answer). */
     state.messages.length = Math.min(state.messages.length, state.mark || 0);
@@ -2319,16 +2397,74 @@
     var desk = !matchMedia('(pointer: coarse)').matches;
     SHEET.show(box, { opener: btn, focus: desk ? '#agentQ' : null, onClose: function () { btn.setAttribute('aria-expanded', 'false'); } });
     btn.setAttribute('aria-expanded', 'true');
+    restore();
+    if (chips && !state.messages.length) drawChips();
     readLeft();
     readSched();
   }
   function close() { if (SHEET.isOpen(box)) SHEET.close(); }
   function clear() {
-    state.messages = []; state.press = ''; state.notes = []; state.said++;
+    state.messages = []; state.press = ''; state.notes = []; state.shown = []; state.said++;
+    if (state.reader) { try { state.reader.cancel(); } catch (e) { /* gone */ } state.reader = null; }
     busy(false);
     Array.prototype.slice.call(log.children).forEach(function (c) { if (!c.classList.contains('ag-empty')) c.remove(); else c.hidden = false; });
-    if (chips) chips.hidden = false;
+    if (chips) { drawChips(); chips.hidden = false; }
     field.disabled = false;
+    forget();
+  }
+  /* The conversation kept while the tab is open (R4): what was asked and
+     answered, in this tab's sessionStorage under the colleague's id, read
+     back on the panel's first open; Clear forgets it. A card is not kept:
+     what it would change is asked again. Storage refused or full, nothing
+     is kept and nothing fails. */
+  function keyOf() { var m = me(); return m && m.id ? 'adspace-agent:' + m.id : ''; }
+  function keep() {
+    var k = keyOf();
+    if (!k) return;
+    try { sessionStorage.setItem(k, JSON.stringify({ v: 1, messages: state.messages, shown: state.shown.slice(-60) })); }
+    catch (e) { try { sessionStorage.removeItem(k); } catch (e2) { /* refused */ } }
+  }
+  function forget() { var k = keyOf(); if (!k) return; try { sessionStorage.removeItem(k); } catch (e) { /* refused */ } }
+  function restore() {
+    if (state.restored || state.messages.length || state.busy) return;
+    var k = keyOf(), got = null;
+    if (!k) return;
+    state.restored = true;
+    try { got = JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { got = null; }
+    if (!got || got.v !== 1 || !Array.isArray(got.messages) || !Array.isArray(got.shown) || !got.shown.length) return;
+    state.messages = got.messages; state.shown = got.shown;
+    got.shown.forEach(function (x) { if (x && typeof x.t === 'string') add(x.c === 'me' ? '<p>' + esc(x.t) + '</p>' : words(x.t), x.c === 'me' ? 'ag-me' : 'ag-ai'); });
+    if (chips) chips.hidden = true;
+  }
+  /* Three questions to start with that fit the page open (R4): its section,
+     the record on screen, and what the colleague may read. */
+  var CHIP = {
+    day: ['My day', 'What do I have today?'], waiting: ['Waiting for you', 'What is waiting for me?'], week: ['Due this week', 'What is due this week?'],
+    client: ['This client', 'How is this client doing?'], clientLate: ['Late for this client', 'What is late for this client?'],
+    clientSets: ['Content sets waiting', 'Which of this client\'s content sets are waiting on them?'],
+    stale: ['Overdue follow-ups', 'Which leads are past their follow-up time?'], follow: ['Follow-ups this week', 'Which follow-ups are due this week?'],
+    stages: ['Clients by stage', 'How many clients are in each stage?'], sets: ['Content sets waiting', 'Which content sets are waiting on clients?'],
+    changes: ['Changes requested', 'Which content sets have changes requested?'], toReview: ['Reports to review', 'Which reports wait on my review?'],
+    unsent: ['Reports not sent', 'Which published reports are not sent?'], task: ['This task', 'Tell me about this task.'],
+    team: ['Late work by colleague', 'Who has the most late work?']
+  };
+  function chipsFor() {
+    var q;
+    try { q = new URLSearchParams(location.search); } catch (e) { q = new URLSearchParams(''); }
+    var s = q.get('s') || (q.get('client') ? 'clients' : '');
+    if (q.get('client') && may('clients')) return ['client', 'clientLate', may('review.sets') ? 'clientSets' : 'day'];
+    if ((q.get('open') || q.get('task')) && may('ops')) return ['task', 'day', 'week'];
+    if (s === 'clients' && may('clients')) return ['stale', 'follow', 'stages'];
+    if (s === 'review' && may('review.sets')) return ['sets', 'changes', 'day'];
+    if (s === 'reports' && may('reports')) return ['toReview', 'unsent', 'day'];
+    if ((s === 'team' || s === 'overview') && may('ops.all')) return ['day', 'waiting', 'team'];
+    return ['day', 'waiting', 'week'];
+  }
+  function drawChips() {
+    if (!chips) return;
+    chips.innerHTML = chipsFor().map(function (k) {
+      return '<button class="btn btn-sm ag-chip" type="button" data-ask="' + esc(CHIP[k][1]) + '">' + esc(CHIP[k][0]) + '</button>';
+    }).join('');
   }
   btn.hidden = false;
   btn.addEventListener('click', open);
@@ -2344,6 +2480,7 @@
   });
   $('agentForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (state.busy) { stop(); return; }
     var t = field.value;
     field.value = '';
     if (window.ADspaceGrow) window.ADspaceGrow.fit(field);
