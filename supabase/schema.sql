@@ -1,4 +1,4 @@
--- ADspace Content Review Portal
+-- the agency Content Review Portal
 -- Run this once in the Supabase SQL editor (Dashboard > SQL Editor > New query).
 -- Safe to re-run: every statement is idempotent.
 --
@@ -314,7 +314,7 @@ alter table public.activity_log enable row level security;
 -- people listed here can read it back.
 --
 -- To grant access, add a row in the Supabase dashboard:
---   insert into activity_viewers (email) values ('name@adspacestudios.com');
+--   insert into activity_viewers (email) values ('name@ (the agency's mailbox)');
 create table if not exists public.activity_viewers (
   email      text primary key,
   added_at   timestamptz not null default now()
@@ -322,7 +322,7 @@ create table if not exists public.activity_viewers (
 alter table public.activity_viewers enable row level security;
 
 -- ---------------------------------------------------------------------------
--- Short links (go.adspace.me/<slug>)
+-- Short links (the old short domain/<slug>)
 -- The list the redirector will serve. It is filled in before the domain moves
 -- so the switch is a DNS change and nothing else: every slug already carries
 -- the address it is printed with.
@@ -769,7 +769,7 @@ create trigger campaigns_touch before update on public.campaigns
 -- resolves to, which is why each code carries its own identity rather than
 -- pointing at the bare slug:
 --
---     https://go.adspace.me/<slug>?q=<code>
+--     the old short domain/<slug>?q=<code>
 --
 -- The redirector turns away a scan carrying a revoked code while the typed
 -- link keeps working, and one slug can carry several codes so a single
@@ -800,7 +800,7 @@ create policy link_qrs_team on public.link_qrs
 -- ---------------------------------------------------------------------------
 -- The redirector's one read
 --
--- hi.adspace.me is a Cloudflare Worker; its source is workers/links/ in this
+-- the link domain is a Cloudflare Worker; its source is workers/links/ in this
 -- repository. It was going to read these two tables with the service role,
 -- which would have meant putting a key that can read and write every table in
 -- the database into a Cloudflare secret so that a redirector could look up one
@@ -992,11 +992,12 @@ do $$ begin
   end if;
 end $$;
 
--- The first admin. Change the address if the owner's login is a different one.
+-- Every admin holds every switch (an admin is named by is_admin, never by
+-- an address typed here).
 update public.team_members
   set role = 'admin', can_activity = true, can_remove = true,
       can_clients = true, can_review = true, can_campaigns = true, can_links = true, can_billing = true
-  where lower(email) = 'adspacestudios@gmail.com';
+  where is_admin;
 
 -- A role sets sensible defaults when it is chosen; the switches can then be
 -- adjusted per person. Sales sees Clients only. Account sees the work but not
@@ -1795,9 +1796,9 @@ update public.services set detail = v.detail from (values
 
   -- KOC. The pool is ours and the rate is fixed, which is what separates the
   -- package from the costed list.
-  ('koc-10', E'Average RM 450 per creator\nSourced and booked from the ADspace KOC pool at a fixed rate\nMatched to your industry and campaign goal\nMinimum 2,000 followers per creator\nTwo revision rounds per deliverable\nLead time 3 to 4 weeks'),
-  ('koc-15', E'Average RM 430 per creator\nSourced and booked from the ADspace KOC pool at a fixed rate\nMatched to your industry and campaign goal\nMinimum 2,000 followers per creator\nTwo revision rounds per deliverable\nLead time 3 to 4 weeks'),
-  ('koc-20', E'Average RM 410 per creator\nSourced and booked from the ADspace KOC pool at a fixed rate\nMatched to your industry and campaign goal\nMinimum 2,000 followers per creator\nTwo revision rounds per deliverable\nLead time 3 to 4 weeks'),
+  ('koc-10', E'Average RM 450 per creator\nSourced and booked from the {agency} KOC pool at a fixed rate\nMatched to your industry and campaign goal\nMinimum 2,000 followers per creator\nTwo revision rounds per deliverable\nLead time 3 to 4 weeks'),
+  ('koc-15', E'Average RM 430 per creator\nSourced and booked from the {agency} KOC pool at a fixed rate\nMatched to your industry and campaign goal\nMinimum 2,000 followers per creator\nTwo revision rounds per deliverable\nLead time 3 to 4 weeks'),
+  ('koc-20', E'Average RM 410 per creator\nSourced and booked from the {agency} KOC pool at a fixed rate\nMatched to your industry and campaign goal\nMinimum 2,000 followers per creator\nTwo revision rounds per deliverable\nLead time 3 to 4 weeks'),
   ('koc-custom', E'You select the creators you want to engage\nA costed list of available KOCs is issued\nProfile and individual rate shown for each\nTwo revision rounds per deliverable\nLead time 4 to 5 weeks'),
 
   ('kol-mgmt', E'Talent fee passed through at the creator''s own rate, no markup\nCreator sourcing and shortlisting\nRate negotiation and quotation handling\nCampaign briefing and content direction\nScheduling and posting coordination\nContent review and revision cycles\nPublication verification and reporting'),
@@ -1904,7 +1905,8 @@ update public.team_members t
    and t.email is not null
    and coalesce(t.is_admin, false) = false
    and t.role <> 'admin'
-   and t.email not ilike '%@adspacestudios.com'
+   and not exists (select 1 from public.agency_profile a
+                    where a.key = 'website' and a.value <> '' and t.email ilike '%@' || a.value)
    and exists (select 1 from public.client_contacts c
                 where lower(c.email) = lower(t.email)
                   and c.archived_at is null);
@@ -2226,7 +2228,7 @@ create policy cdseq_read on public.client_document_seq for select to authenticat
 -- 5. Issuing
 -- ---------------------------------------------------------------------------
 -- A letter is signed by a person, never by a permission. issued_by is the
--- team row's name, so a row named "Superadmin" put that word under ADSPACE PLT
+-- team row's name, so a row named "Superadmin" put that word under the agency
 -- on a client's letterhead. Defined before issue_letter, which calls it.
 create or replace function public.issuer_name_ok(p_name text)
 returns boolean
@@ -2903,13 +2905,13 @@ select v.* from (values
    false, 10),
   ('thanks', 'client', 'SC', 'Thank You Letter', 'WITH APPRECIATION',
    'Dear Sir/Madam,', 'Yours sincerely,',
-   E'On behalf of the team, we would like to extend our sincere appreciation for the opportunity to serve as your marketing partner throughout this engagement. It has been a privilege to support your brand and contribute to your business objectives.\n\nWe place high importance on the feedback of our clients, as it enables us to refine and enhance the quality of our services. At your convenience, we would be grateful if you could share your experience with us through the following link: https://go.adspace.me/review. Your input will be invaluable to our continuous improvement efforts.\n\nWhile this engagement is drawing to a close, we wish to emphasise that our doors remain open for future collaboration opportunities. Should there be any new initiatives or campaigns where our expertise may be of value, we would be delighted to support your brand once again.\n\nThank you once more for the trust and confidence you have placed in us. We look forward to the possibility of building upon this relationship in the future.',
+   E'On behalf of the team, we would like to extend our sincere appreciation for the opportunity to serve as your marketing partner throughout this engagement. It has been a privilege to support your brand and contribute to your business objectives.\n\nWe place high importance on the feedback of our clients, as it enables us to refine and enhance the quality of our services. At your convenience, we would be grateful if you could share your experience with us through the following link: https://go.{agency short domain}/review. Your input will be invaluable to our continuous improvement efforts.\n\nWhile this engagement is drawing to a close, we wish to emphasise that our doors remain open for future collaboration opportunities. Should there be any new initiatives or campaigns where our expertise may be of value, we would be delighted to support your brand once again.\n\nThank you once more for the trust and confidence you have placed in us. We look forward to the possibility of building upon this relationship in the future.',
    '', '', true, 20),
   ('client_letter', 'client', 'GL', 'Letter to Client', '',
    'Dear Sir/Madam,', 'Yours sincerely,', '', '', '', true, 30),
   ('hr_confirm', 'hr', 'E', 'Confirmation of Employment', 'CONFIRMATION OF EMPLOYMENT',
    'Dear {first name},', 'Warm regards,',
-   E'We are pleased to officially confirm your position as {role} with us, effective {effective date}. This follows a successful completion of your probationary period which commenced on {start date}.\n\nFollowing your confirmation, the terms of your employment outlined in your initial employment contract will remain in effect, with the following additions or modifications:\n\nSalary: RM {salary}/month (subject to statutory deductions)\n\nWe trust that you will continue to work with dedication and commitment, and we encourage you to further develop your skills and grow professionally within our organisation.\n\nShould you have any questions regarding your confirmation or any other matters, please do not hesitate to contact your Direct Manager.\n\nCongratulations on your confirmation! We look forward to your continued contributions and a successful journey ahead with ADSPACE PLT.',
+   E'We are pleased to officially confirm your position as {role} with us, effective {effective date}. This follows a successful completion of your probationary period which commenced on {start date}.\n\nFollowing your confirmation, the terms of your employment outlined in your initial employment contract will remain in effect, with the following additions or modifications:\n\nSalary: RM {salary}/month (subject to statutory deductions)\n\nWe trust that you will continue to work with dedication and commitment, and we encourage you to further develop your skills and grow professionally within our organisation.\n\nShould you have any questions regarding your confirmation or any other matters, please do not hesitate to contact your Direct Manager.\n\nCongratulations on your confirmation! We look forward to your continued contributions and a successful journey ahead with {agency legal name}.',
    '', '', true, 40),
   ('hr_letter', 'hr', 'GL', 'HR Letter', '',
    'Dear {first name},', 'Warm regards,', '', '', '', true, 50)
@@ -2996,7 +2998,7 @@ create policy documents_read on public.documents for select to authenticated
 
 -- 4. Issuing. The serial rules, per family:
 --      quote cover  typed, from the accounting portal (AQT2607003)
---      client       ACL/{client code}/{YYMMDD}{NN}: ADspace Cover Letter, the
+--      client       ACL/{client code}/{YYMMDD}{NN}: the agency Cover Letter, the
 --                   client, the letter's date, and the lowest free number
 --                   that client has that day from 01 (2026-10-01, the user;
 --                   two digits a floor, not a width)
@@ -5844,7 +5846,7 @@ create trigger ops_engagements_hand_on_checks before delete on public.ops_engage
 --
 -- WHAT THIS IS.
 --
---   The ADspace Performance Framework v2.0 and its calculator workbook, as a
+--   The the agency Performance Framework v2.0 and its calculator workbook, as a
 --   record: six categories out of 100, breaches that deduct (capped at 35),
 --   grade caps for a Level 3 or 4 breach, the five grades, reward
 --   eligibility, the development and accountability paths. Decided with the
@@ -11129,7 +11131,7 @@ end $$;
 -- WHAT CHANGED
 --   The user, 2026-10-03: "why not just use the login email". Every active
 --   colleague keeps a card, interns signing in with a personal address
---   included (the user: "cannot restrict @adspacestudios.com").
+--   included (the user: "cannot restrict @the website").
 --   1. `namecard_get` and `namecard_mine` give the sign-in address as the
 --      card's email; `card_email` is no longer read (the column stays,
 --      unread).
@@ -13997,16 +13999,16 @@ create or replace trigger ops_tasks_revision_due after update of stage_key on pu
 
 -- ===========================================================================
 -- REPORT PARTNERS — a partner's clients' reports carry the partner's logo at
--- the top of every page, in place of ADspace's wordmark.
+-- the top of every page, in place of the agency's wordmark.
 -- 2026-10-06. Safe to run twice. Rollback at the foot. Mirrored byte for byte
 -- in supabase/schema.sql under the same banner; tests/smsql.js compares the
 -- two. Runs after CLIENT SCOPE (sm_report_snapshot, client_seen).
 --
 -- WHAT CHANGED (the user, 2026-10-06)
---   ADspace subcontracts white-label work: one partner hands over several of
+--   the agency subcontracts white-label work: one partner hands over several of
 --   its own clients, and their reports go out as a courtesy under the
 --   partner's logo (landscape, never the client's round mark). Everything
---   else stays ADspace's: the clients know who does the work.
+--   else stays the agency's: the clients know who does the work.
 --   1. `report_partners` (name, a landscape logo kept as a PNG data address,
 --      active) and `report_partner_clients` (one row a client, the partner
 --      or none; no foreign key to the client, so removing a client never
@@ -14014,7 +14016,7 @@ create or replace trigger ops_tasks_revision_due after update of stage_key on pu
 --      the client scope), written only through the functions below.
 --   2. `report_partner_save(p_id, p_name, p_logo, p_clients)` adds or edits a
 --      partner and sets its clients (a client moves from another partner;
---      one taken off reads ADspace again); `report_partner_set_active` stands
+--      one taken off reads the agency again); `report_partner_set_active` stands
 --      a partner down or back. Both an admin's or Reports Full Access, filed
 --      `report.saved` under Partners.
 --   3. `sm_report_snapshot` sends the client's active partner (name, logo),
@@ -14077,7 +14079,7 @@ end $$;
 --
 -- WHAT CHANGED (the user, 2026-10-06)
 --   The partner is the client: The Peakle Creative is billed and has its
---   portal, and ADspace services Peakle's own clients (SKS City Mall JBCC)
+--   portal, and the agency services Peakle's own clients (SKS City Mall JBCC)
 --   under Peakle's name. So the report is made under Peakle and set, report
 --   by report, to the partner's logo and the brand it covers.
 --   1. `sm_reports.partner_id` (the partner whose logo the PDF carries) and
@@ -14282,7 +14284,7 @@ create or replace trigger clients_white_label_guard before update on public.clie
   for each row execute function public.clients_white_label_guard();
 
 -- No foreign key, as `posts.cover_for`: a client gone leaves the report on
--- ADspace's wordmark (the snapshot finds no ticked client).
+-- the agency's wordmark (the snapshot finds no ticked client).
 alter table public.sm_reports add column if not exists label_client uuid;
 
 update public.team_roles set access = access || '{"reports.whitelabel": "work"}'::jsonb
@@ -14441,16 +14443,16 @@ alter table public.sm_reports add column if not exists sent_by text;
 
 -- ===========================================================================
 -- WHITE LABEL BRAND LOGO — each brand says whose mark heads its reports: the
--- white-label client's wide logo, or ADspace's own wordmark.
+-- white-label client's wide logo, or the agency's own wordmark.
 -- 2026-10-07. Safe to run twice. Rollback at the foot. Mirrored byte for byte
 -- in supabase/schema.sql under the same banner; tests/smsql.js compares the
 -- two. Runs after WHITE LABEL BRANDS.
 --
 -- WHAT CHANGED (the user, 2026-10-07)
 --   Some of a partner's brands go out under the partner's logo, some under
---   ADspace's own mark; the brand is still named as the client either way.
+--   the agency's own mark; the brand is still named as the client either way.
 --   1. `client_brands.logo`: 'partner' (the client's wide logo, the default)
---      or 'adspace'.
+--      or the agency's own (since renamed 'agency').
 --   2. `client_brand_logo(p_id, p_logo)`: Reports: White label at Work;
 --      `bad-logo`; filed `client.brand` from and to.
 --   3. `client_brands_list` sends each brand's logo.
@@ -16580,7 +16582,7 @@ revoke all on function public.sm_report_may_review(uuid) from public, anon, auth
 -- two. Runs after WHITE LABEL BRANDS.
 --
 -- WHAT CHANGED (the user, 2026-10-08: "1 2 ok", "4 meta marketing api ok")
---   ADspace works in its own Meta business portfolio, and clients share
+--   the agency works in its own Meta business portfolio, and clients share
 --   their ad accounts, Pages and Instagram accounts with it as a partner. A
 --   client, and each of a white-label client's brands, links one or more ad
 --   accounts, one Facebook Page and one Instagram account, picked from what
@@ -17169,7 +17171,7 @@ revoke all on function public.sm_reports_task_reset() from public, anon, authent
 -- WHAT CHANGED
 --   The user, 2026-10-09: "on-site please allow add past date. and add one
 --   more reminder for on-site to submit the outstation record
---   (go.adspace.me/outstation)".
+--   (the old short domain/outstation)".
 --   1. `ops_engagement_set_meeting` accepts a first date in the past for an
 --      on-site meeting (channel `onsite`): it was held, and is written down
 --      afterwards. An online meeting is still put in the diary from today.
@@ -17898,7 +17900,7 @@ end $$;
 -- and their link for them for full details"; "does the whatsapp number
 -- supports singapore number?")
 --   1. `wa_outbox.button`: the variable part of a template's link button
---      (the creator's access code: digital.adspace.me/creator/?k={{1}}),
+--      (the creator's access code: the portal/creator/?k={{1}}),
 --      sent by `wa-send` as the button's parameter.
 --   2. `wa_enqueue(…, p_button)` queues a message with it; `wa_queue` keeps
 --      its arguments and queues with none.
@@ -19690,12 +19692,12 @@ grant execute on function public.ops_create_pieces(jsonb, text) to authenticated
 -- two.
 --
 -- WHAT CHANGED (the user, 2026-10-12: "is it possible to do dynamic title:
--- {Content Set} {client brand name} - Content Review Portal by ADspace")
+-- {Content Set} {client brand name} - Content Review Portal by the agency")
 --   1. `review_link_preview(p_key, p_set)` answers, for a live review key
 --      (the client active, shown in Content Review, no passcode), the
 --      client's name as `brand` and, where `p_set` is the first eight
 --      characters of a published set's id, that set's title as `set`;
---      else nothing. The links Worker (hi.adspace.me/r/{key}/{set}) asks it
+--      else nothing. The links Worker (the link domain/r/{key}/{set}) asks it
 --      with the public key to fill the preview, and sends people on to the
 --      review page. Nothing is stored: a short link is the key and the set,
 --      so there is nothing to clean up. It says no more than the link
@@ -19808,7 +19810,7 @@ grant execute on function public.ai_brand_ready(uuid) to authenticated;
 -- two.
 --
 -- WHAT CHANGED (the user, 2026-10-12: "video script and creator campaigns and
--- creator portal are not changed to hi.adspace.me … so we can show client
+-- creator portal are not changed to the link domain … so we can show client
 -- brand name instead"; the client portal left as it is)
 --   1. `share_link_preview(p_kind, p_key)` answers, for a key a page would
 --      open, what its preview may name and nothing more:
@@ -19819,7 +19821,7 @@ grant execute on function public.ai_brand_ready(uuid) to authenticated;
 --        `creator`  a creator's code (the creator active) with one open
 --                   booking: that campaign's `brand` and `title`; with none
 --                   or several, nothing.
---      Else nothing. The links Worker (hi.adspace.me/s/, /c/, /p/) asks it
+--      Else nothing. The links Worker (the link domain/s/, /c/, /p/) asks it
 --      with the public key to fill the preview, and sends people on to the
 --      page itself. Nothing is stored: the short link is the key the link
 --      already carried. Joins `open_to_anon`: run
@@ -20242,7 +20244,7 @@ select '2.0.6', date '2026-12-31', 'Rate Card & Packages as issued', (select jso
       from public.services s), '[]'::jsonb),
     'text', coalesce((select jsonb_object_agg(t.key, t.value) from public.rate_card_text t), '{}'::jsonb),
     'settings', (select jsonb_object_agg(k, public.app_setting(k, (now() at time zone 'Asia/Kuala_Lumpur')::date))
-      from unnest(array['sst_pct', 'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_24']) k))), 'ADspace'
+      from unnest(array['sst_pct', 'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_24']) k))), '{agency}'
  where not exists (select 1 from public.rate_card_versions);
 
 grant execute on function public.activity_section(text) to authenticated;
@@ -20735,8 +20737,8 @@ end $$;
 -- the portal's own (2026-10-14)
 -- ===========================================================================
 -- WHY (the user, 2026-10-14: "when creating short links, the slug requires
--- to have minimum 3 letters; 1 and 2 letters eg. hi.adspace.me/q,
--- hi.adspace.me/qr are all blocked")
+-- to have minimum 3 letters; 1 and 2 letters eg. the link domain/q,
+-- the link domain/qr are all blocked")
 --   The links host already answers /r/, /s/, /c/ and /p/ itself. Keeping
 --   every address under three characters out of the team's hands leaves room
 --   for the next without a clash. Live on 2026-10-14 no short link and no
@@ -22439,8 +22441,8 @@ create or replace trigger ops_engagements_takes_tasks
 -- SHORT LINKS RE-LETTERED — a campaign's creator selection is /s/, Video
 -- Scripts /v/, and /c opens the client portal (2026-10-15)
 -- ===========================================================================
--- WHY (the user, 2026-10-15: "Can creator campaign use hi.adspace.me/s
---   instead of /c, reserve hi.adspace.me/c to client portal"; "use v for
+-- WHY (the user, 2026-10-15: "Can creator campaign use the link domain/s
+--   instead of /c, reserve the link domain/c to client portal"; "use v for
 --   video script, take s back for selection")
 --   Links already sent keep working: an /s/ key that is a client's Video
 --   Scripts key still opens their scripts, and /c/{key} still opens its
@@ -22703,7 +22705,7 @@ grant execute on function public.sm_report_assign(uuid, uuid) to authenticated;
 --      page draw the address inside src and href: an address holding a
 --      quote ran script in a colleague's console with no press. It now takes
 --      only the address `sign-upload` gives a creator for that booking
---      (`https://mycdn.adspace.me/content/creator/{booking}/{uuid}.{ext}`,
+--      (`the CDN/content/creator/{booking}/{uuid}.{ext}`,
 --      CDN_BASE and S3_PREFIX as set, docs/S3-UPLOAD-SETUP.md), refused
 --      `bad-file`; a name of 1 to 255 characters (`bad-name`); and a kind the
 --      creator's page sends, image, video or file (`bad-kind`; none is file).
@@ -25266,7 +25268,7 @@ revoke all on function public.ops_takes_tasks(uuid) from public, anon, authentic
 -- ===========================================================================
 -- WHY (the user, 2026-10-18: "for the email yes use resend"; "dont automate
 -- first, propose me the build and mockups"; then, on the mockups: "ok build
--- it", replies to ap@adspacestudios.com, delivery status now, and after
+-- it", replies to ap@ (the agency's mailbox), delivery status now, and after
 -- Approve "prompt to either send or not, also keep the manual send option")
 --
 -- WHAT IT ADDS
@@ -27750,45 +27752,6 @@ $$;
 revoke all on function public.wake_secret_ok(text) from public, anon, authenticated;
 grant execute on function public.wake_secret_ok(text) to service_role;
 
-create or replace function public.wa_kick()
-returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  -- once a transaction: the one wake, sent after the commit, finds every row
-  if current_setting('adspace.wa_kicked', true) = '1' then return; end if;
-  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                  where n.nspname = 'net' and p.proname = 'http_post') then
-    return;
-  end if;
-  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
-    using 'https://hwwuigvdfubuymchsvyx.supabase.co/functions/v1/wa-send', '{"action":"drain"}'::jsonb,
-          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
-            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
-  perform set_config('adspace.wa_kicked', '1', true);
-exception when others then
-  return;
-end $$;
-revoke all on function public.wa_kick() from public, anon, authenticated;
-
-create or replace function public.push_kick()
-returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  -- once a transaction: the one wake, sent after the commit, finds every row
-  if current_setting('adspace.push_kicked', true) = '1' then return; end if;
-  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                  where n.nspname = 'net' and p.proname = 'http_post') then
-    return;
-  end if;
-  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
-    using 'https://hwwuigvdfubuymchsvyx.supabase.co/functions/v1/push-send', '{}'::jsonb,
-          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
-            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
-  perform set_config('adspace.push_kicked', '1', true);
-exception when others then
-  return;
-end $$;
-revoke all on function public.push_kick() from public, anon, authenticated;
 
 -- END OF WAKE CALLS CARRY A SECRET ------------------------------------------
 
@@ -31227,7 +31190,7 @@ create or replace trigger client_documents_billing before insert on public.clien
 --     first quotation's validity, so a revised one still valid was refused).
 --   * `quote_website_create` refuses a name or brand that is a web address
 --     (`bad-name`, `bad-brand`): both go into the `quote_ready` WhatsApp sent
---     from ADspace's number to the number typed.
+--     from the agency's number to the number typed.
 --
 -- ORDER: this file (connector), then the pages (the page reads `closed`).
 -- ROLLBACK: restate the three functions from QUOTATION WEBSITE FOLLOW-UP and
@@ -32097,7 +32060,7 @@ end $$;
 -- messages a day than a Business setting allows (2026-10-29)
 -- ===========================================================================
 -- WHY (the whole-repo audit of 2026-10-29, finding 3): every quotation made
--- on /quote/ queues the `quote_ready` WhatsApp, paid for by ADspace, to the
+-- on /quote/ queues the `quote_ready` WhatsApp, paid for by the agency, to the
 -- number typed. Turnstile and five a contact a day were the only limits, so
 -- a run of new emails and numbers could send without end.
 --
@@ -32152,7 +32115,7 @@ select 'quote_wa_day', date '2023-08-14', 30
 -- its fine print is every email's (2026-10-29)
 -- ===========================================================================
 -- WHY (the review of the Overdue invoices section, 2026-10-28; the user,
--- 2026-10-29: "1-5"): "payment of {total} for {client}" read as if ADspace
+-- 2026-10-29: "1-5"): "payment of {total} for {client}" read as if the agency
 -- owed the money; a company with no named contact was greeted by its
 -- registered name above "Yours faithfully"; the legal note spoke of overdue
 -- interest that no agreement states; the disclaimer differed from the
@@ -32832,7 +32795,7 @@ revoke all on function public.quote_commence_word(text) from public, anon, authe
 -- ===========================================================================
 -- WHY (the user, 2026-10-29: "the price shouldnt send out straight", then
 -- Option 1): a quotation the website made was shown to the prospect, and
--- sent on WhatsApp, the moment it was priced, with nobody at ADspace having
+-- sent on WhatsApp, the moment it was priced, with nobody at the agency having
 -- read it (a KOL campaign alone made an empty one the same day).
 --
 -- WHAT IT CHANGES
@@ -33397,22 +33360,6 @@ grant execute on function public.bukku_held_links() to service_role;
 
 /* The nightly wake of `bukku-sync`, with the wake secret, after the
    commit. Internal. */
-create or replace function public.bukku_nightly_kick()
-returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                  where n.nspname = 'net' and p.proname = 'http_post') then
-    return;
-  end if;
-  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 150000)'
-    using 'https://hwwuigvdfubuymchsvyx.supabase.co/functions/v1/bukku-sync', '{"action":"nightly"}'::jsonb,
-          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
-            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
-exception when others then
-  return;
-end $$;
-revoke all on function public.bukku_nightly_kick() from public, anon, authenticated;
 
 create or replace function public.bukku_link_get(p_kind text, p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -35657,7 +35604,7 @@ create or replace trigger sm_reports_published_notice
 -- 2026-11-04, the user: "is it possible to build a send invoice (pulled data
 -- and pdf from bukku) send to clients email?", approved with "attach link for
 -- now": a colleague at Clients: Billing Work sends a client's unpaid invoice
--- (due or not) by email from its Billing, from ADspace Finance, the invoice
+-- (due or not) by email from its Billing, from the agency Finance, the invoice
 -- read again from Bukku at the press and its View invoice button Bukku's own
 -- share link (Bukku's API holds no PDF to attach).
 --
@@ -36702,7 +36649,7 @@ end $$;
 -- is marked delayed and linked in the next month's report. The report keeps
 -- the task's stage as it keeps its own report task, by itself, and a person
 -- may still move the task by hand. White label is left out (its accounts are
--- not ADspace's). A Business setting turns the whole of it off.
+-- not the agency's). A Business setting turns the whole of it off.
 --
 -- WHAT IT CHANGES
 --   `report_post_links` (0 Off, 1 On, from a day; seeded On), read by
@@ -37516,7 +37463,7 @@ create or replace trigger sm_report_post_removed after delete on public.sm_repor
 -- WHAT IT CHANGES
 --   `ops_engagement_set_meeting` (restated whole from MALAYSIA TIME IN THE
 --   DATABASE): a first meeting on any channel may be on a day before today;
---   a day before 14 Aug 2023 (ADSPACE PLT's registration, the portal's
+--   a day before 14 Aug 2023 (the agency's registration, the portal's
 --   date floor) is refused `meeting-before-floor`. Nothing else changes.
 --
 -- ORDER: the pages, then this file (an old page refuses a past day on an
@@ -38487,7 +38434,7 @@ grant execute on function public.issue_letter(uuid, uuid[], text, numeric, numer
 -- Mirrored byte for byte in supabase/schema.sql under the same banner;
 -- tests/sql.js compares the two.
 --
--- WHAT CHANGED (the user, 2026-11-08: "USE ADCXXXX for adspace creator, ACC
+-- WHAT CHANGED (the user, 2026-11-08: "USE ADCXXXX for [the agency's] creator, ACC
 -- for each creator campaign"; "dont hardcode anything")
 -- * `id_formats` (RLS on, no policy, no grant): a row a kind, `creator` and
 --   `campaign` a prefix (capital letters, 1 to 6), a width (2 to 6 digits)
@@ -38767,25 +38714,6 @@ revoke all on function public.creator_pay_ref(text, int) from public, anon, auth
 
 /* A set as the creator's page reads it: the numbers as their last four. */
 
-create or replace function public.creator_mail_kick()
-returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  -- once a transaction: the one wake, sent after the commit, finds every row
-  if current_setting('adspace.creator_mail_kicked', true) = '1' then return; end if;
-  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                  where n.nspname = 'net' and p.proname = 'http_post') then
-    return;
-  end if;
-  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
-    using 'https://hwwuigvdfubuymchsvyx.supabase.co/functions/v1/creator-mail', '{"action":"drain"}'::jsonb,
-          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
-            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
-  perform set_config('adspace.creator_mail_kicked', '1', true);
-exception when others then
-  return;
-end $$;
-revoke all on function public.creator_mail_kick() from public, anon, authenticated;
 
 /* One email queued in its template's words, where it is sent and has an
    address to go to. */
@@ -42238,60 +42166,6 @@ revoke all on function public.ai_next_left(uuid) from public, anon;
 grant execute on function public.ai_next_left(uuid) to authenticated;
 
 
-create or replace function public.sm_report_snapshot(p_id uuid, p_final boolean default false)
-returns jsonb
-language plpgsql security definer stable set search_path = public as $$
-declare
-  r public.sm_reports;
-  c public.clients;
-begin
-  if not public.allowed('reports', 'view') and not public.allowed('clients', 'view') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  select * into r from public.sm_reports where id = p_id;
-  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if not public.client_seen(r.client_id, 'view') then return jsonb_build_object('error', 'denied'); end if;
-  -- Somebody who reads Clients but not Reports reads the finished report
-  -- only: once it is confirmed, never while it is being prepared.
-  if not public.allowed('reports', 'view') and r.status not in ('confirmed', 'published') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  select * into c from public.clients where id = r.client_id;
-  return jsonb_build_object(
-    'report', jsonb_build_object(
-      -- A white-label report names the brand it covers, with no client logo.
-      'id', r.id, 'kind', r.kind, 'title', r.title, 'client_name', coalesce(r.brand_name, c.name),
-      'client_logo_url', case when r.brand_name is null then c.logo_url end,
-      'market', to_jsonb(c) ->> 'market', 'bill_market', public.client_bill_market(to_jsonb(c) ->> 'market', (to_jsonb(c) ->> 'bill_sgd')::boolean), 'lang', r.lang,
-      'period_start', r.period_start, 'period_end', r.period_end,
-      'headline', r.headline, 'intro', r.intro, 'insights', r.insights, 'rank_metric', r.rank_metric,
-      'first_month', r.first_month, 'ads_totals', r.ads_totals,
-      'status', case when p_final then 'final' else r.status end,
-      'version_no', r.version_no, 'generated_at', now(),
-      'prepared_by_name', (select name from public.team_members where id = r.submitted_by),
-      -- The white-label client's wide logo while it is still ticked and the
-      -- report's brand takes it (2026-10-07); else ADspace's own mark.
-      'partner', (select jsonb_build_object('name', l.name, 'logo', l.report_logo)
-                    from public.clients l where l.id = r.label_client and l.white_label
-                     and coalesce((select b.logo from public.client_brands b where b.id = r.brand_id), 'partner') = 'partner'),
-      -- The Next Batch page (2026-11-13): the suggestions added to the
-      -- commentary, while its switch is on; nothing else of them.
-      'next_batch', case when r.kind = 'ads' and r.next_batch_print and jsonb_typeof(r.next_batch -> 'items') = 'array' then
-          (select jsonb_agg(jsonb_build_object('kind', i ->> 'kind', 'ad', i ->> 'ad', 'title', i ->> 'title',
-                    'plan', i ->> 'plan', 'why', i ->> 'why', 'points', coalesce(i -> 'points', '[]'::jsonb)) order by e.n)
-             from jsonb_array_elements(r.next_batch -> 'items') with ordinality e(i, n)
-            where jsonb_typeof(i) = 'object' and coalesce(i ->> 'added', 'false') = 'true') end),
-    'platforms', coalesce((select jsonb_agg(to_jsonb(p) - 'created_at' order by p.position, p.created_at)
-                  from public.sm_report_platforms p where p.report_id = r.id), '[]'::jsonb),
-    'posts', coalesce((select jsonb_agg((to_jsonb(q) - 'created_at' - 'thumb_data') || jsonb_build_object('thumb_url', q.thumb_data)
-                  order by q.posted_on nulls last, q.position, q.created_at)
-                  from public.sm_report_posts q where q.report_id = r.id), '[]'::jsonb),
-    'ads', coalesce((select jsonb_agg((to_jsonb(a) - 'created_at' - 'thumb_data') || jsonb_build_object('thumb_url', a.thumb_data)
-                  order by a.position, a.created_at)
-                  from public.sm_report_ads a where a.report_id = r.id), '[]'::jsonb));
-end $$;
-grant execute on function public.sm_report_snapshot(uuid, boolean) to authenticated;
-
 -- END OF ADS NEXT BATCH ----------------------------------------------
 
 -- ===========================================================================
@@ -44910,7 +44784,7 @@ grant execute on function public.rail_order_set(text[]) to authenticated;
 --   * `quotation_seal_key(p_id)` (as the caller, for sign-download) and
 --     `quote_seal_key(p_key)` (the service role's): the sealed file's key.
 --   * `quote_seal_state(p_key)` (anon): the link's Document ID and whether it
---     is sealed, once ADspace has confirmed it.
+--     is sealed, once the agency has confirmed it.
 --
 -- ORDER: 2026-10-07-function-hygiene.sql again (`quote_opened` and
 -- `quote_seal_state` join `open_to_anon`), this file (connector), then
@@ -45242,13 +45116,6 @@ end $$;
 revoke all on function public.code_email_template_save(text, text, text) from public, anon;
 grant execute on function public.code_email_template_save(text, text, text) to authenticated;
 
--- What quote-request sends (the service role's alone).
-create or replace function public.code_email_template_read()
-returns jsonb
-language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('subject', t.subject, 'body', t.body, 'foot', t.foot) from public.code_email_template t where t.id = 1 $$;
-revoke all on function public.code_email_template_read() from public, anon, authenticated;
-grant execute on function public.code_email_template_read() to service_role;
 
 -- END OF VERIFICATION CODE TEMPLATE -------------------------------------------
 
@@ -45469,12 +45336,6 @@ revoke all on function public.personnel_setting_spec() from public, anon, authen
    mo a month, e an answer of its list, m several of it, b yes or no, i a
    whole number in its range), its label and whether the colleague's own
    declaration needs it. */
-create or replace function public.personnel_fields()
-returns jsonb
-language sql immutable set search_path = public as $$
-  select '{"full_name":["t:100","Full Name as per NRIC",1],"other_name":["t:60","Other name or Chinese name",0],"gender":["e:Male|Female","Gender",1],"birth_date":["d","Date of birth",1],"nationality":["t:60","Nationality",1],"nric":["t:20","NRIC Number",0],"old_ic":["t:15","Old IC Number",0],"passport":["t:20","Passport Number",0],"passport_expiry":["d","Passport expiry date",0],"immigration_no":["t:25","Immigration Number",0],"permit_expiry":["d","Working Permit expiry date",0],"race":["e:Malay|Chinese|Indian","Race",0],"religion":["e:Islam|Buddhist|Hindu|Christian","Religion",0],"disabled":["b","Person with disability",0],"address1":["t:120","Address line 1",1],"address2":["t:120","Address line 2",0],"postcode":["t:10","Postal code",1],"city":["t:50","City",1],"state":["e:Johor|Kedah|Kelantan|Malacca|Negeri Sembilan|Others|Pahang|Penang|Perak|Perlis|Sabah|Sarawak|Selangor|Terengganu|Wilayah Persekutuan Kuala Lumpur|Wilayah Persekutuan Labuan|Wilayah Persekutuan Putrajaya","State",1],"country":["t:60","Country",1],"email":["t:120","Email",1],"mobile":["t:25","Mobile or WhatsApp",1],"marital":["e:Single|Married|Divorced|Widowed","Marital status",1],"spouse_name":["t:60","Spouse name",0],"spouse_working":["b","Spouse working",0],"spouse_ic":["t:20","Spouse NRIC Number",0],"spouse_tax":["t:20","Spouse Income Tax Number",0],"spouse_phone":["t:25","Spouse mobile",0],"spouse_disabled":["b","Spouse with disability",0],"children_relief":["i:0:30","Children claimed for tax relief",0],"kin_name":["t:60","Name as per NRIC",1],"kin_relation":["e:Spouse|Child|Parent|Sibling","Relationship",1],"kin_mobile":["t:25","Mobile or WhatsApp",1],"kin_address1":["t:120","Address line 1",0],"kin_address2":["t:120","Address line 2",0],"kin_postcode":["t:10","Postal code",0],"kin_city":["t:50","City",0],"kin_state":["t:50","State",0],"kin_country":["t:60","Country",0],"bank":["t:150","Bank",1],"bank_account":["t:30","Account number",1],"bank_holder":["t:60","Account holder name",1],"epf_no":["t:20","EPF Number",0],"socso_no":["t:12","SOCSO Number",0],"tax_no":["t:20","Income Tax Number",0],"edu_primary_school":["t:100","Primary: school",0],"edu_primary_from":["y","Primary: from",0],"edu_primary_to":["y","Primary: to",0],"edu_primary_qual":["t:100","Primary: highest qualification",0],"edu_primary_results":["t:60","Primary: results",0],"edu_secondary_school":["t:100","Secondary: school",0],"edu_secondary_from":["y","Secondary: from",0],"edu_secondary_to":["y","Secondary: to",0],"edu_secondary_qual":["t:100","Secondary: highest qualification",0],"edu_secondary_results":["t:60","Secondary: results",0],"edu_college_school":["t:100","College or Pre-U: school",0],"edu_college_from":["y","College or Pre-U: from",0],"edu_college_to":["y","College or Pre-U: to",0],"edu_college_qual":["t:100","College or Pre-U: highest qualification",0],"edu_college_results":["t:60","College or Pre-U: results",0],"edu_university_school":["t:100","University: school",0],"edu_university_from":["y","University: from",0],"edu_university_to":["y","University: to",0],"edu_university_qual":["t:100","University: highest qualification",0],"edu_university_results":["t:60","University: results",0],"edu_professional_school":["t:100","Professional: school",0],"edu_professional_from":["y","Professional: from",0],"edu_professional_to":["y","Professional: to",0],"edu_professional_qual":["t:100","Professional: highest qualification",0],"edu_professional_results":["t:60","Professional: results",0],"training_1_course":["t:100","Training 1: type of course",0],"training_1_institution":["t:100","Training 1: institution",0],"training_1_qual":["t:100","Training 1: qualification",0],"training_1_year":["y","Training 1: year",0],"training_2_course":["t:100","Training 2: type of course",0],"training_2_institution":["t:100","Training 2: institution",0],"training_2_qual":["t:100","Training 2: qualification",0],"training_2_year":["y","Training 2: year",0],"training_3_course":["t:100","Training 3: type of course",0],"training_3_institution":["t:100","Training 3: institution",0],"training_3_qual":["t:100","Training 3: qualification",0],"training_3_year":["y","Training 3: year",0],"lang_en_spoken":["e:Excellent|Good|Fair|Poor","English: spoken",0],"lang_en_written":["e:Excellent|Good|Fair|Poor","English: written",0],"lang_zh_spoken":["e:Excellent|Good|Fair|Poor","Chinese: spoken",0],"lang_zh_written":["e:Excellent|Good|Fair|Poor","Chinese: written",0],"lang_ms_spoken":["e:Excellent|Good|Fair|Poor","Malay: spoken",0],"lang_ms_written":["e:Excellent|Good|Fair|Poor","Malay: written",0],"lang_other":["t:30","Other language",0],"lang_other_spoken":["e:Excellent|Good|Fair|Poor","Other language: spoken",0],"lang_other_written":["e:Excellent|Good|Fair|Poor","Other language: written",0],"typing":["e:Fast|Normal|Slow","Typing",0],"software":["m:Word|Excel|PowerPoint|Outlook","Software",0],"other_skills":["t:300","Other skills",0],"job_1_company":["t:100","Employment 1: company",0],"job_1_nature":["t:100","Employment 1: nature of business",0],"job_1_location":["t:60","Employment 1: location",0],"job_1_position":["t:60","Employment 1: position",0],"job_1_from":["mo","Employment 1: from",0],"job_1_to":["mo","Employment 1: to",0],"job_1_notes":["t:500","Employment 1: notes and reason for leaving",0],"job_2_company":["t:100","Employment 2: company",0],"job_2_nature":["t:100","Employment 2: nature of business",0],"job_2_location":["t:60","Employment 2: location",0],"job_2_position":["t:60","Employment 2: position",0],"job_2_from":["mo","Employment 2: from",0],"job_2_to":["mo","Employment 2: to",0],"job_2_notes":["t:500","Employment 2: notes and reason for leaving",0],"job_3_company":["t:100","Employment 3: company",0],"job_3_nature":["t:100","Employment 3: nature of business",0],"job_3_location":["t:60","Employment 3: location",0],"job_3_position":["t:60","Employment 3: position",0],"job_3_from":["mo","Employment 3: from",0],"job_3_to":["mo","Employment 3: to",0],"job_3_notes":["t:500","Employment 3: notes and reason for leaving",0],"heard":["e:Newspaper ads|Friends or relatives|Websites|Career fair","How they learned about ADspace",0],"applied_before":["b","Applied to ADspace before",0],"relative":["b","Relative or friend at ADspace",0],"relative_name":["t:100","Relative or friend: name and relationship",0],"convicted":["b","Convicted of a criminal offence",0],"conviction_note":["t:500","Conviction details",0],"licence":["b","Driving licence",0],"transport":["t:60","Transport to work",0],"ref_1_name":["t:60","Reference 1: name",0],"ref_1_title":["t:60","Reference 1: title",0],"ref_1_company":["t:100","Reference 1: company",0],"ref_1_address":["t:150","Reference 1: short address",0],"ref_1_phone":["t:25","Reference 1: contact number",0],"ref_2_name":["t:60","Reference 2: name",0],"ref_2_title":["t:60","Reference 2: title",0],"ref_2_company":["t:100","Reference 2: company",0],"ref_2_address":["t:150","Reference 2: short address",0],"ref_2_phone":["t:25","Reference 2: contact number",0]}'::jsonb
-$$;
-revoke all on function public.personnel_fields() from public, anon, authenticated;
 
 /* A form's answers held to their fields: the cleaned answers, else the
    first field refused. An empty answer is left out. */
@@ -45553,14 +45414,6 @@ $$;
 revoke all on function public.personnel_missing(jsonb) from public, anon, authenticated;
 
 /* The labels of the fields that differ, for the Activity record: never a value. */
-create or replace function public.personnel_changed(p_old jsonb, p_new jsonb)
-returns text
-language sql immutable set search_path = public as $$
-  select string_agg(f.spec ->> 1, ', ' order by f.k)
-    from jsonb_each(public.personnel_fields()) f(k, spec)
-   where (coalesce(p_old, '{}'::jsonb) -> f.k) is distinct from (coalesce(p_new, '{}'::jsonb) -> f.k)
-$$;
-revoke all on function public.personnel_changed(jsonb, jsonb) from public, anon, authenticated;
 
 /* The day a probation ends (MYT): the join date plus its months. */
 create or replace function public.personnel_confirm_date(p_join date, p_months integer)
@@ -48375,7 +48228,7 @@ end $$;
 revoke all on function public.verify_file(text, text) from public;
 grant execute on function public.verify_file(text, text) to anon, authenticated;
 
-/* Documents lists every offer and contract ADspace confirmed under HR
+/* Documents lists every offer and contract the agency confirmed under HR
    Letters (HR-SPEC decision 4): the reference, the kind, the person and the
    day, never a term or a figure. HR Letters at View. */
 create or replace function public.hiring_register()
@@ -49210,7 +49063,7 @@ grant execute on function public.get_campaign(text, text) to anon, authenticated
 -- WHY: the user, 2026-11-17: "The email sent out from Hiring did not log
 -- inside Messages. All outgoing WhatsApp messages and emails should be
 -- logged inside." Reply-to goes to a company mailbox, never a colleague's
--- own address, and every system sender is noreply-{section}@sc.adspace.me.
+-- own address, and every system sender is noreply-{section}@ (the sending domain).
 --
 -- WHAT IT CHANGES
 --   * `system_emails` (RLS on, no policy, no grant): the emails no other log
@@ -49996,8 +49849,8 @@ end $$;
 -- inbox's trust. The user: "use portal@ then".
 --
 -- WHAT IT CHANGES
---   * `mail_senders`: every section sends from portal@sc.adspace.me, each
---     keeping its own name (ADspace, ADspace Finance, ADspace Digital
+--   * `mail_senders`: every section sends from portal@ (the sending domain), each
+--     keeping its own name (the agency, the agency Finance, the agency Digital
 --     Portal) and the company mailbox it replies to; the address check
 --     takes any plain address on the three sending domains, never a
 --     noreply- one.
@@ -50006,7 +49859,7 @@ end $$;
 -- fallback reads portal@ too). An email sent meanwhile goes from the old
 -- address, which still sends. Safe to run twice.
 --
--- ROLLBACK: update the six rows back to noreply-{key}@sc.adspace.me and put
+-- ROLLBACK: update the six rows back to noreply-{key}@ (the sending domain) and put
 -- the check back as EVERY EMAIL IN MESSAGES states it.
 -- ===========================================================================
 
@@ -50951,7 +50804,7 @@ end $$;
 -- ===========================================================================
 -- WHY: the user, 2026-11-20: a step between the interview and the decision.
 -- An Owner (or the Hiring part) marks a confirmed interview held; the
--- candidate is thanked and told by when ADspace will inform them of the
+-- candidate is thanked and told by when the agency will inform them of the
 -- outcome; the Owners are reminded before that date; the date can be moved,
 -- the candidate told again; any decision clears it.
 --
@@ -51099,7 +50952,7 @@ update public.meeting_message_template x set body =
 -- HIRING: CONFIRMED AND CANCELLED EMAILS (2026-11-20)
 -- ===========================================================================
 -- WHY: the user, 2026-11-20: "yes fix the 3 hiring issues too". A candidate
--- whose offer or contract ADspace confirmed was told by their page that
+-- whose offer or contract the agency confirmed was told by their page that
 -- they would hear by email, and was never emailed; a confirmed interview
 -- cancelled left the candidate's page reading Interview confirmed and the
 -- candidate holding the Google Meet link, unemailed. Hiring dates read in
@@ -51134,7 +50987,7 @@ update public.meeting_message_template x set body =
 --     `hiring_candidates.decide_over_on`); `careers_read` answers, past the
 --     decision date with no decision, the careers mailbox to contact; every hiring email's prepare
 --     answers `system` (the sender a system account: the email closes as
---     the ADspace Hiring Team), never the colleague's own address.
+--     the the agency Hiring Team), never the colleague's own address.
 --   * An email that did not go is filed in the candidate's history as not
 --     emailed, never with the mail provider's own words.
 --   * Left on their own reading of a working day, unchanged here: My Work's
@@ -51258,7 +51111,7 @@ drop function if exists public.hiring_decide_remind();
 --     `hiring_doc_send_back`); `hiring_doc_mail_prepare` writes it with its
 --     weekday and time, and answers the reason a document was sent back.
 --   * `careers_read` answers the careers mailbox (`contact`) on every answer,
---     a refusal's too, for the candidate page's "Please contact ADspace at
+--     a refusal's too, for the candidate page's "Please contact the agency at
 --     {address}."; and `pool_declined` where the candidate declined the
 --     talent pool.
 --   * `hiring_invite` and `hiring_decide` (Keep in talent pool, Not proceed)
@@ -51270,7 +51123,7 @@ drop function if exists public.hiring_decide_remind();
 --     `drain`, woken by `hiring_mail_kick` with the wake secret;
 --     `hiring_expire_mail_claim`, `hiring_expire_mail_done`, the service
 --     role's; `expire_mail`). No notice to colleagues (the user).
---   * Careers replies go to a fifth mailbox, HR (hr@adspacestudios.com,
+--   * Careers replies go to a fifth mailbox, HR (hr@ (the agency's mailbox),
 --     `mail_boxes`, Settings, Messages: Reply-to mailboxes); the careers
 --     sender points at it; `mail_senders_read` and `mail_boxes_set` list it.
 --   * `hiring_mail_prepare`: a cancellation is no longer refused for a
@@ -51361,21 +51214,6 @@ create trigger hiring_candidates_pay_to_personnel after update of member_id on p
   for each row execute function public.hiring_candidates_pay_to_personnel();
 
 /* hiring-mail's drain, woken after a document expires (as creator-mail's). */
-create or replace function public.hiring_mail_kick()
-returns void language plpgsql security definer set search_path = public as $$
-begin
-  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                  where n.nspname = 'net' and p.proname = 'http_post') then
-    return;
-  end if;
-  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
-    using 'https://hwwuigvdfubuymchsvyx.supabase.co/functions/v1/hiring-mail', '{"action":"drain"}'::jsonb,
-          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
-            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
-exception when others then
-  return;
-end $$;
-revoke all on function public.hiring_mail_kick() from public, anon, authenticated;
 
 /* Every fifteen minutes: an offer or contract past its reply-by with no
    answer is filed once and queued to email the candidate (the user,
@@ -51418,7 +51256,7 @@ update public.welcome_kit k set sections = (
 -- VERIFY DETAILS (2026-11-20)
 -- ===========================================================================
 -- WHY: the user approved the /verify/ revamp from its mockups (A1 to A6):
--- the first answer says only that ADSPACE PLT issued a document with this
+-- the first answer says only that the agency issued a document with this
 -- reference; its days and steps are shown only to somebody holding the
 -- copy, proved by the Document ID printed on every page of it.
 --
@@ -51449,7 +51287,7 @@ update public.welcome_kit k set sections = (
 --     `locked` with the minutes. Every answer names `contact`, the Legal and
 --     compliance mailbox. Never a name, a term, a figure or a recipient.
 --   * A sixth company mailbox, Legal and compliance
---     (legal@adspacestudios.com, `mail_boxes` key `legal`); `mail_boxes_set`
+--     (legal@ (the agency's mailbox), `mail_boxes` key `legal`); `mail_boxes_set`
 --     and `mail_senders_read` list it.
 --   * `app_settings_set` takes `verify_code_from` (Document IDs printed from).
 --   * `privacy_retention` lets go of a connection's detail count 30 days
@@ -51559,7 +51397,7 @@ revoke all on function public.verify_steps(jsonb) from public, anon, authenticat
 /* The day of issue may stand for the Document ID: a document issued before
    every copy carried one (`verify_code_from`), or one that holds none. */
 
-/* The first answer: that ADSPACE PLT issued a document with this reference,
+/* The first answer: that the agency issued a document with this reference,
    its kind, its standing and its month. Its days and steps wait for the
    Document ID (`verify_details`). */
 
@@ -51883,7 +51721,7 @@ language sql stable set search_path = public as $$
 $$;
 revoke all on function public.verify_check_count(text, uuid) from public, anon, authenticated;
 
-/* The first answer: that ADSPACE PLT issued a document with this reference,
+/* The first answer: that the agency issued a document with this reference,
    its kind, its standing and its month. Its days and steps wait for the
    Document ID (`verify_details`). A lookup that finds one is counted. */
 
@@ -52316,8 +52154,8 @@ revoke all on function public.hiring_step(uuid) from public, anon, authenticated
 -- refusal, grant and revoke kept, same signature; only the words move)
 --   * The expired-document email's closing line, where the template still
 --     reads as seeded (a template the team edited is left alone): Please
---     contact ADspace at {contact}. → Should you wish to discuss the
---     position, please contact ADspace at {contact}.
+--     contact the agency at {contact}. → Should you wish to discuss the
+--     position, please contact the agency at {contact}.
 --   * The bell notices on an offer or contract declined, accepted, signed
 --     or expired (`careers_doc_answer`, `hiring_docs_expire`) name the
 --     document and the position before its reference: Employment Offer
@@ -54031,7 +53869,7 @@ insert into public.hiring_email_templates (kind, subject, body) values
    E'Dear {candidate name},\n\nYour interview for the position of {position} has been rescheduled. Please note the new date and time below.\n\nPrevious time: {previous time} (no longer applies)\nNew time: {new time} (Malaysia time), for {interview length} minutes\n\n{place}\n\nIf you are unable to attend at this time, please contact ADspace to reschedule:\nWhatsApp: https://wa.me/adspace\nEmail: {contact}\n\n{button}\n\n{sign-off}')
 on conflict (kind) do nothing;
 /* The way to reschedule (the user, 2026-11-22: "if the candidate cannot
-   attend at the new time, they should contact ADspace to reschedule"), in
+   attend at the new time, they should contact the agency to reschedule"), in
    Interview confirmed too, where the template still reads as seeded. */
 update public.hiring_email_templates
    set body = replace(body, E'\n\nThe details are also on your application page.\n\n',
@@ -54183,17 +54021,17 @@ grant execute on function public.hiring_interview_move(uuid, timestamptz) to aut
 
 -- ===========================================================================
 -- WHATSAPP SHORT LINK (2026-11-22, the user: "How bout use new short link
--- hi.adspace.me/whatsapp", "Redirects to wa.me/adspace"). 2026-11-22. Safe to
+-- the link domain/whatsapp", "Redirects to wa.me/(the agency)"). 2026-11-22. Safe to
 -- run twice. Rollback at the foot. Mirrored byte for byte in
 -- supabase/schema.sql under the same banner; tests/hiringsql.js compares the
 -- two.
 --
 -- WHAT CHANGED
---   * Short Links holds `whatsapp` (hi.adspace.me/whatsapp → wa.me/adspace),
+--   * Short Links holds `whatsapp` (the link domain/whatsapp → wa.me/(the agency)),
 --     made only where no link holds the slug; the team edits or pauses it in
 --     Short Links like any other.
 --   * Interview time changed and Interview confirmed give that link in their
---     way to reschedule, in place of wa.me/adspace, so every link a
+--     way to reschedule, in place of wa.me/(the agency), so every link a
 --     candidate email carries is on the sending domain again (CLAUDE.md,
 --     Emails). Only the link moves; any other words the team set stay.
 --
@@ -54202,7 +54040,7 @@ grant execute on function public.hiring_interview_move(uuid, timestamptz) to aut
 --
 -- ROLLBACK
 --   update public.hiring_email_templates set body = replace(body,
---   'WhatsApp: https://hi.adspace.me/whatsapp', 'WhatsApp: https://wa.me/adspace')
+--   'WhatsApp: the link domain/whatsapp', 'WhatsApp: https://wa.me/(the agency)')
 --   where kind in ('confirm', 'rescheduled'); the link may stay.
 -- ===========================================================================
 
@@ -54869,7 +54707,7 @@ update public.health_wordings
 -- OUTSTATION RECORD (2026-11-23)
 -- ===========================================================================
 -- WHY: the user, 2026-11-23, approving the outstation mockup (screens 1, 2
--- and 5): the Lark form "Outstation Record Form" (go.adspace.me/outstation)
+-- and 5): the Lark form "Outstation Record Form" (the old short domain/outstation)
 -- moves into My Work. The driver checks in at the first stop with the
 -- colleagues going together, adds each next stop and its photos, and checks
 -- out; the visit date and the hours on site come from the times, the place
@@ -55708,7 +55546,7 @@ language sql stable set search_path = public as $$
 $$;
 revoke all on function public.verify_answer(jsonb, text) from public, anon, authenticated;
 
-/* The first answer: that ADSPACE PLT issued a document with this reference,
+/* The first answer: that the agency issued a document with this reference,
    its kind and its standing; its month only where its name cannot stand
    for the Document ID (a reference may carry its day). A lookup that finds
    one is counted. */
@@ -56018,7 +55856,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if new.signed_at is not null and new.signed_at is distinct from old.signed_at then
     new.signed_words := coalesce(new.signed_words, '{}'::jsonb) - 'cover' || jsonb_build_object('cover',
-      (select jsonb_build_object('title', d.title, 'salutation', d.salutation, 'closing', d.closing, 'body_en', d.body_en)
+      (select public.agency_fill_json(jsonb_build_object('title', d.title, 'salutation', d.salutation, 'closing', d.closing, 'body_en', d.body_en))
          from public.doc_types d where d.id = 'quote_cover'));
   end if;
   return new;
@@ -57202,7 +57040,7 @@ end $$;
    every copy carried one (`verify_code_from`), or one that holds none;
    never one found by its code. */
 
-/* The first answer: that ADSPACE PLT issued a document with this reference,
+/* The first answer: that the agency issued a document with this reference,
    its kind and its standing; its month only where its name cannot stand
    for the Document ID (a reference may carry its day); `by_code` where the
    reference typed is the Document ID itself. A lookup that finds one is
@@ -58614,7 +58452,7 @@ grant execute on function public.rate_card_move(text, int, text[]) to authentica
 --     insert). A line without it does not open. `activity_log_meta_check`
 --     holds it an object that never carries an `ip` key: the caller's
 --     address is never kept with a line (PDPA; the 30-day address rule).
---   * `request_relayed(p_name)`: an `x-adspace-{name}` header, taken only
+--   * `request_relayed(p_name)`: an `x-adspace-name` header, taken only
 --     beside the relay secret (as `request_ip()` takes the address).
 --   * `ua_device(p)`: the device and browser read from a user agent
 --     (iPhone · Safari).
@@ -58664,7 +58502,7 @@ insert into public.app_secrets (key, value)
 select 'activity_session_salt', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
  where not exists (select 1 from public.app_secrets s where s.key = 'activity_session_salt');
 
-/* A header an edge function relays for its caller (`x-adspace-{name}`),
+/* A header an edge function relays for its caller (`x-adspace-name`),
    taken only beside the relay secret, as request_ip() takes the address. */
 create or replace function public.request_relayed(p_name text)
 returns text
@@ -61516,18 +61354,18 @@ grant execute on function public.quotation_issued(public.quotations) to authenti
 
 -- END OF QUOTATIONS CONFIRMED BEFORE THEY GO ------------------------------------
 
--- OUTSTATION LINK ON HI.ADSPACE.ME (2026-11-26)
+-- OUTSTATION LINK ON THE LINK DOMAIN (2026-11-26)
 -- ===========================================================================
--- WHY: go.adspace.me is being phased out (2026-11-26); the outstation
--- reminder still linked https://go.adspace.me/outstation. The user: "move
--- the outstation link to hi.adspace.me/outstation", the short link the team
+-- WHY: the old short domain is being phased out (2026-11-26); the outstation
+-- reminder still linked the old short domain/outstation. The user: "move
+-- the outstation link to the link domain/outstation", the short link the team
 -- keeps under Short Links, which opens the portal's Outstation.
 --
 -- WHAT IT CHANGES
 --   * `ops_outstation_remind()`: the reminder's link is
---     https://hi.adspace.me/outstation. Everything else stands.
+--     the link domain/outstation. Everything else stands.
 --   * Reminders already sent (`ops_notifications`, kind `outstation`) that
---     still carry the go.adspace.me link take the new one.
+--     still carry the the old short domain link take the new one.
 --
 -- ORDER: this file alone; no page reads the address. Safe to run twice.
 -- Holds no drop or delete.
@@ -61535,14 +61373,14 @@ grant execute on function public.quotation_issued(public.quotations) to authenti
 -- set the link back on the rows this file moved.
 -- ===========================================================================
 
--- OUTSTATION LINK ON HI.ADSPACE.ME -----------------------------------------
+-- OUTSTATION LINK ON THE LINK DOMAIN -----------------------------------------
 
 
 update public.ops_notifications
    set link = 'https://hi.adspace.me/outstation'
  where kind = 'outstation' and link = 'https://go.adspace.me/outstation';
 
--- END OF OUTSTATION LINK ON HI.ADSPACE.ME ----------------------------------
+-- END OF OUTSTATION LINK ON THE LINK DOMAIN ----------------------------------
 
 -- ===========================================================================
 -- INTERVIEW MISSED (2026-11-26)
@@ -61690,11 +61528,11 @@ revoke all on function public.hiring_interview_row(public.hiring_interviews) fro
 -- ONE REQUEST REFERENCE FOR EVERY PUBLIC SUBMISSION (2026-11-26)
 -- ===========================================================================
 -- WHY: the user, 2026-11-26 ("ok"; then "all outward incoming requests
--- carry one REQ"): every request that reaches ADspace from a public page or
+-- carry one REQ"): every request that reaches the agency from a public page or
 -- the client portal takes one reference, ADP/REQ{YYMM}-{AAA}, as a website
 -- quotation request already does, so a code is unique across every kind
 -- within a month and the team finds the record by it. Decisions on work
--- ADspace sent (Content Review, Video Scripts, creator selection) take none.
+-- the agency sent (Content Review, Video Scripts, creator selection) take none.
 --
 -- WHAT IT CHANGES
 --   * `client_detail_forms`, `supplier_forms`, `hiring_candidates`,
@@ -69350,56 +69188,6 @@ end $$;
 revoke all on function public.health_daily(date) from public, anon, authenticated;
 
 
-create or replace function public.feedback_wa_copy(p_client uuid, p_kind text, p_again boolean default false)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me    public.team_members := public.ops_me();
-  r     jsonb;
-  v_cl  public.clients;
-  v_ct  public.client_contacts;
-  v_t   public.feedback_email_templates;
-  v_zh  boolean;
-  v_url text;
-  v_b   text;
-  v_btn text;
-  v_k   text;
-  v_v   text;
-begin
-  if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if not public.send_ok('whatsapp') then return jsonb_build_object('error', 'send-off'); end if;
-  if p_kind in ('quick', 'review')
-     and (select count(*) from public.feedback_email_templates x where x.kind = p_kind) < 2 then
-    return jsonb_build_object('error', 'not-found');
-  end if;
-  r := public.feedback_request(p_client, p_kind, p_again, 'whatsapp');
-  if r ? 'error' then return r; end if;
-  select * into v_cl from public.clients c where c.id = p_client;
-  select * into v_ct from public.client_contacts k
-   where k.id = (select q.contact_id from public.feedback_requests q where q.id = (r->>'id')::uuid);
-  v_zh := coalesce(v_ct.lang, 'en') = 'zh';
-  select * into v_t from public.feedback_email_templates x
-   where x.kind = p_kind and x.lang = case when v_zh then 'zh' else 'en' end;
-  v_url := 'https://' || public.agency('portal_domain') || '/feedback/?k=' || (r->>'key');
-  v_b := v_t.body;
-  v_btn := v_t.button;
-  foreach v_k in array array['contact name', 'client name', 'link'] loop
-    v_v := case v_k when 'contact name' then public.contact_named(v_ct.salutation, v_ct.name)
-      when 'client name' then v_cl.name else v_url end;
-    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-  end loop;
-  -- The email's button is the link's words here; a message already
-  -- holding the link keeps it where it was written.
-  if position(v_url in v_b) = 0 then
-    v_b := btrim(v_b) || E'\n\n' || btrim(v_btn) || case when v_zh then '：' else ': ' end || v_url;
-  end if;
-  return r || jsonb_build_object('text', v_b, 'lang', case when v_zh then 'zh' else 'en' end);
-end $$;
-revoke all on function public.feedback_wa_copy(uuid, text, boolean) from public, anon;
-grant execute on function public.feedback_wa_copy(uuid, text, boolean) to authenticated;
-
-
 -- END OF AGENCY VALUES ON THE SERVER ----------------------------------------
 
 select public.functions_tidy();
@@ -70026,83 +69814,6 @@ select public.functions_tidy();
 -- CLIENT EMAILS IN THE TEMPLATE STORE ---------------------------------------
 
 
-create or replace function public.supplier_email_fill(p_text text, p_values jsonb)
-returns text
-language plpgsql stable set search_path = public as $$
-declare
-  t text := coalesce(p_text, '');
-  k text;
-  v jsonb := jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'))
-             || coalesce(p_values, '{}'::jsonb);
-begin
-  for k in select jsonb_object_keys(v) loop
-    if coalesce(v->>k, '') <> '' then
-      t := regexp_replace(t, '\{\s*' || replace(k, ' ', '\s+') || '\s*\}',
-                          replace(v->>k, E'\\', E'\\\\'), 'gi');
-    end if;
-  end loop;
-  return t;
-end $$;
-revoke all on function public.supplier_email_fill(text, jsonb) from public, anon, authenticated;
-
-create or replace function public.creator_mail_fill(p_text text, p_vals jsonb)
-returns text
-language plpgsql stable set search_path = public as $$
-declare
-  v_out text := coalesce(p_text, '');
-  v_k text;
-  v jsonb := jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'))
-             || coalesce(p_vals, '{}'::jsonb);
-begin
-  for v_k in select jsonb_object_keys(v) loop
-    v_out := regexp_replace(v_out, '\{\s*' || v_k || '\s*\}', replace(coalesce(v->>v_k, ''), '\', '\\'), 'gi');
-  end loop;
-  return v_out;
-end $$;
-revoke all on function public.creator_mail_fill(text, jsonb) from public, anon, authenticated;
-
-create or replace function public.template_values(p_kind text, p_record uuid)
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_c public.clients;
-  v_su public.suppliers;
-  v_out jsonb := '{}'::jsonb;
-begin
-  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
-  if 'sender name' = any (coalesce(public.template_fields(p_kind), '{}'::text[])) then
-    v_out := v_out || jsonb_build_object('sender name', me.name);
-  end if;
-  if 'agency' = any (coalesce(public.template_fields(p_kind), '{}'::text[])) then
-    v_out := v_out || jsonb_build_object('agency', public.agency('trading_name'), 'agency legal name', public.agency('legal_name'));
-  end if;
-  if p_record is null then return v_out; end if;
-  if p_kind = 'client' then
-    if not public.allowed('clients', 'view') then return jsonb_build_object('error', 'denied'); end if;
-    select * into v_c from public.clients x where x.id = p_record;
-    if v_c.id is null or not public.client_seen(v_c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
-    v_out := v_out || jsonb_build_object('client name', v_c.name, 'company name',
-      coalesce(case when public.allowed('clients.billing', 'view') then nullif(btrim(v_c.legal_name), '') end, v_c.name));
-    if public.allowed('clients.contacts', 'view') then
-      v_out := v_out || jsonb_strip_nulls(jsonb_build_object('contact name',
-        (select k.name from public.client_contacts k
-          where k.client_id = v_c.id and k.is_primary and k.archived_at is null limit 1)));
-    end if;
-  elsif p_kind = 'supplier' then
-    if not public.allowed('suppliers', 'view') then return jsonb_build_object('error', 'denied'); end if;
-    select * into v_su from public.suppliers x where x.id = p_record;
-    if v_su.id is null then return jsonb_build_object('error', 'not-found'); end if;
-    v_out := v_out || jsonb_strip_nulls(jsonb_build_object('supplier name', v_su.name, 'supplier id', v_su.code,
-      'contact name', nullif(btrim(v_su.contact_name), ''), 'payment term', v_su.payment_term, 'currency', v_su.currency));
-  else
-    return jsonb_build_object('error', 'no-record');
-  end if;
-  return v_out;
-end $$;
-revoke all on function public.template_values(text, uuid) from public, anon, authenticated;
-
-
 /* A client email's words saved: the next version of its key, live from
    today (Malaysia), the one before kept for the days before. */
 
@@ -70402,22 +70113,16 @@ revoke all on table public.checklist_templates from public, anon, authenticated;
 -- Seeded from the form as it stands, before the form reads the table.
 insert into public.checklist_templates (kind, template)
 select k.kind, (select case k.kind
-    when 'onboarding' then '{"kind": "onboarding", "title": "New Client Onboarding Checklist", "version": "r1.1-26", "lead": "Digital account and platform access setup, for internal project team use.", "sections": [{"key": "pre", "title": "Pre-Onboarding", "items": [{"key": "quotation", "kind": "tick", "label": "Quotation", "detail": "Issued to client and approved."}, {"key": "invoice", "kind": "tick", "label": "Invoice", "detail": "First invoice issued per agreed payment terms."}, {"key": "msa", "kind": "tick", "label": "Client MSA / NDA", "detail": "Formalisation completed, where applicable."}, {"key": "po", "kind": "tick", "label": "Client-Side PO", "detail": "Purchase order received from client, if applicable."}, {"key": "first_meeting", "kind": "tick", "label": "First Meeting (PM)", "detail": "Introductory meeting between client and assigned PM scheduled."}]}, {"key": "basics", "title": "Client & Contract Basics", "items": [{"key": "work_order", "kind": "tick", "label": "Work Order", "detail": "Deliverables, channels and retainer scope agreed in writing."}, {"key": "work_group", "kind": "tick", "label": "Client Work Group", "detail": "Authorised members all added into the work WhatsApp group."}, {"key": "pm", "kind": "tick", "label": "PM Assignment", "detail": "Internal point of contact confirmed and introduced to client."}, {"key": "kickoff", "kind": "tick", "label": "Kick-off Call", "detail": "Calendar invite sent, agenda shared in advance."}]}, {"key": "brand", "title": "Brand & Creative Assets", "items": [{"key": "guideline", "kind": "tick", "label": "Brand Guideline", "detail": "Logo usage, colour palette, typography and tone of voice."}, {"key": "logos", "kind": "tick", "label": "Logo Files (AI / EPS / SVG, PNG)", "detail": "Vector and raster formats in all colour variants."}, {"key": "assets", "kind": "tick", "label": "Product / Service Assets", "detail": "Photography, video and any existing creative library."}, {"key": "drive", "kind": "tick", "label": "Shared Drive (View) Access", "detail": "Google Drive / Dropbox folder created and shared both ways."}, {"key": "tone", "kind": "tick", "label": "Tone of Voice Brief", "detail": "Messaging pillars, dos and don''ts, English, Chinese and Malay preferences."}, {"key": "competitors", "kind": "tick", "label": "Competitor List", "detail": "Direct competitors and reference brands for positioning."}]}, {"key": "meta_page", "title": "Meta, Facebook & Instagram Page Access", "note": "Confirm Page and Business Manager access before ad account setup begins.", "platform": "meta", "items": [{"key": "fb_page", "kind": "tick", "label": "Facebook Page", "detail": "Page name and URL verified with client."}, {"key": "partner", "kind": "tick", "label": "ADspace Partner Access", "detail": "Client adds ADspace Business Manager as Partner via Meta Business Suite."}, {"key": "page_role", "kind": "tick", "label": "Page Admin Role", "detail": "ADspace team assigned appropriate Page role, not personal profile access."}, {"key": "ig_pro", "kind": "tick", "label": "Instagram Professional Account", "detail": "Business or Creator account type confirmed."}, {"key": "ig_link", "kind": "tick", "label": "Instagram, Facebook Page Link", "detail": "Verified in Meta Business Suite, Accounts tab."}, {"key": "otp", "kind": "tick", "label": "OTP / 2FA Verification", "detail": "Client''s registered mobile number verified for account security."}, {"key": "biz_verify", "kind": "tick", "label": "Meta Business Verification", "detail": "Business Manager verified where required for scaled ad spend."}]}, {"key": "meta_ads", "title": "Meta Ad Account Setup", "note": "Complete after Page and Business Manager access are confirmed above.", "platform": "meta", "items": [{"key": "ad_account", "kind": "tick", "label": "Ad Account", "detail": "New ad account or existing one linked to ADspace''s Business Manager."}, {"key": "roles", "kind": "tick", "label": "Ad Account Role Assignment", "detail": "Admin, Advertiser or Analyst role set per team member."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Card or local billing threshold set up, MYR or SGD billing."}, {"key": "billing", "kind": "tick", "label": "Billing Currency & Address", "detail": "Matches client''s registered business details."}, {"key": "wa_link", "kind": "tick", "label": "WhatsApp Business Link", "detail": "WhatsApp number linked to Page / ad account for click to WhatsApp ads."}, {"key": "leads_tos", "kind": "tick", "label": "Leads Terms of Service", "detail": "Client accepts in Meta Business Suite, Leads Center, before lead ads run."}, {"key": "special_ads", "kind": "tick", "label": "Locality Advertising Authorisation", "detail": "Special ad category authorisation (housing, employment, credit, social issue / electoral / political) applied where applicable."}, {"key": "phone", "kind": "tick", "label": "OTP / Phone Verification", "detail": "Ad account owner''s phone verified."}, {"key": "pixel", "kind": "tick", "label": "Meta Pixel / Conversions API", "detail": "Installed on client''s website, events verified in Events Manager."}, {"key": "domain", "kind": "tick", "label": "Domain Verification", "detail": "Required for iOS14+ event prioritisation and Aggregated Event Measurement."}, {"key": "pre_ads", "kind": "tick", "label": "Pre-Advertising Checklist", "detail": "Completed and signed off before the first campaign goes live."}]}, {"key": "linkedin", "title": "LinkedIn Business Manager", "platform": "linkedin", "items": [{"key": "company_page", "kind": "tick", "label": "LinkedIn Company Page", "detail": "Page name and URL verified with client."}, {"key": "page_admin", "kind": "tick", "label": "Page Admin Access", "detail": "Super Admin or Content Admin role granted on the Company Page."}]}, {"key": "tiktok", "title": "TikTok Business Manager", "platform": "tiktok", "items": [{"key": "account", "kind": "tick", "label": "TikTok Business Account", "detail": "Client''s Business Center account identified."}, {"key": "center", "kind": "tick", "label": "Business Center Access", "detail": "ADspace added as partner / member with correct role assignment."}, {"key": "ads_link", "kind": "tick", "label": "Ads Manager Account Link", "detail": "Ad account linked under the Business Center."}, {"key": "access", "kind": "tick", "label": "Ad Account Access", "detail": "Team members added with appropriate permission level."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Billing currency confirmed for MY / SG ad account."}, {"key": "verify", "kind": "tick", "label": "Business / Identity Verification", "detail": "Required for certain ad account types or spend thresholds."}, {"key": "pixel", "kind": "tick", "label": "TikTok Pixel / Events API", "detail": "Installed on website and verified as firing correctly."}]}, {"key": "rednote", "title": "rednote (小红书)", "note": "rednote has limited multi-user support.", "platform": "rednote", "items": [{"key": "enterprise", "kind": "tick", "label": "Enterprise Account (企业号)", "detail": "Registered and active, where applicable."}, {"key": "verify", "kind": "tick", "label": "Business Verification (企业认证)", "detail": "Completed with the correct business licence."}, {"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}, {"key": "ads", "kind": "tick", "label": "Ad Platform Access (聚光引擎 / 蒲公英)", "detail": "Set up if paid campaigns are in scope."}, {"key": "compliance", "kind": "tick", "label": "Content Compliance Brief", "detail": "Content briefed against XHS Safe Mode guidelines where applicable."}]}, {"key": "douyin", "title": "Douyin (抖音)", "platform": "douyin", "items": [{"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}]}, {"key": "content", "title": "Content Planning", "items": [{"key": "calendar_access", "kind": "tick", "label": "Content Calendar Access", "detail": "Client added as viewer / commenter for review and sign-off."}, {"key": "pillars", "kind": "tick", "label": "First Month Content Pillars", "detail": "Themes and campaign tie-ins agreed with client (refer to the initial pitch deck)."}, {"key": "calendar_brief", "kind": "tick", "label": "Content Calendar Brief", "detail": "Client walked through ADspace''s standard content calendar."}, {"key": "frequency", "kind": "tick", "label": "Posting Frequency", "detail": "Cadence agreed for each active channel."}, {"key": "approval", "kind": "tick", "label": "Content Approval Workflow", "detail": "Review rounds and turnaround time confirmed."}]}, {"key": "reporting", "title": "Reporting & Access", "items": [{"key": "cadence", "kind": "tick", "label": "Reporting Cadence", "detail": "Quarterly / Monthly / Weekly / Daily format."}, {"key": "credentials", "kind": "tick", "label": "Credentials Register", "detail": "All login credentials logged in the Content Calendar sheet."}, {"key": "handover", "kind": "tick", "label": "Internal Handover", "detail": "Onboarding PM briefs servicing team with full access list."}]}]}'::jsonb
+    when 'onboarding' then '{"kind": "onboarding", "title": "New Client Onboarding Checklist", "version": "r1.1-26", "lead": "Digital account and platform access setup, for internal project team use.", "sections": [{"key": "pre", "title": "Pre-Onboarding", "items": [{"key": "quotation", "kind": "tick", "label": "Quotation", "detail": "Issued to client and approved."}, {"key": "invoice", "kind": "tick", "label": "Invoice", "detail": "First invoice issued per agreed payment terms."}, {"key": "msa", "kind": "tick", "label": "Client MSA / NDA", "detail": "Formalisation completed, where applicable."}, {"key": "po", "kind": "tick", "label": "Client-Side PO", "detail": "Purchase order received from client, if applicable."}, {"key": "first_meeting", "kind": "tick", "label": "First Meeting (PM)", "detail": "Introductory meeting between client and assigned PM scheduled."}]}, {"key": "basics", "title": "Client & Contract Basics", "items": [{"key": "work_order", "kind": "tick", "label": "Work Order", "detail": "Deliverables, channels and retainer scope agreed in writing."}, {"key": "work_group", "kind": "tick", "label": "Client Work Group", "detail": "Authorised members all added into the work WhatsApp group."}, {"key": "pm", "kind": "tick", "label": "PM Assignment", "detail": "Internal point of contact confirmed and introduced to client."}, {"key": "kickoff", "kind": "tick", "label": "Kick-off Call", "detail": "Calendar invite sent, agenda shared in advance."}]}, {"key": "brand", "title": "Brand & Creative Assets", "items": [{"key": "guideline", "kind": "tick", "label": "Brand Guideline", "detail": "Logo usage, colour palette, typography and tone of voice."}, {"key": "logos", "kind": "tick", "label": "Logo Files (AI / EPS / SVG, PNG)", "detail": "Vector and raster formats in all colour variants."}, {"key": "assets", "kind": "tick", "label": "Product / Service Assets", "detail": "Photography, video and any existing creative library."}, {"key": "drive", "kind": "tick", "label": "Shared Drive (View) Access", "detail": "Google Drive / Dropbox folder created and shared both ways."}, {"key": "tone", "kind": "tick", "label": "Tone of Voice Brief", "detail": "Messaging pillars, dos and don''ts, English, Chinese and Malay preferences."}, {"key": "competitors", "kind": "tick", "label": "Competitor List", "detail": "Direct competitors and reference brands for positioning."}]}, {"key": "meta_page", "title": "Meta, Facebook & Instagram Page Access", "note": "Confirm Page and Business Manager access before ad account setup begins.", "platform": "meta", "items": [{"key": "fb_page", "kind": "tick", "label": "Facebook Page", "detail": "Page name and URL verified with client."}, {"key": "partner", "kind": "tick", "label": "{agency} Partner Access", "detail": "Client adds {agency} Business Manager as Partner via Meta Business Suite."}, {"key": "page_role", "kind": "tick", "label": "Page Admin Role", "detail": "{agency} team assigned appropriate Page role, not personal profile access."}, {"key": "ig_pro", "kind": "tick", "label": "Instagram Professional Account", "detail": "Business or Creator account type confirmed."}, {"key": "ig_link", "kind": "tick", "label": "Instagram, Facebook Page Link", "detail": "Verified in Meta Business Suite, Accounts tab."}, {"key": "otp", "kind": "tick", "label": "OTP / 2FA Verification", "detail": "Client''s registered mobile number verified for account security."}, {"key": "biz_verify", "kind": "tick", "label": "Meta Business Verification", "detail": "Business Manager verified where required for scaled ad spend."}]}, {"key": "meta_ads", "title": "Meta Ad Account Setup", "note": "Complete after Page and Business Manager access are confirmed above.", "platform": "meta", "items": [{"key": "ad_account", "kind": "tick", "label": "Ad Account", "detail": "New ad account or existing one linked to {agency}''s Business Manager."}, {"key": "roles", "kind": "tick", "label": "Ad Account Role Assignment", "detail": "Admin, Advertiser or Analyst role set per team member."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Card or local billing threshold set up, MYR or SGD billing."}, {"key": "billing", "kind": "tick", "label": "Billing Currency & Address", "detail": "Matches client''s registered business details."}, {"key": "wa_link", "kind": "tick", "label": "WhatsApp Business Link", "detail": "WhatsApp number linked to Page / ad account for click to WhatsApp ads."}, {"key": "leads_tos", "kind": "tick", "label": "Leads Terms of Service", "detail": "Client accepts in Meta Business Suite, Leads Center, before lead ads run."}, {"key": "special_ads", "kind": "tick", "label": "Locality Advertising Authorisation", "detail": "Special ad category authorisation (housing, employment, credit, social issue / electoral / political) applied where applicable."}, {"key": "phone", "kind": "tick", "label": "OTP / Phone Verification", "detail": "Ad account owner''s phone verified."}, {"key": "pixel", "kind": "tick", "label": "Meta Pixel / Conversions API", "detail": "Installed on client''s website, events verified in Events Manager."}, {"key": "domain", "kind": "tick", "label": "Domain Verification", "detail": "Required for iOS14+ event prioritisation and Aggregated Event Measurement."}, {"key": "pre_ads", "kind": "tick", "label": "Pre-Advertising Checklist", "detail": "Completed and signed off before the first campaign goes live."}]}, {"key": "linkedin", "title": "LinkedIn Business Manager", "platform": "linkedin", "items": [{"key": "company_page", "kind": "tick", "label": "LinkedIn Company Page", "detail": "Page name and URL verified with client."}, {"key": "page_admin", "kind": "tick", "label": "Page Admin Access", "detail": "Super Admin or Content Admin role granted on the Company Page."}]}, {"key": "tiktok", "title": "TikTok Business Manager", "platform": "tiktok", "items": [{"key": "account", "kind": "tick", "label": "TikTok Business Account", "detail": "Client''s Business Center account identified."}, {"key": "center", "kind": "tick", "label": "Business Center Access", "detail": "{agency} added as partner / member with correct role assignment."}, {"key": "ads_link", "kind": "tick", "label": "Ads Manager Account Link", "detail": "Ad account linked under the Business Center."}, {"key": "access", "kind": "tick", "label": "Ad Account Access", "detail": "Team members added with appropriate permission level."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Billing currency confirmed for MY / SG ad account."}, {"key": "verify", "kind": "tick", "label": "Business / Identity Verification", "detail": "Required for certain ad account types or spend thresholds."}, {"key": "pixel", "kind": "tick", "label": "TikTok Pixel / Events API", "detail": "Installed on website and verified as firing correctly."}]}, {"key": "rednote", "title": "rednote (小红书)", "note": "rednote has limited multi-user support.", "platform": "rednote", "items": [{"key": "enterprise", "kind": "tick", "label": "Enterprise Account (企业号)", "detail": "Registered and active, where applicable."}, {"key": "verify", "kind": "tick", "label": "Business Verification (企业认证)", "detail": "Completed with the correct business licence."}, {"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}, {"key": "ads", "kind": "tick", "label": "Ad Platform Access (聚光引擎 / 蒲公英)", "detail": "Set up if paid campaigns are in scope."}, {"key": "compliance", "kind": "tick", "label": "Content Compliance Brief", "detail": "Content briefed against XHS Safe Mode guidelines where applicable."}]}, {"key": "douyin", "title": "Douyin (抖音)", "platform": "douyin", "items": [{"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}]}, {"key": "content", "title": "Content Planning", "items": [{"key": "calendar_access", "kind": "tick", "label": "Content Calendar Access", "detail": "Client added as viewer / commenter for review and sign-off."}, {"key": "pillars", "kind": "tick", "label": "First Month Content Pillars", "detail": "Themes and campaign tie-ins agreed with client (refer to the initial pitch deck)."}, {"key": "calendar_brief", "kind": "tick", "label": "Content Calendar Brief", "detail": "Client walked through {agency}''s standard content calendar."}, {"key": "frequency", "kind": "tick", "label": "Posting Frequency", "detail": "Cadence agreed for each active channel."}, {"key": "approval", "kind": "tick", "label": "Content Approval Workflow", "detail": "Review rounds and turnaround time confirmed."}]}, {"key": "reporting", "title": "Reporting & Access", "items": [{"key": "cadence", "kind": "tick", "label": "Reporting Cadence", "detail": "Quarterly / Monthly / Weekly / Daily format."}, {"key": "credentials", "kind": "tick", "label": "Credentials Register", "detail": "All login credentials logged in the Content Calendar sheet."}, {"key": "handover", "kind": "tick", "label": "Internal Handover", "detail": "Onboarding PM briefs servicing team with full access list."}]}]}'::jsonb
     when 'pre_ads' then '{"kind": "pre_ads", "title": "Pre-Advertising Checklist", "version": "r1.3-26", "lead": "Campaign readiness check completed before ads go live.", "sections": [{"key": "details", "title": "Campaign Details", "items": [{"key": "entity", "kind": "text", "label": "Entity Name", "detail": "", "rows": 1}, {"key": "quotation", "kind": "text", "label": "Quotation Reference", "detail": "", "rows": 1}, {"key": "objective", "kind": "multi", "label": "Main Objective", "choices": ["Awareness", "Leads", "Sales", "Traffic"]}, {"key": "destination", "kind": "text", "label": "Primary Destination", "detail": "", "rows": 1}, {"key": "budget", "kind": "text", "label": "Monthly Budget", "detail": "", "rows": 1}]}, {"key": "meta", "title": "Meta Campaign Setup", "platform": "meta", "items": [{"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign, ad set and ad structure built."}, {"key": "plan", "kind": "table", "label": "Campaign Setup", "detail": "One row an ad set: what it is, what it shows, who it reaches, its call to action and its ad spend.", "columns": [["item", "Item"], ["details", "Details"], ["audience", "Audience"], ["cta", "CTA"], ["spend", "A/Spend"]]}]}, {"key": "rednote", "title": "rednote Campaign Setup", "platform": "rednote", "items": [{"key": "billing", "kind": "tick", "label": "rednote Account Billing / Payment", "detail": "Payment method confirmed for 聚光引擎 / 蒲公英 ad spend."}, {"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign structure built and named."}]}, {"key": "tiktok", "title": "TikTok Campaign Setup", "platform": "tiktok", "items": [{"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign, ad group and ad structure built."}]}, {"key": "targeting", "title": "Targeting Information", "items": [{"key": "age", "kind": "text", "label": "Age Group", "detail": "", "rows": 1}, {"key": "ethnicity", "kind": "text", "label": "Ethnicity", "detail": "", "rows": 1}, {"key": "country", "kind": "text", "label": "Country", "detail": "", "rows": 2}, {"key": "frequency", "kind": "text", "label": "Ad Frequency", "detail": "", "rows": 1}, {"key": "scheduling", "kind": "text", "label": "Ad Scheduling", "detail": "", "rows": 1}, {"key": "placement", "kind": "text", "label": "Ad Placement", "detail": "", "rows": 1}, {"key": "retargeting", "kind": "text", "label": "Ad Re-Targeting", "detail": "", "rows": 2}]}, {"key": "tracking", "title": "Tracking & Analytics (External)", "items": [{"key": "pixel", "kind": "text", "label": "Pixel / Analytics Connection", "detail": "", "rows": 2}, {"key": "destination", "kind": "text", "label": "Lead Destination", "detail": "", "rows": 2}, {"key": "relevance", "kind": "text", "label": "Tracking Relevance", "detail": "", "rows": 2}, {"key": "schedule", "kind": "text", "label": "Ads Reporting Schedule", "detail": "", "rows": 1}]}, {"key": "competitors", "title": "Competitor Analysis", "note": "List competitor names, then complete the SWOT and 4Ps to compare each competitor''s approach against the client''s position.", "items": [{"key": "direct", "kind": "text", "label": "Direct Competitors", "detail": "", "rows": 3}, {"key": "indirect", "kind": "text", "label": "Indirect Competitors", "detail": "", "rows": 3}, {"key": "legacy", "kind": "text", "label": "Legacy Competitors", "detail": "", "rows": 3}, {"key": "disruptor", "kind": "text", "label": "Disruptor Competitors", "detail": "", "rows": 3}, {"key": "strength", "kind": "text", "label": "Strengths", "detail": "", "rows": 3}, {"key": "weakness", "kind": "text", "label": "Weaknesses", "detail": "", "rows": 3}, {"key": "opportunities", "kind": "text", "label": "Opportunities", "detail": "", "rows": 3}, {"key": "threats", "kind": "text", "label": "Threats", "detail": "", "rows": 3}, {"key": "product", "kind": "text", "label": "Product", "detail": "", "rows": 3}, {"key": "price", "kind": "text", "label": "Price", "detail": "", "rows": 3}, {"key": "promotion", "kind": "text", "label": "Promotion", "detail": "", "rows": 3}, {"key": "place", "kind": "text", "label": "Place", "detail": "", "rows": 3}]}, {"key": "remarks", "title": "Other Remarks", "items": [{"key": "remarks", "kind": "text", "label": "Other Remarks", "detail": "", "rows": 6}]}]}'::jsonb
   end)
   from (values ('onboarding'), ('pre_ads')) as k (kind)
  where not exists (select 1 from public.checklist_templates c where c.kind = k.kind)
    and (select case k.kind
-    when 'onboarding' then '{"kind": "onboarding", "title": "New Client Onboarding Checklist", "version": "r1.1-26", "lead": "Digital account and platform access setup, for internal project team use.", "sections": [{"key": "pre", "title": "Pre-Onboarding", "items": [{"key": "quotation", "kind": "tick", "label": "Quotation", "detail": "Issued to client and approved."}, {"key": "invoice", "kind": "tick", "label": "Invoice", "detail": "First invoice issued per agreed payment terms."}, {"key": "msa", "kind": "tick", "label": "Client MSA / NDA", "detail": "Formalisation completed, where applicable."}, {"key": "po", "kind": "tick", "label": "Client-Side PO", "detail": "Purchase order received from client, if applicable."}, {"key": "first_meeting", "kind": "tick", "label": "First Meeting (PM)", "detail": "Introductory meeting between client and assigned PM scheduled."}]}, {"key": "basics", "title": "Client & Contract Basics", "items": [{"key": "work_order", "kind": "tick", "label": "Work Order", "detail": "Deliverables, channels and retainer scope agreed in writing."}, {"key": "work_group", "kind": "tick", "label": "Client Work Group", "detail": "Authorised members all added into the work WhatsApp group."}, {"key": "pm", "kind": "tick", "label": "PM Assignment", "detail": "Internal point of contact confirmed and introduced to client."}, {"key": "kickoff", "kind": "tick", "label": "Kick-off Call", "detail": "Calendar invite sent, agenda shared in advance."}]}, {"key": "brand", "title": "Brand & Creative Assets", "items": [{"key": "guideline", "kind": "tick", "label": "Brand Guideline", "detail": "Logo usage, colour palette, typography and tone of voice."}, {"key": "logos", "kind": "tick", "label": "Logo Files (AI / EPS / SVG, PNG)", "detail": "Vector and raster formats in all colour variants."}, {"key": "assets", "kind": "tick", "label": "Product / Service Assets", "detail": "Photography, video and any existing creative library."}, {"key": "drive", "kind": "tick", "label": "Shared Drive (View) Access", "detail": "Google Drive / Dropbox folder created and shared both ways."}, {"key": "tone", "kind": "tick", "label": "Tone of Voice Brief", "detail": "Messaging pillars, dos and don''ts, English, Chinese and Malay preferences."}, {"key": "competitors", "kind": "tick", "label": "Competitor List", "detail": "Direct competitors and reference brands for positioning."}]}, {"key": "meta_page", "title": "Meta, Facebook & Instagram Page Access", "note": "Confirm Page and Business Manager access before ad account setup begins.", "platform": "meta", "items": [{"key": "fb_page", "kind": "tick", "label": "Facebook Page", "detail": "Page name and URL verified with client."}, {"key": "partner", "kind": "tick", "label": "ADspace Partner Access", "detail": "Client adds ADspace Business Manager as Partner via Meta Business Suite."}, {"key": "page_role", "kind": "tick", "label": "Page Admin Role", "detail": "ADspace team assigned appropriate Page role, not personal profile access."}, {"key": "ig_pro", "kind": "tick", "label": "Instagram Professional Account", "detail": "Business or Creator account type confirmed."}, {"key": "ig_link", "kind": "tick", "label": "Instagram, Facebook Page Link", "detail": "Verified in Meta Business Suite, Accounts tab."}, {"key": "otp", "kind": "tick", "label": "OTP / 2FA Verification", "detail": "Client''s registered mobile number verified for account security."}, {"key": "biz_verify", "kind": "tick", "label": "Meta Business Verification", "detail": "Business Manager verified where required for scaled ad spend."}]}, {"key": "meta_ads", "title": "Meta Ad Account Setup", "note": "Complete after Page and Business Manager access are confirmed above.", "platform": "meta", "items": [{"key": "ad_account", "kind": "tick", "label": "Ad Account", "detail": "New ad account or existing one linked to ADspace''s Business Manager."}, {"key": "roles", "kind": "tick", "label": "Ad Account Role Assignment", "detail": "Admin, Advertiser or Analyst role set per team member."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Card or local billing threshold set up, MYR or SGD billing."}, {"key": "billing", "kind": "tick", "label": "Billing Currency & Address", "detail": "Matches client''s registered business details."}, {"key": "wa_link", "kind": "tick", "label": "WhatsApp Business Link", "detail": "WhatsApp number linked to Page / ad account for click to WhatsApp ads."}, {"key": "leads_tos", "kind": "tick", "label": "Leads Terms of Service", "detail": "Client accepts in Meta Business Suite, Leads Center, before lead ads run."}, {"key": "special_ads", "kind": "tick", "label": "Locality Advertising Authorisation", "detail": "Special ad category authorisation (housing, employment, credit, social issue / electoral / political) applied where applicable."}, {"key": "phone", "kind": "tick", "label": "OTP / Phone Verification", "detail": "Ad account owner''s phone verified."}, {"key": "pixel", "kind": "tick", "label": "Meta Pixel / Conversions API", "detail": "Installed on client''s website, events verified in Events Manager."}, {"key": "domain", "kind": "tick", "label": "Domain Verification", "detail": "Required for iOS14+ event prioritisation and Aggregated Event Measurement."}, {"key": "pre_ads", "kind": "tick", "label": "Pre-Advertising Checklist", "detail": "Completed and signed off before the first campaign goes live."}]}, {"key": "linkedin", "title": "LinkedIn Business Manager", "platform": "linkedin", "items": [{"key": "company_page", "kind": "tick", "label": "LinkedIn Company Page", "detail": "Page name and URL verified with client."}, {"key": "page_admin", "kind": "tick", "label": "Page Admin Access", "detail": "Super Admin or Content Admin role granted on the Company Page."}]}, {"key": "tiktok", "title": "TikTok Business Manager", "platform": "tiktok", "items": [{"key": "account", "kind": "tick", "label": "TikTok Business Account", "detail": "Client''s Business Center account identified."}, {"key": "center", "kind": "tick", "label": "Business Center Access", "detail": "ADspace added as partner / member with correct role assignment."}, {"key": "ads_link", "kind": "tick", "label": "Ads Manager Account Link", "detail": "Ad account linked under the Business Center."}, {"key": "access", "kind": "tick", "label": "Ad Account Access", "detail": "Team members added with appropriate permission level."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Billing currency confirmed for MY / SG ad account."}, {"key": "verify", "kind": "tick", "label": "Business / Identity Verification", "detail": "Required for certain ad account types or spend thresholds."}, {"key": "pixel", "kind": "tick", "label": "TikTok Pixel / Events API", "detail": "Installed on website and verified as firing correctly."}]}, {"key": "rednote", "title": "rednote (小红书)", "note": "rednote has limited multi-user support.", "platform": "rednote", "items": [{"key": "enterprise", "kind": "tick", "label": "Enterprise Account (企业号)", "detail": "Registered and active, where applicable."}, {"key": "verify", "kind": "tick", "label": "Business Verification (企业认证)", "detail": "Completed with the correct business licence."}, {"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}, {"key": "ads", "kind": "tick", "label": "Ad Platform Access (聚光引擎 / 蒲公英)", "detail": "Set up if paid campaigns are in scope."}, {"key": "compliance", "kind": "tick", "label": "Content Compliance Brief", "detail": "Content briefed against XHS Safe Mode guidelines where applicable."}]}, {"key": "douyin", "title": "Douyin (抖音)", "platform": "douyin", "items": [{"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}]}, {"key": "content", "title": "Content Planning", "items": [{"key": "calendar_access", "kind": "tick", "label": "Content Calendar Access", "detail": "Client added as viewer / commenter for review and sign-off."}, {"key": "pillars", "kind": "tick", "label": "First Month Content Pillars", "detail": "Themes and campaign tie-ins agreed with client (refer to the initial pitch deck)."}, {"key": "calendar_brief", "kind": "tick", "label": "Content Calendar Brief", "detail": "Client walked through ADspace''s standard content calendar."}, {"key": "frequency", "kind": "tick", "label": "Posting Frequency", "detail": "Cadence agreed for each active channel."}, {"key": "approval", "kind": "tick", "label": "Content Approval Workflow", "detail": "Review rounds and turnaround time confirmed."}]}, {"key": "reporting", "title": "Reporting & Access", "items": [{"key": "cadence", "kind": "tick", "label": "Reporting Cadence", "detail": "Quarterly / Monthly / Weekly / Daily format."}, {"key": "credentials", "kind": "tick", "label": "Credentials Register", "detail": "All login credentials logged in the Content Calendar sheet."}, {"key": "handover", "kind": "tick", "label": "Internal Handover", "detail": "Onboarding PM briefs servicing team with full access list."}]}]}'::jsonb
+    when 'onboarding' then '{"kind": "onboarding", "title": "New Client Onboarding Checklist", "version": "r1.1-26", "lead": "Digital account and platform access setup, for internal project team use.", "sections": [{"key": "pre", "title": "Pre-Onboarding", "items": [{"key": "quotation", "kind": "tick", "label": "Quotation", "detail": "Issued to client and approved."}, {"key": "invoice", "kind": "tick", "label": "Invoice", "detail": "First invoice issued per agreed payment terms."}, {"key": "msa", "kind": "tick", "label": "Client MSA / NDA", "detail": "Formalisation completed, where applicable."}, {"key": "po", "kind": "tick", "label": "Client-Side PO", "detail": "Purchase order received from client, if applicable."}, {"key": "first_meeting", "kind": "tick", "label": "First Meeting (PM)", "detail": "Introductory meeting between client and assigned PM scheduled."}]}, {"key": "basics", "title": "Client & Contract Basics", "items": [{"key": "work_order", "kind": "tick", "label": "Work Order", "detail": "Deliverables, channels and retainer scope agreed in writing."}, {"key": "work_group", "kind": "tick", "label": "Client Work Group", "detail": "Authorised members all added into the work WhatsApp group."}, {"key": "pm", "kind": "tick", "label": "PM Assignment", "detail": "Internal point of contact confirmed and introduced to client."}, {"key": "kickoff", "kind": "tick", "label": "Kick-off Call", "detail": "Calendar invite sent, agenda shared in advance."}]}, {"key": "brand", "title": "Brand & Creative Assets", "items": [{"key": "guideline", "kind": "tick", "label": "Brand Guideline", "detail": "Logo usage, colour palette, typography and tone of voice."}, {"key": "logos", "kind": "tick", "label": "Logo Files (AI / EPS / SVG, PNG)", "detail": "Vector and raster formats in all colour variants."}, {"key": "assets", "kind": "tick", "label": "Product / Service Assets", "detail": "Photography, video and any existing creative library."}, {"key": "drive", "kind": "tick", "label": "Shared Drive (View) Access", "detail": "Google Drive / Dropbox folder created and shared both ways."}, {"key": "tone", "kind": "tick", "label": "Tone of Voice Brief", "detail": "Messaging pillars, dos and don''ts, English, Chinese and Malay preferences."}, {"key": "competitors", "kind": "tick", "label": "Competitor List", "detail": "Direct competitors and reference brands for positioning."}]}, {"key": "meta_page", "title": "Meta, Facebook & Instagram Page Access", "note": "Confirm Page and Business Manager access before ad account setup begins.", "platform": "meta", "items": [{"key": "fb_page", "kind": "tick", "label": "Facebook Page", "detail": "Page name and URL verified with client."}, {"key": "partner", "kind": "tick", "label": "{agency} Partner Access", "detail": "Client adds {agency} Business Manager as Partner via Meta Business Suite."}, {"key": "page_role", "kind": "tick", "label": "Page Admin Role", "detail": "{agency} team assigned appropriate Page role, not personal profile access."}, {"key": "ig_pro", "kind": "tick", "label": "Instagram Professional Account", "detail": "Business or Creator account type confirmed."}, {"key": "ig_link", "kind": "tick", "label": "Instagram, Facebook Page Link", "detail": "Verified in Meta Business Suite, Accounts tab."}, {"key": "otp", "kind": "tick", "label": "OTP / 2FA Verification", "detail": "Client''s registered mobile number verified for account security."}, {"key": "biz_verify", "kind": "tick", "label": "Meta Business Verification", "detail": "Business Manager verified where required for scaled ad spend."}]}, {"key": "meta_ads", "title": "Meta Ad Account Setup", "note": "Complete after Page and Business Manager access are confirmed above.", "platform": "meta", "items": [{"key": "ad_account", "kind": "tick", "label": "Ad Account", "detail": "New ad account or existing one linked to {agency}''s Business Manager."}, {"key": "roles", "kind": "tick", "label": "Ad Account Role Assignment", "detail": "Admin, Advertiser or Analyst role set per team member."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Card or local billing threshold set up, MYR or SGD billing."}, {"key": "billing", "kind": "tick", "label": "Billing Currency & Address", "detail": "Matches client''s registered business details."}, {"key": "wa_link", "kind": "tick", "label": "WhatsApp Business Link", "detail": "WhatsApp number linked to Page / ad account for click to WhatsApp ads."}, {"key": "leads_tos", "kind": "tick", "label": "Leads Terms of Service", "detail": "Client accepts in Meta Business Suite, Leads Center, before lead ads run."}, {"key": "special_ads", "kind": "tick", "label": "Locality Advertising Authorisation", "detail": "Special ad category authorisation (housing, employment, credit, social issue / electoral / political) applied where applicable."}, {"key": "phone", "kind": "tick", "label": "OTP / Phone Verification", "detail": "Ad account owner''s phone verified."}, {"key": "pixel", "kind": "tick", "label": "Meta Pixel / Conversions API", "detail": "Installed on client''s website, events verified in Events Manager."}, {"key": "domain", "kind": "tick", "label": "Domain Verification", "detail": "Required for iOS14+ event prioritisation and Aggregated Event Measurement."}, {"key": "pre_ads", "kind": "tick", "label": "Pre-Advertising Checklist", "detail": "Completed and signed off before the first campaign goes live."}]}, {"key": "linkedin", "title": "LinkedIn Business Manager", "platform": "linkedin", "items": [{"key": "company_page", "kind": "tick", "label": "LinkedIn Company Page", "detail": "Page name and URL verified with client."}, {"key": "page_admin", "kind": "tick", "label": "Page Admin Access", "detail": "Super Admin or Content Admin role granted on the Company Page."}]}, {"key": "tiktok", "title": "TikTok Business Manager", "platform": "tiktok", "items": [{"key": "account", "kind": "tick", "label": "TikTok Business Account", "detail": "Client''s Business Center account identified."}, {"key": "center", "kind": "tick", "label": "Business Center Access", "detail": "{agency} added as partner / member with correct role assignment."}, {"key": "ads_link", "kind": "tick", "label": "Ads Manager Account Link", "detail": "Ad account linked under the Business Center."}, {"key": "access", "kind": "tick", "label": "Ad Account Access", "detail": "Team members added with appropriate permission level."}, {"key": "payment", "kind": "tick", "label": "Payment Method", "detail": "Billing currency confirmed for MY / SG ad account."}, {"key": "verify", "kind": "tick", "label": "Business / Identity Verification", "detail": "Required for certain ad account types or spend thresholds."}, {"key": "pixel", "kind": "tick", "label": "TikTok Pixel / Events API", "detail": "Installed on website and verified as firing correctly."}]}, {"key": "rednote", "title": "rednote (小红书)", "note": "rednote has limited multi-user support.", "platform": "rednote", "items": [{"key": "enterprise", "kind": "tick", "label": "Enterprise Account (企业号)", "detail": "Registered and active, where applicable."}, {"key": "verify", "kind": "tick", "label": "Business Verification (企业认证)", "detail": "Completed with the correct business licence."}, {"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}, {"key": "ads", "kind": "tick", "label": "Ad Platform Access (聚光引擎 / 蒲公英)", "detail": "Set up if paid campaigns are in scope."}, {"key": "compliance", "kind": "tick", "label": "Content Compliance Brief", "detail": "Content briefed against XHS Safe Mode guidelines where applicable."}]}, {"key": "douyin", "title": "Douyin (抖音)", "platform": "douyin", "items": [{"key": "access", "kind": "tick", "label": "Access Arrangement", "detail": "Delegated access or shared login credentials logged securely."}]}, {"key": "content", "title": "Content Planning", "items": [{"key": "calendar_access", "kind": "tick", "label": "Content Calendar Access", "detail": "Client added as viewer / commenter for review and sign-off."}, {"key": "pillars", "kind": "tick", "label": "First Month Content Pillars", "detail": "Themes and campaign tie-ins agreed with client (refer to the initial pitch deck)."}, {"key": "calendar_brief", "kind": "tick", "label": "Content Calendar Brief", "detail": "Client walked through {agency}''s standard content calendar."}, {"key": "frequency", "kind": "tick", "label": "Posting Frequency", "detail": "Cadence agreed for each active channel."}, {"key": "approval", "kind": "tick", "label": "Content Approval Workflow", "detail": "Review rounds and turnaround time confirmed."}]}, {"key": "reporting", "title": "Reporting & Access", "items": [{"key": "cadence", "kind": "tick", "label": "Reporting Cadence", "detail": "Quarterly / Monthly / Weekly / Daily format."}, {"key": "credentials", "kind": "tick", "label": "Credentials Register", "detail": "All login credentials logged in the Content Calendar sheet."}, {"key": "handover", "kind": "tick", "label": "Internal Handover", "detail": "Onboarding PM briefs servicing team with full access list."}]}]}'::jsonb
     when 'pre_ads' then '{"kind": "pre_ads", "title": "Pre-Advertising Checklist", "version": "r1.3-26", "lead": "Campaign readiness check completed before ads go live.", "sections": [{"key": "details", "title": "Campaign Details", "items": [{"key": "entity", "kind": "text", "label": "Entity Name", "detail": "", "rows": 1}, {"key": "quotation", "kind": "text", "label": "Quotation Reference", "detail": "", "rows": 1}, {"key": "objective", "kind": "multi", "label": "Main Objective", "choices": ["Awareness", "Leads", "Sales", "Traffic"]}, {"key": "destination", "kind": "text", "label": "Primary Destination", "detail": "", "rows": 1}, {"key": "budget", "kind": "text", "label": "Monthly Budget", "detail": "", "rows": 1}]}, {"key": "meta", "title": "Meta Campaign Setup", "platform": "meta", "items": [{"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign, ad set and ad structure built."}, {"key": "plan", "kind": "table", "label": "Campaign Setup", "detail": "One row an ad set: what it is, what it shows, who it reaches, its call to action and its ad spend.", "columns": [["item", "Item"], ["details", "Details"], ["audience", "Audience"], ["cta", "CTA"], ["spend", "A/Spend"]]}]}, {"key": "rednote", "title": "rednote Campaign Setup", "platform": "rednote", "items": [{"key": "billing", "kind": "tick", "label": "rednote Account Billing / Payment", "detail": "Payment method confirmed for 聚光引擎 / 蒲公英 ad spend."}, {"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign structure built and named."}]}, {"key": "tiktok", "title": "TikTok Campaign Setup", "platform": "tiktok", "items": [{"key": "setup", "kind": "tick", "label": "Ad Account Campaign Setup", "detail": "Campaign, ad group and ad structure built."}]}, {"key": "targeting", "title": "Targeting Information", "items": [{"key": "age", "kind": "text", "label": "Age Group", "detail": "", "rows": 1}, {"key": "ethnicity", "kind": "text", "label": "Ethnicity", "detail": "", "rows": 1}, {"key": "country", "kind": "text", "label": "Country", "detail": "", "rows": 2}, {"key": "frequency", "kind": "text", "label": "Ad Frequency", "detail": "", "rows": 1}, {"key": "scheduling", "kind": "text", "label": "Ad Scheduling", "detail": "", "rows": 1}, {"key": "placement", "kind": "text", "label": "Ad Placement", "detail": "", "rows": 1}, {"key": "retargeting", "kind": "text", "label": "Ad Re-Targeting", "detail": "", "rows": 2}]}, {"key": "tracking", "title": "Tracking & Analytics (External)", "items": [{"key": "pixel", "kind": "text", "label": "Pixel / Analytics Connection", "detail": "", "rows": 2}, {"key": "destination", "kind": "text", "label": "Lead Destination", "detail": "", "rows": 2}, {"key": "relevance", "kind": "text", "label": "Tracking Relevance", "detail": "", "rows": 2}, {"key": "schedule", "kind": "text", "label": "Ads Reporting Schedule", "detail": "", "rows": 1}]}, {"key": "competitors", "title": "Competitor Analysis", "note": "List competitor names, then complete the SWOT and 4Ps to compare each competitor''s approach against the client''s position.", "items": [{"key": "direct", "kind": "text", "label": "Direct Competitors", "detail": "", "rows": 3}, {"key": "indirect", "kind": "text", "label": "Indirect Competitors", "detail": "", "rows": 3}, {"key": "legacy", "kind": "text", "label": "Legacy Competitors", "detail": "", "rows": 3}, {"key": "disruptor", "kind": "text", "label": "Disruptor Competitors", "detail": "", "rows": 3}, {"key": "strength", "kind": "text", "label": "Strengths", "detail": "", "rows": 3}, {"key": "weakness", "kind": "text", "label": "Weaknesses", "detail": "", "rows": 3}, {"key": "opportunities", "kind": "text", "label": "Opportunities", "detail": "", "rows": 3}, {"key": "threats", "kind": "text", "label": "Threats", "detail": "", "rows": 3}, {"key": "product", "kind": "text", "label": "Product", "detail": "", "rows": 3}, {"key": "price", "kind": "text", "label": "Price", "detail": "", "rows": 3}, {"key": "promotion", "kind": "text", "label": "Promotion", "detail": "", "rows": 3}, {"key": "place", "kind": "text", "label": "Place", "detail": "", "rows": 3}]}, {"key": "remarks", "title": "Other Remarks", "items": [{"key": "remarks", "kind": "text", "label": "Other Remarks", "detail": "", "rows": 6}]}]}'::jsonb
   end) is not null;
 
-create or replace function public.checklist_template(p_kind text)
-returns jsonb
-language sql stable security definer set search_path = public as $$
-  select c.template from public.checklist_templates c where c.kind = p_kind
-$$;
-revoke all on function public.checklist_template(text) from public, anon, authenticated;
 
 /* Both checklists' forms as a new client's starts. Business settings. */
 create or replace function public.checklist_wording_read()
@@ -79867,50 +79572,6 @@ begin
 end $$;
 revoke all on function public.ops_outstation_remind() from public, anon, authenticated;
 
-create or replace function public.creator_mail_queue(p_purpose text, p_req uuid)
-returns void
-language plpgsql security definer set search_path = public as $$
-declare
-  t   public.creator_email_templates;
-  r   public.creator_pay_requests;
-  c   public.creators;
-  v_to text;
-  v_sub text;
-  v_body text;
-  v_vals jsonb;
-  w   public.creator_pay_requests;
-  v_day date;
-begin
-  select * into t from public.creator_email_templates x where x.purpose = p_purpose;
-  if t.purpose is null or not t.on_send then return; end if;
-  select * into r from public.creator_pay_requests x where x.id = p_req;
-  select * into c from public.creators x where x.id = r.creator_id;
-  -- Details changed goes to the email on file, the set it replaced.
-  select * into w from public.creator_pay_requests x where x.id = r.prior_id;
-  v_to := lower(btrim(coalesce(case when p_purpose = 'review' then t.to_email
-                                    when p_purpose = 'changed' then w.email else r.email end, '')));
-  v_day := (r.created_at at time zone public.agency_tz())::date;
-  if v_to !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return; end if;
-  v_sub := t.subject;
-  v_body := t.body;
-  v_vals := jsonb_build_object(
-    'creator name', c.name, 'creator id', coalesce(c.creator_code, ''), 'reference', r.ref, 'payee', r.payee,
-    'method', public.creator_pay_method(r.method, r.bank), 'account ending', right(r.account, 4),
-    'review link', 'https://' || public.agency('portal_domain') || '/admin/?s=campaigns&tab=roster&pay=' || c.id,
-    'date', public.register_day(v_day),
-    'chinese date', to_char(v_day, 'YYYY') || '年' || to_char(v_day, 'FMMM') || '月' || to_char(v_day, 'FMDD') || '日',
-    'changes', array_to_string(coalesce(r.changes, '{}'), E'\n'));
-  v_sub := public.creator_mail_fill(v_sub, v_vals);
-  -- A field filled empty (no changes) leaves no blank lines behind it.
-  v_body := regexp_replace(public.creator_mail_fill(v_body, v_vals), E'\n{3,}', E'\n\n', 'g');
-  -- Off, the email is kept as Not sent and never sent later (2026-11-10).
-  insert into public.creator_emails (purpose, creator_id, request_id, to_email, subject, body, status, error)
-  values (p_purpose, c.id, r.id, v_to, left(v_sub, 200), v_body,
-          case when public.auto_send_on('email') then 'queued' else 'failed' end,
-          case when public.auto_send_on('email') then null else 'off: Automatic emails are off.' end);
-  perform public.creator_mail_kick();
-end $$;
-revoke all on function public.creator_mail_queue(text, uuid) from public, anon, authenticated;
 
 create or replace function public.agent_schedule_do(s public.agent_schedules, m public.team_members)
 returns jsonb
@@ -80040,62 +79701,6 @@ begin
 end $$;
 revoke all on function public.outstation_remind() from public, anon, authenticated;
 
-create or replace function public.quotation_details_ask(p_id uuid, p_fields text[], p_note text)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me     public.team_members := public.ops_me();
-  q      public.quotations;
-  v_f    text[];
-  v_note text := nullif(btrim(regexp_replace(coalesce(p_note, ''), '[ \t]+', ' ', 'g')), '');
-  v_due  timestamptz;
-  v_zh   boolean;
-  v_t    public.quote_email_templates;
-  v_link text;
-  v_body text;
-  v_k    text;
-  v_v    text;
-begin
-  if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into q from public.quotations x where x.id = p_id for update;
-  if q.id is null or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
-  if q.source <> 'website' or q.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
-  if q.released_at is not null then return jsonb_build_object('error', 'sent'); end if;
-  if q.status = 'not_proceeding' then return jsonb_build_object('error', 'closed'); end if;
-  select coalesce(array_agg(distinct x), '{}') into v_f from unnest(coalesce(p_fields, '{}')) x;
-  if exists (select 1 from unnest(v_f) x where x not in ('registration', 'industry', 'online', 'commence')) then
-    return jsonb_build_object('error', 'bad-fields');
-  end if;
-  v_f := array(select x from unnest(array['registration', 'industry', 'online', 'commence']) x where x = any(v_f));
-  if v_note is not null and (length(v_note) > 500 or v_note ~* public.quote_link_like()) then return jsonb_build_object('error', 'bad-note'); end if;
-  if cardinality(v_f) = 0 and v_note is null then return jsonb_build_object('error', 'bad-fields'); end if;
-  v_due := public.ops_add_business_days(now(),
-    coalesce(public.app_setting('quote_details_days', (now() at time zone public.agency_tz())::date), 3)::int);
-  update public.quotations x
-     set details_ask = jsonb_build_object('fields', to_jsonb(v_f), 'note', v_note),
-         details_asked_at = now(), details_asked_by = me.name, details_due = v_due, details_at = null, details = null
-   where x.id = q.id;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'client.quotation', q.brand, q.ref || ' · Details asked: ' ||
-          replace(substr(public.quote_details_lines(v_f, v_note, false), 3), E'\n• ', ', ') ||
-          ' · Reply by ' || public.register_day((v_due at time zone public.agency_tz())::date));
-  -- The same words as the email, for WhatsApp by hand.
-  v_zh := coalesce(q.contact->>'lang', 'en') = 'zh';
-  select * into v_t from public.quote_email_templates x where x.kind = 'details' and x.lang = case when v_zh then 'zh' else 'en' end;
-  v_link := 'https://' || public.agency('portal_domain') || '/quote/?q=' || q.access_key;
-  v_body := coalesce(v_t.body, '');
-  foreach v_k in array array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] loop
-    v_v := case v_k when 'contact name' then public.contact_named(q.contact->>'salutation', q.contact->>'name')
-      when 'brand' then coalesce(q.contact->>'brand', q.brand) when 'reference' then q.ref
-      when 'details' then public.quote_details_lines(v_f, v_note, v_zh)
-      when 'reply by' then public.quote_day_word((v_due at time zone public.agency_tz())::date, v_zh)
-      else v_link end;
-    v_body := regexp_replace(v_body, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-  end loop;
-  return jsonb_build_object('ok', true, 'due', v_due, 'key', q.access_key, 'text', v_body || E'\n\n' || v_link);
-end $$;
-revoke all on function public.quotation_details_ask(uuid, text[], text) from public, anon;
-grant execute on function public.quotation_details_ask(uuid, text[], text) to authenticated;
 
 create or replace function public.mail_queue_put(p jsonb)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
@@ -80129,126 +79734,6 @@ end $$;
 revoke all on function public.mail_queue_put(jsonb) from public, anon, authenticated;
 grant execute on function public.mail_queue_put(jsonb) to service_role;
 
-
-create or replace function public.invoice_mail_begin(p_purpose text, p_actor uuid, p_client uuid, p_contact bigint, p_name text,
-  p_email text, p_invoices jsonb, p_cc boolean, p_subject text, p_body text, p_again boolean, p_to text, p_ccs text[])
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me     public.team_members;
-  t      public.invoice_email_template;
-  v_tpl  public.invoice_send_template;
-  rcp    jsonb;
-  opts   jsonb;
-  pick   jsonb;
-  inv    jsonb;
-  hours  numeric;
-  r      public.invoice_emails;
-  v_n    int;
-  v_k    int;
-  v_m    int;
-  v_d    int;
-  v_to   text;
-  v_cc   text;
-  v_who  text;
-  v_nm   boolean;
-  v_co   text;
-  v_tot  text;
-  v_nos  text;
-  v_list text[];
-  v_vals jsonb;
-  v_s    text;
-  v_b    text;
-  v_id   uuid;
-begin
-  select * into me from public.team_members x where x.id = p_actor and x.active;
-  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
-  if not public.send_ok_of(me.id, 'email') then return jsonb_build_object('error', 'send-off'); end if;
-  if p_purpose is null or p_purpose not in ('reminder', 'invoice') then return jsonb_build_object('error', 'bad-request'); end if;
-  if p_contact is null or p_contact <= 0 then return jsonb_build_object('error', 'bad-request'); end if;
-  if jsonb_typeof(p_invoices) <> 'array' or jsonb_array_length(p_invoices) < 1 or jsonb_array_length(p_invoices) > 50 then
-    return jsonb_build_object('error', 'bad-invoices');
-  end if;
-  for inv in select value from jsonb_array_elements(p_invoices) loop
-    if btrim(coalesce(inv->>'number', '')) = '' or coalesce(inv->>'number', '') !~ '^[^[:cntrl:]]{1,60}$' or coalesce(inv->>'currency', '') !~ '^[A-Z]{3}$'
-       or (inv->>'amount') is null or (inv->>'amount')::numeric <= 0
-       or (coalesce(inv->>'link', '') <> '' and inv->>'link' !~ '^https://[a-z0-9-]+\.bukku\.my/[A-Za-z0-9/_-]+$') then
-      return jsonb_build_object('error', 'bad-invoices');
-    end if;
-  end loop;
-  perform pg_advisory_xact_lock(hashtextextended('invoice-mail:' || p_contact::text, 0));
-  select * into r from public.invoice_emails x
-   where x.bukku_contact = p_contact and x.status = 'sending' and x.created_at > now() - interval '10 minutes'
-   order by x.created_at desc limit 1;
-  if r.id is not null then return jsonb_build_object('error', 'sending'); end if;
-  hours := coalesce(public.app_setting('wa_repeat_hours', (now() at time zone public.agency_tz())::date), 24);
-  if hours > 0 and not coalesce(p_again, false) then
-    select * into r from public.invoice_emails x
-     where x.bukku_contact = p_contact and x.purpose = p_purpose and x.status not in ('failed', 'cancelled') and x.created_at > now() - make_interval(secs => hours * 3600)
-     order by x.created_at desc limit 1;
-    if r.id is not null then
-      return jsonb_build_object('error', 'recent', 'recent', jsonb_build_object('at', r.created_at, 'to', r.to_email,
-        'by', (select m.name from public.team_members m where m.id = r.sent_by)));
-    end if;
-  end if;
-  rcp := case when p_client is null then null else public.invoice_recipient_for(p_client, p_contact) end;
-  /* The addresses chosen on the sheet: the client's own, nothing typed. */
-  if p_to is not null or p_ccs is not null then opts := public.invoice_recipient_options(p_client, p_contact); end if;
-  if p_to is not null then
-    select x into pick from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(p_to)) limit 1;
-    if pick is null then return jsonb_build_object('error', 'bad-recipient'); end if;
-    v_to := pick->>'email';
-    v_who := coalesce(pick->>'name', 'Sir or Madam');
-    v_nm := pick->>'name' is not null;
-  else
-    v_to := coalesce(rcp->>'email', nullif(btrim(coalesce(p_email, '')), ''));
-    v_who := coalesce(rcp->>'name', 'Sir or Madam');
-    v_nm := rcp->>'name' is not null;
-  end if;
-  if v_to is null or v_to !~ '^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$' then return jsonb_build_object('error', 'no-email'); end if;
-  if p_ccs is not null then
-    select count(*), count(o.e), count(distinct lower(o.e)), count(*) filter (where lower(o.e) = lower(v_to)),
-           string_agg(o.e, ', ' order by o.i)
-      into v_k, v_m, v_d, v_n, v_cc
-      from (select a.i, (select x->>'email' from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(a.v)) limit 1) as e
-              from unnest(p_ccs) with ordinality as a (v, i)
-             where nullif(btrim(coalesce(a.v, '')), '') is not null) o;
-    if v_k > 5 or v_m <> v_k or v_d <> v_m or v_n > 0 then return jsonb_build_object('error', 'bad-copy'); end if;
-  else
-    v_cc := case when coalesce(p_cc, false) and lower(coalesce(rcp->>'cc', '')) <> lower(v_to) then rcp->>'cc' end;
-  end if;
-  v_co := coalesce(rcp->>'company', nullif(btrim(coalesce(p_name, '')), ''), 'Client');
-  v_n := jsonb_array_length(p_invoices);
-  select string_agg(public.invoice_money(s.amt, s.cur), ' and ' order by s.cur) into v_tot
-    from (select x->>'currency' as cur, sum((x->>'amount')::numeric) as amt
-            from jsonb_array_elements(p_invoices) x group by x->>'currency') s;
-  select array_agg(x->>'number' order by o) into v_list from jsonb_array_elements(p_invoices) with ordinality as a (x, o);
-  v_nos := case when v_n = 1 then v_list[1]
-                else array_to_string(v_list[1:v_n - 1], ', ') || ' and ' || v_list[v_n] end;
-  v_vals := jsonb_build_object('contact name', v_who, 'client', v_co, 'invoice no', v_nos, 'count', v_n::text,
-    'total', v_tot, 'sign off', case when v_nm then 'Yours sincerely' else 'Yours faithfully' end);
-  if p_purpose = 'invoice' then
-    select * into v_tpl from public.invoice_send_template x where x.id = 1;
-    t.subject_one := v_tpl.subject_one; t.subject_many := v_tpl.subject_many; t.body := v_tpl.body;
-    t.legal := v_tpl.legal; t.disclaimer := v_tpl.disclaimer;
-  else
-    select * into t from public.invoice_email_template x where x.id = 1;
-  end if;
-  v_s := btrim(regexp_replace(public.supplier_email_fill(coalesce(nullif(btrim(coalesce(p_subject, '')), ''),
-           case when v_n = 1 then t.subject_one else t.subject_many end), v_vals), '\s+', ' ', 'g'));
-  v_b := btrim(replace(public.supplier_email_fill(coalesce(nullif(btrim(coalesce(p_body, '')), ''), t.body), v_vals), E'\r', ''));
-  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
-  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
-  if v_b !~* '\{\s*invoices\s*\}' then return jsonb_build_object('error', 'no-invoices'); end if;
-  insert into public.invoice_emails (client_id, bukku_contact, client_name, invoices, to_email, cc_email, subject, body, sent_by, purpose)
-  values (p_client, p_contact, v_co, p_invoices, v_to, nullif(v_cc, ''), v_s, v_b, me.id, p_purpose)
-  returning id into v_id;
-  return jsonb_build_object('ok', true, 'id', v_id, 'to', v_to, 'cc', nullif(v_cc, ''),
-    'cc_list', coalesce(to_jsonb(string_to_array(nullif(v_cc, ''), ', ')), '[]'::jsonb), 'subject', v_s, 'body', v_b,
-    'legal', t.legal, 'disclaimer', t.disclaimer);
-end $$;
-revoke all on function public.invoice_mail_begin(text, uuid, uuid, bigint, text, text, jsonb, boolean, text, text, boolean, text, text[]) from public, anon, authenticated;
-grant execute on function public.invoice_mail_begin(text, uuid, uuid, bigint, text, text, jsonb, boolean, text, text, boolean, text, text[]) to service_role;
 
 create or replace function public.mail_log(p_month date default null)
 returns jsonb
@@ -80369,118 +79854,6 @@ end $$;
 revoke all on function public.mail_log(date) from public, anon;
 grant execute on function public.mail_log(date) to authenticated;
 
-create or replace function public.feedback_mail_begin(p_client uuid, p_kind text, p_again boolean default false)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me    public.team_members := public.ops_me();
-  r     jsonb;
-  v_cl  public.clients;
-  v_ct  public.client_contacts;
-  v_t   public.feedback_email_templates;
-  v_zh  boolean;
-  v_s   text;
-  v_b   text;
-  v_btn text;
-  v_k   text;
-  v_v   text;
-begin
-  if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
-  if coalesce(public.app_setting('client_email_on', (now() at time zone public.agency_tz())::date), 0) <> 1 then
-    return jsonb_build_object('error', 'email-off');
-  end if;
-  if p_kind in ('quick', 'review')
-     and (select count(*) from public.feedback_email_templates x where x.kind = p_kind) < 2 then
-    return jsonb_build_object('error', 'not-found');
-  end if;
-  r := public.feedback_request(p_client, p_kind, p_again);
-  if r ? 'error' then return r; end if;
-  select * into v_cl from public.clients c where c.id = p_client;
-  select * into v_ct from public.client_contacts k
-   where k.id = (select q.contact_id from public.feedback_requests q where q.id = (r->>'id')::uuid);
-  -- Every email in English, whatever the contact's language (the user, 2026-11-28).
-  v_zh := false;
-  select * into v_t from public.feedback_email_templates x
-   where x.kind = p_kind and x.lang = case when v_zh then 'zh' else 'en' end;
-  v_s := v_t.subject;
-  v_b := v_t.body;
-  v_btn := v_t.button;
-  foreach v_k in array array['contact name', 'client name', 'link'] loop
-    v_v := case v_k when 'contact name' then public.contact_named(v_ct.salutation, v_ct.name)
-      when 'client name' then v_cl.name
-      else 'https://' || public.agency('portal_domain') || '/feedback/?k=' || (r->>'key') end;
-    v_s := regexp_replace(v_s, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-  end loop;
-  update public.feedback_requests q set mail_status = 'sending' where q.id = (r->>'id')::uuid;
-  return r || jsonb_build_object('subject', left(v_s, 200), 'body', v_b, 'button', v_btn, 'lang', case when v_zh then 'zh' else 'en' end);
-end $$;
-revoke all on function public.feedback_mail_begin(uuid, text, boolean) from public, anon;
-grant execute on function public.feedback_mail_begin(uuid, text, boolean) to authenticated;
-
-create or replace function public.quote_details_mail_begin(p_id uuid)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me    public.team_members := public.ops_me();
-  q     public.quotations;
-  v_ds  text;
-  v_zh  boolean;
-  v_t   public.quote_email_templates;
-  v_s   text;
-  v_b   text;
-  v_btn text;
-  v_k   text;
-  v_v   text;
-  v_to  text;
-  v_ct  uuid;
-  v_id  uuid;
-  v_f   text[];
-begin
-  if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
-  if coalesce(public.app_setting('client_email_on', (now() at time zone public.agency_tz())::date), 0) <> 1 then
-    return jsonb_build_object('error', 'email-off');
-  end if;
-  select * into q from public.quotations x where x.id = p_id;
-  if q.id is null or q.source <> 'website' or q.removed_at is not null
-     or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
-  if q.released_at is not null then return jsonb_build_object('error', 'sent'); end if;
-  v_ds := public.quote_details_state(q);
-  if v_ds not in ('asked', 'late') or q.status = 'not_proceeding' then return jsonb_build_object('error', 'closed'); end if;
-  if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
-  v_to := lower(btrim(coalesce(q.contact->>'email', '')));
-  if not (v_to ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then return jsonb_build_object('error', 'no-email'); end if;
-  -- Every email in English, whatever the prospect's language (the user, 2026-11-28).
-  v_zh := false;
-  select * into v_t from public.quote_email_templates x where x.kind = 'details' and x.lang = case when v_zh then 'zh' else 'en' end;
-  if v_t.kind is null then return jsonb_build_object('error', 'not-found'); end if;
-  v_f := array(select jsonb_array_elements_text(q.details_ask->'fields'));
-  v_s := v_t.subject; v_b := v_t.body; v_btn := v_t.button;
-  foreach v_k in array array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] loop
-    v_v := case v_k when 'contact name' then public.contact_named(q.contact->>'salutation', q.contact->>'name')
-      when 'brand' then coalesce(q.contact->>'brand', q.brand) when 'reference' then q.ref
-      when 'details' then public.quote_details_lines(v_f, q.details_ask->>'note', v_zh)
-      when 'reply by' then public.quote_day_word((q.details_due at time zone public.agency_tz())::date, v_zh)
-      else 'https://' || public.agency('portal_domain') || '/quote/?q=' || q.access_key end;
-    v_s := regexp_replace(v_s, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-  end loop;
-  select k.id into v_ct from public.client_contacts k
-   where k.client_id = q.client_id and k.archived_at is null and lower(btrim(coalesce(k.email, ''))) = v_to
-   order by k.is_primary desc, k.created_at limit 1;
-  insert into public.client_emails (client_id, kind, ref_id, reference, contact_id, to_email, reply_to, subject, body, sent_by)
-  values (q.client_id, 'details', q.id, q.ref, v_ct, v_to, public.mail_sender('clients')->>'reply_to', left(v_s, 200), v_b, me.id)
-  returning id into v_id;
-  return jsonb_build_object('ok', true, 'id', v_id, 'to_email', v_to,
-    'to_name', public.contact_named(q.contact->>'salutation', q.contact->>'name'),
-    'subject', left(v_s, 200), 'body', v_b, 'button', v_btn, 'key', q.access_key);
-end $$;
-revoke all on function public.quote_details_mail_begin(uuid) from public, anon;
-grant execute on function public.quote_details_mail_begin(uuid) to authenticated;
 
 create or replace function public.public_request_ref(p_at timestamptz)
 returns text language plpgsql volatile set search_path = public, extensions as $$
@@ -85218,40 +84591,6 @@ begin
   end if;
 end $$;
 
-create or replace function public.template_fields(p_kind text) returns text[]
-language sql immutable set search_path = public as $$
-  select case p_kind
-    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
-      'document title', 'document reference', 'document date', 'reply by', 'sender name', 'agency', 'agency legal name']
-    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
-      'document date', 'valid until', 'sender name', 'agency', 'agency legal name']
-    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name', 'agency', 'agency legal name']
-    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices', 'agency', 'agency legal name']
-    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
-      'review link', 'date', 'chinese date', 'changes', 'agency', 'agency legal name']
-    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
-      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link', 'agency', 'agency legal name']
-    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
-    when 'code' then array['name', 'code', 'minutes', 'purpose']
-    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
-      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
-      'document reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button']
-    when 'feedback' then array['contact name', 'client name', 'link']
-    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link']
-    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
-      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
-    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
-    when 'guide' then array['verification link']
-    when 'performance' then array[]::text[]
-    when 'ad-report' then array['short link address']
-    when 'letter' then array['name', 'company', 'months', 'total', 'date', 'number']
-    when 'quotation-terms' then array['agency', 'document reference', 'document date', 'prepared for', 'days', 'days in words',
-      'valid until', 'amount', 'items', 'prepay percent', 'credit fee percent', 'service terms link', 'rate card version',
-      'minimum term', 'minimum term in words', 'currency', 'ad budget', 'credit fee', 'company name']
-    when 'ai-prompt' then array['brand', 'handle', 'what', 'ai.report-draft.avoid']
-  end $$;
-revoke all on function public.template_fields(text) from public, anon, authenticated;
-
 
 create or replace function public.hiring_email_templates_get()
 returns jsonb
@@ -86927,40 +86266,6 @@ end $$;
 revoke all on function public.personnel_save_mine(jsonb, boolean, text, timestamptz) from public, anon;
 grant execute on function public.personnel_save_mine(jsonb, boolean, text, timestamptz) to authenticated;
 
-create or replace function public.personnel_revealed(p_member uuid, p_field text)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare me public.team_members; t public.team_members; g jsonb; v_label text; v_line text;
-begin
-  if p_member is null then
-    g := public.mine_gate('personnel');
-    if g is not null then return g; end if;
-    me := public.ops_me();
-    t := me;
-  else
-    if not public.ops_granted('team.personnel', 'work') then return jsonb_build_object('error', 'denied'); end if;
-    me := public.ops_me();
-    select * into t from public.team_members x where x.id = p_member;
-    if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  end if;
-  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
-  if p_field is null or not (p_field = any (public.personnel_hidden())) then
-    return jsonb_build_object('error', 'bad-field');
-  end if;
-  v_label := public.personnel_fields() -> p_field ->> 1;
-  v_line := v_label || ' shown';
-  if not exists (select 1 from public.activity_log a
-                  where a.action = 'team.revealed' and a.actor_id = me.id and a.member_id = t.id and a.detail = v_line
-                    and a.created_at > now() - interval '1 minute') then
-    insert into public.activity_log (actor, actor_id, action, subject, member_id, detail)
-    values (me.name, me.id, 'team.revealed', t.name, t.id, v_line);
-  end if;
-  -- The value itself, answered only here, each time filed above.
-  return jsonb_build_object('ok', true,
-    'value', (select r.data ->> p_field from public.personnel_records r where r.team_member_id = t.id));
-end $$;
-revoke all on function public.personnel_revealed(uuid, text) from public, anon;
-grant execute on function public.personnel_revealed(uuid, text) to authenticated;
 
 create or replace function public.my_letters()
 returns jsonb
@@ -87273,5 +86578,963 @@ drop policy if exists handbook_versions_read on public.handbook_versions;
 create policy handbook_versions_read on public.handbook_versions for select to authenticated using (public.is_team() and public.module_on('handbook'));
 
 -- END OF MODULES ON THE SERVER ---------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- AGENCY WORDING (2026-11-30)
+-- ===========================================================================
+-- WHY: the user, 30 Nov: nothing in the portal names the agency in code or
+-- in stored wording; every company detail is read from the agency profile
+-- or filled by a field, so a new company's copy holds no trace of the one
+-- it was built from, and this agency's own emails and pages read exactly
+-- as before (restructure releases 7, 8, 12 to 17 finished; docs/MAP.md §G).
+-- WHAT:
+--   * The agency's fields, one list (`agency_field_keys`): {agency},
+--     {agency legal name}, {agency registration no}, {agency tax no},
+--     {agency address}, {agency phone}, {agency email} (the General
+--     mailbox), {agency website}, {agency portal}, {agency link domain},
+--     {agency short domain}, each the profile's value (`agency_fields`).
+--     `agency_fill` fills them in words (`agency_fill_json` inside a jsonb);
+--     `agency_unfill` turns the profile's values back into them, the
+--     longest first, the trading name only as a whole word. A mailbox
+--     other than the General one reads as its name at {agency website}.
+--   * The wording tables (every email family, Documents' types, the Health
+--     agreement, the client feedback questions, the welcome kit, the rate
+--     card's words and versions, a service's detail and note, the client
+--     checklists) keep fields, never the values: their rows are turned
+--     once (each old text kept in `agency_wording_before`, for the
+--     rollback), and a trigger (`agency_fields`) turns any value typed
+--     later on save, so a page that shows the filled words saves them back
+--     as fields.
+--   * Filled where they are read: the senders (supplier_email_fill,
+--     creator_mail_fill, template_values, feedback, quotation request, the
+--     code email, an invoice's legal and disclaimer lines, the creator
+--     notice's address), a copy made from them (a client's checklist, a
+--     signed quotation's cover words), the personnel form's labels; the
+--     pages fill what they read (js/api.js), the edge functions what they
+--     send (_shared/agency.ts). Every mail family and the AI prompts take
+--     the fields (`template_fields`).
+--   * The five wakes read the project's address from Vault (`project_url`,
+--     as the mail queue and s3-sweep do), never typed.
+-- NOT CHANGED: internal names no person reads: the session settings
+--   (`adspace.sm_fn` and the rest, 35 functions) and the relayed headers
+--   (`x-adspace-relay` and the rest: nine edge functions, the links
+--   Worker); a rename needs a two-step deploy.
+-- ORDER: the pages (js/api.js) and the edge functions (hiring-mail,
+--   voice-tool, brand-analysis, _shared/agency.ts) first, then this file,
+--   then the prompts' and voice sets' new versions (tests repository).
+--   An old open tab reads the fields unfilled where it draws a wording
+--   table's words read after this file (a refresh fills them).
+-- ROLLBACK (as the table owner):
+--   drop trigger agency_fields on each table below; then, for each row of
+--   agency_wording_before, set its table's column back to `old` where the
+--   row's key matches (the block at the foot of this file, commented);
+--   restate the functions below from their earlier bands; drop the
+--   agency_* functions and project_url(). Safe to run twice.
+
+-- AGENCY WORDING ------------------------------------------------------------
+
+/* Each field and the profile's key it reads ('email' is the General
+   mailbox, as agency() reads it). */
+create or replace function public.agency_field_keys() returns jsonb
+language sql immutable set search_path = public as $$
+  select '{"agency": "trading_name", "agency legal name": "legal_name", "agency registration no": "reg_no",
+           "agency tax no": "tax_no", "agency address": "address", "agency phone": "phone", "agency email": "email",
+           "agency website": "website", "agency portal": "portal_domain", "agency link domain": "link_domain",
+           "agency short domain": "short_domain"}'::jsonb $$;
+revoke all on function public.agency_field_keys() from public, anon, authenticated;
+
+create or replace function public.agency_field_names() returns text[]
+language sql immutable set search_path = public as $$
+  select array(select k from jsonb_object_keys(public.agency_field_keys()) k order by k) $$;
+revoke all on function public.agency_field_names() from public, anon, authenticated;
+
+/* The fields with the profile's values; a key the profile leaves blank is
+   left out, so its field stays as typed. */
+create or replace function public.agency_fields() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(f.key, v.value), '{}'::jsonb)
+    from jsonb_each_text(public.agency_field_keys()) f
+    cross join lateral (select nullif(btrim(coalesce(public.agency(f.value), '')), '') as value) v
+   where v.value is not null $$;
+revoke all on function public.agency_fields() from public, anon, authenticated;
+
+/* A value as it stands inside a jsonb's text. */
+create or replace function public.agency_json_text(p_value text) returns text
+language sql immutable set search_path = public as $$
+  select substr(to_json(p_value)::text, 2, length(to_json(p_value)::text) - 2) $$;
+revoke all on function public.agency_json_text(text) from public, anon, authenticated;
+
+create or replace function public.agency_fill(p_text text, p_json boolean default false) returns text
+language plpgsql stable set search_path = public as $$
+declare
+  v jsonb;
+  k text;
+  t text := p_text;
+begin
+  if t is null or position('{' in t) = 0 then return t; end if;
+  v := public.agency_fields();
+  for k in select jsonb_object_keys(v) loop
+    t := regexp_replace(t, '\{\s*' || replace(k, ' ', '\s+') || '\s*\}',
+                        replace(case when p_json then public.agency_json_text(v ->> k) else v ->> k end, E'\\', E'\\\\'), 'gi');
+  end loop;
+  return t;
+end $$;
+revoke all on function public.agency_fill(text, boolean) from public, anon, authenticated;
+
+create or replace function public.agency_fill_json(p_value jsonb) returns jsonb
+language sql stable set search_path = public as $$
+  select case when p_value is null then null else public.agency_fill(p_value::text, true)::jsonb end $$;
+revoke all on function public.agency_fill_json(jsonb) from public, anon, authenticated;
+
+/* The profile's values back into their fields, the longest value first (a
+   mailbox before its domain, the legal name before the trading name); the
+   trading name and every value only where no letter or digit touches it. */
+create or replace function public.agency_unfill(p_text text, p_json boolean default false) returns text
+language plpgsql stable set search_path = public as $$
+declare
+  r record;
+  t text := p_text;
+  x text;
+begin
+  if t is null or t = '' then return t; end if;
+  for r in select f.key, f.value from jsonb_each_text(public.agency_fields()) f
+            where length(f.value) >= 3 order by length(f.value) desc, f.key loop
+    x := case when p_json then public.agency_json_text(r.value) else r.value end;
+    t := regexp_replace(t, '(?<![A-Za-z0-9])' || regexp_replace(x, '([.^$*+?()\[\]{}|\\-])', '\\\1', 'g') || '(?![A-Za-z0-9])',
+                        '{' || r.key || '}', 'g');
+  end loop;
+  return t;
+end $$;
+revoke all on function public.agency_unfill(text, boolean) from public, anon, authenticated;
+
+create or replace function public.agency_unfill_json(p_value jsonb) returns jsonb
+language sql stable set search_path = public as $$
+  select case when p_value is null then null else public.agency_unfill(p_value::text, true)::jsonb end $$;
+revoke all on function public.agency_unfill_json(jsonb) from public, anon, authenticated;
+
+/* A wording table's columns keep the fields: any profile value written is
+   turned into its field before the row is kept. The arguments are the
+   columns, text or jsonb. */
+create or replace function public.agency_wording_fields()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  n jsonb := to_jsonb(new);
+  p jsonb := '{}'::jsonb;
+  v jsonb;
+  u jsonb;
+  i int := 0;
+begin
+  while i < tg_nargs loop
+    v := n -> tg_argv[i];
+    if v is not null and jsonb_typeof(v) <> 'null' then
+      u := case when jsonb_typeof(v) = 'string' then to_jsonb(public.agency_unfill(v #>> '{}'))
+                else public.agency_unfill_json(v) end;
+      if u is distinct from v then p := p || jsonb_build_object(tg_argv[i], u); end if;
+    end if;
+    i := i + 1;
+  end loop;
+  if p <> '{}'::jsonb then new := jsonb_populate_record(new, p); end if;
+  return new;
+end $$;
+revoke all on function public.agency_wording_fields() from public, anon, authenticated;
+
+/* The project's own address, from Vault (`project_url`), as the mail queue
+   and s3-sweep read it; null where Vault or the secret is missing. */
+create or replace function public.project_url() returns text
+language plpgsql stable security definer set search_path = public as $$
+declare v text;
+begin
+  if to_regclass('vault.decrypted_secrets') is null then return null; end if;
+  execute 'select v.decrypted_secret from vault.decrypted_secrets v where v.name = $1' into v using 'project_url';
+  return nullif(rtrim(btrim(coalesce(v, '')), '/'), '');
+end $$;
+revoke all on function public.project_url() from public, anon, authenticated;
+
+/* Each old text, kept once for the rollback. */
+create table if not exists public.agency_wording_before (
+  tbl     text not null,
+  row_key text not null,
+  col     text not null,
+  old     text not null,
+  kept_at timestamptz not null default now(),
+  primary key (tbl, row_key, col)
+);
+alter table public.agency_wording_before enable row level security;
+revoke all on public.agency_wording_before from public, anon, authenticated;
+
+/* The wording tables: each row turned once, its old text kept; then the
+   trigger on each. */
+do $aw$
+declare
+  r record;
+  c text;
+  v_type text;
+  v_fn text;
+begin
+  for r in select * from (values
+      ('client_email_templates', 'x.kind', array['subject', 'body']),
+      ('feedback_email_templates', $k$x.kind || '/' || x.lang$k$, array['subject', 'body', 'button']),
+      ('hiring_email_templates', 'x.kind', array['subject', 'body']),
+      ('creator_email_templates', 'x.purpose', array['subject', 'body', 'to_email']),
+      ('code_email_template', 'x.id', array['subject', 'body', 'foot']),
+      ('quote_email_templates', $k$x.kind || '/' || x.lang$k$, array['subject', 'body', 'button']),
+      ('supplier_email_templates', 'x.purpose', array['subject', 'body']),
+      ('email_templates', 'x.id', array['subject', 'body']),
+      ('invoice_email_template', 'x.id', array['subject_one', 'subject_many', 'body', 'legal', 'disclaimer']),
+      ('invoice_send_template', 'x.id', array['subject_one', 'subject_many', 'body', 'legal', 'disclaimer']),
+      ('doc_types', 'x.id', array['title', 'salutation', 'closing', 'body_en', 'body_zh', 'body_ms', 'fields', 'schedule']),
+      ('health_wordings', 'x.version', array['care', 'terms']),
+      ('feedback_questions', $k$x.kind || '/' || x.key$k$, array['text_en', 'text_zh', 'low_en', 'low_zh', 'high_en', 'high_zh']),
+      ('welcome_kit', 'x.id', array['sections']),
+      ('rate_card_text', 'x.key', array['label', 'value']),
+      ('rate_card_versions', 'x.id', array['note', 'snapshot', 'published_by']),
+      ('services', 'x.slug', array['note', 'detail']),
+      ('checklist_templates', 'x.kind', array['template'])) v(t, k, cols) loop
+    if to_regclass('public.' || r.t) is null then continue; end if;
+    foreach c in array r.cols loop
+      select x.data_type into v_type from information_schema.columns x
+       where x.table_schema = 'public' and x.table_name = r.t and x.column_name = c;
+      if v_type is null then continue; end if;
+      v_fn := case when v_type = 'jsonb' then 'public.agency_unfill_json' else 'public.agency_unfill' end;
+      execute format('insert into public.agency_wording_before (tbl, row_key, col, old)
+                      select %L, (%s)::text, %L, x.%I::text from public.%I x
+                       where x.%I is not null and x.%I is distinct from %s(x.%I)
+                      on conflict (tbl, row_key, col) do nothing', r.t, r.k, c, c, r.t, c, c, v_fn, c);
+      execute format('update public.%I x set %I = %s(x.%I) where x.%I is distinct from %s(x.%I)', r.t, c, v_fn, c, c, v_fn, c);
+    end loop;
+    execute format('drop trigger if exists agency_fields on public.%I', r.t);
+    execute format('create trigger agency_fields before insert or update on public.%I for each row execute function public.agency_wording_fields(%s)',
+                   r.t, (select string_agg(quote_literal(y), ', ') from unnest(r.cols) y
+                          where exists (select 1 from information_schema.columns z
+                                         where z.table_schema = 'public' and z.table_name = r.t and z.column_name = y)));
+  end loop;
+end $aw$;
+
+create or replace function public.supplier_email_fill(p_text text, p_values jsonb)
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  t text := coalesce(p_text, '');
+  k text;
+  v jsonb := public.agency_fields() || coalesce(p_values, '{}'::jsonb);
+begin
+  for k in select jsonb_object_keys(v) loop
+    if coalesce(v->>k, '') <> '' then
+      t := regexp_replace(t, '\{\s*' || replace(k, ' ', '\s+') || '\s*\}',
+                          replace(v->>k, E'\\', E'\\\\'), 'gi');
+    end if;
+  end loop;
+  return t;
+end $$;
+revoke all on function public.supplier_email_fill(text, jsonb) from public, anon, authenticated;
+
+create or replace function public.creator_mail_fill(p_text text, p_vals jsonb)
+returns text
+language plpgsql stable set search_path = public as $$
+declare
+  v_out text := coalesce(p_text, '');
+  v_k text;
+  v jsonb := public.agency_fields() || coalesce(p_vals, '{}'::jsonb);
+begin
+  for v_k in select jsonb_object_keys(v) loop
+    v_out := regexp_replace(v_out, '\{\s*' || v_k || '\s*\}', replace(coalesce(v->>v_k, ''), '\', '\\'), 'gi');
+  end loop;
+  return v_out;
+end $$;
+revoke all on function public.creator_mail_fill(text, jsonb) from public, anon, authenticated;
+
+create or replace function public.template_values(p_kind text, p_record uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_c public.clients;
+  v_su public.suppliers;
+  v_out jsonb := '{}'::jsonb;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if 'sender name' = any (coalesce(public.template_fields(p_kind), '{}'::text[])) then
+    v_out := v_out || jsonb_build_object('sender name', me.name);
+  end if;
+  if 'agency' = any (coalesce(public.template_fields(p_kind), '{}'::text[])) then
+    v_out := v_out || public.agency_fields();
+  end if;
+  if p_record is null then return v_out; end if;
+  if p_kind = 'client' then
+    if not public.allowed('clients', 'view') then return jsonb_build_object('error', 'denied'); end if;
+    select * into v_c from public.clients x where x.id = p_record;
+    if v_c.id is null or not public.client_seen(v_c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+    v_out := v_out || jsonb_build_object('client name', v_c.name, 'company name',
+      coalesce(case when public.allowed('clients.billing', 'view') then nullif(btrim(v_c.legal_name), '') end, v_c.name));
+    if public.allowed('clients.contacts', 'view') then
+      v_out := v_out || jsonb_strip_nulls(jsonb_build_object('contact name',
+        (select k.name from public.client_contacts k
+          where k.client_id = v_c.id and k.is_primary and k.archived_at is null limit 1)));
+    end if;
+  elsif p_kind = 'supplier' then
+    if not public.allowed('suppliers', 'view') then return jsonb_build_object('error', 'denied'); end if;
+    select * into v_su from public.suppliers x where x.id = p_record;
+    if v_su.id is null then return jsonb_build_object('error', 'not-found'); end if;
+    v_out := v_out || jsonb_strip_nulls(jsonb_build_object('supplier name', v_su.name, 'supplier id', v_su.code,
+      'contact name', nullif(btrim(v_su.contact_name), ''), 'payment term', v_su.payment_term, 'currency', v_su.currency));
+  else
+    return jsonb_build_object('error', 'no-record');
+  end if;
+  return v_out;
+end $$;
+revoke all on function public.template_values(text, uuid) from public, anon, authenticated;
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'reply by', 'sender name'] || public.agency_field_names()
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name'] || public.agency_field_names()
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name'] || public.agency_field_names()
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices'] || public.agency_field_names()
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes'] || public.agency_field_names()
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link'] || public.agency_field_names()
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose'] || public.agency_field_names()
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'document reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'] || public.agency_field_names()
+    when 'feedback' then array['contact name', 'client name', 'link'] || public.agency_field_names()
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] || public.agency_field_names()
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days']
+    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
+    when 'guide' then array['verification link']
+    when 'performance' then array[]::text[]
+    when 'ad-report' then array['short link address']
+    when 'letter' then array['name', 'company', 'months', 'total', 'date', 'number']
+    when 'quotation-terms' then array['agency', 'document reference', 'document date', 'prepared for', 'days', 'days in words',
+      'valid until', 'amount', 'items', 'prepay percent', 'credit fee percent', 'service terms link', 'rate card version',
+      'minimum term', 'minimum term in words', 'currency', 'ad budget', 'credit fee', 'company name']
+    when 'ai-prompt' then array['brand', 'handle', 'what', 'ai.report-draft.avoid'] || public.agency_field_names()
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.feedback_mail_begin(p_client uuid, p_kind text, p_again boolean default false)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  r     jsonb;
+  v_cl  public.clients;
+  v_ct  public.client_contacts;
+  v_t   public.feedback_email_templates;
+  v_zh  boolean;
+  v_s   text;
+  v_b   text;
+  v_btn text;
+  v_k   text;
+  v_v   text;
+begin
+  if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
+  if coalesce(public.app_setting('client_email_on', (now() at time zone public.agency_tz())::date), 0) <> 1 then
+    return jsonb_build_object('error', 'email-off');
+  end if;
+  if p_kind in ('quick', 'review')
+     and (select count(*) from public.feedback_email_templates x where x.kind = p_kind) < 2 then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  r := public.feedback_request(p_client, p_kind, p_again);
+  if r ? 'error' then return r; end if;
+  select * into v_cl from public.clients c where c.id = p_client;
+  select * into v_ct from public.client_contacts k
+   where k.id = (select q.contact_id from public.feedback_requests q where q.id = (r->>'id')::uuid);
+  -- Every email in English, whatever the contact's language (the user, 2026-11-28).
+  v_zh := false;
+  select * into v_t from public.feedback_email_templates x
+   where x.kind = p_kind and x.lang = case when v_zh then 'zh' else 'en' end;
+  v_s := public.agency_fill(v_t.subject);
+  v_b := public.agency_fill(v_t.body);
+  v_btn := public.agency_fill(v_t.button);
+  foreach v_k in array array['contact name', 'client name', 'link'] loop
+    v_v := case v_k when 'contact name' then public.contact_named(v_ct.salutation, v_ct.name)
+      when 'client name' then v_cl.name
+      else 'https://' || public.agency('portal_domain') || '/feedback/?k=' || (r->>'key') end;
+    v_s := regexp_replace(v_s, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+  end loop;
+  update public.feedback_requests q set mail_status = 'sending' where q.id = (r->>'id')::uuid;
+  return r || jsonb_build_object('subject', left(v_s, 200), 'body', v_b, 'button', v_btn, 'lang', case when v_zh then 'zh' else 'en' end);
+end $$;
+revoke all on function public.feedback_mail_begin(uuid, text, boolean) from public, anon;
+grant execute on function public.feedback_mail_begin(uuid, text, boolean) to authenticated;
+
+create or replace function public.feedback_wa_copy(p_client uuid, p_kind text, p_again boolean default false)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  r     jsonb;
+  v_cl  public.clients;
+  v_ct  public.client_contacts;
+  v_t   public.feedback_email_templates;
+  v_zh  boolean;
+  v_url text;
+  v_b   text;
+  v_btn text;
+  v_k   text;
+  v_v   text;
+begin
+  if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok('whatsapp') then return jsonb_build_object('error', 'send-off'); end if;
+  if p_kind in ('quick', 'review')
+     and (select count(*) from public.feedback_email_templates x where x.kind = p_kind) < 2 then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  r := public.feedback_request(p_client, p_kind, p_again, 'whatsapp');
+  if r ? 'error' then return r; end if;
+  select * into v_cl from public.clients c where c.id = p_client;
+  select * into v_ct from public.client_contacts k
+   where k.id = (select q.contact_id from public.feedback_requests q where q.id = (r->>'id')::uuid);
+  v_zh := coalesce(v_ct.lang, 'en') = 'zh';
+  select * into v_t from public.feedback_email_templates x
+   where x.kind = p_kind and x.lang = case when v_zh then 'zh' else 'en' end;
+  v_url := 'https://' || public.agency('portal_domain') || '/feedback/?k=' || (r->>'key');
+  v_b := public.agency_fill(v_t.body);
+  v_btn := public.agency_fill(v_t.button);
+  foreach v_k in array array['contact name', 'client name', 'link'] loop
+    v_v := case v_k when 'contact name' then public.contact_named(v_ct.salutation, v_ct.name)
+      when 'client name' then v_cl.name else v_url end;
+    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+  end loop;
+  -- The email's button is the link's words here; a message already
+  -- holding the link keeps it where it was written.
+  if position(v_url in v_b) = 0 then
+    v_b := btrim(v_b) || E'\n\n' || btrim(v_btn) || case when v_zh then '：' else ': ' end || v_url;
+  end if;
+  return r || jsonb_build_object('text', v_b, 'lang', case when v_zh then 'zh' else 'en' end);
+end $$;
+revoke all on function public.feedback_wa_copy(uuid, text, boolean) from public, anon;
+grant execute on function public.feedback_wa_copy(uuid, text, boolean) to authenticated;
+
+create or replace function public.quote_details_mail_begin(p_id uuid)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  q     public.quotations;
+  v_ds  text;
+  v_zh  boolean;
+  v_t   public.quote_email_templates;
+  v_s   text;
+  v_b   text;
+  v_btn text;
+  v_k   text;
+  v_v   text;
+  v_to  text;
+  v_ct  uuid;
+  v_id  uuid;
+  v_f   text[];
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
+  if coalesce(public.app_setting('client_email_on', (now() at time zone public.agency_tz())::date), 0) <> 1 then
+    return jsonb_build_object('error', 'email-off');
+  end if;
+  select * into q from public.quotations x where x.id = p_id;
+  if q.id is null or q.source <> 'website' or q.removed_at is not null
+     or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+  if q.released_at is not null then return jsonb_build_object('error', 'sent'); end if;
+  v_ds := public.quote_details_state(q);
+  if v_ds not in ('asked', 'late') or q.status = 'not_proceeding' then return jsonb_build_object('error', 'closed'); end if;
+  if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
+  v_to := lower(btrim(coalesce(q.contact->>'email', '')));
+  if not (v_to ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then return jsonb_build_object('error', 'no-email'); end if;
+  -- Every email in English, whatever the prospect's language (the user, 2026-11-28).
+  v_zh := false;
+  select * into v_t from public.quote_email_templates x where x.kind = 'details' and x.lang = case when v_zh then 'zh' else 'en' end;
+  if v_t.kind is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_f := array(select jsonb_array_elements_text(q.details_ask->'fields'));
+  v_s := public.agency_fill(v_t.subject); v_b := public.agency_fill(v_t.body); v_btn := public.agency_fill(v_t.button);
+  foreach v_k in array array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] loop
+    v_v := case v_k when 'contact name' then public.contact_named(q.contact->>'salutation', q.contact->>'name')
+      when 'brand' then coalesce(q.contact->>'brand', q.brand) when 'reference' then q.ref
+      when 'details' then public.quote_details_lines(v_f, q.details_ask->>'note', v_zh)
+      when 'reply by' then public.quote_day_word((q.details_due at time zone public.agency_tz())::date, v_zh)
+      else 'https://' || public.agency('portal_domain') || '/quote/?q=' || q.access_key end;
+    v_s := regexp_replace(v_s, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+  end loop;
+  select k.id into v_ct from public.client_contacts k
+   where k.client_id = q.client_id and k.archived_at is null and lower(btrim(coalesce(k.email, ''))) = v_to
+   order by k.is_primary desc, k.created_at limit 1;
+  insert into public.client_emails (client_id, kind, ref_id, reference, contact_id, to_email, reply_to, subject, body, sent_by)
+  values (q.client_id, 'details', q.id, q.ref, v_ct, v_to, public.mail_sender('clients')->>'reply_to', left(v_s, 200), v_b, me.id)
+  returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id, 'to_email', v_to,
+    'to_name', public.contact_named(q.contact->>'salutation', q.contact->>'name'),
+    'subject', left(v_s, 200), 'body', v_b, 'button', v_btn, 'key', q.access_key);
+end $$;
+revoke all on function public.quote_details_mail_begin(uuid) from public, anon;
+grant execute on function public.quote_details_mail_begin(uuid) to authenticated;
+
+create or replace function public.quotation_details_ask(p_id uuid, p_fields text[], p_note text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  q      public.quotations;
+  v_f    text[];
+  v_note text := nullif(btrim(regexp_replace(coalesce(p_note, ''), '[ \t]+', ' ', 'g')), '');
+  v_due  timestamptz;
+  v_zh   boolean;
+  v_t    public.quote_email_templates;
+  v_link text;
+  v_body text;
+  v_k    text;
+  v_v    text;
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into q from public.quotations x where x.id = p_id for update;
+  if q.id is null or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+  if q.source <> 'website' or q.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+  if q.released_at is not null then return jsonb_build_object('error', 'sent'); end if;
+  if q.status = 'not_proceeding' then return jsonb_build_object('error', 'closed'); end if;
+  select coalesce(array_agg(distinct x), '{}') into v_f from unnest(coalesce(p_fields, '{}')) x;
+  if exists (select 1 from unnest(v_f) x where x not in ('registration', 'industry', 'online', 'commence')) then
+    return jsonb_build_object('error', 'bad-fields');
+  end if;
+  v_f := array(select x from unnest(array['registration', 'industry', 'online', 'commence']) x where x = any(v_f));
+  if v_note is not null and (length(v_note) > 500 or v_note ~* public.quote_link_like()) then return jsonb_build_object('error', 'bad-note'); end if;
+  if cardinality(v_f) = 0 and v_note is null then return jsonb_build_object('error', 'bad-fields'); end if;
+  v_due := public.ops_add_business_days(now(),
+    coalesce(public.app_setting('quote_details_days', (now() at time zone public.agency_tz())::date), 3)::int);
+  update public.quotations x
+     set details_ask = jsonb_build_object('fields', to_jsonb(v_f), 'note', v_note),
+         details_asked_at = now(), details_asked_by = me.name, details_due = v_due, details_at = null, details = null
+   where x.id = q.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'client.quotation', q.brand, q.ref || ' · Details asked: ' ||
+          replace(substr(public.quote_details_lines(v_f, v_note, false), 3), E'\n• ', ', ') ||
+          ' · Reply by ' || public.register_day((v_due at time zone public.agency_tz())::date));
+  -- The same words as the email, for WhatsApp by hand.
+  v_zh := coalesce(q.contact->>'lang', 'en') = 'zh';
+  select * into v_t from public.quote_email_templates x where x.kind = 'details' and x.lang = case when v_zh then 'zh' else 'en' end;
+  v_link := 'https://' || public.agency('portal_domain') || '/quote/?q=' || q.access_key;
+  v_body := coalesce(public.agency_fill(v_t.body), '');
+  foreach v_k in array array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] loop
+    v_v := case v_k when 'contact name' then public.contact_named(q.contact->>'salutation', q.contact->>'name')
+      when 'brand' then coalesce(q.contact->>'brand', q.brand) when 'reference' then q.ref
+      when 'details' then public.quote_details_lines(v_f, v_note, v_zh)
+      when 'reply by' then public.quote_day_word((v_due at time zone public.agency_tz())::date, v_zh)
+      else v_link end;
+    v_body := regexp_replace(v_body, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+  end loop;
+  return jsonb_build_object('ok', true, 'due', v_due, 'key', q.access_key, 'text', v_body || E'\n\n' || v_link);
+end $$;
+revoke all on function public.quotation_details_ask(uuid, text[], text) from public, anon;
+grant execute on function public.quotation_details_ask(uuid, text[], text) to authenticated;
+
+create or replace function public.code_email_template_read()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('subject', public.agency_fill(t.subject), 'body', public.agency_fill(t.body), 'foot', public.agency_fill(t.foot)) from public.code_email_template t where t.id = 1 $$;
+revoke all on function public.code_email_template_read() from public, anon, authenticated;
+grant execute on function public.code_email_template_read() to service_role;
+
+create or replace function public.creator_mail_queue(p_purpose text, p_req uuid)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  t   public.creator_email_templates;
+  r   public.creator_pay_requests;
+  c   public.creators;
+  v_to text;
+  v_sub text;
+  v_body text;
+  v_vals jsonb;
+  w   public.creator_pay_requests;
+  v_day date;
+begin
+  select * into t from public.creator_email_templates x where x.purpose = p_purpose;
+  if t.purpose is null or not t.on_send then return; end if;
+  select * into r from public.creator_pay_requests x where x.id = p_req;
+  select * into c from public.creators x where x.id = r.creator_id;
+  -- Details changed goes to the email on file, the set it replaced.
+  select * into w from public.creator_pay_requests x where x.id = r.prior_id;
+  v_to := lower(btrim(coalesce(case when p_purpose = 'review' then public.agency_fill(t.to_email)
+                                    when p_purpose = 'changed' then w.email else r.email end, '')));
+  v_day := (r.created_at at time zone public.agency_tz())::date;
+  if v_to !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return; end if;
+  v_sub := t.subject;
+  v_body := t.body;
+  v_vals := jsonb_build_object(
+    'creator name', c.name, 'creator id', coalesce(c.creator_code, ''), 'reference', r.ref, 'payee', r.payee,
+    'method', public.creator_pay_method(r.method, r.bank), 'account ending', right(r.account, 4),
+    'review link', 'https://' || public.agency('portal_domain') || '/admin/?s=campaigns&tab=roster&pay=' || c.id,
+    'date', public.register_day(v_day),
+    'chinese date', to_char(v_day, 'YYYY') || '年' || to_char(v_day, 'FMMM') || '月' || to_char(v_day, 'FMDD') || '日',
+    'changes', array_to_string(coalesce(r.changes, '{}'), E'\n'));
+  v_sub := public.creator_mail_fill(v_sub, v_vals);
+  -- A field filled empty (no changes) leaves no blank lines behind it.
+  v_body := regexp_replace(public.creator_mail_fill(v_body, v_vals), E'\n{3,}', E'\n\n', 'g');
+  -- Off, the email is kept as Not sent and never sent later (2026-11-10).
+  insert into public.creator_emails (purpose, creator_id, request_id, to_email, subject, body, status, error)
+  values (p_purpose, c.id, r.id, v_to, left(v_sub, 200), v_body,
+          case when public.auto_send_on('email') then 'queued' else 'failed' end,
+          case when public.auto_send_on('email') then null else 'off: Automatic emails are off.' end);
+  perform public.creator_mail_kick();
+end $$;
+revoke all on function public.creator_mail_queue(text, uuid) from public, anon, authenticated;
+
+create or replace function public.invoice_mail_begin(p_purpose text, p_actor uuid, p_client uuid, p_contact bigint, p_name text,
+  p_email text, p_invoices jsonb, p_cc boolean, p_subject text, p_body text, p_again boolean, p_to text, p_ccs text[])
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me     public.team_members;
+  t      public.invoice_email_template;
+  v_tpl  public.invoice_send_template;
+  rcp    jsonb;
+  opts   jsonb;
+  pick   jsonb;
+  inv    jsonb;
+  hours  numeric;
+  r      public.invoice_emails;
+  v_n    int;
+  v_k    int;
+  v_m    int;
+  v_d    int;
+  v_to   text;
+  v_cc   text;
+  v_who  text;
+  v_nm   boolean;
+  v_co   text;
+  v_tot  text;
+  v_nos  text;
+  v_list text[];
+  v_vals jsonb;
+  v_s    text;
+  v_b    text;
+  v_id   uuid;
+begin
+  select * into me from public.team_members x where x.id = p_actor and x.active;
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if not public.send_ok_of(me.id, 'email') then return jsonb_build_object('error', 'send-off'); end if;
+  if p_purpose is null or p_purpose not in ('reminder', 'invoice') then return jsonb_build_object('error', 'bad-request'); end if;
+  if p_contact is null or p_contact <= 0 then return jsonb_build_object('error', 'bad-request'); end if;
+  if jsonb_typeof(p_invoices) <> 'array' or jsonb_array_length(p_invoices) < 1 or jsonb_array_length(p_invoices) > 50 then
+    return jsonb_build_object('error', 'bad-invoices');
+  end if;
+  for inv in select value from jsonb_array_elements(p_invoices) loop
+    if btrim(coalesce(inv->>'number', '')) = '' or coalesce(inv->>'number', '') !~ '^[^[:cntrl:]]{1,60}$' or coalesce(inv->>'currency', '') !~ '^[A-Z]{3}$'
+       or (inv->>'amount') is null or (inv->>'amount')::numeric <= 0
+       or (coalesce(inv->>'link', '') <> '' and inv->>'link' !~ '^https://[a-z0-9-]+\.bukku\.my/[A-Za-z0-9/_-]+$') then
+      return jsonb_build_object('error', 'bad-invoices');
+    end if;
+  end loop;
+  perform pg_advisory_xact_lock(hashtextextended('invoice-mail:' || p_contact::text, 0));
+  select * into r from public.invoice_emails x
+   where x.bukku_contact = p_contact and x.status = 'sending' and x.created_at > now() - interval '10 minutes'
+   order by x.created_at desc limit 1;
+  if r.id is not null then return jsonb_build_object('error', 'sending'); end if;
+  hours := coalesce(public.app_setting('wa_repeat_hours', (now() at time zone public.agency_tz())::date), 24);
+  if hours > 0 and not coalesce(p_again, false) then
+    select * into r from public.invoice_emails x
+     where x.bukku_contact = p_contact and x.purpose = p_purpose and x.status not in ('failed', 'cancelled') and x.created_at > now() - make_interval(secs => hours * 3600)
+     order by x.created_at desc limit 1;
+    if r.id is not null then
+      return jsonb_build_object('error', 'recent', 'recent', jsonb_build_object('at', r.created_at, 'to', r.to_email,
+        'by', (select m.name from public.team_members m where m.id = r.sent_by)));
+    end if;
+  end if;
+  rcp := case when p_client is null then null else public.invoice_recipient_for(p_client, p_contact) end;
+  /* The addresses chosen on the sheet: the client's own, nothing typed. */
+  if p_to is not null or p_ccs is not null then opts := public.invoice_recipient_options(p_client, p_contact); end if;
+  if p_to is not null then
+    select x into pick from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(p_to)) limit 1;
+    if pick is null then return jsonb_build_object('error', 'bad-recipient'); end if;
+    v_to := pick->>'email';
+    v_who := coalesce(pick->>'name', 'Sir or Madam');
+    v_nm := pick->>'name' is not null;
+  else
+    v_to := coalesce(rcp->>'email', nullif(btrim(coalesce(p_email, '')), ''));
+    v_who := coalesce(rcp->>'name', 'Sir or Madam');
+    v_nm := rcp->>'name' is not null;
+  end if;
+  if v_to is null or v_to !~ '^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$' then return jsonb_build_object('error', 'no-email'); end if;
+  if p_ccs is not null then
+    select count(*), count(o.e), count(distinct lower(o.e)), count(*) filter (where lower(o.e) = lower(v_to)),
+           string_agg(o.e, ', ' order by o.i)
+      into v_k, v_m, v_d, v_n, v_cc
+      from (select a.i, (select x->>'email' from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(a.v)) limit 1) as e
+              from unnest(p_ccs) with ordinality as a (v, i)
+             where nullif(btrim(coalesce(a.v, '')), '') is not null) o;
+    if v_k > 5 or v_m <> v_k or v_d <> v_m or v_n > 0 then return jsonb_build_object('error', 'bad-copy'); end if;
+  else
+    v_cc := case when coalesce(p_cc, false) and lower(coalesce(rcp->>'cc', '')) <> lower(v_to) then rcp->>'cc' end;
+  end if;
+  v_co := coalesce(rcp->>'company', nullif(btrim(coalesce(p_name, '')), ''), 'Client');
+  v_n := jsonb_array_length(p_invoices);
+  select string_agg(public.invoice_money(s.amt, s.cur), ' and ' order by s.cur) into v_tot
+    from (select x->>'currency' as cur, sum((x->>'amount')::numeric) as amt
+            from jsonb_array_elements(p_invoices) x group by x->>'currency') s;
+  select array_agg(x->>'number' order by o) into v_list from jsonb_array_elements(p_invoices) with ordinality as a (x, o);
+  v_nos := case when v_n = 1 then v_list[1]
+                else array_to_string(v_list[1:v_n - 1], ', ') || ' and ' || v_list[v_n] end;
+  v_vals := jsonb_build_object('contact name', v_who, 'client', v_co, 'invoice no', v_nos, 'count', v_n::text,
+    'total', v_tot, 'sign off', case when v_nm then 'Yours sincerely' else 'Yours faithfully' end);
+  if p_purpose = 'invoice' then
+    select * into v_tpl from public.invoice_send_template x where x.id = 1;
+    t.subject_one := v_tpl.subject_one; t.subject_many := v_tpl.subject_many; t.body := v_tpl.body;
+    t.legal := v_tpl.legal; t.disclaimer := v_tpl.disclaimer;
+  else
+    select * into t from public.invoice_email_template x where x.id = 1;
+  end if;
+  v_s := btrim(regexp_replace(public.supplier_email_fill(coalesce(nullif(btrim(coalesce(p_subject, '')), ''),
+           case when v_n = 1 then t.subject_one else t.subject_many end), v_vals), '\s+', ' ', 'g'));
+  v_b := btrim(replace(public.supplier_email_fill(coalesce(nullif(btrim(coalesce(p_body, '')), ''), t.body), v_vals), E'\r', ''));
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  if v_b !~* '\{\s*invoices\s*\}' then return jsonb_build_object('error', 'no-invoices'); end if;
+  insert into public.invoice_emails (client_id, bukku_contact, client_name, invoices, to_email, cc_email, subject, body, sent_by, purpose)
+  values (p_client, p_contact, v_co, p_invoices, v_to, nullif(v_cc, ''), v_s, v_b, me.id, p_purpose)
+  returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id, 'to', v_to, 'cc', nullif(v_cc, ''),
+    'cc_list', coalesce(to_jsonb(string_to_array(nullif(v_cc, ''), ', ')), '[]'::jsonb), 'subject', v_s, 'body', v_b,
+    'legal', public.agency_fill(t.legal), 'disclaimer', public.agency_fill(t.disclaimer));
+end $$;
+revoke all on function public.invoice_mail_begin(text, uuid, uuid, bigint, text, text, jsonb, boolean, text, text, boolean, text, text[]) from public, anon, authenticated;
+grant execute on function public.invoice_mail_begin(text, uuid, uuid, bigint, text, text, jsonb, boolean, text, text, boolean, text, text[]) to service_role;
+
+create or replace function public.checklist_template(p_kind text)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select public.agency_fill_json(c.template) from public.checklist_templates c where c.kind = p_kind
+$$;
+revoke all on function public.checklist_template(text) from public, anon, authenticated;
+
+revoke all on function public.quotation_words_at_signing() from public, anon, authenticated;
+
+create or replace function public.personnel_fields()
+returns jsonb
+language sql immutable set search_path = public as $$
+  select '{"full_name":["t:100","Full Name as per NRIC",1],"other_name":["t:60","Other name or Chinese name",0],"gender":["e:Male|Female","Gender",1],"birth_date":["d","Date of birth",1],"nationality":["t:60","Nationality",1],"nric":["t:20","NRIC Number",0],"old_ic":["t:15","Old IC Number",0],"passport":["t:20","Passport Number",0],"passport_expiry":["d","Passport expiry date",0],"immigration_no":["t:25","Immigration Number",0],"permit_expiry":["d","Working Permit expiry date",0],"race":["e:Malay|Chinese|Indian","Race",0],"religion":["e:Islam|Buddhist|Hindu|Christian","Religion",0],"disabled":["b","Person with disability",0],"address1":["t:120","Address line 1",1],"address2":["t:120","Address line 2",0],"postcode":["t:10","Postal code",1],"city":["t:50","City",1],"state":["e:Johor|Kedah|Kelantan|Malacca|Negeri Sembilan|Others|Pahang|Penang|Perak|Perlis|Sabah|Sarawak|Selangor|Terengganu|Wilayah Persekutuan Kuala Lumpur|Wilayah Persekutuan Labuan|Wilayah Persekutuan Putrajaya","State",1],"country":["t:60","Country",1],"email":["t:120","Email",1],"mobile":["t:25","Mobile or WhatsApp",1],"marital":["e:Single|Married|Divorced|Widowed","Marital status",1],"spouse_name":["t:60","Spouse name",0],"spouse_working":["b","Spouse working",0],"spouse_ic":["t:20","Spouse NRIC Number",0],"spouse_tax":["t:20","Spouse Income Tax Number",0],"spouse_phone":["t:25","Spouse mobile",0],"spouse_disabled":["b","Spouse with disability",0],"children_relief":["i:0:30","Children claimed for tax relief",0],"kin_name":["t:60","Name as per NRIC",1],"kin_relation":["e:Spouse|Child|Parent|Sibling","Relationship",1],"kin_mobile":["t:25","Mobile or WhatsApp",1],"kin_address1":["t:120","Address line 1",0],"kin_address2":["t:120","Address line 2",0],"kin_postcode":["t:10","Postal code",0],"kin_city":["t:50","City",0],"kin_state":["t:50","State",0],"kin_country":["t:60","Country",0],"bank":["t:150","Bank",1],"bank_account":["t:30","Account number",1],"bank_holder":["t:60","Account holder name",1],"epf_no":["t:20","EPF Number",0],"socso_no":["t:12","SOCSO Number",0],"tax_no":["t:20","Income Tax Number",0],"edu_primary_school":["t:100","Primary: school",0],"edu_primary_from":["y","Primary: from",0],"edu_primary_to":["y","Primary: to",0],"edu_primary_qual":["t:100","Primary: highest qualification",0],"edu_primary_results":["t:60","Primary: results",0],"edu_secondary_school":["t:100","Secondary: school",0],"edu_secondary_from":["y","Secondary: from",0],"edu_secondary_to":["y","Secondary: to",0],"edu_secondary_qual":["t:100","Secondary: highest qualification",0],"edu_secondary_results":["t:60","Secondary: results",0],"edu_college_school":["t:100","College or Pre-U: school",0],"edu_college_from":["y","College or Pre-U: from",0],"edu_college_to":["y","College or Pre-U: to",0],"edu_college_qual":["t:100","College or Pre-U: highest qualification",0],"edu_college_results":["t:60","College or Pre-U: results",0],"edu_university_school":["t:100","University: school",0],"edu_university_from":["y","University: from",0],"edu_university_to":["y","University: to",0],"edu_university_qual":["t:100","University: highest qualification",0],"edu_university_results":["t:60","University: results",0],"edu_professional_school":["t:100","Professional: school",0],"edu_professional_from":["y","Professional: from",0],"edu_professional_to":["y","Professional: to",0],"edu_professional_qual":["t:100","Professional: highest qualification",0],"edu_professional_results":["t:60","Professional: results",0],"training_1_course":["t:100","Training 1: type of course",0],"training_1_institution":["t:100","Training 1: institution",0],"training_1_qual":["t:100","Training 1: qualification",0],"training_1_year":["y","Training 1: year",0],"training_2_course":["t:100","Training 2: type of course",0],"training_2_institution":["t:100","Training 2: institution",0],"training_2_qual":["t:100","Training 2: qualification",0],"training_2_year":["y","Training 2: year",0],"training_3_course":["t:100","Training 3: type of course",0],"training_3_institution":["t:100","Training 3: institution",0],"training_3_qual":["t:100","Training 3: qualification",0],"training_3_year":["y","Training 3: year",0],"lang_en_spoken":["e:Excellent|Good|Fair|Poor","English: spoken",0],"lang_en_written":["e:Excellent|Good|Fair|Poor","English: written",0],"lang_zh_spoken":["e:Excellent|Good|Fair|Poor","Chinese: spoken",0],"lang_zh_written":["e:Excellent|Good|Fair|Poor","Chinese: written",0],"lang_ms_spoken":["e:Excellent|Good|Fair|Poor","Malay: spoken",0],"lang_ms_written":["e:Excellent|Good|Fair|Poor","Malay: written",0],"lang_other":["t:30","Other language",0],"lang_other_spoken":["e:Excellent|Good|Fair|Poor","Other language: spoken",0],"lang_other_written":["e:Excellent|Good|Fair|Poor","Other language: written",0],"typing":["e:Fast|Normal|Slow","Typing",0],"software":["m:Word|Excel|PowerPoint|Outlook","Software",0],"other_skills":["t:300","Other skills",0],"job_1_company":["t:100","Employment 1: company",0],"job_1_nature":["t:100","Employment 1: nature of business",0],"job_1_location":["t:60","Employment 1: location",0],"job_1_position":["t:60","Employment 1: position",0],"job_1_from":["mo","Employment 1: from",0],"job_1_to":["mo","Employment 1: to",0],"job_1_notes":["t:500","Employment 1: notes and reason for leaving",0],"job_2_company":["t:100","Employment 2: company",0],"job_2_nature":["t:100","Employment 2: nature of business",0],"job_2_location":["t:60","Employment 2: location",0],"job_2_position":["t:60","Employment 2: position",0],"job_2_from":["mo","Employment 2: from",0],"job_2_to":["mo","Employment 2: to",0],"job_2_notes":["t:500","Employment 2: notes and reason for leaving",0],"job_3_company":["t:100","Employment 3: company",0],"job_3_nature":["t:100","Employment 3: nature of business",0],"job_3_location":["t:60","Employment 3: location",0],"job_3_position":["t:60","Employment 3: position",0],"job_3_from":["mo","Employment 3: from",0],"job_3_to":["mo","Employment 3: to",0],"job_3_notes":["t:500","Employment 3: notes and reason for leaving",0],"heard":["e:Newspaper ads|Friends or relatives|Websites|Career fair","How they learned about {agency}",0],"applied_before":["b","Applied to {agency} before",0],"relative":["b","Relative or friend at {agency}",0],"relative_name":["t:100","Relative or friend: name and relationship",0],"convicted":["b","Convicted of a criminal offence",0],"conviction_note":["t:500","Conviction details",0],"licence":["b","Driving licence",0],"transport":["t:60","Transport to work",0],"ref_1_name":["t:60","Reference 1: name",0],"ref_1_title":["t:60","Reference 1: title",0],"ref_1_company":["t:100","Reference 1: company",0],"ref_1_address":["t:150","Reference 1: short address",0],"ref_1_phone":["t:25","Reference 1: contact number",0],"ref_2_name":["t:60","Reference 2: name",0],"ref_2_title":["t:60","Reference 2: title",0],"ref_2_company":["t:100","Reference 2: company",0],"ref_2_address":["t:150","Reference 2: short address",0],"ref_2_phone":["t:25","Reference 2: contact number",0]}'::jsonb
+$$;
+revoke all on function public.personnel_fields() from public, anon, authenticated;
+
+create or replace function public.personnel_changed(p_old jsonb, p_new jsonb)
+returns text
+language sql stable set search_path = public as $$
+  select string_agg(public.agency_fill(f.spec ->> 1), ', ' order by f.k)
+    from jsonb_each(public.personnel_fields()) f(k, spec)
+   where (coalesce(p_old, '{}'::jsonb) -> f.k) is distinct from (coalesce(p_new, '{}'::jsonb) -> f.k)
+$$;
+revoke all on function public.personnel_changed(jsonb, jsonb) from public, anon, authenticated;
+
+create or replace function public.personnel_revealed(p_member uuid, p_field text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare me public.team_members; t public.team_members; g jsonb; v_label text; v_line text;
+begin
+  if p_member is null then
+    g := public.mine_gate('personnel');
+    if g is not null then return g; end if;
+    me := public.ops_me();
+    t := me;
+  else
+    if not public.ops_granted('team.personnel', 'work') then return jsonb_build_object('error', 'denied'); end if;
+    me := public.ops_me();
+    select * into t from public.team_members x where x.id = p_member;
+    if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  end if;
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if p_field is null or not (p_field = any (public.personnel_hidden())) then
+    return jsonb_build_object('error', 'bad-field');
+  end if;
+  v_label := public.agency_fill(public.personnel_fields() -> p_field ->> 1);
+  v_line := v_label || ' shown';
+  if not exists (select 1 from public.activity_log a
+                  where a.action = 'team.revealed' and a.actor_id = me.id and a.member_id = t.id and a.detail = v_line
+                    and a.created_at > now() - interval '1 minute') then
+    insert into public.activity_log (actor, actor_id, action, subject, member_id, detail)
+    values (me.name, me.id, 'team.revealed', t.name, t.id, v_line);
+  end if;
+  -- The value itself, answered only here, each time filed above.
+  return jsonb_build_object('ok', true,
+    'value', (select r.data ->> p_field from public.personnel_records r where r.team_member_id = t.id));
+end $$;
+revoke all on function public.personnel_revealed(uuid, text) from public, anon;
+grant execute on function public.personnel_revealed(uuid, text) to authenticated;
+
+create or replace function public.sm_report_snapshot(p_id uuid, p_final boolean default false)
+returns jsonb
+language plpgsql security definer stable set search_path = public as $$
+declare
+  r public.sm_reports;
+  c public.clients;
+begin
+  if not public.allowed('reports', 'view') and not public.allowed('clients', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  select * into r from public.sm_reports where id = p_id;
+  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if not public.client_seen(r.client_id, 'view') then return jsonb_build_object('error', 'denied'); end if;
+  -- Somebody who reads Clients but not Reports reads the finished report
+  -- only: once it is confirmed, never while it is being prepared.
+  if not public.allowed('reports', 'view') and r.status not in ('confirmed', 'published') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  select * into c from public.clients where id = r.client_id;
+  return jsonb_build_object(
+    'report', jsonb_build_object(
+      -- A white-label report names the brand it covers, with no client logo.
+      'id', r.id, 'kind', r.kind, 'title', r.title, 'client_name', coalesce(r.brand_name, c.name),
+      'client_logo_url', case when r.brand_name is null then c.logo_url end,
+      'market', to_jsonb(c) ->> 'market', 'bill_market', public.client_bill_market(to_jsonb(c) ->> 'market', (to_jsonb(c) ->> 'bill_sgd')::boolean), 'lang', r.lang,
+      'period_start', r.period_start, 'period_end', r.period_end,
+      'headline', r.headline, 'intro', r.intro, 'insights', r.insights, 'rank_metric', r.rank_metric,
+      'first_month', r.first_month, 'ads_totals', r.ads_totals,
+      'status', case when p_final then 'final' else r.status end,
+      'version_no', r.version_no, 'generated_at', now(),
+      'prepared_by_name', (select name from public.team_members where id = r.submitted_by),
+      -- The white-label client's wide logo while it is still ticked and the
+      -- report's brand takes it (2026-10-07); else the agency's own mark.
+      'partner', (select jsonb_build_object('name', l.name, 'logo', l.report_logo)
+                    from public.clients l where l.id = r.label_client and l.white_label
+                     and coalesce((select b.logo from public.client_brands b where b.id = r.brand_id), 'partner') = 'partner'),
+      -- The Next Batch page (2026-11-13): the suggestions added to the
+      -- commentary, while its switch is on; nothing else of them.
+      'next_batch', case when r.kind = 'ads' and r.next_batch_print and jsonb_typeof(r.next_batch -> 'items') = 'array' then
+          (select jsonb_agg(jsonb_build_object('kind', i ->> 'kind', 'ad', i ->> 'ad', 'title', i ->> 'title',
+                    'plan', i ->> 'plan', 'why', i ->> 'why', 'points', coalesce(i -> 'points', '[]'::jsonb)) order by e.n)
+             from jsonb_array_elements(r.next_batch -> 'items') with ordinality e(i, n)
+            where jsonb_typeof(i) = 'object' and coalesce(i ->> 'added', 'false') = 'true') end),
+    'platforms', coalesce((select jsonb_agg(to_jsonb(p) - 'created_at' order by p.position, p.created_at)
+                  from public.sm_report_platforms p where p.report_id = r.id), '[]'::jsonb),
+    'posts', coalesce((select jsonb_agg((to_jsonb(q) - 'created_at' - 'thumb_data') || jsonb_build_object('thumb_url', q.thumb_data)
+                  order by q.posted_on nulls last, q.position, q.created_at)
+                  from public.sm_report_posts q where q.report_id = r.id), '[]'::jsonb),
+    'ads', coalesce((select jsonb_agg((to_jsonb(a) - 'created_at' - 'thumb_data') || jsonb_build_object('thumb_url', a.thumb_data)
+                  order by a.position, a.created_at)
+                  from public.sm_report_ads a where a.report_id = r.id), '[]'::jsonb));
+end $$;
+grant execute on function public.sm_report_snapshot(uuid, boolean) to authenticated;
+
+create or replace function public.wa_kick()
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  -- once a transaction: the one wake, sent after the commit, finds every row
+  if current_setting('adspace.wa_kicked', true) = '1' then return; end if;
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname = 'net' and p.proname = 'http_post') then
+    return;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+    using public.project_url() || '/functions/v1/wa-send', '{"action":"drain"}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
+            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
+  perform set_config('adspace.wa_kicked', '1', true);
+exception when others then
+  return;
+end $$;
+revoke all on function public.wa_kick() from public, anon, authenticated;
+
+create or replace function public.push_kick()
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  -- once a transaction: the one wake, sent after the commit, finds every row
+  if current_setting('adspace.push_kicked', true) = '1' then return; end if;
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname = 'net' and p.proname = 'http_post') then
+    return;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+    using public.project_url() || '/functions/v1/push-send', '{}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
+            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
+  perform set_config('adspace.push_kicked', '1', true);
+exception when others then
+  return;
+end $$;
+revoke all on function public.push_kick() from public, anon, authenticated;
+
+create or replace function public.bukku_nightly_kick()
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname = 'net' and p.proname = 'http_post') then
+    return;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 150000)'
+    using public.project_url() || '/functions/v1/bukku-sync', '{"action":"nightly"}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
+            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
+exception when others then
+  return;
+end $$;
+revoke all on function public.bukku_nightly_kick() from public, anon, authenticated;
+
+create or replace function public.creator_mail_kick()
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  -- once a transaction: the one wake, sent after the commit, finds every row
+  if current_setting('adspace.creator_mail_kicked', true) = '1' then return; end if;
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname = 'net' and p.proname = 'http_post') then
+    return;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+    using public.project_url() || '/functions/v1/creator-mail', '{"action":"drain"}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
+            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
+  perform set_config('adspace.creator_mail_kicked', '1', true);
+exception when others then
+  return;
+end $$;
+revoke all on function public.creator_mail_kick() from public, anon, authenticated;
+
+create or replace function public.hiring_mail_kick()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname = 'net' and p.proname = 'http_post') then
+    return;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+    using public.project_url() || '/functions/v1/hiring-mail', '{"action":"drain"}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
+            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
+exception when others then
+  return;
+end $$;
+revoke all on function public.hiring_mail_kick() from public, anon, authenticated;
+
+-- The rollback's restore, after the triggers are dropped (as the owner):
+-- do $rb$
+-- declare b record; v_key text;
+-- begin
+--   for b in select * from public.agency_wording_before loop
+--     v_key := case b.tbl when 'feedback_email_templates' then $k$x.kind || '/' || x.lang$k$
+--                         when 'quote_email_templates' then $k$x.kind || '/' || x.lang$k$
+--                         when 'feedback_questions' then $k$x.kind || '/' || x.key$k$
+--                         when 'creator_email_templates' then 'x.purpose' when 'supplier_email_templates' then 'x.purpose'
+--                         when 'health_wordings' then 'x.version' when 'rate_card_text' then 'x.key'
+--                         when 'services' then 'x.slug' else (case when b.tbl in ('client_email_templates', 'hiring_email_templates', 'checklist_templates') then 'x.kind' else 'x.id' end) end;
+--     execute format('update public.%I x set %I = %L::%s where (%s)::text = %L', b.tbl, b.col, b.old,
+--       (select y.data_type from information_schema.columns y where y.table_schema = 'public' and y.table_name = b.tbl and y.column_name = b.col),
+--       v_key, b.row_key);
+--   end loop;
+-- end $rb$;
+
+-- END OF AGENCY WORDING -----------------------------------------------------
 
 select public.functions_tidy();

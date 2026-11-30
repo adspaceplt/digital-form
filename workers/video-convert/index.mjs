@@ -14,7 +14,7 @@
  *
  * Environment:
  *   MC_ROLE_ARN   the role MediaConvert takes to read and write the bucket
- *   AWS_REGION    set by Lambda (the bucket's region, ap-southeast-5)
+ *   AWS_REGION    set by Lambda (the bucket's region)
  *
  * Invoked by hand with { "all": true } it walks content/ once and asks for
  * every copy still missing (the videos uploaded before it existed); with
@@ -119,7 +119,8 @@ async function probe(Bucket, Key) {
 export const handler = async (event, context) => {
   let done = [], next = null;
   if (event && event.all) {
-    const Bucket = event.bucket || 'myadspace';
+    const Bucket = event.bucket || process.env.S3_BUCKET;
+    if (!Bucket) throw new Error('Name the bucket: { "all": true, "bucket": "…" }, or set S3_BUCKET on the function.');
     const remaining = () => (context && context.getRemainingTimeInMillis ? context.getRemainingTimeInMillis() : Infinity);
     const r = await walk({
       startAfter: event.startAfter, now: Date.now(), remaining,

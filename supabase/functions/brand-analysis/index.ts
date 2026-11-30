@@ -47,6 +47,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
+import { agency } from '../_shared/agency.ts';
 
 /* A Business setting as app_setting(key, at) answers it: the newest row
    from on or before the day (app_settings_read lists them by key and day).
@@ -174,7 +175,8 @@ const SYSTEM = 'ai.brand-analysis.system';
 const str = (d: string) => ({ type: 'string', description: d });
 const list = (d: string) => ({ type: 'array', description: d, items: { type: 'string' } });
 const obj = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-const SCHEMA = obj({
+/* The schema names the agency as its profile does (AGENCY WORDING, 2026-11-30). */
+const schemaFor = (agencyName: string) => obj({
   entity: obj({ name: str('The business, product or development the name refers to, and its operator'),
     parent: str('Its parent group, developer or listed holding company; empty where there is none'),
     place: str('Where it is, by the places buyers know; empty where it is not tied to a place') }),
@@ -185,7 +187,7 @@ const SCHEMA = obj({
   weak: list('What is weak: the trust leaks and other weaknesses, each with what it costs'),
   fit: obj({ channels: { type: 'array', description: 'Channels by priority', items: obj({
       channel: str('The channel'), priority: { type: 'string', enum: ['first', 'next', 'later'], description: 'When to use it' }, why: str('Why') }) },
-    fix_first: list('What to fix before paid traffic is sent, in order'), angle: str('The commercial angle: where ADspace fits now') }),
+    fix_first: list('What to fix before paid traffic is sent, in order'), angle: str('The commercial angle: where ' + agencyName + ' fits now') }),
   positioning: obj({ now: str('What the brand stands for now'), could_own: str('The ownable angle, stated as the buyer\'s benefit'),
     map: { type: 'array', description: 'The competitor map', items: obj({ name: str('The competitor'),
       kind: { type: 'string', enum: ['direct', 'indirect', 'legacy', 'disruptor'], description: 'Its kind' }, note: str('How it competes, in one line') }) } }),
@@ -210,7 +212,7 @@ const SCHEMA = obj({
       name: str('Its name'), url: str('Its main address, https'), note: str('How it differs from the others, in one line') }) } }),
   sources: { type: 'array', description: 'The web pages read and used', items: obj({ url: str('The address'), title: str('A short title') }) }
 });
-const SUBMIT = { name: 'submit_analysis', description: 'Submit the finished brand analysis.', strict: true, input_schema: SCHEMA };
+const submitFor = (agencyName: string) => ({ name: 'submit_analysis', description: 'Submit the finished brand analysis.', strict: true, input_schema: schemaFor(agencyName) });
 
 const cap = (v: unknown, n: number, len: number) => (Array.isArray(v) ? v : []).map((x) => text(x, len)).filter(Boolean).slice(0, n);
 /* The answer held to its shape and its lengths, whatever came back. */
@@ -591,7 +593,7 @@ Deno.serve(async (req) => {
       { type: 'web_search_20260209', name: 'web_search', max_uses: 8,
         user_location: { type: 'approximate', country: market === 'Singapore' ? 'SG' : 'MY',
           timezone: market === 'Singapore' ? 'Asia/Singapore' : 'Asia/Kuala_Lumpur' } },
-      SUBMIT
+      submitFor(await agency('trading_name'))
     ];
     // deno-lint-ignore no-explicit-any
     const messages: any[] = [{ role: 'user', content: 'Research and analyse this brand. Its record, reports, post results and Meta figures follow as JSON.\n\n' + JSON.stringify(data) }];

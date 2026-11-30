@@ -124,6 +124,12 @@ its Feature is off.
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_TOOL_SECRET`, `ELEVENLABS_WEBHOOK_SECRET` | Voice screening | [Both] |
 | `ORS_API_KEY` | Outstation | [Both] |
 
+The voice screening agent at the provider (ElevenLabs) is the company's
+own: its system prompt, first message and voice name the company and are
+set on the company's agent, never copied from another copy's
+(`docs/VOICE-SETUP.md`); the portal sends the set's words, which name the
+agency by its fields, filled from the profile.
+
 Each area's own setup page says where a value comes from:
 `docs/S3-UPLOAD-SETUP.md`, `docs/SUPPLIER-EMAIL-SETUP.md`,
 `docs/GOOGLE-MEET-SETUP.md`, `docs/GOOGLE-SHEETS-SETUP.md`,
@@ -142,6 +148,10 @@ Each area's own setup page says where a value comes from:
   `docs/SIGN-IN-SECURITY.md` sets them.
 
 ## 5. Files: bucket and CDN [Both]
+
+The bucket and its region are also `js/config.js`'s `s3.bucket` and
+`s3.region` (the nightly backup reads them), and `S3_BUCKET` on the video
+copier's Lambda (`workers/video-convert`).
 
 A bucket of the company's own (or a prefix of its own in a shared bucket,
 if the owner hosts files), private, served through a CDN on `cdn_base`'s
@@ -201,7 +211,13 @@ token's expiry; the Dashboard says when it nears.
    colleagues from Team, and reviews Settings › Agency profile, Templates,
    Numbering, Business settings and Services. The schema's seeded
    templates, groups and catalogue are a starting point, not the company's
-   own wording.
+   own wording: they name the agency by its fields ({agency},
+   {agency legal name}, {agency address} …), filled from the profile, and
+   the welcome kit (its office, Wi-Fi and tools), the Supplier Service
+   Agreement and the AI prompts are written for the company in Settings
+   before the team uses them. The AI prompts and voice screening sets load
+   from the private suites' repository (`prompts/`, `seed/`), then
+   `prompts/2026-11-30-agency-fields.sql`.
 
 ## 11. Checklist: the copy works [Both]
 
