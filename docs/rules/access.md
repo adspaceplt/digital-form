@@ -366,5 +366,5 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   naming what goes with it. The Dashboard, Analytics, the Activity record
   and Team hold no switch. Only a System account switches a module or
   records a plan limit (`module_set`, `plan_limit_set`, `denied`
-  otherwise); each change is filed `team.changed` under Modules or Plan
+  otherwise); each change is filed `team.changed` under Features or Plan
   limits.
