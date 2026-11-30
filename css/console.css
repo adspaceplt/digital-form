@@ -10092,6 +10092,17 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
    first reference a number makes, in the token face, over one mute line. */
 .askpreview { grid-column: 1 / -1; margin-top: 16px; padding: 10px 12px; background: var(--sunk); border-radius: var(--radius-sm); }
 .askfields.has-half > .askpreview { margin-top: 0; }
+/* A possible duplicate (`dup`, 2026-11-30): what was done before, a shaded
+   box led by the amber dot, its facts as label beside value; never a tinted
+   slab. The console's alone (only its repeat questions ask it). Its answer is tonal and nothing is the default. */
+.askdup { display: grid; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--sunk); }
+.askdup-item + .askdup-item { padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.askdup-lead { display: flex; gap: 8px; margin: 0; font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.askdup-lead::before { content: ""; flex: 0 0 8px; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; corner-shape: round; background: var(--dot-wait); }
+.askdup-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 8px 0 0 16px; font-size: 13px; line-height: 1.5; }
+.askdup-facts dt { margin: 0; color: var(--ink-mute); }
+.askdup-facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.askdup:not([hidden]) + .askline:not([hidden]) { margin-top: 12px; }
 .askpreview-main { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
 .askpreview-token { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 .askpreview > .asknote { margin-top: 2px; }

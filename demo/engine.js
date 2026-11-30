@@ -1721,29 +1721,20 @@
     api.limit = function (n) { if (typeof n === 'number') rows = rows.slice(0, n); return api; };
 
     api.range = function (a, b) { rows = rows.slice(a, b + 1); return api; };
-
-    var ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-    function ordv(a, b) {
-      if (typeof a === 'string' && typeof b === 'string' && ISO_AT.test(a) && ISO_AT.test(b)) {
-        var x = Date.parse(a), y = Date.parse(b);
-        if (!isNaN(x) && !isNaN(y)) return x < y ? -1 : x > y ? 1 : 0;
-      }
-      return a < b ? -1 : a > b ? 1 : 0;
-    }
     api.gte = function (f, v) {
-      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && ordv(r[f], v) >= 0; });
+      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && r[f] >= v; });
       return api;
     };
     api.lt = function (f, v) {
-      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && ordv(r[f], v) < 0; });
+      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && r[f] < v; });
       return api;
     };
     api.gt = function (f, v) {
-      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && ordv(r[f], v) > 0; });
+      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && r[f] > v; });
       return api;
     };
     api.lte = function (f, v) {
-      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && ordv(r[f], v) <= 0; });
+      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && r[f] <= v; });
       return api;
     };
 
@@ -3894,7 +3885,7 @@ function cardSlugFree(name, self, email) {
 
     health_keep_months: 24, health_leaver_months: 6, health_cap_default: 45, health_near_pct: 90, health_task_hours: 2, health_remind_days: 2, health_alert: 1, abroad_days: 14, abroad_remind_hours: 2, session_idle_days: 30, reveal_seconds: 30,
 
-    hiring_invite_days: 14, hiring_reply_days: 3, hiring_link_days: 30, hiring_pool_months: 12, hiring_keep_months: 12, feedback_quiet_months: 6,
+    hiring_invite_days: 14, hiring_reply_days: 3, hiring_link_days: 30, hiring_pool_months: 12, hiring_keep_months: 12, feedback_quiet_months: 6, feedback_reuse_minutes: 10,
 
     hiring_decision_days: 7,
 
@@ -3914,7 +3905,7 @@ function cardSlugFree(name, self, email) {
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
     task_remind_hours: ['Task reminders', ' hours'], task_start_days: ['Not started reminder', ' days'], task_past_days: ['Past dates on new tasks', ' days'], stage_back_days: ['Past dates on stage moves', ' days'], quote_valid_days: ['Quotation validity', ' days'], details_form_days: ['Details form open', ' days'],
     wa_repeat_hours: ['WhatsApp sent again', ' hours'], quote_wa_day: ['Quotation portal on WhatsApp', ' per day'],
-    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Voice screening time', ' days'], voice_remind_days: ['Voice screening reminder', ' days before Complete by'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'],
+    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Voice screening time', ' days'], voice_remind_days: ['Voice screening reminder', ' days before Complete by'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'], feedback_reuse_minutes: ['Same feedback request by email within', ' minutes'],
     work_start: ['Working hours start', ''], work_end: ['Working hours end', ''], work_lunch_min: ['Lunch', ' minutes'], work_weekend: ['Saturday and Sunday', ''],
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
@@ -4584,7 +4575,7 @@ function cardSlugFree(name, self, email) {
           (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) ||
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
           (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
-          (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
+          (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
           (k === 'analytics_change_pct' && (v < 1 || v > 50 || v % 1)) ||
           ((k === 'work_start' || k === 'work_end') && (v < 0 || v > 2345 || v % 1 || [0, 15, 30, 45].indexOf(v % 100) < 0)) ||
@@ -13683,6 +13674,19 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         if (DB.feedback_requests.some(function (r) { return r.client_id === rc.id && r.kind === args.p_kind && r.mail_status === 'sending' &&
             Date.now() - Date.parse(r.created_at) < 600e3; })) return fbNo('sending');
+
+        if (fbCh === 'email') {
+          var fbRu = appSet('feedback_reuse_minutes', appToday()); if (fbRu == null) fbRu = 10;
+          var fbSame = DB.feedback_requests.filter(function (r) { return r.client_id === rc.id && r.kind === args.p_kind && r.channel === 'whatsapp' &&
+              !r.closed_at && !r.answered_at && !r.mail_status && r.sent_by === fme.id && r.contact_id === rk2.id &&
+              Date.now() - Date.parse(r.created_at) < Number(fbRu) * 60e3; })
+            .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
+          if (fbSame) {
+            fbSame.channel = 'both'; fbSame.sent_to_email = String(rk2.email || '').trim().toLowerCase() || null;
+            return fbOk({ id: fbSame.id, key: fbSame.access_key, kind: fbSame.kind, to_name: fbSame.sent_to_name, to_email: fbSame.sent_to_email,
+              lang: rk2.lang || 'en', manager: fbSame.manager_name, created_at: fbSame.created_at, channel: 'both', reused: true });
+          }
+        }
         var fbH = appSet('wa_repeat_hours', appToday()); if (fbH == null) fbH = 24;
         var fbRec = DB.feedback_requests.filter(function (r) { return r.client_id === rc.id && r.kind === args.p_kind &&
             ['failed', 'sending'].indexOf(r.mail_status || 'sent') < 0 && r.closed_reason !== 'withdrawn' &&
@@ -13727,7 +13731,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var md = DB.feedback_requests.filter(function (r) { return r.id === args.p_id && r.sent_by === fme.id && r.mail_status === 'sending'; })[0];
         if (!md) return fbNo('not-found');
         md.mail_status = args.p_status; md.mail_provider = args.p_provider || null; md.mailed_at = args.p_status === 'sent' ? fbNow : null;
-        if (args.p_status === 'failed' && !md.closed_at) { md.closed_at = fbNow; md.closed_reason = 'withdrawn'; }
+
+        if (args.p_status === 'failed' && md.channel === 'both') md.channel = 'whatsapp';
+        else if (args.p_status === 'failed' && !md.closed_at) { md.closed_at = fbNow; md.closed_reason = 'withdrawn'; }
         var mdc = DB.clients.filter(function (c) { return c.id === md.client_id; })[0] || {};
         DB.activity_log.unshift({ id: nid('al'), actor: fme.name, action: 'client.edited', subject: mdc.name || 'Client',
           detail: fbKword(md.kind) + ({ sent: ' emailed to ', unknown: ' emailed, not confirmed, to ', failed: ' not emailed to ' })[args.p_status] + md.sent_to_email, created_at: fbNow });
@@ -16682,7 +16688,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (mq.status !== 'queued') return Promise.resolve({ data: { error: 'sent' }, error: null });
       mq.status = 'cancelled'; mq.cancelled_by = mcMe.id;
       var mr = (DB[mq.table] || []).filter(function (x) { return x.id === mq.log_id; })[0];
-      if (mr) { mr[mq.key] = 'cancelled'; if (mq.table === 'feedback_requests' && !mr.closed_at) { mr.closed_at = new Date().toISOString(); mr.closed_reason = 'withdrawn'; } }
+
+      if (mr) { mr[mq.key] = 'cancelled'; if (mq.table === 'feedback_requests' && mr.channel === 'both') mr.channel = 'whatsapp'; else if (mq.table === 'feedback_requests' && !mr.closed_at) { mr.closed_at = new Date().toISOString(); mr.closed_reason = 'withdrawn'; } }
       DB.activity_log.unshift({ id: nid('al'), actor: mcMe.name, action: 'email.sent', subject: 'Email', detail: 'Email · email to the recipient cancelled before it was sent', created_at: new Date().toISOString() });
       persist();
       return Promise.resolve({ data: { ok: true }, error: null });
