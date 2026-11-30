@@ -224,9 +224,8 @@
         }
         if (code === 'recent') {
           var rc = (r.data && r.data.recent) || {};
-          window.ADspaceConfirm.ask({ title: 'Sent recently', tone: 'warn', go: 'Send again',
-            body: (mine.o.doc.title || 'This document') + ' was emailed to ' + (rc.to || 'the client') + (rc.at ? ' on ' + day(rc.at) : '') +
-              (rc.by ? ' by ' + rc.by : '') + '.' }, function () { send(true); });
+          window.ADspaceConfirm.dup({ what: mine.o.doc.title || 'This document', did: 'was emailed', at: rc.at, by: rc.by, to: rc.to },
+            function () { send(true); });
           return;
         }
         if (code === 'not-confirmed' || code === 'not-sent') forget(mine.o.clientId);
