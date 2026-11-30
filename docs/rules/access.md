@@ -243,7 +243,11 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   notice (trigger `ops_notifications_a_super_quiet` writes none to it, so no
   bell, push or WhatsApp; a failed scheduled job's `jobs.failed` still
   reaches it), and while it is active it alone makes or removes an admin
-  (below).
+  (below). It alone sees and changes Settings › System (the web addresses
+  and the deploy key's day; `agency_profile_set` `system-only`,
+  `2026-11-30-system-settings.sql`), drawn for nobody else, admins
+  included (`ADspaceAdmin.isSystemMe`); with no System account, nobody
+  changes them from the portal.
   The mark is set only with no sign-in (the connector or the SQL editor;
   a signed-in insert sending it, a `removed_at` or an `erased_at` is refused
   by trigger `team_members_insert_guard`, `2026-10-18-new-colleague-added-plain.sql`);
