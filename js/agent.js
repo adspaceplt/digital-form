@@ -2106,7 +2106,7 @@
   /* While an answer is made the send button is Stop (R4, 2026-11-30); the
      dots name the step under way (Reading tasks), a read Claude asks for
      named as it is asked and as the page runs it. */
-  var STEP = { my_day: 'Reading your day', list_tasks: 'Reading tasks', task_detail: 'Reading the task', waiting_on_me: 'Reading what waits on you',
+  var STEP = { my_day: 'Reading your day', list_tasks: 'Reading tasks', task_detail: 'Reading the task', waiting_on_me: 'Reading Waiting for you',
     find_clients: 'Finding the client', list_clients: 'Reading clients', client_summary: 'Reading the client', client_overview: 'Reading the client',
     client_months: 'Reading content months', list_sets: 'Reading content sets', sets_waiting: 'Reading content sets', follow_ups: 'Reading follow-ups',
     list_reports: 'Reading reports', find_colleagues: 'Finding the colleague', team_workload: 'Reading the team\'s tasks', list_campaigns: 'Reading campaigns',
@@ -2289,7 +2289,7 @@
       step(n + 1);
     });
   }
-  /* A refusal that may pass on its own offers Retry, which asks the same
+  /* A refusal that may pass on its own offers Try again, which asks the same
      question again; one that will not (the limit, set-up, too long) does not. */
   var RETRY = { 'ai-busy': true, 'ai-slow': true, 'ai-failed': true, expired: true };
   function fail(words0, retry) {
@@ -2297,7 +2297,7 @@
     var el = add('<p>' + esc(words0) + '</p>', 'ag-ai is-err');
     if (retry && state.lastQ) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn btn-sm ag-retry'; b.textContent = 'Retry';
+      b.type = 'button'; b.className = 'btn btn-sm ag-retry'; b.textContent = 'Try again';
       var q = state.lastQ;
       b.addEventListener('click', function () { if (state.busy) return; el.remove(); ask(q, true); });
       el.appendChild(b);
@@ -2439,14 +2439,14 @@
   /* Three questions to start with that fit the page open (R4): its section,
      the record on screen, and what the colleague may read. */
   var CHIP = {
-    day: ['My day', 'What is on my plate today?'], waiting: ['Waiting for me', 'What is waiting for me?'], week: ['Due this week', 'What is due this week?'],
+    day: ['My day', 'What do I have today?'], waiting: ['Waiting for you', 'What is waiting for me?'], week: ['Due this week', 'What is due this week?'],
     client: ['This client', 'How is this client doing?'], clientLate: ['Late for this client', 'What is late for this client?'],
-    clientSets: ['Sets waiting on this client', 'Which of this client\'s sets are waiting on them?'],
-    stale: ['Leads to chase', 'Which leads are past their follow-up time?'], follow: ['Follow-ups this week', 'Which follow-ups are due this week?'],
-    stages: ['Clients by stage', 'How many clients are in each stage?'], sets: ['Sets waiting', 'Which sets are waiting on clients?'],
-    changes: ['Changes requested', 'Which sets have changes requested?'], toReview: ['Reports to review', 'Which reports wait on my review?'],
-    unsent: ['Reports not sent', 'Which published reports are not sent yet?'], task: ['This task', 'Tell me about this task.'],
-    team: ['Team workload', 'Who has the most late work?']
+    clientSets: ['Content sets waiting', 'Which of this client\'s content sets are waiting on them?'],
+    stale: ['Overdue follow-ups', 'Which leads are past their follow-up time?'], follow: ['Follow-ups this week', 'Which follow-ups are due this week?'],
+    stages: ['Clients by stage', 'How many clients are in each stage?'], sets: ['Content sets waiting', 'Which content sets are waiting on clients?'],
+    changes: ['Changes requested', 'Which content sets have changes requested?'], toReview: ['Reports to review', 'Which reports wait on my review?'],
+    unsent: ['Reports not sent', 'Which published reports are not sent?'], task: ['This task', 'Tell me about this task.'],
+    team: ['Late work by colleague', 'Who has the most late work?']
   };
   function chipsFor() {
     var q;
