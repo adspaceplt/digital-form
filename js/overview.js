@@ -34,6 +34,8 @@
      (the user, 2026-10-03); the granted parts (ops.reports, ops.all,
      team.performance) are asked at their grant. */
   function may(key, lv) { return Boolean(bridge.may && bridge.may(key, lv || 'view')); }
+  /* A module switched off (MODULES AND PLAN LIMITS): what shows it leaves. */
+  function on(m) { return !bridge.moduleOn || bridge.moduleOn(m); }
 
   /* Every day, month and period is Malaysia's (js/clock.js), whatever the
      device's clock, and so are the months' names. */
@@ -585,7 +587,7 @@
        Overdue invoices), never an amount. Bukku not connected lists
        nothing. */
     { key: 'invoices', word: 'Invoices', title: 'Overdue invoices',
-      can: function () { return may('clients.billing', 'manage') && !!window.ADspaceInvoices; }, load: function () {
+      can: function () { return may('clients.billing', 'manage') && !!window.ADspaceInvoices && on('bukku'); }, load: function () {
       var owners = canClients() ? R.clients().catch(function () { return []; }) : Promise.resolve([]);
       return Promise.all([once('invoices', function () { return window.ADspaceInvoices.overdue(); }), owners]).then(function (a) {
         var who = {};
@@ -600,7 +602,7 @@
     /* A month completed with no invoice in Bukku (the content loop, phase 3,
        2026-11-10): a row a month, opening the client's Months. */
     { key: 'uninvoiced', word: 'Not invoiced', title: 'Months not invoiced',
-      can: function () { return may('clients.billing', 'manage') && may('ops', 'view'); }, load: function () {
+      can: function () { return may('clients.billing', 'manage') && may('ops', 'view') && on('bukku'); }, load: function () {
       return db.rpc('ops_months_not_invoiced').then(rows).then(function (list) {
         return (list || []).map(function (m) {
           var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'], p = String(m.period).split('-');
@@ -625,7 +627,7 @@
       });
     } },
     { key: 'nomonth', word: window.ADspaceWords.line.notInWork, title: 'Sets and reports without a month in My Work',
-      can: function () { return canSets() || canReports(); }, load: function () {
+      can: function () { return on('ops') && (canSets() || canReports()); }, load: function () {
       var SM = window.ADspaceSmReport;
       return monthLinks().then(function (list) {
         return list.filter(function (m) { return (m.kind === 'set' && canSets()) || (m.kind === 'report' && canReports()); }).map(function (m) {
@@ -765,7 +767,7 @@
      6): the receivables and bills open, from Clients' Payments' own figures
      (`payment_analysis`, read once a visit, Clients: Billing Full control as
      Payments asks), in the currency Payments opens on. Never a Bukku read. */
-  var canPay = function () { return may('clients.billing', 'manage'); };
+  var canPay = function () { return may('clients.billing', 'manage') && on('bukku'); };
   function payRead() {
     if (!memo.pay) memo.pay = db.rpc('payment_analysis', { p_currency: null }).then(function (r) {
       if (r.error) throw new Error(r.error.message);

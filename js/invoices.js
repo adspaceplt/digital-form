@@ -141,7 +141,9 @@
   function kindWord(e) { return (e.purpose || 'reminder') === 'invoice' ? 'Invoice' : 'Reminder'; }
 
   /* ---- The view --------------------------------------------------------- */
-  function mayView() { return may('clients.billing', 'view') && Boolean(window.ADspaceAPI && API.client); }
+  /* Bukku switched off (MODULES AND PLAN LIMITS): no invoice is read or drawn. */
+  function bukkuOn() { var A = window.ADspaceAdmin; return !A || !A.moduleOn || A.moduleOn('bukku'); }
+  function mayView() { return may('clients.billing', 'view') && bukkuOn() && Boolean(window.ADspaceAPI && API.client); }
   /* `on`: true for Overdue invoices, else the view's key (`payments`, the
      third view, 2026-11-19), else the list. */
   function strip(on) {

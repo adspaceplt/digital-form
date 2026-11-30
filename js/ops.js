@@ -7790,7 +7790,7 @@
         /* A month's invoice in Bukku from its 1st (the content loop, phase 3):
            read once for the client, at Clients: Billing View alone. */
         var invNow = window.ADspaceClock.today().slice(0, 7);
-        var wantInv = may('clients.billing', 'view') && cw.engs.some(function (e) { return e.status !== 'cancelled' && String(e.period) <= invNow; });
+        var wantInv = may('clients.billing', 'view') && (!bridge.moduleOn || bridge.moduleOn('bukku')) && cw.engs.some(function (e) { return e.status !== 'cancelled' && String(e.period) <= invNow; });
         return Promise.all([
           db.from('ops_engagement_checks').select('*').in('engagement_id', ids),
           db.rpc('ops_engagement_counts', { p_engagements: ids }),

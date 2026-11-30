@@ -367,7 +367,7 @@
           if (maySet && !q.removed_at && mayReview(q)) acts.push('<button class="btn btn-sm" data-a="review" type="button">Review</button>');
           /* An approved quotation's invoices, made in Bukku as drafts a
              billing cycle (QUOTATION INVOICES, 2026-11-17). */
-          if (!q.removed_at && q.reviewed_at && (ctx.may('clients.billing', 'view') || ctx.may('clients.quotes', 'view'))) acts.push('<button class="btn btn-sm" data-a="invoices" type="button">Invoices</button>');
+          if (!q.removed_at && q.reviewed_at && (ctx.may('clients.billing', 'view') || ctx.may('clients.quotes', 'view'))) acts.push('<button class="btn btn-sm" data-a="invoices" data-module="bukku" type="button">Invoices</button>');
           /* No Letter of Offer is issued from a quotation (2026-10-31): the
              client signs the quotation itself, which is the contract. */
           if (maySet && !q.removed_at) {
@@ -1276,7 +1276,9 @@
     $('qsgSubmit').disabled = true;
     window.ADspaceSheet.show($('qsgCheckSheet'), { opener: opener || null, onClose: function () { CK = null; } });
     requestAnimationFrame(function () { fitSig($('qsgCheckFacts')); });
-    ctx.db.rpc('bukku_link_get', { p_kind: 'client', p_id: q.client_id }).then(function (r) {
+    /* Bukku switched off (MODULES AND PLAN LIMITS): nothing is held there. */
+    var bkOn = !window.ADspaceAdmin.moduleOn || window.ADspaceAdmin.moduleOn('bukku');
+    (bkOn ? ctx.db.rpc('bukku_link_get', { p_kind: 'client', p_id: q.client_id }) : Promise.resolve({ data: {} })).then(function (r) {
       var d = r.data || {};
       return Boolean(!r.error && d.held && !d.via);
     }).catch(function () { return false; }).then(function (held) {

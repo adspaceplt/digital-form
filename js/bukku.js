@@ -35,6 +35,9 @@
   function may(k, l) { var A = window.ADspaceAdmin; return Boolean(A && A.may && A.may(k, l)); }
   function mayWork(kind) { return kind === 'supplier' ? may('suppliers', 'work') : kind === 'creator' ? may('campaigns.pay', 'work') : kind === 'member' ? may('team.personnel', 'manage') : may('clients.billing', 'work'); }
   /* A client's or billing entity's billing is Bukku's once linked; a creator is sent. */
+  /* MODULES AND PLAN LIMITS (release 3): Bukku switched off takes every
+     band and Bukku read with it, on every record that draws one. */
+  function on() { var A = window.ADspaceAdmin; return !A || !A.moduleOn || A.moduleOn('bukku'); }
   function holds(kind) { return kind === 'client' || kind === 'entity'; }
   /* Linked first, then read from Bukku as the record opens: a client, an
      entity and a supplier (2026-11-22, the user: "Link clients, Link
@@ -139,6 +142,7 @@
   }
   function group(host, kind, id, opts) {
     if (!host) return;
+    if (!on()) { host.hidden = true; host.innerHTML = ''; return; }
     opts = opts || {};
     var work = mayWork(kind) && opts.can !== false;
     host.classList.add('bk-band');
@@ -559,6 +563,6 @@
   /* Bukku's tax codes (2026-10-22), for the Settings page's Tax codes. */
   function taxes() { return call({ action: 'taxes' }).then(function (d) { return d.error ? { error: said(d) } : d; }); }
 
-  window.ADspaceBukku = { mark: MARK, group: group, send: function (k, i, b, done) { return send(k, i, b, false, done); }, openConfig: openConfig, configLine: configLine, taxes: taxes, said: said,
+  window.ADspaceBukku = { mark: MARK, on: on, group: group, send: function (k, i, b, done) { return send(k, i, b, false, done); }, openConfig: openConfig, configLine: configLine, taxes: taxes, said: said,
     held: held, state: state, save: save, fresh: fresh, said: said };
 })();
