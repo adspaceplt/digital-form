@@ -3113,54 +3113,6 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 :root.has-tabbar.tabbar-side .sidebar.is-open { transform: none; }
 :root.has-tabbar.tabbar-side .popcard.is-dock { right: var(--tabbar-room); }
 :root.has-tabbar.tabbar-side .picker.is-full { right: var(--tabbar-room); }
-/* At 744 or wider a column flush with the right edge, under the corner the
-   device's clock covers (2026-12-01; docs/rules/tab-bar.md). */
-:root.tabbar-side.tabbar-edge {
-  --tabcorner: 112px;
-  --tabbar-w: 64px;
-  --tabbar-right: 0px;
-  --tabbar-edge-w: calc(var(--tabbar-w) + env(safe-area-inset-right, 0px));
-  --tabbar-room: max(calc(var(--tabbar-edge-w) + 16px), var(--tabcorner));
-  --tabbar-bottom: 8px;
-  --tb-h: 56px;
-}
-:root.tabbar-side.tabbar-edge .tabbar:not([hidden]) {
-  top: var(--tabcorner); right: 0; bottom: 0;
-  width: var(--tabbar-edge-w); max-height: none;
-  align-content: start;
-  padding: 4px calc(4px + env(safe-area-inset-right, 0px)) calc(var(--tap) + 24px + env(safe-area-inset-bottom, 0px)) 4px;
-  border: 0; border-left: 1px solid var(--line); border-radius: 0;
-  background: var(--chrome-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
-}
-:root.tabbar-side.tabbar-edge .tabbar-thumb { left: 4px; width: calc(100% - 8px - env(safe-area-inset-right, 0px)); }
-:root.tabbar-side.tabbar-edge .console-head { padding-right: var(--tabcorner); }
-:root.tabbar-side.tabbar-edge .sidebar {
-  right: calc(var(--tabbar-edge-w) + 8px);
-  width: min(var(--tabmore-w), calc(100vw - var(--tabbar-edge-w) - 8px - max(16px, env(safe-area-inset-left, 0px))));
-  max-height: calc(100vh - var(--tabbar-bottom) - var(--tabcorner) - 8px);
-  transform: translateX(calc(100% + var(--tabbar-edge-w) + 8px));
-}
-:root.tabbar-side.tabbar-edge .sidebar.is-open { transform: none; }
-:root.tabbar-side.tabbar-edge .popcard.is-dock,
-:root.tabbar-side.tabbar-edge .picker.is-full { right: calc(var(--tabbar-edge-w) + 8px); }
-:root.tabbar-side.tabbar-edge .console > .acct:not([hidden]) {
-  position: fixed; z-index: var(--z-tabbar);
-  right: env(safe-area-inset-right, 0px); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  width: var(--tabbar-w); display: grid; justify-items: center;
-}
-:root.tabbar-edge .console > .acct .acct-btn {
-  width: var(--tap); height: var(--tap); padding: 0; border-radius: 50%; corner-shape: round; background: var(--tonal);
-}
-:root.tabbar-edge .console > .acct .acct-name { display: none; }
-:root.tabbar-edge .console > .acct .acct-mark { display: inline; font-size: 14px; }
-:root.tabbar-edge .console > .acct .acct-btn[aria-expanded="true"] { background: var(--line-soft); }
-:root.tabbar-edge .console > .acct .kmenu.acct-menu {
-  top: auto; bottom: 0; right: calc(100% + 8px);
-  max-height: calc(100vh - var(--tabcorner) - 24px); overflow-y: auto;
-}
-:root.tabbar-side.tabbar-edge .sheet,
-:root.tabbar-side.tabbar-edge .sheet.sheet-side,
-:root.tabbar-side.tabbar-edge .sheet.searchsheet { padding-right: var(--tabbar-room); }
 @media (max-width: 640px) {
 :root.has-tabbar.tabbar-side .sheet,
   :root.has-tabbar.tabbar-side .sheet.sheet-side,

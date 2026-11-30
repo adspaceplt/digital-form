@@ -115,9 +115,8 @@
 <!-- The phone tab bar's one media query (js/admin.js reads it), so the bar's
      room and the head without its menu toggle are drawn from first paint.
      Under a finger at 744 or wider, and on the iPhone Duo's front screen,
-     the bar stands upright at the right edge (`tabbar-side`); at 744 or
-     wider it is a column flush with the edge (`tabbar-edge`). -->
-<script>window.ADSPACE_TABBAR='(max-width: 640px), (pointer: coarse) and (max-width: 1023px)';window.ADSPACE_TABEDGE='(pointer: coarse) and (min-width: 744px)';window.ADSPACE_TABSIDE=function(){try{var d=document.documentElement,w=d.clientWidth||innerWidth,h=d.clientHeight||innerHeight,v=window.visualViewport;return matchMedia(window.ADSPACE_TABEDGE).matches||(matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600&&h>w&&screen.width-w>=40&&!(v&&v.scale>1.01));}catch(e){return false;}};try{if(window.matchMedia&&matchMedia(window.ADSPACE_TABBAR).matches){document.documentElement.classList.add('has-tabbar');if(window.ADSPACE_TABSIDE())document.documentElement.classList.add('tabbar-side');if(matchMedia(window.ADSPACE_TABEDGE).matches)document.documentElement.classList.add('tabbar-edge');}}catch(e){}</script>
+     the bar stands upright at the right edge (`tabbar-side`). -->
+<script>window.ADSPACE_TABBAR='(max-width: 640px), (pointer: coarse) and (max-width: 1023px)';window.ADSPACE_TABSIDE=function(){try{var d=document.documentElement,w=d.clientWidth||innerWidth,h=d.clientHeight||innerHeight,v=window.visualViewport;return matchMedia('(pointer: coarse) and (min-width: 744px)').matches||(matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600&&h>w&&screen.width-w>=40&&!(v&&v.scale>1.01));}catch(e){return false;}};try{if(window.matchMedia&&matchMedia(window.ADSPACE_TABBAR).matches){document.documentElement.classList.add('has-tabbar');if(window.ADSPACE_TABSIDE())document.documentElement.classList.add('tabbar-side');}}catch(e){}</script>
 <!-- 2.117 is the first line of the library that signs in with a passkey. The
      console alone takes it; the client pages stay on the version they were
      built and tested against until they need something it adds. -->
