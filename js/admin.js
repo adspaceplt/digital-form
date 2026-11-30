@@ -880,6 +880,8 @@
     if (!isAdminMe()) return false;
     return SYSTEM.live ? Boolean(me && SYSTEM.ids[me.id]) : true;
   }
+  /* The signed-in colleague is a System account (Settings › System). */
+  function isSystemMe() { return Boolean(me && me.system); }
   function isSystem(m) {
     if (!m) return false;
     if (typeof m === 'string') return Boolean(SYSTEM.ids[m] || SYSTEM.names[m]);
@@ -1227,12 +1229,38 @@
      on, so the rail draws Hiring for an Owner or an interviewer without the
      part. A read that fails, or a database without it, draws nothing. */
   var hiringHeld = 0;
-  function hiringOk() { return may('team.hiring', 'work') || hiringHeld > 0; }
+  function hiringOk() { return moduleOn('hiring') && (may('team.hiring', 'work') || hiringHeld > 0); }
   function loadHiring() {
     return db.rpc('hiring_mine').then(function (r) {
       hiringHeld = r && !r.error && r.data && r.data.ok ? Number(r.data.count) || 0 : 0;
     }, function () { hiringHeld = 0; });
   }
+  /* MODULES AND PLAN LIMITS (2026-11-30, multi-company release 2): a copy
+     of the portal may run without some sections. Which are on is read
+     beside me(); a module off answers no level on any key of it, so the
+     rail, the tab bar, search, Arrange sections, the Dashboard and every
+     `data-need` lose it at once, and its routes land on the first section
+     allowed (the Dashboard). The database refuses the same keys
+     (`module_of`, `module_on` in `allowed()` and `ops_granted()`); this is
+     its one copy on the page. A read that fails keeps every module on: the
+     database still refuses. The System account also reads the modules,
+     their needs and the plan's limits (Settings › System). */
+  var MODS = { on: {}, detail: null };
+  function loadModules() {
+    return db.rpc('modules_read').then(function (r) {
+      var d = r && !r.error && r.data && r.data.ok ? r.data : null;
+      MODS = { on: d && d.on || {}, detail: d && d.system ? { modules: d.modules || [], limits: d.limits || [] } : null };
+    }, function () { MODS = { on: {}, detail: null }; });
+  }
+  var MODULE_PART = { 'team.hiring': 'hiring', 'team.personnel': 'personnel', 'team.performance': 'performance',
+    'team.perfadmin': 'performance', 'team.handbook': 'handbook', 'ops.outstation': 'outstation', 'activity.hr': 'register' };
+  function moduleOf(key) {
+    var k = String(key || '').toLowerCase();
+    if (MODULE_PART[k]) return MODULE_PART[k];
+    var p = k.split('.');
+    return p[0] === 'activity' && p[1] ? p[1] : p[0];
+  }
+  function moduleOn(m) { return MODS.on[m] !== false; }
   var meLoaded = false;
   var meFailed = false;
   function loadMe(then) {
@@ -1248,11 +1276,11 @@
     }, function () {});
     /* Asked beside me(), never after it (2026-10-26): neither needs its
        answer, and waiting for it cost the phone one more round trip. */
-    var vic = loadVic(), dep = loadDepts(), due = loadDue(), hir = loadHiring(), again = false;
+    var vic = loadVic(), dep = loadDepts(), due = loadDue(), hir = loadHiring(), mods = loadModules(), again = false;
     var go = function () {
       /* me() needed a fresh session: these are asked again under it. */
-      if (again) { vic = loadVic(); dep = loadDepts(); due = loadDue(); hir = loadHiring(); }
-      Promise.all([rates.then(null, function () {}), sys, vic, dep, due, hir]).then(then, then);
+      if (again) { vic = loadVic(); dep = loadDepts(); due = loadDue(); hir = loadHiring(); mods = loadModules(); }
+      Promise.all([rates.then(null, function () {}), sys, vic, dep, due, hir, mods]).then(then, then);
     };
     var ask = function () { return db.rpc('me'); };
     ask().then(function (r) {
@@ -1349,6 +1377,7 @@
        permission to survive it — which is exactly how this one hid. */
     if (!key) return 0;
     if (!me) return 0;
+    if (!moduleOn(moduleOf(key))) return 0;
     /* The switches (GROUP SWITCHES, 2026-11-17): `use.ai`, `send.email`
        and `send.whatsapp` answer Full Access where the group's is on, else
        nothing; an admin holds the group's. The portal's switch draws the
@@ -1537,7 +1566,7 @@
   var SETTINGS_KEYS = ['team.upgrade', 'team.announce', 'team.notice', 'team.settings', 'reports.ai', 'register.types', 'ops.numbering', 'ops.workflows'];
   var SETTINGS_FULL = ['whatsapp', 'services', 'suppliers'];
   function settingsAllowed() {
-    return SETTINGS_KEYS.some(function (k) { return may(k, 'work'); }) ||
+    return isSystemMe() || SETTINGS_KEYS.some(function (k) { return may(k, 'work'); }) ||
       SETTINGS_FULL.some(function (k) { return may(k, 'manage'); }) || may('team.performance', 'view');
   }
   /* Analytics' tabs (js/analytics.js asks this one copy, ON DEMAND,
@@ -1569,7 +1598,7 @@
     if (name === 'settings') return settingsAllowed();
     /* The Handbook is every colleague's to read (only an admin changes it),
        so it has no level of its own on the ladder. */
-    if (name === 'handbook') return Boolean(me && (me.id || me.is_admin));
+    if (name === 'handbook') return Boolean(me && (me.id || me.is_admin)) && moduleOn('handbook');
     /* No access (2026-11-11) is every colleague's last stop. */
     if (name === 'noaccess') return Boolean(me);
     /* The Overview is the start page of a group that oversees something: an
@@ -1629,6 +1658,10 @@
         if (!may(k, lv)) rules.push('[data-need="' + k + ':' + lv + '"]');
       });
     });
+    /* A module with no key of its own on the ladder (Bukku, Health) takes
+       its marked places with it. */
+    if (!moduleOn('bukku')) rules.push('[data-gate~="bukku"]');
+    Object.keys(MODS.on).forEach(function (m) { if (!moduleOn(m)) rules.push('[data-module="' + m + '"]'); });
     var sheet = document.getElementById('accessHide');
     if (!sheet) { sheet = document.createElement('style'); sheet.id = 'accessHide'; document.head.appendChild(sheet); }
     sheet.textContent = rules.length ? rules.join(',\n') + ' { display: none !important; }' : '';
@@ -2730,7 +2763,7 @@
   }
   function hbGated() {
     var admin = me && (me.is_admin || me.role === 'admin' || me.system);
-    return Boolean(me && !admin && (hbFailed || wkDue || (hbDue && hbDue.length)));
+    return Boolean(me && !admin && (wkDue || (moduleOn('handbook') && (hbFailed || (hbDue && hbDue.length)))));
   }
   function wearGate() { document.body.classList.toggle('hb-gate', hbGated()); }
 
@@ -7496,6 +7529,15 @@
     ICON: ICON,
     glyph: sectionGlyph,
     isSystem: isSystem,
+    /* MODULES AND PLAN LIMITS: whether a module is on; the System account's
+       own read of the modules and limits (null for anyone else); and a
+       fresh read after a switch, the rail and every control redrawn. */
+    moduleOn: moduleOn,
+    isSystemMe: isSystemMe,
+    modules: function () { return MODS.detail; },
+    reloadModules: function () {
+      return loadModules().then(function () { applyAccess(); gateActivity(); wearGate(); });
+    },
     isSuper: isSuperMe,
     takesTasks: takesTasks,
     /* Very Important Clients (2026-10-15): the one read and the one tag. */
