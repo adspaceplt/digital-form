@@ -444,7 +444,7 @@
         (people.length && isAdminMe() && window.ADspaceHrForms ? '<button class="btn btn-sm" type="button" data-h="ivpdf">Download</button>' : '') +
         (open ? '<button class="btn btn-sm' + (mine || mySheet ? ' btn-quiet' : '') + '" type="button" data-h="score">Open sheet</button>' : '') + '</span></div>' +
       '<p class="hir-card-line">' + esc(o.scorecard.standard ? 'Standard scorecard' : o.scorecard.position + ' scorecard') + ' · 1 to 5 per criterion</p>' +
-      (o.locked ? '<p class="hir-card-line">' + 'Save your scorecard to see your colleagues\' scores and the voice screening.' + '</p>' : '') +
+      (o.locked ? '<p class="hir-card-line">' + 'Save your scorecard to see your colleagues\' scores.' + '</p>' : '') +
       (people.length ? (o.scores.length ? '<dl class="ovfacts">' + avg.map(function (a) { return fact(a[0], a[1] == null ? '' : a[1].toFixed(1)); }).join('') + '</dl>' : '') +
         '<div class="hir-scores">' + people.map(function (p) {
           var x = p.score, sh = p.sheet || {}, a = sh.answers || {};
@@ -820,10 +820,11 @@
         (x.state === 'written' && VS_WHY[x.why] ? fact('Reason', esc(VS_WHY[x.why])) : '') +
       '</dl></div>';
   }
-  /* Scores: finished rounds' results (docs/rules/hiring.md). */
+  /* Scores: finished rounds' results, read by everyone on the candidate
+     (docs/rules/hiring.md). */
   function voiceResults() {
     var v = state.voice;
-    if (!v || v.locked) return '';
+    if (!v) return '';
     var rows = v.rows || [], done = rows.map(function (x, n) { return [x, rows.length - n]; }).filter(function (p) {
       var x = p[0]; return x.score != null || x.summary || x.english || x.initiative || (x.answers || []).length || x.transcript || x.health;
     });
@@ -832,18 +833,22 @@
       done.map(function (p) { return vsResult(p[0], p[1]); }).join('') + '</div></section>';
   }
   function vsResult(x, round) {
+    return '<div class="hir-iv"><div class="hir-iv-head"><b>Screening ' + esc(round) + '</b>' +
+        '<span class="hir-iv-ctl"><span class="chip-state ' + (VS_STATE[x.state] || VS_STATE.done)[1] + '">' + esc((VS_STATE[x.state] || VS_STATE.done)[0]) + '</span></span></div>' +
+      vsFacts(x) + '</div>';
+  }
+  /* A round's results as one list (its answers too, so every row keeps
+     its gap), the transcript folded after it. */
+  function vsFacts(x) {
     var eng = englishOf(x), e = x.english || {};
     /* Each answer under its question, the agent's rating beside it. */
-    var answers = (x.answers || []).length ? '<dl class="ovfacts">' + x.answers.map(function (a) {
+    var answers = (x.answers || []).map(function (a) {
       return fact(a.question, [a.answer ? esc(a.answer) : '', a.rating ? 'Rated ' + esc(a.rating) + ' of 5' : ''].filter(Boolean).join(' · '), 'is-pre');
-    }).join('') + '</dl>' : '';
+    }).join('');
     var transcript = x.transcript && x.transcript.length ? '<details class="fmore"><summary>Transcript</summary><dl class="ovfacts">' + x.transcript.map(function (t) {
       return fact(t.role === 'agent' ? 'Interviewer' : 'Candidate', esc(t.text), 'is-pre');
     }).join('') + '</dl></details>' : '';
-    return '<div class="hir-iv"><div class="hir-iv-head"><b>Screening ' + esc(round) + '</b>' +
-        '<span class="hir-iv-ctl"><span class="chip-state ' + (VS_STATE[x.state] || VS_STATE.done)[1] + '">' + esc((VS_STATE[x.state] || VS_STATE.done)[0]) + '</span></span></div>' +
-      '<dl class="ovfacts">' +
-        (x.health ? fact('Reason', 'Health reason declared') : '') +
+    return '<dl class="ovfacts">' + (x.health ? fact('Reason', 'Health reason declared') : '') +
         (x.at_limit ? fact('Written answers', 'Submitted at time limit') : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
@@ -857,7 +862,7 @@
         (x.recording ? fact('Recording', '<span id="hirVsRec' + esc(x.id) + '"><button class="btn btn-sm btn-quiet" type="button" data-v="play" data-id="' + esc(x.id) + '">' +
           window.ADspaceIcons.glyph('play') + 'Play recording</button></span>') : x.recording_gone_at ? fact('Recording', 'Deleted ' + esc(day(x.recording_gone_at))) : '') +
         (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
-      '</dl>' + answers + transcript + '</div>';
+      answers + '</dl>' + transcript;
   }
   /* Play recording (release 3), on Scores however its pane was drawn: a
      five-minute link from sign-download, played in place. */

@@ -19600,12 +19600,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (!vRole) return hNo('denied');
           var vc = hFind(args.p_candidate); if (!vc) return hNo('not-found');
           var vHr = vRole === 'admin', vMan = vRole === 'admin' || vRole === 'owner';
-          var vLocked = vRole === 'interviews' && !DB.hiring_scores.some(function (y) { return y.candidate_id === vc.id && y.team_member_id === (opsMe() || {}).id; });
           var vsets = vLive().filter(function (v) { return vInForce('voice.' + v.id); }).sort(function (a, b) { return (b.standard - a.standard) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); })
             .map(function (v) { var f = vInForce('voice.' + v.id), fb = JSON.parse(f.body); return { id: v.id, name: v.name, standard: !!v.standard, version: f.version, count: (fb.questions || []).length, limit: fb.limit }; });
           var vOpen = DB.hiring_screens.some(function (x) { return x.candidate_id === vc.id && (x.state === 'sent' || x.state === 'calling' || x.state === 'declined') && vsState(x) !== 'expired'; });
           var vAdd = function (n) { var d = new Date(vToday + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-          var vOut = { locked: vLocked, can_send: vMan && vsLive(vc) && vsets.length > 0 && !vOpen,
+          var vOut = { can_send: vMan && vsLive(vc) && vsets.length > 0 && !vOpen,
             rows: DB.hiring_screens.filter(function (x) { return x.candidate_id === vc.id; }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; }).map(function (x) {
               var t = DB.templates.filter(function (y) { return y.id === x.template_id; })[0] || { body: '{}' }, tb = JSON.parse(t.body || '{}');
               var vsn = ((DB.voice_sets.filter(function (v) { return v.id === x.set_id; })[0] || {}).name) || t.subject;
@@ -19614,7 +19613,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 sent_at: x.sent_at, sent_by: x.sent_by || null, sent_by_id: x.sent_by_id || null, mail: x.mail || null, mail_at: x.mail_at || null,
                 due_at: x.due_at || null, expired_at: x.expired_at || null,
                 set: { id: x.set_id || null, name: vsn, position: vsn, version: t.version, from: t.effective_from, weights: tb.english || null, count: (tb.questions || []).length } };
-              if (!vLocked) Object.assign(r, { calls: x.calls || 0, seconds: x.seconds || 0, consent_at: x.consent_at || null, result_at: x.result_at || null, written_at: x.written_at || null,
+              Object.assign(r, { calls: x.calls || 0, seconds: x.seconds || 0, consent_at: x.consent_at || null, result_at: x.result_at || null, written_at: x.written_at || null,
                 written_started_at: x.written_started_at || null, written_limit_s: x.written_limit_s || null, at_limit: !!x.written_at_limit,
                 summary: x.summary || null, score: x.score == null ? null : x.score, english: x.english || null, initiative: x.initiative || null, initiative_comment: x.initiative_comment || null,
                 transcript: x.transcript || null, transcript_gone_at: x.transcript_gone_at || null,
