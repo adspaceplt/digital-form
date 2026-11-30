@@ -352,3 +352,19 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   takes the team's admin lock first, so two admins standing each other down
   at once leave one (`team_members_last_admin`, `last-admin`;
   `2026-10-18-the-last-admin-is-kept.sql`).
+- A module switched off (Settings › System, `portal_modules`,
+  `2026-11-30-modules-and-plan-limits.sql`) answers no level on any key of
+  it, an admin's and the System account's included: `allowed()` and
+  `ops_granted()` ask `module_on(module_of(key))` first, the page's
+  `level()` the same map (`moduleOf`, `moduleOn` in `js/admin.js`, read
+  beside me() by `modules_read`), so the rail, the tab bar, search,
+  Arrange sections, the Dashboard, the Assistant's reads and every
+  `data-need` lose it at once and its address lands on the Dashboard. A
+  module with no key of its own marks its places `data-module="{key}"`
+  (Health, Performance's and Personnel's tabs) or its gate (Bukku). Its
+  needs are data (`portal_modules.needs`): on brings them, off asks first
+  naming what goes with it. The Dashboard, Analytics, the Activity record
+  and Team hold no switch. Only a System account switches a module or
+  records a plan limit (`module_set`, `plan_limit_set`, `denied`
+  otherwise); each change is filed `team.changed` under Modules or Plan
+  limits.
