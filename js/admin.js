@@ -1844,9 +1844,24 @@
      (2026-11-30) and on the Duo's front screen (2026-10-27): the head
      script's `ADSPACE_TABSIDE`, asked again on a turn or resize. */
   function sideOn() { return tabbarOn() && typeof window.ADSPACE_TABSIDE === 'function' && window.ADSPACE_TABSIDE(); }
+  /* At 744 or wider the slim rail is a column flush with the right edge,
+     under the corner the device's own clock and battery cover (2026-12-01),
+     and the account control is its last item: `#acctWrap` moves from the
+     head to the rail's foot and back, its menu a card beside the rail. */
+  var edgeMedia = window.matchMedia && window.ADSPACE_TABEDGE ? window.matchMedia(window.ADSPACE_TABEDGE) : null;
+  function edgeOn() { return sideOn() && Boolean(edgeMedia && edgeMedia.matches); }
   function wearBar() {
-    document.documentElement.classList.toggle('has-tabbar', tabbarOn());
-    document.documentElement.classList.toggle('tabbar-side', sideOn());
+    var root = document.documentElement, edge = edgeOn();
+    root.classList.toggle('has-tabbar', tabbarOn());
+    root.classList.toggle('tabbar-side', sideOn());
+    root.classList.toggle('tabbar-edge', edge);
+    var wrap = $('acctWrap'), bar = $('tabBar'), head = document.querySelector('.console-head');
+    if (!wrap || !bar || !head) return;
+    var home = edge ? bar.parentNode : head;
+    if (wrap.parentNode === home) return;
+    if ($('acctMenu') && !$('acctMenu').hidden) shutAcct();
+    if (edge) bar.parentNode.insertBefore(wrap, bar.nextSibling);
+    else head.appendChild(wrap);
   }
   function paintTabbar() {
     var bar = $('tabBar');
@@ -2339,7 +2354,9 @@
       else if (tabMedia.addListener) tabMedia.addListener(follow);
     }
     /* Turned or unfolded, the bar follows the page's new shape. */
-    window.addEventListener('resize', function () { if (upright() !== sideOn()) follow(); });
+    window.addEventListener('resize', function () {
+      if (upright() !== sideOn() || document.documentElement.classList.contains('tabbar-edge') !== edgeOn()) follow();
+    });
     wearBar();
     /* The keyboard: a field that takes typing hides the bar under a finger,
        and it returns once nothing is typed in. A select, a date or a time
