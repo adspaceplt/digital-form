@@ -7059,7 +7059,7 @@
     feedback: { title: 'Client feedback', keys: [['feedback_quiet_months', 'Ask for feedback every', 'months', '', 'Not asked within', per('month')],
       /* An email soon after a WhatsApp copy, by the same colleague to the
          same contact, sends that request (2026-11-30). */
-      ['feedback_reuse_minutes', 'Same request by email within', 'reuse', '', 'Same request by email within', per('minute')]] },
+      ['feedback_reuse_minutes', 'Same feedback request by email within', 'reuse', '', 'Same feedback request by email within', per('minute')]] },
     followup: { title: 'Follow-up limits', keys: [['lead_followup_hours', 'Lead follow-up limit', 'hours', 'Every client', 'Lead', per('hour')],
       ['proposal_followup_days', 'Proposal follow-up limit', 'days', 'Every client', 'Proposal', per('day')],
       /* A VIC's own, shorter (2026-10-15). */

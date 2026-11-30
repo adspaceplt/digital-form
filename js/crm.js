@@ -3168,7 +3168,7 @@
         var st = fbState(q), s = q.response;
         return '<details class="fbc-item" data-id="' + esc(q.id) + '"><summary class="fbc-row prow">' +
           '<span class="pr-main"><b>' + esc(FB_KIND[q.kind] || '') + '</b><small>' + esc((s && s.request_ref ? s.request_ref + ' · ' : '') + (q.channel === 'whatsapp'
-            ? 'Copied for WhatsApp ' + niceDate(q.created_at) : (q.channel === 'both' ? 'Copied for WhatsApp and sent ' : 'Sent ') + niceDate(q.created_at) + (q.to_name ? ' to ' + q.to_name : ''))) + '</small></span>' +
+            ? 'Copied for WhatsApp ' + niceDate(q.created_at) : (q.channel === 'both' ? 'Emailed and copied for WhatsApp ' : 'Sent ') + niceDate(q.created_at) + (q.to_name ? ' to ' + q.to_name : ''))) + '</small></span>' +
           '<span>' + esc(niceDate(q.created_at)) + '</span><span>' + (s ? esc(niceDate(s.submitted_at)) : '<span class="mute">\u2014</span>') + '</span>' +
           '<span class="pr-state"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span></span>' +
           '<span class="pr-end fbc-score' + (s && s.band === 'low' ? ' is-late' : '') + '">' + (s ? esc(fbScore(s)) : '<span class="mute">\u2014</span>') + '</span>' +

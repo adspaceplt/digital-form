@@ -28,7 +28,7 @@ mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
   (FEEDBACK ON A SECOND CHANNEL, 2026-11-30): an email of the same form by
   the same colleague to the same primary contact within
   `feedback_reuse_minutes` (10, 0 to 120, 0 off; Settings, Client
-  feedback) of a WhatsApp copy never emailed sends that request (its row
+  feedback: Same feedback request by email within) of a WhatsApp copy never emailed sends that request (its row
   and link, `channel` both, `reused`), queued with Undo as any email and
   asking nothing; its email failed or cancelled leaves the copy open as it
   was (`feedback_mail_done`, `mail_queue_settle`, `mail_queue_mark`). One
