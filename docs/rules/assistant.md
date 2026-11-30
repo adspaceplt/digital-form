@@ -47,6 +47,26 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   in fewer words before saying a task is not there (the user, 2026-11-13:
   "find the xhs account renewal task" found nothing). A client's name and its work go to
   Claude (approved by the user for the assistant, 2026-11-13).
+- One read for a question asked whole (R2, 2026-11-30; audit 2026-11-29:
+  2.9 model steps an answer, a question across clients one call a client):
+  `list_clients` (every client the colleague may see, a stage, `leads`,
+  a colleague in charge or Sales by, industry, market, `past_follow_up`,
+  by the Clients list's own limits in Settings; how many in each stage),
+  `client_overview` (`client_summary` and the client's months, sets,
+  campaigns, billing, quotations and unpaid invoices, each part at its own
+  access, a part refused named in place), `sets_waiting`
+  (`review_sets_waiting`, as the Dashboard reads it), `follow_ups` (leads
+  past their follow-up time and calls' next actions due within seven days
+  or late; me, everyone or a person), `my_day` (`ADspaceOps.mine`, the
+  Dashboard's Me tab, with the asker's meetings this week and follow-ups;
+  a candidate waiting is A candidate, never a name), `task_detail` (the
+  task, others on it, its remarks through `ADspaceOps.commentsOf`, its
+  extension requests) and `team_workload` (`ops.all`: each colleague's
+  open, late, due this week and without a due date, delivered this month
+  by `ops_reports` where the Dashboard's figures are allowed). The prompt
+  (version 4) names which read answers which question and asks for every
+  read a question needs in one turn; the page runs a turn's reads
+  together.
 - No bare "unable to answer" (the user, 2026-11-19): a question no tool
   answers is met by naming the section that holds it and `open_page` to it
   (`kind` section: every route, a section's tab such as Overdue invoices,

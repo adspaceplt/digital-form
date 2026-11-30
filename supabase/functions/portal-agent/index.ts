@@ -88,6 +88,8 @@ const LOOSE = new Set(['find_clients', 'client_summary', 'list_tasks', 'waiting_
   'overdue_invoices', 'client_billing', 'list_quotations', 'creator_payments', 'find_creators', 'creator_bookings',
   'find_suppliers', 'dashboard_figures', 'find_documents', 'list_scripts', 'find_links', 'activity_record',
   'message_log', 'handbook', 'search_portal',
+  // One read for a question asked whole (R2, 2026-11-30).
+  'list_clients', 'client_overview', 'sets_waiting', 'follow_ups', 'my_day', 'task_detail', 'team_workload',
   /* Release 3's changes (2026-11-30): the strict tools already hold 15 of
      the 16 nullable fields, so these seven are checked on the page, as
      propose_schedule is. */
@@ -186,6 +188,21 @@ const TOOLS = [
   tool('handbook', 'The Handbook: its documents by title or summary (query), each with its category and whether it must be read.', { query: opt }),
   tool('search_portal', 'Find a record by its name or code across every section the colleague may read, as console search does. Use it when no other tool fits. Each result has a key to open with open_page kind result.',
     { query: str }),
+  tool('list_clients', 'Every client or lead, filtered; counts by stage.',
+    { stage: { type: ['string', 'null'], description: 'any, leads, lead, contacted, proposal, active, paused or past.' },
+      person_id: { type: ['string', 'null'], description: 'A colleague in charge or Sales by.' }, industry: opt, market: opt,
+      past_follow_up: { type: ['boolean', 'null'], description: 'Leads past their follow-up time alone.' } }),
+  tool('client_overview', 'Everything about one client in one read.',
+    { client_id: str }),
+  tool('sets_waiting', 'Published sets still waiting on clients, longest waiting first.',
+    { client_id: opt }),
+  tool('follow_ups', 'Stale leads and late or due next actions, by whose.',
+    { whose: optEnum(['me', 'everyone', 'person']), person_id: opt }),
+  tool('my_day', 'The asker\'s late and due tasks, approvals, meetings, follow-ups.', {}),
+  tool('task_detail', 'One task whole: people, dates, brief, remarks, extensions.',
+    { task_id: str }),
+  tool('team_workload', 'Each colleague\'s open, late and due-this-week tasks; needs the team view.',
+    { person_id: opt }),
   tool('open_page', 'Offer the colleague a button that opens a page: a record (client with pane overview, calls, services, billing, brand, engagements; client_month with id the client_id; task; report; set; script; campaign; creator; supplier), a search_portal result (kind result, id its key), or a section (kind section, id one of dashboard, analytics, my_work, clients, overdue_invoices, content_review, video_scripts, creator_campaigns, creators, creator_payments, reports, whatsapp, email_log, documents, suppliers, short_links, services, team, hiring, handbook, settings, my_records, activity_record).',
     { kind: { type: 'string', enum: ['client', 'client_month', 'task', 'report', 'set', 'script', 'campaign', 'creator', 'supplier', 'result', 'section', 'my_work', 'dashboard'] },
       id: opt, pane: opt, label: str })
