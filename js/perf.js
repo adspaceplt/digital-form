@@ -25,6 +25,8 @@
   var bridge = window.ADspaceAdmin || {};
   var UI = window.ADspaceState;
   function may(k, l) { return bridge.may ? bridge.may(k, l) : false; }
+  /* A module switched off (MODULES, part B): what it shows here leaves. */
+  function modOn(k) { var A = window.ADspaceAdmin; return !(A && A.moduleOn) || A.moduleOn(k); }
   function me() { return bridge.me ? bridge.me() : null; }
   /* Deleting a month is an admin's alone (2026-09-27); the database asks again. */
   function esc(s) { return window.ADspaceWords.esc(s); }
@@ -1127,8 +1129,10 @@
      posts live by their post date, and tasks at their review by their
      deadline, whichever came first. Pressed, it becomes the rate; never a
      score. */
+  var HINT_MOD = { satisfaction: 'clients', posting: 'ops', timeline: 'ops' };
   function opsHint(k, ops) {
     var f = ops && ops[k], n, ok, words;
+    if (HINT_MOD[k] && !modOn(HINT_MOD[k])) return '';
     /* Client satisfaction from the month's answers (FEEDBACK SATISFACTION
        RATE, 2026-11-27): the account manager question, as a percentage. */
     if (f && k === 'satisfaction') {
@@ -1209,6 +1213,7 @@
   var issueClients = null;
   function readIssueClients(then) {
     if (issueClients || !db) { then(); return; }
+    if (!modOn('clients')) { issueClients = []; then(); return; }
     db.from('clients').select('id, name, client_code').then(function (res) {
       var F = window.ADspaceForm;
       issueClients = (res && !res.error && res.data || []).slice().sort(F && F.byClient ? F.byClient : function () { return 0; });
@@ -1229,7 +1234,7 @@
         Object.keys(SEV_WORD).map(function (k) { return '<option value="' + k + '">' + esc(SEV_WORD[k] + less(k)) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="row"><div><label class="field-label" for="pvBCat">Category</label><select class="select" id="pvBCat">' + opt(BREACH_CAT) + '</select></div>' +
       '<div><label class="field-label" for="pvBRep">Repeated in the quarter</label><select class="select" id="pvBRep"><option value="">Automatic</option><option value="yes">Yes' + less('repeat') + '</option><option value="no">No</option></select></div></div>' +
-      '<label class="field-label" for="pvBClient">Client</label><select class="select" id="pvBClient"><option value="">None</option>' +
+      '<label class="field-label" for="pvBClient" data-module="clients">Client</label><select class="select" id="pvBClient" data-module="clients"><option value="">None</option>' +
         (issueClients || []).map(function (c) {
           var F = window.ADspaceForm, A = window.ADspaceAdmin;
           return '<option value="' + esc(c.id) + '">' + esc((F && F.named ? F.named(c.client_code, c.name) : c.name) + (A && A.vic && A.vic(c.id) ? ' · VIC' : '')) + '</option>';
