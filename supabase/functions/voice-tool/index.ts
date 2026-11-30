@@ -27,6 +27,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { moduleOff } from '../_shared/module.ts';
+import { agencyProfile, fillAgencyAll } from '../_shared/agency.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 function answer(body: unknown, status = 200) {
@@ -60,7 +61,8 @@ Deno.serve(async (req) => {
   const db = createClient(secret('SUPABASE_URL'), secret('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
   const r = await db.rpc('voice_tool', { p_token: String(body.screen_token || ''), p_action: action, p_args: args });
   if (r.error) { console.error('voice-tool: voice_tool failed', r.error.code || ''); return answer({ error: 'failed' }, 500); }
-  const d = (r.data || {}) as Record<string, unknown>;
+  /* The set's words keep the agency's fields; the agent reads them filled. */
+  const d = fillAgencyAll(r.data || {}, await agencyProfile()) as Record<string, unknown>;
   if (d.error) return answer({ error: d.error, end_call: d.error === 'not-open' });
   /* The set's words, and nothing but what the agent asks with. */
   if (action === 'get_screening') {

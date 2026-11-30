@@ -114,9 +114,10 @@
 <script>try{var s=false;for(var k=0;k<localStorage.length;k++){if(/^sb-.*-auth-token$/.test(localStorage.key(k))){s=true;break;}}try{var dq=JSON.parse(localStorage.getItem('adspace-demo')||'null');if(dq&&dq.until>Date.now())s=true;}catch(e){}document.documentElement.setAttribute('data-boot',s?'in':'out');var c=getComputedStyle(document.documentElement).getPropertyValue(s?(document.documentElement.getAttribute('data-theme')==='dark'?'--chrome-solid':'--frame'):'--card').trim(),m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;c&&i<m.length;i++){m[i].removeAttribute('media');m[i].setAttribute('content',c);}setTimeout(function(){document.documentElement.removeAttribute('data-boot');},4000);}catch(e){}</script>
 <!-- The phone tab bar's one media query (js/admin.js reads it), so the bar's
      room and the head without its menu toggle are drawn from first paint.
-     Under a finger at 744 or wider, and on the iPhone Duo's front screen,
-     the bar stands upright at the right edge (`tabbar-side`). -->
-<script>window.ADSPACE_TABBAR='(max-width: 640px), (pointer: coarse) and (max-width: 1023px)';window.ADSPACE_TABSIDE=function(){try{var d=document.documentElement,w=d.clientWidth||innerWidth,h=d.clientHeight||innerHeight,v=window.visualViewport;return matchMedia('(pointer: coarse) and (min-width: 744px)').matches||(matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600&&h>w&&screen.width-w>=40&&!(v&&v.scale>1.01));}catch(e){return false;}};try{if(window.matchMedia&&matchMedia(window.ADSPACE_TABBAR).matches){document.documentElement.classList.add('has-tabbar');if(window.ADSPACE_TABSIDE())document.documentElement.classList.add('tabbar-side');}}catch(e){}</script>
+     Where a phone's page stands upright and narrower than its screen (the
+     iPhone Duo's front screen keeps Safari's controls in a column at its
+     right), the bar stands upright at the right edge (`tabbar-side`). -->
+<script>window.ADSPACE_TABBAR='(max-width: 640px), (pointer: coarse) and (max-width: 1023px)';window.ADSPACE_TABSIDE=function(){try{var d=document.documentElement,w=d.clientWidth||innerWidth,h=d.clientHeight||innerHeight,v=window.visualViewport;return matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600&&h>w&&screen.width-w>=40&&!(v&&v.scale>1.01);}catch(e){return false;}};try{if(window.matchMedia&&matchMedia(window.ADSPACE_TABBAR).matches){document.documentElement.classList.add('has-tabbar');if(window.ADSPACE_TABSIDE())document.documentElement.classList.add('tabbar-side');}}catch(e){}</script>
 <!-- 2.117 is the first line of the library that signs in with a passkey. The
      console alone takes it; the client pages stay on the version they were
      built and tested against until they need something it adds. -->
@@ -6156,7 +6157,7 @@ raya-2026        https://example.com/raya"></textarea>
         <div><label class="field-label" for="docTo">To</label>
           <input class="input" id="docTo" placeholder="COMPANY NAME SDN BHD"></div>
         <div><label class="field-label" for="docAddr">Address</label>
-          <textarea class="input" id="docAddr" rows="3" placeholder="No. 1, Jalan Example, 81100 Johor Bahru, Johor"></textarea></div>
+          <textarea class="input" id="docAddr" rows="3" placeholder="No. 1, Jalan Example, 80250 Johor Bahru, Johor"></textarea></div>
       </div>
       <div class="row fgrid" id="docAttnRow">
         <div><label class="field-label" for="docAttn">Attn</label>
@@ -6185,7 +6186,7 @@ raya-2026        https://example.com/raya"></textarea>
       </div>
       <div class="row">
         <div><label class="field-label" for="docScaAddr">Registered address</label>
-          <textarea class="input" id="docScaAddr" rows="2" placeholder="No. 1, Jalan Example, 81100 Johor Bahru, Johor"></textarea></div>
+          <textarea class="input" id="docScaAddr" rows="2" placeholder="No. 1, Jalan Example, 80250 Johor Bahru, Johor"></textarea></div>
       </div>
       <div class="row fgrid">
         <div><label class="field-label" for="docScaContact">Contact person</label>
@@ -6807,7 +6808,7 @@ raya-2026        https://example.com/raya"></textarea>
         <h4 class="fsec-h">Recipient</h4>
         <div class="row fgrid">
           <div class="span-all"><span class="field-label">From</span><p class="readfield" id="supMailFrom">%agency.trading_name% · portal@%agency.sender_domain%</p></div>
-          <div class="span-all"><span class="field-label">Replies go to</span><p class="readfield" id="supMailReply">ap@adspacestudios.com</p></div>
+          <div class="span-all"><span class="field-label">Replies go to</span><p class="readfield" id="supMailReply"></p></div>
           <div class="span-all"><span class="field-label">To</span><p class="readfield" id="supMailTo"></p></div>
         </div>
         <label class="tickline" id="supMailCcLine"><input type="checkbox" id="supMailCc" checked> <span id="supMailCcWord">Copy the finance email</span></label>

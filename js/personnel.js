@@ -156,9 +156,9 @@
     ["f","job_3_from","Employment 3: from","mo",0],
     ["f","job_3_to","Employment 3: to","mo",0],
     ["f","job_3_notes","Employment 3: notes and reason for leaving","t:500",0],
-    ["g","heard","How they learned about ADspace","e:Newspaper ads|Friends or relatives|Websites|Career fair",0],
-    ["g","applied_before","Applied to ADspace before","b",0],
-    ["g","relative","Relative or friend at ADspace","b",0],
+    ["g","heard","How they learned about {agency}","e:Newspaper ads|Friends or relatives|Websites|Career fair",0],
+    ["g","applied_before","Applied to {agency} before","b",0],
+    ["g","relative","Relative or friend at {agency}","b",0],
     ["g","relative_name","Relative or friend: name and relationship","t:100",0],
     ["g","convicted","Convicted of a criminal offence","b",0],
     ["g","conviction_note","Conviction details","t:500",0],
@@ -175,6 +175,9 @@
     ["h","ref_2_address","Reference 2: short address","t:150",0],
     ["h","ref_2_phone","Reference 2: contact number","t:25",0]
   ];
+  /* A label naming the agency keeps its field, as `personnel_fields()` does
+     (AGENCY WORDING, 2026-11-30): filled from the profile. */
+  FIELDS.forEach(function (f) { if (API && API.agencyFill) f[2] = API.agencyFill(f[2]); });
   var SECTIONS = [['a', 'Personal information'], ['b', 'Next of kin'], ['c', 'Payroll information'],
     ['d', 'Education'], ['e', 'Skills'], ['f', 'Previous employment'], ['g', 'General information'], ['h', 'References']];
   /* AutoCount's own lists (the template's Data sheet). */

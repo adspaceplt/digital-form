@@ -1,14 +1,14 @@
 {
   "name": "adspace-portal",
   "owner": {
-    "name": "ADSPACE PLT"
+    "name": "The portal's maintainers"
   },
-  "description": "Claude Code add-ons for working on the ADspace Digital Portal.",
+  "description": "Claude Code add-ons for working on the Digital Portal.",
   "plugins": [
     {
       "name": "ux-audit",
       "source": "./.claude/mods/ux-audit",
-      "description": "A board of the ADspace portal's sections: each one's last UX and UI grades, whether its code changed since, and one press to audit it."
+      "description": "A board of the portal's sections: each one's last UX and UI grades, whether its code changed since, and one press to audit it."
     }
   ]
 }

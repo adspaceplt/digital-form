@@ -392,8 +392,9 @@
     if (rv.after) rv.after();
   }
   /* The words a client's email will carry, filled as the server fills
-     them: {contact name}, {client}, {invoice no}, {count}, {total}, {agency}, {agency legal name} and
-     {sign off}; {invoices} is the table. */
+     them: {contact name}, {client}, {invoice no}, {count}, {total} and
+     {sign off}, then the agency's fields (ADspaceAPI.agencyFill, AGENCY
+     WORDING); {invoices} is the table. */
   function filled(g) {
     var t = rv.tpl || {};
     var ed = rv.edits[g.contact] || {};
@@ -406,12 +407,10 @@
       'invoice no': n === 1 ? nos[0] : nos.slice(0, -1).join(', ') + ' and ' + nos[n - 1],
       count: String(n),
       total: totals(g.lines).map(function (x) { return x.replace(' ', '\u00a0'); }).join(' and '),
-      'sign off': who ? 'Yours sincerely' : 'Yours faithfully',
-      agency: window.ADspaceAgency.trading_name,
-      'agency legal name': window.ADspaceAgency.legal_name
+      'sign off': who ? 'Yours sincerely' : 'Yours faithfully'
     };
     var fill = function (s) {
-      return String(s || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { var key = k.toLowerCase().replace(/\s+/g, ' '); return v[key] != null ? v[key] : m; });
+      return window.ADspaceAPI.agencyFill(String(s || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { var key = k.toLowerCase().replace(/\s+/g, ' '); return v[key] != null ? v[key] : m; }));
     };
     return { subject: fill(ed.subject || (n === 1 ? t.subject_one : t.subject_many)), body: fill(ed.body || t.body), raw: ed };
   }
@@ -473,8 +472,8 @@
       '<h4>' + esc(String(f.subject).split(/\s+·\s+/)[0]) + '</h4>' +
       paras.map(function (p) { return /^\{\s*invoices\s*\}$/i.test(p) ? table : '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>'; }).join('') +
       '<div class="inv-mail-foot"><p>' + esc(AGENCY.legal_name || '') + '</p>' +
-      '<p class="inv-mail-fine">' + esc((rv.tpl && rv.tpl.legal) || '') + '</p>' +
-      '<p class="inv-mail-fine">' + esc((rv.tpl && rv.tpl.disclaimer) || '') + '</p></div></div></div>';
+      '<p class="inv-mail-fine">' + esc(window.ADspaceAPI.agencyFill((rv.tpl && rv.tpl.legal) || '')) + '</p>' +
+      '<p class="inv-mail-fine">' + esc(window.ADspaceAPI.agencyFill((rv.tpl && rv.tpl.disclaimer) || '')) + '</p></div></div></div>';
     var sent = sentTo(g.contact);
     var log = sent.length ? '<div class="inv-log"><h4 class="fsec-h">Sent before</h4><div class="inv-log-t">' +
       '<div class="r hd"><span>When</span><span>Email</span><span>Sent by</span><span>Status</span></div>' +
