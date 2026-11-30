@@ -247,11 +247,12 @@
             var list = t.data || [];
             return ownersOf(list.map(function (x) { return x.id; })).then(function (o) { out.open_tasks = list.map(function (x) { return taskRow(x, o); }); });
           }));
-        if (may('clients.calls')) jobs.push(db.from('client_touches').select('kind, happened_at, contact_name, summary, next_action, next_at, by_whom, by_whom_id, done_at')
+        if (may('clients.calls')) jobs.push(db.from('client_touches').select('id, kind, happened_at, contact_name, summary, next_action, next_at, by_whom, by_whom_id, done_at')
           .eq('client_id', c.id).is('archived_at', null).order('happened_at', { ascending: false }).limit(5).then(function (t) {
             out.calls_and_visits = (t.data || []).map(function (x) {
               return { kind: KIND[x.kind] || x.kind, on: dayWord(x.happened_at), with: mask(x.contact_name) || null, summary: mask(x.summary),
-                       next_action: x.next_action && !x.done_at ? mask(x.next_action) + (x.next_at ? ' by ' + dayWord(x.next_at) : '') : null, by: x.by_whom ? bridge.whoIs(x.by_whom_id, x.by_whom) : null };
+                       next_action: x.next_action && !x.done_at ? mask(x.next_action) + (x.next_at ? ' by ' + dayWord(x.next_at) : '') : null,
+                       follow_up_id: x.next_action && !x.done_at ? x.id : null, by: x.by_whom ? bridge.whoIs(x.by_whom_id, x.by_whom) : null };
             });
           }));
         if (may('reports')) jobs.push(db.from('sm_reports').select('id, kind, period_start, period_end, status, sent_on, brand_name')
@@ -840,7 +841,11 @@
       stale: 'Not saved. This task was changed by someone else. Ask again to see the latest version.', 'not-found': 'This task no longer exists.',
       'no-month': 'A client task needs a confirmed content month. Confirm the month in My Work first.',
       'priority-not-yours': 'Only the person who set the task can change its priority.', 'no-tasks': 'That colleague does not take tasks. Choose another colleague.',
-      'bad-date': 'Choose a date from 14 Aug 2023 to 31 Dec 2099.', 'client-scope': 'You do not have permission to work on that client. Please ask an admin.' };
+      'bad-date': 'Choose a date from 14 Aug 2023 to 31 Dec 2099.', 'client-scope': 'You do not have permission to work on that client. Please ask an admin.',
+      'not-yours': 'Only the person asked, or an admin, can decide this extension.', decided: 'This extension has already been approved or declined.',
+      'not-open': 'Only a task marked Open to take can be taken. Ask whoever it is assigned to to offer it.', 'already-yours': 'This task is already assigned to you.',
+      finished: 'This task is finished. Reopen it in My Work first.', 'title-required': 'Enter the new title.',
+      'too-long': 'Keep the brief to 4,000 characters.', 'bad-priority': 'Choose Urgent, High, Medium or Normal.' };
     return m[code] || 'Not saved. Please try again.';
   }
   function task(id) {
@@ -849,6 +854,26 @@
   }
   function taskName(t) { return (taskNo(t.task_no) + ' ' + (t.title || t.content_desc || '')).trim(); }
   function file(tag, subject, detail) { if (bridge.log) bridge.log(tag, subject, detail + ' · confirmed through the Assistant'); }
+  /* A task with what a move, an edit or a take reads of it. */
+  function taskFull(id) {
+    return db.from('ops_tasks').select('id, task_no, title, content_desc, code, description, priority_level, version, workflow_id, stage_key, client_posts, ' +
+      'held_from, completed_at, cancelled_at, open_at, created_by, current_final_due_at, client_id, clients(name)').eq('id', id).maybeSingle()
+      .then(function (r) { if (r.error) throw r.error; if (!r.data) throw new Error('That task no longer exists.'); return r.data; });
+  }
+  /* The one row a card means, named by its id or by its words: an id
+     exactly, else the rows whose words hold every word asked. */
+  function pick(list, said, words) {
+    var q = String(said || '').trim().toLowerCase();
+    if (!q) return [];
+    var byId = list.filter(function (x) { return String(x.id).toLowerCase() === q; });
+    if (byId.length) return byId;
+    var exact = list.filter(function (x) { return String(words(x) || '').trim().toLowerCase() === q; });
+    if (exact.length) return exact;
+    var ws = q.split(/\s+/);
+    return list.filter(function (x) { var w = String(words(x) || '').toLowerCase(); return ws.every(function (y) { return w.indexOf(y) > -1; }); });
+  }
+  var EDIT_TITLE = { title: 'Change title', brief: 'Change brief', priority: 'Change priority' };
+  var EDIT_WORD = { title: 'title', brief: 'brief', priority: 'priority' };
 
   /* Each change: `card(a)` answers the facts the card shows (or a reason it
      cannot be made); `run(a, facts)` writes it and answers an Undo where the
@@ -1004,6 +1029,241 @@
           file('assistant.report', a._report.brand || a._report.client || '', a._report.kind + ' · ' + a._report.period + ' marked as sent ' + dayWord(a.sent_on));
           return { said: 'Marked as sent.', open: { kind: 'report', id: a.report_id, label: 'Open report' },
             undo: function () { return db.rpc('sm_report_sent', { p_id: a.report_id, p_on: a._was }).then(rpcOk); } };
+        });
+      }
+    },
+
+    /* RELEASE 3 (2026-11-30, approved by the user): seven small acts of My
+       Work and Clients, each through the function its own screen calls, the
+       database asking the colleague's access again at Confirm. */
+    propose_decide_extension: {
+      title: function (a) { return a.decision === 'decline' ? 'Decline extension' : 'Approve extension'; },
+      card: function (a) {
+        if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to decide extensions. Please ask an admin.'));
+        if (a.decision !== 'approve' && a.decision !== 'decline') return Promise.reject(new Error('Say whether to approve or decline it.'));
+        return Promise.all([team(), task(a.task_id), db.from('ops_due_requests').select('id, kind, was_at, wants_at, reason, note, asked_by, decider_id')
+          .eq('task_id', a.task_id).eq('state', 'asked').order('asked_at', { ascending: false }).limit(1)]).then(function (g) {
+          if (g[2].error) throw new Error('The extension could not be read. Try again.');
+          var r = (g[2].data || [])[0], m = me() || {};
+          if (!r) throw new Error('No extension is waiting on this task.');
+          if (r.decider_id !== m.id && !may('ops', 'manage')) throw new Error(refusal('not-yours'));
+          a._task = g[1]; a._req = r;
+          return { go: a.decision === 'decline' ? 'Decline' : 'Approve',
+            facts: [['Task', taskName(g[1])], ['Asked by', nameOf(r.asked_by) || 'A colleague'],
+              [r.kind === 'final' ? 'Due date' : 'Draft due', (r.was_at ? dayWord(r.was_at) : 'Not set') + ' → ' + dayWord(r.wants_at)],
+              ['Reason', REASON[r.reason] || r.reason], r.note ? ['Note', r.note] : null] };
+        });
+      },
+      run: function (a) {
+        var yes = a.decision !== 'decline';
+        return db.rpc('ops_decide_due_change', { p_request: a._req.id, p_approve: yes, p_note: null }).then(rpcOk).then(function () {
+          file('assistant.extension', (a._task.clients && a._task.clients.name) || 'Internal',
+            taskName(a._task) + (yes ? ' · extension to ' + dayWord(a._req.wants_at) + ' approved' : ' · extension declined'));
+          return { said: yes ? 'Extension approved.' : 'Extension declined.', open: { kind: 'task', id: a.task_id, label: 'Open task' } };
+        });
+      }
+    },
+    propose_next_stage: {
+      title: 'Move task', go: 'Move',
+      card: function (a) {
+        var OPS = window.ADspaceOps;
+        if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to move tasks. Please ask an admin.'));
+        if (!OPS || !OPS.nextStage) return Promise.reject(new Error('My Work is not available on this page. Open My Work.'));
+        return taskFull(a.task_id).then(function (t) {
+          if (t.completed_at || t.cancelled_at) throw new Error('This task is finished. Reopen it in My Work first.');
+          return OPS.nextStage(t).then(function (n) {
+            if (!n) throw new Error('This task has no next step from here. Choose its stage in My Work.');
+            a._task = t; a._next = n;
+            return [['Task', taskName(t)], ['Stage', n.fromWord + ' → ' + n.word]];
+          });
+        });
+      },
+      run: function (a) {
+        var t = a._task, n = a._next;
+        var go = function (key, version) {
+          return db.rpc('ops_transition_task', { p_task: t.id, p_next: key, p_version: version, p_note: null }).then(function (r) {
+            if (r.error) throw new Error(r.error.message || 'The database refused the request.');
+            var d = r.data;
+            if (d && d.error === 'needs-draft') throw new Error('This step needs the draft\'s link. Move it from the task in My Work.');
+            if (d && d.error) throw new Error(window.ADspaceOps.said(d.error, t, d));
+            return d;
+          });
+        };
+        return go(n.key, t.version).then(function () {
+          file('assistant.stage', (t.clients && t.clients.name) || 'Internal', taskName(t) + ' moved to ' + n.word);
+          return { said: 'Moved to ' + n.word + '.', open: { kind: 'task', id: t.id, label: 'Open task' },
+            undo: n.back ? function () { return task(t.id).then(function (x) { return go(n.from, x.version); }); } : null };
+        });
+      }
+    },
+    propose_edit_task: {
+      title: function (a) { return EDIT_TITLE[a.field] || 'Change task'; },
+      card: function (a) {
+        if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to change tasks. Please ask an admin.'));
+        if (!EDIT_TITLE[a.field]) return Promise.reject(new Error('Say whether to change the title, the brief or the priority.'));
+        var v = String(a.value == null ? '' : a.value).trim();
+        if (a.field === 'priority' && !PRIORITY[v.toLowerCase()]) return Promise.reject(new Error('Choose Urgent, High, Medium or Normal.'));
+        if (a.field === 'title' && !v) return Promise.reject(new Error('Enter the new title.'));
+        if (a.field === 'title' && v.length > 180) return Promise.reject(new Error('Keep the title to 180 characters.'));
+        if (a.field === 'brief' && v.length > 4000) return Promise.reject(new Error('Keep the brief to 4,000 characters.'));
+        return taskFull(a.task_id).then(function (t) {
+          var m = me() || {};
+          a._task = t;
+          if (a.field === 'priority') {
+            if (t.created_by !== m.id && !may('ops', 'manage')) throw new Error(refusal('priority-not-yours'));
+            a._to = PRIORITY[v.toLowerCase()]; a._was = t.priority_level || 3;
+            if (a._to === a._was) throw new Error('This task is already ' + PRIORITY_WORD[a._to] + '.');
+            return [['Task', taskName(t)], ['Priority', (PRIORITY_WORD[a._was] || 'Normal') + ' → ' + PRIORITY_WORD[a._to]]];
+          }
+          if (a.field === 'title') {
+            /* A task with a code keeps it: the words after it are its title. */
+            var words = t.code && v.toUpperCase().indexOf(String(t.code).toUpperCase()) === 0 ? v.slice(String(t.code).length).trim() : v;
+            if (!words) throw new Error('Enter the new title.');
+            a._to = words; a._was = t.code ? (t.content_desc || '') : (t.content_desc || t.title || '');
+            if (a._to === a._was) throw new Error('The title is already that.');
+            return [['Task', taskName(t)], ['Title', (a._was || 'Not set') + ' → ' + a._to]];
+          }
+          a._to = v || null; a._was = t.description || null;
+          if (a._to === a._was) throw new Error('The brief is already that.');
+          return [['Task', taskName(t)], ['Previous brief', a._was || 'Not set'], ['New brief', a._to || 'Not set']];
+        });
+      },
+      run: function (a) {
+        var t = a._task;
+        var save = function (value, version) {
+          if (a.field === 'title') return db.rpc('ops_set_content_desc', { p_task: t.id, p_desc: value, p_version: version }).then(rpcOk);
+          var p = {};
+          if (a.field === 'priority') p.priority_level = value; else p.description = value;
+          return db.rpc('ops_update_task', { p_task: t.id, p_payload: p, p_version: version }).then(rpcOk);
+        };
+        return save(a._to, t.version).then(function () {
+          file('assistant.task', (t.clients && t.clients.name) || 'Internal', taskName(t) + ' · ' + EDIT_WORD[a.field] + ' changed');
+          return { said: 'Saved.', open: { kind: 'task', id: t.id, label: 'Open task' },
+            undo: function () { return task(t.id).then(function (x) { return save(a._was, x.version); }); } };
+        });
+      }
+    },
+    propose_take_task: {
+      title: 'Take task', go: 'Take',
+      card: function (a) {
+        if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to take tasks. Please ask an admin.'));
+        return Promise.all([team(), taskFull(a.task_id), db.from('ops_task_assignees').select('team_member_id').eq('task_id', a.task_id)
+          .eq('responsibility', 'owner').is('ended_at', null).maybeSingle()]).then(function (g) {
+          var t = g[1], was = g[2].data ? g[2].data.team_member_id : null, m = me() || {};
+          if (t.completed_at || t.cancelled_at) throw new Error(refusal('finished'));
+          if (was && was === m.id) throw new Error(refusal('already-yours'));
+          if (!t.open_at) throw new Error(refusal('not-open'));
+          a._task = t;
+          return [['Task', taskName(t)], ['Assigned to', (nameOf(was) || 'Unassigned') + ' → ' + (m.name || 'You')],
+                  was ? ['Notified', nameOf(was)] : null];
+        });
+      },
+      run: function (a) {
+        var t = a._task;
+        return db.rpc('ops_take_task', { p_task: t.id, p_version: t.version }).then(rpcOk).then(function () {
+          file('assistant.taken', (t.clients && t.clients.name) || 'Internal', taskName(t) + ' taken');
+          return { said: 'Assigned to you.', open: { kind: 'task', id: t.id, label: 'Open task' } };
+        });
+      }
+    },
+    propose_tick_item: {
+      title: 'Tick checklist item', go: 'Tick',
+      card: function (a) {
+        if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to tick checklists. Please ask an admin.'));
+        return Promise.all([task(a.task_id), db.from('ops_task_checklist_items').select('id, label, position, completed_at')
+          .eq('task_id', a.task_id).order('position')]).then(function (g) {
+          if (g[1].error) throw new Error('The checklist could not be read. Try again.');
+          var items = g[1].data || [];
+          if (!items.length) throw new Error('This task has no checklist.');
+          var hit = pick(items, a.item, function (c) { return c.label; });
+          if (hit.length !== 1) {
+            state.notes.push('The checklist of ' + taskName(g[0]) + ' holds: ' + items.map(function (c) { return '"' + mask(c.label) + '" (' + c.id + (c.completed_at ? ', ticked' : '') + ')'; }).join('; ') + '.');
+            throw new Error(hit.length ? 'More than one item matches. Name the item in full.' : 'That item is not on this task\'s checklist.');
+          }
+          var c = hit[0], done = items.filter(function (x) { return x.completed_at; }).length;
+          if (c.completed_at) throw new Error('That item is already ticked.');
+          a._task = g[0]; a._item = c;
+          return [['Task', taskName(g[0])], ['Item', c.label], ['Checklist', done + ' of ' + items.length + ' → ' + (done + 1) + ' of ' + items.length]];
+        });
+      },
+      run: function (a) {
+        var t = a._task, c = a._item;
+        var tick = function (on) { return db.rpc('ops_set_checklist', { p_item: c.id, p_done: on }).then(rpcOk); };
+        return tick(true).then(function () {
+          file('assistant.checklist', (t.clients && t.clients.name) || 'Internal', taskName(t) + ' · ' + c.label + ' ticked');
+          return { said: 'Ticked.', open: { kind: 'task', id: t.id, label: 'Open task' }, undo: function () { return tick(false); } };
+        });
+      }
+    },
+    propose_followup_done: {
+      title: 'Mark follow-up done', go: 'Mark done',
+      card: function (a) {
+        if (!may('clients.calls', 'work')) return Promise.reject(new Error('You do not have permission to change follow-ups. Please ask an admin.'));
+        return Promise.all([db.from('clients').select('id, name, slug').eq('id', a.client_id).maybeSingle(),
+          db.from('client_touches').select('id, kind, happened_at, next_action, next_at').eq('client_id', a.client_id)
+            .not('next_action', 'is', null).is('done_at', null).is('archived_at', null).order('next_at', { ascending: true, nullsFirst: false })]).then(function (g) {
+          if (!g[0].data) throw new Error('That client could not be found.');
+          if (g[1].error) throw new Error('The follow-ups could not be read. Try again.');
+          var open = (g[1].data || []).filter(function (x) { return x.next_action; });
+          if (!open.length) throw new Error(g[0].data.name + ' has no open follow-ups.');
+          var hit = pick(open, a.follow_up, function (x) { return x.next_action; });
+          if (hit.length !== 1) {
+            state.notes.push('The open follow-ups of ' + g[0].data.name + ' are: ' + open.map(function (x) {
+              return '"' + mask(x.next_action) + '"' + (x.next_at ? ' by ' + dayWord(x.next_at) : '') + ' (' + x.id + ')';
+            }).join('; ') + '.');
+            throw new Error(hit.length ? 'More than one follow-up matches. Name the follow-up in full.' : 'That follow-up is not open for this client.');
+          }
+          a._client = g[0].data; a._touch = hit[0];
+          return [['Client', g[0].data.name], ['Follow-up', hit[0].next_action],
+                  ['Due', hit[0].next_at ? dayWord(hit[0].next_at) : 'No date'], ['From', (KIND[hit[0].kind] || hit[0].kind) + ' · ' + dayWord(hit[0].happened_at)]];
+        });
+      },
+      run: function (a) {
+        var c = a._client, tc = a._touch;
+        var mark = function (on) {
+          return db.from('client_touches').update({ done_at: on ? new Date().toISOString() : null }).eq('id', tc.id).select('id').then(function (r) {
+            if (r.error) throw new Error(r.error.message);
+            if (!(r.data || []).length) throw new Error((on ? 'Not saved.' : 'Not undone.') + ' The database refused the request.');
+            if (bridge.log) bridge.log(on ? 'client.action_done' : 'client.action_reopened', c, tc.next_action);
+          });
+        };
+        return mark(true).then(function () {
+          file('assistant.followup', c.name, 'Follow-up done: ' + tc.next_action);
+          return { said: 'Marked done.', open: { kind: 'client', id: c.slug || c.id, pane: 'calls', label: 'Open Calls and visits' },
+            undo: function () { return mark(false); } };
+        });
+      }
+    },
+    propose_meeting_not_needed: {
+      title: 'No meeting this month', go: 'Confirm',
+      card: function (a) {
+        if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to change meetings. Please ask an admin.'));
+        if (!/^\d{4}-\d{2}/.test(String(a.month || ''))) return Promise.reject(new Error('Choose a month the client has.'));
+        return Promise.all([team(), db.from('clients').select('id, name, slug').eq('id', a.client_id).maybeSingle(),
+          db.from('ops_engagements').select('id, period, status, meeting_at, meeting_channel, meeting_minutes, meeting_link, meeting_owner_id, meeting_event_id, meeting_na')
+            .eq('client_id', a.client_id).eq('period', String(a.month).slice(0, 7)).maybeSingle()]).then(function (g) {
+          var c = g[1].data, e = g[2].data;
+          if (!c) throw new Error('That client could not be found.');
+          if (!e) throw new Error(c.name + ' has no content month for ' + monthName(String(a.month).slice(0, 7)) + '.');
+          if (e.status === 'completed' || e.status === 'cancelled') throw new Error('That month is closed.');
+          if (e.meeting_na) throw new Error('That month is already marked as needing no meeting.');
+          if (e.meeting_event_id) throw new Error('This month\'s meeting is on the shared calendar. Change it from the month\'s meeting in My Work.');
+          a._client = c; a._eng = e;
+          return [['Client', c.name], ['Month', monthName(e.period)],
+                  ['Meeting', (e.meeting_at ? whenWord(e.meeting_at) : 'Not set') + ' → No meeting this month']];
+        });
+      },
+      run: function (a) {
+        var c = a._client, e = a._eng;
+        return db.rpc('ops_engagement_set_meeting', { p_engagement: e.id, p_at: null, p_na: true, p_note: null }).then(rpcOk).then(function () {
+          file('assistant.meeting', c.name, monthName(e.period) + ' · no meeting this month');
+          return { said: 'Saved.', open: { kind: 'client_month', id: c.slug || c.id, label: 'Open month' },
+            /* The meeting it had comes back as it was; a month with none
+               books one from its Meeting sheet. */
+            undo: e.meeting_at ? function () {
+              return db.rpc('ops_engagement_set_meeting', { p_engagement: e.id, p_at: e.meeting_at, p_channel: e.meeting_channel || null,
+                p_owner: e.meeting_owner_id || null, p_note: null, p_na: false, p_minutes: e.meeting_minutes || null, p_link: e.meeting_link || '' }).then(rpcOk);
+            } : null };
         });
       }
     },

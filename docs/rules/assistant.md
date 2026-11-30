@@ -115,6 +115,30 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     or client); a WhatsApp is queued through `wa_enqueue` under the
     colleague's name after Sent recently is asked; `jobs_watch` counts the
     failed runs for the admins' morning notice.
+  - Release 3 (the user, 2026-11-30), each through its screen's own
+    function, the database asking again at Confirm, checked on the page
+    (`LOOSE`): `propose_decide_extension` (Approve or Decline, the request
+    asked of the colleague, an admin at Manage; `ops_decide_due_change`;
+    filed `assistant.extension`, key); `propose_next_stage` (Move, the step
+    My Work's step card offers, `ADspaceOps.nextStage`;
+    `ops_transition_task`, a step needing the draft's link left to My
+    Work; Undo where the workflow goes back; `assistant.stage`);
+    `propose_edit_task` (one of title, brief or priority a card;
+    `ops_set_content_desc` the words after a code, `ops_update_task` the
+    rest, a priority only its setter's or at Manage; Undo;
+    `assistant.task`); `propose_take_task` (Take, a task offered to the
+    team, its owner named as told; `ops_take_task`; no Undo, as the screen;
+    `assistant.taken`); `propose_tick_item` (Tick, an item named by its
+    words or id, unclear words listing the checklist to Claude;
+    `ops_set_checklist`; Undo unticks; `assistant.checklist`);
+    `propose_followup_done` (Mark done, a client's open follow-up by its
+    `follow_up_id` or words, as the Clients list's Done, filed
+    `client.action_done` beside `assistant.followup`; Undo reopens it);
+    `propose_meeting_not_needed` (a month as needing no meeting,
+    `ops_engagement_set_meeting` with `p_na`; a month on the shared
+    calendar left to its Meeting sheet; Undo brings back the meeting it
+    had; `assistant.meeting`). Labels and sections:
+    `2026-11-30-assistant-r3-activity.sql`.
   - The sheet's head holds Scheduled n (`#agentSched`, drawn while the
     colleague has any, n those waiting) opening the list (`#agentSchedBox`:
     each run's name, when and kind, Cancel while it waits, else its state
@@ -129,7 +153,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `window.__agentReplies` (`tests/agent.js`).
 - A strict tool's field that may be one of a list or null is `anyOf` a
   string enum and null (`optEnum`), never an enum on a type list; strict is
-  kept to the change cards and `open_page` but `propose_schedule`; every
+  kept to the change cards and `open_page` but `propose_schedule` and
+  release 3's seven (`PAGE_CHECKED` in `tests/agent.js`), each card on the
+  page checking its own input; every
   read is `LOOSE`, since Claude's
   API takes 20 strict tools, 24 optional and 16 nullable fields a request
   and refuses every question past them (2026-11-13; `tests/agent.js` reads
