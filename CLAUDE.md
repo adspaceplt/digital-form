@@ -529,6 +529,10 @@ work is shaped to spend it on the fix, not on overhead.
   mechanisms above.
 - Server code that is not a Supabase edge function lives in `workers/`, one
   folder per Worker, with a README.
+- A script an operator runs from a checkout, never deployed, lives in
+  `tools/`, one folder per tool with a README, off the published site
+  (`_config.yml`): `tools/new-company/` builds a new company's database
+  (`docs/NEW-COMPANY-SETUP.md`).
 - Setup docs live in `docs/` (`*-SETUP.md`, `S3-STORAGE.md`,
   `SIGN-IN-SECURITY.md`, …).
 - State lives in the URL: `?s=`, `client=`, `campaign=`, `tab=`, `pane=`,

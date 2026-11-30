@@ -1,0 +1,47 @@
+{
+  "project_ref": "REPLACE: the new Supabase project's reference (20 letters, from its URL)",
+  "profile": {
+    "trading_name": "REPLACE: the name the company trades as",
+    "legal_name": "REPLACE: the registered legal name",
+    "reg_no": "REPLACE: the business registration number, or empty",
+    "tax_no": "REPLACE: the tax registration number, or empty",
+    "address": "REPLACE: the registered address, lines split by \\n",
+    "phone": "REPLACE: the phone number, digits with the country code",
+    "website": "REPLACE: the company's website, like example.com",
+    "country": "REPLACE: two-letter country code, like SG",
+    "time_zone": "REPLACE: IANA time zone, like Asia/Singapore",
+    "currency": "REPLACE: three-letter currency code, like SGD",
+    "currency_sign": "REPLACE: the sign printed before an amount, like S$",
+    "locale": "REPLACE: number format, like en-SG",
+    "tax_label": "REPLACE: the sales tax's name, like GST"
+  },
+  "domains": {
+    "portal": "REPLACE: the portal's domain, like portal.example.com",
+    "link": "REPLACE: the short links' domain, like go.example.com",
+    "short": "REPLACE: the file access domain, like example.com",
+    "sender": "REPLACE: the email sending domain, like mail.example.com",
+    "cdn_base": "REPLACE: the files' https:// address, like https://files.example.com"
+  },
+  "mailboxes": {
+    "general": "REPLACE: the general mailbox, like hello@example.com",
+    "hr": "REPLACE: the HR mailbox",
+    "payables": "REPLACE: the accounts payable mailbox",
+    "finance": "REPLACE: the finance mailbox",
+    "einvoice": "REPLACE: the e-invoice mailbox",
+    "legal": "REPLACE: the legal and compliance mailbox"
+  },
+  "modules_on": ["clients", "ops", "review", "scripts", "reports", "whatsapp", "campaigns", "suppliers", "register", "services", "links", "hiring", "health", "personnel", "performance", "handbook", "outstation", "bukku"],
+  "plan_limits": {
+    "voice_minutes_month": null,
+    "agent_questions_month": null,
+    "active_colleagues": null
+  },
+  "system_account": {
+    "name": "REPLACE: the System account's name",
+    "email": "REPLACE: the System account's sign-in address"
+  },
+  "first_admin": {
+    "name": "REPLACE: the first admin's full name",
+    "email": "REPLACE: the first admin's work address"
+  }
+}
