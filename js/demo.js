@@ -109,7 +109,7 @@
   /* A number no company can hold (review 2026-10-29, 9). */
   org.regno = '000000000001';
   org.sst = '';
-  org.address = '1 Jalan Contoh\n81100 Johor Bahru\nJohor, Malaysia';
+  org.address = '1 Jalan Contoh\n80250 Johor Bahru\nJohor, Malaysia';
   org.email = 'hello@example.com';
   org.phone = '60123456789';
   org.website = 'example.com';

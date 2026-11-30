@@ -48,7 +48,26 @@ function install(root) {
   if (!fs.existsSync(f)) return null;
   const page = { window: {} };
   vm.runInNewContext(fs.readFileSync(f, 'utf8'), page, { filename: 'js/config.js' });
-  return { agency: page.window.ADspaceAgency || {}, config: page.window.ADSPACE_CONFIG || {} };
+  return { agency: withAddress(page.window.ADspaceAgency || {}), config: page.window.ADSPACE_CONFIG || {} };
+}
+
+/* The address's parts, read from the profile's lines (AGENCY WORDING,
+   2026-11-30): the street (every line but the last two), the postcode and
+   the town (the line before the last, a postcode then a town),
+   the state (the last line, before its comma), and the lines for a page
+   (`address_br`, each line checked as any value and joined by <br>). */
+function withAddress(a) {
+  const lines = String(a.address || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 3) return a;
+  const town = lines[lines.length - 2].match(/^(\S*\d\S*)\s+(.+)$/);
+  const out = Object.assign({}, a, {
+    address_street: lines.slice(0, -2).join(', '),
+    address_postcode: town ? town[1] : '',
+    address_locality: town ? town[2] : lines[lines.length - 2],
+    address_region: lines[lines.length - 1].split(',')[0].trim(),
+  });
+  if (lines.every((l) => !UNSAFE.test(l))) out.address_br = lines.join('<br>');
+  return out;
 }
 
 function stamper(root) {
@@ -63,7 +82,7 @@ function stamper(root) {
       if (!v) throw new Error('agency value ' + m + ' in /' + rel + ' with no install file (js/config.js)');
       const val = Object.prototype.hasOwnProperty.call(v[store], key) ? v[store][key] : undefined;
       if (typeof val !== 'string' || !val) throw new Error('agency value ' + m + ' in /' + rel + ' is not held by the install');
-      if (UNSAFE.test(val)) throw new Error('agency value ' + m + ' in /' + rel + ' holds a character that would need escaping');
+      if (UNSAFE.test(key === 'address_br' ? val.split('<br>').join('') : val)) throw new Error('agency value ' + m + ' in /' + rel + ' holds a character that would need escaping');
       return val;
     });
   }

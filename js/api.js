@@ -94,6 +94,47 @@
   }
   function urlOf(input) { return String((input && input.url) || input || ''); }
 
+  /* The agency's fields in stored words (AGENCY WORDING, 2026-11-30): the
+     database keeps {agency}, {agency legal name} and the rest, never the
+     values; every read a page makes is filled here from the profile
+     (window.ADspaceAgency), the one copy of the list on a page, as
+     `agency_field_keys()` holds it in the database. A template's editor
+     reads the fields as they stand (RAW_READ). */
+  const AGENCY_KEYS = { 'agency': 'trading_name', 'agency legal name': 'legal_name', 'agency registration no': 'reg_no',
+    'agency tax no': 'tax_no', 'agency address': 'address', 'agency phone': 'phone', 'agency email': 'email',
+    'agency website': 'website', 'agency portal': 'portal_domain', 'agency link domain': 'link_domain',
+    'agency short domain': 'short_domain' };
+  const AGENCY_FIELD = /\{\s*(agency(?:\s+[a-z]+)*)\s*\}/gi;
+  function agencyValue(k) {
+    const A = window.ADspaceAgency || {}, key = AGENCY_KEYS[String(k).toLowerCase().replace(/\s+/g, ' ')];
+    const v = key ? A[key] : null;
+    return v == null || String(v).trim() === '' ? null : String(v);
+  }
+  function agencyFill(text, json) {
+    if (typeof text !== 'string' || text.indexOf('{') < 0) return text;
+    return text.replace(AGENCY_FIELD, (all, k) => {
+      const v = agencyValue(k);
+      return v == null ? all : json ? JSON.stringify(v).slice(1, -1) : v;
+    });
+  }
+  function agencyFillAll(v) {
+    if (typeof v === 'string') return agencyFill(v);
+    if (Array.isArray(v)) return v.map(agencyFillAll);
+    if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach((k) => { o[k] = agencyFillAll(v[k]); }); return o; }
+    return v;
+  }
+  /* Raw: the template store, and the email families whose editors showed
+     the fields before (release 12); every other editor reads the words as
+     it always did, a save keeping their fields (the database's trigger). */
+  const RAW_READ = /\/rest\/v1\/(templates\?|rpc\/(templates?_[a-z_]*|client_email_templates_list|supplier_email_templates_list|email_templates_list|invoice_email_template_get|invoice_send_template_get|creator_email_templates_get)(\?|$))/;
+  function agencyRead(input, r) {
+    const url = urlOf(input);
+    if (!r || !r.ok || url.indexOf('/rest/v1/') < 0 || RAW_READ.test(url) || [204, 205, 304].indexOf(r.status) >= 0) return r;
+    if (!/json/i.test(r.headers.get('content-type') || '')) return r;
+    return r.text().then((t) => new Response(t.indexOf('{') < 0 ? t : agencyFill(t, true),
+      { status: r.status, statusText: r.statusText, headers: r.headers }));
+  }
+
   function steadyFetch(input, init) {
     const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
     const quiet = QUIET.test(urlOf(input));
@@ -129,7 +170,7 @@
     });
     if (!quiet) loadBegin();
     const done = () => { if (timer) clearTimeout(timer); if (!quiet) loadEnd(); };
-    return run.then((r) => { done(); return r; }, (e) => { done(); throw e; });
+    return run.then((r) => agencyRead(input, r)).then((r) => { done(); return r; }, (e) => { done(); throw e; });
   }
 
   let client = null;
@@ -485,6 +526,9 @@
     openStored,
     fileOf,
     steadyFetch,
+    agencyFill,
+    agencyFillAll,
+    agencyRaw: (url) => RAW_READ.test(String(url || '')),
     loading: { begin: loadBegin, end: loadEnd, get slowAfter() { return LOADING().slowAfter; }, get busy() { return busyN; } },
     accessToken,
     fnRefusal,
