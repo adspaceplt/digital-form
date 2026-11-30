@@ -648,6 +648,9 @@
     })]]);
     /* The voice screening's questions (2026-11-29): the part's, as the
        scorecards. */
+    /* Modules and plan limits (MODULES AND PLAN LIMITS, 2026-11-30): the
+       System account's alone, re-checked by the database. */
+    add('systempool', 'System', '', [['', sysRows()]]);
     add('voicepool', 'Templates', '', [['', [may('team.hiring') &&
       { id: 'voicesets', name: 'Voice screening', kind: 'open', meta: line('voicesets'),
         open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openVoiceSets) W.ADspaceHiring.openVoiceSets(btn); } }]]]);
@@ -688,10 +691,15 @@
     /* What the System account alone sees and changes (multi-company
        release 1, 2026-11-30): this install's web addresses and its deploy
        key; drawn for nobody else, admins included. */
-    ['system', 'Web addresses and deploy key', 'system', [['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy key', ['ag-deploykey']]]]
+    ['system', 'Web addresses and deploy key', 'system', [['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy key', ['ag-deploykey']]]],
+    ['modules', 'Features', 'system', [['Work', ['mod-ops', 'mod-review', 'mod-scripts', 'mod-reports', 'mod-whatsapp']],
+      ['Partners', ['mod-clients', 'mod-campaigns', 'mod-suppliers', 'mod-bukku']],
+      ['Company', ['mod-register', 'mod-services', 'mod-links', 'mod-handbook', 'mod-outstation']],
+      ['People', ['mod-hiring', 'mod-health', 'mod-personnel', 'mod-performance']], ['Always on', ['mod-core']]]],
+    ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -1007,6 +1015,100 @@
         return d;
       });
     }
+  }
+
+  /* ---- Modules and plan limits (2026-11-30, multi-company release 2) ----
+     Read beside me() (`modules_read`): every module a switch acting at the
+     press, a module others need asking first and naming them; each limit
+     a figure, blank for no limit, recorded and shown only. */
+  var MOD_SAID = { denied: 'You do not have permission to change features or plan limits. Please ask an admin.',
+    'bad-key': 'This feature is not available yet. Please contact an admin.',
+    'bad-value': 'Enter a whole number from 0 to 10,000,000, or leave it blank for no limit.' };
+  var LIM_UNIT = { voice_minutes_month: ['minute', 'minutes'], agent_questions_month: ['question', 'questions'], active_colleagues: ['colleague', 'colleagues'] };
+  function modSaid(r) {
+    var d = (r && r.data) || {};
+    return r.error ? (/function|schema cache/i.test(r.error.message) ? window.ADspaceWords.line.notYet : r.error.message)
+      : d.error ? MOD_SAID[d.error] || 'Not saved.' : '';
+  }
+  function andList(list) { return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
+  function sysRows() {
+    var d = isSys() && bridge.modules ? bridge.modules() : null;
+    if (!d) return [];
+    var name = {};
+    d.modules.forEach(function (m) { name[m.key] = m.label; });
+    return d.modules.map(function (m) {
+      return { id: 'mod-' + m.key, name: m.label, kind: 'switch', on: m.on !== false,
+        meta: m.needs && m.needs.length ? 'Needs ' + andList(m.needs.map(function (k) { return name[k] || k; })) : '',
+        open: function (sw) { flipModule(sw, m, name); } };
+    }).concat([{ id: 'mod-core', name: 'Dashboard, Analytics, Activity record and Team', kind: 'lock' }])
+      .concat(d.limits.map(function (l) {
+        var u = LIM_UNIT[l.key] || ['', ''];
+        return { id: 'lim-' + l.key, name: l.label, kind: 'edit',
+          meta: l.value == null ? 'No limit' : plural(Number(l.value).toLocaleString('en-MY'), u[0], u[1]).replace(/^1 (\S+)s$/, '1 $1'),
+          open: function () { editLimit(l); } };
+      }));
+  }
+  function moduleSend(key, on, confirm) {
+    return db.rpc('module_set', { p_key: key, p_on: on, p_confirm: Boolean(confirm) });
+  }
+  /* Undo puts back every module the press moved, those it brought or took
+     with it included. */
+  function modulesDone(id, changed, to) {
+    return bridge.reloadModules().then(function () {
+      said = null; paint();
+      var row = document.querySelector('#setList .stg-row[data-row="' + id + '"]');
+      if (!row || !bridge.undoHere || !(changed || []).length) return;
+      bridge.undoHere(to ? 'Turned on.' : 'Turned off.', function () {
+        changed.reduce(function (p, k) { return p.then(function () { return moduleSend(k, !to, true); }); }, Promise.resolve())
+          .then(function () { return bridge.reloadModules(); }).then(function () { paint(); })
+          .catch(function (e) { rowSay(id)(String((e && e.message) || e), 'err'); });
+      }, row);
+    });
+  }
+  function flipModule(sw, m, name) {
+    var id = 'mod-' + m.key, to = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', to ? 'true' : 'false');
+    sw.disabled = true;
+    var back = function (e) {
+      sw.setAttribute('aria-checked', to ? 'false' : 'true');
+      sw.disabled = false;
+      if (e) rowSay(id)(e, 'err');
+    };
+    moduleSend(m.key, to, false).then(function (r) {
+      var d = (r && r.data) || {};
+      if (!r.error && d.error === 'needed') {
+        back('');
+        var with_ = (d.by || []).map(function (k) { return name[k] || k; });
+        window.ADspaceConfirm.ask({ title: 'Turn off ' + m.label + '?', go: 'Turn off', tone: 'warn', wait: true,
+          body: andList(with_) + (with_.length > 1 ? ' need ' : ' needs ') + m.label + ' and will be turned off too.' }, function () {
+          return moduleSend(m.key, false, true).then(function (r2) {
+            var e2 = modSaid(r2);
+            if (e2) return e2;
+            return modulesDone(id, r2.data.changed, false).then(function () { return ''; });
+          }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+        });
+        return;
+      }
+      var e = modSaid(r);
+      if (e) { back(e); return; }
+      return modulesDone(id, d.changed, to);
+    }).catch(function (e) { back(String((e && e.message) || e)); });
+  }
+  function editLimit(l) {
+    var id = 'lim-' + l.key, u = LIM_UNIT[l.key] || ['', ''];
+    window.ADspaceConfirm.ask({ title: 'Edit', go: 'Save', wait: true,
+      fields: [{ name: 'v', label: l.label, type: 'text', inputMode: 'numeric', unit: u[1], required: false, placeholder: 'No limit',
+        value: l.value == null ? '' : String(l.value) }] }, function (v) {
+      var t = String(v.v || '').replace(/,/g, '').trim();
+      if (t && !/^\d+$/.test(t)) return MOD_SAID['bad-value'];
+      var val = t ? Number(t) : null;
+      if (val != null && val > 10000000) return MOD_SAID['bad-value'];
+      return db.rpc('plan_limit_set', { p_key: l.key, p_value: val }).then(function (r) {
+        var e = modSaid(r);
+        if (e) return e;
+        return bridge.reloadModules().then(function () { paint(); rowSay(id)('Saved.', 'ok'); return ''; });
+      }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+    });
   }
 
   function flipPortal(sw, id, key, word) { flipOwn(sw, id, 'portal_switch_set', word, { p_key: key }); }

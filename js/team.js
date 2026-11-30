@@ -2309,7 +2309,8 @@
     /* Onboarding (2026-11-17, release H2 step E1): the Hiring or Personnel part. */
     if (k === 'onboarding') return (may('team.personnel', 'work') || may('team.hiring', 'work')) && Boolean(window.ADspaceOnboard);
     if (k === 'performance') return may('team.performance', 'view');
-    if (k === 'health') return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin());
+    if (k === 'health') return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()) &&
+      !(window.ADspaceAdmin.moduleOn && !window.ADspaceAdmin.moduleOn('health'));
     return true;
   }
   (function () {
