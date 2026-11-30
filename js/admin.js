@@ -1840,25 +1840,15 @@
     }).catch(function () {});
   }
   function tabbarOn() { return Boolean(tabMedia && tabMedia.matches); }
-  /* Upright at the right edge, a slim rail, under a finger at 744 or wider
-     (2026-11-30) and on the Duo's front screen (2026-10-27): the head
-     script's `ADSPACE_TABSIDE`, asked again on a turn or resize. */
+  /* The iPhone Duo's front screen keeps Safari's own controls in a column
+     at its right, so the page is narrower than the screen: there the bar
+     stands upright at the right edge, in that column's line (the user,
+     2026-10-27: "it should be at the right as portrait tabs"). The head
+     script's `ADSPACE_TABSIDE` decides it before first paint. */
   function sideOn() { return tabbarOn() && typeof window.ADSPACE_TABSIDE === 'function' && window.ADSPACE_TABSIDE(); }
-  /* At 744 or wider the account is the edge rail's last item (2026-12-01). */
-  var edgeMedia = window.matchMedia && window.ADSPACE_TABEDGE ? window.matchMedia(window.ADSPACE_TABEDGE) : null;
-  function edgeOn() { return sideOn() && Boolean(edgeMedia && edgeMedia.matches); }
   function wearBar() {
-    var root = document.documentElement, edge = edgeOn();
-    root.classList.toggle('has-tabbar', tabbarOn());
-    root.classList.toggle('tabbar-side', sideOn());
-    root.classList.toggle('tabbar-edge', edge);
-    var wrap = $('acctWrap'), bar = $('tabBar'), head = document.querySelector('.console-head');
-    if (!wrap || !bar || !head) return;
-    var home = edge ? bar.parentNode : head;
-    if (wrap.parentNode === home) return;
-    if ($('acctMenu') && !$('acctMenu').hidden) shutAcct();
-    if (edge) bar.parentNode.insertBefore(wrap, bar.nextSibling);
-    else head.appendChild(wrap);
+    document.documentElement.classList.toggle('has-tabbar', tabbarOn());
+    document.documentElement.classList.toggle('tabbar-side', sideOn());
   }
   function paintTabbar() {
     var bar = $('tabBar');
@@ -2351,9 +2341,7 @@
       else if (tabMedia.addListener) tabMedia.addListener(follow);
     }
     /* Turned or unfolded, the bar follows the page's new shape. */
-    window.addEventListener('resize', function () {
-      if (upright() !== sideOn() || document.documentElement.classList.contains('tabbar-edge') !== edgeOn()) follow();
-    });
+    window.addEventListener('resize', function () { if (upright() !== sideOn()) follow(); });
     wearBar();
     /* The keyboard: a field that takes typing hides the bar under a finger,
        and it returns once nothing is typed in. A select, a date or a time
