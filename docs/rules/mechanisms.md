@@ -11,7 +11,9 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   website}. One list a side: `agency_field_keys()` in the database
   (`agency_fill`, `agency_unfill`, the `agency_fields` trigger on every
   wording table), `AGENCY_KEYS` in `js/api.js` (every read a page makes is
-  filled, a template's editor reading the fields as they stand: `RAW_READ`;
+  filled; the template store and the email families release 12 turned read
+  the fields as they stand, `RAW_READ`; every other editor reads them
+  filled and its save keeps the fields;
   `ADspaceAPI.agencyFill` for a page's own words, the stand-in calling the
   same), `FIELD_KEYS` in `_shared/agency.ts` (`fillAgency` where a function
   sends stored words on). A copy made from a wording table (a client's
