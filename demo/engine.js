@@ -1721,20 +1721,29 @@
     api.limit = function (n) { if (typeof n === 'number') rows = rows.slice(0, n); return api; };
 
     api.range = function (a, b) { rows = rows.slice(a, b + 1); return api; };
+
+    var ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+    function ordv(a, b) {
+      if (typeof a === 'string' && typeof b === 'string' && ISO_AT.test(a) && ISO_AT.test(b)) {
+        var x = Date.parse(a), y = Date.parse(b);
+        if (!isNaN(x) && !isNaN(y)) return x < y ? -1 : x > y ? 1 : 0;
+      }
+      return a < b ? -1 : a > b ? 1 : 0;
+    }
     api.gte = function (f, v) {
-      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && r[f] >= v; });
+      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && ordv(r[f], v) >= 0; });
       return api;
     };
     api.lt = function (f, v) {
-      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && r[f] < v; });
+      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && ordv(r[f], v) < 0; });
       return api;
     };
     api.gt = function (f, v) {
-      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && r[f] > v; });
+      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && ordv(r[f], v) > 0; });
       return api;
     };
     api.lte = function (f, v) {
-      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && r[f] <= v; });
+      rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined && ordv(r[f], v) <= 0; });
       return api;
     };
 
