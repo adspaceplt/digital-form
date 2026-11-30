@@ -1174,8 +1174,7 @@
         }
         if (code === 'recent') {
           var rc = (r.data && r.data.recent) || {};
-          window.ADspaceConfirm.ask({ title: 'Sent recently', tone: 'warn', go: 'Send again',
-            body: 'This email went to ' + (rc.to || 'the supplier') + (rc.at ? ' on ' + window.ADspaceClock.date(rc.at) : '') + (rc.by ? ' by ' + rc.by : '') + '.' },
+          window.ADspaceConfirm.dup({ what: 'This email', did: 'was sent', at: rc.at, by: rc.by, to: rc.to },
             function () { sendMail(true); });
           return;
         }

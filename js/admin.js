@@ -6879,7 +6879,7 @@
     /* The ranges app_settings_set holds (2026-11-25: months, orad and remh
        were missing, so their sheets refused nothing and threw at Save). */
     months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], link: [7, 90, true],
-    sback: [0, 30, true], adreq: [1, 100, true] };
+    sback: [0, 30, true], adreq: [1, 100, true], reuse: [0, 120, true] };
   /* WORKING HOURS (2026-11-20, the user: "Give working hours a setting",
      "by default 10am to 7pm monday to friday, Saturday and sunday on
      demand"): a weekday's start and end as HHMM (1000, 1900), the lunch in
@@ -6999,7 +6999,7 @@
     ad_prepay_pct: [null, '', '% spent'], ad_credit_fee_pct: [null, '', '%'],
     quote_details_days: [null, '', 'working days'], quote_details_close_days: [null, '', 'days'],
     details_form_days: [null, '', 'days'],
-    feedback_quiet_months: [null, '', 'months'],
+    feedback_quiet_months: [null, '', 'months'], feedback_reuse_minutes: [null, '', 'minutes', '0 turns this off.'],
     lead_followup_hours: [null, '', 'hours'], proposal_followup_days: [null, '', 'days'],
     vic_lead_followup_hours: [null, '', 'hours'], vic_proposal_followup_days: [null, '', 'days'],
     report_due_days: [null, '', 'days'],
@@ -7056,7 +7056,10 @@
   var SETTING_SHEETS = {
     details: { title: 'Details forms', keys: [['details_form_days', 'Link open for', 'quote', '', 'Open', per('day')]] },
     /* Client feedback (2026-11-24): how long since a client was last asked before the Dashboard counts it. */
-    feedback: { title: 'Client feedback', keys: [['feedback_quiet_months', 'Ask for feedback every', 'months', '', 'Not asked within', per('month')]] },
+    feedback: { title: 'Client feedback', keys: [['feedback_quiet_months', 'Ask for feedback every', 'months', '', 'Not asked within', per('month')],
+      /* An email soon after a WhatsApp copy, by the same colleague to the
+         same contact, sends that request (2026-11-30). */
+      ['feedback_reuse_minutes', 'Same request by email within', 'reuse', '', 'Same request by email within', per('minute')]] },
     followup: { title: 'Follow-up limits', keys: [['lead_followup_hours', 'Lead follow-up limit', 'hours', 'Every client', 'Lead', per('hour')],
       ['proposal_followup_days', 'Proposal follow-up limit', 'days', 'Every client', 'Proposal', per('day')],
       /* A VIC's own, shorter (2026-10-15). */
