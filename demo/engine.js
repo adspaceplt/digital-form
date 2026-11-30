@@ -22277,7 +22277,27 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (typeof next === 'function') next = next(ab);
             if (next.error) return { data: { error: next.error }, error: null };
             return rpc('ai_agent_tokens', { p_press: press, p_in: 900, p_out: 120, p_model: 'claude-opus-5-5' }).then(function () {
-              return { data: { press: press, left: ab.press ? null : g.left, stop: next.stop || 'end_turn', content: next.content || [] }, error: null };
+              var whole = { press: press, left: ab.press ? null : g.left, stop: next.stop || 'end_turn', content: next.content || [] };
+
+              if (!ab.stream || window.__agentWhole || typeof ReadableStream !== 'function') return { data: whole, error: null };
+              var enc = new TextEncoder(), lines = [{ t: 'start' }];
+              (next.content || []).forEach(function (b) {
+                if (b.type === 'text') String(b.text || '').split(/(?<= )/).forEach(function (w) { lines.push({ t: 'text', d: w }); });
+                if (b.type === 'tool_use') lines.push({ t: 'tool', name: b.name });
+              });
+              var body = new ReadableStream({
+                start: function (c) {
+                  var i = 0;
+                  (function put() {
+                    if (next.hold && i === 2) return;
+                    if (i < lines.length) { c.enqueue(enc.encode(JSON.stringify(lines[i++]) + '\n')); setTimeout(put, 15); return; }
+                    c.enqueue(enc.encode(JSON.stringify(Object.assign({ t: 'end' }, whole)) + '\n'));
+                    c.close();
+                  })();
+                },
+                cancel: function () { window.__agentCancelled = true; }
+              });
+              return { data: new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }), error: null };
             });
           });
         }
