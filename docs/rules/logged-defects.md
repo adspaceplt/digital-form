@@ -106,20 +106,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   mail helper took back about 220), so the branch reads 0.2 KB over. The
   budget is not raised by the release; the user decides (PR #1646).
 - 2026-11-29, `affected.js --run` on `claude/hiring-roles` (485f58b): `settings` read `.stg-row[data-row="ag-deploykey"] .stg-meta` once after `go('settings&tab=agency')` without waiting for the row, and met null while a screenshot walk loaded the same machine; it passed alone (147 checks) and in the run before. The suite is to wait for the row before reading it. Held here until it ships.
-- 2026-11-30, `affected.js --run` on `claude/modules-and-plan-limits`:
-  `colleagueidsql` fails on main 04079f9 itself ("feedback_request is the
-  schema's last definition, from this band"): `2026-11-30-feedback-second-channel.sql`
-  restated `feedback_request` after the colleague-id band, and the suite
-  still holds it to its own band's text. Not touched by this release.
-- 2026-11-30, `colleagueidsql` (modules on the server, which does not
-  restate `feedback_request`): "feedback_request is the schema's last
-  definition, from this band" fails on `main` 8e1b439 as it stands: a
-  later band restated it and the suite does not yet read that band's
-  change undone. Held here until it ships.
-- 2026-11-30, `perf` (multi-company release 3 part B, which touches no
-  SQL): "the admin health migration is held by the schema, function by
-  function" fails: release 2 (#1664) restated `health_check` in
-  `supabase/schema.sql` with its `module_on` line, so the older admin
-  health migration's copy no longer matches its one definition. To be
-  fixed where the suite compares a function superseded by a later
-  migration; held here until it ships.
+- 2026-12-01 (MYT), `uxaudit` on `claude/gate-1130-fixes` (tests 761f101): from 1 December the walk times out at the Email log (`#emlList button.eml-row`, `tests/uxaudit.js` ~2798): the log opens on the current month by Malaysia's clock and the stand-in's seeded emails are November's. The portal is right; the walk assumes its dated seeds fall in the views' default windows (Reports' Published tab met the same and is fixed). To fix in the walk, for every dated view at once (a pinned clock or seeds dated from today), not one screen at a time; the walk after this step, Settings › System included, did not run. Held here until it ships.
