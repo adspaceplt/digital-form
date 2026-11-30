@@ -652,11 +652,12 @@
       });
     } },
     /* The pages' deploy key (DEPLOY KEY EXPIRY, 2026-11-29; the user: "warn
-       on expiry"): an admin's row from DEPLOY_WARN days before the day set
-       in Settings › Agency profile, and once GitHub refused it, until a
-       deploy is accepted again; amber before, red after. Opens the field. */
+       on expiry"): the System account's row alone (Settings › System,
+       2026-11-30) from DEPLOY_WARN days before the day set there, and once
+       GitHub refused it, until a deploy is accepted again; amber before,
+       red after. Opens the field. */
     { key: 'deploykey', word: 'Deploy key', title: 'Deploy key',
-      can: function () { return may('team.settings', 'manage') && Boolean(bridge.isAdmin && bridge.isAdmin()); }, load: function () {
+      can: function () { return Boolean(bridge.isSystemMe && bridge.isSystemMe()); }, load: function () {
       return db.rpc('agency_profile_read').then(rows).then(function (p) {
         p = p || {};
         var exp = String(p.deploy_key_expires || '').slice(0, 10), no = String(p.deploy_refused_at || '');
@@ -667,7 +668,7 @@
           : n === 0 ? 'Deploy key expires today' : 'Deploy key expires in ' + daysWord(n);
         return [{ name: name, meta: gone || no ? 'Saves still work. ' + window.ADspaceWords.line.deployLater : 'Renew the key before it ends.', tag: 'Settings', who: '', days: gone ? -n : no ? daysSince(no) : 0,
                   since: gone || !no ? dateWord(exp) : dateWord(no), tone: gone || no ? 'danger' : 'warn',
-                  url: '/admin/?s=settings&open=ag-deploykey', section: 'settings' }];
+                  url: '/admin/?s=settings&tab=system&open=ag-deploykey', section: 'settings' }];
       });
     } }
   ];

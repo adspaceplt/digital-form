@@ -11,7 +11,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   `team.notice`, `team.settings`, `reports.ai`, `register.types`,
   `ops.numbering`, `ops.workflows`, `team.performance` (View), or WhatsApp or Services at
   Full Access (2026-10-22, SET2-11; 2026-10-29), or Suppliers at Full Access (Supplier email templates, 2026-11-25); its address falls back for anyone else. Five headings, each of
-  three to five pages (`HEADS`, `LAYOUT`; the Settings review, approved by
+  three to five pages, and a sixth, System, for the System account alone (`HEADS`, `LAYOUT`; the Settings review, approved by
   the user 2026-11-29: "Settings as recommended", replacing the eleven
   groups of 2026-10-11 to 2026-11-26), Agency first, every page cards of
   five rows at most under short part headings, a row keeping the sheet it
@@ -19,9 +19,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   - Agency. Agency profile (AGENCY PROFILE EDITOR, below): Identity (Names,
     Registration, Address, Phone), Brand (Wordmark, Icons, Fonts, Website
     and social), Contact (Reply-to mailboxes, Map link), Country (Country
-    and time zone, Currency and number format, Tax name), Web addresses
-    (Web address editing, an admin's Unlock; Portal address, Short links, Sending
-    domain, Files). Office: Working hours, Public holidays, Departments
+    and time zone, Currency and number format, Tax name). Office: Working hours, Public holidays, Departments
     (the row's prize count `2 in the performance prize`, the sheet's Status
     naming Inactive alone). Accounting: Tax and terms (a term reads its
     range, Under 3 months, 3 to 5, 6 to 11, 12 to 17 and 18 to 23 months,
@@ -86,6 +84,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     `n of N positions set up`, Edit a dated version). A templates row
     reads `n of N on`; a store kind's row `n wordings`, then English and
     中文 where it holds both, then its next change planned.
+  - System (multi-company release 1, 2026-11-30; the user: each company
+    runs its own copy and the code's keeper signs in to every copy with the System
+    account): drawn only for a System account (`ADspaceAdmin.isSystemMe`),
+    hidden, never disabled, for everyone else, admins included, its address
+    (`tab=system`) falling back. Web addresses and deploy key: Web addresses (Web address
+    editing, Unlock; Portal address, Short links, Sending domain, Files),
+    Deploy key (Deploy key expires on). Release 2 adds the module switches and
+    the plan limits here.
   An address naming a group from before lands on the page holding what it
   did (`OLD_TAB`: portal General, ai Usage and plan, company Office,
   partners Clients, templates Documents, money Accounting). No section's bar or ⋯ offers a template
@@ -155,8 +161,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   `team.changed` under Agency profile from and to, the answer the profile
   read back; Saved. with Undo where it happened, Undo a save back expecting
   what was saved. The web addresses (portal, short links and the cookie
-  domain, sending domain, files, the verify and Service Terms addresses)
-  are an admin's (`admin-only`): locked rows read their value with the
+  domain, sending domain, files, the verify, Service Terms and Privacy
+  Policy addresses) are the System account's (`system-only`, re-checked in
+  the function against `team_members.system`; Settings › System,
+  `2026-11-30-system-settings.sql`): locked rows read their value with the
   lock, Web address editing's Unlock asks first (Unlock web addresses?, naming the DNS
   records and the email provider's domain check done outside the portal)
   and lasts the visit; a changed sending domain moves every section's
@@ -165,12 +173,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   update in about 2 minutes., or, with no deploy token set or GitHub
   refusing, Pages update at the next deploy. (`docs/rules/mechanisms.md`).
   Deploy, its last part, holds Deploy key expires on (`deploy_key_expires`,
-  a day or empty; DEPLOY KEY EXPIRY, 2026-11-29): an admin's alone, never
-  behind Unlock, its value the day and, once GitHub refused a start (401 or
+  a day or empty; DEPLOY KEY EXPIRY, 2026-11-29): the System account's
+  alone (`system-only`), never behind Unlock, its value the day and, once GitHub refused a start (401 or
   403, noted by `agency-deploy` through `agency_deploy_note` as
   `deploy_refused_at`, cleared by a start accepted), Refused on and its day.
   The token is never stored or shown. Both keys are internal: never in
-  `agency_profile_public`. An address naming a row (`open=ag-deploykey`)
+  `agency_profile_public`. An address naming a row (`tab=system&open=ag-deploykey`)
   focuses it.
 - The template store's editors (2026-11-29): Settings › Templates holds a
   row for each kind with no editor of its own (`STORE_KINDS`: Letter of
