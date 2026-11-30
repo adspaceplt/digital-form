@@ -688,7 +688,7 @@
     /* What the System account alone sees and changes (multi-company
        release 1, 2026-11-30): this install's web addresses and its deploy
        key; drawn for nobody else, admins included. */
-    ['system', 'Web and deploy', 'system', [['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy', ['ag-deploykey']]]]
+    ['system', 'Web addresses and deploy key', 'system', [['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy key', ['ag-deploykey']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
   var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key' };
@@ -1134,7 +1134,7 @@
   var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', privacy_url: 'Without https://', country: 'Two letters, for example MY.',
     currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
-  var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'system-only': 'Only the System account can change this.',
+  var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'system-only': 'You do not have permission to change this. Please ask the System account.',
     stale: 'Not saved. This record was changed by someone else. The latest version is now shown.' };
   function agencyRows(biz) {
     if (!biz) return [];

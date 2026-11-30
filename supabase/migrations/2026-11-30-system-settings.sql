@@ -2,7 +2,7 @@
 -- SYSTEM SETTINGS — Settings › System, the System account's alone (2026-11-30)
 -- ===========================================================================
 -- WHY (the user, 30 Nov; multi-company release 1): each company runs its own
--- copy of the portal and ADspace signs in to every copy with the System
+-- copy of the portal and the code's keeper signs in to every copy with the System
 -- account (`team_members.system`). What belongs to the install, not to the
 -- company, is the System account's to change: the web addresses and the
 -- day the pages' deploy key ends. Safe to run twice.

@@ -85,12 +85,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     reads `n of N on`; a store kind's row `n wordings`, then English and
     中文 where it holds both, then its next change planned.
   - System (multi-company release 1, 2026-11-30; the user: each company
-    runs its own copy and ADspace signs in to every copy with the System
+    runs its own copy and the code's keeper signs in to every copy with the System
     account): drawn only for a System account (`ADspaceAdmin.isSystemMe`),
     hidden, never disabled, for everyone else, admins included, its address
-    (`tab=system`) falling back. Web and deploy: Web addresses (Web address
+    (`tab=system`) falling back. Web addresses and deploy key: Web addresses (Web address
     editing, Unlock; Portal address, Short links, Sending domain, Files),
-    Deploy (Deploy key expires on). Release 2 adds the module switches and
+    Deploy key (Deploy key expires on). Release 2 adds the module switches and
     the plan limits here.
   An address naming a group from before lands on the page holding what it
   did (`OLD_TAB`: portal General, ai Usage and plan, company Office,
