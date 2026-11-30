@@ -1634,6 +1634,7 @@
     });
   }
 
+  function agencyWord(t) { var A = window.ADspaceAPI; return A && A.agencyFill && typeof t === 'string' ? A.agencyFill(t) : t; }
   function agencyFilled(d, fn) {
     var A = window.ADspaceAPI;
     if (!A || !A.agencyFillAll || (fn && A.agencyRaw && A.agencyRaw('/rest/v1/rpc/' + fn))) return d;
@@ -17676,7 +17677,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (String(x.body || '').trim().length < 10 || String(x.body).length > 5000) { heOut = { error: 'bad-body', kind: t.kind }; return true; }
           var bad = tplCheck(x.subject + ' ' + x.body, 'candidate');
           if (bad) { heOut = Object.assign(bad, { kind: t.kind }); return true; }
-          if (t.on_send !== on || t.subject !== x.subject.trim() || t.body !== x.body.trim()) {
+          if (t.on_send !== on || agencyWord(t.subject) !== x.subject.trim() || agencyWord(t.body) !== x.body.trim()) {
             heMv.push(heW[t.kind] + (t.on_send !== on ? ': ' + (t.on_send ? 'Sent → Not sent' : 'Not sent → Sent') : ': wording changed'));
             t.on_send = on; t.subject = x.subject.trim(); t.body = x.body.trim(); t.updated_at = new Date().toISOString(); t.updated_by = opsMe().name;
           }
@@ -17703,10 +17704,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (qeBad) return tplNo(qeBad);
       var qe = qeRows.filter(function (x) { return x.kind === args.p_kind && x.lang === args.p_lang; })[0];
       if (!qe) return qeNo('not-found');
-      if (qe.subject !== qeS || qe.body !== qeB || qe.button !== qeN) {
+      if (agencyWord(qe.subject) !== qeS || agencyWord(qe.body) !== qeB || agencyWord(qe.button) !== qeN) {
         DB.activity_log.unshift({ id: nid('al'), actor: opsMe().name, action: 'team.changed', subject: 'Email templates',
-          detail: 'Ask for details (' + (qe.lang === 'zh' ? '中文' : 'English') + ') · ' + [qe.subject !== qeS ? 'Subject: ' + qe.subject + ' → ' + qeS : '',
-            qe.body !== qeB ? 'Message' : '', qe.button !== qeN ? 'Button: ' + qe.button + ' → ' + qeN : ''].filter(Boolean).join(' · '), created_at: new Date().toISOString() });
+          detail: 'Ask for details (' + (qe.lang === 'zh' ? '中文' : 'English') + ') · ' + [agencyWord(qe.subject) !== qeS ? 'Subject: ' + agencyWord(qe.subject) + ' → ' + qeS : '',
+            agencyWord(qe.body) !== qeB ? 'Message' : '', agencyWord(qe.button) !== qeN ? 'Button: ' + agencyWord(qe.button) + ' → ' + qeN : ''].filter(Boolean).join(' · '), created_at: new Date().toISOString() });
         qe.subject = qeS; qe.body = qeB; qe.button = qeN; qe.updated_at = new Date().toISOString(); qe.updated_by = opsMe().name;
       }
       persist();
@@ -17728,9 +17729,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var fe = feRows.filter(function (x) { return x.kind === args.p_kind && x.lang === args.p_lang; })[0];
       if (!fe) return feNo('not-found');
       var feMv = [];
-      if (fe.subject !== feS) feMv.push('Subject: ' + fe.subject + ' → ' + feS);
-      if (fe.body !== feB) feMv.push('Message');
-      if (fe.button !== feN) feMv.push('Button: ' + fe.button + ' → ' + feN);
+      if (agencyWord(fe.subject) !== feS) feMv.push('Subject: ' + agencyWord(fe.subject) + ' → ' + feS);
+      if (agencyWord(fe.body) !== feB) feMv.push('Message');
+      if (agencyWord(fe.button) !== feN) feMv.push('Button: ' + agencyWord(fe.button) + ' → ' + feN);
       if (feMv.length) {
         fe.subject = feS; fe.body = feB; fe.button = feN; fe.updated_at = new Date().toISOString(); fe.updated_by = opsMe().name;
         logAct('team.changed', 'Email templates', (fe.kind === 'quick' ? 'Service rating' : 'Performance review') + ' (' + (fe.lang === 'zh' ? '中文' : 'English') + ') · ' + feMv.join(' · '));
@@ -17757,9 +17758,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var ceBad = tplCheck(ceS + '\n' + ceB + '\n' + ceF, 'code');
       if (ceBad) return tplNo(ceBad);
       var ceMv = [];
-      if (ce.subject !== ceS) ceMv.push('Subject: ' + ce.subject + ' → ' + ceS);
-      if (ce.body !== ceB) ceMv.push('Message');
-      if (ce.foot !== ceF) ceMv.push('Fine print');
+      if (agencyWord(ce.subject) !== ceS) ceMv.push('Subject: ' + agencyWord(ce.subject) + ' → ' + ceS);
+      if (agencyWord(ce.body) !== ceB) ceMv.push('Message');
+      if (agencyWord(ce.foot) !== ceF) ceMv.push('Fine print');
       if (ceMv.length) { ce.subject = ceS; ce.body = ceB; ce.foot = ceF; logAct('team.changed', 'Email templates', 'Verification code · ' + ceMv.join(' · ')); persist(); }
       return Promise.resolve({ data: { ok: true }, error: null });
     }
@@ -23140,9 +23141,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
             return JSON.parse(JSON.stringify(window.__waMeta || [
               { name: 'monthly_report', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: 'DOCUMENT', header_text: '', header_var: '', body: 'Dear {{1}},\n\nThe {{3}} for {{2}} is attached.', body_vars: ['1', '2', '3'],
-                footer: '{agency}', buttons: [], button_var: null, supported: true },
+                footer: window.ADspaceAgency.trading_name, buttons: [], button_var: null, supported: true },
               { name: 'feedback_request', language: 'en', category: 'marketing', status: 'APPROVED', format: 'POSITIONAL',
-                header: '', header_text: '', header_var: '', body: 'Dear {{1}}, how was your month with {agency} for {{2}}? Reply to tell us.', body_vars: ['1', '2'],
+                header: '', header_text: '', header_var: '', body: 'Dear {{1}}, how was your month with ' + window.ADspaceAgency.trading_name + ' for {{2}}? Reply to tell us.', body_vars: ['1', '2'],
                 footer: '', buttons: [{ type: 'QUICK_REPLY', text: 'All good' }], button_var: null, supported: true },
               { name: 'creator_update', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: '', header_text: '', header_var: '', body: 'Hi {{1}}, your booking for {{2}} is confirmed.', body_vars: ['1', '2'],
@@ -23165,13 +23166,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 button_var: { index: 0, url: location.origin + '/%7B%7B1%7D%7D{{1}}', name: '1' }, supported: true },
               { name: 'quotation_send', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: 'DOCUMENT', header_text: '', header_var: '', body: 'Dear {{1}},\n\nPlease find attached the quotation for {{2}}, reference {{3}}.', body_vars: ['1', '2', '3'],
-                footer: '{agency}', buttons: [], button_var: null, supported: true },
+                footer: window.ADspaceAgency.trading_name, buttons: [], button_var: null, supported: true },
               { name: 'offer_letter_send', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: 'DOCUMENT', header_text: '', header_var: '', body: 'Dear {{1}},\n\nPlease find attached the Letter of Offer for {{2}}, reference {{3}}.', body_vars: ['1', '2', '3'],
-                footer: '{agency}', buttons: [], button_var: null, supported: true },
+                footer: window.ADspaceAgency.trading_name, buttons: [], button_var: null, supported: true },
               { name: 'enquiry_representative_assigned', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: '', header_text: '', header_var: '', body: 'Dear {{1}},\n\nThis is an update on your enquiry for {{2}}.\n\nRepresentative:\n{{3}}', body_vars: ['1', '2', '3'],
-                footer: 'Enquiry Update - {agency} Digital', buttons: [{ type: 'URL', text: 'View representative', url: 'https://' + window.ADspaceAgency.link_domain + '/{{1}}' }],
+                footer: 'Enquiry Update - ' + window.ADspaceAgency.trading_name + ' Digital', buttons: [{ type: 'URL', text: 'View representative', url: 'https://' + window.ADspaceAgency.link_domain + '/{{1}}' }],
                 button_var: { index: 0, url: 'https://' + window.ADspaceAgency.link_domain + '/{{1}}', name: '1' }, supported: true }
             ]));
           };
