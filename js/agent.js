@@ -95,8 +95,8 @@
 
   /* ---- Days, Malaysia's ------------------------------------------------------ */
   function today() { return CLOCK.today(); }
-  /* A moment is read on Malaysia's day, never its first ten characters
-     (UTC): a due at MYT midnight is the evening before in UTC. */
+  /* A moment is read on the agency's day, never its first ten characters
+     (UTC): a due at the agency's midnight is the evening before in UTC. */
   function dayOf(v) {
     var s = String(v || '');
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -107,8 +107,11 @@
     var d = dayOf(v);
     return CLOCK && CLOCK.date ? CLOCK.date(d) : d;
   }
-  function addDays(d, n) { return CLOCK && CLOCK.addDays ? CLOCK.addDays(d, n) : new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
-  function validDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !isNaN(Date.parse(v + 'T00:00:00Z')); }
+  function addDays(d, n) { return CLOCK.addDays(d, n); }
+  function validDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && CLOCK.addDays(v, 0) === v; }
+  /* A day's start in the agency's time zone (Settings, Agency profile, read
+     by ADspaceClock): never a typed offset or a Z midnight, which is UTC. */
+  function dayStart(d) { return d + 'T00:00:00' + CLOCK.SUFFIX; }
   function taskNo(n) { return n ? '#WT' + String(n).padStart(5, '0') : ''; }
 
   /* ---- Who is who ------------------------------------------------------------ */
@@ -274,13 +277,12 @@
         if (only) q = q.in('id', only.slice(0, 400));
         if (a.client_id) q = q.eq('client_id', a.client_id);
         var t = today();
-        if (a.show === 'done_this_month') q = q.gte('completed_at', t.slice(0, 7) + '-01T00:00:00' + window.ADspaceClock.SUFFIX).order('completed_at', { ascending: false });
+        if (a.show === 'done_this_month') q = q.gte('completed_at', dayStart(t.slice(0, 7) + '-01')).order('completed_at', { ascending: false });
         else {
           q = q.is('completed_at', null);
-          /* Malaysia's day, as My Work counts late and this week. */
-          var sfx = 'T00:00:00' + window.ADspaceClock.SUFFIX;
-          if (a.show === 'past_due') q = q.lt('current_final_due_at', t + sfx);
-          if (a.show === 'due_this_week') q = q.gte('current_final_due_at', t + sfx).lt('current_final_due_at', addDays(t, 8) + sfx);
+          /* The agency's day, as My Work counts late and this week. */
+          if (a.show === 'past_due') q = q.lt('current_final_due_at', dayStart(t));
+          if (a.show === 'due_this_week') q = q.gte('current_final_due_at', dayStart(t)).lt('current_final_due_at', dayStart(addDays(t, 8)));
           q = q.order('current_final_due_at', { ascending: true, nullsFirst: false });
         }
         return q.limit(READ_CAP).then(rows).then(function (all) {
@@ -873,7 +875,7 @@
       run: function (a) {
         var payload = { title: String(a.title || '').trim().slice(0, 200), workflow_key: 'task', scope: a.client_id ? 'client' : 'internal',
           client_id: a.client_id || null, engagement_id: null, task_type: 'adhoc', owner_id: a.owner_id || (me() || {}).id,
-          final_due_at: a.due_date + 'T00:00:00Z', description: a.description || null, priority_level: PRIORITY[a.priority] || 3, checklist: [] };
+          final_due_at: dayStart(a.due_date), description: a.description || null, priority_level: PRIORITY[a.priority] || 3, checklist: [] };
         return db.rpc('ops_create_task', { p_payload: payload, p_idem: a._idem || (a._idem = idem()) }).then(rpcOk).then(function (t) {
           file('assistant.task', a._client ? a._client.name : 'Internal', 'Task added: ' + payload.title);
           return { said: 'Task added.', open: t && t.id ? { kind: 'task', id: t.id, label: 'Open task' } : null };
@@ -911,7 +913,7 @@
         });
       },
       run: function (a) {
-        return db.rpc('ops_request_due_change', { p_task: a.task_id, p_kind: 'final', p_value: a.due_date + 'T00:00:00Z',
+        return db.rpc('ops_request_due_change', { p_task: a.task_id, p_kind: 'final', p_value: dayStart(a.due_date),
           p_reason: a.reason, p_note: a.note || null, p_version: a._task.version }).then(rpcOk).then(function (d) {
           file('assistant.task', (a._task.clients && a._task.clients.name) || 'Internal',
             taskName(a._task) + (d && d.asked ? ' · extension requested to ' : ' · due date moved to ') + dayWord(a.due_date));
@@ -1361,7 +1363,7 @@
       return CHANGE.propose_add_task.card(t).then(function (f) {
         var payload = { title: String(t.title || '').trim().slice(0, 200), workflow_key: 'task', scope: t.client_id ? 'client' : 'internal',
           client_id: t.client_id, engagement_id: null, task_type: 'adhoc', owner_id: t.owner_id || (me() || {}).id,
-          final_due_at: t.due_date + 'T00:00:00Z', description: t.description, priority_level: PRIORITY[t.priority] || 3, checklist: [] };
+          final_due_at: dayStart(t.due_date), description: t.description, priority_level: PRIORITY[t.priority] || 3, checklist: [] };
         return done(f.filter(Boolean), 'Add task: ' + payload.title, payload);
       });
     }
@@ -1640,7 +1642,7 @@
     var m = me() || {};
     var now = CLOCK && CLOCK.clock ? CLOCK.clock(new Date()) : '';
     return '(Today is ' + (CLOCK && CLOCK.weekday ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][CLOCK.weekday(today())] + ', ' : '') + dayWord(today()) + (now ? ', ' + now : '') +
-      ' Malaysia time. The colleague asking is ' + (m.name || 'a colleague') + (m.id ? ', person_id ' + m.id : '') + '.' + onScreen() + ')';
+      ' (' + CLOCK.GMT + '). The colleague asking is ' + (m.name || 'a colleague') + (m.id ? ', person_id ' + m.id : '') + '.' + onScreen() + ')';
   }
   function ask(text) {
     text = String(text || '').trim();
