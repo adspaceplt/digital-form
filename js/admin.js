@@ -880,6 +880,11 @@
     if (!isAdminMe()) return false;
     return SYSTEM.live ? Boolean(me && SYSTEM.ids[me.id]) : true;
   }
+  /* The System account signed in (multi-company release 1, 2026-11-30):
+     the one who sees and changes Settings › System. */
+  function isSystemMe() {
+    return Boolean(me && SYSTEM.ids[me.id]);
+  }
   function isSystem(m) {
     if (!m) return false;
     if (typeof m === 'string') return Boolean(SYSTEM.ids[m] || SYSTEM.names[m]);
@@ -7497,6 +7502,7 @@
     glyph: sectionGlyph,
     isSystem: isSystem,
     isSuper: isSuperMe,
+    isSystemMe: isSystemMe,
     takesTasks: takesTasks,
     /* Very Important Clients (2026-10-15): the one read and the one tag. */
     vic: vicOf,
