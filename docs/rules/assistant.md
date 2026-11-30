@@ -19,17 +19,17 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Reading tasks, Reading the client; Preparing a change). While it is
   written the send button is Stop (the `halt` glyph, tonal): it cancels the
   stream, which stops the request to Claude (the press counted as
-  incomplete, as a timeout is), and says Stopped. with Retry; a refusal
+  incomplete, as a timeout is), and says Stopped. with Try again; a refusal
   that may pass on its own (busy, slow, failed, expired, not reached)
-  offers Retry, which asks the same question again without writing it
+  offers Try again, which asks the same question again without writing it
   twice. Effort stays medium: `tests/prompts/bench.js` measures low against
   it (steps, seconds, tokens, answers) where the key is held, and a change
   waits on its numbers.
 - The three starting questions fit the page (`chipsFor`): a client open,
-  This client, Late for this client, Sets waiting on this client; Clients,
-  Leads to chase, Follow-ups this week, Clients by stage; Content Review,
+  This client, Late for this client, Content sets waiting; Clients,
+  Overdue follow-ups, Follow-ups this week, Clients by stage; Content Review,
   Reports, a task open and the team view each their own; else My day,
-  Waiting for me, Due this week; each only where the colleague may read
+  Waiting for you, Due this week; each only where the colleague may read
   it.
 - The page holds the conversation and posts it whole to `portal-agent`, which
   asks Claude (`AGENT_MODEL`, unset `claude-opus-5-5`; server-side fallback
@@ -219,7 +219,7 @@ Moved from DESIGN.md §4 on 2026-11-22.
 
 | Need | Component |
 |---|---|
-| Asking the portal in words (the Assistant) | `#agentSheet` (`js/agent.js`): the task card's side sheet, 420px, at a desk; a card above the tab bar on a phone; a head (the AI mark in the action ink, Assistant at 600, Clear, the close mark), the conversation (`.ag-log`: the colleague's words right on the field's ground, the Assistant's left in ink, a list as a list, a word in weight, an Open button `.btn-sm` with the chevron), a change as `.ag-confirm` on `--raised` (its title 13/600, `.ag-facts` label beside value, from → to, Confirm the one blue at the right, Cancel quiet; then the green dot and its word with Open and Undo, the card on `--sunk`), a refusal led by the amber rule, the writing as three dots and the step under way in 12.5px mute, Stopped. or a refusal with Retry (`.btn-sm`); the foot: three starting questions that fit the page as tonal pills while empty, the box on the field's ground with the round blue send (Stop on the tonal ground while an answer is written), the count left in 12px mute |
+| Asking the portal in words (the Assistant) | `#agentSheet` (`js/agent.js`): the task card's side sheet, 420px, at a desk; a card above the tab bar on a phone; a head (the AI mark in the action ink, Assistant at 600, Clear, the close mark), the conversation (`.ag-log`: the colleague's words right on the field's ground, the Assistant's left in ink, a list as a list, a word in weight, an Open button `.btn-sm` with the chevron), a change as `.ag-confirm` on `--raised` (its title 13/600, `.ag-facts` label beside value, from → to, Confirm the one blue at the right, Cancel quiet; then the green dot and its word with Open and Undo, the card on `--sunk`), a refusal led by the amber rule, the writing as three dots and the step under way in 12.5px mute, Stopped. or a refusal with Try again (`.btn-sm`); the foot: three starting questions that fit the page as tonal pills while empty, the box on the field's ground with the round blue send (Stop on the tonal ground while an answer is written), the count left in 12px mute |
 - Every question carries, as a text block of its own after the words
   typed, today and the time (the zone as `ADspaceClock.GMT`), the colleague asking with their
   `person_id`, and what is on screen (`onScreen()`: the section as its head
