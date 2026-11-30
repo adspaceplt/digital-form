@@ -16933,7 +16933,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone',
         'currency', 'currency_sign', 'locale', 'tax_label'];
       var AP_LOCK = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
-      var AP_ADMIN = ['deploy_key_expires'];
+      var AP_SYSTEM = ['deploy_key_expires'];
       var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Business Registration Number (BRN)', tax_no: 'Tax Registration Number', address: 'Address',
         phone: 'Phone', website: 'Website', facebook_url: 'Facebook', map_url: 'Map link', wordmark_url: 'Wordmark', monogram_url: 'Monogram',
         favicon_url: 'Browser tab icon', touch_icon_url: 'Home screen icon', icon_url: 'Install icon', font_text: 'Text font', font_bold: 'Heading font',
@@ -16964,8 +16964,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var apNew = {}, apKeys = Object.keys(apV);
       for (var ai = 0; ai < apKeys.length; ai++) {
         var ak = apKeys[ai], av = String(apV[ak] == null ? '' : apV[ak]).replace(/\r/g, '').trim();
-        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0 && AP_ADMIN.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
-        if ((AP_LOCK.indexOf(ak) >= 0 || AP_ADMIN.indexOf(ak) >= 0) && !(apMe.is_admin || apMe.role === 'admin')) return apNo('admin-only', { key: ak });
+        if (AP_EDIT.indexOf(ak) < 0 && AP_LOCK.indexOf(ak) < 0 && AP_SYSTEM.indexOf(ak) < 0) return apNo('bad-key', { key: ak });
+
+        if ((AP_LOCK.indexOf(ak) >= 0 || AP_SYSTEM.indexOf(ak) >= 0) && !apMe.system) return apNo('system-only', { key: ak });
         if (ak === 'phone') av = av.replace(/[^0-9]/g, '');
         if (/^(website|portal_domain|link_domain|short_domain|sender_domain|verify_url|service_terms_url)$/.test(ak)) av = av.replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
         if (!apOk(ak, av)) return apNo('bad-value', { key: ak });

@@ -636,7 +636,8 @@
         biz && { id: 'cklist', name: 'Client checklists', kind: 'open', meta: line('cklist'), open: function (btn) { openWd('checklist', btn); } }]]]);
     /* The agency's own values (AGENCY PROFILE EDITOR, 2026-11-29): read
        at Business settings Work, each part one sheet saved at Manage; the
-       web addresses an admin's, behind Unlock. */
+       web addresses and the deploy key's day the System account's
+       (Settings › System, 2026-11-30), the web addresses behind Unlock. */
     var AP = agencyRows(biz);
     add('agencypool', 'Agency profile', '', [['', AP]]);
     /* The template store's wording with no editor of its own (2026-11-29):
@@ -664,7 +665,7 @@
   var LAYOUT = [
     ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
       ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
-      ['Country', ['ag-country', 'ag-money', 'ag-tax']], ['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy', ['ag-deploykey']]]],
+      ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'depts']]]],
     ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku']]]],
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa']],
@@ -687,6 +688,10 @@
     ['documents', 'Documents', 'templates', [['', ['types', 'tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
     ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
     ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt', 'voicesets']]]],
+    /* What the System account alone sees and changes (multi-company
+       release 1, 2026-11-30): this install's web addresses and its deploy
+       key; drawn for nobody else, admins included. */
+    ['system', 'Web addresses and deploy key', 'system', [['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy key', ['ag-deploykey']]]],
     ['modules', 'Features', 'system', [['Work', ['mod-ops', 'mod-review', 'mod-scripts', 'mod-reports', 'mod-whatsapp']],
       ['Partners', ['mod-clients', 'mod-campaigns', 'mod-suppliers', 'mod-bukku']],
       ['Company', ['mod-register', 'mod-services', 'mod-links', 'mod-handbook', 'mod-outstation']],
@@ -694,7 +699,7 @@
     ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -1016,7 +1021,6 @@
      Read beside me() (`modules_read`): every module a switch acting at the
      press, a module others need asking first and naming them; each limit
      a figure, blank for no limit, recorded and shown only. */
-  function isSys() { return Boolean(bridge.isSystemMe && bridge.isSystemMe()); }
   var MOD_SAID = { denied: 'You do not have permission to change features or plan limits. Please ask an admin.',
     'bad-key': 'This feature is not available yet. Please contact an admin.',
     'bad-value': 'Enter a whole number from 0 to 10,000,000, or leave it blank for no limit.' };
@@ -1169,12 +1173,14 @@
      drawn from the install's copy (`ADspaceAgency`) until then. Each row
      opens one sheet of its values, saved through `agency_profile_set` at
      Business settings Manage with the values read as `p_expected`, filed
-     in the Activity record, the row offering Undo. The web addresses are an
-     admin's, behind Unlock and a question naming what changes outside the
-     portal; locked, each row reads its value with the lock. */
+     in the Activity record, the row offering Undo. The web addresses and the
+     deploy key's day are the System account's alone (Settings › System,
+     2026-11-30), the web addresses behind Unlock and a question naming what
+     changes outside the portal; locked, each row reads its value with the
+     lock. */
   var prof = null, unlocked = false, wantRow = '';
   function pv(k) { var A = prof || window.ADspaceAgency || {}; return A[k] == null ? '' : String(A[k]); }
-  function isAdmin() { return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()); }
+  function isSys() { return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isSystemMe && window.ADspaceAdmin.isSystemMe()); }
   function fileOf(u) { var x = String(u || '').split('?')[0].split('/'); return x[x.length - 1] || ''; }
   function countryWord(c) {
     try { return c && window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(['en'], { type: 'region' }).of(c) : c; } catch (e) { return c; }
@@ -1209,17 +1215,17 @@
     'ag-money': { name: 'Currency and number format', keys: [['currency', 'Currency'], ['currency_sign', 'Currency sign'], ['locale', 'Number format']],
       meta: function () { return parts([pv('currency_sign'), pv('currency'), pv('locale')].filter(Boolean)); } },
     'ag-tax': { name: 'Tax name', keys: [['tax_label', 'Tax name']], meta: function () { return pv('tax_label'); } },
-    'ag-portal': { name: 'Portal address', locked: true, keys: [['portal_domain', 'Portal address'], ['verify_url', 'Verify address']],
+    'ag-portal': { name: 'Portal address', system: true, locked: true, keys: [['portal_domain', 'Portal address'], ['verify_url', 'Verify address']],
       meta: function () { return pv('portal_domain'); } },
-    'ag-links': { name: 'Short links', locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address'], ['privacy_url', 'Privacy Policy address']],
+    'ag-links': { name: 'Short links', system: true, locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address'], ['privacy_url', 'Privacy Policy address']],
       meta: function () { return pv('link_domain'); } },
-    'ag-sending': { name: 'Sending domain', locked: true, keys: [['sender_domain', 'Sending domain']], meta: function () { return pv('sender_domain'); } },
-    'ag-files': { name: 'Files', locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } },
+    'ag-sending': { name: 'Sending domain', system: true, locked: true, keys: [['sender_domain', 'Sending domain']], meta: function () { return pv('sender_domain'); } },
+    'ag-files': { name: 'Files', system: true, locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } },
     /* The day the pages' deploy key ends (DEPLOY KEY EXPIRY, 2026-11-29):
-       an admin's, never behind Unlock; the key itself stays a Supabase
+       the System account's, never behind Unlock; the key itself stays a Supabase
        function setting, never stored or shown. The Dashboard warns from
        it, and from GitHub's last refusal. */
-    'ag-deploykey': { name: 'Deploy key expires on', admin: true, type: 'date', keys: [['deploy_key_expires', 'Deploy key expires on']],
+    'ag-deploykey': { name: 'Deploy key expires on', system: true, type: 'date', keys: [['deploy_key_expires', 'Deploy key expires on']],
       meta: function () {
         var d = pv('deploy_key_expires'), no = pv('deploy_refused_at');
         return parts([d ? window.ADspaceClock.date(d) : 'Not set', no ? 'Refused on ' + window.ADspaceClock.date(no) : ''].filter(Boolean));
@@ -1230,17 +1236,17 @@
   var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', privacy_url: 'Without https://', country: 'Two letters, for example MY.',
     currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
-  var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'admin-only': 'Only an admin can change the web addresses.',
+  var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'system-only': 'You do not have permission to change this. Please ask the System account.',
     stale: 'Not saved. This record was changed by someone else. The latest version is now shown.' };
   function agencyRows(biz) {
     if (!biz) return [];
-    var admin = isAdmin();
-    var out = Object.keys(AG).filter(function (id) { return !AG[id].admin || admin; }).map(function (id) {
+    var sys = isSys();
+    var out = Object.keys(AG).filter(function (id) { return !AG[id].system || sys; }).map(function (id) {
       var a = AG[id];
-      var kind = a.locked && !(admin && unlocked) ? 'lock' : 'edit';
+      var kind = a.locked && !unlocked ? 'lock' : 'edit';
       return { id: id, name: a.name, kind: kind, meta: a.meta() || 'Not set', open: function (btn) { openAgency(id, btn); } };
     });
-    if (admin) out.push({ id: 'ag-unlock', name: 'Web address editing', kind: 'act', act: unlocked ? 'Lock' : 'Unlock',
+    if (sys) out.push({ id: 'ag-unlock', name: 'Web address editing', kind: 'act', act: unlocked ? 'Lock' : 'Unlock',
       meta: unlocked ? 'Unlocked' : 'Locked', open: function () { toggleUnlock(); } });
     return out;
   }
@@ -1268,7 +1274,7 @@
   }
   function openAgency(id, btn) {
     var a = AG[id];
-    if (!a || (a.locked && !(isAdmin() && unlocked)) || (a.admin && !isAdmin())) return;
+    if (!a || (a.system && !isSys()) || (a.locked && !unlocked)) return;
     var seen = {};
     a.keys.forEach(function (k) { seen[k[0]] = pv(k[0]); });
     window.ADspaceConfirm.ask({

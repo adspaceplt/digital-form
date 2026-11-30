@@ -880,8 +880,11 @@
     if (!isAdminMe()) return false;
     return SYSTEM.live ? Boolean(me && SYSTEM.ids[me.id]) : true;
   }
-  /* The signed-in colleague is a System account (Settings › System). */
-  function isSystemMe() { return Boolean(me && me.system); }
+  /* The System account signed in (multi-company release 1, 2026-11-30):
+     the one who sees and changes Settings › System. */
+  function isSystemMe() {
+    return Boolean(me && SYSTEM.ids[me.id]);
+  }
   function isSystem(m) {
     if (!m) return false;
     if (typeof m === 'string') return Boolean(SYSTEM.ids[m] || SYSTEM.names[m]);
@@ -7533,12 +7536,12 @@
        own read of the modules and limits (null for anyone else); and a
        fresh read after a switch, the rail and every control redrawn. */
     moduleOn: moduleOn,
-    isSystemMe: isSystemMe,
     modules: function () { return MODS.detail; },
     reloadModules: function () {
       return loadModules().then(function () { applyAccess(); gateActivity(); wearGate(); });
     },
     isSuper: isSuperMe,
+    isSystemMe: isSystemMe,
     takesTasks: takesTasks,
     /* Very Important Clients (2026-10-15): the one read and the one tag. */
     vic: vicOf,
