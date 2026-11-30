@@ -42,6 +42,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
+import { agencyProfile, fillAgencyAll } from '../_shared/agency.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -96,7 +97,7 @@ Deno.serve(async (req) => {
     if (g.error) { console.error('voice-start: begin failed', g.error.code || ''); return json({ error: 'failed' }, 500, origin); }
     const gd = (g.data || {}) as Record<string, unknown>;
     if (gd.error) return json({ error: gd.error }, 200, origin);
-    return json({ ok: true, mode: 'written', ends_at: gd.ends_at, questions: Array.isArray(gd.questions) ? gd.questions : [] }, 200, origin);
+    return json({ ok: true, mode: 'written', ends_at: gd.ends_at, questions: Array.isArray(gd.questions) ? fillAgencyAll(gd.questions, await agencyProfile()) : [] }, 200, origin);
   }
   const tok = choice === 'voice' ? token() : null;
   const r = await db.rpc('voice_start', {

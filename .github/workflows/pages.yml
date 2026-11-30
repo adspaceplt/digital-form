@@ -1,4 +1,4 @@
-# Publishes digital.adspace.me (2026-11-27). It replaces the branch build
+# Publishes the portal at its own domain (CNAME; 2026-11-27). It replaces the branch build
 # ("Deploy from a branch"): the same Jekyll build, then every ?v= placeholder
 # is written as its file's own content stamp (.github/stamp.js), then the site
 # is deployed. The agency's values are read from the database first

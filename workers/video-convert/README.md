@@ -126,7 +126,7 @@ The function ignores images and its own `.web.mp4` copies, so one trigger over
 Lambda → `adspace-video-convert` → Test → Create new event, name `all`, JSON:
 
 ```json
-{ "all": true }
+{ "all": true, "bucket": "…" }
 ```
 
 Test. The result lists each video and what was done: `job …` (a copy was

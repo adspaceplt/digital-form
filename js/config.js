@@ -111,6 +111,11 @@ window.ADSPACE_CONFIG = {
   s3: {
     enabled: true,
     functionName: 'sign-upload',
+    // The install's bucket and its region, read by the nightly backup
+    // (.github/workflows/db-backup.yml); the functions hold their own
+    // (S3_BUCKET, S3_REGION).
+    bucket: 'myadspace',
+    region: 'ap-southeast-5',
 
     // What one file may weigh, on the creator's page and in the console's
     // draft upload alike. Video, so it is generous (raised from 300 MB on
