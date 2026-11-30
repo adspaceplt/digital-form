@@ -102,6 +102,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 import { layout, resend, esc, FONT, button as mailButton, codeEmail, sender, fileSent, callerEmail, callerId, queue } from '../_shared/mail.ts';
 import { agencyProfile, addressLocal, portalUrl } from '../_shared/agency.ts';
 
@@ -352,6 +353,8 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
+  /* Hiring switched off sends nothing, the queue's drain included. */
+  if (await moduleOff('hiring')) return json({ error: 'module-off' }, 200, origin);
   let b: Record<string, any>;
   try { b = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
   A = await agencyProfile();

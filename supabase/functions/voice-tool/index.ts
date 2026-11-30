@@ -26,6 +26,7 @@
  * Verify JWT: OFF. ElevenLabs calls with no session.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { moduleOff } from '../_shared/module.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 function answer(body: unknown, status = 200) {
@@ -44,6 +45,8 @@ Deno.serve(async (req) => {
   const want = secret('ELEVENLABS_TOOL_SECRET');
   if (!want) { console.error('voice-tool: ELEVENLABS_TOOL_SECRET is not set; refusing'); return answer({ error: 'not-open' }, 403); }
   if (!same(String(req.headers.get('x-voice-secret') || '').trim(), want)) return answer({ error: 'not-open' }, 403);
+  /* Hiring switched off ends a call in progress, as a screening closed does. */
+  if (await moduleOff('hiring')) return answer({ error: 'module-off', end_call: true });
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { return answer({ error: 'bad-request' }, 400); }
   const action = String(body.action || new URL(req.url).searchParams.get('action') || '');

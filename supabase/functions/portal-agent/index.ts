@@ -229,9 +229,55 @@ const TOOLS = [
     { kind: { type: 'string', enum: ['client', 'client_month', 'task', 'report', 'set', 'script', 'campaign', 'creator', 'supplier', 'result', 'section', 'my_work', 'dashboard'] },
       id: opt, pane: opt, label: str })
 ];
-// The tools never change, so they and the instructions are cached.
+/* The module each tool reads or changes (MODULES AND PLAN LIMITS, release 3,
+   2026-11-30): a tool of a module switched off in Settings › System is
+   neither offered to Claude nor its answer passed on. A tool of no module
+   (colleagues, the Dashboard, the Activity record, search, open_page,
+   propose_schedule, whose kinds the page checks one by one) is always
+   offered. tests/agent.js holds every tool to one entry here or to NO_MODULE. */
+const TOOL_MODULE: Record<string, string> = {
+  find_clients: 'clients', client_summary: 'clients', find_contacts: 'clients', client_billing: 'clients',
+  list_clients: 'clients', client_overview: 'clients', follow_ups: 'clients', propose_log_call: 'clients',
+  propose_followup_done: 'clients',
+  list_tasks: 'ops', waiting_on_me: 'ops', propose_add_task: 'ops', propose_reassign_task: 'ops',
+  propose_due_date: 'ops', propose_remark: 'ops', client_months: 'ops', propose_meeting: 'ops',
+  propose_decide_extension: 'ops', propose_next_stage: 'ops', propose_edit_task: 'ops', propose_take_task: 'ops',
+  propose_tick_item: 'ops', propose_meeting_not_needed: 'ops', my_day: 'ops', task_detail: 'ops', team_workload: 'ops',
+  list_reports: 'reports', propose_mark_sent: 'reports',
+  list_sets: 'review', propose_publish_set: 'review', propose_unpublish_set: 'review', sets_waiting: 'review',
+  list_campaigns: 'campaigns', propose_campaign: 'campaigns', creator_payments: 'campaigns',
+  find_creators: 'campaigns', creator_bookings: 'campaigns',
+  propose_whatsapp: 'whatsapp', message_log: 'whatsapp',
+  overdue_invoices: 'bukku', list_quotations: 'services', find_suppliers: 'suppliers',
+  find_documents: 'register', list_scripts: 'scripts', find_links: 'links', handbook: 'handbook'
+};
+const NO_MODULE = new Set(['find_colleagues', 'propose_schedule', 'dashboard_figures', 'activity_record',
+  'search_portal', 'open_page']);
+/* The tools offered: those of a module that is on. The tools and the
+   instructions are cached; the last tool offered carries the mark. */
 // deno-lint-ignore no-explicit-any
-(TOOLS[TOOLS.length - 1] as any).cache_control = { type: 'ephemeral' };
+function offered(off: Set<string>): any[] {
+  const list = TOOLS.filter((t) => !off.has(TOOL_MODULE[t.name]));
+  return list.map((t, i) => i === list.length - 1 ? { ...t, cache_control: { type: 'ephemeral' } } : t);
+}
+/* A tool result for a tool of a module switched off since it was asked:
+   the page's read is refused by the database too, and nothing it brought
+   back is passed on. */
+// deno-lint-ignore no-explicit-any
+function withheld(messages: any[], off: Set<string>): any[] {
+  if (!off.size) return messages;
+  const names: Record<string, string> = {};
+  for (const m of messages) {
+    if (m.role !== 'assistant' || !Array.isArray(m.content)) continue;
+    for (const b of m.content) if (b.type === 'tool_use') names[String(b.id)] = String(b.name);
+  }
+  return messages.map((m) => m.role !== 'user' || !Array.isArray(m.content) ? m : {
+    role: m.role,
+    // deno-lint-ignore no-explicit-any
+    content: m.content.map((b: any) => b.type === 'tool_result' && off.has(TOOL_MODULE[names[b.tool_use_id]])
+      ? { type: 'tool_result', tool_use_id: b.tool_use_id, content: '{"error":"module-off"}', is_error: true } : b)
+  });
+}
 
 /* ---- The conversation the page sends ---------------------------------------
    Only what a conversation can hold: user and assistant turns, text, the
@@ -308,6 +354,16 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
 
+  /* The modules switched off, as the page reads them (the caller's own
+     read): their tools are not offered. A read that fails offers every
+     tool; the database still refuses each read of a module that is off. */
+  const mods = await db.rpc('modules_read').then((r) => r, () => ({ data: null, error: true }));
+  // deno-lint-ignore no-explicit-any
+  const on = ((mods.data || {}) as any).on || {};
+  const off = new Set(Object.keys(on).filter((k) => on[k] === false));
+  const tools = offered(off);
+  const asked = withheld(messages, off);
+
   /* Its prompts from the template store, before a press is counted. */
   if (!promptHeld || Date.now() - promptHeld.at > PROMPT_TTL) {
     const v: Record<string, number> = {};
@@ -344,12 +400,12 @@ Deno.serve(async (req) => {
     const params = {
       // The prompt is cached with the tools before it: the same for every question.
       model, max_tokens: 6000, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-      tools: TOOLS, tool_choice: { type: 'auto' },
+      tools, tool_choice: { type: 'auto' },
       // Each step resends the whole conversation: cached, so a step pays for what is new.
       cache_control: { type: 'ephemeral' },
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-      messages
+      messages: asked
     };
     try {
       if (emit) {

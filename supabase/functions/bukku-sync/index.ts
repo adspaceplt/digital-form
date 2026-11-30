@@ -155,6 +155,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 import { esc, FONT, layout, resend, sender, button, queue } from '../_shared/mail.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 /* Where a reminder's View invoices opens: the client portal's Services tab,
@@ -1718,6 +1719,8 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
+  /* Bukku switched off: no read, no send, no nightly pass. */
+  if (await moduleOff('bukku')) return json({ error: 'module-off' }, 200, origin);
   if (!secret('BUKKU_TOKEN') || !secret('BUKKU_SUBDOMAIN')) return json({ error: 'bukku-not-set-up' }, 200, origin);
   let body: Record<string, any> = {};
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }

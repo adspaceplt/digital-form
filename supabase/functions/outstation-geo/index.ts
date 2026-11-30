@@ -36,6 +36,7 @@
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 
 /* openrouteservice's one address (HeiGIT moved it off
    api.openrouteservice.org on 2026-11-24, which answers 410 since): the
@@ -95,6 +96,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, origin);
+  if (await moduleOff('outstation')) return json({ error: 'module-off' }, 200, origin);
   let body: { stop?: string; trip?: string; near?: { lat?: unknown; lng?: unknown } };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400, origin); }
   if (body.near) {

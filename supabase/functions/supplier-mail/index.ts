@@ -75,6 +75,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { pdfFrom, namesRef } from '../_shared/pdfref.ts';
 import { cors, json } from '../_shared/cors.ts';
+import { moduleOff } from '../_shared/module.ts';
 import { layout, resend, sender, button, verifyUrl, queue } from '../_shared/mail.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 
@@ -155,6 +156,13 @@ Deno.serve(async (req) => {
   let body: Record<string, any> = {};
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
   if (body.action === 'drain') return drain(req, origin);
+  /* Each email belongs to one module: a new email Messages', a client's
+     letter or feedback request Clients', a quotation's question Services',
+     every other a supplier's (the queue's drain and Resend's statuses keep
+     working whatever is off). */
+  const mod = body.manual === true ? 'whatsapp' : body.client === true || body.feedback === true ? 'clients'
+    : body.quoteAsk === true ? 'services' : 'suppliers';
+  if (await moduleOff(mod)) return json({ error: 'module-off' }, 200, origin);
   const uuid = /^[0-9a-f-]{36}$/i;
   if (body.manual === true) return manualMail(req, body, origin, uuid);
   if (body.client === true) return clientMail(req, body, origin, uuid);
