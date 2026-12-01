@@ -4180,13 +4180,51 @@ function cardSlugFree(name, self, email) {
     var wd = new Date(ms(today)).getUTCDay(), wk0 = addD(today, -((wd + 6) % 7));
     var links = {};
     (sc.links || []).forEach(function (l) { links[Number(l.contact)] = l; });
+
+    var bkLink = function (k) {
+      var ls = (D.bukku_links || []).filter(function (l) { return Number(l.contact_id) === k; });
+      var ord = function (l) { return l.kind === 'entity' ? 0 : l.kind === 'client' ? 1 : 2; };
+      ls.sort(function (x, y) { return ord(x) - ord(y) || (x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : 0); });
+      var e = ls.filter(function (l) { return l.kind === 'entity'; }).map(function (l) { return l.record_id; }).sort()[0] || null;
+      return { linked: ls.length ? ls[0].kind : null, entity: e };
+    };
+    var bkName = function (k) {
+      var xs = (D.bukku_docs || []).filter(function (x) { return x.kind === 'invoice' && Number(x.contact_id) === k && String(x.contact_name || '').trim(); })
+        .sort(function (x, y) { return x.doc_date < y.doc_date ? 1 : x.doc_date > y.doc_date ? -1 : Number(y.doc_id) - Number(x.doc_id); });
+      return xs.length ? xs[0].contact_name : null;
+    };
+    var placedOf = function (k) {
+      var mine = (D.bukku_docs || []).filter(function (x) { return x.kind === 'invoice' && Number(x.contact_id) === k; })
+        .sort(function (x, y) { return x.doc_date < y.doc_date ? 1 : -1; });
+      for (var i = 0; i < mine.length; i++) {
+        var qi = (D.quotation_invoices || []).filter(function (r) { return Number(r.bukku_id) === Number(mine[i].doc_id); })[0];
+        var q = qi && (D.quotations || []).filter(function (r) { return r.id === qi.quotation_id; })[0];
+        if (q) return q.client_id;
+      }
+      for (var j = 0; j < mine.length; j++) {
+        var m = (D.campaigns || []).filter(function (r) { return r.bukku_invoice_id != null && Number(r.bukku_invoice_id) === Number(mine[j].doc_id); })[0];
+        if (m) return m.client_id;
+      }
+      var ad = (D.client_ad_debtors || []).filter(function (r) { return Number(r.contact_id) === k; })
+        .sort(function (x, y) { return String(y.set_at || '') < String(x.set_at || '') ? -1 : 1; })[0];
+      return ad ? ad.client_id : null;
+    };
     var docs = (D.bukku_docs || []).filter(function (d) {
       return d.kind === 'invoice' && !d.gone && d.doc_date >= from && (links[Number(d.contact_id)] || sc.all === true);
     }).map(function (d) {
-      var l = links[Number(d.contact_id)] || null;
-      return { contact: Number(d.contact_id), date: d.doc_date, due: d.due_date || d.doc_date, amount: Number(d.amount), balance: Number(d.balance),
-        currency: d.currency || 'MYR', paid_on: d.paid_on || null, client: l ? l.client : null, client_name: l ? l.name : null,
-        slug: l ? l.slug : null, code: l ? l.code : null, payer: (l && (l.company || l.name)) || d.contact_name || 'Bukku contact' };
+      var k = Number(d.contact_id), l = links[k] || null, lk = bkLink(k), due = d.due_date || d.doc_date, bal = Number(d.balance);
+      var cid = l ? l.client : placedOf(k);
+      var c = cid ? (D.clients || []).filter(function (y) { return y.id === cid; })[0] || null : null;
+      var ent = lk.entity ? (D.billing_entities || []).filter(function (y) { return y.id === lk.entity; })[0] || null : null;
+      var terms = bal <= 0 ? [] : Array.isArray(d.open_terms) && d.open_terms.length ? d.open_terms : [{ due: due, open: bal }];
+      var past = terms.filter(function (t) { return t.due < today && Number(t.open) > 0; });
+      return { doc_id: Number(d.doc_id), contact: k, date: d.doc_date, due: due, amount: Number(d.amount), balance: bal,
+        currency: d.currency || 'MYR', paid_on: d.paid_on || null, client: c ? c.id : null, client_name: c ? c.name : null,
+        slug: c ? c.slug : null, code: c ? (c.client_code || null) : null,
+        payer: (ent && String(ent.legal_name || '').trim()) || bkName(k) || (c && c.name) || 'Bukku contact',
+        overdue: bal <= 0 ? 0 : cents(Math.min(bal, past.reduce(function (t, x) { return t + Number(x.open); }, 0))),
+        overdue_from: bal > 0 && past.length ? past.map(function (x) { return x.due; }).sort()[0] : null,
+        terms: terms, on_issue: due === d.doc_date, entity: lk.entity, linked: lk.linked, placed: !l && !!c };
     });
     var count = {};
     docs.forEach(function (x) { count[x.currency] = (count[x.currency] || 0) + 1; });
@@ -4210,31 +4248,60 @@ function cardSlugFree(name, self, email) {
     };
     var sum = function (xs, f) { return cents(xs.reduce(function (a, x) { return a + (f ? f(x) : x.balance); }, 0)); };
     var open = mine.filter(function (x) { return x.balance > 0; });
-    var age = function (lo, hi) { return sum(open.filter(function (x) { var k = diff(today, x.due); return k >= lo && k <= hi; })); };
+    var age = function (lo, hi) { return sum(open.filter(function (x) { if (!x.overdue_from) return false; var k = diff(today, x.overdue_from); return k >= lo && k <= hi; }), function (x) { return x.overdue; }); };
     var inv90 = sum(mine.filter(function (x) { return x.date > addD(today, -90); }), function (x) { return x.amount; });
     var all = figs(mine);
-    var summary = { open: sum(open), overdue: sum(open.filter(function (x) { return x.due < today; })), open_count: open.length,
-      aging: { current: sum(open.filter(function (x) { return x.due >= today; })), d30: age(1, 30), d60: age(31, 60), d90: age(61, 90), over90: age(91, 1e9) },
+    var summary = { open: sum(open), overdue: sum(mine, function (x) { return x.overdue; }), open_count: open.length,
+      aging: { current: sum(open, function (x) { return x.balance - x.overdue; }), d30: age(1, 30), d60: age(31, 60), d90: age(61, 90), over90: age(91, 1e9) },
       invoiced_90: inv90, dso: inv90 > 0 ? rnd(sum(open) / inv90 * 90) : null,
       paid: all.paid12, days_to_pay: all.days_to_pay, days_late: all.days_late, on_time: all.on_time,
       paid_before: all.paid0, days_to_pay_before: all.days_to_pay_before, days_late_before: all.late_before, on_time_before: all.on_time_before,
       invoices: mine.length };
-    var groups = {}, order = [];
-    mine.forEach(function (x) { if (!groups[x.contact]) { groups[x.contact] = []; order.push(x.contact); } groups[x.contact].push(x); });
     var lags = {};
-    var payers = order.map(function (k) {
-      var xs = groups[k], f = figs(xs), o = xs.filter(function (x) { return x.balance > 0; });
-      lags[k] = f.lag;
-      var names = xs.map(function (x) { return x.payer; }).sort();
-      var lastPaid = xs.map(function (x) { return x.paid_on; }).filter(Boolean).sort().pop() || null;
-      return { contact: k, name: names[0], client: xs[0].client, client_name: xs[0].client_name, slug: xs[0].slug, code: xs[0].code,
-        invoices: xs.length, paid: xs.filter(function (x) { return x.balance <= 0; }).length,
-        days_to_pay: f.days_to_pay, days_late: f.days_late, on_time: f.on_time, late_before: f.late_before,
-        open: sum(o), overdue: sum(o.filter(function (x) { return x.due < today; })), last_paid: lastPaid };
-    }).sort(function (a, b) { return b.open - a.open || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
-    var ins = open.map(function (x) {
+    var groupBy = function (xs, key) { var g = {}, o = []; xs.forEach(function (x) { var k = key(x); if (!(k in g)) { g[k] = []; o.push(k); } g[k].push(x); }); return { g: g, o: o }; };
+    var byName = function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; };
+    var owing = function (a, b) { return b.overdue - a.overdue || b.open - a.open || byName(a, b); };
+    var totals = function (xs) {
+      var f = figs(xs), o = xs.filter(function (x) { return x.balance > 0; });
+      var from0 = xs.map(function (x) { return x.overdue_from; }).filter(Boolean).sort()[0] || null;
+      return { invoices: xs.length, paid: f.paid12, days_to_pay: f.days_to_pay, days_to_pay_before: f.days_to_pay_before,
+        days_late: f.days_late, on_time: f.on_time, open: sum(o), overdue: sum(xs, function (x) { return x.overdue; }), oldest: from0,
+        not_due: sum(o, function (x) { return x.balance - x.overdue; }), first: xs.map(function (x) { return x.date; }).sort()[0] || null };
+    };
+    var entOf = function (xs) {
+      var t = totals(xs);
+      var last = xs.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.doc_id - a.doc_id; })[0];
+      var ls = xs.map(function (x) { return x.linked; }).filter(Boolean).sort();
+      return Object.assign({ contact: xs[0].contact, name: last.payer, linked: ls[0] || null,
+        entity: xs.map(function (x) { return x.entity; }).filter(Boolean)[0] || null,
+        placed: xs.some(function (x) { return x.placed; }), on_issue: xs.filter(function (x) { return x.on_issue; }).length }, t);
+    };
+    var m0 = (function () { var y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7)) - 1 - 11; return new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10); })();
+    var monthsOf = function (xs) {
+      var out = [];
+      for (var g = 0; g < 12; g++) {
+        var y = Number(m0.slice(0, 4)), mo = Number(m0.slice(5, 7)) - 1 + g;
+        var a0 = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10), b0 = new Date(Date.UTC(y, mo + 1, 1)).toISOString().slice(0, 10);
+        out.push({ month: a0,
+          invoiced: cents(xs.filter(function (x) { return x.date >= a0 && x.date < b0; }).reduce(function (t, x) { return t + x.amount; }, 0)),
+          paid: cents(xs.filter(function (x) { return x.balance <= 0 && x.paid_on && x.paid_on >= a0 && x.paid_on < b0; }).reduce(function (t, x) { return t + x.amount; }, 0)) });
+      }
+      return out;
+    };
+    var byCl = groupBy(mine.filter(function (x) { return x.client; }), function (x) { return x.client; });
+    var clientsOut = byCl.o.map(function (cid) {
+      var xs = byCl.g[cid], ce = groupBy(xs, function (x) { return x.contact; });
+      return Object.assign({ client: cid, name: xs[0].client_name, slug: xs[0].slug, code: xs[0].code }, totals(xs), {
+        months: monthsOf(xs), entities: ce.o.map(function (k) { return entOf(ce.g[k]); }).sort(owing) });
+    }).sort(owing);
+    var lone = groupBy(mine.filter(function (x) { return !x.client; }), function (x) { return x.contact; });
+    var unplaced = lone.o.map(function (k) { return entOf(lone.g[k]); }).sort(owing);
+    groupBy(mine, function (x) { return x.contact; }).o.forEach(function (k) { lags[k] = figs(mine.filter(function (x) { return x.contact === k; })).lag; });
+    var picks = unplaced.length ? (D.clients || []).map(function (c) { return { slug: c.slug || c.id, name: c.name }; }).sort(byName) : [];
+    var ins = [];
+    open.forEach(function (x) {
       var lag = lags[x.contact] != null ? lags[x.contact] : all.lag != null ? all.lag : 0;
-      var at = addD(x.due, rnd(lag)); return { at: at < today ? today : at, amt: x.balance };
+      x.terms.forEach(function (t) { var at = addD(t.due, rnd(lag)); ins.push({ at: at < today ? today : at, amt: Number(t.open) }); });
     });
     var seen = function (cid) { var c = D.clients.filter(function (y) { return y.id === cid; })[0]; return !!c && scopeRowOk(c.stage, c.owner, c.owner_id, 'view', c.sales_by); };
     var outs = [];
@@ -4269,7 +4336,7 @@ function cardSlugFree(name, self, email) {
     var mi = marks.filter(function (x) { return x.kind === 'invoice' && x.back_to; }).map(function (x) { return x.back_to; }).sort()[0] || null;
     var ra = marks.map(function (x) { return x.read_at; }).filter(Boolean).sort().pop() || null;
     return JSON.parse(JSON.stringify({ ok: true, today: today, from: from, currency: cur, currencies: curs, all: sc.all === true,
-      lag: all.lag == null ? null : rnd(all.lag, 1), summary: summary, payers: payers, weeks: weeks,
+      lag: all.lag == null ? null : rnd(all.lag, 1), summary: summary, clients: clientsOut, unplaced: unplaced, picks: picks, weeks: weeks,
       later: { in: inWeek(ins, end, '9999-12-31'), out: inWeek(outs, end, '9999-12-31') }, back_to: mi, read_at: ra }));
   }
 
@@ -22641,7 +22708,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 if (!row) { row = { kind: kind, doc_id: Number(x.id) }; DB.bukku_docs.push(row); }
                 Object.assign(row, { contact_id: Number(x.contact_id), contact_name: x.contact_name || row.contact_name || null, number: x.number || '',
                   doc_date: x.date, due_date: terms.length ? terms[terms.length - 1] : (row.due_date || x.date), amount: Number(x.amount), balance: bal,
-                  currency: x.currency_code || 'MYR', paid_on: bal > 0 ? null : (x.paid_on || row.paid_on || null), gone: false, read_at: new Date().toISOString() });
+                  currency: x.currency_code || 'MYR', paid_on: bal > 0 ? null : (x.paid_on || row.paid_on || null), gone: false, read_at: new Date().toISOString(),
+
+                  open_terms: !(bal > 0) ? [] : (x.term_items || []).length > 1 && (x.term_items || []).every(function (t) { return t.balance != null; })
+                    ? x.term_items.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).filter(function (t) { return Number(t.balance) > 0; }).map(function (t) { return { due: t.date, open: Number(t.balance) }; })
+                    : [{ due: terms[0] || x.date, open: bal }] });
                 kept++;
               });
               DB.bukku_doc_marks = (DB.bukku_doc_marks || []).filter(function (m) { return m.kind !== 'invoice'; });
