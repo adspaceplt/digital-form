@@ -476,7 +476,10 @@
   function start() {
     load().then(function () {
       if (!data || live) return;
-      live = sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function () { if (!busy) load(); }).subscribe();
+      /* The TV says what it plays; asked once on joining. */
+      live = sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function () { if (!busy) load(); })
+        .on('broadcast', { event: 'music' }, function (m) { var t = m && m.payload && m.payload.text; if (t) $('musicState').textContent = 'On the TV: ' + t; })
+        .subscribe(function (st) { if (st === 'SUBSCRIBED') live.send({ type: 'broadcast', event: 'music-ask', payload: {} }); });
       setInterval(function () { if (!busy && !document.hidden) load(); }, 15000);
     });
   }
