@@ -7,44 +7,29 @@
 <meta name="theme-color" content="#f5f5f5">
 <title>Christmas 2026 · Host</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="stylesheet" href="/christmas2026/xmas.css?v=dev">
-<link rel="stylesheet" href="/christmas2026/host.css?v=dev">
+<link rel="stylesheet" href="/xmas26/xmas.css?v=dev">
+<link rel="stylesheet" href="/xmas26/host.css?v=dev">
 <script src="/js/config.js?v=dev"></script>
-<script src="/christmas2026/config.js?v=dev"></script>
+<script src="/xmas26/config.js?v=dev"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
-<script src="/christmas2026/xmas.js?v=dev"></script>
+<script src="/xmas26/xmas.js?v=dev"></script>
 </head>
 <body class="hs-body">
 
-<!-- Sign in with the team's login -->
+<!-- Not signed in: the portal's own sign-in -->
 <main class="hs-sign" id="sign" hidden>
   <div class="hs-signcard">
     <span data-mark></span>
-    <h1>Christmas 2026 · Host</h1>
-    <div id="signEmailStep">
-      <label class="hs-label" for="signEmail">Email</label>
-      <input class="hs-input" id="signEmail" type="email" autocomplete="email" inputmode="email">
-      <button type="button" class="hs-btn hs-primary hs-wide" id="signSend">Send code</button>
-    </div>
-    <div id="signCodeStep" hidden>
-      <p class="hs-mute" id="signSent"></p>
-      <label class="hs-label" for="signCode">Code</label>
-      <input class="hs-input" id="signCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
-      <button type="button" class="hs-btn hs-primary hs-wide" id="signGo">Sign in</button>
-      <button type="button" class="hs-btn hs-wide" id="signBack">Use another email</button>
-    </div>
-    <div id="cf"></div>
-    <p class="hs-msg" id="signMsg" role="alert"></p>
+    <h1>Sign in to the portal to host</h1>
+    <a class="hs-btn hs-primary hs-wide" href="/admin/">Open the portal</a>
   </div>
 </main>
 
-<!-- Not on the team -->
+<!-- Signed in, not the event's admin -->
 <main class="hs-sign" id="denied" hidden>
   <div class="hs-signcard">
     <span data-mark></span>
-    <h1>Christmas 2026 · Host</h1>
-    <p class="hs-mute">This page is for active colleagues only. Sign in with your work email.</p>
-    <button type="button" class="hs-btn hs-wide" data-signout>Sign out</button>
+    <h1>The host console is for the event's admin.</h1>
   </div>
 </main>
 
@@ -89,6 +74,25 @@
         </div>
       </section>
 
+      <section class="hs-card" aria-label="Load">
+        <h2>Load</h2>
+        <div class="hs-form">
+          <label for="wait">Wait between drawings <b id="waitVal"></b></label>
+          <input type="range" id="wait" min="10" max="60" step="5">
+          <span class="hs-label" id="intakeLabel">Intake</span>
+          <div class="hs-seg" role="group" aria-labelledby="intakeLabel" id="intake">
+            <button type="button" data-in="open" aria-pressed="true">Open</button>
+            <button type="button" data-in="slow" aria-pressed="false">Slow</button>
+            <button type="button" data-in="paused" aria-pressed="false">Paused</button>
+          </div>
+        </div>
+        <dl class="hs-facts hs-load" id="loadFacts"></dl>
+        <div class="hs-musicrow">
+          <label class="hs-switch"><input type="checkbox" id="testMode"> Test mode</label>
+          <button type="button" class="hs-btn" id="purgeTest" hidden>Delete test data</button>
+        </div>
+      </section>
+
       <section class="hs-card" aria-label="Screen">
         <h2>Screen</h2>
         <div class="hs-remote" id="remote">
@@ -112,7 +116,7 @@
           <input class="hs-input" type="time" id="closeTime">
           <label for="revealTime">Reveal</label>
           <div class="hs-row2"><input class="hs-input" type="time" id="revealTime">
-            <select class="hs-input" id="revealAuto" aria-label="How the reveal runs"><option value="1">With countdown</option><option value="0">By hand</option></select></div>
+            <select class="hs-input" id="revealAuto" aria-label="How the reveal runs"><option value="1">With countdown</option><option value="0">Manual</option></select></div>
         </div>
         <button type="button" class="hs-btn" id="schedSave">Save</button>
       </section>
@@ -134,6 +138,11 @@
           <label class="hs-btn" for="musicFile">Add MP3</label>
           <input type="file" id="musicFile" accept=".mp3,audio/mpeg" multiple hidden>
         </div>
+      </section>
+
+      <section class="hs-card" aria-label="Guests">
+        <h2>Guests</h2>
+        <ul class="hs-guests" id="guests"></ul>
       </section>
     </div>
 
@@ -169,6 +178,6 @@
     </div>
   </div>
 </div>
-<script src="/christmas2026/host.js?v=dev"></script>
+<script src="/xmas26/host.js?v=dev"></script>
 </body>
 </html>

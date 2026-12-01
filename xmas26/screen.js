@@ -52,7 +52,7 @@
     if (!data) return;
     var ms = Math.max(0, Date.parse(data.party_at) - now());
     var d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
-    var units = [[p2(d), d === 1 ? 'Day' : 'Days'], [p2(h), 'Hours'], [p2(m), 'Minutes'], [p2(s), 'Seconds']];
+    var units = [[p2(d), d === 1 ? 'Day' : 'Days'], [p2(h), h === 1 ? 'Hour' : 'Hours'], [p2(m), m === 1 ? 'Minute' : 'Minutes'], [p2(s), s === 1 ? 'Second' : 'Seconds']];
     $('timer').innerHTML = units.map(function (u) { return '<div><b class="goldtext">' + u[0] + '</b><span>' + u[1] + '</span></div>'; }).join('');
   }
 
@@ -164,6 +164,21 @@
     return loading;
   }
   setInterval(function () { if (before()) drawTimer(); else if (data && !$('timer').hidden) draw(); }, 1000);
+  /* An arrival carries the tree's pictures: drawn at once, without a read,
+     several in a row 0.4 s apart; the figures follow with a read. */
+  var trees = [], stepping = null, figT = null;
+  function heard(p) {
+    if (p && Array.isArray(p.tree) && data && !before()) {
+      trees.push(p.tree);
+      if (!stepping) (function step() {
+        var t = trees.shift();
+        if (!t) { stepping = null; return; }
+        data.tree = t; drawTree();
+        stepping = setTimeout(step, 400);
+      })();
+      clearTimeout(figT); figT = setTimeout(load, 2000);
+    } else load();
+  }
   /* The tree moves one step at a time; the database decides when, and runs
      an automatic reveal at its time. */
   setInterval(function () {
@@ -173,7 +188,7 @@
   setInterval(load, 20000);
   try {
     var sb = window.supabase.createClient(X.url, X.key, { auth: { persistSession: false, autoRefreshToken: false } });
-    sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function () { load(); }).subscribe();
+    sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function (m) { heard(m && m.payload); }).subscribe();
   } catch (e) { /* the twenty-second look stands in */ }
 
   /* ---- Music: the host's YouTube link first, else the MP3s, shuffled

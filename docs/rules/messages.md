@@ -63,7 +63,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | creator-mail: the creator emails (queue, pg_cron) | Creator | `creator_emails` | Email |
   | quote-request: a quotation's signing code | Client, prospect | `quote_sign_codes` | Email (Code sent, never the code) |
   | invite-member: an invitation (Resend or Supabase) | Colleague, client | `system_emails` | Email |
-  | xmas2026: the Christmas 2026 thank-you receipts, by hand from /christmas2026/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
+  | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
   | Supabase: a sign-in code (console, client portal, My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
   | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
   | Copied for WhatsApp: feedback request, Ask for details, billing details form, a meeting's message (a month, a call or visit, the Assistant), Morning watch's suggestion | Client, prospect | `wa_copies` | WhatsApp (Copied) |

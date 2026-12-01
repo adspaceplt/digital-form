@@ -1,9 +1,10 @@
 /* The phone (XMAS2026): a name and an email, then an ornament drawn in a
    round canvas and hung on the tree. The name and email stay in this
    browser, so a reload carries on. Before the party it waits for the tree
-   to open; after the tree closes it says so. One send every five seconds.
-   Each drawing goes up twice: 512 px (WebP where the browser makes one,
-   else PNG; under 40 KB) and a 160 px thumbnail (under 8 KB). */
+   to open; after the tree closes it says so. One send every wait (the
+   host's, 10 seconds or more), counted down on the button. Each drawing
+   goes up twice as a PNG cut to the ornament's circle on a transparent
+   ground: 512 px for downloads, 256 px for the TV. */
 (function () {
   var X = window.Xmas;
   var $ = function (id) { return document.getElementById(id); };
@@ -13,11 +14,7 @@
     set: function (k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) { /* this visit alone */ } }
   };
   var COLOURS = [['Black', '#1a1a1a'], ['Red', '#b3261e'], ['Green', '#2f7d4f'], ['Gold', '#c9962b'], ['Blue', '#2a5793'], ['Orange', '#e0662a'], ['Brown', '#6b4a2b']];
-  var GAP_MS = 5000, FULL_MAX = 40960, THUMB_MAX = 8192;
-
-  /* A thank-you receipt's zip link: sent on to its file. */
-  var zipAsked = new URLSearchParams(location.search).get('zip');
-  if (zipAsked && /^z\/[0-9a-f-]{36}\.zip$/.test(zipAsked)) { location.replace(X.pic(zipAsked)); return; }
+  var waitSecs = 10;
 
   function device() {
     var d = store.get('device');
@@ -49,7 +46,7 @@
   function waiting(st) {
     var why = st && st.why;
     $('waitLine').textContent = why === 'not-yet' ? 'The tree opens at ' + X.time(st.party_at) + '.'
-      : why === 'paused' ? 'The tree is paused. Please try again in a few minutes.'
+      : why === 'paused' ? 'The tree is taking a short break. Please try again in a moment.'
       : 'The tree is closed. Thank you for drawing with us.';
     show('scWait');
   }
@@ -120,28 +117,13 @@
   function who() { $('who').textContent = 'Drawing as ' + ((store.get('me') || {}).name || ''); }
   function toDraw() { who(); $('drawErr').textContent = ''; redraw(); show('scDraw'); }
 
-  /* A picture of the drawing at a size, under a weight: WebP where the
-     browser makes it, else PNG, smaller until it fits. */
-  function blob(px, type, q) {
+  /* The drawing as a PNG at a size: the ornament's circle, transparent around it. */
+  function picture(px) {
     return new Promise(function (ok) {
       var c = document.createElement('canvas'); c.width = c.height = px;
       paint(c.getContext('2d'), px, strokes);
-      c.toBlob(function (b) { ok(b); }, type, q);
+      c.toBlob(function (b) { ok(b); }, 'image/png');
     });
-  }
-  function picture(sizes, max, only) {
-    var tries = [];
-    if (only !== 'image/png') sizes.forEach(function (px) { [0.85, 0.7, 0.55].forEach(function (q) { tries.push(['image/webp', px, q]); }); });
-    if (only !== 'image/webp') sizes.forEach(function (px) { tries.push(['image/png', px]); });
-    return (function next(i) {
-      var t = tries[i];
-      return blob(t[1], t[0], t[2]).then(function (b) {
-        var webp = b && b.type === 'image/webp';
-        if (t[0] === 'image/webp' && !webp && !only) return next(sizes.length * 3);
-        if (b && (b.size <= max || i === tries.length - 1)) return { b: b, ext: webp ? 'webp' : 'png' };
-        return next(i + 1);
-      });
-    })(0);
   }
   function upload(path, b) {
     return fetch(X.url + '/storage/v1/object/' + X.bucket + '/' + path, {
@@ -151,60 +133,65 @@
     }).then(function (u) { if (!u.ok) throw new Error('upload ' + u.status); });
   }
   var wait = null;
+  function label(left) { return left > 0 ? 'Ready in ' + left + ' s' : 'Hang it on the tree'; }
   function holdFor(sec) {
-    var b = $('hang'), left = sec;
+    var b = $('hang'), until = Date.now() + sec * 1000;
     clearInterval(wait);
     b.disabled = true;
     var tick = function () {
-      if (left <= 0) { clearInterval(wait); b.disabled = false; b.textContent = 'Hang it on the tree'; return; }
-      b.textContent = 'Hang it on the tree (' + left + ')';
-      left--;
+      var left = Math.ceil((until - Date.now()) / 1000);
+      b.style.setProperty('--ready', Math.max(0, Math.min(1, 1 - left / sec)));
+      if (left <= 0) { clearInterval(wait); b.disabled = false; b.classList.remove('is-waiting'); b.textContent = label(0); return; }
+      b.classList.add('is-waiting');
+      b.textContent = label(left);
     };
     tick();
-    wait = setInterval(tick, 1000);
+    wait = setInterval(tick, 250);
   }
   $('hang').addEventListener('click', function () {
     var b = this;
     if (b.disabled) return;
     if (!strokes.length) { $('drawErr').textContent = 'Draw something first.'; return; }
     var since = Date.now() - +(store.get('last') || 0);
-    if (since < GAP_MS) { holdFor(Math.ceil((GAP_MS - since) / 1000)); return; }
+    if (since < waitSecs * 1000) { holdFor(Math.ceil((waitSecs * 1000 - since) / 1000)); return; }
     var me = store.get('me') || {};
     if (!me.name || !me.email) { show('scStart'); return; }
     $('drawErr').textContent = '';
     b.disabled = true; b.textContent = 'Hanging…';
     var id, full, thumb;
-    picture([512, 448, 384], FULL_MAX).then(function (p) {
-      full = p;
-      return picture([160, 128], THUMB_MAX, 'image/' + full.ext);
-    }).then(function (p) {
-      thumb = p;
+    Promise.all([picture(512), picture(256)]).then(function (p) {
+      full = p[0]; thumb = p[1];
       return X.rpc('hang', { p_device: device(), p_name: me.name, p_email: me.email });
     }).then(function (r) {
       if (r && r.error) throw r;
       id = r.id;
-      return Promise.all([upload('d/' + id + '.' + full.ext, full.b), upload('t/' + id + '.' + full.ext, thumb.b)]);
+      if (r.wait) waitSecs = r.wait;
+      return Promise.all([upload('d/' + id + '.png', full), upload('t/' + id + '.png', thumb)]);
     }).then(function () {
-      return X.rpc('done', { p_device: device(), p_id: id, p_ext: full.ext });
+      return X.rpc('done', { p_device: device(), p_id: id });
     }).then(function (r) {
       if (r && r.error) throw r;
       store.set('last', Date.now());
-      b.textContent = 'Hang it on the tree';
+      b.textContent = label(0);
       b.disabled = false;
-      $('sentImg').src = URL.createObjectURL(full.b);
+      $('sentImg').src = URL.createObjectURL(full);
       $('sentLine').textContent = 'Your ' + X.ordinal(r.mine) + ' ornament tonight';
       strokes = [];
       show('scSent');
     }).catch(function (e) {
-      b.textContent = 'Hang it on the tree'; b.disabled = false;
+      b.textContent = label(0); b.disabled = false;
       var code = e && e.error;
       if (code === 'closed') return waiting(e);
-      if (code === 'too-soon' || code === 'too-many') { store.set('last', Date.now()); holdFor(e.wait || 5); return; }
+      if (code === 'too-soon' || code === 'too-many') { holdFor(e.wait || waitSecs); return; }
       if (code === 'bad-email' || code === 'no-name' || code === 'too-long') { show('scStart'); $('startErr').textContent = code === 'bad-email' ? 'Enter a valid email address.' : 'Enter your name.'; return; }
       $('drawErr').textContent = 'Not sent. Please try again.';
     });
   });
-  $('again').addEventListener('click', toDraw);
+  $('again').addEventListener('click', function () {
+    toDraw();
+    var since = Date.now() - +(store.get('last') || 0);
+    if (since < waitSecs * 1000) holdFor(Math.ceil((waitSecs * 1000 - since) / 1000));
+  });
 
   /* Where this phone left off: the name and email first, then the tree if
      it is open, else when it opens. */
@@ -215,6 +202,7 @@
     $('nm').value = me.name; $('em').value = me.email;
     return X.rpc('state').then(function (st) {
       lastState = st;
+      if (st && st.wait) waitSecs = st.wait;
       if (!st || !st.open) waiting(st); else toDraw();
     }).catch(function () {
       show('scStart');
@@ -227,6 +215,7 @@
     if (document.hidden || !$('scStart').hidden) return;
     X.rpc('state').then(function (st) {
       if (!st) return;
+      if (st.wait) waitSecs = st.wait;
       var shut = !$('scWait').hidden;
       if (!st.open && !shut && $('scSent').hidden) waiting(st);
       else if (!st.open && shut) waiting(st);

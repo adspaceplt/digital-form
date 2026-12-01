@@ -1,16 +1,16 @@
 /*
- * xmas2026 — the Christmas party's thank-you receipts and zips (XMAS2026,
+ * xmas2026 — the Christmas party's thank-you receipts (XMAS2026,
  * 2026-12-01; supabase/migrations/2026-12-01-xmas2026.sql). One function,
- * removed with the event (christmas2026/TEARDOWN.md).
+ * removed with the event (xmas26/TEARDOWN.md).
  *
  *   POST { action: 'mail' }
- *       an active colleague, from /christmas2026/host/ (Email thank-you
+ *       an active colleague, from /xmas26/host/ (Email thank-you
  *       notes). Asked as the caller (`xmas2026.host_ok`), then, as the
  *       service role, up to five guests still owed a note
- *       (`xmas2026.mail_batch`). For each: every drawing of theirs zipped
- *       (stored, never recompressed) into the bucket at z/, the receipt's
+ *       (`xmas2026.mail_batch`). For each: a download key of their own
+ *       (its SHA-256 alone kept, `xmas2026.set_key`) for /xmas26/mine, the receipt's
  *       Code 128 barcode drawn as a PNG at b/, the receipt filled from the
- *       one template (/christmas2026/mail.html on the portal's own address,
+ *       one template (/xmas26/mail.html on the portal's own address,
  *       replaceable without a deploy: its <title> is the subject), sent
  *       through `_shared/mail.ts` from the clients' sender, filed in
  *       Messages without the address (`fileSent`, kind `xmas_thanks`) and
@@ -21,7 +21,7 @@
  *       with drawn sample ornaments; nothing of a guest's is read or changed.
  *
  * The template's fields: {{name}} {{name_upper}} {{receipt}} {{count}}
- * {{drawings}} {{more}} {{code_img}} {{code_text}} {{zip_url}} {{agency}}
+ * {{drawings}} {{more}} {{code_img}} {{code_text}} {{mine_url}} {{agency}}
  * {{agency_upper}} {{wordmark}} {{website}} {{site}} {{privacy}} {{year}} {{next_year}}
  * {{ornaments}} {{download}}; the
  * winner's line between <!--winner--> and <!--/winner-->, and the more line
@@ -37,7 +37,7 @@ import { agencyProfile, portalUrl, mailSite } from '../_shared/agency.ts';
 const BATCH = 5;
 const BUCKET = 'xmas2026';
 
-/* ---- CRC-32, a stored zip and a PNG --------------------------------------- */
+/* ---- CRC-32 and a PNG ----------------------------------------------------- */
 const CRC = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
@@ -54,29 +54,6 @@ function concat(parts: Uint8Array[]): Uint8Array {
   let at = 0;
   for (const p of parts) { out.set(p, at); at += p.length; }
   return out;
-}
-function zip(files: { name: string; data: Uint8Array }[]): Uint8Array {
-  const enc = new TextEncoder();
-  const parts: Uint8Array[] = [], central: Uint8Array[] = [];
-  let off = 0;
-  for (const f of files) {
-    const nm = enc.encode(f.name), crc = crcOf(f.data), sz = f.data.length;
-    const h = new DataView(new ArrayBuffer(30));
-    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
-    h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, nm.length, true);
-    const c = new DataView(new ArrayBuffer(46));
-    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
-    c.setUint32(16, crc, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true); c.setUint16(28, nm.length, true);
-    c.setUint32(42, off, true);
-    parts.push(new Uint8Array(h.buffer), nm, f.data);
-    central.push(new Uint8Array(c.buffer), nm);
-    off += 30 + nm.length + sz;
-  }
-  const cd = central.reduce((s, p) => s + p.length, 0);
-  const e = new DataView(new ArrayBuffer(22));
-  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
-  e.setUint32(12, cd, true); e.setUint32(16, off, true);
-  return concat(parts.concat(central, [new Uint8Array(e.buffer)]));
 }
 /* An RGBA picture as a PNG (8-bit, colour type 6), deflated by the runtime. */
 async function png(w: number, h: number, px: Uint8Array): Promise<Uint8Array> {
@@ -142,7 +119,6 @@ async function sample(i: number): Promise<Uint8Array> {
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_m, k) => (k in v ? v[k] : ''));
 const part = (t: string, k: string, on: boolean) => on ? t.replace(new RegExp('<!--\\s*/?' + k + '\\s*-->', 'g'), '')
   : t.replace(new RegExp('<!--\\s*' + k + '\\s*-->[\\s\\S]*?<!--\\s*/' + k + '\\s*-->', 'g'), '');
-const safeName = (s: string) => String(s || 'drawing').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'drawing';
 const receiptNo = (n: number) => 'XMAS26-' + String(n).padStart(4, '0');
 
 type Shown = { thumb: string; at?: string };
@@ -185,7 +161,7 @@ Deno.serve(async (req) => {
   const portal = portalUrl(ag), tz = ag.time_zone || 'Asia/Kuala_Lumpur';
   let tpl = '';
   try {
-    const r = await fetch(portal + '/christmas2026/mail.html?t=' + Date.now(), { signal: AbortSignal.timeout(15000) });
+    const r = await fetch(portal + '/xmas26/mail.html?t=' + Date.now(), { signal: AbortSignal.timeout(15000) });
     if (r.ok) tpl = await r.text();
   } catch (_e) { /* named below */ }
   if (!/\{\{\s*name\s*\}\}/.test(tpl)) return json({ error: 'no-template' }, 200, origin);
@@ -195,7 +171,7 @@ Deno.serve(async (req) => {
   const by = callerEmail(auth);
 
   /* Who to write to: the guests owed a note, or a preview's samples. */
-  type Guest = { email: string; name: string; receipt: number; count: number; shown: Shown[]; winner: boolean; files?: { name: string; data: Uint8Array }[] };
+  type Guest = { email: string; name: string; receipt: number; count: number; shown: Shown[]; winner: boolean };
   let guests: Guest[] = [];
   if (preview) {
     const to = String(body.to || '').trim().toLowerCase();
@@ -209,7 +185,7 @@ Deno.serve(async (req) => {
     guests = (Array.isArray(body.guests) ? body.guests : []).slice(0, 5).map((g: any, i: number) => {
       const count = Math.max(1, Math.min(200, Number(g.count) || 1));
       return { email: to, name: String(g.name || 'Guest').slice(0, 40), receipt: 9001 + i, count, winner: !!g.winner,
-        shown: samples.slice(0, Math.min(6, count)), files: [] };
+        shown: samples.slice(0, Math.min(6, count)) };
     });
   } else {
     const batch = await admin.rpc('mail_batch', { p_n: BATCH });
@@ -221,17 +197,13 @@ Deno.serve(async (req) => {
   for (const g of guests) {
     let status = 'failed', provider = '', error = '', subject = '';
     try {
-      /* Every drawing of theirs, zipped once, fetched one at a time. */
-      const files: { name: string; data: Uint8Array }[] = [];
-      const all = preview ? g.shown.map((s) => ({ full: s.thumb })) : (((await admin.rpc('guest_drawings', { p_email: g.email })).data || []) as { full: string }[]);
-      let i = 0;
-      for (const d of all) {
-        const r = await fetch(pic(d.full), { signal: AbortSignal.timeout(20000) });
-        if (r.ok) files.push({ name: safeName(g.name) + '-' + String(++i).padStart(3, '0') + '.' + (d.full.split('.').pop() || 'png'), data: new Uint8Array(await r.arrayBuffer()) });
+      /* Their download page's key: random, only its hash kept. */
+      const key = keyOf();
+      if (!preview) {
+        const sk = await admin.rpc('set_key', { p_email: g.email, p_hash: await sha256hex(key) });
+        if (sk.error) throw new Error('key: ' + sk.error.message);
       }
-      const zpath = 'z/' + crypto.randomUUID() + '.zip';
-      const up = await store.upload(zpath, zip(files), { contentType: 'application/zip', upsert: false });
-      if (up.error) throw new Error('zip: ' + up.error.message);
+      const mineUrl = portal + '/xmas26/mine?k=' + key;
       const no = receiptNo(g.receipt);
       const code = await codeImage(no);
       const cpath = 'b/' + no + '.png';
@@ -243,7 +215,7 @@ Deno.serve(async (req) => {
         download: g.count === 1 ? 'Download your drawing' : 'Download all ' + g.count + ' drawings',
         drawings: grid(g.shown, pic, tz), more: String(Math.max(0, g.count - 6)),
         code_img: '<img src="' + esc(pic(cpath)) + '" width="' + code.w + '" height="' + code.h + '" alt="' + no + '" style="display:block;margin:0 auto;width:' + code.w + 'px;height:' + code.h + 'px;">',
-        code_text: no, zip_url: esc(portal + '/christmas2026/?zip=' + zpath), portal: esc(portal),
+        code_text: no, mine_url: esc(mineUrl), portal: esc(portal),
         agency: esc(ag.trading_name || ''), agency_upper: esc(String(ag.trading_name || '').toUpperCase()), wordmark: esc(ag.mail_wordmark_url || ag.wordmark_url || ''),
         website: esc(ag.website || mailSite(ag)), site: esc(mailSite(ag)), privacy: esc(ag.privacy_url || mailSite(ag)),
         year: String(year), next_year: String(year + 1)
@@ -253,7 +225,7 @@ Deno.serve(async (req) => {
       const html = fill(page, v);
       subject = fill(subjectT, Object.assign({}, v, { name: g.name }));
       const text = html.replace(/<(style|head)[\s\S]*?<\/\1>/gi, '').replace(/<(br|\/p|\/h\d|\/div|\/tr)[^>]*>/gi, '\n').replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim() + '\n\n' + portal + '/christmas2026/?zip=' + zpath;
+        .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim() + '\n\n' + mineUrl;
       const res = await resend({ from: from.from, reply_to: from.reply_to, to: [g.email], subject, html, text },
         (preview ? 'xmas-preview-' + crypto.randomUUID() : 'xmas-' + (await digest(g.email))), apiKey);
       status = res.status; provider = res.provider; error = res.error;
@@ -267,6 +239,15 @@ Deno.serve(async (req) => {
   return json({ ok: true, sent, failed, more: !preview && guests.length === BATCH }, 200, origin);
 });
 
+/* A download key: 24 random bytes, URL-safe. */
+function keyOf(): string {
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function sha256hex(s: string): Promise<string> {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+}
 /* One key an address, so a note is never sent twice to one inbox. */
 async function digest(s: string): Promise<string> {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s).toLowerCase()));

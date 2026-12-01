@@ -1,13 +1,13 @@
 -- ===========================================================================
 -- XMAS2026 TEARDOWN (held: not applied until the party's data is exported
--- and the thank-you notes are sent; christmas2026/TEARDOWN.md, step 3)
+-- and the thank-you notes are sent; xmas26/TEARDOWN.md, step 3)
 -- ===========================================================================
 -- WHY: the Christmas board is used for one evening and removed whole (the
 -- user, 2026-12-01). This file takes away everything 2026-12-01-xmas2026.sql
 -- made: the schema `xmas2026` (its tables, functions and the bucket's
 -- policies through them) and the bucket `xmas2026`.
 --
--- BEFORE IT: Remove event data on /christmas2026/host/ (an admin), which
+-- BEFORE IT: Remove event data on /xmas26/host/ (an admin), which
 -- deletes every file through the Storage API; this file then removes any
 -- file row left and the bucket itself.
 -- KEPT: the Email log's rows of kind `xmas_thanks` (public.system_emails,

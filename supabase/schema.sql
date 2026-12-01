@@ -89037,9 +89037,9 @@ select public.functions_tidy();
 -- ===========================================================================
 -- WHY: the user approved the board for the party on Thu 4 Dec 2026
 -- ("Xmas go + music + countdown"), used for one day and then removed
--- whole: guests draw an ornament on their phone (/christmas2026/), it hangs
--- on a tree on the big screen (/christmas2026/screen/, the TV's own
--- browser), and the team runs the evening from /christmas2026/host/.
+-- whole: guests draw an ornament on their phone (/xmas26/), it hangs
+-- on a tree on the big screen (/xmas26/screen/, the TV's own
+-- browser), and the team runs the evening from /xmas26/host/.
 --
 -- WHAT IT ADDS, all in the schema `xmas2026` (exposed to the API beside
 -- public; teardown: 2026-12-05-xmas2026-teardown.sql, held):

@@ -1,5 +1,5 @@
-/* The host console (XMAS2026): signed in with the team's own login, any
-   active colleague. The top of the tree, the TV's remote, the schedule, the
+/* The host console (XMAS2026): the portal's own session (the same
+   origin's sign-in, read, never a second one), the event admin's alone. The top of the tree, the TV's remote, the schedule, the
    music, every drawing 60 a page with its ⋯, Pause, Reveal winner, Download
    all, the thank-you notes, an admin's test receipt and Delete event data. */
 (function () {
@@ -52,65 +52,7 @@
     return iso;
   }
 
-  /* ---- Sign in (the captcha the dashboard asks for, where it is set) ---- */
-  var sentTo = '';
   var EMAIL = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[A-Za-z]{2,}$/;
-  function captcha() {
-    var key = C.turnstileSiteKey;
-    if (!key) return Promise.resolve(null);
-    return new Promise(function (ok) {
-      var done = false, give = function (t) { if (!done) { done = true; ok(t || null); } };
-      var draw = function () {
-        try {
-          $('cf').innerHTML = '';
-          window.turnstile.render($('cf'), { sitekey: key, appearance: 'interaction-only', callback: give, 'error-callback': function () { give(null); } });
-        } catch (e) { give(null); }
-      };
-      if (window.turnstile) draw();
-      else {
-        var s = document.createElement('script');
-        s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-        s.onload = draw; s.onerror = function () { give(null); };
-        document.head.appendChild(s);
-      }
-      setTimeout(function () { give(null); }, 30000);
-    });
-  }
-  $('signSend').addEventListener('click', function () {
-    var b = this, email = $('signEmail').value.trim().toLowerCase();
-    if (!EMAIL.test(email)) { $('signMsg').textContent = 'Enter a valid email address.'; return; }
-    $('signMsg').textContent = ''; b.disabled = true;
-    var opts = { shouldCreateUser: false, emailRedirectTo: location.origin + '/christmas2026/host/' };
-    captcha().then(function (t) {
-      if (t) opts.captchaToken = t;
-      return sb.functions.invoke('portal-login', { body: { email: email } }).then(function () { return opts; }, function () { return opts; });
-    }).then(function (o) { return sb.auth.signInWithOtp({ email: email, options: o }); }).then(function (r) {
-      b.disabled = false;
-      var m = String((r.error && r.error.message) || '');
-      if (r.error && /seconds|rate limit|too many/i.test(m)) { $('signMsg').textContent = 'Please wait a minute before asking for another code.'; return; }
-      if (r.error && !/signup|sign up|not allowed|not found|no user|invalid/i.test(m)) { $('signMsg').textContent = 'Not sent. Please try again.'; return; }
-      sentTo = email;
-      $('signSent').textContent = 'If ' + email + ' is registered, a sign-in code has been sent to it.';
-      $('signEmailStep').hidden = true; $('signCodeStep').hidden = false; $('signCode').focus();
-    }, function () { b.disabled = false; $('signMsg').textContent = 'Not sent. Please try again.'; });
-  });
-  $('signEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('signSend').click(); });
-  $('signCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('signGo').click(); });
-  $('signBack').addEventListener('click', function () { $('signEmailStep').hidden = false; $('signCodeStep').hidden = true; $('signMsg').textContent = ''; });
-  $('signGo').addEventListener('click', function () {
-    var b = this, code = $('signCode').value.replace(/\D/g, '');
-    if (code.length < 6) { $('signMsg').textContent = 'Enter the code from the email.'; return; }
-    b.disabled = true;
-    sb.auth.verifyOtp({ email: sentTo, token: code, type: 'email' }).then(function (r) {
-      b.disabled = false;
-      if (r.error) { $('signMsg').textContent = /rate limit|too many/i.test(r.error.message) ? 'Too many attempts. Please wait a few minutes, then request a new code.' : 'The code is incorrect or has expired. Please request a new code.'; return; }
-      $('signMsg').textContent = '';
-      start();
-    });
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-signout]'), function (b) {
-    b.addEventListener('click', function () { sb.auth.signOut({ scope: 'local' }).then(function () { view('sign'); }); });
-  });
 
   /* ---- The console ------------------------------------------------------ */
   function rpc(fn, args) {
@@ -133,7 +75,23 @@
     var st = $('liveState');
     st.className = 'hs-state' + (d.reveal_at || closed ? ' is-off' : d.paused || before ? ' is-wait' : '');
     st.querySelector('span').textContent = d.reveal_at ? 'Revealed' : closed ? 'Closed' : d.paused ? 'Paused' : before ? 'Counting down' : 'Live';
-    $('pauseBtn').textContent = d.paused ? 'Resume' : 'Pause';
+    $('pauseBtn').textContent = d.intake === 'paused' ? 'Resume' : 'Pause';
+    if (document.activeElement !== $('wait')) $('wait').value = d.wait_secs;
+    $('waitVal').textContent = $('wait').value + ' s';
+    Array.prototype.forEach.call($('intake').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-in') === d.intake ? 'true' : 'false'); });
+    var L = d.load || {}, wait = d.wait_secs * (d.intake === 'slow' ? 2 : 1);
+    var dot = function (v, ok, near) { return v == null ? 'is-off' : v <= ok ? 'is-ok' : v <= near ? 'is-wait' : 'is-late'; };
+    var rows = [['Drawings in the last minute', L.last_minute, 'is-ok'], ['Waiting for the screen', L.queue, dot(L.queue, 0, 5)],
+      ['Send to screen, median', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 10, 20)],
+      ['Refused, last 5 minutes', L.refused, dot(L.refused, 20, 60)], ['Failed uploads, last 5 minutes', L.failed, dot(L.failed, 0, 3)]];
+    $('loadFacts').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd>'; }).join('');
+    $('testMode').checked = !!d.test_mode;
+    $('purgeTest').hidden = !d.tests;
+    $('purgeTest').textContent = 'Delete test data (' + d.tests + ')';
+    var gs = d.guests || [];
+    $('guests').innerHTML = gs.length ? gs.map(function (g) {
+      return '<li><span>' + X.esc(g.name) + '</span><span class="hs-mute">' + g.count + '</span><span class="hs-mute">' + (g.downloads ? 'Downloaded' : g.mailed ? 'Sent' : '') + '</span></li>';
+    }).join('') : '<li class="hs-mute">No guests.</li>';
     $('pauseBtn').hidden = !!d.reveal_at;
     $('revealBtn').textContent = d.reveal_at ? 'Reopen the tree' : 'Reveal winner';
     $('revealBtn').classList.toggle('hs-primary', !d.reveal_at);
@@ -192,7 +150,23 @@
       .catch(function (e) { bar(said(e && e.error), true); return false; })
       .then(function (r) { busy = false; return r; });
   }
-  $('pauseBtn').addEventListener('click', function () { act(rpc('save', { p: { paused: !data.paused } })); });
+  $('pauseBtn').addEventListener('click', function () { act(rpc('save', { p: { intake: data.intake === 'paused' ? 'open' : 'paused' } })); });
+  $('wait').addEventListener('input', function () { $('waitVal').textContent = this.value + ' s'; });
+  $('wait').addEventListener('change', function () { act(rpc('save', { p: { wait_secs: +this.value } }), 'Wait set to ' + this.value + ' s.'); });
+  $('intake').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) act(rpc('save', { p: { intake: b.getAttribute('data-in') } })); });
+  $('testMode').addEventListener('change', function () { act(rpc('save', { p: { test_mode: this.checked } }), this.checked ? 'Test mode is on. New drawings stay off the tree.' : 'Test mode is off.'); });
+  $('purgeTest').addEventListener('click', function () {
+    ask('Delete test data?', 'Every drawing made in test mode will be deleted. This cannot be undone.', 'Delete', true).then(function (yes) {
+      if (!yes) return;
+      rpc('purge_test').then(function (r) {
+        var paths = [];
+        (r.ids || []).forEach(function (id) { paths.push('d/' + id + '.png', 't/' + id + '.png'); });
+        var go = Promise.resolve();
+        for (var i = 0; i < paths.length; i += 100) (function (c) { go = go.then(function () { return sb.storage.from(X.bucket).remove(c); }); })(paths.slice(i, i + 100));
+        return go;
+      }).then(function () { bar('Deleted.'); load(); }).catch(function () { bar('Not deleted. Please try again.', true); });
+    });
+  });
   $('topMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) act(rpc('save', { p: { top_mode: b.getAttribute('data-mode') } })); });
   ['partyDay', 'partyTime', 'closeTime', 'revealTime', 'revealAuto'].forEach(function (id) { $(id).addEventListener('input', function () { formTouched = true; }); });
   $('schedSave').addEventListener('click', function () {
@@ -281,7 +255,7 @@
     musicTouched = true;
     (function next() {
       var f = files.shift();
-      if (!f) { input.value = ''; drawTracks(); saveMusic(bad ? 'Added ' + done + '. Not added ' + bad + '.' : 'Added ' + done + (done === 1 ? ' track.' : ' tracks.')); return; }
+      if (!f) { input.value = ''; drawTracks(); saveMusic('Added ' + done + (done === 1 ? ' track.' : ' tracks.') + (bad ? ' ' + bad + (bad === 1 ? ' file was' : ' files were') + ' not added. Choose an MP3 file.' : '')); return; }
       if (!/\.mp3$/i.test(f.name)) { bad++; return next(); }
       bar('Adding ' + f.name + '…');
       var path = 'm/' + Date.now().toString(36) + '-' + f.name.replace(/[^A-Za-z0-9 ._-]+/g, '').replace(/\s+/g, '-');
@@ -313,7 +287,7 @@
   }
   document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && !(menuFor && menuFor.contains(e.target))) closeMenu(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { var f = menuFor; closeMenu(); if (f) f.focus(); } });
-  function fileName(x, n) { return (String(x.name).replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-') || 'drawing') + '-' + String(n).padStart(3, '0') + '.' + x.full.split('.').pop(); }
+  function fileName(x, n) { return X.fileName(x.name, n); }
   function save(blob, name) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
@@ -340,13 +314,12 @@
     };
   });
   $('moreBtn').addEventListener('click', function () {
-    var items = [['signout', 'Sign out']];
-    if (data && data.can_purge) items.push(['test', 'Send a test receipt'], '-', ['purge', 'Delete event data', true]);
+    var items = [];
+    items.push(['test', 'Send a test receipt'], '-', ['purge', 'Delete event data', true]);
     openMenu(this, items);
     menu.onclick = function (ev) {
       var k = ev.target.closest('button'); if (!k) return;
       k = k.getAttribute('data-k'); closeMenu();
-      if (k === 'signout') sb.auth.signOut({ scope: 'local' }).then(function () { view('sign'); });
       if (k === 'test') testReceipt();
       if (k === 'purge') purge();
     };
@@ -388,11 +361,11 @@
     b.disabled = true;
     bar('Preparing…');
     allDrawings().then(function (list) {
-      if (!list.length) { bar('No ornaments to download.', true); b.disabled = false; return; }
+      if (!list.length) { bar('No drawings to download.', true); b.disabled = false; return; }
       list.sort(function (a, c) { return a.name === c.name ? (a.at < c.at ? -1 : 1) : (a.name < c.name ? -1 : 1); });
       var sink = window.showSaveFilePicker ? window.showSaveFilePicker({ suggestedName: 'christmas2026-drawings.zip' }).then(function (h) { return h.createWritable(); }).catch(function () { return null; }) : Promise.resolve(null);
       return sink.then(function (w) { return zipAll(list, w); }).then(function (n) {
-        bar(n === list.length ? 'Downloaded ' + n + ' drawings.' : 'Downloaded ' + n + ' of ' + list.length + ' drawings. Please try again for the rest.', n !== list.length);
+        bar(n === list.length ? 'Downloaded ' + n + (n === 1 ? ' drawing.' : ' drawings.') : 'Downloaded ' + n + ' of ' + list.length + ' drawings. Please try again for the rest.', n !== list.length);
       });
     }).catch(function () { bar('Not downloaded. Please try again.', true); }).then(function () { b.disabled = false; });
   });
@@ -423,7 +396,7 @@
       return fetch(X.pic(x.full)).then(function (r) { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then(function (buf) {
         var data8 = new Uint8Array(buf), key = x.name;
         per[key] = (per[key] || 0) + 1;
-        var nm = enc.encode(fileName(x, per[key]).replace(/^([^-]+)/, function (m) { return m + '/' + m; })), crc = crc32(data8), sz = data8.length;
+        var nm = enc.encode(fileName(x, per[key])), crc = crc32(data8), sz = data8.length;
         var h = new DataView(new ArrayBuffer(30));
         h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
         h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, nm.length, true);
@@ -446,21 +419,21 @@
         var b = $('mailBtn'), sent = 0, failed = 0;
         b.disabled = true;
         (function round() {
-          bar('Sending… ' + sent + ' sent.');
+          bar('Sending ' + (sent + failed + 1) + ' of ' + n + '…');
           sb.functions.invoke('xmas2026', { body: { action: 'mail' } }).then(function (r) {
             var d = r.data || {};
             if (r.error || d.error) { b.disabled = false; bar(SAID[d.error] || 'Not sent. Please try again.', true); return load(); }
             sent += d.sent || 0; failed += d.failed || 0;
             if (d.more) return round();
             b.disabled = false;
-            bar('Sent ' + sent + '.' + (failed ? ' Not sent ' + failed + '. Please try again in two minutes.' : ''), !!failed);
+            bar('Sent ' + sent + (sent === 1 ? ' thank-you note.' : ' thank-you notes.') + (failed ? ' Not sent ' + failed + '. Please try again in two minutes.' : ''), !!failed);
             load();
           });
         })();
       });
   });
   function testReceipt() {
-    ask('Send a test receipt?', 'Three sample receipts go to this address: a winner, a guest with 7 drawings and a guest with 1.', 'Send', false, 'Email address')
+    ask('Send a test receipt?', 'Three sample receipts will be sent to this address: a winner, a guest with 7 drawings and a guest with 1.', 'Send', false, 'Email address')
       .then(function (to) {
         if (!to) return;
         if (!EMAIL.test(to)) { bar('Enter a valid email address.', true); return; }
@@ -507,14 +480,13 @@
       setInterval(function () { if (!busy && !document.hidden) load(); }, 15000);
     });
   }
-  var q = new URLSearchParams(location.search), hash = q.get('token_hash'), type = q.get('type');
-  var proof = Promise.resolve();
-  if (hash) {
-    q.delete('token_hash'); q.delete('type');
-    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
-    proof = sb.auth.verifyOtp({ token_hash: hash, type: type === 'magiclink' ? 'email' : (type || 'email') }).catch(function () { /* the code still works */ });
+  /* The portal's own session; back from signing in there, the page looks again. */
+  function check() {
+    return sb.auth.getSession().then(function (r) {
+      if (r && r.data && r.data.session) { if ($('host').hidden) start(); } else view('sign');
+    });
   }
-  proof.then(function () { return sb.auth.getSession(); }).then(function (r) {
-    if (r && r.data && r.data.session) start(); else view('sign');
-  });
+  window.addEventListener('focus', function () { if (!$('sign').hidden) check(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('sign').hidden) check(); });
+  check();
 })();
