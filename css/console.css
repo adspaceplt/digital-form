@@ -9491,6 +9491,10 @@ svg.sec {
 .ovw-watch-list { margin-top: 8px; }
 .ovw-watch-list > .ovw-watch-row:first-child { border-top: 0; }
 .ovw-watch-next, .ovw-watch-msg { grid-column: 2 / -1; margin: 0; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
+/* On a narrow pane the suggestion and its message come before the acts. */
+.is-narrow .ovw-watch-next { order: 1; }
+.is-narrow .ovw-watch-msg { order: 2; }
+.is-narrow .ovw-watch-row .ovw-today-acts { order: 3; }
 .ovw-watch-msg { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--sunk); color: var(--ink);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 .ovw-days { display: grid; }
