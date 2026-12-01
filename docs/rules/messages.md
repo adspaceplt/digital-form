@@ -43,7 +43,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Meta's `/messages` through `wa-send` alone, filed in `wa_outbox` before
   it is asked; a copy of words for a person through `ADspaceAdmin.waCopy`
   alone (`wa_copy_note`, `wa_copies`: by whom, to whom, what, when), read
-  in Messages › WhatsApp as Copied, `WhatsApp, by hand`, its words in the
+  in Messages › WhatsApp as Copied, Sent by hand, its words in the
   sheet, at its record's access (a client's in scope, a prospect's
   quotation at Clients: Quotations View, one with neither the copier's or
   at Messages Full Access), the words and name emptied after 12 months
