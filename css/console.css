@@ -8116,7 +8116,8 @@ span.inv-amt { font-weight: 500; }
 /* Payments (2026-11-19, js/payments.js): Clients' third view. Four figures
    (the Clients list's tiles), the open receivables by age beside thirteen
    weeks of money in and out (1 : 1.618, one over the other in a narrow
-   pane), then a card of payers whose phone row is `.prow`. */
+   pane), then a card of clients, each folding open to a row a company
+   billed (2026-12-01); a client row is the phone row (`.prow`). */
 #pynView { display: grid; gap: 12px; }
 /* A view laid as a grid takes its gap from the grid: the bar's own step
    below it would double it (uxaudit `stack`). */
@@ -8294,7 +8295,34 @@ button.ost-row { font: inherit; color: inherit; cursor: pointer; text-align: lef
   /* Add stop and Check out as equal halves, Check out nearest the thumb. */
   .ost-foot > .btn { flex: 1 1 50%; min-width: 0; }
 }
-.pyn-row { display: grid; align-items: center; gap: 0 12px; grid-template-columns: minmax(0, 1.6fr) 96px 96px 80px 160px 96px; }
+.pyn-row { display: grid; align-items: center; gap: 0 12px; grid-template-columns: 14px minmax(0, 1.6fr) 140px 140px 96px 72px 112px; }
+/* A client folds open from its row (2026-12-01): the chevron turns, the
+   fold under it holds its facts, its timeline and a row a company billed. */
+.pyn-chev { width: 14px; height: 14px; color: var(--ink-mute); transition: transform var(--t) var(--ease); }
+.pyn-row[aria-expanded="true"] .pyn-chev { transform: rotate(90deg); }
+.pyn-client { border-bottom: 1px solid var(--line-soft); }
+.pyn-client:last-child { border-bottom: 0; }
+.pyn-client > .pyn-row { border-bottom: 0; width: 100%; text-align: left; }
+.pyn-over { display: grid; justify-items: end; }
+.pyn-over small { font-size: 12px; color: var(--ink-mute); font-weight: 400; }
+.pyn-fold { display: grid; gap: 12px; padding: 4px 15px 16px 41px; min-width: 0; }
+.pyn-fold[hidden] { display: none; }
+.pyn-facts { margin: 0; }
+.pyn-facts dd small { display: block; font-size: 12px; color: var(--ink-mute); }
+.pyn-facts dd .is-late, .pyn-ent .is-late { color: var(--err); }
+.pyn-time { display: grid; min-width: 0; }
+.pyn-time .chartcard { margin: 0; }
+.pyn-ents { display: grid; background: var(--sunk); border-radius: var(--radius); }
+.pyn-ent { display: flex; align-items: center; gap: 12px; padding: 10px 15px; border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.pyn-ent:last-child { border-bottom: 0; }
+.pyn-loose .pyn-ent { background: transparent; }
+.pyn-ent-main { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.pyn-ent-main > b { font-weight: 500; overflow-wrap: break-word; }
+.pyn-ent-main > .chip { justify-self: start; }
+.pyn-ent-main > small { font-size: 12.5px; color: var(--ink-mute); }
+.pyn-ent-act { flex: none; }
+.pyn-paid { color: var(--ink-soft); }
+.pyn-foot { display: flex; justify-content: flex-end; }
 .crm-head.pyn-row { padding: 12px 15px 8px; }
 button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .pyn-row:last-child { border-bottom: 0; }
@@ -8309,6 +8337,8 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .pyn-trend { min-width: 0; }
 .pyn-trend .anl-verdict { margin-right: 0; }
 .is-narrow .pyn-row { padding: 12px 15px; }
+.is-narrow .pyn-fold { padding: 0 15px 14px; }
+.is-narrow .pyn-ent { flex-wrap: wrap; }
 .is-narrow .pyn-m { display: inline; }
 .is-narrow .pyn-who small { white-space: normal; }
 
@@ -9224,17 +9254,17 @@ svg.sec {
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n),
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt) { visibility: hidden; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n),
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt) { position: relative; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot)::after,
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b::after,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n)::after,
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n, .pyn-fig)::after,
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt)::after {
   content: '\2022\2022\2022\2022'; content: '\2022\2022\2022\2022' / ''; visibility: visible;
   position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--ink-mute); font-weight: 400; }

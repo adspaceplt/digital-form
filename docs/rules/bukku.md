@@ -255,8 +255,15 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   whose due date or paid day is not known or that stopped owing (24 a run;
   one Bukku no longer holds marked gone, never deleted), then one month
   further back until 24 months are held; nothing is written to Bukku. A due
-  date is the last instalment's, else the invoice's date; the paid day is
-  the latest payment applied (`paidOn`). One currency at a time (the
+  date is the last instalment's, else the invoice's date (days late and on
+  time, paid in full by it); the paid day is the latest payment applied
+  (`paidOn`). Overdue is one rule for both views (2026-12-01): an owing
+  invoice keeps its open instalments (`open_terms`, `openTerms`, the rule
+  `overdueOf` and `overdueWhole` read live), what is overdue the open
+  instalments past their date, never more than the balance, since the
+  earliest; a list row whose instalments carry no balance keeps none and the
+  next run reads it whole (an owing invoice is listed every run, so the
+  reach is not reset; `tests/payanfn.js` holds the two views equal). One currency at a time (the
   Currency pill, never added across). The figures: days sales outstanding
   (open against the last 90 days' invoicing), and over the invoices paid in
   the last 12 months days to pay (invoice to paid), days paid late (due to
@@ -265,14 +272,32 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   due, 1 to 30, 31 to 60, 61 to 90, Over 90 days); 13 weeks from this
   Monday of money in (each open invoice at its due date moved by its
   payer's average days from due to paid over 12 months, else everyone's,
-  never before today) and out (creators' unpaid bills, `creator_bills`, by
-  their booking's Pay by, else their date, and suppliers' by their due
-  date; a creator's held to its campaign's client, a supplier's to its
-  client, one with no client only for a colleague seeing every client); a
-  row a payer (a Bukku contact, named by the company billed, else its
-  client, else as Bukku holds it), the most owed first, a linked one
-  opening the client's Billing (`tests/payan.js`, `payanfn.js`,
-  `payansql.js`).
+  never before today; each open instalment at its own date) and out
+  (creators' unpaid bills, `creator_bills`, by their booking's Pay by, else
+  their date, and suppliers' by their due date; a creator's held to its
+  campaign's client, a supplier's to its client, one with no client only
+  for a colleague seeing every client). Then a card a client
+  (`2026-12-01-payments-by-client.sql`; the user, 2026-12-01: "Everything
+  will be one client, big brand, and which entities have overdue"), overdue
+  first, then unpaid (Sort: Most unpaid, Slowest to pay, Name), searched by
+  the client or a company: its totals across every company it is billed
+  through (Unpaid, Overdue with its oldest date, Not yet due), days to pay
+  and on time over the paid invoices, its trend from days to pay (Paying
+  faster, Paying slower, Steady, `ADspaceSales.judge`; New payer where its
+  first invoice held is under 13 months old and the history reaches
+  further); opened, its figures labelled, 12 months of invoiced and paid
+  (`js/chart.js`) and a row a company: an entity linked by its registered
+  name, any other contact as Bukku names it (never the brand's main
+  entity: a contact is a company), with Link to an entity where it is
+  linked to the client alone, each owing said in words at every width
+  (Unpaid, Overdue since, Not yet due, Paid in full) and due on issue
+  counted (no credit term in Bukku, kept as Bukku holds it). A contact
+  linked to no client goes under the client an invoice of its was filed
+  for (a quotation's or campaign's), else whose ad budget it is (Not
+  linked, Link opening its Billing), else in Not linked with Link choosing
+  the client whose Billing opens; both for a colleague seeing every client
+  alone; Open billing at a card's foot (`tests/payan.js`, `payanfn.js`,
+  `payansql.js`, `paybrandsql.js`).
 - A client's invoices on its portal (`bukku-sync` `portal`,
   `2026-11-25-client-invoices-on-the-portal.sql`): the one Bukku read a
   client contact may ask; its rules are `docs/rules/client-portal.md`'s.
