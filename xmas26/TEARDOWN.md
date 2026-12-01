@@ -11,7 +11,7 @@ setting): do steps 3 onwards after that day.
 3. **Delete the data.** /xmas26/host/ › ⋯ › Delete event data (the event admin).
    This deletes every drawing, code, music file, name and email address.
 4. **Apply the teardown migration** `supabase/migrations/2026-12-05-xmas2026-teardown.sql`
-   (held until now). It drops the schema `xmas2026`, its policies and the bucket
+   (held until now). It drops the schema `xmas2026`, its policies, the beat's pg_cron job `xmas2026-beat` and the bucket
    `xmas2026`. The YouTube link and the music list are stored in the schema and
    go with it.
 5. **Remove `xmas2026` from the API's exposed schemas** (Supabase › Settings › API,

@@ -28,6 +28,7 @@ body.sc-body.is-idle, body.sc-body.is-idle * { cursor: none !important; }
 .bb.is-new { opacity: 0; transform: translateY(40px); }
 .bb.is-entering { transition: left 1.2s, top 1.2s, width 1.2s, opacity 1s, transform 1.2s cubic-bezier(.22,.61,.36,1); }
 .bb.is-leaving { opacity: 0; transform: translateY(-80px); transition: opacity 1.2s, transform 1.4s cubic-bezier(.22,.61,.36,1); }
+.bb.is-falling { opacity: 0; transform: translateY(140px) rotate(-8deg); transition: opacity 1.2s, transform 1.4s cubic-bezier(.32,.72,0,1); }
 @keyframes drop { 0% { transform: translateY(-760px) rotate(0); } 70% { transform: translateY(12px) rotate(10deg); } 85% { transform: translateY(-4px) rotate(-6deg); } 100% { transform: translateY(0) rotate(-4deg); } }
 .bb.is-dropping .bb-in { animation: drop 1.6s cubic-bezier(.22,.61,.36,1) both, swing 5s 1.6s ease-in-out infinite; }
 /* A slow TV: the sheen and sparks stand still. */

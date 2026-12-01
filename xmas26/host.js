@@ -62,10 +62,18 @@
       return r.data;
     });
   }
+  /* One read at a time: a read asked for while one runs waits for it and
+     runs once after, however many were asked for. */
+  var reading = null, again = false;
   function load() {
-    return rpc('host', { p_filter: filter, p_page: page }).then(function (d) { data = d; render(); }).catch(function (e) {
+    if (reading) { again = true; return reading.then(function () { return reading || Promise.resolve(); }); }
+    reading = rpc('host', { p_filter: filter, p_page: page }).then(function (d) { data = d; render(); }).catch(function (e) {
       if (e && e.error === 'denied') view('denied'); else bar('Unable to load. Please try again.', true);
+    }).then(function () {
+      reading = null;
+      if (again) { again = false; return load(); }
     });
+    return reading;
   }
   var formTouched = false, musicTouched = false;
   function render() {
@@ -79,10 +87,12 @@
     if (document.activeElement !== $('wait')) $('wait').value = d.wait_secs;
     $('waitVal').textContent = $('wait').value + ' s';
     Array.prototype.forEach.call($('intake').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-in') === d.intake ? 'true' : 'false'); });
-    var L = d.load || {}, wait = d.wait_secs * (d.intake === 'slow' ? 2 : 1);
+    var L = d.load || {};
     var dot = function (v, ok, near) { return v == null ? 'is-off' : v <= ok ? 'is-ok' : v <= near ? 'is-wait' : 'is-late'; };
-    var rows = [['Drawings in the last minute', L.last_minute, 'is-ok'], ['Waiting for the screen', L.queue, dot(L.queue, 0, 5)],
-      ['Send to screen, median', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 10, 20)],
+    var rows = [['Tree changes every', d.beat_secs + ' s', 'is-ok'], ['Active phones (last 5 minutes)', L.active, 'is-ok'],
+      ['Current wait', (L.wait == null ? d.wait_secs : L.wait) + ' s', dot(L.wait, 30, 60)],
+      ['Drawings in the last minute', L.last_minute, 'is-ok'], ['Drawings in queue', L.queue, dot(L.queue, 5, 20)],
+      ['Time to appear (median)', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 30, 60)],
       ['Refused, last 5 minutes', L.refused, dot(L.refused, 20, 60)], ['Failed uploads, last 5 minutes', L.failed, dot(L.failed, 0, 3)]];
     $('loadFacts').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd>'; }).join('');
     $('testMode').checked = !!d.test_mode;
@@ -99,9 +109,18 @@
     $('topDisc').className = 'hs-topdisc' + (top ? '' : ' is-empty');
     $('topDisc').innerHTML = top ? '<img alt="' + X.esc('A drawing by ' + top.name) + '" src="' + X.esc(X.pic(top.thumb)) + '">' : '';
     $('topName').textContent = top ? top.name : 'No ornaments';
-    $('topSince').textContent = top && d.top_since ? 'On top since ' + X.time(d.top_since) : '';
+    skew = Date.parse(d.now) - Date.now();
+    pinLine();
+    $('releaseBtn').hidden = !d.pinned;
     $('fCount').textContent = d.count; $('fPeople').textContent = d.people; $('fHidden').textContent = d.hidden;
-    Array.prototype.forEach.call($('topMode').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-mode') === d.top_mode ? 'true' : 'false'); });
+    if (document.activeElement !== $('beat')) $('beat').value = d.beat_secs;
+    if (document.activeElement !== $('topSecs')) $('topSecs').value = d.top_secs;
+    beatText(); $('topSecsVal').textContent = $('topSecs').value + ' s';
+    var ds = d.draws || [];
+    $('draws').innerHTML = ds.length ? ds.map(function (x) {
+      return '<li><span class="hs-drawdisc"><img alt="" src="' + X.esc(X.pic(x.thumb)) + '"></span><span>' + X.esc(x.name) + '</span>' +
+        '<span class="hs-mute">' + X.esc(x.kind === 'win' ? 'Winner' : x.kind === 'pin' ? 'Pinned' + (x.by ? ' by ' + x.by : '') + ', ' + (x.secs ? lasting(x.secs) : 'until released') : x.kind === 'release' ? 'Released' : X.time(x.at)) + '</span></li>';
+    }).join('') : '<li class="hs-mute">No top ornaments yet.</li>';
     if (!formTouched) {
       var p = parts(d.party_at); $('partyDay').value = p.day; $('partyTime').value = p.time;
       $('closeTime').value = d.close_at ? parts(d.close_at).time : '';
@@ -167,7 +186,28 @@
       }).then(function () { bar('Deleted.'); load(); }).catch(function () { bar('Not deleted. Please try again.', true); });
     });
   });
-  $('topMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) act(rpc('save', { p: { top_mode: b.getAttribute('data-mode') } })); });
+  /* The pin's line: Pinned, with the time left on a timed pin. */
+  var skew = 0;
+  function lasting(secs) { return secs % 60 ? secs + ' s' : secs / 60 + ' min'; }
+  function pinLine() {
+    var d = data, top = d && (d.tree || [])[0];
+    if (!d) return;
+    if (!d.pinned) { $('topSince').textContent = top && d.top_since ? 'On top since ' + X.time(d.top_since) : ''; return; }
+    if (!d.pinned.until) { $('topSince').textContent = 'Pinned'; return; }
+    var left = Math.max(0, Math.ceil((Date.parse(d.pinned.until) - Date.now() - skew) / 1000));
+    $('topSince').textContent = 'Pinned · ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + ' left';
+  }
+  setInterval(pinLine, 1000);
+  function beatText() {
+    var v = +$('beat').value;
+    $('beatVal').textContent = v + ' s';
+    $('beatHint').textContent = 'Each ornament shows for about ' + v * 17 + ' s';
+  }
+  $('beat').addEventListener('input', beatText);
+  $('releaseBtn').addEventListener('click', function () { if (data.pinned) act(rpc('act', { p_id: data.pinned.id, p_act: 'release' }), 'The top ornament is drawn at random again.'); });
+  $('beat').addEventListener('change', function () { act(rpc('save', { p: { beat_secs: +this.value } }), 'Tree changes every ' + this.value + ' s.'); });
+  $('topSecs').addEventListener('input', function () { $('topSecsVal').textContent = this.value + ' s'; });
+  $('topSecs').addEventListener('change', function () { act(rpc('save', { p: { top_secs: +this.value } }), 'Top ornament changes every ' + this.value + ' s.'); });
   ['partyDay', 'partyTime', 'closeTime', 'revealTime', 'revealAuto'].forEach(function (id) { $(id).addEventListener('input', function () { formTouched = true; }); });
   $('schedSave').addEventListener('click', function () {
     var day = $('partyDay').value, t = $('partyTime').value;
@@ -179,7 +219,8 @@
   });
   $('revealBtn').addEventListener('click', function () {
     if (data.reveal_at) { act(rpc('reveal', { p_on: false })); return; }
-    ask('Reveal the winner?', 'The tree will close and the big screen will count down from ten.', 'Reveal winner', false)
+    ask('Reveal the winner?', data.pinned ? 'A drawing is pinned to the top. The reveal will show it.'
+      : 'The tree will stop accepting drawings, the big screen will count down from ten, and a random draw at zero will pick the winner.', data.pinned ? 'Reveal' : 'Reveal winner', false)
       .then(function (yes) { if (yes) act(rpc('reveal', { p_on: true })); });
   });
   $('remote').addEventListener('click', function (e) {
@@ -233,7 +274,7 @@
     var b = e.target.closest('[data-rm]'); if (!b) return;
     var t = tracks.splice(+b.getAttribute('data-rm'), 1)[0];
     drawTracks();
-    sb.storage.from(X.bucket).remove([t.path]).then(function () { saveMusic('Removed ' + t.name + '.'); });
+    sb.storage.from(X.musicBucket).remove([t.path]).then(function () { saveMusic('Removed ' + t.name + '.'); });
   });
   function saveMusic(okText) {
     var y = parseYt($('ytLink').value);
@@ -260,7 +301,7 @@
       bar('Adding ' + f.name + '…');
       var path = 'm/' + Date.now().toString(36) + '-' + f.name.replace(/[^A-Za-z0-9 ._-]+/g, '').replace(/\s+/g, '-');
       duration(f).then(function (secs) {
-        return sb.storage.from(X.bucket).upload(path, f, { contentType: 'audio/mpeg', upsert: false }).then(function (r) {
+        return sb.storage.from(X.musicBucket).upload(path, f, { contentType: 'audio/mpeg', upsert: false }).then(function (r) {
           if (r.error) { bad++; return; }
           done++; tracks.push({ path: path, name: f.name.replace(/\.mp3$/i, ''), secs: secs });
         });
@@ -299,13 +340,20 @@
     var id = b.closest('.hs-item').getAttribute('data-id');
     var x = (data.drawings || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
     var items = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
-      : [['top', 'Put on top'], ['next', 'Show on the tree now'], ['download', 'Download'], '-', ['hide', 'Hide', true]];
+      : (data.pinned && data.pinned.id === x.id ? [['release', 'Release']]
+        : [['pin:' + (data.top_secs || 6), 'On top for one turn'], ['pin:30', 'On top for 30 seconds'], ['pin:60', 'On top for 1 minute'], ['pin:', 'On top until released']])
+        .concat([['next', 'Show on the tree next'], ['download', 'Download'], '-', ['hide', 'Hide', true]]);
     openMenu(b, items);
     menu.onclick = function (ev) {
       var k = ev.target.closest('button'); if (!k) return;
       k = k.getAttribute('data-k'); closeMenu();
       if (k === 'download') { fetch(X.pic(x.full)).then(function (r) { return r.blob(); }).then(function (bl) { save(bl, fileName(x, 1)); }).catch(function () { bar('Not downloaded. Please try again.', true); }); return; }
-      var text = k === 'hide' ? x.name + '’s ornament is hidden.' : k === 'top' ? x.name + '’s ornament is on top.' : k === 'next' ? x.name + '’s ornament will appear on the tree next.' : x.name + '’s ornament is back.';
+      var text = k === 'hide' ? x.name + '’s ornament is hidden.' : k === 'top' ? x.name + '’s ornament is pinned to the top.' : k === 'release' ? 'The top ornament is drawn at random again.' : k === 'next' ? x.name + '’s ornament will appear on the tree next.' : x.name + '’s ornament is back.';
+      if (k.indexOf('pin:') === 0) {
+        var secs = k.slice(4) ? +k.slice(4) : null;
+        act(rpc('pin', { p_id: x.id, p_secs: secs }), x.name + '’s ornament is on top ' + (secs ? 'for ' + (secs === (data.top_secs || 6) ? 'one turn' : lasting(secs)) : 'until released') + '.');
+        return;
+      }
       act(rpc('act', { p_id: x.id, p_act: k })).then(function (ok) {
         if (!ok) return;
         if (k === 'hide') bar(text, false, function () { act(rpc('act', { p_id: x.id, p_act: 'restore' })); });
@@ -452,22 +500,23 @@
     ask('Delete event data?', 'Every drawing, name, email address, zip and music file will be deleted. Download all first. This cannot be undone.', 'Delete', true).then(function (yes) {
       if (!yes) return;
       bar('Deleting…');
-      ['d', 't', 'z', 'b', 's', 'm'].reduce(function (p, prefix) { return p.then(function () { return emptyPrefix(prefix); }); }, Promise.resolve())
+      [[X.bucket, 'd'], [X.bucket, 't'], [X.bucket, 'z'], [X.bucket, 'b'], [X.bucket, 's'], [X.musicBucket, 'm']]
+        .reduce(function (p, b) { return p.then(function () { return emptyPrefix(b[1], b[0]); }); }, Promise.resolve())
         .then(function () { return rpc('purge'); })
         .then(function () { formTouched = musicTouched = false; bar('Deleted.'); return load(); })
         .catch(function () { bar('Not deleted. Please try again.', true); });
     });
   }
-  function emptyPrefix(prefix) {
-    return sb.storage.from(X.bucket).list(prefix, { limit: 1000 }).then(function (r) {
+  function emptyPrefix(prefix, bucket) {
+    return sb.storage.from(bucket).list(prefix, { limit: 1000 }).then(function (r) {
       if (r.error) throw r.error;
       var names = (r.data || []).filter(function (o) { return o.id; }).map(function (o) { return prefix + '/' + o.name; });
       if (!names.length) return;
       var go = Promise.resolve();
       for (var i = 0; i < names.length; i += 100) (function (chunk) {
-        go = go.then(function () { return sb.storage.from(X.bucket).remove(chunk).then(function (x) { if (x.error || !(x.data || []).length) throw x.error || new Error('refused'); }); });
+        go = go.then(function () { return sb.storage.from(bucket).remove(chunk).then(function (x) { if (x.error || !(x.data || []).length) throw x.error || new Error('refused'); }); });
       })(names.slice(i, i + 100));
-      return go.then(function () { return emptyPrefix(prefix); });
+      return go.then(function () { return emptyPrefix(prefix, bucket); });
     });
   }
 
@@ -476,11 +525,13 @@
   function start() {
     load().then(function () {
       if (!data || live) return;
-      /* The TV says what it plays; asked once on joining. */
-      live = sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function () { if (!busy) load(); })
+      /* One read every 10 seconds while the page is in view; the beat's
+         news is the TV's, not the host's. The TV says what it plays; asked
+         once on joining. */
+      setInterval(function () { if (!busy && !document.hidden) load(); }, 10000);
+      live = sb.channel('xmas2026')
         .on('broadcast', { event: 'music' }, function (m) { var t = m && m.payload && m.payload.text; if (t) $('musicState').textContent = 'On the TV: ' + t; })
         .subscribe(function (st) { if (st === 'SUBSCRIBED') live.send({ type: 'broadcast', event: 'music-ask', payload: {} }); });
-      setInterval(function () { if (!busy && !document.hidden) load(); }, 15000);
     });
   }
   /* The portal's own session; back from signing in there, the page looks again. */
@@ -489,6 +540,9 @@
       if (r && r.data && r.data.session) { if ($('host').hidden) start(); } else view('sign');
     });
   }
+  /* Signed in at /admin/ in this tab or another: the console opens by itself. */
+  sb.auth.onAuthStateChange(function (ev, session) { if (session && $('host').hidden) start(); });
+  window.addEventListener('storage', function (e) { if (/^sb-.*-auth-token$/.test(e.key || '') && !$('sign').hidden) check(); });
   window.addEventListener('focus', function () { if (!$('sign').hidden) check(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('sign').hidden) check(); });
   check();
