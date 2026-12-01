@@ -25,7 +25,7 @@ thermal-receipt email; no illustration cut-outs.
 | 4 | TV countdown (`#qrWait`) | The empty dashed box with a star reads as a placeholder | Remove it (the date and timer carry the panel) or make it the solid gold star alone, no box |
 | 5 | Phone draw (`#grounds`, `#swatches`) | 5 grounds and 14 pens read as one 19-swatch wall; white twice side by side; the two rows read the same | Set the grounds apart: smaller discs, 16px more space, drawn as ornament rings (no colour change) |
 | 6 | Phone start, draw, mine | ~150px empty band above the button at 844 tall | Centre the content in `.ph-main`; let the canvas grow to `min(300px→340px, width)` where there is height |
-| 7 | Motion (`.slot` `wait`, `.star` `glow`) | Looping opacity pulse on the empty places; a breathing glow on the star | Hold the places still at .5; a steady star glow. Keep the twinkle and the sheen |
+| 7 | Motion (`.slot` `wait`, `.star` `glow`) | Looping pulse; breathing glow | **Dropped by the user: the motion stays** |
 | 8 | Halos (start disc, `.ph-sentdisc`, `.sc-windisc`) | Gold blur of 30 to 80px | Keep the 2 to 3px gold ring and a soft neutral shadow; the top ornament keeps its glow (it marks the top) |
 | 9 | Countdown (`drawTimer`) | Days zero-padded ("03 Days") | Days unpadded; hours, minutes and seconds padded |
 | 10 | TV ornaments (`.bb` transition) | Animates left, top and width | Suggestion only before the party: move by transform |
