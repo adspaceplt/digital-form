@@ -743,20 +743,22 @@
     kindTile('leads', 'New leads', 'newLeads', 'up'),
     /* Won and Churned left Analytics (2026-11-22): Clients joined and Clients
        lost say the same there. */
-    /* Contracted (not yet invoiced) for whoever may open a client's Services, from
-       the lines that part opens; Active clients for everyone else. */
-    /* Contracted (not yet invoiced) (2026-12-01, CASH FLOW: "Committed
-       monthly value" read as money billed): the service lines' month, beside
-       Invoiced per month from Bukku. */
+    /* Contracted (not yet invoiced) for whoever may open a client's Services,
+       from the lines that part opens (2026-12-01, CASH FLOW: "Committed
+       monthly value" read as money billed); Invoiced per month from Bukku
+       on its second line for whoever reads Cash flow (the last three whole
+       months' average, said as one), so the row keeps its four tiles;
+       Active clients for everyone else. */
     { key: 'value', sec: 'clients', title: function () { return canValue() ? 'Contracted (not yet invoiced)' : 'Active clients'; },
       /* Its narrow word: the whole label is cut at a phone's tile (2026-10-15, audit OVW-1). */
       short: function () { return canValue() ? 'Contracted' : ''; }, can: canClients,
       to: function () { return canValue() ? 'valueby' : ''; }, load: function () {
       if (canValue()) {
-        return R.lines().then(function (lines) { return figuresFor('now', lines); }).then(function (f) {
-          var won = f.money && f.money.won, any = won && Object.keys(won).some(function (k) { return won[k]; });
+        var inv = canPay() ? cashRead().then(invoicedWord).catch(function () { return ''; }) : Promise.resolve('');
+        return Promise.all([R.lines().then(function (lines) { return figuresFor('now', lines); }), inv]).then(function (a) {
+          var f = a[0], won = f.money && f.money.won, any = won && Object.keys(won).some(function (k) { return won[k]; });
           return { fig: moneyWord(f.money && f.money.active), money: true,
-                   sub: any ? moneyWord(won) + ' won ' + periodName(period) : 'None won ' + periodName(period) };
+                   sub: a[1] || (any ? moneyWord(won) + ' won ' + periodName(period) : 'None won ' + periodName(period)) };
         });
       }
       return Promise.all([figuresFor('now'), figuresFor('six')]).then(function (f) {
@@ -764,19 +766,7 @@
                  trend: trendOf(f[0].activeEnd, f[0].activeStart, 'up', 2),
                  spark: f[1].months.map(function (m) { return m.active; }) };
       });
-    } },
-    /* What Bukku invoiced a month: the last three whole months' average,
-       said as one, from Cash flow's own read. */
-    { key: 'invoiced', sec: 'clients', title: 'Invoiced per month', short: function () { return 'Invoiced'; }, can: function () { return canPay(); },
-      load: function () {
-        return cashRead().then(function (d) {
-          var M = (d.months || []).slice(0, -1).slice(-3);
-          if (!M.length) return { fig: '—', sub: 'Nothing invoiced' };
-          var avg = M.reduce(function (a, m) { return a + (Number(m.invoiced) || 0); }, 0) / M.length;
-          var mon = function (m) { return window.ADspaceClock.MON[Number(String(m.month).slice(5, 7)) - 1]; };
-          return { fig: curMoney(avg, d.currency), money: true, sub: 'Average of ' + mon(M[0]) + ' to ' + mon(M[M.length - 1]) };
-        });
-      } }
+    } }
   ];
   /* Receivable and Payable (2026-11-22, the Bukku structure mockup, item
      6; CASH FLOW, 2026-12-01): what stands open today, Cash flow's own
@@ -784,6 +774,15 @@
      control as Cash flow asks), in the currency it opens on; each opens
      Cash flow. Never a Bukku read. */
   var canPay = function () { return may('clients.billing', 'manage') && on('bukku'); };
+  /* What Bukku invoiced a month, the last three whole months' average,
+     said as one: "RM 12,000.00 invoiced a month, Sept to Nov". */
+  function invoicedWord(d) {
+    var M = (d.months || []).slice(0, -1).slice(-3);
+    if (!M.length) return '';
+    var avg = M.reduce(function (a, m) { return a + (Number(m.invoiced) || 0); }, 0) / M.length;
+    var mon = function (m) { return window.ADspaceClock.MON[Number(String(m.month).slice(5, 7)) - 1]; };
+    return (curMoney(avg, d.currency) + ' invoiced a month').replace(/ /g, '\u00a0') + ', average of ' + mon(M[0]) + ' to ' + mon(M[M.length - 1]);
+  }
   function cashRead() {
     if (!memo.cash) memo.cash = db.rpc('payments_cash_flow', { p_currency: null }).then(function (r) {
       var L = window.ADspaceWords.line;
@@ -1520,10 +1519,10 @@
      whether a group holds any card it may read, and draws that group's
      tiles and charts on its own period. */
   function groupOf(name) { return PAGE2.filter(function (g) { return g[0] === name; })[0]; }
-  /* The tiles Analytics draws from here: Contracted (not yet invoiced) and Invoiced per month on Sales
+  /* The tiles Analytics draws from here: Contracted (not yet invoiced), Invoiced per month its second line, on Sales
      (2026-11-22: Won, Churned, On time, Delivered and Reports published
      left it, each said again elsewhere). */
-  var ANL_TILES = ['value', 'invoiced'];
+  var ANL_TILES = ['value'];
   function groupCan(name) {
     var g = groupOf(name), list = name === 'Sales' ? SALES : OPS;
     return list.some(function (t) { return ANL_TILES.indexOf(t.key) > -1 && t.can(); }) ||

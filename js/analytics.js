@@ -318,7 +318,7 @@
       if (t.spark && t.spark.length > 1 && !isShort()) el.querySelector('.ovw-kpi-trend').innerHTML = CH.spark(t.spark);
       grid.appendChild(el);
     });
-    /* The Dashboard's own tiles join the row (Contracted, not yet invoiced, beside Invoiced per month). */
+    /* The Dashboard's own tile joins the row (Contracted, not yet invoiced, Invoiced per month under it). */
     if (more) more(grid);
     var n = grid.children.length;
     if (!n) { wrap.remove(); return; }
@@ -460,7 +460,7 @@
         verdict: cmp && wr && wrP && wr.decided >= 3 && wrP.decided >= 3 ? judge(wr.rate, wrP.rate, 'up') : null,
         sub: wr ? wr.won + ' of ' + wr.decided + ' leads decided' + (cmp && wrP ? ' · ' + pct(wrP.rate) + ' before' : '') : 'No lead decided in the period' },
       lostTile(f, fp, ch, keys, per, cl)
-    ], K ? function (grid) { K.tile(grid, 'value'); K.tile(grid, 'invoiced'); } : null);
+    ], K ? function (grid) { K.tile(grid, 'value'); } : null);
     var g1 = row(B.now, true);
     insights(g1, clientChanges(f, fp, n).filter(function (x) { return x.verdict && x.verdict.tone === 'late'; }).concat(salesChanges(f, fp, h, cmp)));
     if (K) K.card(g1, 'pipeline');

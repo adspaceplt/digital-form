@@ -258,8 +258,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   a row tone off.
 - Contracted (not yet invoiced) (named Committed monthly value until
   2026-12-01, CASH FLOW) is its one money figure from the service lines,
-  beside Invoiced per month from Bukku (Analytics' Sales tiles: the last
-  three whole months' average, said as one; Clients: Billing Full control)
+  Invoiced per month from Bukku its second line (Analytics' Sales tiles:
+  the last three whole months' average, said as one; Clients: Billing Full
+  control; a fifth tile stood alone on its row, so it is the tile's line)
   (the user, 2026-10-12):
   for whoever may open a client's Services (`clients.services` at View),
   a month of each confirmed monthly line started by today (never a one-time
