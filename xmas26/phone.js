@@ -62,6 +62,16 @@
   }
   var openT = null;
 
+  /* The page's drawings (the garland, the star, Undo and Clear), drawn
+     here so the page keeps no copy of a glyph. */
+  var DRAW = {
+    garland: '<path d="M-4 4 Q195 30 394 4" fill="none" stroke="#d9b76a" stroke-width="1.2" opacity=".7"></path>',
+    star: '<path d="M50 12 L59 39 H87 L64 55 L73 84 L50 66 L27 84 L36 55 L13 39 H41 Z" fill="none" stroke="#c9962b" stroke-width="5" stroke-linejoin="round"></path>',
+    undo: '<path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>',
+    clear: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path>'
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('svg[data-draw]'), function (el) { el.innerHTML = DRAW[el.getAttribute('data-draw')] || ''; });
+
   /* 1. Name and email. */
   var EMAIL = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[A-Za-z]{2,}$/;
   $('startForm').addEventListener('submit', function (e) {

@@ -498,8 +498,12 @@
     load().then(function () {
       if (!data || live) return;
       /* One read every 10 seconds while the page is in view; the beat's
-         news is the TV's, not the host's. */
-      live = setInterval(function () { if (!busy && !document.hidden) load(); }, 10000);
+         news is the TV's, not the host's. The TV says what it plays; asked
+         once on joining. */
+      setInterval(function () { if (!busy && !document.hidden) load(); }, 10000);
+      live = sb.channel('xmas2026')
+        .on('broadcast', { event: 'music' }, function (m) { var t = m && m.payload && m.payload.text; if (t) $('musicState').textContent = 'On the TV: ' + t; })
+        .subscribe(function (st) { if (st === 'SUBSCRIBED') live.send({ type: 'broadcast', event: 'music-ask', payload: {} }); });
     });
   }
   /* The portal's own session; back from signing in there, the page looks again. */

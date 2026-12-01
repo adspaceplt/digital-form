@@ -203,68 +203,125 @@
   setInterval(function () { if (Date.now() - heardAt >= 20000) look(); }, 20000);
   try {
     var sb = window.supabase.createClient(X.url, X.key, { auth: { persistSession: false, autoRefreshToken: false } });
-    sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function (m) { heard(m && m.payload); }).subscribe();
+    chan = sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function (m) { heard(m && m.payload); })
+      .on('broadcast', { event: 'music-ask' }, function () { if (data) report(); }).subscribe();
   } catch (e) { /* the twenty-second look stands in */ }
 
   /* ---- Music: the host's YouTube link first, else the MP3s, shuffled
-     without a repeat until all have played. Nothing plays before Start. */
-  var started = false, volume = 60, muted = false, current = '', yt = null, ytReady = false;
-  var audio = $('music'), queue = [];
+     without a repeat until all have played. The player is built muted as
+     the page loads; Start unmutes and plays it inside the press itself, the
+     one moment a browser lets sound begin. A new link is loaded into the
+     same player. The TV tells the host what it plays on Realtime. */
+  var started = false, volume = 60, muted = false, current = '', yt = null, ytReady = false, ytWant = null;
+  var audio = $('music'), queue = [], said = '';
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function useYt(m) { return m && m.yt && (m.yt.list || m.yt.v); }
+  var chan;
+  function tell(text) {
+    said = text;
+    try { if (chan && chan.state === 'joined') chan.send({ type: 'broadcast', event: 'music', payload: { text: text } }); } catch (e) { /* the next word */ }
+  }
+  function report() {
+    var m = (data && data.music) || {};
+    if (!useYt(m) && !(m.tracks || []).length) return tell('No music link');
+    if (!started) return tell('Blocked: press Start on the TV');
+    if (useYt(m) && yt && ytReady) {
+      var st = -2; try { st = yt.getPlayerState(); } catch (e) { /* not ready */ }
+      var title = ''; try { title = (yt.getVideoData() || {}).title || ''; } catch (e) { /* none */ }
+      if (st === 1) return tell(yt.isMuted() || muted ? 'Muted' + (title ? ': ' + title : '') : 'Playing ' + (title || 'music'));
+      if (st === 2) return tell('Paused');
+      return tell(said.indexOf('Video unavailable') === 0 ? said : 'Loading music');
+    }
+    if (!useYt(m)) return tell(!audio.paused ? 'Playing ' + decodeURIComponent((audio.src.split('/').pop() || '').replace(/\.mp3$/i, '')) : audio.src ? 'Paused' : 'Loading music');
+    tell('Loading music');
+  }
+  setInterval(function () { if (data) report(); }, 30000);
   function applyVolume() {
     audio.volume = volume / 100; audio.muted = muted;
-    if (yt && ytReady) { yt.setVolume(volume); if (muted) yt.mute(); else yt.unMute(); }
+    if (yt && ytReady && started) { yt.setVolume(volume); if (muted) yt.mute(); else yt.unMute(); }
   }
   function nextMp3() {
     var m = (data && data.music) || {}, tracks = (m.tracks || []).map(function (t) { return t.path; });
     if (!tracks.length) return;
     if (!queue.length) queue = m.shuffle === false ? tracks.slice() : shuffle(tracks);
-    audio.src = X.pic(queue.shift());
-    audio.play().catch(function () { /* waits for the next press */ });
+    audio.src = X.song(queue.shift());
+    audio.play().then(report).catch(function () { tell('Blocked: press Start on the TV'); });
   }
   audio.addEventListener('ended', nextMp3);
   audio.addEventListener('error', function () { if (started && audio.src) setTimeout(nextMp3, 1000); });
   function loadYtApi(done) {
     if (window.YT && window.YT.Player) return done();
-    window.onYouTubeIframeAPIReady = done;
-    var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+    var before = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () { if (before) before(); done(); };
+    if (document.getElementById('ytApi')) return;
+    var s = document.createElement('script'); s.id = 'ytApi'; s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
   }
-  function startYt(m) {
+  /* A Mix (a list named RD and a video's id) plays only from its first
+     video: that id is the list's own name less its RD. */
+  function seed(m) { return m.yt.v || (/^RD[\w-]{11}$/.test(m.yt.list || '') ? m.yt.list.slice(2) : undefined); }
+  function cue(m) {
+    if (m.yt.list && !/^RD/.test(m.yt.list)) yt.loadPlaylist({ listType: 'playlist', list: m.yt.list, index: 0 });
+    else yt.loadVideoById(seed(m));
+    if (!started) { try { yt.mute(); } catch (e) { /* not ready */ } }
+  }
+  function buildYt(m) {
+    ytWant = m;
     loadYtApi(function () {
-      var vars = { autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, loop: 1 };
-      if (m.yt.list) { vars.listType = 'playlist'; vars.list = m.yt.list; } else { vars.playlist = m.yt.v; }
-      if (yt) { try { yt.destroy(); } catch (e) { /* gone */ } }
-      ytReady = false;
+      if (yt) { if (ytReady) cue(ytWant); return; }
+      var vars = { autoplay: 0, mute: 1, controls: 0, disablekb: 1, playsinline: 1 };
+      if (m.yt.list) { vars.listType = 'playlist'; vars.list = m.yt.list; }
       yt = new window.YT.Player('yt', {
-        width: 200, height: 200, videoId: m.yt.list ? (m.yt.v || undefined) : m.yt.v, playerVars: vars,
+        width: 200, height: 200, videoId: seed(m), playerVars: vars,
         events: {
           onReady: function () {
-            ytReady = true; applyVolume();
-            if (m.yt.list) { try { yt.setShuffle(m.shuffle !== false); yt.setLoop(true); } catch (e) { /* a mix */ } }
-            yt.playVideo();
+            ytReady = true;
+            try { yt.getIframe().setAttribute('allow', 'autoplay; encrypted-media'); } catch (e) { /* kept */ }
+            if (ytWant !== m) cue(ytWant);
+            if (ytWant.yt.list) { try { yt.setShuffle(ytWant.shuffle !== false); yt.setLoop(true); } catch (e) { /* a mix */ } }
+            if (started) { yt.unMute(); yt.setVolume(volume); yt.playVideo(); } else yt.mute();
+            report();
           },
+          /* One video plays again from its start when it ends. */
+          onStateChange: function (e) { if (e.data === 0 && ytWant && !ytWant.yt.list) { yt.seekTo(0); yt.playVideo(); } report(); },
           /* Embedding refused (101, 150) or removed (100): the next one. */
-          onError: function (e) { if ([100, 101, 150].indexOf(e.data) >= 0 && m.yt.list) { try { yt.nextVideo(); } catch (x) { /* end */ } } }
+          onError: function (e) {
+            if ([100, 101, 150].indexOf(e.data) >= 0) {
+              tell('Video unavailable: skipped');
+              if (ytWant && ytWant.yt.list) { try { yt.nextVideo(); } catch (x) { /* end */ } }
+            }
+          }
         }
       });
     });
   }
+  /* Ready the music the host chose (muted until Start); after Start, a new
+     choice plays at once. */
   function music(m) {
-    if (!started) return;
     var key = JSON.stringify(useYt(m) ? m.yt : ((m && m.tracks) || []).map(function (t) { return t.path; }));
     if (key === current) return;
     current = key;
-    if (useYt(m)) { audio.pause(); audio.removeAttribute('src'); startYt(m); }
+    if (useYt(m)) { audio.pause(); audio.removeAttribute('src'); buildYt(m); }
     else {
-      if (yt) { try { yt.stopVideo(); } catch (e) { /* gone */ } }
-      queue = []; nextMp3();
+      if (yt && ytReady) { try { yt.stopVideo(); } catch (e) { /* gone */ } }
+      queue = [];
+      if (started) nextMp3();
     }
+    report();
   }
   function play() { if (yt && ytReady && useYt(data.music)) yt.playVideo(); else if (audio.src) audio.play().catch(function () {}); else nextMp3(); }
   function pause() { if (yt && ytReady) yt.pauseVideo(); audio.pause(); }
   function next() { if (yt && ytReady && useYt(data.music)) { try { yt.nextVideo(); } catch (e) { /* one video */ } } else nextMp3(); }
   function louder(d) { volume = Math.max(0, Math.min(100, volume + d)); applyVolume(); }
+  /* Inside the Start press: sound may begin only here. */
+  function unlock() {
+    var m = (data && data.music) || {};
+    if (useYt(m) && yt && ytReady) { yt.unMute(); yt.setVolume(volume); yt.playVideo(); }
+    else if (!useYt(m) && (m.tracks || []).length) nextMp3();
+    else {
+      /* Not ready yet: a silent play now keeps the page allowed to sound. */
+      try { audio.muted = true; audio.play().catch(function () {}); audio.pause(); audio.muted = muted; } catch (e) { /* none */ }
+    }
+  }
 
   /* ---- The remote: a command from the host, acted on once. ------------- */
   var cmdSeen = null;
@@ -290,11 +347,11 @@
   }
   $('startBtn').addEventListener('click', function () {
     started = true;
+    unlock();
     $('start').hidden = true;
     fullscreen();
     idle();
-    current = '';
-    if (data) music(data.music);
+    report();
   });
   window.addEventListener('load', function () { $('startBtn').focus(); });
   $('startBtn').focus();
