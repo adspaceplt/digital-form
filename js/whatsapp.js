@@ -57,7 +57,7 @@
     quotation: 'Quotation', offer: 'Letter of Offer', quote_ready: 'Quotation ready', representative: 'Representative introduction',
     creator_changed: 'Payment details changed', message: 'Message',
     /* Copied to send by hand (EVERY SEND IN MESSAGES, 2026-12-01). */
-    details: 'Details request', details_form: 'Billing details form', meeting: 'Meeting details', suggested: 'Suggested message' };
+    details: 'Details request', details_form: 'Details form', meeting: 'Meeting details', suggested: 'Suggested message' };
   var CATEGORY = { utility: 'Utility', marketing: 'Marketing', authentication: 'Authentication', service: 'Service' };
   var STATUS = [['queued', 'Queued', 'is-off'], ['sending', 'Sending', 'is-warn'], ['sent', 'Sent', 'is-warn'],
                 ['delivered', 'Delivered', 'is-ok'], ['read', 'Read', 'is-ok'], ['unknown', 'Not confirmed', 'is-warn'],
@@ -747,7 +747,7 @@
     var parts = [n(c.utility) ? [n(c.utility), 'utility'] : null,
       n(c.marketing) ? [n(c.marketing), 'marketing'] : null,
       n(c.authentication) ? [n(c.authentication), 'authentication'] : null,
-      n(c.copied) ? [n(c.copied), 'copied by hand'] : null];
+      n(c.copied) ? [n(c.copied), 'copied'] : null];
     if (may('whatsapp', 'manage')) {
       parts.push(n(q.queued) ? [n(q.queued), 'queued'] : null,
         n(q.sending) ? [n(q.sending), 'sending'] : null,
@@ -854,7 +854,7 @@
     }).join('');
     row.innerHTML =
       '<span class="wam-to"><b>' + esc(x.to_name || x.client || 'WhatsApp') + '</b><small class="wam-parts">' + parts + '</small></span>' +
-      '<span class="wam-tpl"><span>' + esc(KIND[x.purpose] || 'Message') + '</span><small class="wam-tplline"><span class="wam-tplname">WhatsApp, by hand</span></small></span>' +
+      '<span class="wam-tpl"><span>' + esc(KIND[x.purpose] || 'Message') + '</span><small class="wam-tplline"><span class="wam-tplname">Sent by hand</span></small></span>' +
       '<span class="wam-by">' + esc(x.created_by || 'Colleague') + '</span>' +
       '<span class="wam-state"><span class="chip-state ' + s[2] + '">' + esc(s[1]) + '</span>' +
         '<small class="wam-when">' + esc(whenOf(x.created_at)) + '</small></span>';
@@ -869,7 +869,7 @@
     $('emlSheetBody').innerHTML =
       '<dl class="ovfacts eml-facts">' +
         fact('Type', KIND[x.purpose] || 'Message') +
-        fact('Channel', 'WhatsApp, by hand') +
+        fact('Sent', 'By hand') +
         fact('To', x.to_name) +
         fact('Client', rec, true) +
         fact('Copied by', x.created_by || 'Colleague') +
