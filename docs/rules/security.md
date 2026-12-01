@@ -3,6 +3,10 @@
 
 Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets and the rule that nothing deletes from S3 stay loaded in `CLAUDE.md`.
 
+- A page outside the console that only colleagues may use (an event's host console, a tool) never builds a sign-in of its own (2026-12-01, the user):
+  it reads the console's own session (the same Supabase client config and storage key as `js/api.js`, listening to `onAuthStateChange`), opens at once for a
+  signed-in colleague the database allows, and otherwise shows one centred card with a button to `/admin/` that returns to it; every function it calls
+  re-checks the person (an admin, or `allowed(section, level)`) in the database, never on the page alone (`/xmas26/host`).
 - Send invitation always sends one (2026-11-11, the user: two went
   nowhere): Supabase invites only an address with no login, so for one that
   has a login `invite-member` sends the same invitation itself through
