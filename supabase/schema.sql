@@ -89166,6 +89166,7 @@ alter table xmas2026.event add column if not exists beat_at timestamptz;
 alter table xmas2026.event add column if not exists top_at timestamptz;
 alter table xmas2026.event drop column if exists top_mode;
 alter table xmas2026.event add column if not exists pinned_id uuid references xmas2026.drawings(id) on delete set null;
+alter table xmas2026.event add column if not exists pinned_until timestamptz;
 create index if not exists drawings_made on xmas2026.drawings (created_at);
 
 create table if not exists xmas2026.top_log (
@@ -89175,7 +89176,8 @@ create table if not exists xmas2026.top_log (
   guest       text not null,
   person_id   uuid references xmas2026.people(id) on delete cascade,
   drawing_id  uuid references xmas2026.drawings(id) on delete cascade,
-  by_member   uuid references public.team_members(id) on delete set null
+  by_member   uuid references public.team_members(id) on delete set null,
+  secs        integer
 );
 create index if not exists top_log_at on xmas2026.top_log (at desc);
 alter table xmas2026.top_log enable row level security;
@@ -89464,7 +89466,8 @@ begin
   if v_ev.reveal_at is not null then
     if v_ev.winner_id is null and now() >= v_ev.reveal_at + interval '10 seconds' then
       /* A drawing pinned to the top wins; else one more random draw. */
-      if v_ev.pinned_id is not null and exists (select 1 from xmas2026.drawings d where d.id = v_ev.pinned_id and d.state = 'live') then
+      if v_ev.pinned_id is not null and (v_ev.pinned_until is null or v_ev.pinned_until > v_ev.reveal_at + interval '10 seconds')
+         and exists (select 1 from xmas2026.drawings d where d.id = v_ev.pinned_id and d.state = 'live') then
         v_top := v_ev.pinned_id;
         insert into xmas2026.top_log (kind, guest, person_id, drawing_id)
           select 'win', md5(coalesce(p.email, p.id::text)), p.id, d.id
@@ -89503,6 +89506,11 @@ begin
     end if;
     v_ev.beat_at := now();
   end if;
+  /* A pin whose time is up ends by itself: the next top is the usual draw,
+     at once, as any turn. */
+  if v_ev.pinned_id is not null and v_ev.pinned_until is not null and now() >= v_ev.pinned_until then
+    v_ev.pinned_id := null; v_ev.pinned_until := null; v_ev.top_at := null;
+  end if;
   /* A pinned drawing holds the top and the draw waits. */
   if v_ev.pinned_id is not null and exists (select 1 from xmas2026.drawings y where y.id = v_ev.pinned_id and y.state = 'live'
                                               and (not y.is_test or v_ev.test_mode)) then
@@ -89529,6 +89537,7 @@ begin
     v_ev.top_at := now();
   end if;
   update xmas2026.event e set tree = v_t, beat_at = v_ev.beat_at, top_at = v_ev.top_at,
+         pinned_id = v_ev.pinned_id, pinned_until = v_ev.pinned_until,
          top_since = case when v_t[1] is distinct from v_ev.tree[1] then now() else e.top_since end
    where e.id = 1;
   if v_t is distinct from v_ev.tree then
@@ -89536,6 +89545,39 @@ begin
     return true;
   end if;
   return false;
+end $$;
+
+/* Put on top, the event admin's: the drawing holds the top for p_secs
+   seconds (one turn is the top's pace; null until released) and the random
+   draw waits; logged with who pinned it and for how long. */
+create or replace function xmas2026.pin(p_id uuid, p_secs integer)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+declare
+  v_ev xmas2026.event;
+  v_d  xmas2026.drawings;
+  v_t  uuid[];
+  v_j  integer;
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  if p_secs is not null and p_secs not between 3 and 600 then return jsonb_build_object('error', 'bad'); end if;
+  select * into v_ev from xmas2026.event e where e.id = 1 for update;
+  select * into v_d from xmas2026.drawings d where d.id = p_id and d.state <> 'pending' for update;
+  if v_d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_d.state <> 'live' or (v_d.is_test and not v_ev.test_mode) then return jsonb_build_object('error', 'hidden'); end if;
+  if v_ev.reveal_at is not null then return jsonb_build_object('error', 'revealed'); end if;
+  v_t := v_ev.tree;
+  v_j := array_position(v_t, p_id, 2);
+  if v_j is not null then v_t[v_j] := null; end if;
+  v_t[1] := p_id;
+  update xmas2026.event e set pinned_id = p_id, tree = v_t, updated_at = now(),
+         pinned_until = case when p_secs is null then null else now() + make_interval(secs => p_secs) end,
+         top_since = case when v_ev.tree[1] is distinct from p_id then now() else e.top_since end
+   where e.id = 1;
+  insert into xmas2026.top_log (kind, guest, person_id, drawing_id, by_member, secs)
+    select 'pin', md5(coalesce(p.email, p.id::text)), p.id, p_id, (public.ops_me()).id, p_secs from xmas2026.people p where p.id = v_d.person_id;
+  perform xmas2026.ping(xmas2026.news());
+  return jsonb_build_object('ok', true);
 end $$;
 
 /* The beat's clock, run once a minute by pg_cron: four looks a second for
@@ -89607,9 +89649,9 @@ begin
                         from xmas2026.drawings d where d.shown_at > now() - interval '5 minutes' and d.shown_count = 1),
       'refused', (select count(*) from xmas2026.tries t where t.kind <> 'ok' and t.at > now() - interval '5 minutes'),
       'failed', (select count(*) from xmas2026.drawings d where d.state = 'pending' and d.created_at between now() - interval '5 minutes' and now() - interval '1 minute')),
-    'pinned', (select xmas2026.pic(d) from xmas2026.drawings d where d.id = v_ev.pinned_id),
+    'pinned', (select xmas2026.pic(d) || jsonb_build_object('until', v_ev.pinned_until) from xmas2026.drawings d where d.id = v_ev.pinned_id),
     'draws', coalesce((select jsonb_agg(jsonb_build_object('at', l.at, 'kind', l.kind, 'name', d.name, 'thumb', 't/' || d.id || '.png',
-                                                           'by', t.name) order by l.at desc, l.id desc)
+                                                           'by', t.name, 'secs', l.secs) order by l.at desc, l.id desc)
                          from (select * from xmas2026.top_log order by at desc, id desc limit 8) l
                          join xmas2026.drawings d on d.id = l.drawing_id
                          left join public.team_members t on t.id = l.by_member), '[]'::jsonb),
@@ -89697,10 +89739,9 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-/* A drawing's ⋯: Put on top (the event admin's pin: the drawing holds
-   the top and the random draw waits), Release (the draw resumes), Show on
-   the tree next, Hide, Restore. A pin and a release are logged with who
-   did it. */
+/* A drawing's ⋯: Put on top (one turn; `pin()` for a longer pin),
+   Release (the draw resumes), Show on the tree next, Hide, Restore. A
+   release is logged with who did it. */
 create or replace function xmas2026.act(p_id uuid, p_act text)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
@@ -89716,26 +89757,16 @@ begin
   select * into v_d from xmas2026.drawings d where d.id = p_id and d.state <> 'pending' for update;
   if v_d.id is null then return jsonb_build_object('error', 'not-found'); end if;
   if p_act = 'top' then
-    if v_d.state <> 'live' or (v_d.is_test and not v_ev.test_mode) then return jsonb_build_object('error', 'hidden'); end if;
-    if v_ev.reveal_at is not null then return jsonb_build_object('error', 'revealed'); end if;
-    v_t := v_ev.tree;
-    v_j := array_position(v_t, p_id, 2);
-    if v_j is not null then v_t[v_j] := null; end if;
-    v_t[1] := p_id;
-    update xmas2026.event e set pinned_id = p_id, tree = v_t, updated_at = now(),
-           top_since = case when v_ev.tree[1] is distinct from p_id then now() else e.top_since end
-     where e.id = 1;
-    insert into xmas2026.top_log (kind, guest, person_id, drawing_id, by_member)
-      select 'pin', md5(coalesce(p.email, p.id::text)), p.id, p_id, (public.ops_me()).id from xmas2026.people p where p.id = v_d.person_id;
-    perform xmas2026.ping(xmas2026.news());
+    return xmas2026.pin(p_id, v_ev.top_secs);
   elsif p_act = 'release' then
     if v_ev.pinned_id is distinct from p_id then return jsonb_build_object('ok', true); end if;
-    update xmas2026.event e set pinned_id = null, top_at = null, updated_at = now() where e.id = 1;
+    update xmas2026.event e set pinned_id = null, pinned_until = null, top_at = null, updated_at = now() where e.id = 1;
     insert into xmas2026.top_log (kind, guest, person_id, drawing_id, by_member)
       select 'release', md5(coalesce(p.email, p.id::text)), p.id, p_id, (public.ops_me()).id from xmas2026.people p where p.id = v_d.person_id;
   elsif p_act = 'hide' then
     update xmas2026.drawings d set state = 'hidden', next_at = null where d.id = p_id;
-    update xmas2026.event e set pinned_id = case when e.pinned_id = p_id then null else e.pinned_id end where e.id = 1;
+    update xmas2026.event e set pinned_id = case when e.pinned_id = p_id then null else e.pinned_id end,
+           pinned_until = case when e.pinned_id = p_id then null else e.pinned_until end where e.id = 1;
     if p_id = any (array_remove(v_ev.tree, null)) then
       update xmas2026.event e set tree = array_replace(e.tree, p_id, null), updated_at = now(),
              top_since = case when e.tree[1] = p_id then null else e.top_since end
@@ -89783,7 +89814,7 @@ language plpgsql volatile security definer set search_path = xmas2026, public as
 begin
   if not xmas2026.host_ok() or not public.allowed('admin') then return jsonb_build_object('error', 'denied'); end if;
   update xmas2026.event e set tree = '{}', top_since = null, moved_at = null, reveal_at = null, winner_id = null,
-         beat_at = null, top_at = null, pinned_id = null,
+         beat_at = null, top_at = null, pinned_id = null, pinned_until = null,
          intake = 'paused', test_mode = false, last_arrival = null, music = '{"tracks": [], "shuffle": true}', cmd = null, updated_at = now() where e.id = 1;
   delete from xmas2026.top_log l where l.id is not null;
   delete from xmas2026.drawings d where d.id is not null;
@@ -89897,6 +89928,10 @@ grant execute on function xmas2026.state(), xmas2026.hang(text, text, text), xma
 grant execute on function xmas2026.host_ok(), xmas2026.host(text, integer), xmas2026.save(jsonb), xmas2026.command(text),
   xmas2026.act(uuid, text), xmas2026.reveal(boolean), xmas2026.purge(), xmas2026.purge_test() to authenticated;
 grant execute on all functions in schema xmas2026 to service_role;
+
+/* Put on top is the event admin's (the function checks). */
+revoke all on function xmas2026.pin(uuid, integer) from public, anon;
+grant execute on function xmas2026.pin(uuid, integer) to authenticated, service_role;
 
 /* The beat, the draw and the clock are the database's alone. */
 revoke all on function xmas2026.wait_now(xmas2026.event), xmas2026.news(), xmas2026.draw(text), xmas2026.incoming(uuid[]),

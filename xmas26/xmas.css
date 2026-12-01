@@ -56,3 +56,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .x-rot:first-child { opacity: 1; }
 }
+
+/* A link drawn as a button reads as one: no underline, ever. */
+a.x-btn, a.x-btn:hover, a.x-btn:focus, a.x-btn:active { text-decoration: none; }

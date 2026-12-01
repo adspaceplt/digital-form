@@ -101,7 +101,8 @@
     $('topDisc').className = 'hs-topdisc' + (top ? '' : ' is-empty');
     $('topDisc').innerHTML = top ? '<img alt="' + X.esc('A drawing by ' + top.name) + '" src="' + X.esc(X.pic(top.thumb)) + '">' : '';
     $('topName').textContent = top ? top.name : 'No ornaments';
-    $('topSince').textContent = d.pinned ? 'Pinned' : top && d.top_since ? 'On top since ' + X.time(d.top_since) : '';
+    skew = Date.parse(d.now) - Date.now();
+    pinLine();
     $('releaseBtn').hidden = !d.pinned;
     $('fCount').textContent = d.count; $('fPeople').textContent = d.people; $('fHidden').textContent = d.hidden;
     if (document.activeElement !== $('beat')) $('beat').value = d.beat_secs;
@@ -110,7 +111,7 @@
     var ds = d.draws || [];
     $('draws').innerHTML = ds.length ? ds.map(function (x) {
       return '<li><span class="hs-drawdisc"><img alt="" src="' + X.esc(X.pic(x.thumb)) + '"></span><span>' + X.esc(x.name) + '</span>' +
-        '<span class="hs-mute">' + X.esc(x.kind === 'win' ? 'Winner' : x.kind === 'pin' ? 'Pinned' + (x.by ? ' by ' + x.by : '') : x.kind === 'release' ? 'Released' : X.time(x.at)) + '</span></li>';
+        '<span class="hs-mute">' + X.esc(x.kind === 'win' ? 'Winner' : x.kind === 'pin' ? 'Pinned' + (x.by ? ' by ' + x.by : '') + ', ' + (x.secs ? lasting(x.secs) : 'until released') : x.kind === 'release' ? 'Released' : X.time(x.at)) + '</span></li>';
     }).join('') : '<li class="hs-mute">No top ornaments yet.</li>';
     if (!formTouched) {
       var p = parts(d.party_at); $('partyDay').value = p.day; $('partyTime').value = p.time;
@@ -177,6 +178,18 @@
       }).then(function () { bar('Deleted.'); load(); }).catch(function () { bar('Not deleted. Please try again.', true); });
     });
   });
+  /* The pin's line: Pinned, with the time left on a timed pin. */
+  var skew = 0;
+  function lasting(secs) { return secs % 60 ? secs + ' s' : secs / 60 + ' min'; }
+  function pinLine() {
+    var d = data, top = d && (d.tree || [])[0];
+    if (!d) return;
+    if (!d.pinned) { $('topSince').textContent = top && d.top_since ? 'On top since ' + X.time(d.top_since) : ''; return; }
+    if (!d.pinned.until) { $('topSince').textContent = 'Pinned'; return; }
+    var left = Math.max(0, Math.ceil((Date.parse(d.pinned.until) - Date.now() - skew) / 1000));
+    $('topSince').textContent = 'Pinned · ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + ' left';
+  }
+  setInterval(pinLine, 1000);
   function beatText() {
     var v = +$('beat').value;
     $('beatVal').textContent = v + ' s';
@@ -319,13 +332,20 @@
     var id = b.closest('.hs-item').getAttribute('data-id');
     var x = (data.drawings || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
     var items = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
-      : [data.pinned && data.pinned.id === x.id ? ['release', 'Release'] : ['top', 'Put on top'], ['next', 'Show on the tree next'], ['download', 'Download'], '-', ['hide', 'Hide', true]];
+      : (data.pinned && data.pinned.id === x.id ? [['release', 'Release']]
+        : [['pin:' + (data.top_secs || 6), 'On top for one turn'], ['pin:30', 'On top for 30 seconds'], ['pin:60', 'On top for 1 minute'], ['pin:', 'On top until released']])
+        .concat([['next', 'Show on the tree next'], ['download', 'Download'], '-', ['hide', 'Hide', true]]);
     openMenu(b, items);
     menu.onclick = function (ev) {
       var k = ev.target.closest('button'); if (!k) return;
       k = k.getAttribute('data-k'); closeMenu();
       if (k === 'download') { fetch(X.pic(x.full)).then(function (r) { return r.blob(); }).then(function (bl) { save(bl, fileName(x, 1)); }).catch(function () { bar('Not downloaded. Please try again.', true); }); return; }
       var text = k === 'hide' ? x.name + '’s ornament is hidden.' : k === 'top' ? x.name + '’s ornament is pinned to the top.' : k === 'release' ? 'The top ornament is drawn at random again.' : k === 'next' ? x.name + '’s ornament will appear on the tree next.' : x.name + '’s ornament is back.';
+      if (k.indexOf('pin:') === 0) {
+        var secs = k.slice(4) ? +k.slice(4) : null;
+        act(rpc('pin', { p_id: x.id, p_secs: secs }), x.name + '’s ornament is on top ' + (secs ? 'for ' + (secs === (data.top_secs || 6) ? 'one turn' : lasting(secs)) : 'until released') + '.');
+        return;
+      }
       act(rpc('act', { p_id: x.id, p_act: k })).then(function (ok) {
         if (!ok) return;
         if (k === 'hide') bar(text, false, function () { act(rpc('act', { p_id: x.id, p_act: 'restore' })); });
@@ -512,6 +532,9 @@
       if (r && r.data && r.data.session) { if ($('host').hidden) start(); } else view('sign');
     });
   }
+  /* Signed in at /admin/ in this tab or another: the console opens by itself. */
+  sb.auth.onAuthStateChange(function (ev, session) { if (session && $('host').hidden) start(); });
+  window.addEventListener('storage', function (e) { if (/^sb-.*-auth-token$/.test(e.key || '') && !$('sign').hidden) check(); });
   window.addEventListener('focus', function () { if (!$('sign').hidden) check(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('sign').hidden) check(); });
   check();
