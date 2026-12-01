@@ -89295,8 +89295,8 @@ begin
       end if;
     end if;
     update xmas2026.drawings d set state = 'live', live_at = now() where d.id = v_d.id;
-    if not v_d.is_test then
-      select * into v_ev from xmas2026.event e where e.id = 1 for update;
+    select * into v_ev from xmas2026.event e where e.id = 1 for update;
+    if not v_d.is_test or v_ev.test_mode then
       if v_ev.reveal_at is null then
         v_new := xmas2026.push(array(select x from unnest(v_ev.tree) x where exists
                    (select 1 from xmas2026.drawings y where y.id = x and y.state = 'live')), v_d.id, v_ev.top_mode);
@@ -89325,7 +89325,7 @@ returns jsonb
 language sql stable security definer set search_path = xmas2026, public as $$
   select coalesce((select jsonb_agg(xmas2026.pic(d) order by t.n)
                      from xmas2026.event e, unnest(e.tree) with ordinality t(id, n) join xmas2026.drawings d on d.id = t.id and d.state = 'live'
-                    where e.id = 1), '[]'::jsonb)
+                    where e.id = 1 and (not d.is_test or e.test_mode)), '[]'::jsonb)
 $$;
 
 /* What the big screen draws: the schedule, the tree (the first on top), the
@@ -89391,7 +89391,7 @@ begin
   end if;
   if v_ev.moved_at is not null and v_ev.moved_at > now() - interval '3 seconds' then return jsonb_build_object('moved', false); end if;
   select d.* into v_d from xmas2026.drawings d
-   where d.state = 'live' and not d.is_test and not (d.id = any (v_ev.tree))
+   where d.state = 'live' and (not d.is_test or v_ev.test_mode) and not (d.id = any (v_ev.tree))
    order by d.next_at is null, d.next_at, d.shown_count > 0, d.shown_at nulls first, d.live_at desc
    limit 1;
   if v_d.id is null then return jsonb_build_object('moved', false); end if;
@@ -89481,6 +89481,10 @@ begin
     music = case when p ? 'music' then p -> 'music' else e.music end,
     updated_at = now()
    where e.id = 1;
+  /* Test mode off: test drawings leave the tree at once. */
+  update xmas2026.event e set tree = array(select x from unnest(e.tree) with ordinality t(x, n)
+                                             where not exists (select 1 from xmas2026.drawings y where y.id = t.x and y.is_test) order by t.n)
+   where e.id = 1 and not e.test_mode;
   perform xmas2026.ping();
   return jsonb_build_object('ok', true);
 exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow or check_violation or not_null_violation then
