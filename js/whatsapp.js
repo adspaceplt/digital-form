@@ -547,7 +547,7 @@
         fact('Reason', x.error && /failed|bounced|unknown/.test(x.status) ? String(x.error).replace(/^[a-z ]+:\s*/i, '') : '') +
       '</dl>' +
       (x.body ? '<div class="eml-body">' + esc(x.body) + '</div>'
-        : mlNoWords(x) ? '<p class="emptyline">The message is not kept, as it contained ' + (/^invite/.test(x.kind) ? 'a sign-in link' : x.source === 'signing' ? 'a signing code' : x.source === 'feedback' ? 'the feedback form\'s link' : 'a code') + '.</p>'
+        : mlNoWords(x) ? '<p class="emptyline">The message is not kept, as it contained ' + (/^invite/.test(x.kind) ? 'a sign-in link' : x.source === 'signing' ? 'a signing code' : x.source === 'feedback' ? 'a link to the feedback form' : 'a code') + '.</p>'
         : '<p class="emptyline">' + window.ADspaceWords.line.bodyGone + '</p>') +
       /* Undo send (2026-11-28): a queued email is cancelled here until it
          goes, by its sender or at Messages Full Access. */

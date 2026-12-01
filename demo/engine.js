@@ -13861,7 +13861,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             return String(t).replace(/\{\s*contact name\s*\}/gi, who).replace(/\{\s*client name\s*\}/gi, cl.name || '')
               .replace(/\{\s*link\s*\}/gi, 'https://' + window.ADspaceAgency.portal_domain + '/feedback/?k=' + r.key);
           };
-          q.mail_status = 'sending'; persist();
+          q.mail_status = 'sending'; q.mail_subject = fill(ft.subject).slice(0, 200); persist();
           return { data: Object.assign({}, r, { subject: fill(ft.subject).slice(0, 200), body: fill(ft.body), button: fill(ft.button), lang: zh ? 'zh' : 'en' }), error: null };
         });
       }
@@ -16865,6 +16865,20 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!ok) return;
         mlItems.push(Object.assign(mlBase(e), { source: 'system', kind: e.kind, cc_email: null, sent_by: mlWho(e.sent_by), client_id: e.client_id || null,
           client: e.client_id ? mlCl(e.client_id) : null, supplier_id: null, supplier: null, supplier_code: null, reference: e.reference || null, to_name: e.to_name || null }));
+      });
+
+      if (opsAllowed('clients', 'view')) (DB.feedback_requests || []).filter(function (r) {
+        return r.mail_status && mlIn({ created_at: r.mailed_at || r.created_at }) && scopeSeen(r.client_id, 'view');
+      }).forEach(function (r) {
+        var fk = (DB.client_contacts || []).filter(function (x) { return x.id === r.contact_id; })[0];
+        var ft = fbTpls().filter(function (x) { return x.kind === r.kind && x.lang === 'en'; })[0];
+        var fsub = r.mail_subject || (ft ? String(ft.subject).replace(/\{\s*contact name\s*\}/gi, r.sent_to_name || '').replace(/\{\s*client name\s*\}/gi, mlCl(r.client_id) || '')
+          .replace(/\{\s*link\s*\}/gi, '').slice(0, 200) : null);
+        mlItems.push({ source: 'feedback', id: r.id, kind: 'feedback', to_email: r.sent_to_email || null, cc_email: null, subject: fsub, body: null,
+          sent_by: mlWho(r.sent_by, r.sent_by_name), sent_by_id: r.sent_by || null, created_at: r.mailed_at || r.created_at, status: r.mail_status,
+          error: r.mail_error || null, sent_at: r.mailed_at || null, delivered_at: null, opened_at: null, bounced_at: null,
+          client_id: r.client_id, client: mlCl(r.client_id), supplier_id: null, supplier: null, supplier_code: null, reference: null,
+          to_name: r.sent_to_name || (fk ? fk.name : null), ref_id: null, again_of: null });
       });
       mlItems.sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); });
       return Promise.resolve({ data: JSON.parse(JSON.stringify({ month: mlFrom, senders: mailSenders(), items: mlItems.slice(0, 2000) })), error: null });
