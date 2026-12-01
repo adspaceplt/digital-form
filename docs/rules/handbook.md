@@ -44,3 +44,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   files (`paths` returned by `handbook_delete`).
 - A colleague who is not an admin sees no Add file, no archived file, and
   a ⋯ only where there are Versions.
+- Public holidays, read only (`#hbHolSheet`, 2026-12-01): `#hbHolOpen` on
+  the Handbook's bar and `[data-cal="hols"]` on My Work's calendar bar
+  (`ADspaceHandbook.holidays`) open every colleague's list of this year and
+  the next, Year as a segment, Date · Day · Holiday (`.ind-row.is-hol.is-holread`),
+  the next one a grey Next tag and a day gone by mute; read through
+  `public_holidays_between` alone, nothing written. Edit in Settings
+  (`team.settings`) goes to Settings › Office on its row; editing stays there.
