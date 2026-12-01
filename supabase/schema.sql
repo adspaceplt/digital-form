@@ -89035,7 +89035,7 @@ select public.functions_tidy();
 -- ===========================================================================
 -- XMAS2026 (2026-12-01): the Christmas party's drawing board, one package
 -- ===========================================================================
--- WHY: the user approved the board for the party on Thu 4 Dec 2026
+-- WHY: the user approved the board for the party on Fri 4 Dec 2026
 -- ("Xmas go + music + countdown"), used for one day and then removed
 -- whole: guests draw an ornament on their phone (/xmas26/), it hangs
 -- on a tree on the big screen (/xmas26/screen/, the TV's own
