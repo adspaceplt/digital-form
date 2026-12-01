@@ -6608,13 +6608,6 @@ button.aiu-tr { position: relative; width: calc(100% + 16px); margin: 0 -8px; pa
 }
 .tabbar-word { max-width: 100%; max-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: opacity var(--t) var(--ease), max-height var(--t-slow) var(--ease); }
-/* Scrolling down a page the bar draws in to its glyphs, as Instagram's does
-   (the user, 2026-10-11); scrolling up, the top of the page or More bring
-   the words back. Every tab keeps a finger's target, and the room the page
-   keeps clear stays the same, so nothing under it moves. */
-:root.has-tabbar.tabbar-min { --tb-h: 54px; }
-:root.has-tabbar.tabbar-min .tabbar:not([hidden]) { max-width: calc(var(--tabs, 5) * 56px + 10px); }
-:root.tabbar-min .tabbar-word { opacity: 0; max-height: 0; }
 .tabbar-tab.is-on, .tabbar-tab.is-near { color: var(--ink); }
 /* The chosen tab's fill is one surface that slides to the tab chosen, and
    follows a finger drawn along the bar (js/admin.js `placeThumb`). */
