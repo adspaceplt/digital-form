@@ -864,11 +864,7 @@
         (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
       answers + '</dl>' + transcript;
   }
-  /* The summary in its own parts: a short capitalised label and a colon,
-     at the start or after a sentence's end (Strengths:, Concerns:), each
-     part a row under the summary's own label; words before the first label,
-     or a summary with none, stay one Summary row. Read at the draw, so a
-     stored summary whose breaks were lost reads the same. */
+  /* The summary's labelled parts, a row each (docs/rules/hiring.md). */
   var SUM_LABEL = /(^|[.!?]|\n)\s*([A-Z][A-Za-z&'\-]*(?: [A-Za-z&'\-]+){0,3}):(?!\d)\s*/g;
   function summaryParts(s) {
     s = String(s || '');
