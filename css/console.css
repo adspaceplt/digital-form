@@ -8312,6 +8312,7 @@ button.ost-row { font: inherit; color: inherit; cursor: pointer; text-align: lef
 .pyn-facts dd .is-late, .pyn-ent .is-late { color: var(--err); }
 .pyn-time { display: grid; min-width: 0; }
 .pyn-time .chartcard { margin: 0; }
+.pyn-time .cc-axis { min-width: 68px; }
 .pyn-ents { display: grid; background: var(--sunk); border-radius: var(--radius); }
 .pyn-ent { display: flex; align-items: center; gap: 12px; padding: 10px 15px; border-bottom: 1px solid var(--line-soft); min-width: 0; }
 .pyn-ent:last-child { border-bottom: 0; }
@@ -8339,6 +8340,7 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .is-narrow .pyn-row { padding: 12px 15px; }
 .is-narrow .pyn-fold { padding: 0 15px 14px; }
 .is-narrow .pyn-ent { flex-wrap: wrap; }
+.is-narrow .pyn-who .inv-part { white-space: normal; }
 .is-narrow .pyn-m { display: inline; }
 .is-narrow .pyn-who small { white-space: normal; }
 
