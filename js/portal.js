@@ -584,7 +584,7 @@
     need(['documents']).then(function () {
       var D = window.ADspaceDocs;
       return D && D.forgetFiles ? D.forgetFiles() : null;
-    }).catch(function () {}).then(function () { return db.auth.signOut(); })
+    }).catch(function () {}).then(function () { return db.auth.signOut({ scope: 'local' }); })
       .then(function () { location.reload(); });
   });
 
