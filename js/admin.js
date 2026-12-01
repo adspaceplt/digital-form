@@ -599,6 +599,9 @@
   }
   /* Signing out ends a performance unlock at once rather than leaving it to
      run out on a machine somebody else may sit at next. */
+  /* Sign out ends this device's session alone (the user, 2026-12-01: a
+     colleague's other phones and computers stay signed in); signing a
+     colleague out everywhere is Team's Signed-in devices. */
   $('signOut').addEventListener('click', function () {
     /* This device stops hearing about this colleague's work before the
        session goes: whoever signs in next is not told about it. Waited on
@@ -611,13 +614,13 @@
       P.off(true).then(once, once);
       setTimeout(once, 1500);
     };
-    var out = function () { quiet(function () { forgetLocal().then(function () { return db.auth.signOut(); }).then(function () { location.reload(); }); }); };
+    var out = function () { quiet(function () { forgetLocal().then(function () { return db.auth.signOut({ scope: 'local' }); }).then(function () { location.reload(); }); }); };
     if (window.ADspacePerf && window.ADspacePerf.lock) window.ADspacePerf.lock(out); else out();
   });
   $('noTeamRetry').addEventListener('click', function () { location.reload(); });
   $('noTeamOut').addEventListener('click', function () {
     var go = function () { location.reload(); };
-    forgetLocal().then(function () { return db.auth.signOut(); }).then(go, go);
+    forgetLocal().then(function () { return db.auth.signOut({ scope: 'local' }); }).then(go, go);
   });
   db.auth.getSession().then(function (r) { gate(r.data.session); });
   /* A proof of who you are (a passkey on My records) runs a sign-in, and
