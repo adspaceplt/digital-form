@@ -5,7 +5,8 @@
 -- WHY: the Christmas board is used for one evening and removed whole (the
 -- user, 2026-12-01). This file takes away everything 2026-12-01-xmas2026.sql
 -- made: the schema `xmas2026` (its tables, functions and the bucket's
--- policies through them) and the bucket `xmas2026`.
+-- policies through them), the bucket `xmas2026` and the beat's pg_cron job
+-- `xmas2026-beat` (round 3).
 --
 -- BEFORE IT: Remove event data on /xmas26/host/ (an admin), which
 -- deletes every file through the Storage API; this file then removes any
@@ -29,6 +30,13 @@ begin
     perform set_config('storage.allow_delete_query', 'true', true);
     delete from storage.objects o where o.bucket_id = 'xmas2026';
     delete from storage.buckets b where b.id = 'xmas2026';
+  end if;
+end $$;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'xmas2026-beat';
   end if;
 end $$;
 
