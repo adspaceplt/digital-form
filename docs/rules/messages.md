@@ -31,6 +31,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Team View and a client contact's at Clients: Contacts View on a client in
   scope (a sign-in link's words never kept); a new sender files the same
   way. Supabase's own sign-in codes are not the portal's to log.
+- A feedback request emailed is an Email log row (`mail_log` source
+  `feedback`, `2026-12-01-feedback-in-email-log.sql`): each request whose
+  email was tried (`mail_status` set), at Clients View on a client in scope,
+  to `sent_to_email`, its subject as sent (`mail_subject`; before it, the
+  English template filled), its words never kept (the form's link), opening
+  the client's Feedback; a WhatsApp copy alone stays out. A new sender keeping
+  its state on its own record joins `mail_log` the same way, in the push that
+  builds it (`tests/maillogsql.js`).
 - The send switches (`2026-11-21-send-switches.sql`; the user, 2026-11-21,
   on a mockup: "if its disabled then it wouldnt show... misunderstanding
   that the function is on", "why not just make it disabled"). Three tiers,
