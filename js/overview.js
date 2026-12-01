@@ -781,13 +781,21 @@
     if (!M.length) return '';
     var avg = M.reduce(function (a, m) { return a + (Number(m.invoiced) || 0); }, 0) / M.length;
     var mon = function (m) { return window.ADspaceClock.MON[Number(String(m.month).slice(5, 7)) - 1]; };
-    return (curMoney(avg, d.currency) + ' invoiced a month').replace(/ /g, '\u00a0') + ', average of ' + mon(M[0]) + ' to ' + mon(M[M.length - 1]);
+    return curMoney(avg, d.currency).replace(/ /g, '\u00a0') + ' invoiced a month, average of ' + mon(M[0]) + ' to ' + mon(M[M.length - 1]);
+  }
+  /* Cash flow's read refused or failed, said one way here and on
+     Analytics' Cash flow (console alone, so never in words.js, which every
+     client page loads): null where it answered. */
+  function cashErr(r) {
+    var fail = 'The cash flow could not be loaded. Refresh the page.';
+    if (r.error) return r.error.code === 'PGRST202' ? window.ADspaceWords.line.notYet : fail;
+    if (!r.data || r.data.error) return r.data && r.data.error === 'denied' ? 'You do not have permission to read payments. Please ask an admin.' : fail;
+    return null;
   }
   function cashRead() {
     if (!memo.cash) memo.cash = db.rpc('payments_cash_flow', { p_currency: null }).then(function (r) {
-      var L = window.ADspaceWords.line;
-      if (r.error) throw new Error(r.error.code === 'PGRST202' ? L.notYet : L.cashFail);
-      if (!r.data || r.data.error) throw new Error(r.data && r.data.error === 'denied' ? L.payDenied : L.cashFail);
+      var e = cashErr(r);
+      if (e) throw new Error(e);
       return r.data;
     });
     /* A failed read is not kept: Try again asks again. */
@@ -2766,7 +2774,7 @@
      figures, for the Assistant (2026-11-19): one copy of each rule. */
   function span(p) { return { now: rangeOf(p), prev: prevOf(p), name: periodName(p), prevName: prevWord(p) }; }
   window.ADspaceOverview = { enter: enter, urlState: urlState, any: any, greetWord: greetWord,
-    groupCan: groupCan, forAnalytics: forAnalytics, focusCard: focusCard,
+    groupCan: groupCan, forAnalytics: forAnalytics, focusCard: focusCard, cashErr: cashErr,
     span: span, can: { figures: canFigures, leads: canLeads }, PERIODS: PERIODS };
   if (bridge.overviewReady) bridge.overviewReady();
 })();

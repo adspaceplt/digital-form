@@ -1134,9 +1134,8 @@
     var k = 'cash:' + (cur || '');
     if (!memo[k]) {
       memo[k] = db.rpc('payments_cash_flow', { p_currency: cur || null }).then(function (r) {
-        var L = window.ADspaceWords.line;
-        if (r.error) throw new Error(r.error.code === 'PGRST202' ? L.notYet : L.cashFail);
-        if (!r.data || r.data.error) throw new Error(r.data && r.data.error === 'denied' ? L.payDenied : L.cashFail);
+        var e = O().cashErr(r);
+        if (e) throw new Error(e);
         return r.data;
       });
       memo[k].catch(function () { delete memo[k]; });
