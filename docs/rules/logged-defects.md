@@ -133,3 +133,8 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   other marks as inline SVG that are not exact copies of the set's glyphs
   (lines 20, 33, 66, 69, 105). Fixed in the board's round 3, which edits
   that page.
+- 2026-12-01, `weight` and `reports` (the PDF head and foot release, which
+  touches neither): on main `35db941` the console weighs 1376.8 KB against
+  its 1376.7 KB budget, and Reports' Published shows 25 rows where the walk
+  wants the last three months (the seeds are November's; the month turned).
+  Both fail on main alone.
