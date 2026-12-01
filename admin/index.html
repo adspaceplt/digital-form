@@ -4765,9 +4765,6 @@
       <div id="hbList" data-narrow="760"></div>
     </div>
 
-    <!-- Public holidays, read only (2026-12-01): every colleague's list of the
-         days the office is closed, and Download draws the year shown as a PDF
-         in English or 中文; editing stays in Settings (js/handbook.js). -->
     <div class="sheet" id="hbHolSheet" hidden>
       <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="hbHolHead">
         <div class="sheet-head">
@@ -4783,7 +4780,7 @@
         </div>
         <div class="sheet-foot">
           <button class="btn btn-primary" id="hbHolPdf" type="button" hidden><svg aria-hidden="true" data-ic="file"></svg>Download</button>
-          <select class="select select-sm" id="hbHolLang" data-seg aria-label="Language"><option value="en">English</option><option value="zh">中文</option></select>
+          <select class="select select-sm" id="hbHolLang" data-seg data-seg-value aria-label="Language"><option value="en">English</option><option value="zh">中文</option></select>
           <button class="btn btn-quiet" id="hbHolEdit" type="button" hidden>Edit in Settings</button>
         </div>
       </div>
@@ -7054,7 +7051,7 @@ raya-2026        https://example.com/raya"></textarea>
   "team": {"src": "/js/team.js?v=dev", "uses": ["register", "onboard", "perf", "health", "personnel"]},
   "namecard": {"src": "/js/namecard.js?v=dev"},
   "onboard": {"src": "/js/onboard.js?v=dev", "uses": ["bukku", "hrforms"]},
-  "handbook": {"src": "/js/handbook.js?v=dev", "uses": ["onboard"]},
+  "handbook": {"src": "/js/handbook.js?v=dev", "uses": ["documents", "onboard"]},
   "frames": {"src": "/js/frames.js?v=dev"},
   "animatic": {"src": "/js/animatic.js?v=dev"},
   "scripts": {"src": "/js/scripts.js?v=dev", "uses": ["documents", "frames", "animatic", "scriptpdf"]},

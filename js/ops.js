@@ -2596,7 +2596,6 @@
     box.querySelector('[data-cal="today"]').addEventListener('click', function () {
       state.month = CK.today().slice(0, 7); paintCalendar(rows);
     });
-    /* The Handbook's read-only list of the year's holidays (2026-12-01). */
     box.querySelector('[data-cal="hols"]').addEventListener('click', function () {
       var btn = this;
       bridge.need(['handbook']).then(function () { window.ADspaceHandbook.holidays(btn); }).catch(function () {});

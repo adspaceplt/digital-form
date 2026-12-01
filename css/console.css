@@ -6120,8 +6120,6 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
 .ind-row.is-hol.ind-add { grid-template-columns: 172px minmax(0, 1fr) 88px; }
 .ind-row.is-hol .hol-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ind-row.is-hol.is-past > .ind-name, .ind-row.is-hol.is-past > .hol-date { color: var(--ink-mute); }
-/* Read only, every colleague's (the Handbook and My Work, 2026-12-01):
-   Date · Day · Holiday, no pen; a day gone by in the mute ink. */
 .ind-row.is-hol.is-holread { grid-template-columns: 88px 112px minmax(0, 1fr); }
 .ind-row.is-hol.is-holread.is-past > .hol-dow { color: var(--ink-mute); }
 /* Tax codes as the same table (revamp B, 2026-11-04): Code · Rate · Name
