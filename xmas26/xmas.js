@@ -10,6 +10,7 @@
   X.key = C.supabaseAnonKey || '';
   X.schema = K.schema || 'xmas2026';
   X.bucket = K.bucket || 'xmas2026';
+  X.musicBucket = K.musicBucket || 'xmas2026-music';
   X.titles = K.titles || { countdown: [], live: [] };
   X.agency = A.trading_name || '';
   X.wordmark = A.wordmark_url || '';
@@ -21,6 +22,7 @@
     });
   };
   X.pic = function (path) { return X.url + '/storage/v1/object/public/' + X.bucket + '/' + path; };
+  X.song = function (path) { return X.url + '/storage/v1/object/public/' + X.musicBucket + '/' + path; };
   /* A function of the event's schema, as anon or as a signed-in token. */
   X.rpc = function (fn, args, token) {
     return fetch(X.url + '/rest/v1/rpc/' + fn, {

@@ -27,7 +27,10 @@ html, body.hs-body { background: var(--h-page); color: var(--h-ink); font-size: 
 .hs-msg { margin: 0; font-size: 13px; color: var(--h-err); }
 .hs-msg:empty { display: none; }
 
-.hs-sign { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.hs-sign { position: fixed; inset: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.hs-sign[hidden] { display: none; }
+/* A link drawn as a button reads as one: no underline, ever. */
+a.hs-btn, a.hs-btn:hover, a.hs-btn:focus, a.hs-btn:active { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .hs-signcard { width: 100%; max-width: 380px; background: var(--h-card); border-radius: 18px; box-shadow: inset 0 0 0 1px rgba(26,26,26,.11); padding: 28px 24px;
   display: flex; flex-direction: column; gap: 16px; }
 .hs-signcard h1 { margin: 0; font-family: var(--font-head); font-weight: 400; font-size: 21px; }
@@ -138,3 +141,9 @@ html, body.hs-body { background: var(--h-page); color: var(--h-ink); font-size: 
 .hs-guests li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hs-guests li span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
 .hs-signcard h1 { text-wrap: balance; }
+.hs-draws { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 13px; }
+.hs-draws li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--h-line-soft); }
+.hs-draws li span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-draws li:last-child { border-bottom: 0; }
+.hs-drawdisc { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: #fbf6ec; }
+.hs-drawdisc img { width: 100%; height: 100%; display: block; }

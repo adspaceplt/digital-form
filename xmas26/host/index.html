@@ -59,25 +59,30 @@
           <div class="hs-topdisc" id="topDisc"></div>
           <span class="hs-topname" id="topName"></span>
           <span class="hs-mute" id="topSince"></span>
+          <button type="button" class="hs-btn" id="releaseBtn" hidden>Release</button>
         </div>
         <dl class="hs-facts">
           <dt>Ornaments</dt><dd id="fCount">0</dd>
           <dt>Artists</dt><dd id="fPeople">0</dd>
           <dt>Hidden</dt><dd id="fHidden">0</dd>
         </dl>
+        <div class="hs-form">
+          <label for="beat">Tree changes every <b id="beatVal"></b></label>
+          <input type="range" id="beat" min="2" max="6" step="1" aria-describedby="beatHint">
+          <span class="hs-mute" id="beatHint"></span>
+          <label for="topSecs">Top ornament changes every <b id="topSecsVal"></b></label>
+          <input type="range" id="topSecs" min="3" max="15" step="1">
+        </div>
         <div class="hs-part">
-          <span class="hs-label" id="topModeLabel">Top spot</span>
-          <div class="hs-seg" role="group" aria-labelledby="topModeLabel" id="topMode">
-            <button type="button" data-mode="climb" aria-pressed="true">Climbs up</button>
-            <button type="button" data-mode="pinned" aria-pressed="false">Pinned</button>
-          </div>
+          <span class="hs-label">Recent top ornaments</span>
+          <ul class="hs-draws" id="draws"></ul>
         </div>
       </section>
 
       <section class="hs-card" aria-label="Load">
         <h2>Load</h2>
         <div class="hs-form">
-          <label for="wait">Wait between drawings <b id="waitVal"></b></label>
+          <label for="wait">Minimum wait per phone <b id="waitVal"></b></label>
           <input type="range" id="wait" min="10" max="60" step="5">
           <span class="hs-label" id="intakeLabel">Intake</span>
           <div class="hs-seg" role="group" aria-labelledby="intakeLabel" id="intake">
