@@ -122,6 +122,10 @@ a.hs-btn, a.hs-btn:hover, a.hs-btn:focus, a.hs-btn:active { text-decoration: non
   color: var(--h-soft); display: flex; align-items: center; justify-content: center; }
 .hs-more::after { content: ""; position: absolute; inset: -8px; }
 .hs-item figcaption { font-size: 13px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-item figcaption .hs-mute { font-weight: 400; font-variant-numeric: tabular-nums; }
+.hs-item.is-found .hs-disc { box-shadow: 0 0 0 3px var(--h-action); }
+.hs-find { flex: 0 1 160px; min-width: 0; }
+.hs-find .hs-input { height: 30px; border-radius: 8px; font-size: 13px; }
 .hs-item .hs-mute { font-size: 12px; }
 .hs-empty { padding: 0 20px 24px; margin: 0; }
 

@@ -269,6 +269,7 @@
       b.disabled = false;
       $('sentImg').src = URL.createObjectURL(full);
       $('sentLine').textContent = 'Your ' + X.ordinal(r.mine) + ' ornament tonight';
+      $('sentNo').textContent = r.no ? 'Ornament ' + X.no(r.no) : '';
       strokes = [];
       show('scSent');
     }).catch(function (e) {
@@ -293,7 +294,7 @@
     var me = store.get('me');
     if (!(me && me.name && me.email)) { show('scStart'); return Promise.resolve(); }
     $('nm').value = me.name; $('em').value = me.email;
-    return X.rpc('state').then(function (st) {
+    return X.rpc('state', { p_device: device() }).then(function (st) {
       lastState = st;
       if (st && st.wait) waitSecs = st.wait;
       if (!st || !st.open) waiting(st); else toDraw();
@@ -310,7 +311,7 @@
      closed). The socket closes once the tree is open. */
   function look() {
     if (document.hidden || $('scWait').hidden) return;
-    X.rpc('state').then(function (st) {
+    X.rpc('state', { p_device: device() }).then(function (st) {
       if (!st) return;
       if (st.wait) waitSecs = st.wait;
       heardState(st);

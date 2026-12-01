@@ -51,9 +51,13 @@
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
   };
   /* A drawing's file name: {agency}-Xmas-2026-{name}-{nn}.png. */
-  X.fileName = function (name, n) {
+  /* The night's running number, as everyone reads it: #0042. */
+  X.no = function (no) { return no ? '#' + String(no).padStart(4, '0') : ''; };
+  /* ADspace-Xmas-2026-{name}-{0042}.png: the drawing's number where it has
+     one (a test drawing has none: its place in the list, two digits). */
+  X.fileName = function (name, n, no) {
     var safe = function (t) { return String(t || '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-'); };
-    return (safe(X.agency) ? safe(X.agency) + '-' : '') + 'Xmas-2026-' + (safe(name) || 'drawing') + '-' + String(n).padStart(2, '0') + '.png';
+    return (safe(X.agency) ? safe(X.agency) + '-' : '') + 'Xmas-2026-' + (safe(name) || 'drawing') + '-' + (no ? String(no).padStart(4, '0') : String(n).padStart(2, '0')) + '.png';
   };
   /* A stored (uncompressed) zip of { name, data: Uint8Array }: PNGs are
      compressed already. */
