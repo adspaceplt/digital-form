@@ -449,11 +449,9 @@
      The user: "please take note of the header and footer. it should remain
      in place", then "yes align all to the templates". Every PDF is drawn on
      one of the four templates in docs/templates/, their page set up as
-     Word's: A4, the top and bottom margins 72pt, the sides 54pt, the head
-     28.8pt under the top edge and the foot 28.8pt over the bottom one. The
-     figures below are measured from the templates rendered in their own
-     fonts (distance from the top edge), never from a guess, and the head
-     and the foot stand at them on every page whatever the page holds.
+     Word's: A4, the top and bottom margins 72pt, the sides 54pt. The head
+     and the foot stand at the same place on every page whatever the page
+     holds (their rows, below).
        AL          the letterhead: the wordmark; the page count.
        ALP         internal: the wordmark, FOR INTERNAL USE centred; PRIVATE &
                    CONFIDENTIAL and the page count.
@@ -464,11 +462,19 @@
        ACL_NOSIGN  the same, its verify line saying No signature required.
      One table names each PDF's template; 'ACL' is either, by whether the
      document is signed. */
+  /* The head and the foot (the user, 2026-12-01): each one row on one
+     baseline, its left item from the left margin, its centre item centred
+     on the page, its right item ending at the right margin; the head's
+     baseline at the top margin and the foot's at the bottom margin, each
+     the side margins' distance (54pt) from its edge. An ACL letter's first
+     page keeps its letterhead under the head's row, each line where the
+     template set it below the wordmark. */
   var W = 595.28, H = 841.89, M = 54, R = W - M, TOP = 72, BOT = 72;
+  var EDGE = M;
   var G = {
-    mark: 16, markAt: 60.2, internalAt: 58.9, countX: 493.75, countAt: 794.9, count: 8, pcAt: 793.0,
-    aclMark: 14, aclMarkAt: 56.3, regAt: 68.1, addrAt: 80.1, contactAt: 92.3, monoAt: 44.3, mono: 20.3,
-    aclCountAt: 794.5, aclCount: 7.5, verify: 6, ref: 6.5,
+    head: EDGE, foot: EDGE, mark: 16, count: 8,
+    aclMark: 14, regAt: EDGE + 11.8, addrAt: EDGE + 23.8, contactAt: EDGE + 36, mono: 20.3,
+    aclCount: 7.5, verify: 6, ref: 6.5,
     aclBodyAt: 155.1, bodyAt: 81.9,
     line: 12.5, refLine: 14.35, afterPc: 26.9, block: 25
   };
@@ -594,18 +600,42 @@
     var at = function (top) { return H - top; };
     /* The head, at the template's place on every page. `first` is the
        document's first page: an ACL letter's carries the full letterhead. */
+    /* One row on one baseline: `left` from the left margin, `centre` centred
+       on the page, `right` ending at the right margin. An item is words
+       ({ s, size, f, color }) or a picture ({ img, h }), a picture centred
+       on the capitals of the row's left words. */
+    p.row = function (top, left, centre, right) {
+      var y = at(top), lead = left && left.s != null ? left : null;
+      var capOf = function (it) {
+        var ff = it.f || font, fk = ff.embedder && ff.embedder.font;
+        var cap = fk && fk.capHeight && fk.unitsPerEm ? fk.capHeight / fk.unitsPerEm : 0.7;
+        return cap * (it.size || 10);
+      };
+      var mid = y + (lead ? capOf(lead) / 2 : 0);
+      var put = function (it, where) {
+        if (!it) return;
+        if (it.img) {
+          var iw = it.img.width * (it.h / it.img.height);
+          var x = where === 'left' ? M : where === 'right' ? R - iw : (W - iw) / 2;
+          p.page.drawImage(it.img, { x: x, y: mid - it.h / 2, width: iw, height: it.h });
+          return;
+        }
+        if (where === 'left') p.text(it.s, M, y, it.size, it.f, it.color);
+        else if (where === 'right') p.right(it.s, R, y, it.size, it.f, it.color);
+        else p.centre(it.s, y, it.size, it.f, it.color);
+      };
+      put(left, 'left'); put(centre, 'centre'); put(right, 'right');
+    };
+    /* The head, at the top margin on every page. `first` is the document's
+       first page: an ACL letter's carries the full letterhead under it. */
     p.frameHead = function (first) {
       var wm = fonts.mark || fonts.bold;
       if (!acl) {
-        p.text(agency(), M, at(G.markAt), G.mark, wm, ink);
-        if (tpl === 'ALP') p.spaced(INTERNAL, (W - p.spacedWidth(INTERNAL, 8, med)) / 2, at(G.internalAt), 8, med, faint);
+        p.row(G.head, { s: agency(), size: G.mark, f: wm, color: ink },
+          tpl === 'ALP' ? { s: INTERNAL, size: 8, f: med, color: faint } : null, null);
         return;
       }
-      p.text(agency(), M, at(G.aclMarkAt), G.aclMark, wm, ink);
-      if (logo) {
-        var mw = logo.width * (G.mono / logo.height);
-        p.page.drawImage(logo, { x: R - mw, y: at(G.monoAt) - G.mono, width: mw, height: G.mono });
-      }
+      p.row(G.head, { s: agency(), size: G.aclMark, f: wm, color: ink }, null, logo ? { img: logo, h: G.mono } : null);
       if (!first) return;
       if (ORG.regno) p.text('Co. Reg.  ' + ORG.regno, M, at(G.regAt), 9, font, faint);
       String(ORG.address || '').split(/\r?\n/).filter(Boolean).forEach(function (s, i) {
@@ -643,29 +673,25 @@
     p.foot = function (i, n, code) {
       var count = 'Page ' + (i + 1) + ' of ' + n;
       var id = code === undefined ? p.code : (code || '');
+      var ft = H - G.foot;
       if (acl) {
-        /* One row (the user, 2026-11-24: "the serial id or document id and
-           the computer generated document and the page x of x should be
-           same in line same row"): the reference, the verify line with its
-           Document ID, from the left margin; the page count at the right
-           margin; one baseline. The reference gives way first where the
-           line would reach the page count. */
+        /* The reference, the verify line with its Document ID, then the page
+           count (the user, 2026-11-24: "same in line same row"). The
+           reference gives way first where the line would reach the page
+           count. */
         var cw = p.width(count, G.aclCount, font);
-        p.right(count, R, at(G.aclCountAt), G.aclCount, font, faint);
         var ver = verifyLine(tpl === 'ACL_SIGN') + (id ? ' · Document ID ' + id : '');
         var lead = n > 1 && p.reference ? p.reference + '  ·  ' : '';
         if (lead && M + p.width(lead + ver, G.verify, font) > R - cw - 16) lead = '';
-        p.text(lead + ver, M, at(G.aclCountAt), G.verify, font, faint);
+        p.row(ft, { s: lead + ver, size: G.verify, f: font, color: faint }, null, { s: count, size: G.aclCount, f: font, color: faint });
         return;
       }
-      /* An AL document /verify/ answers: one row (DESIGN.md, Print). */
-      if (tpl !== 'ALP' && id) {
-        p.right(count, R, at(G.countAt), G.count, font, faint);
-        p.text('Document ID ' + id + ' · Verify document authenticity: ' + ORG.verifyUrl, M, at(G.countAt), G.ref, font, faint);
-        return;
-      }
-      p.text(count, G.countX, at(G.countAt), G.count, font, faint);
-      if (tpl === 'ALP') p.spaced('PRIVATE & CONFIDENTIAL', M, at(G.pcAt), 8, med, faint);
+      var pc = { s: count, size: G.count, f: font, color: faint };
+      /* An AL document /verify/ answers: its Document ID and the verify line;
+         an ALP form: PRIVATE & CONFIDENTIAL; else the page count alone. */
+      if (tpl !== 'ALP' && id) p.row(ft, { s: 'Document ID ' + id + ' · Verify document authenticity: ' + ORG.verifyUrl, size: G.ref, f: font, color: faint }, null, pc);
+      else if (tpl === 'ALP') p.row(ft, { s: 'PRIVATE & CONFIDENTIAL', size: 8, f: med, color: faint }, null, pc);
+      else p.row(ft, null, null, pc);
     };
     p.footMark = function (i, n) { p.foot(i, n); };
     /* An ACL letter's opening, as the template sets it: PRIVATE &
@@ -953,7 +979,7 @@
          foot's row, and the body stops a line clear of it (the user,
          2026-11-24: the line drawn under the summary left small spaces for
          signing and the page's lower part looked crumpled). */
-      var INIT = { w: 112, h: 36, at: 58 };
+      var INIT = { w: 112, h: 36, at: G.foot + 11 };
       var FLOOR = INIT.at + INIT.h + 14;
       var need = function (h) { if (y - h < FLOOR) newPage(); };
       newPage();
