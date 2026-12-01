@@ -40,7 +40,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   photo tab (`tests/tabbar.js`, `tests/waiting.js`). It sits low, 14px
   less than the home bar's inset above the edge (`--tabbar-bottom`; the
   user: "can go abit down"), and scrolling down draws it in to its glyphs
-  (`.tabbar-min`: 54px, 56px a tab), scrolling up, the page's top, More or
+  (`.tabbar-min`: 54px, 56px a tab; never on a touch screen 600 wide or more, where the bar stays whole), scrolling up, the page's top, More or
   a press bringing the words back; the room the page keeps clear never
   changes. Where a phone's page stands upright and narrower than its
   screen (the iPhone Duo's front screen, Safari's controls in a column at
