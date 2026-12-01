@@ -857,12 +857,30 @@
         (e.comment ? fact('English note', esc(e.comment), 'is-pre') : '') +
         (x.initiative ? fact('Initiative and engagement', esc(x.initiative) + ' of 5' + (x.initiative_comment ? ' · ' + esc(x.initiative_comment) : ''), 'is-pre') : '') +
         (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the record</span>' : '')) : '') +
-        (x.summary ? fact('Summary', esc(x.summary), 'is-pre') : '') +
+        summaryFacts(x.summary) +
         /* The recording: HR's alone, a five-minute link at Play (release 3). */
         (x.recording ? fact('Recording', '<span id="hirVsRec' + esc(x.id) + '"><button class="btn btn-sm btn-quiet" type="button" data-v="play" data-id="' + esc(x.id) + '">' +
           window.ADspaceIcons.glyph('play') + 'Play recording</button></span>') : x.recording_gone_at ? fact('Recording', 'Deleted ' + esc(day(x.recording_gone_at))) : '') +
         (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
       answers + '</dl>' + transcript;
+  }
+  /* The summary's labelled parts, a row each (docs/rules/hiring.md). */
+  var SUM_LABEL = /(^|[.!?]|\n)\s*([A-Z][A-Za-z&'\-]*(?: [A-Za-z&'\-]+){0,3}):(?!\d)\s*/g;
+  function summaryParts(s) {
+    s = String(s || '');
+    var out = [], m, label = 'Summary', from = 0;
+    SUM_LABEL.lastIndex = 0;
+    while ((m = SUM_LABEL.exec(s))) {
+      var text = s.slice(from, m.index + m[1].length).replace(/^\s+|\s+$/g, '');
+      if (text) out.push([label, text]);
+      label = m[2]; from = SUM_LABEL.lastIndex;
+    }
+    var last = s.slice(from).replace(/^\s+|\s+$/g, '');
+    if (last) out.push([label, last]);
+    return out;
+  }
+  function summaryFacts(s) {
+    return summaryParts(s).map(function (p) { return fact(p[0], esc(p[1]), 'is-pre'); }).join('');
   }
   /* Play recording (release 3), on Scores however its pane was drawn: a
      five-minute link from sign-download, played in place. */
