@@ -701,13 +701,15 @@
   };
   var WD_ZH = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   /* Consecutive days of one holiday (its name without the bracket: Chinese
-     New Year and Chinese New Year (second day)) are one row. */
+     New Year and Chinese New Year (second day)) are one row under that name;
+     a day standing alone keeps its whole stored name (Wesak Day (replacement
+     holiday)). */
   function holGroups(rows) {
     var base = function (n) { return String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); }, out = [];
     rows.forEach(function (h) {
       var last = out[out.length - 1];
-      if (last && base(h.name) === last.name && window.ADspaceClock.addDays(last.to, 1) === h.day) { last.to = h.day; last.n++; return; }
-      out.push({ name: base(h.name) || h.name, from: h.day, to: h.day, n: 1 });
+      if (last && base(h.name) === last.base && window.ADspaceClock.addDays(last.to, 1) === h.day) { last.to = h.day; last.n++; last.name = last.base; return; }
+      out.push({ name: h.name, base: base(h.name) || h.name, from: h.day, to: h.day, n: 1 });
     });
     return out;
   }
