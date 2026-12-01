@@ -29,6 +29,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* The one red ground, on every page of the event. */
 .x-ground { background: var(--x-red-deep); background-image: var(--x-ground); background-attachment: fixed; }
+/* The red's light drifts slowly round the screen (the user, 1 Dec): the
+   same gradient on its own layer, half as large again as the screen, moved
+   by transform alone so a TV's browser never repaints it. */
+html { background-color: var(--x-red-deep); }
+html body.x-ground { background: transparent; }
+.sc-reveal.x-ground { background-image: none; }
+body.x-ground::before, .sc-board::before, .sc-reveal.x-ground::before { content: ""; position: fixed; inset: -30%; z-index: -1; pointer-events: none;
+  background-image: var(--x-ground); will-change: transform; animation: roam 52s ease-in-out infinite; }
+.sc-board::before, .sc-reveal.x-ground::before { position: absolute; }
+@keyframes roam {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(11%, 5%) scale(1.04); }
+  50% { transform: translate(5%, 13%) scale(1); }
+  75% { transform: translate(-8%, 7%) scale(1.05); }
+}
 .x-drift { position: absolute; left: 0; bottom: 0; width: 100%; pointer-events: none; display: block; }
 
 @keyframes sheen { 0% { background-position: 100% 0; } 100% { background-position: -140% 0; } }

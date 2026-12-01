@@ -114,6 +114,7 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   Enforcing the limits is the next release; public and client pages'
   functions still answer while their module is off (the user's call).
 - New-company setup (multi-company release 4, 2026-11-30): built (`tools/new-company/`, `docs/NEW-COMPANY-SETUP.md`). Open: applying each release's migrations to every copy (by hand, per copy, today).
+- The Christmas 2026 draw board (`xmas26/`, schema `xmas2026`, function `xmas2026`, short link `hi.adspace.me/xmas26`): built for Fri 4 Dec 2026 and removed whole about a month later on the user's word, every part listed in `xmas26/TEARDOWN.md`.
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
   the email): mocked up and approved, held. The email reminders are built.
 - A supplier's approval email sent by itself on Approve: held until the

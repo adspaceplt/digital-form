@@ -89141,6 +89141,8 @@ create table if not exists xmas2026.drawings (
 );
 create index if not exists drawings_person on xmas2026.drawings (person_id, created_at desc);
 create index if not exists drawings_state on xmas2026.drawings (state, live_at desc);
+/* The night's running number, shown as #0001 (2026-12-02). */
+alter table xmas2026.drawings add column if not exists no integer unique;
 
 create table if not exists xmas2026.tries (
   ip   text not null,
@@ -89183,6 +89185,17 @@ create index if not exists top_log_at on xmas2026.top_log (at desc);
 alter table xmas2026.top_log enable row level security;
 revoke all on xmas2026.top_log from public, anon, authenticated;
 revoke all on sequence xmas2026.top_log_id_seq from public, anon, authenticated;
+
+/* The phones seen in the last few minutes (a hang, a done, or a look at
+   the state with the phone's key), one row a phone, its time moved at most
+   once a minute; the wait reads it. */
+create table if not exists xmas2026.seen (
+  device text primary key,
+  at     timestamptz not null default now()
+);
+create index if not exists seen_at on xmas2026.seen (at);
+alter table xmas2026.seen enable row level security;
+revoke all on xmas2026.seen from public, anon, authenticated;
 
 drop function if exists xmas2026.push(uuid[], uuid, text);
 
@@ -89247,6 +89260,7 @@ declare
   v_last timestamptz;
   v_id   uuid;
   v_wait integer;
+  v_new  boolean := false;
 begin
   if v_dev !~ '^[A-Za-z0-9_-]{16,64}$' then return jsonb_build_object('error', 'bad-device'); end if;
   if v_name = '' then return jsonb_build_object('error', 'no-name'); end if;
@@ -89254,10 +89268,12 @@ begin
   if length(v_mail) > 254 or v_mail !~ '^[^@\s,;<>"]+@[^@\s,;<>"]+\.[a-z]{2,}$' then
     return jsonb_build_object('error', 'bad-email');
   end if;
+  perform xmas2026.seen_now(v_dev);
   select * into v_ev from xmas2026.event e where e.id = 1;
   v_wait := xmas2026.wait_now(v_ev);
   v_why := xmas2026.closed_why(v_ev);
   delete from xmas2026.tries t where t.at < now() - interval '1 hour';
+  delete from xmas2026.seen s where s.at < now() - interval '1 hour';
   if v_why is not null then
     insert into xmas2026.tries (ip, kind) values (v_ip, 'closed');
     return jsonb_build_object('error', 'closed', 'why', v_why, 'party_at', v_ev.party_at);
@@ -89269,7 +89285,18 @@ begin
     return jsonb_build_object('error', 'too-many', 'wait', 60);
   end if;
   select p.id into v_pid from xmas2026.people p where p.device = v_dev for update;
-  if v_pid is not null then
+  if v_pid is null then
+    /* A new phone's first sends can meet: one adds the phone, the others
+       wait for it, read its row and meet its wait. */
+    insert into xmas2026.people (device, name, email) values (v_dev, v_name, v_mail)
+      on conflict (device) do nothing returning id into v_pid;
+    if v_pid is null then
+      select p.id into v_pid from xmas2026.people p where p.device = v_dev for update;
+    else
+      v_new := true;
+    end if;
+  end if;
+  if not v_new then
     select max(d.created_at) into v_last from xmas2026.drawings d where d.person_id = v_pid;
     if v_last is not null and v_last > now() - make_interval(secs => v_wait) then
       insert into xmas2026.tries (ip, kind) values (v_ip, 'too-soon');
@@ -89281,8 +89308,6 @@ begin
       return jsonb_build_object('error', 'too-many', 'wait', 60);
     end if;
     update xmas2026.people p set name = v_name, email = v_mail where p.id = v_pid;
-  else
-    insert into xmas2026.people (device, name, email) values (v_dev, v_name, v_mail) returning id into v_pid;
   end if;
   insert into xmas2026.tries (ip) values (v_ip);
   insert into xmas2026.drawings (person_id, name, is_test) values (v_pid, v_name, v_ev.test_mode) returning id into v_id;
@@ -89309,11 +89334,12 @@ returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
   v_d   xmas2026.drawings;
-  v_cap integer;
+  v_ev  xmas2026.event;
 begin
   select d.* into v_d from xmas2026.drawings d join xmas2026.people p on p.id = d.person_id
    where d.id = p_id and p.device = btrim(coalesce(p_device, '')) for update of d;
   if v_d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  perform xmas2026.seen_now(btrim(p_device));
   if v_d.state = 'pending' then
     if to_regclass('storage.objects') is not null then
       if (select count(*) from storage.objects o where o.bucket_id = 'xmas2026'
@@ -89321,22 +89347,37 @@ begin
         return jsonb_build_object('error', 'not-uploaded');
       end if;
     end if;
-    /* The cap again, at the last moment: phones that asked together stop at it. */
-    select e.cap into v_cap from xmas2026.event e where e.id = 1;
-    if not v_d.is_test and (select count(*) from xmas2026.drawings d where d.state <> 'pending' and not d.is_test) >= v_cap then
+    /* The cap again, at the last moment, one phone at a time: the event
+       row is held while the drawings are counted, so phones finishing
+       together stop at it. */
+    select * into v_ev from xmas2026.event e where e.id = 1 for update;
+    if not v_d.is_test and (select count(*) from xmas2026.drawings d where d.state <> 'pending' and not d.is_test) >= v_ev.cap then
       return jsonb_build_object('error', 'closed', 'why', 'full');
     end if;
-    update xmas2026.drawings d set state = 'live', live_at = now() where d.id = v_d.id;
+    /* First come, first served: the time it was accepted, read under the
+       lock (never the transaction's start), and the night's running
+       number, gap-free; a test drawing takes none. */
+    update xmas2026.drawings d set state = 'live', live_at = clock_timestamp(),
+           no = case when v_d.is_test then null
+                     else coalesce((select max(x.no) from xmas2026.drawings x), 0) + 1 end
+     where d.id = v_d.id;
+    /* A clock gone quiet beats at once, so the first drawing of a quiet
+       spell goes up without waiting for the next run. */
+    if v_ev.beat_at is null or v_ev.beat_at < now() - make_interval(secs => v_ev.beat_secs) then
+      perform xmas2026.beat();
+    end if;
   end if;
-  return jsonb_build_object('ok', true, 'mine', (select count(*) from xmas2026.drawings d
-                                                   where d.person_id = v_d.person_id and d.state = 'live'));
+  return jsonb_build_object('ok', true, 'no', (select d.no from xmas2026.drawings d where d.id = v_d.id),
+                            'mine', (select count(*) from xmas2026.drawings d
+                                      where d.person_id = v_d.person_id and d.state = 'live'));
 end $$;
 
-/* One drawing as a page draws it: its name and two pictures, never an email. */
+/* One drawing as a page draws it: its running number, its name and two
+   pictures, never an email. */
 create or replace function xmas2026.pic(d xmas2026.drawings)
 returns jsonb
 language sql immutable set search_path = xmas2026, public as $$
-  select jsonb_build_object('id', d.id, 'name', d.name, 'full', 'd/' || d.id || '.png', 'thumb', 't/' || d.id || '.png')
+  select jsonb_build_object('id', d.id, 'no', d.no, 'name', d.name, 'full', 'd/' || d.id || '.png', 'thumb', 't/' || d.id || '.png')
 $$;
 
 /* The tree as pictures by place: 18, the first the top, an empty place
@@ -89372,15 +89413,34 @@ language sql volatile set search_path = xmas2026, public as $$
 $$;
 
 /* A phone's wait: the host's minimum (doubled when Slow) or the phones
-   active in the last 5 minutes times the beat, whichever is longer, 90
-   seconds at most. */
+   seen in the last 5 minutes times the beat with 30% slack, whichever is
+   longer, 90 seconds at most. */
 create or replace function xmas2026.wait_now(e xmas2026.event)
 returns integer
 language sql stable security definer set search_path = xmas2026, public as $$
   select least(90, greatest(e.wait_secs * case when e.intake = 'slow' then 2 else 1 end,
-                            e.beat_secs * (select count(distinct d.person_id) from xmas2026.drawings d
-                                            where d.created_at > now() - interval '5 minutes')))::integer
+                            ceil(e.beat_secs * 1.3 * (select count(*) from xmas2026.seen s
+                                                       where s.at > now() - interval '5 minutes'))))::integer
 $$;
+
+/* A phone was seen now (at most one write a minute a phone). */
+create or replace function xmas2026.seen_now(p_device text)
+returns void
+language sql volatile security definer set search_path = xmas2026, public as $$
+  insert into xmas2026.seen as s (device) values (p_device)
+  on conflict (device) do update set at = now() where s.at < now() - interval '1 minute'
+$$;
+
+/* The state as a phone asks it, with its key: the phone counts as seen. */
+create or replace function xmas2026.state(p_device text)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+begin
+  if btrim(coalesce(p_device, '')) ~ '^[A-Za-z0-9_-]{16,64}$' then
+    perform xmas2026.seen_now(btrim(p_device));
+  end if;
+  return xmas2026.state();
+end $$;
 
 /* What the TV hears on each change: the tree, the figures, the reveal and
    its winner. */
@@ -89423,8 +89483,9 @@ begin
   return v_id;
 end $$;
 
-/* The next drawing for a place: the first in the queue (asked for next,
-   then the longest waiting), else a random drawing not on the tree. */
+/* The next drawing for a place: first come, first served (every drawing
+   not yet shown, in the order done() accepted it), then one the host asked
+   to show again, else a random drawing not on the tree. */
 create or replace function xmas2026.incoming(p_tree uuid[])
 returns uuid
 language sql volatile security definer set search_path = xmas2026, public as $$
@@ -89433,7 +89494,7 @@ language sql volatile security definer set search_path = xmas2026, public as $$
       where d.state = 'live' and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
         and (d.shown_count = 0 or d.next_at is not null)
         and not (d.id = any (array_remove(p_tree, null)))
-      order by d.next_at nulls last, d.live_at
+      order by d.shown_count > 0, case when d.shown_count > 0 then d.next_at end, d.live_at, d.id
       limit 1),
     (select d.id from xmas2026.drawings d
       where d.state = 'live' and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
@@ -89461,6 +89522,8 @@ declare
   v_top uuid;
   v_i   integer;
   v_j   integer;
+  v_k   integer;
+  v_q   integer;
 begin
   select * into v_ev from xmas2026.event e where e.id = 1 for update;
   if v_ev.reveal_at is not null then
@@ -89494,6 +89557,10 @@ begin
                            then v_ev.tree[i] end
                  from generate_series(1, 18) i order by i);
   if now() >= coalesce(v_ev.beat_at, '-infinity') + make_interval(secs => v_ev.beat_secs - 0.2) then
+    v_q := (select count(*) from xmas2026.drawings d
+             where d.state = 'live' and (not d.is_test or v_ev.test_mode)
+               and (d.shown_count = 0 or d.next_at is not null)
+               and not (d.id = any (array_remove(v_t, null))));
     v_in := xmas2026.incoming(v_t);
     if v_in is not null then
       select i into v_i from generate_series(2, 18) i where v_t[i] is null order by random() limit 1;
@@ -89503,6 +89570,20 @@ begin
       end if;
       v_t[v_i] := v_in;
       update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
+      /* While more than 3 wait, a second arrival takes the place shown
+         next longest, so a queue drains. */
+      if v_q > 3 then
+        v_in := xmas2026.incoming(v_t);
+        select i into v_k from generate_series(2, 18) i where v_t[i] is null order by random() limit 1;
+        if v_k is null then
+          select i into v_k from generate_series(2, 18) i join xmas2026.drawings d on d.id = v_t[i]
+           where i <> v_i order by d.shown_at nulls first, random() limit 1;
+        end if;
+        if v_in is not null and v_k is not null then
+          v_t[v_k] := v_in;
+          update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
+        end if;
+      end if;
     end if;
     v_ev.beat_at := now();
   end if;
@@ -89582,7 +89663,8 @@ end $$;
 
 /* The beat's clock, run once a minute by pg_cron: four looks a second for
    58 seconds, each committed so the TV hears it at once, while a drawing
-   is on show and no winner is drawn. No SET clause, so it may commit. */
+   is on show or intake is open after the party starts, and no winner is
+   drawn. No SET clause, so it may commit. */
 create or replace procedure xmas2026.run(p_secs integer default 58)
 language plpgsql as $$
 declare
@@ -89590,9 +89672,11 @@ declare
 begin
   loop
     exit when clock_timestamp() >= v_end;
-    exit when not exists (select 1 from xmas2026.drawings d, xmas2026.event e
-                           where e.id = 1 and d.state = 'live' and (not d.is_test or e.test_mode))
-           or exists (select 1 from xmas2026.event e where e.id = 1 and e.winner_id is not null);
+    exit when exists (select 1 from xmas2026.event e where e.id = 1 and e.winner_id is not null)
+           or (not exists (select 1 from xmas2026.drawings d, xmas2026.event e
+                            where e.id = 1 and d.state = 'live' and (not d.is_test or e.test_mode))
+               and not exists (select 1 from xmas2026.event e
+                                where e.id = 1 and now() >= e.party_at and xmas2026.closed_why(e) is null));
     perform xmas2026.beat();
     commit;
     perform pg_sleep(0.25);
@@ -89805,14 +89889,54 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-/* Delete event data, the event admin's: every drawing, phone, name and
-   email, the draws, the tries and the tree. The host page removes the
-   files through the Storage API first. */
-create or replace function xmas2026.purge()
+/* Delete event data asks for the portal's master code (the user,
+   2026-12-01): `purge_unlock(p_code)` checks it as Personnel does (five
+   tries, then 15 minutes locked, one count per colleague) and answers a
+   pass for 15 minutes; the host page empties the files, then `purge(p_token)`
+   takes the pass, once, before a row goes. */
+create or replace function xmas2026.purge_unlock(p_code text)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public, extensions as $$
+declare
+  m public.team_members; h text; a public.perf_attempts; tok text; f integer;
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  m := public.ops_me();
+  select value into h from public.app_secrets where key = 'perf_code';
+  if coalesce(h, '') = '' then return jsonb_build_object('error', 'no-code'); end if;
+  insert into public.perf_attempts (team_member_id, failures) values (m.id, 0)
+  on conflict (team_member_id) do nothing;
+  select * into a from public.perf_attempts where team_member_id = m.id for update;
+  if a.locked_until > now() then return jsonb_build_object('error', 'locked', 'until', a.locked_until); end if;
+  if crypt(coalesce(p_code, ''), h) <> h then
+    f := case when a.locked_until is not null then 1 else coalesce(a.failures, 0) + 1 end;
+    update public.perf_attempts set failures = f, locked_until = case when f >= 5 then now() + interval '15 minutes' end
+     where team_member_id = m.id;
+    if f >= 5 then return jsonb_build_object('error', 'locked', 'until', now() + interval '15 minutes'); end if;
+    return jsonb_build_object('error', 'wrong-code', 'left', 5 - f);
+  end if;
+  update public.perf_attempts set failures = 0, locked_until = null where team_member_id = m.id;
+  tok := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+  insert into public.perf_unlocks (token_hash, team_member_id, expires_at)
+  values (encode(sha256(convert_to(tok, 'UTF8')), 'hex'), m.id, now() + interval '15 minutes');
+  return jsonb_build_object('token', tok);
+end $$;
+
+/* Delete event data, the event admin's, with the master code's pass:
+   every drawing, phone, name and email, the draws, the tries and the
+   tree. The host page removes the files through the Storage API first. */
+drop function if exists xmas2026.purge();
+create or replace function xmas2026.purge(p_token text)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
+declare n integer;
 begin
   if not xmas2026.host_ok() or not public.allowed('admin') then return jsonb_build_object('error', 'denied'); end if;
+  delete from public.perf_unlocks u
+   where u.token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex')
+     and u.team_member_id = (public.ops_me()).id and u.expires_at > now();
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('error', 'code-needed'); end if;
   update xmas2026.event e set tree = '{}', top_since = null, moved_at = null, reveal_at = null, winner_id = null,
          beat_at = null, top_at = null, pinned_id = null, pinned_until = null,
          intake = 'paused', test_mode = false, last_arrival = null, music = '{"tracks": [], "shuffle": true}', cmd = null, updated_at = now() where e.id = 1;
@@ -89820,6 +89944,7 @@ begin
   delete from xmas2026.drawings d where d.id is not null;
   delete from xmas2026.people p where p.id is not null;
   delete from xmas2026.tries t where t.at is not null;
+  delete from xmas2026.seen s where s.device is not null;
   perform xmas2026.ping();
   return jsonb_build_object('ok', true);
 end $$;
@@ -89926,7 +90051,7 @@ revoke all on all functions in schema xmas2026 from public, anon, authenticated;
 grant execute on function xmas2026.state(), xmas2026.hang(text, text, text), xmas2026.upload_ok(text),
   xmas2026.done(text, uuid), xmas2026.tree(), xmas2026.tick(), xmas2026.mine(text), xmas2026.mine_downloaded(text) to anon, authenticated;
 grant execute on function xmas2026.host_ok(), xmas2026.host(text, integer), xmas2026.save(jsonb), xmas2026.command(text),
-  xmas2026.act(uuid, text), xmas2026.reveal(boolean), xmas2026.purge(), xmas2026.purge_test() to authenticated;
+  xmas2026.act(uuid, text), xmas2026.reveal(boolean), xmas2026.purge_unlock(text), xmas2026.purge(text), xmas2026.purge_test() to authenticated;
 grant execute on all functions in schema xmas2026 to service_role;
 
 /* Put on top is the event admin's (the function checks). */
@@ -89939,6 +90064,9 @@ revoke all on function xmas2026.wait_now(xmas2026.event), xmas2026.news(), xmas2
 revoke all on procedure xmas2026.run(integer) from public, anon, authenticated;
 grant execute on function xmas2026.wait_now(xmas2026.event), xmas2026.news(), xmas2026.draw(text), xmas2026.incoming(uuid[]),
   xmas2026.beat() to service_role;
+revoke all on function xmas2026.seen_now(text), xmas2026.state(text) from public, anon, authenticated;
+grant execute on function xmas2026.state(text) to anon, authenticated, service_role;
+grant execute on function xmas2026.seen_now(text) to service_role;
 
 /* The clock: one run a minute where pg_cron is installed (a run loops for
    58 seconds); the teardown unschedules it. */
