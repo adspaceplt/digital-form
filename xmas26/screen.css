@@ -5,7 +5,7 @@ html, body.sc-body { color: var(--x-ink); height: 100%; overflow: hidden; backgr
 body.sc-body.is-idle, body.sc-body.is-idle * { cursor: none !important; }
 .sc-fit { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
 .sc-board { position: relative; width: 1600px; height: 900px; flex: 0 0 auto; overflow: hidden; display: grid; grid-template-columns: 989px 611px;
-  background-image: var(--x-ground); transform-origin: center center; }
+  isolation: isolate; transform-origin: center center; }
 .sc-glow { position: absolute; left: 194px; top: 220px; width: 600px; height: 600px; border-radius: 50%; background: radial-gradient(circle, rgba(255,207,122,.16) 0%, rgba(255,207,122,0) 70%); }
 #drift, #rdrift { position: absolute; inset: 0; pointer-events: none; }
 #drift .x-drift, #rdrift .x-drift { height: 150px; }
@@ -68,7 +68,7 @@ body.sc-body.is-idle, body.sc-body.is-idle * { cursor: none !important; }
 .sc-yt { position: fixed; right: 0; bottom: 0; width: 200px; height: 200px; opacity: .01; pointer-events: none; z-index: 0; overflow: hidden; }
 
 /* The reveal. */
-.sc-reveal { position: absolute; inset: 0; z-index: 10; overflow: hidden; animation: rise .6s both; }
+.sc-reveal { position: absolute; inset: 0; z-index: 10; overflow: hidden; isolation: isolate; background-color: var(--x-red-deep); animation: rise .6s both; }
 .sc-rtree { position: absolute; inset: 0; width: 1600px; height: 900px; opacity: .18; }
 .sc-rmark { position: absolute; left: 56px; top: 44px; }
 .sc-count { position: absolute; left: 0; right: 0; top: 240px; text-align: center; font-family: var(--font-head); line-height: 1; }

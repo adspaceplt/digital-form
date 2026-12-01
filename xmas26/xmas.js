@@ -93,10 +93,22 @@
       '<path d="M0 104 C220 80 420 120 660 100 C900 80 1080 124 1320 102 C1460 90 1540 104 1600 98 V150 H0 Z" fill="url(#' + id + ')"></path></svg>';
   };
   /* Two-line titles that take turns, about six seconds each. */
+  /* Each title about 6 s, however many: its own keyframes, a title's share
+     of the loop (in over its first 15 %, out over its last). */
+  function rotKeys(n) {
+    var name = 'rot' + n;
+    if (document.getElementById('kf-' + name)) return name;
+    var w = 100 / n, f = function (x) { return Math.round(x * 100) / 100 + '%'; };
+    var st = document.createElement('style'); st.id = 'kf-' + name;
+    st.textContent = '@keyframes ' + name + ' { 0% { opacity: 0; transform: translateY(10px); } ' + f(w * .15) + ', ' + f(w * .85) + ' { opacity: 1; transform: translateY(0); } ' +
+      f(w) + ', 100% { opacity: 0; transform: translateY(-10px); } }';
+    document.head.appendChild(st);
+    return name;
+  }
   X.rotating = function (list) {
-    var n = list.length || 1, period = n * 6;
+    var n = list.length || 1, period = n * 6, name = rotKeys(n);
     return list.map(function (t, i) {
-      return '<span class="x-rot" style="animation-duration:' + period + 's;animation-delay:' + (i * 6) + 's">' + X.esc(t[0]) + '<br>' + X.esc(t[1]) + '</span>';
+      return '<span class="x-rot" style="animation-name:' + name + ';animation-duration:' + period + 's;animation-delay:' + (i * 6) + 's">' + X.esc(t[0]) + '<br>' + X.esc(t[1]) + '</span>';
     }).join('');
   };
 
