@@ -124,7 +124,7 @@ async function draft(svc: any, row: Row): Promise<{ ok: boolean; error?: string 
     const res = await client.messages.create({
       model, max_tokens: 4000,
       system: [{ type: 'text', text: row.prompt, cache_control: { type: 'ephemeral' } }],
-      tools: [toolFor(items.map((i) => String(i.key)))], tool_choice: { type: 'tool', name: 'submit_suggestions' },
+      tools: [toolFor(items.map((i) => String(i.key)))], tool_choice: { type: 'auto' },
       output_config: { effort: 'medium' },
       messages: [{ role: 'user', content: 'Today is ' + row.today + '. The colleague is ' + (text(row.colleague, 60) || 'a colleague') +
         '. What needs them today follows as JSON.\n\n' + JSON.stringify(items) }]
