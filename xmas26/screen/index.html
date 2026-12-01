@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5a0e14">
+<title>Merry Christmas</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="stylesheet" href="/xmas26/xmas.css?v=dev">
+<link rel="stylesheet" href="/xmas26/screen.css?v=dev">
+<script src="/js/config.js?v=dev"></script>
+<script src="/xmas26/config.js?v=dev"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+<script src="/xmas26/xmas.js?v=dev"></script>
+</head>
+<body class="sc-body x-ground">
+<div class="sc-fit" id="fit">
+  <div class="sc-board" id="board">
+    <div class="sc-glow" aria-hidden="true"></div>
+    <div id="drift"></div>
+
+    <section class="sc-tree" id="tree" aria-label="The tree of drawings">
+      <svg class="sc-lines" aria-hidden="true" viewBox="0 0 989 900" id="lines"></svg>
+      <svg class="star sc-star" role="img" aria-label="Star" viewBox="0 0 100 100" id="star"></svg>
+      <div id="sparks" aria-hidden="true"></div>
+      <div id="slots" aria-hidden="true"></div>
+      <div id="baubles"></div>
+    </section>
+
+    <aside class="sc-side">
+      <span id="mark"></span>
+      <h1 class="sc-title" id="title"></h1>
+      <p class="sc-date" id="when" hidden></p>
+      <div class="sc-latest" id="latest" hidden><span class="sc-dot" aria-hidden="true"></span><span id="latestText"></span></div>
+      <div class="sc-timer" id="timer" role="timer" aria-label="Time until the party" hidden></div>
+      <div class="sc-foot">
+        <div class="sc-qr" id="qrBox" role="img" aria-label="QR code to the drawing page" hidden><div id="qr"></div></div>
+        <div class="sc-qrwait" id="qrWait" aria-hidden="true" hidden>
+          <svg viewBox="0 0 100 100"><defs><linearGradient id="qs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"></stop><stop offset=".5" stop-color="#e6c46e"></stop><stop offset="1" stop-color="#a8792a"></stop></linearGradient></defs><path d="M50 6 L61 38 H95 L68 58 L78 92 L50 72 L22 92 L32 58 L5 38 H39 Z" fill="url(#qs)"></path></svg>
+        </div>
+        <dl class="sc-figs" id="figs" hidden>
+          <div><dt>Ornaments</dt><dd id="count">0</dd></div>
+          <div><dt>Artists</dt><dd id="people">0</dd></div>
+        </dl>
+      </div>
+      <p class="sc-url" id="url" hidden></p>
+    </aside>
+
+    <div class="sc-reveal x-ground" id="reveal" hidden>
+      <div id="rdrift"></div>
+      <svg class="sc-rtree" aria-hidden="true" viewBox="0 0 1600 900"><path d="M800 70 L392 724 M800 70 L1208 724 M690 232 Q800 302 910 232 M620 344 Q800 458 980 344 M551 456 Q800 616 1049 456 M479 572 Q800 778 1121 572 M405 692 Q800 944 1195 692" fill="none" stroke="#d9b76a" stroke-width="1.4"></path></svg>
+      <span class="sc-rmark" id="rmark"></span>
+      <div class="sc-count" id="countdown" aria-live="assertive"></div>
+      <div class="sc-ring" id="ring" aria-hidden="true"></div>
+      <div id="rsparks" aria-hidden="true"></div>
+      <figure class="sc-win" id="win">
+        <div class="sc-winhook" aria-hidden="true"></div>
+        <div class="sc-wincap" aria-hidden="true"></div>
+        <div class="sc-windisc"><img id="winImg" alt=""></div>
+        <figcaption>
+          <span class="sc-winlabel">Top of the tree</span>
+          <span class="goldtext sc-winname" id="winName"></span>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</div>
+<canvas class="sc-sky" id="sky" aria-hidden="true"></canvas>
+<div class="sc-start" id="start">
+  <button type="button" class="x-btn sc-startbtn" id="startBtn" autofocus>Start</button>
+</div>
+<div class="sc-yt" id="ytBox" aria-hidden="true"><div id="yt"></div></div>
+<audio id="music" preload="auto"></audio>
+<script src="/xmas26/screen.js?v=dev"></script>
+</body>
+</html>
