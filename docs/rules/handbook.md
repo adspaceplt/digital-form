@@ -51,3 +51,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the next one a grey Next tag and a day gone by mute; read through
   `public_holidays_between` alone, nothing written. Edit in Settings
   (`team.settings`) goes to Settings › Office on its row; editing stays there.
+- Download (`#hbHolPdf`, English or 中文 by `#hbHolLang`) draws the year
+  shown as a PDF in the browser, never stored, on ALP (`templateOf('holidays')`):
+  List of public holidays {year} over a hairline, the rows numbered,
+  consecutive days of one holiday (its name without the bracket) a row,
+  the days observed counted, then the note `hr.holidays.note` (Settings ›
+  Templates, hr-document) with Leave notice (`leave_notice_days`, Settings ›
+  Office). It replaced the old typed document (2026-12-01).

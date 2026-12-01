@@ -19,7 +19,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   - Agency. Agency profile (AGENCY PROFILE EDITOR, below): Identity (Names,
     Registration, Address, Phone), Brand (Wordmark, Icons, Fonts, Website
     and social), Contact (Reply-to mailboxes, Map link), Country (Country
-    and time zone, Currency and number format, Tax name). Office: Working hours, Public holidays, Departments
+    and time zone, Currency and number format, Tax name). Office: Working hours, Public holidays, Leave notice (`leave_notice_days`, the days ahead leave is applied for, named under the public holidays PDF), Departments
     (the row's prize count `2 in the performance prize`, the sheet's Status
     naming Inactive alone). Accounting: Tax and terms (a term reads its
     range, Under 3 months, 3 to 5, 6 to 11, 12 to 17 and 18 to 23 months,

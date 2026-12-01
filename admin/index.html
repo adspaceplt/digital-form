@@ -4766,7 +4766,8 @@
     </div>
 
     <!-- Public holidays, read only (2026-12-01): every colleague's list of the
-         days the office is closed; editing stays in Settings (js/handbook.js). -->
+         days the office is closed, and Download draws the year shown as a PDF
+         in English or 中文; editing stays in Settings (js/handbook.js). -->
     <div class="sheet" id="hbHolSheet" hidden>
       <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="hbHolHead">
         <div class="sheet-head">
@@ -4778,10 +4779,12 @@
             <select class="select select-sm" id="hbHolYear" data-seg data-strip aria-label="Year"></select>
           </div>
           <div id="hbHolList"></div>
+          <p class="msg" id="hbHolMsg" role="status"></p>
         </div>
         <div class="sheet-foot">
+          <button class="btn btn-primary" id="hbHolPdf" type="button" hidden><svg aria-hidden="true" data-ic="file"></svg>Download</button>
+          <select class="select select-sm" id="hbHolLang" data-seg aria-label="Language"><option value="en">English</option><option value="zh">中文</option></select>
           <button class="btn btn-quiet" id="hbHolEdit" type="button" hidden>Edit in Settings</button>
-          <button class="btn btn-quiet" id="hbHolDone" type="button">Close</button>
         </div>
       </div>
     </div>
