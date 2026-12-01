@@ -87909,21 +87909,23 @@ create or replace function public.auth_users_mail_note()
 returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
+  n      jsonb := to_jsonb(new);
+  o      jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) else '{}'::jsonb end;
   v_mail text := lower(btrim(coalesce(new.email, '')));
   v_what text;
   v_team public.team_members;
   v_k    public.client_contacts;
 begin
   if v_mail = '' then return new; end if;
-  if new.invited_at is not null
-     and (tg_op = 'INSERT' or new.invited_at is distinct from old.invited_at or new.invited_at > now() - interval '1 minute') then
+  if n ->> 'invited_at' is not null
+     and (n ->> 'invited_at' is distinct from o ->> 'invited_at' or (n ->> 'invited_at')::timestamptz > now() - interval '1 minute') then
     return new;
   end if;
   v_what := case
-    when new.recovery_sent_at is not null and (tg_op = 'INSERT' or new.recovery_sent_at is distinct from old.recovery_sent_at) then 'Sign-in code'
-    when new.confirmation_sent_at is not null and (tg_op = 'INSERT' or new.confirmation_sent_at is distinct from old.confirmation_sent_at) then 'Sign-in code'
-    when new.email_change_sent_at is not null and (tg_op = 'INSERT' or new.email_change_sent_at is distinct from old.email_change_sent_at) then 'Email change confirmation'
-    when new.reauthentication_sent_at is not null and (tg_op = 'INSERT' or new.reauthentication_sent_at is distinct from old.reauthentication_sent_at) then 'Verification code'
+    when n ->> 'recovery_sent_at' is not null and n ->> 'recovery_sent_at' is distinct from o ->> 'recovery_sent_at' then 'Sign-in code'
+    when n ->> 'confirmation_sent_at' is not null and n ->> 'confirmation_sent_at' is distinct from o ->> 'confirmation_sent_at' then 'Sign-in code'
+    when n ->> 'email_change_sent_at' is not null and n ->> 'email_change_sent_at' is distinct from o ->> 'email_change_sent_at' then 'Email change confirmation'
+    when n ->> 'reauthentication_sent_at' is not null and n ->> 'reauthentication_sent_at' is distinct from o ->> 'reauthentication_sent_at' then 'Verification code'
   end;
   if v_what is null then return new; end if;
   select t.* into v_team from public.team_members t
