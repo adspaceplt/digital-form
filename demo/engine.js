@@ -23788,6 +23788,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       signOut: function (o) {
         if (session && o && o.scope === 'local') delete SESS[session.refresh_token];
+        try { sessionStorage.setItem('__signOutScope', (o && o.scope) || 'global'); } catch (x) {}
         session = null;
         return Promise.resolve({ error: null });
       },
