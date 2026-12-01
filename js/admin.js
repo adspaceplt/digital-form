@@ -2106,29 +2106,10 @@
     bar.addEventListener('pointerup', function (e) { letGo(); endDrag(e, true); });
     bar.addEventListener('pointercancel', function (e) { letGo(); endDrag(e, false); });
     if (window.ResizeObserver) new ResizeObserver(function () { placeThumb(true); }).observe(bar);
-    /* Drawn in while the page is scrolled down, out again on the way up, at
-       the top of the page and while More is open (2026-10-11). */
-    var lastY = window.scrollY || 0, small = false;
-    /* A wide touch screen (600 or wider: the iPhone Duo's inner screen, a
-       tablet) keeps the bar whole while scrolling: there iOS drew the bar
-       resizing mid-scroll away from the foot (the user, 2026-12-01). */
-    var wideTouch = window.matchMedia ? window.matchMedia('(pointer: coarse) and (min-width: 600px)') : null;
-    function shrink(on) {
-      if (on && (upright() || (wideTouch && wideTouch.matches))) on = false;
-      if (small === on) return;
-      small = on;
-      document.documentElement.classList.toggle('tabbar-min', on);
-    }
-    window.addEventListener('scroll', function () {
-      if (!document.documentElement.classList.contains('has-tabbar')) { shrink(false); return; }
-      var y = window.scrollY || 0, d = y - lastY;
-      if (y < 48 || rail.isOpen()) { shrink(false); lastY = y; return; }
-      if (d > 8) { shrink(true); lastY = y; } else if (d < -8) { shrink(false); lastY = y; }
-    }, { passive: true });
-    bar.addEventListener('focusin', function () { shrink(false); });
+    /* The bar never shrinks or moves on scroll (the user, 2026-12-01: "keep
+       bar fixed"): iOS drew a resizing fixed bar away from its foot. */
     function choose(t) {
       var name = t.getAttribute('data-tab');
-      shrink(false);
       if (name === 'more') { rail.isOpen() ? rail.shut() : rail.open(); return; }
       if (rail.isOpen()) rail.shut();
       railPress(name);
@@ -7130,6 +7111,7 @@
     outstation_remind_hours: [null, '', 'hours without activity'],
     session_idle_days: [null, '', 'days unused', '0 turns this off.'],
     reveal_seconds: [null, '', 'seconds'],
+    leave_notice_days: [null, '', 'days ahead'],
     hiring_invite_days: [null, '', 'days apart'], hiring_reply_days: [null, '', 'days'],
     hiring_decision_days: [null, '', 'working days'], hiring_link_days: [null, '', 'days'], voice_complete_days: [null, '', 'days'],
     voice_remind_days: [null, '', 'days before Complete by'],
@@ -7248,6 +7230,7 @@
         }, function () { btn.disabled = false; say('The location could not be read. Allow location for this site and try again.', 'err'); },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
       }] } },
+    leavenotice: { title: 'Leave notice', keys: [['leave_notice_days', 'Apply for leave at least', 'leave', '', 'Leave notice', function (v) { return setPlural(v, 'day', 'days') + ' ahead'; }]] },
     idle: { title: 'Signed-in devices', keys: [['session_idle_days', 'Signed out after', 'idle', '', 'After', function (v) { return setPlural(v, 'day', 'days') + ' unused'; }]] },
     /* Hidden personal details (2026-11-25): how long a value shown on an
        employee record stays shown (js/personnel.js). */

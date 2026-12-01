@@ -4789,6 +4789,11 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
 .cal-chip.is-danger .cal-chip-who::before { background: var(--dot-late); }
 .cal-key { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; color: var(--ink-mute); }
 .calbar .cal-key + .btn-quiet { margin-left: 4px; }
+.calbar .cal-hols { margin-left: 0; }
+@media (max-width: 479px) {
+  .calbar .cal-hols { width: var(--ctl-h-sm); padding: 0; }
+  .cal-hols-word { display: none; }
+}
 @media (max-width: 479px) {.cal-key { display: none; }
   }
 .cal-more { font-size: 11.5px; color: var(--ink-mute); padding: 0 7px; }
@@ -6115,6 +6120,8 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
 .ind-row.is-hol.ind-add { grid-template-columns: 172px minmax(0, 1fr) 88px; }
 .ind-row.is-hol .hol-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ind-row.is-hol.is-past > .ind-name, .ind-row.is-hol.is-past > .hol-date { color: var(--ink-mute); }
+.ind-row.is-hol.is-holread { grid-template-columns: 88px 112px minmax(0, 1fr); }
+.ind-row.is-hol.is-holread.is-past > .hol-dow { color: var(--ink-mute); }
 /* Tax codes as the same table (revamp B, 2026-11-04): Code · Rate · Name
    · Offered, then the pen and the ⋯ (a tick while selecting). */
 .ind-row.is-tax { grid-template-columns: 96px 64px minmax(0, 1fr) 124px 80px; }
@@ -6141,6 +6148,8 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
   .ind-row.is-edit .ind-n { display: none; }
   .ind-row.ind-add .ind-acts > .btn, .ind-row.is-edit .ind-acts > .btn { flex: 1 1 0; }
   .ind-row.is-hol:not(.is-edit):not(.ind-add):not(.ind-head) { grid-template-columns: minmax(0, 1fr) 44px; grid-template-areas: "name acts" "zh acts"; }
+  .ind-row.is-hol.is-holread:not(.is-edit):not(.ind-add):not(.ind-head) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "name name" "zh dow"; column-gap: 6px; }
+  .ind-row.is-holread > .hol-dow { grid-area: dow; font-size: 13px; color: var(--ink-soft); }
   .ind-row.is-tax:not(.ind-head) { grid-template-columns: auto minmax(0, 1fr) auto 80px; grid-template-areas: "name rate . acts" "zh zh on acts"; column-gap: 8px; }
   .ind-row.is-tax > .tax-rate { grid-area: rate; }
   .ind-row.is-tax > .tax-on { grid-area: on; justify-self: end; }
@@ -6608,13 +6617,6 @@ button.aiu-tr { position: relative; width: calc(100% + 16px); margin: 0 -8px; pa
 }
 .tabbar-word { max-width: 100%; max-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: opacity var(--t) var(--ease), max-height var(--t-slow) var(--ease); }
-/* Scrolling down a page the bar draws in to its glyphs, as Instagram's does
-   (the user, 2026-10-11); scrolling up, the top of the page or More bring
-   the words back. Every tab keeps a finger's target, and the room the page
-   keeps clear stays the same, so nothing under it moves. */
-:root.has-tabbar.tabbar-min { --tb-h: 54px; }
-:root.has-tabbar.tabbar-min .tabbar:not([hidden]) { max-width: calc(var(--tabs, 5) * 56px + 10px); }
-:root.tabbar-min .tabbar-word { opacity: 0; max-height: 0; }
 .tabbar-tab.is-on, .tabbar-tab.is-near { color: var(--ink); }
 /* The chosen tab's fill is one surface that slides to the tab chosen, and
    follows a finger drawn along the bar (js/admin.js `placeThumb`). */
