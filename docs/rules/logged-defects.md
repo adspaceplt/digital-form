@@ -128,3 +128,8 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   received to the creator, to review to finance), `smsql` (`sm_reports_period`
   refuses a row the suite seeds) and `phonerow` (the Email rows above).
   Held here until each ships.
+- 2026-12-01, `glyphs` (the Christmas board's music hotfix, which does not
+  touch the page): `xmas26/index.html` (#1692) draws its undo, clear and
+  other marks as inline SVG that are not exact copies of the set's glyphs
+  (lines 20, 33, 66, 69, 105). Fixed in the board's round 3, which edits
+  that page.
