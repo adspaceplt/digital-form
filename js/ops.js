@@ -2521,6 +2521,7 @@
       '<span class="cal-key" aria-hidden="true"><span class="cal-key-due">Due</span><span class="cal-key-pub">Post</span>' +
         '<span class="cal-key-meet">Meeting</span><span class="cal-key-rep">Report</span><span class="cal-key-month">Month</span></span>' +
       '<button class="btn btn-sm btn-quiet" data-cal="today" type="button">Today</button>' +
+      '<button class="btn btn-sm btn-quiet cal-hols" data-cal="hols" type="button" aria-label="Public holidays">' + window.ADspaceIcons.glyph('calendar') + '<span class="cal-hols-word">Public holidays</span></button>' +
       '</div>';
     var first = m + '-01';
     /* Monday first, as this team's week is. */
@@ -2594,6 +2595,10 @@
     });
     box.querySelector('[data-cal="today"]').addEventListener('click', function () {
       state.month = CK.today().slice(0, 7); paintCalendar(rows);
+    });
+    box.querySelector('[data-cal="hols"]').addEventListener('click', function () {
+      var btn = this;
+      bridge.need(['handbook']).then(function () { window.ADspaceHandbook.holidays(btn); }).catch(function () {});
     });
     Array.prototype.forEach.call(box.querySelectorAll('.cal-chip'), function (b) {
       b.addEventListener('click', function () {
