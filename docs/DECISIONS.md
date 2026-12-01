@@ -12386,4 +12386,4 @@ The user approved Morning watch on 1 Dec; the coordinator's brief set the design
 - A morning run's question is an Assistant question (`ai_drafts` purpose `agent`, kind `watch`): it counts against the colleague's day and is the plan's month's to count; nothing blocks on the month yet (Enforcing the limits is the next release).
 - The time is a Business setting at a jittered minute (:11 or :41, 7:41am by default); the cron ticks every ten minutes and acts once a day (`job_beats`), waking the function again for two hours while rows wait.
 - The model is a function secret (`WATCH_MODEL`, else `AGENT_MODEL`), never typed in the repository (the coordinator's brief).
-
+- The affected run (2026-12-01) found `settings`' refresh check reading the page after a fixed 1.2-second pause, which a full gate's load outran once; it now waits for the page it asserts (`waitForFunction`). Four failures it met (`smsql`, `outstationsql`, `reports`, `work`) fail on main the same morning, the month's turn, and are logged in `docs/rules/logged-defects.md`.
