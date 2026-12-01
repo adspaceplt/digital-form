@@ -114,3 +114,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   `sm_reports_period`: a period built from today that ends the day before
   it starts on a month's first day. A date fault in the suite or its
   fixture, to be fixed at its cause; held here until it ships.
+- 2026-12-01 (MYT), `phonerow` (found by `affected.js --run` on `claude/handbook-holidays`; failing on main 1054b00 too, which the release does not touch): `page.evaluate: TypeError: window.__signIn is not a function` at its first sign-in (phonerow.js:52), before any row is read. Held here until it ships.
