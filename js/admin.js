@@ -2106,29 +2106,10 @@
     bar.addEventListener('pointerup', function (e) { letGo(); endDrag(e, true); });
     bar.addEventListener('pointercancel', function (e) { letGo(); endDrag(e, false); });
     if (window.ResizeObserver) new ResizeObserver(function () { placeThumb(true); }).observe(bar);
-    /* Drawn in while the page is scrolled down, out again on the way up, at
-       the top of the page and while More is open (2026-10-11). */
-    var lastY = window.scrollY || 0, small = false;
-    /* A wide touch screen (600 or wider: the iPhone Duo's inner screen, a
-       tablet) keeps the bar whole while scrolling: there iOS drew the bar
-       resizing mid-scroll away from the foot (the user, 2026-12-01). */
-    var wideTouch = window.matchMedia ? window.matchMedia('(pointer: coarse) and (min-width: 600px)') : null;
-    function shrink(on) {
-      if (on && (upright() || (wideTouch && wideTouch.matches))) on = false;
-      if (small === on) return;
-      small = on;
-      document.documentElement.classList.toggle('tabbar-min', on);
-    }
-    window.addEventListener('scroll', function () {
-      if (!document.documentElement.classList.contains('has-tabbar')) { shrink(false); return; }
-      var y = window.scrollY || 0, d = y - lastY;
-      if (y < 48 || rail.isOpen()) { shrink(false); lastY = y; return; }
-      if (d > 8) { shrink(true); lastY = y; } else if (d < -8) { shrink(false); lastY = y; }
-    }, { passive: true });
-    bar.addEventListener('focusin', function () { shrink(false); });
+    /* The bar never shrinks or moves on scroll (the user, 2026-12-01: "keep
+       bar fixed"): iOS drew a resizing fixed bar away from its foot. */
     function choose(t) {
       var name = t.getAttribute('data-tab');
-      shrink(false);
       if (name === 'more') { rail.isOpen() ? rail.shut() : rail.open(); return; }
       if (rail.isOpen()) rail.shut();
       railPress(name);
