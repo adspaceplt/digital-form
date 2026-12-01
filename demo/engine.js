@@ -3935,6 +3935,8 @@ function cardSlugFree(name, self, email) {
 
     voice_complete_days: 7, voice_written_minutes: 18, voice_remind_days: 2,
 
+    voice_wrap_s: 30, voice_close_s: 10,
+
     work_start: 1000, work_end: 1900, work_lunch_min: 60, work_weekend: 1,
 
     analytics_from: 202308, analytics_change_pct: 10, analytics_churn_pct: 10,
@@ -3949,7 +3951,7 @@ function cardSlugFree(name, self, email) {
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
     task_remind_hours: ['Task reminders', ' hours'], task_start_days: ['Not started reminder', ' days'], task_past_days: ['Past dates on new tasks', ' days'], stage_back_days: ['Past dates on stage moves', ' days'], quote_valid_days: ['Quotation validity', ' days'], details_form_days: ['Details form open', ' days'],
     wa_repeat_hours: ['WhatsApp sent again', ' hours'], quote_wa_day: ['Quotation portal on WhatsApp', ' per day'],
-    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Voice screening time', ' days'], voice_remind_days: ['Voice screening reminder', ' days before Complete by'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'], feedback_reuse_minutes: ['Same feedback request by email within', ' minutes'],
+    health_keep_months: ['Health check-ins kept', ' months'], health_cap_default: ['Health default weekly capacity', ' hours'], health_near_pct: ['Health near capacity', '%'], health_task_hours: ['Health default hours per task', ' hours'], health_remind_days: ['Health check-in reminder', ' days'], health_alert: ['Health heavy workload notice', ''], health_leaver_months: ['Leavers\' health data kept', ' months'], abroad_days: ['Overseas approval', ' days'], abroad_remind_hours: ['Overseas reminder', ' hours'], session_idle_days: ['Signed-in devices', ' days'], reveal_seconds: ['Hidden personal details', ' seconds'], hiring_invite_days: ['Interview times within', ' days'], hiring_reply_days: ['Interview reply time', ' days'], hiring_decision_days: ['Decision time', ' working days'], hiring_link_days: ['Candidate link open', ' days'], hiring_pool_months: ['Talent pool kept', ' months'], hiring_keep_months: ['Closed candidates kept', ' months'], voice_complete_days: ['Time to complete voice screening', ' days'], voice_remind_days: ['Voice screening reminder', ' days before Complete by'], voice_wrap_s: ['Call wrap-up starts at', ' seconds left'], voice_close_s: ['Call ends at', ' seconds left'], voice_written_minutes: ['Written answers time limit', ' minutes'], feedback_quiet_months: ['Feedback last requested within', ' months'], feedback_reuse_minutes: ['Same feedback request by email within', ' minutes'],
     work_start: ['Working hours start', ''], work_end: ['Working hours end', ''], work_lunch_min: ['Lunch', ' minutes'], work_weekend: ['Saturday and Sunday', ''],
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
@@ -4784,7 +4786,7 @@ function cardSlugFree(name, self, email) {
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
           (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) ||
           (k === 'watch_on' && v !== 0 && v !== 1) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
-          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
+          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_wrap_s' && (v < 15 || v > 120 || v % 1)) || (k === 'voice_close_s' && (v < 5 || v > 60 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
           (k === 'analytics_change_pct' && (v < 1 || v > 50 || v % 1)) ||
@@ -4801,6 +4803,10 @@ function cardSlugFree(name, self, email) {
     if (('work_start' in vals || 'work_end' in vals) &&
         Number('work_end' in vals ? vals.work_end : appSet('work_end', from)) <= Number('work_start' in vals ? vals.work_start : appSet('work_start', from)))
       return { error: 'bad-hours' };
+
+    if (('voice_wrap_s' in vals || 'voice_close_s' in vals) &&
+        Number('voice_close_s' in vals ? vals.voice_close_s : appSet('voice_close_s', from)) >= Number('voice_wrap_s' in vals ? vals.voice_wrap_s : appSet('voice_wrap_s', from)))
+      return { error: 'bad-value', key: 'voice_close_s' in vals ? 'voice_close_s' : 'voice_wrap_s' };
     var moved = [], now = new Date().toISOString();
     var dayWord = function (d) { var x = new Date(d + 'T00:00:00Z'); return x.getUTCDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'][x.getUTCMonth()] + ' ' + x.getUTCFullYear(); };
     keys.forEach(function (key) {
@@ -6777,6 +6783,10 @@ function cardSlugFree(name, self, email) {
       { id: 'hvs-6', candidate_id: 'hc-6', set_id: 'vs-std', template_id: 'tp-voice-std-2', state: 'sent', sent_at: new Date(Date.now() - 36e5).toISOString(), sent_by: 'Aisyah', sent_by_id: 't0',
         mail: 'sent', mail_at: new Date(Date.now() - 36e5).toISOString(), calls: 0, drops: 0, seconds: 0, due_at: new Date(Date.parse(new Date(Date.now() + 8 * 36e5 + 5 * 864e5).toISOString().slice(0, 10) + 'T23:59:59+08:00')).toISOString(), updated_at: new Date().toISOString() }
     ]);
+
+    DB.hiring_screen_answers = (DB.hiring_screen_answers || []).filter(function (a) { return a.screen_id !== 'hvs-5'; }).concat([
+      { screen_id: 'hvs-5', position: 1, question: 'Tell me about a piece of work you made recently.', answer: 'A client edit from brief to delivery in five days.', rating: 4, source: 'voice' },
+      { screen_id: 'hvs-5', position: 2, question: 'How do you plan a week of posts?', answer: null, rating: null, source: 'unreached' }]);
     if (window.__persist) window.__persist();
   };
 
@@ -22717,7 +22727,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           vsc3.trouble = null;
           vsc3.state = 'calling'; vsc3.calls = (vsc3.calls || 0) + 1; vsc3.consent_at = vnow; vsc3.call_started_at = vnow; vsc3.limit_s = window.__voiceLimit || vlim;
           return vyes({ mode: 'voice', signed_url: 'wss://voice.test/v1/convai/conversation?agent_id=' + vag.agent_id + '&conversation_signature=sig' + vsc3.calls,
-            limit_s: vsc3.limit_s, dynamic_variables: { screen_token: 'vt_' + vsc3.id + '_' + vsc3.calls + 'abcdefghijklmnopqrstuvwxyz0123' } });
+            limit_s: vsc3.limit_s, wrap_s: Number(appSet('voice_wrap_s', appToday())), close_s: Number(appSet('voice_close_s', appToday())), dynamic_variables: { screen_token: 'vt_' + vsc3.id + '_' + vsc3.calls + 'abcdefghijklmnopqrstuvwxyz0123' } });
         }
         if (name === 'hiring-mail') {
           var hm = (opts && opts.body) || {};
