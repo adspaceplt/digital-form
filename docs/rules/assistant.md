@@ -263,3 +263,4 @@ Moved from DESIGN.md §4 on 2026-11-22.
   chose once (`rowId`), so a second Confirm after a lost answer meets
   23505 and goes on as made; what follows the row never fails the act
   (review 2026-11-24, `tests/agent.js`).
+- Every function that asks Claude with an effort level and a submit tool asks with `tool_choice: auto` and the prompt naming the tool; a forced tool (`type: 'tool'`) with an effort level is refused by the API (`morning-watch`, 2026-12-01).
