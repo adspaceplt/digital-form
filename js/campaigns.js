@@ -1540,7 +1540,27 @@
       cpqCount();
       paintRosterTiles();
       if (!countOnly || state.tab === 'payments') paintQueue();
+      if (!countOnly && d.pay) cpqOwed();
     }).catch(function (e) { if (!countOnly) UI.failLine($('cpqList'), 'The payments', e.message, function () { loadQueue(); }); });
+  }
+  /* What we owe creators (CASH FLOW, 2026-12-01): unpaid, overdue and due
+     in 7 days, from the one book Cash flow reads (`payments_owed`), at
+     Creator payments View; a currency at a time, the filter's where one is
+     chosen. Not drawn where the database cannot answer it. */
+  function cpqOwed() {
+    var box = $('cpqTallies');
+    if (!box) return;
+    var cur = $('cpqCur') && $('cpqCur').value !== 'all' ? $('cpqCur').value : null;
+    db.rpc('payments_owed', { p_source: 'creator', p_currency: cur }).then(function (x) {
+      var o = x.data || {};
+      if (x.error || o.error) { box.hidden = true; return; }
+      var c = o.currency, cell = function (label, v, total, late) {
+        return '<div class="tally-cell' + (total ? ' is-total' : '') + '"><span>' + esc(label) + '</span><b' + (late ? ' class="is-late"' : '') + '>' + esc(billMoney(v, c)) + '</b></div>';
+      };
+      box.innerHTML = '<div class="tally inv-tally">' + cell('Awaiting payment', o.unpaid, true) + cell('Overdue', o.overdue, false, Number(o.overdue) > 0) +
+        cell('Due in 7 days', o.due_7) + '</div>';
+      box.hidden = !(Number(o.count) > 0);
+    }).catch(function () { box.hidden = true; });
   }
   /* The tab's red count: what waits on the team now (details to review and
      bookings ready to bill). */
@@ -1551,7 +1571,9 @@
       var b = j.bill;
       if (!b) g.ready.push(j);
       else if (b.status === 'draft') g.draft.push(j);
-      else if (b.status === 'processing') { j._late = !!(j.pay_by && j.pay_by < today); g.waiting.push(j); }
+      /* Late by the one rule (`payments_due`, the bill's `overdue`), the Pay
+         by read only where an older database answers none. */
+      else if (b.status === 'processing') { j._late = b.overdue != null ? Number(b.overdue) > 0 : !!(j.pay_by && j.pay_by < today); g.waiting.push(j); }
       else if (b.status === 'paid') { var pd = b.paid_on || b.date || ''; if (!r.to || pd <= r.to) g.paid.push(j); }
     });
     g.waiting.sort(function (a, b) { return (b._late - a._late) || String(a.pay_by || '').localeCompare(String(b.pay_by || '')); });
@@ -1675,7 +1697,7 @@
     }).join(''));
     var lateN = waiting.filter(function (j) { return j._late; }).length;
     section('waiting', 'Awaiting payment', waiting, waiting.map(function (j) {
-      var days = j._late ? ADspaceClock.between(j.pay_by, ADspaceClock.today()) : 0;
+      var days = j._late ? ADspaceClock.between(j.bill.overdue_from || j.pay_by, ADspaceClock.today()) : 0;
       return row(j, { top: amt(j), sub: sub(j, true), when: j._late ? days + (days === 1 ? ' day late' : ' days late') : j.pay_by ? 'Pay by ' + esc(cpqDay(j.pay_by)) : '', late: j._late },
         '<button class="btn btn-sm" type="button" data-a="bukku" data-num="' + esc(j.bill.number || '') + '">Open in Bukku</button>');
     }).join(''), lateN ? '<span class="tab-n is-err">' + lateN + ' late</span>' : '');
@@ -1724,7 +1746,10 @@
   });
   ['cpqFind', 'cpqClient', 'cpqCampaign', 'cpqCur'].forEach(function (id) {
     var last = null;
-    ['input', 'change'].forEach(function (ev) { $(id).addEventListener(ev, function () { var v = $(id).value; if (v === last) return; last = v; paintQueue(); }); });
+    ['input', 'change'].forEach(function (ev) { $(id).addEventListener(ev, function () {
+      var v = $(id).value; if (v === last) return; last = v; paintQueue();
+      if (id === 'cpqCur' && cpq.data && cpq.data.pay) cpqOwed();
+    }); });
   });
   $('cpqRead').addEventListener('click', function () { cpqReadAll($('cpqRead')); });
   $('cpqBills').addEventListener('click', function () {

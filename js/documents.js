@@ -483,7 +483,7 @@
     'hr.offer': 'ACL_NOSIGN', 'hr.contract': 'ACL_SIGN', seal: 'ACL',
     perf: 'AL', quotation: 'AL', report: 'AL', script: 'AL',
     ratecard: 'ALP', 'hr.record': 'ALP', 'hr.sheet': 'ALP', 'hr.onboarding': 'ALP', 'hr.kit': 'ALP',
-    checklist: 'ALP', analytics: 'ALP'
+    checklist: 'ALP', analytics: 'ALP', holidays: 'ALP'
   };
   function templateOf(kind, signed) {
     var t = TEMPLATE[kind] || 'AL';

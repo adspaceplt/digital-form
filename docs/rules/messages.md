@@ -30,7 +30,55 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   its words never kept), and invite-member's invitations, a colleague's at
   Team View and a client contact's at Clients: Contacts View on a client in
   scope (a sign-in link's words never kept); a new sender files the same
-  way. Supabase's own sign-in codes are not the portal's to log.
+  way. Supabase's own codes (a sign-in, My records' lock, an HR form's
+  download) are filed as Supabase sends them (`auth_users_mail_note` on
+  `auth.users`, kind `auth_code`, never the code): a colleague's at Team
+  View, a client contact's at Clients: Contacts View on a client in scope
+  (EVERY SEND IN MESSAGES, 2026-12-01).
+- No ghost sends (the user, 2026-12-01: "I cannot have ghost emails or ghost
+  messages sent out without anyone of us knowing"): every email and
+  WhatsApp the portal sends, or a colleague copies to send by hand, is in
+  Messages. One door a channel, each writing its log: Resend through
+  `_shared/mail.ts` `resend()` alone, its log written beside each call;
+  Meta's `/messages` through `wa-send` alone, filed in `wa_outbox` before
+  it is asked; a copy of words for a person through `ADspaceAdmin.waCopy`
+  alone (`wa_copy_note`, `wa_copies`: by whom, to whom, what, when), read
+  in Messages › WhatsApp as Copied, Sent by hand, its words in the
+  sheet, at its record's access (a client's in scope, a prospect's
+  quotation at Clients: Quotations View, one with neither the copier's or
+  at Messages Full Access), the words and name emptied after 12 months
+  (`mail_retention`). A new sender, queue or copy joins the table below in
+  the push that builds it; `tests/sendguard.js` fails one that skips its
+  log, and a copy of a link or reference joins its NOT_A_MESSAGE list.
+
+  | Send | To | Log | Messages |
+  |---|---|---|---|
+  | supplier-mail: supplier approved, details request, document | Supplier | `supplier_emails` | Email |
+  | supplier-mail: quotation, Letter of Offer, client letter, Ask for details | Client | `client_emails` | Email |
+  | supplier-mail: New email, Send again | Client, supplier, other | `team_emails` | Email |
+  | supplier-mail: feedback request | Client | `feedback_requests` | Email |
+  | supplier-mail: the Undo send queue's drain | as queued | its sender's own log | Email |
+  | bukku-sync: invoice email, overdue reminder | Client | `invoice_emails` | Email |
+  | hiring-mail: every step email, by hand or on its schedule; a document code | Candidate | `system_emails` | Email |
+  | creator-mail: the creator emails (queue, pg_cron) | Creator | `creator_emails` | Email |
+  | quote-request: a quotation's signing code | Client, prospect | `quote_sign_codes` | Email (Code sent, never the code) |
+  | invite-member: an invitation (Resend or Supabase) | Colleague, client | `system_emails` | Email |
+  | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
+  | Supabase: a sign-in code (console, client portal, My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
+  | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
+  | Copied for WhatsApp: feedback request, Ask for details, billing details form, a meeting's message (a month, a call or visit, the Assistant), Morning watch's suggestion | Client, prospect | `wa_copies` | WhatsApp (Copied) |
+
+  Not a send: a wa.me link opens a chat with no words of the portal's; a
+  copied link or reference (sendguard's list); a push notification (the
+  bell); a client page's WhatsApp button (the client writing to us).
+- A feedback request emailed is an Email log row (`mail_log` source
+  `feedback`, `2026-12-01-feedback-in-email-log.sql`): each request whose
+  email was tried (`mail_status` set), at Clients View on a client in scope,
+  to `sent_to_email`, its subject as sent (`mail_subject`; before it, the
+  English template filled), its words never kept (the form's link), opening
+  the client's Feedback; a WhatsApp copy alone stays out. A new sender keeping
+  its state on its own record joins `mail_log` the same way, in the push that
+  builds it (`tests/maillogsql.js`).
 - The send switches (`2026-11-21-send-switches.sql`; the user, 2026-11-21,
   on a mockup: "if its disabled then it wouldnt show... misunderstanding
   that the function is on", "why not just make it disabled"). Three tiers,

@@ -41,6 +41,7 @@
     vic_lead_followup_hours: 24, vic_proposal_followup_days: 7, abroad_days: 14, abroad_remind_hours: 2, session_idle_days: 30, hiring_invite_days: 3, hiring_reply_days: 3, hiring_decision_days: 7, hiring_link_days: 30, hiring_pool_months: 12, hiring_keep_months: 12, health_cap_default: 45, health_near_pct: 90, health_task_hours: 2, health_remind_days: 2, health_alert: 1,
     /* A creator's payment, working days after the post (2026-11-09). */
     creator_pay_days_myr: 10, creator_pay_days_other: 21,
+    leave_notice_days: 7,
     /* Client feedback: months since a client was last asked (2026-11-24). */
     feedback_quiet_months: 6,
     /* An email after a WhatsApp copy sends that request, within (2026-11-30). */
@@ -59,7 +60,10 @@
     work_start: 1000, work_end: 1900, work_lunch_min: 60, work_weekend: 1,
     /* How ad spend works (2026-11-27): the next month's prepaid budget
        requested at about 80% spent; the Agency Credit Term Fee, 20%. */
-    ad_prepay_pct: 80, ad_credit_fee_pct: 20 };
+    ad_prepay_pct: 80, ad_credit_fee_pct: 20,
+    /* Morning watch (2026-12-01): on, at 7:41am, a client with no contact
+       after 14 days, a set waiting after 3, three refreshes a day. */
+    watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3 };
   var ROWS = [];
   var loading = null;
   function today() {

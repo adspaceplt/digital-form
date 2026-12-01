@@ -453,7 +453,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     line and half for the total, never a percentage (2026-11-18, Example
     Heights: RM 3,401.38 against objectives adding up to 3,401.40 could
     not be submitted); a figure compared with its published report is
-    held to the sen.
+    held to the sen. A previous period that reads as its published report
+    is never held for its objectives against its amount spent: it is what
+    the client was sent, and a fix that writes the same figures back is
+    never offered (2026-12-01).
   - Ads Manager's own cost per result; a reach result reads `RM 1.33 / 1,000`
     under Cost per result in every table, never Per 1,000 reached; the
     console's row and the PDF read one rule (`ADspaceSmReport.cprOf`,

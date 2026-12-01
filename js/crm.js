@@ -3005,14 +3005,16 @@
   var fbAgain = {};
   function copyFeedback(c, kind, again, btn) {
     var why = '';
+    var note = { purpose: 'feedback', client: c.id };
     var words = db.rpc('feedback_wa_copy', { p_client: c.id, p_kind: kind, p_again: again === true }).then(function (r) {
       var d = r.data || {};
       if (r.error) { why = /function|schema cache/i.test(r.error.message || '') ? FB_SAID['needs-update'] : FB_SAID['not-copied']; return null; }
       if (d.error === 'recent' && !again) { why = 'recent'; fbAgain = d.recent || {}; return null; }
       if (d.error) { why = d.error === 'send-off' ? ADspaceWords.line.whatsappSendOff : (FB_SAID[d.error] || FB_SAID['not-copied']); return null; }
+      note.feedback = d.id || null;
       return d.text || null;
     }).catch(function () { why = FB_SAID['not-copied']; return null; });
-    return ADspaceCopy.later(btn, words).then(function (copied) {
+    return window.ADspaceAdmin.waCopy(btn, words, note).then(function (copied) {
       if (why === 'recent') {
         setTimeout(function () {
           window.ADspaceConfirm.dup(Object.assign(fbDup(fbAgain, kind), { go: 'Copy again', wait: true, gate: 'whatsapp' }),
@@ -4471,7 +4473,7 @@
       return;
     }
     if (a === 'copy') { window.ADspaceCopy.to(b, $('crmDfLink').value); return; }
-    if (a === 'copymsg') { window.ADspaceCopy.to(b, dfMessage($('crmDfLink').value, f)); return; }
+    if (a === 'copymsg') { window.ADspaceAdmin.waCopy(b, dfMessage($('crmDfLink').value, f), { purpose: 'details_form', client: state.client.id }); return; }
     if (a === 'again') {
       box.querySelector('[data-df-menu]').hidden = true;
       window.ADspaceConfirm.ask({ title: 'Request again?',
@@ -6349,7 +6351,7 @@
       b.textContent = pre.hidden ? 'Show' : 'Hide';
       b.setAttribute('aria-expanded', String(!pre.hidden));
     });
-    on('msgcopy', function (ev) { if (window.ADspaceCopy) window.ADspaceCopy.to(ev.currentTarget, touchMessage(tc)); });
+    on('msgcopy', function (ev) { window.ADspaceAdmin.waCopy(ev.currentTarget, touchMessage(tc), { purpose: 'meeting', client: tc.client_id, to_name: tc.contact_name || null }); });
     return row;
   }
 

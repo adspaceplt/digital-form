@@ -2,10 +2,12 @@
  * voice-tool — the tools the screening agent calls during a call
  * (VOICE SCREENING, release 1, 2026-11-29; docs/VOICE-SETUP.md §2).
  *
- *   get_screening  answers the set's opening line, the interviewer's
+ *   get_screening  answers the warm-up first (its steps, its reassurance
+ *                  words and its minutes, 2026-12-01: one for every set),
+ *                  then the set's opening line, the interviewer's
  *                  instructions, the tone, the number of questions and the
- *                  time limit: the agent takes no client override, so the
- *                  role's words reach it here, server-side;
+ *                  answering time limit: the agent takes no client
+ *                  override, so the role's words reach it here, server-side;
  *   next_question  answers the next question of the set in turn, its
  *                  follow-up and its good-answer guidance, or done;
  *   record_answer  keeps the agent's short note of the answer and its
@@ -15,8 +17,9 @@
  * variable voice-start handed the browser) and the tool's secret header;
  * both are checked, the token by the database (`voice_tool`, the service
  * role's alone, kept hashed and open only while the call is). The answer
- * holds the set's words alone: never the candidate's name, email, CV or
- * salary (tests/voicefn.js). A refusal reads as the agent's cue to end the
+ * holds the set's and the warm-up's words alone, the title of the role
+ * applied for the one candidate fact (the warm-up's {position}): never the
+ * candidate's name, email, CV or salary (tests/voicefn.js). A refusal reads as the agent's cue to end the
  * call politely, never the database's words.
  *
  * Deploy:  supabase functions deploy voice-tool
@@ -66,7 +69,13 @@ Deno.serve(async (req) => {
   if (d.error) return answer({ error: d.error, end_call: d.error === 'not-open' });
   /* The set's words, and nothing but what the agent asks with. */
   if (action === 'get_screening') {
-    return answer({ opening: d.opening, instructions: d.rules, tone: d.tone || null, questions: d.of, limit_minutes: d.limit_minutes });
+    /* The warm-up first (2026-12-01): the agent completes it before the
+       first question; its minutes are its own, beside the answering time. */
+    const w = (d.warmup || null) as Record<string, unknown> | null;
+    return answer({
+      warmup: w ? { steps: w.steps, words: w.words, minutes: w.minutes } : null,
+      opening: d.opening, instructions: d.rules, tone: d.tone || null, questions: d.of, limit_minutes: d.limit_minutes,
+    });
   }
   if (action === 'next_question') {
     return answer(d.done ? { done: true, of: d.of }

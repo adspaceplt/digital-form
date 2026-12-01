@@ -14,7 +14,7 @@
  * parts at their grant (2026-10-03), so what a group may not oversee is not
  * drawn and nothing of it is read. Reads are shared within a visit (one
  * request a source, whatever draws from it) and made again on the next
- * visit, never polled. Committed monthly value is the one money figure
+ * visit, never polled. Contracted (not yet invoiced) is the one money figure
  * (2026-10-12): drawn for whoever may open a client's Services
  * (`clients.services` at View), read from the lines that part already
  * opens; anyone else reads Active clients in that tile.
@@ -743,17 +743,22 @@
     kindTile('leads', 'New leads', 'newLeads', 'up'),
     /* Won and Churned left Analytics (2026-11-22): Clients joined and Clients
        lost say the same there. */
-    /* Committed monthly value for whoever may open a client's Services, from
-       the lines that part opens; Active clients for everyone else. */
-    { key: 'value', sec: 'clients', title: function () { return canValue() ? 'Committed monthly value' : 'Active clients'; },
+    /* Contracted (not yet invoiced) for whoever may open a client's Services,
+       from the lines that part opens (2026-12-01, CASH FLOW: "Committed
+       monthly value" read as money billed); Invoiced per month from Bukku
+       on its second line for whoever reads Cash flow (the last three whole
+       months' average, said as one), so the row keeps its four tiles;
+       Active clients for everyone else. */
+    { key: 'value', sec: 'clients', title: function () { return canValue() ? 'Contracted (not yet invoiced)' : 'Active clients'; },
       /* Its narrow word: the whole label is cut at a phone's tile (2026-10-15, audit OVW-1). */
-      short: function () { return canValue() ? 'Committed value' : ''; }, can: canClients,
+      short: function () { return canValue() ? 'Contracted' : ''; }, can: canClients,
       to: function () { return canValue() ? 'valueby' : ''; }, load: function () {
       if (canValue()) {
-        return R.lines().then(function (lines) { return figuresFor('now', lines); }).then(function (f) {
-          var won = f.money && f.money.won, any = won && Object.keys(won).some(function (k) { return won[k]; });
+        var inv = canPay() ? cashRead().then(invoicedWord).catch(function () { return ''; }) : Promise.resolve('');
+        return Promise.all([R.lines().then(function (lines) { return figuresFor('now', lines); }), inv]).then(function (a) {
+          var f = a[0], won = f.money && f.money.won, any = won && Object.keys(won).some(function (k) { return won[k]; });
           return { fig: moneyWord(f.money && f.money.active), money: true,
-                   sub: any ? moneyWord(won) + ' won ' + periodName(period) : 'None won ' + periodName(period) };
+                   sub: a[1] || (any ? moneyWord(won) + ' won ' + periodName(period) : 'None won ' + periodName(period)) };
         });
       }
       return Promise.all([figuresFor('now'), figuresFor('six')]).then(function (f) {
@@ -763,59 +768,66 @@
       });
     } }
   ];
-  /* Owed to us and We owe (2026-11-22, the Bukku structure mockup, item
-     6): the receivables and bills open, from Clients' Payments' own figures
-     (`payment_analysis`, read once a visit, Clients: Billing Full control as
-     Payments asks), in the currency Payments opens on. Never a Bukku read. */
+  /* Receivable and Payable (2026-11-22, the Bukku structure mockup, item
+     6; CASH FLOW, 2026-12-01): what stands open today, Cash flow's own
+     totals (`payments_cash_flow`, read once a visit, Clients: Billing Full
+     control as Cash flow asks), in the currency it opens on; each opens
+     Cash flow. Never a Bukku read. */
   var canPay = function () { return may('clients.billing', 'manage') && on('bukku'); };
-  function payRead() {
-    if (!memo.pay) memo.pay = db.rpc('payment_analysis', { p_currency: null }).then(function (r) {
-      if (r.error) throw new Error(r.error.message);
-      if (!r.data || r.data.error) throw new Error(r.data && r.data.error === 'denied' ? 'You do not have permission to read payments. Please ask an admin.' : 'The payment figures could not be loaded. Refresh the page.');
+  /* What Bukku invoiced a month, the last three whole months' average,
+     said as one: "RM 12,000.00 invoiced a month, Sept to Nov". */
+  function invoicedWord(d) {
+    var M = (d.months || []).slice(0, -1).slice(-3);
+    if (!M.length) return '';
+    var avg = M.reduce(function (a, m) { return a + (Number(m.invoiced) || 0); }, 0) / M.length;
+    var mon = function (m) { return window.ADspaceClock.MON[Number(String(m.month).slice(5, 7)) - 1]; };
+    return curMoney(avg, d.currency).replace(/ /g, '\u00a0') + ' invoiced a month, average of ' + mon(M[0]) + ' to ' + mon(M[M.length - 1]);
+  }
+  /* Cash flow's read refused or failed, said one way here and on
+     Analytics' Cash flow (console alone, so never in words.js, which every
+     client page loads): null where it answered. */
+  function cashErr(r) {
+    var fail = 'The cash flow could not be loaded. Refresh the page.';
+    if (r.error) return r.error.code === 'PGRST202' ? window.ADspaceWords.line.notYet : fail;
+    if (!r.data || r.data.error) return r.data && r.data.error === 'denied' ? 'You do not have permission to read payments. Please ask an admin.' : fail;
+    return null;
+  }
+  function cashRead() {
+    if (!memo.cash) memo.cash = db.rpc('payments_cash_flow', { p_currency: null }).then(function (r) {
+      var e = cashErr(r);
+      if (e) throw new Error(e);
       return r.data;
     });
     /* A failed read is not kept: Try again asks again. */
-    memo.pay.catch(function () { delete memo.pay; });
-    return memo.pay;
+    memo.cash.catch(function () { delete memo.cash; });
+    return memo.cash;
   }
   function curMoney(n, cur) {
     var M = window.ADspaceMoney;
     return cur === 'MYR' || cur === 'SGD' || !cur ? M.money2(n || 0, cur === 'SGD' ? 'SG' : 'MY')
       : cur + ' ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-  function payOut(d, src) {
-    var key = src || 'out';
-    var w = (d.weeks || []).reduce(function (a, x) { return a + (Number(x[key]) || 0); }, 0);
-    return Math.round((w + (src ? 0 : Number((d.later || {}).out) || 0)) * 100) / 100;
-  }
+  var CASH = ['/admin/?s=analytics&tab=cash', 'analytics', 'Analytics, Cash flow'];
   var PAY = [
     { key: 'owed', title: 'Receivable', sec: 'clients', can: canPay,
-      go: function () { return ['/admin/?s=clients&view=payments', 'clients', 'Clients, Payments']; },
+      go: function () { return CASH; },
       load: function () {
-        return payRead().then(function (d) {
-          var s = d.summary || {}, over = Number(s.overdue) || 0;
-          return { fig: curMoney(s.open, d.currency), money: true,
+        return cashRead().then(function (d) {
+          var t = d.totals || {}, over = Number(t.receivable_overdue) || 0;
+          return { fig: curMoney(t.receivable, d.currency), money: true,
                    sub: over > 0 ? (curMoney(over, d.currency) + ' overdue').replace(/ /g, ' ') : 'None overdue', subTone: over > 0 ? 'err' : '' };
         });
       } },
     { key: 'weowe', title: 'Payable', sec: 'suppliers', can: canPay,
-      /* Opens the Payments view holding more of it, of those the reader
-         may open: Creators' or Suppliers'. */
-      go: function (d) {
-        var cr = may('campaigns.creators'), su = may('suppliers');
-        var toSup = su && (!cr || (d && payOut(d, 'suppliers') > payOut(d, 'creators')));
-        if (toSup) return ['/admin/?s=suppliers&view=payments', 'suppliers', 'Suppliers, Payments'];
-        if (cr) return ['/admin/?s=campaigns&tab=payments', 'campaigns', 'Creators, Payments'];
-        return null;
-      },
+      go: function () { return CASH; },
       load: function () {
-        return payRead().then(function (d) {
-          var all = payOut(d), c = payOut(d, 'creators'), sp = Math.round(Math.max(0, all - c) * 100) / 100;
+        return cashRead().then(function (d) {
+          var t = d.totals || {}, all = Number(t.payable) || 0;
           /* Each part held whole (its spaces unbroken), the line wrapping
              only between parts; a part with nothing owed left out. */
-          var part = function (n, word) { return n > 0 ? (curMoney(n, d.currency) + ' ' + word).replace(/ /g, ' ') : ''; };
+          var part = function (n, word) { return Number(n) > 0 ? (curMoney(n, d.currency) + ' ' + word).replace(/ /g, ' ') : ''; };
           return { fig: curMoney(all, d.currency), money: true, data: d,
-                   sub: all > 0 ? [part(c, 'creators'), part(sp, 'suppliers')].filter(Boolean).join(' · ') : 'No bills' };
+                   sub: all > 0 ? [part(t.creators, 'creators'), part(t.suppliers, 'suppliers'), part(t.other, 'other bills')].filter(Boolean).join(' · ') : 'No bills' };
         });
       } }
   ];
@@ -1112,10 +1124,10 @@
             }).join('') + '</table></div>', wire: wireClients };
         });
       } },
-      /* What makes up Committed monthly value (the same day): each active
+      /* What makes up Contracted (not yet invoiced) (the same day): each active
          client's month of confirmed monthly lines, highest first, a total a
          currency, each opening the client's Services. */
-      { key: 'valueby', title: 'Committed monthly value by client', can: function () { return canClients() && canValue(); },
+      { key: 'valueby', title: 'Contracted (not yet invoiced) by client', can: function () { return canClients() && canValue(); },
         all: ['Clients', '/admin/?s=clients', 'clients'], load: function () {
         return R.lines().then(function (lines) { return figuresFor('now', lines); }).then(function (f) {
           var by = (f.money && f.money.byClient) || {}, M = window.ADspaceMoney;
@@ -1123,7 +1135,7 @@
           var list = f.activeNow.filter(function (c) { return by[c.id] > 0; }).sort(function (a, b) {
             return cur(a).localeCompare(cur(b)) || by[b.id] - by[a.id] || String(a.name).localeCompare(String(b.name));
           });
-          if (!list.length) return { empty: 'No committed monthly value.' };
+          if (!list.length) return { empty: 'Nothing contracted.' };
           var total = {};
           list.forEach(function (c) { total[cur(c)] = (total[cur(c)] || 0) + by[c.id]; });
           return { html: '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl ovw-valueby"><thead><tr><th scope="col">Client</th>' +
@@ -1515,7 +1527,7 @@
      whether a group holds any card it may read, and draws that group's
      tiles and charts on its own period. */
   function groupOf(name) { return PAGE2.filter(function (g) { return g[0] === name; })[0]; }
-  /* The tiles Analytics draws from here: Committed monthly value on Sales
+  /* The tiles Analytics draws from here: Contracted (not yet invoiced), Invoiced per month its second line, on Sales
      (2026-11-22: Won, Churned, On time, Delivered and Reports published
      left it, each said again elsewhere). */
   var ANL_TILES = ['value'];
@@ -2431,6 +2443,126 @@
       });
       paint();
     }
+    /* Needs you today (MORNING WATCH, 2026-12-01; the user: "the portal
+       suggests, the person decides"): what needs the colleague, found by the
+       database each working morning as plain data (`morning_watch_read`),
+       seven at most, each with Claude's suggested next action and its act:
+       the Assistant's own card to confirm (`ADspaceAgent.propose`), a message
+       to copy, or Open. Nothing is sent or saved from here. A read refused is
+       said with Try again; a database before the release, or Morning watch
+       off for the colleague, draws no card. */
+    var WATCH_SEC = { task_late: 'work', task_today: 'work', lead_followup: 'clients', next_action: 'clients', client_quiet: 'clients',
+      set_waiting: 'review', invoice_overdue: 'clients', report_late: 'reports' };
+    var WATCH_ACT = { move: ['Move', 'propose_next_stage'], extension: ['Request extension', 'propose_due_date'],
+      done: ['Mark done', 'propose_followup_done'], message: ['Copy message', null] };
+    function watchWhy(i) {
+      var d = Number(i.days) || 0;
+      switch (i.kind) {
+        case 'task_late': return [d ? 'Late ' + daysWord(d) : 'Late', true];
+        case 'task_today': return ['Due today', false];
+        case 'lead_followup': case 'next_action': return [d > 0 ? 'Follow-up ' + daysWord(d) + ' overdue' : 'Follow-up due today', d > 0];
+        case 'client_quiet': return ['No contact for ' + daysWord(d), false];
+        case 'set_waiting': return ['Waiting on the client ' + daysWord(d) + (i.posts ? ' · ' + (i.decided || 0) + ' of ' + i.posts + ' decided' : ''), false];
+        case 'invoice_overdue': return [daysWord(d) + ' overdue', true];
+        case 'report_late': return [d ? 'Late ' + daysWord(d) : 'Late', true];
+      }
+      return ['', false];
+    }
+    function watchUrl(o) {
+      if (!o) return '';
+      if (o.kind === 'task') return '/admin/?s=work&open=' + encodeURIComponent(o.id);
+      if (o.kind === 'set') return '/admin/?s=review&client=' + encodeURIComponent(o.client_id || '') + '&set=' + encodeURIComponent(o.id);
+      if (o.kind === 'report') return '/admin/?s=reports&report=' + encodeURIComponent(o.id);
+      return clientUrl({ slug: o.slug, id: o.id }, o.tab);
+    }
+    function watchInput(i, n) {
+      if (n.act === 'move') return { task_id: i.id };
+      if (n.act === 'extension') return { task_id: i.id, due_date: n.due, reason: n.reason, note: null };
+      if (n.act === 'done') return { client_id: i.client_id, follow_up: i.id };
+      return null;
+    }
+    function watch(col) {
+      var me = bridge.me && bridge.me();
+      if (!me || !db) return;
+      var card = document.createElement('section');
+      card.className = 'chartcard ovw-card ovw-today ovw-watch';
+      card.id = 'ovwWatch';
+      card.hidden = true;
+      card.innerHTML = '<div class="chart-head"><h3 class="chart-title">Needs you today</h3><span class="ovw-today-n"></span>' +
+        '<button class="btn btn-sm ovw-watch-again" type="button" data-a="refresh" hidden>Refresh</button></div>' +
+        '<div class="ovw-watch-list"></div><p class="msg" role="status"></p>';
+      col.appendChild(card);
+      var host = card.querySelector('.ovw-watch-list'), n = card.querySelector('.ovw-today-n'), again = card.querySelector('[data-a="refresh"]'),
+        msg = card.querySelector('.msg'), items = [];
+      var paint = function (d) {
+        if (!d || !d.on) { card.remove(); return; }
+        card.hidden = false;
+        items = d.items || [];
+        n.textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : '';
+        again.hidden = false;
+        again.disabled = !(d.left > 0);
+        again.title = d.left > 0 ? '' : 'No refreshes left today.';
+        if (!items.length) { UI.emptyLine(host, 'Nothing needs you today.'); return; }
+        host.innerHTML = items.map(function (i, k) {
+          var why = watchWhy(i), nx = i.next || {}, act = WATCH_ACT[nx.act];
+          var meta = (i.kind === 'lead_followup' || i.kind === 'client_quiet' || !i.client ? [] : [i.client]);
+          var acts = (act ? '<button class="btn btn-sm" type="button" data-a="act">' + esc(act[0]) + '</button>' : '') +
+            '<button class="btn btn-sm" type="button" data-a="open">Open' + CHEV + '</button>';
+          return '<div class="ovw-today-row ovw-watch-row" data-i="' + k + '"><span class="ovw-today-tile">' + (bridge.glyph ? bridge.glyph(WATCH_SEC[i.kind] || 'work') : '') + '</span>' +
+            '<button class="ovw-today-what" type="button" data-a="open"><b>' + esc(i.title) + '</b><small>' +
+              meta.map(function (m) { return '<span class="nb">' + esc(m) + '</span> · '; }).join('') +
+              '<span class="nb' + (why[1] ? ' is-late' : '') + '">' + esc(why[0]) + '</span></small></button>' +
+            '<span class="ovw-today-acts">' + acts + '</span>' +
+            (nx.say ? '<p class="ovw-watch-next">' + esc(nx.say) + '</p>' : '') +
+            (nx.act === 'message' && nx.message ? '<p class="ovw-watch-msg">' + esc(nx.message) + '</p>' : '') + '</div>';
+        }).join('');
+      };
+      var fail = function (e) {
+        card.hidden = false;
+        again.hidden = true;
+        n.textContent = '';
+        UI.failLine(host, 'Needs you today', (e && e.message) || '', load);
+      };
+      var load = function () {
+        UI.skeleton(host, 3);
+        Promise.resolve().then(function () { return db.rpc('morning_watch_read'); }).then(function (r) {
+          /* A database before the release answers no such function: no card. */
+          if (r && r.error && (r.error.code === 'PGRST202' || r.error.code === '42883')) { card.remove(); return; }
+          paint(rows(r));
+        }).catch(fail);
+      };
+      card.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-a]');
+        if (!b) return;
+        var a = b.getAttribute('data-a');
+        msg.textContent = ''; msg.className = 'msg';
+        if (a === 'retry') return;
+        if (a === 'refresh') {
+          again.disabled = true;
+          again.textContent = 'Refreshing…';
+          Promise.resolve().then(function () { return db.functions.invoke('morning-watch', { body: { action: 'refresh' } }); }).then(function (r) {
+            return (API.fnRefusal ? API.fnRefusal(r) : Promise.resolve(r.error ? 'failed' : '')).then(function (code) {
+              again.textContent = 'Refresh';
+              if (code === 'refresh-limit') { again.disabled = true; msg.textContent = 'No refreshes left today.'; return; }
+              if (code === 'busy') { again.disabled = false; msg.textContent = 'The list will be refreshed in a few minutes.'; return; }
+              if (code || !r.data || !r.data.ok) { again.disabled = false; msg.className = 'msg err'; msg.textContent = 'Not refreshed. Try again.'; return; }
+              paint(r.data);
+              if (r.data.ai) { msg.textContent = 'Suggestions are not available. The list is up to date.'; }
+            });
+          }).catch(function () { again.textContent = 'Refresh'; again.disabled = false; msg.className = 'msg err'; msg.textContent = 'Not refreshed. Try again.'; });
+          return;
+        }
+        var row = b.closest('.ovw-watch-row'), i = row && items[Number(row.getAttribute('data-i'))];
+        if (!i) return;
+        if (a === 'open') { go(watchUrl(i.open), WATCH_SEC[i.kind] || 'work'); return; }
+        var nx = i.next || {}, act = WATCH_ACT[nx.act];
+        if (!act) return;
+        if (nx.act === 'message') { window.ADspaceAdmin.waCopy(b, nx.message, { purpose: 'suggested', client: i.client_id || null }); return; }
+        var AG = window.ADspaceAgent;
+        if (!AG || !AG.propose || !AG.propose(act[1], watchInput(i, nx))) { msg.className = 'msg err'; msg.textContent = 'The Assistant is not available. Press Open instead.'; }
+      });
+      load();
+    }
     /* The next five working days: the colleague's tasks by their due date,
        and the client meetings they lead. */
     function week(col, d) {
@@ -2528,6 +2660,8 @@
       left.className = 'ovw-me-main'; right.className = 'ovw-me-side';
       cols.appendChild(left); cols.appendChild(right);
       box.appendChild(cols);
+      /* Needs you today stands above Today (MORNING WATCH, 2026-12-01). */
+      watch(left);
       var todayHost = document.createElement('div');
       todayHost.className = 'ovw-me-today';
       left.appendChild(todayHost);
@@ -2640,7 +2774,7 @@
      figures, for the Assistant (2026-11-19): one copy of each rule. */
   function span(p) { return { now: rangeOf(p), prev: prevOf(p), name: periodName(p), prevName: prevWord(p) }; }
   window.ADspaceOverview = { enter: enter, urlState: urlState, any: any, greetWord: greetWord,
-    groupCan: groupCan, forAnalytics: forAnalytics, focusCard: focusCard,
+    groupCan: groupCan, forAnalytics: forAnalytics, focusCard: focusCard, cashErr: cashErr,
     span: span, can: { figures: canFigures, leads: canLeads }, PERIODS: PERIODS };
   if (bridge.overviewReady) bridge.overviewReady();
 })();

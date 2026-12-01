@@ -396,8 +396,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   salary covers every candidate field), with one exception: the voice
   screening (ElevenLabs; the user, 2026-11-29), by the candidate's consent,
   sends their voice and the transcript alone, never their name, email, CV,
-  phone, position or salary (`voice_start` and `voice_tool` answer none;
-  `voicesql`, `voicefn`). Setup: `docs/VOICE-SETUP.md`.
+  phone or salary (`voice_start` and `voice_tool` answer none;
+  `voicesql`, `voicefn`); the title of the position applied for goes in
+  the warm-up alone (`{position}`, the user, 1 Dec; `voicewarmsql`).
+  Setup: `docs/VOICE-SETUP.md`.
 - Voice screening (release 1, `2026-11-29-voice-screening.sql`, the user's
   decisions of 29 Nov): in the browser on /careers/ alone (no phone
   provider, number or outbound call), English alone. HR (the part
@@ -549,7 +551,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     late result is the call's result.
   - HR's summary is the agent's `hr_summary` (Strengths, Concerns,
     Initiative, English; no name, no provider wording), else the provider's
-    summary with the candidate's name taken out (`voice_name_strip`).
+    summary with the candidate's name taken out (`voice_name_strip`). Scores
+    draws it in its parts (`summaryParts`, read at the draw, nothing stored
+    changes): a short capitalised label and a colon at the start or after a
+    sentence's end is a row of its own under the summary's own label, in
+    order; words before the first label, or a summary with none, one
+    Summary row.
 - Voice screening's emails after the invitation (`2026-11-30-voice-reminders.sql`, the user, 29 Nov): a screening still open (sent, or written answers not begun) `voice_remind_days` (2, 1 to 6, Settings › Hiring › Time limits) before its Complete by is emailed one reminder (`screen_reminder`, Start screening; pg_cron `voice-remind` at 08:37 Malaysia time queues it once, `voice_remind_due`, never one sent on or after its reminder day; the drain claims it again only while open, `voice_remind_claim`); a screening `voice_expire` files expired is emailed once that it closed, with the careers reply-to (`screen_expired`, trigger `hiring_screens_expired_kick`, `voice_expired_mail_claim`, filed within the day alone); never for a removed or closed candidate. Both automatic emails with their own switch, sent by hiring-mail's drain from Careers' sender, filed `hiring_screen_reminder` and `hiring_screen_expired`.
 - Every candidate email names the candidate's request reference on its own line before the sign-off (`Reference: {reference}`, `request_ref` read through `hiring_mail_ref`; a candidate with none reads no line, `fill` dropping a labelled line of one empty field); an Offer's or Contract's own number is `{document reference}`, never `{reference}` (`voicemailsql`, `hiringmailfn`).
 - The screening is a warm conversation, never an interrogation (the user,
@@ -563,6 +570,20 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   a warm close that asks for their questions;
   every set's rules say the same (`seed/voice-sets.json`), the agent's text
   in `docs/VOICE-SETUP.md` §2.
+- Every screening opens with one warm-up, never a set's own copy
+  (`2026-12-01-voice-warmup.sql`, the user, 1 Dec): the template
+  `voice.warmup` (kind `voice`, English, dated versions through
+  `voice_warmup_save`; its words the tests repository's
+  `seed/voice-warmup.json`), its interviewer steps, reassurance words and
+  allowance (`minutes`, 0 to 10, 2 seeded), with {agency} and {position}
+  (the application's title, filled by `voice_tool`). Settings › Templates ›
+  Guides and AI › Voice screening draws it as Warm-up, every set above the
+  sets (`#hvsWarm`). `get_screening` answers it first; the agent completes
+  every step before `next_question` for question 1. The allowance is added
+  to the call's limit (`voice_start` `limit_s`: the cap, the clock and the
+  drop read it), never to the set's answering time; the version used is
+  `hiring_screens.warmup_id`, kept on a reconnect. A set's opening says
+  nothing the warm-up says (`prompts/2026-12-01-voice-warmup.sql`).
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): the Owner and an Interviewer read a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired

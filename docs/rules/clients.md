@@ -112,8 +112,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Active at its first move into Paused or Past; a leaving counted in a
   period only where its last move there leaves the client out of Active;
   Paused every move into Paused; Resumed Paused back to Active, a Win-back
-  Past back to Active (a former Active client); Committed
-  monthly value a month of each confirmed monthly line (a term over one
+  Past back to Active (a former Active client); Contracted (not yet
+  invoiced) a month of each confirmed monthly line (a term over one
   month, started by today) by market, never added across currencies.
 - The follow-up limits (`staleH(c)`, settings `lead_followup_hours` 48 and
   `proposal_followup_days` 21, calendar days; a VIC client's
