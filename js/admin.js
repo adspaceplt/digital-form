@@ -7249,8 +7249,6 @@
         }, function () { btn.disabled = false; say('The location could not be read. Allow location for this site and try again.', 'err'); },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
       }] } },
-    /* Leave notice (2026-12-01): days ahead annual and unpaid leave is
-       applied for, named under the public holidays PDF (js/handbook.js). */
     leavenotice: { title: 'Leave notice', keys: [['leave_notice_days', 'Apply for leave at least', 'leave', '', 'Leave notice', function (v) { return setPlural(v, 'day', 'days') + ' ahead'; }]] },
     idle: { title: 'Signed-in devices', keys: [['session_idle_days', 'Signed out after', 'idle', '', 'After', function (v) { return setPlural(v, 'day', 'days') + ' unused'; }]] },
     /* Hidden personal details (2026-11-25): how long a value shown on an
