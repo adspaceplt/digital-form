@@ -396,8 +396,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   salary covers every candidate field), with one exception: the voice
   screening (ElevenLabs; the user, 2026-11-29), by the candidate's consent,
   sends their voice and the transcript alone, never their name, email, CV,
-  phone, position or salary (`voice_start` and `voice_tool` answer none;
-  `voicesql`, `voicefn`). Setup: `docs/VOICE-SETUP.md`.
+  phone or salary (`voice_start` and `voice_tool` answer none;
+  `voicesql`, `voicefn`); the title of the position applied for goes in
+  the warm-up alone (`{position}`, the user, 1 Dec; `voicewarmsql`).
+  Setup: `docs/VOICE-SETUP.md`.
 - Voice screening (release 1, `2026-11-29-voice-screening.sql`, the user's
   decisions of 29 Nov): in the browser on /careers/ alone (no phone
   provider, number or outbound call), English alone. HR (the part
@@ -568,6 +570,20 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   a warm close that asks for their questions;
   every set's rules say the same (`seed/voice-sets.json`), the agent's text
   in `docs/VOICE-SETUP.md` §2.
+- Every screening opens with one warm-up, never a set's own copy
+  (`2026-12-01-voice-warmup.sql`, the user, 1 Dec): the template
+  `voice.warmup` (kind `voice`, English, dated versions through
+  `voice_warmup_save`; its words the tests repository's
+  `seed/voice-warmup.json`), its interviewer steps, reassurance words and
+  allowance (`minutes`, 0 to 10, 2 seeded), with {agency} and {position}
+  (the application's title, filled by `voice_tool`). Settings › Templates ›
+  Guides and AI › Voice screening draws it as Warm-up, every set above the
+  sets (`#hvsWarm`). `get_screening` answers it first; the agent completes
+  every step before `next_question` for question 1. The allowance is added
+  to the call's limit (`voice_start` `limit_s`: the cap, the clock and the
+  drop read it), never to the set's answering time; the version used is
+  `hiring_screens.warmup_id`, kept on a reconnect. A set's opening says
+  nothing the warm-up says (`prompts/2026-12-01-voice-warmup.sql`).
 - Hiring records held (`2026-11-17-hiring-records-held.sql`; the review
   since #1134): the Owner and an Interviewer read a candidate's CV alone in Storage
   (`hiring_file_ok`), never a sealed contract, scan or stamp; a hired

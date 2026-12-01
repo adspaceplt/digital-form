@@ -91,6 +91,8 @@
     'standard-set': 'The Standard set cannot be removed.',
     'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter interviewer instructions of 20 to 6,000 characters.',
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
+    'bad-steps': 'Enter interviewer steps of 20 to 4,000 characters.', 'bad-words': 'Enter reassurance words of 10 to 2,000 characters.',
+    'bad-minutes': 'Enter a warm-up allowance of 0 to 10 minutes.', 'bad-warmup': 'Enter the warm-up\'s steps, words and allowance.',
     'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its good answer to 1,000.',
     'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose an Applies from date on or after that of the next version.'
   };
@@ -2288,6 +2290,7 @@
   var hvs = { rows: null, err: null, wired: false, today: '', positions: [] };
   function hvsMsg(t, k) { msg('hvsMsg', t, k); }
   function hvsRead() {
+    hvsWarmRead();
     return rpc('voice_sets_read', {}).then(function (r) {
       var d = r.data || {};
       hvs.rows = r.error || d.error ? null : (d.sets || []);
@@ -2319,6 +2322,46 @@
               (r.standard ? '' : '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-k="remove">Remove</button>') +
             '</div></span></span></div>';
       }).join('');
+  }
+  /* The warm-up every set opens with (2026-12-01): one template, its own
+     dated versions, drawn above the sets. */
+  var hvw = { d: null, err: null };
+  function hvsWarmRead() {
+    hvw.d = null; hvw.err = null; hvsWarmPaint();
+    return rpc('voice_warmup_read', {}).then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) hvw.err = r; else hvw.d = d;
+      hvsWarmPaint();
+    });
+  }
+  function hvsWarmPaint() {
+    var box = $('hvsWarm');
+    if (!box) return;
+    if (hvw.err) { UI.failLine(box, 'The warm-up', said(hvw.err), hvsWarmRead); return; }
+    if (!hvw.d) { UI.skeleton(box, 1); return; }
+    var l = hvw.d.live, pl = hvw.d.planned;
+    var meta = (l ? [l.set.minutes + (l.set.minutes === 1 ? ' minute' : ' minutes'), 'Version ' + l.version + ' from ' + day(l.from)]
+      : pl ? [] : ['Not set up']).concat(pl ? ['Version ' + pl.version + ' from ' + day(pl.from)] : []);
+    box.innerHTML = '<div class="ind-row is-hsc"><span class="ind-name hsc-pos">Warm-up, every set</span>' +
+      '<span class="hsc-crit">' + esc(meta.join(' · ')) + '</span>' +
+      '<span class="ind-acts"><button class="iconbtn" type="button" data-k="warm" aria-label="Edit warm-up" title="Edit">' + PEN + '</button></span></div>';
+  }
+  function hvsWarmAsk() {
+    var d = hvw.d || {}, base = ((d.planned || d.live) || {}).set || {}, today = d.today || hvs.today || window.ADspaceClock.today();
+    window.ADspaceConfirm.ask({ title: 'Warm-up, every set', go: 'Save', wait: true, fields: [
+      { name: 'steps', label: 'Interviewer steps', rows: 8, value: base.steps || '', note: '{agency} and {position} are filled in for each call.' },
+      { name: 'words', label: 'Reassurance words', rows: 4, value: base.words || '' },
+      { name: 'minutes', label: 'Warm-up allowance', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.minutes == null ? 2 : base.minutes) },
+      { name: 'from', label: 'Applies from', type: 'date', min: today, half: true, value: today, required: true }] }, function (v) {
+      var set = { steps: String(v.steps || '').trim(), words: String(v.words || '').trim(), minutes: Number(String(v.minutes || '').trim()) };
+      return rpc('voice_warmup_save', { p_set: set, p_from: v.from }).then(function (x) {
+        var r = x.data || {};
+        if (r.error === 'past') return 'Choose an Applies from date of today or later.';
+        if (x.error || r.error) return said(x);
+        hvsMsg('Saved.', 'ok'); hvsWarmRead();
+        return '';
+      });
+    });
   }
   var HVS_MAX = 10;
   function hvsAsk(r, copy) {
@@ -2394,6 +2437,9 @@
       $('hvsCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
       $('hvsClose').addEventListener('click', function () { $('hvsCancel').click(); });
       $('hvsAdd').addEventListener('click', function () { hvsMsg(''); hvsAsk(null); });
+      $('hvsWarm').addEventListener('click', function (e) {
+        if (e.target.closest('[data-k="warm"]')) { hvsMsg(''); hvsWarmAsk(); }
+      });
       $('hvsList').addEventListener('click', function (e) {
         var b = e.target.closest('[data-k]'), row = b && b.closest('.ind-row');
         if (!row) return;
