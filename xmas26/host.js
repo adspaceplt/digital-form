@@ -62,10 +62,18 @@
       return r.data;
     });
   }
+  /* One read at a time: a read asked for while one runs waits for it and
+     runs once after, however many were asked for. */
+  var reading = null, again = false;
   function load() {
-    return rpc('host', { p_filter: filter, p_page: page }).then(function (d) { data = d; render(); }).catch(function (e) {
+    if (reading) { again = true; return reading.then(function () { return reading || Promise.resolve(); }); }
+    reading = rpc('host', { p_filter: filter, p_page: page }).then(function (d) { data = d; render(); }).catch(function (e) {
       if (e && e.error === 'denied') view('denied'); else bar('Unable to load. Please try again.', true);
+    }).then(function () {
+      reading = null;
+      if (again) { again = false; return load(); }
     });
+    return reading;
   }
   var formTouched = false, musicTouched = false;
   function render() {
