@@ -1,31 +1,32 @@
-/* The big screen (CHRISTMAS 2026): before the party a countdown, then the
-   tree of drawings, live through Supabase Realtime, and the winner's
-   reveal. Click once to start the music (the browser's rule). Host keys:
-   M mute, arrow keys volume, N next track, F fullscreen. */
+/* The big screen (XMAS2026), run in the TV's own browser: Start (the
+   remote's OK) starts the music and goes full screen; before the party a
+   countdown, then the tree of drawings, live through Supabase Realtime, and
+   the winner's reveal. Every control is the host console's, reaching the
+   TV through the database (`cmd`); M, the arrow keys, N and F work too
+   where a keyboard is plugged in. */
 (function () {
-  var X = window.Xmas, A = window.ADspaceAgency || {};
+  var X = window.Xmas;
   var $ = function (id) { return document.getElementById(id); };
   var T = X.tree();
   var board = $('board');
-  var data = null, offset = 0;
+  var data = null, offset = 0, scale = 1;
 
-  /* The board scaled to the screen. */
+  /* The board scaled to the screen, centred, letterboxed on the red. */
   function fit() {
-    var s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
-    board.style.transform = 'scale(' + s + ')';
+    scale = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    board.style.transform = 'scale(' + scale + ')';
   }
   window.addEventListener('resize', fit);
   fit();
+  var mapBoard = function () { return { s: scale, x: (window.innerWidth - 1600 * scale) / 2, y: (window.innerHeight - 900 * scale) / 2 }; };
 
-  /* What never moves: snow, the garlands, the lights, the star, the marks. */
-  $('flakes').innerHTML = X.flakes(36);
+  /* What never moves: the garlands, the star, the drift, the marks. */
   $('lines').innerHTML = '<path d="M494 70 L86 724 M494 70 L902 724" fill="none" stroke="#d9b76a" stroke-width="1" opacity=".22"></path>' +
     T.tiers.map(function (d) { return '<path d="' + d + '" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".75"></path>'; }).join('') +
     '<path d="M470 744 H518 M478 744 V784 H510 V744" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".6"></path>';
-  $('lights').innerHTML = T.lights.map(function (l) {
-    return '<div class="light" style="left:' + l.x + 'px;top:' + l.y + 'px;background:' + l.c + ';box-shadow:0 0 10px ' + l.c + ';animation-duration:' + l.d + 's;animation-delay:' + l.delay + 's"></div>';
-  }).join('');
   $('star').innerHTML = X.STARDEF + X.STAR;
+  $('drift').innerHTML = X.DRIFT('drift1600');
+  $('rdrift').innerHTML = X.DRIFT('rdrift1600');
   $('sparks').innerHTML = [[440, 40, 14], [540, 30, 12], [452, 96, 10], [530, 104, 14], [410, 150, 10], [572, 160, 12], [200, 420, 10], [780, 380, 12], [150, 640, 10], [840, 600, 12]]
     .map(function (v, i) { return '<svg class="spark" viewBox="0 0 20 20" style="left:' + v[0] + 'px;top:' + v[1] + 'px;width:' + v[2] + 'px;height:' + v[2] + 'px;animation-delay:' + (-((i * 0.53) % 2.6)).toFixed(2) + 's">' + X.SPARK + '</svg>'; }).join('');
   $('rsparks').innerHTML = [[560, 170, 26], [1010, 150, 22], [520, 420, 18], [1060, 440, 24], [640, 90, 16], [930, 80, 18], [470, 300, 14], [1110, 300, 16], [700, 560, 14], [880, 560, 18]]
@@ -42,16 +43,11 @@
   } catch (e) { /* the address under it still reads */ }
 
   var now = function () { return Date.now() + offset; };
-  var zone = A.time_zone || 'Asia/Kuala_Lumpur';
-  function whenLine(iso) {
-    var d = new Date(iso);
-    var day = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'long' }).format(d);
-    var time = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' }).format(d).replace(/\s?([AP])M$/i, function (m, a) { return ' ' + a.toLowerCase() + 'm'; });
-    return day + ' · ' + time;
-  }
   var p2 = function (n) { return n < 10 ? '0' + n : '' + n; };
+  function before() { return !!data && Date.parse(data.party_at) > now(); }
+  X.sky($('sky'), { lights: T.lights, map: mapBoard, showLights: function () { return !(data && data.reveal_at); } });
 
-  /* The countdown before the party. */
+  /* The countdown before the party, under the title. */
   function drawTimer() {
     if (!data) return;
     var ms = Math.max(0, Date.parse(data.party_at) - now());
@@ -59,7 +55,6 @@
     var units = [[p2(d), d === 1 ? 'Day' : 'Days'], [p2(h), 'Hours'], [p2(m), 'Minutes'], [p2(s), 'Seconds']];
     $('timer').innerHTML = units.map(function (u) { return '<div><b class="goldtext">' + u[0] + '</b><span>' + u[1] + '</span></div>'; }).join('');
   }
-  function before() { return data && Date.parse(data.party_at) > now(); }
 
   /* The ornaments: each keeps its element while it climbs, so it moves. */
   var els = {}, wasEmpty = true, lastTop = null;
@@ -76,7 +71,7 @@
     el.className = 'bb';
     el.innerHTML = '<div class="bb-in" style="animation-duration:' + (4 + (k % 4) * 0.7).toFixed(1) + 's;animation-delay:' + (-((k * 0.83) % 5)).toFixed(2) + 's">' +
       '<div class="bb-hook gold" aria-hidden="true"></div><div class="bb-cap gold" aria-hidden="true"></div>' +
-      '<div class="bb-disc"><img alt="' + X.esc('A drawing by ' + o.name) + '" src="' + X.esc(X.pic(o.path)) + '"></div>' +
+      '<div class="bb-disc"><img alt="' + X.esc('A drawing by ' + o.name) + '" src="' + X.esc(X.pic(o.thumb)) + '" decoding="async"></div>' +
       '<figcaption>' + X.esc(o.name) + '</figcaption></div>';
     return el;
   }
@@ -97,6 +92,7 @@
         if (img.complete) setTimeout(go, 30); else { img.onload = img.onerror = go; setTimeout(go, 2500); }
       }
     });
+    /* An ornament off the tree leaves, and its picture with it. */
     Object.keys(els).forEach(function (id) {
       if (seen[id]) return;
       var el = els[id]; delete els[id];
@@ -105,15 +101,14 @@
     });
     wasEmpty = !list.length;
     lastTop = list.length ? list[0].id : null;
-    var top = list[0];
-    $('latest').hidden = !top;
-    if (top) $('latestText').textContent = top.name + ' is on top of the tree';
+    $('latest').hidden = !list[0];
+    if (list[0]) $('latestText').textContent = list[0].name + ' is on top of the tree';
     $('count').textContent = (data && data.count) || 0;
     $('people').textContent = (data && data.people) || 0;
   }
 
-  /* The reveal: ten seconds counted from the host's press, the last three
-     large, then the top ornament swings to the centre with its name. */
+  /* The reveal: ten seconds counted from its moment, the last three large,
+     then the top ornament swings to the centre with its name. */
   var revealShown = null, countTimer = null;
   function drawReveal() {
     var r = data && data.reveal_at, w = data && data.winner;
@@ -122,16 +117,12 @@
     if (revealShown === r) return;
     revealShown = r;
     $('reveal').classList.remove('is-won');
-    if (w) { $('winImg').src = X.pic(w.path); $('winImg').alt = 'A drawing by ' + w.name; $('winName').textContent = w.name; }
+    if (w) { $('winImg').src = X.pic(w.full); $('winImg').alt = 'A drawing by ' + w.name; $('winName').textContent = w.name; }
     var start = Date.parse(r), last = null;
     clearInterval(countTimer);
     var step = function () {
       var left = 10 - Math.floor((now() - start) / 1000);
-      if (left <= 0) {
-        clearInterval(countTimer); $('countdown').innerHTML = '';
-        $('reveal').classList.add('is-won');
-        return;
-      }
+      if (left <= 0) { clearInterval(countTimer); $('countdown').innerHTML = ''; $('reveal').classList.add('is-won'); return; }
       if (left === last) return;
       last = left;
       $('countdown').innerHTML = '<span class="' + (left <= 3 ? 'is-big' : 'is-small') + '">' + left + '</span>';
@@ -140,23 +131,30 @@
     countTimer = setInterval(step, 100);
   }
 
+  var titleFor = null;
   function draw() {
     var pre = before();
+    var want = pre ? 'countdown' : 'live';
+    if (titleFor !== want) { titleFor = want; $('title').innerHTML = X.rotating(X.titles[want] || []); }
     $('slots').hidden = !pre;
     $('baubles').hidden = pre;
     $('timer').hidden = !pre;
     $('when').hidden = !pre;
-    $('foot').hidden = pre;
+    $('qrWait').hidden = !pre;
+    $('qrBox').hidden = pre;
+    $('figs').hidden = pre;
     $('url').hidden = pre;
-    if (pre) { $('latest').hidden = true; $('when').textContent = whenLine(data.party_at); drawTimer(); }
+    if (pre) { $('latest').hidden = true; $('when').textContent = X.day(data.party_at) + ' · ' + X.time(data.party_at); drawTimer(); }
     else drawTree();
     drawReveal();
+    music(data.music);
+    remote(data.cmd);
   }
 
   var loading = null;
   function load() {
     if (loading) return loading;
-    loading = X.rpc('xmas_tree').then(function (d) {
+    loading = X.rpc('tree').then(function (d) {
       if (!d) return;
       offset = Date.parse(d.now) - Date.now();
       data = d;
@@ -164,12 +162,12 @@
     }).catch(function () { /* the next look */ }).then(function () { loading = null; });
     return loading;
   }
-  load();
-  setInterval(function () { if (before()) drawTimer(); else if (data && $('timer').hidden === false) draw(); }, 1000);
-  /* The tree moves one step at a time; the database decides when. */
+  setInterval(function () { if (before()) drawTimer(); else if (data && !$('timer').hidden) draw(); }, 1000);
+  /* The tree moves one step at a time; the database decides when, and runs
+     an automatic reveal at its time. */
   setInterval(function () {
     if (!data || before() || data.reveal_at) return;
-    X.rpc('xmas_tick').then(function (r) { if (r && r.moved) load(); }).catch(function () { /* the next step */ });
+    X.rpc('tick').then(function (r) { if (r && r.moved) load(); }).catch(function () { /* the next step */ });
   }, 3000);
   setInterval(load, 20000);
   try {
@@ -177,44 +175,120 @@
     sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function () { load(); }).subscribe();
   } catch (e) { /* the twenty-second look stands in */ }
 
-  /* Music: a shuffled, endless loop of what the host uploaded. */
-  var audio = $('music'), queue = [], tracks = [], started = false;
-  audio.volume = 0.6;
+  /* ---- Music: the host's YouTube link first, else the MP3s, shuffled
+     without a repeat until all have played. Nothing plays before Start. */
+  var started = false, volume = 60, muted = false, current = '', yt = null, ytReady = false;
+  var audio = $('music'), queue = [];
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-  function readTracks() { return X.rpc('xmas_tracks').then(function (t) { tracks = Array.isArray(t) ? t : []; }).catch(function () { /* keep what was read */ }); }
-  function next() {
+  function useYt(m) { return m && m.yt && (m.yt.list || m.yt.v); }
+  function applyVolume() {
+    audio.volume = volume / 100; audio.muted = muted;
+    if (yt && ytReady) { yt.setVolume(volume); if (muted) yt.mute(); else yt.unMute(); }
+  }
+  function nextMp3() {
+    var m = (data && data.music) || {}, tracks = (m.tracks || []).map(function (t) { return t.path; });
     if (!tracks.length) return;
-    if (!queue.length) queue = shuffle(tracks);
-    audio.src = X.song(queue.shift());
+    if (!queue.length) queue = m.shuffle === false ? tracks.slice() : shuffle(tracks);
+    audio.src = X.pic(queue.shift());
     audio.play().catch(function () { /* waits for the next press */ });
   }
-  audio.addEventListener('ended', next);
-  audio.addEventListener('error', function () { setTimeout(next, 1000); });
-  function start() {
-    if (started) return;
-    started = true;
-    readTracks().then(next);
+  audio.addEventListener('ended', nextMp3);
+  audio.addEventListener('error', function () { if (started && audio.src) setTimeout(nextMp3, 1000); });
+  function loadYtApi(done) {
+    if (window.YT && window.YT.Player) return done();
+    window.onYouTubeIframeAPIReady = done;
+    var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
   }
-  setInterval(function () { readTracks().then(function () { if (started && audio.paused && !audio.src) next(); }); }, 300000);
-  document.addEventListener('click', start);
+  function startYt(m) {
+    loadYtApi(function () {
+      var vars = { autoplay: 1, controls: 0, disablekb: 1, playsinline: 1, loop: 1 };
+      if (m.yt.list) { vars.listType = 'playlist'; vars.list = m.yt.list; } else { vars.playlist = m.yt.v; }
+      if (yt) { try { yt.destroy(); } catch (e) { /* gone */ } }
+      ytReady = false;
+      yt = new window.YT.Player('yt', {
+        width: 200, height: 200, videoId: m.yt.list ? (m.yt.v || undefined) : m.yt.v, playerVars: vars,
+        events: {
+          onReady: function () {
+            ytReady = true; applyVolume();
+            if (m.yt.list) { try { yt.setShuffle(m.shuffle !== false); yt.setLoop(true); } catch (e) { /* a mix */ } }
+            yt.playVideo();
+          },
+          /* Embedding refused (101, 150) or removed (100): the next one. */
+          onError: function (e) { if ([100, 101, 150].indexOf(e.data) >= 0 && m.yt.list) { try { yt.nextVideo(); } catch (x) { /* end */ } } }
+        }
+      });
+    });
+  }
+  function music(m) {
+    if (!started) return;
+    var key = JSON.stringify(useYt(m) ? m.yt : ((m && m.tracks) || []).map(function (t) { return t.path; }));
+    if (key === current) return;
+    current = key;
+    if (useYt(m)) { audio.pause(); audio.removeAttribute('src'); startYt(m); }
+    else {
+      if (yt) { try { yt.stopVideo(); } catch (e) { /* gone */ } }
+      queue = []; nextMp3();
+    }
+  }
+  function play() { if (yt && ytReady && useYt(data.music)) yt.playVideo(); else if (audio.src) audio.play().catch(function () {}); else nextMp3(); }
+  function pause() { if (yt && ytReady) yt.pauseVideo(); audio.pause(); }
+  function next() { if (yt && ytReady && useYt(data.music)) { try { yt.nextVideo(); } catch (e) { /* one video */ } } else nextMp3(); }
+  function louder(d) { volume = Math.max(0, Math.min(100, volume + d)); applyVolume(); }
+
+  /* ---- The remote: a command from the host, acted on once. ------------- */
+  var cmdSeen = null;
+  function remote(cmd) {
+    var n = cmd && cmd.n;
+    if (cmdSeen === null) { cmdSeen = n || 0; return; }
+    if (!n || n === cmdSeen) return;
+    cmdSeen = n;
+    var d = cmd.do;
+    if (d === 'reload') { location.reload(); return; }
+    if (!started) return;
+    if (d === 'play') play(); else if (d === 'pause') pause(); else if (d === 'next') next();
+    else if (d === 'mute') { muted = true; applyVolume(); } else if (d === 'unmute') { muted = false; applyVolume(); }
+    else if (d === 'louder') louder(10); else if (d === 'quieter') louder(-10);
+  }
+
+  /* ---- Start: the remote's OK. ----------------------------------------- */
+  function fullscreen() {
+    var el = document.documentElement;
+    if (document.fullscreenElement) return document.exitFullscreen();
+    var go = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (go) { try { var p = go.call(el); if (p && p.catch) p.catch(function () { /* refused */ }); } catch (e) { /* refused */ } }
+  }
+  $('startBtn').addEventListener('click', function () {
+    started = true;
+    $('start').hidden = true;
+    fullscreen();
+    idle();
+    current = '';
+    if (data) music(data.music);
+  });
+  window.addEventListener('load', function () { $('startBtn').focus(); });
+  $('startBtn').focus();
   document.addEventListener('keydown', function (e) {
-    start();
+    if (!started) { if (e.key === 'Enter' || e.key === ' ') return; $('startBtn').focus(); return; }
     var k = e.key.toLowerCase();
-    if (k === 'm') audio.muted = !audio.muted;
-    else if (k === 'arrowup' || k === 'arrowright') audio.volume = Math.min(1, audio.volume + 0.1);
-    else if (k === 'arrowdown' || k === 'arrowleft') audio.volume = Math.max(0, audio.volume - 0.1);
+    if (k === 'm') { muted = !muted; applyVolume(); }
+    else if (k === 'arrowup' || k === 'arrowright') louder(10);
+    else if (k === 'arrowdown' || k === 'arrowleft') louder(-10);
     else if (k === 'n') next();
-    else if (k === 'f') {
-      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () { /* refused */ });
-    } else return;
+    else if (k === 'f') fullscreen();
+    else return;
     e.preventDefault();
   });
 
-  /* The cursor hides while nobody moves it. */
-  var idle = null;
-  document.addEventListener('mousemove', function () {
+  /* The cursor hides 2 seconds after it last moved. */
+  var idleT = null;
+  function idle() {
     document.body.classList.remove('is-idle');
-    clearTimeout(idle);
-    idle = setTimeout(function () { document.body.classList.add('is-idle'); }, 2500);
-  });
+    clearTimeout(idleT);
+    idleT = setTimeout(function () { document.body.classList.add('is-idle'); }, 2000);
+  }
+  document.addEventListener('mousemove', idle);
+
+  /* A slow TV stands its sheen and sparks still. */
+  setInterval(function () { if (X.fps && X.fps < 28) document.body.classList.add('is-lite'); }, 5000);
+  load();
 })();

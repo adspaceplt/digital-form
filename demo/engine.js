@@ -118,9 +118,9 @@
   };
   var LIVE_FNS = {
 
-    xmas_state: '', xmas_hang: 'p_device p_name p_email', xmas_upload_ok: 'p_path', xmas_done: 'p_device p_id',
-    xmas_tree: '', xmas_tick: '', xmas_tracks: '', xmas_host_ok: '', xmas_host: '', xmas_set: 'p',
-    xmas_act: 'p_id p_act', xmas_reveal: 'p_on', xmas_purge: '',
+    'xmas2026.state': '', 'xmas2026.hang': 'p_device p_name p_email', 'xmas2026.upload_ok': 'p_path', 'xmas2026.done': 'p_device p_id p_ext',
+    'xmas2026.tree': '', 'xmas2026.tick': '', 'xmas2026.host_ok': '', 'xmas2026.host': 'p_filter p_page', 'xmas2026.save': 'p',
+    'xmas2026.command': 'p_cmd', 'xmas2026.act': 'p_id p_act', 'xmas2026.reveal': 'p_on', 'xmas2026.purge': '',
     signin_note: 'p_method p_device', signin_previous: '',
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
@@ -11527,41 +11527,34 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: 'deleted', error: null });
     }
 
-    if (/^xmas_/.test(name)) {
-      var xa = args || {}, xNow = new Date().toISOString();
-      DB.xmas_event = DB.xmas_event || { party_at: '2026-12-04T11:00:00Z', paused: false, top_mode: 'climb', tree: [], top_since: null, moved_at: null, reveal_at: null, winner_id: null };
+    if (/^xmas2026\./.test(name)) {
+      var xf = name.slice(9), xa = args || {}, xNow = new Date().toISOString();
+      DB.xmas_event = DB.xmas_event || { party_at: '2026-12-04T11:00:00Z', close_at: null, reveal_plan: null, reveal_auto: false, paused: false,
+        top_mode: 'climb', tree: [], top_since: null, moved_at: null, reveal_at: null, winner_id: null, music: { tracks: [], shuffle: true }, cmd: null };
       DB.xmas_people = DB.xmas_people || []; DB.xmas_drawings = DB.xmas_drawings || [];
       var xe = DB.xmas_event, xr = function (d) { return Promise.resolve({ data: JSON.parse(JSON.stringify(d)), error: null }); };
       var xMe = DB.team_members.filter(function (t) { return t.email === whoNow() && t.active !== false && !t.removed_at; })[0];
+      var xAdmin = !!(xMe && (xMe.is_admin || xMe.role === 'admin'));
       var xLive = function () { return DB.xmas_drawings.filter(function (d) { return d.state === 'live'; }); };
-      var xOne = function (id) { var d = DB.xmas_drawings.filter(function (x) { return x.id === id; })[0]; return d ? { id: d.id, name: d.name, path: 'd/' + d.id + '.png' } : null; };
+      var xPic = function (d) { return { id: d.id, name: d.name, full: 'd/' + d.id + '.' + d.ext, thumb: 't/' + d.id + '.' + d.ext }; };
+      var xWhy = function () { return xe.reveal_at ? 'revealed' : xe.close_at && Date.now() >= Date.parse(xe.close_at) ? 'closed' : xe.paused ? 'paused' : Date.now() < Date.parse(xe.party_at) ? 'not-yet' : null; };
       var xTree = function () {
-        return { party_at: xe.party_at, paused: xe.paused, top_since: xe.top_since, top_mode: xe.top_mode, reveal_at: xe.reveal_at, now: xNow,
-          tree: xe.tree.map(xOne).filter(function (o) { return o && xLive().some(function (d) { return d.id === o.id; }); }),
-          winner: xe.winner_id ? xOne(xe.winner_id) : null, count: xLive().length,
-          people: xLive().map(function (d) { return d.person_id; }).filter(function (p, i, a) { return a.indexOf(p) === i; }).length };
+        return { party_at: xe.party_at, close_at: xe.close_at, reveal_plan: xe.reveal_plan, reveal_auto: xe.reveal_auto, paused: xe.paused,
+          top_since: xe.top_since, top_mode: xe.top_mode, reveal_at: xe.reveal_at, now: xNow, music: xe.music, cmd: xe.cmd,
+          tree: xe.tree.map(function (id) { return xLive().filter(function (d) { return d.id === id; })[0]; }).filter(Boolean).map(xPic),
+          winner: xe.winner_id ? DB.xmas_drawings.filter(function (d) { return d.id === xe.winner_id; }).map(xPic)[0] || null : null,
+          count: xLive().length, people: xLive().map(function (d) { return d.person_id; }).filter(function (p, i, a) { return a.indexOf(p) === i; }).length };
       };
-      var xHost = function () {
-        var t = xTree();
-        t.hidden = DB.xmas_drawings.filter(function (d) { return d.state === 'hidden'; }).length;
-        t.to_mail = DB.xmas_people.filter(function (p) { return p.email; }).length;
-        t.mailed = 0; t.can_purge = !!(xMe && (xMe.is_admin || xMe.role === 'admin'));
-        t.drawings = DB.xmas_drawings.filter(function (d) { return d.state !== 'pending'; }).map(function (d) {
-          return { id: d.id, name: d.name, state: d.state, at: d.live_at || d.created_at, path: 'd/' + d.id + '.png', on_tree: xe.tree.indexOf(d.id) >= 0 };
-        }).reverse();
-        return t;
-      };
-      if (name === 'xmas_state') return xr({ party_at: xe.party_at, paused: xe.paused, revealed: !!xe.reveal_at, open: !xe.paused && !xe.reveal_at, now: xNow });
-      if (name === 'xmas_tree') return xr(xTree());
-      if (name === 'xmas_tracks') return xr([]);
-      if (name === 'xmas_upload_ok') return xr(/^d\/[0-9a-f-]{36}\.png$/.test(String(xa.p_path || '')));
-      if (name === 'xmas_hang') {
+      if (xf === 'state') return xr({ party_at: xe.party_at, close_at: xe.close_at, why: xWhy(), open: !xWhy(), now: xNow });
+      if (xf === 'tree') return xr(xTree());
+      if (xf === 'upload_ok') return xr(/^[dt]\/[0-9a-f-]{36}\.(png|webp)$/.test(String(xa.p_path || '')));
+      if (xf === 'hang') {
         var xd = String(xa.p_device || ''), xn = String(xa.p_name || '').trim(), xm = String(xa.p_email || '').trim().toLowerCase();
         if (!/^[A-Za-z0-9_-]{16,64}$/.test(xd)) return xr({ error: 'bad-device' });
         if (!xn) return xr({ error: 'no-name' });
         if (xn.length > 40) return xr({ error: 'too-long' });
         if (!/^[^@\s,;<>"]+@[^@\s,;<>"]+\.[a-z]{2,}$/.test(xm)) return xr({ error: 'bad-email' });
-        if (xe.paused || xe.reveal_at) return xr({ error: 'closed' });
+        if (xWhy()) return xr({ error: 'closed', why: xWhy(), party_at: xe.party_at });
         var xp = DB.xmas_people.filter(function (p) { return p.device === xd; })[0];
         if (xp) {
           var xl = DB.xmas_drawings.filter(function (d) { return d.person_id === xp.id; }).map(function (d) { return Date.parse(d.created_at); }).sort().pop();
@@ -11569,19 +11562,19 @@ function opsCodeRange(cid, period, ty, src, seq) {
           xp.name = xn; xp.email = xm;
         } else DB.xmas_people.push(xp = { id: nid('xp'), device: xd, name: xn, email: xm });
         var xid = '00000000-0000-4000-8000-' + String(1e11 + DB.xmas_drawings.length + 1).slice(-12);
-        DB.xmas_drawings.push({ id: xid, person_id: xp.id, name: xn, state: 'pending', created_at: xNow });
+        DB.xmas_drawings.push({ id: xid, person_id: xp.id, name: xn, state: 'pending', ext: 'png', created_at: xNow });
         persist();
-        return xr({ ok: true, id: xid, path: 'd/' + xid + '.png' });
+        return xr({ ok: true, id: xid });
       }
-      if (name === 'xmas_done') {
+      if (xf === 'done') {
         var xw = DB.xmas_drawings.filter(function (d) { return d.id === xa.p_id; })[0];
         var xo = xw && DB.xmas_people.filter(function (p) { return p.id === xw.person_id && p.device === xa.p_device; })[0];
         if (!xo) return xr({ error: 'not-found' });
-        if (xw.state === 'pending') { xw.state = 'live'; xw.live_at = xNow; }
+        if (xw.state === 'pending') { xw.state = 'live'; xw.live_at = xNow; xw.ext = xa.p_ext === 'webp' ? 'webp' : 'png'; }
         persist();
         return xr({ ok: true, mine: DB.xmas_drawings.filter(function (d) { return d.person_id === xo.id && d.state === 'live'; }).length });
       }
-      if (name === 'xmas_tick') {
+      if (xf === 'tick') {
         if (xe.reveal_at) return xr({ moved: false });
         var xc = xLive().filter(function (d) { return xe.tree.indexOf(d.id) < 0; })[0];
         if (!xc) return xr({ moved: false });
@@ -11590,16 +11583,29 @@ function opsCodeRange(cid, period, ty, src, seq) {
         xe.tree = xt; xe.moved_at = xNow; persist();
         return xr({ moved: true });
       }
-      if (!xMe) return xr(name === 'xmas_host_ok' ? false : { error: 'denied' });
-      if (name === 'xmas_host_ok') return xr(true);
-      if (name === 'xmas_host') return xr(xHost());
-      if (name === 'xmas_set') {
+      if (!xMe) return xr(xf === 'host_ok' ? false : { error: 'denied' });
+      if (xf === 'host_ok') return xr(true);
+      if (xf === 'host') {
+        var xh = xTree(), xflt = xa.p_filter || 'all', xpg = Math.max(0, xa.p_page || 0);
+        var xall = DB.xmas_drawings.filter(function (d) { return d.state !== 'pending'; }).reverse();
+        xh.hidden = xall.filter(function (d) { return d.state === 'hidden'; }).length; xh.all = xall.length; xh.on_tree = xe.tree.length;
+        xh.to_mail = DB.xmas_people.filter(function (p) { return p.email; }).length; xh.mailed = 0; xh.guests = DB.xmas_people.length; xh.can_purge = xAdmin;
+        xh.filter = xflt; xh.page = xpg;
+        xh.drawings = xall.filter(function (d) { return xflt === 'all' || (xflt === 'tree' ? xe.tree.indexOf(d.id) >= 0 : d.state === 'hidden'); })
+          .slice(xpg * 60, xpg * 60 + 60).map(function (d) { var o = xPic(d); o.state = d.state; o.at = d.live_at || d.created_at; o.on_tree = xe.tree.indexOf(d.id) >= 0; return o; });
+        return xr(xh);
+      }
+      if (xf === 'save') {
         var xs = xa.p || {};
         if (xs.top_mode != null && ['climb', 'pinned'].indexOf(xs.top_mode) < 0) return xr({ error: 'bad' });
-        ['party_at', 'paused', 'top_mode'].forEach(function (k) { if (k in xs) xe[k] = xs[k]; });
-        persist(); return xr(xHost());
+        ['party_at', 'close_at', 'reveal_plan', 'reveal_auto', 'paused', 'top_mode', 'music'].forEach(function (k) { if (k in xs) xe[k] = xs[k]; });
+        persist(); return xr({ ok: true });
       }
-      if (name === 'xmas_act') {
+      if (xf === 'command') {
+        if (['play', 'pause', 'next', 'mute', 'unmute', 'louder', 'quieter', 'reload'].indexOf(xa.p_cmd) < 0) return xr({ error: 'bad' });
+        xe.cmd = { do: xa.p_cmd, n: ((xe.cmd && xe.cmd.n) || 0) + 1, at: xNow }; persist(); return xr({ ok: true });
+      }
+      if (xf === 'act') {
         var xg = DB.xmas_drawings.filter(function (d) { return d.id === xa.p_id && d.state !== 'pending'; })[0];
         if (!xg) return xr({ error: 'not-found' });
         if (xa.p_act === 'hide') { xg.state = 'hidden'; xe.tree = xe.tree.filter(function (i) { return i !== xg.id; }); }
@@ -11609,17 +11615,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
           xe.tree = xe.tree.filter(function (i) { return i !== xg.id; });
           if (xa.p_act === 'top') { xe.tree = [xg.id].concat(xe.tree.slice(0, 17)); xe.top_since = xNow; }
         } else return xr({ error: 'bad' });
-        persist(); return xr(xHost());
+        persist(); return xr({ ok: true });
       }
-      if (name === 'xmas_reveal') {
+      if (xf === 'reveal') {
         if (xa.p_on) { if (!xe.tree.length) return xr({ error: 'empty' }); if (!xe.reveal_at) { xe.reveal_at = xNow; xe.winner_id = xe.tree[0]; } }
-        else { xe.reveal_at = null; xe.winner_id = null; }
-        persist(); return xr(xHost());
+        else { xe.reveal_at = null; xe.winner_id = null; xe.reveal_auto = false; }
+        persist(); return xr({ ok: true });
       }
-      if (name === 'xmas_purge') {
-        if (!(xMe.is_admin || xMe.role === 'admin')) return xr({ error: 'denied' });
-        DB.xmas_drawings = []; DB.xmas_people = []; xe.tree = []; xe.paused = true; xe.reveal_at = null; xe.winner_id = null;
-        persist(); return xr(xHost());
+      if (xf === 'purge') {
+        if (!xAdmin) return xr({ error: 'denied' });
+        DB.xmas_drawings = []; DB.xmas_people = []; xe.tree = []; xe.paused = true; xe.reveal_at = null; xe.winner_id = null; xe.cmd = null;
+        persist(); return xr({ ok: true });
       }
     }
 

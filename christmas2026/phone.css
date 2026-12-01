@@ -1,7 +1,10 @@
 /* The phone: name and email, draw, on the tree, closed. */
-html, body { background: var(--x-red); color: var(--x-ink); min-height: 100%; }
+html, body { color: var(--x-ink); min-height: 100%; }
+html { background: var(--x-red-deep); }
 .ph { position: relative; max-width: 480px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
-.ph-lights { position: absolute; left: 0; right: 0; top: 0; height: 26px; pointer-events: none; }
+#drift .x-drift { position: fixed; height: 70px; z-index: 0; }
+.ph-screen, .ph-lights { position: relative; z-index: 1; }
+.ph-lights { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 26px; pointer-events: none; }
 .ph-lights svg { position: absolute; inset: 0; width: 100%; height: 26px; }
 .ph-lights .light { width: 5px; height: 5px; margin: -2px 0 0 -2px; background: #ffd98a; box-shadow: 0 0 8px #ffd98a; animation-duration: 2.4s; }
 .ph-screen { flex: 1; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
@@ -9,7 +12,7 @@ html, body { background: var(--x-red); color: var(--x-ink); min-height: 100%; }
 .ph-logo { height: 20px; width: auto; filter: brightness(0) invert(1); opacity: .92; display: block; }
 .ph-kicker { font-family: var(--font-head); font-size: 17px; }
 .ph-main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 20px 24px 0; }
-.ph-foot { padding: 16px 24px calc(30px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; }
+.ph-foot { padding: 16px 24px calc(30px + env(safe-area-inset-bottom, 0px)); position: relative; z-index: 2; display: flex; flex-direction: column; gap: 12px; }
 
 .orn { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: swing 3.6s ease-in-out infinite; }
 .hook { width: 1px; }

@@ -545,8 +545,7 @@ declare
     'profile_of', 'push_public_key', 'push_status', 'push_subscribe', 'push_unsubscribe',
     'quote_catalogue', 'quote_preflight', 'quote_website_preview', 'quote_change_request', 'quote_website_read', 'quote_proceed', 'quote_details_submit', 'quote_sign_finish', 'public_holidays_between', 'industries_list',
     'client_details_read', 'client_details_submit', 'supplier_form_read', 'supplier_form_submit',
-    'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit', 'consent_lines', 'template_texts', 'agency_profile_public',
-    'xmas_state', 'xmas_hang', 'xmas_upload_ok', 'xmas_done', 'xmas_tree', 'xmas_tick', 'xmas_tracks'];
+    'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit', 'consent_lines', 'template_texts', 'agency_profile_public'];
   has_server constant boolean := exists (select 1 from pg_roles r where r.rolname = 'service_role');
   f record;
   sig text;
@@ -89034,66 +89033,69 @@ grant execute on function public.voice_tool(text, text, jsonb) to service_role;
 select public.functions_tidy();
 
 -- ===========================================================================
--- CHRISTMAS 2026 (2026-12-01)
+-- XMAS2026 (2026-12-01): the Christmas party's drawing board, one package
 -- ===========================================================================
--- WHY: the user approved the Christmas party's drawing board (1 Dec 2026,
--- "Xmas go + music + countdown"): guests draw an ornament on their phone
--- (/christmas2026/), it hangs on a tree on the big screen
--- (/christmas2026/screen/), and the team runs the evening from
--- /christmas2026/host/. A one-off event folder, outside the portal's page
--- machinery (docs/rules/chrome.md).
+-- WHY: the user approved the board for the party on Thu 4 Dec 2026
+-- ("Xmas go + music + countdown"), used for one day and then removed
+-- whole: guests draw an ornament on their phone (/christmas2026/), it hangs
+-- on a tree on the big screen (/christmas2026/screen/, the TV's own
+-- browser), and the team runs the evening from /christmas2026/host/.
 --
--- WHAT IT ADDS
---   * `xmas_event` (one row): the party's date and time, Pause, the tree
---     (18 drawing ids, the first on top), how the top spot moves (climbs
---     up or pinned), when the top changed, the reveal and its winner.
---   * `xmas_people`: one row a phone (its random device key), the name and
---     email typed there. The email is read by the thank-you send alone
---     (service role) and emptied once that person's email has gone.
---   * `xmas_drawings`: one row a drawing, its picture in the public bucket
---     `xmas` at d/{id}.png. Pending until the phone has uploaded it.
---   * `xmas_tries`: who asked to hang a drawing in the last hour (the
---     caller's address), for the limit alone.
+-- WHAT IT ADDS, all in the schema `xmas2026` (exposed to the API beside
+-- public; teardown: 2026-12-xx-xmas2026-teardown.sql, held):
+--   * `event` (one row): the schedule (party starts, tree closes, the
+--     reveal's time and whether it runs by itself), Pause, the tree (18
+--     drawing ids, the first on top), how the top spot moves, the reveal
+--     and its winner, the music (a YouTube link, the MP3s, shuffle) and the
+--     last remote command for the screen.
+--   * `people`: one row a phone (its random device key), the name and email
+--     typed there and its receipt number. The email is read by the
+--     thank-you send alone (service role) and emptied once it has gone.
+--   * `drawings`: one row a drawing; its pictures in the bucket `xmas2026`
+--     at d/{id}.{webp|png} (512 px) and t/{id}.{ext} (160 px).
+--   * `tries`: who asked to hang a drawing in the last hour, for the limit.
 --   * Anon, through security definer functions alone (no table grants):
---     `xmas_state()`, `xmas_hang(device, name, email)` (one drawing every
---     5 seconds a phone, 30 a minute an address, closed while paused or
---     revealed), `xmas_upload_ok(path)` (the bucket's insert policy: a
---     pending drawing's own path, within 10 minutes), `xmas_done(device,
---     id)`, `xmas_tree()` (the tree: id, name, picture path, never an
---     email), `xmas_tick()` (moves the tree one step: a new drawing every
---     3 seconds, else an older one every 12) and `xmas_tracks()`.
---   * The team (any active colleague, `ops_me()`): `xmas_host()`,
---     `xmas_set(p)`, `xmas_act(id, act)`, `xmas_reveal(on)`;
---     `xmas_purge()` (Remove event data) an admin's alone; `xmas_host_ok()`
---     for the policies and the send.
---   * The service role: `xmas_mail_batch(n)` and `xmas_mail_done(email,
---     status, zip)`, read by `xmas-mail`; an email sent empties the address.
---   * Buckets `xmas` (drawings, PNG, public), `xmas-zips` (a person's zip,
---     public) and `xmas-music` (MP3, public): the team removes from all
---     three (an admin, for Remove event data), uploads music; anon inserts a drawing through `xmas_upload_ok`.
+--     `state()`, `hang(device, name, email)` (one drawing every 5 seconds a
+--     phone, 30 a minute an address, closed before the party, after the
+--     tree closes, while paused and after the reveal), `upload_ok(path)`
+--     (the bucket's insert policy), `done(device, id, ext)`, `tree()` (the
+--     tree: id, name, picture paths, never an email), `tick()` (moves the
+--     tree one step: a new drawing every 3 seconds, else an older one every
+--     12; runs an automatic reveal at its time).
+--   * The team (any active colleague, `public.ops_me()`): `host(filter,
+--     page)` (60 drawings a page), `save(p)`, `act(id, act)`, `reveal(on)`,
+--     `command(cmd)` (the screen's remote), `host_ok()`; `purge()` (Remove
+--     event data) an admin's alone.
+--   * The service role: `mail_batch(n)`, `mail_done(email, status)`,
+--     `guest_drawings(email)`, read by the `xmas2026` edge function.
+--   * The bucket `xmas2026` (drawings, thumbnails, zips, music, codes):
+--     anon inserts a pending drawing's own two pictures; the team adds
+--     music; an admin removes.
 --   * Each change is sent to the screen on Realtime (topic `xmas2026`,
---     public, `realtime.send`), carrying no data: the screen reads
---     `xmas_tree()` again.
---   * `system_emails` takes the kind `xmas_thanks` and `mail_log` reads it
---     at Team View (no ghost sends): filed without the address.
+--     public), carrying no data: the screen reads `tree()` again.
+--   * Outside the schema, kept after teardown as Messages' history:
+--     `public.system_emails` takes the kind `xmas_thanks`, filed without
+--     the address, and `public.mail_log` reads it at Team View.
 --
--- ORDER: FUNCTION HYGIENE (open_to_anon names the anon functions), this
--- file, the buckets' policies (their own run), `xmas-mail`, then the
--- pages. An old tab meets nothing: the pages are new.
--- ROLLBACK: drop the functions below, `drop table public.xmas_drawings,
--- public.xmas_people, public.xmas_tries, public.xmas_event;`, the policies
--- `xmas_*` on storage.objects and the three buckets (emptied through the
--- Storage API first), then `mail_log` and the kind check from EVERY SEND
--- IN MESSAGES / FEEDBACK IN THE EMAIL LOG after
+-- ORDER: this file, `xmas2026` added to the API's exposed schemas, the
+-- `xmas2026` function, then the pages. An old tab meets nothing.
+-- ROLLBACK: the teardown file (drops the schema and the bucket), then
+-- `mail_log` and the kind check from FEEDBACK IN THE EMAIL LOG after
 -- `delete from public.system_emails where kind = 'xmas_thanks'`.
 -- Safe to run twice.
 -- ===========================================================================
 
--- CHRISTMAS 2026 -------------------------------------------------------------
+-- XMAS2026 -------------------------------------------------------------------
 
-create table if not exists public.xmas_event (
+create schema if not exists xmas2026;
+grant usage on schema xmas2026 to anon, authenticated, service_role;
+
+create table if not exists xmas2026.event (
   id          integer primary key default 1 check (id = 1),
   party_at    timestamptz not null default '2026-12-04 19:00:00+08',
+  close_at    timestamptz,
+  reveal_plan timestamptz,
+  reveal_auto boolean not null default false,
   paused      boolean not null default false,
   top_mode    text not null default 'climb' check (top_mode in ('climb', 'pinned')),
   tree        uuid[] not null default '{}',
@@ -89101,104 +89103,111 @@ create table if not exists public.xmas_event (
   moved_at    timestamptz,
   reveal_at   timestamptz,
   winner_id   uuid,
+  music       jsonb not null default '{"tracks": [], "shuffle": true}',
+  cmd         jsonb,
   updated_at  timestamptz not null default now()
 );
-alter table public.xmas_event enable row level security;
-revoke all on public.xmas_event from anon, authenticated;
-insert into public.xmas_event (id) values (1) on conflict (id) do nothing;
+insert into xmas2026.event (id) values (1) on conflict (id) do nothing;
 
-create table if not exists public.xmas_people (
+create sequence if not exists xmas2026.receipt_seq start 1;
+
+create table if not exists xmas2026.people (
   id          uuid primary key default gen_random_uuid(),
   device      text not null unique,
   name        text not null,
   email       text,
+  receipt     integer not null default nextval('xmas2026.receipt_seq'),
   mailed_at   timestamptz,
   mail_status text,
   created_at  timestamptz not null default now()
 );
-alter table public.xmas_people enable row level security;
-revoke all on public.xmas_people from anon, authenticated;
 
-create table if not exists public.xmas_drawings (
+create table if not exists xmas2026.drawings (
   id          uuid primary key default gen_random_uuid(),
-  person_id   uuid not null references public.xmas_people(id) on delete cascade,
+  person_id   uuid not null references xmas2026.people(id) on delete cascade,
   name        text not null,
   state       text not null default 'pending' check (state in ('pending', 'live', 'hidden')),
+  ext         text not null default 'png' check (ext in ('png', 'webp')),
   created_at  timestamptz not null default now(),
   live_at     timestamptz,
   shown_at    timestamptz,
   shown_count integer not null default 0,
   next_at     timestamptz
 );
-alter table public.xmas_drawings enable row level security;
-revoke all on public.xmas_drawings from anon, authenticated;
-create index if not exists xmas_drawings_person on public.xmas_drawings (person_id, created_at desc);
-create index if not exists xmas_drawings_state on public.xmas_drawings (state, live_at);
+create index if not exists drawings_person on xmas2026.drawings (person_id, created_at desc);
+create index if not exists drawings_state on xmas2026.drawings (state, live_at desc);
 
-create table if not exists public.xmas_tries (
+create table if not exists xmas2026.tries (
   ip  text not null,
   at  timestamptz not null default now()
 );
-alter table public.xmas_tries enable row level security;
-revoke all on public.xmas_tries from anon, authenticated;
-create index if not exists xmas_tries_ip on public.xmas_tries (ip, at);
+create index if not exists tries_ip on xmas2026.tries (ip, at);
 
-/* The winner is a drawing; a drawing removed clears it. */
-do $$
-begin
-  if not exists (select 1 from pg_constraint where conname = 'xmas_event_winner_fkey') then
-    alter table public.xmas_event add constraint xmas_event_winner_fkey
-      foreign key (winner_id) references public.xmas_drawings(id) on delete set null;
-  end if;
-end $$;
+alter table xmas2026.event enable row level security;
+alter table xmas2026.people enable row level security;
+alter table xmas2026.drawings enable row level security;
+alter table xmas2026.tries enable row level security;
+revoke all on all tables in schema xmas2026 from public, anon, authenticated;
+revoke all on all sequences in schema xmas2026 from public, anon, authenticated;
+
+alter table xmas2026.event drop constraint if exists event_winner_fkey;
+alter table xmas2026.event add constraint event_winner_fkey
+  foreign key (winner_id) references xmas2026.drawings(id) on delete set null;
 
 /* The screen hears of every change on a public Realtime topic, with no
-   data in it. Where Realtime is not installed (a test database) it is
-   a no-op. */
-create or replace function public.xmas_ping()
+   data in it (a no-op where Realtime is not installed). */
+create or replace function xmas2026.ping()
 returns void
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 begin
   if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
     execute 'select realtime.send($1, $2, $3, false)' using jsonb_build_object('at', now()), 'tree', 'xmas2026';
   end if;
 exception when others then null;
 end $$;
-revoke all on function public.xmas_ping() from public, anon, authenticated;
 
 /* Any active colleague hosts the evening. */
-create or replace function public.xmas_host_ok()
+create or replace function xmas2026.host_ok()
 returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = xmas2026, public as $$
   select (public.ops_me()).id is not null
 $$;
-revoke all on function public.xmas_host_ok() from public, anon;
-grant execute on function public.xmas_host_ok() to authenticated;
 
-/* What a phone and the screen need to know: open or not, and when. */
-create or replace function public.xmas_state()
-returns jsonb
-language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('party_at', e.party_at, 'paused', e.paused, 'revealed', e.reveal_at is not null,
-                            'open', not e.paused and e.reveal_at is null, 'now', now())
-    from public.xmas_event e where e.id = 1
+/* Whether a phone may hang a drawing now, and why not. */
+create or replace function xmas2026.closed_why(e xmas2026.event)
+returns text
+language sql stable set search_path = xmas2026, public as $$
+  select case when e.reveal_at is not null then 'revealed'
+              when e.close_at is not null and now() >= e.close_at then 'closed'
+              when e.paused then 'paused'
+              when now() < e.party_at then 'not-yet'
+         end
 $$;
-grant execute on function public.xmas_state() to anon, authenticated;
+
+/* What a phone needs to know: open or not, and when it opens. */
+create or replace function xmas2026.state()
+returns jsonb
+language sql stable security definer set search_path = xmas2026, public as $$
+  select jsonb_build_object('party_at', e.party_at, 'close_at', e.close_at, 'why', xmas2026.closed_why(e),
+                            'open', xmas2026.closed_why(e) is null, 'now', now())
+    from xmas2026.event e where e.id = 1
+$$;
 
 /* A phone asks to hang a drawing: its device key, the name and email typed
-   there. Answers the drawing's id and the path to upload it to. */
-create or replace function public.xmas_hang(p_device text, p_name text, p_email text)
+   there. Answers the drawing's id; the phone uploads d/{id} and t/{id}. */
+create or replace function xmas2026.hang(p_device text, p_name text, p_email text)
 returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
-  v_dev   text := btrim(coalesce(p_device, ''));
-  v_name  text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
-  v_mail  text := lower(btrim(coalesce(p_email, '')));
-  v_ip    text := coalesce(public.request_ip(), '');
-  v_ev    public.xmas_event;
-  v_pid   uuid;
-  v_last  timestamptz;
-  v_id    uuid;
+  v_dev  text := btrim(coalesce(p_device, ''));
+  v_name text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_mail text := lower(btrim(coalesce(p_email, '')));
+  v_ip   text := coalesce(public.request_ip(), '');
+  v_ev   xmas2026.event;
+  v_why  text;
+  v_pid  uuid;
+  v_last timestamptz;
+  v_id   uuid;
 begin
   if v_dev !~ '^[A-Za-z0-9_-]{16,64}$' then return jsonb_build_object('error', 'bad-device'); end if;
   if v_name = '' then return jsonb_build_object('error', 'no-name'); end if;
@@ -89206,95 +89215,101 @@ begin
   if length(v_mail) > 254 or v_mail !~ '^[^@\s,;<>"]+@[^@\s,;<>"]+\.[a-z]{2,}$' then
     return jsonb_build_object('error', 'bad-email');
   end if;
-  select * into v_ev from public.xmas_event e where e.id = 1;
-  if v_ev.paused or v_ev.reveal_at is not null then return jsonb_build_object('error', 'closed'); end if;
-  if (select count(*) from public.xmas_drawings) >= 3000 then return jsonb_build_object('error', 'closed'); end if;
-  delete from public.xmas_tries t where t.at < now() - interval '1 hour';
-  if v_ip <> '' and (select count(*) from public.xmas_tries t where t.ip = v_ip and t.at > now() - interval '1 minute') >= 30 then
+  select * into v_ev from xmas2026.event e where e.id = 1;
+  v_why := xmas2026.closed_why(v_ev);
+  if v_why is not null then return jsonb_build_object('error', 'closed', 'why', v_why, 'party_at', v_ev.party_at); end if;
+  if (select count(*) from xmas2026.drawings) >= 5000 then return jsonb_build_object('error', 'closed', 'why', 'full'); end if;
+  delete from xmas2026.tries t where t.at < now() - interval '1 hour';
+  if v_ip <> '' and (select count(*) from xmas2026.tries t where t.ip = v_ip and t.at > now() - interval '1 minute') >= 30 then
     return jsonb_build_object('error', 'too-many', 'wait', 60);
   end if;
-  select p.id into v_pid from public.xmas_people p where p.device = v_dev for update;
+  select p.id into v_pid from xmas2026.people p where p.device = v_dev for update;
   if v_pid is not null then
-    select max(d.created_at) into v_last from public.xmas_drawings d where d.person_id = v_pid;
+    select max(d.created_at) into v_last from xmas2026.drawings d where d.person_id = v_pid;
     if v_last is not null and v_last > now() - interval '5 seconds' then
       return jsonb_build_object('error', 'too-soon', 'wait', ceil(extract(epoch from v_last + interval '5 seconds' - now())));
     end if;
-    if (select count(*) from public.xmas_drawings d where d.person_id = v_pid and d.state = 'pending'
+    if (select count(*) from xmas2026.drawings d where d.person_id = v_pid and d.state = 'pending'
           and d.created_at > now() - interval '10 minutes') >= 3 then
       return jsonb_build_object('error', 'too-many', 'wait', 60);
     end if;
-    update public.xmas_people p set name = v_name, email = v_mail where p.id = v_pid;
+    update xmas2026.people p set name = v_name, email = v_mail where p.id = v_pid;
   else
-    insert into public.xmas_people (device, name, email) values (v_dev, v_name, v_mail) returning id into v_pid;
+    insert into xmas2026.people (device, name, email) values (v_dev, v_name, v_mail) returning id into v_pid;
   end if;
-  if v_ip <> '' then insert into public.xmas_tries (ip) values (v_ip); end if;
-  insert into public.xmas_drawings (person_id, name) values (v_pid, v_name) returning id into v_id;
-  return jsonb_build_object('ok', true, 'id', v_id, 'path', 'd/' || v_id || '.png');
+  if v_ip <> '' then insert into xmas2026.tries (ip) values (v_ip); end if;
+  insert into xmas2026.drawings (person_id, name) values (v_pid, v_name) returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id);
 end $$;
-grant execute on function public.xmas_hang(text, text, text) to anon, authenticated;
 
-/* The bucket's insert policy for a phone: a pending drawing's own path,
-   asked for in the last 10 minutes. */
-create or replace function public.xmas_upload_ok(p_path text)
+/* The bucket's insert policy for a phone: a pending drawing's own picture
+   or thumbnail, asked for in the last 10 minutes. */
+create or replace function xmas2026.upload_ok(p_path text)
 returns boolean
-language sql stable security definer set search_path = public as $$
-  select coalesce(p_path, '') ~ '^d/[0-9a-f-]{36}\.png$'
-     and exists (select 1 from public.xmas_drawings d
+language sql stable security definer set search_path = xmas2026, public as $$
+  select coalesce(p_path, '') ~ '^[dt]/[0-9a-f-]{36}\.(png|webp)$'
+     and exists (select 1 from xmas2026.drawings d
                   where d.id::text = substring(p_path from 3 for 36)
                     and d.state = 'pending' and d.created_at > now() - interval '10 minutes')
 $$;
-grant execute on function public.xmas_upload_ok(text) to anon, authenticated;
 
 /* The phone says its upload is done: the drawing goes live, queued for the
    tree. Answers how many of this phone's are live. */
-create or replace function public.xmas_done(p_device text, p_id uuid)
+create or replace function xmas2026.done(p_device text, p_id uuid, p_ext text)
 returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
-  v_d public.xmas_drawings;
+  v_d   xmas2026.drawings;
+  v_ext text := case when p_ext = 'webp' then 'webp' else 'png' end;
 begin
-  select d.* into v_d from public.xmas_drawings d join public.xmas_people p on p.id = d.person_id
+  select d.* into v_d from xmas2026.drawings d join xmas2026.people p on p.id = d.person_id
    where d.id = p_id and p.device = btrim(coalesce(p_device, '')) for update of d;
   if v_d.id is null then return jsonb_build_object('error', 'not-found'); end if;
   if v_d.state = 'pending' then
     if to_regclass('storage.objects') is not null then
-      if not exists (select 1 from storage.objects o where o.bucket_id = 'xmas' and o.name = 'd/' || v_d.id || '.png') then
+      if (select count(*) from storage.objects o where o.bucket_id = 'xmas2026'
+            and o.name in ('d/' || v_d.id || '.' || v_ext, 't/' || v_d.id || '.' || v_ext)) < 2 then
         return jsonb_build_object('error', 'not-uploaded');
       end if;
     end if;
-    update public.xmas_drawings d set state = 'live', live_at = now() where d.id = v_d.id;
-    perform public.xmas_ping();
+    update xmas2026.drawings d set state = 'live', live_at = now(), ext = v_ext where d.id = v_d.id;
+    perform xmas2026.ping();
   end if;
-  return jsonb_build_object('ok', true, 'mine', (select count(*) from public.xmas_drawings d
+  return jsonb_build_object('ok', true, 'mine', (select count(*) from xmas2026.drawings d
                                                    where d.person_id = v_d.person_id and d.state = 'live'));
 end $$;
-grant execute on function public.xmas_done(text, uuid) to anon, authenticated;
 
-/* What the big screen draws: the tree (the first on top), the figures and,
-   once revealed, the winner. A drawing's name and picture path, never an
-   email. */
-create or replace function public.xmas_tree()
+/* One drawing as a page draws it: its name and two pictures, never an email. */
+create or replace function xmas2026.pic(d xmas2026.drawings)
 returns jsonb
-language sql stable security definer set search_path = public as $$
-  select jsonb_build_object(
-    'party_at', e.party_at, 'paused', e.paused, 'top_since', e.top_since, 'top_mode', e.top_mode,
-    'reveal_at', e.reveal_at, 'now', now(),
-    'tree', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name, 'path', 'd/' || d.id || '.png') order by t.n)
-                        from unnest(e.tree) with ordinality t(id, n) join public.xmas_drawings d on d.id = t.id and d.state = 'live'), '[]'::jsonb),
-    'winner', (select jsonb_build_object('id', d.id, 'name', d.name, 'path', 'd/' || d.id || '.png')
-                 from public.xmas_drawings d where d.id = e.winner_id),
-    'count', (select count(*) from public.xmas_drawings d where d.state = 'live'),
-    'people', (select count(distinct d.person_id) from public.xmas_drawings d where d.state = 'live'))
-    from public.xmas_event e where e.id = 1
+language sql immutable set search_path = xmas2026, public as $$
+  select jsonb_build_object('id', d.id, 'name', d.name, 'full', 'd/' || d.id || '.' || d.ext, 'thumb', 't/' || d.id || '.' || d.ext)
 $$;
-grant execute on function public.xmas_tree() to anon, authenticated;
+
+/* What the big screen draws: the schedule, the tree (the first on top), the
+   figures, the music, the last remote command and, once revealed, the
+   winner. */
+create or replace function xmas2026.tree()
+returns jsonb
+language sql stable security definer set search_path = xmas2026, public as $$
+  select jsonb_build_object(
+    'party_at', e.party_at, 'close_at', e.close_at, 'reveal_plan', e.reveal_plan, 'reveal_auto', e.reveal_auto,
+    'paused', e.paused, 'top_since', e.top_since, 'top_mode', e.top_mode, 'reveal_at', e.reveal_at, 'now', now(),
+    'music', e.music, 'cmd', e.cmd,
+    'tree', coalesce((select jsonb_agg(xmas2026.pic(d) order by t.n)
+                        from unnest(e.tree) with ordinality t(id, n) join xmas2026.drawings d on d.id = t.id and d.state = 'live'), '[]'::jsonb),
+    'winner', (select xmas2026.pic(d) from xmas2026.drawings d where d.id = e.winner_id),
+    'count', (select count(*) from xmas2026.drawings d where d.state = 'live'),
+    'people', (select count(distinct d.person_id) from xmas2026.drawings d where d.state = 'live'))
+    from xmas2026.event e where e.id = 1
+$$;
 
 /* The tree with one drawing put in at the bottom: every ornament moves up
    one place and the one pushed off the top leaves (pinned: the top stays,
    the one under it leaves). Eighteen places. */
-create or replace function public.xmas_push(p_tree uuid[], p_id uuid, p_mode text)
+create or replace function xmas2026.push(p_tree uuid[], p_id uuid, p_mode text)
 returns uuid[]
-language plpgsql immutable set search_path = public as $$
+language plpgsql immutable set search_path = xmas2026, public as $$
 declare
   v_t uuid[] := array_remove(coalesce(p_tree, '{}'), p_id);
 begin
@@ -89305,256 +89320,290 @@ begin
   if cardinality(v_t) > 18 then v_t := v_t[cardinality(v_t) - 17:cardinality(v_t)]; end if;
   return v_t;
 end $$;
-revoke all on function public.xmas_push(uuid[], uuid, text) from public, anon, authenticated;
+
+/* The winner revealed: the tree stops, phones close, the screen counts ten
+   seconds from `reveal_at`, and the top ornament is the winner. */
+create or replace function xmas2026.reveal_now(e xmas2026.event)
+returns void
+language sql volatile set search_path = xmas2026, public as $$
+  update xmas2026.event x set reveal_at = now(), winner_id = e.tree[1], updated_at = now() where x.id = 1;
+$$;
 
 /* One step of the tree, asked by the screen every few seconds: a drawing
-   asked for next or never shown enters after 3 seconds, an older one
-   (the longest off the tree) after 12. Nothing moves once revealed. */
-create or replace function public.xmas_tick()
+   asked for next or never shown enters after 3 seconds, an older one (the
+   longest off the tree) after 12. An automatic reveal runs at its time. */
+create or replace function xmas2026.tick()
 returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
-  v_ev  public.xmas_event;
-  v_d   public.xmas_drawings;
+  v_ev  xmas2026.event;
+  v_d   xmas2026.drawings;
   v_new uuid[];
 begin
-  select * into v_ev from public.xmas_event e where e.id = 1 for update;
+  select * into v_ev from xmas2026.event e where e.id = 1 for update;
   if v_ev.reveal_at is not null then return jsonb_build_object('moved', false); end if;
-  if v_ev.moved_at is not null and v_ev.moved_at > now() - interval '3 seconds' then return jsonb_build_object('moved', false); end if;
-  select d.* into v_d from public.xmas_drawings d
-   where d.state = 'live' and not (d.id = any (v_ev.tree))
-   order by d.next_at is null, d.next_at, d.shown_count > 0, d.shown_at nulls first, d.live_at
-   limit 1;
-  if v_d.id is null then
-    -- Every live drawing is on the tree: it stands still.
-    return jsonb_build_object('moved', false);
+  if v_ev.reveal_auto and v_ev.reveal_plan is not null and now() >= v_ev.reveal_plan and cardinality(v_ev.tree) > 0 then
+    perform xmas2026.reveal_now(v_ev);
+    perform xmas2026.ping();
+    return jsonb_build_object('moved', true);
   end if;
+  if v_ev.moved_at is not null and v_ev.moved_at > now() - interval '3 seconds' then return jsonb_build_object('moved', false); end if;
+  select d.* into v_d from xmas2026.drawings d
+   where d.state = 'live' and not (d.id = any (v_ev.tree))
+   order by d.next_at is null, d.next_at, d.shown_count > 0, d.shown_at nulls first, d.live_at desc
+   limit 1;
+  if v_d.id is null then return jsonb_build_object('moved', false); end if;
   if v_d.next_at is null and v_d.shown_count > 0 and v_ev.moved_at is not null
      and v_ev.moved_at > now() - interval '12 seconds' then
     return jsonb_build_object('moved', false);
   end if;
-  v_new := public.xmas_push(array(select x from unnest(v_ev.tree) x where exists
-             (select 1 from public.xmas_drawings y where y.id = x and y.state = 'live')), v_d.id, v_ev.top_mode);
-  update public.xmas_drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_d.id;
-  update public.xmas_event e set tree = v_new, moved_at = now(), updated_at = now(),
+  v_new := xmas2026.push(array(select x from unnest(v_ev.tree) x where exists
+             (select 1 from xmas2026.drawings y where y.id = x and y.state = 'live')), v_d.id, v_ev.top_mode);
+  update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_d.id;
+  update xmas2026.event e set tree = v_new, moved_at = now(), updated_at = now(),
          top_since = case when v_new[1] is distinct from v_ev.tree[1] then now() else e.top_since end
    where e.id = 1;
-  perform public.xmas_ping();
+  perform xmas2026.ping();
   return jsonb_build_object('moved', true);
 end $$;
-grant execute on function public.xmas_tick() to anon, authenticated;
 
-/* The music the host uploaded, for the screen's shuffle. */
-create or replace function public.xmas_tracks()
+/* The host's view: the tree, the figures, and one page of 60 drawings
+   (all, on the tree or hidden; newest first). Never an email. */
+create or replace function xmas2026.host(p_filter text default 'all', p_page integer default 0)
 returns jsonb
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = xmas2026, public as $$
+declare
+  v_ev xmas2026.event;
 begin
-  if to_regclass('storage.objects') is null then return '[]'::jsonb; end if;
-  return coalesce((select jsonb_agg(o.name order by o.name) from storage.objects o
-                    where o.bucket_id = 'xmas-music' and o.name ~* '\.mp3$'), '[]'::jsonb);
-end $$;
-grant execute on function public.xmas_tracks() to anon, authenticated;
-
-/* The host's view: the tree, the figures and every drawing (never an
-   email; whether a thank-you is still owed is a count). */
-create or replace function public.xmas_host()
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-begin
-  if not public.xmas_host_ok() then return jsonb_build_object('error', 'denied'); end if;
-  return public.xmas_tree() || jsonb_build_object(
-    'hidden', (select count(*) from public.xmas_drawings d where d.state = 'hidden'),
-    'to_mail', (select count(distinct p.email) from public.xmas_people p
-                 where p.email is not null and exists (select 1 from public.xmas_drawings d where d.person_id = p.id and d.state <> 'pending')),
-    'mailed', (select count(*) from public.xmas_people p where p.mail_status = 'sent'),
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  select * into v_ev from xmas2026.event e where e.id = 1;
+  return xmas2026.tree() || jsonb_build_object(
+    'hidden', (select count(*) from xmas2026.drawings d where d.state = 'hidden'),
+    'all', (select count(*) from xmas2026.drawings d where d.state <> 'pending'),
+    'on_tree', cardinality(v_ev.tree),
+    'to_mail', (select count(distinct p.email) from xmas2026.people p
+                 where p.email is not null and exists (select 1 from xmas2026.drawings d where d.person_id = p.id and d.state = 'live')),
+    'mailed', (select count(*) from xmas2026.people p where p.mail_status = 'sent'),
+    'guests', (select count(*) from xmas2026.people p where exists (select 1 from xmas2026.drawings d where d.person_id = p.id and d.state <> 'pending')),
     'can_purge', public.allowed('admin'),
-    'drawings', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name, 'state', d.state,
-                    'at', coalesce(d.live_at, d.created_at), 'path', 'd/' || d.id || '.png',
-                    'on_tree', d.id = any (e.tree)) order by coalesce(d.live_at, d.created_at) desc)
-                  from public.xmas_drawings d, public.xmas_event e where e.id = 1 and d.state <> 'pending'), '[]'::jsonb));
+    'filter', p_filter, 'page', greatest(0, coalesce(p_page, 0)),
+    'drawings', coalesce((select jsonb_agg(x.j order by x.at desc) from (
+        select xmas2026.pic(d) || jsonb_build_object('state', d.state, 'at', coalesce(d.live_at, d.created_at),
+               'on_tree', d.id = any (v_ev.tree)) as j, coalesce(d.live_at, d.created_at) as at
+          from xmas2026.drawings d
+         where d.state <> 'pending'
+           and (coalesce(p_filter, 'all') = 'all' or (p_filter = 'tree' and d.id = any (v_ev.tree)) or (p_filter = 'hidden' and d.state = 'hidden'))
+         order by coalesce(d.live_at, d.created_at) desc
+         offset greatest(0, coalesce(p_page, 0)) * 60 limit 60) x), '[]'::jsonb));
 end $$;
-revoke all on function public.xmas_host() from public, anon;
-grant execute on function public.xmas_host() to authenticated;
 
-/* The host's settings: the party's date and time, Pause, the top spot. */
-create or replace function public.xmas_set(p jsonb)
+/* The host's settings: the schedule, Pause, the top spot, the music. */
+create or replace function xmas2026.save(p jsonb)
 returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 begin
-  if not public.xmas_host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
   if p ? 'top_mode' and coalesce(p ->> 'top_mode', '') not in ('climb', 'pinned') then return jsonb_build_object('error', 'bad'); end if;
-  update public.xmas_event e set
+  if p ? 'music' and jsonb_typeof(p -> 'music') <> 'object' then return jsonb_build_object('error', 'bad'); end if;
+  update xmas2026.event e set
     party_at = case when p ? 'party_at' then (p ->> 'party_at')::timestamptz else e.party_at end,
+    close_at = case when p ? 'close_at' then (p ->> 'close_at')::timestamptz else e.close_at end,
+    reveal_plan = case when p ? 'reveal_plan' then (p ->> 'reveal_plan')::timestamptz else e.reveal_plan end,
+    reveal_auto = case when p ? 'reveal_auto' then (p ->> 'reveal_auto')::boolean else e.reveal_auto end,
     paused = case when p ? 'paused' then (p ->> 'paused')::boolean else e.paused end,
     top_mode = coalesce(p ->> 'top_mode', e.top_mode),
+    music = case when p ? 'music' then p -> 'music' else e.music end,
     updated_at = now()
    where e.id = 1;
-  perform public.xmas_ping();
-  return public.xmas_host();
+  perform xmas2026.ping();
+  return jsonb_build_object('ok', true);
 exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow then
   return jsonb_build_object('error', 'bad');
 end $$;
-revoke all on function public.xmas_set(jsonb) from public, anon;
-grant execute on function public.xmas_set(jsonb) to authenticated;
+
+/* The screen's remote, from the host: play, pause, next, mute, unmute,
+   louder, quieter, reload. The screen acts on a command once (its `n`). */
+create or replace function xmas2026.command(p_cmd text)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_cmd, '') not in ('play', 'pause', 'next', 'mute', 'unmute', 'louder', 'quieter', 'reload') then
+    return jsonb_build_object('error', 'bad');
+  end if;
+  update xmas2026.event e set cmd = jsonb_build_object('do', p_cmd, 'n', coalesce((e.cmd ->> 'n')::bigint, 0) + 1, 'at', now()),
+         updated_at = now() where e.id = 1;
+  perform xmas2026.ping();
+  return jsonb_build_object('ok', true);
+end $$;
 
 /* A drawing's ⋯: Put on top, Show on the tree now, Hide, Restore. */
-create or replace function public.xmas_act(p_id uuid, p_act text)
+create or replace function xmas2026.act(p_id uuid, p_act text)
 returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
-  v_ev public.xmas_event;
-  v_d  public.xmas_drawings;
+  v_ev xmas2026.event;
+  v_d  xmas2026.drawings;
   v_t  uuid[];
 begin
-  if not public.xmas_host_ok() then return jsonb_build_object('error', 'denied'); end if;
-  select * into v_ev from public.xmas_event e where e.id = 1 for update;
-  select * into v_d from public.xmas_drawings d where d.id = p_id and d.state <> 'pending' for update;
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  select * into v_ev from xmas2026.event e where e.id = 1 for update;
+  select * into v_d from xmas2026.drawings d where d.id = p_id and d.state <> 'pending' for update;
   if v_d.id is null then return jsonb_build_object('error', 'not-found'); end if;
   if p_act = 'hide' then
-    update public.xmas_drawings d set state = 'hidden', next_at = null where d.id = p_id;
+    update xmas2026.drawings d set state = 'hidden', next_at = null where d.id = p_id;
     v_t := array_remove(v_ev.tree, p_id);
   elsif p_act = 'restore' then
-    update public.xmas_drawings d set state = 'live', live_at = coalesce(d.live_at, now()) where d.id = p_id;
+    update xmas2026.drawings d set state = 'live', live_at = coalesce(d.live_at, now()) where d.id = p_id;
     v_t := v_ev.tree;
   elsif p_act = 'top' then
     if v_d.state <> 'live' then return jsonb_build_object('error', 'hidden'); end if;
     if v_ev.reveal_at is not null then return jsonb_build_object('error', 'revealed'); end if;
     v_t := array_remove(v_ev.tree, p_id);
     v_t := p_id || v_t[1:17];
-    update public.xmas_drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = p_id;
+    update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = p_id;
   elsif p_act = 'next' then
     if v_d.state <> 'live' then return jsonb_build_object('error', 'hidden'); end if;
-    update public.xmas_drawings d set next_at = now() where d.id = p_id;
+    update xmas2026.drawings d set next_at = now() where d.id = p_id;
     v_t := array_remove(v_ev.tree, p_id);
   else
     return jsonb_build_object('error', 'bad');
   end if;
-  update public.xmas_event e set tree = v_t, updated_at = now(),
+  update xmas2026.event e set tree = v_t, updated_at = now(),
          moved_at = case when p_act = 'next' then null else e.moved_at end,
          top_since = case when v_t[1] is distinct from v_ev.tree[1] then now() else e.top_since end
    where e.id = 1;
-  perform public.xmas_ping();
-  return public.xmas_host();
+  perform xmas2026.ping();
+  return jsonb_build_object('ok', true);
 end $$;
-revoke all on function public.xmas_act(uuid, text) from public, anon;
-grant execute on function public.xmas_act(uuid, text) to authenticated;
 
-/* Reveal winner: the tree stops and closes, the screen counts ten seconds
-   from `reveal_at`, and the top ornament is the winner. Off undoes it. */
-create or replace function public.xmas_reveal(p_on boolean)
+/* Reveal winner by hand; off reopens the tree. */
+create or replace function xmas2026.reveal(p_on boolean)
 returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
-  v_ev public.xmas_event;
+  v_ev xmas2026.event;
 begin
-  if not public.xmas_host_ok() then return jsonb_build_object('error', 'denied'); end if;
-  select * into v_ev from public.xmas_event e where e.id = 1 for update;
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  select * into v_ev from xmas2026.event e where e.id = 1 for update;
   if p_on then
-    if v_ev.reveal_at is not null then return public.xmas_host(); end if;
+    if v_ev.reveal_at is not null then return jsonb_build_object('ok', true); end if;
     if cardinality(v_ev.tree) = 0 then return jsonb_build_object('error', 'empty'); end if;
-    update public.xmas_event e set reveal_at = now(), winner_id = v_ev.tree[1], updated_at = now() where e.id = 1;
+    perform xmas2026.reveal_now(v_ev);
   else
-    update public.xmas_event e set reveal_at = null, winner_id = null, updated_at = now() where e.id = 1;
+    update xmas2026.event e set reveal_at = null, winner_id = null, reveal_auto = false, updated_at = now() where e.id = 1;
   end if;
-  perform public.xmas_ping();
-  return public.xmas_host();
+  perform xmas2026.ping();
+  return jsonb_build_object('ok', true);
 end $$;
-revoke all on function public.xmas_reveal(boolean) from public, anon;
-grant execute on function public.xmas_reveal(boolean) to authenticated;
 
-/* Remove event data: every drawing, phone, name and email, the tries and
-   the tree, an admin's alone. The host page removes the files through the
-   Storage API first. */
-create or replace function public.xmas_purge()
+/* Remove event data, an admin's alone: every drawing, phone, name and
+   email, the tries and the tree. The host page removes the files through
+   the Storage API first. */
+create or replace function xmas2026.purge()
 returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 begin
-  if not public.xmas_host_ok() or not public.allowed('admin') then return jsonb_build_object('error', 'denied'); end if;
-  update public.xmas_event e set tree = '{}', top_since = null, moved_at = null, reveal_at = null, winner_id = null,
-         paused = true, updated_at = now() where e.id = 1;
-  delete from public.xmas_drawings d where d.id is not null;
-  delete from public.xmas_people p where p.id is not null;
-  delete from public.xmas_tries t where t.at is not null;
-  perform public.xmas_ping();
-  return public.xmas_host();
+  if not xmas2026.host_ok() or not public.allowed('admin') then return jsonb_build_object('error', 'denied'); end if;
+  update xmas2026.event e set tree = '{}', top_since = null, moved_at = null, reveal_at = null, winner_id = null,
+         paused = true, music = '{"tracks": [], "shuffle": true}', cmd = null, updated_at = now() where e.id = 1;
+  delete from xmas2026.drawings d where d.id is not null;
+  delete from xmas2026.people p where p.id is not null;
+  delete from xmas2026.tries t where t.at is not null;
+  perform xmas2026.ping();
+  return jsonb_build_object('ok', true);
 end $$;
-revoke all on function public.xmas_purge() from public, anon;
-grant execute on function public.xmas_purge() to authenticated;
 
-/* The thank-you send (xmas-mail, service role): up to p_n addresses still
-   owed an email, each with its name, its drawings (newest first, hidden
-   ones left out) and whether it holds the winner. One tried and not sent
-   waits two minutes before it is tried again, so a run always ends. */
-create or replace function public.xmas_mail_batch(p_n integer)
+/* The thank-you send (service role): up to p_n addresses still owed a
+   note, each with its name, receipt, count, the six it shows (the winning
+   one first, then the latest) and whether it holds the winner. One tried
+   and not sent waits two minutes, so a run always ends. */
+create or replace function xmas2026.mail_batch(p_n integer)
 returns jsonb
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = xmas2026, public as $$
   select coalesce(jsonb_agg(x), '[]'::jsonb) from (
     select p.email,
            (array_agg(p.name order by p.created_at desc))[1] as name,
-           (select coalesce(jsonb_agg('d/' || d.id || '.png' order by d.live_at desc), '[]'::jsonb)
-              from public.xmas_drawings d join public.xmas_people q on q.id = d.person_id
-             where lower(q.email) = lower(p.email) and d.state = 'live') as drawings,
-           exists (select 1 from public.xmas_drawings d join public.xmas_people q on q.id = d.person_id
-                    join public.xmas_event e on e.winner_id = d.id
-                   where lower(q.email) = lower(p.email)) as winner
-      from public.xmas_people p
+           min(p.receipt) as receipt,
+           (select count(*) from xmas2026.drawings d join xmas2026.people q on q.id = d.person_id
+             where q.email = p.email and d.state = 'live') as count,
+           (select coalesce(jsonb_agg(s.j order by s.win desc, s.at desc), '[]'::jsonb) from (
+              select xmas2026.pic(d) || jsonb_build_object('at', d.live_at) as j, d.live_at as at,
+                     (d.id = (select e.winner_id from xmas2026.event e where e.id = 1)) as win
+                from xmas2026.drawings d join xmas2026.people q on q.id = d.person_id
+               where q.email = p.email and d.state = 'live'
+               order by (d.id = (select e.winner_id from xmas2026.event e where e.id = 1)) desc, d.live_at desc
+               limit 6) s) as shown,
+           exists (select 1 from xmas2026.drawings d join xmas2026.people q on q.id = d.person_id
+                    join xmas2026.event e on e.winner_id = d.id
+                   where q.email = p.email) as winner
+      from xmas2026.people p
      where p.email is not null
        and (p.mail_status is null or p.mailed_at < now() - interval '2 minutes')
-       and exists (select 1 from public.xmas_drawings d where d.person_id = p.id and d.state = 'live')
+       and exists (select 1 from xmas2026.drawings d where d.person_id = p.id and d.state = 'live')
      group by p.email
-     order by p.email
+     order by min(p.receipt)
      limit greatest(1, least(coalesce(p_n, 5), 20))) x
 $$;
-revoke all on function public.xmas_mail_batch(integer) from public, anon, authenticated;
-grant execute on function public.xmas_mail_batch(integer) to service_role;
+
+/* Every drawing of one guest, oldest first, for their zip (service role). */
+create or replace function xmas2026.guest_drawings(p_email text)
+returns jsonb
+language sql stable security definer set search_path = xmas2026, public as $$
+  select coalesce(jsonb_agg(xmas2026.pic(d) || jsonb_build_object('at', d.live_at) order by d.live_at), '[]'::jsonb)
+    from xmas2026.drawings d join xmas2026.people p on p.id = d.person_id
+   where p.email = lower(p_email) and d.state = 'live'
+$$;
 
 /* A thank-you answered: sent empties the address (and every phone's that
    typed it); anything else keeps it for another try. */
-create or replace function public.xmas_mail_done(p_email text, p_status text)
+create or replace function xmas2026.mail_done(p_email text, p_status text)
 returns void
-language plpgsql volatile security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 begin
-  update public.xmas_people p set mail_status = p_status, mailed_at = now(),
+  update xmas2026.people p set mail_status = p_status, mailed_at = now(),
          email = case when p_status = 'sent' then null else p.email end
-   where lower(p.email) = lower(p_email);
+   where p.email = lower(p_email);
 end $$;
-revoke all on function public.xmas_mail_done(text, text) from public, anon, authenticated;
-grant execute on function public.xmas_mail_done(text, text) to service_role;
 
-/* The three buckets, where the project has storage. Their policies are
-   their own run (docs/rules/release.md). */
+/* Who runs what: anon the phone's and the screen's, the team the host's,
+   the service role the send's; nothing else. */
+revoke all on all functions in schema xmas2026 from public, anon, authenticated;
+grant execute on function xmas2026.state(), xmas2026.hang(text, text, text), xmas2026.upload_ok(text),
+  xmas2026.done(text, uuid, text), xmas2026.tree(), xmas2026.tick() to anon, authenticated;
+grant execute on function xmas2026.host_ok(), xmas2026.host(text, integer), xmas2026.save(jsonb), xmas2026.command(text),
+  xmas2026.act(uuid, text), xmas2026.reveal(boolean), xmas2026.purge() to authenticated;
+grant execute on all functions in schema xmas2026 to service_role;
+
+/* The bucket, where the project has storage: public pictures, zips, codes
+   and music. Its policies are their own run (docs/rules/release.md). */
 do $$
 begin
   if not exists (select 1 from pg_namespace where nspname = 'storage') then
-    raise notice 'xmas: no storage schema here, so no bucket was written.';
+    raise notice 'xmas2026: no storage schema here, so no bucket was written.';
     return;
   end if;
   insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-  values ('xmas', 'xmas', true, 307200, array['image/png'])
-  on conflict (id) do update set public = true, file_size_limit = 307200, allowed_mime_types = array['image/png'];
-  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-  values ('xmas-zips', 'xmas-zips', true, 26214400, array['application/zip'])
-  on conflict (id) do update set public = true, file_size_limit = 26214400, allowed_mime_types = array['application/zip'];
-  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-  values ('xmas-music', 'xmas-music', true, 31457280, array['audio/mpeg', 'audio/mp3'])
-  on conflict (id) do update set public = true, file_size_limit = 31457280, allowed_mime_types = array['audio/mpeg', 'audio/mp3'];
+  values ('xmas2026', 'xmas2026', true, 31457280, array['image/png', 'image/webp', 'application/zip', 'audio/mpeg', 'audio/mp3'])
+  on conflict (id) do update set public = true, file_size_limit = 31457280,
+    allowed_mime_types = array['image/png', 'image/webp', 'application/zip', 'audio/mpeg', 'audio/mp3'];
 end $$;
 
 do $$
 begin
   if to_regclass('storage.objects') is null then return; end if;
-  execute 'drop policy if exists xmas_phone_add on storage.objects';
-  execute $p$create policy xmas_phone_add on storage.objects for insert to anon, authenticated
-    with check (bucket_id = 'xmas' and public.xmas_upload_ok(name))$p$;
-  execute 'drop policy if exists xmas_team_read on storage.objects';
-  execute $p$create policy xmas_team_read on storage.objects for select to authenticated
-    using (bucket_id in ('xmas', 'xmas-zips', 'xmas-music') and public.xmas_host_ok())$p$;
-  execute 'drop policy if exists xmas_team_remove on storage.objects';
-  execute $p$create policy xmas_team_remove on storage.objects for delete to authenticated
-    using (bucket_id in ('xmas', 'xmas-zips', 'xmas-music') and public.xmas_host_ok() and public.allowed('admin'))$p$;
-  execute 'drop policy if exists xmas_music_add on storage.objects';
-  execute $p$create policy xmas_music_add on storage.objects for insert to authenticated
-    with check (bucket_id = 'xmas-music' and public.xmas_host_ok())$p$;
+  execute 'drop policy if exists xmas2026_phone_add on storage.objects';
+  execute $p$create policy xmas2026_phone_add on storage.objects for insert to anon, authenticated
+    with check (bucket_id = 'xmas2026' and xmas2026.upload_ok(name))$p$;
+  execute 'drop policy if exists xmas2026_team_read on storage.objects';
+  execute $p$create policy xmas2026_team_read on storage.objects for select to authenticated
+    using (bucket_id = 'xmas2026' and xmas2026.host_ok())$p$;
+  execute 'drop policy if exists xmas2026_team_remove on storage.objects';
+  execute $p$create policy xmas2026_team_remove on storage.objects for delete to authenticated
+    using (bucket_id = 'xmas2026' and (xmas2026.host_ok() and (public.allowed('admin') or name like 'm/%')))$p$;
+  execute 'drop policy if exists xmas2026_music_add on storage.objects';
+  execute $p$create policy xmas2026_music_add on storage.objects for insert to authenticated
+    with check (bucket_id = 'xmas2026' and name like 'm/%' and xmas2026.host_ok())$p$;
 end $$;
 
 /* A thank-you is filed in Messages without its address (no ghost sends). */
@@ -89672,7 +89721,7 @@ begin
                        -- A code Supabase sent (EVERY SEND IN MESSAGES, 2026-12-01).
                        when e.kind = 'auth_code' then (case when e.client_id is null then v_team
                                                             else v_con and public.client_seen(e.client_id, 'view') end)
-                       -- A Christmas thank-you (CHRISTMAS 2026, filed without its address).
+                       -- A Christmas thank-you (XMAS2026, filed without its address).
                        when e.kind = 'xmas_thanks' then v_team
                        else false end)
           union all
@@ -89717,5 +89766,5 @@ end $$;
 revoke all on function public.mail_log(date) from public, anon;
 grant execute on function public.mail_log(date) to authenticated;
 
--- END OF CHRISTMAS 2026 ------------------------------------------------------
+-- END OF XMAS2026 ------------------------------------------------------------
 select public.functions_tidy();

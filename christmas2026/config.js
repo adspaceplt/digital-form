@@ -1,0 +1,11 @@
+/* The Christmas 2026 board's own settings (XMAS2026): the words that turn
+   on the big screen, the schema and bucket it reads. Edit the titles here;
+   each is two lines, shown about six seconds in turn. */
+window.XMAS_CONFIG = {
+  schema: 'xmas2026',
+  bucket: 'xmas2026',
+  titles: {
+    countdown: [['The tree', 'is waiting'], ['Almost', 'Christmas'], ['The season', 'of joy'], ['Get ready', 'to draw'], ['See you', 'at the party']],
+    live: [['Merry', 'Christmas'], ["Season's", 'greetings'], ['Joy to', 'the world'], ['Peace', 'and joy'], ['Happy', 'holidays']]
+  }
+};

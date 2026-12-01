@@ -11,18 +11,20 @@
 <link rel="stylesheet" href="/christmas2026/xmas.css?v=dev">
 <link rel="stylesheet" href="/christmas2026/phone.css?v=dev">
 <script src="/js/config.js?v=dev"></script>
+<script src="/christmas2026/config.js?v=dev"></script>
 <script src="/christmas2026/xmas.js?v=dev"></script>
 </head>
-<body>
+<body class="x-ground">
 <div class="ph" id="ph">
   <div class="ph-lights" aria-hidden="true">
     <svg viewBox="0 0 390 26" preserveAspectRatio="none"><path d="M-4 4 Q195 30 394 4" fill="none" stroke="#d9b76a" stroke-width="1.2" opacity=".7"></path></svg>
     <div id="phLights"></div>
   </div>
+  <div id="drift"></div>
 
   <!-- Name and email -->
   <section class="ph-screen" id="scStart" hidden>
-    <header class="ph-head"><span class="ph-mark" data-mark></span></header>
+    <header class="ph-head"><span data-mark></span></header>
     <main class="ph-main ph-start">
       <div class="orn" aria-hidden="true">
         <div class="hook gold" style="height:40px"></div>
@@ -37,7 +39,7 @@
         <input id="nm" name="name" autocomplete="name" maxlength="40" enterkeyhint="next">
         <label for="em">Email</label>
         <input id="em" name="email" type="email" autocomplete="email" maxlength="254" inputmode="email" enterkeyhint="go">
-        <p class="ph-note">Your drawings are emailed to you after the party, then this email is deleted.</p>
+        <p class="ph-note">Your drawings will be emailed to you after the party. Your email address will then be deleted.</p>
         <p class="ph-err" id="startErr" role="alert"></p>
       </form>
     </main>
@@ -46,7 +48,7 @@
 
   <!-- Draw -->
   <section class="ph-screen" id="scDraw" hidden>
-    <header class="ph-head"><span class="ph-mark" data-mark></span><span class="ph-kicker">Merry Christmas</span></header>
+    <header class="ph-head"><span data-mark></span><span class="ph-kicker">Merry Christmas</span></header>
     <main class="ph-main ph-draw">
       <div class="ph-canvaswrap">
         <div class="hook gold" style="height:14px" aria-hidden="true"></div>
@@ -71,13 +73,13 @@
     <footer class="ph-foot">
       <p class="ph-who" id="who"></p>
       <p class="ph-err" id="drawErr" role="alert"></p>
-      <button type="button" class="x-btn" id="hang">Hang on the tree</button>
+      <button type="button" class="x-btn" id="hang">Hang it on the tree</button>
     </footer>
   </section>
 
   <!-- On the tree -->
   <section class="ph-screen" id="scSent" hidden>
-    <header class="ph-head"><span class="ph-mark" data-mark></span><span class="ph-kicker">Merry Christmas</span></header>
+    <header class="ph-head"><span data-mark></span><span class="ph-kicker">Merry Christmas</span></header>
     <main class="ph-main ph-sent">
       <div class="orn">
         <div class="hook gold" style="height:60px" aria-hidden="true"></div>
@@ -92,9 +94,9 @@
     <footer class="ph-foot"><button type="button" class="x-btn" id="again">Draw another</button></footer>
   </section>
 
-  <!-- Closed -->
-  <section class="ph-screen" id="scClosed" hidden>
-    <header class="ph-head"><span class="ph-mark" data-mark></span></header>
+  <!-- Before the party, and closed -->
+  <section class="ph-screen" id="scWait" hidden>
+    <header class="ph-head"><span data-mark></span></header>
     <main class="ph-main ph-start">
       <div class="orn" aria-hidden="true">
         <div class="hook gold" style="height:40px"></div>
@@ -104,7 +106,7 @@
         </div>
       </div>
       <h1 class="ph-title">Merry<br>Christmas</h1>
-      <p class="ph-closed" id="closedLine">The tree is closed.</p>
+      <p class="ph-closed" id="waitLine" role="status"></p>
     </main>
   </section>
 </div>

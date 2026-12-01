@@ -202,4 +202,4 @@ Moved whole from `CLAUDE.md` §2, which keeps a one-line pointer here; read whol
 - Notices (`js/notice.js`): `docs/rules/portal-notices.md`.
 
 - Public holidays (`public_holidays`): `docs/rules/settings.md`.
-- `christmas2026/` (the party's board: the phone at `/christmas2026/`, `screen/`, `host/`) is a one-off event folder outside the portal's page machinery (CHRISTMAS 2026, 2026-12-01): its own sheets and scripts, `js/config.js` and `js/captcha.js` alone of the portal's, no `js/chrome.js`, no Page availability entry, no rail entry, and not in the uxaudit or matrix walks; every guard still reads it.
+- `christmas2026/` (the party's board: the phone at `/christmas2026/`, `screen/` for the TV's own browser, `host/`) is a one-off event package outside the portal's page machinery (XMAS2026, 2026-12-01; removed whole by `christmas2026/TEARDOWN.md`): its own sheets, scripts and `config.js`, `js/config.js` alone of the portal's, its data in the schema `xmas2026` and the bucket `xmas2026`; no `js/chrome.js`, no Page availability entry, no rail entry, not in the uxaudit or matrix walks; every guard still reads it.
