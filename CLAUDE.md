@@ -232,6 +232,13 @@ is empty and only shrinks (`--write` refuses to add).
   script that types one, and its PATTERNS stop kinds of wording (a system
   word, a refusal that is no instruction, a tab named wrongly), not only
   phrases already met.
+- Every email and WhatsApp the portal sends, or a colleague copies to send
+  by hand, is in Messages (the user, 2026-12-01: no ghost sends): Resend
+  through `_shared/mail.ts` alone beside its log, Meta through `wa-send`
+  alone, a copy of words for a person through `ADspaceAdmin.waCopy` alone,
+  Supabase's codes filed by `auth_users_mail_note`; a new send joins
+  `docs/rules/messages.md`'s table in the push that builds it
+  (`tests/sendguard.js`).
 - An agency value, agency wording or a lookup by name is never added in
   code: `brandguard`, `contentguard` and `idguard` hold their baselines,
   which only shrink (`docs/MAP.md` §F).
@@ -385,7 +392,7 @@ only a one-line pointer to it.
 | Bukku | `docs/rules/bukku.md` | `js/bukku.js`, `js/invoices.js`, `supabase/functions/bukku-sync` |
 | Content Review | `docs/rules/content-review.md` | `review/`, `js/review.js`, `js/mockups.js`, `js/media.js`, `supabase/functions/caption-draft` |
 | Creators | `docs/rules/creator-campaigns.md` | `js/campaigns.js`, `js/creators.js`, `js/creator.js`, `js/decide.js`, `creators/`, `creator/`, `supabase/functions/creator-mail` |
-| Dashboard | `docs/rules/dashboard.md` | `js/overview.js` |
+| Dashboard | `docs/rules/dashboard.md` | `js/overview.js`, `supabase/functions/morning-watch` |
 | Analytics | `docs/rules/analytics.md` | `js/analytics.js`, `supabase/functions/analytics-read` |
 | My Work | `docs/rules/my-work.md` | `js/ops.js`, `supabase/functions/meet-create` |
 | Outstation record | `docs/rules/outstation.md` | `js/outstation.js`, `supabase/functions/outstation-geo` |

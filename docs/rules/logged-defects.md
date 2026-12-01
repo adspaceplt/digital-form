@@ -107,3 +107,29 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   budget is not raised by the release; the user decides (PR #1646).
 - 2026-11-29, `affected.js --run` on `claude/hiring-roles` (485f58b): `settings` read `.stg-row[data-row="ag-deploykey"] .stg-meta` once after `go('settings&tab=agency')` without waiting for the row, and met null while a screenshot walk loaded the same machine; it passed alone (147 checks) and in the run before. The suite is to wait for the row before reading it. Held here until it ships.
 - 2026-12-01 (MYT), `smsql` (found by `affected.js --run` on `claude/agency-wording`): a seeded report breaks `sm_reports_period` once the month turns; the database's clock is Postgres's, out of reach of `tests/walkclock.js`, which fixed the four browser suites logged with it. Its seed is to be dated from the database's today. Held here until it ships.
+- 2026-12-01 (MYT), `affected.js --run` on `claude/morning-watch` (1e2aeb8; each also failing on main 54e1e01, which the release does not touch, all on the month's turn): `smsql` (as above, `sm_reports_period`); `outstationsql` ("the month turns at Malaysia's midnight, each month counting from 01": #OS261204|#OS270101|#OS270102, the database's clock again); `reports` ("Published shows only the last three months … only the newest open": 25 rows, open 0); `work` (on the branch "Show completed lists the finished work": 0; on main the meeting's next free half hour and the quarter-hour select). Held here until each ships.
+- 2026-12-01, `smsql` (FEEDBACK IN THE EMAIL LOG, which touches no
+  report): after "Publish is refused until the period has ended" the suite
+  inserted a report from 2026-12-01 to 2026-11-30, refused by
+  `sm_reports_period`: a period built from today that ends the day before
+  it starts on a month's first day. A date fault in the suite or its
+  fixture, to be fixed at its cause; held here until it ships.
+- 2026-12-01, `phonerow` (found running Payments by client, then the tab
+  bar hotfix): its first crash, `window.__signIn is not a function`, was the
+  walk's WhatsApp seed (`uxaudit.js` `WHATSAPP`, the feedback email's body)
+  writing `\n` in a template literal, a line break inside a quoted string
+  that stopped the stand-in parsing; fixed (`\\n`) with the tab bar
+  hotfix. Left: Messages' Email rows (`wam-row.eml-row`) are neither the
+  phone row nor on `phonerow-baseline.json`. Held here until it ships.
+- 2026-12-01, found by the Cash flow release's affected run and failing the
+  same on `main` (3bf3704), in code it did not touch: `supbills` (Paid this
+  month reads RM 0.00 on the 1st), `reports` (Published shows 25 rows, none
+  open, for the last three months), `creator` (the emails are queued:
+  received to the creator, to review to finance), `smsql` (`sm_reports_period`
+  refuses a row the suite seeds) and `phonerow` (the Email rows above).
+  Held here until each ships.
+- 2026-12-01, `glyphs` (the Christmas board's music hotfix, which does not
+  touch the page): `xmas26/index.html` (#1692) draws its undo, clear and
+  other marks as inline SVG that are not exact copies of the set's glyphs
+  (lines 20, 33, 66, 69, 105). Fixed in the board's round 3, which edits
+  that page.

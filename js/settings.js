@@ -192,6 +192,7 @@
       });
     },
     bukku: function () { return window.ADspaceBukku && window.ADspaceBukku.configLine(); },
+    leftout: function () { return window.ADspaceBukku && window.ADspaceBukku.leftOutLine(); },
     /* Overdue reminder (2026-10-28): who last changed the words. */
     /* Voice screening (2026-11-29): the month's minutes against the cap. */
     voice: function () {
@@ -355,6 +356,11 @@
         biz && { id: 'portalwa', name: 'WhatsApp', kind: 'switch', on: autoOn('whatsapp_on'),
           meta: autoOn('whatsapp_on') ? 'On · Every WhatsApp message sent from the portal' : 'Off',
           open: function (sw) { flipPortal(sw, 'portalwa', 'whatsapp_on', 'WhatsApp'); } },
+        /* Morning watch (2026-12-01): the Dashboard's Needs you today. */
+        biz && { id: 'watch', name: 'Morning watch', kind: 'edit',
+          meta: num('watch_on') == null ? '' : num('watch_on') !== 1 ? 'Off'
+            : parts(['On', 'Working days at ' + (bridge.clockWord ? bridge.clockWord(num('watch_at')) : num('watch_at')),
+              'No contact after ' + plural(num('watch_quiet_days'), 'day', 'days'), 'Content set waiting after ' + plural(num('watch_wait_days'), 'day', 'days')]) },
         /* Each group's own switches and sections are Team's Groups tab. */
         W.ADspaceAdmin && W.ADspaceAdmin.isAdmin && W.ADspaceAdmin.isAdmin() &&
           { id: 'teamaccess', name: 'User groups', kind: 'open', meta: line('teamaccess'), open: function () {
@@ -405,6 +411,9 @@
     add('company', 'Company', 'suppliers', [
       ['Office', [
         biz && { id: 'holidays', name: 'Public holidays', kind: 'open', meta: holMeta(), open: openHol },
+        /* Leave notice (2026-12-01): named under the public holidays PDF. */
+        biz && { id: 'leavenotice', name: 'Leave notice', kind: 'edit',
+          meta: num('leave_notice_days') == null ? '' : 'Apply ' + plural(num('leave_notice_days'), 'day', 'days') + ' ahead' },
         biz && { id: 'depts', name: 'Departments', kind: 'open', meta: line('depts'), open: openDepts },
         /* Working hours (2026-11-20): the team's week, weekend and lunch,
            read by the Welcome Kit; never the front door's Service hours. */
@@ -496,6 +505,10 @@
       /* Named by its word, as every row is (the Settings review, 2026-11-26). */
       biz && W.ADspaceBukku && { id: 'bukku', name: 'Bukku', kind: 'edit', meta: line('bukku'),
         open: function (btn) { W.ADspaceBukku.openConfig(btn, rowSay('bukku')); } },
+      /* Payroll never enters the portal (2026-12-01): the accounts never
+         read from Bukku, at Settings Manage alone. */
+      bridge.may && bridge.may('team.settings', 'manage') && W.ADspaceBukku && { id: 'leftout', name: 'Accounts left out of the portal', kind: 'edit', meta: line('leftout'),
+        open: function (btn) { W.ADspaceBukku.openLeftOut(btn, rowSay('leftout')); } },
       /* A creator's draft bill made when a booking is marked Completed (2026-11-27). */
       biz && { id: 'billdone', name: 'Bill creators on Completed', kind: 'switch', on: num('creator_bill_on_completed') === 1,
         meta: num('creator_bill_on_completed') === 1 ? 'On' : 'Off',
@@ -666,9 +679,9 @@
     ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
       ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
       ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
-    ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'depts']]]],
-    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku']]]],
-    ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa']],
+    ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'leavenotice', 'depts']]]],
+    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'leftout']]]],
+    ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
     ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
       ['Sent by colleagues', ['clientmailon', 'clientwaon']]]],
@@ -699,7 +712,7 @@
     ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -748,7 +761,7 @@
     'mail-clients': 'clients', 'tpl-letter': 'clients',
     creatorpay: 'campaigns', crsheet: 'campaigns', billdone: 'campaigns', ids: 'campaigns', 'mail-creators': 'campaigns',
     quoteno: 'services', quotewa: 'services', 'tpl-quotation-terms': 'services',
-    'mail-suppliers': 'suppliers', bukku: 'bukku', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
+    'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
     types: 'register', wording: 'register',
     hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring',
     'perf-months': 'performance', 'perf-quarters': 'performance', 'perf-company': 'performance', 'perf-commission': 'performance', 'tpl-performance': 'performance',

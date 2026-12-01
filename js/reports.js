@@ -957,13 +957,9 @@
     }
     var take = src && src.pv ? Object.assign({}, t, src.pv, { prev_from: src.from, tiktok: src.pv.tiktok || t.tiktok ? Object.assign({}, t.tiktok || {}, src.pv.tiktok || {}) : undefined }) : null;
     if (take && !take.tiktok) delete take.tiktok;
-    var gs = 0, gn = 0;
-    Object.keys(t.prev_groups || {}).forEach(function (k) { var g = t.prev_groups[k] || {}; if (ok(g.spend)) { gs += Number(g.spend); gn++; } });
-    if (gn && under(t.prev_spend, gs, gn)) {
-      put('The previous period\'s objectives add up to ' + money2(gs) + '; its amount spent is ' + money2(t.prev_spend) + '.', 'Use that report\'s figures', take);
-    }
+    var what = [];
     if (src && src.pv) {
-      var pv = src.pv, what = [];
+      var pv = src.pv;
       if (pv.prev_start !== String(t.prev_start || '').slice(0, 10) || pv.prev_end !== String(t.prev_end || '').slice(0, 10)) what.push('the dates differ');
       if (differs(t.prev_reach, pv.prev_reach)) what.push('reach reads ' + fmt(t.prev_reach) + ' here and ' + fmt(pv.prev_reach) + ' in the report');
       if (differs(t.prev_impressions, pv.prev_impressions)) what.push('impressions read ' + fmt(t.prev_impressions) + ' here and ' + fmt(pv.prev_impressions) + ' in the report');
@@ -974,6 +970,18 @@
         if (differs(x.spend, y.spend, true) || differs(x.results, y.results)) what.push((OBJ_WORD[k] || k) + ' reads ' + money2(x.spend) + ' here and ' + money2(y.spend) + ' in the report');
       });
       if (what.length) put('The previous period differs from the published ' + src.word + ' report: ' + what.join('; ') + '.', 'Use that report\'s figures', take);
+    }
+    /* The objectives against the amount spent hold typed figures only: a
+       previous period that reads as the published report it came from is
+       what the client was sent, and Meta rounds each ad, so its objectives
+       may stand a few sen apart from its total and no fix can change it
+       (2026-12-01: Use that report's figures wrote the same figures back
+       and the check stayed open, holding Submit). */
+    var asSent = src && src.pv && !what.length;
+    var gs = 0, gn = 0;
+    Object.keys(t.prev_groups || {}).forEach(function (k) { var g = t.prev_groups[k] || {}; if (ok(g.spend)) { gs += Number(g.spend); gn++; } });
+    if (gn && !asSent && under(t.prev_spend, gs, gn)) {
+      put('The previous period\'s objectives add up to ' + money2(gs) + '; its amount spent is ' + money2(t.prev_spend) + '.', 'Use that report\'s figures', take);
     }
     return { issues: out, pending: !src };
   }

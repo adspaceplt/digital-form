@@ -186,6 +186,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     calendar left to its Meeting sheet; Undo brings back the meeting it
     had; `assistant.meeting`). Labels and sections:
     `2026-11-30-assistant-r3-activity.sql`.
+  - A card is drawn from elsewhere on the page by `ADspaceAgent.propose(name,
+    input)` (MORNING WATCH, 2026-12-01: the Dashboard's Needs you today):
+    the panel opens on the same card, checked, written, filed and undone
+    as Claude's; a name that is not a change draws nothing.
   - The sheet's head holds Scheduled n (`#agentSched`, drawn while the
     colleague has any, n those waiting) opening the list (`#agentSchedBox`:
     each run's name, when and kind, Cancel while it waits, else its state
@@ -259,3 +263,4 @@ Moved from DESIGN.md §4 on 2026-11-22.
   chose once (`rowId`), so a second Confirm after a lost answer meets
   23505 and goes on as made; what follows the row never fails the act
   (review 2026-11-24, `tests/agent.js`).
+- Every function that asks Claude with an effort level and a submit tool asks with `tool_choice: auto` and the prompt naming the tool; a forced tool (`type: 'tool'`) with an effort level is refused by the API (`morning-watch`, 2026-12-01).

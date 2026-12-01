@@ -1,4 +1,4 @@
-<!-- triggers: js/overview.js -->
+<!-- triggers: js/overview.js supabase/functions/morning-watch -->
 # Dashboard (`js/overview.js`, `?s=dashboard`)
 
 Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the area is changed (a hook names this file on the first edit of a matching path). One place per fact, as CLAUDE.md §0.
@@ -45,6 +45,37 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   80% gone with no checklist, red once late; none with no final date). No
   period: Me is always now. The page reopens on the tab last used (`adspace-dash-page`), the
   address winning; a tab not offered falls back to Me.
+- Needs you today (`#ovwWatch`, MORNING WATCH, 2026-12-01; the user: the
+  portal suggests and the person decides), on Me above Today in the main
+  column: what needs the colleague, found by the database as plain data
+  (`morning_watch_detect`, never AI): their own tasks late or due today
+  (`ops_task_late`), leads past their follow-up limit (a VIC's own), their
+  follow-ups due, clients they are in charge of with no call, visit or
+  message for `watch_quiet_days`, their clients' sets waiting on the
+  client past `watch_wait_days`, invoices overdue on their clients
+  (Billing at Manage, Bukku on) and last month's reports late on their
+  clients (Reports at Manage); seven at most, late first. Each kind asks
+  its module and section as it is found and again as the card reads it
+  (`morning_watch_kind_ok`), so a module off or access taken away hides it.
+  Stored once a working morning from `watch_at` (pg_cron `morning-watch`,
+  `job_beats`) for every active colleague whose group has AI on with an
+  Assistant allowance, one row a day (`morning_watch`, RLS own only, kept
+  30 days by `privacy_retention`); with no row yet the card reads the
+  items as they stand, with no suggestion. The edge function
+  `morning-watch` asks Claude (`ai.morning-watch.system`, the template
+  store; cached, effort medium; an Assistant question, `ai_drafts` purpose
+  `agent` kind `watch`) for one suggestion an item: a sentence and an act
+  the item's kind allows (`ACTS`): Move (`propose_next_stage`), Request
+  extension (`propose_due_date`), Mark done (`propose_followup_done`), each
+  the Assistant's own card through `ADspaceAgent.propose`, nothing written
+  until its Confirm; Copy message (a draft the colleague sends
+  themselves, shown on the shaded ground); else Open alone. Every act is
+  tonal, never the blue primary. Refresh (`morning_watch_refresh`,
+  `watch_refresh_day` a day) detects again and asks again; past the limit
+  it is refused in place and drawn off. Nothing found reads Nothing needs
+  you today.; a refused read is `failLine` with Try again; Morning watch
+  off, AI off for the colleague or a database before the release draws no
+  card (`tests/watch.js`, `tests/watchsql.js`).
 - Team (`pg=team`; an older `pg=detail` opens it): the Summary below,
   offered where the group's Team dashboard is On and one of its cards is
   allowed (`teamOk()`: `teamAny()`), each card
@@ -145,14 +176,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     by month. The trends: On time by month (delivered and posted,
     two lines) and Active
     clients by month (each figure over its column, this month lighter).
-  - Sales under the lead row on Team (`#ovwPay`, 2026-11-22; the Bukku
-    structure mockup, item 6): Owed to us (the receivables open, the
-    overdue part in red under it) and We owe (creators' and suppliers'
-    bills open, each part named), the lead row's tiles two across, from
-    Clients' Payments' own figures (`payment_analysis`, one read a visit,
-    in the currency Payments opens on), at Clients: Billing Full control
-    alone; Owed to us opens Clients › Payments, We owe the Payments view
-    holding more of it that the reader may open (Creators' or Suppliers').
+  - Sales under the lead row on Team (`#ovwPay`, 2026-11-22; CASH FLOW,
+    2026-12-01): Receivable (what stands owed, the overdue part in red
+    under it) and Payable (creators', suppliers' and other bills open, each
+    part named), the lead row's tiles two across, Cash flow's own totals
+    (`payments_cash_flow`, one read a visit, in the currency it opens on),
+    at Clients: Billing Full control alone; both open Analytics' Cash flow.
   - Detail, under its labels: Sales (Leads to clients, one-line bars, each
     step's share of the one before; Pipeline now, a ring with the whole in
     its middle; Client stage changes: lost leads, paused, resumed, win-backs, lead to
@@ -227,7 +256,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   View, opening the client's Months) and Sets and reports without a month
   in My Work (Content Review or Reports at Manage, each opening its record),
   a row tone off.
-- Committed monthly value is its one money figure (the user, 2026-10-12):
+- Contracted (not yet invoiced) (named Committed monthly value until
+  2026-12-01, CASH FLOW) is its one money figure from the service lines,
+  Invoiced per month from Bukku its second line (Analytics' Sales tiles:
+  the last three whole months' average, said as one; Clients: Billing Full
+  control; a fifth tile stood alone on its row, so it is the tile's line)
+  (the user, 2026-10-12):
   for whoever may open a client's Services (`clients.services` at View),
   a month of each confirmed monthly line started by today (never a one-time
   item) by market, read from `client_services`
