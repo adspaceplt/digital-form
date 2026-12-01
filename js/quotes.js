@@ -1009,7 +1009,7 @@
       if (!x.f.length && !x.note) return Promise.resolve(ASK_SAID['bad-fields']);
       var why = '';
       var words = ask(v).then(function (d) { if (d.why) { why = d.why; return null; } return d.text || null; });
-      return window.ADspaceCopy.later(b, words).then(function (copied) {
+      return window.ADspaceAdmin.waCopy(b, words, { purpose: 'details', quotation: q.id, client: q.client_id || null, to_name: ((q.contact || {}).name) || null }).then(function (copied) {
         if (why) return why;
         done(copied ? 'Copied. Paste it into WhatsApp to ' + (((q.contact || {}).name) || 'the prospect') + '.' : 'Request saved, but the message was not copied. Choose Ask again to copy it.');
         return '';
