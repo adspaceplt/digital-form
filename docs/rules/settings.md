@@ -19,7 +19,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   - Agency. Agency profile (AGENCY PROFILE EDITOR, below): Identity (Names,
     Registration, Address, Phone), Brand (Wordmark, Icons, Fonts, Website
     and social), Contact (Reply-to mailboxes, Map link), Country (Country
-    and time zone, Currency and number format, Tax name). Office: Working hours, Public holidays, Departments
+    and time zone, Currency and number format, Tax name). Office: Working hours, Public holidays, Leave notice (`leave_notice_days`, the days ahead leave is applied for, named under the public holidays PDF), Departments
     (the row's prize count `2 in the performance prize`, the sheet's Status
     naming Inactive alone). Accounting: Tax and terms (a term reads its
     range, Under 3 months, 3 to 5, 6 to 11, 12 to 17 and 18 to 23 months,
@@ -227,8 +227,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   `bad-name`, `bad-day`), Delete in the open row (`public_holiday_delete`,
   asked, no restore); each filed `team.changed` under Public holidays, from and
   to. `public_holidays_between(p_from, p_to)` (anon, 800 days at most) is
-  the one read: the front door, Settings (this year and the next) and My
-  Work (once a visit) ask it. My Work's calendar names a holiday on its
+  the one read: the front door, Settings (this year and the next), My
+  Work (once a visit) and the Handbook's read-only list (`docs/rules/handbook.md`) ask it. My Work's calendar names a holiday on its
   day (`.cal-hol`, the day shaded; on a phone a holiday shows in a month
   with no tasks), and a My Work date set on one is told so under its field
   (`.hol-note`, "8 Nov 2026 is a public holiday: Deepavali."); the noon

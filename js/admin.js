@@ -7111,6 +7111,7 @@
     outstation_remind_hours: [null, '', 'hours without activity'],
     session_idle_days: [null, '', 'days unused', '0 turns this off.'],
     reveal_seconds: [null, '', 'seconds'],
+    leave_notice_days: [null, '', 'days ahead'],
     hiring_invite_days: [null, '', 'days apart'], hiring_reply_days: [null, '', 'days'],
     hiring_decision_days: [null, '', 'working days'], hiring_link_days: [null, '', 'days'], voice_complete_days: [null, '', 'days'],
     voice_remind_days: [null, '', 'days before Complete by'],
@@ -7229,6 +7230,7 @@
         }, function () { btn.disabled = false; say('The location could not be read. Allow location for this site and try again.', 'err'); },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
       }] } },
+    leavenotice: { title: 'Leave notice', keys: [['leave_notice_days', 'Apply for leave at least', 'leave', '', 'Leave notice', function (v) { return setPlural(v, 'day', 'days') + ' ahead'; }]] },
     idle: { title: 'Signed-in devices', keys: [['session_idle_days', 'Signed out after', 'idle', '', 'After', function (v) { return setPlural(v, 'day', 'days') + ' unused'; }]] },
     /* Hidden personal details (2026-11-25): how long a value shown on an
        employee record stays shown (js/personnel.js). */
