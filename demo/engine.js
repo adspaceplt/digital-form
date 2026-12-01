@@ -158,6 +158,7 @@
     video_script_frame: 'p_script p_scene p_frame p_press',
     wa_templates_read: '',
     wa_messages: 'p_month',
+    wa_copy_note: 'p',
     mail_log: 'p_month',
     mail_cancel: 'p_source p_id',
     mail_senders_read: '',
@@ -16861,7 +16862,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var meS = opsMe();
         var ok = /^hiring/.test(e.kind) ? (opsGranted('team.hiring', 'work') || (DB.hiring_people || []).some(function (x) { return x.candidate_id === e.candidate_id && meS && x.team_member_id === meS.id; }))
           : e.kind === 'invite_team' ? opsAllowed('team', 'view')
-          : e.kind === 'invite_client' ? opsAllowed('clients.contacts', 'view') && !!e.client_id && scopeOk('clients', (DB.clients || []).filter(function (c) { return c.id === e.client_id; })[0] || {}, 'view') : false;
+          : e.kind === 'invite_client' ? opsAllowed('clients.contacts', 'view') && !!e.client_id && scopeOk('clients', (DB.clients || []).filter(function (c) { return c.id === e.client_id; })[0] || {}, 'view')
+
+          : e.kind === 'auth_code' ? (e.client_id ? opsAllowed('clients.contacts', 'view') && scopeOk('clients', (DB.clients || []).filter(function (c) { return c.id === e.client_id; })[0] || {}, 'view') : opsAllowed('team', 'view'))
+          : false;
         if (!ok) return;
         mlItems.push(Object.assign(mlBase(e), { source: 'system', kind: e.kind, cc_email: null, sent_by: mlWho(e.sent_by), client_id: e.client_id || null,
           client: e.client_id ? mlCl(e.client_id) : null, supplier_id: null, supplier: null, supplier_code: null, reference: e.reference || null, to_name: e.to_name || null }));
@@ -17155,6 +17159,41 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var waNow = new Date().toISOString();
       if (name === 'wa_templates_read') return Promise.resolve({ data: JSON.parse(JSON.stringify({ templates: DB.wa_templates })), error: null });
 
+      if (name === 'wa_copy_note') {
+        var cp = args.p || {};
+        var CPP = ['feedback', 'details', 'details_form', 'meeting', 'suggested'];
+        var cpText = String(cp.text || '').trim().slice(0, 4000);
+        if (CPP.indexOf(cp.purpose) < 0 || !cpText) return waNo('bad-request');
+        var cpClient = cp.client || null, cpName = cp.to_name ? String(cp.to_name).trim().slice(0, 200) : null;
+        if (cp.feedback) {
+          var cpF = (DB.feedback_requests || []).filter(function (x) { return x.id === cp.feedback; })[0];
+          if (!cpF) return waNo('not-found');
+          if (cpClient && cpClient !== cpF.client_id) return waNo('bad-request');
+          cpClient = cpF.client_id;
+        }
+        if (cp.quotation) {
+          var cpQ = (DB.quotations || []).filter(function (x) { return x.id === cp.quotation; })[0];
+          if (!cpQ) return waNo('not-found');
+          if (cpQ.client_id && cpClient && cpClient !== cpQ.client_id) return waNo('bad-request');
+          cpClient = cpQ.client_id || cpClient;
+          if (!cpClient && !opsAllowed('clients.quotes', 'view')) return waNo('denied');
+        }
+        if (cp.contact) {
+          var cpK = (DB.client_contacts || []).filter(function (x) { return x.id === cp.contact; })[0];
+          if (!cpK) return waNo('not-found');
+          if (cpClient && cpClient !== cpK.client_id) return waNo('bad-request');
+          cpClient = cpK.client_id;
+          cpName = ((cpK.salutation || '') + ' ' + (cpK.name || '')).trim() || cpName;
+        }
+        if (cpClient && !scopeSeen(cpClient, 'view')) return waNo('denied');
+        DB.wa_copies = DB.wa_copies || [];
+        if (DB.wa_copies.filter(function (x) { return x.created_by === waMe.id && Date.parse(x.created_at) > Date.now() - 86400000; }).length >= 200) return waNo('too-many');
+        var cpRow = { id: nid('wc'), purpose: cp.purpose, client_id: cpClient, contact_id: cp.contact || null, quotation_id: cp.quotation || null,
+          feedback_id: cp.feedback || null, to_name: cpName, body: cpText, created_by: waMe.id, created_at: new Date().toISOString() };
+        DB.wa_copies.push(cpRow);
+        persist();
+        return Promise.resolve({ data: { ok: true, id: cpRow.id }, error: null });
+      }
       if (name === 'wa_messages') {
         if (!opsAllowed('whatsapp', 'view')) return waNo('denied');
         var wmNow = new Date(Date.now() + 8 * 3600000);
@@ -17172,11 +17211,24 @@ function opsCodeRange(cid, period, ty, src, seq) {
                      delivered_at: o.delivered_at || null, read_at: o.read_at || null, failed_at: o.failed_at || null,
                      fail_code: o.fail_code || null, fail_title: o.fail_title || null, ref_kind: o.ref_kind || null, ref_id: o.ref_id || null };
           });
+        var wmCopies = (DB.wa_copies || []).filter(function (w) {
+          if (!wmIn(w)) return false;
+          return w.client_id ? scopeSeen(w.client_id, 'view') : w.quotation_id ? opsAllowed('clients.quotes', 'view') : (opsAllowed('whatsapp', 'manage') || w.created_by === waMe.id);
+        });
+        wmItems = wmItems.map(function (o) { return Object.assign(o, { by_hand: false, body: null }); }).concat(wmCopies.map(function (w) {
+          var c = (DB.clients || []).filter(function (x) { return x.id === w.client_id; })[0];
+          var t = (DB.team_members || []).filter(function (x) { return x.id === w.created_by; })[0];
+          return { id: w.id, purpose: w.purpose, template: null, category: null, to_kind: w.contact_id ? 'contact' : null, to_name: w.to_name || null,
+                   to_number: '', client_id: w.client_id || null, client: c ? c.name : null, state: 'copied', error: null,
+                   created_at: w.created_at, sent_at: w.created_at, created_by: t ? t.name : null, delivered_at: null, read_at: null, failed_at: null,
+                   fail_code: null, fail_title: null, ref_kind: w.feedback_id ? 'feedback' : w.quotation_id ? 'quotation' : null,
+                   ref_id: w.feedback_id || w.quotation_id || null, by_hand: true, body: w.body };
+        })).sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); }).slice(0, 2000);
         var wmSent = DB.wa_outbox.filter(function (o) { return wmIn(o) && o.state === 'sent' && !o.failed_at; });
         var wmCount = function (c) { return wmSent.filter(function (o) { return o.category === c; }).length; };
         var wmWait = DB.wa_outbox.filter(function (o) { return o.state === 'queued' || o.state === 'sending'; });
         return Promise.resolve({ data: JSON.parse(JSON.stringify({ month: wmFrom, items: wmItems,
-          counts: { utility: wmCount('utility'), marketing: wmCount('marketing'), authentication: wmCount('authentication') },
+          counts: { utility: wmCount('utility'), marketing: wmCount('marketing'), authentication: wmCount('authentication'), copied: wmCopies.length },
           queue: { queued: DB.wa_outbox.filter(function (o) { return o.state === 'queued'; }).length,
                    sending: DB.wa_outbox.filter(function (o) { return o.state === 'sending'; }).length,
                    failed: DB.wa_outbox.filter(function (o) { return o.state === 'failed' && Date.parse(o.created_at) > Date.now() - 7 * 86400000; }).length,
@@ -23732,6 +23784,15 @@ function opsCodeRange(cid, period, ty, src, seq) {
           return Promise.resolve({ error: { message: 'Signups not allowed for this instance' } });
         }
         window.__otp = (window.__otp || []).concat([o]);
+
+        var oe = e.trim().toLowerCase();
+        var oT = (DB.team_members || []).filter(function (t) { return String(t.email || '').toLowerCase() === oe; })[0];
+        var oK = oT ? null : (DB.client_contacts || []).filter(function (k) { return !k.archived_at && String(k.email || '').toLowerCase() === oe; })[0];
+        DB.system_emails = DB.system_emails || [];
+        DB.system_emails.push({ id: nid('se'), kind: 'auth_code', client_id: oK ? oK.client_id : null, to_email: oe,
+          to_name: oT ? oT.name : oK ? ((oK.salutation || '') + ' ' + (oK.name || '')).trim() : null, subject: 'Sign-in code', body: null,
+          status: 'sent', created_at: new Date().toISOString(), sent_at: new Date().toISOString() });
+        try { persist(); } catch (x) {}
         return Promise.resolve({ error: null });
       },
 
