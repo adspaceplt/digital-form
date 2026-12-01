@@ -7664,7 +7664,7 @@
     });
     var cp = root.querySelector('[data-a="msgcopy"]');
     if (cp) cp.addEventListener('click', function () {
-      if (window.ADspaceCopy) window.ADspaceCopy.to(cp, clientMessage(e));
+      window.ADspaceAdmin.waCopy(cp, clientMessage(e), { purpose: 'meeting', client: e.client_id });
     });
   }
 
