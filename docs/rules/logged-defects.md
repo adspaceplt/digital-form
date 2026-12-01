@@ -140,3 +140,8 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   `outstationsql` (the month turns at Malaysia's midnight: `#OS261204`,
   `#OS270101`, `#OS270102`, a date fault on the month's turn). Held here
   until each ships.
+- 2026-12-02 (MYT), `segkind` (found by `affected.js --run` on
+  `claude/xmas-unslop`, which touches only `xmas26/`; failing the same on
+  `main` e3400f0): it crashes at its console walk with `window.__signIn is
+  not a function` after its file checks pass, so the stand-in's sign-in
+  hook is not reaching the page. Held here until it ships.

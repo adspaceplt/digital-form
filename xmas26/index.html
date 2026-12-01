@@ -17,7 +17,7 @@
 <body class="x-ground">
 <div class="ph" id="ph">
   <div class="ph-lights" aria-hidden="true">
-    <svg viewBox="0 0 390 26" preserveAspectRatio="none"><path d="M-4 4 Q195 30 394 4" fill="none" stroke="#d9b76a" stroke-width="1.2" opacity=".7"></path></svg>
+    <svg viewBox="0 0 390 26" preserveAspectRatio="none" data-draw="garland"></svg>
     <div id="phLights"></div>
   </div>
   <div id="drift"></div>
@@ -29,8 +29,8 @@
       <div class="orn" aria-hidden="true">
         <div class="hook gold" style="height:40px"></div>
         <div class="cap gold" style="width:26px;height:8px"></div>
-        <div class="disc" style="width:120px;height:120px;box-shadow:0 0 30px rgba(255,217,138,.4)">
-          <svg viewBox="0 0 100 100" width="64" height="64"><path d="M50 12 L59 39 H87 L64 55 L73 84 L50 66 L27 84 L36 55 L13 39 H41 Z" fill="none" stroke="#c9962b" stroke-width="5" stroke-linejoin="round"></path></svg>
+        <div class="disc" style="width:120px;height:120px;box-shadow:0 12px 28px rgba(0,0,0,.25)">
+          <svg viewBox="0 0 100 100" width="64" height="64" data-draw="star"></svg>
         </div>
       </div>
       <h1 class="ph-title">Merry<br>Christmas</h1>
@@ -55,18 +55,19 @@
         <div class="cap gold" style="width:52px;height:14px;border-radius:4px 4px 2px 2px;margin-bottom:-3px" aria-hidden="true"></div>
         <canvas id="pad" class="ph-pad" width="600" height="600" role="img" aria-label="Drawing area"></canvas>
       </div>
-      <div class="ph-swatches" role="group" aria-label="Colour" id="swatches"></div>
+      <div class="ph-grounds" role="group" aria-label="Ornament colour" id="grounds"></div>
+      <div class="ph-swatches" role="group" aria-label="Pen colour" id="swatches"></div>
       <div class="ph-tools">
         <div class="x-seg" role="group" aria-label="Brush size" id="sizes">
-          <button type="button" data-size="3" aria-label="Thin" aria-pressed="false"><span style="width:5px;height:5px"></span></button>
-          <button type="button" data-size="7" aria-label="Medium" aria-pressed="true"><span style="width:10px;height:10px"></span></button>
-          <button type="button" data-size="14" aria-label="Thick" aria-pressed="false"><span style="width:16px;height:16px"></span></button>
+          <button type="button" data-size="6" aria-label="Thin" aria-pressed="false"><span style="width:7px;height:7px"></span></button>
+          <button type="button" data-size="12" aria-label="Medium" aria-pressed="true"><span style="width:12px;height:12px"></span></button>
+          <button type="button" data-size="24" aria-label="Thick" aria-pressed="false"><span style="width:20px;height:20px"></span></button>
         </div>
         <button type="button" class="x-round" id="undo" aria-label="Undo">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" data-draw="undo"></svg>
         </button>
         <button type="button" class="x-round" id="clear" aria-label="Clear">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" data-draw="clear"></svg>
         </button>
       </div>
     </main>
@@ -88,6 +89,7 @@
       </div>
       <div class="ph-sentwords">
         <h1 class="ph-h2">On the tree</h1>
+        <p class="ph-no" id="sentNo"></p>
         <p id="sentLine"></p>
       </div>
     </main>
@@ -101,8 +103,8 @@
       <div class="orn" aria-hidden="true">
         <div class="hook gold" style="height:40px"></div>
         <div class="cap gold" style="width:26px;height:8px"></div>
-        <div class="disc" style="width:120px;height:120px;box-shadow:0 0 30px rgba(255,217,138,.4)">
-          <svg viewBox="0 0 100 100" width="64" height="64"><path d="M50 12 L59 39 H87 L64 55 L73 84 L50 66 L27 84 L36 55 L13 39 H41 Z" fill="none" stroke="#c9962b" stroke-width="5" stroke-linejoin="round"></path></svg>
+        <div class="disc" style="width:120px;height:120px;box-shadow:0 12px 28px rgba(0,0,0,.25)">
+          <svg viewBox="0 0 100 100" width="64" height="64" data-draw="star"></svg>
         </div>
       </div>
       <h1 class="ph-title">Merry<br>Christmas</h1>
