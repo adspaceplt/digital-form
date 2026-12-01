@@ -1171,6 +1171,12 @@
       when.insertBefore(sel, span);
       sel.addEventListener('change', function () { cashCur = sel.value; build(true); });
     }
+    /* Payroll stays in the HR payroll software (2026-12-01): said once, so
+       the net is never read as the whole of what goes out. */
+    var nopay = document.createElement('p');
+    nopay.className = 'anl-own cash-nopay';
+    nopay.textContent = 'Excludes payroll.';
+    page.appendChild(nopay);
     if (!d.all) {
       var own = document.createElement('p');
       own.className = 'anl-own';

@@ -767,7 +767,7 @@
     } },
     /* What Bukku invoiced a month: the last three whole months' average,
        said as one, from Cash flow's own read. */
-    { key: 'invoiced', sec: 'clients', title: 'Invoiced per month', short: 'Invoiced', can: function () { return canPay(); },
+    { key: 'invoiced', sec: 'clients', title: 'Invoiced per month', short: function () { return 'Invoiced'; }, can: function () { return canPay(); },
       load: function () {
         return cashRead().then(function (d) {
           var M = (d.months || []).slice(0, -1).slice(-3);

@@ -956,7 +956,6 @@
     out[out.length - 1].ref_no = 'INV-5521';
     doc('bill', 801, 'ACME PRINTING SDN BHD', add(today, -5), add(today, 40), 1650, 1650, 'MYR', null);
 
-    doc('bill', 801, 'ACME PRINTING SDN BHD', add(today, -45), add(today, -12), 980, 980, 'MYR', null, 'Printing');
     doc('bill', 811, 'TENAGA NASIONAL BERHAD', add(today, -12), add(today, 9), 640, 640, 'MYR', null, 'Utilities');
     for (var e = 11; e >= 0; e--) {
       doc('bill', 811, 'TENAGA NASIONAL BERHAD', add(today, -e * 30 - 20), add(today, -e * 30), 610, 0, 'MYR', add(today, -e * 30 - 3), 'Utilities');
