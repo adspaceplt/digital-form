@@ -7,8 +7,11 @@
  * last 24 months of Bukku's invoices, kept by `bukku-sync` every night and
  * on Read from Bukku: four figures (days sales outstanding, days to pay,
  * days paid late, paid on time), the open receivables by age, thirteen
- * weeks of money expected in and out, and a row a payer. One currency at a
- * time, never added across.
+ * weeks of money expected in and out, and a card a client (2026-12-01):
+ * its totals across every company it is billed through, its averages, a
+ * 12-month timeline of invoiced and paid, and a row a company, named by the
+ * company Bukku billed; overdue first. One currency at a time, never added
+ * across.
  *
  *   ADspacePayments.may()   — whether the view is offered
  *   ADspacePayments.on()    — whether it is on screen
@@ -58,7 +61,7 @@
   }
 
   /* ---- State ------------------------------------------------------------ */
-  var st = { on: false, d: null, err: null, cur: null, q: '', loading: false, reading: false, wired: false };
+  var st = { on: false, d: null, err: null, cur: null, q: '', sort: 'overdue', open: {}, loading: false, reading: false, wired: false };
   /* Bukku switched off (MODULES AND PLAN LIMITS): no payment is read or drawn. */
   function bukkuOn() { var A = window.ADspaceAdmin; return !A || !A.moduleOn || A.moduleOn('bukku'); }
   function mayView() { return may('clients.billing', 'manage') && bukkuOn() && Boolean(API && API.client); }
@@ -71,6 +74,11 @@
       if (this.value === st.cur) return;
       st.cur = this.value;
       load();
+    });
+    $('pynSort').addEventListener('change', function () {
+      if (this.value === st.sort) return;
+      st.sort = this.value;
+      paintPayers();
     });
     $('pynRead').addEventListener('click', readBukku);
   }
@@ -155,10 +163,12 @@
     }
     body.innerHTML = '<div class="ovw-kpis crm-tiles" id="pynTiles"></div>' +
       '<div class="pyn-charts"><div id="pynAging"></div><div id="pynWeeks"></div></div>' +
+      '<div class="pyn-late" id="pynLate"></div>' +
       '<div id="pynPayers"></div>' +
       '<p class="pyn-note">' + esc(noteOf(d)) + '</p>';
     paintTiles(d);
     paintCharts(d);
+    paintLate(d);
     paintPayers();
     if (UI.fit) UI.fit('#pynBody');
   }
@@ -232,58 +242,212 @@
     var card = $('pynWeeks').querySelector('.chartcard');
     if (card) card.insertBefore(foot, card.querySelector('.chart-data'));
   }
-  function shown() {
-    var q = st.q;
-    return ((st.d && st.d.payers) || []).filter(function (p) {
-      return !q || [p.name, p.client_name || '', p.code || ''].join(' ').toLowerCase().indexOf(q) > -1;
+  /* Who pays latest (2026-12-01; the user: "the purpose is to see who drags
+     the number out"): the ten clients paying furthest past the due date
+     over the invoices paid in 12 months, each with how many it paid. */
+  function paintLate(d) {
+    var rows = (d.clients || []).filter(function (c) { return Number(c.paid) > 0 && Number(c.days_late) > 0; })
+      .sort(function (a, b) { return Number(b.days_late) - Number(a.days_late) || byName(a, b); }).slice(0, 10);
+    window.ADspaceChart.draw($('pynLate'), {
+      kind: 'bars', title: 'Days paid late by client', valueHead: 'Days late', fmt: days,
+      rows: rows.map(function (c) {
+        return { label: c.name, value: Number(c.days_late),
+          note: plural(Number(c.paid), 'invoice paid', 'invoices paid') };
+      }),
+      empty: 'No late payments.'
     });
   }
+  /* ---- Clients (2026-12-01; the user: "Everything will be one client, big
+     brand, and which entities have overdue … the numbers, the payable
+     timeline, sort the analysis") -------------------------------------- */
+  var SORTS = {
+    overdue: function (a, b) { return Number(b.overdue) - Number(a.overdue) || Number(b.open) - Number(a.open) || byName(a, b); },
+    open: function (a, b) { return Number(b.open) - Number(a.open) || byName(a, b); },
+    name: byName,
+    days: function (a, b) { return nullLast(b.days_to_pay, a.days_to_pay) || byName(a, b); }
+  };
+  function byName(a, b) { return String(a.name || '').localeCompare(String(b.name || '')); }
+  function nullLast(a, b) { return (a == null) - (b == null) || (a == null ? 0 : Number(a) - Number(b)); }
+  function fig(t, late) { return '<span class="pyn-fig' + (late ? ' is-late' : '') + '">' + esc(t) + '</span>'; }
+  /* Paying faster, slower or steady: days to pay against the 12 months
+     before (Analytics' one rule); New payer where the first invoice held is
+     under 13 months old and the history reaches further back. */
+  function trendOf(c) {
+    var d = st.d, reach = d && d.today && C && C.addMonths ? C.addMonths(d.today, -13) + '-01' : null;
+    if (c.first && reach && c.first > reach && (!d.back_to || d.back_to <= reach)) return { word: 'New payer', tone: 'off' };
+    var v = judge(c.days_to_pay, c.days_to_pay_before, 'down');
+    if (!v) return null;
+    return { word: v.word === 'Better' ? 'Paying faster' : v.word === 'Worse' ? 'Paying slower' : 'Steady', tone: v.tone };
+  }
+  function trendHtml(c) {
+    var t = trendOf(c);
+    return t ? '<span class="anl-verdict is-' + esc(t.tone) + '">' + esc(t.word) + '</span>' : '<span class="muted">—</span>';
+  }
+  function hit(c) {
+    var q = st.q;
+    if (!q) return true;
+    var words = [c.name, c.code].concat((c.entities || []).map(function (e) { return e.name; }));
+    return words.join(' ').toLowerCase().indexOf(q) > -1;
+  }
+  function openBilling(c) {
+    history.pushState(null, '', '/admin/?client=' + encodeURIComponent(c.slug || c.client) + '&tab=billing');
+    hide();
+    var A = window.ADspaceAdmin;
+    if (A && A.restore) A.restore(); else location.reload();
+  }
+  /* What a company or client owes, in words: Unpaid, Overdue since, Not yet
+     due, or Paid in full. */
+  function oweWords(x, cur) {
+    if (!(Number(x.open) > 0)) return ['<span class="pyn-paid">Paid in full</span>'];
+    var out = ['Unpaid ' + fig(money(x.open, cur))];
+    if (Number(x.overdue) > 0) out.push('<span class="is-late">Overdue ' + fig(money(x.overdue, cur)) + (x.oldest ? ' since ' + esc(day(x.oldest)) : '') + '</span>');
+    if (Number(x.not_due) > 0) out.push('Not yet due ' + fig(money(x.not_due, cur)));
+    return out;
+  }
+  function payWords(x) {
+    var out = [plural(Number(x.invoices) || 0, 'invoice', 'invoices')];
+    if (x.days_to_pay != null) out.push(fig(days(x.days_to_pay)) + ' to pay');
+    if (x.on_time != null) out.push(fig(pct(x.on_time)) + ' on time');
+    if (Number(x.on_issue) > 0) out.push(Number(x.on_issue) === Number(x.invoices) ? 'Due on issue' : Number(x.on_issue) + ' due on issue');
+    return out;
+  }
+  function parts(list) { return list.map(function (m) { return '<span class="inv-part">' + m + '</span>'; }).join(' · '); }
   function paintPayers() {
     var box = $('pynPayers');
     if (!box || !st.d) return;
-    var rows = shown(), all = (st.d.payers || []).length;
-    $('pynCount').textContent = all ? (st.q ? rows.length + ' of ' + all : plural(all, 'payer', 'payers')) : '';
+    var all = st.d.clients || [], rows = all.filter(hit).sort(SORTS[st.sort] || SORTS.overdue);
+    var loose = (st.d.unplaced || []).filter(function (e) { return !st.q || String(e.name || '').toLowerCase().indexOf(st.q) > -1; });
+    $('pynCount').textContent = all.length ? (st.q ? rows.length + ' of ' + all.length : plural(all.length, 'client', 'clients')) : '';
     box.innerHTML = '';
     var G = window.ADspaceGroup;
-    if (!rows.length) { UI.emptyLine(box, st.q ? 'No matches.' : 'No payers.'); return; }
-    box.appendChild(G.section({
-      route: 'payments', key: 'payers', name: 'Payers', count: rows.length, shut: false,
+    if (!rows.length && !loose.length) { UI.emptyLine(box, st.q ? 'No matches.' : 'No clients.'); return; }
+    if (rows.length) box.appendChild(G.section({
+      route: 'payments', key: 'clients', name: 'Clients', count: rows.length, shut: false,
       table: function () {
         var t = document.createElement('div');
         t.className = 'crm-table softpanel pyn-table';
-        t.innerHTML = '<div class="pyn-row crm-head prow"><span>Payer</span><span class="pyn-n">Days to pay</span><span class="pyn-n">Days late</span>' +
-          '<span class="pyn-n">On time</span><span class="pyn-n">Unpaid</span><span>Trend</span></div>';
-        G.more(t, rows, 30, '', rowOf);
+        t.innerHTML = '<div class="pyn-row crm-head prow"><span class="pr-lead" aria-hidden="true"></span><span>Client</span><span class="pyn-n">Unpaid</span>' +
+          '<span class="pyn-n">Overdue</span><span class="pyn-n">Days to pay</span><span class="pyn-n">On time</span><span>Trend</span></div>';
+        G.more(t, rows, 30, '', clientOf);
+        return t;
+      }
+    }));
+    if (loose.length) box.appendChild(G.section({
+      route: 'payments', key: 'unplaced', name: 'Not linked', count: loose.length, shut: false,
+      table: function () {
+        var t = document.createElement('div');
+        t.className = 'crm-table softpanel pyn-table pyn-loose';
+        loose.forEach(function (e) { t.appendChild(looseOf(e)); });
         return t;
       }
     }));
   }
-  function rowOf(p) {
-    var cur = st.d.currency;
-    var v = judge(p.days_late, p.late_before, 'down');
-    var trend = v ? '<span class="anl-verdict is-' + esc(v.tone) + '">' + esc(v.word) + '</span>' : '<span class="muted">—</span>';
-    var row = document.createElement(p.client ? 'button' : 'div');
-    if (p.client) { row.type = 'button'; row.setAttribute('aria-label', p.name + ', open billing'); }
+  var CHEV = window.ADspaceIcons ? window.ADspaceIcons.glyph('chevron', 'pyn-chev') : '';
+  function clientOf(c) {
+    var cur = st.d.currency, wrap = document.createElement('div');
+    wrap.className = 'pyn-client';
+    wrap.setAttribute('data-client', c.client);
+    var open = !!st.open[c.client] || !!st.q;
+    var row = document.createElement('button');
+    row.type = 'button';
     row.className = 'crm-row pyn-row prow';
-    var meta = [];
-    if (p.client_name && p.client_name !== p.name) meta.push(p.client_name);
-    else if (!p.client) meta.push('Not linked to a client');
-    meta.push(plural(Number(p.invoices) || 0, 'invoice', 'invoices'));
-    var phone = [days(p.days_to_pay) + ' to pay', pct(p.on_time) + ' on time'];
-    row.innerHTML = '<span class="pyn-who pr-main"><b>' + esc(p.name) + '</b><small>' +
-        meta.map(function (m) { return '<span class="inv-part">' + esc(m) + '</span>'; }).join(' · ') +
-        '<span class="pyn-m"> · ' + phone.map(function (m) { return '<span class="inv-part">' + esc(m) + '</span>'; }).join(' · ') + '</span></small></span>' +
-      '<span class="pyn-n">' + esc(days(p.days_to_pay)) + '</span>' +
-      '<span class="pyn-n' + (Number(p.days_late) > 0 ? ' is-late' : '') + '">' + esc(days(p.days_late)) + '</span>' +
-      '<span class="pyn-n">' + esc(pct(p.on_time)) + '</span>' +
-      '<span class="pyn-n pyn-open pr-end">' + (Number(p.open) > 0 ? esc(money(p.open, cur)) +
-        (Number(p.overdue) > 0 ? '<small class="is-late">' + esc(money(p.overdue, cur)) + ' overdue</small>' : '') : '<span class="muted">—</span>') + '</span>' +
-      '<span class="pyn-trend pr-state">' + trend + '</span>';
-    if (p.client) row.addEventListener('click', function () {
-      history.pushState(null, '', '/admin/?client=' + encodeURIComponent(p.slug || p.client) + '&tab=billing');
-      hide();
-      var A = window.ADspaceAdmin;
-      if (A && A.restore) A.restore(); else location.reload();
+    row.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var n = (c.entities || []).length;
+    var meta = [plural(n, 'company', 'companies'), plural(Number(c.invoices) || 0, 'invoice', 'invoices')];
+    /* On a phone: the name, then Unpaid and Overdue as two labelled
+       figures, then the meta line. */
+    var owe = Number(c.open) > 0 ? ['Unpaid ' + fig(money(c.open, cur))].concat(Number(c.overdue) > 0
+      ? ['<span class="is-late">Overdue ' + fig(money(c.overdue, cur)) + '</span>'] : []) : ['<span class="pyn-paid">Paid in full</span>'];
+    var phone = (c.days_to_pay != null ? [fig(days(c.days_to_pay)) + ' to pay'] : [])
+      .concat(c.on_time != null ? [fig(pct(c.on_time)) + ' on time'] : []);
+    row.innerHTML = '<span class="pr-lead">' + CHEV + '</span>' +
+      '<span class="pyn-who pr-main"><b>' + esc(c.name) + '</b><span class="pyn-owe">' + parts(owe) + '</span><small>' + parts(meta.map(esc)) +
+        (phone.length ? '<span class="pyn-m"> · ' + parts(phone) + '</span>' : '') + '</small></span>' +
+      '<span class="pyn-n">' + (Number(c.open) > 0 ? esc(money(c.open, cur)) : '<span class="muted">—</span>') + '</span>' +
+      '<span class="pyn-n pyn-over">' + (Number(c.overdue) > 0 ? '<span class="is-late">' + esc(money(c.overdue, cur)) + '</span>' +
+        (c.oldest ? '<small>Since ' + esc(short(c.oldest)) + '</small>' : '') : '<span class="muted">—</span>') + '</span>' +
+      '<span class="pyn-n">' + esc(days(c.days_to_pay)) + '</span>' +
+      '<span class="pyn-n">' + esc(pct(c.on_time)) + '</span>' +
+      '<span class="pyn-trend pr-state">' + trendHtml(c) + '</span>';
+    var fold = document.createElement('div');
+    fold.className = 'pyn-fold';
+    fold.hidden = !open;
+    row.addEventListener('click', function () {
+      var now = row.getAttribute('aria-expanded') !== 'true';
+      row.setAttribute('aria-expanded', now ? 'true' : 'false');
+      st.open[c.client] = now;
+      fold.hidden = !now;
+      if (now && !fold.firstChild) foldOf(c, fold);
+    });
+    wrap.appendChild(row);
+    wrap.appendChild(fold);
+    if (open) foldOf(c, fold);
+    return wrap;
+  }
+  /* A client opened: its figures, its payment timeline and a row a company
+     billed. */
+  function foldOf(c, fold) {
+    var cur = st.d.currency, M = c.months || [];
+    var inv = M.reduce(function (t, m) { return t + (Number(m.invoiced) || 0); }, 0);
+    var paid = M.reduce(function (t, m) { return t + (Number(m.paid) || 0); }, 0);
+    var fact = function (k, v) { return '<div><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>'; };
+    var t = trendOf(c);
+    fold.innerHTML = '<dl class="facts pyn-facts">' +
+        fact('Unpaid', Number(c.open) > 0 ? fig(money(c.open, cur)) : 'Paid in full') +
+        fact('Overdue', Number(c.overdue) > 0 ? '<span class="is-late">' + fig(money(c.overdue, cur)) + '</span>' + (c.oldest ? '<small>Since ' + esc(day(c.oldest)) + '</small>' : '') : 'None') +
+        fact('Not yet due', fig(money(c.not_due || 0, cur))) +
+        fact('Invoiced in 12 months', fig(money(inv, cur))) +
+        fact('Invoiced per month', fig(money(inv / 12, cur))) +
+        fact('Paid in 12 months', fig(money(paid, cur))) +
+        fact('Days to pay', c.days_to_pay == null ? '—' : fig(days(c.days_to_pay)) +
+          (c.days_to_pay_before != null ? '<small>Was ' + fig(days(c.days_to_pay_before)) + '</small>' : '')) +
+        fact('Paid on time', c.on_time == null ? '—' : fig(pct(c.on_time))) +
+        fact('Trend', t ? '<span class="anl-verdict is-' + esc(t.tone) + '">' + esc(t.word) + '</span>' : '—') +
+      '</dl><div class="pyn-time"></div><div class="pyn-ents" role="list"></div>' +
+      '<div class="pyn-foot"><button class="btn btn-sm" type="button">Open billing</button></div>';
+    window.ADspaceChart.draw(fold.querySelector('.pyn-time'), {
+      kind: 'columns', title: 'Invoiced and paid by month', fmt: function (v) { return money(v, cur, 0); },
+      series: [{ label: 'Invoiced' }, { label: 'Paid', tone: 'mute' }],
+      cats: M.map(function (m) { return { label: C.MON[Number(String(m.month).slice(5, 7)) - 1], long: C.month(m.month), values: [Number(m.invoiced) || 0, Number(m.paid) || 0] }; }),
+      empty: 'No invoices.'
+    });
+    var list = fold.querySelector('.pyn-ents');
+    (c.entities || []).forEach(function (e) { list.appendChild(entityOf(e, c)); });
+    fold.querySelector('.pyn-foot .btn').addEventListener('click', function () { openBilling(c); });
+  }
+  /* A company billed: named by the company Bukku billed, its figures in
+     words at every width. */
+  function entityOf(e, c) {
+    var cur = st.d.currency, row = document.createElement('div');
+    row.className = 'pyn-ent';
+    row.setAttribute('role', 'listitem');
+    var tag = '', act = '';
+    if (e.placed) { tag = '<span class="chip">Not linked</span>'; act = 'Link'; }
+    else if (e.linked && e.linked !== 'entity') act = 'Link';
+    var t = trendOf(e);
+    row.innerHTML = '<div class="pyn-ent-main"><b>' + esc(e.name) + '</b>' + tag +
+        '<small>' + parts(oweWords(e, cur)) + '</small>' +
+        '<small>' + parts(payWords(e).concat(t ? ['<span class="anl-verdict is-' + esc(t.tone) + '">' + esc(t.word) + '</span>'] : [])) + '</small></div>' +
+      (act ? '<button class="btn btn-sm pyn-ent-act" type="button">' + esc(act) + '</button>' : '');
+    var b = row.querySelector('.pyn-ent-act');
+    if (b) b.addEventListener('click', function () { openBilling(c); });
+    return row;
+  }
+  /* A company linked to no client and placed under none (a colleague who
+     sees every client): Link chooses its client and opens that client's
+     Billing, where Link to Bukku links the contact. */
+  function looseOf(e) {
+    var cur = st.d.currency, row = document.createElement('div');
+    row.className = 'pyn-ent';
+    row.innerHTML = '<div class="pyn-ent-main"><b>' + esc(e.name) + '</b>' +
+        '<small>' + parts(oweWords(e, cur)) + '</small><small>' + parts(payWords(e)) + '</small></div>' +
+      '<button class="btn btn-sm pyn-ent-act" type="button">Link</button>';
+    row.querySelector('.pyn-ent-act').addEventListener('click', function () {
+      var picks = (st.d.picks || []).map(function (p) { return [p.slug, p.name]; });
+      window.ADspaceConfirm.ask({ title: 'Link ' + e.name, body: 'Choose the client this company belongs to.',
+        go: 'Open billing', field: { label: 'Client', choices: picks, required: true } }, function (slug) {
+        if (slug) openBilling({ slug: slug });
+      });
     });
     return row;
   }

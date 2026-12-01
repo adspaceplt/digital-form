@@ -1037,15 +1037,22 @@
         <div id="odList"></div>
       </section>
 
-      <!-- Payments (2026-11-19, js/payments.js): how each payer pays over the
-           last 24 months, the open receivables by age and 13 weeks of money
-           in and out, at Clients: Billing Full control. -->
+      <!-- Payments (2026-11-19, js/payments.js): how each client pays over
+           the last 24 months, a card a client over a row a company billed
+           (2026-12-01), the open receivables by age and 13 weeks of money in
+           and out, at Clients: Billing Full control. -->
       <section id="pynView" hidden>
         <div class="cmdbar" id="pynBar">
           <span class="cmdbar-find">
             <svg aria-hidden="true" data-ic="search"></svg>
-            <input class="input input-sm" id="pynFind" type="search" placeholder="Client or company" aria-label="Search payers" autocomplete="off">
+            <input class="input input-sm" id="pynFind" type="search" placeholder="Client or company" aria-label="Search clients" autocomplete="off">
           </span>
+          <select class="select select-sm" id="pynSort" aria-label="Sort" data-view data-default="overdue">
+            <option value="overdue">Overdue first</option>
+            <option value="open">Highest unpaid</option>
+            <option value="days">Slowest to pay</option>
+            <option value="name">Name</option>
+          </select>
           <select class="select select-sm" id="pynCur" aria-label="Currency" data-default="MYR" hidden><option value="MYR">MYR</option></select>
           <span class="cmdbar-end">
             <span class="cmdbar-quiet"><span class="cmdbar-count" id="pynCount"></span></span>

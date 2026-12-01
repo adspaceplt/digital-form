@@ -114,3 +114,10 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   `sm_reports_period`: a period built from today that ends the day before
   it starts on a month's first day. A date fault in the suite or its
   fixture, to be fixed at its cause; held here until it ships.
+- 2026-12-01, `phonerow` (found running Payments by client, which touches
+  neither the suite nor its routes): it stops at its first route,
+  `window.__signIn is not a function` or "Execution context was destroyed",
+  on `origin/main`'s portal and suites alike (served on its own port, run
+  three times): the suite signs in straight after `networkidle`, while the
+  console still navigates. Its cause is to be found; held here until it
+  ships.
