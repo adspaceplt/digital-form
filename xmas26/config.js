@@ -6,7 +6,8 @@ window.XMAS_CONFIG = {
   bucket: 'xmas2026',
   musicBucket: 'xmas2026-music',
   titles: {
-    countdown: [['The tree', 'is waiting'], ['Almost', 'Christmas'], ['The season', 'of joy'], ['Get ready', 'to draw'], ['See you', 'at the party']],
+    countdown: [['The tree', 'is waiting'], ['Almost', 'Christmas'], ['The season', 'of joy'], ['Counting down', 'to Christmas'],
+      ['Bring your', 'Christmas spirit'], ['See you', 'on Friday'], ['See you', 'at the party']],
     live: [['Merry', 'Christmas'], ["Season's", 'greetings'], ['Joy to', 'the world'], ['Peace', 'and joy'], ['Happy', 'holidays']]
   }
 };

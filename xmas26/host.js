@@ -30,8 +30,11 @@
   var SAID = { denied: 'You do not have permission to do this. Please ask an admin.', 'not-found': 'This ornament no longer exists.',
     hidden: 'Restore the ornament first.', revealed: 'Reopen the tree first.', empty: 'The tree has no ornaments to reveal.',
     bad: 'Enter a valid date and time.', 'bad-email': 'Enter a valid email address.',
-    'mail-not-set-up': 'Email is not set up yet. Please contact an admin.', 'no-template': 'The email template is not available at the moment. Please contact an admin.' };
+    'mail-not-set-up': 'Email is not set up yet. Please contact an admin.', 'no-code': 'The master code is not set. Please contact an admin.',
+    'code-needed': 'Enter the master code.', locked: 'Too many attempts. Try again in 15 minutes.', 'no-template': 'The email template is not available at the moment. Please contact an admin.' };
   var said = function (code) { return SAID[code] || 'Not saved. Please try again.'; };
+  /* A refusal of the master code, with the tries left. */
+  function codeSaid(e) { return e && e.error === 'wrong-code' ? 'The master code is incorrect. ' + e.left + (e.left === 1 ? ' attempt' : ' attempts') + ' left.' : e && SAID[e.error] || 'Not deleted. Please try again.'; }
 
   /* The agency's clock for every time typed and drawn. */
   function parts(iso) {
@@ -470,14 +473,15 @@
   $('purgeBtn').addEventListener('click', function () { purge(); });
 
   /* ---- The question with a consequence ---------------------------------- */
-  function ask(title, text, yes, danger, field) {
+  function ask(title, text, yes, danger, field, type) {
     return new Promise(function (ok) {
       $('askTitle').textContent = title; $('askText').textContent = text;
       var y = $('askYes'); y.textContent = yes; y.className = 'hs-btn hs-primary' + (danger ? ' hs-danger' : '');
       var input = null;
       if (field) {
         input = document.createElement('input');
-        input.className = 'hs-input'; input.type = 'email'; input.id = 'askField'; input.setAttribute('aria-label', field);
+        input.className = 'hs-input'; input.type = type || 'email'; input.id = 'askField'; input.setAttribute('aria-label', field);
+        if (type === 'password') { input.autocomplete = 'off'; input.inputMode = 'numeric'; }
         $('askText').appendChild(document.createElement('br'));
         $('askText').appendChild(input);
       }
@@ -593,14 +597,17 @@
 
   /* ---- Delete event data (an admin's) ----------------------------------- */
   function purge() {
-    ask('Delete event data?', 'Every drawing, name, email address, zip and music file will be deleted. Download all first. This cannot be undone.', 'Delete', true).then(function (yes) {
-      if (!yes) return;
+    ask('Delete event data?', 'Every drawing, name, email address, zip and music file will be deleted. Download all first. This cannot be undone. Enter the master code to delete.', 'Delete', true, 'Master code', 'password').then(function (code) {
+      if (code === false) return;
+      if (!code) { bar(SAID['code-needed'], true); return; }
+      var pass = null;
       bar('Deleting…');
-      [[X.bucket, 'd'], [X.bucket, 't'], [X.bucket, 'z'], [X.bucket, 'b'], [X.bucket, 's'], [X.musicBucket, 'm']]
-        .reduce(function (p, b) { return p.then(function () { return emptyPrefix(b[1], b[0]); }); }, Promise.resolve())
-        .then(function () { return rpc('purge'); })
+      /* The code first: a wrong one deletes no file. */
+      rpc('purge_unlock', { p_code: code }).then(function (r) { pass = r.token; }).then(function () { return [[X.bucket, 'd'], [X.bucket, 't'], [X.bucket, 'z'], [X.bucket, 'b'], [X.bucket, 's'], [X.musicBucket, 'm']]
+        .reduce(function (p, b) { return p.then(function () { return emptyPrefix(b[1], b[0]); }); }, Promise.resolve()); })
+        .then(function () { return rpc('purge', { p_token: pass }); })
         .then(function () { formTouched = musicTouched = false; gen++; items = []; held = []; pages = 1; done = false; bar('Deleted.'); return load(); })
-        .catch(function () { bar('Not deleted. Please try again.', true); });
+        .catch(function (e) { bar(codeSaid(e), true); });
     });
   }
   function emptyPrefix(prefix, bucket) {

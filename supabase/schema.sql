@@ -89805,14 +89805,54 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-/* Delete event data, the event admin's: every drawing, phone, name and
-   email, the draws, the tries and the tree. The host page removes the
-   files through the Storage API first. */
-create or replace function xmas2026.purge()
+/* Delete event data asks for the portal's master code (the user,
+   2026-12-01): `purge_unlock(p_code)` checks it as Personnel does (five
+   tries, then 15 minutes locked, one count per colleague) and answers a
+   pass for 15 minutes; the host page empties the files, then `purge(p_token)`
+   takes the pass, once, before a row goes. */
+create or replace function xmas2026.purge_unlock(p_code text)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public, extensions as $$
+declare
+  m public.team_members; h text; a public.perf_attempts; tok text; f integer;
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  m := public.ops_me();
+  select value into h from public.app_secrets where key = 'perf_code';
+  if coalesce(h, '') = '' then return jsonb_build_object('error', 'no-code'); end if;
+  insert into public.perf_attempts (team_member_id, failures) values (m.id, 0)
+  on conflict (team_member_id) do nothing;
+  select * into a from public.perf_attempts where team_member_id = m.id for update;
+  if a.locked_until > now() then return jsonb_build_object('error', 'locked', 'until', a.locked_until); end if;
+  if crypt(coalesce(p_code, ''), h) <> h then
+    f := case when a.locked_until is not null then 1 else coalesce(a.failures, 0) + 1 end;
+    update public.perf_attempts set failures = f, locked_until = case when f >= 5 then now() + interval '15 minutes' end
+     where team_member_id = m.id;
+    if f >= 5 then return jsonb_build_object('error', 'locked', 'until', now() + interval '15 minutes'); end if;
+    return jsonb_build_object('error', 'wrong-code', 'left', 5 - f);
+  end if;
+  update public.perf_attempts set failures = 0, locked_until = null where team_member_id = m.id;
+  tok := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+  insert into public.perf_unlocks (token_hash, team_member_id, expires_at)
+  values (encode(sha256(convert_to(tok, 'UTF8')), 'hex'), m.id, now() + interval '15 minutes');
+  return jsonb_build_object('token', tok);
+end $$;
+
+/* Delete event data, the event admin's, with the master code's pass:
+   every drawing, phone, name and email, the draws, the tries and the
+   tree. The host page removes the files through the Storage API first. */
+drop function if exists xmas2026.purge();
+create or replace function xmas2026.purge(p_token text)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
+declare n integer;
 begin
   if not xmas2026.host_ok() or not public.allowed('admin') then return jsonb_build_object('error', 'denied'); end if;
+  delete from public.perf_unlocks u
+   where u.token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex')
+     and u.team_member_id = (public.ops_me()).id and u.expires_at > now();
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('error', 'code-needed'); end if;
   update xmas2026.event e set tree = '{}', top_since = null, moved_at = null, reveal_at = null, winner_id = null,
          beat_at = null, top_at = null, pinned_id = null, pinned_until = null,
          intake = 'paused', test_mode = false, last_arrival = null, music = '{"tracks": [], "shuffle": true}', cmd = null, updated_at = now() where e.id = 1;
@@ -89926,7 +89966,7 @@ revoke all on all functions in schema xmas2026 from public, anon, authenticated;
 grant execute on function xmas2026.state(), xmas2026.hang(text, text, text), xmas2026.upload_ok(text),
   xmas2026.done(text, uuid), xmas2026.tree(), xmas2026.tick(), xmas2026.mine(text), xmas2026.mine_downloaded(text) to anon, authenticated;
 grant execute on function xmas2026.host_ok(), xmas2026.host(text, integer), xmas2026.save(jsonb), xmas2026.command(text),
-  xmas2026.act(uuid, text), xmas2026.reveal(boolean), xmas2026.purge(), xmas2026.purge_test() to authenticated;
+  xmas2026.act(uuid, text), xmas2026.reveal(boolean), xmas2026.purge_unlock(text), xmas2026.purge(text), xmas2026.purge_test() to authenticated;
 grant execute on all functions in schema xmas2026 to service_role;
 
 /* Put on top is the event admin's (the function checks). */
