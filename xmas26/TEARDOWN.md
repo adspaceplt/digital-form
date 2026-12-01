@@ -36,8 +36,9 @@ about a month after the party: everything below goes, nothing is kept.
 8. **The short link** `hi.adspace.me/xmas26` (→ /xmas26/screen/): delete it
    in Short Links (row `xmas26` in `public.links`).
 9. **Branches:** delete `claude/xmas-2026`, `claude/xmas-unslop`,
-   `claude/xmas-teardown-list` and any other `claude/xmas-*` in both
-   repositories, and the tests repository's `claude/xmas-load`.
+   `claude/xmas-teardown-list`, `claude/xmas2026-pacing` and any other
+   `claude/xmas-*` or `claude/xmas2026-*` in both repositories, and the
+   tests repository's `claude/xmas-load`.
 10. **The mockups** (Design canvas "Christmas Draw Board" and the screenshot
    pages): Claude lists them for the user, who confirms each delete.
 
