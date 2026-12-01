@@ -120,8 +120,8 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
    alone; the warm-up has its own minutes.` (applied by the owner in the
    agent; the portal changes nothing on the agent).
    Since 1 Dec 2026 (the wrap-up) the page sends the agent two contextual
-   updates at Settings › Hiring › Time limits' Wrap up at and Close at, and
-   `next_question` answers `done` with `wrap: true` from Wrap up at. Add to
+   updates at Settings › Hiring › Time limits' Call wrap-up starts at and Call ends at, and
+   `next_question` answers `done` with `wrap: true` from Call wrap-up starts at. Add to
    the system prompt: `Time updates: the candidate's page tells you when
    time is nearly up and when to close. Obey them at once. On "Time is
    nearly up", ask no further question: let the candidate finish, record

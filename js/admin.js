@@ -7241,16 +7241,16 @@
     reveal: { title: 'Hidden personal details', keys: [['reveal_seconds', 'Hidden again after', 'reveal', '', 'Hidden again after', function (v) { return setPlural(v, 'second', 'seconds'); }]] },
     hiring: { title: 'Time limits', keys: [['hiring_invite_days', 'Interview times at most', 'inv', '', 'Interview times within', per('day')],
       ['hiring_reply_days', 'Interview reply time', 'inv', '', 'Interview reply time', per('day')],
-      ['voice_complete_days', 'Voice screening time', 'away', '', 'Voice screening time', per('day')],
+      ['voice_complete_days', 'Time to complete voice screening', 'away', '', 'Time to complete voice screening', per('day')],
       ['voice_remind_days', 'Voice screening reminder', 'vrem', '', 'Voice screening reminder', function (v) { return setPlural(v, 'day', 'days') + ' before'; }],
-      ['voice_wrap_s', 'Voice screening wrap-up at', 'vwrap', '', 'Wrap-up', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
-      ['voice_close_s', 'Voice screening close at', 'vclose', '', 'Close', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
+      ['voice_wrap_s', 'Call wrap-up starts at', 'vwrap', '', 'Call wrap-up starts at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
+      ['voice_close_s', 'Call ends at', 'vclose', '', 'Call ends at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
       ['hiring_decision_days', 'Decision due after the interview', 'away', '', 'Decision time', per('working day')],
       ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')],
       ['hiring_pool_months', 'Talent pool kept for', 'months', '', 'Talent pool kept', per('month')],
       ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]],
       /* A call closes after it wraps up (2026-12-01-voice-wrap-up.sql). */
-      check: function (v) { return Number(v.voice_close_s) < Number(v.voice_wrap_s) ? '' : 'Enter fewer seconds for the close than for the wrap-up.'; } },
+      check: function (v) { return Number(v.voice_close_s) < Number(v.voice_wrap_s) ? '' : 'Enter fewer seconds for Call ends at than for Call wrap-up starts at.'; } },
     /* When a colleague is asked to check in (the Health redesign,
        2026-11-22): weekly while their planned work this week is near
        their weekly capacity, else monthly. */

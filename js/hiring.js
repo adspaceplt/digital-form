@@ -93,7 +93,7 @@
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
     'bad-steps': 'Enter interviewer instructions of 20 to 4,000 characters.', 'bad-words': 'Enter reassurance of 10 to 2,000 characters.',
     'bad-minutes': 'Enter a warm-up allowance of 0 to 10 minutes.', 'bad-warmup': 'Enter the instructions, reassurance and warm-up allowance.',
-    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its good answer to 1,000.',
+    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its expected answer to 1,000.',
     'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose an Applies from date on or after that of the next version.'
   };
   function said(r) {
@@ -738,15 +738,15 @@
      state, the advisory score, the English assessment, the answers and the
      transcript; a written move by a health declaration said here alone,
      never on a list, a score or an export (docs/rules/hiring.md). */
-  var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Written answers', 'is-off'],
-    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'], expired: ['Expired', 'is-off'],
+  var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Answered in writing', 'is-off'],
+    cancelled: ['Cancelled', 'is-off'], ended: ['Application closed', 'is-off'], expired: ['Expired', 'is-off'],
     /* Release 3: the candidate declined the recording's consent; HR decides. */
     declined: ['Declined recording consent', 'is-danger'] };
-  var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes have been used',
-    off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
+  var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call ended early twice', cap: 'This month\'s voice minutes have been used',
+    off: 'Voice screening was not available', timeout: 'The call result did not arrive in time' };
   /* The last technical fault, while the candidate is asked to try again (release 3). */
   var VS_TROUBLE = { 'no-mic': 'No microphone', dropped: 'The call ended early twice', cap: 'This month\'s voice minutes have been used',
-    off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
+    off: 'Voice screening was not available', timeout: 'The call result did not arrive in time' };
   /* The latest round declined the recording: the decision preselects Do not
      proceed, never decided by itself (release 3). */
   function vsDeclined() {
@@ -844,24 +844,24 @@
   function vsFacts(x) {
     var eng = englishOf(x), e = x.english || {};
     /* Each answer under its question, the agent's rating beside it; a
-       question the call never reached, Not reached (the wrap-up,
+       question the call never reached, Not completed (the wrap-up,
        2026-12-01). */
     var answers = (x.answers || []).map(function (a) {
-      if (a.source === 'unreached') return fact(a.question, 'Not reached');
+      if (a.source === 'unreached') return fact(a.question, 'Not completed');
       return fact(a.question, [a.answer ? esc(a.answer) : '', a.rating ? 'Rated ' + esc(a.rating) + ' of 5' : ''].filter(Boolean).join(' · '), 'is-pre');
     }).join('');
     var transcript = x.transcript && x.transcript.length ? '<details class="fmore"><summary>Transcript</summary><dl class="ovfacts">' + x.transcript.map(function (t) {
       return fact(t.role === 'agent' ? 'Interviewer' : 'Candidate', esc(t.text), 'is-pre');
     }).join('') + '</dl></details>' : '';
     return '<dl class="ovfacts">' + (x.health ? fact('Reason', 'Health reason declared') : '') +
-        (x.at_limit ? fact('Written answers', 'Submitted at time limit') : '') +
+        (x.at_limit ? fact('Written answers', 'Submitted when the time ran out') : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
           return '<span class="nb">' + esc(k[1]) + ' ' + esc(e[k[0]]) + '</span>'; }).join(' · ')) : '') +
         (e.comment ? fact('English note', esc(e.comment), 'is-pre') : '') +
         (x.initiative ? fact('Initiative and engagement', esc(x.initiative) + ' of 5' + (x.initiative_comment ? ' · ' + esc(x.initiative_comment) : ''), 'is-pre') : '') +
-        (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the record</span>' : '')) : '') +
+        (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the name on the application</span>' : '')) : '') +
         summaryFacts(x.summary) +
         /* The recording: HR's alone, a five-minute link at Play (release 3). */
         (x.recording ? fact('Recording', '<span id="hirVsRec' + esc(x.id) + '"><button class="btn btn-sm btn-quiet" type="button" data-v="play" data-id="' + esc(x.id) + '">' +
@@ -2345,13 +2345,13 @@
     var l = hvw.d.live, pl = hvw.d.planned;
     var meta = (l ? [l.set.minutes + (l.set.minutes === 1 ? ' minute' : ' minutes'), 'Version ' + l.version + ' from ' + day(l.from)]
       : pl ? [] : ['Not set up']).concat(pl ? ['Version ' + pl.version + ' from ' + day(pl.from)] : []);
-    box.innerHTML = '<div class="ind-row is-hsc"><span class="ind-name hsc-pos">Warm-up, every set</span>' +
+    box.innerHTML = '<div class="ind-row is-hsc"><span class="ind-name hsc-pos">Warm-up for all sets</span>' +
       '<span class="hsc-crit">' + esc(meta.join(' · ')) + '</span>' +
       '<span class="ind-acts"><button class="iconbtn" type="button" data-k="warm" aria-label="Edit warm-up" title="Edit">' + PEN + '</button></span></div>';
   }
   function hvsWarmAsk() {
     var d = hvw.d || {}, base = ((d.planned || d.live) || {}).set || {}, today = d.today || hvs.today || window.ADspaceClock.today();
-    window.ADspaceConfirm.ask({ title: 'Warm-up, every set', go: 'Save', wait: true, fields: [
+    window.ADspaceConfirm.ask({ title: 'Warm-up for all sets', go: 'Save', wait: true, fields: [
       { name: 'steps', label: 'Interviewer instructions', rows: 8, value: base.steps || '', note: '{agency} and {position} are filled in for each call.' },
       { name: 'words', label: 'Reassurance', rows: 4, value: base.words || '' },
       { name: 'minutes', label: 'Warm-up allowance', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.minutes == null ? 2 : base.minutes) },
@@ -2375,7 +2375,7 @@
     var slots = Math.min(HVS_MAX, qs.length + 1), fields = (edit ? [] : [
       { name: 'name', label: 'Name', value: copy ? r.name + ' (copy)' : '', placeholder: 'Video Editor', head: 'The set' }]).concat([
       { name: 'suggest', label: 'Suggested for', rows: 2, required: false, value: edit ? (r.suggest || []).join('\n') : '',
-        placeholder: hvs.positions.slice(0, 2).join('\n') || 'Video Editor', note: 'One position a line.', head: edit ? 'The set' : '' },
+        placeholder: hvs.positions.slice(0, 2).join('\n') || 'Video Editor', note: 'One position per line.', head: edit ? 'The set' : '' },
       { name: 'opening', label: 'Opening line', rows: 2, value: base.opening || '', head: 'The call' },
       { name: 'tone', label: 'Tone', value: base.tone || '', required: false },
       { name: 'limit', label: 'Time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.limit || 10) }])
@@ -2385,7 +2385,7 @@
       var q = qs[i] || {};
       fields.push({ name: 'q' + i, label: 'Question', rows: 2, value: q.q || '', required: i === 0, head: 'Question ' + (i + 1) });
       fields.push({ name: 'f' + i, label: 'Follow-up', value: q.follow || '', required: false });
-      fields.push({ name: 'g' + i, label: 'Good answer', rows: 2, value: q.good || '', required: false });
+      fields.push({ name: 'g' + i, label: 'Expected answer', rows: 2, value: q.good || '', required: false });
     }
     VS_ENG.forEach(function (k, n) {
       fields.push({ name: 'w_' + k[0], label: k[1], inputMode: 'numeric', unit: '%', half: true, value: String(w[k[0]] == null ? 25 : w[k[0]]), head: n === 0 ? 'English weights' : '' });
