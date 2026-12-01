@@ -128,8 +128,9 @@
   function drawWinner() {
     var w = data && data.winner;
     if (!w || !counted) return;
-    if ($('winName').textContent !== w.name || $('winImg').getAttribute('src') !== X.pic(w.full)) {
-      $('winImg').src = X.pic(w.full); $('winImg').alt = 'A drawing by ' + w.name; $('winName').textContent = w.name;
+    var wn = w.name + (w.no ? ' · ' + X.no(w.no) : '');
+    if ($('winName').textContent !== wn || $('winImg').getAttribute('src') !== X.pic(w.full)) {
+      $('winImg').src = X.pic(w.full); $('winImg').alt = 'A drawing by ' + w.name; $('winName').textContent = wn;
     }
     $('reveal').classList.add('is-won');
   }
