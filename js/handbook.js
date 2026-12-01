@@ -617,11 +617,212 @@
     $('hbFind').addEventListener(ev, filtered);
   });
 
+  /* ---- Public holidays, read only (2026-12-01) ----------------------------
+     The days the office is closed, for every colleague whatever their
+     access: this year and the next, a year at a time (Year as a segment, as
+     Settings' #holSheet), Date · Day · Holiday, the next one marked and a
+     day gone by in the mute ink. Read through `public_holidays_between`
+     alone; editing stays in Settings › Public holidays, named by one quiet
+     Edit in Settings for a colleague who holds it. My Work's calendar opens
+     the same sheet (`ADspaceHandbook.holidays`). */
+  var hol = { rows: null, err: null, year: 0, toNext: false };
+  function holToday() { return window.ADspaceClock.today(); }
+  function readHol() {
+    var y = Number(holToday().slice(0, 4));
+    return db.rpc('public_holidays_between', { p_from: y + '-01-01', p_to: (y + 1) + '-12-31' }).then(function (r) {
+      if (r.error) throw r.error;
+      hol.rows = r.data || []; hol.err = null;
+    }).catch(function (e) { hol.rows = null; hol.err = e; }).then(paintHol);
+  }
+  function paintHol() {
+    var box = $('hbHolList');
+    if (!box) return;
+    var yearRow = $('hbHolYearRow');
+    $('hbHolPdf').hidden = $('hbHolLang').hidden = true;
+    if (hol.err) {
+      yearRow.hidden = true;
+      window.ADspaceState.failLine(box, 'Public holidays', (hol.err && hol.err.message) || '', function () { hol.err = null; paintHol(); readHol(); });
+      return;
+    }
+    if (!hol.rows) { yearRow.hidden = true; window.ADspaceState.skeleton(box, 4); return; }
+    var t = holToday(), y = Number(t.slice(0, 4)), years = [y, y + 1];
+    if (years.indexOf(hol.year) < 0) hol.year = y;
+    var sel = $('hbHolYear'), opts = years.map(function (n) { return '<option value="' + n + '"' + (n === hol.year ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+    if (sel.innerHTML !== opts) { sel.innerHTML = opts; if (window.ADspaceForm && window.ADspaceForm.scan) window.ADspaceForm.scan(yearRow); }
+    sel.value = String(hol.year);
+    yearRow.hidden = false;
+    var next = hol.rows.filter(function (h) { return h.day >= t; })[0];
+    var rows = hol.rows.filter(function (h) { return Number(h.day.slice(0, 4)) === hol.year; });
+    if (!rows.length) { window.ADspaceState.emptyLine(box, 'No holidays.'); return; }
+    $('hbHolPdf').hidden = $('hbHolLang').hidden = false;
+    box.innerHTML = '<div class="ind-row ind-head is-hol is-holread" aria-hidden="true"><span>Date</span><span>Day</span><span>Holiday</span></div>' +
+      rows.map(function (h) {
+        var wd = window.ADspaceClock.weekday(h.day), isNext = next && h.day === next.day;
+        return '<div class="ind-row is-hol is-holread' + (h.day < t ? ' is-past' : '') + (isNext ? ' is-next' : '') + '">' +
+          '<span class="ind-zh hol-date">' + esc(window.ADspaceClock.date(h.day, { year: false })) + '</span>' +
+          '<span class="hol-dow">' + esc(window.ADspaceClock.WDAY[wd]) + '</span>' +
+          '<span class="ind-name">' + esc(h.name) + (isNext ? ' <span class="chip">Next</span>' : '') + '</span></div>';
+      }).join('');
+    /* Opened, the next one is in view, never a list of days gone by. */
+    if (hol.toNext) {
+      hol.toNext = false;
+      var nx = box.querySelector('.is-next');
+      if (nx) nx.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  function openHolidays(opener) {
+    hol.rows = null; hol.err = null; hol.year = 0; hol.toNext = true;
+    $('hbHolEdit').hidden = !(bridge.may && bridge.may('team.settings', 'work'));
+    say($('hbHolMsg'), '');
+    /* The PDF's library is fetched as the sheet opens, so Download can open
+       its tab at the press (an iPhone's Save to Files). */
+    if (bridge.need) bridge.need(['documents']).catch(function () {});
+    paintHol();
+    window.ADspaceSheet.show($('hbHolSheet'), { opener: opener });
+    readHol();
+  }
+  /* ---- The year's public holidays as a PDF (2026-12-01) --------------------
+     It replaces the old "List of public holidays" document: the internal
+     template (ALP: FOR INTERNAL USE at the head, PRIVATE & CONFIDENTIAL and
+     the page count at the foot, `ADspaceDocs.templateOf('holidays')`), the
+     title over a hairline, then the year's holidays numbered, consecutive
+     days of one holiday a row (Chinese New Year · Mon – Fri · 16 – 20 Feb),
+     the days observed counted, and the note under them: its words the
+     template store's `hr.holidays.note` (Settings › Templates), its days
+     the Business setting `leave_notice_days`. English and 中文 draw alike
+     but for their words; a holiday's name prints as the team typed it. */
+  var HOL_WORD = {
+    en: { title: function (y) { return 'List of public holidays ' + y; }, no: 'No.', name: 'Holiday', day: 'Day', date: 'Date',
+          total: function (n) { return 'Public holidays observed: ' + n + (n === 1 ? ' day' : ' days'); },
+          days: function (n) { return n + (n === 1 ? ' day' : ' days'); } },
+    zh: { title: function (y) { return y + '年公众假期列表'; }, no: '序号', name: '假期', day: '星期', date: '日期',
+          total: function (n) { return '公众假期共 ' + n + ' 天'; },
+          days: function (n) { return n + '天'; } }
+  };
+  var WD_ZH = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  /* Consecutive days of one holiday (its name without the bracket: Chinese
+     New Year and Chinese New Year (second day)) are one row under that name;
+     a day standing alone keeps its whole stored name (Wesak Day (replacement
+     holiday)). */
+  function holGroups(rows) {
+    var base = function (n) { return String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); }, out = [];
+    rows.forEach(function (h) {
+      var last = out[out.length - 1];
+      if (last && base(h.name) === last.base && window.ADspaceClock.addDays(last.to, 1) === h.day) { last.to = h.day; last.n++; last.name = last.base; return; }
+      out.push({ name: h.name, base: base(h.name) || h.name, from: h.day, to: h.day, n: 1 });
+    });
+    return out;
+  }
+  function holDayWord(g, zh) {
+    var C = window.ADspaceClock, a = C.weekday(g.from), b = C.weekday(g.to);
+    if (g.n === 1) return zh ? WD_ZH[a] : C.WDAY[a];
+    return zh ? WD_ZH[a] + ' – ' + WD_ZH[b] : C.WDAY[a].slice(0, 3) + ' – ' + C.WDAY[b].slice(0, 3);
+  }
+  function holDateWord(g, zh) {
+    var C = window.ADspaceClock, pa = C.parts(g.from), pb = C.parts(g.to);
+    if (zh) return (pa.mo + 1) + '月' + pa.d + '日' + (g.n === 1 ? '' : ' – ' + (pa.mo === pb.mo ? '' : (pb.mo + 1) + '月') + pb.d + '日');
+    if (g.n === 1) return pa.d + ' ' + C.MON[pa.mo];
+    return pa.mo === pb.mo ? pa.d + ' – ' + pb.d + ' ' + C.MON[pa.mo] : pa.d + ' ' + C.MON[pa.mo] + ' – ' + pb.d + ' ' + C.MON[pb.mo];
+  }
+  /* The note, filled: '' where the template or the setting is missing, so
+     the list still prints. */
+  function holNote(lang) {
+    var M = window.ADspaceMoney, n = M && M.setting ? M.setting('leave_notice_days') : null;
+    if (n == null) return Promise.resolve('');
+    return db.rpc('template_render', { p_key: 'hr.holidays.note', p_lang: lang, p_values: { 'leave notice days': HOL_WORD[lang].days(Number(n)) } })
+      .then(function (r) { return r.error || !r.data || r.data.error || (r.data.missing || []).length ? '' : String(r.data.text || ''); })
+      .catch(function () { return ''; });
+  }
+  function holDraw(year, rows, lang, note) {
+    var D = window.ADspaceDocs, w = HOL_WORD[lang], zh = lang === 'zh';
+    return D.lib().then(function (PDF) {
+      var pdf;
+      return PDF.PDFDocument.create().then(function (p) {
+        pdf = p;
+        return D.embedFonts(pdf, PDF, { cjk: zh });
+      }).then(function (fonts) {
+        var pn = D.pen(PDF, fonts, null, { kind: 'holidays' });
+        var M = pn.M, R = pn.R, W = pn.W, H = pn.H, FLOOR = pn.BOT + 4, med = fonts.med || fonts.bold, book = fonts.font;
+        var cjkIn = function (x) { return /[　-鿿＀-￯]/.test(String(x)); };
+        var face = function (x, f) { return fonts.cjk && cjkIn(x) ? fonts.cjk : f || book; };
+        var text = function (x, xx, yy, size, f, color) { if (x) pn.page.drawText(pn.safe(x), { x: xx, y: yy, size: size, font: face(x, f), color: color || pn.ink }); };
+        var wrap = function (x, max, size, f) { return cjkIn(x) && fonts.cjk ? pn.wrapCjk(x, max, size, fonts.cjk) : pn.wrap(x, max, size, f || book); };
+        var SZ = 10, LH = 14, PAD = 7;
+        /* No. · Holiday · Day · Date, the name taking what is left. */
+        var cw = [30, 0, 118, 122]; cw[1] = R - M - cw[0] - cw[2] - cw[3];
+        var cx = [M, M + cw[0], M + cw[0] + cw[1], M + cw[0] + cw[1] + cw[2]];
+        var pages = [], y;
+        var heads = function () {
+          [w.no, w.name, w.day, w.date].forEach(function (t, i) { text(t, cx[i], y, 9, med, pn.strong); });
+          y -= PAD; pn.rule(y); y -= LH;
+        };
+        var newPage = function (first) {
+          pn.page = pdf.addPage([W, H]); pages.push(pn.page); y = pn.head();
+          if (first) {
+            /* The form's title, as the template's opens its first page: the
+               body times φ over a hairline (drawn here so 中文 takes its face). */
+            var tz = D.TITLE, lines = wrap(w.title(year), R - M, tz, med);
+            y -= 5;
+            lines.forEach(function (ln, i) { text(ln, M, y - i * (tz + 4), tz, med, pn.strong); });
+            y = y - (lines.length - 1) * (tz + 4) - 12;
+            pn.rule(y); y -= 30;
+          }
+          heads();
+        };
+        newPage(true);
+        var groups = holGroups(rows);
+        groups.forEach(function (g, i) {
+          var cells = [String(i + 1), g.name, holDayWord(g, zh), holDateWord(g, zh)].map(function (v, k) { return wrap(v, cw[k] - 8, SZ); });
+          var h = Math.max.apply(null, cells.map(function (c) { return c.length; })) * LH;
+          /* The last row carries the total and the note, never left alone. */
+          if (y - h - (i === groups.length - 1 ? LH * 5 : 0) < FLOOR) newPage(false);
+          cells.forEach(function (c, k) { c.forEach(function (ln, j) { text(ln, cx[k], y - j * LH, SZ); }); });
+          y -= h - LH + PAD; pn.rule(y); y -= LH;
+        });
+        y -= 4;
+        text(w.total(rows.length), M, y, SZ, med, pn.strong); y -= LH * 1.6;
+        if (note) wrap(note, R - M, SZ).forEach(function (ln) { if (y < FLOOR) newPage(false); text(ln, M, y, SZ); y -= LH; });
+        D.letterFoot(pn, pages, '', '', 0);
+        D.meta(pdf, w.title(year), w.title(year));
+        return pdf.save();
+      });
+    });
+  }
+  function holPdf(btn) {
+    if (btn.disabled || !hol.rows) return;
+    var lang = $('hbHolLang').value === 'zh' ? 'zh' : 'en', year = hol.year;
+    var rows = hol.rows.filter(function (h) { return Number(h.day.slice(0, 4)) === year; });
+    var D = window.ADspaceDocs, tab = D && D.tabFor ? D.tabFor() : null;
+    btn.disabled = true; say($('hbHolMsg'), '');
+    var done = function () { btn.disabled = false; };
+    (bridge.need ? bridge.need(['documents']) : Promise.resolve()).then(function () {
+      return holNote(lang);
+    }).then(function (note) {
+      return holDraw(year, rows, lang, note);
+    }).then(function (bytes) {
+      return window.ADspaceDocs.save(new Blob([bytes], { type: 'application/pdf' }), HOL_WORD[lang].title(year) + '.pdf', tab, lang === 'zh');
+    }).then(done).catch(function () {
+      if (window.ADspaceDocs) window.ADspaceDocs.shut(tab);
+      done();
+      say($('hbHolMsg'), window.ADspaceWords.line.pdfFail);
+    });
+  }
+  $('hbHolPdf').addEventListener('click', function () { holPdf(this); });
+  $('hbHolOpen').addEventListener('click', function () { openHolidays(this); });
+  $('hbHolClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
+  $('hbHolYear').addEventListener('change', function () { hol.year = Number(this.value); paintHol(); });
+  /* Settings, Office, with Public holidays' row in focus. */
+  $('hbHolEdit').addEventListener('click', function () {
+    window.ADspaceSheet.close();
+    history.replaceState(null, '', '/admin/?s=settings&tab=office&open=holidays');
+    if (bridge.show) bridge.show('settings');
+  });
+
   function enter() {
     say($('hbListMsg'), '');
     load();
   }
 
-  window.ADspaceHandbook = { enter: enter, reload: load };
+  window.ADspaceHandbook = { enter: enter, reload: load, holidays: openHolidays, holidayPdf: function (year, rows, lang, note) { return holDraw(year, rows, lang, note); }, holidayGroups: holGroups };
   if (bridge.handbookReady) bridge.handbookReady();
 })();

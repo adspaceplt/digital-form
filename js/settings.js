@@ -411,6 +411,9 @@
     add('company', 'Company', 'suppliers', [
       ['Office', [
         biz && { id: 'holidays', name: 'Public holidays', kind: 'open', meta: holMeta(), open: openHol },
+        /* Leave notice (2026-12-01): named under the public holidays PDF. */
+        biz && { id: 'leavenotice', name: 'Leave notice', kind: 'edit',
+          meta: num('leave_notice_days') == null ? '' : 'Apply ' + plural(num('leave_notice_days'), 'day', 'days') + ' ahead' },
         biz && { id: 'depts', name: 'Departments', kind: 'open', meta: line('depts'), open: openDepts },
         /* Working hours (2026-11-20): the team's week, weekend and lunch,
            read by the Welcome Kit; never the front door's Service hours. */
@@ -676,7 +679,7 @@
     ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
       ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
       ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
-    ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'depts']]]],
+    ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'leavenotice', 'depts']]]],
     ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'leftout']]]],
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],

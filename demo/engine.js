@@ -3875,7 +3875,7 @@ function cardSlugFree(name, self, email) {
     var r = on.length ? on[on.length - 1] : rows[0];
     return r ? Number(r.value) : null;
   }
-  var APP_SEED = { watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
+  var APP_SEED = { leave_notice_days: 7, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
     term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10, report_due_days: 7, revision_due_days: 1, ai_price_in: 4, ai_price_out: 20, ai_price_search: 10,
 
     meta_checks: 1, reach_allowance_pct: 0.5,
@@ -4772,7 +4772,7 @@ function cardSlugFree(name, self, email) {
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
           (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) ||
           (k === 'watch_on' && v !== 0 && v !== 1) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
-          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
+          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
           (k === 'analytics_change_pct' && (v < 1 || v > 50 || v % 1)) ||
@@ -6553,7 +6553,7 @@ function cardSlugFree(name, self, email) {
       'decision date', 'months', 'document', 'reference', 'document reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'],
     letter: ['name', 'company', 'months', 'total', 'date', 'number'],
     'hr-document': ['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary', 'salary in words', 'probation salary',
-      'probation salary in words', 'reply days'],
+      'probation salary in words', 'reply days', 'leave notice days'],
     guide: ['verification link'], performance: [], 'ad-report': ['short link address'],
     'ai-prompt': ['brand', 'handle', 'what', 'ai.report-draft.avoid']
   };
@@ -6653,6 +6653,13 @@ function cardSlugFree(name, self, email) {
       if (!DB.templates.some(function (x) { return x.key === r[0] && x.language === 'en' && x.version === 2; }))
         DB.templates.push({ id: nid('tp'), key: r[0], kind: 'quotation-terms', language: 'en', version: 2, subject: '', body: r[2],
           status: 'live', effective_from: r[1], sample: false });
+    });
+
+    [['en', 'Annual and unpaid leave must be applied for at least {leave notice days} in advance.'],
+     ['zh', '年假及无薪假须至少提前{leave notice days}申请。']].forEach(function (r) {
+      if (DB.templates.some(function (x) { return x.key === 'hr.holidays.note' && x.language === r[0]; })) return;
+      DB.templates.push({ id: nid('tp'), key: 'hr.holidays.note', kind: 'hr-document', language: r[0], version: 1, subject: '', body: r[1],
+        status: 'live', effective_from: '2026-01-01', sample: false });
     });
     Object.keys(HR_SEED).forEach(function (k) {
       if (DB.templates.some(function (x) { return x.key === k && x.language === 'en'; })) return;
