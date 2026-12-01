@@ -1568,7 +1568,7 @@
           var message = OPS && OPS.meetingMessage ? OPS.meetingMessage({ at: a._at.toISOString(), minutes: a._mins, online: a._google,
             month: monthName(e.period), channel: a._google ? 'Google Meet' : 'On site', link: x.meeting_link || '' }) : '';
           return { said: 'Booked.', open: { kind: 'client_month', id: c.slug || c.id, label: 'Open month' },
-            facts: x.meeting_link ? [['Link', x.meeting_link]] : null, copy: message || null,
+            facts: x.meeting_link ? [['Link', x.meeting_link]] : null, copy: message || null, copyFor: { purpose: 'meeting', client: c.id },
             /* The month's meeting as it was: an event it had moves back;
                an event this booking made leaves the calendar first, so the
                link it had is written back after. */
@@ -2076,7 +2076,7 @@
         if (out.copy) {
           var cp = document.createElement('button');
           cp.type = 'button'; cp.className = 'btn btn-sm ag-copy'; cp.textContent = 'Copy message';
-          cp.addEventListener('click', function () { if (window.ADspaceCopy) window.ADspaceCopy.to(cp, out.copy); });
+          cp.addEventListener('click', function () { window.ADspaceAdmin.waCopy(cp, out.copy, out.copyFor); });
           line.appendChild(cp);
         }
         if (out.undo) {
