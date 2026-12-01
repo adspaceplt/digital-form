@@ -5,7 +5,8 @@
 -- WHY: the Christmas board is used for one evening and removed whole (the
 -- user, 2026-12-01). This file takes away everything 2026-12-01-xmas2026.sql
 -- made: the schema `xmas2026` (its tables, functions and the bucket's
--- policies through them), the bucket `xmas2026` and the beat's pg_cron job
+-- policies through them), the buckets `xmas2026` and `xmas2026-music` and
+-- the beat's pg_cron job
 -- `xmas2026-beat` (round 3).
 --
 -- BEFORE IT: Remove event data on /xmas26/host/ (an admin), which
@@ -28,8 +29,8 @@ begin
     execute 'drop policy if exists xmas2026_team_remove on storage.objects';
     execute 'drop policy if exists xmas2026_music_add on storage.objects';
     perform set_config('storage.allow_delete_query', 'true', true);
-    delete from storage.objects o where o.bucket_id = 'xmas2026';
-    delete from storage.buckets b where b.id = 'xmas2026';
+    delete from storage.objects o where o.bucket_id in ('xmas2026', 'xmas2026-music');
+    delete from storage.buckets b where b.id in ('xmas2026', 'xmas2026-music');
   end if;
 end $$;
 
