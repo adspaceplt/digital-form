@@ -192,6 +192,7 @@
       });
     },
     bukku: function () { return window.ADspaceBukku && window.ADspaceBukku.configLine(); },
+    leftout: function () { return window.ADspaceBukku && window.ADspaceBukku.leftOutLine(); },
     /* Overdue reminder (2026-10-28): who last changed the words. */
     /* Voice screening (2026-11-29): the month's minutes against the cap. */
     voice: function () {
@@ -504,6 +505,10 @@
       /* Named by its word, as every row is (the Settings review, 2026-11-26). */
       biz && W.ADspaceBukku && { id: 'bukku', name: 'Bukku', kind: 'edit', meta: line('bukku'),
         open: function (btn) { W.ADspaceBukku.openConfig(btn, rowSay('bukku')); } },
+      /* Payroll never enters the portal (2026-12-01): the accounts never
+         read from Bukku, at Settings Manage alone. */
+      bridge.may && bridge.may('team.settings', 'manage') && W.ADspaceBukku && { id: 'leftout', name: 'Accounts left out of the portal', kind: 'edit', meta: line('leftout'),
+        open: function (btn) { W.ADspaceBukku.openLeftOut(btn, rowSay('leftout')); } },
       /* A creator's draft bill made when a booking is marked Completed (2026-11-27). */
       biz && { id: 'billdone', name: 'Bill creators on Completed', kind: 'switch', on: num('creator_bill_on_completed') === 1,
         meta: num('creator_bill_on_completed') === 1 ? 'On' : 'Off',
@@ -675,7 +680,7 @@
       ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
       ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'leavenotice', 'depts']]]],
-    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku']]]],
+    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'leftout']]]],
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
     ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
@@ -756,7 +761,7 @@
     'mail-clients': 'clients', 'tpl-letter': 'clients',
     creatorpay: 'campaigns', crsheet: 'campaigns', billdone: 'campaigns', ids: 'campaigns', 'mail-creators': 'campaigns',
     quoteno: 'services', quotewa: 'services', 'tpl-quotation-terms': 'services',
-    'mail-suppliers': 'suppliers', bukku: 'bukku', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
+    'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
     types: 'register', wording: 'register',
     hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring',
     'perf-months': 'performance', 'perf-quarters': 'performance', 'perf-company': 'performance', 'perf-commission': 'performance', 'tpl-performance': 'performance',

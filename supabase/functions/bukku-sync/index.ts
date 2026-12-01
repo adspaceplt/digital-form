@@ -76,16 +76,20 @@
  *                                             from Bukku (2026-11-19): asked
  *                                             as the caller
  *                                             (`payment_analysis`), the 24
- *                                             months' invoices and suppliers'
- *                                             bills read for 25 seconds and
+ *                                             months' invoices, every vendor's
+ *                                             bills and the expenses (money
+ *                                             out) read for 25 seconds and
  *                                             kept (`bukku_docs_take`); the
  *                                             nightly run reads them too.
  *   POST { action: 'supplierbills' }          Suppliers' Payments view's
  *                                             Read from Bukku (2026-11-22):
  *                                             asked as the caller
  *                                             (`supplier_bills`, Suppliers
- *                                             Work), the suppliers' bills
+ *                                             Work), every vendor's bills
  *                                             read for 25 seconds and kept.
+ *   POST { action: 'chart' }                  the expense accounts for Settings'
+ *                                             Accounts left out of the portal
+ *                                             (`payments_left_out_read`, Manage).
  *   POST { action: 'supplierbilllink', id }  a supplier bill's page in
  *                                             Bukku, where the caller reads
  *                                             that bill (Suppliers View).
@@ -692,12 +696,13 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
       if (halt(e)) break;
     }
   }
-  /* Payment patterns (2026-11-19): the invoices' and suppliers' bills'
-     history, up to 80 seconds. */
+  /* Payment patterns (2026-11-19): the invoices', every vendor's bills' and
+     the expenses' history (CASH FLOW, 2026-12-01), up to 84 seconds. */
   let history = '';
-  for (const kind of ['invoice', 'bill'] as const) {
+  const ends = { invoice: 70000, bill: 78000, expense: 84000 };
+  for (const kind of ['invoice', 'bill', 'expense'] as const) {
     if (stop) break;
-    try { const h = await payHistory(kind, began + (kind === 'invoice' ? 74000 : 80000)); if (h.error) history = h.error; }
+    try { const h = await payHistory(kind, began + ends[kind]); if (h.error) history = h.error; }
     catch (e) {
       console.error('bukku-sync: nightly history', kind, String((e as Error).message || e));
       history = 'failed';
@@ -1410,6 +1415,17 @@ async function manyInvoices(ids: number[]): Promise<(any | null)[]> {
   for (let i = 0; i < ids.length; i += 5) out.push(...await Promise.all(ids.slice(i, i + 5).map((id) => oneInvoice(id))));
   return out;
 }
+/* Every account's name by its id (CASH FLOW, 2026-12-01), the chart read
+   once a run through Bukku's lists (a read, though Bukku asks it by POST). */
+async function chartNames(): Promise<Map<number, string>> {
+  try { const r = await bukku('POST', '/v2/lists', { lists: ['accounts'], params: {} }); return accountNames(r && r.accounts); }
+  catch (e) { if (e instanceof BukkuError && (e.code === 'bukku-token' || e.code === 'bukku-unreachable')) throw e; return new Map(); }
+}
+/* The chart of accounts as Bukku lists it (payroll's preselection). */
+async function chartAccounts(): Promise<any> {
+  const r = await bukku('POST', '/v2/lists', { lists: ['accounts'], params: {} });
+  return r && r.accounts;
+}
 // ---- Payment patterns (2026-11-19) -------------------------------------------
 /* What Clients' Payments view reads (`payment_analysis`): Bukku's sales
    invoices of the last 24 months and suppliers' purchase bills, kept in
@@ -1437,35 +1453,158 @@ export function monthStart(d: string, back = 0): string {
    read. Its open instalments (`terms`, each date and what of it is open)
    are `openTerms`, Overdue invoices' own rule; null where a list row
    cannot tell (read whole then). */
-export function docOf(x: any, whole = false): any | null {
-  if (!x || !x.id || !x.contact_id) return null;
+export function docOf(x: any, whole = false, kind = '', names?: Map<number, string>): any | null {
+  if (!x || !x.id || (!x.contact_id && kind !== 'expense')) return null;
   const date = String(x.date || '').slice(0, 10);
   if (!DAY_RE.test(date)) return null;
   const terms = (Array.isArray(x.term_items) ? x.term_items : []).map((t: any) => String((t && t.date) || ''))
     .filter((t: string) => DAY_RE.test(t)).sort();
   const bal = x.balance == null || x.balance === '' ? null : cents(x.balance);
+  if (kind === 'expense') {
+    /* Bukku's money out: paid on its date, nothing owed. */
+    return { id: Number(x.id), contact: Number(x.contact_id) || 0, name: String(x.contact_name || '').slice(0, 200),
+      number: String(x.number || '').slice(0, 60), ref_no: refNo(x), date, due: date, amount: cents(x.amount), balance: 0,
+      currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
+      paid_on: date, gone: false, terms: null, category: categoryOf(x, names), accounts: x._accounts || null };
+  }
   const open = bal == null ? null : openTerms(x, whole);
   return { id: Number(x.id), contact: Number(x.contact_id), name: String(x.contact_name || '').slice(0, 200),
     number: String(x.number || '').slice(0, 60), ref_no: refNo(x), date,
     due: terms.length ? terms[terms.length - 1] : bukkuDue(x) || (whole ? date : null),
     amount: cents(x.amount), balance: bal, currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
     paid_on: whole && bal != null && bal <= 0 ? paidOn(x, /invoice|bill|quot|order|deliver/) : null, gone: false,
-    terms: open ? open.map((t: any) => ({ due: t.due, open: t.open })) : null };
+    terms: open ? open.map((t: any) => ({ due: t.due, open: t.open })) : null, category: categoryOf(x, names), accounts: x._accounts || null };
 }
+/* The account a document is posted to, as Bukku names it (CASH FLOW,
+   2026-12-01: payroll appears under its own account where Bukku records
+   it): the document's own account name, else its largest line's (its
+   name, else the chart of accounts' name for its account id); none where
+   Bukku answers no line. */
+export function categoryOf(x: any, names?: Map<number, string>): string | null {
+  if (!x) return null;
+  const own = String(x.account_name || '').trim();
+  if (own) return own.slice(0, 120);
+  let best: any = null;
+  for (const k of ['bank_items', 'form_items', 'items', 'lines']) {
+    for (const l of (Array.isArray(x[k]) ? x[k] : [])) {
+      if (!l) continue;
+      const amt = Math.abs(Number(l.amount != null ? l.amount : l.total) || 0);
+      if (!best || amt > best.amt) best = { amt, l };
+    }
+  }
+  if (!best) return null;
+  const n = String(best.l.account_name || (best.l.account && best.l.account.name) || '').trim() ||
+    (names && best.l.account_id != null ? names.get(Number(best.l.account_id)) || '' : '');
+  return n ? n.slice(0, 120) : null;
+}
+/* Every account's name by its id, the chart read once a run; none where
+   Bukku does not answer (the category is left for a later run). */
+export function accountNames(raw: any): Map<number, string> {
+  const top = Array.isArray(raw) ? raw : ((raw && (raw.items || raw.data)) || []);
+  const out = new Map<number, string>();
+  const walk = (list: any[]) => {
+    for (const a of list || []) {
+      if (!a) continue;
+      if (a.id && a.name) out.set(Number(a.id), String(a.name).slice(0, 120));
+      if (Array.isArray(a.children)) walk(a.children);
+    }
+  };
+  walk(top);
+  return out;
+}
+/* Where each kind is listed in Bukku: sales invoices, purchase bills, and
+   money out (`/banking/expenses`). */
+export const DOC_PATH: Record<string, string> = { invoice: '/sales/invoices', bill: '/purchases/bills', expense: '/banking/expenses' };
 const liveDoc = (x: any) => !!x && !['draft', 'void', 'voided', 'cancelled'].includes(String(x.status || ''));
 async function listDocs(kind: string, query: string, keep: (c: number) => boolean, until: number): Promise<{ rows: any[]; done: boolean }> {
-  const base = kind === 'invoice' ? '/sales/invoices' : '/purchases/bills';
+  const base = DOC_PATH[kind];
   const out: any[] = [];
   for (let page = 1; page <= 60; page++) {
     if (Date.now() > until) return { rows: out, done: false };
     const r = await bukku('GET', `${base}?${query}&page=${page}&page_size=100`);
     const rows = (r && r.transactions) || [];
-    for (const x of rows) if (liveDoc(x) && keep(Number(x.contact_id))) out.push(x);
+    for (const x of rows) if (liveDoc(x) && keep(Number(x.contact_id) || 0)) out.push(x);
     const per = Number(r && r.paging && r.paging.per_page) || rows.length || 100;
     const total = Number(r && r.paging && r.paging.total) || 0;
     if (!rows.length || page * per >= total || rows.length < per) break;
   }
   return { rows: out, done: true };
+}
+/* Payroll never enters the portal (2026-12-01, the user: payroll stays in
+   the HR payroll software). The accounts left out are Settings' ticks
+   (`payments_left_out`, the service role's), else, until an admin saved
+   them, the chart's accounts named as payroll. A bill's or an expense's
+   lines posted to one are dropped before anything is kept or logged: a
+   document of other lines too keeps those alone (its amount theirs, its
+   balance in proportion), one of payroll lines alone is never kept. */
+export const PAYROLL = /salar|wage|bonus|allowance|\bepf\b|kwsp|socso|perkeso|\beis\b|\bpcb\b|\bmtd\b|hrdf|hrd corp|payroll/i;
+export function payrollAccounts(chart: any): number[] {
+  const out: number[] = [];
+  const walk = (list: any[]) => {
+    for (const a of list || []) {
+      if (!a) continue;
+      if (a.id && (PAYROLL.test(String(a.name || '')) || /payroll/i.test(String(a.type || '')))) out.push(Number(a.id));
+      if (Array.isArray(a.children)) walk(a.children);
+    }
+  };
+  walk(Array.isArray(chart) ? chart : ((chart && (chart.items || chart.data)) || []));
+  return out;
+}
+async function leftOutAccounts(): Promise<Set<number>> {
+  const svc = svcDb();
+  const [ids, saved] = await Promise.all([svc.rpc('payments_left_out'),
+    svc.from('app_settings').select('key').eq('key', 'bukku_left_out_saved').limit(1)]);
+  if (ids.error || saved.error) throw new Error('needs-update');
+  if ((saved.data || []).length) return new Set(((ids.data || []) as any[]).map(Number));
+  return new Set(payrollAccounts(await chartAccounts()));
+}
+/* A document's lines, wherever Bukku keeps them; null where a list row
+   names none (it is read whole before it is kept). */
+export function linesOf(x: any): any[] | null {
+  for (const k of ['bank_items', 'form_items', 'items', 'lines']) if (Array.isArray(x && x[k]) && x[k].length) return x[k];
+  return null;
+}
+export function lineAccount(l: any): number | null {
+  const n = Number(l && (l.account_id != null ? l.account_id : l.account && l.account.id));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+/* The document without its left-out lines: null where every line is left
+   out (never kept); `_accounts` the accounts of the lines it keeps. */
+export function withoutLeftOut(x: any, left: Set<number>): any | null {
+  const lines = linesOf(x) || [];
+  const out = lines.filter((l: any) => { const a = lineAccount(l); return !(a && left.has(a)) && !(a == null && PAYROLL.test(String((l && l.account_name) || ''))); });
+  if (lines.length && !out.length) return null;
+  const y = Object.assign({}, x);
+  if (out.length < lines.length) {
+    const amt = (l: any) => Number(l.amount != null ? l.amount : l.total) || 0;
+    const all = lines.reduce((t: number, l: any) => t + amt(l), 0), kept = out.reduce((t: number, l: any) => t + amt(l), 0);
+    const share = all > 0 ? kept / all : 0;
+    y.amount = cents(kept);
+    if (x.balance != null && x.balance !== '') y.balance = cents(Number(x.balance) * share);
+    for (const k of ['bank_items', 'form_items', 'items', 'lines']) if (Array.isArray(x[k])) y[k] = out;
+    delete y.account_name;
+  }
+  y._accounts = out.map(lineAccount).filter((a: any) => a != null);
+  return y;
+}
+/* The rows a list read, made safe to keep: each read whole where its list
+   row names no lines (four at a time, while the run has time), then its
+   left-out lines dropped. `done` false where time ran out first: the rest
+   wait for the next run. */
+export async function cleanDocs(kind: string, rows: any[], left: Set<number>, until: number): Promise<{ rows: any[]; done: boolean }> {
+  if (kind === 'invoice') return { rows, done: true };
+  const out: any[] = [];
+  const bare = rows.filter((x) => !linesOf(x));
+  const ready = rows.filter((x) => linesOf(x));
+  let done = true;
+  for (let i = 0; i < bare.length; i += 4) {
+    if (Date.now() > until) { done = false; break; }
+    const got = await Promise.all(bare.slice(i, i + 4).map((x) => bukku('GET', DOC_PATH[kind] + '/' + Number(x.id))
+      .then((r: any) => (r && r.transaction) || null).catch((e: unknown) => { if (e instanceof BukkuError && e.status === 404) return null; throw e; })));
+    for (const g of got) if (g && liveDoc(g) && linesOf(g)) ready.push(g);
+  }
+  for (const x of ready) { const y = withoutLeftOut(x, left); if (y) out.push(y); }
+  return { rows: out, done };
 }
 /* One supplier's bills of the last 24 months, read as it is linked
    (2026-11-22): the nightly run reads further back only once, so a contact
@@ -1474,25 +1613,26 @@ async function listDocs(kind: string, query: string, keep: (c: number) => boolea
 export async function supplierBillsOf(contact: number, until: number): Promise<any> {
   const today = todayMY(), from = monthStart(today, 24);
   const got = await listDocs('bill', `contact_id=${contact}&date_from=${from}&date_to=${today}`, (c) => c === contact, until);
-  const rows = got.rows.map((x) => docOf(x)).filter(Boolean);
+  const clean = await cleanDocs('bill', got.rows, await leftOutAccounts(), until);
+  const rows = clean.rows.map((x) => docOf(x)).filter(Boolean);
   if (rows.length) {
     const t = await svcDb().rpc('bukku_docs_take', { p_kind: 'bill', p_rows: rows, p_back_to: null });
     if (t.error) throw new Error('not kept: ' + t.error.message);
   }
-  return { ok: true, kept: rows.length, more: !got.done };
+  return { ok: true, kept: rows.length, more: !got.done || !clean.done };
 }
-export async function payHistory(kind: 'invoice' | 'bill', until: number): Promise<any> {
+export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: number): Promise<any> {
   const svc = svcDb();
   const today = todayMY(), from = monthStart(today, 24);
-  let keep = (_c: number) => true;
-  if (kind === 'bill') {
-    /* A supplier's bills alone: a creator's are `creator_bills`. */
-    const sl = await svc.from('bukku_links').select('contact_id').eq('kind', 'supplier');
-    if (sl.error) return { error: 'needs-update' };
-    const set = new Set(((sl.data || []) as any[]).map((l) => Number(l.contact_id)));
-    if (!set.size) return { ok: true, kept: 0, more: false };
-    keep = (c: number) => set.has(c);
-  }
+  /* Every vendor's bills (CASH FLOW, 2026-12-01): a creator's bill is kept
+     too and counted once by its Bukku id (`payments_book`). */
+  const keep = (_c: number) => true;
+  /* The chart's names, for a bill's or an expense's account. */
+  const names = kind === 'invoice' ? undefined : await chartNames();
+  const docOf2 = (x: any, whole = false) => docOf(x, whole, kind, names);
+  /* Payroll never enters the portal: read before any document. */
+  let left = new Set<number>();
+  if (kind !== 'invoice') { try { left = await leftOutAccounts(); } catch (e) { if (e instanceof BukkuError) throw e; return { error: 'needs-update' }; } }
   const take = async (rows: any[], back?: string) => {
     const t = await svc.rpc('bukku_docs_take', { p_kind: kind, p_rows: rows, p_back_to: back || null });
     if (t.error) throw new Error('not kept: ' + t.error.message);
@@ -1500,13 +1640,14 @@ export async function payHistory(kind: 'invoice' | 'bill', until: number): Promi
   };
   let kept = 0;
   /* The new and the moving: the last 62 days, and every invoice still owing. */
-  const recent = await listDocs(kind, `date_from=${addDay(today, -62)}&date_to=${today}`, keep, until);
+  const listed = await listDocs(kind, `date_from=${addDay(today, -62)}&date_to=${today}`, keep, until);
+  const recent = await cleanDocs(kind, listed.rows, left, until);
   /* An invoice's own payment term where it carries no instalments (2026-12-01). */
   const termed = async (rows: any[]) => (kind === 'invoice' ? await withBukkuTerms(rows) : rows);
   await termed(recent.rows);
   const owing = new Set<number>();
   const fresh = new Map<number, any>();
-  const add = (x: any) => { const d = docOf(x); if (d) fresh.set(d.id, d); };
+  const add = (x: any) => { const d = docOf2(x); if (d) fresh.set(d.id, d); };
   recent.rows.forEach(add);
   if (kind === 'invoice') {
     for (const ps of ['OUTSTANDING', 'OVERDUE']) {
@@ -1520,18 +1661,21 @@ export async function payHistory(kind: 'invoice' | 'bill', until: number): Promi
      too), or stopped owing, twenty-four a run. */
   const held: any[] = [];
   for (let at = 0; at < 20000; at += 1000) {
-    const r = await svc.from('bukku_docs').select('doc_id, balance, paid_on, due_date, open_terms').eq('kind', kind).eq('gone', false)
+    const r = await svc.from('bukku_docs').select('doc_id, balance, paid_on, due_date, open_terms, category').eq('kind', kind).eq('gone', false)
       .gte('doc_date', from).order('doc_id', { ascending: true }).range(at, at + 999);
     if (r.error) return { error: 'needs-update' };
     held.push(...(r.data || []));
     if ((r.data || []).length < 1000) break;
   }
-  const settle = held.filter((h) => h.due_date == null || (Number(h.balance) <= 0 && !h.paid_on) ||
+  const settle = held.filter((h) => kind !== 'expense' && (h.due_date == null || (Number(h.balance) <= 0 && !h.paid_on) ||
     (kind === 'invoice' && Number(h.balance) > 0 && h.open_terms == null) ||
-    (Number(h.balance) > 0 && (kind === 'bill' ? !fresh.has(Number(h.doc_id)) : !owing.has(Number(h.doc_id)))))
+    (Number(h.balance) > 0 && (kind === 'bill' ? !fresh.has(Number(h.doc_id)) : !owing.has(Number(h.doc_id))))))
     .slice(0, 24);
-  const base = kind === 'invoice' ? '/sales/invoices/' : '/purchases/bills/';
-  const whole: any[] = [], gone: number[] = [];
+  /* An expense or a bill whose account a list did not name, read whole,
+     eight a run after the rest. */
+  if (kind !== 'invoice') settle.push(...held.filter((h) => h.category == null && !settle.includes(h)).slice(0, 8));
+  const base = DOC_PATH[kind] + '/';
+  const whole: any[] = [], gone: number[] = [], dropped: number[] = [];
   for (let i = 0; i < settle.length && Date.now() < until; i += 4) {
     const got = await Promise.all(settle.slice(i, i + 4).map((h) => bukku('GET', base + Number(h.doc_id))
       .then((r: any) => ({ h, x: (r && r.transaction) || null }))
@@ -1539,13 +1683,20 @@ export async function payHistory(kind: 'invoice' | 'bill', until: number): Promi
     await termed(got.map((g) => g.x).filter(Boolean));
     for (const g of got) {
       if (!liveDoc(g.x)) { gone.push(Number(g.h.doc_id)); continue; }
-      const d = docOf(g.x, true);
+      const sx = kind === 'invoice' ? g.x : withoutLeftOut(g.x, left);
+      /* All of it left out (payroll): its row goes, never kept. */
+      if (!sx) { dropped.push(Number(g.h.doc_id)); continue; }
+      const d = docOf2(sx, true);
       if (d) whole.push(d);
     }
   }
   /* A document voided or gone from Bukku keeps its row, marked gone. */
   if (gone.length) {
     const g = await svc.from('bukku_docs').update({ gone: true }).eq('kind', kind).in('doc_id', gone);
+    if (g.error) throw new Error('not kept: ' + g.error.message);
+  }
+  if (dropped.length) {
+    const g = await svc.from('bukku_docs').delete().eq('kind', kind).in('doc_id', dropped);
     if (g.error) throw new Error('not kept: ' + g.error.message);
   }
   if (whole.length) kept += await take(whole);
@@ -1557,10 +1708,12 @@ export async function payHistory(kind: 'invoice' | 'bill', until: number): Promi
   while (Date.now() < until && (!back || back > from) && months < 25) {
     const start = back ? monthStart(back, 1) : monthStart(today);
     const end = back ? addDay(back, -1) : today;
-    const got = await listDocs(kind, `date_from=${start}&date_to=${end}`, keep, until);
+    const lst = await listDocs(kind, `date_from=${start}&date_to=${end}`, keep, until);
+    if (!lst.done) break;
+    const got = await cleanDocs(kind, lst.rows, left, until);
     if (!got.done) break;
     await termed(got.rows);
-    kept += await take(got.rows.map((x) => docOf(x)).filter(Boolean), start);
+    kept += await take(got.rows.map((x) => docOf2(x)).filter(Boolean), start);
     back = start; months++;
   }
   return { ok: true, kept, settled: whole.length + gone.length, back_to: back,
@@ -1851,6 +2004,18 @@ Deno.serve(async (req) => {
     /* The accounts a creator's bill may post to (CREATOR FEES, 2026-11-13):
        the chart of accounts' expense and cost of sales accounts, read for
        Settings, Money, Bukku. Read only, asked of bukku_config as taxes is. */
+    /* Accounts left out of the portal (2026-12-01): the expense accounts,
+       those Bukku names as payroll marked, for Settings at Manage alone
+       (`payments_left_out_read` asked as the caller first). Read only. */
+    if (action === 'chart') {
+      const may = await db.rpc('payments_left_out_read');
+      if (may.error) return json({ error: 'needs-update' }, 200, origin);
+      if (may.data && may.data.error) return json({ error: may.data.error }, 200, origin);
+      const raw = await chartAccounts();
+      const pre = new Set(payrollAccounts(raw));
+      return json({ ok: true, saved: !!(may.data && may.data.saved), left: (may.data && may.data.accounts) || [],
+        accounts: expenseAccounts(raw).map((x: any) => Object.assign(x, { payroll: pre.has(x.id) })) }, 200, origin);
+    }
     if (action === 'accounts') {
       const me = await db.rpc('bukku_config');
       if (me.error) return json({ error: 'needs-update' }, 200, origin);
@@ -2115,9 +2280,11 @@ Deno.serve(async (req) => {
       const at = Date.now();
       const inv = await payHistory('invoice', at + 20000);
       if (inv.error) return json({ error: inv.error }, 200, origin);
-      const bill = await payHistory('bill', at + 25000);
+      const bill = await payHistory('bill', at + 23000);
       if (bill.error) return json({ error: bill.error }, 200, origin);
-      return json({ ok: true, kept: (inv.kept || 0) + (bill.kept || 0), more: !!(inv.more || bill.more) }, 200, origin);
+      const exp = await payHistory('expense', at + 25000);
+      if (exp.error) return json({ error: exp.error }, 200, origin);
+      return json({ ok: true, kept: (inv.kept || 0) + (bill.kept || 0) + (exp.kept || 0), more: !!(inv.more || bill.more || exp.more) }, 200, origin);
     }
     /* Suppliers' Payments view's Read from Bukku (SUPPLIER BILLS,
        2026-11-22): asked as the caller (`supplier_bills`, Suppliers Work),

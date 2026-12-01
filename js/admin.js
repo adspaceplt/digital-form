@@ -1580,6 +1580,9 @@
      moved from the Dashboard's Team detail at theirs (`groupCan`). `part`
      asks one of the two alone. */
   function analyticsTab(k, part) {
+    /* Cash flow (2026-12-01): Bukku's copy at Clients: Billing Full control,
+       as Payments; neither a trend nor a card moved from the Dashboard. */
+    if (k === 'cash') return !part && may('clients.billing', 'manage') && moduleOn('bukku');
     var trends = k === 'sales' ? may('clients', 'manage') && may('clients.leads', 'manage') : k === 'clients' ? may('clients', 'manage') : false;
     var name = k === 'sales' ? 'Sales' : k === 'ops' ? 'Operations' : '', O = window.ADspaceOverview;
     var moved = Boolean(name && O && O.groupCan && O.groupCan(name));
@@ -1617,7 +1620,7 @@
        the page and never opens a card. */
     /* Analytics (2026-10-25): each chart follows its section's access since
        phase 3 (2026-11-13); only its AI analysis is the granted part. */
-    if (name === 'analytics') return ['sales', 'clients', 'ops'].some(function (k) { return analyticsTab(k); });
+    if (name === 'analytics') return ['sales', 'clients', 'ops', 'cash'].some(function (k) { return analyticsTab(k); });
     /* The Dashboard is every colleague's (the revamp, 2026-11-13): its Me
        tab is their own work; the group's switch (`overview` No Access) now
        hides only its Team tabs (js/overview.js `teamOk`). A colleague who

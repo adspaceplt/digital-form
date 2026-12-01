@@ -560,9 +560,46 @@
     });
   }
 
+  /* Accounts left out of the portal (2026-12-01, the user: payroll stays in
+     the HR payroll software): Bukku's expense accounts as ticks, those Bukku
+     names as payroll ticked until an admin saves; whatever is ticked is
+     never read, and what was kept under it goes at the save
+     (`payments_left_out_set`, Settings at Manage). */
+  function leftOutLine() {
+    return rpc('payments_left_out_read').then(function (d) {
+      if (d.error) throw new Error(d.error);
+      var n = (d.accounts || []).length;
+      return d.saved ? (n === 1 ? '1 account left out' : n + ' accounts left out') : 'Payroll accounts left out';
+    });
+  }
+  function openLeftOut(btn, sayRow) {
+    sayRow = sayRow || function () {};
+    call({ action: 'chart' }).then(function (d) {
+      if (d.error) { sayRow(said(d), 'err'); return; }
+      var left = {};
+      (d.left || []).forEach(function (id) { left[Number(id)] = true; });
+      var list = (d.accounts || []).slice();
+      if (!list.length) { sayRow('Bukku lists no expense accounts.', 'err'); return; }
+      var on = function (a) { return d.saved ? !!left[a.id] : !!a.payroll; };
+      window.ADspaceConfirm.ask({
+        title: 'Accounts left out of the portal', go: 'Save', wait: true,
+        fields: list.map(function (a, i) {
+          return { name: 'a' + a.id, head: i ? undefined : 'Never read from Bukku', label: (a.code ? a.code + ' · ' : '') + a.name, tick: true, value: on(a) ? 'on' : '' };
+        })
+      }, function (v) {
+        var ids = list.filter(function (a) { return v['a' + a.id] === 'on'; }).map(function (a) { return a.id; });
+        return rpc('payments_left_out_set', { p_accounts: ids }).then(function (r) {
+          if (r.error) return said(r);
+          sayRow('Saved.', 'ok');
+          return '';
+        });
+      });
+    });
+  }
+
   /* Bukku's tax codes (2026-10-22), for the Settings page's Tax codes. */
   function taxes() { return call({ action: 'taxes' }).then(function (d) { return d.error ? { error: said(d) } : d; }); }
 
-  window.ADspaceBukku = { mark: MARK, on: on, group: group, send: function (k, i, b, done) { return send(k, i, b, false, done); }, openConfig: openConfig, configLine: configLine, taxes: taxes, said: said,
+  window.ADspaceBukku = { mark: MARK, on: on, group: group, send: function (k, i, b, done) { return send(k, i, b, false, done); }, openConfig: openConfig, configLine: configLine, openLeftOut: openLeftOut, leftOutLine: leftOutLine, taxes: taxes, said: said,
     held: held, state: state, save: save, fresh: fresh, said: said };
 })();
