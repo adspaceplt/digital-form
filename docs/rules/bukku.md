@@ -296,7 +296,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   further); opened, its figures labelled, 12 months of invoiced and paid
   (`js/chart.js`) and a row a company: an entity linked by its registered
   name, any other contact as Bukku names it (never the brand's main
-  entity: a contact is a company), with Link billing entity where it is
+  entity: a contact is a company), with Link where it is
   linked to the client alone, each owing said in words at every width
   (Unpaid, Overdue since, Not yet due, Paid in full) and due on issue
   counted (no credit term in Bukku, kept as Bukku holds it). A contact

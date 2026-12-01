@@ -354,11 +354,15 @@
     row.setAttribute('aria-expanded', open ? 'true' : 'false');
     var n = (c.entities || []).length;
     var meta = [plural(n, 'company', 'companies'), plural(Number(c.invoices) || 0, 'invoice', 'invoices')];
-    var phone = oweWords(c, cur).concat(c.days_to_pay != null ? [fig(days(c.days_to_pay)) + ' to pay'] : [])
+    /* On a phone: the name, then Unpaid and Overdue as two labelled
+       figures, then the meta line. */
+    var owe = Number(c.open) > 0 ? ['Unpaid ' + fig(money(c.open, cur))].concat(Number(c.overdue) > 0
+      ? ['<span class="is-late">Overdue ' + fig(money(c.overdue, cur)) + '</span>'] : []) : ['<span class="pyn-paid">Paid in full</span>'];
+    var phone = (c.days_to_pay != null ? [fig(days(c.days_to_pay)) + ' to pay'] : [])
       .concat(c.on_time != null ? [fig(pct(c.on_time)) + ' on time'] : []);
     row.innerHTML = '<span class="pr-lead">' + CHEV + '</span>' +
-      '<span class="pyn-who pr-main"><b>' + esc(c.name) + '</b><small>' + parts(meta.map(esc)) +
-        '<span class="pyn-m"> · ' + parts(phone) + '</span></small></span>' +
+      '<span class="pyn-who pr-main"><b>' + esc(c.name) + '</b><span class="pyn-owe">' + parts(owe) + '</span><small>' + parts(meta.map(esc)) +
+        (phone.length ? '<span class="pyn-m"> · ' + parts(phone) + '</span>' : '') + '</small></span>' +
       '<span class="pyn-n">' + (Number(c.open) > 0 ? esc(money(c.open, cur)) : '<span class="muted">—</span>') + '</span>' +
       '<span class="pyn-n pyn-over">' + (Number(c.overdue) > 0 ? '<span class="is-late">' + esc(money(c.overdue, cur)) + '</span>' +
         (c.oldest ? '<small>Since ' + esc(short(c.oldest)) + '</small>' : '') : '<span class="muted">—</span>') + '</span>' +
@@ -393,7 +397,7 @@
         fact('Overdue', Number(c.overdue) > 0 ? '<span class="is-late">' + fig(money(c.overdue, cur)) + '</span>' + (c.oldest ? '<small>Since ' + esc(day(c.oldest)) + '</small>' : '') : 'None') +
         fact('Not yet due', fig(money(c.not_due || 0, cur))) +
         fact('Invoiced in 12 months', fig(money(inv, cur))) +
-        fact('Monthly average', fig(money(inv / 12, cur))) +
+        fact('Invoiced per month', fig(money(inv / 12, cur))) +
         fact('Paid in 12 months', fig(money(paid, cur))) +
         fact('Days to pay', c.days_to_pay == null ? '—' : fig(days(c.days_to_pay)) +
           (c.days_to_pay_before != null ? '<small>Was ' + fig(days(c.days_to_pay_before)) + '</small>' : '')) +
@@ -419,7 +423,7 @@
     row.setAttribute('role', 'listitem');
     var tag = '', act = '';
     if (e.placed) { tag = '<span class="chip">Not linked</span>'; act = 'Link'; }
-    else if (e.linked && e.linked !== 'entity') act = 'Link billing entity';
+    else if (e.linked && e.linked !== 'entity') act = 'Link';
     var t = trendOf(e);
     row.innerHTML = '<div class="pyn-ent-main"><b>' + esc(e.name) + '</b>' + tag +
         '<small>' + parts(oweWords(e, cur)) + '</small>' +

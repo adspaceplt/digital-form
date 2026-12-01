@@ -8344,6 +8344,10 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .is-narrow .pyn-ent { flex-wrap: wrap; }
 .is-narrow .pyn-who .inv-part { white-space: normal; }
 .is-narrow .pyn-m { display: inline; }
+.pyn-owe { display: none; }
+.is-narrow .pyn-owe { display: block; font-size: 13.5px; font-weight: 500; }
+.is-narrow .pyn-owe .is-late { color: var(--err); }
+.pyn-owe .inv-part { display: inline-block; white-space: nowrap; }
 .is-narrow .pyn-who small { white-space: normal; }
 
 .sheet-card.formsheet.inv-sheet { width: min(880px, 100%); }
