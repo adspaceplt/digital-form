@@ -262,7 +262,18 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the terms read once a run and the contacts only where an invoice names
   none), else the invoice's date, due on issue (days late and on time, paid
   in full by it; Overdue invoices dates it the same); the paid day is the latest payment applied
-  (`paidOn`). Overdue is one rule for both views (2026-12-01): an owing
+  (`paidOn`). Every vendor's bills are kept, and Bukku's money out
+  (`/banking/expenses`, kind `expense`, paid on its date), each with the
+  account Bukku names (`category`, `categoryOf`: payroll where Bukku
+  records it; no separate payroll source) (CASH FLOW, 2026-12-01). The one
+  overdue rule is `payments_due(balance, terms, due, today)`: every stored
+  reader asks it (`payment_docs`, `payments_book`, `supplier_bills`,
+  `creator_payments_queue`, `morning_watch_detect`, `payments_cash_flow`,
+  `payments_owed`; `tests/cashflowsql.js` holds each); Overdue invoices'
+  live read keeps `openTerms` in TypeScript, held equal by `payanfn`.
+  `payments_book` is the one book (client, supplier, creator, other,
+  expense, under its client; a creator's bill once by its Bukku id).
+  Overdue is one rule for both views (2026-12-01): an owing
   invoice keeps its open instalments (`open_terms`, `openTerms`, the rule
   `overdueOf` and `overdueWhole` read live), what is overdue the open
   instalments past their date, never more than the balance, since the
@@ -274,14 +285,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the last 12 months days to pay (invoice to paid), days paid late (due to
   paid, early counting none) and paid on time, each judged against the 12
   months before by `ADspaceSales.judge`; the open receivables by age (Not
-  due, 1 to 30, 31 to 60, 61 to 90, Over 90 days); 13 weeks from this
-  Monday of money in (each open invoice at its due date moved by its
-  payer's average days from due to paid over 12 months, else everyone's,
-  never before today; each open instalment at its own date) and out
-  (creators' unpaid bills, `creator_bills`, by their booking's Pay by, else
-  their date, and suppliers' by their due date; a creator's held to its
-  campaign's client, a supplier's to its client, one with no client only
-  for a colleague seeing every client). Then a card a client
+  due, 1 to 30, 31 to 60, 61 to 90, Over 90 days) beside Days paid late by
+  client; money owed to us alone (the weeks in and out are Analytics' Cash
+  flow, `docs/rules/analytics.md`). Then a card a client
   (`2026-12-01-payments-by-client.sql`; the user, 2026-12-01: "Everything
   will be one client, big brand, and which entities have overdue"), overdue
   first, then unpaid (Sort: Highest unpaid, Slowest to pay, Name), under

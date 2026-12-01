@@ -5936,6 +5936,15 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
 .ovw-cardhead > .anl-aside { flex-basis: 100%; margin-left: 0; white-space: normal; }
 .anl-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-mute); }
 .anl-own { margin: 0; font-size: 13px; color: var(--ink-mute); }
+/* Cash flow (2026-12-01): a week's overdue part under its figure, red as
+   anything late; the In beside Clients a quiet word. */
+.cash-weeks td small { display: block; font-size: 12px; white-space: normal; }
+.cash-weeks th { white-space: nowrap; }
+.chartgrid.anl-wide { grid-template-columns: minmax(0, 1fr); }
+/* A phone keeps In and Out; each week's net is the tile's and the chart's. */
+@media (max-width: 640px) { .chart-tbl.cash-weeks th.cash-net, .chart-tbl.cash-weeks td.cash-net { display: none; } }
+.cash-weeks td small.is-late, .cash-weeks td.is-late { color: var(--err); }
+.cash-types th small { font-size: 12px; font-weight: 400; color: var(--ink-mute); }
 .cl-band { fill: var(--line-soft); stroke: none; }
 .cl-line.is-dash { stroke-dasharray: 5 4; }
 .chart-key i.is-dash { height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--ink-soft); }
@@ -8135,10 +8144,6 @@ span.inv-amt { font-weight: 500; }
 .pyn-charts .cc-axis { min-width: 68px; }
 .pyn-late { display: grid; min-width: 0; }
 .pyn-late .chartcard { margin: 0; }
-.pyn-sum { margin-top: 12px; }
-.pyn-sum > div { grid-template-columns: 120px minmax(0, 1fr); }
-.pyn-sum dd { font-variant-numeric: tabular-nums; }
-.pyn-sum dd.is-late { color: var(--err); }
 .pyn-note { margin: 0; font-size: 12.5px; color: var(--ink-mute); }
 /* OUTSTATION RECORD (2026-11-23): My Work's Outstation view. The trip in
    progress is three record parts (the head, the route, the distance) and
@@ -9262,17 +9267,17 @@ svg.sec {
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt) { visibility: hidden; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt) { position: relative; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot)::after,
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b::after,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n, .pyn-fig)::after,
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig)::after,
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt)::after {
   content: '\2022\2022\2022\2022'; content: '\2022\2022\2022\2022' / ''; visibility: visible;
   position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--ink-mute); font-weight: 400; }

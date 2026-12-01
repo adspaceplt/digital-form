@@ -718,7 +718,7 @@
   /* ---- The Dashboard's Needs attention ------------------------------- */
   /* Every client owing past its date, once: the worst invoice's days and
      the count, never an amount (the Dashboard's one money figure is
-     Committed monthly value). Bukku not connected owes nothing. */
+     Contracted, not yet invoiced). Bukku not connected owes nothing. */
   function overdue() {
     return call({ action: 'invoices' }).then(function (d) {
       if (d.error === 'bukku-not-set-up') return [];

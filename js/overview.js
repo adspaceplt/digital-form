@@ -14,7 +14,7 @@
  * parts at their grant (2026-10-03), so what a group may not oversee is not
  * drawn and nothing of it is read. Reads are shared within a visit (one
  * request a source, whatever draws from it) and made again on the next
- * visit, never polled. Committed monthly value is the one money figure
+ * visit, never polled. Contracted (not yet invoiced) is the one money figure
  * (2026-10-12): drawn for whoever may open a client's Services
  * (`clients.services` at View), read from the lines that part already
  * opens; anyone else reads Active clients in that tile.
@@ -743,11 +743,14 @@
     kindTile('leads', 'New leads', 'newLeads', 'up'),
     /* Won and Churned left Analytics (2026-11-22): Clients joined and Clients
        lost say the same there. */
-    /* Committed monthly value for whoever may open a client's Services, from
+    /* Contracted (not yet invoiced) for whoever may open a client's Services, from
        the lines that part opens; Active clients for everyone else. */
-    { key: 'value', sec: 'clients', title: function () { return canValue() ? 'Committed monthly value' : 'Active clients'; },
+    /* Contracted (not yet invoiced) (2026-12-01, CASH FLOW: "Committed
+       monthly value" read as money billed): the service lines' month, beside
+       Invoiced per month from Bukku. */
+    { key: 'value', sec: 'clients', title: function () { return canValue() ? 'Contracted (not yet invoiced)' : 'Active clients'; },
       /* Its narrow word: the whole label is cut at a phone's tile (2026-10-15, audit OVW-1). */
-      short: function () { return canValue() ? 'Committed value' : ''; }, can: canClients,
+      short: function () { return canValue() ? 'Contracted' : ''; }, can: canClients,
       to: function () { return canValue() ? 'valueby' : ''; }, load: function () {
       if (canValue()) {
         return R.lines().then(function (lines) { return figuresFor('now', lines); }).then(function (f) {
@@ -761,61 +764,62 @@
                  trend: trendOf(f[0].activeEnd, f[0].activeStart, 'up', 2),
                  spark: f[1].months.map(function (m) { return m.active; }) };
       });
-    } }
+    } },
+    /* What Bukku invoiced a month: the last three whole months' average,
+       said as one, from Cash flow's own read. */
+    { key: 'invoiced', sec: 'clients', title: 'Invoiced per month', short: 'Invoiced', can: function () { return canPay(); },
+      load: function () {
+        return cashRead().then(function (d) {
+          var M = (d.months || []).slice(0, -1).slice(-3);
+          if (!M.length) return { fig: '—', sub: 'Nothing invoiced' };
+          var avg = M.reduce(function (a, m) { return a + (Number(m.invoiced) || 0); }, 0) / M.length;
+          var mon = function (m) { return window.ADspaceClock.MON[Number(String(m.month).slice(5, 7)) - 1]; };
+          return { fig: curMoney(avg, d.currency), money: true, sub: 'Average of ' + mon(M[0]) + ' to ' + mon(M[M.length - 1]) };
+        });
+      } }
   ];
-  /* Owed to us and We owe (2026-11-22, the Bukku structure mockup, item
-     6): the receivables and bills open, from Clients' Payments' own figures
-     (`payment_analysis`, read once a visit, Clients: Billing Full control as
-     Payments asks), in the currency Payments opens on. Never a Bukku read. */
+  /* Receivable and Payable (2026-11-22, the Bukku structure mockup, item
+     6; CASH FLOW, 2026-12-01): what stands open today, Cash flow's own
+     totals (`payments_cash_flow`, read once a visit, Clients: Billing Full
+     control as Cash flow asks), in the currency it opens on; each opens
+     Cash flow. Never a Bukku read. */
   var canPay = function () { return may('clients.billing', 'manage') && on('bukku'); };
-  function payRead() {
-    if (!memo.pay) memo.pay = db.rpc('payment_analysis', { p_currency: null }).then(function (r) {
-      if (r.error) throw new Error(r.error.message);
+  function cashRead() {
+    if (!memo.cash) memo.cash = db.rpc('payments_cash_flow', { p_currency: null }).then(function (r) {
+      if (r.error) throw new Error(r.error.code === 'PGRST202' ? 'This feature is not available yet. Please contact an admin.' : r.error.message);
       if (!r.data || r.data.error) throw new Error(r.data && r.data.error === 'denied' ? 'You do not have permission to read payments. Please ask an admin.' : 'The payment figures could not be loaded. Refresh the page.');
       return r.data;
     });
     /* A failed read is not kept: Try again asks again. */
-    memo.pay.catch(function () { delete memo.pay; });
-    return memo.pay;
+    memo.cash.catch(function () { delete memo.cash; });
+    return memo.cash;
   }
   function curMoney(n, cur) {
     var M = window.ADspaceMoney;
     return cur === 'MYR' || cur === 'SGD' || !cur ? M.money2(n || 0, cur === 'SGD' ? 'SG' : 'MY')
       : cur + ' ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-  function payOut(d, src) {
-    var key = src || 'out';
-    var w = (d.weeks || []).reduce(function (a, x) { return a + (Number(x[key]) || 0); }, 0);
-    return Math.round((w + (src ? 0 : Number((d.later || {}).out) || 0)) * 100) / 100;
-  }
+  var CASH = ['/admin/?s=analytics&tab=cash', 'analytics', 'Analytics, Cash flow'];
   var PAY = [
     { key: 'owed', title: 'Receivable', sec: 'clients', can: canPay,
-      go: function () { return ['/admin/?s=clients&view=payments', 'clients', 'Clients, Payments']; },
+      go: function () { return CASH; },
       load: function () {
-        return payRead().then(function (d) {
-          var s = d.summary || {}, over = Number(s.overdue) || 0;
-          return { fig: curMoney(s.open, d.currency), money: true,
+        return cashRead().then(function (d) {
+          var t = d.totals || {}, over = Number(t.receivable_overdue) || 0;
+          return { fig: curMoney(t.receivable, d.currency), money: true,
                    sub: over > 0 ? (curMoney(over, d.currency) + ' overdue').replace(/ /g, ' ') : 'None overdue', subTone: over > 0 ? 'err' : '' };
         });
       } },
     { key: 'weowe', title: 'Payable', sec: 'suppliers', can: canPay,
-      /* Opens the Payments view holding more of it, of those the reader
-         may open: Creators' or Suppliers'. */
-      go: function (d) {
-        var cr = may('campaigns.creators'), su = may('suppliers');
-        var toSup = su && (!cr || (d && payOut(d, 'suppliers') > payOut(d, 'creators')));
-        if (toSup) return ['/admin/?s=suppliers&view=payments', 'suppliers', 'Suppliers, Payments'];
-        if (cr) return ['/admin/?s=campaigns&tab=payments', 'campaigns', 'Creators, Payments'];
-        return null;
-      },
+      go: function () { return CASH; },
       load: function () {
-        return payRead().then(function (d) {
-          var all = payOut(d), c = payOut(d, 'creators'), sp = Math.round(Math.max(0, all - c) * 100) / 100;
+        return cashRead().then(function (d) {
+          var t = d.totals || {}, all = Number(t.payable) || 0;
           /* Each part held whole (its spaces unbroken), the line wrapping
              only between parts; a part with nothing owed left out. */
-          var part = function (n, word) { return n > 0 ? (curMoney(n, d.currency) + ' ' + word).replace(/ /g, ' ') : ''; };
+          var part = function (n, word) { return Number(n) > 0 ? (curMoney(n, d.currency) + ' ' + word).replace(/ /g, ' ') : ''; };
           return { fig: curMoney(all, d.currency), money: true, data: d,
-                   sub: all > 0 ? [part(c, 'creators'), part(sp, 'suppliers')].filter(Boolean).join(' · ') : 'No bills' };
+                   sub: all > 0 ? [part(t.creators, 'creators'), part(t.suppliers, 'suppliers'), part(t.other, 'other bills')].filter(Boolean).join(' · ') : 'No bills' };
         });
       } }
   ];
@@ -1112,10 +1116,10 @@
             }).join('') + '</table></div>', wire: wireClients };
         });
       } },
-      /* What makes up Committed monthly value (the same day): each active
+      /* What makes up Contracted (not yet invoiced) (the same day): each active
          client's month of confirmed monthly lines, highest first, a total a
          currency, each opening the client's Services. */
-      { key: 'valueby', title: 'Committed monthly value by client', can: function () { return canClients() && canValue(); },
+      { key: 'valueby', title: 'Contracted (not yet invoiced) by client', can: function () { return canClients() && canValue(); },
         all: ['Clients', '/admin/?s=clients', 'clients'], load: function () {
         return R.lines().then(function (lines) { return figuresFor('now', lines); }).then(function (f) {
           var by = (f.money && f.money.byClient) || {}, M = window.ADspaceMoney;
@@ -1123,7 +1127,7 @@
           var list = f.activeNow.filter(function (c) { return by[c.id] > 0; }).sort(function (a, b) {
             return cur(a).localeCompare(cur(b)) || by[b.id] - by[a.id] || String(a.name).localeCompare(String(b.name));
           });
-          if (!list.length) return { empty: 'No committed monthly value.' };
+          if (!list.length) return { empty: 'Nothing contracted.' };
           var total = {};
           list.forEach(function (c) { total[cur(c)] = (total[cur(c)] || 0) + by[c.id]; });
           return { html: '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl ovw-valueby"><thead><tr><th scope="col">Client</th>' +
@@ -1515,10 +1519,10 @@
      whether a group holds any card it may read, and draws that group's
      tiles and charts on its own period. */
   function groupOf(name) { return PAGE2.filter(function (g) { return g[0] === name; })[0]; }
-  /* The tiles Analytics draws from here: Committed monthly value on Sales
+  /* The tiles Analytics draws from here: Contracted (not yet invoiced) and Invoiced per month on Sales
      (2026-11-22: Won, Churned, On time, Delivered and Reports published
      left it, each said again elsewhere). */
-  var ANL_TILES = ['value'];
+  var ANL_TILES = ['value', 'invoiced'];
   function groupCan(name) {
     var g = groupOf(name), list = name === 'Sales' ? SALES : OPS;
     return list.some(function (t) { return ANL_TILES.indexOf(t.key) > -1 && t.can(); }) ||
