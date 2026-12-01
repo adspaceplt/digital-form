@@ -186,6 +186,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     calendar left to its Meeting sheet; Undo brings back the meeting it
     had; `assistant.meeting`). Labels and sections:
     `2026-11-30-assistant-r3-activity.sql`.
+  - A card is drawn from elsewhere on the page by `ADspaceAgent.propose(name,
+    input)` (MORNING WATCH, 2026-12-01: the Dashboard's Needs you today):
+    the panel opens on the same card, checked, written, filed and undone
+    as Claude's; a name that is not a change draws nothing.
   - The sheet's head holds Scheduled n (`#agentSched`, drawn while the
     colleague has any, n those waiting) opening the list (`#agentSchedBox`:
     each run's name, when and kind, Cancel while it waits, else its state

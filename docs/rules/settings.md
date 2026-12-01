@@ -29,7 +29,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     bill details set`, its advertising budget account the bill account's
     select of Bukku accounts, Not set first).
   - Portal. General: Portal switches (AI, Email, WhatsApp;
-    `portal_switch_set`, `team.settings`), Pages and notices (Page
+    `portal_switch_set`, `team.settings`; then Morning watch, its sheet
+    `SETTING_SHEETS.watch`: on, the time on working days at :11 or :41,
+    a client with no contact after, a set waiting after, Refreshes a day),
+    Pages and notices (Page
     availability, Require latest version (Edit, Off while none is
     required), Announcements, Notices). Messages: Automatic emails,
     Automatic WhatsApp, Repeat messages, Undo before sending, Quotation

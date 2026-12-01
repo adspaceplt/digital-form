@@ -59,7 +59,10 @@
     work_start: 1000, work_end: 1900, work_lunch_min: 60, work_weekend: 1,
     /* How ad spend works (2026-11-27): the next month's prepaid budget
        requested at about 80% spent; the Agency Credit Term Fee, 20%. */
-    ad_prepay_pct: 80, ad_credit_fee_pct: 20 };
+    ad_prepay_pct: 80, ad_credit_fee_pct: 20,
+    /* Morning watch (2026-12-01): on, at 7:41am, a client with no contact
+       after 14 days, a set waiting after 3, three refreshes a day. */
+    watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3 };
   var ROWS = [];
   var loading = null;
   function today() {
