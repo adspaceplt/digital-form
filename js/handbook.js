@@ -802,7 +802,7 @@
     }).then(done).catch(function () {
       if (window.ADspaceDocs) window.ADspaceDocs.shut(tab);
       done();
-      say($('hbHolMsg'), 'The PDF could not be downloaded. Please try again.');
+      say($('hbHolMsg'), window.ADspaceWords.line.pdfFail);
     });
   }
   $('hbHolPdf').addEventListener('click', function () { holPdf(this); });
