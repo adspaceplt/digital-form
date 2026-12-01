@@ -1,0 +1,492 @@
+/* The host console (XMAS2026): the portal's own session (the same
+   origin's sign-in, read, never a second one), the event admin's alone. The top of the tree, the TV's remote, the schedule, the
+   music, every drawing 60 a page with its ⋯, Pause, Reveal winner, Download
+   all, the thank-you notes, an admin's test receipt and Delete event data. */
+(function () {
+  var X = window.Xmas, C = window.ADSPACE_CONFIG || {};
+  var $ = function (id) { return document.getElementById(id); };
+  var sb = window.supabase.createClient(X.url, X.key, { db: { schema: X.schema } });
+  var data = null, filter = 'all', page = 0, busy = false, tracks = [];
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mark]'), function (el) { el.innerHTML = X.wordmarkImg('hs-logo'); });
+  function view(id) { ['sign', 'denied', 'host'].forEach(function (v) { $(v).hidden = v !== id; }); }
+  function bar(text, err, undo) {
+    var b = $('bar');
+    b.hidden = !text;
+    b.className = 'hs-bar' + (err ? ' is-err' : '');
+    b.textContent = text || '';
+    if (undo) {
+      var u = document.createElement('button');
+      u.type = 'button'; u.className = 'hs-btn'; u.textContent = 'Undo'; u.style.marginLeft = '12px'; u.style.height = '28px';
+      u.addEventListener('click', function () { bar(''); undo(); });
+      b.appendChild(u);
+    }
+  }
+  var SAID = { denied: 'You do not have permission to do this. Please ask an admin.', 'not-found': 'This ornament no longer exists.',
+    hidden: 'Restore the ornament first.', revealed: 'Reopen the tree first.', empty: 'The tree has no ornaments to reveal.',
+    bad: 'Enter a valid date and time.', 'bad-email': 'Enter a valid email address.',
+    'mail-not-set-up': 'Email is not set up yet. Please contact an admin.', 'no-template': 'The email template is not available at the moment. Please contact an admin.' };
+  var said = function (code) { return SAID[code] || 'Not saved. Please try again.'; };
+
+  /* The agency's clock for every time typed and drawn. */
+  function parts(iso) {
+    var p = {};
+    new Intl.DateTimeFormat('en-CA', { timeZone: X.zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(iso)).forEach(function (x) { p[x.type] = x.value; });
+    return { day: p.year + '-' + p.month + '-' + p.day, time: p.hour + ':' + p.minute };
+  }
+  function zoneOffset(day) {
+    var probe = new Date(day + 'T12:00:00Z'), p = parts(probe.toISOString());
+    var m = Math.round((Date.parse(p.day + 'T' + p.time + ':00Z') - probe.getTime()) / 60000), s = m < 0 ? '-' : '+'; m = Math.abs(m);
+    return s + String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  }
+  function at(day, time) { return day + 'T' + time + ':00' + zoneOffset(day); }
+  /* A time on the party's evening: the next morning where it is before the party's start. */
+  function onEvening(time, partyIso) {
+    if (!time) return null;
+    var p = parts(partyIso), iso = at(p.day, time);
+    if (Date.parse(iso) < Date.parse(partyIso)) {
+      var d = new Date(Date.parse(p.day + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+      iso = at(d, time);
+    }
+    return iso;
+  }
+
+  var EMAIL = /^[^@\s,;<>"]+@[^@\s,;<>"]+\.[A-Za-z]{2,}$/;
+
+  /* ---- The console ------------------------------------------------------ */
+  function rpc(fn, args) {
+    return sb.rpc(fn, args || {}).then(function (r) {
+      if (r.error) throw { error: /permission|jwt/i.test(r.error.message) ? 'denied' : 'failed' };
+      if (r.data && r.data.error) throw r.data;
+      return r.data;
+    });
+  }
+  function load() {
+    return rpc('host', { p_filter: filter, p_page: page }).then(function (d) { data = d; render(); }).catch(function (e) {
+      if (e && e.error === 'denied') view('denied'); else bar('Unable to load. Please try again.', true);
+    });
+  }
+  var formTouched = false, musicTouched = false;
+  function render() {
+    var d = data, list = d.drawings || [], top = (d.tree || [])[0];
+    view('host');
+    var before = Date.parse(d.party_at) > Date.parse(d.now), closed = d.close_at && Date.parse(d.close_at) <= Date.parse(d.now);
+    var st = $('liveState');
+    st.className = 'hs-state' + (d.reveal_at || closed ? ' is-off' : d.paused || before ? ' is-wait' : '');
+    st.querySelector('span').textContent = d.reveal_at ? 'Revealed' : closed ? 'Closed' : d.paused ? 'Paused' : before ? 'Counting down' : 'Live';
+    $('pauseBtn').textContent = d.intake === 'paused' ? 'Resume' : 'Pause';
+    if (document.activeElement !== $('wait')) $('wait').value = d.wait_secs;
+    $('waitVal').textContent = $('wait').value + ' s';
+    Array.prototype.forEach.call($('intake').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-in') === d.intake ? 'true' : 'false'); });
+    var L = d.load || {}, wait = d.wait_secs * (d.intake === 'slow' ? 2 : 1);
+    var dot = function (v, ok, near) { return v == null ? 'is-off' : v <= ok ? 'is-ok' : v <= near ? 'is-wait' : 'is-late'; };
+    var rows = [['Drawings in the last minute', L.last_minute, 'is-ok'], ['Waiting for the screen', L.queue, dot(L.queue, 0, 5)],
+      ['Send to screen, median', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 10, 20)],
+      ['Refused, last 5 minutes', L.refused, dot(L.refused, 20, 60)], ['Failed uploads, last 5 minutes', L.failed, dot(L.failed, 0, 3)]];
+    $('loadFacts').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd>'; }).join('');
+    $('testMode').checked = !!d.test_mode;
+    $('purgeTest').hidden = !d.tests;
+    $('purgeTest').textContent = 'Delete test data (' + d.tests + ')';
+    var gs = d.guests || [];
+    $('guests').innerHTML = gs.length ? gs.map(function (g) {
+      return '<li><span>' + X.esc(g.name) + '</span><span class="hs-mute">' + g.count + '</span><span class="hs-mute">' + (g.downloads ? 'Downloaded' : g.mailed ? 'Sent' : '') + '</span></li>';
+    }).join('') : '<li class="hs-mute">No guests.</li>';
+    $('pauseBtn').hidden = !!d.reveal_at;
+    $('revealBtn').textContent = d.reveal_at ? 'Reopen the tree' : 'Reveal winner';
+    $('revealBtn').classList.toggle('hs-primary', !d.reveal_at);
+    $('mailBtn').hidden = !d.to_mail;
+    $('topDisc').className = 'hs-topdisc' + (top ? '' : ' is-empty');
+    $('topDisc').innerHTML = top ? '<img alt="' + X.esc('A drawing by ' + top.name) + '" src="' + X.esc(X.pic(top.thumb)) + '">' : '';
+    $('topName').textContent = top ? top.name : 'No ornaments';
+    $('topSince').textContent = top && d.top_since ? 'On top since ' + X.time(d.top_since) : '';
+    $('fCount').textContent = d.count; $('fPeople').textContent = d.people; $('fHidden').textContent = d.hidden;
+    Array.prototype.forEach.call($('topMode').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-mode') === d.top_mode ? 'true' : 'false'); });
+    if (!formTouched) {
+      var p = parts(d.party_at); $('partyDay').value = p.day; $('partyTime').value = p.time;
+      $('closeTime').value = d.close_at ? parts(d.close_at).time : '';
+      $('revealTime').value = d.reveal_plan ? parts(d.reveal_plan).time : '';
+      $('revealAuto').value = d.reveal_auto ? '1' : '0';
+    }
+    if (!musicTouched) {
+      var m = d.music || {};
+      $('ytLink').value = (m.yt && m.yt.url) || '';
+      $('shuffle').checked = m.shuffle !== false;
+      tracks = (m.tracks || []).slice();
+      drawTracks(); ytFound();
+    }
+    var counts = { all: d.all, tree: d.on_tree, hidden: d.hidden };
+    var names = { all: 'All', tree: 'On the tree', hidden: 'Hidden' };
+    Array.prototype.forEach.call($('filter').children, function (b) {
+      var f = b.getAttribute('data-f');
+      b.textContent = names[f] + ' ' + counts[f];
+      b.setAttribute('aria-selected', f === filter ? 'true' : 'false');
+    });
+    var topId = top && top.id;
+    $('items').innerHTML = list.map(function (x) {
+      var meta = x.state === 'hidden' ? 'Hidden' : x.id === topId ? 'On top' : X.time(x.at);
+      return '<figure class="hs-item' + (x.state === 'hidden' ? ' is-hidden' : '') + (x.id === topId ? ' is-top' : '') + '" data-id="' + x.id + '">' +
+        '<div class="hs-discwrap"><div class="hs-disc"><img loading="lazy" decoding="async" width="96" height="96" alt="' + X.esc('A drawing by ' + x.name) + '" src="' + X.esc(X.pic(x.thumb)) + '"></div>' +
+        '<button type="button" class="hs-more" aria-label="' + X.esc('More for ' + x.name) + '" aria-haspopup="menu">' +
+        '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></div>' +
+        '<figcaption>' + X.esc(x.name) + '</figcaption><span class="hs-mute">' + meta + '</span></figure>';
+    }).join('');
+    $('empty').hidden = list.length > 0;
+    $('empty').textContent = filter === 'hidden' ? 'No hidden ornaments.' : 'No ornaments.';
+    var total = counts[filter] || 0, pages = Math.max(1, Math.ceil(total / 60));
+    if (page >= pages && page > 0) { page = pages - 1; load(); return; }
+    $('pager').hidden = pages <= 1;
+    $('pageText').textContent = 'Page ' + (page + 1) + ' of ' + pages;
+    $('prevPage').disabled = page === 0; $('nextPage').disabled = page >= pages - 1;
+  }
+  $('filter').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; filter = b.getAttribute('data-f'); page = 0; load(); });
+  $('prevPage').addEventListener('click', function () { if (page > 0) { page--; load().then(function () { $('items').scrollIntoView({ block: 'nearest' }); }); } });
+  $('nextPage').addEventListener('click', function () { page++; load().then(function () { $('items').scrollIntoView({ block: 'nearest' }); }); });
+
+  function act(p, okText) {
+    if (busy) return Promise.resolve(false);
+    busy = true;
+    return p.then(function () { if (okText) bar(okText); return load(); }).then(function () { return true; })
+      .catch(function (e) { bar(said(e && e.error), true); return false; })
+      .then(function (r) { busy = false; return r; });
+  }
+  $('pauseBtn').addEventListener('click', function () { act(rpc('save', { p: { intake: data.intake === 'paused' ? 'open' : 'paused' } })); });
+  $('wait').addEventListener('input', function () { $('waitVal').textContent = this.value + ' s'; });
+  $('wait').addEventListener('change', function () { act(rpc('save', { p: { wait_secs: +this.value } }), 'Wait set to ' + this.value + ' s.'); });
+  $('intake').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) act(rpc('save', { p: { intake: b.getAttribute('data-in') } })); });
+  $('testMode').addEventListener('change', function () { act(rpc('save', { p: { test_mode: this.checked } }), this.checked ? 'Test mode is on. New drawings stay off the tree.' : 'Test mode is off.'); });
+  $('purgeTest').addEventListener('click', function () {
+    ask('Delete test data?', 'Every drawing made in test mode will be deleted. This cannot be undone.', 'Delete', true).then(function (yes) {
+      if (!yes) return;
+      rpc('purge_test').then(function (r) {
+        var paths = [];
+        (r.ids || []).forEach(function (id) { paths.push('d/' + id + '.png', 't/' + id + '.png'); });
+        var go = Promise.resolve();
+        for (var i = 0; i < paths.length; i += 100) (function (c) { go = go.then(function () { return sb.storage.from(X.bucket).remove(c); }); })(paths.slice(i, i + 100));
+        return go;
+      }).then(function () { bar('Deleted.'); load(); }).catch(function () { bar('Not deleted. Please try again.', true); });
+    });
+  });
+  $('topMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) act(rpc('save', { p: { top_mode: b.getAttribute('data-mode') } })); });
+  ['partyDay', 'partyTime', 'closeTime', 'revealTime', 'revealAuto'].forEach(function (id) { $(id).addEventListener('input', function () { formTouched = true; }); });
+  $('schedSave').addEventListener('click', function () {
+    var day = $('partyDay').value, t = $('partyTime').value;
+    if (!day || !t) { bar('Enter the date and time the party starts.', true); return; }
+    var party = at(day, t);
+    var p = { party_at: party, close_at: onEvening($('closeTime').value, party), reveal_plan: onEvening($('revealTime').value, party),
+      reveal_auto: $('revealAuto').value === '1' && !!$('revealTime').value };
+    act(rpc('save', { p: p }), 'Saved.').then(function (ok) { if (ok) formTouched = false; });
+  });
+  $('revealBtn').addEventListener('click', function () {
+    if (data.reveal_at) { act(rpc('reveal', { p_on: false })); return; }
+    ask('Reveal the winner?', 'The tree will close and the big screen will count down from ten.', 'Reveal winner', false)
+      .then(function (yes) { if (yes) act(rpc('reveal', { p_on: true })); });
+  });
+  $('remote').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var c = b.getAttribute('data-cmd');
+    rpc('command', { p_cmd: c }).then(function () { bar('Sent to the screen: ' + b.textContent + '.'); }).catch(function (x) { bar(said(x && x.error), true); });
+  });
+
+  /* ---- Music: a YouTube link first, else the MP3s ----------------------- */
+  function parseYt(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return null;
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+    var u;
+    try { u = new URL(s); } catch (e) { return false; }
+    var host = u.hostname.replace(/^www\.|^m\./, '');
+    var list = u.searchParams.get('list') || '', v = u.searchParams.get('v') || '';
+    if (host === 'youtu.be') v = u.pathname.slice(1).split('/')[0];
+    else if (host !== 'youtube.com' && host !== 'music.youtube.com') return false;
+    if (!v && /^\/(embed|shorts|live)\//.test(u.pathname)) v = u.pathname.split('/')[2] || '';
+    if (!/^[A-Za-z0-9_-]{0,64}$/.test(list) || !/^[A-Za-z0-9_-]{0,20}$/.test(v) || (!list && !v)) return false;
+    return { url: s, list: list || null, v: v || null };
+  }
+  function ytFound() {
+    var y = parseYt($('ytLink').value);
+    $('ytFound').textContent = y === null ? '' : y === false ? 'Enter a YouTube link.' : y.list ? 'Playlist found' : 'Video found';
+  }
+  $('ytLink').addEventListener('input', function () { musicTouched = true; ytFound(); });
+  $('shuffle').addEventListener('change', function () { musicTouched = true; });
+  function mins(s) { var m = Math.floor(s / 60), x = Math.round(s % 60); return m + ':' + String(x).padStart(2, '0'); }
+  function drawTracks() {
+    var total = tracks.reduce(function (a, t) { return a + (t.secs || 0); }, 0), n = tracks.length;
+    var h = Math.floor(total / 3600), m = Math.round((total % 3600) / 60);
+    $('musicCount').textContent = n ? n + (n === 1 ? ' track' : ' tracks') + ' · ' + (h ? h + ' h ' : '') + String(m).padStart(h ? 2 : 1, '0') + ' min' : 'No tracks';
+    $('tracks').innerHTML = tracks.map(function (t, i) {
+      return '<li draggable="true" data-i="' + i + '"><span>' + X.esc(t.name) + '</span><span class="hs-mute">' + mins(t.secs || 0) + '</span>' +
+        '<button type="button" class="hs-icon" data-rm="' + i + '" aria-label="' + X.esc('Remove ' + t.name) + '">' +
+        '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></li>';
+    }).join('');
+  }
+  var dragFrom = null;
+  $('tracks').addEventListener('dragstart', function (e) { var li = e.target.closest('li'); if (!li) return; dragFrom = +li.getAttribute('data-i'); li.classList.add('is-dragging'); });
+  $('tracks').addEventListener('dragover', function (e) { e.preventDefault(); });
+  $('tracks').addEventListener('drop', function (e) {
+    e.preventDefault();
+    var li = e.target.closest('li'); if (!li || dragFrom === null) return;
+    var to = +li.getAttribute('data-i'), t = tracks.splice(dragFrom, 1)[0];
+    tracks.splice(to, 0, t); dragFrom = null; musicTouched = true; drawTracks();
+  });
+  $('tracks').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rm]'); if (!b) return;
+    var t = tracks.splice(+b.getAttribute('data-rm'), 1)[0];
+    drawTracks();
+    sb.storage.from(X.bucket).remove([t.path]).then(function () { saveMusic('Removed ' + t.name + '.'); });
+  });
+  function saveMusic(okText) {
+    var y = parseYt($('ytLink').value);
+    if (y === false) { bar('Enter a YouTube link.', true); return Promise.resolve(false); }
+    return act(rpc('save', { p: { music: { yt: y, tracks: tracks, shuffle: $('shuffle').checked } } }), okText || 'Saved.').then(function (ok) { if (ok) musicTouched = false; return ok; });
+  }
+  $('musicSave').addEventListener('click', function () { saveMusic(); });
+  function duration(file) {
+    return new Promise(function (ok) {
+      var a = new Audio(), u = URL.createObjectURL(file);
+      a.preload = 'metadata'; a.src = u;
+      a.onloadedmetadata = function () { URL.revokeObjectURL(u); ok(isFinite(a.duration) ? Math.round(a.duration) : 0); };
+      a.onerror = function () { URL.revokeObjectURL(u); ok(0); };
+    });
+  }
+  $('musicFile').addEventListener('change', function () {
+    var files = Array.prototype.slice.call(this.files || []), input = this, done = 0, bad = 0;
+    if (!files.length) return;
+    musicTouched = true;
+    (function next() {
+      var f = files.shift();
+      if (!f) { input.value = ''; drawTracks(); saveMusic('Added ' + done + (done === 1 ? ' track.' : ' tracks.') + (bad ? ' ' + bad + (bad === 1 ? ' file was' : ' files were') + ' not added. Choose an MP3 file.' : '')); return; }
+      if (!/\.mp3$/i.test(f.name)) { bad++; return next(); }
+      bar('Adding ' + f.name + '…');
+      var path = 'm/' + Date.now().toString(36) + '-' + f.name.replace(/[^A-Za-z0-9 ._-]+/g, '').replace(/\s+/g, '-');
+      duration(f).then(function (secs) {
+        return sb.storage.from(X.bucket).upload(path, f, { contentType: 'audio/mpeg', upsert: false }).then(function (r) {
+          if (r.error) { bad++; return; }
+          done++; tracks.push({ path: path, name: f.name.replace(/\.mp3$/i, ''), secs: secs });
+        });
+      }, function () { bad++; }).then(next);
+    })();
+  });
+
+  /* ---- A drawing's ⋯ and the head's ⋯ ----------------------------------- */
+  var menu = $('menu'), menuFor = null;
+  function closeMenu() { menu.hidden = true; if (menuFor) menuFor.setAttribute('aria-expanded', 'false'); menuFor = null; }
+  function openMenu(btn, items) {
+    if (menuFor === btn) { closeMenu(); return; }
+    closeMenu();
+    menu.innerHTML = items.map(function (it) {
+      return it === '-' ? '<hr>' : '<button type="button" role="menuitem" data-k="' + it[0] + '"' + (it[2] ? ' class="hs-danger"' : '') + '>' + it[1] + '</button>';
+    }).join('');
+    menu.hidden = false;
+    var r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    var left = Math.min(window.innerWidth - w - 8, Math.max(8, r.right - w)), topY = r.bottom + 6;
+    if (topY + h > window.innerHeight - 8) topY = Math.max(8, r.top - h - 6);
+    menu.style.left = left + 'px'; menu.style.top = topY + 'px';
+    menuFor = btn; btn.setAttribute('aria-expanded', 'true');
+    menu.querySelector('button').focus();
+  }
+  document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && !(menuFor && menuFor.contains(e.target))) closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { var f = menuFor; closeMenu(); if (f) f.focus(); } });
+  function fileName(x, n) { return X.fileName(x.name, n); }
+  function save(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  $('items').addEventListener('click', function (e) {
+    var b = e.target.closest('.hs-more'); if (!b) return;
+    var id = b.closest('.hs-item').getAttribute('data-id');
+    var x = (data.drawings || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    var items = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
+      : [['top', 'Put on top'], ['next', 'Show on the tree now'], ['download', 'Download'], '-', ['hide', 'Hide', true]];
+    openMenu(b, items);
+    menu.onclick = function (ev) {
+      var k = ev.target.closest('button'); if (!k) return;
+      k = k.getAttribute('data-k'); closeMenu();
+      if (k === 'download') { fetch(X.pic(x.full)).then(function (r) { return r.blob(); }).then(function (bl) { save(bl, fileName(x, 1)); }).catch(function () { bar('Not downloaded. Please try again.', true); }); return; }
+      var text = k === 'hide' ? x.name + '’s ornament is hidden.' : k === 'top' ? x.name + '’s ornament is on top.' : k === 'next' ? x.name + '’s ornament will appear on the tree next.' : x.name + '’s ornament is back.';
+      act(rpc('act', { p_id: x.id, p_act: k })).then(function (ok) {
+        if (!ok) return;
+        if (k === 'hide') bar(text, false, function () { act(rpc('act', { p_id: x.id, p_act: 'restore' })); });
+        else bar(text);
+      });
+    };
+  });
+  $('moreBtn').addEventListener('click', function () {
+    var items = [];
+    items.push(['test', 'Send a test receipt'], '-', ['purge', 'Delete event data', true]);
+    openMenu(this, items);
+    menu.onclick = function (ev) {
+      var k = ev.target.closest('button'); if (!k) return;
+      k = k.getAttribute('data-k'); closeMenu();
+      if (k === 'test') testReceipt();
+      if (k === 'purge') purge();
+    };
+  });
+
+  /* ---- The question with a consequence ---------------------------------- */
+  function ask(title, text, yes, danger, field) {
+    return new Promise(function (ok) {
+      $('askTitle').textContent = title; $('askText').textContent = text;
+      var y = $('askYes'); y.textContent = yes; y.className = 'hs-btn hs-primary' + (danger ? ' hs-danger' : '');
+      var input = null;
+      if (field) {
+        input = document.createElement('input');
+        input.className = 'hs-input'; input.type = 'email'; input.id = 'askField'; input.setAttribute('aria-label', field);
+        $('askText').appendChild(document.createElement('br'));
+        $('askText').appendChild(input);
+      }
+      $('ask').hidden = false; (input || $('askNo')).focus();
+      var done = function (v) { $('ask').hidden = true; y.onclick = $('askNo').onclick = null; ok(v && input ? input.value.trim() : v); };
+      y.onclick = function () { done(true); };
+      $('askNo').onclick = function () { done(false); };
+      $('ask').onkeydown = function (e) { if (e.key === 'Escape') done(false); };
+    });
+  }
+
+  /* ---- Download all: guest by guest, one picture at a time; streamed to
+     the file where the browser can, else gathered then saved. ------------ */
+  function allDrawings() {
+    var out = [];
+    return (function next(p) {
+      return rpc('host', { p_filter: 'all', p_page: p }).then(function (d) {
+        out = out.concat(d.drawings || []);
+        return (d.drawings || []).length === 60 ? next(p + 1) : out;
+      });
+    })(0);
+  }
+  $('zipBtn').addEventListener('click', function () {
+    var b = this;
+    b.disabled = true;
+    bar('Preparing…');
+    allDrawings().then(function (list) {
+      if (!list.length) { bar('No drawings to download.', true); b.disabled = false; return; }
+      list.sort(function (a, c) { return a.name === c.name ? (a.at < c.at ? -1 : 1) : (a.name < c.name ? -1 : 1); });
+      var sink = window.showSaveFilePicker ? window.showSaveFilePicker({ suggestedName: 'christmas2026-drawings.zip' }).then(function (h) { return h.createWritable(); }).catch(function () { return null; }) : Promise.resolve(null);
+      return sink.then(function (w) { return zipAll(list, w); }).then(function (n) {
+        bar(n === list.length ? 'Downloaded ' + n + (n === 1 ? ' drawing.' : ' drawings.') : 'Downloaded ' + n + ' of ' + list.length + ' drawings. Please try again for the rest.', n !== list.length);
+      });
+    }).catch(function () { bar('Not downloaded. Please try again.', true); }).then(function () { b.disabled = false; });
+  });
+  var CRC = null;
+  function crc32(u) {
+    if (!CRC) { CRC = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } }
+    var x = 0xffffffff;
+    for (var i = 0; i < u.length; i++) x = CRC[(x ^ u[i]) & 0xff] ^ (x >>> 8);
+    return (x ^ 0xffffffff) >>> 0;
+  }
+  function zipAll(list, writable) {
+    var enc = new TextEncoder(), parts = [], central = [], off = 0, n = 0, per = {};
+    var put = function (u) { if (writable) return writable.write(u); parts.push(u); return Promise.resolve(); };
+    var i = 0;
+    return (function next() {
+      if (i >= list.length) {
+        var cd = central.reduce(function (s, p) { return s + p.length; }, 0);
+        var e = new DataView(new ArrayBuffer(22));
+        e.setUint32(0, 0x06054b50, true); e.setUint16(8, n, true); e.setUint16(10, n, true); e.setUint32(12, cd, true); e.setUint32(16, off, true);
+        var tail = central.concat([new Uint8Array(e.buffer)]);
+        return tail.reduce(function (p, u) { return p.then(function () { return put(u); }); }, Promise.resolve()).then(function () {
+          if (writable) return writable.close();
+          save(new Blob(parts, { type: 'application/zip' }), 'christmas2026-drawings.zip');
+        }).then(function () { return n; });
+      }
+      var x = list[i++];
+      bar('Preparing ' + i + ' of ' + list.length + '…');
+      return fetch(X.pic(x.full)).then(function (r) { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then(function (buf) {
+        var data8 = new Uint8Array(buf), key = x.name;
+        per[key] = (per[key] || 0) + 1;
+        var nm = enc.encode(fileName(x, per[key])), crc = crc32(data8), sz = data8.length;
+        var h = new DataView(new ArrayBuffer(30));
+        h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+        h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, nm.length, true);
+        var c = new DataView(new ArrayBuffer(46));
+        c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+        c.setUint32(16, crc, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+        central.push(new Uint8Array(c.buffer), nm);
+        off += 30 + nm.length + sz; n++;
+        return put(new Uint8Array(h.buffer)).then(function () { return put(nm); }).then(function () { return put(data8); });
+      }).catch(function () { /* counted as missing */ }).then(next);
+    })();
+  }
+
+  /* ---- Thank-you notes and an admin's test receipt ---------------------- */
+  $('mailBtn').addEventListener('click', function () {
+    var n = data.to_mail;
+    ask('Email thank-you notes?', n + (n === 1 ? ' person will receive their drawings.' : ' people will receive their drawings.') + ' Each email address will be deleted once its note is sent.', 'Send', false)
+      .then(function (yes) {
+        if (!yes) return;
+        var b = $('mailBtn'), sent = 0, failed = 0;
+        b.disabled = true;
+        (function round() {
+          bar('Sending ' + (sent + failed + 1) + ' of ' + n + '…');
+          sb.functions.invoke('xmas2026', { body: { action: 'mail' } }).then(function (r) {
+            var d = r.data || {};
+            if (r.error || d.error) { b.disabled = false; bar(SAID[d.error] || 'Not sent. Please try again.', true); return load(); }
+            sent += d.sent || 0; failed += d.failed || 0;
+            if (d.more) return round();
+            b.disabled = false;
+            bar('Sent ' + sent + (sent === 1 ? ' thank-you note.' : ' thank-you notes.') + (failed ? ' Not sent ' + failed + '. Please try again in two minutes.' : ''), !!failed);
+            load();
+          });
+        })();
+      });
+  });
+  function testReceipt() {
+    ask('Send a test receipt?', 'Three sample receipts will be sent to this address: a winner, a guest with 7 drawings and a guest with 1.', 'Send', false, 'Email address')
+      .then(function (to) {
+        if (!to) return;
+        if (!EMAIL.test(to)) { bar('Enter a valid email address.', true); return; }
+        bar('Sending…');
+        sb.functions.invoke('xmas2026', { body: { action: 'preview', to: to, guests: [{ name: 'Farah', count: 25, winner: true }, { name: 'Daniel Lee', count: 7 }, { name: 'Siti Aminah', count: 1 }] } })
+          .then(function (r) {
+            var d = r.data || {};
+            if (r.error || d.error) { bar(SAID[d.error] || 'Not sent. Please try again.', true); return; }
+            bar('Sent ' + d.sent + ' test receipts to ' + to + '.' + (d.failed ? ' Not sent ' + d.failed + '.' : ''), !!d.failed);
+          });
+      });
+  }
+
+  /* ---- Delete event data (an admin's) ----------------------------------- */
+  function purge() {
+    ask('Delete event data?', 'Every drawing, name, email address, zip and music file will be deleted. Download all first. This cannot be undone.', 'Delete', true).then(function (yes) {
+      if (!yes) return;
+      bar('Deleting…');
+      ['d', 't', 'z', 'b', 's', 'm'].reduce(function (p, prefix) { return p.then(function () { return emptyPrefix(prefix); }); }, Promise.resolve())
+        .then(function () { return rpc('purge'); })
+        .then(function () { formTouched = musicTouched = false; bar('Deleted.'); return load(); })
+        .catch(function () { bar('Not deleted. Please try again.', true); });
+    });
+  }
+  function emptyPrefix(prefix) {
+    return sb.storage.from(X.bucket).list(prefix, { limit: 1000 }).then(function (r) {
+      if (r.error) throw r.error;
+      var names = (r.data || []).filter(function (o) { return o.id; }).map(function (o) { return prefix + '/' + o.name; });
+      if (!names.length) return;
+      var go = Promise.resolve();
+      for (var i = 0; i < names.length; i += 100) (function (chunk) {
+        go = go.then(function () { return sb.storage.from(X.bucket).remove(chunk).then(function (x) { if (x.error || !(x.data || []).length) throw x.error || new Error('refused'); }); });
+      })(names.slice(i, i + 100));
+      return go.then(function () { return emptyPrefix(prefix); });
+    });
+  }
+
+  /* ---- Start ------------------------------------------------------------ */
+  var live = null;
+  function start() {
+    load().then(function () {
+      if (!data || live) return;
+      live = sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function () { if (!busy) load(); }).subscribe();
+      setInterval(function () { if (!busy && !document.hidden) load(); }, 15000);
+    });
+  }
+  /* The portal's own session; back from signing in there, the page looks again. */
+  function check() {
+    return sb.auth.getSession().then(function (r) {
+      if (r && r.data && r.data.session) { if ($('host').hidden) start(); } else view('sign');
+    });
+  }
+  window.addEventListener('focus', function () { if (!$('sign').hidden) check(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('sign').hidden) check(); });
+  check();
+})();
