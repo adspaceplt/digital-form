@@ -1175,69 +1175,126 @@ const cents = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 const bukkuAmount = (x: any): number | null =>
   !x || x.amount == null || x.amount === '' || !Number.isFinite(Number(x.amount)) ? null : cents(x.amount);
 const LINK = /^https:\/\/[a-z0-9-]+\.bukku\.my\/[A-Za-z0-9/_-]+$/;
-/* What of an invoice is overdue: the unpaid part of every instalment whose
-   date has passed, else (one date) the balance once its date has passed.
-   Null where nothing is overdue, or where instalments carry no balance of
-   their own (then the invoice is read whole). */
-export function overdueOf(inv: any, today: string): any | null | undefined {
+/* Bukku's own due date where an invoice carries no instalments (2026-12-01;
+   the user: "Bukku has a due date. Is it possible through API?"): a due date
+   Bukku answers on the invoice, else the days of its payment term
+   (`term_id`), else of its contact's (`default_term_id`), from its date
+   (`withBukkuTerms` sets it as `_due`); none, and it is due on issue. A
+   term's days are its own figure where Bukku answers one, else the figure
+   its name carries (Net 30), none for Due on receipt or Cash. */
+export function termDays(t: any): number | null {
+  if (!t) return null;
+  for (const k of ['days', 'due_days', 'term_days', 'net_days', 'number_of_days']) {
+    const n = Number(t[k]);
+    if (t[k] != null && t[k] !== '' && Number.isFinite(n) && n >= 0) return Math.round(n);
+  }
+  const name = String(t.name || '');
+  const d = (name.match(/\d+/) || [])[0];
+  if (d) return Number(d);
+  return /receipt|immediate|cash|c\.?o\.?d/i.test(name) ? 0 : null;
+}
+export function bukkuDue(inv: any): string | null {
+  const own = String((inv && inv.due_date) || '').slice(0, 10);
+  if (DAY_RE.test(own)) return own;
+  const set = String((inv && inv._due) || '');
+  return DAY_RE.test(set) ? set : null;
+}
+/* Each invoice with no instalment dates and no due date of its own takes
+   its payment term's: the terms read once, the contacts only where an
+   invoice names no term. Bukku not answering leaves it due on its date. */
+export async function withBukkuTerms(rows: any[]): Promise<any[]> {
+  const bare = (x: any) => x && !bukkuDue(x) &&
+    !(Array.isArray(x.term_items) && x.term_items.some((t: any) => DAY_RE.test(String((t && t.date) || ''))));
+  const need = rows.filter(bare);
+  if (!need.length) return rows;
+  const days = new Map<number, number | null>((await termsOf()).map((t: any) => [Number(t.id), termDays(t)]));
+  if (!days.size) return rows;
+  let contacts: Map<number, number> | null = null;
+  for (const x of need) {
+    let d = x.term_id != null ? days.get(Number(x.term_id)) : undefined;
+    if (d == null) {
+      if (!contacts) {
+        contacts = new Map();
+        try { for (const c of await allContacts()) if (c && c.default_term_id) contacts.set(Number(c.id), Number(c.default_term_id)); } catch { /* kept as dated */ }
+      }
+      const tid = contacts.get(Number(x.contact_id));
+      d = tid != null ? days.get(tid) : undefined;
+    }
+    const date = String(x.date || '').slice(0, 10);
+    if (d != null && d > 0 && DAY_RE.test(date)) x._due = addDay(date, d);
+  }
+  return rows;
+}
+/* The one rule for what of an invoice is still owed, instalment by
+   instalment (2026-12-01; the user: Payments and Overdue invoices read one
+   overdue): each unpaid instalment's date and what of it is open, `i` its
+   place among `of`. One date (or none): the whole balance on it (else on the
+   invoice's date). Instalments with balances of their own: those still
+   open. Read whole, instalments without balances: what is paid (the invoice
+   less its balance) set against their amounts in date order, else the whole
+   balance on the earliest date, never taken for paid (review 2026-10-29, 3
+   and 5). Null where a list row's instalments carry no balances (the
+   invoice is read whole then); none where nothing is owed. Overdue
+   invoices reads it live (`overdueOf`, `overdueWhole`) and `bukku_docs`
+   keeps it (`docOf` `terms`), so both views count one overdue. */
+export function openTerms(inv: any, whole = false): any[] | null {
   const bal = cents(inv.balance);
-  if (!(bal > 0) || (inv.status && inv.status !== 'ready')) return null;
+  if (!(bal > 0) || (inv.status && inv.status !== 'ready')) return [];
   const terms = (Array.isArray(inv.term_items) ? inv.term_items : []).filter((t: any) => t && /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || '')))
     .slice().sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)));
-  if (terms.length <= 1) {
-    const due = (terms[0] && terms[0].date) || String(inv.date || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || !(due < today)) return null;
-    return { amount: bal, due, part: null };
+  const of = terms.length;
+  if (of <= 1) {
+    const due = (terms[0] && terms[0].date) || bukkuDue(inv) || String(inv.date || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(due) ? [{ due, open: bal, i: 1, of: 1 }] : [];
   }
-  if (!terms.every((t: any) => t.balance != null)) return undefined;
-  const past = terms.filter((t: any) => t.date < today && cents(t.balance) > 0);
+  if (terms.every((t: any) => t.balance != null)) {
+    return terms.map((t: any, k: number) => ({ due: t.date, open: cents(t.balance), i: k + 1, of })).filter((t: any) => t.open > 0);
+  }
+  if (!whole) return null;
+  const total = cents(inv.amount);
+  if (total >= bal && terms.every((t: any) => t.amount != null && Number.isFinite(Number(t.amount)))) {
+    let left = cents(total - bal);
+    const out: any[] = [];
+    terms.forEach((t: any, k: number) => {
+      const amt = cents(t.amount);
+      const open = cents(Math.max(0, amt - left));
+      left = cents(Math.max(0, left - amt));
+      if (open > 0) out.push({ due: t.date, open, i: k + 1, of });
+    });
+    return out;
+  }
+  return [{ due: terms[0].date, open: bal, i: 1, of: 1 }];
+}
+/* What of the open instalments is past its date on `today`: their sum (never
+   more than the balance), due on the first of them, named by the ones it
+   covers. Null where nothing is overdue. */
+function overdueFrom(open: any[], bal: number, today: string): any | null {
+  const past = open.filter((t: any) => t.due < today && t.open > 0);
   if (!past.length) return null;
-  const amount = cents(Math.min(bal, past.reduce((n: number, t: any) => n + cents(t.balance), 0)));
+  const amount = cents(Math.min(bal, past.reduce((n: number, t: any) => n + t.open, 0)));
   if (!(amount > 0)) return null;
-  return { amount, due: past[0].date, part: partOf(terms, past[0], past[past.length - 1]) };
+  const first = past[0], last = past[past.length - 1];
+  return { amount, due: first.due, part: first.of > 1 ? { n: last.i, from: first.i, to: last.i, of: first.of } : null };
+}
+/* What of an invoice is overdue from a list row: undefined where its
+   instalments carry no balance of their own (then it is read whole). */
+export function overdueOf(inv: any, today: string): any | null | undefined {
+  const open = openTerms(inv, false);
+  if (open === null) return undefined;
+  return overdueFrom(open, cents(inv.balance), today);
 }
 /* The instalments a line covers, first to last: "Instalment 2 of 3", or
    "Instalments 1 to 2 of 3" where several have passed (review 2026-10-29,
    4: the last one's number stood beside the first one's date). `n` is the
    last, as an open page before this read it. */
-function partOf(terms: any[], first: any, last: any) {
-  const from = terms.indexOf(first) + 1, to = terms.indexOf(last) + 1;
-  return { n: to, from, to, of: terms.length };
-}
 export function partWord(p: any): string {
   if (!p || !p.of) return '';
   const from = Number(p.from || p.n), to = Number(p.to || p.n);
   return from === to ? 'Instalment ' + to + ' of ' + p.of : 'Instalments ' + from + ' to ' + to + ' of ' + p.of;
 }
-/* Instalments Bukku sent with no balances of their own, even on the
-   invoice read whole, never taken for paid (review 2026-10-29, 5). Where
-   each carries its amount, what is paid (the invoice less its balance) is
-   set against them in date order: overdue is what the instalments passed
-   ask beyond it, due on the first one not covered (review 2026-10-29, 3:
-   RM 1,000 in two read as all overdue from the first date). Without
-   amounts, the whole balance from the earliest date passed. */
+/* What of an invoice read whole is overdue: `openTerms` read whole. */
 export function overdueWhole(inv: any, today: string): any | null {
-  const bal = cents(inv.balance);
-  if (!(bal > 0) || (inv.status && inv.status !== 'ready')) return null;
-  const terms = (Array.isArray(inv.term_items) ? inv.term_items : []).filter((t: any) => t && /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || '')))
-    .slice().sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)));
-  const total = cents(inv.amount);
-  if (terms.length > 1 && total >= bal && terms.every((t: any) => t.amount != null && Number.isFinite(Number(t.amount)))) {
-    let left = cents(total - bal), first: any = null, last: any = null, owed = 0;
-    for (const t of terms) {
-      const amt = cents(t.amount);
-      const open = cents(Math.max(0, amt - left));
-      left = cents(Math.max(0, left - amt));
-      if (!(open > 0)) continue;
-      if (!(t.date < today)) break;
-      if (!first) first = t;
-      last = t; owed = cents(owed + open);
-    }
-    if (!first) return null;
-    return { amount: cents(Math.min(bal, owed)), due: first.date, part: partOf(terms, first, last) };
-  }
-  const due = (terms[0] && terms[0].date) || String(inv.date || '');
-  return /^\d{4}-\d{2}-\d{2}$/.test(due) && due < today ? { amount: bal, due, part: null } : null;
+  return overdueFrom(openTerms(inv, true) || [], cents(inv.balance), today);
 }
 /* An unpaid invoice not yet past its date (a client's Billing lists these
    too): its balance, due on its earliest unpaid instalment, else its date. */
@@ -1247,7 +1304,7 @@ export function dueOf(inv: any): any | null {
   const terms = (Array.isArray(inv.term_items) ? inv.term_items : []).filter((t: any) => t && /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || '')))
     .slice().sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)));
   const open = terms.filter((t: any) => t.balance == null || cents(t.balance) > 0);
-  const due = (open[0] && open[0].date) || (terms[0] && terms[0].date) || String(inv.date || '');
+  const due = (open[0] && open[0].date) || (terms[0] && terms[0].date) || bukkuDue(inv) || String(inv.date || '');
   return /^\d{4}-\d{2}-\d{2}$/.test(due) ? { amount: bal, due, part: null } : null;
 }
 function lineOf(inv: any, od: any, today: string) {
@@ -1374,9 +1431,12 @@ export function monthStart(d: string, back = 0): string {
   return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
 }
 /* A document as `bukku_docs_take` keeps it. Its due date is its last
-   instalment's, else (read whole, with no instalments) its date; a list row
-   with no instalments leaves the one held. A paid day only from a whole
-   read. */
+   instalment's, else Bukku's own (`bukkuDue`: its due date, else its
+   payment term's from its date), else (read whole) its date: due on issue;
+   a list row with none of these leaves the one held. A paid day only from a whole
+   read. Its open instalments (`terms`, each date and what of it is open)
+   are `openTerms`, Overdue invoices' own rule; null where a list row
+   cannot tell (read whole then). */
 export function docOf(x: any, whole = false): any | null {
   if (!x || !x.id || !x.contact_id) return null;
   const date = String(x.date || '').slice(0, 10);
@@ -1384,10 +1444,13 @@ export function docOf(x: any, whole = false): any | null {
   const terms = (Array.isArray(x.term_items) ? x.term_items : []).map((t: any) => String((t && t.date) || ''))
     .filter((t: string) => DAY_RE.test(t)).sort();
   const bal = x.balance == null || x.balance === '' ? null : cents(x.balance);
+  const open = bal == null ? null : openTerms(x, whole);
   return { id: Number(x.id), contact: Number(x.contact_id), name: String(x.contact_name || '').slice(0, 200),
-    number: String(x.number || '').slice(0, 60), ref_no: refNo(x), date, due: terms.length ? terms[terms.length - 1] : whole ? date : null,
+    number: String(x.number || '').slice(0, 60), ref_no: refNo(x), date,
+    due: terms.length ? terms[terms.length - 1] : bukkuDue(x) || (whole ? date : null),
     amount: cents(x.amount), balance: bal, currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
-    paid_on: whole && bal != null && bal <= 0 ? paidOn(x, /invoice|bill|quot|order|deliver/) : null, gone: false };
+    paid_on: whole && bal != null && bal <= 0 ? paidOn(x, /invoice|bill|quot|order|deliver/) : null, gone: false,
+    terms: open ? open.map((t: any) => ({ due: t.due, open: t.open })) : null };
 }
 const liveDoc = (x: any) => !!x && !['draft', 'void', 'voided', 'cancelled'].includes(String(x.status || ''));
 async function listDocs(kind: string, query: string, keep: (c: number) => boolean, until: number): Promise<{ rows: any[]; done: boolean }> {
@@ -1438,6 +1501,9 @@ export async function payHistory(kind: 'invoice' | 'bill', until: number): Promi
   let kept = 0;
   /* The new and the moving: the last 62 days, and every invoice still owing. */
   const recent = await listDocs(kind, `date_from=${addDay(today, -62)}&date_to=${today}`, keep, until);
+  /* An invoice's own payment term where it carries no instalments (2026-12-01). */
+  const termed = async (rows: any[]) => (kind === 'invoice' ? await withBukkuTerms(rows) : rows);
+  await termed(recent.rows);
   const owing = new Set<number>();
   const fresh = new Map<number, any>();
   const add = (x: any) => { const d = docOf(x); if (d) fresh.set(d.id, d); };
@@ -1445,20 +1511,23 @@ export async function payHistory(kind: 'invoice' | 'bill', until: number): Promi
   if (kind === 'invoice') {
     for (const ps of ['OUTSTANDING', 'OVERDUE']) {
       const o = await listDocs(kind, `payment_status=${ps}`, keep, until);
+      await termed(o.rows);
       for (const x of o.rows) { owing.add(Number(x.id)); add(x); }
     }
   }
   if (fresh.size) kept += await take(Array.from(fresh.values()));
-  /* Read whole what is not yet known, or stopped owing, twenty-four a run. */
+  /* Read whole what is not yet known (an owing invoice's open instalments
+     too), or stopped owing, twenty-four a run. */
   const held: any[] = [];
   for (let at = 0; at < 20000; at += 1000) {
-    const r = await svc.from('bukku_docs').select('doc_id, balance, paid_on, due_date').eq('kind', kind).eq('gone', false)
+    const r = await svc.from('bukku_docs').select('doc_id, balance, paid_on, due_date, open_terms').eq('kind', kind).eq('gone', false)
       .gte('doc_date', from).order('doc_id', { ascending: true }).range(at, at + 999);
     if (r.error) return { error: 'needs-update' };
     held.push(...(r.data || []));
     if ((r.data || []).length < 1000) break;
   }
   const settle = held.filter((h) => h.due_date == null || (Number(h.balance) <= 0 && !h.paid_on) ||
+    (kind === 'invoice' && Number(h.balance) > 0 && h.open_terms == null) ||
     (Number(h.balance) > 0 && (kind === 'bill' ? !fresh.has(Number(h.doc_id)) : !owing.has(Number(h.doc_id)))))
     .slice(0, 24);
   const base = kind === 'invoice' ? '/sales/invoices/' : '/purchases/bills/';
@@ -1467,6 +1536,7 @@ export async function payHistory(kind: 'invoice' | 'bill', until: number): Promi
     const got = await Promise.all(settle.slice(i, i + 4).map((h) => bukku('GET', base + Number(h.doc_id))
       .then((r: any) => ({ h, x: (r && r.transaction) || null }))
       .catch((e: unknown) => { if (e instanceof BukkuError && e.status === 404) return { h, x: null }; throw e; })));
+    await termed(got.map((g) => g.x).filter(Boolean));
     for (const g of got) {
       if (!liveDoc(g.x)) { gone.push(Number(g.h.doc_id)); continue; }
       const d = docOf(g.x, true);
@@ -1489,6 +1559,7 @@ export async function payHistory(kind: 'invoice' | 'bill', until: number): Promi
     const end = back ? addDay(back, -1) : today;
     const got = await listDocs(kind, `date_from=${start}&date_to=${end}`, keep, until);
     if (!got.done) break;
+    await termed(got.rows);
     kept += await take(got.rows.map((x) => docOf(x)).filter(Boolean), start);
     back = start; months++;
   }
@@ -1562,6 +1633,8 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
       const c = Number(inv.contact_id);
       return want ? want.has(c) : mayContact(c);
     });
+    /* Bukku's own payment term where an invoice carries no instalments (2026-12-01). */
+    await withBukkuTerms(all);
     const first = all.map((inv) => overdueOf(inv, today));
     const whole = await manyInvoices(all.filter((_, i) => first[i] === undefined).map((inv) => Number(inv.id)));
     const out: any[] = [];
@@ -1606,6 +1679,7 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
   const lines: any[] = [], paid: string[] = [], voided: string[] = [], notDue: string[] = [];
   const uniq = Array.from(new Set(ids)) as number[];
   const read = await manyInvoices(uniq);
+  await withBukkuTerms(read.filter(Boolean));
   for (let i = 0; i < uniq.length; i++) {
     const inv = read[i], id = uniq[i];
     if (!inv || Number(inv.contact_id) !== contact) return json({ error: 'bad-request' }, 400, origin);
