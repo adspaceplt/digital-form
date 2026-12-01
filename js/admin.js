@@ -3943,15 +3943,35 @@
      app build on tapping the text"): the installed app has no reload
      button, and this also takes an old copy off the phone (js/refresh.js)
      and keeps the sign-in. */
+  /* Five presses within three seconds open Screen check instead
+     (js/screencheck.js, 2026-11-30): the refresh waits SCREEN_GAP after
+     each press, so a run of presses never reloads before the fifth. */
+  var verTaps = [], verTimer = 0, SCREEN_GAP = 800;
   if ($('appVersion')) $('appVersion').addEventListener('click', function () {
     /* The press says it is at work until the page reloads (2026-11-10):
        the line turns its ring and the loading line runs under the head. */
-    var b = $('appVersion');
-    if (b.classList.contains('is-busy')) return;
-    b.classList.add('is-busy');
-    b.setAttribute('aria-busy', 'true');
-    if (window.ADspaceAPI && ADspaceAPI.loading) ADspaceAPI.loading.begin();
-    if (window.ADspaceRefresh) window.ADspaceRefresh.hard(); else location.reload();
+    var b = $('appVersion'), now = Date.now();
+    verTaps = verTaps.filter(function (t) { return now - t < 3000; });
+    verTaps.push(now);
+    clearTimeout(verTimer);
+    if (verTaps.length >= 5) {
+      verTaps = [];
+      if (b.classList.contains('is-busy')) {
+        b.classList.remove('is-busy');
+        b.removeAttribute('aria-busy');
+        if (window.ADspaceAPI && ADspaceAPI.loading) ADspaceAPI.loading.end();
+      }
+      need('screencheck').then(function () { window.ADspaceScreenCheck.open(b); }).catch(function () {});
+      return;
+    }
+    if (!b.classList.contains('is-busy')) {
+      b.classList.add('is-busy');
+      b.setAttribute('aria-busy', 'true');
+      if (window.ADspaceAPI && ADspaceAPI.loading) ADspaceAPI.loading.begin();
+    }
+    verTimer = setTimeout(function () {
+      if (window.ADspaceRefresh) window.ADspaceRefresh.hard(); else location.reload();
+    }, SCREEN_GAP);
   });
 
   function shutActivity() { $('activitySheet').hidden = true; }
