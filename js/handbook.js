@@ -625,7 +625,7 @@
      alone; editing stays in Settings › Public holidays, named by one quiet
      Edit in Settings for a colleague who holds it. My Work's calendar opens
      the same sheet (`ADspaceHandbook.holidays`). */
-  var hol = { rows: null, err: null, year: 0 };
+  var hol = { rows: null, err: null, year: 0, toNext: false };
   function holToday() { return window.ADspaceClock.today(); }
   function readHol() {
     var y = Number(holToday().slice(0, 4));
@@ -661,9 +661,15 @@
           '<span class="hol-dow">' + esc(window.ADspaceClock.WDAY[wd]) + '</span>' +
           '<span class="ind-name">' + esc(h.name) + (isNext ? ' <span class="chip">Next</span>' : '') + '</span></div>';
       }).join('');
+    /* Opened, the next one is in view, never a list of days gone by. */
+    if (hol.toNext) {
+      hol.toNext = false;
+      var nx = box.querySelector('.is-next');
+      if (nx) nx.scrollIntoView({ block: 'nearest' });
+    }
   }
   function openHolidays(opener) {
-    hol.rows = null; hol.err = null; hol.year = 0;
+    hol.rows = null; hol.err = null; hol.year = 0; hol.toNext = true;
     $('hbHolEdit').hidden = !(bridge.may && bridge.may('team.settings', 'work'));
     paintHol();
     window.ADspaceSheet.show($('hbHolSheet'), { opener: opener });
