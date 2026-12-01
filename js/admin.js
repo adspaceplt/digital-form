@@ -4535,6 +4535,29 @@
     return bar;
   }
 
+  /* A message copied to send on WhatsApp by hand (EVERY SEND IN
+     MESSAGES, 2026-12-01): every copy of words meant for a person goes
+     through here, copied as `ADspaceCopy.later` copies them and, once
+     copied, filed in Messages' WhatsApp tab as Copied (`wa_copy_note`: by
+     whom, to whom, what, when). `words` a string or a promise of one (null
+     copies nothing); `note` { purpose, client, contact, quotation,
+     feedback, to_name }. Answers a promise of whether it was copied; a
+     filing the database refused is said on the console, never in the way
+     of the copy. */
+  function waCopy(btn, words, note) {
+    var text = Promise.resolve(words);
+    return window.ADspaceCopy.later(btn, text).then(function (copied) {
+      if (!copied) return false;
+      return text.then(function (t) {
+        var n = note || {};
+        return db.rpc('wa_copy_note', { p: { purpose: n.purpose, client: n.client || null, contact: n.contact || null,
+          quotation: n.quotation || null, feedback: n.feedback || null, to_name: n.to_name || null, text: t } })
+          .then(function (r) { if (r.error || (r.data || {}).error) console.warn('wa_copy_note', (r.error && r.error.message) || r.data.error); })
+          .catch(function (e) { console.warn('wa_copy_note', (e && e.message) || e); });
+      }).then(function () { return true; });
+    });
+  }
+
   /* `mail_cancel`: '' once cancelled, else why not. */
   function mailCancel(x) {
     var W = window.ADspaceWords.line;
@@ -7551,6 +7574,7 @@
     undoHere: undoHere,
     mailUndo: mailUndo,
     mailCancel: mailCancel,
+    waCopy: waCopy,
     mailUndoShut: mailUndoShut,
     /* The latest build (2026-11-17): what this page loaded, what Pages
        serves now, and the build required. */

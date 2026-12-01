@@ -55,11 +55,13 @@
     creator_changed: 'The portal sends this message by itself and cannot fill a link button. Remove the link button from the template.' };
   var KIND = { report: 'Report', feedback: 'Feedback request', creator: 'Booking', approval: 'Approval reminder', reminder: 'Reminder',
     quotation: 'Quotation', offer: 'Letter of Offer', quote_ready: 'Quotation ready', representative: 'Representative introduction',
-    creator_changed: 'Payment details changed', message: 'Message' };
+    creator_changed: 'Payment details changed', message: 'Message',
+    /* Copied to send by hand (EVERY SEND IN MESSAGES, 2026-12-01). */
+    details: 'Details request', details_form: 'Details form', meeting: 'Meeting details', suggested: 'Suggested message' };
   var CATEGORY = { utility: 'Utility', marketing: 'Marketing', authentication: 'Authentication', service: 'Service' };
   var STATUS = [['queued', 'Queued', 'is-off'], ['sending', 'Sending', 'is-warn'], ['sent', 'Sent', 'is-warn'],
                 ['delivered', 'Delivered', 'is-ok'], ['read', 'Read', 'is-ok'], ['unknown', 'Not confirmed', 'is-warn'],
-                ['failed', 'Failed', 'is-danger']];
+                ['failed', 'Failed', 'is-danger'], ['copied', 'Copied', 'is-off']];
   /* The record's own section each purpose asks. */
   var RECORD = { report: 'reports', feedback: 'clients', creator: 'campaigns', quotation: 'clients.quotes', offer: 'clients.documents' };
   var SECRET = { WHATSAPP_PHONE_ID: 'Phone number ID', WHATSAPP_TOKEN: 'token', WHATSAPP_WABA_ID: 'Business Account ID' };
@@ -199,7 +201,7 @@
      templates and its recipients out of Messages, never a refusal. */
   function modOn(k) { var A = window.ADspaceAdmin; return !k || !(A && A.moduleOn) || A.moduleOn(k); }
   var PURPOSE_MOD = { report: 'reports', feedback: 'clients', creator: 'campaigns', creator_changed: 'campaigns', quotation: 'services',
-    quote_ready: 'services', offer: 'clients', representative: 'clients' };
+    quote_ready: 'services', offer: 'clients', representative: 'clients', details: 'services', details_form: 'clients', meeting: 'clients' };
   function purposeOn(p) { return p === 'approval' ? modOn('review') || modOn('campaigns') : modOn(PURPOSE_MOD[p]); }
   var PARTY_MOD = { contact: 'clients', creator: 'campaigns' };
   function waOn(x) { return purposeOn(x.purpose) && modOn(PARTY_MOD[x.to_kind]); }
@@ -210,7 +212,7 @@
     if (/^hiring/.test(x.kind)) return 'hiring';
     if (x.source === 'invoice' || x.kind === 'invoice' || x.kind === 'reminder') return 'bukku';
     if (x.kind === 'quotation') return 'services';
-    if (x.kind === 'invite_team') return '';
+    if (x.kind === 'invite_team' || (x.kind === 'auth_code' && !x.client_id)) return '';
     return x.client_id || x.client || x.source === 'signing' || /^(offer|letter|details|invite_client)$/.test(x.kind) ? 'clients' : '';
   }
   function mlOn(x) { return modOn(mlMod(x)) && (!x.client_id || modOn('clients')); }
@@ -271,7 +273,7 @@
   var st = { month: monthNow(), data: null, loading: false, wired: false };
 
   function statusOf(x) {
-    var key = x.state === 'queued' ? 'queued' : x.state === 'sending' ? 'sending' : x.state === 'failed' ? 'failed'
+    var key = x.state === 'copied' ? 'copied' : x.state === 'queued' ? 'queued' : x.state === 'sending' ? 'sending' : x.state === 'failed' ? 'failed'
       : x.state === 'unknown' ? 'unknown'
       : x.read_at ? 'read' : x.delivered_at ? 'delivered' : x.failed_at ? 'failed' : 'sent';
     return STATUS.filter(function (s) { return s[0] === key; })[0];
@@ -301,7 +303,7 @@
     sel.innerHTML = opts.join('');
     sel.value = st.month;
     sel.setAttribute('data-default', st.month);
-    $('waPurpose').innerHTML = '<option value="">All types</option>' + ['report', 'feedback', 'creator', 'approval', 'representative', 'reminder', 'message'].filter(purposeOn).map(function (k) {
+    $('waPurpose').innerHTML = '<option value="">All types</option>' + ['report', 'feedback', 'creator', 'approval', 'representative', 'reminder', 'message', 'details', 'details_form', 'meeting', 'suggested'].filter(purposeOn).map(function (k) {
       return '<option value="' + k + '">' + esc(KIND[k]) + '</option>';
     }).join('');
     $('waStatus').innerHTML = '<option value="">All statuses</option>' + STATUS.map(function (s) {
@@ -375,7 +377,8 @@
     hiring_cancelled: 'Interview cancelled', hiring_rescheduled: 'Interview time changed', hiring_confirmed: 'Employment document confirmed', hiring_expired: 'Employment document expired',
     hiring_pool: 'Talent pool', hiring_not: 'Application outcome', hiring_missed: 'Interview missed', hiring_screen: 'Voice screening invitation',
     hiring_screen_reminder: 'Voice screening reminder', hiring_screen_expired: 'Voice screening closed',
-    hiring_doc: 'Employment document', hiring_code: 'Verification code', invite_team: 'Colleague invitation', invite_client: 'Client Portal invitation' };
+    hiring_doc: 'Employment document', hiring_code: 'Verification code', invite_team: 'Colleague invitation', invite_client: 'Client Portal invitation',
+    auth_code: 'Sign-in code' };
   var ML_STATE = { queued: ['Queued', 'is-warn'], sending: ['Sending', 'is-warn'], sent: ['Sent', 'is-live'], delivered: ['Delivered', 'is-ok'],
     opened: ['Opened', 'is-ok'], bounced: ['Bounced', 'is-danger'], complained: ['Marked as spam', 'is-danger'],
     failed: ['Not sent', 'is-danger'], unknown: ['Not confirmed', 'is-warn'], cancelled: ['Cancelled', 'is-off'],
@@ -383,6 +386,7 @@
   /* Who each email is from: the sender of its section (EVERY EMAIL IN
      MESSAGES, 2026-11-17), as mail_log answers them (`senders`). */
   function mlFrom(x) {
+    if (x.kind === 'auth_code') return '';
     var key = x.source === 'supplier' || (x.source === 'manual' && x.supplier_id) ? 'suppliers'
       : x.source === 'invoice' ? 'finance' : x.source === 'creator' ? 'creators'
       : /^hiring/.test(x.kind) ? 'careers' : /^invite/.test(x.kind) ? 'team' : 'clients';
@@ -390,7 +394,9 @@
   }
   /* Kept without its words: a code, a sign-in link or a feedback form's
      link (FEEDBACK IN THE EMAIL LOG, 2026-12-01). */
-  function mlNoWords(x) { return x.source === 'signing' || x.source === 'feedback' || x.kind === 'hiring_code' || /^invite/.test(x.kind); }
+  function mlNoWords(x) { return x.source === 'signing' || x.source === 'feedback' || x.kind === 'hiring_code' || x.kind === 'auth_code' || /^invite/.test(x.kind); }
+  /* Asked for by the one it went to: a code, never sent by a colleague. */
+  function mlAsker(x) { return x.source === 'signing' ? 'Client' : x.kind === 'hiring_code' ? 'Candidate' : x.kind === 'auth_code' ? (x.client_id ? 'Client' : 'Colleague') : ''; }
   var ml = { month: monthNow(), data: null, wired: false };
   function mlState(x) { return ML_STATE[x.status] || [x.status || '', '']; }
   function mlWire() {
@@ -516,7 +522,7 @@
       /* A New email leads with its subject, its file under it. */
       '<span class="wam-tpl"><span>' + esc(x.source === 'manual' ? x.subject : ML_KIND[x.kind] || 'Email') + '</span>' +
         '<small class="wam-tplline"><span class="wam-tplname">' + esc(x.source === 'manual' ? x.reference || 'Email' : x.reference || x.subject || '') + '</span></small></span>' +
-      '<span class="wam-by">' + esc(x.source === 'signing' ? 'Client' : x.kind === 'hiring_code' ? 'Candidate' : x.sent_by || 'Automatic') + '</span>' +
+      '<span class="wam-by">' + esc(mlAsker(x) || x.sent_by || 'Automatic') + '</span>' +
       '<span class="wam-state"><span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span>' +
         '<small class="wam-when">' + esc(whenOf(x.sent_at || x.created_at)) + '</small></span>';
     row.addEventListener('click', function () { mlOpen(x, row); });
@@ -541,7 +547,7 @@
         fact('Copy', x.cc_email) +
         fact(x.supplier_id ? 'Supplier' : 'Client', rec, true) +
         fact(x.source === 'manual' ? 'Attachment' : 'Reference', x.reference) +
-        (x.source === 'signing' ? fact('Requested by', 'Client') : x.kind === 'hiring_code' ? fact('Requested by', 'Candidate') : fact('Sent by', x.sent_by || 'Automatic')) +
+        (mlAsker(x) ? fact('Requested by', mlAsker(x)) : fact('Sent by', x.sent_by || 'Automatic')) +
         fact('Status', '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span>', true) +
         steps.map(function (t) { return fact(t[0], whenOf(t[1])); }).join('') +
         fact('Reason', x.error && /failed|bounced|unknown/.test(x.status) ? String(x.error).replace(/^[a-z ]+:\s*/i, '') : '') +
@@ -742,7 +748,8 @@
     /* The month's total is the bar's count, never said twice. */
     var parts = [n(c.utility) ? [n(c.utility), 'utility'] : null,
       n(c.marketing) ? [n(c.marketing), 'marketing'] : null,
-      n(c.authentication) ? [n(c.authentication), 'authentication'] : null];
+      n(c.authentication) ? [n(c.authentication), 'authentication'] : null,
+      n(c.copied) ? [n(c.copied), 'copied'] : null];
     if (may('whatsapp', 'manage')) {
       parts.push(n(q.queued) ? [n(q.queued), 'queued'] : null,
         n(q.sending) ? [n(q.sending), 'sending'] : null,
@@ -784,6 +791,7 @@
   }
 
   function rowOf(x) {
+    if (x.by_hand) return copyRow(x);
     var s = statusOf(x);
     var row = document.createElement('div');
     row.className = 'wam-row';
@@ -830,6 +838,55 @@
       });
     });
     return row;
+  }
+
+  /* A message a colleague copied to send on WhatsApp by hand (EVERY SEND
+     IN MESSAGES, 2026-12-01): who it was for, what, who copied it, Copied
+     and when; a press opens the words as they were copied. Never a
+     template, a number or a delivery: the portal did not send it. */
+  function copyRow(x) {
+    var s = statusOf(x);
+    var row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'wam-row eml-row';
+    row.setAttribute('data-id', x.id);
+    row.setAttribute('aria-label', (KIND[x.purpose] || 'Message') + ' copied for ' + (x.to_name || x.client || 'WhatsApp') + ' by ' + (x.created_by || 'a colleague'));
+    var parts = [KIND[x.purpose] || 'Message', x.to_name ? x.client : ''].filter(Boolean).map(function (w, i) {
+      return i ? '<wbr><span class="wam-part"><span class="wam-sep"> · </span>' + esc(w) + '</span>' : '<span class="wam-part">' + esc(w) + '</span>';
+    }).join('');
+    row.innerHTML =
+      '<span class="wam-to"><b>' + esc(x.to_name || x.client || 'WhatsApp') + '</b><small class="wam-parts">' + parts + '</small></span>' +
+      '<span class="wam-tpl"><span>' + esc(KIND[x.purpose] || 'Message') + '</span><small class="wam-tplline"><span class="wam-tplname">Sent by hand</span></small></span>' +
+      '<span class="wam-by">' + esc(x.created_by || 'Colleague') + '</span>' +
+      '<span class="wam-state"><span class="chip-state ' + s[2] + '">' + esc(s[1]) + '</span>' +
+        '<small class="wam-when">' + esc(whenOf(x.created_at)) + '</small></span>';
+    row.addEventListener('click', function () { copyOpen(x, row); });
+    return row;
+  }
+  function copyOpen(x, opener) {
+    var fact = function (k, v, raw) { return v ? '<div><dt>' + esc(k) + '</dt><dd>' + (raw ? v : esc(v)) + '</dd></div>' : ''; };
+    var rec = x.client_id && x.client && may('clients', 'view') ? '<button class="linkbtn" type="button" data-rec="client">' + esc(x.client) + CHEV + '</button>' : esc(x.client || '');
+    emlSheetWire();
+    $('emlSheetHead').textContent = KIND[x.purpose] || 'Message';
+    $('emlSheetBody').innerHTML =
+      '<dl class="ovfacts eml-facts">' +
+        fact('Type', KIND[x.purpose] || 'Message') +
+        fact('Sent', 'By hand') +
+        fact('To', x.to_name) +
+        fact('Client', rec, true) +
+        fact('Copied by', x.created_by || 'Colleague') +
+        fact('Status', '<span class="chip-state is-off">Copied</span>', true) +
+        fact('Copied', whenOf(x.created_at)) +
+      '</dl>' +
+      (x.body ? '<div class="eml-body">' + esc(x.body) + '</div>' : '<p class="emptyline">' + window.ADspaceWords.line.bodyGone + '</p>');
+    var rb = $('emlSheetBody').querySelector('[data-rec="client"]');
+    if (rb) rb.addEventListener('click', function () {
+      window.ADspaceSheet.close();
+      history.replaceState(null, '', '/admin/?client=' + encodeURIComponent(x.client_id));
+      var br = bridge();
+      if (br.show) br.show('clients');
+    });
+    window.ADspaceSheet.show($('emlSheet'), { opener: opener || null });
   }
 
   /* ---- Templates (Settings, Templates; Full Access) ------------------------- */
