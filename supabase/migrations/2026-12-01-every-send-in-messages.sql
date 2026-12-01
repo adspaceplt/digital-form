@@ -364,6 +364,27 @@ begin
                                                             else v_con and public.client_seen(e.client_id, 'view') end)
                        else false end)
           union all
+          -- A feedback request emailed (FEEDBACK IN THE EMAIL LOG, 2026-12-01):
+          -- every email tried, `mail_status` set; a WhatsApp copy alone holds
+          -- none. Its words carry the form's link, so they are not kept; an
+          -- older request's subject is its template's, filled as it was.
+          select 'feedback', q.id, 'feedback', q.sent_to_email, null,
+                 coalesce(q.mail_subject, (select left(regexp_replace(regexp_replace(regexp_replace(public.agency_fill(ft.subject),
+                   '\{\s*contact name\s*\}', replace(coalesce(public.contact_named(k.salutation, k.name), q.sent_to_name, ''), '\', '\\'), 'gi'),
+                   '\{\s*client name\s*\}', replace(coalesce(c.name, ''), '\', '\\'), 'gi'), '\{\s*link\s*\}', '', 'gi'), 200)
+                   from public.feedback_email_templates ft where ft.kind = q.kind and ft.lang = 'en')),
+                 null,
+                 t.name, coalesce(q.mailed_at, q.created_at), q.mail_status, q.mail_error, q.mailed_at, null, null, null,
+                 q.client_id, c.name, null, null, null,
+                 null, coalesce(q.sent_to_name, public.contact_named(k.salutation, k.name)), null, null, q.sent_by
+            from public.feedback_requests q
+            left join public.clients c on c.id = q.client_id
+            left join public.client_contacts k on k.id = q.contact_id
+            left join public.team_members t on t.id = q.sent_by
+           where q.mail_status is not null
+             and coalesce(q.mailed_at, q.created_at) >= v_a and coalesce(q.mailed_at, q.created_at) < v_b
+             and public.allowed('clients', 'view') and public.client_seen(q.client_id, 'view')
+          union all
           select 'signing', g.id, 'signing', g.email, null, 'Your ' || public.agency('trading_name') || ' signing code for quotation ' || q.ref, null,
                  null, g.created_at,
                  case when g.used_at is not null then 'used' when g.expires_at < now() then 'expired' else 'requested' end,
