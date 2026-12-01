@@ -187,13 +187,13 @@
       '<div class="hs-discwrap"><div class="hs-disc"><img loading="lazy" decoding="async" width="96" height="96" alt="' + X.esc('A drawing by ' + x.name) + '" src="' + X.esc(X.pic(x.thumb)) + '"></div>' +
       '<button type="button" class="hs-more" aria-label="' + X.esc('More for ' + x.name) + '" aria-haspopup="menu">' +
       '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></div>' +
-      '<figcaption>' + X.esc(x.name) + '</figcaption><span class="hs-mute">' + meta + '</span></figure>';
+      '<figcaption>' + X.esc(x.name) + (x.no ? ' <span class="hs-mute">' + X.no(x.no) + '</span>' : '') + '</figcaption><span class="hs-mute">' + meta + '</span></figure>';
   }
   function drawItems() {
     var box = $('items'), topId = data && (data.tree || [])[0] && data.tree[0].id, el = {}, prev = null;
     Array.prototype.forEach.call(box.children, function (f) { el[f.getAttribute('data-id')] = f; });
     items.forEach(function (x) {
-      var sig = x.state + '|' + (x.id === topId) + '|' + x.at + '|' + x.thumb + '|' + x.name, f = el[x.id];
+      var sig = x.state + '|' + (x.id === topId) + '|' + x.at + '|' + x.thumb + '|' + x.name + '|' + x.no, f = el[x.id];
       if (!f || f.getAttribute('data-sig') !== sig) {
         var t = document.createElement('div'); t.innerHTML = fig(x, topId);
         var n = t.firstChild; n.setAttribute('data-sig', sig);
@@ -244,6 +244,41 @@
       more = false; if (data) drawItems();
     });
   }
+  /* Find by number: in All, reading 60 more at a time until it is loaded. */
+  function readMore() {
+    if (done) return Promise.resolve(false);
+    var g = gen;
+    return rpc('host', { p_filter: filter, p_page: pages }).then(function (d) {
+      if (g !== gen) return false;
+      var list = d.drawings || [], have = byId(items.concat(held));
+      items = items.concat(list.filter(function (x) { return !have[x.id]; }));
+      pages++; if (list.length < 60) done = true;
+      return true;
+    });
+  }
+  $('findForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var n = parseInt(String($('findNo').value).replace(/\D/g, ''), 10);
+    if (!n) { bar('Enter an ornament number.', true); return; }
+    var start = filter === 'all' ? Promise.resolve() : (function () {
+      filter = 'all'; gen++; items = []; held = []; pages = 1; done = false; $('items').innerHTML = ''; return load();
+    })();
+    function look() {
+      var hit = items.filter(function (x) { return x.no === n; })[0];
+      if (hit) {
+        drawItems();
+        var f = $('items').querySelector('[data-id="' + hit.id + '"]');
+        Array.prototype.forEach.call($('items').querySelectorAll('.is-found'), function (o) { o.classList.remove('is-found'); });
+        f.classList.add('is-found'); f.scrollIntoView({ block: 'center' }); f.querySelector('.hs-more').focus({ preventScroll: true });
+        bar('');
+        return Promise.resolve();
+      }
+      if (done) { drawItems(); bar('No ornament ' + X.no(n) + '.', true); return Promise.resolve(); }
+      bar('Finding ' + X.no(n) + '…');
+      return readMore().then(look);
+    }
+    start.then(function () { flush(); return look(); }).catch(function () { bar('Unable to load. Please try again.', true); });
+  });
   $('moreRetry').addEventListener('click', function () { this.hidden = true; $('moreText').textContent = ''; nearEnd(); });
   var ticking = false;
   window.addEventListener('scroll', function () {
@@ -428,7 +463,7 @@
   }
   document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && !(menuFor && menuFor.contains(e.target))) closeMenu(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { var f = menuFor; closeMenu(); if (f) f.focus(); } });
-  function fileName(x, n) { return X.fileName(x.name, n); }
+  function fileName(x, n) { return X.fileName(x.name, n, x.no); }
   function save(blob, name) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;

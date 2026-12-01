@@ -17,12 +17,15 @@
       $('line').textContent = d && d.error === 'expired' ? 'This link has expired.' : 'This link is not valid.';
       return;
     }
-    name = d.name; list = d.drawings || [];
+    name = d.name;
+    /* By number, the night's order; a drawing with none last. */
+    list = (d.drawings || []).slice().sort(function (a, b) { return (a.no || 1e9) - (b.no || 1e9); });
     document.title = name + '’s ornaments';
     $('title').textContent = name + '’s ornaments';
     $('line').textContent = list.length === 1 ? 'Tap your drawing to download it.' : 'Tap a drawing to download it.';
     $('grid').innerHTML = list.map(function (x, i) {
-      return '<li><button type="button" data-i="' + i + '" aria-label="' + X.esc('Download drawing ' + (i + 1)) + '"><img src="' + X.esc(X.pic(x.thumb)) + '" alt="" loading="lazy" width="128" height="128"></button></li>';
+      return '<li><button type="button" data-i="' + i + '" aria-label="' + X.esc('Download drawing ' + (x.no ? X.no(x.no) : i + 1)) + '"><img src="' + X.esc(X.pic(x.thumb)) + '" alt="" loading="lazy" width="128" height="128"></button>' +
+        (x.no ? '<span class="mn-no">' + X.no(x.no) + '</span>' : '') + '</li>';
     }).join('');
     $('foot').hidden = list.length < 2;
     $('all').textContent = 'Download all ' + list.length;
@@ -30,7 +33,7 @@
   $('grid').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     var i = +b.getAttribute('data-i');
-    bytes(list[i].full).then(function (buf) { X.save(new Blob([buf], { type: 'image/png' }), X.fileName(name, i + 1)); counted(); })
+    bytes(list[i].full).then(function (buf) { X.save(new Blob([buf], { type: 'image/png' }), X.fileName(name, i + 1, list[i].no)); counted(); })
       .catch(function () { $('line').textContent = 'Not downloaded. Please try again.'; });
   });
   $('all').addEventListener('click', function () {
@@ -43,7 +46,7 @@
       }
       b.textContent = 'Preparing ' + (i + 1) + ' of ' + list.length + '…';
       var n = i++;
-      bytes(list[n].full).then(function (buf) { files.push({ name: X.fileName(name, n + 1), data: new Uint8Array(buf) }); })
+      bytes(list[n].full).then(function (buf) { files.push({ name: X.fileName(name, n + 1, list[n].no), data: new Uint8Array(buf) }); })
         .catch(function () { /* left out */ }).then(next);
     })();
   });
