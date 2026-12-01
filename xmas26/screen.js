@@ -1,7 +1,9 @@
 /* The big screen (XMAS2026), run in the TV's own browser: Start (the
    remote's OK) starts the music and goes full screen; before the party a
-   countdown, then the tree of drawings, live through Supabase Realtime, and
-   the winner's reveal. Every control is the host console's, reaching the
+   countdown, then the tree of drawings and the winner's reveal. The
+   database keeps the beat and draws the top and the winner; each change
+   reaches the TV on Realtime, so the TV asks nothing a beat (a look every
+   20 seconds only while nothing is heard). Every control is the host console's, reaching the
    TV through the database (`cmd`); M, the arrow keys, N and F work too
    where a keyboard is plugged in. */
 (function () {
@@ -56,7 +58,8 @@
     $('timer').innerHTML = units.map(function (u) { return '<div><b class="goldtext">' + u[0] + '</b><span>' + u[1] + '</span></div>'; }).join('');
   }
 
-  /* The ornaments: each keeps its element while it climbs, so it moves. */
+  /* The ornaments by place (an empty place is null): each keeps its element
+     while it stays, so the one drawn for the top swings up from its place. */
   var els = {}, wasEmpty = true, lastTop = null;
   function place(el, i) {
     var s = T.slots[i];
@@ -79,6 +82,7 @@
   function drawTree() {
     var list = (data && data.tree) || [], host = $('baubles'), seen = {};
     list.forEach(function (o, i) {
+      if (!o) return;
       seen[o.id] = 1;
       var el = els[o.id];
       if (el) { place(el, i); return; }
@@ -97,33 +101,45 @@
     Object.keys(els).forEach(function (id) {
       if (seen[id]) return;
       var el = els[id]; delete els[id];
-      el.classList.add('is-leaving');
+      el.classList.add(el.classList.contains('is-top') ? 'is-falling' : 'is-leaving');
       setTimeout(function () { el.remove(); }, 1500);
     });
-    wasEmpty = !list.length;
-    lastTop = list.length ? list[0].id : null;
+    wasEmpty = !list.some(Boolean);
+    lastTop = list[0] ? list[0].id : null;
     $('latest').hidden = !list[0];
     if (list[0]) $('latestText').textContent = list[0].name + ' is on top of the tree';
     $('count').textContent = (data && data.count) || 0;
     $('people').textContent = (data && data.people) || 0;
   }
 
-  /* The reveal: ten seconds counted from its moment, the last three large,
-     then the top ornament swings to the centre with its name. */
-  var revealShown = null, countTimer = null;
+  /* The reveal: ten seconds counted from its moment, the last three large;
+     at zero the database draws the winner, who swings to the centre with
+     their name. Should no word come within 3 seconds, the TV asks once. */
+  var revealShown = null, countTimer = null, counted = false, askedWin = null;
+  function drawWinner() {
+    var w = data && data.winner;
+    if (!w || !counted) return;
+    if ($('winName').textContent !== w.name || $('winImg').getAttribute('src') !== X.pic(w.full)) {
+      $('winImg').src = X.pic(w.full); $('winImg').alt = 'A drawing by ' + w.name; $('winName').textContent = w.name;
+    }
+    $('reveal').classList.add('is-won');
+  }
   function drawReveal() {
-    var r = data && data.reveal_at, w = data && data.winner;
+    var r = data && data.reveal_at;
     $('reveal').hidden = !r;
-    if (!r) { revealShown = null; clearInterval(countTimer); $('reveal').classList.remove('is-won'); $('countdown').innerHTML = ''; return; }
-    if (revealShown === r) return;
-    revealShown = r;
+    if (!r) { revealShown = null; counted = false; clearInterval(countTimer); $('reveal').classList.remove('is-won'); $('countdown').innerHTML = ''; return; }
+    if (revealShown === r) { drawWinner(); return; }
+    revealShown = r; counted = false;
     $('reveal').classList.remove('is-won');
-    if (w) { $('winImg').src = X.pic(w.full); $('winImg').alt = 'A drawing by ' + w.name; $('winName').textContent = w.name; }
     var start = Date.parse(r), last = null;
     clearInterval(countTimer);
     var step = function () {
       var left = 10 - Math.floor((now() - start) / 1000);
-      if (left <= 0) { clearInterval(countTimer); $('countdown').innerHTML = ''; $('reveal').classList.add('is-won'); return; }
+      if (left <= 0) {
+        clearInterval(countTimer); $('countdown').innerHTML = ''; counted = true; drawWinner();
+        if (!data.winner && askedWin !== r) { askedWin = r; setTimeout(function () { if (data && !data.winner) look(); }, 3000); }
+        return;
+      }
       if (left === last) return;
       last = left;
       $('countdown').innerHTML = '<span class="' + (left <= 3 ? 'is-big' : 'is-small') + '">' + left + '</span>';
@@ -152,40 +168,39 @@
     remote(data.cmd);
   }
 
-  var loading = null;
+  var loading = null, heardAt = 0;
+  function take(d) {
+    if (!d) return;
+    offset = Date.parse(d.now) - Date.now();
+    data = d;
+    draw();
+  }
   function load() {
     if (loading) return loading;
-    loading = X.rpc('tree').then(function (d) {
-      if (!d) return;
-      offset = Date.parse(d.now) - Date.now();
-      data = d;
-      draw();
-    }).catch(function () { /* the next look */ }).then(function () { loading = null; });
+    loading = X.rpc('tree').then(take).catch(function () { /* the next look */ }).then(function () { loading = null; });
+    return loading;
+  }
+  /* The look while nothing is heard: the database runs a beat only where its
+     clock has stopped, and answers the board. */
+  function look() {
+    if (loading) return loading;
+    loading = X.rpc('tick').then(take).catch(function () { /* the next look */ }).then(function () { loading = null; });
     return loading;
   }
   setInterval(function () { if (before()) drawTimer(); else if (data && !$('timer').hidden) draw(); }, 1000);
-  /* An arrival carries the tree's pictures: drawn at once, without a read,
-     several in a row 0.4 s apart; the figures follow with a read. */
-  var trees = [], stepping = null, figT = null;
+  /* A beat carries the tree, the figures, the reveal and the winner: drawn
+     at once, without a read. Any other word (a setting, the remote, the
+     reveal starting) is read whole. */
   function heard(p) {
-    if (p && Array.isArray(p.tree) && data && !before()) {
-      trees.push(p.tree);
-      if (!stepping) (function step() {
-        var t = trees.shift();
-        if (!t) { stepping = null; return; }
-        data.tree = t; drawTree();
-        stepping = setTimeout(step, 400);
-      })();
-      clearTimeout(figT); figT = setTimeout(load, 2000);
+    heardAt = Date.now();
+    if (p && Array.isArray(p.tree) && data) {
+      ['tree', 'count', 'people', 'top_since', 'reveal_at', 'winner'].forEach(function (k) { if (k in p) data[k] = p[k]; });
+      if (p.now) offset = Date.parse(p.now) - Date.now();
+      if (!before()) drawTree();
+      drawReveal();
     } else load();
   }
-  /* The tree moves one step at a time; the database decides when, and runs
-     an automatic reveal at its time. */
-  setInterval(function () {
-    if (!data || before() || data.reveal_at) return;
-    X.rpc('tick').then(function (r) { if (r && r.moved) load(); }).catch(function () { /* the next step */ });
-  }, 3000);
-  setInterval(load, 20000);
+  setInterval(function () { if (Date.now() - heardAt >= 20000) look(); }, 20000);
   try {
     var sb = window.supabase.createClient(X.url, X.key, { auth: { persistSession: false, autoRefreshToken: false } });
     sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function (m) { heard(m && m.payload); }).subscribe();

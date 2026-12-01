@@ -117,13 +117,69 @@
   function who() { $('who').textContent = 'Drawing as ' + ((store.get('me') || {}).name || ''); }
   function toDraw() { who(); $('drawErr').textContent = ''; redraw(); show('scDraw'); }
 
-  /* The drawing as a PNG at a size: the ornament's circle, transparent around it. */
-  function picture(px) {
-    return new Promise(function (ok) {
-      var c = document.createElement('canvas'); c.width = c.height = px;
-      paint(c.getContext('2d'), px, strokes);
-      c.toBlob(function (b) { ok(b); }, 'image/png');
+  /* The drawing as a PNG at a size: the ornament's circle, clear around it.
+     Every pixel is written as the nearest of clear, the cream and the seven
+     colours, a 4-bit indexed PNG (a dense drawing about a fifth of the
+     browser's own); a browser without CompressionStream sends its own. */
+  var PALETTE = [[0, 0, 0], [251, 246, 236]].concat(COLOURS.map(function (c) {
+    var h = parseInt(c[1].slice(1), 16); return [h >> 16, (h >> 8) & 255, h & 255];
+  }));
+  var CRC = (function () {
+    var t = [];
+    for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function chunk(type, data) {
+    var out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer), c = 0xffffffff, i;
+    dv.setUint32(0, data.length);
+    for (i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    out.set(data, 8);
+    for (i = 4; i < 8 + data.length; i++) c = CRC[(c ^ out[i]) & 255] ^ (c >>> 8);
+    dv.setUint32(8 + data.length, (c ^ 0xffffffff) >>> 0);
+    return out;
+  }
+  function indexedPng(c, px) {
+    var rgba = c.getContext('2d').getImageData(0, 0, px, px).data, memo = {}, row = Math.ceil(px / 2);
+    var raw = new Uint8Array((row + 1) * px), prev = new Uint8Array(row), cur = new Uint8Array(row);
+    var nearest = function (r, g, b) {
+      var key = (r << 16) | (g << 8) | b, hit = memo[key];
+      if (hit !== undefined) return hit;
+      var best = 1, bd = 1e9;
+      for (var i = 1; i < PALETTE.length; i++) {
+        var p = PALETTE[i], d = (p[0] - r) * (p[0] - r) + (p[1] - g) * (p[1] - g) + (p[2] - b) * (p[2] - b);
+        if (d < bd) { bd = d; best = i; }
+      }
+      return (memo[key] = best);
+    };
+    for (var y = 0; y < px; y++) {
+      cur.fill(0);
+      for (var x = 0; x < px; x++) {
+        var o = (y * px + x) * 4, v = rgba[o + 3] < 128 ? 0 : nearest(rgba[o], rgba[o + 1], rgba[o + 2]);
+        cur[x >> 1] |= x & 1 ? v : v << 4;
+      }
+      /* Each row's filter: none or up, whichever leaves smaller bytes. */
+      var none = 0, up = 0, j;
+      for (j = 0; j < row; j++) { none += cur[j] < 128 ? cur[j] : 256 - cur[j]; var u = (cur[j] - prev[j]) & 255; up += u < 128 ? u : 256 - u; }
+      var at = y * (row + 1);
+      if (up < none) { raw[at] = 2; for (j = 0; j < row; j++) raw[at + 1 + j] = (cur[j] - prev[j]) & 255; }
+      else { raw[at] = 0; raw.set(cur, at + 1); }
+      prev.set(cur);
+    }
+    var head = new Uint8Array(13), hv = new DataView(head.buffer);
+    hv.setUint32(0, px); hv.setUint32(4, px); head[8] = 4; head[9] = 3;
+    var plte = new Uint8Array(PALETTE.length * 3);
+    PALETTE.forEach(function (p, i) { plte.set(p, i * 3); });
+    return new Response(new Blob([raw]).stream().pipeThrough(new window.CompressionStream('deflate'))).arrayBuffer().then(function (z) {
+      return new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('PLTE', plte),
+        chunk('tRNS', new Uint8Array([0])), chunk('IDAT', new Uint8Array(z)), chunk('IEND', new Uint8Array(0))], { type: 'image/png' });
     });
+  }
+  function picture(px) {
+    var c = document.createElement('canvas'); c.width = c.height = px;
+    paint(c.getContext('2d'), px, strokes);
+    var own = function () { return new Promise(function (ok) { c.toBlob(function (b) { ok(b); }, 'image/png'); }); };
+    if (!window.CompressionStream) return own();
+    try { return indexedPng(c, px).catch(own); } catch (e) { return own(); }
   }
   function upload(path, b) {
     return fetch(X.url + '/storage/v1/object/' + X.bucket + '/' + path, {
@@ -210,9 +266,11 @@
     });
   }
   boot();
-  /* The host may open or close the tree while this page stays open. */
+  /* While the tree is closed, a look every 30 seconds for it to open; a
+     phone drawing asks nothing until it sends (its send says if the tree
+     has closed). */
   setInterval(function () {
-    if (document.hidden || !$('scStart').hidden) return;
+    if (document.hidden || $('scWait').hidden) return;
     X.rpc('state').then(function (st) {
       if (!st) return;
       if (st.wait) waitSecs = st.wait;
@@ -222,5 +280,5 @@
       else if (st.open && shut) toDraw();
       lastState = st;
     }).catch(function () { /* the next look */ });
-  }, 15000);
+  }, 30000);
 })();
