@@ -622,6 +622,8 @@
             'Interview reply time ' + plural(num('hiring_reply_days'), 'day', 'days'),
             num('voice_complete_days') == null ? '' : 'Voice screening time ' + plural(num('voice_complete_days'), 'day', 'days'),
             num('voice_remind_days') == null ? '' : 'Voice screening reminder ' + plural(num('voice_remind_days'), 'day', 'days') + ' before',
+            num('voice_wrap_s') == null ? '' : 'Voice screening wrap-up at ' + plural(num('voice_wrap_s'), 'second', 'seconds') + ' left',
+            num('voice_close_s') == null ? '' : 'Voice screening close at ' + plural(num('voice_close_s'), 'second', 'seconds') + ' left',
             'Decision time ' + plural(num('hiring_decision_days'), 'working day', 'working days'),
             'Candidate link open ' + plural(num('hiring_link_days'), 'day', 'days'),
             'Talent pool kept ' + plural(num('hiring_pool_months'), 'month', 'months'),

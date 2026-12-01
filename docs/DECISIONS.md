@@ -12470,3 +12470,9 @@ The user approved the board for the party on Fri 4 Dec 2026, 7:00 pm ("Xmas go +
 
 ## 2026-12-01: a colleague-only page signs in through the portal
 - The Christmas board's host console first carried its own sign-in (an email code, Turnstile). The user asked to reuse the portal's login instead, so one fewer sign-in screen and code email is built and kept; the page reads the console's session and sends a signed-out visitor to /admin/. The user made it the rule for anything gated by the portal login from now on (docs/rules/security.md).
+
+## 2026-12-01: a voice screening wraps up before its limit
+- At the time limit the candidate's page closed the socket mid-sentence (`finish('limit')` in `js/voice.js`); the agent cannot see the clock. The user chose: wrap up at 30 seconds left and close in the last 10; cutting questions short is fine.
+- Both points are settings (`voice_wrap_s`, `voice_close_s`, Settings › Hiring › Time limits), never figures in code. The page sends the agent a `contextual_update` at each (the documented client event; the page holds a plain WebSocket, no SDK), and `next_question` refuses a further question from Wrap up at on the server's clock, so a page that missed the update still cannot start one. The hard stop at the limit stays as the backstop.
+- Questions left are recorded as `unreached` answer rows (no answer, no rating) rather than derived: HR reads Not reached under each, and voice_hook counts them, so a wrapped call is never filed as a drop.
+
