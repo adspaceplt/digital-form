@@ -12387,3 +12387,7 @@ The user approved Morning watch on 1 Dec; the coordinator's brief set the design
 - The time is a Business setting at a jittered minute (:11 or :41, 7:41am by default); the cron ticks every ten minutes and acts once a day (`job_beats`), waking the function again for two hours while rows wait.
 - The model is a function secret (`WATCH_MODEL`, else `AGENT_MODEL`), never typed in the repository (the coordinator's brief).
 - The affected run (2026-12-01) found `settings`' refresh check reading the page after a fixed 1.2-second pause, which a full gate's load outran once; it now waits for the page it asserts (`waitForFunction`). Four failures it met (`smsql`, `outstationsql`, `reports`, `work`) fail on main the same morning, the month's turn, and are logged in `docs/rules/logged-defects.md`.
+
+### 2026-12-01 · Morning watch drafted nothing: a forced tool with an effort level
+
+Morning watch went live with `tool_choice: { type: 'tool' }` beside `output_config.effort`. The API refuses that pair, so all 8 of the day's drafts failed at once with no tokens used (`ai_drafts` outcome failed, 0 in, 0 out); the card fell back to Open alone, as built. Found by re-running the day's rows after `WATCH_MODEL` was set; the function logs were not readable from the session, and the cause was taken from every other drafting function (analytics-read, checklist-draft, brand-analysis), which ask with `auto`. Fixed in #1678: `auto`, the prompt already naming the tool; the 8 rows re-run drafted. Rule in `docs/rules/assistant.md`.
