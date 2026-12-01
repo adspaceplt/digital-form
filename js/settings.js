@@ -359,7 +359,7 @@
         biz && { id: 'watch', name: 'Morning watch', kind: 'edit',
           meta: num('watch_on') == null ? '' : num('watch_on') !== 1 ? 'Off'
             : parts(['On', 'Working days at ' + (bridge.clockWord ? bridge.clockWord(num('watch_at')) : num('watch_at')),
-              'No contact ' + plural(num('watch_quiet_days'), 'day', 'days'), 'Set waiting ' + plural(num('watch_wait_days'), 'day', 'days')]) },
+              'No contact after ' + plural(num('watch_quiet_days'), 'day', 'days'), 'Content set waiting after ' + plural(num('watch_wait_days'), 'day', 'days')]) },
         /* Each group's own switches and sections are Team's Groups tab. */
         W.ADspaceAdmin && W.ADspaceAdmin.isAdmin && W.ADspaceAdmin.isAdmin() &&
           { id: 'teamaccess', name: 'User groups', kind: 'open', meta: line('teamaccess'), open: function () {

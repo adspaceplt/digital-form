@@ -87909,7 +87909,7 @@ begin
         when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Voice screening time'
         when 'voice_remind_days' then 'Voice screening reminder'
         when 'watch_on' then 'Morning watch' when 'watch_at' then 'Morning watch time'
-        when 'watch_quiet_days' then 'Morning watch, client quiet after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
+        when 'watch_quiet_days' then 'Morning watch, client with no contact after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
         when 'watch_refresh_day' then 'Morning watch refreshes per day'
         else 'Report due' end;
       v_pre := case when v_k = 'fx_sgd' then 'RM ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then 'RM ' else '' end;

@@ -2532,10 +2532,10 @@
             return (API.fnRefusal ? API.fnRefusal(r) : Promise.resolve(r.error ? 'failed' : '')).then(function (code) {
               again.textContent = 'Refresh';
               if (code === 'refresh-limit') { again.disabled = true; msg.textContent = 'No refreshes left today.'; return; }
-              if (code === 'busy') { again.disabled = false; msg.textContent = 'Still refreshing. Try again in a few minutes.'; return; }
+              if (code === 'busy') { again.disabled = false; msg.textContent = 'The list will be refreshed in a few minutes.'; return; }
               if (code || !r.data || !r.data.ok) { again.disabled = false; msg.className = 'msg err'; msg.textContent = 'Not refreshed. Try again.'; return; }
               paint(r.data);
-              if (r.data.ai) { msg.textContent = 'Suggestions could not be written. The list is up to date.'; }
+              if (r.data.ai) { msg.textContent = 'Suggestions are not available. The list is up to date.'; }
             });
           }).catch(function () { again.textContent = 'Refresh'; again.disabled = false; msg.className = 'msg err'; msg.textContent = 'Not refreshed. Try again.'; });
           return;
@@ -2547,7 +2547,7 @@
         if (!act) return;
         if (nx.act === 'message') { if (window.ADspaceCopy) window.ADspaceCopy.to(b, nx.message); return; }
         var AG = window.ADspaceAgent;
-        if (!AG || !AG.propose || !AG.propose(act[1], watchInput(i, nx))) { msg.className = 'msg err'; msg.textContent = 'The Assistant is not available. Open the record instead.'; }
+        if (!AG || !AG.propose || !AG.propose(act[1], watchInput(i, nx))) { msg.className = 'msg err'; msg.textContent = 'The Assistant is not available. Press Open instead.'; }
       });
       load();
     }
