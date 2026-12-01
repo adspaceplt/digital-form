@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merry Christmas, {{name}}. Your ornaments are inside.</title>
+</head>
+<!-- The Christmas thank-you note (CHRISTMAS 2026): the one template
+     xmas-mail fills, replaceable whole without a deploy. Its <title> is the
+     subject. Fields: {{name}} {{count}} {{drawings}} {{zip_url}} {{agency}}
+     {{website}} {{site}} {{privacy}} {{year}}
+     {{next_year}}; the winner's part sits between the
+     winner comments and is left out for everyone else. -->
+<body style="margin:0;padding:0;background:#fbf6ec;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fbf6ec;">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a;">
+<tr><td style="background:#7f171d;border-radius:18px 18px 0 0;padding:32px 32px 28px;color:#f6efe2;">
+  <p style="margin:0 0 8px;font-size:13px;letter-spacing:.02em;color:#ecd6cf;">Christmas {{year}}</p>
+  <h1 style="margin:0;font-size:30px;line-height:1.15;font-weight:600;">Thank you, {{name}}</h1>
+</td></tr>
+<tr><td style="padding:28px 32px 8px;font-size:16px;line-height:1.6;">
+  <p style="margin:0 0 20px;">Thank you for celebrating Christmas with {{agency}}. Your laughter, your company and your {{count}} ornaments made our tree, and our evening, so much brighter.</p>
+  <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#666666;">Your ornaments</p>
+  <div style="text-align:center;margin:0 0 20px;">{{drawings}}</div>
+  <!--winner-->
+  <div style="margin:0 0 24px;padding:16px 20px;border-radius:14px;background:#f7f0dc;">
+    <p style="margin:0 0 4px;font-size:15px;font-weight:600;color:#7a5a0e;">Top of the tree</p>
+    <p style="margin:0;font-size:15px;color:#1a1a1a;">Your drawing held the top spot when the winner was revealed.</p>
+  </div>
+  <!--/winner-->
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;"><tr>
+    <td align="center" style="background:#7f171d;border-radius:10px;">
+      <a href="{{zip_url}}" style="display:block;padding:12px 24px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">Download all {{count}} drawings</a>
+    </td></tr></table>
+  <h2 style="margin:0 0 12px;font-size:19px;font-weight:600;">A year we built together</h2>
+  <p style="margin:0 0 16px;">To our team: thank you for every brief, every late night, every idea that turned into something real, and every win we celebrated in {{year}}. This year was yours.</p>
+  <p style="margin:0 0 16px;">To our clients, partners and friends: thank you for trusting us, working with us and sharing this evening with us. You are a big part of why we love what we do.</p>
+  <p style="margin:0 0 24px;">Rest well this season, hold your people close, and come into {{next_year}} ready for bigger stories. The best is still ahead of us.</p>
+  <p style="margin:0 0 4px;font-weight:600;">Merry Christmas and a happy new year</p>
+  <p style="margin:0 0 28px;color:#515151;">With love, from all of us at {{agency}}</p>
+</td></tr>
+<tr><td style="padding:20px 32px 28px;border-top:1px solid #e0e0e0;font-size:12px;line-height:1.6;color:#666666;text-align:center;">
+  <a href="https://{{site}}" style="color:#666666;">{{website}}</a> · <a href="https://{{privacy}}" style="color:#666666;">Privacy Policy</a><br>
+  Your email address is deleted once this message is sent.
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

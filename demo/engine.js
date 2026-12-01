@@ -117,6 +117,10 @@
     team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to'
   };
   var LIVE_FNS = {
+
+    xmas_state: '', xmas_hang: 'p_device p_name p_email', xmas_upload_ok: 'p_path', xmas_done: 'p_device p_id',
+    xmas_tree: '', xmas_tick: '', xmas_tracks: '', xmas_host_ok: '', xmas_host: '', xmas_set: 'p',
+    xmas_act: 'p_id p_act', xmas_reveal: 'p_on', xmas_purge: '',
     signin_note: 'p_method p_device', signin_previous: '',
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
@@ -321,7 +325,9 @@
     voice_screens_of: 'p_candidate', voice_screen_send: 'p_candidate p_set p_due', voice_screen_cancel: 'p_id p_undo',
 
     voice_set_add: 'p_name p_suggest p_set', voice_set_rename: 'p_id p_name', voice_set_remove: 'p_id p_undo',
-    voice_sets_read: '', voice_set_save: 'p_id p_set p_from p_suggest', voice_usage: '', voice_settings_set: 'p_values p_agent',
+    voice_sets_read: '', voice_set_save: 'p_id p_set p_from p_suggest',
+
+    voice_warmup_read: '', voice_warmup_save: 'p_set p_from', voice_usage: '', voice_settings_set: 'p_values p_agent',
     voice_mail_prepare: 'p_screen', voice_mail_done: 'p_screen p_status p_error', voice_recording_key: 'p_screen',
     hiring_outcome_of: 'p_id', hiring_score_save: 'p_id p_scores p_recommend p_note', hiring_score_remove: 'p_id',
     hiring_sheet_save: 'p_id p_rating p_answers', hiring_sheets_of: 'p_id', hiring_sheet_remove: 'p_id p_member',
@@ -806,6 +812,13 @@
         status: 'live', effective_from: '2026-11-15', sample: false, published_by_id: 't0' });
       DB.templates.push({ id: 'tp-voice-ve-1', key: 'voice.vs-ve', kind: 'voice', language: 'en', version: 1, subject: 'Video Editor',
         body: JSON.stringify(Object.assign({}, vSet, { limit: 12, questions: vSet.questions.concat([{ q: 'Walk me through how you cut a 30-second reel from raw footage.', follow: 'How do you choose the music?', good: 'A clear order: select, rough cut, pacing, sound, captions, export.' }]) })),
+        status: 'live', effective_from: '2026-11-15', sample: false, published_by_id: 't0' });
+    }
+
+    if (!DB.templates.some(function (x) { return x.key === 'voice.warmup'; })) {
+      DB.templates.push({ id: 'tp-voice-warm-1', key: 'voice.warmup', kind: 'voice', language: 'en', version: 1, subject: 'Warm-up',
+        body: JSON.stringify({ steps: 'Greet the candidate, introduce yourself as the voice screening assistant for {agency} and the {position} role, reassure them, then ask whether they are ready.',
+          words: 'There are no right or wrong answers. Take your time.', minutes: 2 }),
         status: 'live', effective_from: '2026-11-15', sample: false, published_by_id: 't0' });
     }
     CONSENT_SEED.forEach(function (c) {
@@ -11514,6 +11527,102 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: 'deleted', error: null });
     }
 
+    if (/^xmas_/.test(name)) {
+      var xa = args || {}, xNow = new Date().toISOString();
+      DB.xmas_event = DB.xmas_event || { party_at: '2026-12-04T11:00:00Z', paused: false, top_mode: 'climb', tree: [], top_since: null, moved_at: null, reveal_at: null, winner_id: null };
+      DB.xmas_people = DB.xmas_people || []; DB.xmas_drawings = DB.xmas_drawings || [];
+      var xe = DB.xmas_event, xr = function (d) { return Promise.resolve({ data: JSON.parse(JSON.stringify(d)), error: null }); };
+      var xMe = DB.team_members.filter(function (t) { return t.email === whoNow() && t.active !== false && !t.removed_at; })[0];
+      var xLive = function () { return DB.xmas_drawings.filter(function (d) { return d.state === 'live'; }); };
+      var xOne = function (id) { var d = DB.xmas_drawings.filter(function (x) { return x.id === id; })[0]; return d ? { id: d.id, name: d.name, path: 'd/' + d.id + '.png' } : null; };
+      var xTree = function () {
+        return { party_at: xe.party_at, paused: xe.paused, top_since: xe.top_since, top_mode: xe.top_mode, reveal_at: xe.reveal_at, now: xNow,
+          tree: xe.tree.map(xOne).filter(function (o) { return o && xLive().some(function (d) { return d.id === o.id; }); }),
+          winner: xe.winner_id ? xOne(xe.winner_id) : null, count: xLive().length,
+          people: xLive().map(function (d) { return d.person_id; }).filter(function (p, i, a) { return a.indexOf(p) === i; }).length };
+      };
+      var xHost = function () {
+        var t = xTree();
+        t.hidden = DB.xmas_drawings.filter(function (d) { return d.state === 'hidden'; }).length;
+        t.to_mail = DB.xmas_people.filter(function (p) { return p.email; }).length;
+        t.mailed = 0; t.can_purge = !!(xMe && (xMe.is_admin || xMe.role === 'admin'));
+        t.drawings = DB.xmas_drawings.filter(function (d) { return d.state !== 'pending'; }).map(function (d) {
+          return { id: d.id, name: d.name, state: d.state, at: d.live_at || d.created_at, path: 'd/' + d.id + '.png', on_tree: xe.tree.indexOf(d.id) >= 0 };
+        }).reverse();
+        return t;
+      };
+      if (name === 'xmas_state') return xr({ party_at: xe.party_at, paused: xe.paused, revealed: !!xe.reveal_at, open: !xe.paused && !xe.reveal_at, now: xNow });
+      if (name === 'xmas_tree') return xr(xTree());
+      if (name === 'xmas_tracks') return xr([]);
+      if (name === 'xmas_upload_ok') return xr(/^d\/[0-9a-f-]{36}\.png$/.test(String(xa.p_path || '')));
+      if (name === 'xmas_hang') {
+        var xd = String(xa.p_device || ''), xn = String(xa.p_name || '').trim(), xm = String(xa.p_email || '').trim().toLowerCase();
+        if (!/^[A-Za-z0-9_-]{16,64}$/.test(xd)) return xr({ error: 'bad-device' });
+        if (!xn) return xr({ error: 'no-name' });
+        if (xn.length > 40) return xr({ error: 'too-long' });
+        if (!/^[^@\s,;<>"]+@[^@\s,;<>"]+\.[a-z]{2,}$/.test(xm)) return xr({ error: 'bad-email' });
+        if (xe.paused || xe.reveal_at) return xr({ error: 'closed' });
+        var xp = DB.xmas_people.filter(function (p) { return p.device === xd; })[0];
+        if (xp) {
+          var xl = DB.xmas_drawings.filter(function (d) { return d.person_id === xp.id; }).map(function (d) { return Date.parse(d.created_at); }).sort().pop();
+          if (xl && Date.now() - xl < 5000) return xr({ error: 'too-soon', wait: Math.ceil((xl + 5000 - Date.now()) / 1000) });
+          xp.name = xn; xp.email = xm;
+        } else DB.xmas_people.push(xp = { id: nid('xp'), device: xd, name: xn, email: xm });
+        var xid = '00000000-0000-4000-8000-' + String(1e11 + DB.xmas_drawings.length + 1).slice(-12);
+        DB.xmas_drawings.push({ id: xid, person_id: xp.id, name: xn, state: 'pending', created_at: xNow });
+        persist();
+        return xr({ ok: true, id: xid, path: 'd/' + xid + '.png' });
+      }
+      if (name === 'xmas_done') {
+        var xw = DB.xmas_drawings.filter(function (d) { return d.id === xa.p_id; })[0];
+        var xo = xw && DB.xmas_people.filter(function (p) { return p.id === xw.person_id && p.device === xa.p_device; })[0];
+        if (!xo) return xr({ error: 'not-found' });
+        if (xw.state === 'pending') { xw.state = 'live'; xw.live_at = xNow; }
+        persist();
+        return xr({ ok: true, mine: DB.xmas_drawings.filter(function (d) { return d.person_id === xo.id && d.state === 'live'; }).length });
+      }
+      if (name === 'xmas_tick') {
+        if (xe.reveal_at) return xr({ moved: false });
+        var xc = xLive().filter(function (d) { return xe.tree.indexOf(d.id) < 0; })[0];
+        if (!xc) return xr({ moved: false });
+        var xt = xe.tree.concat([xc.id]); if (xt.length > 18) xt = xt.slice(xt.length - 18);
+        if (xt[0] !== xe.tree[0]) xe.top_since = xNow;
+        xe.tree = xt; xe.moved_at = xNow; persist();
+        return xr({ moved: true });
+      }
+      if (!xMe) return xr(name === 'xmas_host_ok' ? false : { error: 'denied' });
+      if (name === 'xmas_host_ok') return xr(true);
+      if (name === 'xmas_host') return xr(xHost());
+      if (name === 'xmas_set') {
+        var xs = xa.p || {};
+        if (xs.top_mode != null && ['climb', 'pinned'].indexOf(xs.top_mode) < 0) return xr({ error: 'bad' });
+        ['party_at', 'paused', 'top_mode'].forEach(function (k) { if (k in xs) xe[k] = xs[k]; });
+        persist(); return xr(xHost());
+      }
+      if (name === 'xmas_act') {
+        var xg = DB.xmas_drawings.filter(function (d) { return d.id === xa.p_id && d.state !== 'pending'; })[0];
+        if (!xg) return xr({ error: 'not-found' });
+        if (xa.p_act === 'hide') { xg.state = 'hidden'; xe.tree = xe.tree.filter(function (i) { return i !== xg.id; }); }
+        else if (xa.p_act === 'restore') xg.state = 'live';
+        else if (xa.p_act === 'top' || xa.p_act === 'next') {
+          if (xg.state !== 'live') return xr({ error: 'hidden' });
+          xe.tree = xe.tree.filter(function (i) { return i !== xg.id; });
+          if (xa.p_act === 'top') { xe.tree = [xg.id].concat(xe.tree.slice(0, 17)); xe.top_since = xNow; }
+        } else return xr({ error: 'bad' });
+        persist(); return xr(xHost());
+      }
+      if (name === 'xmas_reveal') {
+        if (xa.p_on) { if (!xe.tree.length) return xr({ error: 'empty' }); if (!xe.reveal_at) { xe.reveal_at = xNow; xe.winner_id = xe.tree[0]; } }
+        else { xe.reveal_at = null; xe.winner_id = null; }
+        persist(); return xr(xHost());
+      }
+      if (name === 'xmas_purge') {
+        if (!(xMe.is_admin || xMe.role === 'admin')) return xr({ error: 'denied' });
+        DB.xmas_drawings = []; DB.xmas_people = []; xe.tree = []; xe.paused = true; xe.reveal_at = null; xe.winner_id = null;
+        persist(); return xr(xHost());
+      }
+    }
+
     if (name === 'page_pulse') {
       window.__pulses = (window.__pulses || 0) + 1;
       if (window.__noPulse) return Promise.resolve({ data: null, error: { code: 'PGRST202',
@@ -19404,7 +19513,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return eOk({ assets: JSON.parse(JSON.stringify(aOut)), updated_at: eNow });
     }
 
-    if (/^hiring_/.test(name) || /^voice_(screens_of|screen_send|screen_cancel|sets_read|set_save|set_add|set_rename|set_remove|usage|settings_set|mail_prepare|mail_done|recording_key)$/.test(name) ||
+    if (/^hiring_/.test(name) || /^voice_(screens_of|screen_send|screen_cancel|sets_read|set_save|set_add|set_rename|set_remove|warmup_read|warmup_save|usage|settings_set|mail_prepare|mail_done|recording_key)$/.test(name) ||
         /^careers_(read|pick|none|pool|doc_open|doc_read|doc_answer)$/.test(name)) {
       var hOk = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d || {}), error: null }); };
       var hNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
@@ -20067,6 +20176,32 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           vsc.suggest = ssg.list;
           return hOk({ id: vid, version: vver, from: vnew ? args.p_from : null, same: !vnew });
+        }
+        if (name === 'voice_warmup_read') {
+          if (!hAdmin) return hNo('denied');
+          var wf = vInForce('voice.warmup');
+          var wp = DB.templates.filter(function (x) { return x.key === 'voice.warmup' && x.status === 'live' && x.effective_from > vToday; }).sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : -1; })[0];
+          return hOk(JSON.parse(JSON.stringify({ today: vToday,
+            live: wf ? { id: wf.id, version: wf.version, from: wf.effective_from, set: JSON.parse(wf.body), by: hName(wf.published_by_id) || null } : null,
+            planned: wp ? { id: wp.id, version: wp.version, from: wp.effective_from, set: JSON.parse(wp.body) } : null })));
+        }
+        if (name === 'voice_warmup_save') {
+          if (!hAdmin) return hNo('denied');
+          var ws = args.p_set || {}, wst = String(ws.steps == null ? '' : ws.steps).trim(), wwd = String(ws.words == null ? '' : ws.words).trim(), wmn = ws.minutes;
+          if (!ws || typeof ws !== 'object') return hNo('bad-warmup');
+          if (typeof ws.steps !== 'string' || wst.length < 20 || wst.length > 4000) return hNo('bad-steps');
+          if (typeof ws.words !== 'string' || wwd.length < 10 || wwd.length > 2000) return hNo('bad-words');
+          if (typeof wmn !== 'number' || wmn < 0 || wmn > 10 || wmn !== Math.trunc(wmn)) return hNo('bad-minutes');
+          var wbody = { steps: wst, words: wwd, minutes: wmn };
+          var wtop = DB.templates.filter(function (x) { return x.key === 'voice.warmup'; }).sort(function (a, b) { return b.version - a.version; })[0];
+          if (wtop && JSON.stringify(JSON.parse(wtop.body)) === JSON.stringify(wbody)) return hOk({ same: true });
+          if (!args.p_from || args.p_from < vToday) return hNo('past', { today: vToday });
+          var wlast = DB.templates.filter(function (x) { return x.key === 'voice.warmup' && x.status === 'live'; }).map(function (x) { return x.effective_from; }).sort().pop();
+          if (wlast && args.p_from < wlast) return hNo('before-planned', { from: wlast });
+          var wver = (wtop ? wtop.version : 0) + 1, wid = nid('tp');
+          DB.templates.push({ id: wid, key: 'voice.warmup', kind: 'voice', language: 'en', version: wver, subject: 'Warm-up', body: JSON.stringify(wbody), status: 'live', effective_from: args.p_from,
+            sample: false, created_by_id: hMe.id, published_by_id: hMe.id, published_at: new Date().toISOString() });
+          return hOk({ id: wid, version: wver, from: args.p_from, same: false });
         }
         if (name === 'voice_set_rename') {
           if (!hAdmin) return hNo('denied');
