@@ -133,3 +133,10 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   other marks as inline SVG that are not exact copies of the set's glyphs
   (lines 20, 33, 66, 69, 105). Fixed in the board's round 3, which edits
   that page.
+- 2026-12-01, found by VOICE WRAP-UP's affected run and failing the same on
+  `main` (35db941), in code it did not touch: `mailfn` (every browser-called
+  function takes its CORS from `_shared/cors.ts`: 25 now, the suite expects
+  24; the Christmas board's function joined, the count not raised) and
+  `outstationsql` (the month turns at Malaysia's midnight: `#OS261204`,
+  `#OS270101`, `#OS270102`, a date fault on the month's turn). Held here
+  until each ships.
