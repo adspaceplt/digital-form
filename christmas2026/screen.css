@@ -5,6 +5,7 @@ body.sc-body.is-idle { cursor: none; }
 .sc-fit { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
 .sc-board { position: relative; width: 1600px; height: 900px; flex: 0 0 auto; overflow: hidden; display: grid; grid-template-columns: 989px 611px;
   background: var(--x-red); transform-origin: center center; }
+#flakes { position: absolute; inset: 0; pointer-events: none; }
 .sc-glow { position: absolute; left: 194px; top: 220px; width: 600px; height: 600px; border-radius: 50%; background: #ffcf7a; opacity: .10; filter: blur(110px); }
 .sc-tree { position: relative; }
 .sc-lines { position: absolute; inset: 0; width: 989px; height: 900px; }
