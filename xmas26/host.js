@@ -100,7 +100,7 @@
       ['Time to appear (median)', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 30, 60)],
       ['Refused, last 5 minutes', L.refused, dot(L.refused, 20, 60)], ['Failed uploads, last 5 minutes', L.failed, dot(L.failed, 0, 3)]];
     var figs = [['Last minute', L.last_minute, 'is-ok'], ['In queue', L.queue, dot(L.queue, 5, 20)],
-      ['To appear', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 30, 60)]];
+      ['Time to appear', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 30, 60)]];
     $('figs').innerHTML = figs.map(function (r) { return '<div><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd><dt>' + r[0] + '</dt></div>'; }).join('');
     $('loadFacts').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd>'; }).join('');
     $('testMode').checked = !!d.test_mode;
@@ -208,9 +208,9 @@
     $('empty').hidden = items.length > 0;
     $('empty').textContent = filter === 'hidden' ? 'No hidden ornaments.' : 'No ornaments.';
     $('newPill').hidden = !held.length;
-    $('newPill').textContent = held.length + ' new';
+    $('newPill').textContent = 'Show ' + held.length + ' new';
     placePill();
-    $('moreText').textContent = more ? 'Loading…' : '';
+    $('moreText').textContent = more ? 'Loading…' : $('moreRetry').hidden ? '' : 'Not loaded.';
     if (!more) nearEnd();
   }
   function flush() {
@@ -241,7 +241,7 @@
       more = false; if (data) drawItems();
     });
   }
-  $('moreRetry').addEventListener('click', function () { this.hidden = true; nearEnd(); });
+  $('moreRetry').addEventListener('click', function () { this.hidden = true; $('moreText').textContent = ''; nearEnd(); });
   var ticking = false;
   window.addEventListener('scroll', function () {
     if (ticking) return; ticking = true;
