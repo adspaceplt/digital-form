@@ -355,6 +355,11 @@
         biz && { id: 'portalwa', name: 'WhatsApp', kind: 'switch', on: autoOn('whatsapp_on'),
           meta: autoOn('whatsapp_on') ? 'On · Every WhatsApp message sent from the portal' : 'Off',
           open: function (sw) { flipPortal(sw, 'portalwa', 'whatsapp_on', 'WhatsApp'); } },
+        /* Morning watch (2026-12-01): the Dashboard's Needs you today. */
+        biz && { id: 'watch', name: 'Morning watch', kind: 'edit',
+          meta: num('watch_on') == null ? '' : num('watch_on') !== 1 ? 'Off'
+            : parts(['On', 'Working days at ' + (bridge.clockWord ? bridge.clockWord(num('watch_at')) : num('watch_at')),
+              'No contact ' + plural(num('watch_quiet_days'), 'day', 'days'), 'Set waiting ' + plural(num('watch_wait_days'), 'day', 'days')]) },
         /* Each group's own switches and sections are Team's Groups tab. */
         W.ADspaceAdmin && W.ADspaceAdmin.isAdmin && W.ADspaceAdmin.isAdmin() &&
           { id: 'teamaccess', name: 'User groups', kind: 'open', meta: line('teamaccess'), open: function () {
@@ -668,7 +673,7 @@
       ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'depts']]]],
     ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku']]]],
-    ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa']],
+    ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
     ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
       ['Sent by colleagues', ['clientmailon', 'clientwaon']]]],
@@ -699,7 +704,7 @@
     ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };

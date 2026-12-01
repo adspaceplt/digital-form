@@ -1,4 +1,4 @@
-<!-- triggers: js/overview.js -->
+<!-- triggers: js/overview.js supabase/functions/morning-watch -->
 # Dashboard (`js/overview.js`, `?s=dashboard`)
 
 Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the area is changed (a hook names this file on the first edit of a matching path). One place per fact, as CLAUDE.md §0.
@@ -45,6 +45,37 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   80% gone with no checklist, red once late; none with no final date). No
   period: Me is always now. The page reopens on the tab last used (`adspace-dash-page`), the
   address winning; a tab not offered falls back to Me.
+- Needs you today (`#ovwWatch`, MORNING WATCH, 2026-12-01; the user: the
+  portal suggests and the person decides), on Me above Today in the main
+  column: what needs the colleague, found by the database as plain data
+  (`morning_watch_detect`, never AI): their own tasks late or due today
+  (`ops_task_late`), leads past their follow-up limit (a VIC's own), their
+  follow-ups due, clients they are in charge of with no call, visit or
+  message for `watch_quiet_days`, their clients' sets waiting on the
+  client past `watch_wait_days`, invoices overdue on their clients
+  (Billing at Manage, Bukku on) and last month's reports late on their
+  clients (Reports at Manage); seven at most, late first. Each kind asks
+  its module and section as it is found and again as the card reads it
+  (`morning_watch_kind_ok`), so a module off or access taken away hides it.
+  Stored once a working morning from `watch_at` (pg_cron `morning-watch`,
+  `job_beats`) for every active colleague whose group has AI on with an
+  Assistant allowance, one row a day (`morning_watch`, RLS own only, kept
+  30 days by `privacy_retention`); with no row yet the card reads the
+  items as they stand, with no suggestion. The edge function
+  `morning-watch` asks Claude (`ai.morning-watch.system`, the template
+  store; cached, effort medium; an Assistant question, `ai_drafts` purpose
+  `agent` kind `watch`) for one suggestion an item: a sentence and an act
+  the item's kind allows (`ACTS`): Move (`propose_next_stage`), Request
+  extension (`propose_due_date`), Mark done (`propose_followup_done`), each
+  the Assistant's own card through `ADspaceAgent.propose`, nothing written
+  until its Confirm; Copy message (a draft the colleague sends
+  themselves, shown on the shaded ground); else Open alone. Every act is
+  tonal, never the blue primary. Refresh (`morning_watch_refresh`,
+  `watch_refresh_day` a day) detects again and asks again; past the limit
+  it is refused in place and drawn off. Nothing found reads Nothing needs
+  you today.; a refused read is `failLine` with Try again; Morning watch
+  off, AI off for the colleague or a database before the release draws no
+  card (`tests/watch.js`, `tests/watchsql.js`).
 - Team (`pg=team`; an older `pg=detail` opens it): the Summary below,
   offered where the group's Team dashboard is On and one of its cards is
   allowed (`teamOk()`: `teamAny()`), each card

@@ -2431,6 +2431,126 @@
       });
       paint();
     }
+    /* Needs you today (MORNING WATCH, 2026-12-01; the user: "the portal
+       suggests, the person decides"): what needs the colleague, found by the
+       database each working morning as plain data (`morning_watch_read`),
+       seven at most, each with Claude's suggested next action and its act:
+       the Assistant's own card to confirm (`ADspaceAgent.propose`), a message
+       to copy, or Open. Nothing is sent or saved from here. A read refused is
+       said with Try again; a database before the release, or Morning watch
+       off for the colleague, draws no card. */
+    var WATCH_SEC = { task_late: 'work', task_today: 'work', lead_followup: 'clients', next_action: 'clients', client_quiet: 'clients',
+      set_waiting: 'review', invoice_overdue: 'clients', report_late: 'reports' };
+    var WATCH_ACT = { move: ['Move', 'propose_next_stage'], extension: ['Request extension', 'propose_due_date'],
+      done: ['Mark done', 'propose_followup_done'], message: ['Copy message', null] };
+    function watchWhy(i) {
+      var d = Number(i.days) || 0;
+      switch (i.kind) {
+        case 'task_late': return [d ? 'Late ' + daysWord(d) : 'Late', true];
+        case 'task_today': return ['Due today', false];
+        case 'lead_followup': case 'next_action': return [d > 0 ? 'Follow-up ' + daysWord(d) + ' overdue' : 'Follow-up due today', d > 0];
+        case 'client_quiet': return ['No contact for ' + daysWord(d), false];
+        case 'set_waiting': return ['Waiting on the client ' + daysWord(d) + (i.posts ? ' · ' + (i.decided || 0) + ' of ' + i.posts + ' decided' : ''), false];
+        case 'invoice_overdue': return [daysWord(d) + ' overdue', true];
+        case 'report_late': return [d ? 'Late ' + daysWord(d) : 'Late', true];
+      }
+      return ['', false];
+    }
+    function watchUrl(o) {
+      if (!o) return '';
+      if (o.kind === 'task') return '/admin/?s=work&open=' + encodeURIComponent(o.id);
+      if (o.kind === 'set') return '/admin/?s=review&client=' + encodeURIComponent(o.client_id || '') + '&set=' + encodeURIComponent(o.id);
+      if (o.kind === 'report') return '/admin/?s=reports&report=' + encodeURIComponent(o.id);
+      return clientUrl({ slug: o.slug, id: o.id }, o.tab);
+    }
+    function watchInput(i, n) {
+      if (n.act === 'move') return { task_id: i.id };
+      if (n.act === 'extension') return { task_id: i.id, due_date: n.due, reason: n.reason, note: null };
+      if (n.act === 'done') return { client_id: i.client_id, follow_up: i.id };
+      return null;
+    }
+    function watch(col) {
+      var me = bridge.me && bridge.me();
+      if (!me || !db) return;
+      var card = document.createElement('section');
+      card.className = 'chartcard ovw-card ovw-today ovw-watch';
+      card.id = 'ovwWatch';
+      card.hidden = true;
+      card.innerHTML = '<div class="chart-head"><h3 class="chart-title">Needs you today</h3><span class="ovw-today-n"></span>' +
+        '<button class="btn btn-sm ovw-watch-again" type="button" data-a="refresh" hidden>Refresh</button></div>' +
+        '<div class="ovw-watch-list"></div><p class="msg" role="status"></p>';
+      col.appendChild(card);
+      var host = card.querySelector('.ovw-watch-list'), n = card.querySelector('.ovw-today-n'), again = card.querySelector('[data-a="refresh"]'),
+        msg = card.querySelector('.msg'), items = [];
+      var paint = function (d) {
+        if (!d || !d.on) { card.remove(); return; }
+        card.hidden = false;
+        items = d.items || [];
+        n.textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : '';
+        again.hidden = false;
+        again.disabled = !(d.left > 0);
+        again.title = d.left > 0 ? '' : 'No refreshes left today.';
+        if (!items.length) { UI.emptyLine(host, 'Nothing needs you today.'); return; }
+        host.innerHTML = items.map(function (i, k) {
+          var why = watchWhy(i), nx = i.next || {}, act = WATCH_ACT[nx.act];
+          var meta = (i.kind === 'lead_followup' || i.kind === 'client_quiet' || !i.client ? [] : [i.client]);
+          var acts = (act ? '<button class="btn btn-sm" type="button" data-a="act">' + esc(act[0]) + '</button>' : '') +
+            '<button class="btn btn-sm" type="button" data-a="open">Open' + CHEV + '</button>';
+          return '<div class="ovw-today-row ovw-watch-row" data-i="' + k + '"><span class="ovw-today-tile">' + (bridge.glyph ? bridge.glyph(WATCH_SEC[i.kind] || 'work') : '') + '</span>' +
+            '<button class="ovw-today-what" type="button" data-a="open"><b>' + esc(i.title) + '</b><small>' +
+              meta.map(function (m) { return '<span class="nb">' + esc(m) + '</span> · '; }).join('') +
+              '<span class="nb' + (why[1] ? ' is-late' : '') + '">' + esc(why[0]) + '</span></small></button>' +
+            '<span class="ovw-today-acts">' + acts + '</span>' +
+            (nx.say ? '<p class="ovw-watch-next">' + esc(nx.say) + '</p>' : '') +
+            (nx.act === 'message' && nx.message ? '<p class="ovw-watch-msg">' + esc(nx.message) + '</p>' : '') + '</div>';
+        }).join('');
+      };
+      var fail = function (e) {
+        card.hidden = false;
+        again.hidden = true;
+        n.textContent = '';
+        UI.failLine(host, 'Needs you today', (e && e.message) || '', load);
+      };
+      var load = function () {
+        UI.skeleton(host, 3);
+        Promise.resolve().then(function () { return db.rpc('morning_watch_read'); }).then(function (r) {
+          /* A database before the release answers no such function: no card. */
+          if (r && r.error && (r.error.code === 'PGRST202' || r.error.code === '42883')) { card.remove(); return; }
+          paint(rows(r));
+        }).catch(fail);
+      };
+      card.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-a]');
+        if (!b) return;
+        var a = b.getAttribute('data-a');
+        msg.textContent = ''; msg.className = 'msg';
+        if (a === 'retry') return;
+        if (a === 'refresh') {
+          again.disabled = true;
+          again.textContent = 'Refreshing…';
+          Promise.resolve().then(function () { return db.functions.invoke('morning-watch', { body: { action: 'refresh' } }); }).then(function (r) {
+            return (API.fnRefusal ? API.fnRefusal(r) : Promise.resolve(r.error ? 'failed' : '')).then(function (code) {
+              again.textContent = 'Refresh';
+              if (code === 'refresh-limit') { again.disabled = true; msg.textContent = 'No refreshes left today.'; return; }
+              if (code === 'busy') { again.disabled = false; msg.textContent = 'Still refreshing. Try again in a few minutes.'; return; }
+              if (code || !r.data || !r.data.ok) { again.disabled = false; msg.className = 'msg err'; msg.textContent = 'Not refreshed. Try again.'; return; }
+              paint(r.data);
+              if (r.data.ai) { msg.textContent = 'Suggestions could not be written. The list is up to date.'; }
+            });
+          }).catch(function () { again.textContent = 'Refresh'; again.disabled = false; msg.className = 'msg err'; msg.textContent = 'Not refreshed. Try again.'; });
+          return;
+        }
+        var row = b.closest('.ovw-watch-row'), i = row && items[Number(row.getAttribute('data-i'))];
+        if (!i) return;
+        if (a === 'open') { go(watchUrl(i.open), WATCH_SEC[i.kind] || 'work'); return; }
+        var nx = i.next || {}, act = WATCH_ACT[nx.act];
+        if (!act) return;
+        if (nx.act === 'message') { if (window.ADspaceCopy) window.ADspaceCopy.to(b, nx.message); return; }
+        var AG = window.ADspaceAgent;
+        if (!AG || !AG.propose || !AG.propose(act[1], watchInput(i, nx))) { msg.className = 'msg err'; msg.textContent = 'The Assistant is not available. Open the record instead.'; }
+      });
+      load();
+    }
     /* The next five working days: the colleague's tasks by their due date,
        and the client meetings they lead. */
     function week(col, d) {
@@ -2528,6 +2648,8 @@
       left.className = 'ovw-me-main'; right.className = 'ovw-me-side';
       cols.appendChild(left); cols.appendChild(right);
       box.appendChild(cols);
+      /* Needs you today stands above Today (MORNING WATCH, 2026-12-01). */
+      watch(left);
       var todayHost = document.createElement('div');
       todayHost.className = 'ovw-me-today';
       left.appendChild(todayHost);

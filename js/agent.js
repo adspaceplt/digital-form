@@ -2501,5 +2501,16 @@
     }
   });
 
-  window.ADspaceAgent = { open: open, ask: function (t) { var A = window.ADspaceAdmin; open(); if (!(A && A.gateState && !A.gateState('ai:agent').on)) ask(t); }, _tools: { read: READ, change: CHANGE, fit: fit, context: context }, scheduled: readSched };
+  /* A change proposed from elsewhere on the page (MORNING WATCH,
+     2026-12-01: the Dashboard's Needs you today): the panel opens on the
+     same card Claude would draw, written only at its Confirm, through the
+     same function, filed and undone as the card is. A change not among the
+     cards answers false and draws nothing. */
+  function propose(name, input) {
+    if (!/^propose_/.test(name || '') || !CHANGE[name] || !input) return false;
+    open();
+    cardFor({ id: 'page-' + Date.now(), input: JSON.parse(JSON.stringify(input)) }, CHANGE[name]);
+    return true;
+  }
+  window.ADspaceAgent = { open: open, ask: function (t) { var A = window.ADspaceAdmin; open(); if (!(A && A.gateState && !A.gateState('ai:agent').on)) ask(t); }, propose: propose, _tools: { read: READ, change: CHANGE, fit: fit, context: context }, scheduled: readSched };
 })();

@@ -6923,7 +6923,9 @@
     /* The ranges app_settings_set holds (2026-11-25: months, orad and remh
        were missing, so their sheets refused nothing and threw at Save). */
     months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], link: [7, 90, true],
-    sback: [0, 30, true], adreq: [1, 100, true], reuse: [0, 120, true] };
+    sback: [0, 30, true], adreq: [1, 100, true], reuse: [0, 120, true],
+    /* Morning watch (2026-12-01): its time a jittered :11 or :41, its limits. */
+    mclock: [511, 1141, true], wquiet: [3, 90, true], wref: [0, 10, true] };
   /* WORKING HOURS (2026-11-20, the user: "Give working hours a setting",
      "by default 10am to 7pm monday to friday, Saturday and sunday on
      demand"): a weekday's start and end as HHMM (1000, 1900), the lunch in
@@ -6952,9 +6954,17 @@
   /* A choice that takes its row whole: the weekend's segment and the
      lunch under it, the week's two times side by side above them. */
   var SET_WHOLE = { weekend: true, lunch: true, onoff: true };
+  /* Morning watch's time: the half hours of the morning, each at a jittered
+     minute (:11, :41) so the morning run never meets the hour's rush. */
+  function watchChoices() {
+    var out = [];
+    for (var t = 511; t <= 1141; t += (t % 100 === 11 ? 30 : 70)) out.push([String(t), clockOfSetting(t)]);
+    return out;
+  }
   var SET_CHOICES = {
     month: monthChoices,
     clock: clockChoices,
+    mclock: watchChoices,
     lunch: function () { return [0, 30, 45, 60, 90, 120].map(function (n) { return [String(n), lunchOfSetting(n)]; }); },
     weekend: function () { return WEEKEND_WORD.map(function (w, i) { return [String(i), w]; }); },
     onoff: function () { return [['1', 'On'], ['0', 'Off']]; }
@@ -7053,6 +7063,7 @@
     stage_back_days: [null, '', 'days back', '0 allows none.'],
     priority_urgent_hours: [null, '', 'hours'], priority_high_hours: [null, '', 'hours'], priority_medium_hours: [null, '', 'hours'],
     task_remind_hours: [null, '', 'hours', '0 turns this off.'],
+    watch_quiet_days: [null, '', 'days'], watch_wait_days: [null, '', 'days'], watch_refresh_day: [null, '', 'a day', '0 turns Refresh off.'],
     task_start_days: [null, '', 'days before the due date', '0 turns this off.'],
     ai_price_in: [null, 'US$'], ai_price_out: [null, 'US$'], ai_price_search: [null, 'US$'],
     reach_allowance_pct: [null, '', '%'],
@@ -7123,6 +7134,14 @@
     priority: { title: 'Priority deadlines', keys: [['priority_urgent_hours', 'Urgent', 'hours', '', 'Urgent', per('hour')],
       ['priority_high_hours', 'High', 'hours', '', 'High', per('hour')],
       ['priority_medium_hours', 'Medium', 'hours', '', 'Medium', per('hour')]] },
+    /* Morning watch (2026-12-01): the Dashboard's Needs you today, found
+       each working morning at its time; a client with no contact and a
+       content set waiting on the client join it after their days. */
+    watch: { title: 'Morning watch', keys: [['watch_on', 'Morning watch', 'onoff', '', 'Morning watch', function (v) { return Number(v) ? 'on' : 'off'; }],
+      ['watch_at', 'Time on working days', 'mclock', '', 'At', clockOfSetting],
+      ['watch_quiet_days', 'Client with no contact after', 'wquiet', '', 'Client with no contact after', per('day')],
+      ['watch_wait_days', 'Content set waiting on the client after', 'away', '', 'Content set waiting after', per('day')],
+      ['watch_refresh_day', 'Refreshes per colleague', 'wref', '', 'Refreshes', function (v) { return v + ' a day'; }]] },
     nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input', function (v) { return 'US$ ' + v; }],
@@ -7524,6 +7543,7 @@
     SETTING_SHEETS: SETTING_SHEETS, SET_BOUND: SET_BOUND,
     monthOfSetting: monthOfSetting,
     workHours: workHours,
+    clockWord: clockOfSetting,
     /* Write with AI waits for the client's brand (2026-10-12). */
     shortLink: shortLink,
     brandGate: brandGate,
