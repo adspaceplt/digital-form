@@ -121,3 +121,10 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   that stopped the stand-in parsing; fixed (`\\n`) with the tab bar
   hotfix. Left: Messages' Email rows (`wam-row.eml-row`) are neither the
   phone row nor on `phonerow-baseline.json`. Held here until it ships.
+- 2026-12-01, found by the Cash flow release's affected run and failing the
+  same on `main` (3bf3704), in code it did not touch: `supbills` (Paid this
+  month reads RM 0.00 on the 1st), `reports` (Published shows 25 rows, none
+  open, for the last three months), `creator` (the emails are queued:
+  received to the creator, to review to finance), `smsql` (`sm_reports_period`
+  refuses a row the suite seeds) and `phonerow` (the Email rows above).
+  Held here until each ships.

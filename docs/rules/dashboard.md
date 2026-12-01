@@ -176,14 +176,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     by month. The trends: On time by month (delivered and posted,
     two lines) and Active
     clients by month (each figure over its column, this month lighter).
-  - Sales under the lead row on Team (`#ovwPay`, 2026-11-22; the Bukku
-    structure mockup, item 6): Owed to us (the receivables open, the
-    overdue part in red under it) and We owe (creators' and suppliers'
-    bills open, each part named), the lead row's tiles two across, from
-    Clients' Payments' own figures (`payment_analysis`, one read a visit,
-    in the currency Payments opens on), at Clients: Billing Full control
-    alone; Owed to us opens Clients › Payments, We owe the Payments view
-    holding more of it that the reader may open (Creators' or Suppliers').
+  - Sales under the lead row on Team (`#ovwPay`, 2026-11-22; CASH FLOW,
+    2026-12-01): Receivable (what stands owed, the overdue part in red
+    under it) and Payable (creators', suppliers' and other bills open, each
+    part named), the lead row's tiles two across, Cash flow's own totals
+    (`payments_cash_flow`, one read a visit, in the currency it opens on),
+    at Clients: Billing Full control alone; both open Analytics' Cash flow.
   - Detail, under its labels: Sales (Leads to clients, one-line bars, each
     step's share of the one before; Pipeline now, a ring with the whole in
     its middle; Client stage changes: lost leads, paused, resumed, win-backs, lead to
@@ -258,7 +256,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   View, opening the client's Months) and Sets and reports without a month
   in My Work (Content Review or Reports at Manage, each opening its record),
   a row tone off.
-- Committed monthly value is its one money figure (the user, 2026-10-12):
+- Contracted (not yet invoiced) (named Committed monthly value until
+  2026-12-01, CASH FLOW) is its one money figure from the service lines,
+  Invoiced per month from Bukku its second line (Analytics' Sales tiles:
+  the last three whole months' average, said as one; Clients: Billing Full
+  control; a fifth tile stood alone on its row, so it is the tile's line)
+  (the user, 2026-10-12):
   for whoever may open a client's Services (`clients.services` at View),
   a month of each confirmed monthly line started by today (never a one-time
   item) by market, read from `client_services`

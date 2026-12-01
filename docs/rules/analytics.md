@@ -43,6 +43,19 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   adds it to `team_roles_admin_guard`, so only an admin grants it), with
   both trends readable. Never the start page, never a tab of the phone's bar (under More). The data is
   read under each table's own policies; only an AI analysis is stored.
+- Cash flow (`tab=cash`, CASH FLOW 2026-12-01; the user approving one
+  source, one overdue rule): drawn at Clients: Billing Full control with
+  Bukku on (`analyticsTab('cash')`), no period (its spans are its own), a
+  currency select in the bar where more than one is held. One read,
+  `payments_cash_flow`: Act now Receivable, Payable (overdue in red) and
+  the 13 weeks' net; This week the 13 weeks from this Monday (a chart, By
+  type beside it: clients, suppliers, creators, other bills ahead and paid,
+  expenses paid alone), Week by week full width (an overdue part in red
+  under this week's figure; Net hidden under 640px), Slowest payers (each
+  opening Clients › Payments searched, `adspace-pyn-find`); Monthly review
+  12 months paid in full by the day paid, and other bills and expenses by
+  account. Open documents alone, each instalment on its date, an overdue
+  one in this week; nothing averaged or projected (`tests/cashflow.js`).
 - Tabs (`tab=`, Sales left out; the view strip, a swipe, the arrows), each
   drawn where its section is at Full Access: Sales (Clients and Leads),
   Clients (Clients); no tab for a section until it holds a trend's history

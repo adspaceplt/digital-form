@@ -6,12 +6,13 @@
  * (`payment_analysis`, held to the clients the colleague sees) over the
  * last 24 months of Bukku's invoices, kept by `bukku-sync` every night and
  * on Read from Bukku: four figures (days sales outstanding, days to pay,
- * days paid late, paid on time), the open receivables by age, thirteen
- * weeks of money expected in and out, and a card a client (2026-12-01):
+ * days paid late, paid on time), the open receivables by age beside the
+ * clients paying latest, and a card a client (2026-12-01):
  * its totals across every company it is billed through, its averages, a
  * 12-month timeline of invoiced and paid, and a row a company, named by the
  * company Bukku billed; overdue first. One currency at a time, never added
- * across.
+ * across. Money owed to us alone: what is owed and when it comes in and
+ * goes out is Analytics' Cash flow (2026-12-01).
  *
  *   ADspacePayments.may()   — whether the view is offered
  *   ADspacePayments.on()    — whether it is on screen
@@ -93,6 +94,10 @@
     if (I && I.strip) I.strip('payments');
     var A = window.ADspaceAdmin;
     if (!quiet && A && A.setUrl) A.setUrl();
+    /* Opened from Cash flow's Slowest payers: that client searched. */
+    var want = null;
+    try { want = sessionStorage.getItem('adspace-pyn-find'); sessionStorage.removeItem('adspace-pyn-find'); } catch (e) { /* none */ }
+    if (want != null && $('pynFind')) { $('pynFind').value = want; st.q = want.trim().toLowerCase(); }
     load();
     return true;
   }
@@ -162,8 +167,7 @@
       return;
     }
     body.innerHTML = '<div class="ovw-kpis crm-tiles" id="pynTiles"></div>' +
-      '<div class="pyn-charts"><div id="pynAging"></div><div id="pynWeeks"></div></div>' +
-      '<div class="pyn-late" id="pynLate"></div>' +
+      '<div class="pyn-charts"><div id="pynAging"></div><div class="pyn-late" id="pynLate"></div></div>' +
       '<div id="pynPayers"></div>' +
       '<p class="pyn-note">' + esc(noteOf(d)) + '</p>';
     paintTiles(d);
@@ -210,8 +214,6 @@
   function paintCharts(d) {
     var s = d.summary || {}, a = s.aging || {}, CH = window.ADspaceChart, cur = d.currency;
     var fmt = function (v) { return money(v, cur); };
-    /* The weeks are an estimate: whole ringgit, so the scale reads at a glance. */
-    var whole = function (v) { return money(v, cur, 0); };
     CH.draw($('pynAging'), {
       kind: 'bars', title: 'Unpaid invoices by age', fmt: fmt, valueHead: 'Unpaid',
       rows: [
@@ -223,24 +225,6 @@
       ],
       empty: 'No unpaid invoices.'
     });
-    var weeks = d.weeks || [];
-    CH.draw($('pynWeeks'), {
-      kind: 'columns', title: 'Next 13 weeks', fmt: whole,
-      series: [{ label: 'Money in' }, { label: 'Money out', tone: 'mute' }],
-      cats: weeks.map(function (w) {
-        return { label: short(w.start), long: 'Week of ' + day(w.start), values: [Number(w.in) || 0, Number(w.out) || 0] };
-      }),
-      empty: 'Nothing expected.'
-    });
-    var later = d.later || {};
-    var tot = weeks.reduce(function (o, w) { o.i += Number(w.in) || 0; o.o += Number(w.out) || 0; return o; }, { i: 0, o: 0 });
-    var foot = document.createElement('dl');
-    foot.className = 'ovfacts pyn-sum';
-    var fact = function (k, v, late) { return '<div><dt>' + esc(k) + '</dt><dd' + (late ? ' class="is-late"' : '') + '>' + esc(v) + '</dd></div>'; };
-    foot.innerHTML = fact('Money in', fmt(tot.i)) + fact('Money out', fmt(tot.o)) + fact('Net', fmt(tot.i - tot.o), tot.i - tot.o < 0) +
-      (Number(later.in) || Number(later.out) ? fact('After 13 weeks', fmt(Number(later.in) || 0) + ' in · ' + fmt(Number(later.out) || 0) + ' out') : '');
-    var card = $('pynWeeks').querySelector('.chartcard');
-    if (card) card.insertBefore(foot, card.querySelector('.chart-data'));
   }
   /* Who pays latest (2026-12-01; the user: "the purpose is to see who drags
      the number out"): the ten clients paying furthest past the due date
