@@ -65,6 +65,7 @@
     el.querySelector('.bb-cap').style.width = s.cap + 'px';
     var disc = el.querySelector('.bb-disc'); disc.style.width = disc.style.height = s.size + 'px';
     el.classList.toggle('is-top', i === 0);
+    el.classList.toggle('is-low', i >= 13);
   }
   function make(o, k) {
     var el = document.createElement('figure');

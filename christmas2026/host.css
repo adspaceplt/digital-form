@@ -103,7 +103,8 @@ html, body.hs-body { background: var(--h-page); color: var(--h-ink); font-size: 
 .hs-small:empty { display: none; }
 .hs-remote { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .hs-remote .hs-btn { padding: 0 10px; }
-.hs-form { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px 10px; font-size: 13px; }
+.hs-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: 13px; }
+.hs-form > label:not(:first-child) { margin-top: 6px; }
 .hs-form > label { color: var(--h-mute); }
 .hs-form .hs-row2 { gap: 8px; }
 .hs-input[type="time"], .hs-input[type="date"], select.hs-input { min-width: 0; }

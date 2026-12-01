@@ -22,7 +22,8 @@
  *
  * The template's fields: {{name}} {{name_upper}} {{receipt}} {{count}}
  * {{drawings}} {{more}} {{code_img}} {{code_text}} {{zip_url}} {{agency}}
- * {{agency_upper}} {{wordmark}} {{website}} {{site}} {{privacy}} {{year}} {{next_year}}; the
+ * {{agency_upper}} {{wordmark}} {{website}} {{site}} {{privacy}} {{year}} {{next_year}}
+ * {{ornaments}} {{download}}; the
  * winner's line between <!--winner--> and <!--/winner-->, and the more line
  * between <!--more--> and <!--/more-->, are left out where they do not apply.
  * The code is one component (`codeImage`): a QR code opening the drawings
@@ -238,6 +239,8 @@ Deno.serve(async (req) => {
       if (cu.error) throw new Error('code: ' + cu.error.message);
       const v: Record<string, string> = {
         name: esc(g.name), name_upper: esc(g.name.toUpperCase()), receipt: no, count: String(g.count),
+        ornaments: g.count === 1 ? 'ornament' : 'ornaments',
+        download: g.count === 1 ? 'Download your drawing' : 'Download all ' + g.count + ' drawings',
         drawings: grid(g.shown, pic, tz), more: String(Math.max(0, g.count - 6)),
         code_img: '<img src="' + esc(pic(cpath)) + '" width="' + code.w + '" height="' + code.h + '" alt="' + no + '" style="display:block;margin:0 auto;width:' + code.w + 'px;height:' + code.h + 'px;">',
         code_text: no, zip_url: esc(portal + '/christmas2026/?zip=' + zpath), portal: esc(portal),
