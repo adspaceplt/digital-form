@@ -848,7 +848,7 @@
     var s = statusOf(x);
     var row = document.createElement('button');
     row.type = 'button';
-    row.className = 'wam-row';
+    row.className = 'wam-row eml-row';
     row.setAttribute('data-id', x.id);
     row.setAttribute('aria-label', (KIND[x.purpose] || 'Message') + ' copied for ' + (x.to_name || x.client || 'WhatsApp') + ' by ' + (x.created_by || 'a colleague'));
     var parts = [KIND[x.purpose] || 'Message', x.to_name ? x.client : ''].filter(Boolean).map(function (w, i) {
