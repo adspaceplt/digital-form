@@ -843,8 +843,11 @@
      its gap), the transcript folded after it. */
   function vsFacts(x) {
     var eng = englishOf(x), e = x.english || {};
-    /* Each answer under its question, the agent's rating beside it. */
+    /* Each answer under its question, the agent's rating beside it; a
+       question the call never reached, Not reached (the wrap-up,
+       2026-12-01). */
     var answers = (x.answers || []).map(function (a) {
+      if (a.source === 'unreached') return fact(a.question, 'Not reached');
       return fact(a.question, [a.answer ? esc(a.answer) : '', a.rating ? 'Rated ' + esc(a.rating) + ' of 5' : ''].filter(Boolean).join(' · '), 'is-pre');
     }).join('');
     var transcript = x.transcript && x.transcript.length ? '<details class="fmore"><summary>Transcript</summary><dl class="ovfacts">' + x.transcript.map(function (t) {
