@@ -16,8 +16,8 @@
 -- nothing), then this file. An old host tab left open after this file
 -- would empty the files and then meet no `purge()`: reload the host page.
 -- Safe to run twice.
--- ROLLBACK: run `xmas2026.purge()` from 2026-12-01-xmas2026-round3.sql and
--- its grant again, then
+-- ROLLBACK: run `xmas2026.purge()` as R4 (the drawing numbers) left it
+-- (it also empties `seen`) and its grant again, then
 --   drop function if exists xmas2026.purge(text), xmas2026.purge_unlock(text);
 -- and reload the host page from the commit before this one.
 -- ===========================================================================
@@ -77,6 +77,7 @@ begin
   delete from xmas2026.drawings d where d.id is not null;
   delete from xmas2026.people p where p.id is not null;
   delete from xmas2026.tries t where t.at is not null;
+  delete from xmas2026.seen s where s.device is not null;
   perform xmas2026.ping();
   return jsonb_build_object('ok', true);
 end $$;
