@@ -24,8 +24,7 @@
 
   /* What never moves: the garlands, the star, the drift, the marks. */
   $('lines').innerHTML = '<path d="M494 70 L86 724 M494 70 L902 724" fill="none" stroke="#d9b76a" stroke-width="1" opacity=".22"></path>' +
-    T.tiers.map(function (d) { return '<path d="' + d + '" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".75"></path>'; }).join('') +
-    '<path d="M470 744 H518 M478 744 V784 H510 V744" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".6"></path>';
+    T.tiers.map(function (d) { return '<path d="' + d + '" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".75"></path>'; }).join('');
   $('star').innerHTML = X.STARDEF + X.STAR;
   $('drift').innerHTML = X.DRIFT('drift1600');
   $('rdrift').innerHTML = X.DRIFT('rdrift1600');
@@ -47,14 +46,24 @@
   var now = function () { return Date.now() + offset; };
   var p2 = function (n) { return n < 10 ? '0' + n : '' + n; };
   function before() { return !!data && Date.parse(data.party_at) > now(); }
-  X.sky($('sky'), { lights: T.lights, map: mapBoard, showLights: function () { return !(data && data.reveal_at); } });
+  /* The QR code's place on the board, read once a second: no snow falls on it. */
+  var qrCalm = [];
+  function readQr() {
+    var el = $('qrBox'), m = mapBoard();
+    if (el.hidden || (data && data.reveal_at)) { qrCalm = []; return; }
+    var r = el.getBoundingClientRect();
+    qrCalm = [{ x: (r.left - m.x) / m.s - 4, y: (r.top - m.y) / m.s - 4, w: r.width / m.s + 8, h: r.height / m.s + 8 }];
+  }
+  setInterval(readQr, 1000);
+  window.addEventListener('resize', readQr);
+  X.sky($('sky'), { lights: T.lights, map: mapBoard, side: 989, hush: function () { return qrCalm; }, showLights: function () { return !(data && data.reveal_at); } });
 
   /* The countdown before the party, under the title. */
   function drawTimer() {
     if (!data) return;
     var ms = Math.max(0, Date.parse(data.party_at) - now());
     var d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
-    var units = [[p2(d), d === 1 ? 'Day' : 'Days'], [p2(h), h === 1 ? 'Hour' : 'Hours'], [p2(m), m === 1 ? 'Minute' : 'Minutes'], [p2(s), s === 1 ? 'Second' : 'Seconds']];
+    var units = [[String(d), d === 1 ? 'Day' : 'Days'], [p2(h), h === 1 ? 'Hour' : 'Hours'], [p2(m), m === 1 ? 'Minute' : 'Minutes'], [p2(s), s === 1 ? 'Second' : 'Seconds']];
     $('timer').innerHTML = units.map(function (u) { return '<div><b class="goldtext">' + u[0] + '</b><span>' + u[1] + '</span></div>'; }).join('');
   }
 
@@ -63,7 +72,7 @@
   var els = {}, wasEmpty = true, lastTop = null;
   function place(el, i) {
     var s = T.slots[i];
-    el.style.left = s.left + 'px'; el.style.top = s.top + 'px'; el.style.width = s.size + 'px';
+    el.style.setProperty('--x', s.left + 'px'); el.style.setProperty('--y', s.top + 'px'); el.style.width = s.size + 'px';
     el.querySelector('.bb-hook').style.height = s.hook + 'px';
     el.querySelector('.bb-cap').style.width = s.cap + 'px';
     var disc = el.querySelector('.bb-disc'); disc.style.width = disc.style.height = s.size + 'px';
@@ -157,7 +166,6 @@
     $('baubles').hidden = pre;
     $('timer').hidden = !pre;
     $('when').hidden = !pre;
-    $('qrWait').hidden = !pre;
     $('qrBox').hidden = pre;
     $('figs').hidden = pre;
     $('url').hidden = pre;
