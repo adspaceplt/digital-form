@@ -2545,7 +2545,7 @@
         if (a === 'open') { go(watchUrl(i.open), WATCH_SEC[i.kind] || 'work'); return; }
         var nx = i.next || {}, act = WATCH_ACT[nx.act];
         if (!act) return;
-        if (nx.act === 'message') { if (window.ADspaceCopy) window.ADspaceCopy.to(b, nx.message); return; }
+        if (nx.act === 'message') { window.ADspaceAdmin.waCopy(b, nx.message, { purpose: 'suggested', client: i.client_id || null }); return; }
         var AG = window.ADspaceAgent;
         if (!AG || !AG.propose || !AG.propose(act[1], watchInput(i, nx))) { msg.className = 'msg err'; msg.textContent = 'The Assistant is not available. Press Open instead.'; }
       });
