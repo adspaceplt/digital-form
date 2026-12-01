@@ -4,6 +4,7 @@
   var LIVE_COLS = {
     activity_log: 'id actor action subject detail created_at ref client_id campaign_id creator_id actor_id member_id',
     agent_schedules: 'id team_member_id kind run_at title payload condition condition_ref state result created_at ran_at cancelled_at',
+    morning_watch: 'id team_member_id day items state prompt_version press_id refreshes made_at drafted_at',
     ai_drafts: 'id report_id team_member_id outcome created_at client_id kind period_start period_end purpose result basis version_no brand_id batch_id input_tokens output_tokens model script_id web_searches agent_steps',
     brand_analyses: 'id client_id version analysis sources basis hypothesis model press_id created_by created_at confirmed_by confirmed_at',
     client_brands: 'id client_id name active logo created_at updated_at',
@@ -404,6 +405,8 @@
     ops_month_invoices_of: 'p_client',
     ops_months_not_invoiced: '',
     ops_month_links_missing: '',
+    morning_watch_read: '',
+    morning_watch_refresh: '',
     ops_month_invoice_ask: 'p_engagement',
     ops_log: 'p_task p_detail p_to p_from p_type',
     ops_mark_live: 'p_note p_reason p_live_at p_assignee p_task p_version',
@@ -3862,7 +3865,7 @@ function cardSlugFree(name, self, email) {
     var r = on.length ? on[on.length - 1] : rows[0];
     return r ? Number(r.value) : null;
   }
-  var APP_SEED = { timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
+  var APP_SEED = { watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
     term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10, report_due_days: 7, revision_due_days: 1, ai_price_in: 4, ai_price_out: 20, ai_price_search: 10,
 
     meta_checks: 1, reach_allowance_pct: 0.5,
@@ -4593,7 +4596,9 @@ function cardSlugFree(name, self, email) {
           (k === 'wa_repeat_hours' && (v < 0 || v > 168 || v % 1)) || (k === 'quote_wa_day' && (v < 0 || v > 500 || v % 1)) ||
           (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) ||
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
-          (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
+          (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) ||
+          (k === 'watch_on' && v !== 0 && v !== 1) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
+          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
           (k === 'analytics_change_pct' && (v < 1 || v > 50 || v % 1)) ||
@@ -6265,6 +6270,17 @@ function cardSlugFree(name, self, email) {
     var p = k.split('.');
     return p[0] === 'activity' && p[1] ? p[1] : p[0];
   }
+
+  function watchOn(m) {
+    return appSet('watch_on', appToday()) === 1 && !!m && m.active && !m.system && swOf(m, 'ai_on') && aiCap(m.id, 'agent') > 0;
+  }
+  var WATCH_KIND = { task_late: ['ops', 'ops', 'view'], task_today: ['ops', 'ops', 'view'], lead_followup: ['clients', 'clients.leads', 'view'],
+    next_action: ['clients', 'clients.calls', 'view'], client_quiet: ['clients', 'clients', 'view'], set_waiting: ['review', 'review.sets', 'view'],
+    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'manage'] };
+  function watchKindOk(kind) {
+    var k = WATCH_KIND[kind];
+    return !!k && moduleOn(k[0]) && (k[0] !== 'bukku' || moduleOn('clients')) && opsAllowed(k[1], k[2]);
+  }
   function moduleOn(m) { var r = modRows().filter(function (x) { return x.key === m; })[0]; return !r || r.is_on !== false; }
 
   var MOD_FN = { perf_initiatives_mine: 'performance', perf_initiative_save: 'performance', perf_initiative_withdraw: 'performance',
@@ -7882,6 +7898,29 @@ function opsCodeRange(cid, period, ty, src, seq) {
         rows: (DB.ops_month_invoices || []).filter(function (x) { return x.client_id === args.p_client; }).map(function (x) {
           return { engagement: x.engagement_id, state: x.state, invoices: x.invoices, checked_at: x.checked_at };
         }) };
+    }
+
+    if (name === 'morning_watch_read' || name === 'morning_watch_refresh') {
+      var mwMe = opsMe();
+      if (!mwMe) return { error: 'denied' };
+      if (!watchOn(mwMe)) return name === 'morning_watch_read' ? { ok: true, on: false } : { error: 'off' };
+      var mwDay = appToday(), mwLim = appSet('watch_refresh_day', mwDay);
+      DB.morning_watch = DB.morning_watch || [];
+      var mwRow = DB.morning_watch.filter(function (r) { return r.team_member_id === mwMe.id && r.day === mwDay; })[0];
+      if (name === 'morning_watch_refresh') {
+        if (mwRow && (mwRow.refreshes || 0) >= mwLim) return { error: 'refresh-limit', limit: mwLim };
+        if (!mwRow) DB.morning_watch.push(mwRow = { id: nid('mw'), team_member_id: mwMe.id, day: mwDay, items: [], state: 'detected', refreshes: 0 });
+        mwRow.items = JSON.parse(JSON.stringify(window.__watchLive || mwRow.items || []));
+        mwRow.state = mwRow.items.length ? 'detected' : 'drafted';
+        mwRow.refreshes = (mwRow.refreshes || 0) + 1;
+        mwRow.made_at = new Date().toISOString(); mwRow.drafted_at = null;
+        persist();
+        return { ok: true, id: mwRow.id, items: mwRow.items.length, left: Math.max(0, mwLim - mwRow.refreshes) };
+      }
+      var mwItems = mwRow ? mwRow.items || [] : (window.__watchLive || []).map(function (i) { var c = Object.assign({}, i); delete c.next; return c; });
+      return { ok: true, on: true, day: mwDay, state: mwRow ? mwRow.state : 'none', made_at: mwRow ? mwRow.made_at || null : null,
+        drafted_at: mwRow ? mwRow.drafted_at || null : null, at: appSet('watch_at', mwDay), left: Math.max(0, mwLim - (mwRow ? mwRow.refreshes || 0 : 0)),
+        items: mwItems.filter(function (i) { return watchKindOk(i.kind); }) };
     }
     if (name === 'ops_month_links_missing') {
       if (!opsMe()) return [];
@@ -12356,7 +12395,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       persist();
       return Promise.resolve({ data: sout, error: null });
     }
-    if (/^ops_|^client_open_tasks$|^client_code_next$|^client_vic_set$|^client_portal_access_set$|^vic_clients$|^team_rows$|^team_task_takers$|^team_pickable$/.test(name)) {
+    if (/^ops_|^morning_watch_|^client_open_tasks$|^client_code_next$|^client_vic_set$|^client_portal_access_set$|^vic_clients$|^team_rows$|^team_task_takers$|^team_pickable$/.test(name)) {
       var out = opsRpc(name, args);
       if (out && out.__raise) return Promise.resolve({ data: null, error: { code: 'P0001', message: out.__raise } });
       if (out !== null) return Promise.resolve({ data: out, error: null });
@@ -22389,6 +22428,27 @@ function opsCodeRange(cid, period, ty, src, seq) {
           });
         }
 
+        if (name === 'morning-watch') {
+          var wb = (opts && opts.body) || {};
+          (window.__watchAsked = window.__watchAsked || []).push(JSON.parse(JSON.stringify(wb)));
+          if (wb.action !== 'refresh') return Promise.resolve({ data: { error: 'bad-request' }, error: null });
+          return rpc('morning_watch_refresh', {}).then(function (r) {
+            var g = r.data || {};
+            if (r.error) return { data: { error: 'needs-update' }, error: null };
+            if (g.error) return { data: g, error: null };
+            var row = (DB.morning_watch || []).filter(function (x) { return x.id === g.id; })[0];
+            var fail = window.__watchFail || '';
+            if (row && row.items.length) {
+              var dr = window.__watchDrafts || {};
+              row.items.forEach(function (i) { delete i.next; if (!fail && dr[i.key]) i.next = JSON.parse(JSON.stringify(dr[i.key])); });
+              row.state = fail ? 'failed' : 'drafted'; row.drafted_at = new Date().toISOString();
+              persist();
+            }
+            return rpc('morning_watch_read', {}).then(function (rd) {
+              return { data: Object.assign({}, rd.data || {}, { left: g.left, ai: fail || undefined }), error: null };
+            });
+          });
+        }
         if (name === 'portal-agent') {
           var ab = (opts && opts.body) || {};
           (window.__agentAsked = window.__agentAsked || []).push(JSON.parse(JSON.stringify(ab)));

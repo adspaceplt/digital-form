@@ -385,7 +385,7 @@ only a one-line pointer to it.
 | Bukku | `docs/rules/bukku.md` | `js/bukku.js`, `js/invoices.js`, `supabase/functions/bukku-sync` |
 | Content Review | `docs/rules/content-review.md` | `review/`, `js/review.js`, `js/mockups.js`, `js/media.js`, `supabase/functions/caption-draft` |
 | Creators | `docs/rules/creator-campaigns.md` | `js/campaigns.js`, `js/creators.js`, `js/creator.js`, `js/decide.js`, `creators/`, `creator/`, `supabase/functions/creator-mail` |
-| Dashboard | `docs/rules/dashboard.md` | `js/overview.js` |
+| Dashboard | `docs/rules/dashboard.md` | `js/overview.js`, `supabase/functions/morning-watch` |
 | Analytics | `docs/rules/analytics.md` | `js/analytics.js`, `supabase/functions/analytics-read` |
 | My Work | `docs/rules/my-work.md` | `js/ops.js`, `supabase/functions/meet-create` |
 | Outstation record | `docs/rules/outstation.md` | `js/outstation.js`, `supabase/functions/outstation-geo` |
