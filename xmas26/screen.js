@@ -134,7 +134,7 @@
     var start = Date.parse(r), last = null;
     clearInterval(countTimer);
     var step = function () {
-      var left = 10 - Math.floor((now() - start) / 1000);
+      var left = Math.min(10, 10 - Math.floor((now() - start) / 1000));
       if (left <= 0) {
         clearInterval(countTimer); $('countdown').innerHTML = ''; counted = true; drawWinner();
         if (!data.winner && askedWin !== r) { askedWin = r; setTimeout(function () { if (data && !data.winner) look(); }, 3000); }
