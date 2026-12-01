@@ -1,12 +1,17 @@
 /* The host console (XMAS2026): the portal's own session (the same
-   origin's sign-in, read, never a second one), the event admin's alone. The top of the tree, the TV's remote, the schedule, the
-   music, every drawing 60 a page with its ⋯, Pause, Reveal winner, Download
-   all, the thank-you notes, an admin's test receipt and Delete event data. */
+   origin's sign-in, read, never a second one), the event admin's alone.
+   A strip at the top (the top of the tree, the live figures, Intake, the
+   TV's music keys, Reveal winner, Settings); Settings opens the schedule,
+   the tree's pace, the load, the music, the guests and the event's data;
+   below, every drawing, newest first, 60 more as the reader nears the end,
+   each with its ⋯. */
 (function () {
   var X = window.Xmas, C = window.ADSPACE_CONFIG || {};
   var $ = function (id) { return document.getElementById(id); };
   var sb = window.supabase.createClient(X.url, X.key, { db: { schema: X.schema } });
-  var data = null, filter = 'all', page = 0, busy = false, tracks = [];
+  var data = null, filter = 'all', busy = false, tracks = [];
+  /* The grid: every drawing loaded, newest first; new ones held while the reader is scrolled down. */
+  var items = [], held = [], pages = 1, done = false, more = false, gen = 0;
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-mark]'), function (el) { el.innerHTML = X.wordmarkImg('hs-logo'); });
   function view(id) { ['sign', 'denied', 'host'].forEach(function (v) { $(v).hidden = v !== id; }); }
@@ -25,8 +30,11 @@
   var SAID = { denied: 'You do not have permission to do this. Please ask an admin.', 'not-found': 'This ornament no longer exists.',
     hidden: 'Restore the ornament first.', revealed: 'Reopen the tree first.', empty: 'The tree has no ornaments to reveal.',
     bad: 'Enter a valid date and time.', 'bad-email': 'Enter a valid email address.',
-    'mail-not-set-up': 'Email is not set up yet. Please contact an admin.', 'no-template': 'The email template is not available at the moment. Please contact an admin.' };
+    'mail-not-set-up': 'Email is not set up yet. Please contact an admin.', 'no-code': 'The master code is not set. Please contact an admin.',
+    'code-needed': 'Enter the master code.', locked: 'Too many attempts. Try again in 15 minutes.', 'no-template': 'The email template is not available at the moment. Please contact an admin.' };
   var said = function (code) { return SAID[code] || 'Not saved. Please try again.'; };
+  /* A refusal of the master code, with the tries left. */
+  function codeSaid(e) { return e && e.error === 'wrong-code' ? 'The master code is incorrect. ' + e.left + (e.left === 1 ? ' attempt' : ' attempts') + ' left.' : e && SAID[e.error] || 'Not deleted. Please try again.'; }
 
   /* The agency's clock for every time typed and drawn. */
   function parts(iso) {
@@ -62,10 +70,19 @@
       return r.data;
     });
   }
+  /* One read at a time: a read asked for while one runs waits for it and
+     runs once after, however many were asked for. */
+  var reading = null, again = false;
   function load() {
-    return rpc('host', { p_filter: filter, p_page: page }).then(function (d) { data = d; render(); }).catch(function (e) {
+    if (reading) { again = true; return reading.then(function () { return reading || Promise.resolve(); }); }
+    var g = gen;
+    reading = rpc('host', { p_filter: filter, p_page: 0 }).then(function (d) { if (g !== gen) { again = true; return; } data = d; merge(d.drawings || []); render(); }).catch(function (e) {
       if (e && e.error === 'denied') view('denied'); else bar('Unable to load. Please try again.', true);
+    }).then(function () {
+      reading = null;
+      if (again) { again = false; return load(); }
     });
+    return reading;
   }
   var formTouched = false, musicTouched = false;
   function render() {
@@ -75,15 +92,19 @@
     var st = $('liveState');
     st.className = 'hs-state' + (d.reveal_at || closed ? ' is-off' : d.paused || before ? ' is-wait' : '');
     st.querySelector('span').textContent = d.reveal_at ? 'Revealed' : closed ? 'Closed' : d.paused ? 'Paused' : before ? 'Counting down' : 'Live';
-    $('pauseBtn').textContent = d.intake === 'paused' ? 'Resume' : 'Pause';
     if (document.activeElement !== $('wait')) $('wait').value = d.wait_secs;
     $('waitVal').textContent = $('wait').value + ' s';
     Array.prototype.forEach.call($('intake').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-in') === d.intake ? 'true' : 'false'); });
-    var L = d.load || {}, wait = d.wait_secs * (d.intake === 'slow' ? 2 : 1);
+    var L = d.load || {};
     var dot = function (v, ok, near) { return v == null ? 'is-off' : v <= ok ? 'is-ok' : v <= near ? 'is-wait' : 'is-late'; };
-    var rows = [['Drawings in the last minute', L.last_minute, 'is-ok'], ['Waiting for the screen', L.queue, dot(L.queue, 0, 5)],
-      ['Send to screen, median', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 10, 20)],
+    var rows = [['Tree changes every', d.beat_secs + ' s', 'is-ok'], ['Active phones (last 5 minutes)', L.active, 'is-ok'],
+      ['Current wait', (L.wait == null ? d.wait_secs : L.wait) + ' s', dot(L.wait, 30, 60)],
+      ['Drawings in the last minute', L.last_minute, 'is-ok'], ['Drawings in queue', L.queue, dot(L.queue, 5, 20)],
+      ['Time to appear (median)', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 30, 60)],
       ['Refused, last 5 minutes', L.refused, dot(L.refused, 20, 60)], ['Failed uploads, last 5 minutes', L.failed, dot(L.failed, 0, 3)]];
+    var figs = [['Last minute', L.last_minute, 'is-ok'], ['In queue', L.queue, dot(L.queue, 5, 20)],
+      ['Time to appear', L.median_secs == null ? '—' : L.median_secs + ' s', dot(L.median_secs, 30, 60)]];
+    $('figs').innerHTML = figs.map(function (r) { return '<div><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd><dt>' + r[0] + '</dt></div>'; }).join('');
     $('loadFacts').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd>'; }).join('');
     $('testMode').checked = !!d.test_mode;
     $('purgeTest').hidden = !d.tests;
@@ -92,16 +113,24 @@
     $('guests').innerHTML = gs.length ? gs.map(function (g) {
       return '<li><span>' + X.esc(g.name) + '</span><span class="hs-mute">' + g.count + '</span><span class="hs-mute">' + (g.downloads ? 'Downloaded' : g.mailed ? 'Sent' : '') + '</span></li>';
     }).join('') : '<li class="hs-mute">No guests.</li>';
-    $('pauseBtn').hidden = !!d.reveal_at;
     $('revealBtn').textContent = d.reveal_at ? 'Reopen the tree' : 'Reveal winner';
     $('revealBtn').classList.toggle('hs-primary', !d.reveal_at);
     $('mailBtn').hidden = !d.to_mail;
     $('topDisc').className = 'hs-topdisc' + (top ? '' : ' is-empty');
     $('topDisc').innerHTML = top ? '<img alt="' + X.esc('A drawing by ' + top.name) + '" src="' + X.esc(X.pic(top.thumb)) + '">' : '';
     $('topName').textContent = top ? top.name : 'No ornaments';
-    $('topSince').textContent = top && d.top_since ? 'On top since ' + X.time(d.top_since) : '';
+    skew = Date.parse(d.now) - Date.now();
+    pinLine();
+    $('releaseBtn').hidden = !d.pinned;
     $('fCount').textContent = d.count; $('fPeople').textContent = d.people; $('fHidden').textContent = d.hidden;
-    Array.prototype.forEach.call($('topMode').children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-mode') === d.top_mode ? 'true' : 'false'); });
+    if (document.activeElement !== $('beat')) $('beat').value = d.beat_secs;
+    if (document.activeElement !== $('topSecs')) $('topSecs').value = d.top_secs;
+    beatText(); $('topSecsVal').textContent = $('topSecs').value + ' s';
+    var ds = d.draws || [];
+    $('draws').innerHTML = ds.length ? ds.map(function (x) {
+      return '<li><span class="hs-drawdisc"><img alt="" src="' + X.esc(X.pic(x.thumb)) + '"></span><span>' + X.esc(x.name) + '</span>' +
+        '<span class="hs-mute">' + X.esc(x.kind === 'win' ? 'Winner' : x.kind === 'pin' ? 'Pinned' + (x.by ? ' by ' + x.by : '') + ', ' + (x.secs ? lasting(x.secs) : 'until released') : x.kind === 'release' ? 'Released' : X.time(x.at)) + '</span></li>';
+    }).join('') : '<li class="hs-mute">No top ornaments yet.</li>';
     if (!formTouched) {
       var p = parts(d.party_at); $('partyDay').value = p.day; $('partyTime').value = p.time;
       $('closeTime').value = d.close_at ? parts(d.close_at).time : '';
@@ -122,26 +151,150 @@
       b.textContent = names[f] + ' ' + counts[f];
       b.setAttribute('aria-selected', f === filter ? 'true' : 'false');
     });
-    var topId = top && top.id;
-    $('items').innerHTML = list.map(function (x) {
-      var meta = x.state === 'hidden' ? 'Hidden' : x.id === topId ? 'On top' : X.time(x.at);
-      return '<figure class="hs-item' + (x.state === 'hidden' ? ' is-hidden' : '') + (x.id === topId ? ' is-top' : '') + '" data-id="' + x.id + '">' +
-        '<div class="hs-discwrap"><div class="hs-disc"><img loading="lazy" decoding="async" width="96" height="96" alt="' + X.esc('A drawing by ' + x.name) + '" src="' + X.esc(X.pic(x.thumb)) + '"></div>' +
-        '<button type="button" class="hs-more" aria-label="' + X.esc('More for ' + x.name) + '" aria-haspopup="menu">' +
-        '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></div>' +
-        '<figcaption>' + X.esc(x.name) + '</figcaption><span class="hs-mute">' + meta + '</span></figure>';
-    }).join('');
-    $('empty').hidden = list.length > 0;
-    $('empty').textContent = filter === 'hidden' ? 'No hidden ornaments.' : 'No ornaments.';
-    var total = counts[filter] || 0, pages = Math.max(1, Math.ceil(total / 60));
-    if (page >= pages && page > 0) { page = pages - 1; load(); return; }
-    $('pager').hidden = pages <= 1;
-    $('pageText').textContent = 'Page ' + (page + 1) + ' of ' + pages;
-    $('prevPage').disabled = page === 0; $('nextPage').disabled = page >= pages - 1;
+    drawItems();
   }
-  $('filter').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; filter = b.getAttribute('data-f'); page = 0; load(); });
-  $('prevPage').addEventListener('click', function () { if (page > 0) { page--; load().then(function () { $('items').scrollIntoView({ block: 'nearest' }); }); } });
-  $('nextPage').addEventListener('click', function () { page++; load().then(function () { $('items').scrollIntoView({ block: 'nearest' }); }); });
+  $('filter').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.getAttribute('data-f') === filter) return;
+    filter = b.getAttribute('data-f'); gen++; items = []; held = []; pages = 1; done = false; $('items').innerHTML = ''; load();
+  });
+
+  /* ---- The grid: keyed, so a read moves no figure the reader is looking at */
+  function byId(list) { var m = {}; list.forEach(function (x) { m[x.id] = x; }); return m; }
+  function stripBottom() { var r = $('strip').getBoundingClientRect(); return getComputedStyle($('strip')).position === 'sticky' ? Math.max(0, r.bottom) : 0; }
+  function atTop() { return !items.length || $('items').getBoundingClientRect().top >= stripBottom() - 4; }
+  /* Page one, read again: at the top it replaces the head of the list; scrolled
+     down, a drawing already shown is updated in place and a new one is held. */
+  function merge(list) {
+    var fresh = byId(list);
+    if (atTop()) {
+      var last = list.length ? list[list.length - 1].at : null;
+      items = list.concat(items.filter(function (x) { return !fresh[x.id] && last && x.at < last; }));
+      held = [];
+      if (list.length < 60 && items.length === list.length) done = true;
+      return;
+    }
+    var have = byId(items), wait = byId(held), add = [];
+    list.forEach(function (x) {
+      if (have[x.id]) { for (var k in x) have[x.id][k] = x[k]; }
+      else if (wait[x.id]) { for (var j in x) wait[x.id][j] = x[j]; }
+      else add.push(x);
+    });
+    held = add.concat(held);
+  }
+  function fig(x, topId) {
+    var meta = x.state === 'hidden' ? 'Hidden' : x.id === topId ? 'On top' : X.time(x.at);
+    return '<figure class="hs-item' + (x.state === 'hidden' ? ' is-hidden' : '') + (x.id === topId ? ' is-top' : '') + '" data-id="' + x.id + '">' +
+      '<div class="hs-discwrap"><div class="hs-disc"><img loading="lazy" decoding="async" width="96" height="96" alt="' + X.esc('A drawing by ' + x.name) + '" src="' + X.esc(X.pic(x.thumb)) + '"></div>' +
+      '<button type="button" class="hs-more" aria-label="' + X.esc('More for ' + x.name) + '" aria-haspopup="menu">' +
+      '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button></div>' +
+      '<figcaption>' + X.esc(x.name) + (x.no ? ' <span class="hs-mute">' + X.no(x.no) + '</span>' : '') + '</figcaption><span class="hs-mute">' + meta + '</span></figure>';
+  }
+  function drawItems() {
+    var box = $('items'), topId = data && (data.tree || [])[0] && data.tree[0].id, el = {}, prev = null;
+    Array.prototype.forEach.call(box.children, function (f) { el[f.getAttribute('data-id')] = f; });
+    items.forEach(function (x) {
+      var sig = x.state + '|' + (x.id === topId) + '|' + x.at + '|' + x.thumb + '|' + x.name + '|' + x.no, f = el[x.id];
+      if (!f || f.getAttribute('data-sig') !== sig) {
+        var t = document.createElement('div'); t.innerHTML = fig(x, topId);
+        var n = t.firstChild; n.setAttribute('data-sig', sig);
+        if (f) { if (f.contains(document.activeElement)) { f.className = n.className; f.setAttribute('data-sig', sig); f.lastChild.textContent = n.lastChild.textContent; n = f; } else box.replaceChild(n, f); }
+        f = n;
+      }
+      delete el[x.id];
+      var want = prev ? prev.nextSibling : box.firstChild;
+      if (want !== f) box.insertBefore(f, want);
+      prev = f;
+    });
+    for (var k in el) el[k].remove();
+    var counts = { all: data.all, tree: data.on_tree, hidden: data.hidden };
+    if (items.length >= (counts[filter] || 0)) done = true;
+    $('empty').hidden = items.length > 0;
+    $('empty').textContent = filter === 'hidden' ? 'No hidden ornaments.' : 'No ornaments.';
+    $('newPill').hidden = !held.length;
+    $('newPill').textContent = 'Show ' + held.length + ' new';
+    placePill();
+    $('moreText').textContent = more ? 'Loading…' : $('moreRetry').hidden ? '' : 'Not loaded.';
+    if (!more) nearEnd();
+  }
+  function flush() {
+    if (!held.length) return;
+    var have = byId(items);
+    items = held.filter(function (x) { return !have[x.id]; }).concat(items); held = [];
+    drawItems();
+  }
+  $('newPill').addEventListener('click', function () {
+    flush();
+    var y = $('items').closest('.hs-all').getBoundingClientRect().top + window.pageYOffset - stripBottom() - 12;
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  });
+  function placePill() { if (!$('newPill').hidden) $('newPill').style.top = (stripBottom() + 12) + 'px'; }
+  /* The next 60, read as the reader nears the end: one read at a time. */
+  function nearEnd() {
+    if (done || more || reading || !items.length || !$('moreRetry').hidden) return;
+    if ($('moreRow').getBoundingClientRect().top > window.innerHeight + 800) return;
+    more = true; $('moreText').textContent = 'Loading…';
+    var g = gen;
+    rpc('host', { p_filter: filter, p_page: pages }).then(function (d) {
+      if (g !== gen) return;
+      var list = d.drawings || [], have = byId(items.concat(held));
+      items = items.concat(list.filter(function (x) { return !have[x.id]; }));
+      pages++;
+      if (list.length < 60) done = true;
+    }).catch(function () { if (g === gen) $('moreRetry').hidden = false; }).then(function () {
+      more = false; if (data) drawItems();
+    });
+  }
+  /* Find by number: in All, reading 60 more at a time until it is loaded. */
+  function readMore() {
+    if (done) return Promise.resolve(false);
+    var g = gen;
+    return rpc('host', { p_filter: filter, p_page: pages }).then(function (d) {
+      if (g !== gen) return false;
+      var list = d.drawings || [], have = byId(items.concat(held));
+      items = items.concat(list.filter(function (x) { return !have[x.id]; }));
+      pages++; if (list.length < 60) done = true;
+      return true;
+    });
+  }
+  $('findForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var n = parseInt(String($('findNo').value).replace(/\D/g, ''), 10);
+    if (!n) { bar('Enter an ornament number.', true); return; }
+    var start = filter === 'all' ? Promise.resolve() : (function () {
+      filter = 'all'; gen++; items = []; held = []; pages = 1; done = false; $('items').innerHTML = ''; return load();
+    })();
+    function look() {
+      var hit = items.filter(function (x) { return x.no === n; })[0];
+      if (hit) {
+        drawItems();
+        var f = $('items').querySelector('[data-id="' + hit.id + '"]');
+        Array.prototype.forEach.call($('items').querySelectorAll('.is-found'), function (o) { o.classList.remove('is-found'); });
+        f.classList.add('is-found'); f.scrollIntoView({ block: 'center' }); f.querySelector('.hs-more').focus({ preventScroll: true });
+        bar('');
+        return Promise.resolve();
+      }
+      if (done) { drawItems(); bar('No ornament ' + X.no(n) + '.', true); return Promise.resolve(); }
+      bar('Finding ' + X.no(n) + '…');
+      return readMore().then(look);
+    }
+    start.then(function () { flush(); return look(); }).catch(function () { bar('Unable to load. Please try again.', true); });
+  });
+  $('moreRetry').addEventListener('click', function () { this.hidden = true; $('moreText').textContent = ''; nearEnd(); });
+  var ticking = false;
+  window.addEventListener('scroll', function () {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(function () { ticking = false; if (!data) return; placePill(); if (held.length && atTop()) flush(); else nearEnd(); });
+  }, { passive: true });
+  window.addEventListener('resize', function () { if (data) nearEnd(); });
+
+  /* ---- Settings: shut by default; the choice kept on this device ---------- */
+  var SET = 'xmas26-host-settings';
+  function setOpen(on) {
+    $('panel').hidden = !on; $('setBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+    try { localStorage.setItem(SET, on ? '1' : '0'); } catch (e) { /* kept for this visit */ }
+  }
+  (function () { var on = false; try { on = localStorage.getItem(SET) === '1'; } catch (e) { /* shut */ } setOpen(on); })();
+  $('setBtn').addEventListener('click', function () { setOpen($('panel').hidden); });
 
   function act(p, okText) {
     if (busy) return Promise.resolve(false);
@@ -150,7 +303,6 @@
       .catch(function (e) { bar(said(e && e.error), true); return false; })
       .then(function (r) { busy = false; return r; });
   }
-  $('pauseBtn').addEventListener('click', function () { act(rpc('save', { p: { intake: data.intake === 'paused' ? 'open' : 'paused' } })); });
   $('wait').addEventListener('input', function () { $('waitVal').textContent = this.value + ' s'; });
   $('wait').addEventListener('change', function () { act(rpc('save', { p: { wait_secs: +this.value } }), 'Wait set to ' + this.value + ' s.'); });
   $('intake').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) act(rpc('save', { p: { intake: b.getAttribute('data-in') } })); });
@@ -167,7 +319,28 @@
       }).then(function () { bar('Deleted.'); load(); }).catch(function () { bar('Not deleted. Please try again.', true); });
     });
   });
-  $('topMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) act(rpc('save', { p: { top_mode: b.getAttribute('data-mode') } })); });
+  /* The pin's line: Pinned, with the time left on a timed pin. */
+  var skew = 0;
+  function lasting(secs) { return secs % 60 ? secs + ' s' : secs / 60 + ' min'; }
+  function pinLine() {
+    var d = data, top = d && (d.tree || [])[0];
+    if (!d) return;
+    if (!d.pinned) { $('topSince').textContent = top && d.top_since ? 'On top since ' + X.time(d.top_since) : ''; return; }
+    if (!d.pinned.until) { $('topSince').textContent = 'Pinned'; return; }
+    var left = Math.max(0, Math.ceil((Date.parse(d.pinned.until) - Date.now() - skew) / 1000));
+    $('topSince').textContent = 'Pinned · ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + ' left';
+  }
+  setInterval(pinLine, 1000);
+  function beatText() {
+    var v = +$('beat').value;
+    $('beatVal').textContent = v + ' s';
+    $('beatHint').textContent = 'Each ornament shows for about ' + v * 17 + ' s';
+  }
+  $('beat').addEventListener('input', beatText);
+  $('releaseBtn').addEventListener('click', function () { if (data.pinned) act(rpc('act', { p_id: data.pinned.id, p_act: 'release' }), 'The top ornament is drawn at random again.'); });
+  $('beat').addEventListener('change', function () { act(rpc('save', { p: { beat_secs: +this.value } }), 'Tree changes every ' + this.value + ' s.'); });
+  $('topSecs').addEventListener('input', function () { $('topSecsVal').textContent = this.value + ' s'; });
+  $('topSecs').addEventListener('change', function () { act(rpc('save', { p: { top_secs: +this.value } }), 'Top ornament changes every ' + this.value + ' s.'); });
   ['partyDay', 'partyTime', 'closeTime', 'revealTime', 'revealAuto'].forEach(function (id) { $(id).addEventListener('input', function () { formTouched = true; }); });
   $('schedSave').addEventListener('click', function () {
     var day = $('partyDay').value, t = $('partyTime').value;
@@ -179,13 +352,16 @@
   });
   $('revealBtn').addEventListener('click', function () {
     if (data.reveal_at) { act(rpc('reveal', { p_on: false })); return; }
-    ask('Reveal the winner?', 'The tree will close and the big screen will count down from ten.', 'Reveal winner', false)
+    ask('Reveal the winner?', data.pinned ? 'A drawing is pinned to the top. The reveal will show it.'
+      : 'The tree will stop accepting drawings, the big screen will count down from ten, and a random draw at zero will pick the winner.', data.pinned ? 'Reveal' : 'Reveal winner', false)
       .then(function (yes) { if (yes) act(rpc('reveal', { p_on: true })); });
   });
-  $('remote').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (!b) return;
-    var c = b.getAttribute('data-cmd');
-    rpc('command', { p_cmd: c }).then(function () { bar('Sent to the screen: ' + b.textContent + '.'); }).catch(function (x) { bar(said(x && x.error), true); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-remote]'), function (r) {
+    r.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var c = b.getAttribute('data-cmd'), name = b.getAttribute('aria-label') || b.textContent;
+      rpc('command', { p_cmd: c }).then(function () { bar('Sent to the screen: ' + name + '.'); }).catch(function (x) { bar(said(x && x.error), true); });
+    });
   });
 
   /* ---- Music: a YouTube link first, else the MP3s ----------------------- */
@@ -233,7 +409,7 @@
     var b = e.target.closest('[data-rm]'); if (!b) return;
     var t = tracks.splice(+b.getAttribute('data-rm'), 1)[0];
     drawTracks();
-    sb.storage.from(X.bucket).remove([t.path]).then(function () { saveMusic('Removed ' + t.name + '.'); });
+    sb.storage.from(X.musicBucket).remove([t.path]).then(function () { saveMusic('Removed ' + t.name + '.'); });
   });
   function saveMusic(okText) {
     var y = parseYt($('ytLink').value);
@@ -260,7 +436,7 @@
       bar('Adding ' + f.name + '…');
       var path = 'm/' + Date.now().toString(36) + '-' + f.name.replace(/[^A-Za-z0-9 ._-]+/g, '').replace(/\s+/g, '-');
       duration(f).then(function (secs) {
-        return sb.storage.from(X.bucket).upload(path, f, { contentType: 'audio/mpeg', upsert: false }).then(function (r) {
+        return sb.storage.from(X.musicBucket).upload(path, f, { contentType: 'audio/mpeg', upsert: false }).then(function (r) {
           if (r.error) { bad++; return; }
           done++; tracks.push({ path: path, name: f.name.replace(/\.mp3$/i, ''), secs: secs });
         });
@@ -287,7 +463,7 @@
   }
   document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && !(menuFor && menuFor.contains(e.target))) closeMenu(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { var f = menuFor; closeMenu(); if (f) f.focus(); } });
-  function fileName(x, n) { return X.fileName(x.name, n); }
+  function fileName(x, n) { return X.fileName(x.name, n, x.no); }
   function save(blob, name) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
@@ -297,43 +473,50 @@
   $('items').addEventListener('click', function (e) {
     var b = e.target.closest('.hs-more'); if (!b) return;
     var id = b.closest('.hs-item').getAttribute('data-id');
-    var x = (data.drawings || []).filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    var x = items.filter(function (y) { return y.id === id; })[0]; if (!x) return;
     var items = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
-      : [['top', 'Put on top'], ['next', 'Show on the tree now'], ['download', 'Download'], '-', ['hide', 'Hide', true]];
+      : (data.pinned && data.pinned.id === x.id ? [['release', 'Release']]
+        : [['pin:' + (data.top_secs || 6), 'On top for one turn'], ['pin:30', 'On top for 30 seconds'], ['pin:60', 'On top for 1 minute'], ['pin:', 'On top until released']])
+        .concat([['next', 'Show on the tree next'], ['download', 'Download'], '-', ['hide', 'Hide', true]]);
     openMenu(b, items);
     menu.onclick = function (ev) {
       var k = ev.target.closest('button'); if (!k) return;
       k = k.getAttribute('data-k'); closeMenu();
       if (k === 'download') { fetch(X.pic(x.full)).then(function (r) { return r.blob(); }).then(function (bl) { save(bl, fileName(x, 1)); }).catch(function () { bar('Not downloaded. Please try again.', true); }); return; }
-      var text = k === 'hide' ? x.name + '’s ornament is hidden.' : k === 'top' ? x.name + '’s ornament is on top.' : k === 'next' ? x.name + '’s ornament will appear on the tree next.' : x.name + '’s ornament is back.';
+      var text = k === 'hide' ? x.name + '’s ornament is hidden.' : k === 'top' ? x.name + '’s ornament is pinned to the top.' : k === 'release' ? 'The top ornament is drawn at random again.' : k === 'next' ? x.name + '’s ornament will appear on the tree next.' : x.name + '’s ornament is back.';
+      if (k.indexOf('pin:') === 0) {
+        var secs = k.slice(4) ? +k.slice(4) : null;
+        act(rpc('pin', { p_id: x.id, p_secs: secs }), x.name + '’s ornament is on top ' + (secs ? 'for ' + (secs === (data.top_secs || 6) ? 'one turn' : lasting(secs)) : 'until released') + '.');
+        return;
+      }
       act(rpc('act', { p_id: x.id, p_act: k })).then(function (ok) {
         if (!ok) return;
-        if (k === 'hide') bar(text, false, function () { act(rpc('act', { p_id: x.id, p_act: 'restore' })); });
+        patch(x, k);
+        if (k === 'hide') bar(text, false, function () { act(rpc('act', { p_id: x.id, p_act: 'restore' })).then(function (y) { if (y) patch(x, 'restore'); }); });
         else bar(text);
       });
     };
   });
-  $('moreBtn').addEventListener('click', function () {
-    var items = [];
-    items.push(['test', 'Send a test receipt'], '-', ['purge', 'Delete event data', true]);
-    openMenu(this, items);
-    menu.onclick = function (ev) {
-      var k = ev.target.closest('button'); if (!k) return;
-      k = k.getAttribute('data-k'); closeMenu();
-      if (k === 'test') testReceipt();
-      if (k === 'purge') purge();
-    };
-  });
+  /* A drawing past page one is not read again: a hide or restore is drawn where it happened. */
+  function patch(x, k) {
+    if (k !== 'hide' && k !== 'restore') return;
+    x.state = k === 'hide' ? 'hidden' : 'live';
+    if ((filter === 'hidden' && k === 'restore') || (filter === 'tree' && k === 'hide')) items = items.filter(function (y) { return y.id !== x.id; });
+    drawItems();
+  }
+  $('testBtn').addEventListener('click', function () { testReceipt(); });
+  $('purgeBtn').addEventListener('click', function () { purge(); });
 
   /* ---- The question with a consequence ---------------------------------- */
-  function ask(title, text, yes, danger, field) {
+  function ask(title, text, yes, danger, field, type) {
     return new Promise(function (ok) {
       $('askTitle').textContent = title; $('askText').textContent = text;
       var y = $('askYes'); y.textContent = yes; y.className = 'hs-btn hs-primary' + (danger ? ' hs-danger' : '');
       var input = null;
       if (field) {
         input = document.createElement('input');
-        input.className = 'hs-input'; input.type = 'email'; input.id = 'askField'; input.setAttribute('aria-label', field);
+        input.className = 'hs-input'; input.type = type || 'email'; input.id = 'askField'; input.setAttribute('aria-label', field);
+        if (type === 'password') { input.autocomplete = 'off'; input.inputMode = 'numeric'; }
         $('askText').appendChild(document.createElement('br'));
         $('askText').appendChild(input);
       }
@@ -449,25 +632,29 @@
 
   /* ---- Delete event data (an admin's) ----------------------------------- */
   function purge() {
-    ask('Delete event data?', 'Every drawing, name, email address, zip and music file will be deleted. Download all first. This cannot be undone.', 'Delete', true).then(function (yes) {
-      if (!yes) return;
+    ask('Delete event data?', 'Every drawing, name, email address, zip and music file will be deleted. Download all first. This cannot be undone. Enter the master code to delete.', 'Delete', true, 'Master code', 'password').then(function (code) {
+      if (code === false) return;
+      if (!code) { bar(SAID['code-needed'], true); return; }
+      var pass = null;
       bar('Deleting…');
-      ['d', 't', 'z', 'b', 's', 'm'].reduce(function (p, prefix) { return p.then(function () { return emptyPrefix(prefix); }); }, Promise.resolve())
-        .then(function () { return rpc('purge'); })
-        .then(function () { formTouched = musicTouched = false; bar('Deleted.'); return load(); })
-        .catch(function () { bar('Not deleted. Please try again.', true); });
+      /* The code first: a wrong one deletes no file. */
+      rpc('purge_unlock', { p_code: code }).then(function (r) { pass = r.token; }).then(function () { return [[X.bucket, 'd'], [X.bucket, 't'], [X.bucket, 'z'], [X.bucket, 'b'], [X.bucket, 's'], [X.musicBucket, 'm']]
+        .reduce(function (p, b) { return p.then(function () { return emptyPrefix(b[1], b[0]); }); }, Promise.resolve()); })
+        .then(function () { return rpc('purge', { p_token: pass }); })
+        .then(function () { formTouched = musicTouched = false; gen++; items = []; held = []; pages = 1; done = false; bar('Deleted.'); return load(); })
+        .catch(function (e) { bar(codeSaid(e), true); });
     });
   }
-  function emptyPrefix(prefix) {
-    return sb.storage.from(X.bucket).list(prefix, { limit: 1000 }).then(function (r) {
+  function emptyPrefix(prefix, bucket) {
+    return sb.storage.from(bucket).list(prefix, { limit: 1000 }).then(function (r) {
       if (r.error) throw r.error;
       var names = (r.data || []).filter(function (o) { return o.id; }).map(function (o) { return prefix + '/' + o.name; });
       if (!names.length) return;
       var go = Promise.resolve();
       for (var i = 0; i < names.length; i += 100) (function (chunk) {
-        go = go.then(function () { return sb.storage.from(X.bucket).remove(chunk).then(function (x) { if (x.error || !(x.data || []).length) throw x.error || new Error('refused'); }); });
+        go = go.then(function () { return sb.storage.from(bucket).remove(chunk).then(function (x) { if (x.error || !(x.data || []).length) throw x.error || new Error('refused'); }); });
       })(names.slice(i, i + 100));
-      return go.then(function () { return emptyPrefix(prefix); });
+      return go.then(function () { return emptyPrefix(prefix, bucket); });
     });
   }
 
@@ -476,11 +663,13 @@
   function start() {
     load().then(function () {
       if (!data || live) return;
-      /* The TV says what it plays; asked once on joining. */
-      live = sb.channel('xmas2026').on('broadcast', { event: 'tree' }, function () { if (!busy) load(); })
+      /* One read every 10 seconds while the page is in view; the beat's
+         news is the TV's, not the host's. The TV says what it plays; asked
+         once on joining. */
+      setInterval(function () { if (!busy && !document.hidden) load(); }, 10000);
+      live = sb.channel('xmas2026')
         .on('broadcast', { event: 'music' }, function (m) { var t = m && m.payload && m.payload.text; if (t) $('musicState').textContent = 'On the TV: ' + t; })
         .subscribe(function (st) { if (st === 'SUBSCRIBED') live.send({ type: 'broadcast', event: 'music-ask', payload: {} }); });
-      setInterval(function () { if (!busy && !document.hidden) load(); }, 15000);
     });
   }
   /* The portal's own session; back from signing in there, the page looks again. */
@@ -489,6 +678,9 @@
       if (r && r.data && r.data.session) { if ($('host').hidden) start(); } else view('sign');
     });
   }
+  /* Signed in at /admin/ in this tab or another: the console opens by itself. */
+  sb.auth.onAuthStateChange(function (ev, session) { if (session && $('host').hidden) start(); });
+  window.addEventListener('storage', function (e) { if (/^sb-.*-auth-token$/.test(e.key || '') && !$('sign').hidden) check(); });
   window.addEventListener('focus', function () { if (!$('sign').hidden) check(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('sign').hidden) check(); });
   check();

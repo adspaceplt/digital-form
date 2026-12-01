@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Merry Christmas, {{name}}. Thank you for drawing with us.</title>
+<title>Merry Christmas, {{name}}, from {{agency}}</title>
 </head>
 <!-- The Christmas thank-you receipt (XMAS2026): the one template the
      xmas2026 function fills, replaceable whole without a deploy. Its <title>
@@ -32,33 +32,33 @@
     </td></tr>
     <tr><td style="padding-top:16px;"><div style="border-top:3px double #8f897e;font-size:0;line-height:0;">&nbsp;</div></td></tr>
     <tr><td style="padding:6px 14px 0;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:12.5px;line-height:1.8;color:#1a1a1a;">
-        <tr><td>GUEST</td><td align="right">{{name_upper}}</td></tr>
-        <tr><td>RECEIPT NO.</td><td align="right" style="font-weight:700;">{{receipt}}</td></tr>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;font-size:12.5px;line-height:1.8;color:#1a1a1a;">
+        <tr><td width="55%" style="width:55%;white-space:nowrap;">GUEST</td><td width="45%" align="right" style="width:45%;text-align:right;white-space:nowrap;">{{name_upper}}</td></tr>
+        <tr><td width="55%" style="width:55%;white-space:nowrap;">RECEIPT NO.</td><td width="45%" align="right" style="width:45%;text-align:right;white-space:nowrap;font-weight:700;">{{receipt}}</td></tr>
       </table>
     </td></tr>
     <tr><td style="padding-top:8px;"><div style="border-top:1.5px dashed #8f897e;font-size:0;line-height:0;">&nbsp;</div></td></tr>
     <tr><td style="padding:4px 14px 0;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:12.5px;line-height:1.9;color:#1a1a1a;">
-        <tr><td>ORNAMENTS HUNG</td><td align="right">x{{count}}</td></tr>
-        <!--winner--><tr><td>TOP OF THE TREE</td><td align="right">x1</td></tr><!--/winner-->
-        <tr><td>LAUGHS SHARED</td><td align="right">MANY</td></tr>
-        <tr><td>CHRISTMAS SPIRIT</td><td align="right">FULL</td></tr>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;font-size:12.5px;line-height:1.9;color:#1a1a1a;">
+        <tr><td width="55%" style="width:55%;white-space:nowrap;">ORNAMENTS HUNG</td><td width="45%" align="right" style="width:45%;text-align:right;white-space:nowrap;">x{{count}}</td></tr>
+        <!--winner--><tr><td width="55%" style="width:55%;white-space:nowrap;">TOP OF THE TREE</td><td width="45%" align="right" style="width:45%;text-align:right;white-space:nowrap;">x1</td></tr><!--/winner-->
+        <tr><td width="55%" style="width:55%;white-space:nowrap;">LAUGHS SHARED</td><td width="45%" align="right" style="width:45%;text-align:right;white-space:nowrap;">MANY</td></tr>
+        <tr><td width="55%" style="width:55%;white-space:nowrap;">CHRISTMAS SPIRIT</td><td width="45%" align="right" style="width:45%;text-align:right;white-space:nowrap;">FULL</td></tr>
       </table>
     </td></tr>
     <tr><td style="padding-top:6px;"><div style="border-top:1.5px dashed #8f897e;font-size:0;line-height:0;">&nbsp;</div></td></tr>
     <tr><td style="padding:4px 14px 0;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:15px;font-weight:700;color:#1a1a1a;">
-        <tr><td>TOTAL</td><td align="right" style="color:#7f171d;">PRICELESS</td></tr>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;font-size:15px;font-weight:700;color:#1a1a1a;">
+        <tr><td width="55%" style="width:55%;white-space:nowrap;">TOTAL</td><td width="45%" align="right" style="width:45%;text-align:right;white-space:nowrap;color:#7f171d;">PRICELESS</td></tr>
       </table>
     </td></tr>
     <tr><td style="padding-top:6px;"><div style="border-top:3px double #8f897e;font-size:0;line-height:0;">&nbsp;</div></td></tr>
     <tr><td style="padding:14px 14px 0;">{{drawings}}</td></tr>
     <!--more--><tr><td align="center" style="padding:6px 14px 0;font-size:11.5px;color:#5e5a52;">and {{more}} more in your download</td></tr><!--/more-->
     <tr><td style="padding-top:16px;"><div style="border-top:1.5px dashed #8f897e;font-size:0;line-height:0;">&nbsp;</div></td></tr>
-    <tr><td align="center" style="padding:12px 14px 0;font-size:12.5px;line-height:1.75;color:#1a1a1a;">
-      <p style="margin:0;">Thank you for celebrating Christmas with us, {{name}}. Your {{count}} {{ornaments}} helped light up our tree tonight.</p>
-      <p style="margin:10px 0 0;">Whether you work with us every day, partner with us, or joined us as a friend, thank you for being part of our {{year}}. Rest well, and may {{next_year}} bring you good health, new adventures and plenty to celebrate.</p>
+    <tr><td align="center" style="padding:12px 14px 0;font-size:12.5px;line-height:1.75;letter-spacing:0;color:#1a1a1a;">
+      <p style="margin:0;letter-spacing:0;">Thank you for celebrating Christmas with us, {{name}}. Your {{count}} {{ornaments}} helped light up our tree tonight.</p>
+      <p style="margin:10px 0 0;letter-spacing:0;">Whether you work with us every day, partner with us, or joined us as a friend, thank you for being part of our {{year}}. Rest well, and may {{next_year}} bring you good health, new adventures and plenty to celebrate.</p>
       <p style="margin:18px 0 0;font-size:12px;line-height:1.7;">*** MERRY CHRISTMAS ***<br>*** HAPPY NEW YEAR {{next_year}} ***</p>
     </td></tr>
     <tr><td align="center" style="padding:18px 14px 0;">{{code_img}}
