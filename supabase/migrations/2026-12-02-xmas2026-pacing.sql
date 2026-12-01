@@ -21,16 +21,58 @@
 --   5. a new phone's first sends together failed on the device's unique
 --      key: `hang()` inserts `on conflict (device) do nothing` and reads
 --      the row back.
+-- And the user's two decisions of 2 Dec (through the coordinator):
+--   * strictly first come, first served: the queue is every drawing not yet
+--     shown in the order `done()` accepted it (`live_at`, read under the
+--     event's lock, then `id`); a drawing the host asks to show again comes
+--     after them; Put on top touches the top alone;
+--   * `drawings.no`, the night's running number (#0001), given by `done()`
+--     under the lock, gap-free, in queue order; a test drawing takes none;
+--     every payload carries it (`pic()`: tree, news, host, mine, the
+--     receipt's batch) and `done()` answers it.
 --
 -- ORDER: this file, then the phone page passing its key to `state`
 -- (`state(p_device)`; until then a phone counts once it hangs or sends,
 -- and `state()` answers as before).
 -- ROLLBACK: 2026-12-01-xmas2026-round3.sql's `wait_now`, `hang`, `done`,
--- `beat`, `run` and `purge` again, then
+-- `beat`, `run`, `incoming` and `purge` and 2026-12-01-xmas2026.sql's
+-- `pic` again, then
+-- `alter table xmas2026.drawings drop column if exists no;`
 -- `drop function if exists xmas2026.state(text), xmas2026.seen_now(text);`
 -- `drop table if exists xmas2026.seen;`
 -- Safe to run twice.
 -- ===========================================================================
+
+/* The night's running number, shown as #0001 (2026-12-02). */
+alter table xmas2026.drawings add column if not exists no integer unique;
+
+/* One drawing as a page draws it: its running number, its name and two
+   pictures, never an email. */
+create or replace function xmas2026.pic(d xmas2026.drawings)
+returns jsonb
+language sql immutable set search_path = xmas2026, public as $$
+  select jsonb_build_object('id', d.id, 'no', d.no, 'name', d.name, 'full', 'd/' || d.id || '.png', 'thumb', 't/' || d.id || '.png')
+$$;
+
+/* The next drawing for a place: first come, first served (every drawing
+   not yet shown, in the order done() accepted it), then one the host asked
+   to show again, else a random drawing not on the tree. */
+create or replace function xmas2026.incoming(p_tree uuid[])
+returns uuid
+language sql volatile security definer set search_path = xmas2026, public as $$
+  select coalesce(
+    (select d.id from xmas2026.drawings d
+      where d.state = 'live' and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
+        and (d.shown_count = 0 or d.next_at is not null)
+        and not (d.id = any (array_remove(p_tree, null)))
+      order by d.shown_count > 0, case when d.shown_count > 0 then d.next_at end, d.live_at, d.id
+      limit 1),
+    (select d.id from xmas2026.drawings d
+      where d.state = 'live' and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
+        and not (d.id = any (array_remove(p_tree, null)))
+      order by random()
+      limit 1))
+$$;
 
 /* The phones seen in the last few minutes (a hang, a done, or a look at
    the state with the phone's key), one row a phone, its time moved at most
@@ -170,15 +212,22 @@ begin
     if not v_d.is_test and (select count(*) from xmas2026.drawings d where d.state <> 'pending' and not d.is_test) >= v_ev.cap then
       return jsonb_build_object('error', 'closed', 'why', 'full');
     end if;
-    update xmas2026.drawings d set state = 'live', live_at = now() where d.id = v_d.id;
+    /* First come, first served: the time it was accepted, read under the
+       lock (never the transaction's start), and the night's running
+       number, gap-free; a test drawing takes none. */
+    update xmas2026.drawings d set state = 'live', live_at = clock_timestamp(),
+           no = case when v_d.is_test then null
+                     else coalesce((select max(x.no) from xmas2026.drawings x), 0) + 1 end
+     where d.id = v_d.id;
     /* A clock gone quiet beats at once, so the first drawing of a quiet
        spell goes up without waiting for the next run. */
     if v_ev.beat_at is null or v_ev.beat_at < now() - make_interval(secs => v_ev.beat_secs) then
       perform xmas2026.beat();
     end if;
   end if;
-  return jsonb_build_object('ok', true, 'mine', (select count(*) from xmas2026.drawings d
-                                                   where d.person_id = v_d.person_id and d.state = 'live'));
+  return jsonb_build_object('ok', true, 'no', (select d.no from xmas2026.drawings d where d.id = v_d.id),
+                            'mine', (select count(*) from xmas2026.drawings d
+                                      where d.person_id = v_d.person_id and d.state = 'live'));
 end $$;
 
 /* One beat (2026-12-02: while more than 3 wait, two arrivals). */

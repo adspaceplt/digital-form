@@ -89141,6 +89141,8 @@ create table if not exists xmas2026.drawings (
 );
 create index if not exists drawings_person on xmas2026.drawings (person_id, created_at desc);
 create index if not exists drawings_state on xmas2026.drawings (state, live_at desc);
+/* The night's running number, shown as #0001 (2026-12-02). */
+alter table xmas2026.drawings add column if not exists no integer unique;
 
 create table if not exists xmas2026.tries (
   ip   text not null,
@@ -89352,22 +89354,30 @@ begin
     if not v_d.is_test and (select count(*) from xmas2026.drawings d where d.state <> 'pending' and not d.is_test) >= v_ev.cap then
       return jsonb_build_object('error', 'closed', 'why', 'full');
     end if;
-    update xmas2026.drawings d set state = 'live', live_at = now() where d.id = v_d.id;
+    /* First come, first served: the time it was accepted, read under the
+       lock (never the transaction's start), and the night's running
+       number, gap-free; a test drawing takes none. */
+    update xmas2026.drawings d set state = 'live', live_at = clock_timestamp(),
+           no = case when v_d.is_test then null
+                     else coalesce((select max(x.no) from xmas2026.drawings x), 0) + 1 end
+     where d.id = v_d.id;
     /* A clock gone quiet beats at once, so the first drawing of a quiet
        spell goes up without waiting for the next run. */
     if v_ev.beat_at is null or v_ev.beat_at < now() - make_interval(secs => v_ev.beat_secs) then
       perform xmas2026.beat();
     end if;
   end if;
-  return jsonb_build_object('ok', true, 'mine', (select count(*) from xmas2026.drawings d
-                                                   where d.person_id = v_d.person_id and d.state = 'live'));
+  return jsonb_build_object('ok', true, 'no', (select d.no from xmas2026.drawings d where d.id = v_d.id),
+                            'mine', (select count(*) from xmas2026.drawings d
+                                      where d.person_id = v_d.person_id and d.state = 'live'));
 end $$;
 
-/* One drawing as a page draws it: its name and two pictures, never an email. */
+/* One drawing as a page draws it: its running number, its name and two
+   pictures, never an email. */
 create or replace function xmas2026.pic(d xmas2026.drawings)
 returns jsonb
 language sql immutable set search_path = xmas2026, public as $$
-  select jsonb_build_object('id', d.id, 'name', d.name, 'full', 'd/' || d.id || '.png', 'thumb', 't/' || d.id || '.png')
+  select jsonb_build_object('id', d.id, 'no', d.no, 'name', d.name, 'full', 'd/' || d.id || '.png', 'thumb', 't/' || d.id || '.png')
 $$;
 
 /* The tree as pictures by place: 18, the first the top, an empty place
@@ -89473,8 +89483,9 @@ begin
   return v_id;
 end $$;
 
-/* The next drawing for a place: the first in the queue (asked for next,
-   then the longest waiting), else a random drawing not on the tree. */
+/* The next drawing for a place: first come, first served (every drawing
+   not yet shown, in the order done() accepted it), then one the host asked
+   to show again, else a random drawing not on the tree. */
 create or replace function xmas2026.incoming(p_tree uuid[])
 returns uuid
 language sql volatile security definer set search_path = xmas2026, public as $$
@@ -89483,7 +89494,7 @@ language sql volatile security definer set search_path = xmas2026, public as $$
       where d.state = 'live' and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
         and (d.shown_count = 0 or d.next_at is not null)
         and not (d.id = any (array_remove(p_tree, null)))
-      order by d.next_at nulls last, d.live_at
+      order by d.shown_count > 0, case when d.shown_count > 0 then d.next_at end, d.live_at, d.id
       limit 1),
     (select d.id from xmas2026.drawings d
       where d.state = 'live' and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
