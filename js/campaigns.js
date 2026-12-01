@@ -1544,7 +1544,7 @@
     }).catch(function (e) { if (!countOnly) UI.failLine($('cpqList'), 'The payments', e.message, function () { loadQueue(); }); });
   }
   /* What we owe creators (CASH FLOW, 2026-12-01): unpaid, overdue and due
-     in 30 days, from the one book Cash flow reads (`payments_owed`), at
+     in 7 days, from the one book Cash flow reads (`payments_owed`), at
      Creator payments View; a currency at a time, the filter's where one is
      chosen. Not drawn where the database cannot answer it. */
   function cpqOwed() {
@@ -1558,7 +1558,7 @@
         return '<div class="tally-cell' + (total ? ' is-total' : '') + '"><span>' + esc(label) + '</span><b' + (late ? ' class="is-late"' : '') + '>' + esc(billMoney(v, c)) + '</b></div>';
       };
       box.innerHTML = '<div class="tally inv-tally">' + cell('Awaiting payment', o.unpaid, true) + cell('Overdue', o.overdue, false, Number(o.overdue) > 0) +
-        cell('Due in 30 days', o.due_30) + '</div>';
+        cell('Due in 7 days', o.due_7) + '</div>';
       box.hidden = !(Number(o.count) > 0);
     }).catch(function () { box.hidden = true; });
   }

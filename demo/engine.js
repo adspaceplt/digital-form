@@ -357,7 +357,7 @@
     feedback_email_templates_get: '', feedback_email_template_save: 'p_kind p_lang p_subject p_body p_button',
     invoice_scope: '', invoice_reminders: 'p_contacts', invoice_email_template_get: '',
     payment_analysis: 'p_currency', bukku_docs_take: 'p_kind p_rows p_back_to', supplier_bills: 'p_supplier p_paid_from p_doc',
-    payments_cash_flow: 'p_currency', payments_owed: 'p_source p_currency',
+    payments_cash_flow: 'p_currency', payments_owed: 'p_source p_currency', payments_left_out_read: '', payments_left_out_set: 'p_accounts',
     invoice_email_template_save: 'p_subject_one p_subject_many p_body p_legal p_disclaimer',
     invoice_send_template_get: '', invoice_recipients: 'p_client p_contact', email_templates_list: '', email_template_save: 'p_id p_audience p_name p_subject p_body', email_template_delete: 'p_id', email_parties: '', email_recipients: 'p_client p_supplier', email_new_begin: 'p_audience p_client p_supplier p_template p_to p_ccs p_subject p_body p_attachment p_idem', email_new_done: 'p_id p_status p_provider p_error', team_emails_of: 'p_client', invoice_send_template_save: 'p_subject_one p_subject_many p_body p_legal p_disclaimer',
     invoice_email_begin: 'p_actor p_client p_contact p_name p_email p_invoices p_cc p_subject p_body p_again', invoice_email_done: 'p_id p_status p_provider p_error',
@@ -960,7 +960,7 @@
     doc('bill', 811, 'TENAGA NASIONAL BERHAD', add(today, -12), add(today, 9), 640, 640, 'MYR', null, 'Utilities');
     for (var e = 11; e >= 0; e--) {
       doc('bill', 811, 'TENAGA NASIONAL BERHAD', add(today, -e * 30 - 20), add(today, -e * 30), 610, 0, 'MYR', add(today, -e * 30 - 3), 'Utilities');
-      doc('expense', 0, '', add(today, -e * 30 - 6), add(today, -e * 30 - 6), 18500, 0, 'MYR', add(today, -e * 30 - 6), 'Salaries and wages');
+      doc('expense', 0, '', add(today, -e * 30 - 6), add(today, -e * 30 - 6), 4200, 0, 'MYR', add(today, -e * 30 - 6), 'Rent');
       doc('expense', 812, 'GOOGLE ASIA PACIFIC', add(today, -e * 30 - 9), add(today, -e * 30 - 9), 320, 0, 'MYR', add(today, -e * 30 - 9), 'Software');
     }
     return out;
@@ -4312,6 +4312,13 @@ function cardSlugFree(name, self, email) {
     var ra = marks.map(function (x) { return x.read_at; }).filter(Boolean).sort().pop() || null;
     return JSON.parse(JSON.stringify({ ok: true, today: today, from: from, currency: cur, currencies: curs, all: sc.all === true,
       summary: summary, clients: clientsOut, unplaced: unplaced, picks: picks, back_to: mi, read_at: ra }));
+  }
+
+  var STUB_CHART = [{ id: 7100, code: '6100-00', name: 'Salaries and wages', type: 'expenses' }, { id: 7110, code: '6110-00', name: 'EPF contribution', type: 'expenses' },
+    { id: 7200, code: '6200-00', name: 'Rent', type: 'expenses' }, { id: 7300, code: '6300-00', name: 'Utilities', type: 'expenses' }, { id: 7400, code: '6400-00', name: 'Printing', type: 'expenses' }];
+  var PAYROLL_RE = /salar|wage|bonus|allowance|\bepf\b|kwsp|socso|perkeso|\beis\b|\bpcb\b|\bmtd\b|hrdf|hrd corp|payroll/i;
+  function leftOutNow() {
+    return DB.bukku_left_out != null ? DB.bukku_left_out.slice() : STUB_CHART.filter(function (a) { return PAYROLL_RE.test(a.name); }).map(function (a) { return a.id; });
   }
 
   function payDue(bal, terms, due, today) {
@@ -18097,6 +18104,19 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return { data: cashFlow(sc, (args || {}).p_currency || null), error: null };
       });
     }
+    if (name === 'payments_left_out_read' || name === 'payments_left_out_set') {
+      if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
+      if (!opsMe() || !opsAllowed('team.settings', 'manage')) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      DB.bukku_left_out = DB.bukku_left_out || null;
+      if (name === 'payments_left_out_read') return Promise.resolve({ data: { ok: true, accounts: (DB.bukku_left_out || []).slice(), saved: DB.bukku_left_out != null }, error: null });
+      var loA = (args || {}).p_accounts;
+      if (!Array.isArray(loA) || loA.some(function (x) { return !/^[0-9]{1,15}$/.test(String(x)); })) return Promise.resolve({ data: { error: 'bad-accounts' }, error: null });
+      DB.bukku_left_out = loA.map(Number).sort(function (a, b) { return a - b; });
+      var before = (DB.bukku_docs || []).length;
+      DB.bukku_docs = (DB.bukku_docs || []).filter(function (d) { return !((d.kind === 'bill' || d.kind === 'expense') && (d.account_ids || []).some(function (a) { return DB.bukku_left_out.indexOf(Number(a)) > -1; })); });
+      persist();
+      return Promise.resolve({ data: { ok: true, accounts: DB.bukku_left_out.slice(), removed: before - DB.bukku_docs.length }, error: null });
+    }
     if (name === 'payments_owed') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
       var owA = args || {}, owSrc = owA.p_source;
@@ -18108,12 +18128,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var owCur = owA.p_currency && owCurs.indexOf(owA.p_currency) > -1 ? owA.p_currency : owCurs.indexOf('MYR') > -1 || !owCurs.length ? 'MYR' : owCurs[0];
       var owMine = owRows.filter(function (b) { return b.currency === owCur; });
       var owSum = function (f) { return Math.round(owMine.reduce(function (t, b) { return t + f(b); }, 0) * 100) / 100; };
-      var owIn30 = new Date(Date.parse(owT + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10);
+      var owIn7 = new Date(Date.parse(owT + 'T00:00:00Z') + 7 * 864e5).toISOString().slice(0, 10);
       return Promise.resolve({ data: { ok: true, today: owT, source: owSrc, currency: owCur, currencies: owCurs,
         unpaid: owSum(function (b) { return b.balance; }), count: owMine.length, overdue: owSum(function (b) { return b.overdue; }),
         overdue_count: owMine.filter(function (b) { return b.overdue > 0; }).length,
         oldest: owMine.map(function (b) { return b.overdue_from; }).filter(Boolean).sort()[0] || null,
-        due_30: owSum(function (b) { return b.terms.filter(function (t) { return t.due >= owT && t.due < owIn30; }).reduce(function (a, t) { return a + Number(t.open); }, 0); }) }, error: null });
+        due_7: owSum(function (b) { return b.terms.filter(function (t) { return t.due >= owT && t.due <= owIn7; }).reduce(function (a, t) { return a + Number(t.open); }, 0); }) }, error: null });
     }
     if (name === 'payment_analysis') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
@@ -22815,6 +22835,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
               return { data: { ok: true, kept: kept, more: false }, error: null };
             });
           }
+          if (bkb.action === 'chart') {
+            return rpc('payments_left_out_read', {}).then(function (lr) {
+              if (lr.error) return { data: { error: 'needs-update' }, error: null };
+              if (lr.data && lr.data.error) return { data: { error: lr.data.error }, error: null };
+              return { data: { ok: true, saved: lr.data.saved, left: lr.data.accounts, accounts: STUB_CHART.map(function (a) { return Object.assign({}, a, { payroll: PAYROLL_RE.test(a.name) }); }) }, error: null };
+            });
+          }
           if (bkb.action === 'payments') {
             return rpc('payment_analysis', { p_currency: null }).then(function (pr) {
               if (pr.error) return { data: { error: 'needs-update' }, error: null };
@@ -22822,14 +22849,28 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (window.__bukkuDown) return { data: { error: 'bukku-unreachable' }, error: null };
               DB.bukku_docs = DB.bukku_docs || [];
               var kept = 0;
+              var lo = leftOutNow();
               (window.__bukkuHistory || []).forEach(function (x) {
                 var kind = x.kind || 'invoice', bal = x.balance == null ? Number(x.amount) : Number(x.balance);
+
+                if (kind !== 'invoice') {
+                  var ls = x.bank_items || x.form_items || [];
+                  var keepL = ls.filter(function (l) { return lo.indexOf(Number(l.account_id)) < 0; });
+                  if (ls.length && !keepL.length) { DB.bukku_docs = DB.bukku_docs.filter(function (y) { return !(y.kind === kind && y.doc_id === Number(x.id)); }); return; }
+                  if (keepL.length < ls.length) {
+                    var tot = ls.reduce(function (t, l) { return t + Number(l.amount); }, 0), kp = keepL.reduce(function (t, l) { return t + Number(l.amount); }, 0);
+                    x = Object.assign({}, x, { amount: kp, balance: Math.round(bal * (tot ? kp / tot : 0) * 100) / 100, account_name: keepL[0].account_name || null });
+                    bal = Number(x.balance);
+                  }
+                  x._accounts = keepL.map(function (l) { return Number(l.account_id); });
+                }
                 var terms = (x.term_items || []).map(function (t) { return t.date; }).sort();
                 var row = DB.bukku_docs.filter(function (y) { return y.kind === kind && y.doc_id === Number(x.id); })[0];
                 if (!row) { row = { kind: kind, doc_id: Number(x.id) }; DB.bukku_docs.push(row); }
                 Object.assign(row, { contact_id: Number(x.contact_id), contact_name: x.contact_name || row.contact_name || null, number: x.number || '',
                   doc_date: x.date, due_date: terms.length ? terms[terms.length - 1] : (row.due_date || x.date), amount: Number(x.amount), balance: bal,
-                  currency: x.currency_code || 'MYR', paid_on: bal > 0 ? null : (x.paid_on || row.paid_on || null), gone: false, read_at: new Date().toISOString(),
+                  currency: x.currency_code || 'MYR', paid_on: bal > 0 ? null : (x.paid_on || row.paid_on || x.date || null), gone: false, read_at: new Date().toISOString(),
+                  category: x.account_name || row.category || null, account_ids: x._accounts || row.account_ids || null,
 
                   open_terms: !(bal > 0) ? [] : (x.term_items || []).length > 1 && (x.term_items || []).every(function (t) { return t.balance != null; })
                     ? x.term_items.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).filter(function (t) { return Number(t.balance) > 0; }).map(function (t) { return { due: t.date, open: Number(t.balance) }; })

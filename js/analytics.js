@@ -1134,8 +1134,9 @@
     var k = 'cash:' + (cur || '');
     if (!memo[k]) {
       memo[k] = db.rpc('payments_cash_flow', { p_currency: cur || null }).then(function (r) {
-        if (r.error) throw new Error(r.error.code === 'PGRST202' ? 'This feature is not available yet. Please contact an admin.' : 'The cash flow could not be loaded. Refresh the page.');
-        if (!r.data || r.data.error) throw new Error(r.data && r.data.error === 'denied' ? 'You do not have permission to read payments. Please ask an admin.' : 'The cash flow could not be loaded. Refresh the page.');
+        var L = window.ADspaceWords.line;
+        if (r.error) throw new Error(r.error.code === 'PGRST202' ? L.notYet : L.cashFail);
+        if (!r.data || r.data.error) throw new Error(r.data && r.data.error === 'denied' ? L.payDenied : L.cashFail);
         return r.data;
       });
       memo[k].catch(function () { delete memo[k]; });
@@ -1197,8 +1198,8 @@
       cats: W.map(function (w, i) {
         return { label: CK.date(w.start, { year: false }), long: (i ? 'Week of ' : 'This week, from ') + CK.date(w.start), values: [n(w.in), n(w.out)] };
       }),
-      empty: 'Nothing open in Bukku.'
-    }, 'From open invoices and bills');
+      empty: 'No unpaid invoices or bills.'
+    }, 'From unpaid invoices and bills');
     var late = function (v) { return n(v) > 0 ? '<small class="is-late">' + esc(fmt(v)) + ' overdue</small>' : ''; };
     var rowsW = W.map(function (w, i) {
       var net = n(w.in) - n(w.out);
@@ -1236,7 +1237,7 @@
     gs.className = 'chartgrid anl-wide';
     B.week.appendChild(gs);
     var sc = card(gs, 'slowest', 'Slowest payers', 'Last 12 months', slow.length ? '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-slow"><thead><tr><th scope="col">Client</th>' +
-      '<th scope="col" class="is-end">Days late</th><th scope="col" class="is-end">Unpaid</th></tr></thead><tbody>' +
+      '<th scope="col" class="is-end">Average days late</th><th scope="col" class="is-end">Unpaid</th></tr></thead><tbody>' +
       slow.map(function (c) {
         return '<tr><th scope="row"><button type="button" class="linkbtn ovw-client cash-payer" data-name="' + esc(c.name || '') + '"><span>' + esc(c.name || '') + '</span>' +
           '<small>' + esc(c.paid === 1 ? '1 invoice paid' : plain(c.paid) + ' invoices paid') + '</small></button></th>' +
@@ -1260,11 +1261,11 @@
           values: [n(m.in), n(m.suppliers) + n(m.creators) + n(m.other) + n(m.expenses)] };
       }),
       empty: 'Nothing paid in 12 months.'
-    }, 'Paid in full, by the day paid');
+    }, 'By payment date');
     var cats = d.categories || [];
     chart(g3, 'accounts', 'Other bills and expenses by account', {
       kind: 'bars', fmt: fmt, valueHead: 'Paid',
-      rows: cats.slice(0, 12).map(function (c) { return { label: c.category || 'No account named', value: n(c.amount) }; }),
+      rows: cats.slice(0, 12).map(function (c) { return { label: c.category || 'Uncategorised', value: n(c.amount) }; }),
       empty: 'No other bills or expenses in 12 months.'
     }, 'Last 12 months');
     tidy(page);

@@ -786,8 +786,9 @@
   var canPay = function () { return may('clients.billing', 'manage') && on('bukku'); };
   function cashRead() {
     if (!memo.cash) memo.cash = db.rpc('payments_cash_flow', { p_currency: null }).then(function (r) {
-      if (r.error) throw new Error(r.error.code === 'PGRST202' ? 'This feature is not available yet. Please contact an admin.' : r.error.message);
-      if (!r.data || r.data.error) throw new Error(r.data && r.data.error === 'denied' ? 'You do not have permission to read payments. Please ask an admin.' : 'The payment figures could not be loaded. Refresh the page.');
+      var L = window.ADspaceWords.line;
+      if (r.error) throw new Error(r.error.code === 'PGRST202' ? L.notYet : L.cashFail);
+      if (!r.data || r.data.error) throw new Error(r.data && r.data.error === 'denied' ? L.payDenied : L.cashFail);
       return r.data;
     });
     /* A failed read is not kept: Try again asks again. */

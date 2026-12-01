@@ -11,11 +11,18 @@
 -- WHAT IT CHANGES
 --   * `bukku_docs` keeps every purchase bill from every vendor (bukku-sync
 --     reads them all; it read suppliers' alone) and Bukku's money out (kind
---     `expense`), each with the account Bukku names (`category`; payroll
---     where Bukku records it). `bukku_doc_marks` takes `expense`. The bills'
+--     `expense`), each with the account Bukku names (`category`), never a
+--     payroll line. `bukku_doc_marks` takes `expense`. The bills'
 --     reach is set back (`back_to` null) so the next runs read 24 months of
 --     every vendor's bills.
---   * `bukku_docs_take` keeps `expense` and `category`.
+--   * `bukku_docs_take` keeps `expense`, `category` and `account_ids`, and
+--     never keeps a document posted to an account left out of the portal.
+--   * Payroll never enters the portal (the user, 2026-12-01): the Bukku
+--     accounts left out are a setting (Settings, Accounting: Accounts left
+--     out of the portal, Manage; `payments_left_out_read`,
+--     `payments_left_out_set`, app_settings `bukku_left_out:{id}`);
+--     bukku-sync drops their lines at the read; anything kept under a
+--     payroll account is removed here once, and on each change.
 --   * `payments_due(balance, terms, due, today)`: the one overdue rule, the
 --     open instalments past their date, never more than the balance, from
 --     the earliest. Every reader below asks it (`tests/cashflowsql.js`).
@@ -30,7 +37,7 @@
 --     paid by type and invoiced; categories; the clients paying latest; the
 --     totals the Dashboard's tiles read.
 --   * `payments_owed(source, currency)`: Suppliers' and Creators' Payments
---     head (unpaid, overdue, due in 30 days), from the one book.
+--     head (unpaid, overdue, due in 7 days), from the one book.
 --   * `payment_docs`, `supplier_bills`, `creator_payments_queue` (each
 --     bill's `overdue`) and `morning_watch_detect` read the
 --     overdue from `payments_due`; Morning watch reads the one book, so an
@@ -39,6 +46,10 @@
 --     and Payments keeps money owed to us alone. `payment_bills` is dropped.
 --
 -- ROLLBACK:
+--   drop function public.payments_left_out_set(jsonb);
+--   drop function public.payments_left_out_read();
+--   drop function public.payments_left_out();
+--   delete from public.app_settings where key ~ '^bukku_left_out';
 --   drop function public.payments_owed(text, text);
 --   drop function public.payments_cash_flow(text);
 --   restate `bukku_docs_take`, `payment_docs`, `payment_analysis` and
@@ -54,6 +65,7 @@
 -- ===========================================================================
 
 alter table public.bukku_docs add column if not exists category text;
+alter table public.bukku_docs add column if not exists account_ids bigint[];
 alter table public.bukku_docs drop constraint if exists bukku_docs_kind_check;
 alter table public.bukku_docs add constraint bukku_docs_kind_check check (kind in ('invoice', 'bill', 'expense'));
 alter table public.bukku_doc_marks drop constraint if exists bukku_doc_marks_kind_check;
@@ -62,6 +74,13 @@ alter table public.bukku_doc_marks add constraint bukku_doc_marks_kind_check che
 /* Every vendor's bills, and a field newly read: the bills' reach set back so
    every bill held is read again (bukku.md). */
 update public.bukku_doc_marks set back_to = null where kind = 'bill';
+
+/* Payroll never enters the portal: anything kept under an account named
+   as payroll is removed once here (the read leaves those accounts out from
+   now on, as Settings names them). */
+delete from public.bukku_docs
+ where kind in ('bill', 'expense')
+   and category ~* '(salar|wage|bonus|allowance|epf|kwsp|socso|perkeso|\meis\M|pcb|\mmtd\M|hrdf|hrd corp|payroll)';
 
 /* The one overdue rule (2026-12-01): a document's open instalments (its
    `open_terms` as bukku-sync read them by `openTerms`, else the whole
@@ -180,7 +199,7 @@ revoke all on function public.payments_book(date) from public, anon, authenticat
    other bills; expenses are paid when Bukku records them, so they stand in
    the history alone). Then 12 months of what was paid, by type, and the
    invoiced total a month; the other bills' and expenses' categories over
-   the 12 months (payroll where Bukku records it); and the clients paying
+   the 12 months (never payroll, left out at the read); and the clients paying
    latest. At Clients: Billing Full control, as Payments; money in held to
    the clients the colleague sees (`payment_docs`), money out too, and the
    other bills and expenses only for one who sees every client. One
@@ -298,7 +317,7 @@ begin
     into v_months from m;
 
   /* The other bills' and expenses' categories over the 12 months, as Bukku
-     names the account (payroll where it is recorded), the largest first. */
+     names the account (never payroll), the largest first. */
   select coalesce(jsonb_agg(jsonb_build_object('category', c.category, 'amount', c.amount, 'count', c.n) order by c.amount desc, c.category), '[]'::jsonb)
     into v_cats
     from (select coalesce(category, '') as category, sum(amount) as amount, count(*) as n
@@ -330,7 +349,7 @@ grant execute on function public.payments_cash_flow(text) to authenticated;
 
 /* What we owe on one side (2026-12-01): Suppliers' or Creators' Payments
    head, from the one book: unpaid, overdue (since its earliest date), due in
-   the next 30 days, a currency at a time. Suppliers at Suppliers View;
+   the next 7 days (as Suppliers' Due in 7 days), a currency at a time. Suppliers at Suppliers View;
    creators at Creators View with Creator payments View. */
 create or replace function public.payments_owed(p_source text, p_currency text default null)
 returns jsonb
@@ -362,14 +381,100 @@ begin
            'unpaid', coalesce(sum(o.balance), 0), 'count', count(*),
            'overdue', coalesce(sum(o.overdue), 0), 'overdue_count', count(*) filter (where o.overdue > 0),
            'oldest', min(o.overdue_from),
-           'due_30', coalesce(sum((select sum((t ->> 'open')::numeric) from jsonb_array_elements(o.terms) t
-                                    where (t ->> 'due')::date >= v_today and (t ->> 'due')::date < v_today + 30)), 0))
+           'due_7', coalesce(sum((select sum((t ->> 'open')::numeric) from jsonb_array_elements(o.terms) t
+                                    where (t ->> 'due')::date >= v_today and (t ->> 'due')::date <= v_today + 7)), 0))
     into v_out
     from jsonb_to_recordset(v_rows) as o(currency text, balance numeric, overdue numeric, overdue_from date, terms jsonb) where o.currency = v_cur;
   return v_out;
 end $$;
 revoke all on function public.payments_owed(text, text) from public, anon;
 grant execute on function public.payments_owed(text, text) to authenticated;
+
+/* Payroll never enters the portal (2026-12-01, the user: payroll stays in
+   the HR payroll software). The Bukku accounts left out are a setting
+   (Settings, Accounting: Accounts left out of the portal; manage alone),
+   kept in app_settings a row an account (`bukku_left_out:{id}`, 1 ticked,
+   0 unticked, from the day it was set) and `bukku_left_out_saved` once an
+   admin saved them. bukku-sync reads them before it reads a document and
+   never keeps a line posted to one; a document all of whose lines are
+   left out is never kept. */
+create or replace function public.payments_left_out()
+returns bigint[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(x.id order by x.id), '{}'::bigint[]) from (
+    select substring(s.key from '^bukku_left_out:([0-9]{1,15})$')::bigint as id,
+           (array_agg(s.value order by s.from_date desc, s.set_at desc))[1] as v
+      from public.app_settings s
+     where s.key ~ '^bukku_left_out:[0-9]{1,15}$'
+       and s.from_date <= (now() at time zone public.agency_tz())::date
+     group by s.key) x
+   where x.v = 1
+$$;
+revoke all on function public.payments_left_out() from public, anon, authenticated;
+grant execute on function public.payments_left_out() to service_role;
+
+/* What the Settings sheet and bukku-sync read: the accounts left out and
+   whether an admin has saved them (until then bukku-sync leaves out the
+   accounts Bukku's chart names as payroll). Settings at Manage; the
+   service role reads `payments_left_out()` and the saved row itself. */
+create or replace function public.payments_left_out_read()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.settings', 'manage') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  return jsonb_build_object('ok', true, 'accounts', to_jsonb(public.payments_left_out()),
+    'saved', exists (select 1 from public.app_settings s where s.key = 'bukku_left_out_saved'));
+end $$;
+revoke all on function public.payments_left_out_read() from public, anon;
+grant execute on function public.payments_left_out_read() to authenticated;
+
+/* Saves the ticks (Settings at Manage): each account ticked kept as 1,
+   each ticked before and not now as 0, from today; then every kept
+   document posted to a left-out account is removed, and the bills' and
+   expenses' reach set back so each is read again without it. Every id is
+   checked before anything is written. */
+create or replace function public.payments_left_out_set(p_accounts jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_ids bigint[] := '{}';
+  v_was bigint[];
+  x jsonb;
+  v_id bigint;
+  v_gone integer := 0;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  if jsonb_typeof(coalesce(p_accounts, 'null'::jsonb)) <> 'array' or jsonb_array_length(p_accounts) > 500 then
+    return jsonb_build_object('error', 'bad-accounts');
+  end if;
+  for x in select y from jsonb_array_elements(p_accounts) y loop
+    if jsonb_typeof(x) not in ('number', 'string') or (x #>> '{}') !~ '^[0-9]{1,15}$' then return jsonb_build_object('error', 'bad-accounts'); end if;
+    v_ids := v_ids || (x #>> '{}')::bigint;
+  end loop;
+  v_was := public.payments_left_out();
+  foreach v_id in array v_ids loop
+    insert into public.app_settings (key, from_date, value, set_by) values ('bukku_left_out:' || v_id, v_today, 1, me.id)
+    on conflict (key, from_date) do update set value = 1, set_by = me.id, set_at = now();
+  end loop;
+  foreach v_id in array v_was loop
+    if not (v_id = any (v_ids)) then
+      insert into public.app_settings (key, from_date, value, set_by) values ('bukku_left_out:' || v_id, v_today, 0, me.id)
+      on conflict (key, from_date) do update set value = 0, set_by = me.id, set_at = now();
+    end if;
+  end loop;
+  insert into public.app_settings (key, from_date, value, set_by) values ('bukku_left_out_saved', v_today, 1, me.id)
+  on conflict (key, from_date) do update set value = 1, set_by = me.id, set_at = now();
+  delete from public.bukku_docs d where d.kind in ('bill', 'expense') and d.account_ids && v_ids;
+  get diagnostics v_gone = row_count;
+  update public.bukku_doc_marks set back_to = null where kind in ('bill', 'expense');
+  return jsonb_build_object('ok', true, 'accounts', to_jsonb(public.payments_left_out()), 'removed', v_gone);
+end $$;
+revoke all on function public.payments_left_out_set(jsonb) from public, anon;
+grant execute on function public.payments_left_out_set(jsonb) to authenticated;
 
 create or replace function public.bukku_docs_take(p_kind text, p_rows jsonb, p_back_to date default null)
 returns jsonb
@@ -388,6 +493,8 @@ declare
   v_cur text;
   v_terms jsonb;
   v_cat text;
+  v_acc bigint[];
+  v_left bigint[] := public.payments_left_out();
 begin
   if p_kind is null or p_kind not in ('invoice', 'bill', 'expense') then return jsonb_build_object('error', 'bad-kind'); end if;
   if jsonb_typeof(coalesce(p_rows, '[]'::jsonb)) <> 'array' then return jsonb_build_object('error', 'bad-rows'); end if;
@@ -402,6 +509,14 @@ begin
     v_bal := case when (r ->> 'balance') ~ '^-?[0-9]{1,12}(\.[0-9]+)?$' then round((r ->> 'balance')::numeric, 2) end;
     v_cur := case when (r ->> 'currency') ~ '^[A-Z]{3}$' then r ->> 'currency' else 'MYR' end;
     v_cat := left(nullif(btrim(r ->> 'category'), ''), 120);
+    /* The accounts its kept lines are posted to; one posted to an account
+       left out of the portal (payroll) is never kept, and goes if held. */
+    v_acc := case when jsonb_typeof(r -> 'accounts') = 'array'
+                  then array(select (a #>> '{}')::bigint from jsonb_array_elements(r -> 'accounts') a where (a #>> '{}') ~ '^[0-9]{1,15}$') end;
+    if v_acc is not null and v_acc && v_left then
+      delete from public.bukku_docs y where y.kind = p_kind and y.doc_id = v_id;
+      continue;
+    end if;
     /* The open instalments, each a date and an amount; a list that is no
        list is none sent. */
     v_terms := null;
@@ -415,11 +530,11 @@ begin
       end loop;
     end if;
     insert into public.bukku_docs as d (kind, doc_id, contact_id, contact_name, number, ref_no, doc_date, due_date, amount, balance,
-                                        currency, paid_on, gone, read_at, open_terms, category)
+                                        currency, paid_on, gone, read_at, open_terms, category, account_ids)
     values (p_kind, v_id, v_contact, left(nullif(btrim(r ->> 'name'), ''), 200), left(coalesce(r ->> 'number', ''), 60),
             left(nullif(btrim(r ->> 'ref_no'), ''), 60), v_date,
             v_due, v_amt, coalesce(v_bal, v_amt), v_cur, case when coalesce(v_bal, v_amt) <= 0 then v_paid end,
-            coalesce((r ->> 'gone') = 'true', false), now(), v_terms, v_cat)
+            coalesce((r ->> 'gone') = 'true', false), now(), v_terms, v_cat, v_acc)
     on conflict (kind, doc_id) do update set
       contact_id = excluded.contact_id,
       contact_name = coalesce(excluded.contact_name, d.contact_name),
@@ -436,7 +551,8 @@ begin
       open_terms = case when v_terms is not null then v_terms
                         when coalesce(v_bal, d.balance) is distinct from d.balance then null
                         else d.open_terms end,
-      category = coalesce(v_cat, d.category);
+      category = coalesce(v_cat, d.category),
+      account_ids = coalesce(v_acc, d.account_ids);
     v_n := v_n + 1;
   end loop;
   insert into public.bukku_doc_marks as m (kind, back_to, read_at) values (p_kind, p_back_to, now())

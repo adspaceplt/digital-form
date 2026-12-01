@@ -447,6 +447,10 @@
     /* A function the database does not hold yet, and a Settings refusal
        (2026-11-10: each was typed on every Settings sheet). */
     notYet: 'This feature is not available yet. Please contact an admin.',
+    /* Cash flow's one read failed or refused, on Analytics and the
+       Dashboard's money tiles alike (CASH FLOW, 2026-12-01). */
+    cashFail: 'The cash flow could not be loaded. Refresh the page.',
+    payDenied: 'You do not have permission to read payments. Please ask an admin.',
     /* The Next Batch page's line under its title (2026-11-13): the PDF
        and the report's Next batch step print it alike. */
     /* A PDF that could not be generated, and one whose Chinese could not be
