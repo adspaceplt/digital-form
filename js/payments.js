@@ -163,10 +163,12 @@
     }
     body.innerHTML = '<div class="ovw-kpis crm-tiles" id="pynTiles"></div>' +
       '<div class="pyn-charts"><div id="pynAging"></div><div id="pynWeeks"></div></div>' +
+      '<div class="pyn-late" id="pynLate"></div>' +
       '<div id="pynPayers"></div>' +
       '<p class="pyn-note">' + esc(noteOf(d)) + '</p>';
     paintTiles(d);
     paintCharts(d);
+    paintLate(d);
     paintPayers();
     if (UI.fit) UI.fit('#pynBody');
   }
@@ -239,6 +241,21 @@
       (Number(later.in) || Number(later.out) ? fact('After 13 weeks', fmt(Number(later.in) || 0) + ' in · ' + fmt(Number(later.out) || 0) + ' out') : '');
     var card = $('pynWeeks').querySelector('.chartcard');
     if (card) card.insertBefore(foot, card.querySelector('.chart-data'));
+  }
+  /* Who pays latest (2026-12-01; the user: "the purpose is to see who drags
+     the number out"): the ten clients paying furthest past the due date
+     over the invoices paid in 12 months, each with how many it paid. */
+  function paintLate(d) {
+    var rows = (d.clients || []).filter(function (c) { return Number(c.paid) > 0 && Number(c.days_late) > 0; })
+      .sort(function (a, b) { return Number(b.days_late) - Number(a.days_late) || byName(a, b); }).slice(0, 10);
+    window.ADspaceChart.draw($('pynLate'), {
+      kind: 'bars', title: 'Days paid late by client', valueHead: 'Days late', fmt: days,
+      rows: rows.map(function (c) {
+        return { label: c.name, value: Number(c.days_late),
+          note: plural(Number(c.paid), 'invoice paid', 'invoices paid') };
+      }),
+      empty: 'No late payments.'
+    });
   }
   /* ---- Clients (2026-12-01; the user: "Everything will be one client, big
      brand, and which entities have overdue … the numbers, the payable
@@ -376,7 +393,7 @@
         fact('Overdue', Number(c.overdue) > 0 ? '<span class="is-late">' + fig(money(c.overdue, cur)) + '</span>' + (c.oldest ? '<small>Since ' + esc(day(c.oldest)) + '</small>' : '') : 'None') +
         fact('Not yet due', fig(money(c.not_due || 0, cur))) +
         fact('Invoiced in 12 months', fig(money(inv, cur))) +
-        fact('Average a month', fig(money(inv / 12, cur))) +
+        fact('Monthly average', fig(money(inv / 12, cur))) +
         fact('Paid in 12 months', fig(money(paid, cur))) +
         fact('Days to pay', c.days_to_pay == null ? '—' : fig(days(c.days_to_pay)) +
           (c.days_to_pay_before != null ? '<small>Was ' + fig(days(c.days_to_pay_before)) + '</small>' : '')) +
@@ -402,7 +419,7 @@
     row.setAttribute('role', 'listitem');
     var tag = '', act = '';
     if (e.placed) { tag = '<span class="chip">Not linked</span>'; act = 'Link'; }
-    else if (e.linked && e.linked !== 'entity') act = 'Link to an entity';
+    else if (e.linked && e.linked !== 'entity') act = 'Link billing entity';
     var t = trendOf(e);
     row.innerHTML = '<div class="pyn-ent-main"><b>' + esc(e.name) + '</b>' + tag +
         '<small>' + parts(oweWords(e, cur)) + '</small>' +
@@ -423,7 +440,7 @@
       '<button class="btn btn-sm pyn-ent-act" type="button">Link</button>';
     row.querySelector('.pyn-ent-act').addEventListener('click', function () {
       var picks = (st.d.picks || []).map(function (p) { return [p.slug, p.name]; });
-      window.ADspaceConfirm.ask({ title: 'Link ' + e.name, body: 'Choose the client it bills. Its Billing opens to link the Bukku contact.',
+      window.ADspaceConfirm.ask({ title: 'Link ' + e.name, body: 'Choose the client this company belongs to.',
         go: 'Open billing', field: { label: 'Client', choices: picks, required: true } }, function (slug) {
         if (slug) openBilling({ slug: slug });
       });

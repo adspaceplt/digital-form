@@ -50445,26 +50445,6 @@ revoke all on table public.bukku_doc_marks from public, anon, authenticated;
    the one held. `p_back_to`: the month a run read whole, the history's
    reach. The service role's alone. */
 
-/* The invoices a scope holds (`invoice_scope()`'s answer), dated from
-   p_from: each with its payer, a contact linked to a client named by that
-   client's company or name. */
-create or replace function public.payment_docs(p_scope jsonb, p_from date)
-returns table (doc_id bigint, contact_id bigint, doc_date date, due date, amount numeric, balance numeric, currency text,
-               paid_on date, client_id uuid, client_name text, slug text, code text, payer text)
-language sql stable security definer set search_path = public as $$
-  with lk as (
-    select (l ->> 'contact')::bigint as contact, (l ->> 'client')::uuid as client, l ->> 'name' as name,
-           l ->> 'slug' as slug, l ->> 'code' as code, nullif(l ->> 'company', '') as company
-      from jsonb_array_elements(coalesce(p_scope -> 'links', '[]'::jsonb)) l
-  )
-  select d.doc_id, d.contact_id, d.doc_date, coalesce(d.due_date, d.doc_date), d.amount, d.balance, d.currency, d.paid_on,
-         lk.client, lk.name, lk.slug, lk.code, coalesce(lk.company, lk.name, d.contact_name, 'Bukku contact')
-    from public.bukku_docs d left join lk on lk.contact = d.contact_id
-   where d.kind = 'invoice' and not d.gone and d.doc_date >= p_from
-     and (lk.contact is not null or coalesce((p_scope ->> 'all')::boolean, false))
-$$;
-revoke all on function public.payment_docs(jsonb, date) from public, anon, authenticated;
-
 /* Money going out (2026-11-19): creators' unpaid bills by their booking's
    Pay by, else their date; suppliers' unpaid bills by their due date. A
    creator's held to its campaign's client, a supplier's to its client; one
@@ -88173,9 +88153,14 @@ select public.functions_tidy();
 --   * `bukku_docs.open_terms`: an owing invoice's unpaid instalments, each
 --     its date and what of it is open (`[{due, open}]`), as `bukku-sync`
 --     reads them by Overdue invoices' own rule (`openTerms`); null where a
---     list row could not tell (the next run reads it whole). Only an owing
---     invoice needs it and every owing invoice is read each run, so the
---     history's reach is left as it stands.
+--     list row could not tell (the next run reads it whole).
+--   * Bukku's own payment term (the user: "Bukku has a due date. Is it
+--     possible through API?"): `bukku-sync` dates an invoice with no
+--     instalments by Bukku's due date, else its payment term (the invoice's,
+--     else its contact's) from its date, else its date (due on issue). The
+--     history's reach is set back (`bukku_doc_marks.back_to` null for
+--     invoices) so the next runs read the 24 months again and every invoice
+--     held takes it.
 --   * `bukku_docs_take` keeps `terms`: a list of instalments replaces the
 --     one held; none sent keeps it while the balance stands, else clears it.
 --   * `payment_docs` (the analysis's own read) answers, a document each:
@@ -88212,6 +88197,11 @@ select public.functions_tidy();
 -- ===========================================================================
 
 alter table public.bukku_docs add column if not exists open_terms jsonb;
+
+/* Bukku's own payment term (2026-12-01): an invoice with no instalment
+   dates now takes its term's due date; the history is read again whole, one
+   month further back each run, so every invoice held takes it. */
+update public.bukku_doc_marks set back_to = null where kind = 'invoice';
 
 create or replace function public.bukku_docs_take(p_kind text, p_rows jsonb, p_back_to date default null)
 returns jsonb

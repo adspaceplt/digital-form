@@ -255,8 +255,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   whose due date or paid day is not known or that stopped owing (24 a run;
   one Bukku no longer holds marked gone, never deleted), then one month
   further back until 24 months are held; nothing is written to Bukku. A due
-  date is the last instalment's, else the invoice's date (days late and on
-  time, paid in full by it); the paid day is the latest payment applied
+  date is the last instalment's, else Bukku's own (2026-12-01, the user:
+  "Bukku has a due date. Is it possible through API?"; `withBukkuTerms`,
+  `bukkuDue`: the invoice's due date, else its payment term's days, the
+  invoice's `term_id` else its contact's `default_term_id`, from its date,
+  the terms read once a run and the contacts only where an invoice names
+  none), else the invoice's date, due on issue (days late and on time, paid
+  in full by it; Overdue invoices dates it the same); the paid day is the latest payment applied
   (`paidOn`). Overdue is one rule for both views (2026-12-01): an owing
   invoice keeps its open instalments (`open_terms`, `openTerms`, the rule
   `overdueOf` and `overdueWhole` read live), what is overdue the open
@@ -279,7 +284,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   for a colleague seeing every client). Then a card a client
   (`2026-12-01-payments-by-client.sql`; the user, 2026-12-01: "Everything
   will be one client, big brand, and which entities have overdue"), overdue
-  first, then unpaid (Sort: Most unpaid, Slowest to pay, Name), searched by
+  first, then unpaid (Sort: Highest unpaid, Slowest to pay, Name), under
+  Days paid late by client (the ten paying furthest past due over 12
+  months, each with how many it paid; the user: "see who drags the number
+  out"), searched by
   the client or a company: its totals across every company it is billed
   through (Unpaid, Overdue with its oldest date, Not yet due), days to pay
   and on time over the paid invoices, its trend from days to pay (Paying
@@ -288,7 +296,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   further); opened, its figures labelled, 12 months of invoiced and paid
   (`js/chart.js`) and a row a company: an entity linked by its registered
   name, any other contact as Bukku names it (never the brand's main
-  entity: a contact is a company), with Link to an entity where it is
+  entity: a contact is a company), with Link billing entity where it is
   linked to the client alone, each owing said in words at every width
   (Unpaid, Overdue since, Not yet due, Paid in full) and due on issue
   counted (no credit term in Bukku, kept as Bukku holds it). A contact

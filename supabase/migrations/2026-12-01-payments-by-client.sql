@@ -14,9 +14,14 @@
 --   * `bukku_docs.open_terms`: an owing invoice's unpaid instalments, each
 --     its date and what of it is open (`[{due, open}]`), as `bukku-sync`
 --     reads them by Overdue invoices' own rule (`openTerms`); null where a
---     list row could not tell (the next run reads it whole). Only an owing
---     invoice needs it and every owing invoice is read each run, so the
---     history's reach is left as it stands.
+--     list row could not tell (the next run reads it whole).
+--   * Bukku's own payment term (the user: "Bukku has a due date. Is it
+--     possible through API?"): `bukku-sync` dates an invoice with no
+--     instalments by Bukku's due date, else its payment term (the invoice's,
+--     else its contact's) from its date, else its date (due on issue). The
+--     history's reach is set back (`bukku_doc_marks.back_to` null for
+--     invoices) so the next runs read the 24 months again and every invoice
+--     held takes it.
 --   * `bukku_docs_take` keeps `terms`: a list of instalments replaces the
 --     one held; none sent keeps it while the balance stands, else clears it.
 --   * `payment_docs` (the analysis's own read) answers, a document each:
@@ -53,6 +58,11 @@
 -- ===========================================================================
 
 alter table public.bukku_docs add column if not exists open_terms jsonb;
+
+/* Bukku's own payment term (2026-12-01): an invoice with no instalment
+   dates now takes its term's due date; the history is read again whole, one
+   month further back each run, so every invoice held takes it. */
+update public.bukku_doc_marks set back_to = null where kind = 'invoice';
 
 create or replace function public.bukku_docs_take(p_kind text, p_rows jsonb, p_back_to date default null)
 returns jsonb

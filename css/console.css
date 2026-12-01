@@ -8133,6 +8133,8 @@ span.inv-amt { font-weight: 500; }
 /* The scale reads whole money (RM 20,000), wider than a count: its column
    holds it, never the plot beside it. */
 .pyn-charts .cc-axis { min-width: 68px; }
+.pyn-late { display: grid; min-width: 0; }
+.pyn-late .chartcard { margin: 0; }
 .pyn-sum { margin-top: 12px; }
 .pyn-sum > div { grid-template-columns: 120px minmax(0, 1fr); }
 .pyn-sum dd { font-variant-numeric: tabular-nums; }
