@@ -185,6 +185,7 @@ Moved whole from `CLAUDE.md` §2, which keeps a one-line pointer here; read whol
   no underline, the mute ink, the soft ink on hover), the line's height its
   target, named `Refresh app, {build}` for a screen reader and on hover; the
   account menu holds no Refresh app.
+- Screen check (`js/screencheck.js`, on demand; 2026-11-30): five presses on the build line within three seconds open a hidden panel of the device's viewport, screen, safe-area, display-mode, pointer and tab-bar figures, live, with the layout viewport outlined, each safe-area inset banded and a tick every 50 points on the top and right, Copy and Close; the refresh waits 800ms after each press so a run of presses never reloads (`tests/screencheck.js`). A layout for a device nobody here holds is built from its figures, never a photo.
 - Refresh app (the build line):
   - it unregisters the console's own worker (`/admin/`) and empties its own
     caches (`adspace-console-*`, and `/admin/file/` in `adspace-files`),
