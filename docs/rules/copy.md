@@ -192,6 +192,9 @@ screenshotted, and the push names any line it could not settle.
    Clear filters, Reassign), never a phrase where one word says it;
    Refresh the page, never Read again (unless a Read again button stands
    beside it).
+   A status says what happened to the thing in words an office worker
+   would say aloud (Not completed, never Not reached: the user, 2026-12-01,
+   "What kind of English is that?").
 3. **Never the system's word.** A stored key, a column, a function, an
    internal term (`is_main`, cover, covered, slot, row, flag, payload,
    scope, stale) never reaches a screen; say what the reader sees or does.
