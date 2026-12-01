@@ -215,7 +215,7 @@
   }
   function mlOn(x) { return modOn(mlMod(x)) && (!x.client_id || modOn('clients')); }
   var ML_KIND_MOD = { reminder: 'bukku', invoice: 'bukku', quotation: 'services', offer: 'clients', letter: 'clients', details: 'clients',
-    approved: 'suppliers', request: 'suppliers', document: 'suppliers', signing: 'clients', invite_client: 'clients' };
+    approved: 'suppliers', request: 'suppliers', document: 'suppliers', signing: 'clients', invite_client: 'clients', feedback: 'clients' };
   function mlKindOn(k) { return modOn(/^hiring/.test(k) ? 'hiring' : /^creator_/.test(k) ? 'campaigns' : ML_KIND_MOD[k]); }
   function maySend(purpose) {
     if (!may('send.whatsapp', 'work')) return false;
@@ -369,6 +369,7 @@
      signing code's own state (its delivery is not reported back). */
   var ML_KIND = { reminder: 'Overdue reminder', invoice: 'Invoice', quotation: 'Quotation', offer: 'Letter of Offer', letter: 'Client letter', details: 'Details request',
     approved: 'Supplier approved', request: 'Supplier details request', document: 'Supplier document', signing: 'Signing code', message: 'Email',
+    feedback: 'Feedback request',
     creator_received: 'Creator details received', creator_review: 'Creator details to review', creator_approved: 'Creator details approved',
     hiring_invite: 'Interview invitation', hiring_confirm: 'Interview confirmed', hiring_held: 'Decision date', hiring_moved: 'Decision date changed',
     hiring_cancelled: 'Interview cancelled', hiring_rescheduled: 'Interview time changed', hiring_confirmed: 'Employment document confirmed', hiring_expired: 'Employment document expired',
@@ -387,8 +388,9 @@
       : /^hiring/.test(x.kind) ? 'careers' : /^invite/.test(x.kind) ? 'team' : 'clients';
     return ((ml.data || {}).senders || {})[key] || '';
   }
-  /* Kept without its words: a code or a sign-in link. */
-  function mlNoWords(x) { return x.source === 'signing' || x.kind === 'hiring_code' || /^invite/.test(x.kind); }
+  /* Kept without its words: a code, a sign-in link or a feedback form's
+     link (FEEDBACK IN THE EMAIL LOG, 2026-12-01). */
+  function mlNoWords(x) { return x.source === 'signing' || x.source === 'feedback' || x.kind === 'hiring_code' || /^invite/.test(x.kind); }
   var ml = { month: monthNow(), data: null, wired: false };
   function mlState(x) { return ML_STATE[x.status] || [x.status || '', '']; }
   function mlWire() {
@@ -545,7 +547,7 @@
         fact('Reason', x.error && /failed|bounced|unknown/.test(x.status) ? String(x.error).replace(/^[a-z ]+:\s*/i, '') : '') +
       '</dl>' +
       (x.body ? '<div class="eml-body">' + esc(x.body) + '</div>'
-        : mlNoWords(x) ? '<p class="emptyline">The message is not kept, as it contained ' + (/^invite/.test(x.kind) ? 'a sign-in link' : x.source === 'signing' ? 'a signing code' : 'a code') + '.</p>'
+        : mlNoWords(x) ? '<p class="emptyline">The message is not kept, as it contained ' + (/^invite/.test(x.kind) ? 'a sign-in link' : x.source === 'signing' ? 'a signing code' : x.source === 'feedback' ? 'a link to the feedback form' : 'a code') + '.</p>'
         : '<p class="emptyline">' + window.ADspaceWords.line.bodyGone + '</p>') +
       /* Undo send (2026-11-28): a queued email is cancelled here until it
          goes, by its sender or at Messages Full Access. */
@@ -576,7 +578,7 @@
           if (br.show) br.show('suppliers');
           return;
         }
-        history.replaceState(null, '', '/admin/?client=' + encodeURIComponent(x.client_id) + (x.source === 'invoice' ? '&tab=billing' : x.source === 'manual' ? '&tab=contacts' : '&tab=services'));
+        history.replaceState(null, '', '/admin/?client=' + encodeURIComponent(x.client_id) + (x.source === 'invoice' ? '&tab=billing' : x.source === 'manual' ? '&tab=contacts' : x.source === 'feedback' ? '&tab=feedback' : '&tab=services'));
         if (br.show) br.show('clients');
       });
     });
