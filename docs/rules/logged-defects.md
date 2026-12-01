@@ -128,6 +128,18 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   received to the creator, to review to finance), `smsql` (`sm_reports_period`
   refuses a row the suite seeds) and `phonerow` (the Email rows above).
   Held here until each ships.
+- 2026-12-01, `glyphs` (the Christmas board's music hotfix, which does not
+  touch the page): `xmas26/index.html` (#1692) draws its undo, clear and
+  other marks as inline SVG that are not exact copies of the set's glyphs
+  (lines 20, 33, 66, 69, 105). Fixed in the board's round 3, which edits
+  that page.
+- 2026-12-01, found by VOICE WRAP-UP's affected run and failing the same on
+  `main` (35db941), in code it did not touch: `mailfn` (every browser-called
+  function takes its CORS from `_shared/cors.ts`: 25 now, the suite expects
+  24; the Christmas board's function joined, the count not raised) and
+  `outstationsql` (the month turns at Malaysia's midnight: `#OS261204`,
+  `#OS270101`, `#OS270102`, a date fault on the month's turn). Held here
+  until each ships.
 - 2026-12-02 (MYT), `segkind` (found by `affected.js --run` on
   `claude/xmas-unslop`, which touches only `xmas26/`; failing the same on
   `main` e3400f0): it crashes at its console walk with `window.__signIn is
