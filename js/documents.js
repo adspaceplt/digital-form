@@ -462,18 +462,12 @@
        ACL_NOSIGN  the same, its verify line saying No signature required.
      One table names each PDF's template; 'ACL' is either, by whether the
      document is signed. */
-  /* The head and the foot (the user, 2026-12-01): each one row on one
-     baseline, its left item from the left margin, its centre item centred
-     on the page, its right item ending at the right margin; the head's
-     baseline at the top margin and the foot's at the bottom margin, each
-     the side margins' distance (54pt) from its edge. An ACL letter's first
-     page keeps its letterhead under the head's row, each line where the
-     template set it below the wordmark. */
+  /* The head and the foot: one row each, their baselines the side
+     margins' 54pt from the edge (docs/rules/print.md). */
   var W = 595.28, H = 841.89, M = 54, R = W - M, TOP = 72, BOT = 72;
-  var EDGE = M;
   var G = {
-    head: EDGE, foot: EDGE, mark: 16, count: 8,
-    aclMark: 14, regAt: EDGE + 11.8, addrAt: EDGE + 23.8, contactAt: EDGE + 36, mono: 20.3,
+    head: M, foot: M, mark: 16, count: 8,
+    aclMark: 14, regAt: M + 11.8, addrAt: M + 23.8, contactAt: M + 36, mono: 20.3,
     aclCount: 7.5, verify: 6, ref: 6.5,
     aclBodyAt: 155.1, bodyAt: 81.9,
     line: 12.5, refLine: 14.35, afterPc: 26.9, block: 25
@@ -568,13 +562,6 @@
     p.width = function (s, size, f) { return (f || font).widthOfTextAtSize(p.safe(s), size || 10); };
     p.right = function (s, xr, yy, size, f, color) { p.text(s, xr - p.width(s, size, f), yy, size, f, color); };
     p.centre = function (s, yy, size, f, color) { p.text(s, (W - p.width(s, size, f)) / 2, yy, size, f, color); };
-    /* An uppercase mark (PRIVATE & CONFIDENTIAL, FOR INTERNAL USE) is set
-       as the template sets it, with no letter spacing: the user's 1.08pt,
-       set as character spacing, made pdf.js read the mark letter by letter
-       (F O R I N T E R N A L), so a search or a copy lost the words
-       (2026-11-20). */
-    p.spacedWidth = function (s, size, f) { return p.width(s, size, f); };
-    p.spaced = function (s, x, yy, size, f, color) { p.text(s, x, yy, size, f, color); };
     p.rule = function (yy, x1, x2, heavy) {
       p.page.drawLine({ start: { x: x1 || M, y: yy }, end: { x: x2 || R, y: yy }, thickness: heavy ? 1 : 0.6, color: heavy ? ink : line });
     };
@@ -600,10 +587,8 @@
     var at = function (top) { return H - top; };
     /* The head, at the template's place on every page. `first` is the
        document's first page: an ACL letter's carries the full letterhead. */
-    /* One row on one baseline: `left` from the left margin, `centre` centred
-       on the page, `right` ending at the right margin. An item is words
-       ({ s, size, f, color }) or a picture ({ img, h }), a picture centred
-       on the capitals of the row's left words. */
+    /* One row: left, centre, right; an item words { s, size, f, color } or
+       a picture { img, h } centred on the left words' capitals. */
     p.row = function (top, left, centre, right) {
       var y = at(top), lead = left && left.s != null ? left : null;
       var capOf = function (it) {
@@ -626,8 +611,7 @@
       };
       put(left, 'left'); put(centre, 'centre'); put(right, 'right');
     };
-    /* The head, at the top margin on every page. `first` is the document's
-       first page: an ACL letter's carries the full letterhead under it. */
+    /* The head; an ACL letter's first page adds its letterhead. */
     p.frameHead = function (first) {
       var wm = fonts.mark || fonts.bold;
       if (!acl) {
@@ -667,7 +651,6 @@
       }
       return y0;
     };
-    p.plainHead = function () { return p.head(); };
     /* The foot. `code`: the page's own Document ID where one PDF holds
        several documents. */
     p.foot = function (i, n, code) {
@@ -675,10 +658,7 @@
       var id = code === undefined ? p.code : (code || '');
       var ft = H - G.foot;
       if (acl) {
-        /* The reference, the verify line with its Document ID, then the page
-           count (the user, 2026-11-24: "same in line same row"). The
-           reference gives way first where the line would reach the page
-           count. */
+        /* The reference gives way where it would reach the page count. */
         var cw = p.width(count, G.aclCount, font);
         var ver = verifyLine(tpl === 'ACL_SIGN') + (id ? ' · Document ID ' + id : '');
         var lead = n > 1 && p.reference ? p.reference + '  ·  ' : '';
@@ -687,17 +667,14 @@
         return;
       }
       var pc = { s: count, size: G.count, f: font, color: faint };
-      /* An AL document /verify/ answers: its Document ID and the verify line;
-         an ALP form: PRIVATE & CONFIDENTIAL; else the page count alone. */
       if (tpl !== 'ALP' && id) p.row(ft, { s: 'Document ID ' + id + ' · Verify document authenticity: ' + ORG.verifyUrl, size: G.ref, f: font, color: faint }, null, pc);
       else if (tpl === 'ALP') p.row(ft, { s: 'PRIVATE & CONFIDENTIAL', size: 8, f: med, color: faint }, null, pc);
       else p.row(ft, null, null, pc);
     };
-    p.footMark = function (i, n) { p.foot(i, n); };
     /* An ACL letter's opening, as the template sets it: PRIVATE &
        CONFIDENTIAL in the heading face, then Our Ref and Date with their colons
        in one column, each value wrapping under itself. */
-    p.pc = function (yy) { p.spaced('PRIVATE & CONFIDENTIAL', M, yy, 11, med, strong); return yy - G.afterPc; };
+    p.pc = function (yy) { p.text('PRIVATE & CONFIDENTIAL', M, yy, 11, med, strong); return yy - G.afterPc; };
     p.ref = function (yy, label, value, f) {
       var vx = M + 72 + p.width(': ', 11), lines = [];
       String(value == null ? '' : value).split(/\r?\n/).forEach(function (s) {
