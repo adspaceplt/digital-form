@@ -21,7 +21,7 @@ about a month after the party: everything below goes, nothing is kept.
 5. **Remove `xmas2026` from the API's exposed schemas** (Supabase › Settings › API,
    or the Management API's postgrest config), leaving `public,graphql_public`.
 6. **Delete the edge function** `xmas2026`.
-7. **One PR removes the code:** the folder `xmas26/`; in the tests
+7. **One PR removes the code:** the folder `xmas26/` (with `img/sample-1..6.png`, the test receipt's sample ornaments); in the tests
    repository `xmassql.js`, its row in `affected.json`, its line in `STATUS.md`
    and the `xmas2026.` block in `stub2.js` (then `node tests/demo-build.js`); the
    `xmas26/` line in `docs/rules/chrome.md`; the `xmas2026` row in
