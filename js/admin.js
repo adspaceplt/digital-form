@@ -2106,8 +2106,12 @@
     /* Drawn in while the page is scrolled down, out again on the way up, at
        the top of the page and while More is open (2026-10-11). */
     var lastY = window.scrollY || 0, small = false;
+    /* A wide touch screen (600 or wider: the iPhone Duo's inner screen, a
+       tablet) keeps the bar whole while scrolling: there iOS drew the bar
+       resizing mid-scroll away from the foot (the user, 2026-12-01). */
+    var wideTouch = window.matchMedia ? window.matchMedia('(pointer: coarse) and (min-width: 600px)') : null;
     function shrink(on) {
-      if (on && upright()) on = false;
+      if (on && (upright() || (wideTouch && wideTouch.matches))) on = false;
       if (small === on) return;
       small = on;
       document.documentElement.classList.toggle('tabbar-min', on);
