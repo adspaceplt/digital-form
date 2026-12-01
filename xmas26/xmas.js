@@ -131,7 +131,9 @@
      the board's own units (`map` gives the board's place on the screen).
      Three depths of flakes that sway as they fall; a frame slower than
      20 ms drops the rate to 30 a second, and a slower one still takes
-     flakes away, never fewer than 60. */
+     flakes away, never fewer than 60. Over the words' column (`side`, a
+     board x) only the small flakes fall, at half strength; none over what
+     `hush` returns (board rects: the QR code, which a phone must read). */
   X.sky = function (canvas, opts) {
     var ctx = canvas.getContext('2d'), lights = opts.lights || [], map = opts.map, n = opts.flakes || 130;
     var dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0;
@@ -187,13 +189,21 @@
           ctx.globalAlpha = a; ctx.drawImage(glows[l.c], l.x - r, l.y - r, r * 2, r * 2);
         }
       }
+      var side = opts.side || 1e9;
       for (var f = 0; f < n; f++) {
         var o = flakes[f], p = ((sec + o.ph) % o.d) / o.d, y = -20 + p * 960;
         var x = o.x + Math.sin(p * Math.PI * 4) * o.sway * (f % 2 ? 1 : -1);
-        ctx.globalAlpha = o.o;
+        if (x > side && f % 3 === 2) continue;
+        ctx.globalAlpha = x > side ? o.o * 0.5 : o.o;
         ctx.drawImage(o.img, x - o.img.width / 2, y - o.img.height / 2);
       }
       ctx.globalAlpha = 1;
+      var calm = opts.hush ? opts.hush() : [];
+      if (calm.length) {
+        ctx.globalCompositeOperation = 'destination-out';
+        calm.forEach(function (q) { ctx.fillRect(q.x, q.y, q.w, q.h); });
+        ctx.globalCompositeOperation = 'source-over';
+      }
     }
     if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) requestAnimationFrame(frame);
   };
