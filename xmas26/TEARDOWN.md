@@ -6,11 +6,12 @@ by hand (the user, 2026-12-01: deleted straight after Christmas; `links_until`
 is set to 2027 so nothing ends by itself). The user removes the whole board
 about a month after the party: everything below goes, nothing is kept.
 
-1. **Export every drawing.** /xmas26/host/ › Download all.
-2. **Send the thank-you receipts.** /xmas26/host/ › Email thank-you notes.
+1. **Export every drawing.** /xmas26/host/ › Settings › Event data › Download all.
+2. **Send the thank-you receipts.** /xmas26/host/ › Settings › Event data › Email thank-you notes.
    Each guest's email address is deleted once their receipt is sent. Before
-   that, delete the load test's drawings: Load › Delete test data.
-3. **Delete the data.** /xmas26/host/ › ⋯ › Delete event data (the event admin).
+   that, delete the load test's drawings: Settings › Load › Delete test data.
+3. **Delete the data.** /xmas26/host/ › Settings › Event data › Delete event data (the event admin,
+   with the portal's master code).
    This deletes every drawing, code, music file, name and email address.
 4. **Apply the teardown migration** `supabase/migrations/2026-12-05-xmas2026-teardown.sql`
    (held until now). It drops the schema `xmas2026` (with `top_log`, `seen` and every table),
@@ -31,16 +32,18 @@ about a month after the party: everything below goes, nothing is kept.
    thank-you" label in `js/whatsapp.js`, every `supabase/migrations/2026-12-0*-xmas2026*.sql`
    file (the teardown one last, once applied), the tests repository's
    `xmashost.js` and `load/xmas2026/` with their `affected.json` rows, and
-   this board's line in `STANDARD.md`. `docs/DECISIONS.md`'s dated entries
+   this board's line in `STANDARD.md`. The host's own browser keeps one
+   setting, `xmas26-host-settings` (whether Settings was open): it goes when
+   that browser's site data is cleared, and nothing reads it once the folder is gone. `docs/DECISIONS.md`'s dated entries
    stay as history.
 8. **The short link** `hi.adspace.me/xmas26` (→ /xmas26/screen/): delete it
    in Short Links (row `xmas26` in `public.links`).
 9. **Branches:** delete `claude/xmas-2026`, `claude/xmas-unslop`,
    `claude/xmas-teardown-list`, `claude/xmas2026-pacing` and any other
    `claude/xmas-*` or `claude/xmas2026-*` in both repositories, and the
-   tests repository's `claude/xmas-load`.
+   tests repository's `claude/xmas-load` and `xmas-host-strip`.
 10. **The mockups** (Design canvas "Christmas Draw Board" and the screenshot
-   pages): Claude lists them for the user, who confirms each delete.
+   pages, "Christmas Host Console Release" among them): Claude lists them for the user, who confirms each delete.
 
 Git keeps removed files in its history; deleting them takes them off the
 site and out of the working tree, not out of past commits. Rewriting history
