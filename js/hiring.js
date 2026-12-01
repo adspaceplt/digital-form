@@ -91,8 +91,8 @@
     'standard-set': 'The Standard set cannot be removed.',
     'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter interviewer instructions of 20 to 6,000 characters.',
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
-    'bad-steps': 'Enter interviewer steps of 20 to 4,000 characters.', 'bad-words': 'Enter reassurance words of 10 to 2,000 characters.',
-    'bad-minutes': 'Enter a warm-up allowance of 0 to 10 minutes.', 'bad-warmup': 'Enter the warm-up\'s steps, words and allowance.',
+    'bad-steps': 'Enter interviewer instructions of 20 to 4,000 characters.', 'bad-words': 'Enter reassurance of 10 to 2,000 characters.',
+    'bad-minutes': 'Enter a warm-up allowance of 0 to 10 minutes.', 'bad-warmup': 'Enter the instructions, reassurance and warm-up allowance.',
     'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its good answer to 1,000.',
     'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose an Applies from date on or after that of the next version.'
   };
@@ -2349,8 +2349,8 @@
   function hvsWarmAsk() {
     var d = hvw.d || {}, base = ((d.planned || d.live) || {}).set || {}, today = d.today || hvs.today || window.ADspaceClock.today();
     window.ADspaceConfirm.ask({ title: 'Warm-up, every set', go: 'Save', wait: true, fields: [
-      { name: 'steps', label: 'Interviewer steps', rows: 8, value: base.steps || '', note: '{agency} and {position} are filled in for each call.' },
-      { name: 'words', label: 'Reassurance words', rows: 4, value: base.words || '' },
+      { name: 'steps', label: 'Interviewer instructions', rows: 8, value: base.steps || '', note: '{agency} and {position} are filled in for each call.' },
+      { name: 'words', label: 'Reassurance', rows: 4, value: base.words || '' },
       { name: 'minutes', label: 'Warm-up allowance', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.minutes == null ? 2 : base.minutes) },
       { name: 'from', label: 'Applies from', type: 'date', min: today, half: true, value: today, required: true }] }, function (v) {
       var set = { steps: String(v.steps || '').trim(), words: String(v.words || '').trim(), minutes: Number(String(v.minutes || '').trim()) };
