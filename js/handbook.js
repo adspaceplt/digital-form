@@ -617,11 +617,74 @@
     $('hbFind').addEventListener(ev, filtered);
   });
 
+  /* ---- Public holidays, read only (2026-12-01) ----------------------------
+     The days the office is closed, for every colleague whatever their
+     access: this year and the next, a year at a time (Year as a segment, as
+     Settings' #holSheet), Date · Day · Holiday, the next one marked and a
+     day gone by in the mute ink. Read through `public_holidays_between`
+     alone; editing stays in Settings › Public holidays, named by one quiet
+     Edit in Settings for a colleague who holds it. My Work's calendar opens
+     the same sheet (`ADspaceHandbook.holidays`). */
+  var hol = { rows: null, err: null, year: 0 };
+  function holToday() { return window.ADspaceClock.today(); }
+  function readHol() {
+    var y = Number(holToday().slice(0, 4));
+    return db.rpc('public_holidays_between', { p_from: y + '-01-01', p_to: (y + 1) + '-12-31' }).then(function (r) {
+      if (r.error) throw r.error;
+      hol.rows = r.data || []; hol.err = null;
+    }).catch(function (e) { hol.rows = null; hol.err = e; }).then(paintHol);
+  }
+  function paintHol() {
+    var box = $('hbHolList');
+    if (!box) return;
+    var yearRow = $('hbHolYearRow');
+    if (hol.err) {
+      yearRow.hidden = true;
+      window.ADspaceState.failLine(box, 'Public holidays', (hol.err && hol.err.message) || '', function () { hol.err = null; paintHol(); readHol(); });
+      return;
+    }
+    if (!hol.rows) { yearRow.hidden = true; window.ADspaceState.skeleton(box, 4); return; }
+    var t = holToday(), y = Number(t.slice(0, 4)), years = [y, y + 1];
+    if (years.indexOf(hol.year) < 0) hol.year = y;
+    var sel = $('hbHolYear'), opts = years.map(function (n) { return '<option value="' + n + '"' + (n === hol.year ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+    if (sel.innerHTML !== opts) { sel.innerHTML = opts; if (window.ADspaceForm && window.ADspaceForm.scan) window.ADspaceForm.scan(yearRow); }
+    sel.value = String(hol.year);
+    yearRow.hidden = false;
+    var next = hol.rows.filter(function (h) { return h.day >= t; })[0];
+    var rows = hol.rows.filter(function (h) { return Number(h.day.slice(0, 4)) === hol.year; });
+    if (!rows.length) { window.ADspaceState.emptyLine(box, 'No holidays.'); return; }
+    box.innerHTML = '<div class="ind-row ind-head is-hol is-holread" aria-hidden="true"><span>Date</span><span>Day</span><span>Holiday</span></div>' +
+      rows.map(function (h) {
+        var wd = window.ADspaceClock.weekday(h.day), isNext = next && h.day === next.day;
+        return '<div class="ind-row is-hol is-holread' + (h.day < t ? ' is-past' : '') + (isNext ? ' is-next' : '') + '">' +
+          '<span class="ind-zh hol-date">' + esc(window.ADspaceClock.date(h.day, { year: false })) + '</span>' +
+          '<span class="hol-dow">' + esc(window.ADspaceClock.WDAY[wd]) + '</span>' +
+          '<span class="ind-name">' + esc(h.name) + (isNext ? ' <span class="chip">Next</span>' : '') + '</span></div>';
+      }).join('');
+  }
+  function openHolidays(opener) {
+    hol.rows = null; hol.err = null; hol.year = 0;
+    $('hbHolEdit').hidden = !(bridge.may && bridge.may('team.settings', 'work'));
+    paintHol();
+    window.ADspaceSheet.show($('hbHolSheet'), { opener: opener });
+    readHol();
+  }
+  $('hbHolOpen').addEventListener('click', function () { openHolidays(this); });
+  $('hbHolClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
+  $('hbHolDone').addEventListener('click', function () { window.ADspaceSheet.close(); });
+  $('hbHolYear').addEventListener('change', function () { hol.year = Number(this.value); paintHol(); });
+  /* Settings, Office, with Public holidays' row in focus. */
+  $('hbHolEdit').addEventListener('click', function () {
+    window.ADspaceSheet.close();
+    history.replaceState(null, '', '/admin/?s=settings&tab=office&open=holidays');
+    if (bridge.show) bridge.show('settings');
+  });
+
   function enter() {
     say($('hbListMsg'), '');
     load();
   }
 
-  window.ADspaceHandbook = { enter: enter, reload: load };
+  window.ADspaceHandbook = { enter: enter, reload: load, holidays: openHolidays };
   if (bridge.handbookReady) bridge.handbookReady();
 })();
