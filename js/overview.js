@@ -36,8 +36,7 @@
   function may(key, lv) { return Boolean(bridge.may && bridge.may(key, lv || 'view')); }
   /* A module switched off (MODULES AND PLAN LIMITS): what shows it leaves. */
   function on(m) { return !bridge.moduleOn || bridge.moduleOn(m); }
-  /* The group's Analytics switch (js/admin.js `analyticsOn`): off, no tile
-     opens Analytics and the Cash flow figures leave. */
+  /* Analytics switched off for the group (js/admin.js `analyticsOn`). */
   function anlOn() { return !bridge.analyticsOn || bridge.analyticsOn(); }
 
   /* Every day, month and period is Malaysia's (js/clock.js), whatever the
@@ -1342,7 +1341,6 @@
     label(el, t);
     grid.appendChild(el);
     /* A count with clients behind it opens them on Detail (2026-11-12). */
-    /* A card on Analytics is no place to go while its switch is off. */
     var to = anlOn() ? (typeof t.to === 'function' ? t.to() : t.to) : '', way = null;
     var open = function (e) {
       if (!el.classList.contains('is-link') || e.target.closest('button')) return;

@@ -11,8 +11,9 @@
 -- WHAT IT CHANGES
 --   * `analytics_on()`: the caller's group has Analytics on (an admin
 --     always; nobody signed in, never).
---   * `ops_granted('team.analytics', …)` answers false where it is off, so
---     the AI analysis's reads and writes refuse `denied` (`ai_analytics_left`,
+--   * `ops_granted('team.analytics', …)` answers false where it is off (the
+--     same reading of the caller's own row), so the AI analysis's reads and
+--     writes refuse `denied` (`ai_analytics_left`,
 --     `ai_analytics_claim`, which the analytics-read function asks first,
 --     `analytics_reads_list`, `analytics_read_save`, `analytics_read_delete`).
 --   * `payments_cash_flow` refuses `denied` where it is off: it is Cash
@@ -55,8 +56,9 @@ begin
      and public.team_access_ends(t.access_until, t.access_until_time) <= now() then return false; end if;
   if not public.team_place_ok(false, t.id) then return false; end if;
   /* The group's Analytics switch off takes its AI analysis with it
-     (ANALYTICS SWITCH, 2026-12-02). */
-  if p_key = 'team.analytics' and not public.analytics_on() then return false; end if;
+     (ANALYTICS SWITCH, 2026-12-02; `analytics_on()` for the caller, read
+     off the row already held, so no fixture of this function needs it). */
+  if p_key = 'team.analytics' and t.access ->> 'analytics' = 'none' then return false; end if;
   /* Creator payments and supplier bank details follow their section where
      Sensitive details is on (GROUP SWITCHES, 2026-11-17). */
   if p_key in ('campaigns.pay', 'suppliers.pay') then

@@ -295,12 +295,8 @@
      tab; this row decides the Team tabs alone. */
   var DASH_DESC = { on: 'Shows the Team tabs with the cards of each section the group has at Full control.', none: 'The Team tabs are hidden. Me is always shown.',
     empty: 'The Team tabs are empty, as this group has no section at Full control. Give it Full control of a section.' };
-  /* Analytics (2026-12-02, the user: "an Analytics switch per group,
-     beside Dashboard Team tabs"): the key `analytics` in the access map,
-     stored only as `none`, as the Dashboard's is. On stores nothing, so
-     every group stood on before it existed; each chart still asks its own
-     section. Off hides Analytics whole and `analytics_on()` refuses its
-     reads. */
+  /* Analytics (2026-12-02): `analytics` in the access map, stored only as
+     `none`, as the Dashboard's is. */
   var ANL = 'analytics';
   var ANL_DESC = { on: 'Shows the charts of each section the group can view.', none: 'Analytics and the Dashboard\'s Cash flow figures are hidden.' };
   var VIEW_PARTS = { 'ops.list': 1, 'ops.board': 1, 'ops.calendar': 1 };
@@ -1535,7 +1531,6 @@
       '<div class="permpart" data-sec="' + DASH + '"><span class="permpart-name"><span id="grDashName">Dashboard Team tabs</span>' +
         '<small id="grDesc-' + DASH + '"></small></span>' +
         '<button class="switch" type="button" role="switch" aria-checked="true" id="grDash" aria-labelledby="grDashName" aria-describedby="grDesc-' + DASH + '"></button></div>' +
-      /* Analytics, the same switch under it (2026-12-02). */
       '<div class="permpart" data-sec="' + ANL + '"><span class="permpart-name"><span id="grAnlName">Analytics</span>' +
         '<small id="grDesc-' + ANL + '"></small></span>' +
         '<button class="switch" type="button" role="switch" aria-checked="true" id="grAnl" aria-labelledby="grAnlName" aria-describedby="grDesc-' + ANL + '"></button></div>' +

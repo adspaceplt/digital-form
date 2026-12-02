@@ -1395,7 +1395,6 @@
        drawn disabled with its reason (`gateState`, `data-gate`). */
     if (sw) return me.is_admin || me.role === 'admin' || Boolean(me[sw]) ? 3 : 0;
     if (me.is_admin || me.role === 'admin') return 3;
-    /* Analytics switched off takes its AI analysis with it (`ops_granted`). */
     if (key === 'team.analytics' && !analyticsOn()) return 0;
     var acc = me.access || {};
     /* Client billing, creator payments and supplier bank details answer
@@ -1577,12 +1576,9 @@
     return isSystemMe() || SETTINGS_KEYS.some(function (k) { return may(k, 'work'); }) ||
       SETTINGS_FULL.some(function (k) { return may(k, 'manage'); }) || may('team.performance', 'view');
   }
-  /* The group's Analytics switch (2026-12-02, the Team group sheet, beside
-     Dashboard Team tabs): the key `analytics` in the access map, stored only
-     as `none`, as `overview` is. Off, the group meets no Analytics: no rail
-     row, no tab, no Dashboard tile opening it, no Cash flow figures, and
-     `team.analytics` answers nothing, as `analytics_on()` in the database
-     refuses its reads. An admin always holds it. */
+  /* The group's Analytics switch (2026-12-02): `analytics` None in the
+     access map shuts Analytics, as `analytics_on()` does; an admin always
+     holds it. */
   function analyticsOn() {
     return Boolean(me) && (me.is_admin || me.role === 'admin' || (me.access || {}).analytics !== 'none');
   }
@@ -1591,7 +1587,6 @@
      moved from the Dashboard's Team detail at theirs (`groupCan`). `part`
      asks one of the two alone. */
   function analyticsTab(k, part) {
-    /* The group's Analytics switch (2026-12-02) shuts every tab. */
     if (!analyticsOn()) return false;
     /* Cash flow (2026-12-01): Bukku's copy at Clients: Billing Full control,
        as Payments; neither a trend nor a card moved from the Dashboard. */
