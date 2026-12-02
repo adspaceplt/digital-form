@@ -992,7 +992,7 @@
       x.hidden = x.getAttribute('data-sec') !== key;
     });
     mark();
-    window.scrollTo(0, 0);
+    window.ADspaceChrome.scrollTo(0);
     if (bridge.setUrl) bridge.setUrl();
   }
   function follow() { if (shown()) paint(); }

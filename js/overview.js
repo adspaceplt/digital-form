@@ -1611,12 +1611,12 @@
       ghost.setAttribute('inert', '');
       ghost.style.left = box.offsetLeft + 'px';
       ghost.style.width = box.offsetWidth + 'px';
-      ghost.style.top = (box.offsetTop - window.scrollY) + 'px';
+      ghost.style.top = (box.offsetTop - window.ADspaceChrome.scrollY()) + 'px';
     }
     page = to;
     keepPage();
     build(false);
-    window.scrollTo(0, 0);
+    window.ADspaceChrome.scrollTo(0);
     if (ghost) {
       /* Nothing of the page left shows behind the bar, which holds still. */
       var barEl = box.querySelector('.ovw-bar');
@@ -2703,7 +2703,7 @@
   function build(keep) {
     var box = $('ovwBody');
     if (!box) return;
-    var y = keep ? window.scrollY : 0;
+    var y = keep ? window.ADspaceChrome.scrollY() : 0;
     box.innerHTML = '';
     bar(box);
     greet();
@@ -2738,7 +2738,7 @@
       pairOf(function (pr) { TEAM.people(pr); });
       pairOf(function (pr) { TEAM.clients(pr); list(pr); });
     }
-    if (keep) window.scrollTo(0, y);
+    if (keep) window.ADspaceChrome.scrollTo(y);
     if (keep && $('ovwPeriod')) $('ovwPeriod').focus({ preventScroll: true });
   }
   function urlState() {

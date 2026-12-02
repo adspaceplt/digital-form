@@ -3089,7 +3089,7 @@
     unswipe();
     if (inRow) { e.preventDefault(); e.stopPropagation(); }
   }, true);
-  window.addEventListener('scroll', function () { if (swiped) unswipe(); }, { passive: true });
+  window.ADspaceChrome.onScroll(function () { if (swiped) unswipe(); });
 
   /* The meeting stage is named for the meeting, not for a claim about it:
      whether it is in the diary is the month's to say, and the head says it.
@@ -3413,7 +3413,7 @@
                         /* The page stays where the reader was: the repaint
                            rebuilds every band, and a phone that had scrolled
                            to keep the focused select in view jumped with it. */
-                        y: window.scrollY };
+                        y: window.ADspaceChrome.scrollY() };
         /* The band a row belongs to can change with its stage, so the queue is
            repainted rather than the cell patched. */
         if (after) after(); else refreshOne(t.id);
@@ -3426,7 +3426,7 @@
     state.moved = null;
     if (typeof m.y === 'number') {
       try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
-      window.scrollTo(0, m.y);
+      window.ADspaceChrome.scrollTo(m.y);
     }
     var row = document.querySelector('[data-task="' + m.id + '"]');
     if (row) rowNote(row, 'Moved to ' + m.word + '.', 'ok', m.t && backDays()

@@ -569,7 +569,7 @@
     need = Math.min(need, Math.floor(r.top - top - 8));
     if (need <= 0) return false;
     if (!box) {
-      window.scrollBy(0, need);
+      window.ADspaceChrome.scrollTo(window.ADspaceChrome.scrollY() + need);
       return el.getBoundingClientRect().top < r.top;
     }
     var rest = box.scrollHeight - box.clientHeight - box.scrollTop;

@@ -1329,7 +1329,7 @@
   function build(keep) {
     var box = $('anlBody');
     if (!box) return;
-    var y = keep ? window.scrollY : 0;
+    var y = keep ? window.ADspaceChrome.scrollY() : 0;
     box.innerHTML = '';
     bar(box);
     var page = document.createElement('div');
@@ -1337,7 +1337,7 @@
     page.setAttribute('data-tab', tab);
     box.appendChild(page);
     var label = TABS.filter(function (t) { return t[0] === tab; })[0][1];
-    if (tab === 'cash') { cashTab(page, label); window.scrollTo(0, y); return; }
+    if (tab === 'cash') { cashTab(page, label); window.ADspaceChrome.scrollTo(y); return; }
     var run = function () {
       UI.skeleton(page, 6);
       (trends(tab) ? clients() : Promise.resolve(null)).then(function (cl) {
@@ -1375,7 +1375,7 @@
       }).catch(function (e) { fail(page, label, e, run); });
     };
     run();
-    window.scrollTo(0, y);
+    window.ADspaceChrome.scrollTo(y);
   }
   function urlState() { return { tab: tab !== 'sales' ? tab : '', p: period !== '12' && tab !== 'cash' ? period : '' }; }
   function enter() {
