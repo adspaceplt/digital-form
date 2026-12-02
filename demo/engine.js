@@ -306,7 +306,7 @@
     client_checklist_step: 'p_client p_kind p_step',
     client_checklists_due: '',
     ai_checklist_claim: 'p_client', ai_checklist_left: '',
-    ai_analytics_claim: '', ai_analytics_left: '', analytics_reads_list: '', analytics_read_delete: 'p_id',
+    ai_analytics_claim: '', ai_analytics_left: '', analytics_reads_list: '', analytics_read_delete: 'p_id', analytics_on: '',
     analytics_read_save: 'p_press p_period p_figures p_analysis p_model',
     client_details_submit: 'p_key p_answers',
     client_details_used: 'p_id p_client',
@@ -6866,11 +6866,18 @@ function cardSlugFree(name, self, email) {
     do { var n = String(f.next_no); v = f.prefix + (n.length < f.width ? new Array(f.width - n.length + 1).join('0') + n : n); f.next_no++; } while (held(v));
     return v;
   }
+
+  function analyticsOn(m) {
+    if (!m) return false;
+    var a = opsAccess(m);
+    return a.admin || m.role === 'admin' || (a.map || {}).analytics !== 'none';
+  }
   function opsGranted(key, level) {
     if (!moduleOn(moduleOf(key))) return false;
     var m = opsMe(); if (!m) return false;
     var a = opsAccess(m);
     if (a.admin) return true;
+    if (key === 'team.analytics' && !analyticsOn(m)) return false;
     if (SENSITIVE_KEYS[key] === 2) return swOf(m, 'sensitive_on') && RANK[a.map[key.split('.')[0]] || 'none'] >= RANK[level || 'view'];
     return RANK[a.map[key] || 'none'] >= RANK[level || 'view'];
   }
@@ -18295,9 +18302,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: { ok: true, today: sbToday, work: opsAllowed('suppliers', 'work'), read_at: sbMark ? sbMark.read_at : null,
         bills: JSON.parse(JSON.stringify(sbOut)) }, error: null });
     }
+    if (name === 'analytics_on') return Promise.resolve({ data: analyticsOn(opsMe()), error: null });
     if (name === 'payments_cash_flow') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
-      if (!opsMe() || !opsAllowed('clients.billing', 'manage')) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      if (!opsMe() || !opsAllowed('clients.billing', 'manage') || !analyticsOn(opsMe())) return Promise.resolve({ data: { error: 'denied' }, error: null });
       return rpc('invoice_scope', {}).then(function (sr) {
         var sc = sr.data || {};
         if (sr.error || sc.error) return { data: { error: sc.error || 'failed' }, error: null };
