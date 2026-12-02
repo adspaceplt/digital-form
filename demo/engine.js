@@ -41,9 +41,11 @@
     creator_profile_changes: 'id creator_id source actor before after restored_from created_at actor_id',
     creator_profiles: 'id creator_id platform url handle created_at',
     creators: 'id name followers cost_rate client_rate industries notes active created_by created_at updated_at access_code code_issued_at whatsapp creator_code inactive_reason created_by_id',
-    doc_types: 'id family code name title salutation closing body_en body_zh body_ms signed position active fields schedule',
+    doc_types: 'id family code name title salutation closing body_en body_zh body_ms signed position active fields schedule use_section use_level',
+    doc_builtins: 'key use_section use_level updated_at updated_by_id',
     document_deletions: 'id serial family kind actor reason deleted_at actor_id',
-    documents: 'id type_id family kind serial client_id member_id issued_at title salutation closing recipient body languages signatory signed source file_url note issued_by idem_key created_at voided_at voided_by void_reason replaces shared_at shared_by supplier_id doc_code issued_by_id shared_by_id voided_by_id',
+    documents: 'id type_id family kind serial client_id member_id issued_at title salutation closing recipient body languages signatory signed source file_url note issued_by idem_key created_at voided_at voided_by void_reason replaces shared_at shared_by supplier_id doc_code issued_by_id shared_by_id voided_by_id template_id template_version',
+    doc_templates: 'id name language format internal signed series to_line attention_line address_line date_line use_section use_level tpl_key last_used_at created_by_id created_at updated_at removed_at removed_by_id',
     drive_assets: 'id client_id drive_id url mime_type width height bytes created_at poster_url',
     handbook_docs: 'id title category summary link_url current_version archived_at created_at created_by updated_at required created_by_id',
     handbook_versions: 'id doc_id version_no file_path file_name file_size mime note created_at created_by created_by_id',
@@ -123,6 +125,11 @@
     'xmas2026.command': 'p_cmd', 'xmas2026.act': 'p_id p_act', 'xmas2026.pin': 'p_id p_secs', 'xmas2026.reveal': 'p_on', 'xmas2026.purge_unlock': 'p_code', 'xmas2026.purge': 'p_token',
     signin_note: 'p_method p_device', signin_previous: '',
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
+
+    doc_templates_list: '', doc_template_remove: 'p_id p_removed',
+    doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected',
+    doc_access_set: 'p_kind p_key p_section p_level',
+    doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
     consent_lines: 'p_keys', health_wording_read: '', health_wording_save: 'p_version p_care p_terms',
@@ -1600,6 +1607,7 @@
     team_roles: { r: 'team', i: 'admin:work', u: 'admin:work', d: 'admin:work' },
     doc_types: { r: 'team' },
     documents: { r: 'team' },
+    doc_builtins: { r: 'team' },
     ops_engagements: { r: 'team' },
     handbook_docs: { r: 'team@handbook' },
     handbook_versions: { r: 'team@handbook' },
@@ -2704,6 +2712,230 @@ function cardSlugFree(name, self, email) {
     for (var n = 2; n < 100; n++) { if (!serialTaken(base + '-' + n)) return base + '-' + n; }
     return null;
   }
+
+  var DOC_SERIES = { doc_letter: 1, doc_internal: 1, doc_standard: 1 };
+  var DOC_FIELDS = ['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference', 'signer name', 'signer title'];
+  var DOC_AGENCY = ['agency', 'agency address', 'agency email', 'agency legal name', 'agency link domain', 'agency phone', 'agency portal',
+    'agency registration no', 'agency short domain', 'agency tax no', 'agency website'];
+  function docSeriesHead(k, day) {
+    var f = idFormats()[k];
+    return f ? 'ADP/' + f.prefix + String(day).slice(2, 4) + String(day).slice(5, 7) + '-' : null;
+  }
+  function docSeriesNext(k, day) {
+    var h = docSeriesHead(k, day || kualaDay());
+    if (!h) return null;
+    return (DB.documents || []).reduce(function (n, d) {
+      var s = String(d.serial || '').toUpperCase();
+      return s.indexOf(h) === 0 && /^[0-9]{1,9}$/.test(s.slice(h.length)) ? Math.max(n, Number(s.slice(h.length))) : n;
+    }, 0) + 1;
+  }
+  function docTplWords(t, day) {
+    var live = (DB.templates || []).filter(function (x) { return x.key === t.tpl_key && x.language === t.language && x.status === 'live'; });
+    var on = live.filter(function (x) { return x.effective_from <= day; }).sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version; })[0];
+    return on || live.sort(function (a, b) { return a.effective_from < b.effective_from ? -1 : a.effective_from > b.effective_from ? 1 : a.version - b.version; })[0] || null;
+  }
+
+  function docTypeUse(d) {
+    return d.use_section || ({ hr: 'register.hr', supplier: 'suppliers', client: 'clients.documents' })[d.family] || 'register.documents';
+  }
+  function docBuiltins() {
+    if (!DB.doc_builtins) DB.doc_builtins = { offer: { use_section: 'clients.documents', use_level: 'work' },
+      'hr.offer': { use_section: 'register.hr', use_level: 'work' }, 'hr.contract': { use_section: 'register.hr', use_level: 'work' } };
+    return DB.doc_builtins;
+  }
+  function docTplSeed() {
+    if (DB.doc_templates) return DB.doc_templates;
+    DB.doc_templates = [];
+    if (!DB.templates) tplStore();
+    var used = function (n) { return new Date(Date.now() - n * 864e5).toISOString(); };
+    [['Letter of Appointment', 'en', 'letter', false, true, 'doc_letter', 'Appointment as {subject}',
+      'Dear {attention},\n\nWe are pleased to confirm the appointment of {agency} as {subject} to {company}, from 1 January 2027 for twelve months, on the terms set out below.\n\nPlease sign and return a copy of this letter to confirm.\n\nYours sincerely,', used(1)],
+     ['Payment Reminder', 'en', 'letter', false, false, 'doc_letter', 'Payment reminder',
+      'Dear {attention},\n\nOur records show that the invoices listed below remain unpaid. Please arrange payment within seven days of this letter.\n\nYours faithfully,', used(5)],
+     ['Production Brief', 'en', 'standard', true, false, 'doc_internal', 'Production brief: {subject}',
+      'Client: {company}\n\nShoot the new drinks before 11.00 am, while the outlet is quiet. The client approves the shot list by 3 Dec.', used(3)],
+     ['Service Schedule', 'en', 'standard', false, false, 'doc_standard', 'Service schedule',
+      'Prepared for {company}.\n\nContent is shared for review five working days before it is posted. Two rounds of changes are included in each month.', used(14)],
+     ['Leave Approval', 'zh', 'letter', false, true, 'doc_letter', '{subject}', '{attention}您好：\n\n您的假期申请已获批准。\n\n此致', null]
+    ].forEach(function (r, i) {
+      var key = 'document.sample' + (i + 1);
+      DB.doc_templates.push({ id: nid('dtpl'), name: r[0], language: r[1], format: r[2], internal: r[3], signed: r[4], series: r[5],
+        to_line: r[2] === 'letter' ? '{recipient name}' : '', attention_line: r[2] === 'letter' ? '{attention}' : '',
+        address_line: r[2] === 'letter' ? '{company}\n{address}' : '', date_line: '{date}', tpl_key: key, last_used_at: r[8],
+        use_section: r[0] === 'Leave Approval' ? 'register.hr' : r[0] === 'Letter of Appointment' ? 'clients.documents' : 'register.documents', use_level: 'work',
+        created_at: '2026-11-20T02:00:00Z', updated_at: '2026-11-20T02:00:00Z', removed_at: null, removed_by_id: null, created_by_id: null });
+      DB.templates.push({ id: nid('tp'), key: key, kind: 'document', language: r[1], version: 1, subject: r[6], body: r[7], status: 'live', effective_from: '2026-11-20', sample: false });
+    });
+    return DB.doc_templates;
+  }
+  function docTplCheck(text) {
+    var all = DOC_FIELDS.concat(DOC_AGENCY), m, re = /\{\s*([^{}]*?)\s*\}/g;
+    while ((m = re.exec(text))) {
+      var k = m[1].toLowerCase().replace(/\s+/g, ' ');
+      if (all.indexOf(k) < 0) return { error: 'unknown-field', field: '{' + m[1] + '}', fields: all };
+    }
+    return null;
+  }
+  function docTplFill(text, vals) {
+    var miss = null;
+    var out = String(text || '').replace(/\{([^{}]*)\}/g, function (all, k) {
+      k = k.toLowerCase().replace(/\s+/g, ' ').trim();
+      var v = vals[k];
+      if (v == null || !String(v).trim()) { if (!miss) miss = k; return '{' + k + '}'; }
+      return String(v);
+    });
+    return { text: out, missing: miss };
+  }
+  function docTpl(name, a) {
+    var me = opsMe(), rows = docTplSeed(), day = kualaDay();
+    var manage = opsGranted('team.settings', 'manage');
+    if (name === 'doc_templates_list') {
+      if (!me) return { error: 'denied' };
+      var bl = docBuiltins();
+      return { ok: true, manage: manage, fields: DOC_FIELDS.concat(DOC_AGENCY),
+        builtins: (DB.doc_types || []).filter(function (d) { return d.active !== false && d.family !== 'quote_cover'; }).map(function (d) {
+          var use = docTypeUse(d), may = opsAllowed(use, d.use_level || 'work') && regMay(d.family, 'work');
+          var last = (DB.documents || []).filter(function (x) { return x.type_id === d.id; }).map(function (x) { return x.created_at; }).sort().pop() || null;
+          return { kind: 'type', key: d.id, name: d.name, family: d.family, signed: d.signed !== false, use_section: use, use_level: d.use_level || 'work',
+            may_use: may, last_used_at: last, _show: manage || may };
+        }).concat(manage ? Object.keys(bl).map(function (k) {
+          return { kind: 'builtin', key: k, use_section: bl[k].use_section, use_level: bl[k].use_level, may_use: opsAllowed(bl[k].use_section, bl[k].use_level),
+            last_used_at: null, _show: true };
+        }) : []).filter(function (x) { var keep = x._show; delete x._show; return keep; }),
+        rows: rows.filter(function (t) { return !t.removed_at && (manage || opsAllowed(t.use_section || 'register.documents', t.use_level || 'work')); }).map(function (t) {
+          var w = docTplWords(t, day) || {};
+          return { id: t.id, name: t.name, language: t.language, format: t.format, internal: t.internal, signed: t.signed, series: t.series,
+            to_line: t.to_line, attention_line: t.attention_line, address_line: t.address_line, date_line: t.date_line,
+            use_section: t.use_section || 'register.documents', use_level: t.use_level || 'work',
+            may_use: opsAllowed(t.use_section || 'register.documents', t.use_level || 'work'), last_used_at: t.last_used_at, updated_at: t.updated_at, version: w.version, effective_from: w.effective_from,
+            subject: w.subject, body: w.body };
+        }).sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; }) };
+    }
+    if (name === 'doc_template_save') {
+      if (!me || !manage) return { error: 'denied' };
+      if (['register.documents', 'clients.documents', 'register.hr'].indexOf(a.p_use_section) < 0 || ['work', 'manage'].indexOf(a.p_use_level) < 0) return { error: 'bad-use' };
+      var nm = String(a.p_name || '').replace(/\s+/g, ' ').trim(), sb = String(a.p_subject || '').replace(/\s+/g, ' ').trim();
+      var bd = String(a.p_body || '').replace(/\r/g, '').trim();
+      var ln = ['p_to', 'p_attention', 'p_address', 'p_date_line'].map(function (k) { return String(a[k] || '').trim(); });
+      if (nm.length < 2 || nm.length > 80) return { error: 'bad-name' };
+      if (['en', 'zh'].indexOf(a.p_language) < 0) return { error: 'bad-lang' };
+      if (['letter', 'standard'].indexOf(a.p_format) < 0) return { error: 'bad-format' };
+      if (!DOC_SERIES[a.p_series]) return { error: 'bad-series' };
+      if (sb.length > 200) return { error: 'bad-subject' };
+      if (bd.length < 2 || bd.length > 20000) return { error: 'bad-body' };
+      if (ln[0].length > 200 || ln[1].length > 200 || ln[2].length > 400 || ln[3].length > 200) return { error: 'too-long' };
+      var chk = docTplCheck(ln.concat([sb, bd]).join('\n'));
+      if (chk) return chk;
+      if (rows.some(function (t) { return !t.removed_at && t.name.toLowerCase() === nm.toLowerCase() && t.id !== a.p_id; })) return { error: 'taken' };
+      var now = new Date().toISOString(), internal = Boolean(a.p_internal) && a.p_format === 'standard';
+      if (!a.p_id) {
+        var key = 'document.' + nid('k').replace(/[^a-z0-9]/gi, '').toLowerCase();
+        var row = { id: nid('dtpl'), name: nm, language: a.p_language, format: a.p_format, internal: internal, signed: Boolean(a.p_signed),
+          series: a.p_series, to_line: ln[0], attention_line: ln[1], address_line: ln[2], date_line: ln[3], tpl_key: key,
+          use_section: a.p_use_section, use_level: a.p_use_level,
+          last_used_at: null, created_by_id: me.id, created_at: now, updated_at: now, removed_at: null, removed_by_id: null };
+        rows.push(row);
+        DB.templates.push({ id: nid('tp'), key: key, kind: 'document', language: a.p_language, version: 1, subject: sb, body: bd, status: 'live', effective_from: day, sample: false });
+        logAct('document.template', 'Document templates', nm + ' · created');
+        persist();
+        return { ok: true, id: row.id, version: 1, updated_at: now };
+      }
+      var t = rows.filter(function (x) { return x.id === a.p_id; })[0];
+      if (!t || t.removed_at) return { error: 'not-found' };
+      if (a.p_expected && t.updated_at !== a.p_expected) return { error: 'stale', updated_at: t.updated_at };
+      var live = DB.templates.filter(function (x) { return x.key === t.tpl_key && x.language === a.p_language && x.status === 'live'; })
+        .sort(function (x, y) { return x.effective_from < y.effective_from ? 1 : x.effective_from > y.effective_from ? -1 : y.version - x.version; });
+      var cur = live[0], ver = cur ? cur.version : 0;
+      if (!cur || cur.subject !== sb || cur.body !== bd) {
+        ver = DB.templates.filter(function (x) { return x.key === t.tpl_key && x.language === a.p_language; }).reduce(function (n, x) { return Math.max(n, x.version); }, 0) + 1;
+        DB.templates.push({ id: nid('tp'), key: t.tpl_key, kind: 'document', language: a.p_language, version: ver, subject: sb, body: bd, status: 'live',
+          effective_from: cur && cur.effective_from > day ? cur.effective_from : day, sample: false });
+      }
+      t.name = nm; t.language = a.p_language; t.format = a.p_format; t.internal = internal; t.signed = Boolean(a.p_signed); t.series = a.p_series;
+      t.to_line = ln[0]; t.attention_line = ln[1]; t.address_line = ln[2]; t.date_line = ln[3]; t.updated_at = now;
+      t.use_section = a.p_use_section; t.use_level = a.p_use_level;
+      logAct('document.template', 'Document templates', nm + ' · Version ' + ver);
+      persist();
+      return { ok: true, id: t.id, version: ver, updated_at: now };
+    }
+    if (name === 'doc_template_remove') {
+      if (!me || !manage) return { error: 'denied' };
+      var r0 = rows.filter(function (x) { return x.id === a.p_id; })[0];
+      if (!r0) return { error: 'not-found' };
+      if (a.p_removed !== true && r0.removed_at && rows.some(function (x) { return x.id !== r0.id && !x.removed_at && x.name.toLowerCase() === r0.name.toLowerCase(); })) return { error: 'taken' };
+      if ((a.p_removed === true) === Boolean(r0.removed_at)) return { ok: true, id: r0.id };
+      r0.removed_at = a.p_removed === true ? new Date().toISOString() : null;
+      r0.removed_by_id = a.p_removed === true ? me.id : null;
+      r0.updated_at = new Date().toISOString();
+      logAct('document.template', 'Document templates', r0.name + (a.p_removed === true ? ' · removed' : ' · restored'));
+      persist();
+      return { ok: true, id: r0.id };
+    }
+    if (name === 'doc_access_set') {
+      if (!me || !manage) return { error: 'denied' };
+      if (['register.documents', 'clients.documents', 'register.hr', 'suppliers'].indexOf(a.p_section) < 0 || ['work', 'manage'].indexOf(a.p_level) < 0) return { error: 'bad-use' };
+      var hit = null;
+      if (a.p_kind === 'type') { hit = (DB.doc_types || []).filter(function (d) { return d.id === a.p_key; })[0]; if (hit) { hit.use_section = a.p_section; hit.use_level = a.p_level; } }
+      else if (a.p_kind === 'builtin') { var bb = docBuiltins(); hit = bb[a.p_key]; if (hit) { hit.use_section = a.p_section; hit.use_level = a.p_level; } }
+      if (!hit) return { error: 'not-found' };
+      logAct('document.template', 'Document templates', (hit.name || a.p_key) + ' · who can use it');
+      persist();
+      return { ok: true };
+    }
+    if (name === 'doc_template_issue') {
+      if (!me) return { error: 'denied' };
+      var tt = rows.filter(function (x) { return x.id === a.p_template; })[0];
+      if (!tt || tt.removed_at) return { error: 'no-template' };
+      var useS = tt.use_section || 'register.documents', useL = tt.use_level || 'work';
+      if (!opsAllowed(useS, useL)) return { error: 'denied' };
+      if (useS === 'clients.documents' && !a.p_client) return { error: 'no-client' };
+      var fam = useS === 'register.hr' ? 'hr' : a.p_client ? 'client' : 'other';
+      if (!regMay(fam, 'view')) return { error: 'denied' };
+      var dday = a.p_issued_at ? String(a.p_issued_at).slice(0, 10) : day;
+      if (!docDayOk(dday)) return { error: 'bad-date' };
+      var sub = String(a.p_subject || '').replace(/\s+/g, ' ').trim();
+      if (sub.length > 200) return { error: 'bad-subject' };
+      var cl = a.p_client ? (DB.clients || []).filter(function (c) { return c.id === a.p_client; })[0] : null;
+      if (a.p_client && !cl) return { error: 'no-client' };
+      var sig = a.p_signatory || {}, signer = String(sig.name || '').trim();
+      if (tt.signed && !signer) return { error: 'no-signatory' };
+      var idem = String(a.p_idem || '').trim();
+      if (idem) {
+        var had = (DB.documents || []).filter(function (d) { return d.idem_key === idem; })[0];
+        if (had) return { ok: true, repeat: true, id: had.id, serial: had.serial };
+      }
+      var w = docTplWords(tt, dday);
+      if (!w) return { error: 'no-template' };
+      var head = docSeriesHead(tt.series, dday), n = docSeriesNext(tt.series, dday), f = idFormats()[tt.series], ref;
+      do { ref = head + String(n).padStart(f.width || 4, '0'); n++; } while (serialTaken(ref));
+      var vals = { reference: ref, subject: sub, 'signer name': signer, 'signer title': String(sig.designation || '').trim(),
+        agency: (window.ADspaceAgency || {}).trading_name, 'agency legal name': (window.ADspaceAgency || {}).legal_name };
+      var pv = a.p_values || {};
+      ['date', 'recipient name', 'attention', 'company', 'address'].forEach(function (k) { if (pv[k] != null) vals[k] = String(pv[k]).trim().slice(0, 400); });
+      var out = {}, miss = null;
+      [['to', tt.to_line], ['attn', tt.attention_line], ['address', tt.address_line], ['date', tt.date_line], ['title', w.subject], ['body', w.body]].some(function (p) {
+        var fl = docTplFill(p[1], vals);
+        if (fl.missing) { miss = fl.missing; return true; }
+        out[p[0]] = fl.text;
+        return false;
+      });
+      if (miss) return { error: 'missing-field', field: miss };
+      var body = {}; body[tt.language] = out.body; body.template = { format: tt.format, internal: tt.internal, subject: sub };
+      var doc = { id: nid('doc'), type_id: null, family: fam, kind: tt.name, serial: ref, client_id: a.p_client || null, member_id: null,
+        issued_at: dday, title: out.title, salutation: '', closing: '',
+        recipient: { name: out.to, attn: out.attn, address: out.address, date: out.date }, body: body, languages: [tt.language],
+        signatory: signer ? { name: signer, designation: String(sig.designation || '').trim() } : null, signed: tt.signed,
+        source: 'portal', issued_by: me.name, idem_key: idem || null, created_at: new Date().toISOString(), voided_at: null,
+        template_id: tt.id, template_version: w.version, doc_code: null };
+      (DB.documents = DB.documents || []).push(doc);
+      tt.last_used_at = new Date().toISOString();
+      logAct('document.issued', cl ? cl.name : 'Documents', ref + ' · ' + tt.name);
+      persist();
+      return { ok: true, id: doc.id, serial: ref };
+    }
+    return null;
+  }
+
   function issueDocument(a) {
     var type = docType(a.p_type);
     if (!type || type.active === false) return { error: 'no-type' };
@@ -2711,6 +2943,8 @@ function cardSlugFree(name, self, email) {
     if (type.family === 'quote_cover') return { error: 'not-issuable' };
     if (a.p_issued_at && !docDayOk(String(a.p_issued_at).slice(0, 10))) return { error: 'bad-date' };
     if (!regMay(type.family, 'work')) return { error: 'not-allowed' };
+
+    if (!opsAllowed(docTypeUse(type), type.use_level || 'work')) return { error: 'denied' };
     var idem = String(a.p_idem || '').trim();
     if (idem) {
       var had = (DB.documents || []).filter(function (d) { return d.idem_key === idem; })[0];
@@ -6513,10 +6747,15 @@ function cardSlugFree(name, self, email) {
 
       if (!DB.id_formats.request) DB.id_formats.request = { prefix: 'REQ', width: 3, next_no: 1 };
       if (!DB.id_formats.revision) DB.id_formats.revision = { prefix: 'R', width: 1, next_no: 1 };
+
+      if (!DB.id_formats.doc_letter) DB.id_formats.doc_letter = { prefix: 'LTR', width: 4, next_no: 1 };
+      if (!DB.id_formats.doc_internal) DB.id_formats.doc_internal = { prefix: 'INT', width: 4, next_no: 1 };
+      if (!DB.id_formats.doc_standard) DB.id_formats.doc_standard = { prefix: 'DOC', width: 4, next_no: 1 };
       return DB.id_formats;
     }
     DB.id_formats = { creator: { prefix: 'ADC', width: 4, next_no: 1, pattern: '{creator}/R{nnn}' }, campaign: { prefix: 'CC', width: 3, next_no: 1 }, job: { pattern: '{creator}/{campaign}' }, trip: { prefix: 'OS', width: 2, next_no: 1 },
-      request: { prefix: 'REQ', width: 3, next_no: 1 }, revision: { prefix: 'R', width: 1, next_no: 1 } };
+      request: { prefix: 'REQ', width: 3, next_no: 1 }, revision: { prefix: 'R', width: 1, next_no: 1 },
+      doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 } };
     idBackfill();
     return DB.id_formats;
   }
@@ -12405,10 +12644,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (dfr) return Promise.resolve({ data: null, error: { message: dfr } });
       var da = args || {}, dOut;
       idFormats();
-      if (name === 'id_formats_list') dOut = opsMe() ? ['creator', 'campaign', 'job', 'trip', 'request', 'revision'].map(function (k) { var f = DB.id_formats[k];
+      if (name === 'id_formats_list') dOut = opsMe() ? ['creator', 'campaign', 'job', 'trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard'].map(function (k) { var f = DB.id_formats[k];
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
-        var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : (f.next_no || null);
+        var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : (f.next_no || null);
         return { kind: k, prefix: f.prefix || null, width: f.width || null, next: dNx, pattern: f.pattern || null }; }) : [];
       else if (name === 'campaign_job_ref') {
         var dO = (DB.campaign_options || []).filter(function (o) { return o.id === da.p_option; })[0];
@@ -12417,7 +12656,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         dOut = dO && opsMe() ? DB.id_formats.job.pattern.replace('{creator}', (dC && dC.creator_code) || '').replace('{campaign}', (dM && dM.campaign_code) || '') : null;
       } else if (!opsGranted('team.settings', 'work')) dOut = { error: 'denied' };
       else {
-        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision' })[da.p_kind];
+        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' })[da.p_kind];
         if (!dF) dOut = { error: 'not-found' };
         else if (da.p_kind === 'job') {
           var dT = String(da.p_pattern || '').trim();
@@ -12426,11 +12665,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
         } else {
           var dP = String(da.p_prefix || '').trim().toUpperCase(), dWd = Number(da.p_width), dN = Number(da.p_next);
           var dRows = da.p_kind === 'creator' ? (DB.creators || []).map(function (c) { return c.creator_code; }) : (DB.campaigns || []).map(function (m) { return m.campaign_code; });
-          if (da.p_kind === 'trip' || da.p_kind === 'request' || da.p_kind === 'revision') { dRows = []; dN = dF.next_no; }
+          if (da.p_kind === 'trip' || da.p_kind === 'request' || da.p_kind === 'revision' || DOC_SERIES[da.p_kind]) { dRows = []; dN = dF.next_no; }
           var dTop = dRows.filter(function (c) { return c && new RegExp('^' + dP + '[0-9]+$').test(c); }).map(function (c) { return Number(c.slice(dP.length)); })
             .reduce(function (a, b) { return Math.max(a, b); }, 0);
           if (!/^[A-Z]{1,6}$/.test(dP)) dOut = { error: 'bad-prefix' };
-          else if (!(dWd >= (da.p_kind === 'revision' ? 1 : da.p_kind === 'request' ? 3 : 2) && dWd <= (da.p_kind === 'revision' ? 3 : 6))) dOut = { error: 'bad-width' };
+          else if (!(dWd >= (da.p_kind === 'revision' ? 1 : da.p_kind === 'request' || DOC_SERIES[da.p_kind] ? 3 : 2) && dWd <= (da.p_kind === 'revision' ? 3 : 6))) dOut = { error: 'bad-width' };
           else if (!(dN >= 1)) dOut = { error: 'bad-next' };
           else if (dTop && dN <= dTop) dOut = { error: 'bad-next', top: dTop };
           else if (da.p_kind === 'creator' && String(da.p_pattern || '').trim() && (String(da.p_pattern).trim().length > 40 || String(da.p_pattern).indexOf('{creator}') < 0 || !/\{n{1,6}\}/.test(da.p_pattern))) dOut = { error: 'bad-request-pattern' };
@@ -12441,7 +12680,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (dN !== dF.next_no) dMv.push('next ' + dF.next_no + ' → ' + dN);
             var dRp = da.p_kind === 'creator' ? String(da.p_pattern || '').trim() : '';
             if (dRp && dRp !== dF.pattern) { dMv.push('payment details reference ' + (dF.pattern || 'not set') + ' → ' + dRp); }
-            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
+            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] ? 'Document numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
             dOut = { ok: true };
           }
         }
@@ -12949,6 +13188,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (name === 'campaign_revert_approval') return Promise.resolve({ data: revertApproval(args), error: null });
 
+    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_access_set$/.test(name)) {
+      var dtR = window.__refuseRpc && window.__refuseRpc[name];
+      if (dtR) return Promise.resolve({ data: null, error: { message: dtR } });
+      return Promise.resolve({ data: docTpl(name, args || {}), error: null });
+    }
     if (name === 'issue_document')     return Promise.resolve({ data: issueDocument(args), error: null });
 
     if (name === 'doc_type_delete') {

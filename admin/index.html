@@ -146,6 +146,11 @@
     deployLater: 'Pages update at the next deploy.',
     meetChannel: { onsite: 'On site', google_meet: 'Google Meet', zoom: 'Zoom', other: 'Other' },
     updated: 'Updated',
+    /* A document template's number series (DOCUMENT TEMPLATES, 2026-12-02):
+       Settings › Numbering and Settings › Templates alike. */
+    docSeries: { doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' },
+    /* An access level as Team names it; the stored keys never move. */
+    accessLevel: { view: 'View', work: 'Edit', manage: 'Full control' },
     fxUnset: 'Set the S$ exchange rate in Settings, Accounting, Tax and terms.',
     bukkuLinkClient: 'Link this client to Bukku in Billing first.',
     invoiceNotFiled: function (n) { return 'Invoice ' + n + ' was created in Bukku, but the portal did not save the link. Choose Link existing invoice and enter ' + n + '.'; },
@@ -4160,8 +4165,8 @@
             <span class="cmdbar-count" id="regCount"></span>
           </span>
           <span class="cmdbar-acts">
-            <button class="btn btn-sm" id="regAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add existing document</button>
-            <button class="btn btn-sm btn-primary" id="regIssue" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Issue document</button>
+            <button class="btn btn-sm" id="regAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Log document</button>
+            <button class="btn btn-sm btn-primary" id="regCreate" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Create document</button>
           </span>
         </span>
       </div>
@@ -6672,6 +6677,182 @@ raya-2026        https://example.com/raya"></textarea>
   </div>
 </div>
 
+<!-- Document templates (DOCUMENT TEMPLATES, 2026-12-02; js/doctpl.js):
+     Settings › Templates › Documents lists them; a template opens in its
+     own sheet with a preview drawn by the PDF's own pen. -->
+<div class="sheet" id="dtplSheet" hidden>
+  <div class="sheet-card sheet-wide" role="dialog" aria-modal="true" aria-labelledby="dtplHead">
+    <div class="sheet-head">
+      <h3 id="dtplHead">Document templates</h3>
+      <button class="iconbtn" id="dtplClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div id="dtplList"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" id="dtplNew" type="button" hidden>New template</button>
+      <button class="btn btn-quiet" id="dtplCancel" type="button">Close</button>
+    </div>
+    <div class="msg" id="dtplMsg"></div>
+  </div>
+</div>
+
+<div class="sheet" id="dtplEdit" hidden>
+  <div class="sheet-card sheet-wide sheet-xwide" role="dialog" aria-modal="true" aria-labelledby="dtplEditHead">
+    <div class="sheet-head">
+      <h3 id="dtplEditHead">New document template</h3>
+      <button class="iconbtn" id="dtplEditClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body dtpl-split">
+      <div class="dtpl-form">
+        <section class="fsec">
+          <div class="row fgrid">
+            <div><label class="field-label" for="dtplName">Template name</label>
+              <input class="input" id="dtplName" aria-required="true" maxlength="80" placeholder="Letter of Appointment"></div>
+            <div><label class="field-label" for="dtplLang">Language</label>
+              <select class="select" id="dtplLang" data-seg data-seg-value>
+                <option value="en">English</option>
+                <option value="zh">中文</option>
+              </select></div>
+          </div>
+          <div class="row fgrid">
+            <div><label class="field-label" for="dtplFormat">Format</label>
+              <select class="select" id="dtplFormat" data-seg data-seg-value>
+                <option value="letter">Official letter</option>
+                <option value="standard">Standard</option>
+              </select></div>
+            <div><label class="field-label" for="dtplSeries">Number series</label>
+              <select class="select" id="dtplSeries" aria-required="true"></select></div>
+          </div>
+          <div class="row fgrid">
+            <div><label class="field-label" for="dtplUse">Who can use it</label>
+              <select class="select" id="dtplUse" aria-required="true"></select></div>
+            <div><label class="field-label" for="dtplUseLevel">Level</label>
+              <select class="select" id="dtplUseLevel">
+                <option value="work">Edit</option>
+                <option value="manage">Full control</option>
+              </select></div>
+          </div>
+          <div class="tickstack">
+            <label class="tickline" id="dtplInternalRow" hidden><input type="checkbox" id="dtplInternal"> <span>For internal use only</span></label>
+            <label class="tickline"><input type="checkbox" id="dtplSigned" checked> <span>Signature block</span></label>
+          </div>
+        </section>
+        <section class="fsec" id="dtplRcpt">
+          <h4 class="fsec-h">Recipient</h4>
+          <div class="row fgrid">
+            <div><label class="field-label" for="dtplTo">To</label>
+              <input class="input" id="dtplTo" maxlength="200" data-tplfield></div>
+            <div><label class="field-label" for="dtplAttn">Attention</label>
+              <input class="input" id="dtplAttn" maxlength="200" data-tplfield></div>
+            <div><label class="field-label" for="dtplAddr">Address</label>
+              <textarea class="input" id="dtplAddr" rows="2" maxlength="400" data-tplfield></textarea></div>
+            <div><label class="field-label" for="dtplDate">Date line</label>
+              <input class="input" id="dtplDate" maxlength="200" data-tplfield></div>
+          </div>
+        </section>
+        <section class="fsec">
+          <h4 class="fsec-h">Content</h4>
+          <div class="row">
+            <div><label class="field-label" for="dtplSubject">Subject</label>
+              <input class="input" id="dtplSubject" maxlength="200" data-tplfield placeholder="Appointment as {subject}"></div>
+          </div>
+          <div class="row">
+            <div><label class="field-label" for="dtplBody">Body</label>
+              <div class="dtpl-fields" id="dtplFields" role="group" aria-label="Insert a field"></div>
+              <textarea class="textarea" id="dtplBody" rows="10" aria-required="true" data-tplfield placeholder="Dear {attention},"></textarea></div>
+          </div>
+        </section>
+      </div>
+      <div class="dtpl-preview">
+        <p class="field-label" id="dtplPrevLabel">Preview</p>
+        <div class="dtpl-paper" id="dtplPreview" aria-labelledby="dtplPrevLabel"></div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" id="dtplSave" type="button">Save</button>
+      <button class="btn btn-quiet" id="dtplEditCancel" type="button">Cancel</button>
+    </div>
+    <div class="msg" id="dtplEditMsg"></div>
+  </div>
+</div>
+
+<!-- Documents › Create document (2026-12-02): every template the
+     colleague may use, the company's own and the standard documents. -->
+<div class="sheet" id="cdSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="cdHead">
+    <div class="sheet-head">
+      <h3 id="cdHead">Create document</h3>
+      <button class="iconbtn" id="cdClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div id="cdList"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-quiet" id="cdCancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Documents › New document (DOCUMENT TEMPLATES, 2026-12-02): a document
+     from a template, its reference taken only at Issue. -->
+<div class="sheet" id="ndSheet" hidden>
+  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="ndHead">
+    <div class="sheet-head">
+      <h3 id="ndHead">New document</h3>
+      <button class="iconbtn" id="ndClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <section class="fsec">
+        <div class="row fgrid">
+          <div><label class="field-label" for="ndTpl">Template</label>
+            <select class="select" id="ndTpl" aria-required="true"></select></div>
+          <div><label class="field-label" for="ndClient">Client</label>
+            <select class="select" id="ndClient"></select></div>
+        </div>
+      </section>
+      <section class="fsec" id="ndRcpt">
+        <h4 class="fsec-h">Recipient</h4>
+        <div class="row fgrid">
+          <div><label class="field-label" for="ndTo">To</label>
+            <input class="input" id="ndTo" maxlength="200"></div>
+          <div><label class="field-label" for="ndAttn">Attention</label>
+            <input class="input" id="ndAttn" maxlength="200"></div>
+          <div class="span-all"><label class="field-label" for="ndAddr">Address</label>
+            <textarea class="input" id="ndAddr" rows="2" maxlength="400"></textarea></div>
+        </div>
+      </section>
+      <section class="fsec">
+        <h4 class="fsec-h">Document</h4>
+        <div class="row fgrid">
+          <div id="ndSubjectWrap"><label class="field-label" for="ndSubject">Subject</label>
+            <input class="input" id="ndSubject" maxlength="200"></div>
+          <div><p class="field-label">Reference</p>
+            <p class="readfield" id="ndRef"></p></div>
+          <div><label class="field-label" for="ndDate">Date</label>
+            <input class="input" id="ndDate" type="date" aria-required="true"></div>
+          <div id="ndSignerWrap"><label class="field-label" for="ndSigner">Signed by</label>
+            <select class="select" id="ndSigner"></select></div>
+        </div>
+        <button class="btn btn-sm" id="ndPreview" type="button">Preview</button>
+      </section>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" id="ndGo" type="button">Issue</button>
+      <button class="btn btn-quiet" id="ndCancel" type="button">Cancel</button>
+    </div>
+    <div class="msg" id="ndMsg"></div>
+  </div>
+</div>
+
 <!-- A serial made elsewhere, added so the verify page answers it. -->
 <!-- A candidate's details (js/hiring.js): Add candidate, and Edit. -->
 <div class="sheet" id="hirSheet" hidden>
@@ -6917,7 +7098,7 @@ raya-2026        https://example.com/raya"></textarea>
 <div class="sheet" id="regAddSheet" hidden>
   <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="regAddTitle">
     <div class="sheet-head">
-      <h3 id="regAddTitle">Add existing document</h3>
+      <h3 id="regAddTitle">Log document</h3>
       <button class="iconbtn" id="regAddClose" type="button" aria-label="Close">
         <svg aria-hidden="true" data-ic="x"></svg>
       </button>
@@ -7041,7 +7222,7 @@ raya-2026        https://example.com/raya"></textarea>
   "tpl": {"src": "/js/tpl.js?v=dev"},
   "smreport": {"src": "/js/smreport.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl"]},
   "reports": {"src": "/js/reports.js?v=dev", "uses": ["documents", "smreport"]},
-  "register": {"src": "/js/register.js?v=dev", "first": ["documents", "letters"], "uses": ["documents", "letters", "quotes", "seal", "crm"]},
+  "register": {"src": "/js/register.js?v=dev", "first": ["documents", "letters"], "uses": ["documents", "letters", "quotes", "seal", "crm", "doctpl"]},
   "suppliers": {"src": "/js/suppliers.js?v=dev", "uses": ["letters", "register", "bukku"]},
   "hiring": {"src": "/js/hiring.js?v=dev", "uses": ["documents", "seal", "hrdocs", "hrforms", "team"]},
   "bukku": {"src": "/js/bukku.js?v=dev"},
@@ -7073,8 +7254,9 @@ raya-2026        https://example.com/raya"></textarea>
   "personnel": {"src": "/js/personnel.js?v=dev", "first": ["tpl"], "uses": ["documents", "hrforms", "perf", "xlsx", "tpl", "settings"]},
   "analytics": {"src": "/js/analytics.js?v=dev", "uses": ["documents", "crm", "sales"]},
   "outstation": {"src": "/js/outstation.js?v=dev"},
-  "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore"]},
+  "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl"]},
   "tplstore": {"src": "/js/tplstore.js?v=dev"},
+  "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl"], "uses": ["documents", "letters", "tpl", "register", "tplstore"]},
   "screencheck": {"src": "/js/screencheck.js?v=dev"}
 }
 </script>
