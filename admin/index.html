@@ -6688,7 +6688,7 @@ raya-2026        https://example.com/raya"></textarea>
       <div id="dtplList"></div>
     </div>
     <div class="sheet-foot">
-      <button class="btn btn-primary" id="dtplNew" type="button" hidden>New document template</button>
+      <button class="btn btn-primary" id="dtplNew" type="button" hidden>New template</button>
       <button class="btn btn-quiet" id="dtplCancel" type="button">Close</button>
     </div>
     <div class="msg" id="dtplMsg"></div>
@@ -6710,14 +6710,14 @@ raya-2026        https://example.com/raya"></textarea>
             <div><label class="field-label" for="dtplName">Template name</label>
               <input class="input" id="dtplName" aria-required="true" maxlength="80" placeholder="Letter of Appointment"></div>
             <div><label class="field-label" for="dtplLang">Language</label>
-              <select class="select" id="dtplLang" data-seg>
+              <select class="select" id="dtplLang" data-seg data-seg-value>
                 <option value="en">English</option>
                 <option value="zh">中文</option>
               </select></div>
           </div>
           <div class="row fgrid">
             <div><label class="field-label" for="dtplFormat">Format</label>
-              <select class="select" id="dtplFormat" data-seg>
+              <select class="select" id="dtplFormat" data-seg data-seg-value>
                 <option value="letter">Official letter</option>
                 <option value="standard">Standard</option>
               </select></div>

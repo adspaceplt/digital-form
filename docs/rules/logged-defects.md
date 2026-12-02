@@ -149,3 +149,9 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   touch it): on main `35db941` Reports' Published shows 25 rows where the
   walk wants the last three months (the seeds are November's; the month
   turned). Held here until it ships.
+- 2026-12-02, `affected.js --run` on `claude/document-templates` (the
+  release touches neither): `outstationsql` "the month turns at Malaysia's
+  midnight" reads `#OS261204` where it wants `#OS261201` (trips the suite
+  made earlier this month took 01 to 03 now the calendar reads December);
+  `phonerow` "messages: every list row is the phone row" names
+  `wam-row.eml-row` (Messages' Email log). Held here until each ships.

@@ -1822,7 +1822,7 @@
         window.ADspaceDocTpl.create({ opener: btn, done: function (line, tone) { say(line, tone); load(); } });
       };
       if (window.ADspaceDocTpl) { go(); return; }
-      if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { say('Could not load. Refresh the page.', 'err'); });
+      if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { say('New document could not be loaded. Refresh the page.', 'err'); });
     });
     on('docClose', shutIssue); on('docCancel', shutIssue); on('docGo', sendIssue); on('docPreview', previewIssue);
     on('regAddClose', shutAdd); on('regAddCancel', shutAdd); on('regAddGo', sendAdd);

@@ -147,7 +147,7 @@ begin
   if f.kind is null then return jsonb_build_object('error', 'not-found'); end if;
   v_word := case p_kind when 'creator' then 'Creator ID' when 'campaign' then 'Campaign ID' when 'trip' then 'Outstation trip number'
     when 'request' then 'Request number' when 'revision' then 'Quotation revision' when 'doc_letter' then 'Letters'
-    when 'doc_internal' then 'Internal forms' when 'doc_standard' then 'Documents' else 'Job reference' end;
+    when 'doc_internal' then 'Internal forms' when 'doc_standard' then 'Standard documents' else 'Job reference' end;
   if p_kind = 'job' then
     if length(v_t) > 40 or position('{creator}' in v_t) = 0 or position('{campaign}' in v_t) = 0 then
       return jsonb_build_object('error', 'bad-pattern');

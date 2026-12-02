@@ -46,23 +46,30 @@
     'bad-series': 'Choose the number series.',
     'bad-subject': 'Enter a subject of up to 200 characters.',
     'bad-body': 'Enter the body.',
-    'too-long': 'Shorten the recipient lines, then save again.',
+    'too-long': 'Shorten To, Attention, Address or Date line, then save again.',
     stale: 'This template was changed by someone else. It now shows their version.',
     'not-found': 'This template no longer exists. Refresh the page.',
     'no-template': 'This template is no longer offered. Choose another.',
     'no-client': 'This client no longer exists. Choose another.',
     'bad-date': W.line.dateFloor,
     'no-signatory': 'Choose who signs the document.',
-    'serial-taken': 'This reference was just taken. Issue again for the next one.',
+    'serial-taken': 'This reference was just used. Press Issue again for the next one.',
     'no-serial': 'This number series is not set up yet. Please contact an admin.'
   };
   function said(d, fallback) {
     if (!d) return fallback;
     if (d.error === 'unknown-field') return W.line.unknownField(d.field, d.fields);
-    if (d.error === 'missing-field') return 'Fill in ' + d.field.charAt(0).toUpperCase() + d.field.slice(1) + '.';
-    if (d.error === 'issuer-name') return 'Choose a colleague to sign the document.';
+    if (d.error === 'missing-field') return missingWord(d.field);
+    if (d.error === 'issuer-name') return SAID['no-signatory'];
     return SAID[d.error] || fallback;
   }
+  /* A field the words hold and nothing filled, named by the box it is
+     typed in. */
+  var MISSING = { 'recipient name': 'Enter the recipient\'s name.', attention: 'Enter the name under Attention.',
+    company: 'Choose a client, or enter the recipient\'s name.', address: 'Enter the address.', subject: 'Enter the subject.',
+    date: 'Choose the date.', 'signer name': 'Choose who signs the document.',
+    'signer title': 'Choose who signs the document. Their designation is set in Team.' };
+  function missingWord(f) { return MISSING[f] || 'Fill in every field the template holds.'; }
   function rpcFail(r, fallback) {
     return r && r.error && /function|schema cache/i.test(r.error.message || '') ? W.line.notYet : fallback;
   }
@@ -132,10 +139,13 @@
     box.innerHTML = '<table class="dtpl-list"><thead><tr><th>Name</th><th>Format</th><th>Series</th><th>Last used</th>' +
       (st.manage ? '<th><span class="sr">Actions</span></th>' : '') + '</tr></thead><tbody>' +
       st.rows.map(function (t) {
-        return '<tr data-id="' + esc(t.id) + '"><td>' + esc(t.name) + (t.language === 'zh' ? ' <span class="chip">中文</span>' : '') + '</td>' +
+        var used = t.last_used_at ? day(t.last_used_at) : 'Not used';
+        /* A phone reads the three facts under the name, on one line. */
+        return '<tr data-id="' + esc(t.id) + '"><td>' + esc(t.name) + (t.language === 'zh' ? ' <span class="chip">中文</span>' : '') +
+          '<span class="dtpl-sub">' + esc([formatWord(t), W.line.docSeries[t.series], used].join(' · ')) + '</span></td>' +
           '<td>' + esc(formatWord(t)) + '</td><td class="dtpl-mute">' + esc(W.line.docSeries[t.series] || '') + '</td>' +
-          '<td class="dtpl-mute">' + esc(t.last_used_at ? day(t.last_used_at) : 'Not used yet') + '</td>' +
-          (st.manage ? '<td class="dtpl-act"><span class="team-act">' +
+          '<td class="dtpl-mute">' + esc(used) + '</td>' +
+          (st.manage ? '<td class="dtpl-act"><span class="dtpl-acts">' +
             '<button class="iconbtn" type="button" data-a="edit" aria-label="Edit ' + esc(t.name) + '">' + PEN + '</button>' +
             '<button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions for ' + esc(t.name) + '" aria-expanded="false">' + DOTS + '</button>' +
             '<div class="kmenu" data-menu hidden>' + window.ADspaceMenu.items([[{ a: 'dup', label: 'Duplicate' }], [{ a: 'remove', label: 'Remove' }]]) +
@@ -284,7 +294,7 @@
     $('ndSubjectWrap').hidden = !holds(t, 'subject');
     $('ndSignerWrap').hidden = !t.signed && !holds(t, 'signer name') && !holds(t, 'signer title');
     var nx = nextRef(t.series);
-    $('ndRef').textContent = nx ? nx + ' · next in ' + W.line.docSeries[t.series] : W.line.docSeries[t.series] || '';
+    $('ndRef').textContent = nx ? nx + ' (next in ' + W.line.docSeries[t.series] + ')' : W.line.docSeries[t.series] || '';
   }
   function clientOf(id) { return (nd.clients || []).filter(function (c) { return c.id === id; })[0]; }
   /* The recipient from the client record: its registered name, billing
@@ -328,7 +338,7 @@
     var v = ndValues();
     if (forIssue) {
       var miss = ndMissing(t, v);
-      if (miss) { msg('ndMsg', 'Fill in ' + miss.charAt(0).toUpperCase() + miss.slice(1) + '.'); return null; }
+      if (miss) { msg('ndMsg', missingWord(miss)); return null; }
       if (t.signed && !v['signer name']) { msg('ndMsg', SAID['no-signatory']); $('ndSigner').focus(); return null; }
     }
     return { t: t, v: v };
@@ -397,7 +407,7 @@
     msg('ndMsg', '');
     Promise.all([read(), ndPeople()]).then(function () {
       if (!st.rows.length) {
-        if (nd.done) nd.done(st.manage ? 'No document templates yet. Add one in Settings › Templates › Documents.' : 'No document templates yet. Please ask an admin.', 'warn');
+        if (nd.done) nd.done(st.manage ? 'No document templates. Add one in Settings › Templates › Documents.' : 'No document templates. Please ask an admin to add one.', 'warn');
         return;
       }
       $('ndTpl').innerHTML = st.rows.map(function (t) {
@@ -458,7 +468,7 @@
     on('dtplEdit', 'focusin', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-tplfield')) lastField = e.target; });
     on('dtplEdit', 'input', preview);
     on('dtplEdit', 'change', preview);
-    document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#dtplList .team-act')) shutMenus(); });
+    document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#dtplList .dtpl-acts')) shutMenus(); });
     window.ADspaceMenu.onScroll(shutMenus);
     on('ndClose', 'click', function () { window.ADspaceSheet.close(); });
     on('ndCancel', 'click', function () { window.ADspaceSheet.close(); });

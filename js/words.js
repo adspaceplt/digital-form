@@ -457,7 +457,7 @@
     nextBatchLead: 'Planned creatives for the next period, based on this period\'s results.',
     /* A document template's number series and format (DOCUMENT TEMPLATES,
        2026-12-02): Settings › Numbering and Settings › Templates alike. */
-    docSeries: { doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Documents' },
+    docSeries: { doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' },
     docFormat: function (format, internal, signed) {
       return format === 'letter' ? 'Official letter' + (signed ? ' · signed' : '') : 'Standard' + (internal ? ' · internal' : '');
     }

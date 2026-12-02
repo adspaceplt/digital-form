@@ -720,7 +720,7 @@
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
     ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']]]],
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
-    ['documents', 'Documents', 'templates', [['', ['doctpl', 'types', 'tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
+    ['documents', 'Documents', 'templates', [['Templates and types', ['doctpl', 'types']], ['Wording', ['tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
     ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
     ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt', 'voicesets']]]],
     /* What the System account alone sees and changes (multi-company
@@ -1679,11 +1679,14 @@
       });
       window.ADspaceConfirm.ask({
         title: 'Document numbers', go: 'Save', wait: true, fields: fields,
+        /* One Next: preview, as every numbering sheet's: the first series'
+           reference, the other two on the line under it. */
         preview: function (get) {
-          return ['Next:'].concat(DOC_KINDS.map(function (k) {
+          var next = DOC_KINDS.map(function (k) {
             var p = String(get(k + '_prefix').value || '').trim().toUpperCase(), w = String(get(k + '_width').value || '').trim();
             return docWord(by[k], /^[A-Z]{1,6}$/.test(p) ? p : '', /^[3-6]$/.test(w) ? w : '');
-          })).concat(['The count starts again each month.']);
+          });
+          return ['Next:', next[0], next.slice(1).join(' · ') + '. The count starts again each month.'];
         },
         check: function (v) {
           var bad = '';
