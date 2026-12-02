@@ -90731,7 +90731,7 @@ begin
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'document.template', 'Document templates', v_name || ' · who can use it: '
     || case p_section when 'register.documents' then 'Documents' when 'clients.documents' then 'Clients' when 'register.hr' then 'HR' else 'Suppliers' end
-    || ' at ' || initcap(p_level));
+    || ' · ' || case p_level when 'manage' then 'Full control' else 'Edit' end);
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.doc_access_set(text, text, text, text) from public, anon;

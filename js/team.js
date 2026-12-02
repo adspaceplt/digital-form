@@ -109,7 +109,7 @@
     ['work',   'Edit'],
     ['manage', 'Full control']
   ];
-  var LEVEL_WORD = { view: 'View', work: 'Edit', manage: 'Full control' };
+  var LEVEL_WORD = window.ADspaceWords.line.accessLevel;
   /* The group's switches (GROUP SWITCHES, 2026-11-17): set once, above
      every section, each under the portal's own switch where it has one. */
   var GSW = [

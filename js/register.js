@@ -1822,7 +1822,7 @@
           mayType: function (x) { return mayFamily(x.family, 'work'); } });
       };
       if (window.ADspaceDocTpl) { go(); return; }
-      if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { say('Create document could not be loaded. Refresh the page.', 'err'); });
+      if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { say('Templates could not be loaded. Refresh the page.', 'err'); });
     });
     on('regAdd', function () { openAdd(null); });
     on('docClose', shutIssue); on('docCancel', shutIssue); on('docGo', sendIssue); on('docPreview', previewIssue);

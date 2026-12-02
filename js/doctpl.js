@@ -41,7 +41,7 @@
   var SAID = {
     denied: 'You do not have permission to change document templates. Please ask an admin.',
     'use-denied': 'You do not have permission to use this template. Please ask an admin.',
-    'bad-use': 'Choose who can use it.',
+    'bad-use': 'Choose a section.',
     'not-allowed': 'You do not have permission to issue documents. Please ask an admin.',
     'bad-name': 'Enter a template name of 2 to 80 characters.',
     taken: 'A document template with this name already exists.',
@@ -164,10 +164,10 @@
     }).join('');
     var built = st.builtins.map(function (x) {
       return row('data-builtin="' + esc(x.kind + ':' + x.key) + '"', builtinName(x), '', builtinFormat(x), useWord(x), x.last_used_at,
-        pen(builtinName(x)) + menu(builtinName(x), [[{ a: 'use', label: 'Who can use it' }]]));
+        pen(builtinName(x)) + menu(builtinName(x), [[{ a: 'use', label: 'Change who can use it' }]]));
     }).join('');
     box.innerHTML = '<h4 class="fsec-h">Your templates</h4>' +
-      (own ? '<table class="dtpl-list">' + head + '<tbody>' + own + '</tbody></table>' : '<p class="emptyline">No document templates.</p>') +
+      (own ? '<table class="dtpl-list">' + head + '<tbody>' + own + '</tbody></table>' : '<p class="emptyline">No templates.</p>') +
       (built ? '<h4 class="fsec-h dtpl-head">Standard documents</h4><table class="dtpl-list">' + head + '<tbody>' + built + '</tbody></table>' : '');
   }
   function builtinOf(attr) {
@@ -180,16 +180,16 @@
     if (x.kind === 'type') {
       var R = window.ADspaceRegister;
       var go = function () { window.ADspaceRegister.openType(x.key, btn); };
-      if (R && R.openType) go(); else window.ADspaceChrome.need(['register']).then(go).catch(function () { msg('dtplMsg', 'Could not load. Refresh the page.'); });
+      if (R && R.openType) go(); else window.ADspaceChrome.need(['register']).then(go).catch(function () { msg('dtplMsg', 'The template could not be opened. Refresh the page.'); });
       return;
     }
     var kind = x.key === 'offer' ? 'letter' : 'hr-document';
     var title = x.key === 'offer' ? 'Letter of Offer' : 'HR documents';
     var open = function () { window.ADspaceTplStore.open({ kind: kind, title: title, opener: btn }); };
-    if (window.ADspaceTplStore) open(); else window.ADspaceChrome.need(['tplstore']).then(open).catch(function () { msg('dtplMsg', 'Could not load. Refresh the page.'); });
+    if (window.ADspaceTplStore) open(); else window.ADspaceChrome.need(['tplstore']).then(open).catch(function () { msg('dtplMsg', 'The template could not be opened. Refresh the page.'); });
   }
   /* Who can use a built-in: a section at a level, asked in place. */
-  var USE_LEVELS = [['work', 'Work'], ['manage', 'Manage']];
+  var USE_LEVELS = [['work', W.line.accessLevel.work], ['manage', W.line.accessLevel.manage]];
   function useChoices(withSuppliers) {
     return Object.keys(W.line.docUse).filter(function (k) { return withSuppliers || k !== 'suppliers'; }).map(function (k) { return [k, W.line.docUse[k]]; });
   }
