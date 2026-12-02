@@ -209,11 +209,13 @@ Form"; claims are release 2. One place per fact, as CLAUDE.md §0.
   the client's visit, the trip's hours and the CSV read that end, and the
   stop says worked out from the drive back. A check-out away from the
   office ends the last stop at the check-out, as before.
-- A trip left open: one push to its driver (`ops_notifications`, kind
-  `outstation`, Your trip is still open. Check out?, opening My Work's
-  Outstation) once it has stood open Settings' Reminder for open trips
-  (`outstation_remind_hours`, 3) after its last stop's check-in or last
-  photo; never again for that trip (`reminded_at`; `outstation-remind`,
+- A trip left open: a push to its driver alone, never a companion
+  (`ops_notifications`, kind `outstation`, Your trip is still open. Check
+  out?, opening My Work's Outstation), every Settings' Reminder for open
+  trips (`outstation_remind_hours`, 2) while it stays open, counted from the
+  later of its last stop's check-in or last photo and its last reminder
+  (`reminded_at`), so new activity restarts the clock and one window never
+  holds two; it ends at check-out or the midnight close (`outstation-remind`,
   every 15 minutes). At 00:00 Malaysia time a trip still open from an
   earlier day closes itself at its last stop's last activity, left 'auto',
   with no return leg until its driver opens the list (the heal above asks
