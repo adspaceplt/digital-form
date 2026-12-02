@@ -302,12 +302,8 @@
     return need(keys, whole).then(fn);
   }
 
-  /* The page's one scroll owner (2026-12-02). Under the console's tab bar
-     the document never scrolls: the console's content is the scroll
-     container (the app shell, css/console.css), so iOS never draws a fixed
-     bar over a scrolling document. Everywhere else it is the document. The
-     stylesheet decides; every script that reads, sets or follows the page's
-     scroll asks here, never `window.scrollY` or `window.scrollTo`. */
+  /* The page's one scroll owner: under the tab bar the console's content
+     (docs/rules/tab-bar.md), else the document. */
   function scroller() {
     var m = document.querySelector('.console:not([hidden]) > .console-main');
     if (m) {
@@ -325,8 +321,7 @@
     }
     s.scrollTop = top;
   }
-  /* `fn` runs on a scroll of the page's owner alone, never of a list or a
-     sheet inside it (a scroll of an element reaches a capturing listener). */
+  /* `fn` on the owner's scroll alone, never a list's. */
   function onScroll(fn) {
     window.addEventListener('scroll', function (e) {
       var s = scroller(), t = e.target;
@@ -348,7 +343,6 @@
       if (Math.abs(t - room) > 1) scrollTo(Math.max(0, t + scrollY() - room));
     }, 260);
   }
-  /* Where the owner's box starts on the screen: 0 for the document. */
   function ownerTop() {
     var s = scroller();
     return s === (document.scrollingElement || document.documentElement) ? 0 : s.getBoundingClientRect().top;

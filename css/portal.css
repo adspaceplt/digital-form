@@ -6246,14 +6246,8 @@ body.is-maint { overflow: hidden; }
   background: var(--scrim); border: 0; padding: 0;
 }
 /* What sits at the foot keeps clear of the bar. */
-/* The app shell (2026-12-02): under the tab bar the document never
-   scrolls. The console is one column the screen's height: its content
-   (`.console-main`) the one scroll owner (`ADspaceChrome.scroller`, js/chrome.js)
-   and the bar an in-flow row under it (beside it where it stands upright),
-   so the bar is never fixed over a scrolling page, which iOS drew
-   mid-screen in the iPhone Duo's Home Screen app (docs/rules/tab-bar.md).
-   The content ends above the bar, never under it. A desk keeps the page's
-   own scroll. */
+/* The app shell: the document never scrolls under the tab bar
+   (docs/rules/tab-bar.md). */
 :root.has-tabbar:has(> body > .console:not([hidden])),
 :root.has-tabbar:has(> body > .console:not([hidden])) > body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 :root.has-tabbar .console:not([hidden]) { height: 100vh; min-height: 0; flex-direction: column; overflow: hidden; }
@@ -6262,9 +6256,6 @@ body.is-maint { overflow: hidden; }
   flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;
   scroll-padding-top: calc(var(--head-h) + env(safe-area-inset-top, 0px) + 12px);
 }
-/* A scroll container that is a flex column shrinks its children to fit;
-   the content scrolls instead, so none of them gives way (the
-   confidentiality line, its overflow hidden, drew 0px tall). */
 :root.has-tabbar .console-main > * { flex-shrink: 0; }
 :root.has-tabbar .console-body { padding-bottom: 32px; }
 :root.has-tabbar .popcard.is-dock { bottom: calc(12px + var(--sheet-floor)); }
