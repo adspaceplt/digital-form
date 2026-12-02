@@ -455,11 +455,6 @@
     pdfFail: 'The PDF could not be generated. Please try again.',
     pdfCjk: 'The Chinese text could not be added to the PDF. Check the connection and try again.',
     nextBatchLead: 'Planned creatives for the next period, based on this period\'s results.',
-    /* A document template's number series (DOCUMENT TEMPLATES, 2026-12-02):
-       Settings › Numbering and Settings › Templates alike. */
-    docSeries: { doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' },
-    /* An access level as Team names it; the stored keys never move. */
-    accessLevel: { view: 'View', work: 'Edit', manage: 'Full control' }
   };
   /* A notice's glyph by its title, English or 中文 (the cover family,
      2026-11-22): js/maintenance.js draws it in the locks' disc wherever a
