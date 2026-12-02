@@ -866,9 +866,53 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
 .copytext { white-space: pre-wrap; color: var(--ink-soft); font-size: 13.5px; }
 .copytext + h5 { margin-top: 16px; }
 
+/* ---------- A button that grows into a field (js/expand.js) ----------
+   One row of slots, each holding the control of each state laid over one
+   another (`.xrow-a` at rest, `.xrow-b` open), so the row keeps its top and
+   its height and the two never overlap. Open, the growing slot (`.xrow-grow`)
+   takes the larger share while its neighbour turns into the act; a slot only
+   the open row holds (`.xrow-late`) comes in from nothing. Widths move on
+   `--t-slow` and `--ease`, the fade on `--t`; the one reduced-motion block
+   makes it instant. A field that grows with its words (a textarea) grows
+   the row downward from the same top. */
+.xrow { --xrow-gap: 8px; display: flex; align-items: flex-end; gap: var(--xrow-gap); min-height: var(--ctl-h); }
+.xrow-slot {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end;
+  flex: 1 1 0; min-width: 0;
+  transition: flex-grow var(--t-slow) var(--ease), max-width var(--t-slow) var(--ease),
+              margin var(--t-slow) var(--ease), opacity var(--t) var(--ease-out);
+}
+.xrow-slot > * {
+  grid-area: 1 / 1; width: 100%; min-width: 0; margin: 0;
+  transition: opacity var(--t) var(--ease-out), visibility 0s linear var(--t);
+}
+.xrow-slot > .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xrow-slot > .input { text-overflow: ellipsis; }
+.xrow-slot > textarea.xrow-b {
+  min-height: var(--ctl-h); resize: none; line-height: 1.45;
+  padding-block: calc((var(--ctl-h) - 2px - 1.45em) / 2);
+}
+/* While the row moves the box is one control high; js/expand.js fits it to
+   its words once the row has its width (measured on the way, a placeholder
+   wrapped and stood it two lines tall). */
+.xrow.is-growing .xrow-slot > textarea.xrow-b { height: var(--ctl-h) !important; min-height: 0 !important; overflow: hidden; }
+/* The control not shown stands out of the flow at the slot's foot, so only
+   the one shown gives the row its height (a box that grew with its words
+   stood the row tall while hidden). */
+.xrow-slot > .xrow-b { position: absolute; left: 0; bottom: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+.xrow.is-open > .xrow-grow { flex-grow: 2.2; }
+.xrow.is-open .xrow-slot > .xrow-a { position: absolute; left: 0; bottom: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+.xrow.is-open .xrow-slot > .xrow-b {
+  position: static; opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity var(--t) var(--ease-out), visibility 0s;
+}
+.xrow-late { flex: 0 0 auto; max-width: 0; margin-left: calc(-1 * var(--xrow-gap)); opacity: 0; overflow: hidden; }
+.xrow.is-open > .xrow-late { max-width: 50%; margin-left: 0; opacity: 1; }
+.xrow-slot > .btn { min-width: 0; }
+
 /* ---------- Approval ---------- */
 .approve { border-top: 1px solid var(--line-soft); padding: 14px 16px; }
-.approve-row { display: flex; gap: 10px; }
+.approve-row { --xrow-gap: 10px; display: flex; gap: var(--xrow-gap); }
 .btn {
   flex: 1; border-radius: var(--ctl-corner, var(--radius-sm)); padding: 0 16px;
   min-height: var(--ctl-h); font-size: var(--ctl-text); font-weight: 500;
@@ -5675,8 +5719,15 @@ body.lp .brand-kicker { font-size: 16px; font-weight: 400; letter-spacing: 0; co
 .changebox-actions > .btn { flex: 1 1 0; min-width: 0; }
 /* While a request is open the decision pair steps away, so Cancel and Send
    request are the card's only acts, and the request starts the block. */
-.approve.is-requesting .approve-row { display: none; }
-.approve.is-requesting .changebox { margin-top: 0; }
+/* The review's row is `.xrow` (js/expand.js): Request changes grows into
+   the note and Approve becomes Send, so the row stays; what the request may
+   still need (the name, Cancel over a caption edit) follows under it. While
+   Approve asks for the name, Request changes gives its half to the field;
+   an approved post is one wide Approved. */
+.approve-row.xrow.is-asking > .xrow-grow { flex: 0 0 0; max-width: 0; opacity: 0; overflow: hidden; }
+.approve-row.xrow.is-settled > .xrow-grow { display: none; }
+.approve-row.xrow .xrow-slot > .namebox { display: flex; }
+.approve-row.xrow .xrow-slot > .textarea { font-size: var(--field-text); }
 
 /* ---- A long list is searched (js/form.js §8) ---------------------------------
    A select of ten options or more opens this finder in place of the browser's

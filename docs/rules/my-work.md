@@ -419,7 +419,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     Details (with Video for a task that has video details: Script and
     Footage readiness as selects saved by `ops_set_video`, since editing
     waits on footage), Checklist and Remarks stay open (Remarks: the
-    comments, Add remark, Post); Brief, Files and links, Stage timeline
+    comments, then one row under them, Add remark growing into the box
+    with Send beside it, `js/expand.js`; Escape or the box left empty folds
+    it back, and Escape there never shuts the task card); Brief, Files and links, Stage timeline
     and Recent activity fold under More (`#dwMore`, shut each open).
   - A month's report task (`source_type` `report_social` / `report_ads`)
     carries its report (`paintReportRow`; the month's own, never one on
