@@ -90,3 +90,10 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
     `.pick-room` spacer), and a press that lifted it opens the calendar with
     `showPicker`. The spacer goes only as it leaves the view, never moving
     the screen under a press. A coarse pointer is left alone.
+- `ADspaceForm.grow` (`js/form.js` §11) is the only way a button grows into a
+  field in place, its neighbour turning into the act: it owns the state class,
+  the focus (made instant where motion is reduced), Escape (empties and puts
+  the row back, focus on the opener), the field left empty folding it back,
+  the tab order of the controls not shown, and a growing box refitted once
+  the row has its width; the look is `.xrow` (components.md). A page with a
+  captured Escape of its own lets a field in `.xrow.is-open` answer first.

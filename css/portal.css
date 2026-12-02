@@ -866,15 +866,7 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
 .copytext { white-space: pre-wrap; color: var(--ink-soft); font-size: 13.5px; }
 .copytext + h5 { margin-top: 16px; }
 
-/* ---------- A button that grows into a field (js/expand.js) ----------
-   One row of slots, each holding the control of each state laid over one
-   another (`.xrow-a` at rest, `.xrow-b` open), so the row keeps its top and
-   its height and the two never overlap. Open, the growing slot (`.xrow-grow`)
-   takes the larger share while its neighbour turns into the act; a slot only
-   the open row holds (`.xrow-late`) comes in from nothing. Widths move on
-   `--t-slow` and `--ease`, the fade on `--t`; the one reduced-motion block
-   makes it instant. A field that grows with its words (a textarea) grows
-   the row downward from the same top. */
+/* ---------- A button that grows into a field (js/form.js §11; components.md) ---------- */
 .xrow { --xrow-gap: 8px; display: flex; align-items: flex-end; gap: var(--xrow-gap); min-height: var(--ctl-h); }
 .xrow-slot {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end;
@@ -892,13 +884,9 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
   min-height: var(--ctl-h); resize: none; line-height: 1.45;
   padding-block: calc((var(--ctl-h) - 2px - 1.45em) / 2);
 }
-/* While the row moves the box is one control high; js/expand.js fits it to
-   its words once the row has its width (measured on the way, a placeholder
-   wrapped and stood it two lines tall). */
+/* One control high while the row moves; refitted once it has its width. */
 .xrow.is-growing .xrow-slot > textarea.xrow-b { height: var(--ctl-h) !important; min-height: 0 !important; overflow: hidden; }
-/* The control not shown stands out of the flow at the slot's foot, so only
-   the one shown gives the row its height (a box that grew with its words
-   stood the row tall while hidden). */
+/* The control not shown stands out of the flow: only the one shown sizes the row. */
 .xrow-slot > .xrow-b { position: absolute; left: 0; bottom: 0; opacity: 0; visibility: hidden; pointer-events: none; }
 .xrow.is-open > .xrow-grow { flex-grow: 2.2; }
 .xrow.is-open .xrow-slot > .xrow-a { position: absolute; left: 0; bottom: 0; opacity: 0; visibility: hidden; pointer-events: none; }
@@ -5719,7 +5707,7 @@ body.lp .brand-kicker { font-size: 16px; font-weight: 400; letter-spacing: 0; co
 .changebox-actions > .btn { flex: 1 1 0; min-width: 0; }
 /* While a request is open the decision pair steps away, so Cancel and Send
    request are the card's only acts, and the request starts the block. */
-/* The review's row is `.xrow` (js/expand.js): Request changes grows into
+/* The review's row is `.xrow` (js/form.js §11): Request changes grows into
    the note and Approve becomes Send, so the row stays; what the request may
    still need (the name, Cancel over a caption edit) follows under it. While
    Approve asks for the name, Request changes gives its half to the field;

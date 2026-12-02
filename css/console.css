@@ -2339,7 +2339,7 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 .qcard-act { min-width: 0; margin-block: calc((20px - var(--ctl-h-sm)) / 2); margin-right: -8px; }
 .qcard-act svg { width: 13px; height: 13px; margin-right: 4px; flex: 0 0 auto; }
 .qcard-act[hidden] { display: none; }
-/* Remarks' one row (js/expand.js) under the list, 12px below it. */
+/* Remarks' one row (js/form.js §11) under the list, 12px below it. */
 #dwComments:not(:empty) + .qremark { margin-top: 12px; }
 .qform[hidden] { display: none; }
 .qform > .input, .qform > textarea.input, .qform .field > .input, .qform .field > .select { width: 100%; }
@@ -4505,7 +4505,7 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
   .team-row > .team-pk { grid-area: pk; justify-self: end; align-self: center; }
   }
 /* Passkey first (2026-12-02): the row is `.xrow` (css/portal.css,
-   js/expand.js); here it only takes its place on the cover. */
+   js/form.js §11); here it only takes its place on the cover. */
 .cover-panel > .pkrow { margin-top: 24px; }
 /* The passkey reminder's foot: Add passkey and Not now from the right
    edge, Don't ask again at the left as `.rp-adfoot` stands; on a phone the

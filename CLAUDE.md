@@ -268,7 +268,6 @@ edit of its script; no page keeps a copy of its own.
 - `js/confirm.js` is every question with a consequence. **No `window.confirm`, `prompt` or `alert` anywhere.** `docs/rules/sheets.md`.
 - `js/ask.js` asks for one value, in place: `docs/rules/sheets.md`.
 - `js/grow.js` is the only way a typed box grows: `docs/rules/sheets.md`.
-- `js/expand.js` is the only way a button grows into a field in place: `docs/rules/sheets.md`.
 - `js/decide.js` records a client decision: `docs/rules/mechanisms.md`.
 - `js/swipe.js` is the only swipe: `docs/rules/mechanisms.md`.
 - `js/chart.js` is the only chart (no chart library): `docs/rules/mechanisms.md`.
@@ -283,7 +282,7 @@ edit of its script; no page keeps a copy of its own.
 - `js/state.js` owns loading, empty and failed. **A failed read is never drawn as an empty list.** `docs/rules/cmdbar.md`.
 - `js/group.js` draws every directory card: `docs/rules/cmdbar.md`.
 - `js/cmdbar.js` owns the command bar: `docs/rules/cmdbar.md`.
-- `js/form.js` owns forms, segments, the one save check, the finder and every date field: `docs/rules/form.md`.
+- `js/form.js` owns forms, segments, the one save check, the finder, every date field and the one button that grows into a field (`ADspaceForm.grow`): `docs/rules/form.md`.
 - `js/words.js` holds every word two pages share, in English and Chinese: `docs/rules/mechanisms.md`.
 - `js/captcha.js` is Turnstile: `docs/rules/mechanisms.md`.
 - `js/trace.js` is the viewer's trace over a screen of personal data: `docs/rules/security.md`.
@@ -419,7 +418,7 @@ only a one-line pointer to it.
 | The demo | `docs/rules/demo.md` | `js/demo.js`, `demo/` |
 | Overseas access | `docs/rules/overseas.md` | none (grep `abroad`) |
 | Shared mechanisms (Supabase client, money, acts, clock, code boxes, icons, words, Turnstile, decide, swipe, chart, templates) | `docs/rules/mechanisms.md` | `js/api.js`, `js/money.js`, `js/acts.js`, `js/clock.js`, `js/otp.js`, `js/copy.js`, `js/icons.js`, `js/words.js`, `js/captcha.js`, `js/decide.js`, `js/swipe.js`, `js/chart.js`, `js/tpl.js` |
-| Menus, sheets, questions, typed boxes | `docs/rules/sheets.md` | `js/menu.js`, `js/sheet.js`, `js/confirm.js`, `js/ask.js`, `js/grow.js`, `js/expand.js` |
+| Menus, sheets, questions, typed boxes | `docs/rules/sheets.md` | `js/menu.js`, `js/sheet.js`, `js/confirm.js`, `js/ask.js`, `js/grow.js` |
 | The first-visit guide | `docs/rules/guide.md` | `js/guide.js` |
 | Loading states, directory cards, the command bar | `docs/rules/cmdbar.md` | `js/state.js`, `js/group.js`, `js/cmdbar.js` |
 | Forms and dates | `docs/rules/form.md` | `js/form.js` |

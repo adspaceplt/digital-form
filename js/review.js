@@ -631,7 +631,7 @@
     wrap.className = 'approve';
     wrap._copy = copyBlock || null;
     /* Request changes grows into the note in place and Approve becomes
-       Send (the user, 2026-12-02: one row, js/expand.js, the one copy of
+       Send (the user, 2026-12-02: one row, js/form.js §11, the one copy of
        the move); Escape, or the note left empty, puts the row back. What
        the request may still need sits under the row: the name, where we do
        not hold it, and Cancel while the caption is being edited. */
@@ -702,7 +702,7 @@
       cancelRow.hidden = !(on && editingCaption());
       box.classList.toggle('is-open', Boolean(on && (needName || editingCaption())));
     }
-    var expand = window.ADspaceExpand.wire({
+    var expand = window.ADspaceForm.grow({
       host: row, opener: null, back: wrap.querySelector('.btn-changes'), field: textarea, act: wrap.querySelector('[data-act="send"]'),
       scope: wrap, keep: editingCaption,
       onOpen: function () { wrap.classList.add('is-requesting'); under(); },

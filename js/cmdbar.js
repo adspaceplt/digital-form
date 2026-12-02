@@ -552,12 +552,12 @@
     rec.search = btn;
     rec.input = input;
 
-    /* The grow is js/expand.js's, the one copy: the mark opens the field
+    /* The grow is js/form.js §11's, the one copy: the mark opens the field
        and focuses it; Escape empties it and shuts it; it shuts by itself
        only when it is empty (a list filtered by something the person
        cannot see is a list that looks wrong). The bar keeps its own
        geometry (`.cmdbar.is-searching`). */
-    var grow = window.ADspaceExpand.wire({ host: bar, cls: 'is-searching', opener: btn, field: input, scope: find,
+    var grow = window.ADspaceForm.grow({ host: bar, cls: 'is-searching', opener: btn, field: input, scope: find,
       onShut: function () { mark(rec); } });
     function openIt() { grow.open(); }
     clear.addEventListener('click', function () {
