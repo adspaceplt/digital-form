@@ -216,6 +216,7 @@
     if (!d) return;
     offset = Date.parse(d.now) - Date.now();
     data = d;
+    window.XmasTV.data = true;
     draw();
   }
   function load() {
@@ -425,5 +426,6 @@
 
   /* A slow TV stands its sheen and sparks still. */
   setInterval(function () { if (X.fps && X.fps < 28) document.body.classList.add('is-lite'); }, 5000);
+  window.XmasTV = { data: false };
   load();
 })();
