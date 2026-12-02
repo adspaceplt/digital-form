@@ -630,26 +630,33 @@
     var wrap = document.createElement('div');
     wrap.className = 'approve';
     wrap._copy = copyBlock || null;
+    /* Request changes grows into the note in place and Approve becomes
+       Send (the user, 2026-12-02: one row, js/form.js §11, the one copy of
+       the move); Escape, or the note left empty, puts the row back. What
+       the request may still need sits under the row: the name, where we do
+       not hold it, and Cancel while the caption is being edited. */
     wrap.innerHTML =
-      '<div class="approve-row">' +
-        '<button class="btn btn-approve" type="button" aria-pressed="false">Approve</button>' +
-        '<button class="btn btn-changes" type="button" aria-pressed="false">Request changes</button>' +
+      '<div class="approve-row xrow">' +
+        '<span class="xrow-slot xrow-grow">' +
+          '<button class="btn btn-changes xrow-a" type="button" aria-pressed="false">Request changes</button>' +
+          '<textarea class="textarea xrow-b" id="cbNote' + cbN + '" data-f="note" rows="1" maxlength="2000"' +
+            ' aria-label="Changes" placeholder="Describe the changes"></textarea>' +
+        '</span>' +
+        '<span class="xrow-slot">' +
+          '<button class="btn btn-approve xrow-a" type="button" aria-pressed="false">Approve</button>' +
+          '<button class="btn btn-primary xrow-b" type="button" data-act="send">Send</button>' +
+        '</span>' +
       '</div>' +
-      /* Each field under its own visible label, never a placeholder alone
-         (2026-10-31, RV-3). */
       '<div class="changebox">' +
-        '<div class="changebox-f"><label class="field-label" for="cbNote' + cbN + '">Changes</label>' +
-        '<textarea class="textarea" id="cbNote' + cbN + '" data-f="note" maxlength="2000"></textarea></div>' +
         /* Only where we do not already hold the name: a client who has
-           approved a post before is not asked for it a second time. */
-        /* Shown only while no name is held (`openBox`), so Forget on the
-           page brings it back. */
+           approved a post before is not asked for it a second time. Shown
+           only while no name is held (`openBox`), so Forget on the page
+           brings it back. */
         '<div class="changebox-f changebox-whof"' + (window.ADspaceDecide.known() ? ' hidden' : '') + '>' +
         '<label class="field-label" for="cbWho' + cbN + '">Your name</label>' +
         '<input class="input changebox-who" id="cbWho' + cbN + '" type="text" autocomplete="name" maxlength="80"' +
           ' placeholder="John Doe"' + (window.ADspaceDecide.known() ? ' hidden' : '') + '></div>' +
-        '<div class="changebox-actions">' +
-          '<button class="btn btn-primary" type="button" data-act="send">Send request</button>' +
+        '<div class="changebox-actions" hidden>' +
           '<button class="btn" type="button" data-act="cancel">Cancel</button>' +
         '</div>' +
       '</div>' +
@@ -676,16 +683,40 @@
       label: 'Your name', placeholder: 'John Doe',
       needed: 'Please enter your name.'
     }, say);
+    /* The name box now stands in Approve's place in its slot. */
+    if (approveBtn.parentNode.classList.contains('namebox')) {
+      approveBtn.classList.remove('xrow-a');
+      approveBtn.parentNode.classList.add('xrow-a');
+    }
 
-    /* While a request is open, Approve and Request changes step away: the
-       request's own Cancel and Send request are the only acts on the card.
-       Left in place, Request changes read as the send and did nothing (the
-       user's iPhone recording, 2026-10-01). */
+    /* While a request is open the row is the note and Send; under it, the
+       name where none is held, and Cancel while the caption is edited (it
+       puts the words back). */
+    var row = wrap.querySelector('.approve-row');
+    var cancelRow = wrap.querySelector('.changebox-actions');
+    function editingCaption() { return Boolean(copyBlock && copyBlock.classList.contains('is-editing')); }
+    function under() {
+      var on = wrap.classList.contains('is-requesting');
+      var needName = on && who && !window.ADspaceDecide.known();
+      if (who) { who.hidden = !needName; who.parentNode.hidden = !needName; }
+      cancelRow.hidden = !(on && editingCaption());
+      box.classList.toggle('is-open', Boolean(on && (needName || editingCaption())));
+    }
+    var expand = window.ADspaceForm.grow({
+      host: row, opener: null, back: wrap.querySelector('.btn-changes'), field: textarea, act: wrap.querySelector('[data-act="send"]'),
+      scope: wrap, keep: editingCaption,
+      onOpen: function () { wrap.classList.add('is-requesting'); under(); },
+      onShut: function () {
+        wrap.classList.remove('is-requesting');
+        under();
+        dropDraft();
+        if (copyBlock) copyBlock._stop();
+        restore();
+      }
+    });
     function openBox(on) {
-      if (on && who) { who.hidden = Boolean(window.ADspaceDecide.known()); who.parentNode.hidden = who.hidden; }
-      box.classList.toggle('is-open', on);
-      wrap.classList.toggle('is-requesting', on);
-      if (on) grow(textarea);
+      if (on) { expand.open(); under(); }
+      else expand.shut(true);
     }
     /* Leaving the request, or a refusal's line, puts back the line that
        says where the post stands: Cancel after Edit request had blanked
@@ -722,13 +753,14 @@
          the note in its box and the caption edit in its fields (the user,
          2026-10-01). Sending it again replaces it. */
       var standing = post.review && post.review.decision === 'changes' ? post.review : null;
-      if (standing && !box.classList.contains('is-open')) {
+      if (standing && !wrap.classList.contains('is-requesting')) {
         textarea.value = standing.note || '';
         grow(textarea);
         if (!fromPen && copyBlock && (standing.suggested_caption != null || standing.suggested_caption_zh != null)) copyBlock._start();
       }
       openBox(true);
-      if (!fromPen) textarea.focus();
+      var cap = fromPen && copyBlock && copyBlock.querySelector('.copyfield');
+      if (cap) cap.focus();
     };
     wrap.querySelector('.btn-changes').addEventListener('click', function () { wrap._openChanges(false); });
     /* A request refused because the post moved is kept in this tab and
@@ -759,12 +791,10 @@
       grow(textarea);
     };
     box.querySelector('[data-act="cancel"]').addEventListener('click', function () {
-      dropDraft();
       openBox(false);
-      restore();
-      if (copyBlock) copyBlock._stop();
+      wrap.querySelector('.btn-changes').focus();
     });
-    box.querySelector('[data-act="send"]').addEventListener('click', function () {
+    wrap.querySelector('[data-act="send"]').addEventListener('click', function () {
       var note = textarea.value.trim();
       var cap = edited('caption', post.caption), capZh = edited('caption_zh', post.caption_zh);
       if (!note && cap === null && capZh === null) {

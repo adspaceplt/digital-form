@@ -333,17 +333,17 @@
              with a passkey, the cover is Welcome back. and the passkey alone;
              Use email instead brings back the email step (js/passkey.js). -->
         <!-- One row of two halves (the user, 2026-12-02): Use email instead
-             grows into the email box as the bar's search grows into its
-             field, while Use passkey becomes Continue; Escape, or the box
-             left empty, puts the row back. -->
-        <div class="pkrow" id="authPkStep" hidden>
-          <span class="pkrow-slot pkrow-left">
-            <button class="btn pkrow-a" id="authUseEmail" type="button">Use email instead</button>
-            <input class="input pkrow-b" id="authPkEmail" type="email" placeholder="email@%agency.short_domain%" autocomplete="email webauthn" aria-label="Company email" tabindex="-1">
+             grows into the email box while Use passkey becomes Continue
+             (js/form.js §11, the one copy); Escape, or the box left empty,
+             puts the row back. -->
+        <div class="xrow pkrow" id="authPkStep" hidden>
+          <span class="xrow-slot xrow-grow">
+            <button class="btn xrow-a" id="authUseEmail" type="button">Use email instead</button>
+            <input class="input xrow-b" id="authPkEmail" type="email" placeholder="email@%agency.short_domain%" autocomplete="email webauthn" aria-label="Company email">
           </span>
-          <span class="pkrow-slot pkrow-right">
-            <button class="btn btn-ink pkrow-a" id="authPkGo" type="button">Use passkey</button>
-            <button class="btn btn-primary pkrow-b" id="authPkSend" type="button" tabindex="-1">Continue</button>
+          <span class="xrow-slot">
+            <button class="btn btn-ink xrow-a" id="authPkGo" type="button">Use passkey</button>
+            <button class="btn btn-primary xrow-b" id="authPkSend" type="button">Continue</button>
           </span>
         </div>
         <!-- The email carries a link and a code. The code is what works where a
@@ -3883,16 +3883,19 @@
             <section class="qcard" id="dwCommentSec">
               <div class="qcard-head">
                 <h3 class="qcard-title">Remarks</h3>
-                <button class="btn btn-quiet btn-sm qcard-act" id="dwCommentOpen" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Add remark</button>
               </div>
               <div id="dwComments"></div>
-              <form class="qform" id="dwCommentForm" autocomplete="off" hidden>
-                <label class="field-label" for="dwComment">Remark</label>
-                <textarea class="input" id="dwComment" rows="3" maxlength="2000"></textarea>
-                <div class="qform-acts">
-                  <button class="btn btn-sm btn-primary" type="submit" id="dwCommentSave">Post</button>
-                  <button class="btn btn-sm btn-quiet" type="button" data-a="cancel">Cancel</button>
-                </div>
+              <!-- Add remark grows into the box and Send comes beside it
+                   (js/form.js §11, the one copy, the user 2026-12-02); Escape,
+                   or the box left empty, folds it back. -->
+              <form class="xrow qremark" id="dwCommentForm" autocomplete="off">
+                <span class="xrow-slot xrow-grow">
+                  <button class="btn btn-quiet xrow-a" id="dwCommentOpen" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Add remark</button>
+                  <textarea class="input xrow-b" id="dwComment" rows="1" maxlength="2000" aria-label="Remark" placeholder="Write a remark"></textarea>
+                </span>
+                <span class="xrow-slot xrow-late">
+                  <button class="btn btn-primary xrow-b" type="submit" id="dwCommentSave">Send</button>
+                </span>
               </form>
             </section>
             <!-- What a day's work rarely needs is one line away: the brief (the
