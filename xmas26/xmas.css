@@ -35,7 +35,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 html { background-color: var(--x-red-deep); }
 html body.x-ground { background: transparent; }
 .sc-reveal.x-ground { background-image: none; }
-body.x-ground::before, .sc-board::before, .sc-reveal.x-ground::before { content: ""; position: fixed; inset: -30%; z-index: -1; pointer-events: none;
+body.x-ground::before, .sc-board::before, .sc-reveal.x-ground::before { content: ""; position: fixed; top: -30%; right: -30%; bottom: -30%; left: -30%; inset: -30%; z-index: -1; pointer-events: none;
   background-image: var(--x-ground); will-change: transform; animation: roam 52s ease-in-out infinite; }
 .sc-board::before, .sc-reveal.x-ground::before { position: absolute; }
 @keyframes roam {
