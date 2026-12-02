@@ -62,11 +62,6 @@ body.sc-body.is-idle, body.sc-body.is-idle * { cursor: none !important; }
 .sc-figs dd { margin: 2px 0 0; font-size: 34px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1; }
 .sc-url { margin: 16px 0 0; font-size: 13px; color: var(--x-soft); letter-spacing: .01em; white-space: nowrap; overflow: visible; }
 
-/* Start: one large button the remote's OK presses. */
-.sc-start { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; }
-.sc-startbtn { box-shadow: 0 18px 50px rgba(30,4,6,.55); }
-.sc-startbtn { width: auto; min-width: 320px; height: 96px; border-radius: 48px; padding: 0 64px; font-size: 40px; }
-.sc-startbtn:focus { outline: 4px solid #fff3c4; outline-offset: 6px; }
 .sc-yt { position: fixed; right: 0; bottom: 0; width: 200px; height: 200px; opacity: .01; pointer-events: none; z-index: 0; overflow: hidden; }
 
 /* The reveal. */
