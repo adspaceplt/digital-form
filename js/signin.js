@@ -59,5 +59,5 @@
       if (d) d.auth.getSession().then(function (r) { if (r && r.data && r.data.session) signedIn('link'); }).catch(function () {});
     });
   }
-  window.ADspaceSignin = { signedIn: signedIn, lastUsed: lastUsed, before: before, line: line, device: device };
+  window.ADspaceSignin = { signedIn: signedIn, lastUsed: lastUsed, lastWay: lastWay, before: before, line: line, device: device };
 })();

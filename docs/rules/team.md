@@ -7,7 +7,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - A member row reads the initials, the name with the Employee ID beside it (`.team-eid`,
   mute; still searched), then department and position (and Until), then the
   email; the state column names only the exception: Inactive, Access
-  expired, Removed, or Card off for somebody still working. Inactive,
+  expired, Removed, or Card off for somebody still working. A Passkeys
+  column reads each colleague's count (`team_passkeys`, counts alone, Team
+  at View): None by the amber dot, the count by the green, a shared
+  (`system`) account Email sign-in by the grey; the head's line adds N
+  without a passkey, the bar a Passkey filter (All, No passkey); on a
+  phone it stands under the state, on the address's line. Inactive,
   expired and removed colleagues leave their group's card for one Inactive
   card after the groups, shut until opened (opened for the row a stand-down
   or Delete moves there). A success line under the bar goes after 8

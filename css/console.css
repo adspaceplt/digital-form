@@ -2339,6 +2339,8 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 .qcard-act { min-width: 0; margin-block: calc((20px - var(--ctl-h-sm)) / 2); margin-right: -8px; }
 .qcard-act svg { width: 13px; height: 13px; margin-right: 4px; flex: 0 0 auto; }
 .qcard-act[hidden] { display: none; }
+/* Remarks' one row (js/form.js §11) under the list, 12px below it. */
+#dwComments:not(:empty) + .qremark { margin-top: 12px; }
 .qform[hidden] { display: none; }
 .qform > .input, .qform > textarea.input, .qform .field > .input, .qform .field > .select { width: 100%; }
 .qform .row > .qform-kind { flex: 0 0 132px; }
@@ -4487,6 +4489,31 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
   .team-row > .team-who   { grid-area: who; gap: 10px; }
   .team-row > .team-state { grid-area: state; align-self: center; }
   .team-row > .team-mail  { grid-area: mail; }
+  }
+/* Passkeys (2026-12-02): a column of its own at a desk, at the state
+   column's width; on a phone it stands under the state, on the address's
+   line, the right column of the phone row. */
+.team-row.has-pk, .team-head.team-row.has-pk {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) 96px 18px;
+}
+.team-pk { min-width: 0; white-space: nowrap; }
+@media (max-width: 640px) {
+  .team-row.has-pk {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "who state" "mail pk";
+  }
+  .team-row > .team-pk { grid-area: pk; justify-self: end; align-self: center; }
+  }
+/* Passkey first (2026-12-02): the row is `.xrow` (css/portal.css,
+   js/form.js §11); here it only takes its place on the cover. */
+.cover-panel > .pkrow { margin-top: 24px; }
+/* The passkey reminder's foot: Add passkey and Not now from the right
+   edge, Don't ask again at the left as `.rp-adfoot` stands; on a phone the
+   pair are halves and the link a row of its own under them. */
+.pk-askfoot > .pk-asknever { order: 1; margin-right: auto; }
+@media (max-width: 640px) {
+  .pk-askfoot { row-gap: 8px; }
+  .pk-askfoot > .pk-asknever { flex: 1 1 100%; justify-content: center; margin-right: 0; }
   }
 
 #crmListMsg { margin: 0 0 12px; }

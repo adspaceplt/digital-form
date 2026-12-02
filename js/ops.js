@@ -3490,6 +3490,7 @@
     $('dwHand').removeAttribute('data-key');
     $('dwRate').hidden = true;
     CARD_FORMS.forEach(closeCardForm);
+    shutRemark();
     ['dwLogMore'].forEach(function (x) { if ($(x)) $(x).open = false; });
     UI.skeleton($('dwChecks'), 2);
     msg('dwMsg', '');
@@ -3668,7 +3669,8 @@
         if (a === 'remove') removeComment(t, c, $('dwComments'));
       });
     });
-    $('dwCommentOpen').hidden = !work;
+    $('dwCommentForm').hidden = !work;
+    if (!work) shutRemark();
     $('dwCommentSec').hidden = !comments.length && !work;
 
     paintTimeline(t);
@@ -3979,13 +3981,23 @@
 
   /* One small form open in the sheet at a time, so there is one filled
      action beside the step's own, never three. */
-  var CARD_FORMS = ['dwDescForm', 'dwCheckForm', 'dwLinkForm', 'dwCommentForm'];
+  var CARD_FORMS = ['dwDescForm', 'dwCheckForm', 'dwLinkForm'];
+  /* Remarks is one row (js/form.js §11): Add remark grows into the box and
+     Send comes beside it; it counts as the card's small form, so opening
+     one folds the other. */
+  var remarkRow = null;
+  function shutRemark() {
+    if (!remarkRow || !$('dwComment')) return;
+    $('dwComment').value = '';
+    remarkRow.shut(true);
+  }
   function openCardForm(id) {
+    shutRemark();
     CARD_FORMS.forEach(function (f) { if (f !== id && $(f)) closeCardForm(f); });
     var form = $(id);
     if (!form) return;
     form.hidden = false;
-    var opener = { dwDescForm: 'dwDescEdit', dwCheckForm: 'dwCheckOpen', dwLinkForm: 'dwLinkOpen', dwCommentForm: 'dwCommentOpen' }[id];
+    var opener = { dwDescForm: 'dwDescEdit', dwCheckForm: 'dwCheckOpen', dwLinkForm: 'dwLinkOpen' }[id];
     if ($(opener)) $(opener).setAttribute('aria-expanded', 'true');
   }
   function closeCardForm(id) {
@@ -3994,7 +4006,7 @@
     form.hidden = true;
     Array.prototype.forEach.call(form.querySelectorAll('input, textarea'), function (x) { x.value = ''; });
     if (id === 'dwLinkForm') { linkEditing = null; $('dwLinkKind').value = 'other'; $('dwLinkSave').textContent = 'Add'; refMode(DW_REF); }
-    var opener = { dwDescForm: 'dwDescEdit', dwCheckForm: 'dwCheckOpen', dwLinkForm: 'dwLinkOpen', dwCommentForm: 'dwCommentOpen' }[id];
+    var opener = { dwDescForm: 'dwDescEdit', dwCheckForm: 'dwCheckOpen', dwLinkForm: 'dwLinkOpen' }[id];
     if ($(opener)) $(opener).setAttribute('aria-expanded', 'false');
   }
   /* The title is edited where it sits, the pen becoming the tick. A task with
@@ -8854,8 +8866,7 @@
     });
     /* Each card's quiet action opens its small form; Cancel and Escape put
        the card back as it was. */
-    [['dwCheckOpen', 'dwCheckForm', 'dwCheckAdd'], ['dwLinkOpen', 'dwLinkForm', 'dwLinkUrl'],
-     ['dwCommentOpen', 'dwCommentForm', 'dwComment']].forEach(function (x) {
+    [['dwCheckOpen', 'dwCheckForm', 'dwCheckAdd'], ['dwLinkOpen', 'dwLinkForm', 'dwLinkUrl']].forEach(function (x) {
       var b = $(x[0]);
       if (b) b.addEventListener('click', function () {
         if (!$(x[1]).hidden) { closeCardForm(x[1]); return; }
@@ -8936,13 +8947,17 @@
       });
     });
     var dcm = $('dwCommentForm');
+    if (dcm && window.ADspaceForm) remarkRow = window.ADspaceForm.grow({
+      host: dcm, opener: $('dwCommentOpen'), field: $('dwComment'), act: $('dwCommentSave'),
+      onOpen: function () { CARD_FORMS.forEach(function (f) { if ($(f)) closeCardForm(f); }); }
+    });
     if (dcm) dcm.addEventListener('submit', function (e) {
       e.preventDefault();
       var t = state.task, body = String($('dwComment').value || '').trim();
       if (!t) return;
       if (!body) { msg('dwMsg', 'Enter a remark.', 'err'); $('dwComment').focus(); return; }
       call('ops_add_comment', { p_task: t.id, p_body: body }, 'dwMsg', function () {
-        closeCardForm('dwCommentForm');
+        shutRemark();
         readTask(t.id);
       });
     });
@@ -9155,6 +9170,8 @@
       /* A value being edited in place answers its own Escape: the value
          comes back and the sheet stays. */
       if (e.target && e.target.classList && e.target.classList.contains('askfield')) return;
+      /* So does a row grown into its field (js/form.js §11: Add remark). */
+      if (e.target && e.target.closest && e.target.closest('.xrow.is-open')) return;
       /* A question asked over the task answers its own Escape first. */
       var ask = document.getElementById('askSheet');
       if (ask && !ask.hidden) return;
