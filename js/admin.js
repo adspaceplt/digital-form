@@ -7230,7 +7230,7 @@
       ['outstation_office_radius_m', 'Office radius', 'orad', 'Office pin', 'Office radius', function (v) { return v + ' m'; }],
       ['outstation_accuracy_m', 'Location accuracy', 'accm', 'Trips', 'Location within', function (v) { return v + ' m'; }],
       ['outstation_keep_months', 'Trips kept for', 'keep', 'Trips', 'Kept', per('month')],
-      ['outstation_remind_hours', 'Open trip reminder every', 'remh', 'Trips', 'Reminder every', function (v) { return setPlural(v, 'hour', 'hours'); }]],
+      ['outstation_remind_hours', 'Reminder for open trips', 'remh', 'Trips', 'Reminder every', function (v) { return setPlural(v, 'hour', 'hours'); }]],
       /* The office pin from where the colleague stands (the Settings
          review, 2026-11-26): a quiet button under the longitude. */
       acts: { outstation_office_lng: ['Use this device\'s location', function (get, say, btn) {
