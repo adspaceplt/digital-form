@@ -6,13 +6,17 @@
  *
  * A plain WebSocket to the signed link voice-start minted server-side (no
  * widget, no SDK, no script from a CDN): the microphone's sound sent as
- * 16-bit PCM, the agent's played back as it arrives. The browser sends three
+ * 16-bit PCM, the agent's played back as it arrives. The browser sends four
  * kinds of message and nothing else (tests/voicecand.js):
  *   - the call's start, carrying the dynamic variable `screen_token` alone
  *     (the agent takes no client override: no prompt, first message,
  *     language or text-only switch is ever sent);
  *   - the microphone's sound (`user_audio_chunk`), silence while muted;
- *   - the answer to a ping (`pong`).
+ *   - the answer to a ping (`pong`);
+ *   - the interviewer's two updates on the clock (`contextual_update`,
+ *     2026-12-01): at Wrap up at seconds left, no further question; at Close
+ *     at, close now. The agent cannot see the clock; the limit's hard stop
+ *     stays behind them.
  * Never a name, an email, a CV or a salary: the page holds none to send.
  *
  *   ADspaceVoice.supported()          the browser can hold a call
@@ -25,7 +29,7 @@
  *                                     { ok, stream } or { ok: false, why }
  *                                     ('no-mic', 'denied'); onLevel(0..1)
  *                                     while the check stands
- *   ADspaceVoice.call(o)              { url, vars, limit, stream, muted, on: {
+ *   ADspaceVoice.call(o)              { url, vars, limit, wrap, close, stream, muted, on: {
  *                                     state(s), tick(sec), end(kind) } }:
  *                                     s is connecting, listening or
  *                                     speaking; kind is done (the agent
@@ -107,18 +111,25 @@
     return ((u & 0x80) ? 0x84 - t : t - 0x84) / 32768;
   }
 
-  /* The three messages the browser sends: nothing else ever leaves it. */
+  /* The interviewer's two updates on the clock, the words the agent's prompt
+     obeys at once (docs/VOICE-SETUP.md). */
+  var NUDGE = {
+    wrap: 'Time is nearly up: do not ask another question; finish the current answer, then close.',
+    close: 'Close now: thank them in one sentence, say the hiring team will be in touch, and end the call.'
+  };
+  /* The four messages the browser sends: nothing else ever leaves it. */
   var SEND = {
     start: function (vars) {
       return { type: 'conversation_initiation_client_data', dynamic_variables: { screen_token: String((vars && vars.screen_token) || '') } };
     },
     audio: function (b) { return { user_audio_chunk: b }; },
-    pong: function (id) { return { type: 'pong', event_id: id }; }
+    pong: function (id) { return { type: 'pong', event_id: id }; },
+    nudge: function (k) { return { type: 'contextual_update', text: NUDGE[k] }; }
   };
 
   function call(o) {
     var on = o.on || {}, ws, ctx, src, proc, sink, timer = 0, wait = 0, quiet = 0;
-    var muted = Boolean(o.muted), over = false, began = 0, inRate = 16000, outFmt = 'pcm_16000', playhead = 0, playing = [];
+    var muted = Boolean(o.muted), over = false, began = 0, told = {}, inRate = 16000, outFmt = 'pcm_16000', playhead = 0, playing = [];
     var say = function (s) { if (on.state) on.state(s); };
     var put = function (m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
     function finish(kind) {
@@ -188,6 +199,11 @@
         timer = setInterval(function () {
           var sec = Math.floor((Date.now() - began) / 1000);
           if (on.tick) on.tick(sec);
+          /* Wrap up, then close, at their seconds left (voice-start's
+             wrap_s and close_s); each once a call. */
+          ['wrap', 'close'].forEach(function (k) {
+            if (o.limit && o[k] > 0 && !told[k] && sec >= o.limit - o[k]) { told[k] = true; put(SEND.nudge(k)); }
+          });
           if (o.limit && sec >= o.limit) finish('limit');
         }, 1000);
       } else if (m.type === 'audio' && m.audio_event && m.audio_event.audio_base_64) {
@@ -261,8 +277,8 @@
     WHY: {
       'no-mic': 'Your microphone could not be used, so the screening continues in writing.',
       dropped: 'The call ended early twice, so the screening continues in writing.',
-      cap: 'Voice screening is not available right now, so the screening continues in writing.',
-      off: 'Voice screening is not available right now, so the screening continues in writing.',
+      cap: 'Voice screening is not available at the moment, so the screening continues in writing.',
+      off: 'Voice screening is not available at the moment, so the screening continues in writing.',
       timeout: 'Your call could not be completed, so the screening continues in writing.'
     }
   };
@@ -484,7 +500,7 @@
       if (a.mode !== 'voice' || !a.signed_url) { vsDone(); load(); return; }
       VS.limit = Number(a.limit_s) || 600;
       if (VS.view !== 'call') vsPaint('call');
-      VS.ctl = window.ADspaceVoice.call({ url: a.signed_url, vars: a.dynamic_variables, limit: VS.limit, stream: VS.stream, ctx: ctx, muted: VS.muted, on: {
+      VS.ctl = window.ADspaceVoice.call({ url: a.signed_url, vars: a.dynamic_variables, limit: VS.limit, wrap: Number(a.wrap_s) || 0, close: Number(a.close_s) || 0, stream: VS.stream, ctx: ctx, muted: VS.muted, on: {
         state: function (st) { var x = VS.STATE[st], e = $('vsState'); if (x && e) { e.textContent = x[0]; e.className = 'chip-state ' + x[1]; } },
         tick: function (sec) {
           var t = $('vsTime'), bar = $('vsBar');

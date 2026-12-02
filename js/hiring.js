@@ -91,7 +91,9 @@
     'standard-set': 'The Standard set cannot be removed.',
     'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter interviewer instructions of 20 to 6,000 characters.',
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
-    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its good answer to 1,000.',
+    'bad-steps': 'Enter interviewer instructions of 20 to 4,000 characters.', 'bad-words': 'Enter reassurance of 10 to 2,000 characters.',
+    'bad-minutes': 'Enter a warm-up allowance of 0 to 10 minutes.', 'bad-warmup': 'Enter the instructions, reassurance and warm-up allowance.',
+    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Keep each question to 5 to 500 characters, its follow-up to 500 and its expected answer to 1,000.',
     'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose an Applies from date on or after that of the next version.'
   };
   function said(r) {
@@ -736,15 +738,15 @@
      state, the advisory score, the English assessment, the answers and the
      transcript; a written move by a health declaration said here alone,
      never on a list, a score or an export (docs/rules/hiring.md). */
-  var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Written answers', 'is-off'],
-    cancelled: ['Cancelled', 'is-off'], ended: ['Ended', 'is-off'], expired: ['Expired', 'is-off'],
+  var VS_STATE = { sent: ['Sent', 'is-warn'], calling: ['In a call', 'is-warn'], done: ['Completed', 'is-ok'], written: ['Answered in writing', 'is-off'],
+    cancelled: ['Cancelled', 'is-off'], ended: ['Application closed', 'is-off'], expired: ['Expired', 'is-off'],
     /* Release 3: the candidate declined the recording's consent; HR decides. */
     declined: ['Declined recording consent', 'is-danger'] };
-  var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call dropped twice', cap: 'This month\'s voice minutes have been used',
-    off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
+  var VS_WHY = { 'no-mic': 'No microphone', dropped: 'The call ended early twice', cap: 'This month\'s voice minutes have been used',
+    off: 'Voice screening was not available', timeout: 'The call result did not arrive in time' };
   /* The last technical fault, while the candidate is asked to try again (release 3). */
   var VS_TROUBLE = { 'no-mic': 'No microphone', dropped: 'The call ended early twice', cap: 'This month\'s voice minutes have been used',
-    off: 'Voice screening was not available', timeout: 'No result within the time allowed' };
+    off: 'Voice screening was not available', timeout: 'The call result did not arrive in time' };
   /* The latest round declined the recording: the decision preselects Do not
      proceed, never decided by itself (release 3). */
   function vsDeclined() {
@@ -841,28 +843,49 @@
      its gap), the transcript folded after it. */
   function vsFacts(x) {
     var eng = englishOf(x), e = x.english || {};
-    /* Each answer under its question, the agent's rating beside it. */
+    /* Each answer under its question, the agent's rating beside it; a
+       question the call never reached, Not completed (the wrap-up,
+       2026-12-01). */
     var answers = (x.answers || []).map(function (a) {
+      if (a.source === 'unreached') return fact(a.question, 'Not completed');
       return fact(a.question, [a.answer ? esc(a.answer) : '', a.rating ? 'Rated ' + esc(a.rating) + ' of 5' : ''].filter(Boolean).join(' · '), 'is-pre');
     }).join('');
     var transcript = x.transcript && x.transcript.length ? '<details class="fmore"><summary>Transcript</summary><dl class="ovfacts">' + x.transcript.map(function (t) {
       return fact(t.role === 'agent' ? 'Interviewer' : 'Candidate', esc(t.text), 'is-pre');
     }).join('') + '</dl></details>' : '';
     return '<dl class="ovfacts">' + (x.health ? fact('Reason', 'Health reason declared') : '') +
-        (x.at_limit ? fact('Written answers', 'Submitted at time limit') : '') +
+        (x.at_limit ? fact('Written answers', 'Submitted when the time ran out') : '') +
         (x.calls ? fact('Calls', esc(x.calls) + ' · ' + esc(mins(x.seconds)) + ' in total') : '') +
         (x.score != null ? fact('Advisory score', esc(x.score) + ' of 5') : '') +
         (eng != null ? fact('English', esc(eng) + ' of 5 · ' + VS_ENG.filter(function (k) { return e[k[0]]; }).map(function (k) {
           return '<span class="nb">' + esc(k[1]) + ' ' + esc(e[k[0]]) + '</span>'; }).join(' · ')) : '') +
         (e.comment ? fact('English note', esc(e.comment), 'is-pre') : '') +
         (x.initiative ? fact('Initiative and engagement', esc(x.initiative) + ' of 5' + (x.initiative_comment ? ' · ' + esc(x.initiative_comment) : ''), 'is-pre') : '') +
-        (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the record</span>' : '')) : '') +
-        (x.summary ? fact('Summary', esc(x.summary), 'is-pre') : '') +
+        (x.name_given ? fact('Name given', esc(x.name_given) + (x.name_match === false ? '<br><span class="msg err">Does not match the name on the application</span>' : '')) : '') +
+        summaryFacts(x.summary) +
         /* The recording: HR's alone, a five-minute link at Play (release 3). */
         (x.recording ? fact('Recording', '<span id="hirVsRec' + esc(x.id) + '"><button class="btn btn-sm btn-quiet" type="button" data-v="play" data-id="' + esc(x.id) + '">' +
           window.ADspaceIcons.glyph('play') + 'Play recording</button></span>') : x.recording_gone_at ? fact('Recording', 'Deleted ' + esc(day(x.recording_gone_at))) : '') +
         (x.transcript_gone_at ? fact('Transcript', 'Deleted ' + esc(day(x.transcript_gone_at))) : '') +
       answers + '</dl>' + transcript;
+  }
+  /* The summary's labelled parts, a row each (docs/rules/hiring.md). */
+  var SUM_LABEL = /(^|[.!?]|\n)\s*([A-Z][A-Za-z&'\-]*(?: [A-Za-z&'\-]+){0,3}):(?!\d)\s*/g;
+  function summaryParts(s) {
+    s = String(s || '');
+    var out = [], m, label = 'Summary', from = 0;
+    SUM_LABEL.lastIndex = 0;
+    while ((m = SUM_LABEL.exec(s))) {
+      var text = s.slice(from, m.index + m[1].length).replace(/^\s+|\s+$/g, '');
+      if (text) out.push([label, text]);
+      label = m[2]; from = SUM_LABEL.lastIndex;
+    }
+    var last = s.slice(from).replace(/^\s+|\s+$/g, '');
+    if (last) out.push([label, last]);
+    return out;
+  }
+  function summaryFacts(s) {
+    return summaryParts(s).map(function (p) { return fact(p[0], esc(p[1]), 'is-pre'); }).join('');
   }
   /* Play recording (release 3), on Scores however its pane was drawn: a
      five-minute link from sign-download, played in place. */
@@ -2270,6 +2293,7 @@
   var hvs = { rows: null, err: null, wired: false, today: '', positions: [] };
   function hvsMsg(t, k) { msg('hvsMsg', t, k); }
   function hvsRead() {
+    hvsWarmRead();
     return rpc('voice_sets_read', {}).then(function (r) {
       var d = r.data || {};
       hvs.rows = r.error || d.error ? null : (d.sets || []);
@@ -2302,6 +2326,46 @@
             '</div></span></span></div>';
       }).join('');
   }
+  /* The warm-up every set opens with (2026-12-01): one template, its own
+     dated versions, drawn above the sets. */
+  var hvw = { d: null, err: null };
+  function hvsWarmRead() {
+    hvw.d = null; hvw.err = null; hvsWarmPaint();
+    return rpc('voice_warmup_read', {}).then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) hvw.err = r; else hvw.d = d;
+      hvsWarmPaint();
+    });
+  }
+  function hvsWarmPaint() {
+    var box = $('hvsWarm');
+    if (!box) return;
+    if (hvw.err) { UI.failLine(box, 'The warm-up', said(hvw.err), hvsWarmRead); return; }
+    if (!hvw.d) { UI.skeleton(box, 1); return; }
+    var l = hvw.d.live, pl = hvw.d.planned;
+    var meta = (l ? [l.set.minutes + (l.set.minutes === 1 ? ' minute' : ' minutes'), 'Version ' + l.version + ' from ' + day(l.from)]
+      : pl ? [] : ['Not set up']).concat(pl ? ['Version ' + pl.version + ' from ' + day(pl.from)] : []);
+    box.innerHTML = '<div class="ind-row is-hsc"><span class="ind-name hsc-pos">Warm-up for all sets</span>' +
+      '<span class="hsc-crit">' + esc(meta.join(' · ')) + '</span>' +
+      '<span class="ind-acts"><button class="iconbtn" type="button" data-k="warm" aria-label="Edit warm-up" title="Edit">' + PEN + '</button></span></div>';
+  }
+  function hvsWarmAsk() {
+    var d = hvw.d || {}, base = ((d.planned || d.live) || {}).set || {}, today = d.today || hvs.today || window.ADspaceClock.today();
+    window.ADspaceConfirm.ask({ title: 'Warm-up for all sets', go: 'Save', wait: true, fields: [
+      { name: 'steps', label: 'Interviewer instructions', rows: 8, value: base.steps || '', note: '{agency} and {position} are filled in for each call.' },
+      { name: 'words', label: 'Reassurance', rows: 4, value: base.words || '' },
+      { name: 'minutes', label: 'Warm-up allowance', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.minutes == null ? 2 : base.minutes) },
+      { name: 'from', label: 'Applies from', type: 'date', min: today, half: true, value: today, required: true }] }, function (v) {
+      var set = { steps: String(v.steps || '').trim(), words: String(v.words || '').trim(), minutes: Number(String(v.minutes || '').trim()) };
+      return rpc('voice_warmup_save', { p_set: set, p_from: v.from }).then(function (x) {
+        var r = x.data || {};
+        if (r.error === 'past') return 'Choose an Applies from date of today or later.';
+        if (x.error || r.error) return said(x);
+        hvsMsg('Saved.', 'ok'); hvsWarmRead();
+        return '';
+      });
+    });
+  }
   var HVS_MAX = 10;
   function hvsAsk(r, copy) {
     var std = (hvs.rows || []).filter(function (x) { return x.standard; })[0];
@@ -2311,7 +2375,7 @@
     var slots = Math.min(HVS_MAX, qs.length + 1), fields = (edit ? [] : [
       { name: 'name', label: 'Name', value: copy ? r.name + ' (copy)' : '', placeholder: 'Video Editor', head: 'The set' }]).concat([
       { name: 'suggest', label: 'Suggested for', rows: 2, required: false, value: edit ? (r.suggest || []).join('\n') : '',
-        placeholder: hvs.positions.slice(0, 2).join('\n') || 'Video Editor', note: 'One position a line.', head: edit ? 'The set' : '' },
+        placeholder: hvs.positions.slice(0, 2).join('\n') || 'Video Editor', note: 'One position per line.', head: edit ? 'The set' : '' },
       { name: 'opening', label: 'Opening line', rows: 2, value: base.opening || '', head: 'The call' },
       { name: 'tone', label: 'Tone', value: base.tone || '', required: false },
       { name: 'limit', label: 'Time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.limit || 10) }])
@@ -2321,7 +2385,7 @@
       var q = qs[i] || {};
       fields.push({ name: 'q' + i, label: 'Question', rows: 2, value: q.q || '', required: i === 0, head: 'Question ' + (i + 1) });
       fields.push({ name: 'f' + i, label: 'Follow-up', value: q.follow || '', required: false });
-      fields.push({ name: 'g' + i, label: 'Good answer', rows: 2, value: q.good || '', required: false });
+      fields.push({ name: 'g' + i, label: 'Expected answer', rows: 2, value: q.good || '', required: false });
     }
     VS_ENG.forEach(function (k, n) {
       fields.push({ name: 'w_' + k[0], label: k[1], inputMode: 'numeric', unit: '%', half: true, value: String(w[k[0]] == null ? 25 : w[k[0]]), head: n === 0 ? 'English weights' : '' });
@@ -2376,6 +2440,9 @@
       $('hvsCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
       $('hvsClose').addEventListener('click', function () { $('hvsCancel').click(); });
       $('hvsAdd').addEventListener('click', function () { hvsMsg(''); hvsAsk(null); });
+      $('hvsWarm').addEventListener('click', function (e) {
+        if (e.target.closest('[data-k="warm"]')) { hvsMsg(''); hvsWarmAsk(); }
+      });
       $('hvsList').addEventListener('click', function (e) {
         var b = e.target.closest('[data-k]'), row = b && b.closest('.ind-row');
         if (!row) return;

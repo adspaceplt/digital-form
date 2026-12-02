@@ -599,6 +599,9 @@
   }
   /* Signing out ends a performance unlock at once rather than leaving it to
      run out on a machine somebody else may sit at next. */
+  /* Sign out ends this device's session alone (the user, 2026-12-01: a
+     colleague's other phones and computers stay signed in); signing a
+     colleague out everywhere is Team's Signed-in devices. */
   $('signOut').addEventListener('click', function () {
     /* This device stops hearing about this colleague's work before the
        session goes: whoever signs in next is not told about it. Waited on
@@ -611,13 +614,13 @@
       P.off(true).then(once, once);
       setTimeout(once, 1500);
     };
-    var out = function () { quiet(function () { forgetLocal().then(function () { return db.auth.signOut(); }).then(function () { location.reload(); }); }); };
+    var out = function () { quiet(function () { forgetLocal().then(function () { return db.auth.signOut({ scope: 'local' }); }).then(function () { location.reload(); }); }); };
     if (window.ADspacePerf && window.ADspacePerf.lock) window.ADspacePerf.lock(out); else out();
   });
   $('noTeamRetry').addEventListener('click', function () { location.reload(); });
   $('noTeamOut').addEventListener('click', function () {
     var go = function () { location.reload(); };
-    forgetLocal().then(function () { return db.auth.signOut(); }).then(go, go);
+    forgetLocal().then(function () { return db.auth.signOut({ scope: 'local' }); }).then(go, go);
   });
   db.auth.getSession().then(function (r) { gate(r.data.session); });
   /* A proof of who you are (a passkey on My records) runs a sign-in, and
@@ -1393,6 +1396,7 @@
        drawn disabled with its reason (`gateState`, `data-gate`). */
     if (sw) return me.is_admin || me.role === 'admin' || Boolean(me[sw]) ? 3 : 0;
     if (me.is_admin || me.role === 'admin') return 3;
+    if (key === 'team.analytics' && !analyticsOn()) return 0;
     var acc = me.access || {};
     /* Client billing, creator payments and supplier bank details answer
        only where Sensitive details is on; the two payment parts follow
@@ -1573,11 +1577,21 @@
     return isSystemMe() || SETTINGS_KEYS.some(function (k) { return may(k, 'work'); }) ||
       SETTINGS_FULL.some(function (k) { return may(k, 'manage'); }) || may('team.performance', 'view');
   }
+  /* The group's Analytics switch (2026-12-02): `analytics` None in the
+     access map shuts Analytics, as `analytics_on()` does; an admin always
+     holds it. */
+  function analyticsOn() {
+    return Boolean(me) && (me.is_admin || me.role === 'admin' || (me.access || {}).analytics !== 'none');
+  }
   /* Analytics' tabs (js/analytics.js asks this one copy, ON DEMAND,
      2026-11-22): the trends at Full Access on their sections, the cards
      moved from the Dashboard's Team detail at theirs (`groupCan`). `part`
      asks one of the two alone. */
   function analyticsTab(k, part) {
+    if (!analyticsOn()) return false;
+    /* Cash flow (2026-12-01): Bukku's copy at Clients: Billing Full control,
+       as Payments; neither a trend nor a card moved from the Dashboard. */
+    if (k === 'cash') return !part && may('clients.billing', 'manage') && moduleOn('bukku');
     var trends = k === 'sales' ? may('clients', 'manage') && may('clients.leads', 'manage') : k === 'clients' ? may('clients', 'manage') : false;
     var name = k === 'sales' ? 'Sales' : k === 'ops' ? 'Operations' : '', O = window.ADspaceOverview;
     var moved = Boolean(name && O && O.groupCan && O.groupCan(name));
@@ -1615,7 +1629,7 @@
        the page and never opens a card. */
     /* Analytics (2026-10-25): each chart follows its section's access since
        phase 3 (2026-11-13); only its AI analysis is the granted part. */
-    if (name === 'analytics') return ['sales', 'clients', 'ops'].some(function (k) { return analyticsTab(k); });
+    if (name === 'analytics') return ['sales', 'clients', 'ops', 'cash'].some(function (k) { return analyticsTab(k); });
     /* The Dashboard is every colleague's (the revamp, 2026-11-13): its Me
        tab is their own work; the group's switch (`overview` No Access) now
        hides only its Team tabs (js/overview.js `teamOk`). A colleague who
@@ -2104,25 +2118,10 @@
     bar.addEventListener('pointerup', function (e) { letGo(); endDrag(e, true); });
     bar.addEventListener('pointercancel', function (e) { letGo(); endDrag(e, false); });
     if (window.ResizeObserver) new ResizeObserver(function () { placeThumb(true); }).observe(bar);
-    /* Drawn in while the page is scrolled down, out again on the way up, at
-       the top of the page and while More is open (2026-10-11). */
-    var lastY = window.scrollY || 0, small = false;
-    function shrink(on) {
-      if (on && upright()) on = false;
-      if (small === on) return;
-      small = on;
-      document.documentElement.classList.toggle('tabbar-min', on);
-    }
-    window.addEventListener('scroll', function () {
-      if (!document.documentElement.classList.contains('has-tabbar')) { shrink(false); return; }
-      var y = window.scrollY || 0, d = y - lastY;
-      if (y < 48 || rail.isOpen()) { shrink(false); lastY = y; return; }
-      if (d > 8) { shrink(true); lastY = y; } else if (d < -8) { shrink(false); lastY = y; }
-    }, { passive: true });
-    bar.addEventListener('focusin', function () { shrink(false); });
+    /* The bar never shrinks or moves on scroll (the user, 2026-12-01: "keep
+       bar fixed"): iOS drew a resizing fixed bar away from its foot. */
     function choose(t) {
       var name = t.getAttribute('data-tab');
-      shrink(false);
       if (name === 'more') { rail.isOpen() ? rail.shut() : rail.open(); return; }
       if (rail.isOpen()) rail.shut();
       railPress(name);
@@ -2474,7 +2473,7 @@
       '#campSectionTabs',
       '#campCards .camp-row'] },
     register: { at: [
-      '#regIssue',
+      '#regCreate',
       '#regList .serial-copy'] },
     suppliers: { at: [
       '#supNew',
@@ -3613,7 +3612,9 @@
     'document.restored':     ['Document restored', 'is-ok', 'register'],
     'document.deleted':      ['Document deleted', 'is-danger', 'register'],
     'document.reissued':     ['Document reissued', '', 'register'],
-    'register.added':        ['Document added', 'is-ok', 'register'],
+    /* A document template made, changed, removed or restored (2026-12-02). */
+    'document.template':     ['Document template changed', '', 'register'],
+    'register.added':        ['Document logged', 'is-ok', 'register'],
     'register.edited':       ['Document edited', '', 'register'],
     /* A supplier (2026-10-18), filed by the database under Suppliers. */
     'supplier.added':        ['Supplier added', 'is-ok', 'suppliers'],
@@ -3944,15 +3945,35 @@
      app build on tapping the text"): the installed app has no reload
      button, and this also takes an old copy off the phone (js/refresh.js)
      and keeps the sign-in. */
+  /* Five presses within three seconds open Screen check instead
+     (js/screencheck.js, 2026-11-30): the refresh waits SCREEN_GAP after
+     each press, so a run of presses never reloads before the fifth. */
+  var verTaps = [], verTimer = 0, SCREEN_GAP = 800;
   if ($('appVersion')) $('appVersion').addEventListener('click', function () {
     /* The press says it is at work until the page reloads (2026-11-10):
        the line turns its ring and the loading line runs under the head. */
-    var b = $('appVersion');
-    if (b.classList.contains('is-busy')) return;
-    b.classList.add('is-busy');
-    b.setAttribute('aria-busy', 'true');
-    if (window.ADspaceAPI && ADspaceAPI.loading) ADspaceAPI.loading.begin();
-    if (window.ADspaceRefresh) window.ADspaceRefresh.hard(); else location.reload();
+    var b = $('appVersion'), now = Date.now();
+    verTaps = verTaps.filter(function (t) { return now - t < 3000; });
+    verTaps.push(now);
+    clearTimeout(verTimer);
+    if (verTaps.length >= 5) {
+      verTaps = [];
+      if (b.classList.contains('is-busy')) {
+        b.classList.remove('is-busy');
+        b.removeAttribute('aria-busy');
+        if (window.ADspaceAPI && ADspaceAPI.loading) ADspaceAPI.loading.end();
+      }
+      need('screencheck').then(function () { window.ADspaceScreenCheck.open(b); }).catch(function () {});
+      return;
+    }
+    if (!b.classList.contains('is-busy')) {
+      b.classList.add('is-busy');
+      b.setAttribute('aria-busy', 'true');
+      if (window.ADspaceAPI && ADspaceAPI.loading) ADspaceAPI.loading.begin();
+    }
+    verTimer = setTimeout(function () {
+      if (window.ADspaceRefresh) window.ADspaceRefresh.hard(); else location.reload();
+    }, SCREEN_GAP);
   });
 
   function shutActivity() { $('activitySheet').hidden = true; }
@@ -4507,6 +4528,29 @@
        talent pool and Not proceed: 30 seconds, the user, 2026-11-20). */
     bar.undoTimer = setTimeout(shut, ms || 8000);
     return bar;
+  }
+
+  /* A message copied to send on WhatsApp by hand (EVERY SEND IN
+     MESSAGES, 2026-12-01): every copy of words meant for a person goes
+     through here, copied as `ADspaceCopy.later` copies them and, once
+     copied, filed in Messages' WhatsApp tab as Copied (`wa_copy_note`: by
+     whom, to whom, what, when). `words` a string or a promise of one (null
+     copies nothing); `note` { purpose, client, contact, quotation,
+     feedback, to_name }. Answers a promise of whether it was copied; a
+     filing the database refused is said on the console, never in the way
+     of the copy. */
+  function waCopy(btn, words, note) {
+    var text = Promise.resolve(words);
+    return window.ADspaceCopy.later(btn, text).then(function (copied) {
+      if (!copied) return false;
+      return text.then(function (t) {
+        var n = note || {};
+        return db.rpc('wa_copy_note', { p: { purpose: n.purpose, client: n.client || null, contact: n.contact || null,
+          quotation: n.quotation || null, feedback: n.feedback || null, to_name: n.to_name || null, text: t } })
+          .then(function (r) { if (r.error || (r.data || {}).error) console.warn('wa_copy_note', (r.error && r.error.message) || r.data.error); })
+          .catch(function (e) { console.warn('wa_copy_note', (e && e.message) || e); });
+      }).then(function () { return true; });
+    });
   }
 
   /* `mail_cancel`: '' once cancelled, else why not. */
@@ -6923,8 +6967,10 @@
     lat: [-90, 90, false, 6], lng: [-180, 180, false, 6], accm: [5, 500, true],
     /* The ranges app_settings_set holds (2026-11-25: months, orad and remh
        were missing, so their sheets refused nothing and threw at Save). */
-    months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], link: [7, 90, true],
-    sback: [0, 30, true], adreq: [1, 100, true], reuse: [0, 120, true] };
+    months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], vwrap: [15, 120, true], vclose: [5, 60, true], link: [7, 90, true],
+    sback: [0, 30, true], adreq: [1, 100, true], reuse: [0, 120, true],
+    /* Morning watch (2026-12-01): its time a jittered :11 or :41, its limits. */
+    mclock: [511, 1141, true], wquiet: [3, 90, true], wref: [0, 10, true] };
   /* WORKING HOURS (2026-11-20, the user: "Give working hours a setting",
      "by default 10am to 7pm monday to friday, Saturday and sunday on
      demand"): a weekday's start and end as HHMM (1000, 1900), the lunch in
@@ -6953,9 +6999,17 @@
   /* A choice that takes its row whole: the weekend's segment and the
      lunch under it, the week's two times side by side above them. */
   var SET_WHOLE = { weekend: true, lunch: true, onoff: true };
+  /* Morning watch's time: the half hours of the morning, each at a jittered
+     minute (:11, :41) so the morning run never meets the hour's rush. */
+  function watchChoices() {
+    var out = [];
+    for (var t = 511; t <= 1141; t += (t % 100 === 11 ? 30 : 70)) out.push([String(t), clockOfSetting(t)]);
+    return out;
+  }
   var SET_CHOICES = {
     month: monthChoices,
     clock: clockChoices,
+    mclock: watchChoices,
     lunch: function () { return [0, 30, 45, 60, 90, 120].map(function (n) { return [String(n), lunchOfSetting(n)]; }); },
     weekend: function () { return WEEKEND_WORD.map(function (w, i) { return [String(i), w]; }); },
     onoff: function () { return [['1', 'On'], ['0', 'Off']]; }
@@ -7054,6 +7108,7 @@
     stage_back_days: [null, '', 'days back', '0 allows none.'],
     priority_urgent_hours: [null, '', 'hours'], priority_high_hours: [null, '', 'hours'], priority_medium_hours: [null, '', 'hours'],
     task_remind_hours: [null, '', 'hours', '0 turns this off.'],
+    watch_quiet_days: [null, '', 'days'], watch_wait_days: [null, '', 'days'], watch_refresh_day: [null, '', 'per day', '0 turns Refresh off.'],
     task_start_days: [null, '', 'days before the due date', '0 turns this off.'],
     ai_price_in: [null, 'US$'], ai_price_out: [null, 'US$'], ai_price_search: [null, 'US$'],
     reach_allowance_pct: [null, '', '%'],
@@ -7070,9 +7125,11 @@
     outstation_remind_hours: [null, '', 'hours without activity'],
     session_idle_days: [null, '', 'days unused', '0 turns this off.'],
     reveal_seconds: [null, '', 'seconds'],
+    leave_notice_days: [null, '', 'days ahead'],
     hiring_invite_days: [null, '', 'days apart'], hiring_reply_days: [null, '', 'days'],
     hiring_decision_days: [null, '', 'working days'], hiring_link_days: [null, '', 'days'], voice_complete_days: [null, '', 'days'],
     voice_remind_days: [null, '', 'days before Complete by'],
+    voice_wrap_s: [null, '', 'seconds left'], voice_close_s: [null, '', 'seconds left'],
     hiring_pool_months: [null, '', 'months'], hiring_keep_months: [null, '', 'months'],
     health_cap_default: [null, '', 'hours'], health_near_pct: [null, '', '%'],
     health_task_hours: [null, '', 'hours', '', 'decimal'],
@@ -7124,6 +7181,14 @@
     priority: { title: 'Priority deadlines', keys: [['priority_urgent_hours', 'Urgent', 'hours', '', 'Urgent', per('hour')],
       ['priority_high_hours', 'High', 'hours', '', 'High', per('hour')],
       ['priority_medium_hours', 'Medium', 'hours', '', 'Medium', per('hour')]] },
+    /* Morning watch (2026-12-01): the Dashboard's Needs you today, found
+       each working morning at its time; a client with no contact and a
+       content set waiting on the client join it after their days. */
+    watch: { title: 'Morning watch', keys: [['watch_on', 'Morning watch', 'onoff', '', 'Morning watch', function (v) { return Number(v) ? 'on' : 'off'; }],
+      ['watch_at', 'Time on working days', 'mclock', '', 'At', clockOfSetting],
+      ['watch_quiet_days', 'Client with no contact after', 'wquiet', '', 'Client with no contact after', per('day')],
+      ['watch_wait_days', 'Content set waiting on the client after', 'away', '', 'Content set waiting after', per('day')],
+      ['watch_refresh_day', 'Refreshes per colleague per day', 'wref', '', 'Refreshes', function (v) { return v + ' per day'; }]] },
     nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input', function (v) { return 'US$ ' + v; }],
@@ -7180,18 +7245,23 @@
         }, function () { btn.disabled = false; say('The location could not be read. Allow location for this site and try again.', 'err'); },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
       }] } },
+    leavenotice: { title: 'Leave notice', keys: [['leave_notice_days', 'Apply for leave at least', 'leave', '', 'Leave notice', function (v) { return setPlural(v, 'day', 'days') + ' ahead'; }]] },
     idle: { title: 'Signed-in devices', keys: [['session_idle_days', 'Signed out after', 'idle', '', 'After', function (v) { return setPlural(v, 'day', 'days') + ' unused'; }]] },
     /* Hidden personal details (2026-11-25): how long a value shown on an
        employee record stays shown (js/personnel.js). */
     reveal: { title: 'Hidden personal details', keys: [['reveal_seconds', 'Hidden again after', 'reveal', '', 'Hidden again after', function (v) { return setPlural(v, 'second', 'seconds'); }]] },
     hiring: { title: 'Time limits', keys: [['hiring_invite_days', 'Interview times at most', 'inv', '', 'Interview times within', per('day')],
       ['hiring_reply_days', 'Interview reply time', 'inv', '', 'Interview reply time', per('day')],
-      ['voice_complete_days', 'Voice screening time', 'away', '', 'Voice screening time', per('day')],
+      ['voice_complete_days', 'Time to complete voice screening', 'away', '', 'Time to complete voice screening', per('day')],
       ['voice_remind_days', 'Voice screening reminder', 'vrem', '', 'Voice screening reminder', function (v) { return setPlural(v, 'day', 'days') + ' before'; }],
+      ['voice_wrap_s', 'Call wrap-up starts at', 'vwrap', '', 'Call wrap-up starts at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
+      ['voice_close_s', 'Call ends at', 'vclose', '', 'Call ends at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
       ['hiring_decision_days', 'Decision due after the interview', 'away', '', 'Decision time', per('working day')],
       ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')],
       ['hiring_pool_months', 'Talent pool kept for', 'months', '', 'Talent pool kept', per('month')],
-      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]] },
+      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]],
+      /* A call closes after it wraps up (2026-12-01-voice-wrap-up.sql). */
+      check: function (v) { return Number(v.voice_close_s) < Number(v.voice_wrap_s) ? '' : 'Enter fewer seconds for Call ends at than for Call wrap-up starts at.'; } },
     /* When a colleague is asked to check in (the Health redesign,
        2026-11-22): weekly while their planned work this week is near
        their weekly capacity, else monthly. */
@@ -7506,6 +7576,7 @@
     undoHere: undoHere,
     mailUndo: mailUndo,
     mailCancel: mailCancel,
+    waCopy: waCopy,
     mailUndoShut: mailUndoShut,
     /* The latest build (2026-11-17): what this page loaded, what Pages
        serves now, and the build required. */
@@ -7525,6 +7596,7 @@
     SETTING_SHEETS: SETTING_SHEETS, SET_BOUND: SET_BOUND,
     monthOfSetting: monthOfSetting,
     workHours: workHours,
+    clockWord: clockOfSetting,
     /* Write with AI waits for the client's brand (2026-10-12). */
     shortLink: shortLink,
     brandGate: brandGate,
@@ -7682,7 +7754,7 @@
     pickable: pickable, pickFrom: pickFrom,
     need: need, needThen: needThen, needSection: needSection, whenSection: whenSection,
     settingsAllowed: settingsAllowed,
-    clientKey: clientKey, clientByKey: clientByKey, analyticsTab: analyticsTab,
+    clientKey: clientKey, clientByKey: clientByKey, analyticsTab: analyticsTab, analyticsOn: analyticsOn,
     /* ===== Console search (js/search.js) =====
        Land where the address says, the way a reload does: a content set is
        reached through its client, which only this file opens. */

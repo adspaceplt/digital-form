@@ -4811,6 +4811,11 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
 .cal-chip.is-danger .cal-chip-who::before { background: var(--dot-late); }
 .cal-key { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; color: var(--ink-mute); }
 .calbar .cal-key + .btn-quiet { margin-left: 4px; }
+.calbar .cal-hols { margin-left: 0; }
+@media (max-width: 479px) {
+  .calbar .cal-hols { width: var(--ctl-h-sm); padding: 0; }
+  .cal-hols-word { display: none; }
+}
 @media (max-width: 479px) {.cal-key { display: none; }
   }
 .cal-more { font-size: 11.5px; color: var(--ink-mute); padding: 0 7px; }
@@ -5958,6 +5963,15 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
 .ovw-cardhead > .anl-aside { flex-basis: 100%; margin-left: 0; white-space: normal; }
 .anl-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-mute); }
 .anl-own { margin: 0; font-size: 13px; color: var(--ink-mute); }
+/* Cash flow (2026-12-01): a week's overdue part under its figure, red as
+   anything late; the In beside Clients a quiet word. */
+.cash-weeks td small { display: block; font-size: 12px; white-space: normal; }
+.cash-weeks th { white-space: nowrap; }
+.chartgrid.anl-wide { grid-template-columns: minmax(0, 1fr); }
+/* A phone keeps In and Out; each week's net is the tile's and the chart's. */
+@media (max-width: 640px) { .chart-tbl.cash-weeks th.cash-net, .chart-tbl.cash-weeks td.cash-net { display: none; } }
+.cash-weeks td small.is-late, .cash-weeks td.is-late { color: var(--err); }
+.cash-types th small { font-size: 12px; font-weight: 400; color: var(--ink-mute); }
 .cl-band { fill: var(--line-soft); stroke: none; }
 .cl-line.is-dash { stroke-dasharray: 5 4; }
 .chart-key i.is-dash { height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--ink-soft); }
@@ -6137,6 +6151,8 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
 .ind-row.is-hol.ind-add { grid-template-columns: 172px minmax(0, 1fr) 88px; }
 .ind-row.is-hol .hol-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ind-row.is-hol.is-past > .ind-name, .ind-row.is-hol.is-past > .hol-date { color: var(--ink-mute); }
+.ind-row.is-hol.is-holread { grid-template-columns: 88px 112px minmax(0, 1fr); }
+.ind-row.is-hol.is-holread.is-past > .hol-dow { color: var(--ink-mute); }
 /* Tax codes as the same table (revamp B, 2026-11-04): Code · Rate · Name
    · Offered, then the pen and the ⋯ (a tick while selecting). */
 .ind-row.is-tax { grid-template-columns: 96px 64px minmax(0, 1fr) 124px 80px; }
@@ -6163,6 +6179,8 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
   .ind-row.is-edit .ind-n { display: none; }
   .ind-row.ind-add .ind-acts > .btn, .ind-row.is-edit .ind-acts > .btn { flex: 1 1 0; }
   .ind-row.is-hol:not(.is-edit):not(.ind-add):not(.ind-head) { grid-template-columns: minmax(0, 1fr) 44px; grid-template-areas: "name acts" "zh acts"; }
+  .ind-row.is-hol.is-holread:not(.is-edit):not(.ind-add):not(.ind-head) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "name name" "zh dow"; column-gap: 6px; }
+  .ind-row.is-holread > .hol-dow { grid-area: dow; font-size: 13px; color: var(--ink-soft); }
   .ind-row.is-tax:not(.ind-head) { grid-template-columns: auto minmax(0, 1fr) auto 80px; grid-template-areas: "name rate . acts" "zh zh on acts"; column-gap: 8px; }
   .ind-row.is-tax > .tax-rate { grid-area: rate; }
   .ind-row.is-tax > .tax-on { grid-area: on; justify-self: end; }
@@ -6630,13 +6648,6 @@ button.aiu-tr { position: relative; width: calc(100% + 16px); margin: 0 -8px; pa
 }
 .tabbar-word { max-width: 100%; max-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: opacity var(--t) var(--ease), max-height var(--t-slow) var(--ease); }
-/* Scrolling down a page the bar draws in to its glyphs, as Instagram's does
-   (the user, 2026-10-11); scrolling up, the top of the page or More bring
-   the words back. Every tab keeps a finger's target, and the room the page
-   keeps clear stays the same, so nothing under it moves. */
-:root.has-tabbar.tabbar-min { --tb-h: 54px; }
-:root.has-tabbar.tabbar-min .tabbar:not([hidden]) { max-width: calc(var(--tabs, 5) * 56px + 10px); }
-:root.tabbar-min .tabbar-word { opacity: 0; max-height: 0; }
 .tabbar-tab.is-on, .tabbar-tab.is-near { color: var(--ink); }
 /* The chosen tab's fill is one surface that slides to the tab chosen, and
    follows a finger drawn along the bar (js/admin.js `placeThumb`). */
@@ -8138,7 +8149,8 @@ span.inv-amt { font-weight: 500; }
 /* Payments (2026-11-19, js/payments.js): Clients' third view. Four figures
    (the Clients list's tiles), the open receivables by age beside thirteen
    weeks of money in and out (1 : 1.618, one over the other in a narrow
-   pane), then a card of payers whose phone row is `.prow`. */
+   pane), then a card of clients, each folding open to a row a company
+   billed (2026-12-01); a client row is the phone row (`.prow`). */
 #pynView { display: grid; gap: 12px; }
 /* A view laid as a grid takes its gap from the grid: the bar's own step
    below it would double it (uxaudit `stack`). */
@@ -8154,10 +8166,8 @@ span.inv-amt { font-weight: 500; }
 /* The scale reads whole money (RM 20,000), wider than a count: its column
    holds it, never the plot beside it. */
 .pyn-charts .cc-axis { min-width: 68px; }
-.pyn-sum { margin-top: 12px; }
-.pyn-sum > div { grid-template-columns: 120px minmax(0, 1fr); }
-.pyn-sum dd { font-variant-numeric: tabular-nums; }
-.pyn-sum dd.is-late { color: var(--err); }
+.pyn-late { display: grid; min-width: 0; }
+.pyn-late .chartcard { margin: 0; }
 .pyn-note { margin: 0; font-size: 12.5px; color: var(--ink-mute); }
 /* OUTSTATION RECORD (2026-11-23): My Work's Outstation view. The trip in
    progress is three record parts (the head, the route, the distance) and
@@ -8316,7 +8326,35 @@ button.ost-row { font: inherit; color: inherit; cursor: pointer; text-align: lef
   /* Add stop and Check out as equal halves, Check out nearest the thumb. */
   .ost-foot > .btn { flex: 1 1 50%; min-width: 0; }
 }
-.pyn-row { display: grid; align-items: center; gap: 0 12px; grid-template-columns: minmax(0, 1.6fr) 96px 96px 80px 160px 96px; }
+.pyn-row { display: grid; align-items: center; gap: 0 12px; grid-template-columns: 14px minmax(0, 1.6fr) 140px 140px 96px 72px 112px; }
+/* A client folds open from its row (2026-12-01): the chevron turns, the
+   fold under it holds its facts, its timeline and a row a company billed. */
+.pyn-chev { width: 14px; height: 14px; color: var(--ink-mute); transition: transform var(--t) var(--ease); }
+.pyn-row[aria-expanded="true"] .pyn-chev { transform: rotate(90deg); }
+.pyn-client { border-bottom: 1px solid var(--line-soft); }
+.pyn-client:last-child { border-bottom: 0; }
+.pyn-client > .pyn-row { border-bottom: 0; width: 100%; text-align: left; }
+.pyn-over { display: grid; justify-items: end; }
+.pyn-over small { font-size: 12px; color: var(--ink-mute); font-weight: 400; }
+.pyn-fold { display: grid; gap: 12px; padding: 4px 15px 16px 41px; min-width: 0; }
+.pyn-fold[hidden] { display: none; }
+.pyn-facts { margin: 0; }
+.pyn-facts dd small { display: block; font-size: 12px; color: var(--ink-mute); }
+.pyn-facts dd .is-late, .pyn-ent .is-late { color: var(--err); }
+.pyn-time { display: grid; min-width: 0; }
+.pyn-time .chartcard { margin: 0; }
+.pyn-time .cc-axis { min-width: 68px; }
+.pyn-ents { display: grid; background: var(--sunk); border-radius: var(--radius); }
+.pyn-ent { display: flex; align-items: center; gap: 12px; padding: 10px 15px; border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.pyn-ent:last-child { border-bottom: 0; }
+.pyn-loose .pyn-ent { background: transparent; }
+.pyn-ent-main { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.pyn-ent-main > b { font-weight: 500; overflow-wrap: break-word; }
+.pyn-ent-main > .chip { justify-self: start; }
+.pyn-ent-main > small { font-size: 12.5px; color: var(--ink-mute); }
+.pyn-ent-act { flex: none; }
+.pyn-paid { color: var(--ink-soft); }
+.pyn-foot { display: flex; justify-content: flex-end; }
 .crm-head.pyn-row { padding: 12px 15px 8px; }
 button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .pyn-row:last-child { border-bottom: 0; }
@@ -8331,7 +8369,14 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .pyn-trend { min-width: 0; }
 .pyn-trend .anl-verdict { margin-right: 0; }
 .is-narrow .pyn-row { padding: 12px 15px; }
+.is-narrow .pyn-fold { padding: 0 15px 14px; }
+.is-narrow .pyn-ent { flex-wrap: wrap; }
+.is-narrow .pyn-who .inv-part { white-space: normal; }
 .is-narrow .pyn-m { display: inline; }
+.pyn-owe { display: none; }
+.is-narrow .pyn-owe { display: block; font-size: 13.5px; font-weight: 500; }
+.is-narrow .pyn-owe .is-late { color: var(--err); }
+.pyn-owe .inv-part { display: inline-block; white-space: nowrap; }
 .is-narrow .pyn-who small { white-space: normal; }
 
 .sheet-card.formsheet.inv-sheet { width: min(880px, 100%); }
@@ -9246,17 +9291,17 @@ svg.sec {
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n),
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt) { visibility: hidden; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n),
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt) { position: relative; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot)::after,
 :root.figs-off :where(#odTallies, #spyTallies) .tally-cell b::after,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
-  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-sum dd, .pyn-row:not(.crm-head) .pyn-n)::after,
+  .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig)::after,
 :root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt)::after {
   content: '\2022\2022\2022\2022'; content: '\2022\2022\2022\2022' / ''; visibility: visible;
   position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--ink-mute); font-weight: 400; }
@@ -9504,6 +9549,21 @@ svg.sec {
 .is-narrow .ovw-today-row { grid-template-columns: 28px minmax(0, 1fr); }
 .is-narrow .ovw-today-acts { grid-column: 2; justify-content: flex-start; }
 .ovw-today .msg { margin: 8px 0 0; }
+/* Needs you today (MORNING WATCH, 2026-12-01): above Today in the main
+   column, each row the Today row with its suggestion under the name and a
+   message to copy on the shaded ground; Today keeps the column's height. */
+.ovw-me-main:has(> .ovw-watch:not([hidden])) { grid-template-rows: auto minmax(0, 1fr); }
+.ovw-watch .chart-head { justify-content: flex-start; align-items: center; }
+.ovw-watch .ovw-today-n { margin-left: auto; }
+.ovw-watch-list { margin-top: 8px; }
+.ovw-watch-list > .ovw-watch-row:first-child { border-top: 0; }
+.ovw-watch-next, .ovw-watch-msg { grid-column: 2 / -1; margin: 0; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
+/* On a narrow pane the suggestion and its message come before the acts. */
+.is-narrow .ovw-watch-next { order: 1; }
+.is-narrow .ovw-watch-msg { order: 2; }
+.is-narrow .ovw-watch-row .ovw-today-acts { order: 3; }
+.ovw-watch-msg { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--sunk); color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 .ovw-days { display: grid; }
 .ovw-day { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
 .ovw-day:first-child { border-top: 0; padding-top: 0; }
@@ -10167,4 +10227,48 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
   :root:not(.has-tabbar) .confline:not([hidden]):has(~ .console:not([hidden])) { padding: 0 12px 0 212px; }
   :root:not(.has-tabbar) .confline:not([hidden]) ~ .console .sidebar { margin-top: calc(-1 * var(--confline-h)); }
   :root:not(.has-tabbar) .confline:not([hidden]) ~ .console .console-main { margin-top: 0; min-height: calc(100dvh - 12px - var(--confline-h)); }
+}
+
+
+/* Document templates (DOCUMENT TEMPLATES, 2026-12-02; js/doctpl.js): the
+   template's fields beside its preview, the paper drawn by the PDF's own
+   pen; one column on a phone, the preview under the fields. */
+.sheet-card.sheet-xwide { width: min(1040px, 100%); }
+.dtpl-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.dtpl-preview { position: sticky; top: 0; }
+.dtpl-paper { margin-top: 8px; min-height: 120px; border-radius: var(--radius-ctl-sm); background: var(--sunk); padding: 8px; }
+.dtpl-paper .pdfpage { display: block; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.dtpl-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.dtpl-fields .btn { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.dtpl-list { width: 100%; border-collapse: collapse; table-layout: fixed; }
+/* Your templates and Standard documents share one grid. */
+.dtpl-list th:nth-child(1) { width: 32%; } .dtpl-list th:nth-child(2) { width: 24%; }
+.dtpl-list th:nth-child(3) { width: 18%; } .dtpl-list th:nth-child(4) { width: 15%; }
+.dtpl-list th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding: 12px 15px 8px; border-bottom: 1px solid var(--line-soft); }
+.dtpl-list td { padding: 10px 15px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+.dtpl-list tr:last-child td { border-bottom: 0; }
+.dtpl-list td:first-child { font-weight: 500; }
+.dtpl-list .dtpl-mute { color: var(--ink-mute); font-size: 13px; }
+.dtpl-list .dtpl-act { width: 1%; white-space: nowrap; text-align: right; }
+.dtpl-list .dtpl-sub { display: none; }
+.dtpl-head { margin-top: 24px; }
+/* Create document's picker: one row a template, its name over its format. */
+.cd-group { display: flex; flex-direction: column; margin-bottom: 16px; }
+.cd-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-ctl-sm);
+  background: none; text-align: left; cursor: pointer; font: inherit; }
+.cd-pick:hover, .cd-pick:focus-visible { background: var(--sunk); }
+.cd-pick + .cd-pick { border-top: 1px solid var(--line-soft); border-top-left-radius: 0; border-top-right-radius: 0; }
+.cd-name { font-weight: 500; }
+.cd-meta { font-size: 13px; color: var(--ink-mute); }
+.dtpl-list .dtpl-acts { display: inline-flex; align-items: center; gap: 4px; position: relative; }
+@media (max-width: 760px) {
+  .dtpl-split { grid-template-columns: minmax(0, 1fr); }
+  .dtpl-preview { position: static; }
+  .dtpl-list thead { display: none; }
+  .dtpl-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line-soft); padding: 8px 0; }
+  .dtpl-list tr:last-child { border-bottom: 0; }
+  .dtpl-list td { border: 0; padding: 0 4px; }
+  .dtpl-list td:nth-child(n+2):not(.dtpl-act) { display: none; }
+  .dtpl-list .dtpl-act { width: auto; }
+  .dtpl-list .dtpl-sub { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--ink-mute); }
 }

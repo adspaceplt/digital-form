@@ -43,7 +43,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   an HR letter naming nobody takes the one colleague whose Employee ID its
   reference carries, trigger `documents_hr_member`,
   `2026-10-18-hr-letters-find-their-colleague.sql`; Issue document and
-  Add existing document open on them), Performance (Open reviews: the months searched for their name,
+  Log document open on them), Performance (Open reviews: the months searched for their name,
   behind its own lock) and Health (their check-ins and talks from
   `health_team`, an admin's behind the master code), each drawn only where readable
   (`tests/teamrec.js`).

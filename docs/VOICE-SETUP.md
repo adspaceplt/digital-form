@@ -109,7 +109,26 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
    Each role's own words (the opening line, the interviewer's instructions,
    the tone and the questions) reach the agent during the call through the
    `get_screening` and `next_question` tools, server-side, from Settings,
-   Templates, Guides and AI, Voice screening.
+   Templates, Guides and AI, Voice screening. Since 1 Dec 2026
+   `get_screening` answers the warm-up first (`warmup`: `steps`, `words`,
+   `minutes`; Warm-up, every set), and the call's limit holds its minutes
+   beside the set's. Step 1 of the prompt above predates it: replace step 1
+   with `1. Warm-up. When they reply, follow get_screening's warmup steps
+   in order, unhurried, using its words, and wait until the candidate says
+   they are ready. Then say the opening line. Never call next_question
+   before the warm-up is complete. The time limit counts the questions
+   alone; the warm-up has its own minutes.` (applied by the owner in the
+   agent; the portal changes nothing on the agent).
+   Since 1 Dec 2026 (the wrap-up) the page sends the agent two contextual
+   updates at Settings › Hiring › Time limits' Call wrap-up starts at and Call ends at, and
+   `next_question` answers `done` with `wrap: true` from Call wrap-up starts at. Add to
+   the system prompt: `Time updates: the candidate's page tells you when
+   time is nearly up and when to close. Obey them at once. On "Time is
+   nearly up", ask no further question: let the candidate finish, record
+   their answer, call next_question (it answers done), then close. On
+   "Close now", thank them in one sentence, say the hiring team will be in
+   touch, and end the call. If next_question answers wrap, close the same
+   way.` (applied by the owner in the agent.)
    - **Turn eagerness** (Advanced, Turn taking): **Patient**;
    - **Soft timeout**: `2` seconds, an LLM-generated filler (on), its
      prompt: `Output a SHORT, warm, natural filler of 2 to 5 words that

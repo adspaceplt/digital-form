@@ -32,6 +32,8 @@
   var WORD = {
     'no-type':        'Choose a document type.',
     'not-allowed':    'You do not have permission to issue documents. Please ask an admin.',
+    /* Who can use the type is an admin's choice (2026-12-02). */
+    'denied':         'You do not have permission to use this document. Please ask an admin.',
     'no-client':      'Choose a client.',
     'no-member':      'Choose a colleague.',
     'no-supplier':    'Choose a supplier.',
@@ -221,7 +223,10 @@
   function render(doc) {
     var D = window.ADspaceDocs;
     if (!D || !D.lib) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
-    return D.lib().then(function () { return doc.body && doc.body.agreement ? drawAgreement(doc) : drawLetter(doc); });
+    return D.lib().then(function () {
+      if (doc.body && doc.body.agreement) return drawAgreement(doc);
+      return doc.body && doc.body.template && doc.body.template.format === 'standard' ? drawStandard(doc) : drawLetter(doc);
+    });
   }
   function drawLetter(doc) {
     var PDF = window.PDFLib;
@@ -249,6 +254,79 @@
       /* The reference in the file's title: an email of the letter is
          checked against it (supplier-mail, as wa-send checks a quotation). */
       DOCS.meta(pdf, String(doc.serial || ''), String(doc.kind || 'Letter'));
+      return pdf.save();
+    });
+  }
+
+  /* A Standard document from a template (DOCUMENT TEMPLATES, 2026-12-02):
+     AL, the wordmark and the page count with its Document ID row; for
+     internal use ALP, FOR INTERNAL USE in the head, the subject the form's
+     title over its hairline and PRIVATE & CONFIDENTIAL in the foot. Under
+     the title the reference and the date, then the body, and where the
+     template carries the signature block a space to sign over the signer. */
+  function drawStandard(doc) {
+    var PDF = window.PDFLib;
+    if (!PDF) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    var langs = DOCS.letterLangs(doc), zh = langs.indexOf('zh') > -1;
+    var internal = Boolean(doc.body.template.internal);
+    var pdf, fonts, logo;
+    return PDF.PDFDocument.create().then(function (p) {
+      pdf = p;
+      return Promise.all([DOCS.embedFonts(pdf, PDF, { cjk: zh }), DOCS.embedLogo(pdf), DOCS.codeOf ? DOCS.codeOf('document', doc.draft ? null : doc.id) : '']);
+    }).then(function (got) {
+      fonts = got[0]; logo = got[1];
+      if (zh && !fonts.cjk) throw new Error(window.ADspaceWords.line.pdfCjk);
+      var font = fonts.font, med = fonts.med || fonts.bold, cjk = fonts.cjk;
+      var title = String(doc.title || '').trim(), cjTitle = DOCS.CJK.test(title) && cjk;
+      var pn = DOCS.pen(PDF, fonts, logo, { kind: internal ? 'doc.internal' : 'doc.standard', title: internal && !cjTitle ? title : '',
+        code: internal ? '' : (got[2] || ''), ref: doc.serial });
+      var W = pn.W, H = pn.H, M = pn.M, R = pn.R;
+      var pages = [], y;
+      var newPage = function () { pn.page = pdf.addPage([W, H]); pages.push(pn.page); y = pn.head(); };
+      var need = function (h) { if (y - h < FLOOR) newPage(); };
+      var runs = function (s, size, f, color) {
+        return cjk && DOCS.CJK.test(s) ? pn.wrapCjk(s, R - M, size, cjk).map(function (l) { return [l, cjk]; })
+          : pn.wrap(s, R - M, size, f).map(function (l) { return [l, f]; });
+      };
+      var put = function (l, size, color) {
+        if (l[1] === cjk) pn.page.drawText(l[0], { x: M, y: y, size: size, font: cjk, color: color || pn.ink });
+        else pn.text(l[0], M, y, size, l[1], color);
+      };
+      newPage();
+      /* A Standard document's title: the body times φ (DESIGN.md, Print). */
+      if (title && (!internal || cjTitle)) {
+        /* Its capitals stand under the top margin, as a form's title does. */
+        y -= 5;
+        runs(title, DOCS.TITLE, med).forEach(function (l) { put(l, DOCS.TITLE, pn.strong); y -= DOCS.TITLE + 4; });
+        y -= 10;
+      }
+      y = pn.ref(y, 'Reference', doc.serial);
+      y = pn.ref(y, 'Date', String((doc.recipient || {}).date || '').trim() || DOCS.refDate(doc.issued_at));
+      y -= PARA;
+      langs.forEach(function (l) {
+        String((doc.body || {})[l] || '').replace(/\r/g, '').split(/\n\s*\n/).forEach(function (para) {
+          para = para.replace(/\s*\n\s*/g, ' ').trim();
+          if (!para) return;
+          var lines = runs(para, BODY, font);
+          if (lines.length <= 3) need(lines.length * LH);
+          lines.forEach(function (ln) { need(LH); put(ln, BODY); y -= LH; });
+          y -= PARA;
+        });
+      });
+      /* The signature block, reserved whole: a space to sign over a
+         hairline, the signer's name and title under it. */
+      var sig = doc.signatory || {};
+      if (doc.signed) {
+        need(60 + LH * 3);
+        y -= 44;
+        pn.page.drawLine({ start: { x: M, y: y }, end: { x: M + 180, y: y }, thickness: 0.6, color: pn.ink });
+        y -= LH + 2;
+        if (sig.name) { pn.text(String(sig.name), M, y, BODY, med, pn.strong); y -= LH; }
+        if (sig.designation) { pn.text(String(sig.designation), M, y, BODY, font); y -= LH; }
+      }
+      DOCS.letterFoot(pn, pages, doc.serial);
+      if (doc.draft) pages.forEach(function (pg) { DOCS.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', font); });
+      DOCS.meta(pdf, String(doc.serial || ''), String(doc.kind || 'Document'));
       return pdf.save();
     });
   }

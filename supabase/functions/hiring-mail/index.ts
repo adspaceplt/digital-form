@@ -133,7 +133,7 @@ export const NAMES: Record<string, string> = {
   invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed', cancelled: 'Interview cancelled',
   held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Talent pool', not: 'Application unsuccessful',
   missed: 'Interview missed', doc: 'Employment document', doc_again: 'Employment document sent again', confirmed: 'Document confirmed', expired: 'Document expired',
-  screen: 'Voice screening invitation', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening closed'
+  screen: 'Voice screening invitation', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening expired'
 };
 /* The template an email is written from (CANDIDATE EMAILS, 2026-11-21). */
 export function templateOf(m: Record<string, any>): string {
@@ -214,7 +214,7 @@ export function words(m: Record<string, any>, tpl: { subject: string; body: stri
     doc: 'Your ' + title, expired: title + ' expired', confirmed: title + ' confirmed', cancelled: 'Interview cancelled',
     held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Your application', not: 'Your application', missed: 'Interview missed',
     invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed',
-    screen: 'Voice screening', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening closed'
+    screen: 'Voice screening', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening expired'
   } as Record<string, string>)[String(m.kind)] || 'Your application';
   const block = m.kind === 'doc' ? button(m.doc === 'contract' ? 'View contract' : 'View offer', PAGE() + m.key)
     : m.kind === 'invite' ? button('Choose a time', PAGE() + m.key)

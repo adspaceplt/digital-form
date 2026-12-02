@@ -43,6 +43,33 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   adds it to `team_roles_admin_guard`, so only an admin grants it), with
   both trends readable. Never the start page, never a tab of the phone's bar (under More). The data is
   read under each table's own policies; only an AI analysis is stored.
+- The group's Analytics switch (ANALYTICS SWITCH, 2026-12-02; the user:
+  "an Analytics switch per group, beside Dashboard Team tabs"): the key
+  `analytics` in a group's access map, stored as `none` alone (On stores
+  nothing, so every group stood on), an admin always holding it. Off, the
+  group meets no Analytics: `ADspaceAdmin.analyticsOn()` shuts every tab
+  (`analyticsTab`), so the rail row, More and `?s=analytics` (the
+  Dashboard) go with it; no Dashboard tile opens a card here, and Receivable
+  and Payable (Cash flow's totals, opening it) and the Contracted tile's
+  Invoiced line are not drawn. The database asks `analytics_on()`:
+  `payments_cash_flow` refuses `denied`, and `ops_granted('team.analytics')`
+  answers false, so the AI analysis's reads, its claim (the analytics-read
+  function's first call) and its versions refuse; the Sales, Clients and
+  Operations charts read under each table's own policies, as the Dashboard
+  does (`tests/analyticsswitchsql.js`, `perms`, `viewonly`).
+- Cash flow (`tab=cash`, CASH FLOW 2026-12-01; the user approving one
+  source, one overdue rule): drawn at Clients: Billing Full control with
+  Bukku on (`analyticsTab('cash')`), no period (its spans are its own), a
+  currency select in the bar where more than one is held. One read,
+  `payments_cash_flow`: Act now Receivable, Payable (overdue in red) and
+  the 13 weeks' net; This week the 13 weeks from this Monday (a chart, By
+  type beside it: clients, suppliers, creators, other bills ahead and paid,
+  expenses paid alone), Week by week full width (an overdue part in red
+  under this week's figure; Net hidden under 640px), Slowest payers (each
+  opening Clients › Payments searched, `adspace-pyn-find`); Monthly review
+  12 months paid in full by the day paid, and other bills and expenses by
+  account. Open documents alone, each instalment on its date, an overdue
+  one in this week; nothing averaged or projected (`tests/cashflow.js`).
 - Tabs (`tab=`, Sales left out; the view strip, a swipe, the arrows), each
   drawn where its section is at Full Access: Sales (Clients and Leads),
   Clients (Clients); no tab for a section until it holds a trend's history

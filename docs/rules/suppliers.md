@@ -50,7 +50,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   ended, taken in), its acts in its own head (Create link; open, the link
   with Copy link and Preview, the ⋯ Reset link and Close link). The
   record's ⋯ holds Edit, Set inactive or Set active, and Delete alone:
-  Issue document (its ⋯ Add existing document) heads Documents, Send email
+  Issue document (its ⋯ Log document) heads Documents, Send email
   heads Emails (2026-10-20, the user: six items read as too many). A new payee, bank or account
   on an Active supplier, by link or by hand, puts it back to Pending until
   approved again (`repending`), and an approval names who approved, never
@@ -90,7 +90,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   tables. A new Schedule B is a Reissue: the same reference, as at the new
   date. No bank
   statement upload (the Jotform field was optional). A document kept
-  outside the portal (an agreement, an NDA) is Add existing document's Supplier Letter
+  outside the portal (an agreement, an NDA) is Log document's Supplier Letter
   (Documents' ⋯ on the record, or the Register), naming its supplier and no client
   (`register_add` / `register_update` `p_supplier`, `no-supplier`;
   `2026-10-18-supplier-entries.sql`, which filed the entries whose

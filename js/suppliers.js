@@ -226,10 +226,18 @@
   }
   function billDay(d) { return d ? window.ADspaceClock.date(d) : ''; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
-  /* Paid once nothing stands; overdue once its due date has passed. */
-  function billState(b, today) { return !(Number(b.balance) > 0) ? 'paid' : b.due < today ? 'overdue' : 'waiting'; }
+  /* Paid once nothing stands; overdue by the one rule (`payments_due`,
+     answered as `overdue`: what of its instalments is past its date), the
+     due date read only where an older database answers none. */
+  function billState(b, today) {
+    if (!(Number(b.balance) > 0)) return 'paid';
+    var late = b.overdue != null ? Number(b.overdue) > 0 : b.due < today;
+    return late ? 'overdue' : 'waiting';
+  }
+  function overOf(b) { return b.overdue != null ? Number(b.overdue) : Number(b.balance); }
+  function lateFrom(b) { return b.overdue_from || b.due; }
   var BILL_STATE = { overdue: ['Overdue', 'is-danger'], waiting: ['Awaiting payment', 'is-warn'], paid: ['Paid', 'is-ok'] };
-  function lateBy(b, today) { var n = window.ADspaceClock.between(b.due, today); return n + (n === 1 ? ' day late' : ' days late'); }
+  function lateBy(b, today) { var n = window.ADspaceClock.between(lateFrom(b), today); return n + (n === 1 ? ' day late' : ' days late'); }
   /* Totals a currency, never added across, MYR first. */
   function byCur(list, fig) {
     var t = {};
@@ -325,7 +333,7 @@
         return tile(label, money(main.amt, main.cur), list.length ? plural(n, 'bill', 'bills') : 'No bills', foot || (more ? [more, false] : null), true);
       };
       tiles.push(head(owe, 'Awaiting payment'));
-      var oldest = late.reduce(function (m, b) { return !m || b.due < m ? b.due : m; }, '');
+      var oldest = late.reduce(function (m, b) { return !m || lateFrom(b) < m ? lateFrom(b) : m; }, '');
       tiles.push(head(late, 'Overdue bills', oldest ? ['Oldest ' + lateBy({ due: oldest }, d.today), true] : null));
     }
     box.className = 'ovw-kpis crm-tiles';
@@ -395,7 +403,7 @@
     };
     var tal = $('spyTallies');
     tal.innerHTML = '<div class="tally inv-tally">' + cell('Awaiting payment', owing, function (b) { return b.balance; }, true) +
-      cell('Overdue', od, function (b) { return b.balance; }) + cell('Due in 7 days', soon, function (b) { return b.balance; }) +
+      cell('Overdue', od, overOf) + cell('Due in 7 days', soon, function (b) { return b.balance; }) +
       cell('Paid this month', paidNow, function (b) { return b.amount; }) + '</div>';
     tal.hidden = !every;
     host.innerHTML = '';
@@ -825,11 +833,11 @@
           '<div class="msg" id="supBillMsg" role="status"></div><div id="supBillList"></div></section>' : ''),
       documents: '<section class="readgroup" id="supLetters"><div class="readgroup-head"><h4 class="fsec-h">Documents</h4>' +
           /* Each act stands in the section it fills (2026-10-20): Issue
-             document beside Add existing document; Send email in Emails.
+             document beside Log document; Send email in Emails.
              Only an Active supplier is issued a document (DOC-3). A ⋯ of one
              item is a button (the menu standard, rule 8; SUP-3). */
           (work ? '<span class="sup-head-acts">' + (s.status === 'active' ? '<button class="btn btn-sm" type="button" data-s="issue">Issue document</button>' : '') +
-            '<button class="btn btn-sm" type="button" data-s="add">Add existing document</button></span>' : '') + '</div>' +
+            '<button class="btn btn-sm" type="button" data-s="add">Log document</button></span>' : '') + '</div>' +
           '<div id="supLetterList"><p class="muted">Loading.</p></div></section>',
       emails: '<section class="readgroup" id="supEmails"><div class="readgroup-head"><h4 class="fsec-h">Emails</h4>' +
           (work && s.email && may('send.email', 'work') ? '<button class="btn btn-sm" type="button" data-s="mail" data-gate="email">Send email</button>' : '') + '</div>' +

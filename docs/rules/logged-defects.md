@@ -107,3 +107,70 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   budget is not raised by the release; the user decides (PR #1646).
 - 2026-11-29, `affected.js --run` on `claude/hiring-roles` (485f58b): `settings` read `.stg-row[data-row="ag-deploykey"] .stg-meta` once after `go('settings&tab=agency')` without waiting for the row, and met null while a screenshot walk loaded the same machine; it passed alone (147 checks) and in the run before. The suite is to wait for the row before reading it. Held here until it ships.
 - 2026-12-01 (MYT), `smsql` (found by `affected.js --run` on `claude/agency-wording`): a seeded report breaks `sm_reports_period` once the month turns; the database's clock is Postgres's, out of reach of `tests/walkclock.js`, which fixed the four browser suites logged with it. Its seed is to be dated from the database's today. Held here until it ships.
+- 2026-12-01 (MYT), `affected.js --run` on `claude/morning-watch` (1e2aeb8; each also failing on main 54e1e01, which the release does not touch, all on the month's turn): `smsql` (as above, `sm_reports_period`); `outstationsql` ("the month turns at Malaysia's midnight, each month counting from 01": #OS261204|#OS270101|#OS270102, the database's clock again); `reports` ("Published shows only the last three months … only the newest open": 25 rows, open 0); `work` (on the branch "Show completed lists the finished work": 0; on main the meeting's next free half hour and the quarter-hour select). Held here until each ships.
+- 2026-12-01, `smsql` (FEEDBACK IN THE EMAIL LOG, which touches no
+  report): after "Publish is refused until the period has ended" the suite
+  inserted a report from 2026-12-01 to 2026-11-30, refused by
+  `sm_reports_period`: a period built from today that ends the day before
+  it starts on a month's first day. A date fault in the suite or its
+  fixture, to be fixed at its cause; held here until it ships.
+- 2026-12-01, `phonerow` (found running Payments by client, then the tab
+  bar hotfix): its first crash, `window.__signIn is not a function`, was the
+  walk's WhatsApp seed (`uxaudit.js` `WHATSAPP`, the feedback email's body)
+  writing `\n` in a template literal, a line break inside a quoted string
+  that stopped the stand-in parsing; fixed (`\\n`) with the tab bar
+  hotfix. Left: Messages' Email rows (`wam-row.eml-row`) are neither the
+  phone row nor on `phonerow-baseline.json`. Held here until it ships.
+- 2026-12-01, found by the Cash flow release's affected run and failing the
+  same on `main` (3bf3704), in code it did not touch: `supbills` (Paid this
+  month reads RM 0.00 on the 1st), `reports` (Published shows 25 rows, none
+  open, for the last three months), `creator` (the emails are queued:
+  received to the creator, to review to finance), `smsql` (`sm_reports_period`
+  refuses a row the suite seeds) and `phonerow` (the Email rows above).
+  Held here until each ships.
+- 2026-12-01, `glyphs` (the Christmas board's music hotfix, which does not
+  touch the page): `xmas26/index.html` (#1692) draws its undo, clear and
+  other marks as inline SVG that are not exact copies of the set's glyphs
+  (lines 20, 33, 66, 69, 105). Fixed in the board's round 3, which edits
+  that page.
+- 2026-12-01, found by VOICE WRAP-UP's affected run and failing the same on
+  `main` (35db941), in code it did not touch: `mailfn` (every browser-called
+  function takes its CORS from `_shared/cors.ts`: 25 now, the suite expects
+  24; the Christmas board's function joined, the count not raised) and
+  `outstationsql` (the month turns at Malaysia's midnight: `#OS261204`,
+  `#OS270101`, `#OS270102`, a date fault on the month's turn). Held here
+  until each ships.
+- 2026-12-02 (MYT), `segkind` (found by `affected.js --run` on
+  `claude/xmas-unslop`, which touches only `xmas26/`; failing the same on
+  `main` e3400f0): it crashes at its console walk with `window.__signIn is
+  not a function` after its file checks pass, so the stand-in's sign-in
+  hook is not reaching the page. Held here until it ships.
+- 2026-12-01, `reports` (the PDF head and foot release, which does not
+  touch it): on main `35db941` Reports' Published shows 25 rows where the
+  walk wants the last three months (the seeds are November's; the month
+  turned). Held here until it ships.
+- 2026-12-02, `outstationsql` (the Analytics switch release, which does not
+  touch it): on main `150b6f4` "the month turns at Malaysia's midnight,
+  each month counting from 01" reads `#OS261204|#OS270101|#OS270102` (the
+  seeded December trip counts from 04, likely the date the suite runs on).
+  Held here until it ships.
+- 2026-12-02, `xmashost` (the host layout hotfix, which does not touch
+  Find): "1280: Find #0012 reads on until it is loaded, then shows it"
+  failed once by hand and passed in the gate and the next run; its 8-second
+  wait for `.is-found` is the likely cause. Held here until it ships.
+- 2026-12-02, `affected.js --run` on `claude/document-templates` (the
+  release touches neither): `outstationsql` "the month turns at Malaysia's
+  midnight" reads `#OS261204` where it wants `#OS261201` (trips the suite
+  made earlier this month took 01 to 03 now the calendar reads December);
+  `phonerow` "messages: every list row is the phone row" names
+  `wam-row.eml-row` (Messages' Email log). Held here until each ships.
+- 2026-12-02, `affected.js --run` on `claude/document-templates`, after main
+  `abd126b` merged in (the release touches no edge function or supplier
+  bill): `mailfn` "every browser-called function takes its CORS from
+  _shared/cors.ts (25)"; `supbills` "the tallies read owed, overdue, due in 7
+  days and paid this month" (Due in 7 days and Paid this month read RM 0.00
+  in December's calendar). Held here until each ships.
+- 2026-12-02, `weight` on `claude/document-templates` with main `abd126b`
+  merged in (the release adds nothing /careers/ loads): careers 0.2 KB over
+  its budget, after the voice screening's expired words (#1707). Held here
+  until it ships.

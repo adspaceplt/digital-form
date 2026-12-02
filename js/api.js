@@ -126,7 +126,7 @@
   /* Raw: the template store, and the email families whose editors showed
      the fields before (release 12); every other editor reads the words as
      it always did, a save keeping their fields (the database's trigger). */
-  const RAW_READ = /\/rest\/v1\/(templates\?|rpc\/(templates?_[a-z_]*|client_email_templates_list|supplier_email_templates_list|email_templates_list|invoice_email_template_get|invoice_send_template_get|creator_email_templates_get)(\?|$))/;
+  const RAW_READ = /\/rest\/v1\/(templates\?|rpc\/(templates?_[a-z_]*|doc_templates_list|client_email_templates_list|supplier_email_templates_list|email_templates_list|invoice_email_template_get|invoice_send_template_get|creator_email_templates_get)(\?|$))/;
   function agencyRead(input, r) {
     const url = urlOf(input);
     if (!r || !r.ok || url.indexOf('/rest/v1/') < 0 || RAW_READ.test(url) || [204, 205, 304].indexOf(r.status) >= 0) return r;

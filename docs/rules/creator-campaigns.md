@@ -408,8 +408,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `campaigns.pay` Work through `creator_pay_decide`), then Ready to bill
   (posted in the portal, no live bill; Create bill as the creator's page,
   Link to Bukku opening their Payment pane where they are not linked),
-  Draft in Bukku, Awaiting payment (past Pay by in red, the card counting
-  it) and Paid, a bill paid within the period, Open in Bukku on its row as
+  Draft in Bukku, Awaiting payment (late by the one rule, the bill's
+  `overdue` from `payments_due`, in red, the card counting it; the
+  tallies over the list Awaiting payment, Overdue and Due in 7 days from
+  `payments_owed('creator')`, Creator payments View, CASH FLOW 2026-12-01) and Paid, a bill paid within the period, Open in Bukku on its row as
   an awaiting bill's; a card none of whose rows holds an act gives up the
   act's track, so its figures end on the card's edge (2026-11-19) (`#cpqPeriod`: Last 3 days,
   Last 7 days, This month and last month by default, Last month, Last 3

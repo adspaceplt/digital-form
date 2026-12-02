@@ -208,10 +208,12 @@
   }
 
   function enter() {
-    var bar = $('regIssue'), add = $('regAdd');
+    var bar = $('regCreate'), add = $('regAdd');
     var vl = $('regVerifyLink');
     if (vl) vl.textContent = location.host + '/verify';
-    if (bar) bar.hidden = !(mayFamily('client', 'work') || mayFamily('hr', 'work'));
+    /* Create document (2026-12-02): every template the colleague may use,
+       the company's own and the standard documents (js/doctpl.js). */
+    if (bar) bar.hidden = !(mayFamily('client', 'work') || mayFamily('hr', 'work') || mayFamily('other', 'work'));
     if (add) add.hidden = !(may('register.documents', 'work') || mayFamily('client', 'work'));
     load();
   }
@@ -327,7 +329,7 @@
         : rows.length + ' of ' + all.length;
     }
     if (!all.length) {
-      UI.emptyLine(box, 'No documents.', $('regAdd') && !$('regAdd').hidden ? 'Add existing document' : '', openAdd);
+      UI.emptyLine(box, 'No documents.', $('regAdd') && !$('regAdd').hidden ? 'Log document' : '', openAdd);
       return;
     }
     if (!rows.length) {
@@ -1171,6 +1173,8 @@
       if (issuing.client) $('docClient').value = issuing.client.id;
       if (issuing.supplier) $('docSupplier').value = issuing.supplier.id;
       if (issuing.member) $('docMember').value = issuing.member.id;
+      /* A standard document picked in Create document opens on its type. */
+      if (opts.type && !re && $('docKind').querySelector('option[value="' + opts.type + '"]')) $('docKind').value = opts.type;
       $('docSerial').value = '';
       $('docDate').value = today(); $('docDate').max = today();
       $('docTitle').textContent = issuing.client ? 'Issue document for ' + issuing.client.name
@@ -1672,7 +1676,7 @@
           forMem ? o.value !== 'hr' : o.value === 'supplier' ? !mayFamily('supplier', 'work') : Boolean(forSup);
       });
       var rc = (d && d.recipient) || {};
-      $('regAddTitle').textContent = d ? 'Edit ' + d.serial : 'Add existing document';
+      $('regAddTitle').textContent = d ? 'Edit ' + d.serial : 'Log document';
       $('regAddGo').textContent = d ? 'Save' : 'Add';
       $('regAddSerial').value = d ? d.serial : '';
       $('regAddSerial').readOnly = Boolean(d);
@@ -1810,7 +1814,16 @@
 
   function wire() {
     var on = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
-    on('regIssue', function () { openIssue({}); });
+    on('regCreate', function () {
+      var btn = $('regCreate');
+      var go = function () {
+        window.ADspaceDocTpl.pick({ opener: btn, done: function (line, tone) { say(line, tone); load(); },
+          issue: function (type) { openIssue({ type: type }); },
+          mayType: function (x) { return mayFamily(x.family, 'work'); } });
+      };
+      if (window.ADspaceDocTpl) { go(); return; }
+      if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { say('Templates could not be loaded. Refresh the page.', 'err'); });
+    });
     on('regAdd', function () { openAdd(null); });
     on('docClose', shutIssue); on('docCancel', shutIssue); on('docGo', sendIssue); on('docPreview', previewIssue);
     on('regAddClose', shutAdd); on('regAddCancel', shutAdd); on('regAddGo', sendAdd);
@@ -1906,5 +1919,7 @@
   wire();
 
   window.ADspaceRegister = { enter: enter, load: load, openIssue: openIssue,
-    openAdd: function (opts) { openAdd(null, null, opts); }, paintFor: paintFor, paintForMember: paintForMember, openTypes: function (opener) { openTypes(opener); } };
+    openAdd: function (opts) { openAdd(null, null, opts); }, paintFor: paintFor, paintForMember: paintForMember, openTypes: function (opener) { openTypes(opener); },
+    /* One document type's own sheet (Settings › Templates › Documents). */
+    openType: function (id, opener) { readTypes(function () { var t = typeById(id) || dt.all.filter(function (x) { return x.id === id; })[0]; if (t) openTypeEdit(t, opener); }); } };
 })();
