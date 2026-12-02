@@ -4149,7 +4149,7 @@ function cardSlugFree(name, self, email) {
     stage_back_days: 7,
 
     outstation_office_lat: 1.553501, outstation_office_lng: 103.784857, outstation_accuracy_m: 50, outstation_keep_months: 24,
-    outstation_office_radius_m: 100, outstation_remind_hours: 3,
+    outstation_office_radius_m: 100, outstation_remind_hours: 2,
 
     quote_valid_days: 30, details_form_days: 14,
 
@@ -13476,7 +13476,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (!t || !t.on_send) return;
       var c = DB.creators.filter(function (x) { return x.id === r.creator_id; })[0] || {};
       var was = purpose === 'changed' ? (DB.creator_pay_requests || []).filter(function (x) { return x.id === r.prior_id; })[0] : null;
-      var to = String((purpose === 'review' ? t.to_email : purpose === 'changed' ? (was && was.email) : r.email) || '').toLowerCase().trim();
+
+      var to = String((purpose === 'review' ? agencyWord(t.to_email) : purpose === 'changed' ? (was && was.email) : r.email) || '').toLowerCase().trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return;
       var vals = { 'creator name': c.name, 'creator id': c.creator_code || '', reference: r.ref, payee: r.payee, method: cpMethod(r.method, r.bank),
         'account ending': r.account.slice(-4), 'review link': 'https://' + window.ADspaceAgency.portal_domain + '/admin/?s=campaigns&tab=roster&pay=' + c.id,

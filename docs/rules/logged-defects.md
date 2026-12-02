@@ -67,19 +67,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   and passes alone on the same commit; the check reads the next step before
   the record repaints from the seeded touch. Held here until its wait is
   fixed at the cause.
-- 2026-11-27, `demo` (CONFIDENTIAL-LINE's affected run, on main a8b2820
-  merged in): "demo/engine.js is the stand-in of today" fails on main's
-  own engine: it holds a website request's console Save
-  (`qq.source === 'console' ? qeSel …`) that `tests/stub2.js` on the tests
-  repository's main (f69f372) does not yet, so a rebuild from today's
-  stand-in would take that behaviour out of the demo. Not rebuilt here.
-  Held until the stand-in and the engine agree.
-- 2026-11-28, `demo` (release 17's affected run; the release touches
-  neither `demo/` nor `tests/stub2.js`): "demo/engine.js is the stand-in of
-  today" fails on portal main 561ccbb with tests main 808b0be exactly as on
-  the branch; tests #354 changed the stand-in after the engine was last
-  built. Not rebuilt here (the entry of 2026-11-27 above holds why a blind
-  rebuild can drop behaviour).
 - 2026-11-28 · `demo` (390, `s=analytics`, release 13's branch after merging
   main 2e1112c): "every route reads on sample data" failed once with
   Analytics' own give-up line (a read unanswered at 20s) while three suites

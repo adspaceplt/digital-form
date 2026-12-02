@@ -6999,6 +6999,15 @@ button.eml-row:last-child { border-bottom: 0; }
 button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -3px; }
 .eml-row .wam-to > b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eml-row .wam-tplname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+/* An email is a phone row (`.prow`, 2026-12-02: `phonerow`): its state
+   and its time are two cells, stacked in the Status column at a desk, at
+   no weight, so the phone row's rules take them on a phone. */
+:where(.eml-row.prow:not(.crm-head)) { grid-template-areas: "to tpl by state" "to tpl by when"; }
+:where(.eml-row.prow:not(.crm-head)) > .wam-to { grid-area: to; }
+:where(.eml-row.prow:not(.crm-head)) > .wam-tpl { grid-area: tpl; }
+:where(.eml-row.prow:not(.crm-head)) > .wam-by { grid-area: by; }
+:where(.eml-row.prow:not(.crm-head)) > .wam-state { grid-area: state; align-self: end; }
+:where(.eml-row.prow:not(.crm-head)) > .wam-when { grid-area: when; align-self: start; font-size: 12.5px; color: var(--ink-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The message as sent, its lines kept, on the shaded ground. */
 .eml-facts { margin: 0 0 16px; }
 /* A signed document's record (SIGNED DOCUMENT SEAL, js/seal.js,
