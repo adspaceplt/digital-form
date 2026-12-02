@@ -22,7 +22,7 @@
  *
  * The template's fields: {{name}} {{name_upper}} {{receipt}} {{count}}
  * {{drawings}} {{more}} {{code_img}} {{code_text}} {{mine_url}} {{agency}}
- * {{agency_upper}} {{wordmark}} {{website}} {{site}} {{privacy}} {{year}} {{next_year}}
+ * {{agency_upper}} {{monogram}} {{wordmark}} {{website}} {{site}} {{privacy}} {{year}} {{next_year}}
  * {{ornaments}} {{download}}; the
  * winner's line between <!--winner--> and <!--/winner-->, and the more line
  * between <!--more--> and <!--/more-->, are left out where they do not apply.
@@ -205,6 +205,7 @@ Deno.serve(async (req) => {
         code_img: '<img src="' + esc(pic(cpath)) + '" width="' + code.w + '" height="' + code.h + '" alt="' + no + '" style="display:block;margin:0 auto;width:' + code.w + 'px;height:' + code.h + 'px;">',
         code_text: no, mine_url: esc(mineUrl), portal: esc(portal),
         agency: esc(ag.trading_name || ''), agency_upper: esc(String(ag.trading_name || '').toUpperCase()), wordmark: esc(ag.mail_wordmark_url || ag.wordmark_url || ''),
+        monogram: esc(/^https?:\/\//.test(String(ag.monogram_url || '')) ? ag.monogram_url : ag.monogram_url ? portal + ag.monogram_url : ''),
         website: esc(ag.website || mailSite(ag)), site: esc(mailSite(ag)), privacy: esc(ag.privacy_url || mailSite(ag)),
         year: String(year), next_year: String(year + 1)
       };
