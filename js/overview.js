@@ -36,6 +36,9 @@
   function may(key, lv) { return Boolean(bridge.may && bridge.may(key, lv || 'view')); }
   /* A module switched off (MODULES AND PLAN LIMITS): what shows it leaves. */
   function on(m) { return !bridge.moduleOn || bridge.moduleOn(m); }
+  /* The group's Analytics switch (js/admin.js `analyticsOn`): off, no tile
+     opens Analytics and the Cash flow figures leave. */
+  function anlOn() { return !bridge.analyticsOn || bridge.analyticsOn(); }
 
   /* Every day, month and period is Malaysia's (js/clock.js), whatever the
      device's clock, and so are the months' names. */
@@ -773,7 +776,7 @@
      totals (`payments_cash_flow`, read once a visit, Clients: Billing Full
      control as Cash flow asks), in the currency it opens on; each opens
      Cash flow. Never a Bukku read. */
-  var canPay = function () { return may('clients.billing', 'manage') && on('bukku'); };
+  var canPay = function () { return may('clients.billing', 'manage') && on('bukku') && anlOn(); };
   /* What Bukku invoiced a month, the last three whole months' average,
      said as one: "RM 12,000.00 invoiced a month, Sept to Nov". */
   function invoicedWord(d) {
@@ -1339,7 +1342,8 @@
     label(el, t);
     grid.appendChild(el);
     /* A count with clients behind it opens them on Detail (2026-11-12). */
-    var to = typeof t.to === 'function' ? t.to() : t.to, way = null;
+    /* A card on Analytics is no place to go while its switch is off. */
+    var to = anlOn() ? (typeof t.to === 'function' ? t.to() : t.to) : '', way = null;
     var open = function (e) {
       if (!el.classList.contains('is-link') || e.target.closest('button')) return;
       if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;

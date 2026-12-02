@@ -276,7 +276,9 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
     `#grPresetSum`, the preset under the pointer or focus, else the one
     chosen, in one line: `Staff: Edit on 9 sections, and View on …`;
     2026-11-26), then Dashboard Team tabs (`#grDash`, a `button.switch`,
-    filed `Dashboard Team tabs: On → Off`), Use AI, Send email, Send
+    filed `Dashboard Team tabs: On → Off`), Analytics (`#grAnl`, the same
+    switch: `analytics` stored as `none` alone, filed `Analytics: On → Off`;
+    `docs/rules/analytics.md`), Use AI, Send email, Send
     WhatsApp, Sensitive details, Clients they see (`#grScope`) and Reports
     to (`#grReports`, None or a group; its line: the group chosen sees this
     group's colleagues' client feedback scores, `feedback_sees_manager`,
