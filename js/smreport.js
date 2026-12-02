@@ -54,7 +54,6 @@
      and the spaces keep the scale below. */
   var M = 54;                   // the template's sides
   var R = W - M, CW = R - M;    // the text column: 487.3pt
-  var HEAD_Y = H - 60.2;        // the template's wordmark baseline
   var TOP = H - 72 - S(3) * 0.72; // the page title's baseline: its capitals under the top margin
   var FLOOR = 76;               // nothing draws below the bottom margin (72pt)
   // The type roles, each a step of the scale.
@@ -2338,8 +2337,8 @@
       pg = p;
       pn.page = p.page;
       ZH = false;   // the head and foot are the template's, English throughout
-      if (ptImg) p.page.drawImage(ptImg, { x: M, y: HEAD_Y + 11.6 - ptH, width: ptW, height: ptH });
-      else if (pt) text(String(pt.name || ''), M, HEAD_Y, 16, mark, INK);
+      if (ptImg) p.page.drawImage(ptImg, { x: M, y: H - pn.G.head + 11.6 - ptH, width: ptW, height: ptH });
+      else if (pt) text(String(pt.name || ''), M, H - pn.G.head, 16, mark, INK);
       else pn.frameHead(false);
       pn.foot(i, n);
       if (WM) watermark(p.page);
