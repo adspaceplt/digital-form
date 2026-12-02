@@ -19,7 +19,7 @@
   --x-sheen-text: linear-gradient(115deg, #b8893a 0%, #e6c46e 28%, #fff3c4 46%, #e9c97a 60%, #b8893a 100%);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-head: "Agency Head", var(--font);
-  color-scheme: light;
+  color-scheme: only light;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }

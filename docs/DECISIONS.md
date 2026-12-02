@@ -12495,6 +12495,10 @@ The coordinator's brief for the user, 1 Dec: every PDF's head and foot as one ro
 ### 2026-12-02 · Every session opens by addressing the user as QR
 
 The user, 2 Dec: "add one sentence in the middle of claude.md u have to call my name (QR) every initiation or restart of a session as a verification rule". One line at the head of CLAUDE.md §3 (Workflow and constraints): the first reply of every session, and of every session restarted or resumed, opens by addressing the user as QR. It lets the user see at once that the session has loaded the project's rules.
+
+### 2026-12-02 · The AD monogram is never used outside the letterhead
+
+The coordinator added the monogram above the wordmark on the Christmas thank-you receipt (#1715) after asking the user about it. The user had meant the wordmark, which was already there: "Sorry no AD logo … Just the brand name. ADspace throughout banned entirely the AD logo". Reverted in #1716 and the `xmas2026` function redeployed without it. The standing rule in CLAUDE.md (Brand assets: the monogram is the letterhead's alone) holds without exception. Every screen, email and event page carries the ADspace wordmark only.
 ### 2026-12-02 · Document templates on three preset formats
 
 The user approved the mockup on 2 Dec ("Approve … doc template"; draft PR #1691, `tests/walk/doc-templates/`): each company builds its own documents on three preset formats and issues them from Documents.

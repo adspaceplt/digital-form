@@ -116,7 +116,7 @@
     $('revealBtn').textContent = d.reveal_at ? 'Reopen the tree' : 'Reveal winner';
     $('revealBtn').classList.toggle('hs-primary', !d.reveal_at);
     $('mailBtn').hidden = !d.to_mail;
-    $('topDisc').className = 'hs-topdisc' + (top ? '' : ' is-empty');
+    $('topDisc').hidden = !top;
     $('topDisc').innerHTML = top ? '<img alt="' + X.esc('A drawing by ' + top.name) + '" src="' + X.esc(X.pic(top.thumb)) + '">' : '';
     $('topName').textContent = top ? top.name : 'No ornaments';
     skew = Date.parse(d.now) - Date.now();
@@ -348,7 +348,7 @@
     var party = at(day, t);
     var p = { party_at: party, close_at: onEvening($('closeTime').value, party), reveal_plan: onEvening($('revealTime').value, party),
       reveal_auto: $('revealAuto').value === '1' && !!$('revealTime').value };
-    act(rpc('save', { p: p }), 'Saved.').then(function (ok) { if (ok) formTouched = false; });
+    act(rpc('save', { p: p })).then(function (ok) { if (ok) { formTouched = false; savedHere('schedSaved'); } });
   });
   $('revealBtn').addEventListener('click', function () {
     if (data.reveal_at) { act(rpc('reveal', { p_on: false })); return; }
@@ -363,6 +363,34 @@
       rpc('command', { p_cmd: c }).then(function () { bar('Sent to the screen: ' + name + '.'); }).catch(function (x) { bar(said(x && x.error), true); });
     });
   });
+  /* The strip's one play key: Pause while the TV says it plays, else Play. */
+  var PLAY = '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M7 5v14l11-7z"></path></svg>',
+    PAUSE = '<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"></rect><rect x="13.9" y="5" width="3.6" height="14" rx="1"></rect></svg>';
+  function playKey(playing) {
+    var k = $('playBtn');
+    k.setAttribute('data-cmd', playing ? 'pause' : 'play');
+    k.setAttribute('aria-label', playing ? 'Pause music' : 'Play music');
+    k.innerHTML = playing ? PAUSE : PLAY;
+  }
+  /* What the TV last said, and when: no word for 60 seconds is no screen. */
+  var tvAt = 0;
+  function tvSaid(text) {
+    tvAt = Date.now();
+    $('musicState').textContent = 'On the TV: ' + text;
+    playKey(/^(Playing|Muted)/.test(text));
+  }
+  function tvCheck() {
+    if (tvAt && Date.now() - tvAt < 60000) return;
+    $('musicState').textContent = 'On the TV: No screen connected';
+    playKey(false);
+  }
+  /* "Saved." beside the Save that made it, gone after 3 seconds. */
+  function savedHere(id) {
+    var el = $(id);
+    el.textContent = 'Saved.'; el.classList.add('is-on');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove('is-on'); }, 3000);
+  }
 
   /* ---- Music: a YouTube link first, else the MP3s ----------------------- */
   function parseYt(raw) {
@@ -414,7 +442,7 @@
   function saveMusic(okText) {
     var y = parseYt($('ytLink').value);
     if (y === false) { bar('Enter a YouTube link.', true); return Promise.resolve(false); }
-    return act(rpc('save', { p: { music: { yt: y, tracks: tracks, shuffle: $('shuffle').checked } } }), okText || 'Saved.').then(function (ok) { if (ok) musicTouched = false; return ok; });
+    return act(rpc('save', { p: { music: { yt: y, tracks: tracks, shuffle: $('shuffle').checked } } }), okText).then(function (ok) { if (ok) { musicTouched = false; if (!okText) savedHere('musicSaved'); } return ok; });
   }
   $('musicSave').addEventListener('click', function () { saveMusic(); });
   function duration(file) {
@@ -474,11 +502,11 @@
     var b = e.target.closest('.hs-more'); if (!b) return;
     var id = b.closest('.hs-item').getAttribute('data-id');
     var x = items.filter(function (y) { return y.id === id; })[0]; if (!x) return;
-    var items = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
+    var acts = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
       : (data.pinned && data.pinned.id === x.id ? [['release', 'Release']]
         : [['pin:' + (data.top_secs || 6), 'On top for one turn'], ['pin:30', 'On top for 30 seconds'], ['pin:60', 'On top for 1 minute'], ['pin:', 'On top until released']])
         .concat([['next', 'Show on the tree next'], ['download', 'Download'], '-', ['hide', 'Hide', true]]);
-    openMenu(b, items);
+    openMenu(b, acts);
     menu.onclick = function (ev) {
       var k = ev.target.closest('button'); if (!k) return;
       k = k.getAttribute('data-k'); closeMenu();
@@ -668,8 +696,11 @@
          once on joining. */
       setInterval(function () { if (!busy && !document.hidden) load(); }, 10000);
       live = sb.channel('xmas2026')
-        .on('broadcast', { event: 'music' }, function (m) { var t = m && m.payload && m.payload.text; if (t) $('musicState').textContent = 'On the TV: ' + t; })
+        .on('broadcast', { event: 'music' }, function (m) { var t = m && m.payload && m.payload.text; if (t) tvSaid(t); })
         .subscribe(function (st) { if (st === 'SUBSCRIBED') live.send({ type: 'broadcast', event: 'music-ask', payload: {} }); });
+      /* The TV reports every 30 seconds; asked again each 30, judged each 10. */
+      setInterval(function () { try { if (live.state === 'joined') live.send({ type: 'broadcast', event: 'music-ask', payload: {} }); } catch (e) { /* the next ask */ } }, 30000);
+      setInterval(tvCheck, 10000);
     });
   }
   /* The portal's own session; back from signing in there, the page looks again. */
