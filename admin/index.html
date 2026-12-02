@@ -318,7 +318,7 @@
           <form onsubmit="return false">
             <div class="field">
               <label class="field-label" for="authEmail">Company email</label>
-              <input class="input" id="authEmail" type="email" placeholder="email@%agency.website%" autocomplete="email webauthn">
+              <input class="input" id="authEmail" type="email" placeholder="email@%agency.short_domain%" autocomplete="email webauthn">
             </div>
             <!-- Continue sends the code; the passkey, drawn by js/passkey.js
                  only where this browser can use one, is the other way in
@@ -339,7 +339,7 @@
         <div class="pkrow" id="authPkStep" hidden>
           <span class="pkrow-slot pkrow-left">
             <button class="btn pkrow-a" id="authUseEmail" type="button">Use email instead</button>
-            <input class="input pkrow-b" id="authPkEmail" type="email" placeholder="email@%agency.website%" autocomplete="email webauthn" aria-label="Company email" tabindex="-1">
+            <input class="input pkrow-b" id="authPkEmail" type="email" placeholder="email@%agency.short_domain%" autocomplete="email webauthn" aria-label="Company email" tabindex="-1">
           </span>
           <span class="pkrow-slot pkrow-right">
             <button class="btn btn-ink pkrow-a" id="authPkGo" type="button">Use passkey</button>
@@ -4322,7 +4322,7 @@
               <div><label class="field-label" for="tmName">Name</label>
                 <input class="input" id="tmName" aria-required="true" placeholder="John Doe"></div>
               <div><label class="field-label" for="tmEmail">Sign-in email</label>
-                <input class="input" id="tmEmail" autocomplete="off" aria-required="true" type="email" placeholder="email@%agency.website%"></div>
+                <input class="input" id="tmEmail" autocomplete="off" aria-required="true" type="email" placeholder="email@%agency.short_domain%"></div>
               <div><label class="field-label" for="tmRole">User group</label>
                 <select class="select" id="tmRole" aria-required="true" aria-describedby="tmRoleSum"></select>
                 <!-- What the group chosen may do, as its row in Groups reads. -->

@@ -4514,7 +4514,7 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
   transition: opacity var(--t) var(--ease-out), visibility 0s linear var(--t);
 }
 .pkrow-slot > .pkrow-b { opacity: 0; visibility: hidden; pointer-events: none; }
-.pkrow.is-email > .pkrow-left { flex-grow: 1.618; }
+.pkrow.is-email > .pkrow-left { flex-grow: 2.2; }
 .pkrow.is-email .pkrow-slot > .pkrow-a { opacity: 0; visibility: hidden; pointer-events: none; }
 .pkrow.is-email .pkrow-slot > .pkrow-b { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--t) var(--ease-out), visibility 0s; }
 .pkrow-slot > .btn { white-space: nowrap; }
