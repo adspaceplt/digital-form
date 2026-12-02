@@ -455,22 +455,11 @@
     pdfFail: 'The PDF could not be generated. Please try again.',
     pdfCjk: 'The Chinese text could not be added to the PDF. Check the connection and try again.',
     nextBatchLead: 'Planned creatives for the next period, based on this period\'s results.',
-    /* A document template's number series and format (DOCUMENT TEMPLATES,
-       2026-12-02): Settings › Numbering and Settings › Templates alike. */
+    /* A document template's number series (DOCUMENT TEMPLATES, 2026-12-02):
+       Settings › Numbering and Settings › Templates alike. */
     docSeries: { doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' },
     /* An access level as Team names it; the stored keys never move. */
-    accessLevel: { view: 'View', work: 'Edit', manage: 'Full control' },
-    /* Who can use a document (2026-12-02): a section, at a level. */
-    docUse: { 'register.documents': 'Documents', 'clients.documents': 'Clients', 'register.hr': 'HR', suppliers: 'Suppliers' },
-    docUseWord: function (section, level) {
-      return (window.ADspaceWords.line.docUse[section] || 'Documents') +
-        ' · ' + (window.ADspaceWords.line.accessLevel[level] || window.ADspaceWords.line.accessLevel.work);
-    },
-    /* The built-in documents beside a company's own templates. */
-    docBuiltin: { offer: 'Letter of Offer', 'hr.offer': 'Employment Offer', 'hr.contract': 'Employment Contract' },
-    docFormat: function (format, internal, signed) {
-      return format === 'letter' ? 'Official letter' + (signed ? ' · signed' : '') : 'Standard' + (internal ? ' · internal' : '');
-    }
+    accessLevel: { view: 'View', work: 'Edit', manage: 'Full control' }
   };
   /* A notice's glyph by its title, English or 中文 (the cover family,
      2026-11-22): js/maintenance.js draws it in the locks' disc wherever a

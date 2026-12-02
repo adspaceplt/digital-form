@@ -36,6 +36,14 @@
   var PEN = window.ADspaceIcons.glyph('pen');
   var DOTS = window.ADspaceIcons.glyph('more');
   var LANG = { en: 'English', zh: '中文' };
+  /* A template's format, who can use it, and the standard documents'
+     names: this screen's words alone. */
+  function docFormat(format, internal, signed) {
+    return format === 'letter' ? 'Official letter' + (signed ? ' · signed' : '') : 'Standard' + (internal ? ' · internal' : '');
+  }
+  var DOC_USE = { 'register.documents': 'Documents', 'clients.documents': 'Clients', 'register.hr': 'HR', suppliers: 'Suppliers' };
+  function docUseWord(section, level) { return (DOC_USE[section] || DOC_USE['register.documents']) + ' · ' + (W.line.accessLevel[level] || W.line.accessLevel.work); }
+  var DOC_BUILTIN = { offer: 'Letter of Offer', 'hr.offer': 'Employment Offer', 'hr.contract': 'Employment Contract' };
 
   /* A refusal in the team's words (CLAUDE.md §2). */
   var SAID = {
@@ -101,12 +109,12 @@
     while (n.length < (Number(f.width) || 4)) n = '0' + n;
     return 'ADP/' + f.prefix + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
   }
-  function formatWord(t) { return W.line.docFormat(t.format, t.internal, t.signed); }
+  function formatWord(t) { return docFormat(t.format, t.internal, t.signed); }
   /* A built-in document: its name, and its format as the template it uses. */
   var BUILTIN_SIGNED = { offer: true, 'hr.offer': false, 'hr.contract': true };
-  function builtinName(b) { return b.kind === 'type' ? b.name : W.line.docBuiltin[b.key] || b.key; }
-  function builtinFormat(b) { return W.line.docFormat('letter', false, b.kind === 'type' ? b.signed : BUILTIN_SIGNED[b.key]); }
-  function useWord(x) { return W.line.docUseWord(x.use_section, x.use_level); }
+  function builtinName(b) { return b.kind === 'type' ? b.name : DOC_BUILTIN[b.key] || b.key; }
+  function builtinFormat(b) { return docFormat('letter', false, b.kind === 'type' ? b.signed : BUILTIN_SIGNED[b.key]); }
+  function useWord(x) { return docUseWord(x.use_section, x.use_level); }
   function byId(id) { return (st.rows || []).filter(function (t) { return t.id === id; })[0]; }
 
   /* The agency's own fields as the profile holds them, so a preview reads
@@ -191,7 +199,7 @@
   /* Who can use a built-in: a section at a level, asked in place. */
   var USE_LEVELS = [['work', W.line.accessLevel.work], ['manage', W.line.accessLevel.manage]];
   function useChoices(withSuppliers) {
-    return Object.keys(W.line.docUse).filter(function (k) { return withSuppliers || k !== 'suppliers'; }).map(function (k) { return [k, W.line.docUse[k]]; });
+    return Object.keys(DOC_USE).filter(function (k) { return withSuppliers || k !== 'suppliers'; }).map(function (k) { return [k, DOC_USE[k]]; });
   }
   function askUse(x) {
     window.ADspaceConfirm.ask({
@@ -473,7 +481,7 @@
         return;
       }
       $('ndTpl').innerHTML = st.rows.filter(function (t) { return t.may_use; }).map(function (t) {
-        return '<option value="' + esc(t.id) + '">' + esc(t.name + ' · ' + W.line.docFormat(t.format, t.internal, false)) + '</option>';
+        return '<option value="' + esc(t.id) + '">' + esc(t.name + ' · ' + docFormat(t.format, t.internal, false)) + '</option>';
       }).join('');
       var F = window.ADspaceForm;
       var cl = nd.clients.slice().sort(function (a, b) { return String(a.client_code || '').localeCompare(String(b.client_code || '')); });
