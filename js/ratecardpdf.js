@@ -30,9 +30,9 @@
      ADspaceDocs.TEMPLATE; 2026-11-20): the wordmark and FOR INTERNAL USE;
      PRIVATE & CONFIDENTIAL and the page count. The body keeps the card's
      own room (a section a page, as the team's document runs), from under
-     the top margin to 62pt, clear of the foot. */
+     the top margin to 8pt over the foot's baseline. */
   var TOP_Y = H - 75;                 // the body's first line hangs from here
-  var FLOOR = 62;                     // nothing draws below this
+  var FLOOR;                          // nothing draws below this: 8pt over the foot's baseline
   /* The card's own type (the team's document): 11pt, lines 13.68pt apart,
      a cell's words 5.76pt in from its side, a row at least 18.72pt. */
   var BODY = 11, LEAD = 13.68, PAD = 3, PADX = 5.76, ROW = 18.72;
@@ -91,6 +91,7 @@
     var book = fonts.font, reg = fonts.bold, med = fonts.med || fonts.bold, mark = fonts.mark || med;
     var page = null, y = 0;
     var pn = D().pen(PDF, fonts, null, { kind: 'ratecard' });
+    FLOOR = pn.G.foot + 8;              // clear of the foot's row
 
     var safe = function (s) {
       s = String(s == null ? '' : s);
@@ -431,7 +432,7 @@
     pages.forEach(function (pg, i) {
       page = pg; pn.page = pg;
       pn.foot(i, pages.length);
-      text(version, M, 38, 6, book, dark);
+      text(version, M, pn.G.foot - 16, 6, book, dark);
     });
   }
 

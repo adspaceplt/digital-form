@@ -2021,7 +2021,7 @@
     var SP = { tight: RS(-2), line: RS(-1), under: RS(1), block: RS(4) };
     var LH = RS(1);                          // a line of body or cell text
     var PADX = RS(-2), ROW = RS(3);          // a cell's side padding, a row's least height
-    var STAMP = p.BOT - 14;                  // the reference line, in the bottom margin over the template's foot
+    var STAMP = p.G.foot + 11;               // the reference line, in the bottom margin over the foot's row
     var FLOOR = p.BOT + 4;                   // nothing draws below the bottom margin
     var y, pageNo = 0;
     var page = function (first) {
