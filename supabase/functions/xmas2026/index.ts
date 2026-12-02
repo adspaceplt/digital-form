@@ -18,7 +18,7 @@
  *       Answers { sent, failed, more }; the page asks again while `more`.
  *   POST { action: 'preview', to, guests: [{ name, count, winner }] }
  *       an admin: the same receipt for sample guests, sent to `to` alone,
- *       with drawn sample ornaments; nothing of a guest's is read or changed.
+ *       with the portal's six sample ornaments (xmas26/img); nothing of a guest's is read or changed.
  *
  * The template's fields: {{name}} {{name_upper}} {{receipt}} {{count}}
  * {{drawings}} {{more}} {{code_img}} {{code_text}} {{mine_url}} {{agency}}
@@ -100,40 +100,28 @@ async function codeImage(text: string): Promise<{ data: Uint8Array; w: number; h
   }
   return { data: await png(w, h, px), w: w / 2, h: h / 2 };
 }
-/* A sample ornament for a preview: a cream disc with a coloured ring and a
-   star of dots, 160 px. */
-async function sample(i: number): Promise<Uint8Array> {
-  const S = 160, px = new Uint8Array(S * S * 4), cols = [[26, 26, 26], [179, 38, 30], [47, 125, 79], [201, 150, 43], [42, 87, 147], [224, 102, 42]];
-  const c = cols[i % cols.length];
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const dx = x - 80, dy = y - 80, r = Math.sqrt(dx * dx + dy * dy), o = (y * S + x) * 4;
-    if (r > 80) continue;
-    const a = Math.atan2(dy, dx), ring = Math.abs(r - (34 + 10 * Math.sin(a * (3 + (i % 4))))) < 4;
-    const [R, G, B] = ring ? c : [251, 246, 236];
-    px[o] = R; px[o + 1] = G; px[o + 2] = B; px[o + 3] = 255;
-  }
-  return await png(S, S, px);
-}
-
 /* ---- The receipt ---------------------------------------------------------- */
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_m, k) => (k in v ? v[k] : ''));
 const part = (t: string, k: string, on: boolean) => on ? t.replace(new RegExp('<!--\\s*/?' + k + '\\s*-->', 'g'), '')
   : t.replace(new RegExp('<!--\\s*' + k + '\\s*-->[\\s\\S]*?<!--\\s*/' + k + '\\s*-->', 'g'), '');
 const receiptNo = (n: number) => 'XMAS26-' + String(n).padStart(4, '0');
 
-type Shown = { thumb: string; at?: string };
+type Shown = { thumb: string; src?: string; at?: string; no?: number | null };
 function grid(shown: Shown[], pic: (p: string) => string, tz: string): string {
   const time = (iso?: string) => iso ? new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '';
-  const cell = (d: Shown, first: boolean) => '<td align="center" valign="top" width="33%" style="padding:7px 0;">' +
-    '<img src="' + esc(pic(d.thumb)) + '" width="84" height="84" alt="" style="display:block;width:84px;height:84px;border-radius:42px;border:1.5px dashed ' +
+  /* Three to a row, each a third of the width: a picture sized in percent
+     (Gmail's phone app drops a fixed width that does not fit), round. */
+  const cell = (d: Shown, first: boolean) => '<td align="center" valign="top" width="33%" style="width:33%;padding:7px 4px;">' +
+    '<img src="' + esc(d.src || pic(d.thumb)) + '" width="96" alt="" style="display:block;margin:0 auto;width:90%;max-width:96px;height:auto;border-radius:50%;border:1.5px dashed ' +
     (first ? '#b8893a' : '#c9bfae') + ';">' +
-    '<div style="margin-top:4px;font-size:10.5px;color:#5e5a52;">' + esc(time(d.at)) + '</div></td>';
+    (d.no ? '<div style="margin-top:4px;font-size:11px;font-weight:600;color:#1a1a1a;">#' + String(d.no).padStart(4, '0') + '</div>' : '') +
+    '<div style="margin-top:' + (d.no ? 1 : 4) + 'px;font-size:10.5px;color:#5e5a52;">' + esc(time(d.at)) + '</div></td>';
   let rows = '';
   for (let i = 0; i < shown.length; i += 3) {
     const r = shown.slice(i, i + 3);
-    rows += '<tr>' + r.map((d, j) => cell(d, i + j === 0)).join('') + '<td></td>'.repeat(3 - r.length) + '</tr>';
+    rows += '<tr>' + r.map((d, j) => cell(d, i + j === 0)).join('') + '<td width="33%" style="width:33%;"></td>'.repeat(3 - r.length) + '</tr>';
   }
-  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">' + rows + '</table>';
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;">' + rows + '</table>';
 }
 
 Deno.serve(async (req) => {
@@ -176,11 +164,11 @@ Deno.serve(async (req) => {
   if (preview) {
     const to = String(body.to || '').trim().toLowerCase();
     if (!/^[^@\s,;<>"]+@[^@\s,;<>"]+\.[a-z]{2,}$/.test(to)) return json({ error: 'bad-email' }, 200, origin);
+    /* Six sample ornaments the portal serves (xmas26/img), so a preview's
+       pictures always load. */
     const samples: Shown[] = [];
     for (let i = 0; i < 6; i++) {
-      const path = 's/sample-' + i + '.png';
-      await store.upload(path, await sample(i), { contentType: 'image/png', upsert: true });
-      samples.push({ thumb: path, at: new Date(Date.now() - (6 - i) * 9 * 60000).toISOString() });
+      samples.push({ thumb: '', src: portal + '/xmas26/img/sample-' + (i + 1) + '.png', no: 40 + i, at: new Date(Date.now() - (6 - i) * 9 * 60000).toISOString() });
     }
     guests = (Array.isArray(body.guests) ? body.guests : []).slice(0, 5).map((g: any, i: number) => {
       const count = Math.max(1, Math.min(200, Number(g.count) || 1));

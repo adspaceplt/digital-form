@@ -40,132 +40,152 @@
     <span class="hs-sep" aria-hidden="true"></span>
     <span class="hs-name">Christmas 2026 · Host</span>
     <span class="hs-state" id="liveState"><i aria-hidden="true"></i><span></span></span>
-    <span class="hs-grow"></span>
-    <button type="button" class="hs-btn" id="mailBtn">Email thank-you notes</button>
-    <button type="button" class="hs-btn" id="zipBtn">Download all</button>
-    <button type="button" class="hs-btn" id="pauseBtn">Pause</button>
-    <button type="button" class="hs-btn hs-primary" id="revealBtn">Reveal winner</button>
-    <button type="button" class="hs-icon" id="moreBtn" aria-label="More" aria-haspopup="menu" aria-expanded="false">
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
-    </button>
   </header>
+
+  <div class="hs-strip" id="strip">
+    <div class="hs-stop" aria-label="Top of the tree" role="group">
+      <div class="hs-topdisc" id="topDisc"></div>
+      <div class="hs-stoptext">
+        <span class="hs-topname" id="topName"></span>
+        <span class="hs-mute" id="topSince"></span>
+      </div>
+      <button type="button" class="hs-btn hs-btn-sm" id="releaseBtn" hidden>Release</button>
+    </div>
+    <span class="hs-vr" aria-hidden="true"></span>
+    <dl class="hs-figs" id="figs"></dl>
+    <span class="hs-vr" aria-hidden="true"></span>
+    <div class="hs-grp">
+      <span class="hs-k" id="intakeLabel">Intake</span>
+      <div class="hs-seg hs-seg-sm" role="group" aria-labelledby="intakeLabel" id="intake">
+        <button type="button" data-in="open" aria-pressed="true">Open</button>
+        <button type="button" data-in="slow" aria-pressed="false">Slow</button>
+        <button type="button" data-in="paused" aria-pressed="false">Paused</button>
+      </div>
+    </div>
+    <div class="hs-grp">
+      <span class="hs-k" id="musicLabel">Music</span>
+      <div class="hs-keys" role="group" aria-labelledby="musicLabel" data-remote>
+        <button type="button" class="hs-icon hs-icon-sm" data-cmd="pause" aria-label="Pause music"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"></rect><rect x="13.9" y="5" width="3.6" height="14" rx="1"></rect></svg></button>
+        <button type="button" class="hs-icon hs-icon-sm" data-cmd="next" aria-label="Next track"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M5 5.5v13l9.5-6.5z"></path><rect x="16" y="5.5" width="3" height="13" rx="1"></rect></svg></button>
+        <button type="button" class="hs-icon hs-icon-sm" data-cmd="quieter" aria-label="Volume down"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 12h12"></path></svg></button>
+        <button type="button" class="hs-icon hs-icon-sm" data-cmd="louder" aria-label="Volume up"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 12h12M12 6v12"></path></svg></button>
+      </div>
+    </div>
+    <span class="hs-grow"></span>
+    <div class="hs-stripacts">
+      <button type="button" class="hs-btn hs-primary" id="revealBtn">Reveal winner</button>
+      <button type="button" class="hs-btn" id="setBtn" aria-expanded="false" aria-controls="panel">Settings<svg class="hs-chev" aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+    </div>
+  </div>
   <p class="hs-bar" id="bar" role="status" hidden></p>
 
-  <div class="hs-grid">
-    <div class="hs-col">
-      <section class="hs-card" aria-label="Top of the tree">
-        <h2>Top of the tree</h2>
-        <div class="hs-top">
-          <div class="hs-topdisc" id="topDisc"></div>
-          <span class="hs-topname" id="topName"></span>
-          <span class="hs-mute" id="topSince"></span>
-        </div>
-        <dl class="hs-facts">
-          <dt>Ornaments</dt><dd id="fCount">0</dd>
-          <dt>Artists</dt><dd id="fPeople">0</dd>
-          <dt>Hidden</dt><dd id="fHidden">0</dd>
-        </dl>
-        <div class="hs-part">
-          <span class="hs-label" id="topModeLabel">Top spot</span>
-          <div class="hs-seg" role="group" aria-labelledby="topModeLabel" id="topMode">
-            <button type="button" data-mode="climb" aria-pressed="true">Climbs up</button>
-            <button type="button" data-mode="pinned" aria-pressed="false">Pinned</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="hs-card" aria-label="Load">
-        <h2>Load</h2>
-        <div class="hs-form">
-          <label for="wait">Wait between drawings <b id="waitVal"></b></label>
-          <input type="range" id="wait" min="10" max="60" step="5">
-          <span class="hs-label" id="intakeLabel">Intake</span>
-          <div class="hs-seg" role="group" aria-labelledby="intakeLabel" id="intake">
-            <button type="button" data-in="open" aria-pressed="true">Open</button>
-            <button type="button" data-in="slow" aria-pressed="false">Slow</button>
-            <button type="button" data-in="paused" aria-pressed="false">Paused</button>
-          </div>
-        </div>
-        <dl class="hs-facts hs-load" id="loadFacts"></dl>
-        <div class="hs-musicrow">
-          <label class="hs-switch"><input type="checkbox" id="testMode"> Test mode</label>
-          <button type="button" class="hs-btn" id="purgeTest" hidden>Delete test data</button>
-        </div>
-      </section>
-
-      <section class="hs-card" aria-label="Screen">
-        <h2>Screen</h2>
-        <div class="hs-remote" id="remote">
-          <button type="button" class="hs-btn" data-cmd="play">Play</button>
-          <button type="button" class="hs-btn" data-cmd="pause">Pause music</button>
-          <button type="button" class="hs-btn" data-cmd="next">Next track</button>
-          <button type="button" class="hs-btn" data-cmd="mute">Mute</button>
-          <button type="button" class="hs-btn" data-cmd="unmute">Unmute</button>
-          <button type="button" class="hs-btn" data-cmd="quieter" aria-label="Volume down">Volume −</button>
-          <button type="button" class="hs-btn" data-cmd="louder" aria-label="Volume up">Volume +</button>
-          <button type="button" class="hs-btn" data-cmd="reload">Reload screen</button>
-        </div>
-      </section>
-
-      <section class="hs-card" aria-label="Schedule">
-        <h2>Schedule</h2>
-        <div class="hs-form">
-          <label for="partyDay">Party starts</label>
-          <div class="hs-row2"><input class="hs-input" type="date" id="partyDay"><input class="hs-input" type="time" id="partyTime" aria-label="Party start time"></div>
-          <label for="closeTime">Tree closes</label>
-          <input class="hs-input" type="time" id="closeTime">
-          <label for="revealTime">Reveal</label>
-          <div class="hs-row2"><input class="hs-input" type="time" id="revealTime">
-            <select class="hs-input" id="revealAuto" aria-label="How the reveal runs"><option value="1">With countdown</option><option value="0">Manual</option></select></div>
-        </div>
-        <button type="button" class="hs-btn" id="schedSave">Save</button>
-      </section>
-
-      <section class="hs-card" aria-label="Music">
-        <h2>Music</h2>
-        <p class="hs-mute" id="musicState" role="status">On the TV: not heard yet</p>
-        <div class="hs-form">
-          <label for="ytLink">YouTube link</label>
-          <input class="hs-input" id="ytLink" inputmode="url" autocomplete="off" placeholder="youtube.com/playlist?list=…">
-        </div>
-        <p class="hs-mute hs-small" id="ytFound" role="status"></p>
-        <div class="hs-musicrow">
-          <span id="musicCount" class="hs-mute"></span>
-          <label class="hs-switch"><input type="checkbox" id="shuffle" checked> Shuffle</label>
-        </div>
-        <ul class="hs-tracks" id="tracks"></ul>
-        <div class="hs-musicrow">
-          <button type="button" class="hs-btn" id="musicSave">Save</button>
-          <label class="hs-btn" for="musicFile">Add MP3</label>
-          <input type="file" id="musicFile" accept=".mp3,audio/mpeg" multiple hidden>
-        </div>
-      </section>
-
-      <section class="hs-card" aria-label="Guests">
-        <h2>Guests</h2>
-        <ul class="hs-guests" id="guests"></ul>
-      </section>
-    </div>
-
-    <section class="hs-card hs-all" aria-label="All ornaments">
-      <div class="hs-allhead">
-        <div class="hs-seg" role="tablist" aria-label="Show" id="filter">
-          <button type="button" role="tab" data-f="all" aria-selected="true"></button>
-          <button type="button" role="tab" data-f="tree" aria-selected="false"></button>
-          <button type="button" role="tab" data-f="hidden" aria-selected="false"></button>
-        </div>
-        <span class="hs-grow"></span>
-        <span class="hs-mute hs-newest">Newest first</span>
+  <div class="hs-panel" id="panel" hidden>
+    <section class="hs-card" aria-label="Schedule">
+      <h2>Schedule</h2>
+      <div class="hs-form">
+        <label for="partyDay">Party starts</label>
+        <div class="hs-row2"><input class="hs-input" type="date" id="partyDay"><input class="hs-input" type="time" id="partyTime" aria-label="Party start time"></div>
+        <label for="closeTime">Tree closes</label>
+        <input class="hs-input" type="time" id="closeTime">
+        <label for="revealTime">Reveal</label>
+        <div class="hs-row2"><input class="hs-input" type="time" id="revealTime">
+          <select class="hs-input" id="revealAuto" aria-label="How the reveal runs"><option value="1">With countdown</option><option value="0">Manual</option></select></div>
       </div>
-      <div class="hs-items" id="items"></div>
-      <p class="hs-empty hs-mute" id="empty" hidden></p>
-      <div class="hs-pager" id="pager" hidden>
-        <button type="button" class="hs-btn" id="prevPage">Previous</button>
-        <span class="hs-mute" id="pageText"></span>
-        <button type="button" class="hs-btn" id="nextPage">Next</button>
+      <button type="button" class="hs-btn" id="schedSave">Save</button>
+    </section>
+
+    <section class="hs-card" aria-label="Tree">
+      <h2>Tree</h2>
+      <dl class="hs-facts">
+        <dt>Ornaments</dt><dd id="fCount">0</dd>
+        <dt>Artists</dt><dd id="fPeople">0</dd>
+        <dt>Hidden</dt><dd id="fHidden">0</dd>
+      </dl>
+      <div class="hs-form">
+        <label for="beat">Tree changes every <b id="beatVal"></b></label>
+        <input type="range" id="beat" min="2" max="6" step="1" aria-describedby="beatHint">
+        <span class="hs-mute" id="beatHint"></span>
+        <label for="topSecs">Top ornament changes every <b id="topSecsVal"></b></label>
+        <input type="range" id="topSecs" min="3" max="15" step="1">
+      </div>
+      <div class="hs-part">
+        <span class="hs-label">Recent top ornaments</span>
+        <ul class="hs-draws" id="draws"></ul>
+      </div>
+    </section>
+
+    <section class="hs-card" aria-label="Load">
+      <h2>Load</h2>
+      <div class="hs-form">
+        <label for="wait">Minimum wait per phone <b id="waitVal"></b></label>
+        <input type="range" id="wait" min="10" max="60" step="5">
+      </div>
+      <dl class="hs-facts hs-load" id="loadFacts"></dl>
+      <div class="hs-musicrow">
+        <label class="hs-switch"><input type="checkbox" id="testMode"> Test mode</label>
+        <button type="button" class="hs-btn" id="purgeTest" hidden>Delete test data</button>
+      </div>
+    </section>
+
+    <section class="hs-card" aria-label="Music">
+      <h2>Music</h2>
+      <p class="hs-mute" id="musicState" role="status">On the TV: not heard yet</p>
+      <div class="hs-remote" data-remote>
+        <button type="button" class="hs-btn" data-cmd="play">Play</button>
+        <button type="button" class="hs-btn" data-cmd="pause">Pause music</button>
+        <button type="button" class="hs-btn" data-cmd="mute">Mute</button>
+        <button type="button" class="hs-btn" data-cmd="unmute">Unmute</button>
+        <button type="button" class="hs-btn" data-cmd="reload">Reload screen</button>
+      </div>
+      <div class="hs-form">
+        <label for="ytLink">YouTube link</label>
+        <input class="hs-input" id="ytLink" inputmode="url" autocomplete="off" placeholder="youtube.com/playlist?list=…">
+      </div>
+      <p class="hs-mute hs-small" id="ytFound" role="status"></p>
+      <div class="hs-musicrow">
+        <span id="musicCount" class="hs-mute"></span>
+        <label class="hs-switch"><input type="checkbox" id="shuffle" checked> Shuffle</label>
+      </div>
+      <ul class="hs-tracks" id="tracks"></ul>
+      <div class="hs-musicrow">
+        <button type="button" class="hs-btn" id="musicSave">Save</button>
+        <label class="hs-btn" for="musicFile">Add MP3</label>
+        <input type="file" id="musicFile" accept=".mp3,audio/mpeg" multiple hidden>
+      </div>
+    </section>
+
+    <section class="hs-card" aria-label="Guests">
+      <h2>Guests</h2>
+      <ul class="hs-guests" id="guests"></ul>
+    </section>
+
+    <section class="hs-card" aria-label="Event data">
+      <h2>Event data</h2>
+      <div class="hs-acts">
+        <button type="button" class="hs-btn" id="mailBtn">Email thank-you notes</button>
+        <button type="button" class="hs-btn" id="zipBtn">Download all</button>
+        <button type="button" class="hs-btn" id="testBtn">Send a test receipt</button>
+        <button type="button" class="hs-btn hs-danger" id="purgeBtn">Delete event data</button>
       </div>
     </section>
   </div>
+
+  <section class="hs-card hs-all" aria-label="All ornaments">
+    <div class="hs-allhead">
+      <div class="hs-seg" role="tablist" aria-label="Show" id="filter">
+        <button type="button" role="tab" data-f="all" aria-selected="true"></button>
+        <button type="button" role="tab" data-f="tree" aria-selected="false"></button>
+        <button type="button" role="tab" data-f="hidden" aria-selected="false"></button>
+      </div>
+      <span class="hs-grow"></span>
+      <form class="hs-find" id="findForm" role="search"><input class="hs-input" id="findNo" type="search" inputmode="numeric" autocomplete="off" placeholder="Number" aria-label="Ornament number"></form>
+      <span class="hs-mute hs-newest">Newest first</span>
+    </div>
+    <div class="hs-items" id="items"></div>
+    <p class="hs-empty hs-mute" id="empty" hidden></p>
+    <div class="hs-more-load" id="moreRow"><span class="hs-mute" id="moreText"></span><button type="button" class="hs-btn" id="moreRetry" hidden>Try again</button></div>
+  </section>
+  <button type="button" class="hs-btn hs-primary hs-newpill" id="newPill" hidden></button>
 </div>
 
 <div class="hs-menu" id="menu" role="menu" hidden></div>
