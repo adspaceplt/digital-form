@@ -100,9 +100,7 @@
   var filling = false;
   function first() {
     if (!firstBtn || !$('authEmailStep')) return;
-    /* Autofill starts once the signed-out cover is drawn, never on a
-       signed-in load (its captcha is asked only then). */
-    if (!filling && $('authPanel') && !$('authPanel').hidden) { filling = true; autofill(false); }
+
     var pk = on && !emailInstead && window.ADspaceSignin && window.ADspaceSignin.lastWay &&
       window.ADspaceSignin.lastWay() === 'passkey' && $('authCodeStep').hidden;
     $('authPkStep').hidden = !pk;
@@ -115,6 +113,13 @@
     inBtn.hidden = false;
     if (window.ADspaceSignin) window.ADspaceSignin.lastUsed({ email: $('authSend'), passkey: inBtn });
     inBtn.addEventListener('click', function () { signInFrom(inBtn); });
+  }
+  /* Autofill starts when the person first reaches for the email box (its
+     security check is asked only then, never on a load). */
+  if ($('authEmail') && on) {
+    ['focus', 'pointerdown'].forEach(function (ev) {
+      $('authEmail').addEventListener(ev, function () { if (!filling) { filling = true; autofill(false); } });
+    });
   }
   if (firstBtn && on) {
     firstBtn.addEventListener('click', function () { signInFrom(firstBtn); });
