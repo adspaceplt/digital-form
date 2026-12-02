@@ -123,7 +123,7 @@
     document.addEventListener('touchstart', function (e) {
       pulling = false; armed = false; dist = 0;
       if (e.touches.length !== 1 || !standalone() || !onList() || busy()) return;
-      if ((window.scrollY || document.documentElement.scrollTop) > 0) return;
+      if (window.ADspaceChrome.scrollY() > 0) return;
       var t = e.target;
       /* A gesture that belongs to something else: a board drag, a strip that
          scrolls sideways, a field. */
@@ -137,7 +137,7 @@
       /* A move that has not gone anywhere yet (a finger settling) is not a
          change of mind; going up, sideways or scrolling the page is. */
       if (dy === 0 && Math.abs(dx) < 4) return;
-      if (dy < 0 || Math.abs(dx) > dy || (window.scrollY || document.documentElement.scrollTop) > 0) {
+      if (dy < 0 || Math.abs(dx) > dy || window.ADspaceChrome.scrollY() > 0) {
         hide();
         pulling = false; dist = 0; armed = false;
         return;

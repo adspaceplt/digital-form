@@ -316,7 +316,7 @@
       var files = dueList().length;
       window.ADspaceOnboard.kit(box, kit, { step: 1, total: 1 + files, done: function () {
         if (bridge.welcomeDone) bridge.welcomeDone();
-        if (dueList().length) { paintGate(); window.scrollTo(0, 0); }
+        if (dueList().length) { paintGate(); window.ADspaceChrome.scrollTo(0); }
         else if (bridge.handbookCleared) { box.hidden = true; box.innerHTML = ''; if (secK) secK.classList.remove('is-onboard'); bridge.handbookCleared(); }
       } });
       return;

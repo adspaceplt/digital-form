@@ -40,12 +40,20 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   photo tab (`tests/tabbar.js`, `tests/waiting.js`). It sits low, 14px
   less than the home bar's inset above the edge (`--tabbar-bottom`; the
   user: "can go abit down"). The bar never shrinks or moves on scroll
-  (the user, 2026-12-01: "keep bar fixed"; `tests/tabbar.js`). Where a phone's page stands upright and narrower than its
+  (the user, 2026-12-01: "keep bar fixed"; `tests/tabbar.js`). The console
+  document never scrolls under a tab bar; the content is the scroll owner
+  (the app shell, 2026-12-02): `.console` is one column the screen's
+  height, `.console-main` the one scroll container and the bar an in-flow
+  row under it (beside it upright), never `position: fixed`; every script
+  reads, sets and follows the page's scroll through `ADspaceChrome`
+  (`scroller`, `scrollY`, `scrollTo`, `onScroll`, js/chrome.js), never the
+  window's own (`tests/tabbar.js`, `tests/visit.js`). A desk keeps the
+  document's scroll. Where a phone's page stands upright and narrower than its
   screen (the iPhone Duo's front screen, Safari's controls in a column at
   its right; `ADSPACE_TABSIDE` in the head script, `:root.tabbar-side`,
   measured on the layout's width and never while pinched in),
   the bar stands upright at the right edge, its tabs glyphs alone named for
-  a screen reader, the page keeping its column clear (`--tabbar-room`),
+  a screen reader, in a column of its own beside the content,
   More and every panel opening beside it, never drawn in, a finger drawn
   down it as along it (the user, 2026-10-27: "at the right as portrait
   tabs", "just the glyphs icons"; `tests/tabbar.js`). My Work held half a

@@ -3080,8 +3080,9 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
    phone's page stands narrower than its screen, Safari keeps its own
    controls in a column at the right, and the bar takes that column's line:
    the same tabs one over another, its foot on the bar's usual floor. The
-   page keeps the bar's column clear (`--tabbar-room`) in place of the foot,
-   More and every panel open beside it, and it is never drawn in. Its tabs
+   app shell stands it in a column of its own beside the content
+   (`--tabbar-room` is that column for what floats: More and every panel
+   open beside it), and it is never drawn in. Its tabs
    are their glyphs alone, each still named for a screen reader (the user,
    the same day: "no text needed … just the glyphs icons"). */
 :root.has-tabbar.tabbar-side {
@@ -3092,9 +3093,10 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
   --sheet-floor: var(--tabbar-bottom);
   --tb-h: var(--tabbar-w);
 }
+:root.has-tabbar.tabbar-side .console:not([hidden]) { flex-direction: row; }
 :root.has-tabbar.tabbar-side .tabbar:not([hidden]) {
-  left: auto; right: var(--tabbar-right); bottom: var(--tabbar-bottom);
-  width: var(--tabbar-w); max-width: none; height: auto; margin: 0;
+  align-self: flex-end;
+  width: var(--tabbar-w); max-width: none; height: auto; margin: 0 var(--tabbar-right) var(--tabbar-bottom) 8px;
   max-height: calc(100vh - var(--head-h) - var(--tabbar-bottom) - 16px); overflow-y: auto;
   grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(var(--tabs, 5), 52px);
   padding: 3px; border-radius: calc(var(--tabbar-w) / 2); corner-shape: round;
@@ -3108,7 +3110,6 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
   top: 0; left: 3px; width: calc(100% - 6px); height: var(--tw, 0px);
   transform: translateY(var(--tx, 0px));
 }
-:root.has-tabbar.tabbar-side .console-body { padding-right: var(--tabbar-room); }
 :root.has-tabbar.tabbar-side .sidebar {
   right: var(--tabbar-room); bottom: var(--tabbar-bottom);
   max-height: calc(100vh - var(--tabbar-bottom) - var(--head-h) - 16px);
@@ -6841,7 +6842,7 @@ button.vs-row {
 .vs-editform > .fsec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .vs-editform .fsec > .fsec-h + .row, .vs-editform .vs-writehead + .msg + .row { margin-top: 0; }
 .vs-editfoot {
-  position: sticky; bottom: var(--tabbar-space); z-index: 5;
+  position: sticky; bottom: 0; z-index: 5;
   display: grid; gap: 8px; padding: 12px 0 max(12px, env(safe-area-inset-bottom, 0px));
   background: var(--chrome); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   border-top: 1px solid var(--line);

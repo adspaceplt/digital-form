@@ -3717,7 +3717,7 @@
       if (window.ADspaceTeam && window.ADspaceTeam.close) window.ADspaceTeam.close();
       enterTeam();
       if (bridge.setUrl) bridge.setUrl();
-      window.scrollTo(0, 0);
+      window.ADspaceChrome.scrollTo(0);
     },
     /* The bell's letter opens Letters, read again. */
     openLetters: function () { st.mv = 'letters'; st.letters = null; if (bridge.show) bridge.show('mine'); },

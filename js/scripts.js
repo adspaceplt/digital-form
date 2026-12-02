@@ -358,7 +358,7 @@
     st.open = { id: id };
     $('vsListView').hidden = true;
     $('vsRecord').hidden = false;
-    window.scrollTo(0, 0);
+    window.ADspaceChrome.scrollTo(0);
     if (push && bridge.pushUrl) bridge.pushUrl(); else if (bridge.setUrl) bridge.setUrl();
     UI.skeleton($('vsRecBody'), 3);
     return readScript(id).then(pingDraw).then(function () {
@@ -404,15 +404,14 @@
     });
     if (!row && $('vsVoShot') && !$('vsVoShot').checked) row = $('vsRecBody').querySelector('[data-vo]');
     if (!row) return;
-    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     /* Two frames: the pane's width classes (`is-narrow`, js/state.js) are
        written by a ResizeObserver after the first layout. */
     requestAnimationFrame(function () { requestAnimationFrame(function () {
       if (!row.isConnected) return;
       var r = row.getBoundingClientRect();
       if (r.top >= 0 && r.bottom <= window.innerHeight * 0.8) return;
-      var to = window.scrollY + r.top - Math.max(0, (window.innerHeight - r.height) / 2);
-      window.scrollTo({ top: Math.max(0, to), behavior: reduce ? 'auto' : 'smooth' });
+      var to = window.ADspaceChrome.scrollY() + r.top - Math.max(0, (window.innerHeight - r.height) / 2);
+      window.ADspaceChrome.scrollTo(to, true);
     }); });
   }
   function backToList() {
@@ -885,9 +884,9 @@
     });
   }
   function repaintScenes(msg, tone) {
-    var y = window.pageYOffset;
+    var y = window.ADspaceChrome.scrollY();
     paintScript();
-    window.scrollTo(0, y);
+    window.ADspaceChrome.scrollTo(y);
     if (msg) sayPic(msg, tone);
   }
   function wirePics(body) {
@@ -1559,7 +1558,7 @@
     st.ai = null;
     st.editing = s.id || 'new';
     showEditor();
-    window.scrollTo(0, 0);
+    window.ADspaceChrome.scrollTo(0);
     if (push !== false && bridge.pushUrl) bridge.pushUrl(); else if (bridge.setUrl) bridge.setUrl();
     st.base = snapshot();
     if (window.ADspaceGrow && window.ADspaceGrow.fit) {
