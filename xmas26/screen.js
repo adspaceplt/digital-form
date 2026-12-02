@@ -361,19 +361,29 @@
     var go = el.requestFullscreen || el.webkitRequestFullscreen;
     if (go) { try { var p = go.call(el); if (p && p.catch) p.catch(function () { /* refused */ }); } catch (e) { /* refused */ } }
   }
-  $('startBtn').addEventListener('click', function () {
+  /* The cover goes first: a player or a fullscreen refusal that throws
+     never leaves the TV stuck behind Start. */
+  function start() {
+    if (started) return;
     started = true;
-    unlock();
     $('start').hidden = true;
-    fullscreen();
+    try { unlock(); } catch (e) { /* the music waits for the host's Play */ }
+    try { fullscreen(); } catch (e) { /* refused */ }
     idle();
-    report();
-  });
-  window.addEventListener('load', function () { $('startBtn').focus(); });
+    try { report(); } catch (e) { /* the next word */ }
+  }
+  $('startBtn').addEventListener('click', start);
+  $('start').addEventListener('click', start);
+  window.addEventListener('load', function () { if (!started) $('startBtn').focus(); });
   $('startBtn').focus();
+  /* An LG remote's OK arrives as keyCode 13 with no key name. */
   document.addEventListener('keydown', function (e) {
-    if (!started) { if (e.key === 'Enter' || e.key === ' ') return; $('startBtn').focus(); return; }
-    var k = e.key.toLowerCase();
+    var code = e.keyCode || e.which;
+    if (!started) {
+      if (e.key === 'Enter' || e.key === ' ' || code === 13 || code === 32) { e.preventDefault(); start(); return; }
+      $('startBtn').focus(); return;
+    }
+    var k = String(e.key || '').toLowerCase();
     if (k === 'm') { muted = !muted; applyVolume(); }
     else if (k === 'arrowup' || k === 'arrowright') louder(10);
     else if (k === 'arrowdown' || k === 'arrowleft') louder(-10);
