@@ -213,6 +213,10 @@
     if (vl) vl.textContent = location.host + '/verify';
     if (bar) bar.hidden = !(mayFamily('client', 'work') || mayFamily('hr', 'work'));
     if (add) add.hidden = !(may('register.documents', 'work') || mayFamily('client', 'work'));
+    /* New document (DOCUMENT TEMPLATES, 2026-12-02): a document from one of
+       the company's templates, with a client or none (js/doctpl.js). */
+    var nw = $('regNew');
+    if (nw) nw.hidden = !(mayFamily('client', 'work') || mayFamily('other', 'work'));
     load();
   }
 
@@ -1812,6 +1816,14 @@
     var on = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); };
     on('regIssue', function () { openIssue({}); });
     on('regAdd', function () { openAdd(null); });
+    on('regNew', function () {
+      var btn = $('regNew');
+      var go = function () {
+        window.ADspaceDocTpl.create({ opener: btn, done: function (line, tone) { say(line, tone); load(); } });
+      };
+      if (window.ADspaceDocTpl) { go(); return; }
+      if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { say('Could not load. Refresh the page.', 'err'); });
+    });
     on('docClose', shutIssue); on('docCancel', shutIssue); on('docGo', sendIssue); on('docPreview', previewIssue);
     on('regAddClose', shutAdd); on('regAddCancel', shutAdd); on('regAddGo', sendAdd);
     on('rvoidClose', shutVoid); on('rvoidCancel', shutVoid);

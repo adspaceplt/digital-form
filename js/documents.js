@@ -477,7 +477,11 @@
     'hr.offer': 'ACL_NOSIGN', 'hr.contract': 'ACL_SIGN', seal: 'ACL',
     perf: 'AL', quotation: 'AL', report: 'AL', script: 'AL',
     ratecard: 'ALP', 'hr.record': 'ALP', 'hr.sheet': 'ALP', 'hr.onboarding': 'ALP', 'hr.kit': 'ALP',
-    checklist: 'ALP', analytics: 'ALP', holidays: 'ALP'
+    checklist: 'ALP', analytics: 'ALP', holidays: 'ALP',
+    /* A document from a template (DOCUMENT TEMPLATES, 2026-12-02): an
+       Official letter is 'ACL' by its signature block; Standard AL, for
+       internal use ALP. */
+    'doc.letter': 'ACL', 'doc.standard': 'AL', 'doc.internal': 'ALP'
   };
   function templateOf(kind, signed) {
     var t = TEMPLATE[kind] || 'AL';
@@ -718,6 +722,7 @@
       return p.replace(/\s*\n\s*/g, ' ').trim();
     }).filter(Boolean);
   }
+  var CJK = /[\u3000-\u9fff\uff00-\uffef]/;
   function letterLangs(doc) {
     return (doc.languages && doc.languages.length ? doc.languages : ['en']).filter(function (l) {
       return l === 'en' || String((doc.body || {})[l] || '').trim();
@@ -727,6 +732,7 @@
      quotation's), else the family's. */
   function letterKind(doc) {
     if (doc.pdfKind) return doc.pdfKind;
+    if (doc.body && doc.body.template) return 'doc.letter';
     return doc.family === 'hr' ? 'letter.hr' : doc.family === 'supplier' ? 'letter.supplier' : 'letter.client';
   }
   function letterPages(pdf, PDF, fonts, logo, doc) {
@@ -766,7 +772,8 @@
        (the body face), each block a blank line from the next. */
     y = pn.pc(y);
     y = pn.ref(y, 'Our Ref', doc.serial);
-    y = pn.ref(y, 'Date', refDate(doc.issued_at));
+    /* A template's Date line where it has one, else the document's day. */
+    y = pn.ref(y, 'Date', String((doc.recipient || {}).date || '').trim() || refDate(doc.issued_at));
     y -= pn.G.afterPc - pn.G.refLine;
     var to = [];
     String(hr ? rc.name || '' : String(rc.name || '').toUpperCase()).split(/\r?\n/).forEach(function (s) {
@@ -783,7 +790,12 @@
     y -= LH;
 
     if (String(doc.title || '').trim()) {
-      wrap(String(doc.title).toUpperCase(), R - M, BODY, med).forEach(function (ln) { line(ln, med, BODY, pn.strong); });
+      /* A Chinese title takes the Chinese face and breaks by glyph. */
+      if (CJK.test(doc.title) && fonts.cjk) {
+        pn.wrapCjk(String(doc.title), R - M, BODY, fonts.cjk).forEach(function (ln) {
+          need(LH); pn.page.drawText(ln, { x: M, y: y, size: BODY, font: fonts.cjk, color: pn.strong }); y -= LH;
+        });
+      } else wrap(String(doc.title).toUpperCase(), R - M, BODY, med).forEach(function (ln) { line(ln, med, BODY, pn.strong); });
       y -= LH;
     }
     if (String(doc.salutation || '').trim()) { line(doc.salutation); y -= LH; }
@@ -1697,7 +1709,7 @@
     liveDoc: liveDoc, letterState: letterState, idemKey: idemKey,
     // What js/letters.js draws with, so there is one letterhead.
     pen: pen, codeOf: codeOf, codeWord: codeWord, withCode: withCode, TEMPLATE: TEMPLATE, templateOf: templateOf, INTERNAL: INTERNAL, verifyLine: verifyLine, PAGE: G, embedFonts: embedFonts, embedLogo: embedLogo, letterDate: letterDate, refDate: refDate, TITLE: TITLE, watermark: watermark,
-    letterPages: letterPages, letterFoot: letterFoot, formFields: formFields, meta: meta, letterLangs: letterLangs,
+    letterPages: letterPages, letterFoot: letterFoot, paintPages: paintPages, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
     logoWarn: function () { return logoWarn; }
   };
 })();

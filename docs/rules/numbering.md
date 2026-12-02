@@ -35,6 +35,11 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     confirmed; a revision after Sent is numbered under its family's first
     quotation, `ADP/QT2611-C02-R1`, `-R2`, never a new serial (the `request`
     and `revision` rows of `id_formats`, set in Settings, Work: Numbering, Request and quotation numbers).
+  - a document from a template `ADP/{prefix}{YYMM}-{n}` in its series
+    (Letters `LTR`, Internal forms `INT`, Documents `DOC`; `id_formats`
+    `doc_letter`, `doc_internal`, `doc_standard`, 3 to 6 digits, Settings,
+    Work: Numbering, Document numbers), counted a month, taken only at
+    Issue (`doc_series_ref`; 2026-12-02);
   - A new reference follows the house scheme (the user, 2026-11-26):
     the shortest prefix is the top of the structure and the longer ones
     hang under it. `ADP` names what the ADspace Digital Portal issued;

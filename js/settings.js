@@ -297,6 +297,21 @@
           'Revisions ' + rows.map(function (x) { return String((x.template || {}).version || '').replace(/-/g, '\u2011'); }).join(' and ')]);
       });
     },
+    /* Document templates (2026-12-02): how many stand. */
+    doctpl: function () {
+      return db.rpc('doc_templates_list').then(function (r) {
+        if (r.error || !r.data || r.data.error) throw r.error || new Error('doctpl');
+        var n = (r.data.rows || []).length;
+        return n ? plural(n, 'template', 'templates') : 'No templates.';
+      });
+    },
+    /* Document numbers (2026-12-02): each series' next reference. */
+    docno: function () {
+      return db.rpc('id_formats_list').then(function (r) {
+        if (r.error || !Array.isArray(r.data)) throw r.error || new Error('docno');
+        return parts(r.data.filter(function (f) { return window.ADspaceWords.line.docSeries[f.kind]; }).map(function (f) { return docWord(f); }));
+      });
+    },
     types: function () {
       return db.from('doc_types').select('id, active').then(function (r) {
         if (r.error) throw r.error;
@@ -398,7 +413,9 @@
         biz && { id: 'ids', name: 'Creator and campaign IDs', kind: 'edit', meta: line('ids'), open: function () { openIds(); } },
         /* A request's number, every public submission's (ONE REQUEST
            REFERENCE, 2026-11-26), and a revision's suffix (#1504). */
-        biz && { id: 'quoteno', name: 'Request and quotation numbers', kind: 'edit', meta: line('quoteno'), open: function () { openQuoteNo(); } }]],
+        biz && { id: 'quoteno', name: 'Request and quotation numbers', kind: 'edit', meta: line('quoteno'), open: function () { openQuoteNo(); } },
+        /* A document template's series (DOCUMENT TEMPLATES, 2026-12-02). */
+        biz && { id: 'docno', name: 'Document numbers', kind: 'edit', meta: line('docno'), open: function () { openDocNo(); } }]],
       ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage },
         /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
            minutes against the cap, the switch, the wait, the months a
@@ -640,6 +657,9 @@
     add('templates', 'Templates', 'register', [['Documents and tasks', [
       may('register.types') && { id: 'types', name: 'Document types', kind: 'open', meta: line('types'),
         open: function (btn) { if (W.ADspaceRegister && W.ADspaceRegister.openTypes) W.ADspaceRegister.openTypes(btn); } },
+      /* Document templates (DOCUMENT TEMPLATES, 2026-12-02): the company's
+         own documents on the three preset formats (js/doctpl.js). */
+      may('register.types') && { id: 'doctpl', name: 'Document templates', kind: 'open', meta: line('doctpl'), open: openDocTpl },
       W.ADspaceOps && may('ops.workflows') && { id: 'tasktpl', name: 'Task templates', kind: 'open', meta: line('tasktpl'),
         open: function (btn) { if (W.ADspaceOps.openTemplates) W.ADspaceOps.openTemplates(btn); } },
       W.ADspaceCRM && W.ADspaceCRM.openWording && full('services') && { id: 'wording', name: 'Rate Card wording', kind: 'open', meta: line('wording'),
@@ -694,13 +714,13 @@
     ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
     ['clients', 'Clients', 'work', [['', ['details', 'industries', 'followup', 'feedback', 'analytics']]]],
     ['creators', 'Creators', 'work', [['', ['creatorpay', 'crsheet', 'billdone']]]],
-    ['numbering', 'Numbering', 'work', [['', ['numbering', 'tripno', 'ids', 'quoteno']]]],
+    ['numbering', 'Numbering', 'work', [['', ['numbering', 'tripno', 'ids', 'quoteno', 'docno']]]],
     ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
     ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
     ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']]]],
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
-    ['documents', 'Documents', 'templates', [['', ['types', 'tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
+    ['documents', 'Documents', 'templates', [['', ['doctpl', 'types', 'tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
     ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
     ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt', 'voicesets']]]],
     /* What the System account alone sees and changes (multi-company
@@ -714,7 +734,7 @@
     ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator and quotation numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator, quotation and document numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document templates and types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -764,7 +784,7 @@
     creatorpay: 'campaigns', crsheet: 'campaigns', billdone: 'campaigns', ids: 'campaigns', 'mail-creators': 'campaigns',
     quoteno: 'services', quotewa: 'services', 'tpl-quotation-terms': 'services',
     'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
-    types: 'register', wording: 'register',
+    types: 'register', wording: 'register', doctpl: 'register', docno: 'register',
     hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring',
     'perf-months': 'performance', 'perf-quarters': 'performance', 'perf-company': 'performance', 'perf-commission': 'performance', 'tpl-performance': 'performance',
     autocount: 'personnel', healthcheck: 'health', healthwd: 'health'
@@ -1635,6 +1655,73 @@
         }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
       });
     }).catch(function () { rowSay('quoteno')('Could not load. Refresh the page.', 'err'); });
+  }
+  /* A document series' next reference as the database writes it
+     (`doc_series_ref`): ADP/{prefix}{YYMM}-{n}, counted a month. */
+  function docWord(f, prefix, width) {
+    var t = window.ADspaceClock.today(), n = String(Math.max(1, Number(f.next) || 1)), w = Number(width || f.width) || 4;
+    while (n.length < w) n = '0' + n;
+    return window.ADspaceWords.line.docSeries[f.kind] + ' ' + 'ADP/' + (prefix || f.prefix) + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
+  }
+  var DOC_KINDS = ['doc_letter', 'doc_internal', 'doc_standard'];
+  function openDocNo() {
+    db.rpc('id_formats_list').then(function (r) {
+      var by = {};
+      ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
+      if (r.error || !by.doc_letter) {
+        rowSay('docno')(r.error && /function|schema cache/i.test(r.error.message) || !by.doc_letter ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
+        return;
+      }
+      var fields = [];
+      DOC_KINDS.forEach(function (k) {
+        fields.push({ name: k + '_prefix', label: 'Prefix', head: window.ADspaceWords.line.docSeries[k], half: true, value: by[k].prefix || '', required: true });
+        fields.push({ name: k + '_width', label: 'Digits', half: true, value: String(by[k].width || ''), required: true });
+      });
+      window.ADspaceConfirm.ask({
+        title: 'Document numbers', go: 'Save', wait: true, fields: fields,
+        preview: function (get) {
+          return ['Next:'].concat(DOC_KINDS.map(function (k) {
+            var p = String(get(k + '_prefix').value || '').trim().toUpperCase(), w = String(get(k + '_width').value || '').trim();
+            return docWord(by[k], /^[A-Z]{1,6}$/.test(p) ? p : '', /^[3-6]$/.test(w) ? w : '');
+          })).concat(['The count starts again each month.']);
+        },
+        check: function (v) {
+          var bad = '';
+          DOC_KINDS.some(function (k) {
+            if (!/^[A-Za-z]{1,6}$/.test(String(v[k + '_prefix'] || '').trim())) { bad = IDS_SAID['bad-prefix']; return true; }
+            if (!/^[3-6]$/.test(String(v[k + '_width'] || '').trim())) { bad = DOCNO_WIDTH; return true; }
+            return false;
+          });
+          return bad;
+        }
+      }, function (v) {
+        var steps = DOC_KINDS.filter(function (k) {
+          return String(v[k + '_prefix']).trim().toUpperCase() !== by[k].prefix || Number(v[k + '_width']) !== Number(by[k].width);
+        });
+        function one(i) {
+          if (i >= steps.length) return Promise.resolve('');
+          var k = steps[i];
+          return db.rpc('id_format_set', { p_kind: k, p_prefix: String(v[k + '_prefix']).trim().toUpperCase(), p_width: Number(v[k + '_width']),
+            p_next: Number(by[k].next) || 1, p_pattern: null }).then(function (r2) {
+            if (r2.error) return /function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.';
+            var d = r2.data || {};
+            if (d.error) return d.error === 'bad-width' ? DOCNO_WIDTH : (IDS_SAID[d.error] || 'Not saved. Please try again.');
+            return one(i + 1);
+          });
+        }
+        return one(0).then(function (err) {
+          if (!err) { readLine('docno'); rowSay('docno')(steps.length ? 'Saved.' : 'No change.', 'ok'); }
+          return err;
+        }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+      });
+    }).catch(function () { rowSay('docno')('Could not load. Refresh the page.', 'err'); });
+  }
+  var DOCNO_WIDTH = 'Enter a number of digits from 3 to 6.';
+  /* Document templates: js/doctpl.js, fetched on the first press. */
+  function openDocTpl(btn) {
+    var go = function () { window.ADspaceDocTpl.manage({ opener: btn, done: function () { readLine('doctpl'); } }); };
+    if (window.ADspaceDocTpl) { go(); return; }
+    if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { rowSay('doctpl')('Could not load. Refresh the page.', 'err'); });
   }
   function openTripNo() {
     db.rpc('id_formats_list').then(function (r) {

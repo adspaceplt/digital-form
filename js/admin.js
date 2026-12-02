@@ -3603,6 +3603,8 @@
     'document.restored':     ['Document restored', 'is-ok', 'register'],
     'document.deleted':      ['Document deleted', 'is-danger', 'register'],
     'document.reissued':     ['Document reissued', '', 'register'],
+    /* A document template made, changed, removed or restored (2026-12-02). */
+    'document.template':     ['Document template changed', '', 'register'],
     'register.added':        ['Document added', 'is-ok', 'register'],
     'register.edited':       ['Document edited', '', 'register'],
     /* A supplier (2026-10-18), filed by the database under Suppliers. */
