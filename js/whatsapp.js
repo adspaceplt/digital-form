@@ -505,7 +505,7 @@
     var s = mlState(x);
     var row = document.createElement('button');
     row.type = 'button';
-    row.className = 'wam-row eml-row';
+    row.className = 'wam-row eml-row prow';
     row.setAttribute('data-id', x.id);
     row.setAttribute('aria-label', (onRecord ? x.subject : ML_KIND[x.kind] || 'Email') + ' to ' + (x.to_name || x.to_email || 'a deleted address') + ', ' + s[0]);
     var parts = function (list) {
@@ -515,16 +515,16 @@
     };
     row.innerHTML =
       (onRecord
-        ? '<span class="wam-to"><b>' + esc(x.subject) + '</b>' +
+        ? '<span class="wam-to pr-main"><b>' + esc(x.subject) + '</b>' +
             '<small class="wam-parts">' + parts([x.to_name || x.to_email || window.ADspaceWords.line.addrGone, x.reference]) + '</small></span>'
-        : '<span class="wam-to"><b>' + esc(x.to_name || x.to_email || window.ADspaceWords.line.addrGone) + '</b>' +
+        : '<span class="wam-to pr-main"><b>' + esc(x.to_name || x.to_email || window.ADspaceWords.line.addrGone) + '</b>' +
             '<small class="wam-parts">' + parts([ML_KIND[x.kind] || 'Email', mlWho(x), x.to_name ? x.to_email : '']) + '</small></span>') +
       /* A New email leads with its subject, its file under it. */
       '<span class="wam-tpl"><span>' + esc(x.source === 'manual' ? x.subject : ML_KIND[x.kind] || 'Email') + '</span>' +
         '<small class="wam-tplline"><span class="wam-tplname">' + esc(x.source === 'manual' ? x.reference || 'Email' : x.reference || x.subject || '') + '</span></small></span>' +
       '<span class="wam-by">' + esc(mlAsker(x) || x.sent_by || 'Automatic') + '</span>' +
-      '<span class="wam-state"><span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span>' +
-        '<small class="wam-when">' + esc(whenOf(x.sent_at || x.created_at)) + '</small></span>';
+      '<span class="wam-state pr-state"><span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></span>' +
+      '<small class="wam-when pr-end">' + esc(whenOf(x.sent_at || x.created_at)) + '</small>';
     row.addEventListener('click', function () { mlOpen(x, row); });
     return row;
   }
@@ -848,18 +848,18 @@
     var s = statusOf(x);
     var row = document.createElement('button');
     row.type = 'button';
-    row.className = 'wam-row eml-row';
+    row.className = 'wam-row eml-row prow';
     row.setAttribute('data-id', x.id);
     row.setAttribute('aria-label', (KIND[x.purpose] || 'Message') + ' copied for ' + (x.to_name || x.client || 'WhatsApp') + ' by ' + (x.created_by || 'a colleague'));
     var parts = [KIND[x.purpose] || 'Message', x.to_name ? x.client : ''].filter(Boolean).map(function (w, i) {
       return i ? '<wbr><span class="wam-part"><span class="wam-sep"> · </span>' + esc(w) + '</span>' : '<span class="wam-part">' + esc(w) + '</span>';
     }).join('');
     row.innerHTML =
-      '<span class="wam-to"><b>' + esc(x.to_name || x.client || 'WhatsApp') + '</b><small class="wam-parts">' + parts + '</small></span>' +
+      '<span class="wam-to pr-main"><b>' + esc(x.to_name || x.client || 'WhatsApp') + '</b><small class="wam-parts">' + parts + '</small></span>' +
       '<span class="wam-tpl"><span>' + esc(KIND[x.purpose] || 'Message') + '</span><small class="wam-tplline"><span class="wam-tplname">Sent by hand</span></small></span>' +
       '<span class="wam-by">' + esc(x.created_by || 'Colleague') + '</span>' +
-      '<span class="wam-state"><span class="chip-state ' + s[2] + '">' + esc(s[1]) + '</span>' +
-        '<small class="wam-when">' + esc(whenOf(x.created_at)) + '</small></span>';
+      '<span class="wam-state pr-state"><span class="chip-state ' + s[2] + '">' + esc(s[1]) + '</span></span>' +
+      '<small class="wam-when pr-end">' + esc(whenOf(x.created_at)) + '</small>';
     row.addEventListener('click', function () { copyOpen(x, row); });
     return row;
   }

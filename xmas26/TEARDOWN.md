@@ -22,7 +22,8 @@ about a month after the party: everything below goes, nothing is kept.
    or the Management API's postgrest config), leaving `public,graphql_public`.
 6. **Delete the edge function** `xmas2026`.
 7. **One PR removes the code:** the folder `xmas26/` (with `img/sample-1..6.png`, the test receipt's sample ornaments); in the tests
-   repository `xmassql.js`, its row in `affected.json`, its line in `STATUS.md`
+   repository `xmassql.js`, its row in `affected.json`, its line in `STATUS.md`,
+   `mailfn.js`'s count of browser-called functions (25 back to 24)
    and the `xmas2026.` block in `stub2.js` (then `node tests/demo-build.js`); the
    `xmas26/` line in `docs/rules/chrome.md`; the `xmas2026` row in
    `docs/rules/messages.md` and its name in `docs/rules/release.md`; and the
