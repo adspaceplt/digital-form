@@ -295,6 +295,10 @@
      tab; this row decides the Team tabs alone. */
   var DASH_DESC = { on: 'Shows the Team tabs with the cards of each section the group has at Full control.', none: 'The Team tabs are hidden. Me is always shown.',
     empty: 'The Team tabs are empty, as this group has no section at Full control. Give it Full control of a section.' };
+  /* Analytics (2026-12-02): `analytics` in the access map, stored only as
+     `none`, as the Dashboard's is. */
+  var ANL = 'analytics';
+  var ANL_DESC = { on: 'Shows the charts of each section the group can view.', none: 'Analytics and the Dashboard\'s Cash flow figures are hidden.' };
   var VIEW_PARTS = { 'ops.list': 1, 'ops.board': 1, 'ops.calendar': 1 };
 
   /* The levels a part is actually asked for, read off the database's own
@@ -1157,13 +1161,14 @@
     before = before || {}; after = after || {};
     var name = function (k) {
       if (k === DASH) return 'Dashboard Team tabs';
+      if (k === ANL) return 'Analytics';
       var bits = k.split('.');
       var sec = SECTIONS.filter(function (x) { return x[0] === bits[0]; })[0];
       var part = bits[1] && (PARTS[bits[0]] || []).filter(function (x) { return x[0] === bits[1]; })[0];
       return (sec ? sec[1] : bits[0]) + (bits[1] ? ' · ' + (part ? part[1] : bits[1]) : '');
     };
     var word = function (k, v) {
-      if (k === DASH) return v === 'none' ? 'Off' : 'On';
+      if (k === DASH || k === ANL) return v === 'none' ? 'Off' : 'On';
       return v ? (LEVEL_WORD[v] || 'Off') : (k.indexOf('.') > -1 ? 'Same as section' : 'Off');
     };
     var keys = Object.keys(before).concat(Object.keys(after)).filter(function (k, i, a) { return a.indexOf(k) === i; });
@@ -1203,6 +1208,7 @@
     if (r.client_scope === 'own') parts.push(part('Own clients only'));
     GSW.forEach(function (g) { if (r[g[0]]) parts.push(part(g[1])); });
     if (acc[DASH] === 'none') parts.push(part('Dashboard Team tabs: Off'));
+    if (acc[ANL] === 'none') parts.push(part('Analytics: Off'));
     return parts.length ? parts.join(' · ') : part('Off');
   }
 
@@ -1525,6 +1531,9 @@
       '<div class="permpart" data-sec="' + DASH + '"><span class="permpart-name"><span id="grDashName">Dashboard Team tabs</span>' +
         '<small id="grDesc-' + DASH + '"></small></span>' +
         '<button class="switch" type="button" role="switch" aria-checked="true" id="grDash" aria-labelledby="grDashName" aria-describedby="grDesc-' + DASH + '"></button></div>' +
+      '<div class="permpart" data-sec="' + ANL + '"><span class="permpart-name"><span id="grAnlName">Analytics</span>' +
+        '<small id="grDesc-' + ANL + '"></small></span>' +
+        '<button class="switch" type="button" role="switch" aria-checked="true" id="grAnl" aria-labelledby="grAnlName" aria-describedby="grDesc-' + ANL + '"></button></div>' +
       GSW.map(function (g) {
         return '<div class="permpart"><span class="permpart-name" id="grSw-' + g[0] + '">' + esc(g[1]) + '<small>' + esc(g[2]) + '</small></span>' +
           '<button class="switch" type="button" role="switch" aria-checked="false" data-gsw="' + g[0] + '" aria-labelledby="grSw-' + g[0] + '"></button></div>';
@@ -1584,6 +1593,13 @@
     setDash(!dashOn());
     paintPanel();
   });
+  function anlOn() { return $('grAnl').getAttribute('aria-checked') !== 'false'; }
+  function setAnl(on) { $('grAnl').setAttribute('aria-checked', on ? 'true' : 'false'); }
+  $('grAnl').addEventListener('click', function () {
+    if (this.disabled) return;
+    setAnl(!anlOn());
+    paintPanel();
+  });
   function foldSec(sec, open) {
     var box = $('grParts-' + sec), btn = $('grFlags').querySelector('.permsec[data-sec="' + sec + '"] .permsec-toggle');
     if (!box || !btn) return;
@@ -1619,6 +1635,7 @@
   function readAccess() {
     var access = {};
     if (!dashOn()) access[DASH] = 'none';
+    if (!anlOn()) access[ANL] = 'none';
     levelPicks().forEach(function (sel) { access[sel.getAttribute('data-sec')] = sel.value || 'none'; });
     partPicks().forEach(function (sel) {
       var k = sel.getAttribute('data-part');
@@ -1645,6 +1662,7 @@
   function canonMap(acc) {
     var out = {};
     if (acc && acc[DASH] === 'none') out[DASH] = 'none';
+    if (acc && acc[ANL] === 'none') out[ANL] = 'none';
     SECTIONS.forEach(function (s) { out[s[0]] = secLevel(s[0], acc && acc[s[0]]); });
     Object.keys(PARTS).forEach(function (sec) {
       PARTS[sec].forEach(function (p) {
@@ -1657,7 +1675,7 @@
   /* A key's value in the panel's words: a section's level, a part's (Same
      as section where it says nothing of its own), an admin tool On or Off. */
   function valueWord(k, v) {
-    if (k === DASH) return v === 'none' ? 'Off' : 'On';
+    if (k === DASH || k === ANL) return v === 'none' ? 'Off' : 'On';
     if (TOOL[k]) return v ? 'On' : 'Off';
     if (k.indexOf('.') < 0) return LEVEL_WORD[v] || 'Off';
     if (!v) return isGranted(k) ? 'Off' : 'Same as section';
@@ -1665,6 +1683,7 @@
   }
   function keyName(k) {
     if (k === DASH) return 'Dashboard Team tabs';
+    if (k === ANL) return 'Analytics';
     if (TOOL[k]) return partName(k);
     var bits = k.split('.'), sec = secOf(bits[0]);
     return bits[1] ? partName(k) + ' (' + (sec ? sec[1] : bits[0]) + ')' : (sec ? sec[1] : bits[0]);
@@ -1674,7 +1693,8 @@
     var a = canonMap(acc), b = canonMap(base), out = [];
     var keys = Object.keys(a).concat(Object.keys(b)).filter(function (k, i, x) { return x.indexOf(k) === i; });
     var order = function (k) {
-      if (k === DASH) return -1;
+      if (k === DASH) return -2;
+      if (k === ANL) return -1;
       var bits = k.split('.'), i = SECTIONS.map(function (s) { return s[0]; }).indexOf(bits[0]);
       var j = bits[1] ? 1 + (PARTS[bits[0]] || []).map(function (p) { return p[0]; }).indexOf(bits[1]) : 0;
       return (TOOL[k] ? 1000 : 0) + i * 50 + j;
@@ -1723,6 +1743,7 @@
     var swOn = GSW.filter(function (g) { return sw && sw[g[0]]; }).map(function (g) { return g[1]; });
     line += swOn.length ? ' ' + listWords(swOn) + (swOn.length === 1 ? ' is' : ' are') + ' on.' : ' Every switch is off.';
     if (acc[DASH] === 'none') line += ' The Dashboard Team tabs are off.';
+    if (acc[ANL] === 'none') line += ' Analytics is off.';
     /* What differs is counted once, against the preset, by the Custom note
        (2026-10-20, TEAM-8); the sentence names no count of its own. */
     if (tools) line += ' ' + tools + (tools === 1 ? ' admin tool is' : ' admin tools are') + ' on.';
@@ -1738,6 +1759,7 @@
     var lv = {};
     SECTIONS.forEach(function (s) { lv[s[0]] = secLevel(s[0], acc[s[0]]); });
     if (acc[DASH] === 'none') lv[DASH] = 'none';
+    if (acc[ANL] === 'none') lv[ANL] = 'none';
     return sumText(lv, Boolean(r.is_admin), r.client_scope === 'own' ? 'own' : 'all', tools, sw);
   }
   function paintPreview(access, admin, diffs) {
@@ -1764,6 +1786,8 @@
     $('grDesc-' + DASH).textContent = admin ? 'Every level, as an admin.' : access[DASH] === 'none' ? DASH_DESC.none
       : SECTIONS.some(function (s) { return access[s[0]] === 'manage'; }) ? DASH_DESC.on : DASH_DESC.empty;
     $('grDash').disabled = locked || admin;
+    $('grDesc-' + ANL).textContent = admin ? 'Every level, as an admin.' : ANL_DESC[access[ANL] === 'none' ? 'none' : 'on'];
+    $('grAnl').disabled = locked || admin;
     SECTIONS.forEach(function (s) {
       var d = $('grDesc-' + s[0]);
       if (d) d.textContent = admin ? 'Every level, as an admin.' : (DESC[s[0]][access[s[0]] || 'none'] || '');
@@ -1880,6 +1904,7 @@
     if (adm) adm.checked = k === 'admin';
     $('grScope').value = 'all';
     setDash(true);
+    setAnl(true);
     setSwitches(GSW_PRESET[k] || []);
     carried = {};
     if (k !== 'admin') {
@@ -1931,6 +1956,11 @@
         var acc = accessOf(r), off = !r.is_admin && acc[DASH] === 'none';
         var none = !off && !r.is_admin && !SECTIONS.some(function (s) { return acc[s[0]] === 'manage'; });
         return cell(r.name, '<b>' + (off ? 'Off' : 'On') + '</b>' + (none ? '<small>This group has no section at Full control.</small>' : ''), off ? 'is-off' : '');
+      }).join('') + '</div>';
+    html += '<div class="permcmp-row" ' + cols + '><span class="permcmp-sec">Analytics</span>' +
+      roles.map(function (r) {
+        var off = !r.is_admin && accessOf(r)[ANL] === 'none';
+        return cell(r.name, '<b>' + (off ? 'Off' : 'On') + '</b>', off ? 'is-off' : '');
       }).join('') + '</div>';
     CHUNKS.forEach(function (c) {
       html += '<div class="permcmp-chunk">' + esc(c[0]) + '</div>';
@@ -1992,6 +2022,7 @@
     // read nothing else: what it may destroy is always chosen deliberately.
     var acc = r ? accessOf(r) : null;
     setDash(!(acc && acc[DASH] === 'none'));
+    setAnl(!(acc && acc[ANL] === 'none'));
     levelPicks().forEach(function (sel) {
       var k = sel.getAttribute('data-sec');
       sel.value = acc ? secLevel(k, acc[k]) : (k === 'clients' ? 'work' : 'none');

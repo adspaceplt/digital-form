@@ -1395,6 +1395,7 @@
        drawn disabled with its reason (`gateState`, `data-gate`). */
     if (sw) return me.is_admin || me.role === 'admin' || Boolean(me[sw]) ? 3 : 0;
     if (me.is_admin || me.role === 'admin') return 3;
+    if (key === 'team.analytics' && !analyticsOn()) return 0;
     var acc = me.access || {};
     /* Client billing, creator payments and supplier bank details answer
        only where Sensitive details is on; the two payment parts follow
@@ -1575,11 +1576,18 @@
     return isSystemMe() || SETTINGS_KEYS.some(function (k) { return may(k, 'work'); }) ||
       SETTINGS_FULL.some(function (k) { return may(k, 'manage'); }) || may('team.performance', 'view');
   }
+  /* The group's Analytics switch (2026-12-02): `analytics` None in the
+     access map shuts Analytics, as `analytics_on()` does; an admin always
+     holds it. */
+  function analyticsOn() {
+    return Boolean(me) && (me.is_admin || me.role === 'admin' || (me.access || {}).analytics !== 'none');
+  }
   /* Analytics' tabs (js/analytics.js asks this one copy, ON DEMAND,
      2026-11-22): the trends at Full Access on their sections, the cards
      moved from the Dashboard's Team detail at theirs (`groupCan`). `part`
      asks one of the two alone. */
   function analyticsTab(k, part) {
+    if (!analyticsOn()) return false;
     /* Cash flow (2026-12-01): Bukku's copy at Clients: Billing Full control,
        as Payments; neither a trend nor a card moved from the Dashboard. */
     if (k === 'cash') return !part && may('clients.billing', 'manage') && moduleOn('bukku');
@@ -7743,7 +7751,7 @@
     pickable: pickable, pickFrom: pickFrom,
     need: need, needThen: needThen, needSection: needSection, whenSection: whenSection,
     settingsAllowed: settingsAllowed,
-    clientKey: clientKey, clientByKey: clientByKey, analyticsTab: analyticsTab,
+    clientKey: clientKey, clientByKey: clientByKey, analyticsTab: analyticsTab, analyticsOn: analyticsOn,
     /* ===== Console search (js/search.js) =====
        Land where the address says, the way a reload does: a content set is
        reached through its client, which only this file opens. */
