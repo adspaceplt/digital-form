@@ -1,5 +1,5 @@
-/* The big screen (XMAS2026), run in the TV's own browser: Start (the
-   remote's OK) starts the music and goes full screen; before the party a
+/* The big screen (XMAS2026), run in the TV's own browser: it runs as it
+   loads; the remote's first press turns the sound on and goes full screen; before the party a
    countdown, then the tree of drawings and the winner's reveal. The
    database keeps the beat and draws the top and the winner; each change
    reaches the TV on Realtime, so the TV asks nothing a beat (a look every
@@ -267,7 +267,7 @@
   function report() {
     var m = (data && data.music) || {};
     if (!useYt(m) && !(m.tracks || []).length) return tell('No music link');
-    if (!started) return tell('Blocked: press Start on the TV');
+    if (!started) return tell('Blocked: press OK on the TV remote');
     if (useYt(m) && yt && ytReady) {
       var st = -2; try { st = yt.getPlayerState(); } catch (e) { /* not ready */ }
       var title = ''; try { title = (yt.getVideoData() || {}).title || ''; } catch (e) { /* none */ }
@@ -288,7 +288,7 @@
     if (!tracks.length) return;
     if (!queue.length) queue = m.shuffle === false ? tracks.slice() : shuffle(tracks);
     audio.src = X.song(queue.shift());
-    audio.play().then(report).catch(function () { tell('Blocked: press Start on the TV'); });
+    audio.play().then(report).catch(function () { tell('Blocked: press OK on the TV remote'); });
   }
   audio.addEventListener('ended', nextMp3);
   audio.addEventListener('error', function () { if (started && audio.src) setTimeout(nextMp3, 1000); });
@@ -381,35 +381,29 @@
     else if (d === 'louder') louder(10); else if (d === 'quieter') louder(-10);
   }
 
-  /* ---- Start: the remote's OK. ----------------------------------------- */
+  /* ---- The remote: full screen and the first press. ------------------- */
   function fullscreen() {
     var el = document.documentElement;
     if (document.fullscreenElement) return document.exitFullscreen();
     var go = el.requestFullscreen || el.webkitRequestFullscreen;
     if (go) { try { var p = go.call(el); if (p && p.catch) p.catch(function () { /* refused */ }); } catch (e) { /* refused */ } }
   }
-  /* The cover goes first: a player or a fullscreen refusal that throws
-     never leaves the TV stuck behind Start. */
-  function start() {
-    if (started) return;
-    started = true;
-    $('start').hidden = true;
-    try { unlock(); } catch (e) { /* the music waits for the host's Play */ }
+  /* No Start: the show runs as the page loads and the music plays where
+     the TV allows sound on its own. The first press of any remote button
+     (or a click) turns the sound on and goes full screen, once. */
+  started = true;
+  var pressed = false;
+  function firstPress() {
+    if (pressed) return;
+    pressed = true;
+    try { if (audio.paused || (yt && ytReady)) unlock(); } catch (e) { /* the music waits for the host's Play */ }
     try { fullscreen(); } catch (e) { /* refused */ }
-    idle();
     try { report(); } catch (e) { /* the next word */ }
   }
-  $('startBtn').addEventListener('click', start);
-  $('start').addEventListener('click', start);
-  window.addEventListener('load', function () { if (!started) $('startBtn').focus(); });
-  $('startBtn').focus();
-  /* An LG remote's OK arrives as keyCode 13 with no key name. */
+  document.addEventListener('click', firstPress);
+  document.addEventListener('pointerdown', firstPress);
   document.addEventListener('keydown', function (e) {
-    var code = e.keyCode || e.which;
-    if (!started) {
-      if (e.key === 'Enter' || e.key === ' ' || code === 13 || code === 32) { e.preventDefault(); start(); return; }
-      $('startBtn').focus(); return;
-    }
+    if (!pressed) { firstPress(); e.preventDefault(); return; }
     var k = String(e.key || '').toLowerCase();
     if (k === 'm') { muted = !muted; applyVolume(); }
     else if (k === 'arrowup' || k === 'arrowright') louder(10);

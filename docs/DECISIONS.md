@@ -12539,3 +12539,7 @@ The user, 2 Dec ("Ok proceed", through the coordinator): one shared mechanism wh
 - The command bar's search, open at a desk, lays its filters on a second line (bar 30 to 70px on Clients); measured the same on main, so `tests/expand.js` holds the bar's top alone.
 - /client/ sign-in (item 2) held: the client portal has no passkey sign-in (supabase-js 2.45.4, no way to add one), so no browser can meet the passkey-first state; building it needs client passkeys first, a security release of its own.
 
+
+### 2026-12-02 · The Christmas TV starts by itself
+
+The TV's Start cover (needed so a browser lets music play) could not be pressed on the user's LG TV, even after #1713 caught the remote's OK and lifted the cover before the music. The cause on the TV was not found from the sandbox. At the user's word ("Why not just let it start straight?") the cover is gone: the screen runs as it loads, music plays where the TV allows it on its own, and the remote's first press (any button, or a click) turns the sound on and goes full screen. A big-screen page never waits behind a button.
