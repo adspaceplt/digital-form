@@ -124,8 +124,7 @@
     $('releaseBtn').hidden = !d.pinned;
     $('fCount').textContent = d.count; $('fPeople').textContent = d.people; $('fHidden').textContent = d.hidden;
     if (document.activeElement !== $('beat')) $('beat').value = d.beat_secs;
-    if (document.activeElement !== $('topSecs')) $('topSecs').value = d.top_secs;
-    beatText(); $('topSecsVal').textContent = $('topSecs').value + ' s';
+    beatText();
     var ds = d.draws || [];
     $('draws').innerHTML = ds.length ? ds.map(function (x) {
       return '<li><span class="hs-drawdisc"><img alt="" src="' + X.esc(X.pic(x.thumb)) + '"></span><span>' + X.esc(x.name) + '</span>' +
@@ -337,10 +336,8 @@
     $('beatHint').textContent = 'Each ornament shows for about ' + v * 17 + ' s';
   }
   $('beat').addEventListener('input', beatText);
-  $('releaseBtn').addEventListener('click', function () { if (data.pinned) act(rpc('act', { p_id: data.pinned.id, p_act: 'release' }), 'The top ornament is drawn at random again.'); });
+  $('releaseBtn').addEventListener('click', function () { if (data.pinned) act(rpc('act', { p_id: data.pinned.id, p_act: 'release' }), 'The next new drawing will take the top.'); });
   $('beat').addEventListener('change', function () { act(rpc('save', { p: { beat_secs: +this.value } }), 'Tree changes every ' + this.value + ' s.'); });
-  $('topSecs').addEventListener('input', function () { $('topSecsVal').textContent = this.value + ' s'; });
-  $('topSecs').addEventListener('change', function () { act(rpc('save', { p: { top_secs: +this.value } }), 'Top ornament changes every ' + this.value + ' s.'); });
   ['partyDay', 'partyTime', 'closeTime', 'revealTime', 'revealAuto'].forEach(function (id) { $(id).addEventListener('input', function () { formTouched = true; }); });
   $('schedSave').addEventListener('click', function () {
     var day = $('partyDay').value, t = $('partyTime').value;
@@ -353,7 +350,7 @@
   $('revealBtn').addEventListener('click', function () {
     if (data.reveal_at) { act(rpc('reveal', { p_on: false })); return; }
     ask('Reveal the winner?', data.pinned ? 'A drawing is pinned to the top. The reveal will show it.'
-      : 'The tree will stop accepting drawings, the big screen will count down from ten, and a random draw at zero will pick the winner.', data.pinned ? 'Reveal' : 'Reveal winner', false)
+      : 'The tree will stop accepting drawings, the big screen will count down from ten, and the ornament on top at zero wins.', data.pinned ? 'Reveal' : 'Reveal winner', false)
       .then(function (yes) { if (yes) act(rpc('reveal', { p_on: true })); });
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-remote]'), function (r) {
@@ -504,17 +501,17 @@
     var x = items.filter(function (y) { return y.id === id; })[0]; if (!x) return;
     var acts = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
       : (data.pinned && data.pinned.id === x.id ? [['release', 'Release']]
-        : [['pin:' + (data.top_secs || 6), 'On top for one turn'], ['pin:30', 'On top for 30 seconds'], ['pin:60', 'On top for 1 minute'], ['pin:', 'On top until released']])
+        : [['pin:30', 'On top for 30 seconds'], ['pin:60', 'On top for 1 minute'], ['pin:', 'On top until released']])
         .concat([['next', 'Show on the tree next'], ['download', 'Download'], '-', ['hide', 'Hide', true]]);
     openMenu(b, acts);
     menu.onclick = function (ev) {
       var k = ev.target.closest('button'); if (!k) return;
       k = k.getAttribute('data-k'); closeMenu();
       if (k === 'download') { fetch(X.pic(x.full)).then(function (r) { return r.blob(); }).then(function (bl) { save(bl, fileName(x, 1)); }).catch(function () { bar('Not downloaded. Please try again.', true); }); return; }
-      var text = k === 'hide' ? x.name + '’s ornament is hidden.' : k === 'top' ? x.name + '’s ornament is pinned to the top.' : k === 'release' ? 'The top ornament is drawn at random again.' : k === 'next' ? x.name + '’s ornament will appear on the tree next.' : x.name + '’s ornament is back.';
+      var text = k === 'hide' ? x.name + '’s ornament is hidden.' : k === 'top' ? x.name + '’s ornament is pinned to the top.' : k === 'release' ? 'The next new drawing will take the top.' : k === 'next' ? x.name + '’s ornament will appear on the tree next.' : x.name + '’s ornament is back.';
       if (k.indexOf('pin:') === 0) {
         var secs = k.slice(4) ? +k.slice(4) : null;
-        act(rpc('pin', { p_id: x.id, p_secs: secs }), x.name + '’s ornament is on top ' + (secs ? 'for ' + (secs === (data.top_secs || 6) ? 'one turn' : lasting(secs)) : 'until released') + '.');
+        act(rpc('pin', { p_id: x.id, p_secs: secs }), x.name + '’s ornament is on top ' + (secs ? 'for ' + lasting(secs) : 'until released') + '.');
         return;
       }
       act(rpc('act', { p_id: x.id, p_act: k })).then(function (ok) {
