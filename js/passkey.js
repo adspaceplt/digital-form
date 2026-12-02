@@ -13,8 +13,8 @@
  *
  *   ADspacePasskey.on      whether this browser and this library can use one
  *   ADspacePasskey.open()  the Passkeys sheet, from the account menu
- *   ADspacePasskey.offer() once per browser, after an email sign-in on a
- *                          device that has Touch ID, Face ID or a device password
+ *   ADspacePasskey.offer() the reminder after a sign-in, to a colleague with
+ *                          no passkey (passkey_reminder)
  *   ADspacePasskey.mine(n) how many passkeys the signed-in person holds
  *   ADspacePasskey.prove() a passkey that proves the signed-in person, and
  *                          never signs anybody else in
@@ -33,9 +33,6 @@
   var on = Boolean(db && db.auth && typeof db.auth.signInWithPasskey === 'function' &&
     db.auth.passkey && window.PublicKeyCredential);
 
-  var OFFERED = 'adspace-passkey-offer';
-  function seen() { try { return localStorage.getItem(OFFERED) === '1'; } catch (e) { return true; } }
-  function remember() { try { localStorage.setItem(OFFERED, '1'); } catch (e) {} }
 
   /* The browser's and the server's answers, in our words. Pressing Cancel in
      the system's own passkey prompt is a decision, not a fault, so it says
@@ -84,9 +81,7 @@
       }).then(function (r) {
         b.disabled = false;
         if (r && r.error) { if (!cancelled(r.error)) say('authMsg', said(r.error, 'in')); return; }
-        /* Signed in with one, so this browser need never be asked to add one.
-           The console draws itself from the auth event, as after a code. */
-        remember();
+        /* The console draws itself from the auth event, as after a code. */
         window.ADspaceSignin.signedIn('passkey');
       }, function (e) {
         b.disabled = false;
@@ -240,7 +235,6 @@
       rows = (r.data || []).slice().sort(function (a, b) {
         return String(b.created_at || '').localeCompare(String(a.created_at || ''));
       });
-      if (rows.length) remember();
       paint();
       if (then) then();
     }, function () { say('pkMsg', 'Passkeys could not be loaded.'); });
@@ -263,7 +257,6 @@
     db.auth.registerPasskey().then(function (r) {
       b.disabled = false;
       if (r && r.error) { if (!cancelled(r.error)) say('pkMsg', said(r.error, 'add')); return; }
-      remember();
       load(function () { say('pkMsg', 'Added. Next time, sign in with a passkey.', 'ok'); });
     }, function (e) {
       b.disabled = false;
@@ -308,29 +301,64 @@
     $('pkShut').addEventListener('click', shut);
   }
 
-  /* ---- The offer, once --------------------------------------------------
-     After an email sign-in on a device that can hold a passkey, and only
-     while the person has none: one question, asked once per browser, with
-     Not now as the way out. Asked on every sign-in it would be a nag. */
-  function offer() {
-    if (!on || seen()) return;
+  /* ---- The reminder ----------------------------------------------------
+     After every sign-in on a device that can hold a passkey, to a
+     colleague with none (the user,
+     2026-12-02, replacing the once-per-browser offer): the database
+     answers whether to ask (`passkey_reminder`: never a shared account,
+     never once they hold one, never after Don't ask again, which is kept
+     for the account on every device by `passkey_reminder_off`). Not now
+     waits for the next sign-in on this device: the sign-in's own id
+     (`ADspaceAPI.sessionId`) is kept, so a reload of
+     the same sign-in asks nothing. */
+  var LATER = 'adspace-passkey-later';
+  var ask = $('pkAskSheet');
+  function signedAt(then) {
+    Promise.resolve(API.sessionId ? API.sessionId() : '').then(function (c) { then(String(c || '')); })
+      .catch(function () { then(''); });
+  }
+  function laterSeen(at) { try { return Boolean(at) && localStorage.getItem(LATER) === at; } catch (e) { return false; } }
+  function askShut() { if (ask && !ask.hidden) window.ADspaceSheet.close(); }
+  /* Only a device that holds a passkey itself (Face ID, a fingerprint, the
+     device password) is reminded, as the words say. */
+  function platform(then) {
     var P = window.PublicKeyCredential;
     if (!P || typeof P.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') return;
-    P.isUserVerifyingPlatformAuthenticatorAvailable().then(function (yes) {
-      if (!yes) return;
-      db.auth.passkey.list().then(function (r) {
-        if (r.error) return;
-        remember();
-        if ((r.data || []).length) return;
-        window.ADspaceConfirm.ask({
-          title: 'Sign in with a passkey',
-          body: 'Add a passkey and sign in on this device with Touch ID, Face ID or your device password, '
-              + 'without waiting for an email.',
-          go: 'Add passkey',
-          cancel: 'Not now'
-        }, function () { open(null); add(); });
-      }, function () {});
-    }, function () {});
+    P.isUserVerifyingPlatformAuthenticatorAvailable().then(function (yes) { if (yes) then(); }, function () {});
+  }
+  function offer() {
+    if (!on || !ask) return;
+    platform(function () { signedAt(function (at) {
+      if (laterSeen(at)) return;
+      db.rpc('passkey_reminder').then(function (r) {
+        if (!r || r.error || !r.data || r.data.ask !== true) return;
+        ask.setAttribute('data-at', at);
+        say('pkAskMsg', '');
+        window.ADspaceSheet.show(ask, { opener: null, onClose: later });
+      }).catch(function () {});
+    }); });
+  }
+  function later() {
+    var at = ask && ask.getAttribute('data-at');
+    try { if (at) localStorage.setItem(LATER, at); } catch (e) {}
+  }
+  if (ask) {
+    $('pkAskGo').addEventListener('click', function () {
+      later();
+      askShut();
+      open(null); add();
+    });
+    $('pkAskLater').addEventListener('click', function () { later(); askShut(); });
+    $('pkAskShut').addEventListener('click', function () { later(); askShut(); });
+    $('pkAskNever').addEventListener('click', function () {
+      var b = $('pkAskNever');
+      b.disabled = true;
+      db.rpc('passkey_reminder_off').then(function (r) {
+        b.disabled = false;
+        if (!r || r.error || !r.data || !r.data.ok) { say('pkAskMsg', 'Not saved. Please try again.'); return; }
+        askShut();
+      }).catch(function () { b.disabled = false; say('pkAskMsg', 'Not saved. Please try again.'); });
+    });
   }
 
   window.ADspacePasskey = {

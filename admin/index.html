@@ -4249,6 +4249,11 @@
           <svg aria-hidden="true" data-ic="search"></svg>
           <input class="input input-sm" id="teamFind" type="search" placeholder="Search name or sign-in email" aria-label="Search members">
         </span>
+        <!-- Passkeys (2026-12-02): drawn once the counts are read. -->
+        <select class="select select-sm" id="teamPk" aria-label="Filter by passkey" hidden>
+          <option value="all">All</option>
+          <option value="none">No passkey</option>
+        </select>
         <span class="cmdbar-end">
           <span class="cmdbar-quiet">
             <span class="cmdbar-count" id="teamCount"></span>
@@ -6993,6 +6998,28 @@ raya-2026        https://example.com/raya"></textarea>
     <div class="sheet-foot">
       <button class="btn btn-primary" id="pkAdd" type="button">Add passkey</button>
       <button class="btn btn-quiet" id="pkClose" type="button">Close</button>
+    </div>
+  </div>
+</div>
+<!-- The reminder after sign-in to a colleague with no passkey (2026-12-02):
+     Not now asks again at the next sign-in, Don't ask again holds for the
+     account on every device (js/passkey.js). -->
+<div class="sheet" id="pkAskSheet" hidden>
+  <div class="sheet-card formsheet pk-card" role="dialog" aria-modal="true" aria-labelledby="pkAskTitle">
+    <div class="sheet-head">
+      <h3 id="pkAskTitle">Sign in faster with a passkey</h3>
+      <button class="iconbtn" id="pkAskShut" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="askline">Use Face ID or your fingerprint next time, here and on a computer by scanning a code with this phone.</p>
+      <div class="msg" id="pkAskMsg" role="status"></div>
+    </div>
+    <div class="sheet-foot pk-askfoot">
+      <button class="btn btn-primary" id="pkAskGo" type="button">Add passkey</button>
+      <button class="btn btn-quiet" id="pkAskLater" type="button">Not now</button>
+      <button class="linkbtn pk-asknever" id="pkAskNever" type="button">Don't ask again</button>
     </div>
   </div>
 </div>

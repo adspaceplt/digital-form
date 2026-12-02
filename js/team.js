@@ -546,10 +546,13 @@
       fillRolePick();
       /* Every column of every colleague is Team's alone (2026-10-18):
          `team_rows()` answers Team at View, the table the rest. */
-      return Promise.all([db.rpc('team_rows'), readAbroad()]).then(function (all) {
+      /* Passkeys (2026-12-02): each colleague's count alone
+         (`team_passkeys`); a refused or missing read draws no column. */
+      return Promise.all([db.rpc('team_rows'), readAbroad(), readPasskeys()]).then(function (all) {
         var q = all[0];
         if (q.error) { loadFailed(); return; }
         state.rows = q.data || [];
+        state.pk = all[2];
         state.read = true;
         state.loading = false;
         paintMembers();
@@ -559,6 +562,31 @@
       });
     }).catch(loadFailed);
   }
+
+  function readPasskeys() {
+    return Promise.resolve(db.rpc('team_passkeys')).then(function (r) {
+      if (!r || r.error || !Array.isArray(r.data)) return null;
+      var by = {};
+      r.data.forEach(function (x) { by[x.member_id] = Number(x.passkeys) || 0; });
+      return by;
+    }).catch(function () { return null; });
+  }
+  /* A colleague's passkeys as a status: none waits (amber), one or more is
+     done (green), a shared account signs in by email (grey). */
+  function pkOf(m) { return state.pk && !m.system ? (state.pk[m.id] || 0) : null; }
+  function pkCell(m) {
+    if (!state.pk) return '';
+    if (m.system) return '<span class="chip-state is-off">Email sign-in</span>';
+    var n = pkOf(m);
+    return n ? '<span class="chip-state is-ok">' + n + '</span>' : '<span class="chip-state is-warn">None</span>';
+  }
+  function pkWord(m) {
+    if (!state.pk) return '';
+    if (m.system) return 'Email sign-in';
+    var n = pkOf(m);
+    return n ? n + (n === 1 ? ' passkey' : ' passkeys') : 'No passkey';
+  }
+  if ($('teamPk')) $('teamPk').addEventListener('change', function () { paintMembers(); });
 
   function roleName(slug) {
     var r = state.roles.filter(function (x) { return x.slug === slug; })[0];
@@ -598,6 +626,7 @@
   var teamFind = '';
 
   function teamMatch(m) {
+    if ($('teamPk') && $('teamPk').value === 'none' && pkOf(m) !== 0) return false;
     if (!teamFind) return true;
     return (String(m.name || '') + ' ' + String(m.email || '') + ' ' + String(m.staff_code || '') + ' ' + whoLine(m))
       .toLowerCase().indexOf(teamFind) > -1;
@@ -608,6 +637,16 @@
     box.innerHTML = '';
     var all = state.rows;
     var rows = all.filter(teamMatch);
+    if ($('teamPk')) {
+      $('teamPk').hidden = !state.pk;
+      if (!state.pk) $('teamPk').value = 'all';
+    }
+    var live = all.filter(function (m) { return m.active; });
+    var nopk = live.filter(function (m) { return pkOf(m) === 0; }).length;
+    if (window.ADspaceAdmin && window.ADspaceAdmin.counts) {
+      window.ADspaceAdmin.counts('team', [[live.length, live.length === 1 ? 'member' : 'members'],
+        state.pk && nopk ? [nopk, 'without a passkey'] : null]);
+    }
     var count = $('teamCount');
     if (count) {
       count.textContent = !all.length ? ''
@@ -627,6 +666,7 @@
       box.querySelector('[data-a="clear"]').addEventListener('click', function () {
         teamFind = '';
         if ($('teamFind')) $('teamFind').value = '';
+        if ($('teamPk')) $('teamPk').value = 'all';
         paintMembers();
       });
       return;
@@ -655,10 +695,10 @@
         route: 'team', key: g[0], name: g[1], count: g[2].length,
         shut: !filtered && GRP.shut('team', g[0], g[0] === 'off'),
         table: function () {
-          var table = GRP.table('team-row', ['Person', 'Sign-in email', '', '']);
+          var table = GRP.table('team-row' + (state.pk ? ' has-pk' : ''), state.pk ? ['Person', 'Sign-in email', 'Passkeys', '', ''] : ['Person', 'Sign-in email', '', '']);
           /* The members table keeps its own row grid and header rule. */
           table.className = 'team-table softpanel';
-          table.firstChild.className = 'team-head team-row';
+          table.firstChild.className = 'team-head team-row' + (state.pk ? ' has-pk' : '');
           byName(g[2]).forEach(function (m) { table.appendChild(memberRow(m)); });
           return table;
         }
@@ -763,7 +803,7 @@
        own ⋯, never on the list. */
     var el = document.createElement('button');
     el.type = 'button';
-    el.className = 'crm-row team-row' + (m.active ? '' : ' is-off');
+    el.className = 'crm-row team-row' + (state.pk ? ' has-pk' : '') + (m.active ? '' : ' is-off');
     el.innerHTML =
       /* Everyone on this list is active, so the row says nothing when a
          person is working and names it when they are not. You is a
@@ -780,6 +820,9 @@
         '</span>' +
       '</span>' +
       '<span class="team-mail">' + esc(m.email || '') + '</span>' +
+      /* Passkeys (2026-12-02): a column at a desk; on a phone the word joins
+         the address's line (laws.md: a column folds into the meta). */
+      (state.pk ? '<span class="team-pk" data-pk="' + esc(pkWord(m)) + '">' + pkCell(m) + '</span>' : '') +
       /* The exception only: Inactive, Access expired, or a card turned off
          for somebody still working. */
       '<span class="team-state">' + (!m.active ? '<span class="tone is-off">' + (m.removed_at ? 'Removed' : m.expired_at ? 'Access expired' : 'Inactive') + '</span>'

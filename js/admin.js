@@ -771,8 +771,8 @@
         restoreView();
       }
       followBell();
-      /* Once per browser, on a device that can hold one, a colleague with no
-         passkey is asked whether to add one. */
+      /* After a sign-in, a colleague with no passkey is reminded to add one
+         (js/passkey.js, `passkey_reminder`). */
       if (window.ADspacePasskey) setTimeout(window.ADspacePasskey.offer, 1200);
     });
   }
