@@ -97,8 +97,12 @@
   var firstBtn = $('authPkGo');
   var emailInstead = false;
   var ASK_WORDS = $('authSent') ? $('authSent').textContent : '';
+  var filling = false;
   function first() {
     if (!firstBtn || !$('authEmailStep')) return;
+    /* Autofill starts once the signed-out cover is drawn, never on a
+       signed-in load (its captcha is asked only then). */
+    if (!filling && $('authPanel') && !$('authPanel').hidden) { filling = true; autofill(false); }
     var pk = on && !emailInstead && window.ADspaceSignin && window.ADspaceSignin.lastWay &&
       window.ADspaceSignin.lastWay() === 'passkey' && $('authCodeStep').hidden;
     $('authPkStep').hidden = !pk;
@@ -149,7 +153,6 @@
       });
     }).catch(function () {});
   }
-  if ($('authPanel')) autofill(false);
 
   // ---- Proving it is you --------------------------------------------------
   /* A fresh proof for the person already signed in, for a page that asks
