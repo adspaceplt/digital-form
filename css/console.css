@@ -4488,6 +4488,45 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
   .team-row > .team-state { grid-area: state; align-self: center; }
   .team-row > .team-mail  { grid-area: mail; }
   }
+/* Passkeys (2026-12-02): a column of its own at a desk, at the state
+   column's width; on a phone it stands under the state, on the address's
+   line, the right column of the phone row. */
+.team-row.has-pk, .team-head.team-row.has-pk {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) 96px 18px;
+}
+.team-pk { min-width: 0; white-space: nowrap; }
+@media (max-width: 640px) {
+  .team-row.has-pk {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "who state" "mail pk";
+  }
+  .team-row > .team-pk { grid-area: pk; justify-self: end; align-self: center; }
+  }
+/* Passkey first (2026-12-02): one row of two slots, each holding the
+   control of each state over one another. Use email instead grows into the
+   email box as the command bar's search grows into its field (its widths
+   and fade on `--t-slow`, `--ease` and `--ease-out`), and Use passkey
+   becomes Continue in place; the row keeps its height throughout. */
+.cover-panel > .pkrow { margin-top: 24px; display: flex; gap: 8px; height: var(--ctl-h); }
+.pkrow-slot { position: relative; flex: 1 1 0; min-width: 0; transition: flex-grow var(--t-slow) var(--ease); }
+.pkrow-slot > * {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; min-width: 0;
+  transition: opacity var(--t) var(--ease-out), visibility 0s linear var(--t);
+}
+.pkrow-slot > .pkrow-b { opacity: 0; visibility: hidden; pointer-events: none; }
+.pkrow.is-email > .pkrow-left { flex-grow: 2.2; }
+.pkrow.is-email .pkrow-slot > .pkrow-a { opacity: 0; visibility: hidden; pointer-events: none; }
+.pkrow.is-email .pkrow-slot > .pkrow-b { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--t) var(--ease-out), visibility 0s; }
+.pkrow-slot > .btn { white-space: nowrap; }
+.pkrow-slot > .input { text-overflow: ellipsis; }
+/* The passkey reminder's foot: Add passkey and Not now from the right
+   edge, Don't ask again at the left as `.rp-adfoot` stands; on a phone the
+   pair are halves and the link a row of its own under them. */
+.pk-askfoot > .pk-asknever { order: 1; margin-right: auto; }
+@media (max-width: 640px) {
+  .pk-askfoot { row-gap: 8px; }
+  .pk-askfoot > .pk-asknever { flex: 1 1 100%; justify-content: center; margin-right: 0; }
+  }
 
 #crmListMsg { margin: 0 0 12px; }
 /* The client portal's head is a page section, not a pane inside the console,

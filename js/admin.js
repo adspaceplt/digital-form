@@ -191,6 +191,9 @@
     $('authEmailStep').hidden = code;
     $('authCodeStep').hidden = !code;
     $('authBack').hidden = !code;
+    /* The passkey-first row (js/passkey.js) gives way to the code, and the
+       way back from the code is the email step. */
+    if ($('authPkStep')) $('authPkStep').hidden = true;
     if (!code) $('authSent').textContent = authAsk;
     if (code) { $('authCode').value = ''; $('authCode').focus(); }
     else $('authEmail').focus();
@@ -685,6 +688,7 @@
     if (!inApp) {
       lastFor = null; $('acctLast').hidden = true;
       ADspaceSignin.lastUsed({ email: $('authSend'), passkey: $('authPasskey') });
+      if (window.ADspacePasskey && window.ADspacePasskey.first) window.ADspacePasskey.first();
     }
     /* Who you are, in words. There is no profile picture by decision, so the
        control names the person: a screenshot of any screen then says whose
@@ -774,8 +778,8 @@
         restoreView();
       }
       followBell();
-      /* Once per browser, on a device that can hold one, a colleague with no
-         passkey is asked whether to add one. */
+      /* After a sign-in, a colleague with no passkey is reminded to add one
+         (js/passkey.js, `passkey_reminder`). */
       if (window.ADspacePasskey) setTimeout(window.ADspacePasskey.offer, 1200);
     });
   }
