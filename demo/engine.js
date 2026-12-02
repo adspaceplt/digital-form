@@ -41,10 +41,11 @@
     creator_profile_changes: 'id creator_id source actor before after restored_from created_at actor_id',
     creator_profiles: 'id creator_id platform url handle created_at',
     creators: 'id name followers cost_rate client_rate industries notes active created_by created_at updated_at access_code code_issued_at whatsapp creator_code inactive_reason created_by_id',
-    doc_types: 'id family code name title salutation closing body_en body_zh body_ms signed position active fields schedule',
+    doc_types: 'id family code name title salutation closing body_en body_zh body_ms signed position active fields schedule use_section use_level',
+    doc_builtins: 'key use_section use_level updated_at updated_by_id',
     document_deletions: 'id serial family kind actor reason deleted_at actor_id',
     documents: 'id type_id family kind serial client_id member_id issued_at title salutation closing recipient body languages signatory signed source file_url note issued_by idem_key created_at voided_at voided_by void_reason replaces shared_at shared_by supplier_id doc_code issued_by_id shared_by_id voided_by_id template_id template_version',
-    doc_templates: 'id name language format internal signed series to_line attention_line address_line date_line tpl_key last_used_at created_by_id created_at updated_at removed_at removed_by_id',
+    doc_templates: 'id name language format internal signed series to_line attention_line address_line date_line use_section use_level tpl_key last_used_at created_by_id created_at updated_at removed_at removed_by_id',
     drive_assets: 'id client_id drive_id url mime_type width height bytes created_at poster_url',
     handbook_docs: 'id title category summary link_url current_version archived_at created_at created_by updated_at required created_by_id',
     handbook_versions: 'id doc_id version_no file_path file_name file_size mime note created_at created_by created_by_id',
@@ -126,7 +127,8 @@
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
 
     doc_templates_list: '', doc_template_remove: 'p_id p_removed',
-    doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_expected',
+    doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected',
+    doc_access_set: 'p_kind p_key p_section p_level',
     doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
@@ -311,7 +313,7 @@
     client_checklist_step: 'p_client p_kind p_step',
     client_checklists_due: '',
     ai_checklist_claim: 'p_client', ai_checklist_left: '',
-    ai_analytics_claim: '', ai_analytics_left: '', analytics_reads_list: '', analytics_read_delete: 'p_id', analytics_on: '',
+    ai_analytics_claim: '', ai_analytics_left: '', analytics_reads_list: '', analytics_read_delete: 'p_id',
     analytics_read_save: 'p_press p_period p_figures p_analysis p_model',
     client_details_submit: 'p_key p_answers',
     client_details_used: 'p_id p_client',
@@ -1605,7 +1607,7 @@
     team_roles: { r: 'team', i: 'admin:work', u: 'admin:work', d: 'admin:work' },
     doc_types: { r: 'team' },
     documents: { r: 'team' },
-    doc_templates: { r: '+register.types:manage|clients.documents:work|register.documents:work' },
+    doc_builtins: { r: 'team' },
     ops_engagements: { r: 'team' },
     handbook_docs: { r: 'team@handbook' },
     handbook_versions: { r: 'team@handbook' },
@@ -2732,6 +2734,15 @@ function cardSlugFree(name, self, email) {
     var on = live.filter(function (x) { return x.effective_from <= day; }).sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version; })[0];
     return on || live.sort(function (a, b) { return a.effective_from < b.effective_from ? -1 : a.effective_from > b.effective_from ? 1 : a.version - b.version; })[0] || null;
   }
+
+  function docTypeUse(d) {
+    return d.use_section || ({ hr: 'register.hr', supplier: 'suppliers', client: 'clients.documents' })[d.family] || 'register.documents';
+  }
+  function docBuiltins() {
+    if (!DB.doc_builtins) DB.doc_builtins = { offer: { use_section: 'clients.documents', use_level: 'work' },
+      'hr.offer': { use_section: 'register.hr', use_level: 'work' }, 'hr.contract': { use_section: 'register.hr', use_level: 'work' } };
+    return DB.doc_builtins;
+  }
   function docTplSeed() {
     if (DB.doc_templates) return DB.doc_templates;
     DB.doc_templates = [];
@@ -2751,6 +2762,7 @@ function cardSlugFree(name, self, email) {
       DB.doc_templates.push({ id: nid('dtpl'), name: r[0], language: r[1], format: r[2], internal: r[3], signed: r[4], series: r[5],
         to_line: r[2] === 'letter' ? '{recipient name}' : '', attention_line: r[2] === 'letter' ? '{attention}' : '',
         address_line: r[2] === 'letter' ? '{company}\n{address}' : '', date_line: '{date}', tpl_key: key, last_used_at: r[8],
+        use_section: r[0] === 'Leave Approval' ? 'register.hr' : r[0] === 'Letter of Appointment' ? 'clients.documents' : 'register.documents', use_level: 'work',
         created_at: '2026-11-20T02:00:00Z', updated_at: '2026-11-20T02:00:00Z', removed_at: null, removed_by_id: null, created_by_id: null });
       DB.templates.push({ id: nid('tp'), key: key, kind: 'document', language: r[1], version: 1, subject: r[6], body: r[7], status: 'live', effective_from: '2026-11-20', sample: false });
     });
@@ -2776,20 +2788,32 @@ function cardSlugFree(name, self, email) {
   }
   function docTpl(name, a) {
     var me = opsMe(), rows = docTplSeed(), day = kualaDay();
-    var manage = opsGranted('register.types', 'manage');
+    var manage = opsGranted('team.settings', 'manage');
     if (name === 'doc_templates_list') {
-      if (!(manage || regMay('other', 'work') || regMay('client', 'work'))) return { error: 'denied' };
+      if (!me) return { error: 'denied' };
+      var bl = docBuiltins();
       return { ok: true, manage: manage, fields: DOC_FIELDS.concat(DOC_AGENCY),
-        rows: rows.filter(function (t) { return !t.removed_at; }).map(function (t) {
+        builtins: (DB.doc_types || []).filter(function (d) { return d.active !== false && d.family !== 'quote_cover'; }).map(function (d) {
+          var use = docTypeUse(d), may = opsAllowed(use, d.use_level || 'work') && regMay(d.family, 'work');
+          var last = (DB.documents || []).filter(function (x) { return x.type_id === d.id; }).map(function (x) { return x.created_at; }).sort().pop() || null;
+          return { kind: 'type', key: d.id, name: d.name, family: d.family, signed: d.signed !== false, use_section: use, use_level: d.use_level || 'work',
+            may_use: may, last_used_at: last, _show: manage || may };
+        }).concat(manage ? Object.keys(bl).map(function (k) {
+          return { kind: 'builtin', key: k, use_section: bl[k].use_section, use_level: bl[k].use_level, may_use: opsAllowed(bl[k].use_section, bl[k].use_level),
+            last_used_at: null, _show: true };
+        }) : []).filter(function (x) { var keep = x._show; delete x._show; return keep; }),
+        rows: rows.filter(function (t) { return !t.removed_at && (manage || opsAllowed(t.use_section || 'register.documents', t.use_level || 'work')); }).map(function (t) {
           var w = docTplWords(t, day) || {};
           return { id: t.id, name: t.name, language: t.language, format: t.format, internal: t.internal, signed: t.signed, series: t.series,
             to_line: t.to_line, attention_line: t.attention_line, address_line: t.address_line, date_line: t.date_line,
-            last_used_at: t.last_used_at, updated_at: t.updated_at, version: w.version, effective_from: w.effective_from,
+            use_section: t.use_section || 'register.documents', use_level: t.use_level || 'work',
+            may_use: opsAllowed(t.use_section || 'register.documents', t.use_level || 'work'), last_used_at: t.last_used_at, updated_at: t.updated_at, version: w.version, effective_from: w.effective_from,
             subject: w.subject, body: w.body };
         }).sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; }) };
     }
     if (name === 'doc_template_save') {
       if (!me || !manage) return { error: 'denied' };
+      if (['register.documents', 'clients.documents', 'register.hr'].indexOf(a.p_use_section) < 0 || ['work', 'manage'].indexOf(a.p_use_level) < 0) return { error: 'bad-use' };
       var nm = String(a.p_name || '').replace(/\s+/g, ' ').trim(), sb = String(a.p_subject || '').replace(/\s+/g, ' ').trim();
       var bd = String(a.p_body || '').replace(/\r/g, '').trim();
       var ln = ['p_to', 'p_attention', 'p_address', 'p_date_line'].map(function (k) { return String(a[k] || '').trim(); });
@@ -2808,6 +2832,7 @@ function cardSlugFree(name, self, email) {
         var key = 'document.' + nid('k').replace(/[^a-z0-9]/gi, '').toLowerCase();
         var row = { id: nid('dtpl'), name: nm, language: a.p_language, format: a.p_format, internal: internal, signed: Boolean(a.p_signed),
           series: a.p_series, to_line: ln[0], attention_line: ln[1], address_line: ln[2], date_line: ln[3], tpl_key: key,
+          use_section: a.p_use_section, use_level: a.p_use_level,
           last_used_at: null, created_by_id: me.id, created_at: now, updated_at: now, removed_at: null, removed_by_id: null };
         rows.push(row);
         DB.templates.push({ id: nid('tp'), key: key, kind: 'document', language: a.p_language, version: 1, subject: sb, body: bd, status: 'live', effective_from: day, sample: false });
@@ -2828,6 +2853,7 @@ function cardSlugFree(name, self, email) {
       }
       t.name = nm; t.language = a.p_language; t.format = a.p_format; t.internal = internal; t.signed = Boolean(a.p_signed); t.series = a.p_series;
       t.to_line = ln[0]; t.attention_line = ln[1]; t.address_line = ln[2]; t.date_line = ln[3]; t.updated_at = now;
+      t.use_section = a.p_use_section; t.use_level = a.p_use_level;
       logAct('document.template', 'Document templates', nm + ' · Version ' + ver);
       persist();
       return { ok: true, id: t.id, version: ver, updated_at: now };
@@ -2845,12 +2871,26 @@ function cardSlugFree(name, self, email) {
       persist();
       return { ok: true, id: r0.id };
     }
+    if (name === 'doc_access_set') {
+      if (!me || !manage) return { error: 'denied' };
+      if (['register.documents', 'clients.documents', 'register.hr', 'suppliers'].indexOf(a.p_section) < 0 || ['work', 'manage'].indexOf(a.p_level) < 0) return { error: 'bad-use' };
+      var hit = null;
+      if (a.p_kind === 'type') { hit = (DB.doc_types || []).filter(function (d) { return d.id === a.p_key; })[0]; if (hit) { hit.use_section = a.p_section; hit.use_level = a.p_level; } }
+      else if (a.p_kind === 'builtin') { var bb = docBuiltins(); hit = bb[a.p_key]; if (hit) { hit.use_section = a.p_section; hit.use_level = a.p_level; } }
+      if (!hit) return { error: 'not-found' };
+      logAct('document.template', 'Document templates', (hit.name || a.p_key) + ' · who can use it');
+      persist();
+      return { ok: true };
+    }
     if (name === 'doc_template_issue') {
       if (!me) return { error: 'denied' };
       var tt = rows.filter(function (x) { return x.id === a.p_template; })[0];
       if (!tt || tt.removed_at) return { error: 'no-template' };
-      var fam = a.p_client ? 'client' : 'other';
-      if (!regMay(fam, 'work')) return { error: 'not-allowed' };
+      var useS = tt.use_section || 'register.documents', useL = tt.use_level || 'work';
+      if (!opsAllowed(useS, useL)) return { error: 'denied' };
+      if (useS === 'clients.documents' && !a.p_client) return { error: 'no-client' };
+      var fam = useS === 'register.hr' ? 'hr' : a.p_client ? 'client' : 'other';
+      if (!regMay(fam, 'view')) return { error: 'denied' };
       var dday = a.p_issued_at ? String(a.p_issued_at).slice(0, 10) : day;
       if (!docDayOk(dday)) return { error: 'bad-date' };
       var sub = String(a.p_subject || '').replace(/\s+/g, ' ').trim();
@@ -2903,6 +2943,8 @@ function cardSlugFree(name, self, email) {
     if (type.family === 'quote_cover') return { error: 'not-issuable' };
     if (a.p_issued_at && !docDayOk(String(a.p_issued_at).slice(0, 10))) return { error: 'bad-date' };
     if (!regMay(type.family, 'work')) return { error: 'not-allowed' };
+
+    if (!opsAllowed(docTypeUse(type), type.use_level || 'work')) return { error: 'denied' };
     var idem = String(a.p_idem || '').trim();
     if (idem) {
       var had = (DB.documents || []).filter(function (d) { return d.idem_key === idem; })[0];
@@ -6954,7 +6996,7 @@ function cardSlugFree(name, self, email) {
   }
   function hDocName(d) { return (d.kind === 'offer' ? 'Employment Offer ' : 'Employment Contract ') + d.serial; }
   function hDocFor(d) { var p = String((d.terms && d.terms.position) || '').trim(); return p ? ' for the position of ' + p : ''; }
-  var HM_SEED = [{"kind": "invite", "on_send": true, "subject": "Interview invitation: {position}", "body": "Dear {candidate name},\n\nThank you for your application for the position of {position}. {agency} would like to invite you to an interview of {interview length} minutes {where} at one of the following times:\n\n{times}\n\n{note}\n\nPlease choose a time on your application page by {reply by} (Malaysia time). If none of these times is suitable, please indicate this on the same page.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "confirm", "on_send": true, "subject": "Interview confirmed: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} is confirmed for {time} (Malaysia time), for {interview length} minutes.\n\n{place}\n\n{note}\n\nIf you are unable to attend at this time, please contact {agency} to reschedule:\nWhatsApp: https://{agency link domain}/whatsapp\nEmail: {contact}\n\nThe details are also on your application page.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "rescheduled", "on_send": true, "subject": "Interview time changed: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} has been rescheduled. Please note the new date and time below.\n\nPrevious time: {previous time} (no longer applies)\nNew time: {new time} (Malaysia time), for {interview length} minutes\n\n{place}\n\nIf you are unable to attend at this time, please contact {agency} to reschedule:\nWhatsApp: https://{agency link domain}/whatsapp\nEmail: {contact}\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "held", "on_send": true, "subject": "Thank you for your interview: {position}", "body": "Dear {candidate name},\n\nThank you for attending the interview for the position of {position}.\n\nADspace will inform you of the outcome by {decision date} (Malaysia time).\n\nThe details are also on your application page.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "moved", "on_send": true, "subject": "Decision date changed: {position}", "body": "Dear {candidate name},\n\nThank you for your patience following the interview for the position of {position}. {agency} requires additional time to consider your application.\n\nADspace will now inform you of the outcome by {decision date} (Malaysia time).\n\n{note}\n\nThe details are also on your application page.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "cancelled", "on_send": true, "subject": "Interview cancelled: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} on {time} (Malaysia time) has been cancelled. {google meet notice}\n\nADspace will contact you to arrange another time.\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "pool", "on_send": true, "subject": "Your application: {position}", "body": "Dear {candidate name},\n\nThank you for your interest in the position of {position} and for the time you have given {agency}. There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions.\n\nPlease indicate on your application page whether you agree. If you do not agree, your details will be deleted.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "not", "on_send": true, "subject": "Your application: {position}", "body": "Dear {candidate name},\n\nThank you for your interest in the position of {position} and for the time you have given {agency}. After careful consideration, {agency} will not be proceeding with your application.\n\nADspace wishes you every success in your search.\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "missed", "on_send": true, "subject": "We missed you at your interview for {position}", "body": "Dear {candidate name},\n\nAs you did not attend your interview for the position of {position}, arranged for {time} (Malaysia time), your application has been closed.\n\nThank you for your interest in joining {agency}. Should you wish to apply again in the future, please contact {agency} at {contact}.\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "doc", "on_send": true, "subject": "{document}: {document reference}", "body": "Dear {candidate name},\n\nADspace is pleased to send you an {document} for the position of {position}, reference {document reference}.\n\nPlease read it on your application page and {requested action} by {reply by}. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "doc_again", "on_send": true, "subject": "{document}: {document reference}", "body": "Dear {candidate name},\n\nYour {document} {document reference} has been sent to you again {purpose}.\n\n{reason}\n\nPlease read it on your application page and {requested action} by {reply by}. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "confirmed", "on_send": true, "subject": "{document} confirmed: {document reference}", "body": "Dear {candidate name},\n\nYour {document} {document reference} for the position of {position} has been confirmed and countersigned by {agency legal name}.\n\nThe confirmed copy may be read on your application page. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "expired", "on_send": true, "subject": "{document} expired: {document reference}", "body": "Dear {candidate name},\n\nThe {document} {document reference} dated {document date} has expired, as no reply was received by {reply by} (Malaysia time).\n\nShould you wish to discuss the position, please contact {agency} at {contact}.\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "screen", "on_send": true, "subject": "Voice screening: {position}", "body": "Dear {candidate name},\n\nThank you for applying for the position of {position}. The next step is a short voice screening in English, on your application page.\n\nYou will answer a few questions by speaking. Please use a device with a microphone, in a quiet place. Your voice and the conversation are processed by our screening provider for this screening only.\n\nIf you have any questions, please email {contact}.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "screen_reminder", "on_send": true, "subject": "Reminder: voice screening for {position}", "body": "Dear {candidate name},\n\nThis is a reminder that your voice screening for the position of {position} has not yet been completed.\n\nPlease complete the screening on your application page by {reply by} (Malaysia time). The screening will expire after this time.\n\nIf you have any questions, please email {contact}.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "screen_expired", "on_send": true, "subject": "Voice screening expired: {position}", "body": "Dear {candidate name},\n\nYour voice screening for the position of {position} expired on {reply by} (Malaysia time), as it was not completed.\n\nShould you wish to discuss your application, please email {contact}.\n\nReference: {reference}\n\n{sign-off}"}];
+  var HM_SEED = [{"kind": "invite", "on_send": true, "subject": "Interview invitation: {position}", "body": "Dear {candidate name},\n\nThank you for your application for the position of {position}. {agency} would like to invite you to an interview of {interview length} minutes {where} at one of the following times:\n\n{times}\n\n{note}\n\nPlease choose a time on your application page by {reply by} (Malaysia time). If none of these times is suitable, please indicate this on the same page.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "confirm", "on_send": true, "subject": "Interview confirmed: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} is confirmed for {time} (Malaysia time), for {interview length} minutes.\n\n{place}\n\n{note}\n\nIf you are unable to attend at this time, please contact {agency} to reschedule:\nWhatsApp: https://{agency link domain}/whatsapp\nEmail: {contact}\n\nThe details are also on your application page.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "rescheduled", "on_send": true, "subject": "Interview time changed: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} has been rescheduled. Please note the new date and time below.\n\nPrevious time: {previous time} (no longer applies)\nNew time: {new time} (Malaysia time), for {interview length} minutes\n\n{place}\n\nIf you are unable to attend at this time, please contact {agency} to reschedule:\nWhatsApp: https://{agency link domain}/whatsapp\nEmail: {contact}\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "held", "on_send": true, "subject": "Thank you for your interview: {position}", "body": "Dear {candidate name},\n\nThank you for attending the interview for the position of {position}.\n\nADspace will inform you of the outcome by {decision date} (Malaysia time).\n\nThe details are also on your application page.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "moved", "on_send": true, "subject": "Decision date changed: {position}", "body": "Dear {candidate name},\n\nThank you for your patience following the interview for the position of {position}. {agency} requires additional time to consider your application.\n\nADspace will now inform you of the outcome by {decision date} (Malaysia time).\n\n{note}\n\nThe details are also on your application page.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "cancelled", "on_send": true, "subject": "Interview cancelled: {position}", "body": "Dear {candidate name},\n\nYour interview for the position of {position} on {time} (Malaysia time) has been cancelled. {google meet notice}\n\nADspace will contact you to arrange another time.\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "pool", "on_send": true, "subject": "Your application: {position}", "body": "Dear {candidate name},\n\nThank you for your interest in the position of {position} and for the time you have given {agency}. There is no suitable opening for you at this time. {agency} would like to keep your application for {months} months and may contact you about future positions.\n\nPlease indicate on your application page whether you agree. If you do not agree, your details will be deleted.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "not", "on_send": true, "subject": "Your application: {position}", "body": "Dear {candidate name},\n\nThank you for your interest in the position of {position} and for the time you have given {agency}. After careful consideration, {agency} will not be proceeding with your application.\n\nADspace wishes you every success in your search.\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "missed", "on_send": true, "subject": "We missed you at your interview for {position}", "body": "Dear {candidate name},\n\nAs you did not attend your interview for the position of {position}, arranged for {time} (Malaysia time), your application has been closed.\n\nThank you for your interest in joining {agency}. Should you wish to apply again in the future, please contact {agency} at {contact}.\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "doc", "on_send": true, "subject": "{document}: {document reference}", "body": "Dear {candidate name},\n\nADspace is pleased to send you an {document} for the position of {position}, reference {document reference}.\n\nPlease read it on your application page and {requested action} by {reply by}. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "doc_again", "on_send": true, "subject": "{document}: {document reference}", "body": "Dear {candidate name},\n\nYour {document} {document reference} has been sent to you again {purpose}.\n\n{reason}\n\nPlease read it on your application page and {requested action} by {reply by}. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "confirmed", "on_send": true, "subject": "{document} confirmed: {document reference}", "body": "Dear {candidate name},\n\nYour {document} {document reference} for the position of {position} has been confirmed and countersigned by {agency legal name}.\n\nThe confirmed copy may be read on your application page. For your privacy, the page will ask for a code sent to this email address before it shows the document.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "expired", "on_send": true, "subject": "{document} expired: {document reference}", "body": "Dear {candidate name},\n\nThe {document} {document reference} dated {document date} has expired, as no reply was received by {reply by} (Malaysia time).\n\nShould you wish to discuss the position, please contact {agency} at {contact}.\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "screen", "on_send": true, "subject": "Voice screening: {position}", "body": "Dear {candidate name},\n\nThank you for applying for the position of {position}. The next step is a short voice screening in English, on your application page.\n\nYou will answer a few questions by speaking. Please use a device with a microphone, in a quiet place. Your voice and the conversation are processed by our screening provider for this screening only.\n\nIf you have any questions, please email {contact}.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "screen_reminder", "on_send": true, "subject": "Reminder: voice screening for {position}", "body": "Dear {candidate name},\n\nThis is a reminder that your voice screening for the position of {position} has not yet been completed.\n\nPlease complete the screening on your application page by {reply by} (Malaysia time). The screening will close after this time.\n\nIf you have any questions, please email {contact}.\n\n{button}\n\nReference: {reference}\n\n{sign-off}"}, {"kind": "screen_expired", "on_send": true, "subject": "Voice screening closed: {position}", "body": "Dear {candidate name},\n\nYour voice screening for the position of {position} closed on {reply by} (Malaysia time), as it was not completed.\n\nShould you wish to discuss your application, please email {contact}.\n\nReference: {reference}\n\n{sign-off}"}];
 
   function vsWrote(s) { return (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === s.id && a.source === 'written'; }); }
   function vsState(s, now) {
@@ -7063,18 +7105,11 @@ function cardSlugFree(name, self, email) {
     do { var n = String(f.next_no); v = f.prefix + (n.length < f.width ? new Array(f.width - n.length + 1).join('0') + n : n); f.next_no++; } while (held(v));
     return v;
   }
-
-  function analyticsOn(m) {
-    if (!m) return false;
-    var a = opsAccess(m);
-    return a.admin || m.role === 'admin' || (a.map || {}).analytics !== 'none';
-  }
   function opsGranted(key, level) {
     if (!moduleOn(moduleOf(key))) return false;
     var m = opsMe(); if (!m) return false;
     var a = opsAccess(m);
     if (a.admin) return true;
-    if (key === 'team.analytics' && !analyticsOn(m)) return false;
     if (SENSITIVE_KEYS[key] === 2) return swOf(m, 'sensitive_on') && RANK[a.map[key.split('.')[0]] || 'none'] >= RANK[level || 'view'];
     return RANK[a.map[key] || 'none'] >= RANK[level || 'view'];
   }
@@ -13146,7 +13181,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (name === 'campaign_revert_approval') return Promise.resolve({ data: revertApproval(args), error: null });
 
-    if (/^doc_template(s_list|_save|_remove|_issue)$/.test(name)) {
+    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_access_set$/.test(name)) {
       var dtR = window.__refuseRpc && window.__refuseRpc[name];
       if (dtR) return Promise.resolve({ data: null, error: { message: dtR } });
       return Promise.resolve({ data: docTpl(name, args || {}), error: null });
@@ -18356,7 +18391,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       } else {
         var heMv = [], heW = { invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed', cancelled: 'Interview cancelled', held: 'Thank you for your interview',
           moved: 'Decision date changed', pool: 'Talent pool', not: 'Application unsuccessful', missed: 'Interview missed', doc: 'Employment document', doc_again: 'Employment document sent again',
-          confirmed: 'Document confirmed', expired: 'Document expired', screen: 'Voice screening invitation', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening expired' };
+          confirmed: 'Document confirmed', expired: 'Document expired', screen: 'Voice screening invitation', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening closed' };
         (args.p_rows || []).some(function (x) {
           var t = hmTpl().filter(function (y) { return y.kind === x.kind; })[0], on = x.on !== false;
           if (!t) { heOut = { error: 'bad-request' }; return true; }
@@ -18504,10 +18539,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: { ok: true, today: sbToday, work: opsAllowed('suppliers', 'work'), read_at: sbMark ? sbMark.read_at : null,
         bills: JSON.parse(JSON.stringify(sbOut)) }, error: null });
     }
-    if (name === 'analytics_on') return Promise.resolve({ data: analyticsOn(opsMe()), error: null });
     if (name === 'payments_cash_flow') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
-      if (!opsMe() || !opsAllowed('clients.billing', 'manage') || !analyticsOn(opsMe())) return Promise.resolve({ data: { error: 'denied' }, error: null });
+      if (!opsMe() || !opsAllowed('clients.billing', 'manage')) return Promise.resolve({ data: { error: 'denied' }, error: null });
       return rpc('invoice_scope', {}).then(function (sr) {
         var sc = sr.data || {};
         if (sr.error || sc.error) return { data: { error: sc.error || 'failed' }, error: null };
