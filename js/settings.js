@@ -501,7 +501,7 @@
         meta: num('outstation_accuracy_m') == null ? '' : parts(['Location within ' + num('outstation_accuracy_m') + ' m',
           'Trips kept ' + plural(num('outstation_keep_months'), 'month', 'months'),
           'Office radius ' + num('outstation_office_radius_m') + ' m',
-          'Open trip reminder after ' + plural(num('outstation_remind_hours'), 'hour', 'hours')]) }]]]);
+          'Open trip reminder every ' + plural(num('outstation_remind_hours'), 'hour', 'hours')]) }]]]);
     var meta = num('meta_checks') === 1;
     add('reports', 'Reports', 'reports', [['', [
       biz && { id: 'meta', name: 'Meta checks', kind: 'switch', on: meta,
