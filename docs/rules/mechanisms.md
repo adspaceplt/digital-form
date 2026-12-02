@@ -121,7 +121,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
     `adspace-settings-at` stamp; nothing on a timer; every read dispatches
     `adspace-settings`, and a screen holding a figure from it (Build quote's
     S$ rate) prices again on it (2026-11-26, F4; `tests/sgd.js`) and `setting(key, at)` answers them;
-    the console waits for it beside `me()`, the client portal beside
+    the console waits for it beside `me()`, and asks it again with the rest when `me()` needed a fresh session (2026-12-02: read before it, the team's figures were missing), the client portal beside
     `get_portal`, the selection page beside `get_campaign`. `FIRST` is used
     only where the read fails, and is the one copy of a default (no page
     keeps its own); a failed read is not kept, so the next `load()` asks

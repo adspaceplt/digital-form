@@ -97,3 +97,6 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   the tab order of the controls not shown, and a growing box refitted once
   the row has its width; the look is `.xrow` (components.md). A page with a
   captured Escape of its own lets a field in `.xrow.is-open` answer first.
+  A control the row shows stays `position: relative` and is clipped across
+  alone (`overflow: clip visible`), so its 44px press (`.btn::after`) stands
+  above and below it (2026-12-02, uxaudit `target`).

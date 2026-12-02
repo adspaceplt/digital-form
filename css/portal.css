@@ -878,7 +878,7 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
   grid-area: 1 / 1; width: 100%; min-width: 0; margin: 0;
   transition: opacity var(--t) var(--ease-out), visibility 0s linear var(--t);
 }
-.xrow-slot > .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xrow-slot > .btn { white-space: nowrap; overflow: clip visible; text-overflow: ellipsis; }
 .xrow-slot > .input { text-overflow: ellipsis; }
 .xrow-slot > textarea.xrow-b {
   min-height: var(--ctl-h); resize: none; line-height: 1.45;
@@ -891,10 +891,10 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
 .xrow.is-open > .xrow-grow { flex-grow: 2.2; }
 .xrow.is-open .xrow-slot > .xrow-a { position: absolute; left: 0; bottom: 0; opacity: 0; visibility: hidden; pointer-events: none; }
 .xrow.is-open .xrow-slot > .xrow-b {
-  position: static; opacity: 1; visibility: visible; pointer-events: auto;
+  position: relative; opacity: 1; visibility: visible; pointer-events: auto;
   transition: opacity var(--t) var(--ease-out), visibility 0s;
 }
-.xrow-late { flex: 0 0 auto; max-width: 0; margin-left: calc(-1 * var(--xrow-gap)); opacity: 0; overflow: hidden; }
+.xrow-late { flex: 0 0 auto; max-width: 0; margin-left: calc(-1 * var(--xrow-gap)); opacity: 0; overflow: clip visible; }
 .xrow.is-open > .xrow-late { max-width: 50%; margin-left: 0; opacity: 1; }
 .xrow-slot > .btn { min-width: 0; }
 

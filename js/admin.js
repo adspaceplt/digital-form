@@ -1289,7 +1289,8 @@
     var vic = loadVic(), dep = loadDepts(), due = loadDue(), hir = loadHiring(), mods = loadModules(), again = false;
     var go = function () {
       /* me() needed a fresh session: these are asked again under it. */
-      if (again) { vic = loadVic(); dep = loadDepts(); due = loadDue(); hir = loadHiring(); mods = loadModules(); }
+      if (again) { vic = loadVic(); dep = loadDepts(); due = loadDue(); hir = loadHiring(); mods = loadModules();
+        if (MON && MON.load) rates = MON.load(true); }
       Promise.all([rates.then(null, function () {}), sys, vic, dep, due, hir, mods]).then(then, then);
     };
     var ask = function () { return db.rpc('me'); };
