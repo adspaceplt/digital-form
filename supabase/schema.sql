@@ -88370,7 +88370,7 @@ $$;
 create or replace function xmas2026.closed_why(e xmas2026.event)
 returns text
 language sql stable set search_path = xmas2026, public as $$
-  select case when e.reveal_at is not null then 'revealed'
+  select case when e.winner_id is not null or (e.reveal_at is not null and now() >= e.reveal_at + interval '10 seconds') then 'revealed'
               when e.close_at is not null and now() >= e.close_at then 'closed'
               when e.intake = 'paused' then 'paused'
               when now() < e.party_at then 'not-yet'
@@ -88385,7 +88385,11 @@ returns jsonb
 language sql stable security definer set search_path = xmas2026, public as $$
   select jsonb_build_object('party_at', e.party_at, 'close_at', e.close_at, 'why', xmas2026.closed_why(e),
                             'open', xmas2026.closed_why(e) is null, 'now', now(),
-                            'wait', xmas2026.wait_now(e))
+                            'wait', xmas2026.wait_now(e),
+                            'zero_at', case when e.reveal_at is not null then e.reveal_at + interval '10 seconds'
+                                            when e.reveal_auto and e.reveal_plan > now() then e.reveal_plan + interval '10 seconds' end,
+                            'winner', (select jsonb_build_object('name', d.name, 'no', d.no, 'thumb', 't/' || d.id || '.png')
+                                         from xmas2026.drawings d where d.id = e.winner_id))
     from xmas2026.event e where e.id = 1
 $$;
 
@@ -88695,12 +88699,25 @@ begin
       if v_top is null then return false; end if;
       update xmas2026.event e set winner_id = v_top, updated_at = now() where e.id = 1;
       perform xmas2026.ping(xmas2026.news());
+      /* Phones waiting hear the winner at once. */
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    begin
+      execute 'select realtime.send($1, $2, $3, false)' using xmas2026.state(), 'intake', 'xmas2026-intake';
+    exception when others then null;
+    end;
+  end if;
       return true;
     end if;
   elsif v_ev.reveal_auto and v_ev.reveal_plan is not null and now() >= v_ev.reveal_plan
      and exists (select 1 from xmas2026.drawings d where d.state = 'live' and (not d.is_test or v_ev.test_mode)) then
     perform xmas2026.reveal_now(v_ev);
     perform xmas2026.ping();
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    begin
+      execute 'select realtime.send($1, $2, $3, false)' using xmas2026.state(), 'intake', 'xmas2026-intake';
+    exception when others then null;
+    end;
+  end if;
     return true;
   end if;
   /* Every place holds a drawing still on show, or nothing. */
@@ -89030,6 +89047,12 @@ begin
     update xmas2026.event e set reveal_at = null, winner_id = null, reveal_auto = false, updated_at = now() where e.id = 1;
   end if;
   perform xmas2026.ping();
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    begin
+      execute 'select realtime.send($1, $2, $3, false)' using xmas2026.state(), 'intake', 'xmas2026-intake';
+    exception when others then null;
+    end;
+  end if;
   return jsonb_build_object('ok', true);
 end $$;
 

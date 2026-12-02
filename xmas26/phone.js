@@ -47,6 +47,8 @@
   /* Before the party, or closed. */
   function waiting(st) {
     var why = st && st.why;
+    closing(null);
+    if (why === 'revealed') { won(st); show('scWait'); return; }
     $('waitLine').textContent = why === 'not-yet' ? 'The tree opens at ' + X.time(st.party_at) + '.'
       : why === 'paused' ? 'The tree is taking a short break. Please try again in a moment.'
       : why === 'full' ? 'The tree is full. Thank you for drawing with us.'
@@ -61,6 +63,55 @@
     }
   }
   var openT = null;
+
+  /* The reveal: the tree stays open through the TV's ten seconds and closes
+     at zero (`zero_at`, the server's clock). A phone drawing looks every 20
+     seconds for a reveal; from a minute before zero a line counts down, and
+     at zero the phone shows the winner with the TV. */
+  var zeroAt = null, skew = 0, zeroT = null, starT = null;
+  function heardZero(st) {
+    if (!st) return;
+    if (st.now) skew = Date.parse(st.now) - Date.now();
+    zeroAt = st.zero_at ? Date.parse(st.zero_at) : null;
+  }
+  function closing(text) {
+    var el = $('closing');
+    el.hidden = !text;
+    if (text) el.textContent = text;
+  }
+  setInterval(function () {
+    var drawing = !$('scDraw').hidden || !$('scSent').hidden;
+    if (!zeroAt || !drawing) { if (drawing) closing(null); return; }
+    var s = Math.ceil((zeroAt - (Date.now() + skew)) / 1000);
+    if (s > 60) { closing(null); return; }
+    if (s > 0) { closing(s <= 10 ? 'Last chance: ' + s : 'The tree closes in ' + s + ' seconds'); return; }
+    closing('The tree is closed');
+    if (zeroT) return;
+    /* Phones ask a moment apart, so the database is not met all at once. */
+    zeroT = setTimeout(function again() {
+      X.rpc('state', { p_device: device() }).then(function (st) {
+        heardZero(st);
+        if (st && st.winner) { zeroT = null; waiting(st); } else zeroT = setTimeout(again, 1500);
+      }).catch(function () { zeroT = setTimeout(again, 2000); });
+    }, 300 + Math.random() * 1500);
+  }, 1000);
+  setInterval(function () {
+    if (document.hidden || ($('scDraw').hidden && $('scSent').hidden) || zeroT) return;
+    X.rpc('state', { p_device: device() }).then(heardZero).catch(function () { /* the next look */ });
+  }, 20000 + Math.floor(Math.random() * 5000));
+  /* The winner, on the closed screen. */
+  function won(st) {
+    var w = st.winner;
+    if (!w) {
+      $('waitLine').textContent = 'The tree is closed. The winner is coming up.';
+      clearTimeout(starT);
+      starT = setTimeout(function () { look(); }, 1500);
+      return;
+    }
+    $('waitTitle').textContent = w.name;
+    $('waitLine').textContent = 'is on top of the tree' + (w.no ? ' with ornament ' + X.no(w.no) : '') + '. Merry Christmas!';
+    $('waitDisc').innerHTML = '<img alt="' + X.esc('The winning drawing by ' + w.name) + '" src="' + X.esc(X.pic(w.thumb)) + '">';
+  }
 
   /* The page's drawings (the garland, the star, Undo and Clear), drawn
      here so the page keeps no copy of a glyph. */
@@ -296,6 +347,7 @@
     $('nm').value = me.name; $('em').value = me.email;
     return X.rpc('state', { p_device: device() }).then(function (st) {
       lastState = st;
+      heardZero(st);
       if (st && st.wait) waitSecs = st.wait;
       if (!st || !st.open) waiting(st); else toDraw();
     }).catch(function () {
@@ -319,6 +371,7 @@
   }
   function heardState(st) {
     lastState = st;
+    heardZero(st);
     if ($('scWait').hidden) return;
     if (st.open) { hush(); toDraw(); } else waiting(st);
   }
