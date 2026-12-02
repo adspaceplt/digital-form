@@ -1095,7 +1095,7 @@
       .map(function (m) { return [m.id, F && F.named ? F.named(m.staff_code, m.name) : m.name]; });
     var invite = may('team.invite', 'work');
     var fields = [
-      { name: 'email', label: 'Company email', type: 'email', placeholder: 'email@' + AGENCY.website },
+      { name: 'email', label: 'Company email', type: 'email', placeholder: 'email@' + window.ADSPACE_CONFIG.examples.domain },
       { name: 'staff', label: 'Employee ID', placeholder: 'AD001', half: true },
       { name: 'role', label: 'User group', choices: [['', 'Choose a group']].concat(roles), value: '' },
       { name: 'dept', label: 'Department', choices: [['', 'Choose a department']].concat(depts), value: '', half: true },

@@ -318,7 +318,7 @@
           <form onsubmit="return false">
             <div class="field">
               <label class="field-label" for="authEmail">Company email</label>
-              <input class="input" id="authEmail" type="email" placeholder="email@%agency.website%" autocomplete="email">
+              <input class="input" id="authEmail" type="email" placeholder="email@%agency.short_domain%" autocomplete="email webauthn">
             </div>
             <!-- Continue sends the code; the passkey, drawn by js/passkey.js
                  only where this browser can use one, is the other way in
@@ -328,6 +328,23 @@
               <button class="btn btn-ink" id="authPasskey" type="button" hidden>Use passkey</button>
             </div>
           </form>
+        </div>
+        <!-- Passkey first (2026-12-02): where this browser last signed in
+             with a passkey, the cover is Welcome back. and the passkey alone;
+             Use email instead brings back the email step (js/passkey.js). -->
+        <!-- One row of two halves (the user, 2026-12-02): Use email instead
+             grows into the email box while Use passkey becomes Continue
+             (js/form.js §11, the one copy); Escape, or the box left empty,
+             puts the row back. -->
+        <div class="xrow pkrow" id="authPkStep" hidden>
+          <span class="xrow-slot xrow-grow">
+            <button class="btn xrow-a" id="authUseEmail" type="button">Use email instead</button>
+            <input class="input xrow-b" id="authPkEmail" type="email" placeholder="email@%agency.short_domain%" autocomplete="email webauthn" aria-label="Company email">
+          </span>
+          <span class="xrow-slot">
+            <button class="btn btn-ink xrow-a" id="authPkGo" type="button">Use passkey</button>
+            <button class="btn btn-primary xrow-b" id="authPkSend" type="button">Continue</button>
+          </span>
         </div>
         <!-- The email carries a link and a code. The code is what works where a
              link cannot be opened into this window, such as the installed app. -->
@@ -3866,16 +3883,19 @@
             <section class="qcard" id="dwCommentSec">
               <div class="qcard-head">
                 <h3 class="qcard-title">Remarks</h3>
-                <button class="btn btn-quiet btn-sm qcard-act" id="dwCommentOpen" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Add remark</button>
               </div>
               <div id="dwComments"></div>
-              <form class="qform" id="dwCommentForm" autocomplete="off" hidden>
-                <label class="field-label" for="dwComment">Remark</label>
-                <textarea class="input" id="dwComment" rows="3" maxlength="2000"></textarea>
-                <div class="qform-acts">
-                  <button class="btn btn-sm btn-primary" type="submit" id="dwCommentSave">Post</button>
-                  <button class="btn btn-sm btn-quiet" type="button" data-a="cancel">Cancel</button>
-                </div>
+              <!-- Add remark grows into the box and Send comes beside it
+                   (js/form.js §11, the one copy, the user 2026-12-02); Escape,
+                   or the box left empty, folds it back. -->
+              <form class="xrow qremark" id="dwCommentForm" autocomplete="off">
+                <span class="xrow-slot xrow-grow">
+                  <button class="btn btn-quiet xrow-a" id="dwCommentOpen" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Add remark</button>
+                  <textarea class="input xrow-b" id="dwComment" rows="1" maxlength="2000" aria-label="Remark" placeholder="Write a remark"></textarea>
+                </span>
+                <span class="xrow-slot xrow-late">
+                  <button class="btn btn-primary xrow-b" type="submit" id="dwCommentSave">Send</button>
+                </span>
               </form>
             </section>
             <!-- What a day's work rarely needs is one line away: the brief (the
@@ -4262,6 +4282,11 @@
           <svg aria-hidden="true" data-ic="search"></svg>
           <input class="input input-sm" id="teamFind" type="search" placeholder="Search name or sign-in email" aria-label="Search members">
         </span>
+        <!-- Passkeys (2026-12-02): drawn once the counts are read. -->
+        <select class="select select-sm" id="teamPk" aria-label="Filter by passkey" hidden>
+          <option value="all">All</option>
+          <option value="none">No passkey</option>
+        </select>
         <span class="cmdbar-end">
           <span class="cmdbar-quiet">
             <span class="cmdbar-count" id="teamCount"></span>
@@ -4300,7 +4325,7 @@
               <div><label class="field-label" for="tmName">Name</label>
                 <input class="input" id="tmName" aria-required="true" placeholder="John Doe"></div>
               <div><label class="field-label" for="tmEmail">Sign-in email</label>
-                <input class="input" id="tmEmail" autocomplete="off" aria-required="true" type="email" placeholder="email@%agency.website%"></div>
+                <input class="input" id="tmEmail" autocomplete="off" aria-required="true" type="email" placeholder="email@%agency.short_domain%"></div>
               <div><label class="field-label" for="tmRole">User group</label>
                 <select class="select" id="tmRole" aria-required="true" aria-describedby="tmRoleSum"></select>
                 <!-- What the group chosen may do, as its row in Groups reads. -->
@@ -7205,6 +7230,28 @@ raya-2026        https://example.com/raya"></textarea>
     <div class="sheet-foot">
       <button class="btn btn-primary" id="pkAdd" type="button">Add passkey</button>
       <button class="btn btn-quiet" id="pkClose" type="button">Close</button>
+    </div>
+  </div>
+</div>
+<!-- The reminder after sign-in to a colleague with no passkey (2026-12-02):
+     Not now asks again at the next sign-in, Do not ask again holds for the
+     account on every device (js/passkey.js). -->
+<div class="sheet" id="pkAskSheet" hidden>
+  <div class="sheet-card formsheet pk-card" role="dialog" aria-modal="true" aria-labelledby="pkAskTitle">
+    <div class="sheet-head">
+      <h3 id="pkAskTitle">Sign in faster with a passkey</h3>
+      <button class="iconbtn" id="pkAskShut" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="askline">Use Face ID or your fingerprint next time, here and on a computer by scanning a code with this phone.</p>
+      <div class="msg" id="pkAskMsg" role="status"></div>
+    </div>
+    <div class="sheet-foot pk-askfoot">
+      <button class="btn btn-primary" id="pkAskGo" type="button">Add passkey</button>
+      <button class="btn btn-quiet" id="pkAskLater" type="button">Not now</button>
+      <button class="linkbtn pk-asknever" id="pkAskNever" type="button">Do not ask again</button>
     </div>
   </div>
 </div>

@@ -12,9 +12,11 @@
  * browser signs a challenge the server issued and the server checks it.
  *
  *   ADspacePasskey.on      whether this browser and this library can use one
+ *   ADspacePasskey.first() the passkey-first cover, where this browser last
+ *                          signed in with a passkey
  *   ADspacePasskey.open()  the Passkeys sheet, from the account menu
- *   ADspacePasskey.offer() once per browser, after an email sign-in on a
- *                          device that has Touch ID, Face ID or a device password
+ *   ADspacePasskey.offer() the reminder after a sign-in, to a colleague with
+ *                          no passkey (passkey_reminder)
  *   ADspacePasskey.mine(n) how many passkeys the signed-in person holds
  *   ADspacePasskey.prove() a passkey that proves the signed-in person, and
  *                          never signs anybody else in
@@ -33,9 +35,6 @@
   var on = Boolean(db && db.auth && typeof db.auth.signInWithPasskey === 'function' &&
     db.auth.passkey && window.PublicKeyCredential);
 
-  var OFFERED = 'adspace-passkey-offer';
-  function seen() { try { return localStorage.getItem(OFFERED) === '1'; } catch (e) { return true; } }
-  function remember() { try { localStorage.setItem(OFFERED, '1'); } catch (e) {} }
 
   /* The browser's and the server's answers, in our words. Pressing Cancel in
      the system's own passkey prompt is a decision, not a fault, so it says
@@ -68,31 +67,107 @@
   }
 
   // ---- Sign in ------------------------------------------------------------
+  /* One sign-in with a passkey, from whichever button asked (Use passkey
+     beside Continue, or Use passkey on the passkey-first cover). */
+  function signInFrom(b) {
+    b.disabled = true;
+    say('authMsg', '');
+    /* The captcha guards this door as it guards the email: where Supabase
+       asks for one, the challenge is only issued with a token. */
+    var go = window.ADspaceCaptcha ? window.ADspaceCaptcha.options(b, {}) : Promise.resolve({});
+    go.then(function (o) {
+      return db.auth.signInWithPasskey({ options: o.captchaToken ? { captchaToken: o.captchaToken } : {} });
+    }).then(function (r) {
+      b.disabled = false;
+      if (r && r.error) { if (!cancelled(r.error)) say('authMsg', said(r.error, 'in')); return; }
+      /* The console draws itself from the auth event, as after a code. */
+      window.ADspaceSignin.signedIn('passkey');
+    }, function (e) {
+      b.disabled = false;
+      if (!e || !cancelled(e)) say('authMsg', 'Not signed in. Please try again.');
+    });
+  }
+
+  /* Passkey first (the user, 2026-12-02): where this browser last signed in
+     with a passkey (`ADspaceSignin.lastWay`), the cover says Welcome back.
+     over one row: Use email instead and Use passkey. Use email instead grows
+     into the email box in place while Use passkey becomes Continue
+     (js/form.js §11, the one copy of the move); Escape, or the box left
+     empty, puts the row back. Continue sends the code as the email
+     step's own Continue does. Every other browser meets the email step
+     unchanged. */
   var inBtn = $('authPasskey');
+  var firstBtn = $('authPkGo');
+  var row = $('authPkStep');
+  var pkEmail = $('authPkEmail');
+  var ASK_WORDS = $('authSent') ? $('authSent').textContent : '';
+  var filling = false;
+  function first() {
+    if (!firstBtn || !$('authEmailStep')) return;
+    var pk = on && window.ADspaceSignin && window.ADspaceSignin.lastWay &&
+      window.ADspaceSignin.lastWay() === 'passkey' && $('authCodeStep').hidden && $('authBack').hidden;
+    row.hidden = !pk;
+    $('authEmailStep').hidden = pk || !$('authCodeStep').hidden;
+    if (pk) $('authSent').textContent = 'Welcome back.';
+    else if ($('authSent').textContent === 'Welcome back.') $('authSent').textContent = ASK_WORDS;
+  }
   if (inBtn && on) {
     inBtn.hidden = false;
     if (window.ADspaceSignin) window.ADspaceSignin.lastUsed({ email: $('authSend'), passkey: inBtn });
-    inBtn.addEventListener('click', function () {
-      var b = inBtn;
-      b.disabled = true;
-      say('authMsg', '');
-      /* The captcha guards this door as it guards the email: where Supabase
-         asks for one, the challenge is only issued with a token. */
-      var go = window.ADspaceCaptcha ? window.ADspaceCaptcha.options(b, {}) : Promise.resolve({});
-      go.then(function (o) {
-        return db.auth.signInWithPasskey({ options: o.captchaToken ? { captchaToken: o.captchaToken } : {} });
-      }).then(function (r) {
-        b.disabled = false;
-        if (r && r.error) { if (!cancelled(r.error)) say('authMsg', said(r.error, 'in')); return; }
-        /* Signed in with one, so this browser need never be asked to add one.
-           The console draws itself from the auth event, as after a code. */
-        remember();
-        window.ADspaceSignin.signedIn('passkey');
-      }, function (e) {
-        b.disabled = false;
-        if (!e || !cancelled(e)) say('authMsg', 'Not signed in. Please try again.');
-      });
+    inBtn.addEventListener('click', function () { signInFrom(inBtn); });
+  }
+  /* Autofill starts when the person first reaches for an email box (its
+     security check is asked only then, never on a load). */
+  [$('authEmail'), pkEmail].forEach(function (box) {
+    if (!box || !on) return;
+    ['focus', 'pointerdown'].forEach(function (ev) {
+      box.addEventListener(ev, function () { if (!filling) { filling = true; autofill(false); } });
     });
+  });
+  if (firstBtn && row && on) {
+    firstBtn.addEventListener('click', function () { signInFrom(firstBtn); });
+    /* The row is js/form.js §11's: Use email instead grows into the box,
+       Use passkey becomes Continue; Escape, or the box left empty, puts the
+       row back, and Enter presses Continue. */
+    window.ADspaceForm.grow({ host: row, opener: $('authUseEmail'), field: pkEmail, act: $('authPkSend'),
+      onOpen: function () { say('authMsg', ''); } });
+    /* Continue is the email step's own: the address goes into its box and
+       its Continue sends the code, the code step following as ever. */
+    $('authPkSend').addEventListener('click', function () {
+      var v = pkEmail.value.trim();
+      if (!v) { pkEmail.focus(); return; }
+      if (!window.ADspaceWords.emailOk(v)) { say('authMsg', window.ADspaceWords.en.checkEmail); pkEmail.focus(); return; }
+      $('authEmail').value = v;
+      $('authSend').click();
+    });
+    first();
+  }
+
+  /* Passkey autofill (WebAuthn conditional mediation): where the browser
+     offers it, the email box lists this device's passkeys for the portal
+     (`autocomplete="email webauthn"`), and choosing one signs in. The call
+     waits until a passkey is chosen; a modal one (either button) cancels
+     it, which says nothing. A challenge that expired while it waited is
+     asked again, once. */
+  function autofill(again) {
+    var P = window.PublicKeyCredential;
+    if (!on || !$('authEmail') || !P || typeof P.isConditionalMediationAvailable !== 'function') return;
+    P.isConditionalMediationAvailable().then(function (yes) {
+      if (!yes) return;
+      var go = window.ADspaceCaptcha ? window.ADspaceCaptcha.options($('authSend'), {}) : Promise.resolve({});
+      return go.then(function (o) {
+        var opt = { mediation: 'conditional' };
+        if (o && o.captchaToken) opt.captchaToken = o.captchaToken;
+        return db.auth.signInWithPasskey({ options: opt });
+      }).then(function (r) {
+        if (r && r.error) {
+          if (!again && /challenge_expired/.test(String(r.error.code || '') + ' ' + String(r.error.message || ''))) { autofill(true); return; }
+          if (!cancelled(r.error)) say('authMsg', said(r.error, 'in'));
+          return;
+        }
+        if (r && r.data && r.data.session) window.ADspaceSignin.signedIn('passkey');
+      });
+    }).catch(function () {});
   }
 
   // ---- Proving it is you --------------------------------------------------
@@ -240,7 +315,6 @@
       rows = (r.data || []).slice().sort(function (a, b) {
         return String(b.created_at || '').localeCompare(String(a.created_at || ''));
       });
-      if (rows.length) remember();
       paint();
       if (then) then();
     }, function () { say('pkMsg', 'Passkeys could not be loaded.'); });
@@ -263,7 +337,6 @@
     db.auth.registerPasskey().then(function (r) {
       b.disabled = false;
       if (r && r.error) { if (!cancelled(r.error)) say('pkMsg', said(r.error, 'add')); return; }
-      remember();
       load(function () { say('pkMsg', 'Added. Next time, sign in with a passkey.', 'ok'); });
     }, function (e) {
       b.disabled = false;
@@ -308,32 +381,67 @@
     $('pkShut').addEventListener('click', shut);
   }
 
-  /* ---- The offer, once --------------------------------------------------
-     After an email sign-in on a device that can hold a passkey, and only
-     while the person has none: one question, asked once per browser, with
-     Not now as the way out. Asked on every sign-in it would be a nag. */
-  function offer() {
-    if (!on || seen()) return;
+  /* ---- The reminder ----------------------------------------------------
+     After every sign-in on a device that can hold a passkey, to a
+     colleague with none (the user,
+     2026-12-02, replacing the once-per-browser offer): the database
+     answers whether to ask (`passkey_reminder`: never a shared account,
+     never once they hold one, never after Do not ask again, which is kept
+     for the account on every device by `passkey_reminder_off`). Not now
+     waits for the next sign-in on this device: the sign-in's own id
+     (`ADspaceAPI.sessionId`) is kept, so a reload of
+     the same sign-in asks nothing. */
+  var LATER = 'adspace-passkey-later';
+  var ask = $('pkAskSheet');
+  function signedAt(then) {
+    Promise.resolve(API.sessionId ? API.sessionId() : '').then(function (c) { then(String(c || '')); })
+      .catch(function () { then(''); });
+  }
+  function laterSeen(at) { try { return Boolean(at) && localStorage.getItem(LATER) === at; } catch (e) { return false; } }
+  function askShut() { if (ask && !ask.hidden) window.ADspaceSheet.close(); }
+  /* Only a device that holds a passkey itself (Face ID, a fingerprint, the
+     device password) is reminded, as the words say. */
+  function platform(then) {
     var P = window.PublicKeyCredential;
     if (!P || typeof P.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') return;
-    P.isUserVerifyingPlatformAuthenticatorAvailable().then(function (yes) {
-      if (!yes) return;
-      db.auth.passkey.list().then(function (r) {
-        if (r.error) return;
-        remember();
-        if ((r.data || []).length) return;
-        window.ADspaceConfirm.ask({
-          title: 'Sign in with a passkey',
-          body: 'Add a passkey and sign in on this device with Touch ID, Face ID or your device password, '
-              + 'without waiting for an email.',
-          go: 'Add passkey',
-          cancel: 'Not now'
-        }, function () { open(null); add(); });
-      }, function () {});
-    }, function () {});
+    P.isUserVerifyingPlatformAuthenticatorAvailable().then(function (yes) { if (yes) then(); }, function () {});
+  }
+  function offer() {
+    if (!on || !ask) return;
+    platform(function () { signedAt(function (at) {
+      if (laterSeen(at)) return;
+      db.rpc('passkey_reminder').then(function (r) {
+        if (!r || r.error || !r.data || r.data.ask !== true) return;
+        ask.setAttribute('data-at', at);
+        say('pkAskMsg', '');
+        window.ADspaceSheet.show(ask, { opener: null, onClose: later });
+      }).catch(function () {});
+    }); });
+  }
+  function later() {
+    var at = ask && ask.getAttribute('data-at');
+    try { if (at) localStorage.setItem(LATER, at); } catch (e) {}
+  }
+  if (ask) {
+    $('pkAskGo').addEventListener('click', function () {
+      later();
+      askShut();
+      open(null); add();
+    });
+    $('pkAskLater').addEventListener('click', function () { later(); askShut(); });
+    $('pkAskShut').addEventListener('click', function () { later(); askShut(); });
+    $('pkAskNever').addEventListener('click', function () {
+      var b = $('pkAskNever');
+      b.disabled = true;
+      db.rpc('passkey_reminder_off').then(function (r) {
+        b.disabled = false;
+        if (!r || r.error || !r.data || !r.data.ok) { say('pkAskMsg', window.ADspaceWords.notSaved); return; }
+        askShut();
+      }).catch(function () { b.disabled = false; say('pkAskMsg', window.ADspaceWords.notSaved); });
+    });
   }
 
   window.ADspacePasskey = {
-    mine: mine,
+    mine: mine, first: first,
     prove: prove, on: on, open: open, offer: offer };
 })();

@@ -143,6 +143,8 @@
     client_portal_access_set: 'p_client p_on',
     vic_clients: '',
     team_rows: '',
+
+    team_passkeys: '', passkey_reminder: '', passkey_reminder_off: '',
     team_task_takers: '',
     team_pickable: 'p_section',
     ops_task_client_facts: 'p_tasks',
@@ -8469,6 +8471,31 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }))).map(function (t) { if (!trFull) t.last_seen_at = null; return t; });
     }
 
+    if (name === 'team_passkeys') {
+      if (!opsAllowed('team', 'view')) return { __raise: 'denied' };
+      return DB.team_members.map(function (t) {
+        var e = String(t.email || '').toLowerCase();
+        return { member_id: t.id, passkeys: (DB.passkeys || []).filter(function (x) { return e && String(x.owner || '').toLowerCase() === e; }).length };
+      });
+    }
+
+    if (name === 'passkey_reminder') {
+      var prMe = opsMe();
+      if (!session || !prMe || prMe.removed_at || prMe.system) return { ask: false };
+      if ((DB.passkey_reminders || []).some(function (x) { return x.auth_user_id === session.user.id; })) return { ask: false };
+      var prE = String(prMe.email || '').toLowerCase();
+      return { ask: !(DB.passkeys || []).some(function (x) { return String(x.owner || '').toLowerCase() === prE; }) };
+    }
+    if (name === 'passkey_reminder_off') {
+      if (!session || !opsMe()) return { error: 'denied' };
+      DB.passkey_reminders = DB.passkey_reminders || [];
+      if (!DB.passkey_reminders.some(function (x) { return x.auth_user_id === session.user.id; })) {
+        DB.passkey_reminders.push({ auth_user_id: session.user.id, off_at: new Date().toISOString() });
+        persist();
+      }
+      return { ok: true };
+    }
+
     if (name === 'team_pickable') {
       if (!opsMe()) return [];
       return DB.team_members.filter(function (t) {
@@ -13015,7 +13042,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       persist();
       return Promise.resolve({ data: sout, error: null });
     }
-    if (/^ops_|^morning_watch_|^client_open_tasks$|^client_code_next$|^client_vic_set$|^client_portal_access_set$|^vic_clients$|^team_rows$|^team_task_takers$|^team_pickable$/.test(name)) {
+    if (/^ops_|^morning_watch_|^client_open_tasks$|^client_code_next$|^client_vic_set$|^client_portal_access_set$|^vic_clients$|^team_rows$|^team_passkeys$|^passkey_reminder$|^passkey_reminder_off$|^team_task_takers$|^team_pickable$/.test(name)) {
       var out = opsRpc(name, args);
       if (out && out.__raise) return Promise.resolve({ data: null, error: { code: 'P0001', message: out.__raise } });
       if (out !== null) return Promise.resolve({ data: out, error: null });
@@ -24535,6 +24562,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
       },
 
       signInWithPasskey: function (o) {
+
+        if (o && o.options && o.options.mediation === 'conditional') {
+          window.__pkCond = (window.__pkCond || 0) + 1;
+          return new Promise(function (res) {
+            window.__pkAutofill = function (as) {
+              session = mkSession(as, [{ method: 'webauthn', timestamp: Math.floor(Date.now() / 1000) }]);
+              if (listener) listener('SIGNED_IN', session);
+              res({ data: { session: session, user: session.user }, error: null });
+            };
+          });
+        }
         window.__pkCalls = (window.__pkCalls || []).concat([o || {}]);
         var f = pkFail();
         if (f) return Promise.resolve({ data: null, error: f });

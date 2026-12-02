@@ -85,10 +85,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the heading's right (`.copyacts`, two small tonal buttons with their
   glyphs; `.copy-pen` hidden the moment a post is approved, shown in every
   other state, never only after a reload) turns each caption into a field in
-  place and opens Request changes under it for a note and the name. While
-  a request is open Approve and Request changes step away
-  (`.approve.is-requesting`), so Cancel and Send request are the only acts;
-  a failed send keeps the request and the edit open. A
+  place and opens the request. The decision row is Request changes (left,
+  tonal) and Approve (right, blue), equal halves; Request changes grows
+  into the note in place and Approve becomes Send (`.xrow`, `js/form.js` §11,
+  the user 2026-12-02), so while a request is open (`.approve.is-requesting`)
+  the note and Send are the row; under it the name where none is held, and
+  Cancel only while the caption is edited (it puts the words back); Escape,
+  or the note left empty with no caption edit, folds the row back. A
+  failed send keeps the request and the edit open. A
   request takes a note or a caption edit, sent only where changed and kept
   as `reviews.suggested_caption[_zh]`; the console shows it as Suggested
   caption with Accept caption (the next round), whose Undo puts back the
@@ -102,9 +106,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   on the standing decision), and sending again replaces it. Approve over a
   standing request arms first in place (Approve as it is, "Approving
   withdraws your request for changes."), and the console keeps the request
-  it replaced in sight (Earlier request). The decision pair and the
-  request's Cancel / Send request are equal halves. While the request is
-  edited its standing note steps away; leaving it (Cancel, or the armed
+  it replaced in sight (Earlier request). While the request is
+  edited its standing note steps away; leaving it (Escape, Cancel, or the armed
   Approve disarming) repaints the decision line, never blanks it. The note
   and the caption fields grow with their words to 60% of the screen.
 - Confirm internally (`2026-10-01-review-confirm-internally.sql`) is the

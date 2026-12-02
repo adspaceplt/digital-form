@@ -1407,6 +1407,111 @@
   document.addEventListener('input', function (e) { if (e.target && e.target.__checkSaid) unsay(e.target); }, true);
   document.addEventListener('change', function (e) { if (e.target && e.target.__checkSaid) unsay(e.target); }, true);
 
+  /* ---- 11. A button grows into a field in place --------------------------
+     Its neighbour turns into the act (the user, 2026-12-02): the console's
+     passkey-first sign-in, the command bar's search, Content Review's
+     Request changes, My Work's Add remark. The look is `.xrow`
+     (css/portal.css); the rules, docs/rules/form.md.
+       ADspaceForm.grow({ host, opener, field, act, cls ('is-open'), back,
+         scope (where focus counts as inside; the host), keep() (stay open
+         while empty), clear (empty on Escape; true), onOpen, onShut })
+       → { open(), shut(force), isOpen() } */
+  function controls(el) {
+    return el.matches('button, input, textarea, select, a') ? [el] : Array.prototype.slice.call(el.querySelectorAll('button'));
+  }
+  function swapTab(host, open) {
+    Array.prototype.forEach.call(host.querySelectorAll('.xrow-a'), function (el) {
+      controls(el).forEach(function (c) { c.tabIndex = open ? -1 : 0; });
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('.xrow-b'), function (el) {
+      controls(el).forEach(function (c) { c.tabIndex = open ? 0 : -1; });
+    });
+  }
+
+  function grow(o) {
+    var host = o.host, field = o.field, opener = o.opener, act = o.act || null;
+    var cls = o.cls || 'is-open';
+    if (!host || !field) return null;
+    var slots = Boolean(host.querySelector('.xrow-a, .xrow-b'));
+
+    function isOpen() { return host.classList.contains(cls); }
+    function open() {
+      if (!isOpen()) {
+        host.classList.add(cls);
+        if (opener) opener.setAttribute('aria-expanded', 'true');
+        if (slots) swapTab(host, true);
+        if (o.onOpen) o.onOpen();
+        refit(true);
+      }
+      focusField();
+    }
+    function refit(start) {
+      if (field.tagName !== 'TEXTAREA' || !window.ADspaceGrow) return;
+      if (start) host.classList.add('is-growing');
+      var done = false;
+      function fit() {
+        if (done) return;
+        done = true;
+        host.removeEventListener('transitionend', end, true);
+        host.classList.remove('is-growing');
+        window.ADspaceGrow.fit(field);
+      }
+      function end(e) { if (/flex-grow|max-width/.test(e.propertyName)) fit(); }
+      host.addEventListener('transitionend', end, true);
+      setTimeout(fit, 420);
+    }
+    function focusField() {
+      try { field.focus({ preventScroll: true }); } catch (e) { field.focus(); }
+      if (document.activeElement === field) return;
+      field.style.transition = 'none';
+      void getComputedStyle(field).visibility;
+      try { field.focus({ preventScroll: true }); } catch (e) { field.focus(); }
+      field.style.transition = '';
+    }
+    function shut(force) {
+      if (!isOpen()) return;
+      if (!force && (String(field.value || '').trim() || (o.keep && o.keep()))) return;
+      host.classList.remove(cls);
+      if (opener) opener.setAttribute('aria-expanded', 'false');
+      if (slots) swapTab(host, false);
+      if (o.onShut) o.onShut();
+    }
+    function empty() {
+      if (!field.value) return;
+      field.value = '';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    if (opener) {
+      opener.setAttribute('aria-expanded', 'false');
+      opener.addEventListener('click', open);
+    }
+    if (slots) swapTab(host, false);
+    field.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (!isOpen()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (o.clear !== false) empty();
+        shut(true);
+        var back = o.back || opener;
+        if (back && !back.hidden) back.focus();
+      } else if (e.key === 'Enter' && act && field.tagName === 'INPUT' && !e.isComposing) {
+        e.preventDefault();
+        act.click();
+      }
+    });
+    field.addEventListener('blur', function () {
+      setTimeout(function () {
+        if ((o.scope || host).contains(document.activeElement)) return;
+        shut(false);
+      }, o.wait == null ? 120 : o.wait);
+    });
+    return { open: open, shut: shut, isOpen: isOpen };
+  }
+
+
   window.ADspaceForm = {
     title: title,
     named: named,
@@ -1441,7 +1546,9 @@
     nameOf: plainName,
     firstWrong: firstWrong,
     say: sayAt,
-    unsay: unsay
+    unsay: unsay,
+    /* §11: a button grows into a field. */
+    grow: grow
   };
   function start() {
     scan();

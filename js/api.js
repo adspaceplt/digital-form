@@ -363,7 +363,9 @@
      access token held in this browser (its `session_id` claim), asking
      nothing of the network; '' signed out. Never the whole token. */
   function sessionShort(id) { return id ? String(id).slice(0, 6) : ''; }
-  async function sessionCode() {
+  /* The whole session id, for a page that keeps something for one sign-in
+     (the passkey reminder's Not now, 2026-12-02). */
+  async function sessionId() {
     if (!client) return '';
     try {
       const { data } = await client.auth.getSession();
@@ -371,9 +373,10 @@
       const part = String(t || '').split('.')[1];
       if (!part) return '';
       const json = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
-      return sessionShort(JSON.parse(json).session_id);
+      return String(JSON.parse(json).session_id || '');
     } catch (e) { return ''; }
   }
+  async function sessionCode() { return sessionShort(await sessionId()); }
 
   /* The key in a client's review link and a campaign's selection link: eight
      characters from the creator code's alphabet in lower case (no 0, 1, i,
@@ -539,6 +542,7 @@
     portalPass,
     sessionShort,
     sessionCode,
+    sessionId,
     configured,
     client,
     CLIENT_COLS,
