@@ -174,3 +174,8 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   merged in (the release adds nothing /careers/ loads): careers 0.2 KB over
   its budget, after the voice screening's expired words (#1707). Held here
   until it ships.
+- 2026-12-02, `affected.js --run` on `claude/outstation-remind-repeat` (the
+  release touches no creator email): `creator` "the emails are queued:
+  received to the creator, to review to finance" fails on portal main
+  16fe792 with the tests repository's main exactly as on the branch. Held
+  here until it ships.
