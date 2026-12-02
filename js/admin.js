@@ -191,6 +191,9 @@
     $('authEmailStep').hidden = code;
     $('authCodeStep').hidden = !code;
     $('authBack').hidden = !code;
+    /* The passkey-first row (js/passkey.js) gives way to the code, and the
+       way back from the code is the email step. */
+    if ($('authPkStep')) $('authPkStep').hidden = true;
     if (!code) $('authSent').textContent = authAsk;
     if (code) { $('authCode').value = ''; $('authCode').focus(); }
     else $('authEmail').focus();

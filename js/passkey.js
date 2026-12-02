@@ -90,44 +90,70 @@
 
   /* Passkey first (the user, 2026-12-02): where this browser last signed in
      with a passkey (`ADspaceSignin.lastWay`), the cover says Welcome back.
-     and offers the passkey alone, full width; Use email instead brings back
-     the email step as it always was, for this visit. Every other browser
-     meets the email step unchanged. */
+     over one row: Use email instead and Use passkey. Use email instead grows
+     into the email box in place while Use passkey becomes Continue (the
+     command bar's search move, css/console.css `.pkrow`); Escape, or the box
+     left empty, puts the row back. Continue sends the code as the email
+     step's own Continue does. Every other browser meets the email step
+     unchanged. */
   var inBtn = $('authPasskey');
   var firstBtn = $('authPkGo');
-  var emailInstead = false;
+  var row = $('authPkStep');
+  var pkEmail = $('authPkEmail');
   var ASK_WORDS = $('authSent') ? $('authSent').textContent : '';
   var filling = false;
   function first() {
     if (!firstBtn || !$('authEmailStep')) return;
-
-    var pk = on && !emailInstead && window.ADspaceSignin && window.ADspaceSignin.lastWay &&
-      window.ADspaceSignin.lastWay() === 'passkey' && $('authCodeStep').hidden;
-    $('authPkStep').hidden = !pk;
-    $('authUseEmail').hidden = !pk;
+    var pk = on && window.ADspaceSignin && window.ADspaceSignin.lastWay &&
+      window.ADspaceSignin.lastWay() === 'passkey' && $('authCodeStep').hidden && $('authBack').hidden;
+    row.hidden = !pk;
     $('authEmailStep').hidden = pk || !$('authCodeStep').hidden;
     if (pk) $('authSent').textContent = 'Welcome back.';
     else if ($('authSent').textContent === 'Welcome back.') $('authSent').textContent = ASK_WORDS;
+  }
+  /* The row's two states: the controls of the state not shown leave the tab
+     order, so a keyboard meets only what is drawn. */
+  function rowEmail(onEmail) {
+    row.classList.toggle('is-email', onEmail);
+    $('authUseEmail').tabIndex = onEmail ? -1 : 0;
+    firstBtn.tabIndex = onEmail ? -1 : 0;
+    pkEmail.tabIndex = onEmail ? 0 : -1;
+    $('authPkSend').tabIndex = onEmail ? 0 : -1;
+    if (onEmail) pkEmail.focus({ preventScroll: true });
   }
   if (inBtn && on) {
     inBtn.hidden = false;
     if (window.ADspaceSignin) window.ADspaceSignin.lastUsed({ email: $('authSend'), passkey: inBtn });
     inBtn.addEventListener('click', function () { signInFrom(inBtn); });
   }
-  /* Autofill starts when the person first reaches for the email box (its
+  /* Autofill starts when the person first reaches for an email box (its
      security check is asked only then, never on a load). */
-  if ($('authEmail') && on) {
+  [$('authEmail'), pkEmail].forEach(function (box) {
+    if (!box || !on) return;
     ['focus', 'pointerdown'].forEach(function (ev) {
-      $('authEmail').addEventListener(ev, function () { if (!filling) { filling = true; autofill(false); } });
+      box.addEventListener(ev, function () { if (!filling) { filling = true; autofill(false); } });
     });
-  }
-  if (firstBtn && on) {
+  });
+  if (firstBtn && row && on) {
     firstBtn.addEventListener('click', function () { signInFrom(firstBtn); });
-    $('authUseEmail').addEventListener('click', function () {
-      emailInstead = true;
-      say('authMsg', '');
-      first();
-      $('authEmail').focus();
+    $('authUseEmail').addEventListener('click', function () { say('authMsg', ''); rowEmail(true); });
+    pkEmail.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); pkEmail.value = ''; rowEmail(false); $('authUseEmail').focus(); }
+      else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('authPkSend').click(); }
+    });
+    pkEmail.addEventListener('blur', function () {
+      setTimeout(function () {
+        if (!pkEmail.value.trim() && document.activeElement !== $('authPkSend') && row.classList.contains('is-email')) rowEmail(false);
+      }, 0);
+    });
+    /* Continue is the email step's own: the address goes into its box and
+       its Continue sends the code, the code step following as ever. */
+    $('authPkSend').addEventListener('click', function () {
+      var v = pkEmail.value.trim();
+      if (!v) { pkEmail.focus(); return; }
+      if (!window.ADspaceWords.emailOk(v)) { say('authMsg', window.ADspaceWords.en.checkEmail); pkEmail.focus(); return; }
+      $('authEmail').value = v;
+      $('authSend').click();
     });
     first();
   }

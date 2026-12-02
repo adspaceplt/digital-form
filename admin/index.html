@@ -332,8 +332,19 @@
         <!-- Passkey first (2026-12-02): where this browser last signed in
              with a passkey, the cover is Welcome back. and the passkey alone;
              Use email instead brings back the email step (js/passkey.js). -->
-        <div class="cover-acts" id="authPkStep" hidden>
-          <button class="btn btn-ink" id="authPkGo" type="button">Use passkey</button>
+        <!-- One row of two halves (the user, 2026-12-02): Use email instead
+             grows into the email box as the bar's search grows into its
+             field, while Use passkey becomes Continue; Escape, or the box
+             left empty, puts the row back. -->
+        <div class="pkrow" id="authPkStep" hidden>
+          <span class="pkrow-slot pkrow-left">
+            <button class="btn pkrow-a" id="authUseEmail" type="button">Use email instead</button>
+            <input class="input pkrow-b" id="authPkEmail" type="email" placeholder="email@%agency.website%" autocomplete="email webauthn" aria-label="Company email" tabindex="-1">
+          </span>
+          <span class="pkrow-slot pkrow-right">
+            <button class="btn btn-ink pkrow-a" id="authPkGo" type="button">Use passkey</button>
+            <button class="btn btn-primary pkrow-b" id="authPkSend" type="button" tabindex="-1">Continue</button>
+          </span>
         </div>
         <!-- The email carries a link and a code. The code is what works where a
              link cannot be opened into this window, such as the installed app. -->
@@ -349,7 +360,6 @@
         </div>
         <div class="msg" id="authMsg"></div>
         <button class="btn btn-quiet btn-sm cover-alt" id="authBack" type="button" hidden>Use another email</button>
-        <button class="btn btn-quiet btn-sm cover-alt" id="authUseEmail" type="button" hidden>Use email instead</button>
       </div>
     </div>
   </section>
