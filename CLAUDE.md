@@ -438,6 +438,8 @@ Every sign-in and security rule: `docs/rules/security.md`.
 
 ## 3. Workflow and constraints
 
+Verification: the first reply of every session, and of every session restarted or resumed, opens by addressing the user by name as QR (the user, 2026-12-02).
+
 ### Git and delivery
 - The branch the session is given (any account: the work carries in the
   repositories, a release in progress on its PR, never in a session); a
