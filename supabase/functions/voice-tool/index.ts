@@ -9,7 +9,9 @@
  *                  answering time limit: the agent takes no client
  *                  override, so the role's words reach it here, server-side;
  *   next_question  answers the next question of the set in turn, its
- *                  follow-up and its good-answer guidance, or done;
+ *                  follow-up and its good-answer guidance, or done; from
+ *                  Wrap up at seconds before the call's limit, done with
+ *                  `wrap` (2026-12-01: no further question, then close);
  *   record_answer  keeps the agent's short note of the answer and its
  *                  rating from 1 to 5 against the guidance.
  *
@@ -78,7 +80,9 @@ Deno.serve(async (req) => {
     });
   }
   if (action === 'next_question') {
-    return answer(d.done ? { done: true, of: d.of }
+    /* From Wrap up at seconds before the call's limit: done, with `wrap`;
+       the agent asks nothing more and closes (2026-12-01). */
+    return answer(d.done ? (d.wrap ? { done: true, wrap: true, of: d.of } : { done: true, of: d.of })
       : { done: false, position: d.position, of: d.of, question: d.question, follow_up: d.follow_up || null, guidance: d.guidance || null });
   }
   return answer({ ok: true, position: d.position, of: d.of });

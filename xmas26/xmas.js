@@ -10,6 +10,7 @@
   X.key = C.supabaseAnonKey || '';
   X.schema = K.schema || 'xmas2026';
   X.bucket = K.bucket || 'xmas2026';
+  X.musicBucket = K.musicBucket || 'xmas2026-music';
   X.titles = K.titles || { countdown: [], live: [] };
   X.agency = A.trading_name || '';
   X.wordmark = A.wordmark_url || '';
@@ -21,6 +22,7 @@
     });
   };
   X.pic = function (path) { return X.url + '/storage/v1/object/public/' + X.bucket + '/' + path; };
+  X.song = function (path) { return X.url + '/storage/v1/object/public/' + X.musicBucket + '/' + path; };
   /* A function of the event's schema, as anon or as a signed-in token. */
   X.rpc = function (fn, args, token) {
     return fetch(X.url + '/rest/v1/rpc/' + fn, {
@@ -49,9 +51,13 @@
     return n + (s[(v - 20) % 10] || s[v] || s[0]);
   };
   /* A drawing's file name: {agency}-Xmas-2026-{name}-{nn}.png. */
-  X.fileName = function (name, n) {
+  /* The night's running number, as everyone reads it: #0042. */
+  X.no = function (no) { return no ? '#' + String(no).padStart(4, '0') : ''; };
+  /* ADspace-Xmas-2026-{name}-{0042}.png: the drawing's number where it has
+     one (a test drawing has none: its place in the list, two digits). */
+  X.fileName = function (name, n, no) {
     var safe = function (t) { return String(t || '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-'); };
-    return (safe(X.agency) ? safe(X.agency) + '-' : '') + 'Xmas-2026-' + (safe(name) || 'drawing') + '-' + String(n).padStart(2, '0') + '.png';
+    return (safe(X.agency) ? safe(X.agency) + '-' : '') + 'Xmas-2026-' + (safe(name) || 'drawing') + '-' + (no ? String(no).padStart(4, '0') : String(n).padStart(2, '0')) + '.png';
   };
   /* A stored (uncompressed) zip of { name, data: Uint8Array }: PNGs are
      compressed already. */
@@ -91,10 +97,22 @@
       '<path d="M0 104 C220 80 420 120 660 100 C900 80 1080 124 1320 102 C1460 90 1540 104 1600 98 V150 H0 Z" fill="url(#' + id + ')"></path></svg>';
   };
   /* Two-line titles that take turns, about six seconds each. */
+  /* Each title about 6 s, however many: its own keyframes, a title's share
+     of the loop (in over its first 15 %, out over its last). */
+  function rotKeys(n) {
+    var name = 'rot' + n;
+    if (document.getElementById('kf-' + name)) return name;
+    var w = 100 / n, f = function (x) { return Math.round(x * 100) / 100 + '%'; };
+    var st = document.createElement('style'); st.id = 'kf-' + name;
+    st.textContent = '@keyframes ' + name + ' { 0% { opacity: 0; transform: translateY(10px); } ' + f(w * .15) + ', ' + f(w * .85) + ' { opacity: 1; transform: translateY(0); } ' +
+      f(w) + ', 100% { opacity: 0; transform: translateY(-10px); } }';
+    document.head.appendChild(st);
+    return name;
+  }
   X.rotating = function (list) {
-    var n = list.length || 1, period = n * 6;
+    var n = list.length || 1, period = n * 6, name = rotKeys(n);
     return list.map(function (t, i) {
-      return '<span class="x-rot" style="animation-duration:' + period + 's;animation-delay:' + (i * 6) + 's">' + X.esc(t[0]) + '<br>' + X.esc(t[1]) + '</span>';
+      return '<span class="x-rot" style="animation-name:' + name + ';animation-duration:' + period + 's;animation-delay:' + (i * 6) + 's">' + X.esc(t[0]) + '<br>' + X.esc(t[1]) + '</span>';
     }).join('');
   };
 
@@ -129,7 +147,9 @@
      the board's own units (`map` gives the board's place on the screen).
      Three depths of flakes that sway as they fall; a frame slower than
      20 ms drops the rate to 30 a second, and a slower one still takes
-     flakes away, never fewer than 60. */
+     flakes away, never fewer than 60. Over the words' column (`side`, a
+     board x) only the small flakes fall, at half strength; none over what
+     `hush` returns (board rects: the QR code, which a phone must read). */
   X.sky = function (canvas, opts) {
     var ctx = canvas.getContext('2d'), lights = opts.lights || [], map = opts.map, n = opts.flakes || 130;
     var dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0;
@@ -185,13 +205,21 @@
           ctx.globalAlpha = a; ctx.drawImage(glows[l.c], l.x - r, l.y - r, r * 2, r * 2);
         }
       }
+      var side = opts.side || 1e9;
       for (var f = 0; f < n; f++) {
         var o = flakes[f], p = ((sec + o.ph) % o.d) / o.d, y = -20 + p * 960;
         var x = o.x + Math.sin(p * Math.PI * 4) * o.sway * (f % 2 ? 1 : -1);
-        ctx.globalAlpha = o.o;
+        if (x > side && f % 3 === 2) continue;
+        ctx.globalAlpha = x > side ? o.o * 0.5 : o.o;
         ctx.drawImage(o.img, x - o.img.width / 2, y - o.img.height / 2);
       }
       ctx.globalAlpha = 1;
+      var calm = opts.hush ? opts.hush() : [];
+      if (calm.length) {
+        ctx.globalCompositeOperation = 'destination-out';
+        calm.forEach(function (q) { ctx.fillRect(q.x, q.y, q.w, q.h); });
+        ctx.globalCompositeOperation = 'source-over';
+      }
     }
     if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) requestAnimationFrame(frame);
   };

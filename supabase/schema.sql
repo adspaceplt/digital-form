@@ -88427,253 +88427,6 @@ grant execute on function public.creator_payments_queue(date) to authenticated;
 
 -- PUBLIC HOLIDAYS PDF -------------------------------------------------------
 
-create or replace function public.app_settings_set(p_from date, p_values jsonb)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare
-  v_me public.team_members; v_k text; v_v numeric; v_was numeric; v_name text; v_unit text; v_pre text;
-  v_today date := (now() at time zone public.agency_tz())::date;
-  v_keys constant text[] := array['lead_followup_hours', 'proposal_followup_days', 'sst_pct',
-    'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24', 'report_due_days', 'revision_due_days',
-    'ai_price_in', 'ai_price_out', 'meta_checks', 'approval_reminder_days', 'ai_price_search',
-    'reach_allowance_pct', 'priority_urgent_hours', 'priority_high_hours', 'priority_medium_hours',
-    'task_remind_hours', 'task_start_days', 'quote_valid_days', 'details_form_days', 'wa_repeat_hours',
-    'bench_cpr_low', 'bench_cpr_mid', 'bench_cpr_high', 'bench_cpr_top', 'bench_msg_min', 'bench_msg_target', 'bench_msg_max',
-    'bench_form_min', 'bench_form_target', 'bench_form_max', 'bench_cpm_min', 'bench_cpm_max', 'bench_cpl_rise',
-    'bench_reels_share', 'bench_ad_spend_pct', 'bench_adset_daily', 'vic_lead_followup_hours', 'vic_proposal_followup_days', 'fx_sgd',
-    'health_keep_months', 'health_leaver_months', 'abroad_days', 'abroad_remind_hours', 'analytics_from',
-    'analytics_change_pct', 'analytics_churn_pct', 'quote_reply_days', 'quote_details_days', 'quote_details_close_days', 'quote_wa_day', 'client_email_on', 'ai_price_image', 'report_post_links', 'creator_bill_on_completed',
-    'creator_pay_days_myr', 'creator_pay_days_other', 'task_past_days', 'hiring_invite_days', 'hiring_link_days', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'feedback_reuse_minutes', 'plan_db_mb', 'plan_db_alert_pct',
-    'timely_pct', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'hiring_decision_days', 'verify_code_from',
-    'work_start', 'work_end', 'work_lunch_min', 'work_weekend',
-    'health_cap_default', 'health_near_pct', 'health_task_hours', 'health_remind_days', 'health_alert',
-    'outstation_office_lat', 'outstation_office_lng', 'outstation_accuracy_m', 'outstation_keep_months',
-    'outstation_office_radius_m', 'outstation_remind_hours',
-    'reveal_seconds', 'ad_prepay_pct', 'ad_credit_fee_pct',
-    'activity_routine_months', 'activity_keep_months', 'jobs_keep_days', 'activity_window_days', 'send_undo_seconds',
-    'voice_on', 'voice_month_minutes', 'voice_wait_minutes', 'voice_keep_months', 'voice_written_minutes', 'voice_complete_days', 'voice_remind_days',
-    'watch_on', 'watch_at', 'watch_quiet_days', 'watch_wait_days', 'watch_refresh_day', 'leave_notice_days'];
-  v_moved text[] := '{}';
-  v_drop boolean; v_fw text; v_fv text;
-begin
-  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  v_me := public.ops_me();
-  if p_from is null or p_from < v_today then return jsonb_build_object('error', 'past', 'today', v_today); end if;
-  if jsonb_typeof(p_values) is distinct from 'object' then return jsonb_build_object('error', 'bad-value'); end if;
-  for v_k in select jsonb_object_keys(p_values) loop
-    if not (v_k = any(v_keys)) or jsonb_typeof(p_values -> v_k) <> 'number' then
-      return jsonb_build_object('error', 'bad-value', 'key', v_k);
-    end if;
-    v_v := (p_values ->> v_k)::numeric;
-    if round(v_v, case when v_k = 'fx_sgd' then 4 when v_k in ('outstation_office_lat', 'outstation_office_lng') then 6 else 2 end) <> v_v
-       or (v_k = 'fx_sgd' and (v_v < 0.5 or v_v > 10))
-       or (v_k in ('lead_followup_hours', 'vic_lead_followup_hours') and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
-       or (v_k in ('proposal_followup_days', 'vic_proposal_followup_days') and (v_v < 1 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'report_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'revision_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'approval_reminder_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'sst_pct' and (v_v < 0 or v_v > 100))
-       or (v_k like 'term_%' and (v_v < -100 or v_v > 100))
-       or (v_k like 'ai_price_%' and (v_v < 0 or v_v > 1000))
-       or (v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') and v_v not in (0, 1))
-       or (v_k = 'reach_allowance_pct' and (v_v < 0 or v_v > 5))
-       or (v_k like 'priority_%_hours' and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
-       or (v_k = 'task_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'task_start_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'task_past_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_invite_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_link_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_pool_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'ad_prepay_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'ad_credit_fee_pct' and (v_v < 0 or v_v > 100))
-       or (v_k = 'feedback_quiet_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'feedback_reuse_minutes' and (v_v < 0 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_keep_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
-       or (v_k = 'plan_db_mb' and (v_v < 100 or v_v > 1000000 or v_v <> trunc(v_v)))
-       or (v_k = 'plan_db_alert_pct' and (v_v < 10 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'timely_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'timely_late_days' and (v_v < 0 or v_v > 30 or round(v_v, 1) <> v_v))
-       or (v_k = 'stage_back_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_reply_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'session_idle_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'reveal_seconds' and (v_v < 10 or v_v > 600 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_decision_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k in ('quote_valid_days', 'details_form_days') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_reply_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_details_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_details_close_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k in ('creator_pay_days_myr', 'creator_pay_days_other') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'wa_repeat_hours' and (v_v < 0 or v_v > 168 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_wa_day' and (v_v < 0 or v_v > 500 or v_v <> trunc(v_v)))
-       or (v_k = 'health_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'health_leaver_months' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_routine_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_keep_months' and (v_v < 12 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'jobs_keep_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_window_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'send_undo_seconds' and (v_v < 10 or v_v > 300 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_month_minutes' and (v_v < 0 or v_v > 600 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_wait_minutes' and (v_v < 15 or v_v > 240 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_keep_months' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_written_minutes' and (v_v < 5 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_complete_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_remind_days' and (v_v < 1 or v_v > 6 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_at' and (v_v < 500 or v_v > 1159 or v_v <> trunc(v_v) or mod(v_v, 100) not in (11, 41)))
-       or (v_k = 'watch_quiet_days' and (v_v < 3 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_wait_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_refresh_day' and (v_v < 0 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'leave_notice_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'health_cap_default' and (v_v < 1 or v_v > 80 or v_v <> trunc(v_v)))
-       or (v_k = 'health_near_pct' and (v_v < 50 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'health_task_hours' and (v_v < 0.5 or v_v > 40 or v_v * 2 <> trunc(v_v * 2)))
-       or (v_k = 'health_remind_days' and (v_v < 0 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_office_lat' and (v_v < -90 or v_v > 90))
-       or (v_k = 'outstation_office_lng' and (v_v < -180 or v_v > 180))
-       or (v_k = 'outstation_accuracy_m' and (v_v < 5 or v_v > 500 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_office_radius_m' and (v_v < 20 or v_v > 1000 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_remind_hours' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
-       or (v_k = 'abroad_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'abroad_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'analytics_from' and (v_v < 202308 or v_v > 209912 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 12))
-       or (v_k = 'verify_code_from' and (v_v < 20230814 or v_v > 20991231 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 31 or mod(trunc(v_v / 100), 100) not between 1 and 12))
-       or (v_k in ('work_start', 'work_end') and (v_v < 0 or v_v > 2345 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 15, 30, 45)))
-       or (v_k = 'work_lunch_min' and (v_v < 0 or v_v > 180 or v_v <> trunc(v_v) or mod(v_v, 15) <> 0))
-       or (v_k = 'work_weekend' and v_v not in (0, 1, 2))
-       or (v_k = 'analytics_change_pct' and (v_v < 1 or v_v > 50 or v_v <> trunc(v_v)))
-       or (v_k = 'analytics_churn_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k in ('bench_reels_share') and (v_v < 0 or v_v > 100))
-       or (v_k = 'bench_ad_spend_pct' and (v_v < 1 or v_v > 100))
-       or (v_k = 'bench_cpl_rise' and (v_v < -100 or v_v > 100))
-       or (v_k like 'bench_%' and v_k not in ('bench_reels_share', 'bench_ad_spend_pct', 'bench_cpl_rise') and (v_v < 0 or v_v > 10000)) then
-      return jsonb_build_object('error', 'bad-value', 'key', v_k);
-    end if;
-  end loop;
-  /* A working day ends after it starts, as the two stand on the From day. */
-  if (p_values ? 'work_start' or p_values ? 'work_end')
-     and coalesce((p_values ->> 'work_end')::numeric, public.app_setting('work_end', p_from))
-      <= coalesce((p_values ->> 'work_start')::numeric, public.app_setting('work_start', p_from)) then
-    return jsonb_build_object('error', 'bad-hours');
-  end if;
-  for v_k in select jsonb_object_keys(p_values) loop
-    v_v := (p_values ->> v_k)::numeric;
-    v_was := public.app_setting(v_k, p_from);
-    if v_was is distinct from v_v then
-      /* A planned change saved back to the value in force the day before is
-         withdrawn: its row goes, rather than a second row restating it. */
-      v_drop := p_from > v_today
-        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date = p_from)
-        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date < p_from)
-        and public.app_setting(v_k, p_from - 1) = v_v;
-      if v_drop then
-        delete from public.app_settings s where s.key = v_k and s.from_date = p_from;
-      else
-        insert into public.app_settings (key, from_date, value, set_by, set_at)
-        values (v_k, p_from, v_v, v_me.id, now())
-        on conflict (key, from_date) do update set value = excluded.value, set_by = excluded.set_by, set_at = now();
-      end if;
-      v_name := case v_k when 'lead_followup_hours' then 'Lead follow-up limit' when 'proposal_followup_days' then 'Proposal follow-up limit'
-        when 'vic_lead_followup_hours' then 'VIC lead follow-up limit' when 'vic_proposal_followup_days' then 'VIC proposal follow-up limit'
-        when 'sst_pct' then 'SST' when 'term_1_3' then 'Under 3 months' when 'term_4_5' then '3-month commitment'
-        when 'term_6_11' then '6-month commitment' when 'term_12_23' then '12-month commitment' when 'term_18_23' then '18-month commitment' when 'term_24' then '24-month commitment'
-        when 'revision_due_days' then 'Revision due' when 'ai_price_in' then 'AI input price per million tokens'
-        when 'ai_price_out' then 'AI output price per million tokens' when 'ai_price_search' then 'AI web search price per thousand searches' when 'ai_price_image' then 'AI price per scene picture' when 'meta_checks' then 'Meta checks' when 'client_email_on' then 'Send by email' when 'report_post_links' then 'Posts linked to tasks' when 'creator_bill_on_completed' then 'Bill creators on Completed'
-        when 'approval_reminder_days' then 'Approval reminder' when 'reach_allowance_pct' then 'Reach allowance'
-        when 'priority_urgent_hours' then 'Urgent deadline' when 'priority_high_hours' then 'High deadline'
-        when 'priority_medium_hours' then 'Medium deadline' when 'task_remind_hours' then 'Task reminders'
-        when 'task_start_days' then 'Not started reminder' when 'task_past_days' then 'Past dates on new tasks' when 'hiring_invite_days' then 'Interview times within' when 'hiring_link_days' then 'Candidate link open' when 'hiring_pool_months' then 'Talent pool kept' when 'hiring_keep_months' then 'Closed candidates kept' when 'feedback_quiet_months' then 'Feedback last requested within' when 'feedback_reuse_minutes' then 'Same feedback request by email within' when 'quote_valid_days' then 'Quotation validity' when 'details_form_days' then 'Details form open'
-        when 'quote_reply_days' then 'Contact within'
-        when 'quote_details_days' then 'Details reply within' when 'quote_details_close_days' then 'Close after Reply by'
-        when 'plan_db_mb' then 'Database plan' when 'plan_db_alert_pct' then 'Database alert'
-        when 'timely_pct' then 'On time or early target' when 'timely_late_days' then 'Average lateness target'
-        when 'stage_back_days' then 'Past dates on stage moves'
-        when 'hiring_reply_days' then 'Interview reply time'
-        when 'session_idle_days' then 'Signed-in devices'
-        when 'reveal_seconds' then 'Hidden personal details'
-        when 'hiring_decision_days' then 'Decision time'
-        when 'creator_pay_days_myr' then 'Creator payment in MYR' when 'creator_pay_days_other' then 'Creator payment in other currencies'
-        when 'wa_repeat_hours' then 'WhatsApp sent again'
-        when 'quote_wa_day' then 'Quotation portal on WhatsApp'
-        when 'bench_cpr_low' then 'Property cost per result, tier 1 from' when 'bench_cpr_mid' then 'Property cost per result, tier 2 from'
-        when 'bench_cpr_high' then 'Property cost per result, tier 3 from' when 'bench_cpr_top' then 'Property cost per result, tier 3 up to'
-        when 'bench_msg_min' then 'Messaging cost per result, low' when 'bench_msg_target' then 'Messaging cost per result, target'
-        when 'bench_msg_max' then 'Messaging cost per result, high' when 'bench_form_min' then 'Lead form cost per result, low'
-        when 'bench_form_target' then 'Lead form cost per result, target' when 'bench_form_max' then 'Lead form cost per result, high'
-        when 'bench_cpm_min' then 'Cost per 1,000 impressions, low' when 'bench_cpm_max' then 'Cost per 1,000 impressions, high'
-        when 'bench_cpl_rise' then 'Yearly rise in cost per lead' when 'bench_reels_share' then 'Reels share of impressions'
-        when 'bench_ad_spend_pct' then 'Ad spend share of the budget' when 'bench_adset_daily' then 'Minimum daily budget per ad set'
-        when 'fx_sgd' then 'Singapore dollar rate'
-        when 'activity_routine_months' then 'Routine activity kept' when 'activity_keep_months' then 'Important activity kept'
-        when 'jobs_keep_days' then 'Automatic run history kept' when 'activity_window_days' then 'Activity lists show'
-        when 'send_undo_seconds' then 'Undo before sending'
-        when 'health_keep_months' then 'Health check-ins kept' when 'health_leaver_months' then 'Leavers'' health data kept'
-        when 'health_cap_default' then 'Health default weekly capacity' when 'health_near_pct' then 'Health near capacity'
-        when 'health_task_hours' then 'Health default hours per task' when 'health_remind_days' then 'Health check-in reminder'
-        when 'health_alert' then 'Health heavy workload notice'
-        when 'outstation_office_lat' then 'Office latitude' when 'outstation_office_lng' then 'Office longitude'
-        when 'outstation_accuracy_m' then 'Location accuracy limit' when 'outstation_keep_months' then 'Outstation trips kept'
-        when 'outstation_office_radius_m' then 'Office radius' when 'outstation_remind_hours' then 'Reminder for open trips'
-        when 'abroad_days' then 'Overseas approval' when 'abroad_remind_hours' then 'Overseas reminder'
-        when 'analytics_from' then 'Analytics counts from'
-        when 'verify_code_from' then 'Document IDs printed from'
-        when 'ad_prepay_pct' then 'Next month''s budget requested at' when 'ad_credit_fee_pct' then 'Agency Credit Term Fee'
-        when 'work_start' then 'Working hours start' when 'work_end' then 'Working hours end'
-        when 'work_lunch_min' then 'Lunch' when 'work_weekend' then 'Saturday and Sunday'
-        when 'analytics_change_pct' then 'Analytics change threshold' when 'analytics_churn_pct' then 'Analytics quarterly churn alert'
-        when 'voice_on' then 'Voice screening' when 'voice_month_minutes' then 'Voice minutes per month'
-        when 'voice_wait_minutes' then 'Voice screening wait for result' when 'voice_keep_months' then 'Voice transcripts kept'
-        when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Voice screening time'
-        when 'voice_remind_days' then 'Voice screening reminder'
-        when 'watch_on' then 'Morning watch' when 'watch_at' then 'Morning watch time'
-        when 'watch_quiet_days' then 'Morning watch, client with no contact after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
-        when 'watch_refresh_day' then 'Morning watch refreshes per day'
-        when 'leave_notice_days' then 'Leave notice'
-        else 'Report due' end;
-      v_pre := case when v_k = 'fx_sgd' then 'RM ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then 'RM ' else '' end;
-      v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
-        when v_k in ('proposal_followup_days', 'vic_proposal_followup_days', 'report_due_days', 'revision_due_days', 'approval_reminder_days', 'task_start_days', 'task_past_days', 'quote_valid_days', 'details_form_days', 'quote_details_close_days', 'abroad_days', 'hiring_invite_days', 'hiring_link_days', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'health_remind_days', 'jobs_keep_days', 'activity_window_days', 'voice_complete_days', 'watch_quiet_days', 'watch_wait_days', 'leave_notice_days') then ' days'
-        when v_k = 'voice_remind_days' then ' days before Complete by'
-        when v_k in ('quote_reply_days', 'quote_details_days', 'creator_pay_days_myr', 'creator_pay_days_other', 'hiring_decision_days') then ' working days'
-        when v_k in ('quote_wa_day', 'watch_refresh_day') then ' per day'
-        when v_k = 'plan_db_mb' then ' MB'
-        when v_k in ('work_lunch_min', 'voice_month_minutes', 'voice_wait_minutes', 'voice_written_minutes', 'feedback_reuse_minutes') then ' minutes'
-        when v_k in ('reveal_seconds', 'send_undo_seconds') then ' seconds'
-        when v_k in ('outstation_accuracy_m', 'outstation_office_radius_m') then ' m'
-        when v_k = 'outstation_remind_hours' then ' hours'
-        when v_k in ('outstation_office_lat', 'outstation_office_lng') then ''
-        when v_k in ('health_keep_months', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'health_leaver_months', 'outstation_keep_months', 'activity_routine_months', 'activity_keep_months', 'voice_keep_months') then ' months'
-        when v_pre <> '' then '' else '%' end;
-      v_fw := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then case when v_was = 1 then 'On' else 'Off' end
-              when v_k = 'watch_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
-              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then coalesce(public.work_hours_word(v_k, v_was), 'not set')
-              when v_k = 'analytics_from' then coalesce(substr(public.register_day(to_date(v_was::bigint::text, 'YYYYMM')), 3), 'not set')
-              when v_k = 'verify_code_from' then coalesce(public.register_day(to_date(v_was::bigint::text, 'YYYYMMDD')), 'not set') else coalesce(v_pre ||
-              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') end;
-      v_fv := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then case when v_v = 1 then 'On' else 'Off' end
-              when v_k = 'watch_at' then public.work_hours_word('work_start', v_v)
-              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then public.work_hours_word(v_k, v_v)
-              when v_k = 'analytics_from' then substr(public.register_day(to_date(v_v::bigint::text, 'YYYYMM')), 3)
-              when v_k = 'verify_code_from' then public.register_day(to_date(v_v::bigint::text, 'YYYYMMDD')) else v_pre ||
-              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit end;
-      insert into public.activity_log (actor, action, subject, detail)
-      values (coalesce(v_me.name, 'admin'), 'team.changed', 'Settings',
-              case when v_drop then v_name || ': planned change withdrawn · ' || v_fw || ' from ' || public.register_day(p_from) ||
-                ', stays ' || v_fv else
-              case when v_k in ('analytics_from', 'verify_code_from', 'watch_at') or (v_k like 'work\_%' and v_k <> 'work_lunch_min') then v_name || ': ' || v_fw || ' → ' || v_fv || ' · from ' || public.register_day(p_from) else
-              v_name || ': ' || case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then
-                case when v_was = 1 then 'On' else 'Off' end || ' → ' || case when v_v = 1 then 'On' else 'Off' end ||
-                ' · from ' || public.register_day(p_from) else '' end ||
-              case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then '' else coalesce(v_pre ||
-              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') || ' → ' || v_pre ||
-              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit ||
-              ' · from ' || public.register_day(p_from) end end end);
-      v_moved := v_moved || v_k;
-    end if;
-  end loop;
-  return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
-end $$;
-revoke all on function public.app_settings_set(date, jsonb) from public, anon;
-grant execute on function public.app_settings_set(date, jsonb) to authenticated;
 
 create or replace function public.template_fields(p_kind text) returns text[]
 language sql immutable set search_path = public as $$
@@ -88866,167 +88619,12 @@ grant execute on function public.voice_warmup_save(jsonb, date) to authenticated
 /* voice-start: the candidate's choice, by their page's key (VOICE
    SCREENING RELEASE 3), the call's limit now the set's time limit and the
    warm-up's allowance, the warm-up recorded on the screening. */
-create or replace function public.voice_start(p_key text, p_choice text, p_consent boolean default false,
-                                              p_health boolean default false, p_token text default null)
-returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
-declare
-  c public.hiring_candidates; s public.hiring_screens; t public.templates; v_set jsonb;
-  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
-  v_limit int; v_cap int; v_agent text; v_rec boolean := public.voice_recording_live(); v_warm uuid;
-begin
-  if p_key is null or p_key !~ '^[a-z0-9]{8}$' then return jsonb_build_object('error', 'not-found'); end if;
-  select * into c from public.hiring_candidates x where x.link_key = p_key and x.removed_at is null;
-  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if c.last_step_at + make_interval(days => v_days) <= now() then return jsonb_build_object('error', 'expired'); end if;
-  if p_choice = 'begin' then
-    select * into s from public.hiring_screens x where x.candidate_id = c.id and x.state = 'written'
-     order by x.sent_at desc limit 1 for update;
-    if s.id is null or not public.voice_candidate_live(c) or s.state <> 'written' or public.voice_screen_state(s) <> 'written' then
-      return jsonb_build_object('error', 'not-open');
-    end if;
-    if exists (select 1 from public.hiring_screen_answers a where a.screen_id = s.id and a.source = 'written') then
-      return jsonb_build_object('error', 'answered');
-    end if;
-    if s.written_started_at is null then
-      update public.hiring_screens
-         set written_started_at = now(), written_limit_s = public.voice_setting('voice_written_minutes', 18)::int * 60, updated_at = now()
-       where id = s.id returning * into s;
-    end if;
-    select x.body::jsonb into v_set from public.templates x where x.id = s.template_id;
-    return jsonb_build_object('ok', true, 'mode', 'written', 'ends_at', s.written_started_at + make_interval(secs => s.written_limit_s),
-      'questions', (select jsonb_agg(q ->> 'q' order by o) from jsonb_array_elements(v_set -> 'questions') with ordinality as x (q, o)));
-  end if;
-  select * into s from public.hiring_screens x where x.candidate_id = c.id and x.state in ('sent', 'calling', 'declined') for update;
-  if s.id is null or not public.voice_candidate_live(c) or public.voice_screen_state(s) = 'expired' then return jsonb_build_object('error', 'not-open'); end if;
-  select * into t from public.templates x where x.id = s.template_id;
-  v_set := t.body::jsonb;
-  /* Declined the recording (release 3): the screening cannot start
-     without it, and it is never a way to written answers; the candidate
-     may come back and consent until its Complete by. HR decides. */
-  if p_choice = 'decline' then
-    if s.state = 'calling' or not public.voice_recording_live() then return jsonb_build_object('error', 'bad-choice'); end if;
-    if s.state = 'sent' then
-      update public.hiring_screens set state = 'declined', declined_at = now(), updated_at = now() where id = s.id;
-      insert into public.hiring_events (candidate_id, actor, action, detail)
-      values (c.id, 'System', 'voice.declined', 'Voice screening recording consent declined');
-    end if;
-    return jsonb_build_object('ok', true, 'mode', 'declined', 'screen', s.id);
-  end if;
-  if p_choice = 'written' then
-    if s.state = 'declined' then return jsonb_build_object('error', 'need-consent'); end if;
-    /* The declaration alone, its time; never a detail (PDPA). */
-    if not coalesce(p_health, false) then return jsonb_build_object('error', 'need-declaration'); end if;
-    /* A call the page left still files its result (voice_hook). */
-    update public.hiring_screens set state = 'written', health_at = now(), written_at = now(),
-           prev_token_hash = coalesce(token_hash, prev_token_hash), token_hash = null, updated_at = now()
-     where id = s.id;
-    insert into public.hiring_events (candidate_id, actor, action, detail)
-    values (c.id, 'System', 'voice.written', 'Voice screening moved to written answers');
-    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id);
-  end if;
-  /* A technical fault asks the candidate to try voice again (release 3):
-     never written answers by itself. */
-  if p_choice = 'no-mic' then
-    perform public.voice_trouble(s.id, 'no-mic');
-    return jsonb_build_object('ok', true, 'mode', 'retry', 'screen', s.id, 'why', 'no-mic');
-  end if;
-  if p_choice is null or p_choice not in ('voice', 'voice-record') then return jsonb_build_object('error', 'bad-choice'); end if;
-  /* Recording live (consent version 4): the call starts only from a page
-     that showed it (`voice-record`); a page that showed the earlier
-     consent reads the page again (`consent-changed`). */
-  if v_rec and p_choice <> 'voice-record' then return jsonb_build_object('error', 'consent-changed'); end if;
-  if not coalesce(p_consent, false) then return jsonb_build_object('error', 'need-consent'); end if;
-  if s.state = 'calling' then
-    if s.call_started_at + make_interval(secs => coalesce(s.limit_s, 600) + 120) < now() then
-      return jsonb_build_object('error', 'calling');
-    end if;
-    /* The call dropped and the page reconnects: a drop, its token kept
-       until the next call replaces it. */
-    update public.hiring_screens set state = 'sent', drops = drops + 1, updated_at = now() where id = s.id returning * into s;
-    insert into public.hiring_events (candidate_id, actor, action, detail)
-    values (c.id, 'System', 'voice.dropped', 'Voice screening call ended early');
-  end if;
-  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{32,128}$' then return jsonb_build_object('error', 'bad-token'); end if;
-  select a.agent_id into v_agent from public.voice_agents a where a.active;
-  if public.voice_setting('voice_on', 1) <> 1 or v_agent is null then
-    perform public.voice_trouble(s.id, 'off');
-    return jsonb_build_object('ok', true, 'mode', 'retry', 'screen', s.id, 'why', 'off');
-  end if;
-  /* The warm-up the call uses (kept from the first call), its allowance
-     added to the set's answering time: the warm-up never takes the
-     candidate's time to answer. */
-  v_warm := coalesce(s.warmup_id, (public.template_in_force('voice.warmup', 'en', (now() at time zone public.agency_tz())::date)).id);
-  v_limit := ((v_set ->> 'limit')::int + public.voice_warmup_minutes(v_warm)) * 60;
-  v_cap := (public.voice_setting('voice_month_minutes', 70) * 60)::int;
-  if public.voice_month_seconds() + v_limit > v_cap then
-    perform public.voice_trouble(s.id, 'cap');
-    return jsonb_build_object('ok', true, 'mode', 'retry', 'screen', s.id, 'why', 'cap');
-  end if;
-  /* The token before it is kept, so a reconnected call's result is still
-     filed (voice_hook). */
-  update public.hiring_screens
-     set state = 'calling', calls = calls + 1, consent_at = now(), call_started_at = now(), limit_s = v_limit, trouble = null,
-         warmup_id = v_warm,
-         recording_consent_at = case when v_rec then now() else recording_consent_at end,
-         prev_token_hash = coalesce(token_hash, prev_token_hash),
-         token_hash = encode(digest(p_token, 'sha256'), 'hex'), updated_at = now()
-   where id = s.id;
-  /* The set's words reach the agent through voice-tool's get_screening,
-     never the browser: the agent takes no client override. */
-  return jsonb_build_object('ok', true, 'mode', 'voice', 'screen', s.id, 'agent', v_agent, 'limit_s', v_limit);
-end $$;
-revoke all on function public.voice_start(text, text, boolean, boolean, text) from public, anon, authenticated;
-grant execute on function public.voice_start(text, text, boolean, boolean, text) to service_role;
 
 /* voice-tool: the agent's tools during a call, by the call's token: the
    warm-up, then the set's opening, instructions and tone (get_screening),
    each question in turn (next_question), each answer (record_answer).
    Answers the set's and the warm-up's words alone, the role's title the
    one candidate fact (the user, 1 Dec). */
-create or replace function public.voice_tool(p_token text, p_action text, p_args jsonb default '{}'::jsonb)
-returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
-declare s public.hiring_screens; v_set jsonb; n int; v_pos int; q jsonb; v_note text; v_rate int; v_warm jsonb; v_role text;
-begin
-  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{32,128}$' then return jsonb_build_object('error', 'not-open'); end if;
-  select * into s from public.hiring_screens x
-   where x.token_hash = encode(digest(p_token, 'sha256'), 'hex') and x.state = 'calling' for update;
-  if s.id is null then return jsonb_build_object('error', 'not-open'); end if;
-  select t.body::jsonb into v_set from public.templates t where t.id = s.template_id;
-  n := jsonb_array_length(v_set -> 'questions');
-  if p_action = 'get_screening' then
-    /* The warm-up first: its steps and words, the role the candidate
-       applied for (its title alone, from their application) in place of
-       {position}, and its own minutes beside the answering time. */
-    select t.body::jsonb into v_warm from public.templates t where t.id = s.warmup_id;
-    select c.position into v_role from public.hiring_candidates c where c.id = s.candidate_id;
-    return jsonb_build_object('ok', true,
-      'warmup', case when v_warm is not null then jsonb_build_object(
-        'steps', public.voice_warmup_fill(v_warm ->> 'steps', v_role),
-        'words', public.voice_warmup_fill(v_warm ->> 'words', v_role),
-        'minutes', (v_warm ->> 'minutes')::int) end,
-      'opening', v_set ->> 'opening', 'rules', v_set ->> 'rules',
-      'tone', nullif(v_set ->> 'tone', ''), 'of', n, 'limit_minutes', (v_set ->> 'limit')::int);
-  elsif p_action = 'next_question' then
-    select coalesce(max(a.position), 0) + 1 into v_pos from public.hiring_screen_answers a where a.screen_id = s.id;
-    if v_pos > n then return jsonb_build_object('ok', true, 'done', true, 'of', n); end if;
-    q := v_set -> 'questions' -> (v_pos - 1);
-    return jsonb_build_object('ok', true, 'done', false, 'position', v_pos, 'of', n,
-      'question', q ->> 'q', 'follow_up', nullif(q ->> 'follow', ''), 'guidance', nullif(q ->> 'good', ''));
-  elsif p_action = 'record_answer' then
-    v_pos := case when jsonb_typeof(p_args -> 'position') = 'number' then (p_args ->> 'position')::numeric::int end;
-    if v_pos is null or v_pos not between 1 and n then return jsonb_build_object('error', 'bad-position'); end if;
-    v_note := left(btrim(coalesce(p_args ->> 'note', '')), 4000);
-    v_rate := case when jsonb_typeof(p_args -> 'rating') = 'number' and (p_args ->> 'rating')::numeric between 1 and 5
-                   then round((p_args ->> 'rating')::numeric)::int end;
-    insert into public.hiring_screen_answers (screen_id, position, question, answer, rating, source)
-    values (s.id, v_pos, v_set -> 'questions' -> (v_pos - 1) ->> 'q', nullif(v_note, ''), v_rate, 'voice')
-    on conflict (screen_id, position) do update set answer = excluded.answer, rating = excluded.rating, updated_at = now();
-    return jsonb_build_object('ok', true, 'position', v_pos, 'of', n);
-  end if;
-  return jsonb_build_object('error', 'bad-action');
-end $$;
-revoke all on function public.voice_tool(text, text, jsonb) from public, anon, authenticated;
-grant execute on function public.voice_tool(text, text, jsonb) to service_role;
 
 -- END OF VOICE WARM-UP ------------------------------------------------------
 
@@ -89141,6 +88739,8 @@ create table if not exists xmas2026.drawings (
 );
 create index if not exists drawings_person on xmas2026.drawings (person_id, created_at desc);
 create index if not exists drawings_state on xmas2026.drawings (state, live_at desc);
+/* The night's running number, shown as #0001 (2026-12-02). */
+alter table xmas2026.drawings add column if not exists no integer unique;
 
 create table if not exists xmas2026.tries (
   ip   text not null,
@@ -89159,6 +88759,43 @@ revoke all on all sequences in schema xmas2026 from public, anon, authenticated;
 alter table xmas2026.event drop constraint if exists event_winner_fkey;
 alter table xmas2026.event add constraint event_winner_fkey
   foreign key (winner_id) references xmas2026.drawings(id) on delete set null;
+
+alter table xmas2026.event add column if not exists beat_secs integer not null default 3 check (beat_secs between 2 and 6);
+alter table xmas2026.event add column if not exists top_secs integer not null default 6 check (top_secs between 3 and 15);
+alter table xmas2026.event add column if not exists beat_at timestamptz;
+alter table xmas2026.event add column if not exists top_at timestamptz;
+alter table xmas2026.event drop column if exists top_mode;
+alter table xmas2026.event add column if not exists pinned_id uuid references xmas2026.drawings(id) on delete set null;
+alter table xmas2026.event add column if not exists pinned_until timestamptz;
+create index if not exists drawings_made on xmas2026.drawings (created_at);
+
+create table if not exists xmas2026.top_log (
+  id          bigserial primary key,
+  at          timestamptz not null default now(),
+  kind        text not null default 'top' check (kind in ('top', 'win', 'pin', 'release')),
+  guest       text not null,
+  person_id   uuid references xmas2026.people(id) on delete cascade,
+  drawing_id  uuid references xmas2026.drawings(id) on delete cascade,
+  by_member   uuid references public.team_members(id) on delete set null,
+  secs        integer
+);
+create index if not exists top_log_at on xmas2026.top_log (at desc);
+alter table xmas2026.top_log enable row level security;
+revoke all on xmas2026.top_log from public, anon, authenticated;
+revoke all on sequence xmas2026.top_log_id_seq from public, anon, authenticated;
+
+/* The phones seen in the last few minutes (a hang, a done, or a look at
+   the state with the phone's key), one row a phone, its time moved at most
+   once a minute; the wait reads it. */
+create table if not exists xmas2026.seen (
+  device text primary key,
+  at     timestamptz not null default now()
+);
+create index if not exists seen_at on xmas2026.seen (at);
+alter table xmas2026.seen enable row level security;
+revoke all on xmas2026.seen from public, anon, authenticated;
+
+drop function if exists xmas2026.push(uuid[], uuid, text);
 
 /* The screen hears of every change on a public Realtime topic (a no-op
    where Realtime is not installed): a bare ping, or an arrival with the
@@ -89181,7 +88818,8 @@ language sql stable security definer set search_path = xmas2026, public as $$
   select (public.ops_me()).id is not null and public.allowed('admin')
 $$;
 
-/* Whether a phone may hang a drawing now, and why not. */
+/* Whether a phone may hang a drawing now, and why not: 'full' once the
+   drawings shown and being sent reach the cap. */
 create or replace function xmas2026.closed_why(e xmas2026.event)
 returns text
 language sql stable set search_path = xmas2026, public as $$
@@ -89189,6 +88827,8 @@ language sql stable set search_path = xmas2026, public as $$
               when e.close_at is not null and now() >= e.close_at then 'closed'
               when e.intake = 'paused' then 'paused'
               when now() < e.party_at then 'not-yet'
+              when (select count(*) from xmas2026.drawings d where not d.is_test
+                      and (d.state <> 'pending' or d.created_at > now() - interval '10 minutes')) >= e.cap then 'full'
          end
 $$;
 
@@ -89198,7 +88838,7 @@ returns jsonb
 language sql stable security definer set search_path = xmas2026, public as $$
   select jsonb_build_object('party_at', e.party_at, 'close_at', e.close_at, 'why', xmas2026.closed_why(e),
                             'open', xmas2026.closed_why(e) is null, 'now', now(),
-                            'wait', e.wait_secs * case when e.intake = 'slow' then 2 else 1 end)
+                            'wait', xmas2026.wait_now(e))
     from xmas2026.event e where e.id = 1
 $$;
 
@@ -89218,6 +88858,7 @@ declare
   v_last timestamptz;
   v_id   uuid;
   v_wait integer;
+  v_new  boolean := false;
 begin
   if v_dev !~ '^[A-Za-z0-9_-]{16,64}$' then return jsonb_build_object('error', 'bad-device'); end if;
   if v_name = '' then return jsonb_build_object('error', 'no-name'); end if;
@@ -89225,11 +88866,12 @@ begin
   if length(v_mail) > 254 or v_mail !~ '^[^@\s,;<>"]+@[^@\s,;<>"]+\.[a-z]{2,}$' then
     return jsonb_build_object('error', 'bad-email');
   end if;
+  perform xmas2026.seen_now(v_dev);
   select * into v_ev from xmas2026.event e where e.id = 1;
-  v_wait := v_ev.wait_secs * case when v_ev.intake = 'slow' then 2 else 1 end;
+  v_wait := xmas2026.wait_now(v_ev);
   v_why := xmas2026.closed_why(v_ev);
   delete from xmas2026.tries t where t.at < now() - interval '1 hour';
-  if v_why is null and (select count(*) from xmas2026.drawings d where d.state <> 'pending' and not d.is_test) >= v_ev.cap then v_why := 'full'; end if;
+  delete from xmas2026.seen s where s.at < now() - interval '1 hour';
   if v_why is not null then
     insert into xmas2026.tries (ip, kind) values (v_ip, 'closed');
     return jsonb_build_object('error', 'closed', 'why', v_why, 'party_at', v_ev.party_at);
@@ -89241,7 +88883,18 @@ begin
     return jsonb_build_object('error', 'too-many', 'wait', 60);
   end if;
   select p.id into v_pid from xmas2026.people p where p.device = v_dev for update;
-  if v_pid is not null then
+  if v_pid is null then
+    /* A new phone's first sends can meet: one adds the phone, the others
+       wait for it, read its row and meet its wait. */
+    insert into xmas2026.people (device, name, email) values (v_dev, v_name, v_mail)
+      on conflict (device) do nothing returning id into v_pid;
+    if v_pid is null then
+      select p.id into v_pid from xmas2026.people p where p.device = v_dev for update;
+    else
+      v_new := true;
+    end if;
+  end if;
+  if not v_new then
     select max(d.created_at) into v_last from xmas2026.drawings d where d.person_id = v_pid;
     if v_last is not null and v_last > now() - make_interval(secs => v_wait) then
       insert into xmas2026.tries (ip, kind) values (v_ip, 'too-soon');
@@ -89253,8 +88906,6 @@ begin
       return jsonb_build_object('error', 'too-many', 'wait', 60);
     end if;
     update xmas2026.people p set name = v_name, email = v_mail where p.id = v_pid;
-  else
-    insert into xmas2026.people (device, name, email) values (v_dev, v_name, v_mail) returning id into v_pid;
   end if;
   insert into xmas2026.tries (ip) values (v_ip);
   insert into xmas2026.drawings (person_id, name, is_test) values (v_pid, v_name, v_ev.test_mode) returning id into v_id;
@@ -89272,21 +88923,21 @@ language sql stable security definer set search_path = xmas2026, public as $$
                     and d.state = 'pending' and d.created_at > now() - interval '10 minutes')
 $$;
 
-/* The phone says its upload is done: the drawing goes live and enters
-   the tree at once, at the bottom (every ornament moves up one place, the
-   top one leaves), and the TV is sent the tree's pictures with it. A test
-   drawing stays off the tree. Answers how many of this phone's are live. */
+/* The phone says its upload is done: the drawing goes live and joins the
+   queue for the tree (the beat brings it on), unless the cap was reached
+   meanwhile. A test drawing takes part only while Test mode is on.
+   Answers how many of this phone's are live. */
 create or replace function xmas2026.done(p_device text, p_id uuid)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
   v_d   xmas2026.drawings;
   v_ev  xmas2026.event;
-  v_new uuid[];
 begin
   select d.* into v_d from xmas2026.drawings d join xmas2026.people p on p.id = d.person_id
    where d.id = p_id and p.device = btrim(coalesce(p_device, '')) for update of d;
   if v_d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  perform xmas2026.seen_now(btrim(p_device));
   if v_d.state = 'pending' then
     if to_regclass('storage.objects') is not null then
       if (select count(*) from storage.objects o where o.bucket_id = 'xmas2026'
@@ -89294,147 +88945,398 @@ begin
         return jsonb_build_object('error', 'not-uploaded');
       end if;
     end if;
-    update xmas2026.drawings d set state = 'live', live_at = now() where d.id = v_d.id;
+    /* The cap again, at the last moment, one phone at a time: the event
+       row is held while the drawings are counted, so phones finishing
+       together stop at it. */
     select * into v_ev from xmas2026.event e where e.id = 1 for update;
-    if not v_d.is_test or v_ev.test_mode then
-      if v_ev.reveal_at is null then
-        v_new := xmas2026.push(array(select x from unnest(v_ev.tree) x where exists
-                   (select 1 from xmas2026.drawings y where y.id = x and y.state = 'live')), v_d.id, v_ev.top_mode);
-        update xmas2026.drawings d set shown_at = now(), shown_count = 1 where d.id = v_d.id;
-        update xmas2026.event e set tree = v_new, last_arrival = now(), updated_at = now(),
-               top_since = case when v_new[1] is distinct from v_ev.tree[1] then now() else e.top_since end
-         where e.id = 1;
-        perform xmas2026.ping(jsonb_build_object('arrive', v_d.id, 'tree', xmas2026.tree_pics()));
-      end if;
+    if not v_d.is_test and (select count(*) from xmas2026.drawings d where d.state <> 'pending' and not d.is_test) >= v_ev.cap then
+      return jsonb_build_object('error', 'closed', 'why', 'full');
+    end if;
+    /* First come, first served: the time it was accepted, read under the
+       lock (never the transaction's start), and the night's running
+       number, gap-free; a test drawing takes none. */
+    update xmas2026.drawings d set state = 'live', live_at = clock_timestamp(),
+           no = case when v_d.is_test then null
+                     else coalesce((select max(x.no) from xmas2026.drawings x), 0) + 1 end
+     where d.id = v_d.id;
+    /* A clock gone quiet beats at once, so the first drawing of a quiet
+       spell goes up without waiting for the next run. */
+    if v_ev.beat_at is null or v_ev.beat_at < now() - make_interval(secs => v_ev.beat_secs) then
+      perform xmas2026.beat();
     end if;
   end if;
-  return jsonb_build_object('ok', true, 'mine', (select count(*) from xmas2026.drawings d
-                                                   where d.person_id = v_d.person_id and d.state = 'live'));
+  return jsonb_build_object('ok', true, 'no', (select d.no from xmas2026.drawings d where d.id = v_d.id),
+                            'mine', (select count(*) from xmas2026.drawings d
+                                      where d.person_id = v_d.person_id and d.state = 'live'));
 end $$;
 
-/* One drawing as a page draws it: its name and two pictures, never an email. */
+/* One drawing as a page draws it: its running number, its name and two
+   pictures, never an email. */
 create or replace function xmas2026.pic(d xmas2026.drawings)
 returns jsonb
 language sql immutable set search_path = xmas2026, public as $$
-  select jsonb_build_object('id', d.id, 'name', d.name, 'full', 'd/' || d.id || '.png', 'thumb', 't/' || d.id || '.png')
+  select jsonb_build_object('id', d.id, 'no', d.no, 'name', d.name, 'full', 'd/' || d.id || '.png', 'thumb', 't/' || d.id || '.png')
 $$;
 
-/* The tree as pictures, the first on top. */
+/* The tree as pictures by place: 18, the first the top, an empty place
+   null; a test drawing only while Test mode is on. */
 create or replace function xmas2026.tree_pics()
 returns jsonb
 language sql stable security definer set search_path = xmas2026, public as $$
-  select coalesce((select jsonb_agg(xmas2026.pic(d) order by t.n)
-                     from xmas2026.event e, unnest(e.tree) with ordinality t(id, n) join xmas2026.drawings d on d.id = t.id and d.state = 'live'
-                    where e.id = 1 and (not d.is_test or e.test_mode)), '[]'::jsonb)
+  select coalesce((select jsonb_agg(case when d.id is null then null else xmas2026.pic(d) end order by t.n)
+                     from xmas2026.event e
+                     cross join generate_series(1, 18) t(n)
+                     left join xmas2026.drawings d on d.id = e.tree[t.n] and d.state = 'live' and (not d.is_test or e.test_mode)
+                    where e.id = 1), '[]'::jsonb)
 $$;
 
-/* What the big screen draws: the schedule, the tree (the first on top), the
-   figures, the music, the last remote command and, once revealed, the
+/* What the big screen draws: the schedule, the tree, the figures, the
+   beat, the music, the last remote command and, once revealed, the
    winner. */
 create or replace function xmas2026.tree()
 returns jsonb
 language sql stable security definer set search_path = xmas2026, public as $$
-  select jsonb_build_object(
+  select xmas2026.news() || jsonb_build_object(
     'party_at', e.party_at, 'close_at', e.close_at, 'reveal_plan', e.reveal_plan, 'reveal_auto', e.reveal_auto,
-    'intake', e.intake, 'top_since', e.top_since, 'top_mode', e.top_mode, 'reveal_at', e.reveal_at, 'now', now(),
-    'music', e.music, 'cmd', e.cmd,
-    'tree', xmas2026.tree_pics(),
+    'intake', e.intake, 'beat_secs', e.beat_secs, 'top_secs', e.top_secs, 'music', e.music, 'cmd', e.cmd)
+    from xmas2026.event e where e.id = 1
+$$;
+
+/* The winner's countdown: ten seconds from `reveal_at`, then `beat()`
+   draws the winner. The tree stops and phones close. */
+create or replace function xmas2026.reveal_now(e xmas2026.event)
+returns void
+language sql volatile set search_path = xmas2026, public as $$
+  update xmas2026.event x set reveal_at = now(), winner_id = null, updated_at = now() where x.id = 1;
+$$;
+
+/* A phone's wait: the host's minimum (doubled when Slow) or the phones
+   seen in the last 5 minutes times the beat with 30% slack, whichever is
+   longer, 90 seconds at most. */
+create or replace function xmas2026.wait_now(e xmas2026.event)
+returns integer
+language sql stable security definer set search_path = xmas2026, public as $$
+  select least(90, greatest(e.wait_secs * case when e.intake = 'slow' then 2 else 1 end,
+                            ceil(e.beat_secs * 1.3 * (select count(*) from xmas2026.seen s
+                                                       where s.at > now() - interval '5 minutes'))))::integer
+$$;
+
+/* A phone was seen now (at most one write a minute a phone). */
+create or replace function xmas2026.seen_now(p_device text)
+returns void
+language sql volatile security definer set search_path = xmas2026, public as $$
+  insert into xmas2026.seen as s (device) values (p_device)
+  on conflict (device) do update set at = now() where s.at < now() - interval '1 minute'
+$$;
+
+/* The state as a phone asks it, with its key: the phone counts as seen. */
+create or replace function xmas2026.state(p_device text)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+begin
+  if btrim(coalesce(p_device, '')) ~ '^[A-Za-z0-9_-]{16,64}$' then
+    perform xmas2026.seen_now(btrim(p_device));
+  end if;
+  return xmas2026.state();
+end $$;
+
+/* What the TV hears on each change: the tree, the figures, the reveal and
+   its winner. */
+create or replace function xmas2026.news()
+returns jsonb
+language sql stable security definer set search_path = xmas2026, public as $$
+  select jsonb_build_object(
+    'tree', xmas2026.tree_pics(), 'top_since', e.top_since, 'reveal_at', e.reveal_at, 'now', now(),
     'winner', (select xmas2026.pic(d) from xmas2026.drawings d where d.id = e.winner_id),
     'count', (select count(*) from xmas2026.drawings d where d.state = 'live' and not d.is_test),
     'people', (select count(distinct d.person_id) from xmas2026.drawings d where d.state = 'live' and not d.is_test))
     from xmas2026.event e where e.id = 1
 $$;
 
-/* The tree with one drawing put in at the bottom: every ornament moves up
-   one place and the one pushed off the top leaves (pinned: the top stays,
-   the one under it leaves). Eighteen places. */
-create or replace function xmas2026.push(p_tree uuid[], p_id uuid, p_mode text)
-returns uuid[]
-language plpgsql immutable set search_path = xmas2026, public as $$
+/* A random draw: first a guest (one email, or one phone without one) among
+   those with a drawing on show (a test one only in Test mode), each the
+   same chance however many they drew; then one of that guest's drawings.
+   Logged for the host, the guest as a hash. */
+create or replace function xmas2026.draw(p_kind text)
+returns uuid
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
-  v_t uuid[] := array_remove(coalesce(p_tree, '{}'), p_id);
+  v_g   text;
+  v_id  uuid;
+  v_pid uuid;
 begin
-  if p_mode = 'pinned' and cardinality(v_t) >= 18 then
-    return v_t[1:1] || v_t[3:18] || p_id;
-  end if;
-  v_t := v_t || p_id;
-  if cardinality(v_t) > 18 then v_t := v_t[cardinality(v_t) - 17:cardinality(v_t)]; end if;
-  return v_t;
+  select g.k into v_g from (
+    select distinct coalesce(p.email, p.id::text) as k
+      from xmas2026.people p
+     where exists (select 1 from xmas2026.drawings d where d.person_id = p.id and d.state = 'live'
+                     and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1)))) g
+   order by random() limit 1;
+  if v_g is null then return null; end if;
+  select d.id, d.person_id into v_id, v_pid
+    from xmas2026.drawings d join xmas2026.people p on p.id = d.person_id
+   where coalesce(p.email, p.id::text) = v_g and d.state = 'live'
+     and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
+   order by random() limit 1;
+  insert into xmas2026.top_log (kind, guest, person_id, drawing_id) values (p_kind, md5(v_g), v_pid, v_id);
+  return v_id;
 end $$;
 
-/* The winner revealed: the tree stops, phones close, the screen counts ten
-   seconds from `reveal_at`, and the top ornament is the winner. */
-create or replace function xmas2026.reveal_now(e xmas2026.event)
-returns void
-language sql volatile set search_path = xmas2026, public as $$
-  update xmas2026.event x set reveal_at = now(), winner_id = e.tree[1], updated_at = now() where x.id = 1;
+/* The next drawing for a place: first come, first served (every drawing
+   not yet shown, in the order done() accepted it), then one the host asked
+   to show again, else a random drawing not on the tree. */
+create or replace function xmas2026.incoming(p_tree uuid[])
+returns uuid
+language sql volatile security definer set search_path = xmas2026, public as $$
+  select coalesce(
+    (select d.id from xmas2026.drawings d
+      where d.state = 'live' and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
+        and (d.shown_count = 0 or d.next_at is not null)
+        and not (d.id = any (array_remove(p_tree, null)))
+      order by d.shown_count > 0, case when d.shown_count > 0 then d.next_at end, d.live_at, d.id
+      limit 1),
+    (select d.id from xmas2026.drawings d
+      where d.state = 'live' and (not d.is_test or (select e.test_mode from xmas2026.event e where e.id = 1))
+        and not (d.id = any (array_remove(p_tree, null)))
+      order by random()
+      limit 1))
 $$;
 
-/* Asked by the screen every few seconds. New drawings enter as they
-   arrive (); here a drawing asked for next enters after 3 seconds,
-   and, once nothing has arrived for 20 seconds, an older one (the longest
-   off the tree) every 12. An automatic reveal runs at its time. */
+/* One beat, run by `run()` four times a second (or by `tick()` where the
+   job has stopped); each part acts only once its time is due. The tree:
+   one arrival, or a random drawing not on the tree, replaces the ornament
+   shown longest in its place. The top: a random draw every `top_secs`
+   unless the event admin pinned one; the one chosen leaves its place,
+   which the next drawing takes, and the old top leaves the tree. The
+   reveal: an automatic one starts at its time, and ten seconds after a
+   reveal starts the winner is the pinned drawing or one more draw. Each
+   change is sent to the TV. Answers whether anything changed. */
+create or replace function xmas2026.beat()
+returns boolean
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+declare
+  v_ev  xmas2026.event;
+  v_t   uuid[];
+  v_in  uuid;
+  v_top uuid;
+  v_i   integer;
+  v_j   integer;
+  v_k   integer;
+  v_q   integer;
+begin
+  select * into v_ev from xmas2026.event e where e.id = 1 for update;
+  if v_ev.reveal_at is not null then
+    if v_ev.winner_id is null and now() >= v_ev.reveal_at + interval '10 seconds' then
+      /* A drawing pinned to the top wins; else one more random draw. */
+      if v_ev.pinned_id is not null and (v_ev.pinned_until is null or v_ev.pinned_until > v_ev.reveal_at + interval '10 seconds')
+         and exists (select 1 from xmas2026.drawings d where d.id = v_ev.pinned_id and d.state = 'live') then
+        v_top := v_ev.pinned_id;
+        insert into xmas2026.top_log (kind, guest, person_id, drawing_id)
+          select 'win', md5(coalesce(p.email, p.id::text)), p.id, d.id
+            from xmas2026.drawings d join xmas2026.people p on p.id = d.person_id where d.id = v_top;
+      else
+        v_top := xmas2026.draw('win');
+      end if;
+      if v_top is null then return false; end if;
+      update xmas2026.event e set winner_id = v_top, updated_at = now() where e.id = 1;
+      perform xmas2026.ping(xmas2026.news());
+      return true;
+    end if;
+    return false;
+  end if;
+  if v_ev.reveal_auto and v_ev.reveal_plan is not null and now() >= v_ev.reveal_plan
+     and exists (select 1 from xmas2026.drawings d where d.state = 'live' and (not d.is_test or v_ev.test_mode)) then
+    perform xmas2026.reveal_now(v_ev);
+    perform xmas2026.ping();
+    return true;
+  end if;
+  /* Every place holds a drawing still on show, or nothing. */
+  v_t := array(select case when exists (select 1 from xmas2026.drawings y where y.id = v_ev.tree[i] and y.state = 'live'
+                                          and (not y.is_test or v_ev.test_mode))
+                           then v_ev.tree[i] end
+                 from generate_series(1, 18) i order by i);
+  if now() >= coalesce(v_ev.beat_at, '-infinity') + make_interval(secs => v_ev.beat_secs - 0.2) then
+    v_q := (select count(*) from xmas2026.drawings d
+             where d.state = 'live' and (not d.is_test or v_ev.test_mode)
+               and (d.shown_count = 0 or d.next_at is not null)
+               and not (d.id = any (array_remove(v_t, null))));
+    v_in := xmas2026.incoming(v_t);
+    if v_in is not null then
+      select i into v_i from generate_series(2, 18) i where v_t[i] is null order by random() limit 1;
+      if v_i is null then
+        select i into v_i from generate_series(2, 18) i join xmas2026.drawings d on d.id = v_t[i]
+         order by d.shown_at nulls first, random() limit 1;
+      end if;
+      v_t[v_i] := v_in;
+      update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
+      /* While more than 3 wait, a second arrival takes the place shown
+         next longest, so a queue drains. */
+      if v_q > 3 then
+        v_in := xmas2026.incoming(v_t);
+        select i into v_k from generate_series(2, 18) i where v_t[i] is null order by random() limit 1;
+        if v_k is null then
+          select i into v_k from generate_series(2, 18) i join xmas2026.drawings d on d.id = v_t[i]
+           where i <> v_i order by d.shown_at nulls first, random() limit 1;
+        end if;
+        if v_in is not null and v_k is not null then
+          v_t[v_k] := v_in;
+          update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
+        end if;
+      end if;
+    end if;
+    v_ev.beat_at := now();
+  end if;
+  /* A pin whose time is up ends by itself: the next top is the usual draw,
+     at once, as any turn. */
+  if v_ev.pinned_id is not null and v_ev.pinned_until is not null and now() >= v_ev.pinned_until then
+    v_ev.pinned_id := null; v_ev.pinned_until := null; v_ev.top_at := null;
+  end if;
+  /* A pinned drawing holds the top and the draw waits. */
+  if v_ev.pinned_id is not null and exists (select 1 from xmas2026.drawings y where y.id = v_ev.pinned_id and y.state = 'live'
+                                              and (not y.is_test or v_ev.test_mode)) then
+    if v_t[1] is distinct from v_ev.pinned_id then
+      v_j := array_position(v_t, v_ev.pinned_id, 2);
+      if v_j is not null then v_t[v_j] := null; end if;
+      v_t[1] := v_ev.pinned_id;
+    end if;
+  elsif now() >= coalesce(v_ev.top_at, '-infinity') + make_interval(secs => v_ev.top_secs - 0.2) then
+    v_top := xmas2026.draw('top');
+    if v_top is not null and v_top is distinct from v_t[1] then
+      v_j := array_position(v_t, v_top, 2);
+      v_t[1] := v_top;
+      if v_j is not null then
+        v_t[v_j] := null;
+        v_in := xmas2026.incoming(v_t);
+        v_t[v_j] := v_in;
+        if v_in is not null then
+          update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
+        end if;
+      end if;
+      update xmas2026.drawings d set shown_count = d.shown_count + 1, next_at = null where d.id = v_top and d.shown_count = 0;
+    end if;
+    v_ev.top_at := now();
+  end if;
+  update xmas2026.event e set tree = v_t, beat_at = v_ev.beat_at, top_at = v_ev.top_at,
+         pinned_id = v_ev.pinned_id, pinned_until = v_ev.pinned_until,
+         top_since = case when v_t[1] is distinct from v_ev.tree[1] then now() else e.top_since end
+   where e.id = 1;
+  if v_t is distinct from v_ev.tree then
+    perform xmas2026.ping(xmas2026.news());
+    return true;
+  end if;
+  return false;
+end $$;
+
+/* Put on top, the event admin's: the drawing holds the top for p_secs
+   seconds (one turn is the top's pace; null until released) and the random
+   draw waits; logged with who pinned it and for how long. */
+create or replace function xmas2026.pin(p_id uuid, p_secs integer)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+declare
+  v_ev xmas2026.event;
+  v_d  xmas2026.drawings;
+  v_t  uuid[];
+  v_j  integer;
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  if p_secs is not null and p_secs not between 3 and 600 then return jsonb_build_object('error', 'bad'); end if;
+  select * into v_ev from xmas2026.event e where e.id = 1 for update;
+  select * into v_d from xmas2026.drawings d where d.id = p_id and d.state <> 'pending' for update;
+  if v_d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_d.state <> 'live' or (v_d.is_test and not v_ev.test_mode) then return jsonb_build_object('error', 'hidden'); end if;
+  if v_ev.reveal_at is not null then return jsonb_build_object('error', 'revealed'); end if;
+  v_t := v_ev.tree;
+  v_j := array_position(v_t, p_id, 2);
+  if v_j is not null then v_t[v_j] := null; end if;
+  v_t[1] := p_id;
+  update xmas2026.event e set pinned_id = p_id, tree = v_t, updated_at = now(),
+         pinned_until = case when p_secs is null then null else now() + make_interval(secs => p_secs) end,
+         top_since = case when v_ev.tree[1] is distinct from p_id then now() else e.top_since end
+   where e.id = 1;
+  insert into xmas2026.top_log (kind, guest, person_id, drawing_id, by_member, secs)
+    select 'pin', md5(coalesce(p.email, p.id::text)), p.id, p_id, (public.ops_me()).id, p_secs from xmas2026.people p where p.id = v_d.person_id;
+  perform xmas2026.ping(xmas2026.news());
+  return jsonb_build_object('ok', true);
+end $$;
+
+/* The beat's clock, run once a minute by pg_cron: four looks a second for
+   58 seconds, each committed so the TV hears it at once, while a drawing
+   is on show or intake is open after the party starts, and no winner is
+   drawn. No SET clause, so it may commit. */
+create or replace procedure xmas2026.run(p_secs integer default 58)
+language plpgsql as $$
+declare
+  v_end timestamptz := clock_timestamp() + make_interval(secs => least(greatest(coalesce(p_secs, 58), 1), 58));
+begin
+  loop
+    exit when clock_timestamp() >= v_end;
+    exit when exists (select 1 from xmas2026.event e where e.id = 1 and e.winner_id is not null)
+           or (not exists (select 1 from xmas2026.drawings d, xmas2026.event e
+                            where e.id = 1 and d.state = 'live' and (not d.is_test or e.test_mode))
+               and not exists (select 1 from xmas2026.event e
+                                where e.id = 1 and now() >= e.party_at and xmas2026.closed_why(e) is null));
+    perform xmas2026.beat();
+    commit;
+    perform pg_sleep(0.25);
+  end loop;
+end $$;
+
+/* The TV's look every 15 seconds or more: a beat only where the clock has
+   stopped (no beat for twice the beat and 2 seconds, or a winner owed),
+   then the board. */
 create or replace function xmas2026.tick()
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
-  v_ev  xmas2026.event;
-  v_d   xmas2026.drawings;
-  v_new uuid[];
+  v_ev xmas2026.event;
 begin
-  select * into v_ev from xmas2026.event e where e.id = 1 for update;
-  if v_ev.reveal_at is not null then return jsonb_build_object('moved', false); end if;
-  if v_ev.reveal_auto and v_ev.reveal_plan is not null and now() >= v_ev.reveal_plan and cardinality(v_ev.tree) > 0 then
-    perform xmas2026.reveal_now(v_ev);
-    perform xmas2026.ping();
-    return jsonb_build_object('moved', true);
+  select * into v_ev from xmas2026.event e where e.id = 1;
+  if (v_ev.reveal_at is null and (v_ev.beat_at is null or v_ev.beat_at < now() - make_interval(secs => v_ev.beat_secs * 2 + 2)))
+     or (v_ev.reveal_at is not null and v_ev.winner_id is null and now() >= v_ev.reveal_at + interval '10 seconds') then
+    perform xmas2026.beat();
   end if;
-  if v_ev.moved_at is not null and v_ev.moved_at > now() - interval '3 seconds' then return jsonb_build_object('moved', false); end if;
-  select d.* into v_d from xmas2026.drawings d
-   where d.state = 'live' and (not d.is_test or v_ev.test_mode) and not (d.id = any (v_ev.tree))
-   order by d.next_at is null, d.next_at, d.shown_count > 0, d.shown_at nulls first, d.live_at desc
-   limit 1;
-  if v_d.id is null then return jsonb_build_object('moved', false); end if;
-  if v_d.next_at is null and ((v_ev.moved_at is not null and v_ev.moved_at > now() - interval '12 seconds')
-       or (v_ev.last_arrival is not null and v_ev.last_arrival > now() - interval '20 seconds')) then
-    return jsonb_build_object('moved', false);
-  end if;
-  v_new := xmas2026.push(array(select x from unnest(v_ev.tree) x where exists
-             (select 1 from xmas2026.drawings y where y.id = x and y.state = 'live')), v_d.id, v_ev.top_mode);
-  update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_d.id;
-  update xmas2026.event e set tree = v_new, moved_at = now(), updated_at = now(),
-         top_since = case when v_new[1] is distinct from v_ev.tree[1] then now() else e.top_since end
-   where e.id = 1;
-  perform xmas2026.ping(jsonb_build_object('tree', xmas2026.tree_pics()));
-  return jsonb_build_object('moved', true);
+  return xmas2026.tree();
 end $$;
 
-/* The host's view: the tree, the figures, the load (drawings in the last
-   minute, the queue for the TV, the median seconds from send to the TV,
-   refusals and failed uploads in the last 5 minutes), the guests (no
-   email) and one page of 60 drawings (all, on the tree or hidden; newest
-   first). Test drawings are counted apart. */
+/* The host's view: the tree, the figures, the pace (the beat, the top's
+   pace, the phones active in the last 5 minutes, the wait they are given,
+   the queue, the median seconds from send to the tree), the pin, the last
+   draws and pins (with who pinned, never a guest's email),
+   the load (drawings in the last minute, refusals and failed uploads in
+   the last 5 minutes), the guests (no email) and one page of 60 drawings
+   (all, on the tree or hidden; newest first). Test drawings are counted
+   apart. */
 create or replace function xmas2026.host(p_filter text default 'all', p_page integer default 0)
 returns jsonb
 language plpgsql stable security definer set search_path = xmas2026, public as $$
 declare
   v_ev xmas2026.event;
+  v_on uuid[];
 begin
   if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
   select * into v_ev from xmas2026.event e where e.id = 1;
+  v_on := array_remove(v_ev.tree, null);
   return xmas2026.tree() || jsonb_build_object(
     'wait_secs', v_ev.wait_secs, 'cap', v_ev.cap, 'test_mode', v_ev.test_mode, 'links_until', v_ev.links_until,
     'hidden', (select count(*) from xmas2026.drawings d where d.state = 'hidden' and not d.is_test),
     'all', (select count(*) from xmas2026.drawings d where d.state <> 'pending' and not d.is_test),
     'tests', (select count(*) from xmas2026.drawings d where d.is_test),
-    'on_tree', cardinality(v_ev.tree),
+    'on_tree', cardinality(v_on),
     'load', jsonb_build_object(
       'last_minute', (select count(*) from xmas2026.drawings d where d.live_at > now() - interval '1 minute' and not d.is_test),
+      'active', (select count(distinct d.person_id) from xmas2026.drawings d where d.created_at > now() - interval '5 minutes'),
+      'wait', xmas2026.wait_now(v_ev),
       'queue', (select count(*) from xmas2026.drawings d where d.state = 'live' and not d.is_test and d.shown_count = 0),
       'median_secs', (select round(percentile_cont(0.5) within group (order by extract(epoch from d.shown_at - d.created_at))::numeric, 1)
                         from xmas2026.drawings d where d.shown_at > now() - interval '5 minutes' and d.shown_count = 1),
       'refused', (select count(*) from xmas2026.tries t where t.kind <> 'ok' and t.at > now() - interval '5 minutes'),
       'failed', (select count(*) from xmas2026.drawings d where d.state = 'pending' and d.created_at between now() - interval '5 minutes' and now() - interval '1 minute')),
+    'pinned', (select xmas2026.pic(d) || jsonb_build_object('until', v_ev.pinned_until) from xmas2026.drawings d where d.id = v_ev.pinned_id),
+    'draws', coalesce((select jsonb_agg(jsonb_build_object('at', l.at, 'kind', l.kind, 'name', d.name, 'thumb', 't/' || d.id || '.png',
+                                                           'by', t.name, 'secs', l.secs) order by l.at desc, l.id desc)
+                         from (select * from xmas2026.top_log order by at desc, id desc limit 8) l
+                         join xmas2026.drawings d on d.id = l.drawing_id
+                         left join public.team_members t on t.id = l.by_member), '[]'::jsonb),
     'to_mail', (select count(distinct p.email) from xmas2026.people p
                  where p.email is not null and exists (select 1 from xmas2026.drawings d where d.person_id = p.id and d.state = 'live' and not d.is_test)),
     'mailed', (select count(*) from xmas2026.people p where p.mail_status = 'sent'),
@@ -89447,26 +89349,28 @@ begin
     'filter', p_filter, 'page', greatest(0, coalesce(p_page, 0)),
     'drawings', coalesce((select jsonb_agg(x.j order by x.at desc) from (
         select xmas2026.pic(d) || jsonb_build_object('state', d.state, 'at', coalesce(d.live_at, d.created_at),
-               'on_tree', d.id = any (v_ev.tree)) as j, coalesce(d.live_at, d.created_at) as at
+               'on_tree', d.id = any (v_on)) as j, coalesce(d.live_at, d.created_at) as at
           from xmas2026.drawings d
          where d.state <> 'pending' and not d.is_test
-           and (coalesce(p_filter, 'all') = 'all' or (p_filter = 'tree' and d.id = any (v_ev.tree)) or (p_filter = 'hidden' and d.state = 'hidden'))
+           and (coalesce(p_filter, 'all') = 'all' or (p_filter = 'tree' and d.id = any (v_on)) or (p_filter = 'hidden' and d.state = 'hidden'))
          order by coalesce(d.live_at, d.created_at) desc
          offset greatest(0, coalesce(p_page, 0)) * 60 limit 60) x), '[]'::jsonb));
 end $$;
 
 /* The host's settings: the schedule, the intake (open, slow, paused), the
-   wait between a phone's drawings (10 to 60 seconds), the cap, test mode,
-   the download links' end, the top spot, the music. */
+   phone's minimum wait (10 to 60 seconds), the beat (2 to 6), the top's
+   pace (3 to 15), the cap, test mode, the download links' end, the music.
+   Waiting phones are told on `xmas2026-intake`. */
 create or replace function xmas2026.save(p jsonb)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
 begin
   if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
-  if p ? 'top_mode' and coalesce(p ->> 'top_mode', '') not in ('climb', 'pinned') then return jsonb_build_object('error', 'bad'); end if;
   if p ? 'music' and jsonb_typeof(p -> 'music') <> 'object' then return jsonb_build_object('error', 'bad'); end if;
   if p ? 'intake' and coalesce(p ->> 'intake', '') not in ('open', 'slow', 'paused') then return jsonb_build_object('error', 'bad'); end if;
   if p ? 'wait_secs' and coalesce((p ->> 'wait_secs')::integer, 0) not between 10 and 60 then return jsonb_build_object('error', 'bad'); end if;
+  if p ? 'beat_secs' and coalesce((p ->> 'beat_secs')::integer, 0) not between 2 and 6 then return jsonb_build_object('error', 'bad'); end if;
+  if p ? 'top_secs' and coalesce((p ->> 'top_secs')::integer, 0) not between 3 and 15 then return jsonb_build_object('error', 'bad'); end if;
   update xmas2026.event e set
     party_at = case when p ? 'party_at' then (p ->> 'party_at')::timestamptz else e.party_at end,
     close_at = case when p ? 'close_at' then (p ->> 'close_at')::timestamptz else e.close_at end,
@@ -89474,18 +89378,28 @@ begin
     reveal_auto = case when p ? 'reveal_auto' then (p ->> 'reveal_auto')::boolean else e.reveal_auto end,
     intake = coalesce(p ->> 'intake', e.intake),
     wait_secs = coalesce((p ->> 'wait_secs')::integer, e.wait_secs),
+    beat_secs = coalesce((p ->> 'beat_secs')::integer, e.beat_secs),
+    top_secs = coalesce((p ->> 'top_secs')::integer, e.top_secs),
     cap = coalesce((p ->> 'cap')::integer, e.cap),
     test_mode = coalesce((p ->> 'test_mode')::boolean, e.test_mode),
     links_until = case when p ? 'links_until' then (p ->> 'links_until')::timestamptz else e.links_until end,
-    top_mode = coalesce(p ->> 'top_mode', e.top_mode),
     music = case when p ? 'music' then p -> 'music' else e.music end,
     updated_at = now()
    where e.id = 1;
-  /* Test mode off: test drawings leave the tree at once. */
-  update xmas2026.event e set tree = array(select x from unnest(e.tree) with ordinality t(x, n)
-                                             where not exists (select 1 from xmas2026.drawings y where y.id = t.x and y.is_test) order by t.n)
+  /* Test mode off: test drawings leave the tree (and the pin) at once. */
+  update xmas2026.event e set
+    tree = array(select case when exists (select 1 from xmas2026.drawings y where y.id = e.tree[i] and y.is_test) then null else e.tree[i] end
+                   from generate_series(1, greatest(cardinality(e.tree), 1)) i order by i),
+    pinned_id = case when exists (select 1 from xmas2026.drawings y where y.id = e.pinned_id and y.is_test) then null else e.pinned_id end
    where e.id = 1 and not e.test_mode;
   perform xmas2026.ping();
+  /* Phones waiting for the tree hear an opening at once. */
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    begin
+      execute 'select realtime.send($1, $2, $3, false)' using xmas2026.state(), 'intake', 'xmas2026-intake';
+    exception when others then null;
+    end;
+  end if;
   return jsonb_build_object('ok', true);
 exception when invalid_text_representation or invalid_datetime_format or datetime_field_overflow or check_violation or not_null_violation then
   return jsonb_build_object('error', 'bad');
@@ -89507,7 +89421,9 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-/* A drawing's ⋯: Put on top, Show on the tree now, Hide, Restore. */
+/* A drawing's ⋯: Put on top (one turn; `pin()` for a longer pin),
+   Release (the draw resumes), Show on the tree next, Hide, Restore. A
+   release is logged with who did it. */
 create or replace function xmas2026.act(p_id uuid, p_act text)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
@@ -89515,39 +89431,41 @@ declare
   v_ev xmas2026.event;
   v_d  xmas2026.drawings;
   v_t  uuid[];
+  v_j  integer;
 begin
   if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_act, '') not in ('top', 'release', 'hide', 'restore', 'next') then return jsonb_build_object('error', 'bad'); end if;
   select * into v_ev from xmas2026.event e where e.id = 1 for update;
   select * into v_d from xmas2026.drawings d where d.id = p_id and d.state <> 'pending' for update;
   if v_d.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if p_act = 'hide' then
+  if p_act = 'top' then
+    return xmas2026.pin(p_id, v_ev.top_secs);
+  elsif p_act = 'release' then
+    if v_ev.pinned_id is distinct from p_id then return jsonb_build_object('ok', true); end if;
+    update xmas2026.event e set pinned_id = null, pinned_until = null, top_at = null, updated_at = now() where e.id = 1;
+    insert into xmas2026.top_log (kind, guest, person_id, drawing_id, by_member)
+      select 'release', md5(coalesce(p.email, p.id::text)), p.id, p_id, (public.ops_me()).id from xmas2026.people p where p.id = v_d.person_id;
+  elsif p_act = 'hide' then
     update xmas2026.drawings d set state = 'hidden', next_at = null where d.id = p_id;
-    v_t := array_remove(v_ev.tree, p_id);
+    update xmas2026.event e set pinned_id = case when e.pinned_id = p_id then null else e.pinned_id end,
+           pinned_until = case when e.pinned_id = p_id then null else e.pinned_until end where e.id = 1;
+    if p_id = any (array_remove(v_ev.tree, null)) then
+      update xmas2026.event e set tree = array_replace(e.tree, p_id, null), updated_at = now(),
+             top_since = case when e.tree[1] = p_id then null else e.top_since end
+       where e.id = 1;
+      perform xmas2026.ping(xmas2026.news());
+    end if;
   elsif p_act = 'restore' then
     update xmas2026.drawings d set state = 'live', live_at = coalesce(d.live_at, now()) where d.id = p_id;
-    v_t := v_ev.tree;
-  elsif p_act = 'top' then
-    if v_d.state <> 'live' then return jsonb_build_object('error', 'hidden'); end if;
-    if v_ev.reveal_at is not null then return jsonb_build_object('error', 'revealed'); end if;
-    v_t := array_remove(v_ev.tree, p_id);
-    v_t := p_id || v_t[1:17];
-    update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = p_id;
-  elsif p_act = 'next' then
+  else
     if v_d.state <> 'live' then return jsonb_build_object('error', 'hidden'); end if;
     update xmas2026.drawings d set next_at = now() where d.id = p_id;
-    v_t := array_remove(v_ev.tree, p_id);
-  else
-    return jsonb_build_object('error', 'bad');
   end if;
-  update xmas2026.event e set tree = v_t, updated_at = now(),
-         moved_at = case when p_act = 'next' then null else e.moved_at end,
-         top_since = case when v_t[1] is distinct from v_ev.tree[1] then now() else e.top_since end
-   where e.id = 1;
-  perform xmas2026.ping();
   return jsonb_build_object('ok', true);
 end $$;
 
-/* Reveal winner by hand; off reopens the tree. */
+/* Reveal winner by hand (the countdown starts; the draw at zero names the
+   winner); off reopens the tree. */
 create or replace function xmas2026.reveal(p_on boolean)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
@@ -89558,7 +89476,9 @@ begin
   select * into v_ev from xmas2026.event e where e.id = 1 for update;
   if p_on then
     if v_ev.reveal_at is not null then return jsonb_build_object('ok', true); end if;
-    if cardinality(v_ev.tree) = 0 then return jsonb_build_object('error', 'empty'); end if;
+    if not exists (select 1 from xmas2026.drawings d where d.state = 'live' and (not d.is_test or v_ev.test_mode)) then
+      return jsonb_build_object('error', 'empty');
+    end if;
     perform xmas2026.reveal_now(v_ev);
   else
     update xmas2026.event e set reveal_at = null, winner_id = null, reveal_auto = false, updated_at = now() where e.id = 1;
@@ -89567,19 +89487,62 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-/* Delete event data, the event admin's: every drawing, phone, name and
-   email, the tries and the tree. The host page removes the files through
-   the Storage API first. */
-create or replace function xmas2026.purge()
+/* Delete event data asks for the portal's master code (the user,
+   2026-12-01): `purge_unlock(p_code)` checks it as Personnel does (five
+   tries, then 15 minutes locked, one count per colleague) and answers a
+   pass for 15 minutes; the host page empties the files, then `purge(p_token)`
+   takes the pass, once, before a row goes. */
+create or replace function xmas2026.purge_unlock(p_code text)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public, extensions as $$
+declare
+  m public.team_members; h text; a public.perf_attempts; tok text; f integer;
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  m := public.ops_me();
+  select value into h from public.app_secrets where key = 'perf_code';
+  if coalesce(h, '') = '' then return jsonb_build_object('error', 'no-code'); end if;
+  insert into public.perf_attempts (team_member_id, failures) values (m.id, 0)
+  on conflict (team_member_id) do nothing;
+  select * into a from public.perf_attempts where team_member_id = m.id for update;
+  if a.locked_until > now() then return jsonb_build_object('error', 'locked', 'until', a.locked_until); end if;
+  if crypt(coalesce(p_code, ''), h) <> h then
+    f := case when a.locked_until is not null then 1 else coalesce(a.failures, 0) + 1 end;
+    update public.perf_attempts set failures = f, locked_until = case when f >= 5 then now() + interval '15 minutes' end
+     where team_member_id = m.id;
+    if f >= 5 then return jsonb_build_object('error', 'locked', 'until', now() + interval '15 minutes'); end if;
+    return jsonb_build_object('error', 'wrong-code', 'left', 5 - f);
+  end if;
+  update public.perf_attempts set failures = 0, locked_until = null where team_member_id = m.id;
+  tok := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+  insert into public.perf_unlocks (token_hash, team_member_id, expires_at)
+  values (encode(sha256(convert_to(tok, 'UTF8')), 'hex'), m.id, now() + interval '15 minutes');
+  return jsonb_build_object('token', tok);
+end $$;
+
+/* Delete event data, the event admin's, with the master code's pass:
+   every drawing, phone, name and email, the draws, the tries and the
+   tree. The host page removes the files through the Storage API first. */
+drop function if exists xmas2026.purge();
+create or replace function xmas2026.purge(p_token text)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
+declare n integer;
 begin
   if not xmas2026.host_ok() or not public.allowed('admin') then return jsonb_build_object('error', 'denied'); end if;
+  delete from public.perf_unlocks u
+   where u.token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex')
+     and u.team_member_id = (public.ops_me()).id and u.expires_at > now();
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('error', 'code-needed'); end if;
   update xmas2026.event e set tree = '{}', top_since = null, moved_at = null, reveal_at = null, winner_id = null,
+         beat_at = null, top_at = null, pinned_id = null, pinned_until = null,
          intake = 'paused', test_mode = false, last_arrival = null, music = '{"tracks": [], "shuffle": true}', cmd = null, updated_at = now() where e.id = 1;
+  delete from xmas2026.top_log l where l.id is not null;
   delete from xmas2026.drawings d where d.id is not null;
   delete from xmas2026.people p where p.id is not null;
   delete from xmas2026.tries t where t.at is not null;
+  delete from xmas2026.seen s where s.device is not null;
   perform xmas2026.ping();
   return jsonb_build_object('ok', true);
 end $$;
@@ -89686,8 +89649,31 @@ revoke all on all functions in schema xmas2026 from public, anon, authenticated;
 grant execute on function xmas2026.state(), xmas2026.hang(text, text, text), xmas2026.upload_ok(text),
   xmas2026.done(text, uuid), xmas2026.tree(), xmas2026.tick(), xmas2026.mine(text), xmas2026.mine_downloaded(text) to anon, authenticated;
 grant execute on function xmas2026.host_ok(), xmas2026.host(text, integer), xmas2026.save(jsonb), xmas2026.command(text),
-  xmas2026.act(uuid, text), xmas2026.reveal(boolean), xmas2026.purge(), xmas2026.purge_test() to authenticated;
+  xmas2026.act(uuid, text), xmas2026.reveal(boolean), xmas2026.purge_unlock(text), xmas2026.purge(text), xmas2026.purge_test() to authenticated;
 grant execute on all functions in schema xmas2026 to service_role;
+
+/* Put on top is the event admin's (the function checks). */
+revoke all on function xmas2026.pin(uuid, integer) from public, anon;
+grant execute on function xmas2026.pin(uuid, integer) to authenticated, service_role;
+
+/* The beat, the draw and the clock are the database's alone. */
+revoke all on function xmas2026.wait_now(xmas2026.event), xmas2026.news(), xmas2026.draw(text), xmas2026.incoming(uuid[]),
+  xmas2026.beat() from public, anon, authenticated;
+revoke all on procedure xmas2026.run(integer) from public, anon, authenticated;
+grant execute on function xmas2026.wait_now(xmas2026.event), xmas2026.news(), xmas2026.draw(text), xmas2026.incoming(uuid[]),
+  xmas2026.beat() to service_role;
+revoke all on function xmas2026.seen_now(text), xmas2026.state(text) from public, anon, authenticated;
+grant execute on function xmas2026.state(text) to anon, authenticated, service_role;
+grant execute on function xmas2026.seen_now(text) to service_role;
+
+/* The clock: one run a minute where pg_cron is installed (a run loops for
+   58 seconds); the teardown unschedules it. */
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('xmas2026-beat', '* * * * *', 'call xmas2026.run()');
+  end if;
+end $$;
 
 /* The bucket, where the project has storage: public pictures, zips, codes
    and music. Its policies are their own run (docs/rules/release.md). */
@@ -89718,6 +89704,32 @@ begin
   execute 'drop policy if exists xmas2026_music_add on storage.objects';
   execute $p$create policy xmas2026_music_add on storage.objects for insert to authenticated
     with check (bucket_id = 'xmas2026' and name like 'm/%' and xmas2026.host_ok())$p$;
+end $$;
+
+/* Drawings keep the bucket `xmas2026`: PNG alone, 300 KB at most. Music
+   has its own, `xmas2026-music` (MP3, 30 MB). */
+do $$
+begin
+  if not exists (select 1 from pg_namespace where nspname = 'storage') then return; end if;
+  update storage.buckets set file_size_limit = 307200, allowed_mime_types = array['image/png'] where id = 'xmas2026';
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('xmas2026-music', 'xmas2026-music', true, 31457280, array['audio/mpeg', 'audio/mp3'])
+  on conflict (id) do update set public = true, file_size_limit = 31457280, allowed_mime_types = array['audio/mpeg', 'audio/mp3'];
+end $$;
+
+/* The event admin adds, reads and removes music in its own bucket. */
+do $$
+begin
+  if to_regclass('storage.objects') is null then return; end if;
+  execute 'drop policy if exists xmas2026_music_add on storage.objects';
+  execute $p$create policy xmas2026_music_add on storage.objects for insert to authenticated
+    with check (bucket_id = 'xmas2026-music' and name like 'm/%' and xmas2026.host_ok())$p$;
+  execute 'drop policy if exists xmas2026_team_read on storage.objects';
+  execute $p$create policy xmas2026_team_read on storage.objects for select to authenticated
+    using (bucket_id in ('xmas2026', 'xmas2026-music') and xmas2026.host_ok())$p$;
+  execute 'drop policy if exists xmas2026_team_remove on storage.objects';
+  execute $p$create policy xmas2026_team_remove on storage.objects for delete to authenticated
+    using (bucket_id in ('xmas2026', 'xmas2026-music') and xmas2026.host_ok())$p$;
 end $$;
 
 /* A thank-you is filed in Messages without its address (no ghost sends). */
@@ -89881,4 +89893,467 @@ revoke all on function public.mail_log(date) from public, anon;
 grant execute on function public.mail_log(date) to authenticated;
 
 -- END OF XMAS2026 ------------------------------------------------------------
+select public.functions_tidy();
+
+-- VOICE WRAP-UP -----------------------------------------------------------------
+
+/* A question the call never reached: recorded, no answer and no rating. */
+alter table public.hiring_screen_answers drop constraint if exists hiring_screen_answers_source_check;
+alter table public.hiring_screen_answers add constraint hiring_screen_answers_source_check
+  check (source in ('voice', 'written', 'unreached'));
+
+/* Wrap up at and Close at, seconds left (Settings, Hiring, Time limits). */
+insert into public.app_settings (key, from_date, value)
+select 'voice_wrap_s', date '2023-08-14', 30
+ where not exists (select 1 from public.app_settings s where s.key = 'voice_wrap_s');
+insert into public.app_settings (key, from_date, value)
+select 'voice_close_s', date '2023-08-14', 10
+ where not exists (select 1 from public.app_settings s where s.key = 'voice_close_s');
+
+create or replace function public.app_settings_set(p_from date, p_values jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.team_members; v_k text; v_v numeric; v_was numeric; v_name text; v_unit text; v_pre text;
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_keys constant text[] := array['lead_followup_hours', 'proposal_followup_days', 'sst_pct',
+    'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24', 'report_due_days', 'revision_due_days',
+    'ai_price_in', 'ai_price_out', 'meta_checks', 'approval_reminder_days', 'ai_price_search',
+    'reach_allowance_pct', 'priority_urgent_hours', 'priority_high_hours', 'priority_medium_hours',
+    'task_remind_hours', 'task_start_days', 'quote_valid_days', 'details_form_days', 'wa_repeat_hours',
+    'bench_cpr_low', 'bench_cpr_mid', 'bench_cpr_high', 'bench_cpr_top', 'bench_msg_min', 'bench_msg_target', 'bench_msg_max',
+    'bench_form_min', 'bench_form_target', 'bench_form_max', 'bench_cpm_min', 'bench_cpm_max', 'bench_cpl_rise',
+    'bench_reels_share', 'bench_ad_spend_pct', 'bench_adset_daily', 'vic_lead_followup_hours', 'vic_proposal_followup_days', 'fx_sgd',
+    'health_keep_months', 'health_leaver_months', 'abroad_days', 'abroad_remind_hours', 'analytics_from',
+    'analytics_change_pct', 'analytics_churn_pct', 'quote_reply_days', 'quote_details_days', 'quote_details_close_days', 'quote_wa_day', 'client_email_on', 'ai_price_image', 'report_post_links', 'creator_bill_on_completed',
+    'creator_pay_days_myr', 'creator_pay_days_other', 'task_past_days', 'hiring_invite_days', 'hiring_link_days', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'feedback_reuse_minutes', 'plan_db_mb', 'plan_db_alert_pct',
+    'timely_pct', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'hiring_decision_days', 'verify_code_from',
+    'work_start', 'work_end', 'work_lunch_min', 'work_weekend',
+    'health_cap_default', 'health_near_pct', 'health_task_hours', 'health_remind_days', 'health_alert',
+    'outstation_office_lat', 'outstation_office_lng', 'outstation_accuracy_m', 'outstation_keep_months',
+    'outstation_office_radius_m', 'outstation_remind_hours',
+    'reveal_seconds', 'ad_prepay_pct', 'ad_credit_fee_pct',
+    'activity_routine_months', 'activity_keep_months', 'jobs_keep_days', 'activity_window_days', 'send_undo_seconds',
+    'voice_on', 'voice_month_minutes', 'voice_wait_minutes', 'voice_keep_months', 'voice_written_minutes', 'voice_complete_days', 'voice_remind_days',
+    'voice_wrap_s', 'voice_close_s',
+    'watch_on', 'watch_at', 'watch_quiet_days', 'watch_wait_days', 'watch_refresh_day', 'leave_notice_days'];
+  v_moved text[] := '{}';
+  v_drop boolean; v_fw text; v_fv text;
+begin
+  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  v_me := public.ops_me();
+  if p_from is null or p_from < v_today then return jsonb_build_object('error', 'past', 'today', v_today); end if;
+  if jsonb_typeof(p_values) is distinct from 'object' then return jsonb_build_object('error', 'bad-value'); end if;
+  for v_k in select jsonb_object_keys(p_values) loop
+    if not (v_k = any(v_keys)) or jsonb_typeof(p_values -> v_k) <> 'number' then
+      return jsonb_build_object('error', 'bad-value', 'key', v_k);
+    end if;
+    v_v := (p_values ->> v_k)::numeric;
+    if round(v_v, case when v_k = 'fx_sgd' then 4 when v_k in ('outstation_office_lat', 'outstation_office_lng') then 6 else 2 end) <> v_v
+       or (v_k = 'fx_sgd' and (v_v < 0.5 or v_v > 10))
+       or (v_k in ('lead_followup_hours', 'vic_lead_followup_hours') and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
+       or (v_k in ('proposal_followup_days', 'vic_proposal_followup_days') and (v_v < 1 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'report_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'revision_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'approval_reminder_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'sst_pct' and (v_v < 0 or v_v > 100))
+       or (v_k like 'term_%' and (v_v < -100 or v_v > 100))
+       or (v_k like 'ai_price_%' and (v_v < 0 or v_v > 1000))
+       or (v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') and v_v not in (0, 1))
+       or (v_k = 'reach_allowance_pct' and (v_v < 0 or v_v > 5))
+       or (v_k like 'priority_%_hours' and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
+       or (v_k = 'task_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'task_start_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'task_past_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_invite_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_link_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_pool_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'ad_prepay_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'ad_credit_fee_pct' and (v_v < 0 or v_v > 100))
+       or (v_k = 'feedback_quiet_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'feedback_reuse_minutes' and (v_v < 0 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_keep_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
+       or (v_k = 'plan_db_mb' and (v_v < 100 or v_v > 1000000 or v_v <> trunc(v_v)))
+       or (v_k = 'plan_db_alert_pct' and (v_v < 10 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'timely_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'timely_late_days' and (v_v < 0 or v_v > 30 or round(v_v, 1) <> v_v))
+       or (v_k = 'stage_back_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_reply_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'session_idle_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'reveal_seconds' and (v_v < 10 or v_v > 600 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_decision_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k in ('quote_valid_days', 'details_form_days') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_reply_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_details_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_details_close_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k in ('creator_pay_days_myr', 'creator_pay_days_other') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'wa_repeat_hours' and (v_v < 0 or v_v > 168 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_wa_day' and (v_v < 0 or v_v > 500 or v_v <> trunc(v_v)))
+       or (v_k = 'health_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'health_leaver_months' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_routine_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_keep_months' and (v_v < 12 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'jobs_keep_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_window_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'send_undo_seconds' and (v_v < 10 or v_v > 300 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_month_minutes' and (v_v < 0 or v_v > 600 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_wait_minutes' and (v_v < 15 or v_v > 240 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_keep_months' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_written_minutes' and (v_v < 5 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_complete_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_remind_days' and (v_v < 1 or v_v > 6 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_wrap_s' and (v_v < 15 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_close_s' and (v_v < 5 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_at' and (v_v < 500 or v_v > 1159 or v_v <> trunc(v_v) or mod(v_v, 100) not in (11, 41)))
+       or (v_k = 'watch_quiet_days' and (v_v < 3 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_wait_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_refresh_day' and (v_v < 0 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'leave_notice_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'health_cap_default' and (v_v < 1 or v_v > 80 or v_v <> trunc(v_v)))
+       or (v_k = 'health_near_pct' and (v_v < 50 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'health_task_hours' and (v_v < 0.5 or v_v > 40 or v_v * 2 <> trunc(v_v * 2)))
+       or (v_k = 'health_remind_days' and (v_v < 0 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_office_lat' and (v_v < -90 or v_v > 90))
+       or (v_k = 'outstation_office_lng' and (v_v < -180 or v_v > 180))
+       or (v_k = 'outstation_accuracy_m' and (v_v < 5 or v_v > 500 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_office_radius_m' and (v_v < 20 or v_v > 1000 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_remind_hours' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'abroad_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'abroad_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'analytics_from' and (v_v < 202308 or v_v > 209912 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 12))
+       or (v_k = 'verify_code_from' and (v_v < 20230814 or v_v > 20991231 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 31 or mod(trunc(v_v / 100), 100) not between 1 and 12))
+       or (v_k in ('work_start', 'work_end') and (v_v < 0 or v_v > 2345 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 15, 30, 45)))
+       or (v_k = 'work_lunch_min' and (v_v < 0 or v_v > 180 or v_v <> trunc(v_v) or mod(v_v, 15) <> 0))
+       or (v_k = 'work_weekend' and v_v not in (0, 1, 2))
+       or (v_k = 'analytics_change_pct' and (v_v < 1 or v_v > 50 or v_v <> trunc(v_v)))
+       or (v_k = 'analytics_churn_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k in ('bench_reels_share') and (v_v < 0 or v_v > 100))
+       or (v_k = 'bench_ad_spend_pct' and (v_v < 1 or v_v > 100))
+       or (v_k = 'bench_cpl_rise' and (v_v < -100 or v_v > 100))
+       or (v_k like 'bench_%' and v_k not in ('bench_reels_share', 'bench_ad_spend_pct', 'bench_cpl_rise') and (v_v < 0 or v_v > 10000)) then
+      return jsonb_build_object('error', 'bad-value', 'key', v_k);
+    end if;
+  end loop;
+  /* A working day ends after it starts, as the two stand on the From day. */
+  if (p_values ? 'work_start' or p_values ? 'work_end')
+     and coalesce((p_values ->> 'work_end')::numeric, public.app_setting('work_end', p_from))
+      <= coalesce((p_values ->> 'work_start')::numeric, public.app_setting('work_start', p_from)) then
+    return jsonb_build_object('error', 'bad-hours');
+  end if;
+  /* A voice call closes after it wraps up: Close at fewer seconds left than
+     Wrap up at, as the two stand on the From day. */
+  if (p_values ? 'voice_wrap_s' or p_values ? 'voice_close_s')
+     and coalesce((p_values ->> 'voice_close_s')::numeric, public.app_setting('voice_close_s', p_from), 10)
+      >= coalesce((p_values ->> 'voice_wrap_s')::numeric, public.app_setting('voice_wrap_s', p_from), 30) then
+    return jsonb_build_object('error', 'bad-value', 'key', case when p_values ? 'voice_close_s' then 'voice_close_s' else 'voice_wrap_s' end);
+  end if;
+  for v_k in select jsonb_object_keys(p_values) loop
+    v_v := (p_values ->> v_k)::numeric;
+    v_was := public.app_setting(v_k, p_from);
+    if v_was is distinct from v_v then
+      /* A planned change saved back to the value in force the day before is
+         withdrawn: its row goes, rather than a second row restating it. */
+      v_drop := p_from > v_today
+        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date = p_from)
+        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date < p_from)
+        and public.app_setting(v_k, p_from - 1) = v_v;
+      if v_drop then
+        delete from public.app_settings s where s.key = v_k and s.from_date = p_from;
+      else
+        insert into public.app_settings (key, from_date, value, set_by, set_at)
+        values (v_k, p_from, v_v, v_me.id, now())
+        on conflict (key, from_date) do update set value = excluded.value, set_by = excluded.set_by, set_at = now();
+      end if;
+      v_name := case v_k when 'lead_followup_hours' then 'Lead follow-up limit' when 'proposal_followup_days' then 'Proposal follow-up limit'
+        when 'vic_lead_followup_hours' then 'VIC lead follow-up limit' when 'vic_proposal_followup_days' then 'VIC proposal follow-up limit'
+        when 'sst_pct' then 'SST' when 'term_1_3' then 'Under 3 months' when 'term_4_5' then '3-month commitment'
+        when 'term_6_11' then '6-month commitment' when 'term_12_23' then '12-month commitment' when 'term_18_23' then '18-month commitment' when 'term_24' then '24-month commitment'
+        when 'revision_due_days' then 'Revision due' when 'ai_price_in' then 'AI input price per million tokens'
+        when 'ai_price_out' then 'AI output price per million tokens' when 'ai_price_search' then 'AI web search price per thousand searches' when 'ai_price_image' then 'AI price per scene picture' when 'meta_checks' then 'Meta checks' when 'client_email_on' then 'Send by email' when 'report_post_links' then 'Posts linked to tasks' when 'creator_bill_on_completed' then 'Bill creators on Completed'
+        when 'approval_reminder_days' then 'Approval reminder' when 'reach_allowance_pct' then 'Reach allowance'
+        when 'priority_urgent_hours' then 'Urgent deadline' when 'priority_high_hours' then 'High deadline'
+        when 'priority_medium_hours' then 'Medium deadline' when 'task_remind_hours' then 'Task reminders'
+        when 'task_start_days' then 'Not started reminder' when 'task_past_days' then 'Past dates on new tasks' when 'hiring_invite_days' then 'Interview times within' when 'hiring_link_days' then 'Candidate link open' when 'hiring_pool_months' then 'Talent pool kept' when 'hiring_keep_months' then 'Closed candidates kept' when 'feedback_quiet_months' then 'Feedback last requested within' when 'feedback_reuse_minutes' then 'Same feedback request by email within' when 'quote_valid_days' then 'Quotation validity' when 'details_form_days' then 'Details form open'
+        when 'quote_reply_days' then 'Contact within'
+        when 'quote_details_days' then 'Details reply within' when 'quote_details_close_days' then 'Close after Reply by'
+        when 'plan_db_mb' then 'Database plan' when 'plan_db_alert_pct' then 'Database alert'
+        when 'timely_pct' then 'On time or early target' when 'timely_late_days' then 'Average lateness target'
+        when 'stage_back_days' then 'Past dates on stage moves'
+        when 'hiring_reply_days' then 'Interview reply time'
+        when 'session_idle_days' then 'Signed-in devices'
+        when 'reveal_seconds' then 'Hidden personal details'
+        when 'hiring_decision_days' then 'Decision time'
+        when 'creator_pay_days_myr' then 'Creator payment in MYR' when 'creator_pay_days_other' then 'Creator payment in other currencies'
+        when 'wa_repeat_hours' then 'WhatsApp sent again'
+        when 'quote_wa_day' then 'Quotation portal on WhatsApp'
+        when 'bench_cpr_low' then 'Property cost per result, tier 1 from' when 'bench_cpr_mid' then 'Property cost per result, tier 2 from'
+        when 'bench_cpr_high' then 'Property cost per result, tier 3 from' when 'bench_cpr_top' then 'Property cost per result, tier 3 up to'
+        when 'bench_msg_min' then 'Messaging cost per result, low' when 'bench_msg_target' then 'Messaging cost per result, target'
+        when 'bench_msg_max' then 'Messaging cost per result, high' when 'bench_form_min' then 'Lead form cost per result, low'
+        when 'bench_form_target' then 'Lead form cost per result, target' when 'bench_form_max' then 'Lead form cost per result, high'
+        when 'bench_cpm_min' then 'Cost per 1,000 impressions, low' when 'bench_cpm_max' then 'Cost per 1,000 impressions, high'
+        when 'bench_cpl_rise' then 'Yearly rise in cost per lead' when 'bench_reels_share' then 'Reels share of impressions'
+        when 'bench_ad_spend_pct' then 'Ad spend share of the budget' when 'bench_adset_daily' then 'Minimum daily budget per ad set'
+        when 'fx_sgd' then 'Singapore dollar rate'
+        when 'activity_routine_months' then 'Routine activity kept' when 'activity_keep_months' then 'Important activity kept'
+        when 'jobs_keep_days' then 'Automatic run history kept' when 'activity_window_days' then 'Activity lists show'
+        when 'send_undo_seconds' then 'Undo before sending'
+        when 'health_keep_months' then 'Health check-ins kept' when 'health_leaver_months' then 'Leavers'' health data kept'
+        when 'health_cap_default' then 'Health default weekly capacity' when 'health_near_pct' then 'Health near capacity'
+        when 'health_task_hours' then 'Health default hours per task' when 'health_remind_days' then 'Health check-in reminder'
+        when 'health_alert' then 'Health heavy workload notice'
+        when 'outstation_office_lat' then 'Office latitude' when 'outstation_office_lng' then 'Office longitude'
+        when 'outstation_accuracy_m' then 'Location accuracy limit' when 'outstation_keep_months' then 'Outstation trips kept'
+        when 'outstation_office_radius_m' then 'Office radius' when 'outstation_remind_hours' then 'Reminder for open trips'
+        when 'abroad_days' then 'Overseas approval' when 'abroad_remind_hours' then 'Overseas reminder'
+        when 'analytics_from' then 'Analytics counts from'
+        when 'verify_code_from' then 'Document IDs printed from'
+        when 'ad_prepay_pct' then 'Next month''s budget requested at' when 'ad_credit_fee_pct' then 'Agency Credit Term Fee'
+        when 'work_start' then 'Working hours start' when 'work_end' then 'Working hours end'
+        when 'work_lunch_min' then 'Lunch' when 'work_weekend' then 'Saturday and Sunday'
+        when 'analytics_change_pct' then 'Analytics change threshold' when 'analytics_churn_pct' then 'Analytics quarterly churn alert'
+        when 'voice_on' then 'Voice screening' when 'voice_month_minutes' then 'Voice minutes per month'
+        when 'voice_wait_minutes' then 'Voice screening wait for result' when 'voice_keep_months' then 'Voice transcripts kept'
+        when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Time to complete voice screening'
+        when 'voice_remind_days' then 'Voice screening reminder'
+        when 'voice_wrap_s' then 'Call wrap-up starts at' when 'voice_close_s' then 'Call ends at'
+        when 'watch_on' then 'Morning watch' when 'watch_at' then 'Morning watch time'
+        when 'watch_quiet_days' then 'Morning watch, client with no contact after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
+        when 'watch_refresh_day' then 'Morning watch refreshes per day'
+        when 'leave_notice_days' then 'Leave notice'
+        else 'Report due' end;
+      v_pre := case when v_k = 'fx_sgd' then 'RM ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then 'RM ' else '' end;
+      v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
+        when v_k in ('proposal_followup_days', 'vic_proposal_followup_days', 'report_due_days', 'revision_due_days', 'approval_reminder_days', 'task_start_days', 'task_past_days', 'quote_valid_days', 'details_form_days', 'quote_details_close_days', 'abroad_days', 'hiring_invite_days', 'hiring_link_days', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'health_remind_days', 'jobs_keep_days', 'activity_window_days', 'voice_complete_days', 'watch_quiet_days', 'watch_wait_days', 'leave_notice_days') then ' days'
+        when v_k = 'voice_remind_days' then ' days before Complete by'
+        when v_k in ('quote_reply_days', 'quote_details_days', 'creator_pay_days_myr', 'creator_pay_days_other', 'hiring_decision_days') then ' working days'
+        when v_k in ('quote_wa_day', 'watch_refresh_day') then ' per day'
+        when v_k = 'plan_db_mb' then ' MB'
+        when v_k in ('work_lunch_min', 'voice_month_minutes', 'voice_wait_minutes', 'voice_written_minutes', 'feedback_reuse_minutes') then ' minutes'
+        when v_k in ('reveal_seconds', 'send_undo_seconds') then ' seconds'
+        when v_k in ('voice_wrap_s', 'voice_close_s') then ' seconds left'
+        when v_k in ('outstation_accuracy_m', 'outstation_office_radius_m') then ' m'
+        when v_k = 'outstation_remind_hours' then ' hours'
+        when v_k in ('outstation_office_lat', 'outstation_office_lng') then ''
+        when v_k in ('health_keep_months', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'health_leaver_months', 'outstation_keep_months', 'activity_routine_months', 'activity_keep_months', 'voice_keep_months') then ' months'
+        when v_pre <> '' then '' else '%' end;
+      v_fw := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then case when v_was = 1 then 'On' else 'Off' end
+              when v_k = 'watch_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
+              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then coalesce(public.work_hours_word(v_k, v_was), 'not set')
+              when v_k = 'analytics_from' then coalesce(substr(public.register_day(to_date(v_was::bigint::text, 'YYYYMM')), 3), 'not set')
+              when v_k = 'verify_code_from' then coalesce(public.register_day(to_date(v_was::bigint::text, 'YYYYMMDD')), 'not set') else coalesce(v_pre ||
+              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') end;
+      v_fv := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then case when v_v = 1 then 'On' else 'Off' end
+              when v_k = 'watch_at' then public.work_hours_word('work_start', v_v)
+              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then public.work_hours_word(v_k, v_v)
+              when v_k = 'analytics_from' then substr(public.register_day(to_date(v_v::bigint::text, 'YYYYMM')), 3)
+              when v_k = 'verify_code_from' then public.register_day(to_date(v_v::bigint::text, 'YYYYMMDD')) else v_pre ||
+              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit end;
+      insert into public.activity_log (actor, action, subject, detail)
+      values (coalesce(v_me.name, 'admin'), 'team.changed', 'Settings',
+              case when v_drop then v_name || ': planned change withdrawn · ' || v_fw || ' from ' || public.register_day(p_from) ||
+                ', stays ' || v_fv else
+              case when v_k in ('analytics_from', 'verify_code_from', 'watch_at') or (v_k like 'work\_%' and v_k <> 'work_lunch_min') then v_name || ': ' || v_fw || ' → ' || v_fv || ' · from ' || public.register_day(p_from) else
+              v_name || ': ' || case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then
+                case when v_was = 1 then 'On' else 'Off' end || ' → ' || case when v_v = 1 then 'On' else 'Off' end ||
+                ' · from ' || public.register_day(p_from) else '' end ||
+              case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then '' else coalesce(v_pre ||
+              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') || ' → ' || v_pre ||
+              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit ||
+              ' · from ' || public.register_day(p_from) end end end);
+      v_moved := v_moved || v_k;
+    end if;
+  end loop;
+  return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
+end $$;
+revoke all on function public.app_settings_set(date, jsonb) from public, anon;
+grant execute on function public.app_settings_set(date, jsonb) to authenticated;
+
+/* voice-start: the candidate's choice, by their page's key (VOICE
+   SCREENING RELEASE 3), the call's limit now the set's time limit and the
+   warm-up's allowance, the warm-up recorded on the screening, and the
+   call's wrap-up and close points (seconds left, 2026-12-01). */
+create or replace function public.voice_start(p_key text, p_choice text, p_consent boolean default false,
+                                              p_health boolean default false, p_token text default null)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  c public.hiring_candidates; s public.hiring_screens; t public.templates; v_set jsonb;
+  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
+  v_limit int; v_cap int; v_agent text; v_rec boolean := public.voice_recording_live(); v_warm uuid;
+begin
+  if p_key is null or p_key !~ '^[a-z0-9]{8}$' then return jsonb_build_object('error', 'not-found'); end if;
+  select * into c from public.hiring_candidates x where x.link_key = p_key and x.removed_at is null;
+  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if c.last_step_at + make_interval(days => v_days) <= now() then return jsonb_build_object('error', 'expired'); end if;
+  if p_choice = 'begin' then
+    select * into s from public.hiring_screens x where x.candidate_id = c.id and x.state = 'written'
+     order by x.sent_at desc limit 1 for update;
+    if s.id is null or not public.voice_candidate_live(c) or s.state <> 'written' or public.voice_screen_state(s) <> 'written' then
+      return jsonb_build_object('error', 'not-open');
+    end if;
+    if exists (select 1 from public.hiring_screen_answers a where a.screen_id = s.id and a.source = 'written') then
+      return jsonb_build_object('error', 'answered');
+    end if;
+    if s.written_started_at is null then
+      update public.hiring_screens
+         set written_started_at = now(), written_limit_s = public.voice_setting('voice_written_minutes', 18)::int * 60, updated_at = now()
+       where id = s.id returning * into s;
+    end if;
+    select x.body::jsonb into v_set from public.templates x where x.id = s.template_id;
+    return jsonb_build_object('ok', true, 'mode', 'written', 'ends_at', s.written_started_at + make_interval(secs => s.written_limit_s),
+      'questions', (select jsonb_agg(q ->> 'q' order by o) from jsonb_array_elements(v_set -> 'questions') with ordinality as x (q, o)));
+  end if;
+  select * into s from public.hiring_screens x where x.candidate_id = c.id and x.state in ('sent', 'calling', 'declined') for update;
+  if s.id is null or not public.voice_candidate_live(c) or public.voice_screen_state(s) = 'expired' then return jsonb_build_object('error', 'not-open'); end if;
+  select * into t from public.templates x where x.id = s.template_id;
+  v_set := t.body::jsonb;
+  /* Declined the recording (release 3): the screening cannot start
+     without it, and it is never a way to written answers; the candidate
+     may come back and consent until its Complete by. HR decides. */
+  if p_choice = 'decline' then
+    if s.state = 'calling' or not public.voice_recording_live() then return jsonb_build_object('error', 'bad-choice'); end if;
+    if s.state = 'sent' then
+      update public.hiring_screens set state = 'declined', declined_at = now(), updated_at = now() where id = s.id;
+      insert into public.hiring_events (candidate_id, actor, action, detail)
+      values (c.id, 'System', 'voice.declined', 'Voice screening recording consent declined');
+    end if;
+    return jsonb_build_object('ok', true, 'mode', 'declined', 'screen', s.id);
+  end if;
+  if p_choice = 'written' then
+    if s.state = 'declined' then return jsonb_build_object('error', 'need-consent'); end if;
+    /* The declaration alone, its time; never a detail (PDPA). */
+    if not coalesce(p_health, false) then return jsonb_build_object('error', 'need-declaration'); end if;
+    /* A call the page left still files its result (voice_hook). */
+    update public.hiring_screens set state = 'written', health_at = now(), written_at = now(),
+           prev_token_hash = coalesce(token_hash, prev_token_hash), token_hash = null, updated_at = now()
+     where id = s.id;
+    insert into public.hiring_events (candidate_id, actor, action, detail)
+    values (c.id, 'System', 'voice.written', 'Voice screening moved to written answers');
+    return jsonb_build_object('ok', true, 'mode', 'written', 'screen', s.id);
+  end if;
+  /* A technical fault asks the candidate to try voice again (release 3):
+     never written answers by itself. */
+  if p_choice = 'no-mic' then
+    perform public.voice_trouble(s.id, 'no-mic');
+    return jsonb_build_object('ok', true, 'mode', 'retry', 'screen', s.id, 'why', 'no-mic');
+  end if;
+  if p_choice is null or p_choice not in ('voice', 'voice-record') then return jsonb_build_object('error', 'bad-choice'); end if;
+  /* Recording live (consent version 4): the call starts only from a page
+     that showed it (`voice-record`); a page that showed the earlier
+     consent reads the page again (`consent-changed`). */
+  if v_rec and p_choice <> 'voice-record' then return jsonb_build_object('error', 'consent-changed'); end if;
+  if not coalesce(p_consent, false) then return jsonb_build_object('error', 'need-consent'); end if;
+  if s.state = 'calling' then
+    if s.call_started_at + make_interval(secs => coalesce(s.limit_s, 600) + 120) < now() then
+      return jsonb_build_object('error', 'calling');
+    end if;
+    /* The call dropped and the page reconnects: a drop, its token kept
+       until the next call replaces it. */
+    update public.hiring_screens set state = 'sent', drops = drops + 1, updated_at = now() where id = s.id returning * into s;
+    insert into public.hiring_events (candidate_id, actor, action, detail)
+    values (c.id, 'System', 'voice.dropped', 'Voice screening call ended early');
+  end if;
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{32,128}$' then return jsonb_build_object('error', 'bad-token'); end if;
+  select a.agent_id into v_agent from public.voice_agents a where a.active;
+  if public.voice_setting('voice_on', 1) <> 1 or v_agent is null then
+    perform public.voice_trouble(s.id, 'off');
+    return jsonb_build_object('ok', true, 'mode', 'retry', 'screen', s.id, 'why', 'off');
+  end if;
+  /* The warm-up the call uses (kept from the first call), its allowance
+     added to the set's answering time: the warm-up never takes the
+     candidate's time to answer. */
+  v_warm := coalesce(s.warmup_id, (public.template_in_force('voice.warmup', 'en', (now() at time zone public.agency_tz())::date)).id);
+  v_limit := ((v_set ->> 'limit')::int + public.voice_warmup_minutes(v_warm)) * 60;
+  v_cap := (public.voice_setting('voice_month_minutes', 70) * 60)::int;
+  if public.voice_month_seconds() + v_limit > v_cap then
+    perform public.voice_trouble(s.id, 'cap');
+    return jsonb_build_object('ok', true, 'mode', 'retry', 'screen', s.id, 'why', 'cap');
+  end if;
+  /* The token before it is kept, so a reconnected call's result is still
+     filed (voice_hook). */
+  update public.hiring_screens
+     set state = 'calling', calls = calls + 1, consent_at = now(), call_started_at = now(), limit_s = v_limit, trouble = null,
+         warmup_id = v_warm,
+         recording_consent_at = case when v_rec then now() else recording_consent_at end,
+         prev_token_hash = coalesce(token_hash, prev_token_hash),
+         token_hash = encode(digest(p_token, 'sha256'), 'hex'), updated_at = now()
+   where id = s.id;
+  /* The set's words reach the agent through voice-tool's get_screening,
+     never the browser: the agent takes no client override. */
+  /* The page's two nudges (2026-12-01): Wrap up at and Close at, seconds
+     left of the call's limit. */
+  return jsonb_build_object('ok', true, 'mode', 'voice', 'screen', s.id, 'agent', v_agent, 'limit_s', v_limit,
+    'wrap_s', public.voice_setting('voice_wrap_s', 30)::int, 'close_s', public.voice_setting('voice_close_s', 10)::int);
+end $$;
+revoke all on function public.voice_start(text, text, boolean, boolean, text) from public, anon, authenticated;
+grant execute on function public.voice_start(text, text, boolean, boolean, text) to service_role;
+
+/* voice-tool: the agent's tools during a call, by the call's token: the
+   warm-up, then the set's opening, instructions and tone (get_screening),
+   each question in turn (next_question), each answer (record_answer).
+   Answers the set's and the warm-up's words alone, the role's title the
+   one candidate fact (the user, 1 Dec). From Wrap up at seconds before the
+   call's limit next_question answers done with `wrap`, the questions left
+   recorded as not reached (2026-12-01). */
+create or replace function public.voice_tool(p_token text, p_action text, p_args jsonb default '{}'::jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public, extensions as $$
+declare s public.hiring_screens; v_set jsonb; n int; v_pos int; q jsonb; v_note text; v_rate int; v_warm jsonb; v_role text; v_wrap int;
+begin
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{32,128}$' then return jsonb_build_object('error', 'not-open'); end if;
+  select * into s from public.hiring_screens x
+   where x.token_hash = encode(digest(p_token, 'sha256'), 'hex') and x.state = 'calling' for update;
+  if s.id is null then return jsonb_build_object('error', 'not-open'); end if;
+  select t.body::jsonb into v_set from public.templates t where t.id = s.template_id;
+  n := jsonb_array_length(v_set -> 'questions');
+  if p_action = 'get_screening' then
+    /* The warm-up first: its steps and words, the role the candidate
+       applied for (its title alone, from their application) in place of
+       {position}, and its own minutes beside the answering time. */
+    select t.body::jsonb into v_warm from public.templates t where t.id = s.warmup_id;
+    select c.position into v_role from public.hiring_candidates c where c.id = s.candidate_id;
+    return jsonb_build_object('ok', true,
+      'warmup', case when v_warm is not null then jsonb_build_object(
+        'steps', public.voice_warmup_fill(v_warm ->> 'steps', v_role),
+        'words', public.voice_warmup_fill(v_warm ->> 'words', v_role),
+        'minutes', (v_warm ->> 'minutes')::int) end,
+      'opening', v_set ->> 'opening', 'rules', v_set ->> 'rules',
+      'tone', nullif(v_set ->> 'tone', ''), 'of', n, 'limit_minutes', (v_set ->> 'limit')::int);
+  elsif p_action = 'next_question' then
+    select coalesce(max(a.position), 0) + 1 into v_pos from public.hiring_screen_answers a where a.screen_id = s.id;
+    if v_pos > n then return jsonb_build_object('ok', true, 'done', true, 'of', n); end if;
+    /* Time nearly up (2026-12-01): from Wrap up at seconds before the call's
+       limit, counted from the call's start on the server's clock, no
+       further question; each one left is recorded as not reached. */
+    v_wrap := public.voice_setting('voice_wrap_s', 30)::int;
+    if s.call_started_at is not null
+       and now() >= s.call_started_at + make_interval(secs => greatest(coalesce(s.limit_s, 600) - v_wrap, 0)) then
+      insert into public.hiring_screen_answers (screen_id, position, question, answer, rating, source)
+      select s.id, x.o::int, x.q ->> 'q', null, null, 'unreached'
+        from jsonb_array_elements(v_set -> 'questions') with ordinality as x (q, o)
+       where x.o >= v_pos
+      on conflict (screen_id, position) do nothing;
+      return jsonb_build_object('ok', true, 'done', true, 'wrap', true, 'of', n);
+    end if;
+    q := v_set -> 'questions' -> (v_pos - 1);
+    return jsonb_build_object('ok', true, 'done', false, 'position', v_pos, 'of', n,
+      'question', q ->> 'q', 'follow_up', nullif(q ->> 'follow', ''), 'guidance', nullif(q ->> 'good', ''));
+  elsif p_action = 'record_answer' then
+    v_pos := case when jsonb_typeof(p_args -> 'position') = 'number' then (p_args ->> 'position')::numeric::int end;
+    if v_pos is null or v_pos not between 1 and n then return jsonb_build_object('error', 'bad-position'); end if;
+    v_note := left(btrim(coalesce(p_args ->> 'note', '')), 4000);
+    v_rate := case when jsonb_typeof(p_args -> 'rating') = 'number' and (p_args ->> 'rating')::numeric between 1 and 5
+                   then round((p_args ->> 'rating')::numeric)::int end;
+    insert into public.hiring_screen_answers (screen_id, position, question, answer, rating, source)
+    values (s.id, v_pos, v_set -> 'questions' -> (v_pos - 1) ->> 'q', nullif(v_note, ''), v_rate, 'voice')
+    on conflict (screen_id, position) do update set answer = excluded.answer, rating = excluded.rating, source = excluded.source, updated_at = now();
+    return jsonb_build_object('ok', true, 'position', v_pos, 'of', n);
+  end if;
+  return jsonb_build_object('error', 'bad-action');
+end $$;
+revoke all on function public.voice_tool(text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.voice_tool(text, text, jsonb) to service_role;
+
+-- END OF VOICE WRAP-UP ----------------------------------------------------------
+
 select public.functions_tidy();

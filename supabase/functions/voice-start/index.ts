@@ -117,9 +117,10 @@ Deno.serve(async (req) => {
     return json({ ok: true, mode: 'retry', why: 'off' }, 200, origin);
   }
   /* The link and the call's token alone: the agent takes no client
-     override, and reads the set's words through voice-tool. */
+     override, and reads the set's words through voice-tool. The page's
+     two updates fall at wrap_s and close_s seconds left (2026-12-01). */
   return json({
-    ok: true, mode: 'voice', signed_url: url, limit_s: d.limit_s,
+    ok: true, mode: 'voice', signed_url: url, limit_s: d.limit_s, wrap_s: d.wrap_s ?? null, close_s: d.close_s ?? null,
     dynamic_variables: { screen_token: tok }
   }, 200, origin, { 'Cache-Control': 'no-store' });
 });

@@ -620,8 +620,10 @@
         biz && { id: 'hiring', name: 'Time limits', kind: 'edit',
           meta: num('hiring_invite_days') == null ? '' : parts(['Interview times within ' + plural(num('hiring_invite_days'), 'day', 'days'),
             'Interview reply time ' + plural(num('hiring_reply_days'), 'day', 'days'),
-            num('voice_complete_days') == null ? '' : 'Voice screening time ' + plural(num('voice_complete_days'), 'day', 'days'),
+            num('voice_complete_days') == null ? '' : 'Time to complete voice screening ' + plural(num('voice_complete_days'), 'day', 'days'),
             num('voice_remind_days') == null ? '' : 'Voice screening reminder ' + plural(num('voice_remind_days'), 'day', 'days') + ' before',
+            num('voice_wrap_s') == null ? '' : 'Call wrap-up starts at ' + plural(num('voice_wrap_s'), 'second', 'seconds') + ' left',
+            num('voice_close_s') == null ? '' : 'Call ends at ' + plural(num('voice_close_s'), 'second', 'seconds') + ' left',
             'Decision time ' + plural(num('hiring_decision_days'), 'working day', 'working days'),
             'Candidate link open ' + plural(num('hiring_link_days'), 'day', 'days'),
             'Talent pool kept ' + plural(num('hiring_pool_months'), 'month', 'months'),
@@ -665,7 +667,7 @@
        System account's alone, re-checked by the database. */
     add('systempool', 'System', '', [['', sysRows()]]);
     add('voicepool', 'Templates', '', [['', [may('team.hiring') &&
-      { id: 'voicesets', name: 'Voice screening', kind: 'open', meta: line('voicesets'),
+      { id: 'voicesets', name: 'Voice screening questions', kind: 'open', meta: line('voicesets'),
         open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openVoiceSets) W.ADspaceHiring.openVoiceSets(btn); } }]]]);
     return out;
   }
@@ -1438,8 +1440,8 @@
         fields: [{ line: used + ' of ' + d.cap_min + ' minutes used this month' + (held ? ', ' + held + ' reserved for calls in progress.' : '.') },
           { name: 'on', label: 'Voice screening', seg: true, value: d.on ? 'on' : 'off', choices: [['on', 'On'], ['off', 'Off']] },
           { name: 'cap', label: 'Minutes per month', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.cap_min) },
-          { name: 'wait', label: 'Wait for result', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
-          { name: 'keep', label: 'Transcripts kept', inputMode: 'numeric', unit: 'months', half: true, value: String(d.keep_months) },
+          { name: 'wait', label: 'Wait for the call result', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
+          { name: 'keep', label: 'Transcripts kept for', inputMode: 'numeric', unit: 'months', half: true, value: String(d.keep_months) },
           d.written_min != null && { name: 'written', label: 'Written answers time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.written_min) },
           { name: 'agent', label: 'Agent ID', value: d.agent || '', required: false, placeholder: 'agent_…' }].filter(Boolean)
       }, function (v) {

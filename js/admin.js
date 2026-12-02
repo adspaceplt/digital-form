@@ -6956,7 +6956,7 @@
     lat: [-90, 90, false, 6], lng: [-180, 180, false, 6], accm: [5, 500, true],
     /* The ranges app_settings_set holds (2026-11-25: months, orad and remh
        were missing, so their sheets refused nothing and threw at Save). */
-    months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], link: [7, 90, true],
+    months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], vwrap: [15, 120, true], vclose: [5, 60, true], link: [7, 90, true],
     sback: [0, 30, true], adreq: [1, 100, true], reuse: [0, 120, true],
     /* Morning watch (2026-12-01): its time a jittered :11 or :41, its limits. */
     mclock: [511, 1141, true], wquiet: [3, 90, true], wref: [0, 10, true] };
@@ -7118,6 +7118,7 @@
     hiring_invite_days: [null, '', 'days apart'], hiring_reply_days: [null, '', 'days'],
     hiring_decision_days: [null, '', 'working days'], hiring_link_days: [null, '', 'days'], voice_complete_days: [null, '', 'days'],
     voice_remind_days: [null, '', 'days before Complete by'],
+    voice_wrap_s: [null, '', 'seconds left'], voice_close_s: [null, '', 'seconds left'],
     hiring_pool_months: [null, '', 'months'], hiring_keep_months: [null, '', 'months'],
     health_cap_default: [null, '', 'hours'], health_near_pct: [null, '', '%'],
     health_task_hours: [null, '', 'hours', '', 'decimal'],
@@ -7240,12 +7241,16 @@
     reveal: { title: 'Hidden personal details', keys: [['reveal_seconds', 'Hidden again after', 'reveal', '', 'Hidden again after', function (v) { return setPlural(v, 'second', 'seconds'); }]] },
     hiring: { title: 'Time limits', keys: [['hiring_invite_days', 'Interview times at most', 'inv', '', 'Interview times within', per('day')],
       ['hiring_reply_days', 'Interview reply time', 'inv', '', 'Interview reply time', per('day')],
-      ['voice_complete_days', 'Voice screening time', 'away', '', 'Voice screening time', per('day')],
+      ['voice_complete_days', 'Time to complete voice screening', 'away', '', 'Time to complete voice screening', per('day')],
       ['voice_remind_days', 'Voice screening reminder', 'vrem', '', 'Voice screening reminder', function (v) { return setPlural(v, 'day', 'days') + ' before'; }],
+      ['voice_wrap_s', 'Call wrap-up starts at', 'vwrap', '', 'Call wrap-up starts at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
+      ['voice_close_s', 'Call ends at', 'vclose', '', 'Call ends at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
       ['hiring_decision_days', 'Decision due after the interview', 'away', '', 'Decision time', per('working day')],
       ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')],
       ['hiring_pool_months', 'Talent pool kept for', 'months', '', 'Talent pool kept', per('month')],
-      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]] },
+      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]],
+      /* A call closes after it wraps up (2026-12-01-voice-wrap-up.sql). */
+      check: function (v) { return Number(v.voice_close_s) < Number(v.voice_wrap_s) ? '' : 'Enter fewer seconds for Call ends at than for Call wrap-up starts at.'; } },
     /* When a colleague is asked to check in (the Health redesign,
        2026-11-22): weekly while their planned work this week is near
        their weekly capacity, else monthly. */

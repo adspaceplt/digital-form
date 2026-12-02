@@ -133,6 +133,18 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   other marks as inline SVG that are not exact copies of the set's glyphs
   (lines 20, 33, 66, 69, 105). Fixed in the board's round 3, which edits
   that page.
+- 2026-12-01, found by VOICE WRAP-UP's affected run and failing the same on
+  `main` (35db941), in code it did not touch: `mailfn` (every browser-called
+  function takes its CORS from `_shared/cors.ts`: 25 now, the suite expects
+  24; the Christmas board's function joined, the count not raised) and
+  `outstationsql` (the month turns at Malaysia's midnight: `#OS261204`,
+  `#OS270101`, `#OS270102`, a date fault on the month's turn). Held here
+  until each ships.
+- 2026-12-02 (MYT), `segkind` (found by `affected.js --run` on
+  `claude/xmas-unslop`, which touches only `xmas26/`; failing the same on
+  `main` e3400f0): it crashes at its console walk with `window.__signIn is
+  not a function` after its file checks pass, so the stand-in's sign-in
+  hook is not reaching the page. Held here until it ships.
 - 2026-12-01, `weight` and `reports` (the PDF head and foot release, which
   touches neither): on main `35db941` the console weighs 1376.8 KB against
   its 1376.7 KB budget, and Reports' Published shows 25 rows where the walk
