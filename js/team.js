@@ -109,7 +109,7 @@
     ['work',   'Edit'],
     ['manage', 'Full control']
   ];
-  var LEVEL_WORD = { view: 'View', work: 'Edit', manage: 'Full control' };
+  var LEVEL_WORD = window.ADspaceWords.line.accessLevel;
   /* The group's switches (GROUP SWITCHES, 2026-11-17): set once, above
      every section, each under the portal's own switch where it has one. */
   var GSW = [
@@ -3029,7 +3029,7 @@
   function paneDocs(m, host, live) {
     var R = window.ADspaceRegister;
     var work = may('register.hr', 'work') && R;
-    var act = work ? '<span class="mrec-acts"><button class="btn btn-sm" type="button" data-r="add">Add existing document</button>' +
+    var act = work ? '<span class="mrec-acts"><button class="btn btn-sm" type="button" data-r="add">Log document</button>' +
       '<button class="btn btn-sm" type="button" data-r="issue">Issue document</button></span>' : '';
     host.innerHTML = '<div class="panel mrec-card"><div class="readgroups">' + group('HR Letters', '<div id="mrecDocs"></div>', act) + '</div></div>';
     var box = host.querySelector('#mrecDocs');

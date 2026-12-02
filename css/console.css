@@ -10207,3 +10207,46 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
   :root:not(.has-tabbar) .confline:not([hidden]) ~ .console .console-main { margin-top: 0; min-height: calc(100dvh - 12px - var(--confline-h)); }
 }
 
+
+/* Document templates (DOCUMENT TEMPLATES, 2026-12-02; js/doctpl.js): the
+   template's fields beside its preview, the paper drawn by the PDF's own
+   pen; one column on a phone, the preview under the fields. */
+.sheet-card.sheet-xwide { width: min(1040px, 100%); }
+.dtpl-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.dtpl-preview { position: sticky; top: 0; }
+.dtpl-paper { margin-top: 8px; min-height: 120px; border-radius: var(--radius-ctl-sm); background: var(--sunk); padding: 8px; }
+.dtpl-paper .pdfpage { display: block; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.dtpl-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.dtpl-fields .btn { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.dtpl-list { width: 100%; border-collapse: collapse; table-layout: fixed; }
+/* Your templates and Standard documents share one grid. */
+.dtpl-list th:nth-child(1) { width: 32%; } .dtpl-list th:nth-child(2) { width: 24%; }
+.dtpl-list th:nth-child(3) { width: 18%; } .dtpl-list th:nth-child(4) { width: 15%; }
+.dtpl-list th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding: 12px 15px 8px; border-bottom: 1px solid var(--line-soft); }
+.dtpl-list td { padding: 10px 15px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+.dtpl-list tr:last-child td { border-bottom: 0; }
+.dtpl-list td:first-child { font-weight: 500; }
+.dtpl-list .dtpl-mute { color: var(--ink-mute); font-size: 13px; }
+.dtpl-list .dtpl-act { width: 1%; white-space: nowrap; text-align: right; }
+.dtpl-list .dtpl-sub { display: none; }
+.dtpl-head { margin-top: 24px; }
+/* Create document's picker: one row a template, its name over its format. */
+.cd-group { display: flex; flex-direction: column; margin-bottom: 16px; }
+.cd-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-ctl-sm);
+  background: none; text-align: left; cursor: pointer; font: inherit; }
+.cd-pick:hover, .cd-pick:focus-visible { background: var(--sunk); }
+.cd-pick + .cd-pick { border-top: 1px solid var(--line-soft); border-top-left-radius: 0; border-top-right-radius: 0; }
+.cd-name { font-weight: 500; }
+.cd-meta { font-size: 13px; color: var(--ink-mute); }
+.dtpl-list .dtpl-acts { display: inline-flex; align-items: center; gap: 4px; position: relative; }
+@media (max-width: 760px) {
+  .dtpl-split { grid-template-columns: minmax(0, 1fr); }
+  .dtpl-preview { position: static; }
+  .dtpl-list thead { display: none; }
+  .dtpl-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line-soft); padding: 8px 0; }
+  .dtpl-list tr:last-child { border-bottom: 0; }
+  .dtpl-list td { border: 0; padding: 0 4px; }
+  .dtpl-list td:nth-child(n+2):not(.dtpl-act) { display: none; }
+  .dtpl-list .dtpl-act { width: auto; }
+  .dtpl-list .dtpl-sub { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--ink-mute); }
+}

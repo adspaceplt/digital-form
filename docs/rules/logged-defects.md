@@ -158,3 +158,19 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   Find): "1280: Find #0012 reads on until it is loaded, then shows it"
   failed once by hand and passed in the gate and the next run; its 8-second
   wait for `.is-found` is the likely cause. Held here until it ships.
+- 2026-12-02, `affected.js --run` on `claude/document-templates` (the
+  release touches neither): `outstationsql` "the month turns at Malaysia's
+  midnight" reads `#OS261204` where it wants `#OS261201` (trips the suite
+  made earlier this month took 01 to 03 now the calendar reads December);
+  `phonerow` "messages: every list row is the phone row" names
+  `wam-row.eml-row` (Messages' Email log). Held here until each ships.
+- 2026-12-02, `affected.js --run` on `claude/document-templates`, after main
+  `abd126b` merged in (the release touches no edge function or supplier
+  bill): `mailfn` "every browser-called function takes its CORS from
+  _shared/cors.ts (25)"; `supbills` "the tallies read owed, overdue, due in 7
+  days and paid this month" (Due in 7 days and Paid this month read RM 0.00
+  in December's calendar). Held here until each ships.
+- 2026-12-02, `weight` on `claude/document-templates` with main `abd126b`
+  merged in (the release adds nothing /careers/ loads): careers 0.2 KB over
+  its budget, after the voice screening's expired words (#1707). Held here
+  until it ships.

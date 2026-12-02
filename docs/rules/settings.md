@@ -78,7 +78,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     (`docs/rules/messages.md`; every email's wording in one place, the
     user, 2026-11-29, replacing 2026-11-25's "Sorry inside Messages").
     WhatsApp: WhatsApp templates at WhatsApp Full Access, Meeting message.
-    Documents: Document types, Letter of Offer, Quotation terms, Rate Card
+    Documents: Document templates (`js/doctpl.js`, at Document types), Document types, Letter of Offer, Quotation terms, Rate Card
     wording at Services Full Access, HR documents. Forms and consent:
     Client feedback questions, Client checklists, Health agreement,
     Consent lines, Welcome Kit. Guides and AI: First-visit guides,

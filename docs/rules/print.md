@@ -64,8 +64,11 @@ Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here
     unsigned letter, the Employment Offer); ALP for an admin's working form
     (Employee Record Form, Interview Sheet, Onboarding Checklist, Welcome
     Kit, a client's checklist, the Analytics Analysis, the public holidays list) and the Rate Card;
-    AL for the rest (the Monthly Performance Record, the quotation, the
-    Social Media Report, the video scripts), whose bodies keep their own
+    a document from a template: an Official letter ACL by its signature
+    block, Standard AL, Standard for internal use ALP (`doc.letter`,
+    `doc.standard`, `doc.internal`); AL for the rest (the Monthly
+    Performance Record, the quotation, the Social Media Report, the video
+    scripts), whose bodies keep their own
     layout between the template's margins; a white-label report puts its
     partner's logo in the wordmark's place;
   - a sealed copy's Record page (`js/seal.js`, the user, 2026-11-21: "Sorry

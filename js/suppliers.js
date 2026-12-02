@@ -833,11 +833,11 @@
           '<div class="msg" id="supBillMsg" role="status"></div><div id="supBillList"></div></section>' : ''),
       documents: '<section class="readgroup" id="supLetters"><div class="readgroup-head"><h4 class="fsec-h">Documents</h4>' +
           /* Each act stands in the section it fills (2026-10-20): Issue
-             document beside Add existing document; Send email in Emails.
+             document beside Log document; Send email in Emails.
              Only an Active supplier is issued a document (DOC-3). A ⋯ of one
              item is a button (the menu standard, rule 8; SUP-3). */
           (work ? '<span class="sup-head-acts">' + (s.status === 'active' ? '<button class="btn btn-sm" type="button" data-s="issue">Issue document</button>' : '') +
-            '<button class="btn btn-sm" type="button" data-s="add">Add existing document</button></span>' : '') + '</div>' +
+            '<button class="btn btn-sm" type="button" data-s="add">Log document</button></span>' : '') + '</div>' +
           '<div id="supLetterList"><p class="muted">Loading.</p></div></section>',
       emails: '<section class="readgroup" id="supEmails"><div class="readgroup-head"><h4 class="fsec-h">Emails</h4>' +
           (work && s.email && may('send.email', 'work') ? '<button class="btn btn-sm" type="button" data-s="mail" data-gate="email">Send email</button>' : '') + '</div>' +
