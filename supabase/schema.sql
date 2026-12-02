@@ -90409,3 +90409,19 @@ grant execute on function public.payments_cash_flow(text) to authenticated;
 -- END OF ANALYTICS SWITCH ------------------------------------------------------
 
 select public.functions_tidy();
+
+-- VOICE SCREENING EXPIRED -------------------------------------------------------
+
+update public.hiring_email_templates
+   set subject = replace(subject, 'Voice screening closed: ', 'Voice screening expired: ')
+ where kind = 'screen_expired' and position('Voice screening closed: ' in subject) = 1;
+update public.hiring_email_templates
+   set body = replace(body, 'closed on {reply by} (Malaysia time), as it was not completed.', 'expired on {reply by} (Malaysia time), as it was not completed.')
+ where kind = 'screen_expired' and position('closed on {reply by} (Malaysia time), as it was not completed.' in body) > 0;
+update public.hiring_email_templates
+   set body = replace(body, 'The screening will close after this time.', 'The screening will expire after this time.')
+ where kind = 'screen_reminder' and position('The screening will close after this time.' in body) > 0;
+
+-- END OF VOICE SCREENING EXPIRED ------------------------------------------------
+
+select public.functions_tidy();

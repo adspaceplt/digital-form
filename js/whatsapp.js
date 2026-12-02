@@ -376,7 +376,7 @@
     hiring_invite: 'Interview invitation', hiring_confirm: 'Interview confirmed', hiring_held: 'Decision date', hiring_moved: 'Decision date changed',
     hiring_cancelled: 'Interview cancelled', hiring_rescheduled: 'Interview time changed', hiring_confirmed: 'Employment document confirmed', hiring_expired: 'Employment document expired',
     hiring_pool: 'Talent pool', hiring_not: 'Application outcome', hiring_missed: 'Interview missed', hiring_screen: 'Voice screening invitation',
-    hiring_screen_reminder: 'Voice screening reminder', hiring_screen_expired: 'Voice screening closed',
+    hiring_screen_reminder: 'Voice screening reminder', hiring_screen_expired: 'Voice screening expired',
     hiring_doc: 'Employment document', hiring_code: 'Verification code', invite_team: 'Colleague invitation', invite_client: 'Client Portal invitation',
     auth_code: 'Sign-in code', xmas_thanks: 'Christmas thank-you' };
   var ML_STATE = { queued: ['Queued', 'is-warn'], sending: ['Sending', 'is-warn'], sent: ['Sent', 'is-live'], delivered: ['Delivered', 'is-ok'],

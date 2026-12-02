@@ -277,8 +277,8 @@
     WHY: {
       'no-mic': 'Your microphone could not be used, so the screening continues in writing.',
       dropped: 'The call ended early twice, so the screening continues in writing.',
-      cap: 'Voice screening is not available right now, so the screening continues in writing.',
-      off: 'Voice screening is not available right now, so the screening continues in writing.',
+      cap: 'Voice screening is not available at the moment, so the screening continues in writing.',
+      off: 'Voice screening is not available at the moment, so the screening continues in writing.',
       timeout: 'Your call could not be completed, so the screening continues in writing.'
     }
   };
