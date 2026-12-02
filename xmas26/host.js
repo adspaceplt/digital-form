@@ -502,11 +502,11 @@
     var b = e.target.closest('.hs-more'); if (!b) return;
     var id = b.closest('.hs-item').getAttribute('data-id');
     var x = items.filter(function (y) { return y.id === id; })[0]; if (!x) return;
-    var items = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
+    var acts = x.state === 'hidden' ? [['download', 'Download'], '-', ['restore', 'Restore']]
       : (data.pinned && data.pinned.id === x.id ? [['release', 'Release']]
         : [['pin:' + (data.top_secs || 6), 'On top for one turn'], ['pin:30', 'On top for 30 seconds'], ['pin:60', 'On top for 1 minute'], ['pin:', 'On top until released']])
         .concat([['next', 'Show on the tree next'], ['download', 'Download'], '-', ['hide', 'Hide', true]]);
-    openMenu(b, items);
+    openMenu(b, acts);
     menu.onclick = function (ev) {
       var k = ev.target.closest('button'); if (!k) return;
       k = k.getAttribute('data-k'); closeMenu();
