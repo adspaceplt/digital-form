@@ -28,7 +28,7 @@ html, body.hs-body { background: var(--h-page); color: var(--h-ink); font-size: 
 .hs-msg { margin: 0; font-size: 13px; color: var(--h-err); }
 .hs-msg:empty { display: none; }
 
-.hs-sign { position: fixed; inset: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.hs-sign { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
 .hs-sign[hidden] { display: none; }
 /* A link drawn as a button reads as one: no underline, ever. */
 a.hs-btn, a.hs-btn:hover, a.hs-btn:focus, a.hs-btn:active { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
@@ -122,7 +122,7 @@ a.hs-btn, a.hs-btn:hover, a.hs-btn:focus, a.hs-btn:active { text-decoration: non
 .hs-item.is-top .hs-disc { box-shadow: 0 0 0 2px #d9b76a; }
 .hs-more { position: absolute; right: -6px; top: -4px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18);
   color: var(--h-soft); display: flex; align-items: center; justify-content: center; }
-.hs-more::after { content: ""; position: absolute; inset: -8px; }
+.hs-more::after { content: ""; position: absolute; top: -8px; right: -8px; bottom: -8px; left: -8px; inset: -8px; }
 .hs-item figcaption { font-size: 13px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hs-item figcaption .hs-mute { font-weight: 400; font-variant-numeric: tabular-nums; }
 .hs-item.is-found .hs-disc { box-shadow: 0 0 0 3px var(--h-action); }
@@ -136,7 +136,7 @@ a.hs-btn, a.hs-btn:hover, a.hs-btn:focus, a.hs-btn:active { text-decoration: non
 .hs-menu button:hover { background: var(--h-sunk); }
 .hs-menu button.hs-danger { color: var(--h-err); }
 .hs-menu hr { border: 0; height: 1px; background: var(--h-line-soft); margin: 4px 6px; }
-.hs-scrim { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.42); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.hs-scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 90; background: rgba(0,0,0,.42); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .hs-dialog { width: 100%; max-width: 420px; background: #fff; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
 .hs-dialog h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .hs-dialog p { margin: 0; color: var(--h-soft); }

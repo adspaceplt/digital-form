@@ -88370,7 +88370,7 @@ $$;
 create or replace function xmas2026.closed_why(e xmas2026.event)
 returns text
 language sql stable set search_path = xmas2026, public as $$
-  select case when e.reveal_at is not null then 'revealed'
+  select case when e.winner_id is not null or (e.reveal_at is not null and now() >= e.reveal_at + interval '10 seconds') then 'revealed'
               when e.close_at is not null and now() >= e.close_at then 'closed'
               when e.intake = 'paused' then 'paused'
               when now() < e.party_at then 'not-yet'
@@ -88385,7 +88385,11 @@ returns jsonb
 language sql stable security definer set search_path = xmas2026, public as $$
   select jsonb_build_object('party_at', e.party_at, 'close_at', e.close_at, 'why', xmas2026.closed_why(e),
                             'open', xmas2026.closed_why(e) is null, 'now', now(),
-                            'wait', xmas2026.wait_now(e))
+                            'wait', xmas2026.wait_now(e),
+                            'zero_at', case when e.reveal_at is not null then e.reveal_at + interval '10 seconds'
+                                            when e.reveal_auto and e.reveal_plan > now() then e.reveal_plan + interval '10 seconds' end,
+                            'winner', (select jsonb_build_object('name', d.name, 'no', d.no, 'thumb', 't/' || d.id || '.png')
+                                         from xmas2026.drawings d where d.id = e.winner_id))
     from xmas2026.event e where e.id = 1
 $$;
 
@@ -88650,33 +88654,42 @@ $$;
 
 /* One beat, run by `run()` four times a second (or by `tick()` where the
    job has stopped); each part acts only once its time is due. The tree:
-   one arrival, or a random drawing not on the tree, replaces the ornament
-   shown longest in its place. The top: a random draw every `top_secs`
-   unless the event admin pinned one; the one chosen leaves its place,
-   which the next drawing takes, and the old top leaves the tree. The
-   reveal: an automatic one starts at its time, and ten seconds after a
-   reveal starts the winner is the pinned drawing or one more draw. Each
-   change is sent to the TV. Answers whether anything changed. */
+   each new arrival takes the top and the old top moves to an empty
+   place, else to the place shown longest; with nothing new the tree stands
+   still. While more than 3 wait, two arrive a beat. A pin holds the top
+   and arrivals take a lower place.
+   The reveal: an automatic one starts at its time; the queue still
+   arrives during its ten seconds, and then the winner is the drawing on
+   top. Each change is sent to the TV. Answers whether anything changed. */
 create or replace function xmas2026.beat()
 returns boolean
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
 declare
-  v_ev  xmas2026.event;
-  v_t   uuid[];
-  v_in  uuid;
-  v_top uuid;
-  v_i   integer;
-  v_j   integer;
-  v_k   integer;
-  v_q   integer;
+  v_ev    xmas2026.event;
+  v_t     uuid[];
+  v_in    uuid;
+  v_top   uuid;
+  v_i     integer;
+  v_j     integer;
+  v_n     integer;
+  v_q     integer;
+  v_fresh boolean;
+  v_pin   boolean;
 begin
   select * into v_ev from xmas2026.event e where e.id = 1 for update;
   if v_ev.reveal_at is not null then
-    if v_ev.winner_id is null and now() >= v_ev.reveal_at + interval '10 seconds' then
-      /* A drawing pinned to the top wins; else one more random draw. */
+    if v_ev.winner_id is not null then return false; end if;
+    if now() >= v_ev.reveal_at + interval '10 seconds' then
+      /* A drawing pinned to the top wins; else the drawing on top; on an
+         empty tree, one draw. */
       if v_ev.pinned_id is not null and (v_ev.pinned_until is null or v_ev.pinned_until > v_ev.reveal_at + interval '10 seconds')
          and exists (select 1 from xmas2026.drawings d where d.id = v_ev.pinned_id and d.state = 'live') then
         v_top := v_ev.pinned_id;
+      elsif exists (select 1 from xmas2026.drawings d where d.id = v_ev.tree[1] and d.state = 'live'
+                      and (not d.is_test or v_ev.test_mode)) then
+        v_top := v_ev.tree[1];
+      end if;
+      if v_top is not null then
         insert into xmas2026.top_log (kind, guest, person_id, drawing_id)
           select 'win', md5(coalesce(p.email, p.id::text)), p.id, d.id
             from xmas2026.drawings d join xmas2026.people p on p.id = d.person_id where d.id = v_top;
@@ -88686,14 +88699,25 @@ begin
       if v_top is null then return false; end if;
       update xmas2026.event e set winner_id = v_top, updated_at = now() where e.id = 1;
       perform xmas2026.ping(xmas2026.news());
+      /* Phones waiting hear the winner at once. */
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    begin
+      execute 'select realtime.send($1, $2, $3, false)' using xmas2026.state(), 'intake', 'xmas2026-intake';
+    exception when others then null;
+    end;
+  end if;
       return true;
     end if;
-    return false;
-  end if;
-  if v_ev.reveal_auto and v_ev.reveal_plan is not null and now() >= v_ev.reveal_plan
+  elsif v_ev.reveal_auto and v_ev.reveal_plan is not null and now() >= v_ev.reveal_plan
      and exists (select 1 from xmas2026.drawings d where d.state = 'live' and (not d.is_test or v_ev.test_mode)) then
     perform xmas2026.reveal_now(v_ev);
     perform xmas2026.ping();
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    begin
+      execute 'select realtime.send($1, $2, $3, false)' using xmas2026.state(), 'intake', 'xmas2026-intake';
+    exception when others then null;
+    end;
+  end if;
     return true;
   end if;
   /* Every place holds a drawing still on show, or nothing. */
@@ -88701,68 +88725,60 @@ begin
                                           and (not y.is_test or v_ev.test_mode))
                            then v_ev.tree[i] end
                  from generate_series(1, 18) i order by i);
+  /* A pin whose time is up ends by itself: the top stays until the next
+     arrival takes it. */
+  if v_ev.pinned_id is not null and v_ev.pinned_until is not null and now() >= v_ev.pinned_until then
+    v_ev.pinned_id := null; v_ev.pinned_until := null;
+  end if;
+  v_pin := v_ev.pinned_id is not null and exists (select 1 from xmas2026.drawings y where y.id = v_ev.pinned_id
+                                                    and y.state = 'live' and (not y.is_test or v_ev.test_mode));
+  /* A pinned drawing holds the top; the top it replaced takes its place. */
+  if v_pin and v_t[1] is distinct from v_ev.pinned_id then
+    v_j := array_position(v_t, v_ev.pinned_id, 2);
+    if v_j is null then
+      select i into v_j from generate_series(2, 18) i where v_t[i] is null order by random() limit 1;
+    end if;
+    if v_j is not null then v_t[v_j] := v_t[1]; end if;
+    v_t[1] := v_ev.pinned_id;
+  end if;
   if now() >= coalesce(v_ev.beat_at, '-infinity') + make_interval(secs => v_ev.beat_secs - 0.2) then
     v_q := (select count(*) from xmas2026.drawings d
              where d.state = 'live' and (not d.is_test or v_ev.test_mode)
                and (d.shown_count = 0 or d.next_at is not null)
                and not (d.id = any (array_remove(v_t, null))));
-    v_in := xmas2026.incoming(v_t);
-    if v_in is not null then
+    for v_n in 1 .. case when v_q > 3 then 2 else 1 end loop
+      v_in := xmas2026.incoming(v_t);
+      exit when v_in is null;
+      select d.shown_count = 0 or d.next_at is not null into v_fresh from xmas2026.drawings d where d.id = v_in;
+      /* Only a new drawing (or one asked for next) comes on: a quiet tree
+         stands still. */
+      exit when not v_fresh;
+      /* The place a drawing moves into: an empty one, else the one shown
+         longest (never one filled this beat). */
       select i into v_i from generate_series(2, 18) i where v_t[i] is null order by random() limit 1;
       if v_i is null then
         select i into v_i from generate_series(2, 18) i join xmas2026.drawings d on d.id = v_t[i]
          order by d.shown_at nulls first, random() limit 1;
       end if;
-      v_t[v_i] := v_in;
-      update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
-      /* While more than 3 wait, a second arrival takes the place shown
-         next longest, so a queue drains. */
-      if v_q > 3 then
-        v_in := xmas2026.incoming(v_t);
-        select i into v_k from generate_series(2, 18) i where v_t[i] is null order by random() limit 1;
-        if v_k is null then
-          select i into v_k from generate_series(2, 18) i join xmas2026.drawings d on d.id = v_t[i]
-           where i <> v_i order by d.shown_at nulls first, random() limit 1;
+      if v_fresh and not v_pin then
+        if v_t[1] is not null and v_i is not null then
+          v_t[v_i] := v_t[1];
+          update xmas2026.drawings d set shown_at = now() where d.id = v_t[1];
         end if;
-        if v_in is not null and v_k is not null then
-          v_t[v_k] := v_in;
-          update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
-        end if;
+        v_t[1] := v_in;
+        insert into xmas2026.top_log (kind, guest, person_id, drawing_id)
+          select 'top', md5(coalesce(p.email, p.id::text)), p.id, d.id
+            from xmas2026.drawings d join xmas2026.people p on p.id = d.person_id where d.id = v_in;
+      elsif v_i is not null then
+        v_t[v_i] := v_in;
+      else
+        exit;
       end if;
-    end if;
+      update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
+    end loop;
     v_ev.beat_at := now();
   end if;
-  /* A pin whose time is up ends by itself: the next top is the usual draw,
-     at once, as any turn. */
-  if v_ev.pinned_id is not null and v_ev.pinned_until is not null and now() >= v_ev.pinned_until then
-    v_ev.pinned_id := null; v_ev.pinned_until := null; v_ev.top_at := null;
-  end if;
-  /* A pinned drawing holds the top and the draw waits. */
-  if v_ev.pinned_id is not null and exists (select 1 from xmas2026.drawings y where y.id = v_ev.pinned_id and y.state = 'live'
-                                              and (not y.is_test or v_ev.test_mode)) then
-    if v_t[1] is distinct from v_ev.pinned_id then
-      v_j := array_position(v_t, v_ev.pinned_id, 2);
-      if v_j is not null then v_t[v_j] := null; end if;
-      v_t[1] := v_ev.pinned_id;
-    end if;
-  elsif now() >= coalesce(v_ev.top_at, '-infinity') + make_interval(secs => v_ev.top_secs - 0.2) then
-    v_top := xmas2026.draw('top');
-    if v_top is not null and v_top is distinct from v_t[1] then
-      v_j := array_position(v_t, v_top, 2);
-      v_t[1] := v_top;
-      if v_j is not null then
-        v_t[v_j] := null;
-        v_in := xmas2026.incoming(v_t);
-        v_t[v_j] := v_in;
-        if v_in is not null then
-          update xmas2026.drawings d set shown_at = now(), shown_count = d.shown_count + 1, next_at = null where d.id = v_in;
-        end if;
-      end if;
-      update xmas2026.drawings d set shown_count = d.shown_count + 1, next_at = null where d.id = v_top and d.shown_count = 0;
-    end if;
-    v_ev.top_at := now();
-  end if;
-  update xmas2026.event e set tree = v_t, beat_at = v_ev.beat_at, top_at = v_ev.top_at,
+  update xmas2026.event e set tree = v_t, beat_at = v_ev.beat_at,
          pinned_id = v_ev.pinned_id, pinned_until = v_ev.pinned_until,
          top_since = case when v_t[1] is distinct from v_ev.tree[1] then now() else e.top_since end
    where e.id = 1;
@@ -89031,6 +89047,12 @@ begin
     update xmas2026.event e set reveal_at = null, winner_id = null, reveal_auto = false, updated_at = now() where e.id = 1;
   end if;
   perform xmas2026.ping();
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    begin
+      execute 'select realtime.send($1, $2, $3, false)' using xmas2026.state(), 'intake', 'xmas2026-intake';
+    exception when others then null;
+    end;
+  end if;
   return jsonb_build_object('ok', true);
 end $$;
 

@@ -8,6 +8,26 @@
 <meta name="theme-color" content="#5a0e14">
 <title>Merry Christmas</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
+<script>
+/* A fault on the TV, shown on the TV: its browser has no console to read. */
+(function () {
+  var said = [];
+  function show(t) {
+    said.push(t);
+    var d = document.getElementById('diag');
+    if (!d && document.body) { d = document.createElement('pre'); d.id = 'diag'; d.style.cssText = 'position:fixed;left:16px;bottom:16px;right:16px;z-index:99;margin:0;padding:12px 16px;background:#fff;color:#000;font:16px/1.4 monospace;white-space:pre-wrap;max-height:40%;overflow:hidden'; document.body.appendChild(d); }
+    if (d) d.textContent = navigator.userAgent + '\n' + said.join('\n');
+  }
+  /* "Script error." with no file is another site's script (the YouTube player): nothing to act on. */
+  window.onerror = function (m, f, l, c) { if (!f && /^Script error/.test(String(m))) return; show(m + ' (' + String(f || '').split('/').pop().split('?')[0] + ':' + l + ':' + c + ')'); };
+  window.addEventListener('unhandledrejection', function (e) { show('Promise: ' + (e.reason && e.reason.message || e.reason)); });
+  setTimeout(function () {
+    if (!window.Xmas) show('xmas.js did not run');
+    else if (!window.XmasTV) show('screen.js did not finish starting');
+    else if (!window.XmasTV.data) show('No answer from the database');
+  }, 10000);
+})();
+</script>
 <link rel="stylesheet" href="/xmas26/xmas.css?v=dev">
 <link rel="stylesheet" href="/xmas26/screen.css?v=dev">
 <script src="/js/config.js?v=dev"></script>
@@ -67,9 +87,6 @@
   </div>
 </div>
 <canvas class="sc-sky" id="sky" aria-hidden="true"></canvas>
-<div class="sc-start" id="start">
-  <button type="button" class="x-btn sc-startbtn" id="startBtn" autofocus>Start</button>
-</div>
 <div class="sc-yt" id="ytBox" aria-hidden="true"><div id="yt"></div></div>
 <audio id="music" preload="auto"></audio>
 <script src="/xmas26/screen.js?v=dev"></script>

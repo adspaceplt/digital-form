@@ -12539,6 +12539,11 @@ The user, 2 Dec ("Ok proceed", through the coordinator): one shared mechanism wh
 - The command bar's search, open at a desk, lays its filters on a second line (bar 30 to 70px on Clients); measured the same on main, so `tests/expand.js` holds the bar's top alone.
 - /client/ sign-in (item 2) held: the client portal has no passkey sign-in (supabase-js 2.45.4, no way to add one), so no browser can meet the passkey-first state; building it needs client passkeys first, a security release of its own.
 
+
+### 2026-12-02 · The Christmas TV starts by itself
+
+The TV's Start cover (needed so a browser lets music play) could not be pressed on the user's LG TV, even after #1713 caught the remote's OK and lifted the cover before the music. The cause on the TV was not found from the sandbox. At the user's word ("Why not just let it start straight?") the cover is gone: the screen runs as it loads, music plays where the TV allows it on its own, and the remote's first press (any button, or a click) turns the sound on and goes full screen. A big-screen page never waits behind a button.
+
 ### 2026-12-02 · The console under the tab bar is an app shell: the document never scrolls
 
 The third time the iPhone Duo's inner screen drew the tab bar mid-screen. Its Home Screen app runs in an iOS-scaled window (page 669 × 869, screen 466 × 678, the visual viewport equal to the page at scale 1, offset 0), and while the document scrolls iOS draws a `position: fixed` element away from its place; in a Safari tab the same bar stays put. Three fixes before this one changed the bar and failed: a right-side rail for wide touch screens (#1671, #1672, reverted in #1673), the bar kept whole on touch screens 600 wide or more (#1680), the draw-in on scroll removed everywhere (#1687). The bar was never the fault: the fault was a fixed element over a scrolling document. Each fix had been scoped to the element reported rather than to the mechanism that moved it.
