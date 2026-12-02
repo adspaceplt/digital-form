@@ -21,7 +21,7 @@
     [/^Download( PDF)?$/, 'file', false, true],
     [/^Copy( link| text| title)?$/, 'copy', false, true],
     [/^(Preview|Preview PDF)$/, 'out', true, true],
-    [/^(Use passkey|Sign in with a passkey)$/, 'key', false, true],
+    [/^(Use passkey|Sign in with (a )?passkey)$/, 'key', false, true],
     [/^(Add|New) \S/, 'plus'], [/^Issue document$/, 'plus'],
     /* What goes out by email from a screen: an invoice and a reminder
        (2026-11-04), a candidate's interview invitation and an email of

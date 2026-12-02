@@ -27,7 +27,8 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
   digits, `verifyOtp` type `email`), or with a passkey (supabase-js 2.117.2 on
   `/admin/` only).
   - Passkeys are managed in the account menu.
-  - After each sign-in on a device that can hold one, a colleague with no passkey is reminded (`#pkAskSheet`, `passkey_reminder`): Not now holds for that sign-in (its session id, `adspace-passkey-later`), Don't ask again for the account on every device (`passkey_reminder_off`, `passkey_reminders`); never a shared (`system`) account, never once one is held (`tests/passkey.js`, `passkeysql`).
+  - Passkey first: where this browser last signed in with a passkey (`ADspaceSignin.lastWay`, `adspace-signin-way:admin`), the cover reads Sign in, Welcome back., one full-width ink Sign in with passkey (`#authPkStep`) and Use email instead (`#authUseEmail`), which brings back the email step for the visit; every other browser meets the email step unchanged. The email box carries passkey autofill (`autocomplete="email webauthn"`, `signInWithPasskey` `mediation: 'conditional'` where `isConditionalMediationAvailable`, an expired challenge asked again once; `tests/passkey.js`).
+  - After each sign-in on a device that can hold one, a colleague with no passkey is reminded (`#pkAskSheet`, `passkey_reminder`): Not now holds for that sign-in (its session id, `adspace-passkey-later`), Do not ask again for the account on every device (`passkey_reminder_off`, `passkey_reminders`); never a shared (`system`) account, never once one is held (`tests/passkey.js`, `passkeysql`).
   - A passkey that proves the person already signed in goes through
     `ADspacePasskey.prove()`, never a bare `signInWithPasskey` (which signs
     in whichever account's passkey the browser offers). It is offered only

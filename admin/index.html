@@ -313,7 +313,7 @@
           <form onsubmit="return false">
             <div class="field">
               <label class="field-label" for="authEmail">Company email</label>
-              <input class="input" id="authEmail" type="email" placeholder="email@%agency.website%" autocomplete="email">
+              <input class="input" id="authEmail" type="email" placeholder="email@%agency.website%" autocomplete="email webauthn">
             </div>
             <!-- Continue sends the code; the passkey, drawn by js/passkey.js
                  only where this browser can use one, is the other way in
@@ -323,6 +323,12 @@
               <button class="btn btn-ink" id="authPasskey" type="button" hidden>Use passkey</button>
             </div>
           </form>
+        </div>
+        <!-- Passkey first (2026-12-02): where this browser last signed in
+             with a passkey, the cover is Welcome back. and the passkey alone;
+             Use email instead brings back the email step (js/passkey.js). -->
+        <div class="cover-acts" id="authPkStep" hidden>
+          <button class="btn btn-ink" id="authPkGo" type="button">Sign in with passkey</button>
         </div>
         <!-- The email carries a link and a code. The code is what works where a
              link cannot be opened into this window, such as the installed app. -->
@@ -338,6 +344,7 @@
         </div>
         <div class="msg" id="authMsg"></div>
         <button class="btn btn-quiet btn-sm cover-alt" id="authBack" type="button" hidden>Use another email</button>
+        <button class="btn btn-quiet btn-sm cover-alt" id="authUseEmail" type="button" hidden>Use email instead</button>
       </div>
     </div>
   </section>
@@ -7002,7 +7009,7 @@ raya-2026        https://example.com/raya"></textarea>
   </div>
 </div>
 <!-- The reminder after sign-in to a colleague with no passkey (2026-12-02):
-     Not now asks again at the next sign-in, Don't ask again holds for the
+     Not now asks again at the next sign-in, Do not ask again holds for the
      account on every device (js/passkey.js). -->
 <div class="sheet" id="pkAskSheet" hidden>
   <div class="sheet-card formsheet pk-card" role="dialog" aria-modal="true" aria-labelledby="pkAskTitle">
@@ -7019,7 +7026,7 @@ raya-2026        https://example.com/raya"></textarea>
     <div class="sheet-foot pk-askfoot">
       <button class="btn btn-primary" id="pkAskGo" type="button">Add passkey</button>
       <button class="btn btn-quiet" id="pkAskLater" type="button">Not now</button>
-      <button class="linkbtn pk-asknever" id="pkAskNever" type="button">Don't ask again</button>
+      <button class="linkbtn pk-asknever" id="pkAskNever" type="button">Do not ask again</button>
     </div>
   </div>
 </div>

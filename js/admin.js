@@ -682,6 +682,7 @@
     if (!inApp) {
       lastFor = null; $('acctLast').hidden = true;
       ADspaceSignin.lastUsed({ email: $('authSend'), passkey: $('authPasskey') });
+      if (window.ADspacePasskey && window.ADspacePasskey.first) window.ADspacePasskey.first();
     }
     /* Who you are, in words. There is no profile picture by decision, so the
        control names the person: a screenshot of any screen then says whose
