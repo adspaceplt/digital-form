@@ -2339,6 +2339,8 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 .qcard-act { min-width: 0; margin-block: calc((20px - var(--ctl-h-sm)) / 2); margin-right: -8px; }
 .qcard-act svg { width: 13px; height: 13px; margin-right: 4px; flex: 0 0 auto; }
 .qcard-act[hidden] { display: none; }
+/* Remarks' one row (js/form.js §11) under the list, 12px below it. */
+#dwComments:not(:empty) + .qremark { margin-top: 12px; }
 .qform[hidden] { display: none; }
 .qform > .input, .qform > textarea.input, .qform .field > .input, .qform .field > .select { width: 100%; }
 .qform .row > .qform-kind { flex: 0 0 132px; }
@@ -4502,23 +4504,9 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
   }
   .team-row > .team-pk { grid-area: pk; justify-self: end; align-self: center; }
   }
-/* Passkey first (2026-12-02): one row of two slots, each holding the
-   control of each state over one another. Use email instead grows into the
-   email box as the command bar's search grows into its field (its widths
-   and fade on `--t-slow`, `--ease` and `--ease-out`), and Use passkey
-   becomes Continue in place; the row keeps its height throughout. */
-.cover-panel > .pkrow { margin-top: 24px; display: flex; gap: 8px; height: var(--ctl-h); }
-.pkrow-slot { position: relative; flex: 1 1 0; min-width: 0; transition: flex-grow var(--t-slow) var(--ease); }
-.pkrow-slot > * {
-  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; min-width: 0;
-  transition: opacity var(--t) var(--ease-out), visibility 0s linear var(--t);
-}
-.pkrow-slot > .pkrow-b { opacity: 0; visibility: hidden; pointer-events: none; }
-.pkrow.is-email > .pkrow-left { flex-grow: 2.2; }
-.pkrow.is-email .pkrow-slot > .pkrow-a { opacity: 0; visibility: hidden; pointer-events: none; }
-.pkrow.is-email .pkrow-slot > .pkrow-b { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--t) var(--ease-out), visibility 0s; }
-.pkrow-slot > .btn { white-space: nowrap; }
-.pkrow-slot > .input { text-overflow: ellipsis; }
+/* Passkey first (2026-12-02): the row is `.xrow` (css/portal.css,
+   js/form.js §11); here it only takes its place on the cover. */
+.cover-panel > .pkrow { margin-top: 24px; }
 /* The passkey reminder's foot: Add passkey and Not now from the right
    edge, Don't ask again at the left as `.rp-adfoot` stands; on a phone the
    pair are halves and the link a row of its own under them. */

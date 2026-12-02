@@ -282,7 +282,7 @@ edit of its script; no page keeps a copy of its own.
 - `js/state.js` owns loading, empty and failed. **A failed read is never drawn as an empty list.** `docs/rules/cmdbar.md`.
 - `js/group.js` draws every directory card: `docs/rules/cmdbar.md`.
 - `js/cmdbar.js` owns the command bar: `docs/rules/cmdbar.md`.
-- `js/form.js` owns forms, segments, the one save check, the finder and every date field: `docs/rules/form.md`.
+- `js/form.js` owns forms, segments, the one save check, the finder, every date field and the one button that grows into a field (`ADspaceForm.grow`): `docs/rules/form.md`.
 - `js/words.js` holds every word two pages share, in English and Chinese: `docs/rules/mechanisms.md`.
 - `js/captcha.js` is Turnstile: `docs/rules/mechanisms.md`.
 - `js/trace.js` is the viewer's trace over a screen of personal data: `docs/rules/security.md`.

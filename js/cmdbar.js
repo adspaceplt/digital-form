@@ -552,41 +552,23 @@
     rec.search = btn;
     rec.input = input;
 
-    function openIt() {
-      bar.classList.add('is-searching');
-      btn.setAttribute('aria-expanded', 'true');
-      input.focus();
-    }
-    /* It shuts only when it is empty: a list filtered by something the
-       person cannot see is a list that looks wrong. */
-    function shutIt(force) {
-      if (!force && input.value.trim()) return;
-      bar.classList.remove('is-searching');
-      btn.setAttribute('aria-expanded', 'false');
-      mark(rec);
-    }
-    btn.addEventListener('click', openIt);
+    /* The grow is js/form.js §11's, the one copy: the mark opens the field
+       and focuses it; Escape empties it and shuts it; it shuts by itself
+       only when it is empty (a list filtered by something the person
+       cannot see is a list that looks wrong). The bar keeps its own
+       geometry (`.cmdbar.is-searching`). */
+    var grow = window.ADspaceForm.grow({ host: bar, cls: 'is-searching', opener: btn, field: input, scope: find,
+      onShut: function () { mark(rec); } });
+    function openIt() { grow.open(); }
     clear.addEventListener('click', function () {
       if (input.value) {
         input.value = '';
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      shutIt(true);
+      grow.shut(true);
       btn.focus();
     });
-    input.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      if (input.value) {
-        input.value = '';
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-      shutIt(true);
-      btn.focus();
-    });
-    input.addEventListener('blur', function () { setTimeout(function () { shutIt(false); }, 120); });
     input.addEventListener('input', function () { mark(rec); });
     rec.openSearch = openIt;
     /* A page that hides its search (a tab with nothing to search) hides
