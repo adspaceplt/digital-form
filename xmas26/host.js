@@ -350,7 +350,7 @@
   $('revealBtn').addEventListener('click', function () {
     if (data.reveal_at) { act(rpc('reveal', { p_on: false })); return; }
     ask('Reveal the winner?', data.pinned ? 'A drawing is pinned to the top. The reveal will show it.'
-      : 'The tree will stop accepting drawings, the big screen will count down from ten, and the ornament on top at zero wins.', data.pinned ? 'Reveal' : 'Reveal winner', false)
+      : 'The big screen counts down from ten. Guests can keep drawing until zero, then the tree closes and the ornament on top wins.', data.pinned ? 'Reveal' : 'Reveal winner', false)
       .then(function (yes) { if (yes) act(rpc('reveal', { p_on: true })); });
   });
   Array.prototype.forEach.call(document.querySelectorAll('[data-remote]'), function (r) {

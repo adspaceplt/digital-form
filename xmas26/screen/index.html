@@ -18,7 +18,8 @@
     if (!d && document.body) { d = document.createElement('pre'); d.id = 'diag'; d.style.cssText = 'position:fixed;left:16px;bottom:16px;right:16px;z-index:99;margin:0;padding:12px 16px;background:#fff;color:#000;font:16px/1.4 monospace;white-space:pre-wrap;max-height:40%;overflow:hidden'; document.body.appendChild(d); }
     if (d) d.textContent = navigator.userAgent + '\n' + said.join('\n');
   }
-  window.onerror = function (m, f, l, c) { show(m + ' (' + String(f || '').split('/').pop().split('?')[0] + ':' + l + ':' + c + ')'); };
+  /* "Script error." with no file is another site's script (the YouTube player): nothing to act on. */
+  window.onerror = function (m, f, l, c) { if (!f && /^Script error/.test(String(m))) return; show(m + ' (' + String(f || '').split('/').pop().split('?')[0] + ':' + l + ':' + c + ')'); };
   window.addEventListener('unhandledrejection', function (e) { show('Promise: ' + (e.reason && e.reason.message || e.reason)); });
   setTimeout(function () {
     if (!window.Xmas) show('xmas.js did not run');
