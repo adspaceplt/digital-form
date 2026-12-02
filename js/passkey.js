@@ -91,9 +91,9 @@
   /* Passkey first (the user, 2026-12-02): where this browser last signed in
      with a passkey (`ADspaceSignin.lastWay`), the cover says Welcome back.
      over one row: Use email instead and Use passkey. Use email instead grows
-     into the email box in place while Use passkey becomes Continue (the
-     command bar's search move, css/console.css `.pkrow`); Escape, or the box
-     left empty, puts the row back. Continue sends the code as the email
+     into the email box in place while Use passkey becomes Continue
+     (js/expand.js, the one copy of the move); Escape, or the box left
+     empty, puts the row back. Continue sends the code as the email
      step's own Continue does. Every other browser meets the email step
      unchanged. */
   var inBtn = $('authPasskey');
@@ -111,16 +111,6 @@
     if (pk) $('authSent').textContent = 'Welcome back.';
     else if ($('authSent').textContent === 'Welcome back.') $('authSent').textContent = ASK_WORDS;
   }
-  /* The row's two states: the controls of the state not shown leave the tab
-     order, so a keyboard meets only what is drawn. */
-  function rowEmail(onEmail) {
-    row.classList.toggle('is-email', onEmail);
-    $('authUseEmail').tabIndex = onEmail ? -1 : 0;
-    firstBtn.tabIndex = onEmail ? -1 : 0;
-    pkEmail.tabIndex = onEmail ? 0 : -1;
-    $('authPkSend').tabIndex = onEmail ? 0 : -1;
-    if (onEmail) pkEmail.focus({ preventScroll: true });
-  }
   if (inBtn && on) {
     inBtn.hidden = false;
     if (window.ADspaceSignin) window.ADspaceSignin.lastUsed({ email: $('authSend'), passkey: inBtn });
@@ -136,16 +126,11 @@
   });
   if (firstBtn && row && on) {
     firstBtn.addEventListener('click', function () { signInFrom(firstBtn); });
-    $('authUseEmail').addEventListener('click', function () { say('authMsg', ''); rowEmail(true); });
-    pkEmail.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { e.preventDefault(); pkEmail.value = ''; rowEmail(false); $('authUseEmail').focus(); }
-      else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('authPkSend').click(); }
-    });
-    pkEmail.addEventListener('blur', function () {
-      setTimeout(function () {
-        if (!pkEmail.value.trim() && document.activeElement !== $('authPkSend') && row.classList.contains('is-email')) rowEmail(false);
-      }, 0);
-    });
+    /* The row is js/expand.js's: Use email instead grows into the box,
+       Use passkey becomes Continue; Escape, or the box left empty, puts the
+       row back, and Enter presses Continue. */
+    window.ADspaceExpand.wire({ host: row, opener: $('authUseEmail'), field: pkEmail, act: $('authPkSend'),
+      onOpen: function () { say('authMsg', ''); } });
     /* Continue is the email step's own: the address goes into its box and
        its Continue sends the code, the code step following as ever. */
     $('authPkSend').addEventListener('click', function () {
