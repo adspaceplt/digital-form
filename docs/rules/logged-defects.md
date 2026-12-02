@@ -174,3 +174,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   merged in (the release adds nothing /careers/ loads): careers 0.2 KB over
   its budget, after the voice screening's expired words (#1707). Held here
   until it ships.
+- 2026-12-02 (MYT), `affected.js --run` on `claude/team-passkeys` (4c0b1ce), each also failing on main fb0820a1, which the release does not touch: `phonerow` ("messages: every list row is the phone row, or a kind on the baseline": `wam-row.eml-row`, the Email log's row); `outstationsql` (as logged 2026-12-01). Held here until each ships.
