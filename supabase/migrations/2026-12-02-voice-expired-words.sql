@@ -23,8 +23,8 @@
 -- VOICE SCREENING EXPIRED -------------------------------------------------------
 
 update public.hiring_email_templates
-   set subject = 'Voice screening expired: {position}'
- where kind = 'screen_expired' and subject = 'Voice screening closed: {position}';
+   set subject = replace(subject, 'Voice screening closed: ', 'Voice screening expired: ')
+ where kind = 'screen_expired' and position('Voice screening closed: ' in subject) = 1;
 update public.hiring_email_templates
    set body = replace(body, 'closed on {reply by} (Malaysia time), as it was not completed.', 'expired on {reply by} (Malaysia time), as it was not completed.')
  where kind = 'screen_expired' and position('closed on {reply by} (Malaysia time), as it was not completed.' in body) > 0;
