@@ -145,3 +145,7 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   `main` e3400f0): it crashes at its console walk with `window.__signIn is
   not a function` after its file checks pass, so the stand-in's sign-in
   hook is not reaching the page. Held here until it ships.
+- 2026-12-01, `reports` (the PDF head and foot release, which does not
+  touch it): on main `35db941` Reports' Published shows 25 rows where the
+  walk wants the last three months (the seeds are November's; the month
+  turned). Held here until it ships.
