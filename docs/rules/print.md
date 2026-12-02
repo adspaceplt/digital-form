@@ -9,8 +9,13 @@ Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here
   (`ADspaceDocs.pen`, its figures `ADspaceDocs.PAGE`, measured from the
   templates rendered in their own fonts), the head and the foot at the same
   place on every page whatever the page holds:
-  - the page: A4, margins 72pt top and bottom, 54pt each side; the head
-    28.8pt under the top edge, the foot 28.8pt over the bottom edge;
+  - the page: A4, margins 72pt top and bottom, 54pt each side;
+  - the head and the foot (the user, 2026-12-01) are each one row on one
+    baseline, the head's 54pt under the top edge and the foot's 54pt over
+    the bottom edge (the side margins' distance): the left item from the
+    left margin, a centre item centred on the page, the right item ending
+    at the right margin, a picture centred on the left words' capitals;
+    drawn by `pen().row` alone (`pdfreal` measures every page);
   - inks, the user's palette (2026-11-20: "white with #515151, #f5f5f5
     with #1a1a1a"; then the wordmark and the foot): the body and the
     ADspace wordmark `#515151` on the white page; a title, the headings,
@@ -32,19 +37,18 @@ Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here
     `ADspaceDocs.TITLE`);
   - the Date beside Our Ref is the portal's date (`20 Nov 2026`,
     `ADspaceDocs.refDate`), never the template's superscript ordinal;
-  - AL (the letterhead): the wordmark in Optima 16pt top left (baseline
-    60.2pt from the top); Page n of N in Slate Book 8pt from 493.75pt
-    (baseline 47pt from the bottom);
+  - AL (the letterhead): the wordmark in Optima 16pt at the left; Page n
+    of N in Slate Book 8pt at the right;
   - ALP (internal): AL's head with FOR INTERNAL USE in Slate Medium 8pt
-    centred on the page (58.9pt); the foot PRIVATE & CONFIDENTIAL in Slate
-    Medium 8pt at the left (48.9pt from the bottom) and AL's page count; a
-    form's title opens its first page in Slate Medium 15pt over a hairline;
+    centred; the foot PRIVATE & CONFIDENTIAL in Slate Medium 8pt at the
+    left and AL's page count; a form's title opens its first page in Slate
+    Medium 15pt over a hairline;
   - ACL_SIGN and ACL_NOSIGN (a lettered document to a party): page one the
-    full letterhead (the wordmark Optima 14pt, Co. Reg. 9pt, the address
-    11pt on 12.5pt lines at the left; the phone, email and website at the
-    right edge; the monogram 20.3pt square top right), later pages the
-    wordmark and the monogram; the foot the verify line centred in Slate
-    Book 6pt (This is a computer-generated document. [No signature
+    full letterhead (the head's row: the wordmark Optima 14pt and the
+    monogram 20.3pt square at the right; under it Co. Reg. 9pt, the address
+    11pt on 12.5pt lines at the left, the phone, email and website at the
+    right edge), later pages the head's row alone; the foot the verify line
+    at the left in Slate Book 6pt (This is a computer-generated document. [No signature
     required. ]Verify document authenticity: digital.adspace.me/verify) and Page
     n of N in 7.5pt at the right margin; the body PRIVATE & CONFIDENTIAL (Slate
     Medium) at 155.1pt, Our Ref and Date a blank line under it, the
@@ -82,17 +86,17 @@ Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here
     two lines of 32 characters, all 6pt; inks as above (the words
     `#515151`, a step's word, the title and the code `#1a1a1a`, never
     `#a1a1a1`); a long record runs on under the same head;
-  - a lettered foot is one row on one baseline (794.5pt; the user,
+  - a lettered foot is one row (the user,
     2026-11-24: "the serial id or document id and the computer generated
     document and the page x of x should be same in line same row"): the
     reference, then the verify line with its Document ID, from the left
     margin, and Page n of N at the right margin (the reference gives way
     first where the row would reach the page count); Client initials is a
-    box (112 by 36pt) at the right over the row, and the body stops 14pt
-    above it;
+    box (112 by 36pt) 11pt over the foot's baseline at the right, and the
+    body stops 14pt above it;
   - an AL document a client receives (a quotation, a report as published, a
-    video script as shared, the Monthly Performance Record) is one row on
-    the page count's baseline (794.9pt; the user, 2026-11-24: "Document ID
+    video script as shared, the Monthly Performance Record) is one row (the
+    user, 2026-11-24: "Document ID
     | Verify document | Page x of x"): `Document ID XXXX-XXXX · Verify document
     authenticity: digital.adspace.me/verify` in Slate Book 6.5pt from the left margin, Page n
     of N 8pt at the right margin; an ALP form keeps PRIVATE & CONFIDENTIAL
