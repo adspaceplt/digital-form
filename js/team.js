@@ -302,7 +302,7 @@
      section. Off hides Analytics whole and `analytics_on()` refuses its
      reads. */
   var ANL = 'analytics';
-  var ANL_DESC = { on: 'Shows the charts of each section the group can read.', none: 'Analytics is hidden, with the cash flow figures on the Dashboard.' };
+  var ANL_DESC = { on: 'Shows the charts of each section the group can view.', none: 'Analytics and the Dashboard\'s Cash flow figures are hidden.' };
   var VIEW_PARTS = { 'ops.list': 1, 'ops.board': 1, 'ops.calendar': 1 };
 
   /* The levels a part is actually asked for, read off the database's own
