@@ -3,7 +3,8 @@
 -- The user, 2 Dec: a random top gave one drawing the same chance as ten,
 -- so nobody raced. Now each first arrival (or a drawing the event admin
 -- asked for next) goes straight to the top and the old top moves down into
--- a place; a drawing shown again at random takes a place, never the top.
+-- the place shown longest; with nothing new the tree stands still (no
+-- drawing comes back at random: to stay on, keep drawing).
 -- A pin still holds the top while it lasts. During the reveal's ten
 -- seconds the queue keeps arriving (phones are closed), and at zero the
 -- winner is the drawing on top (a valid pin first; an empty tree, one draw).
@@ -13,9 +14,10 @@
 
 /* One beat, run by `run()` four times a second (or by `tick()` where the
    job has stopped); each part acts only once its time is due. The tree:
-   each first arrival takes the top and the old top moves to an empty
-   place, else to the place shown longest; a drawing shown again takes a
-   place. While more than 3 wait, two arrive a beat. A pin holds the top.
+   each new arrival takes the top and the old top moves to an empty
+   place, else to the place shown longest; with nothing new the tree stands
+   still. While more than 3 wait, two arrive a beat. A pin holds the top
+   and arrivals take a lower place.
    The reveal: an automatic one starts at its time; the queue still
    arrives during its ten seconds, and then the winner is the drawing on
    top. Each change is sent to the TV. Answers whether anything changed. */
@@ -95,6 +97,9 @@ begin
       v_in := xmas2026.incoming(v_t);
       exit when v_in is null;
       select d.shown_count = 0 or d.next_at is not null into v_fresh from xmas2026.drawings d where d.id = v_in;
+      /* Only a new drawing (or one asked for next) comes on: a quiet tree
+         stands still. */
+      exit when not v_fresh;
       /* The place a drawing moves into: an empty one, else the one shown
          longest (never one filled this beat). */
       select i into v_i from generate_series(2, 18) i where v_t[i] is null order by random() limit 1;
