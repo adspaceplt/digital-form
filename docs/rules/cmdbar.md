@@ -65,7 +65,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
     on the bar (`.cmd-solo`; a section's own ⋯, My Work's and Reports',
     through `ADspaceMenu.solo`; the user, 2026-11-17). On a phone it gives
     up its word, unless the primary stands beside it: two glyphs alone read
-    as one act twice (Documents' Add existing document beside Issue
+    as one act twice (Documents' Log document beside Create
     document), so it keeps its words and the count gives way to the Filters
     sheet's head, the bar one row (2026-11-26).
   - A card whose rows all hold its heading's state reads the day each last

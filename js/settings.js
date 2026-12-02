@@ -301,8 +301,8 @@
     doctpl: function () {
       return db.rpc('doc_templates_list').then(function (r) {
         if (r.error || !r.data || r.data.error) throw r.error || new Error('doctpl');
-        var n = (r.data.rows || []).length;
-        return n ? plural(n, 'template', 'templates') : 'No templates.';
+        var n = (r.data.rows || []).length, b = (r.data.builtins || []).length;
+        return parts([n ? plural(n, 'template', 'templates') : 'No templates', plural(b, 'standard document', 'standard documents')]);
       });
     },
     /* Document numbers (2026-12-02): each series' next reference. */
@@ -659,7 +659,9 @@
         open: function (btn) { if (W.ADspaceRegister && W.ADspaceRegister.openTypes) W.ADspaceRegister.openTypes(btn); } },
       /* Document templates (DOCUMENT TEMPLATES, 2026-12-02): the company's
          own documents on the three preset formats (js/doctpl.js). */
-      may('register.types') && { id: 'doctpl', name: 'Document templates', kind: 'open', meta: line('doctpl'), open: openDocTpl },
+      /* An admin's (2026-12-02): who can use each template is set here. */
+      W.ADspaceAdmin && W.ADspaceAdmin.may && W.ADspaceAdmin.may('team.settings', 'manage') &&
+        { id: 'doctpl', name: 'Document templates', kind: 'open', meta: line('doctpl'), open: openDocTpl },
       W.ADspaceOps && may('ops.workflows') && { id: 'tasktpl', name: 'Task templates', kind: 'open', meta: line('tasktpl'),
         open: function (btn) { if (W.ADspaceOps.openTemplates) W.ADspaceOps.openTemplates(btn); } },
       W.ADspaceCRM && W.ADspaceCRM.openWording && full('services') && { id: 'wording', name: 'Rate Card wording', kind: 'open', meta: line('wording'),

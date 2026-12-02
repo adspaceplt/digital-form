@@ -32,6 +32,8 @@
   var WORD = {
     'no-type':        'Choose a document type.',
     'not-allowed':    'You do not have permission to issue documents. Please ask an admin.',
+    /* Who can use the type is an admin's choice (2026-12-02). */
+    'denied':         'You do not have permission to use this document. Please ask an admin.',
     'no-client':      'Choose a client.',
     'no-member':      'Choose a colleague.',
     'no-supplier':    'Choose a supplier.',

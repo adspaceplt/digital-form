@@ -10226,6 +10226,15 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-list .dtpl-mute { color: var(--ink-mute); font-size: 13px; }
 .dtpl-list .dtpl-act { width: 1%; white-space: nowrap; text-align: right; }
 .dtpl-list .dtpl-sub { display: none; }
+.dtpl-head { margin-top: 24px; }
+/* Create document's picker: one row a template, its name over its format. */
+.cd-group { display: flex; flex-direction: column; margin-bottom: 16px; }
+.cd-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-ctl-sm);
+  background: none; text-align: left; cursor: pointer; font: inherit; }
+.cd-pick:hover, .cd-pick:focus-visible { background: var(--sunk); }
+.cd-pick + .cd-pick { border-top: 1px solid var(--line-soft); }
+.cd-name { font-weight: 500; }
+.cd-meta { font-size: 13px; color: var(--ink-mute); }
 .dtpl-list .dtpl-acts { display: inline-flex; align-items: center; gap: 4px; position: relative; }
 @media (max-width: 760px) {
   .dtpl-split { grid-template-columns: minmax(0, 1fr); }

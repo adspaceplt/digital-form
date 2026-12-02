@@ -40,6 +40,8 @@
   /* A refusal in the team's words (CLAUDE.md §2). */
   var SAID = {
     denied: 'You do not have permission to change document templates. Please ask an admin.',
+    'use-denied': 'You do not have permission to use this template. Please ask an admin.',
+    'bad-use': 'Choose who can use it.',
     'not-allowed': 'You do not have permission to issue documents. Please ask an admin.',
     'bad-name': 'Enter a template name of 2 to 80 characters.',
     taken: 'A document template with this name already exists.',
@@ -76,13 +78,14 @@
   function msg(id, text, tone) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
 
   // ---- What both sheets read -------------------------------------------------
-  var st = { rows: null, fields: [], manage: false, series: {}, err: '' };
+  var st = { rows: null, builtins: [], fields: [], manage: false, series: {}, err: '' };
   function read() {
     return Promise.all([db.rpc('doc_templates_list'), db.rpc('id_formats_list')]).then(function (r) {
       var d = r[0].data || {};
       if (r[0].error) throw new Error(rpcFail(r[0], 'The templates could not be loaded.'));
       if (d.error) throw new Error(d.error === 'denied' ? SAID.denied : 'The templates could not be loaded.');
       st.rows = d.rows || [];
+      st.builtins = d.builtins || [];
       st.manage = Boolean(d.manage);
       st.fields = (d.fields || []).filter(function (f) { return !/^agency\b/.test(f); });
       st.series = {};
@@ -99,6 +102,11 @@
     return 'ADP/' + f.prefix + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
   }
   function formatWord(t) { return W.line.docFormat(t.format, t.internal, t.signed); }
+  /* A built-in document: its name, and its format as the template it uses. */
+  var BUILTIN_SIGNED = { offer: true, 'hr.offer': false, 'hr.contract': true };
+  function builtinName(b) { return b.kind === 'type' ? b.name : W.line.docBuiltin[b.key] || b.key; }
+  function builtinFormat(b) { return W.line.docFormat('letter', false, b.kind === 'type' ? b.signed : BUILTIN_SIGNED[b.key]); }
+  function useWord(x) { return W.line.docUseWord(x.use_section, x.use_level); }
   function byId(id) { return (st.rows || []).filter(function (t) { return t.id === id; })[0]; }
 
   /* The agency's own fields as the profile holds them, so a preview reads
@@ -135,22 +143,71 @@
     $('dtplNew').hidden = !st.manage || !st.rows;
     if (st.err) { window.ADspaceState.failLine(box, 'The templates', st.err, loadList); return; }
     if (!st.rows) { window.ADspaceState.skeleton(box, 4); return; }
-    if (!st.rows.length) { box.innerHTML = '<p class="emptyline">No document templates.</p>'; return; }
-    box.innerHTML = '<table class="dtpl-list"><thead><tr><th>Name</th><th>Format</th><th>Series</th><th>Last used</th>' +
-      (st.manage ? '<th><span class="sr">Actions</span></th>' : '') + '</tr></thead><tbody>' +
-      st.rows.map(function (t) {
-        var used = t.last_used_at ? day(t.last_used_at) : 'Not used';
-        /* A phone reads the three facts under the name, on one line. */
-        return '<tr data-id="' + esc(t.id) + '"><td>' + esc(t.name) + (t.language === 'zh' ? ' <span class="chip">中文</span>' : '') +
-          '<span class="dtpl-sub">' + esc([formatWord(t), W.line.docSeries[t.series], used].join(' · ')) + '</span></td>' +
-          '<td>' + esc(formatWord(t)) + '</td><td class="dtpl-mute">' + esc(W.line.docSeries[t.series] || '') + '</td>' +
-          '<td class="dtpl-mute">' + esc(used) + '</td>' +
-          (st.manage ? '<td class="dtpl-act"><span class="dtpl-acts">' +
-            '<button class="iconbtn" type="button" data-a="edit" aria-label="Edit ' + esc(t.name) + '">' + PEN + '</button>' +
-            '<button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions for ' + esc(t.name) + '" aria-expanded="false">' + DOTS + '</button>' +
-            '<div class="kmenu" data-menu hidden>' + window.ADspaceMenu.items([[{ a: 'dup', label: 'Duplicate' }], [{ a: 'remove', label: 'Remove' }]]) +
-            '</div></span></td>' : '') + '</tr>';
-      }).join('') + '</tbody></table>';
+    /* A row: the name, the format, who can use it and when it was last
+       used; a phone reads the three facts under the name, on one line. */
+    var row = function (attr, name, chip, format, use, used, acts) {
+      used = used ? day(used) : 'Not used';
+      return '<tr ' + attr + '><td>' + esc(name) + chip + '<span class="dtpl-sub">' + esc([format, use, used].join(' · ')) + '</span></td>' +
+        '<td>' + esc(format) + '</td><td class="dtpl-mute">' + esc(use) + '</td><td class="dtpl-mute">' + esc(used) + '</td>' +
+        (st.manage ? '<td class="dtpl-act"><span class="dtpl-acts">' + acts + '</span></td>' : '') + '</tr>';
+    };
+    var menu = function (name, items) {
+      return '<button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions for ' + esc(name) + '" aria-expanded="false">' + DOTS + '</button>' +
+        '<div class="kmenu" data-menu hidden>' + window.ADspaceMenu.items(items) + '</div>';
+    };
+    var pen = function (name) { return '<button class="iconbtn" type="button" data-a="edit" aria-label="Edit ' + esc(name) + '">' + PEN + '</button>'; };
+    var head = '<thead><tr><th>Name</th><th>Format</th><th>Who can use it</th><th>Last used</th>' +
+      (st.manage ? '<th><span class="sr">Actions</span></th>' : '') + '</tr></thead>';
+    var own = st.rows.map(function (t) {
+      return row('data-id="' + esc(t.id) + '"', t.name, t.language === 'zh' ? ' <span class="chip">中文</span>' : '', formatWord(t), useWord(t), t.last_used_at,
+        pen(t.name) + menu(t.name, [[{ a: 'dup', label: 'Duplicate' }], [{ a: 'remove', label: 'Remove' }]]));
+    }).join('');
+    var built = st.builtins.map(function (x) {
+      return row('data-builtin="' + esc(x.kind + ':' + x.key) + '"', builtinName(x), '', builtinFormat(x), useWord(x), x.last_used_at,
+        pen(builtinName(x)) + menu(builtinName(x), [[{ a: 'use', label: 'Who can use it' }]]));
+    }).join('');
+    box.innerHTML = '<h4 class="fsec-h">Your templates</h4>' +
+      (own ? '<table class="dtpl-list">' + head + '<tbody>' + own + '</tbody></table>' : '<p class="emptyline">No document templates.</p>') +
+      (built ? '<h4 class="fsec-h dtpl-head">Standard documents</h4><table class="dtpl-list">' + head + '<tbody>' + built + '</tbody></table>' : '');
+  }
+  function builtinOf(attr) {
+    return (st.builtins || []).filter(function (x) { return x.kind + ':' + x.key === attr; })[0];
+  }
+  /* A built-in's own form or editor, as Settings opens it today: a
+     document type's sheet, the Letter of Offer's and the employment
+     letters' wording in the template store. */
+  function openBuiltin(x, btn) {
+    if (x.kind === 'type') {
+      var R = window.ADspaceRegister;
+      var go = function () { window.ADspaceRegister.openType(x.key, btn); };
+      if (R && R.openType) go(); else window.ADspaceChrome.need(['register']).then(go).catch(function () { msg('dtplMsg', 'Could not load. Refresh the page.'); });
+      return;
+    }
+    var kind = x.key === 'offer' ? 'letter' : 'hr-document';
+    var title = x.key === 'offer' ? 'Letter of Offer' : 'HR documents';
+    var open = function () { window.ADspaceTplStore.open({ kind: kind, title: title, opener: btn }); };
+    if (window.ADspaceTplStore) open(); else window.ADspaceChrome.need(['tplstore']).then(open).catch(function () { msg('dtplMsg', 'Could not load. Refresh the page.'); });
+  }
+  /* Who can use a built-in: a section at a level, asked in place. */
+  var USE_LEVELS = [['work', 'Work'], ['manage', 'Manage']];
+  function useChoices(withSuppliers) {
+    return Object.keys(W.line.docUse).filter(function (k) { return withSuppliers || k !== 'suppliers'; }).map(function (k) { return [k, W.line.docUse[k]]; });
+  }
+  function askUse(x) {
+    window.ADspaceConfirm.ask({
+      title: 'Who can use it', body: builtinName(x), go: 'Save', wait: true,
+      fields: [
+        { name: 'section', label: 'Section', half: true, choices: useChoices(true), value: x.use_section },
+        { name: 'level', label: 'Level', half: true, choices: USE_LEVELS, value: x.use_level || 'work' }]
+    }, function (v) {
+      return db.rpc('doc_access_set', { p_kind: x.kind, p_key: x.key, p_section: v.section, p_level: v.level }).then(function (r) {
+        var d = r.data || {};
+        if (r.error || d.error) return said(d, rpcFail(r, 'Not saved. Please try again.'));
+        loadList();
+        msg('dtplMsg', builtinName(x) + ' saved.', 'ok');
+        return '';
+      }).catch(function () { return 'Not saved. Please try again.'; });
+    });
   }
   function loadList() {
     st.err = ''; st.rows = null; paintList();
@@ -201,7 +258,8 @@
       internal: $('dtplFormat').value === 'standard' && $('dtplInternal').checked, signed: $('dtplSigned').checked,
       series: $('dtplSeries').value, to_line: $('dtplTo').value.trim(), attention_line: $('dtplAttn').value.trim(),
       address_line: $('dtplAddr').value.trim(), date_line: $('dtplDate').value.trim(),
-      subject: $('dtplSubject').value.trim(), body: $('dtplBody').value.replace(/\r/g, '').trim()
+      subject: $('dtplSubject').value.trim(), body: $('dtplBody').value.replace(/\r/g, '').trim(),
+      use_section: $('dtplUse').value, use_level: $('dtplUseLevel').value
     };
   }
   /* The preview, drawn a moment after the typing stops; a later drawing
@@ -235,6 +293,9 @@
     $('dtplInternal').checked = Boolean(v.internal);
     $('dtplSigned').checked = v.signed !== false;
     fillSeries($('dtplSeries'), v.series || 'doc_letter');
+    $('dtplUse').innerHTML = useChoices(false).map(function (c) { return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>'; }).join('');
+    $('dtplUse').value = v.use_section || 'register.documents';
+    $('dtplUseLevel').value = v.use_level || 'work';
     $('dtplTo').value = v.to_line || ''; $('dtplAttn').value = v.attention_line || '';
     $('dtplAddr').value = v.address_line || ''; $('dtplDate').value = v.date_line || '';
     $('dtplSubject').value = v.subject || ''; $('dtplBody').value = v.body || '';
@@ -267,7 +328,8 @@
     db.rpc('doc_template_save', {
       p_id: t ? t.id : null, p_name: v.name, p_language: v.language, p_format: v.format, p_internal: v.internal,
       p_signed: v.signed, p_series: v.series, p_to: v.to_line, p_attention: v.attention_line, p_address: v.address_line,
-      p_date_line: v.date_line, p_subject: v.subject, p_body: v.body, p_expected: t ? t.updated_at : null
+      p_date_line: v.date_line, p_subject: v.subject, p_body: v.body, p_use_section: v.use_section, p_use_level: v.use_level,
+      p_expected: t ? t.updated_at : null
     }).then(function (r) {
       b.disabled = false;
       var d = r.data || {};
@@ -376,7 +438,7 @@
     }).then(function (r) {
       go.disabled = false; go.textContent = 'Issue';
       var d = r.data || {};
-      if (r.error || d.error) { msg('ndMsg', said(d, rpcFail(r, 'Not issued. Please try again.'))); return; }
+      if (r.error || d.error) { msg('ndMsg', d.error === 'denied' ? SAID['use-denied'] : said(d, rpcFail(r, 'Not issued. Please try again.'))); return; }
       nd.idem = '';
       var done = nd.done;
       window.ADspaceSheet.clean();
@@ -406,11 +468,11 @@
     nd.idem = '';
     msg('ndMsg', '');
     Promise.all([read(), ndPeople()]).then(function () {
-      if (!st.rows.length) {
+      if (!st.rows.some(function (t) { return t.may_use; })) {
         if (nd.done) nd.done(st.manage ? 'No document templates. Add one in Settings › Templates › Documents.' : 'No document templates. Please ask an admin to add one.', 'warn');
         return;
       }
-      $('ndTpl').innerHTML = st.rows.map(function (t) {
+      $('ndTpl').innerHTML = st.rows.filter(function (t) { return t.may_use; }).map(function (t) {
         return '<option value="' + esc(t.id) + '">' + esc(t.name + ' · ' + W.line.docFormat(t.format, t.internal, false)) + '</option>';
       }).join('');
       var F = window.ADspaceForm;
@@ -419,6 +481,7 @@
         return '<option value="' + esc(c.id) + '">' + esc(F && F.named ? F.named(c.client_code, c.name) : c.name) + '</option>';
       }).join('');
       if (o.client) $('ndClient').value = o.client;
+      if (o.tpl) $('ndTpl').value = o.tpl;
       var me = admin().me ? admin().me() : null;
       $('ndSigner').innerHTML = '<option value="">Choose</option>' + nd.members.map(function (m) {
         return '<option value="' + esc(m.id) + '">' + esc(m.name + (m.designation ? ' · ' + m.designation : '')) + '</option>';
@@ -431,6 +494,34 @@
       window.ADspaceSheet.show($('ndSheet'), { opener: o.opener || null });
       if (window.ADspaceForm && window.ADspaceForm.scan) window.ADspaceForm.scan($('ndSheet'));
     }).catch(function (e) { if (nd.done) nd.done((e && e.message) || 'The templates could not be loaded.', 'err'); });
+  }
+
+  // ---- Documents › Create document ------------------------------------------
+  /* One picker of every template the colleague may use: the company's own
+     (New document's sheet) and the standard documents (their Issue sheet
+     as today), each group drawn where it holds any. */
+  var cd = { o: null };
+  function pickRow(attr, name, meta) {
+    return '<button class="cd-pick" type="button" ' + attr + '><span class="cd-name">' + esc(name) + '</span>' +
+      '<span class="cd-meta">' + esc(meta) + '</span></button>';
+  }
+  function paintPick() {
+    var box = $('cdList');
+    var own = (st.rows || []).filter(function (t) { return t.may_use; });
+    var built = (st.builtins || []).filter(function (x) { return x.kind === 'type' && x.may_use && (!cd.o.mayType || cd.o.mayType(x)); });
+    if (!own.length && !built.length) { box.innerHTML = '<p class="emptyline">No templates you can use. Please ask an admin.</p>'; return; }
+    box.innerHTML = (own.length ? '<h4 class="fsec-h">Your templates</h4><div class="cd-group">' + own.map(function (t) {
+      return pickRow('data-tpl="' + esc(t.id) + '"', t.name, formatWord(t));
+    }).join('') + '</div>' : '') + (built.length ? '<h4 class="fsec-h">Standard documents</h4><div class="cd-group">' + built.map(function (x) {
+      return pickRow('data-type="' + esc(x.key) + '"', x.name, builtinFormat(x));
+    }).join('') + '</div>' : '');
+  }
+  function pickOpen(o) {
+    cd.o = o || {};
+    var box = $('cdList');
+    window.ADspaceState.skeleton(box, 4);
+    window.ADspaceSheet.show($('cdSheet'), { opener: cd.o.opener || null });
+    read().then(paintPick).catch(function (e) { window.ADspaceState.failLine(box, 'The templates', (e && e.message) || '', function () { pickOpen(cd.o); }); });
   }
 
   var wired = false;
@@ -446,10 +537,11 @@
     on('dtplSave', 'click', save);
     on('dtplFormat', 'change', function () { shape(); preview(); });
     on('dtplList', 'click', function (e) {
-      var row = e.target.closest('tr[data-id]'), a = e.target.closest('[data-a]');
+      var row = e.target.closest('tr[data-id], tr[data-builtin]'), a = e.target.closest('[data-a]');
       if (!row || !a) return;
-      var t = byId(row.getAttribute('data-id')), act = a.getAttribute('data-a');
-      if (!t) return;
+      var act = a.getAttribute('data-a'), x = row.hasAttribute('data-builtin') ? builtinOf(row.getAttribute('data-builtin')) : null;
+      var t = x ? null : byId(row.getAttribute('data-id'));
+      if (!t && !x) return;
       if (act === 'menu') {
         e.stopPropagation();
         var m = row.querySelector('[data-menu]'), was = m.hidden;
@@ -459,6 +551,7 @@
         return;
       }
       shutMenus();
+      if (x) { if (act === 'edit') openBuiltin(x, a); else if (act === 'use') askUse(x); return; }
       if (act === 'edit') openEdit(t);
       else if (act === 'dup') openEdit(t, true);
       else if (act === 'remove') removeOne(t);
@@ -470,6 +563,16 @@
     on('dtplEdit', 'change', preview);
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#dtplList .dtpl-acts')) shutMenus(); });
     window.ADspaceMenu.onScroll(shutMenus);
+    on('cdClose', 'click', function () { window.ADspaceSheet.close(); });
+    on('cdCancel', 'click', function () { window.ADspaceSheet.close(); });
+    on('cdList', 'click', function (e) {
+      var b = e.target.closest('.cd-pick');
+      if (!b) return;
+      var o = cd.o || {};
+      window.ADspaceSheet.close();
+      if (b.hasAttribute('data-tpl')) ndOpen({ tpl: b.getAttribute('data-tpl'), opener: o.opener, done: o.done });
+      else if (o.issue) o.issue(b.getAttribute('data-type'));
+    });
     on('ndClose', 'click', function () { window.ADspaceSheet.close(); });
     on('ndCancel', 'click', function () { window.ADspaceSheet.close(); });
     on('ndTpl', 'change', function () { ndShape(); msg('ndMsg', ''); });
@@ -488,6 +591,10 @@
     },
     /* Documents › New document; `o.done(line, tone)` says how it went. */
     create: function (o) { if (!$('ndSheet')) return; wire(); ndOpen(o); },
+    /* Documents › Create document: the picker. `o.issue(typeId)` opens a
+       standard document's own Issue sheet; `o.mayType(x)` keeps one the
+       page would refuse off the list. */
+    pick: function (o) { if (!$('cdSheet')) return; wire(); pickOpen(o); },
     /* The Settings row's line: how many templates stand. */
     count: function () { return read().then(function (rows) { return rows.length; }); }
   };

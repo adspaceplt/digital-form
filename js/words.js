@@ -458,6 +458,14 @@
     /* A document template's number series and format (DOCUMENT TEMPLATES,
        2026-12-02): Settings › Numbering and Settings › Templates alike. */
     docSeries: { doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' },
+    /* Who can use a document (2026-12-02): a section, at a level. */
+    docUse: { 'register.documents': 'Documents', 'clients.documents': 'Clients', 'register.hr': 'HR', suppliers: 'Suppliers' },
+    docUseWord: function (section, level) {
+      return (window.ADspaceWords.line.docUse[section] || 'Documents') +
+        ' · ' + (level === 'manage' ? 'Manage' : 'Work');
+    },
+    /* The built-in documents beside a company's own templates. */
+    docBuiltin: { offer: 'Letter of Offer', 'hr.offer': 'Employment Offer', 'hr.contract': 'Employment Contract' },
     docFormat: function (format, internal, signed) {
       return format === 'letter' ? 'Official letter' + (signed ? ' · signed' : '') : 'Standard' + (internal ? ' · internal' : '');
     }
