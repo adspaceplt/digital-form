@@ -267,7 +267,6 @@
 <script src="/js/group.js?v=dev"></script>
 <script src="/js/menu.js?v=dev"></script>
 <script src="/js/guide.js?v=dev"></script>
-<script src="/js/expand.js?v=dev"></script>
 <script src="/js/cmdbar.js?v=dev"></script>
 <script src="/js/records.js?v=dev"></script>
 <script src="/js/chart.js?v=dev"></script>
@@ -335,7 +334,7 @@
              Use email instead brings back the email step (js/passkey.js). -->
         <!-- One row of two halves (the user, 2026-12-02): Use email instead
              grows into the email box while Use passkey becomes Continue
-             (js/expand.js, the one copy); Escape, or the box left empty,
+             (js/form.js §11, the one copy); Escape, or the box left empty,
              puts the row back. -->
         <div class="xrow pkrow" id="authPkStep" hidden>
           <span class="xrow-slot xrow-grow">
@@ -3887,7 +3886,7 @@
               </div>
               <div id="dwComments"></div>
               <!-- Add remark grows into the box and Send comes beside it
-                   (js/expand.js, the one copy, the user 2026-12-02); Escape,
+                   (js/form.js §11, the one copy, the user 2026-12-02); Escape,
                    or the box left empty, folds it back. -->
               <form class="xrow qremark" id="dwCommentForm" autocomplete="off">
                 <span class="xrow-slot xrow-grow">

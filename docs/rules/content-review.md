@@ -87,7 +87,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   other state, never only after a reload) turns each caption into a field in
   place and opens the request. The decision row is Request changes (left,
   tonal) and Approve (right, blue), equal halves; Request changes grows
-  into the note in place and Approve becomes Send (`.xrow`, `js/expand.js`,
+  into the note in place and Approve becomes Send (`.xrow`, `js/form.js` §11,
   the user 2026-12-02), so while a request is open (`.approve.is-requesting`)
   the note and Send are the row; under it the name where none is held, and
   Cancel only while the caption is edited (it puts the words back); Escape,

@@ -1,4 +1,4 @@
-<!-- triggers: js/menu.js js/sheet.js js/confirm.js js/ask.js js/grow.js js/expand.js -->
+<!-- triggers: js/menu.js js/sheet.js js/confirm.js js/ask.js js/grow.js -->
 # Menus, sheets, questions and typed boxes
 
 Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is the one copy of its mechanism: no page keeps its own.
@@ -159,10 +159,3 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   held on each open `.sheet` alone, from its unhiding (by `show()` or
   directly) until it is hidden, never on the whole document (review
   2026-11-24, `tests/sheetline.js`).
-- `js/expand.js` (`ADspaceExpand.wire`) is the only way a button grows into a
-  field in place, its neighbour turning into the act: it owns the state class,
-  the focus (made instant where motion is reduced), Escape (empties and puts
-  the row back, focus on the opener), the field left empty folding it back,
-  the tab order of the controls not shown, and a growing box refitted once
-  the row has its width; the look is `.xrow` (components.md). A page with a
-  captured Escape of its own lets a field in `.xrow.is-open` answer first.

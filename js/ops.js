@@ -3982,7 +3982,7 @@
   /* One small form open in the sheet at a time, so there is one filled
      action beside the step's own, never three. */
   var CARD_FORMS = ['dwDescForm', 'dwCheckForm', 'dwLinkForm'];
-  /* Remarks is one row (js/expand.js): Add remark grows into the box and
+  /* Remarks is one row (js/form.js §11): Add remark grows into the box and
      Send comes beside it; it counts as the card's small form, so opening
      one folds the other. */
   var remarkRow = null;
@@ -8947,7 +8947,7 @@
       });
     });
     var dcm = $('dwCommentForm');
-    if (dcm && window.ADspaceExpand) remarkRow = window.ADspaceExpand.wire({
+    if (dcm && window.ADspaceForm) remarkRow = window.ADspaceForm.grow({
       host: dcm, opener: $('dwCommentOpen'), field: $('dwComment'), act: $('dwCommentSave'),
       onOpen: function () { CARD_FORMS.forEach(function (f) { if ($(f)) closeCardForm(f); }); }
     });
@@ -9170,7 +9170,7 @@
       /* A value being edited in place answers its own Escape: the value
          comes back and the sheet stays. */
       if (e.target && e.target.classList && e.target.classList.contains('askfield')) return;
-      /* So does a row grown into its field (js/expand.js: Add remark). */
+      /* So does a row grown into its field (js/form.js §11: Add remark). */
       if (e.target && e.target.closest && e.target.closest('.xrow.is-open')) return;
       /* A question asked over the task answers its own Escape first. */
       var ask = document.getElementById('askSheet');

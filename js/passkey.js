@@ -92,7 +92,7 @@
      with a passkey (`ADspaceSignin.lastWay`), the cover says Welcome back.
      over one row: Use email instead and Use passkey. Use email instead grows
      into the email box in place while Use passkey becomes Continue
-     (js/expand.js, the one copy of the move); Escape, or the box left
+     (js/form.js §11, the one copy of the move); Escape, or the box left
      empty, puts the row back. Continue sends the code as the email
      step's own Continue does. Every other browser meets the email step
      unchanged. */
@@ -126,10 +126,10 @@
   });
   if (firstBtn && row && on) {
     firstBtn.addEventListener('click', function () { signInFrom(firstBtn); });
-    /* The row is js/expand.js's: Use email instead grows into the box,
+    /* The row is js/form.js §11's: Use email instead grows into the box,
        Use passkey becomes Continue; Escape, or the box left empty, puts the
        row back, and Enter presses Continue. */
-    window.ADspaceExpand.wire({ host: row, opener: $('authUseEmail'), field: pkEmail, act: $('authPkSend'),
+    window.ADspaceForm.grow({ host: row, opener: $('authUseEmail'), field: pkEmail, act: $('authPkSend'),
       onOpen: function () { say('authMsg', ''); } });
     /* Continue is the email step's own: the address goes into its box and
        its Continue sends the code, the code step following as ever. */
