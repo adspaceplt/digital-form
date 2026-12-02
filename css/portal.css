@@ -6262,6 +6262,10 @@ body.is-maint { overflow: hidden; }
   flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;
   scroll-padding-top: calc(var(--head-h) + env(safe-area-inset-top, 0px) + 12px);
 }
+/* A scroll container that is a flex column shrinks its children to fit;
+   the content scrolls instead, so none of them gives way (the
+   confidentiality line, its overflow hidden, drew 0px tall). */
+:root.has-tabbar .console-main > * { flex-shrink: 0; }
 :root.has-tabbar .console-body { padding-bottom: 32px; }
 :root.has-tabbar .popcard.is-dock { bottom: calc(12px + var(--sheet-floor)); }
 /* Every panel is a card above the bar (the user, 2026-10-11: "every panel
