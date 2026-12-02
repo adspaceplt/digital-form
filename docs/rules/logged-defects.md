@@ -154,3 +154,7 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   each month counting from 01" reads `#OS261204|#OS270101|#OS270102` (the
   seeded December trip counts from 04, likely the date the suite runs on).
   Held here until it ships.
+- 2026-12-02, `xmashost` (the host layout hotfix, which does not touch
+  Find): "1280: Find #0012 reads on until it is loaded, then shows it"
+  failed once by hand and passed in the gate and the next run; its 8-second
+  wait for `.is-found` is the likely cause. Held here until it ships.
