@@ -1867,7 +1867,20 @@
   function wearBar() {
     document.documentElement.classList.toggle('has-tabbar', tabbarOn());
     document.documentElement.classList.toggle('tabbar-side', sideOn());
+    shellLine();
   }
+  /* The app shell (css/portal.css): under the tab bar the console's content
+     is the page's one scroll owner, so the confidentiality line, which
+     scrolls away with the page, stands at the top of that content; signed
+     out, or at a desk, it stands above the console, where the page put it. */
+  function shellLine() {
+    var line = $('confLine'), con = $('console'), main = con && con.querySelector('.console-main');
+    if (!line || !main) return;
+    var inShell = tabbarOn() && !con.hidden;
+    if (inShell && line.parentNode !== main) main.insertBefore(line, main.firstChild);
+    else if (!inShell && line.parentNode === main) document.body.insertBefore(line, document.body.firstChild);
+  }
+  if (window.MutationObserver && $('console')) new MutationObserver(shellLine).observe($('console'), { attributes: true, attributeFilter: ['hidden'] });
   function paintTabbar() {
     var bar = $('tabBar');
     if (!bar) return;
@@ -3035,7 +3048,7 @@
   var visitAt = 0;
   function visitSection(name) {
     visitAt = Date.now();
-    window.scrollTo(0, 0);
+    window.ADspaceChrome.scrollTo(0);
     showSection(name);
   }
   /* A press on the section already open, from the rail, the tab bar or a
@@ -3061,7 +3074,7 @@
       last = back;
       back.click();
     }
-    if (!i) window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (!i) window.ADspaceChrome.scrollTo(0, true);
   }
   navItems().forEach(function (b) {
     b.addEventListener('click', function () { railPress(b.getAttribute('data-section')); });
@@ -3077,7 +3090,7 @@
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   var scrollTimer = null;
-  window.addEventListener('scroll', function () {
+  window.ADspaceChrome.onScroll(function () {
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(function () {
       if (!state.client || !personScrolled) return;
@@ -3085,12 +3098,12 @@
         sessionStorage.setItem(PLACE, JSON.stringify({
           client: clientKey(state.client),
           set: state.batch ? state.batch.id : null,
-          y: Math.round(window.scrollY),
+          y: Math.round(window.ADspaceChrome.scrollY()),
           drawer: false
         }));
       } catch (e) { /* private browsing */ }
     }, 180);
-  }, { passive: true });
+  });
 
   function readPlace() {
     try { return JSON.parse(sessionStorage.getItem(PLACE) || 'null'); }
@@ -3103,9 +3116,9 @@
     if (!pendingScroll) return;
     var y = pendingScroll;
     requestAnimationFrame(function () {
-      window.scrollTo(0, y);
+      window.ADspaceChrome.scrollTo(y);
       // A second pass after images size themselves, which is what moves things.
-      setTimeout(function () { if (pendingScroll) { window.scrollTo(0, y); pendingScroll = 0; } }, 260);
+      setTimeout(function () { if (pendingScroll) { window.ADspaceChrome.scrollTo(y); pendingScroll = 0; } }, 260);
     });
   }
 
@@ -3227,11 +3240,11 @@
   });
   /* Back and Forward return to the place, even straight after a visit. */
   window.addEventListener('popstate', function () { bootScroll = false; visitAt = 0; });
-  window.addEventListener('scroll', function () {
+  window.ADspaceChrome.onScroll(function () {
     if (section === 'review' || !personScrolled) return;
     clearTimeout(scrollSaveTimer);
     scrollSaveTimer = setTimeout(function () {
-      try { sessionStorage.setItem(SCROLL + location.search, String(window.scrollY)); } catch (e) {}
+      try { sessionStorage.setItem(SCROLL + location.search, String(window.ADspaceChrome.scrollY())); } catch (e) {}
     }, 200);
   });
   function restoreScroll(record) {
@@ -3240,8 +3253,8 @@
     try { y = Number(sessionStorage.getItem(SCROLL + location.search) || 0); } catch (e) {}
     if (!y) return;
     // The content arrives after the call, so try now and again once it has.
-    window.scrollTo(0, y);
-    setTimeout(function () { window.scrollTo(0, y); }, 260);
+    window.ADspaceChrome.scrollTo(y);
+    setTimeout(function () { window.ADspaceChrome.scrollTo(y); }, 260);
   }
 
   function restoreView() {
@@ -4311,7 +4324,7 @@
     linkLock($('wsLinkLock'), 'review', c.id, Boolean(c.passcode), 'review.settings');
     setUrl();
     loadBatches();
-    if (!pendingScroll) window.scrollTo(0, 0);
+    if (!pendingScroll) window.ADspaceChrome.scrollTo(0);
   }
 
   /* The access code from the row. With `was`, it is only refilled while it
@@ -4334,7 +4347,7 @@
     if (window.ADspaceSheet.isOpen($('assetSheet'))) window.ADspaceSheet.close();
     setUrl();
     loadBatches();
-    window.scrollTo(0, 0);
+    window.ADspaceChrome.scrollTo(0);
   }
 
   /* The access code is a sheet from the head's ⋯ (2026-09-28; the handles
@@ -4974,7 +4987,7 @@
       msg('setMsg', state.drafts.length + (state.drafts.length === 1 ? ' file is' : ' files are') +
         ' waiting to be added to this set.', 'ok');
     }
-    if (!quiet) window.scrollTo(0, 0);
+    if (!quiet) window.ADspaceChrome.scrollTo(0);
   }
 
   /* The tasks in My Work that name this set (the user, 2026-09-27: "it

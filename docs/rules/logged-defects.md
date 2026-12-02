@@ -180,3 +180,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   16fe792 with the tests repository's main exactly as on the branch. Held
   here until it ships.
 - 2026-12-02 (MYT), `affected.js --run` on `claude/team-passkeys` (4c0b1ce), each also failing on main fb0820a1, which the release does not touch: `phonerow` ("messages: every list row is the phone row, or a kind on the baseline": `wam-row.eml-row`, the Email log's row); `outstationsql` (as logged 2026-12-01). Held here until each ships.
+- 2026-12-02 (MYT), `affected.js --run` on `claude/app-shell` (5d92988), each failing the same alone on main 7a6313e, which the release does not touch: `phonerow` (as logged above); `reports` ("Published shows only the last three months": the suite seeds months up to August 2026, so on 2 December none of the last three has a report, 0 open); `demo` ("demo/engine.js is the stand-in of today", as logged 2026-11-27 and 2026-11-28). Held here until each ships.

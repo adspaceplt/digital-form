@@ -1314,7 +1314,7 @@
     /* A record opens at its top. Opened from a list scrolled down, it kept
        the list's scroll and drew halfway down its own page (2026-09-28). A
        refresh restores its own place (`restoring`). */
-    if (!same && !restoring) window.scrollTo(0, 0);
+    if (!same && !restoring) window.ADspaceChrome.scrollTo(0);
     state.fbOvFor = null; state.fbOv = null;
     state.links = null;
     state.client = c;
@@ -3874,7 +3874,7 @@
       /* The other brand opens on its Billing, as an address would. */
       var key = t.getAttribute('data-ent-brand');
       history.pushState(null, '', '/admin/?s=clients&client=' + encodeURIComponent(key) + '&tab=billing');
-      clientByKey(key, function (c) { if (c) { window.scrollTo(0, 0); openClient(c, true); } });
+      clientByKey(key, function (c) { if (c) { window.ADspaceChrome.scrollTo(0); openClient(c, true); } });
       return;
     }
     e.stopPropagation();

@@ -302,20 +302,50 @@
     return need(keys, whole).then(fn);
   }
 
-  /* A block's top brought under the sticky bar, the room the root's
+  /* The page's one scroll owner: under the tab bar the console's content
+     (docs/rules/tab-bar.md), else the document. */
+  function scroller() {
+    var m = document.querySelector('.console:not([hidden]) > .console-main');
+    if (m) {
+      var o = getComputedStyle(m).overflowY;
+      if (o === 'auto' || o === 'scroll') return m;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  function scrollY() { return scroller().scrollTop || 0; }
+  function scrollTo(y, smooth) {
+    var s = scroller(), top = Math.max(0, y || 0);
+    if (smooth && s.scrollTo) {
+      var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try { s.scrollTo({ top: top, behavior: calm ? 'auto' : 'smooth' }); return; } catch (e) {}
+    }
+    s.scrollTop = top;
+  }
+  /* `fn` on the owner's scroll alone, never a list's. */
+  function onScroll(fn) {
+    window.addEventListener('scroll', function (e) {
+      var s = scroller(), t = e.target;
+      if (t === s || ((t === document || t === document.documentElement) && s === (document.scrollingElement || document.documentElement))) fn(e);
+    }, { passive: true, capture: true });
+  }
+  /* A block's top brought under the sticky bar, the room the owner's
      scroll-padding-top; `above`: only a block not already below it. */
-  function headRoom() { return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0; }
+  function headRoom() { return parseFloat(getComputedStyle(scroller()).scrollPaddingTop) || 0; }
   function underHead(el, above) {
     if (!el || !el.getBoundingClientRect) return;
-    var room = headRoom(), top = el.getBoundingClientRect().top;
+    var room = headRoom(), top = el.getBoundingClientRect().top - ownerTop();
     if (above && top >= room) return;
-    var y = Math.max(0, top + window.pageYOffset - room);
-    window.scrollTo(0, y);
+    var y = Math.max(0, top + scrollY() - room);
+    scrollTo(y);
     setTimeout(function () {
-      if (!el.isConnected || Math.abs(window.pageYOffset - y) > 1) return;
-      var t = el.getBoundingClientRect().top;
-      if (Math.abs(t - room) > 1) window.scrollTo(0, Math.max(0, t + window.pageYOffset - room));
+      if (!el.isConnected || Math.abs(scrollY() - y) > 1) return;
+      var t = el.getBoundingClientRect().top - ownerTop();
+      if (Math.abs(t - room) > 1) scrollTo(Math.max(0, t + scrollY() - room));
     }, 260);
+  }
+  function ownerTop() {
+    var s = scroller();
+    return s === (document.scrollingElement || document.documentElement) ? 0 : s.getBoundingClientRect().top;
   }
 
   /* Pages that build their own chrome (the signed-in console) still want the
@@ -338,6 +368,7 @@
     },
     actions: function () { return document.getElementById('chromeActions'); },
     need: need, needHeld: needHeld, needThen: needThen,
-    headRoom: headRoom, underHead: underHead
+    headRoom: headRoom, underHead: underHead,
+    scroller: scroller, scrollY: scrollY, scrollTo: scrollTo, onScroll: onScroll
   };
 })();

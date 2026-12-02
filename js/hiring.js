@@ -1147,7 +1147,7 @@
     if (tab && !tab.classList.contains('is-on')) tab.click();
     history.pushState(null, '', '/admin/?s=team&member=' + encodeURIComponent(id));
     if (window.ADspaceTeam) { window.ADspaceTeam.fromUrl(); window.ADspaceTeam.enter(); }
-    window.scrollTo(0, 0);
+    window.ADspaceChrome.scrollTo(0);
   }
   function docsPane(c, can) {
     if (state.docs == null) return '<section class="readgroup"><div id="hirDocFail"></div></section>';

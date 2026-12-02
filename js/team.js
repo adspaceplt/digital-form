@@ -2413,7 +2413,7 @@
     rec.id = id; rec.pane = pane || 'overview'; rec.work = null;
     pushUrl();
     paintRec();
-    window.scrollTo(0, 0);
+    window.ADspaceChrome.scrollTo(0);
   }
   function closeRec() {
     rec.id = null; rec.pane = 'overview'; rec.work = null;
