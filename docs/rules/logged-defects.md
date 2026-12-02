@@ -149,6 +149,11 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   touch it): on main `35db941` Reports' Published shows 25 rows where the
   walk wants the last three months (the seeds are November's; the month
   turned). Held here until it ships.
+- 2026-12-02, `outstationsql` (the Analytics switch release, which does not
+  touch it): on main `150b6f4` "the month turns at Malaysia's midnight,
+  each month counting from 01" reads `#OS261204|#OS270101|#OS270102` (the
+  seeded December trip counts from 04, likely the date the suite runs on).
+  Held here until it ships.
 - 2026-12-02, `affected.js --run` on `claude/document-templates` (the
   release touches neither): `outstationsql` "the month turns at Malaysia's
   midnight" reads `#OS261204` where it wants `#OS261201` (trips the suite
