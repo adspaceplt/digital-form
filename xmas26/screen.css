@@ -46,6 +46,9 @@ body.sc-body.is-idle, body.sc-body.is-idle * { cursor: none !important; }
 .sc-title { margin: 120px 0 0; position: relative; width: 100%; height: 156px; font-family: var(--font-head); font-weight: 400; font-size: 76px; line-height: 1; letter-spacing: -.025em; }
 .sc-date { margin: 18px 0 0; font-size: 19px; color: var(--x-soft); }
 .sc-latest { margin-top: 36px; display: flex; align-items: center; gap: 14px; font-size: 15px; animation: rise .8s .4s cubic-bezier(.22,.61,.36,1) both; }
+.sc-fresh { margin-top: 14px; }
+.sc-latest.is-in { animation: rise .8s cubic-bezier(.22,.61,.36,1) both; }
+.sc-fresh .sc-dot { background: #fff; box-shadow: 0 0 10px rgba(255,255,255,.8); }
 .sc-dot { width: 8px; height: 8px; border-radius: 50%; background: #ffd98a; box-shadow: 0 0 10px #ffd98a; flex: 0 0 auto; }
 .sc-timer { width: 100%; margin-top: 56px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .sc-timer b { display: block; font-family: var(--font-head); font-weight: 400; font-size: 72px; line-height: .95; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }

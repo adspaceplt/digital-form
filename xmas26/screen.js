@@ -95,14 +95,34 @@
       '<figcaption>' + X.esc(o.name) + '</figcaption></div>';
     return el;
   }
+  /* Two lines under the title: who is on top, and who just hung one. Each
+     name keeps its sentence (picked by its id), so a repaint never reshuffles
+     the words; a new name brings the line in again. */
+  var TOP_SAY = ['{n} is on top of the tree', '{n} takes the top spot', '{n} shines at the very top',
+    '{n} crowns the tree', 'All eyes on {n} at the top'];
+  var NEW_SAY = ['{n} just hung an ornament', 'Fresh on the tree, from {n}', '{n} added some sparkle',
+    'A new ornament from {n}', '{n} just joined the tree'];
+  function pick(list, o) {
+    var h = 0, id = String(o.id);
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 1000003;
+    return list[h % list.length].replace('{n}', o.name);
+  }
+  function say(box, textEl, words) {
+    if (textEl.textContent === words && !box.hidden) return;
+    textEl.textContent = words;
+    box.hidden = false;
+    box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
+  }
+  var firstTree = true, newest = null;
   function drawTree() {
-    var list = (data && data.tree) || [], host = $('baubles'), seen = {};
+    var list = (data && data.tree) || [], host = $('baubles'), seen = {}, fresh = [];
     list.forEach(function (o, i) {
       if (!o) return;
       seen[o.id] = 1;
       var el = els[o.id];
       if (el) { place(el, i); return; }
       el = els[o.id] = make(o, i);
+      fresh.push(o);
       place(el, i);
       var dropping = i === 0 && (wasEmpty || o.id !== lastTop);
       el.classList.add(dropping ? 'is-dropping' : 'is-new');
@@ -122,8 +142,15 @@
     });
     wasEmpty = !list.some(Boolean);
     lastTop = list[0] ? list[0].id : null;
-    $('latest').hidden = !list[0];
-    if (list[0]) $('latestText').textContent = list[0].name + ' is on top of the tree';
+    if (list[0]) say($('latest'), $('latestText'), pick(TOP_SAY, list[0])); else $('latest').hidden = true;
+    /* On a load every ornament is new to the screen: the one with the latest
+       number stands for the newest. */
+    var pool = firstTree ? list.filter(Boolean) : fresh, best = null;
+    pool.forEach(function (o) { if (!best || (o.no || 0) >= (best.no || 0)) best = o; });
+    if (best) newest = best;
+    firstTree = false;
+    if (newest && seen[newest.id]) say($('fresh'), $('freshText'), pick(NEW_SAY, newest));
+    else $('fresh').hidden = true;
     $('count').textContent = (data && data.count) || 0;
     $('people').textContent = (data && data.people) || 0;
   }
@@ -177,7 +204,7 @@
     $('qrBox').hidden = pre;
     $('figs').hidden = pre;
     $('url').hidden = pre;
-    if (pre) { $('latest').hidden = true; $('when').textContent = X.day(data.party_at) + ' · ' + X.time(data.party_at); drawTimer(); }
+    if (pre) { $('latest').hidden = true; $('fresh').hidden = true; $('when').textContent = X.day(data.party_at) + ' · ' + X.time(data.party_at); drawTimer(); }
     else drawTree();
     drawReveal();
     music(data.music);
