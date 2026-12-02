@@ -68,7 +68,7 @@
 
   // ---- Sign in ------------------------------------------------------------
   /* One sign-in with a passkey, from whichever button asked (Use passkey
-     beside Continue, or Sign in with passkey on the passkey-first cover). */
+     beside Continue, or Use passkey on the passkey-first cover). */
   function signInFrom(b) {
     b.disabled = true;
     say('authMsg', '');
