@@ -27,8 +27,19 @@
      back, lit at the front, pale tips), shading from the star's side, a
      shadow on the tier below; a trunk; wrapped gifts with a lid, a lit top
      and a shaded side, a satin bow and a soft shadow on the snow; a halo
-     behind the star. Drawn once, as one still picture, so the TV's work
+     behind the star, a warm glow round each light and soft lights far
+     behind (2026-12-03, the user: premium). Drawn once, as one still picture, so the TV's work
      each frame stays the snow and the swinging ornaments. */
+  /* Soft out-of-focus lights in the tree's column, behind the tree:
+     never behind the words or the QR code. */
+  function bokeh() {
+    var cols = ['#ffc878', '#ff8a7a', '#ffe6b4'], out = '';
+    for (var i = 0; i < 22; i++) {
+      var r = 10 + (i * 37) % 26, x = 30 + (i * 173) % 930, y = 30 + (i * 97) % 700;
+      out += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + cols[i % 3] + '" opacity="' + (0.14 + (i % 4) * 0.05).toFixed(2) + '" filter="url(#soft)"></circle>';
+    }
+    return out;
+  }
   function pine() {
     var cx = X.CX, seed = 7;
     var rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -63,12 +74,15 @@
       '<linearGradient id="pineS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff2c8" stop-opacity=".12"></stop><stop offset=".4" stop-color="#fff2c8" stop-opacity="0"></stop>' +
       '<stop offset=".62" stop-color="#000" stop-opacity="0"></stop><stop offset="1" stop-color="#000" stop-opacity=".34"></stop></linearGradient>' +
       '<radialGradient id="halo"><stop offset="0" stop-color="#ffe3a0" stop-opacity=".55"></stop><stop offset="1" stop-color="#ffe3a0" stop-opacity="0"></stop></radialGradient>' +
+      '<radialGradient id="lglow"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".5"></stop><stop offset=".35" stop-color="#ffc878" stop-opacity=".18"></stop><stop offset="1" stop-color="#ffc878" stop-opacity="0"></stop></radialGradient>' +
+      '<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter>' +
       '<radialGradient id="gshadow"><stop offset="0" stop-color="#2a3442" stop-opacity=".45"></stop><stop offset="1" stop-color="#2a3442" stop-opacity="0"></stop></radialGradient>' +
       '<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"></stop><stop offset=".5" stop-color="#fff" stop-opacity="0"></stop><stop offset="1" stop-color="#000" stop-opacity=".12"></stop></linearGradient>' +
       '</defs>' +
       '<circle cx="' + cx + '" cy="58" r="120" fill="url(#halo)"></circle>' +
       '<rect x="' + (cx - 20) + '" y="770" width="40" height="56" fill="#3d2414"></rect><rect x="' + (cx + 4) + '" y="770" width="16" height="56" fill="#000" opacity=".25"></rect>' +
-      '<ellipse cx="' + cx + '" cy="830" rx="360" ry="22" fill="url(#gshadow)"></ellipse>';
+      '<ellipse cx="' + cx + '" cy="830" rx="360" ry="22" fill="url(#gshadow)"></ellipse>' +
+      bokeh();
     for (var i = TIERS.length - 1; i >= 0; i--) {
       var t = TIERS[i], h = t.bot - t.top, out = { stem: '', mid: '', lit: '', tip: '' };
       /* Five rows of fronds a tier, the lowest in front and longest. */
@@ -89,6 +103,8 @@
         '<path d="' + out.tip + '" stroke="#5ea676" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".75"></path>' +
         '<path d="' + body(t, 0, 1.02) + '" fill="url(#pineS)"></path>';
     }
+    /* Each garland light warms the branches round it. */
+    svg += T.lights.map(function (l) { return '<circle cx="' + f(l.x) + '" cy="' + f(l.y) + '" r="26" fill="url(#lglow)"></circle>'; }).join('');
     /* Gifts on the snow, between the lowest ornaments and at the tree's two
        ends, so none hides a name: [x, width, height, paper, ribbon]. */
     var gifts = [[92, 62, 46, '#a3262d', '#e6c46e'], [160, 42, 32, '#1f6b45', '#e6c46e'], [280, 40, 30, '#2a4a8a', '#e6c46e'],
@@ -198,7 +214,7 @@
     el.className = 'bb';
     el.innerHTML = '<div class="bb-in" style="animation-duration:' + (4 + (k % 4) * 0.7).toFixed(1) + 's;animation-delay:' + (-((k * 0.83) % 5)).toFixed(2) + 's">' +
       '<div class="bb-hook gold" aria-hidden="true"></div><div class="bb-cap gold" aria-hidden="true"></div>' +
-      '<div class="bb-disc"><img alt="' + X.esc('A drawing by ' + o.name) + '" src="' + X.esc(X.pic(o.thumb)) + '" decoding="async"></div>' +
+      '<div class="bb-disc"><img alt="' + X.esc('A drawing by ' + o.name) + '" src="' + X.esc(X.pic(o.thumb)) + '" decoding="async"><i class="bb-gloss" aria-hidden="true"></i></div>' +
       '<figcaption>' + X.esc(o.name) + '</figcaption></div>';
     return el;
   }
