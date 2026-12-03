@@ -133,9 +133,32 @@
       }).catch(function () { zeroT = setTimeout(again, 2000); });
     }, 300 + Math.random() * 1500);
   }, 1000);
+  /* The guest's own news (2026-12-03): their drawing takes the top, or
+     loses it. Read with every look; after a send, three quick looks (5, 10
+     and 16 seconds), when it most likely comes on. */
+  var wasTop = false, newsT = null;
+  function news(text, buzz) {
+    var el = $('news');
+    el.textContent = text; el.hidden = false;
+    if (buzz && navigator.vibrate) { try { navigator.vibrate([80, 60, 160]); } catch (e) { /* no buzz */ } }
+    clearTimeout(newsT);
+    newsT = setTimeout(function () { el.hidden = true; }, 6000);
+  }
+  function heard(st) {
+    heardZero(st);
+    if (!st || typeof st.mine_top !== 'boolean') return;
+    if (st.mine_top && !wasTop) news('You\u2019re on top of the tree!', true);
+    else if (!st.mine_top && wasTop) news('Someone took the top. Draw again to win it back.', false);
+    wasTop = st.mine_top;
+  }
+  function quickLooks() {
+    [5000, 10000, 16000].forEach(function (ms) {
+      setTimeout(function () { if (!zeroT) X.rpc('state', { p_device: device() }).then(heard).catch(function () { /* the next look */ }); }, ms);
+    });
+  }
   setInterval(function () {
     if (document.hidden || ($('scDraw').hidden && $('scSent').hidden) || zeroT) return;
-    X.rpc('state', { p_device: device() }).then(heardZero).catch(function () { /* the next look */ });
+    X.rpc('state', { p_device: device() }).then(heard).catch(function () { /* the next look */ });
   }, 20000 + Math.floor(Math.random() * 5000));
   /* The winner, on the closed screen. */
   function won(st) {
@@ -146,8 +169,14 @@
       starT = setTimeout(function () { look(); }, 1500);
       return;
     }
-    $('waitTitle').textContent = w.name;
-    $('waitLine').textContent = 'is on top of the tree' + (w.no ? ' with ornament ' + X.no(w.no) : '') + '. Merry Christmas!';
+    if (st.mine_won) {
+      $('waitTitle').textContent = 'You won!';
+      $('waitLine').textContent = 'Your ornament' + (w.no ? ' ' + X.no(w.no) : '') + ' is on top of the tree. Merry Christmas!';
+      if (navigator.vibrate) { try { navigator.vibrate([120, 80, 120, 80, 300]); } catch (e) { /* no buzz */ } }
+    } else {
+      $('waitTitle').textContent = w.name;
+      $('waitLine').textContent = 'is on top of the tree' + (w.no ? ' with ornament ' + X.no(w.no) : '') + '. Merry Christmas!';
+    }
     $('waitDisc').innerHTML = '<img alt="' + X.esc('The winning drawing by ' + w.name) + '" src="' + X.esc(X.pic(w.thumb)) + '">';
   }
 
@@ -357,7 +386,9 @@
       b.textContent = label(0);
       b.disabled = false;
       $('sentImg').src = URL.createObjectURL(full);
-      $('sentLine').textContent = 'Your ' + X.ordinal(r.mine) + ' ornament tonight';
+      $('sentTitle').textContent = r.held ? 'Sent' : 'On the tree';
+      $('sentLine').textContent = r.held ? 'Waiting for the host to approve it.' : 'Your ' + X.ordinal(r.mine) + ' ornament tonight';
+      if (!r.held) quickLooks();
       $('sentNo').textContent = r.no ? 'Ornament ' + X.no(r.no) : '';
       strokes = [];
       show('scSent');
