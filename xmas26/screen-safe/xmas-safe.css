@@ -1,0 +1,76 @@
+/* The Christmas 2026 board (an event folder, its own sheet). The design's
+   red ground, its metallic gold with a moving sheen, its cream and the cool
+   white snow. */
+@font-face {
+  font-family: "Agency Head";
+  src: url("/css/fonts/bold.woff2") format("woff2"), url("/css/fonts/bold.ttf") format("truetype");
+  font-display: swap;
+}
+:root {
+  --x-ground: radial-gradient(120% 90% at 35% 25%, #a3262d 0%, #7f171d 42%, #5a0e14 78%, #430a0f 100%);
+  --x-red: #7f171d;
+  --x-red-deep: #430a0f;
+  --x-cream: #fbf6ec;
+  --x-ink: #f6efe2;
+  --x-soft: #ecd6cf;
+  --x-gold: #d9b76a;
+  --x-on-gold: #3a0b0e;
+  --x-sheen: linear-gradient(115deg, #a8792a 0%, #e6c46e 26%, #fff3c4 44%, #e9c97a 58%, #b8893a 80%, #a8792a 100%);
+  --x-sheen-text: linear-gradient(115deg, #b8893a 0%, #e6c46e 28%, #fff3c4 46%, #e9c97a 60%, #b8893a 100%);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-head: "Agency Head", var(--font);
+  color-scheme: only light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+
+/* The one red ground, on every page of the event. */
+.x-ground { background: var(--x-red-deep); background-image: var(--x-ground); background-attachment: fixed; }
+/* The red's light drifts slowly round the screen (the user, 1 Dec): the
+   same gradient on its own layer, half as large again as the screen, moved
+   by transform alone so a TV's browser never repaints it. */
+html { background-color: var(--x-red-deep); }
+html body.x-ground { background: transparent; }
+.sc-reveal.x-ground { background-image: none; }
+body.x-ground::before, .sc-board::before, .sc-reveal.x-ground::before { content: ""; position: fixed; top: -30%; right: -30%; bottom: -30%; left: -30%; inset: -30%; z-index: -1; pointer-events: none;
+  background-image: var(--x-ground); will-change: transform; animation: roam 52s ease-in-out infinite; }
+.sc-board::before, .sc-reveal.x-ground::before { position: absolute; }
+@keyframes roam {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(11%, 5%) scale(1.04); }
+  50% { transform: translate(5%, 13%) scale(1); }
+  75% { transform: translate(-8%, 7%) scale(1.05); }
+}
+.x-drift { position: absolute; left: 0; bottom: 0; width: 100%; pointer-events: none; display: block; }
+
+@keyframes sheen { 0% { background-position: 100% 0; } 100% { background-position: -140% 0; } }
+@keyframes spark { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes twinkle { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@keyframes glow { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255,214,128,.55)); } 50% { filter: drop-shadow(0 0 22px rgba(255,214,128,.95)); } }
+@keyframes rise { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes rot { 0% { opacity: 0; transform: translateY(10px); } 3%, 17% { opacity: 1; transform: translateY(0); } 20%, 100% { opacity: 0; transform: translateY(-10px); } }
+
+.gold { background: var(--x-sheen); background-size: 240% 100%; animation: sheen 4.5s linear infinite; }
+.goldtext { background: var(--x-sheen-text); background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 5s linear infinite; }
+.spark { position: absolute; animation: spark 2.6s ease-in-out infinite; }
+.star { animation: glow 3s ease-in-out infinite; }
+.x-rot { position: absolute; left: 0; top: 0; opacity: 0; animation-name: rot; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+
+/* The gold button (Start drawing, Hang it on the tree, Draw another, Start). */
+.x-btn { width: 100%; height: 52px; border: 0; border-radius: 26px; color: var(--x-on-gold); font-size: 17px; font-weight: 600;
+  background: var(--x-sheen); background-size: 240% 100%; animation: sheen 4.5s linear infinite; transition: transform .12s, opacity .12s; }
+.x-btn:active { transform: scale(.97); }
+.x-btn:disabled { opacity: .6; cursor: default; }
+.x-btn:focus-visible, .x-round:focus-visible, .x-sw:focus-visible, .x-seg button:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .x-rot:first-child { opacity: 1; }
+}
+
+/* A link drawn as a button reads as one: no underline, ever. */
+a.x-btn, a.x-btn:hover, a.x-btn:focus, a.x-btn:active { text-decoration: none; }

@@ -50,6 +50,6 @@ Git keeps removed files in its history; deleting them takes them off the
 site and out of the working tree, not out of past commits. Rewriting history
 to shrink the repository is not done (it breaks every open branch).
 
-The addresses: digital.adspace.me/xmas26 (phones), /xmas26/screen (the TV),
+The addresses: digital.adspace.me/xmas26 (phones), /xmas26/screen (the TV; /xmas26/screen-safe its fallback, as it ran on 2 Dec),
 /xmas26/host (the event admin, signed in to the portal), /xmas26/mine (guests'
 downloads).
