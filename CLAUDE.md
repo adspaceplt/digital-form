@@ -481,7 +481,7 @@ Verification: the first reply of every session, and of every session restarted o
   - Never re-explain settled decisions.
 - How a migration is applied (the Supabase connector, project `hwwuigvdfubuymchsvyx`, or the Management API) and how an edge function is deployed (whole, read back, from a branch with `main` merged in, with its `_shared/` files): `docs/rules/release.md`, read whole before either.
 - The report lists what the user does by hand: a dashboard setting.
-- Every go-live report names the version the console shows exactly as the rail reads it (`{YYMMDD}.{commit}`: `git log -1 --format=%h --abbrev=7` on the merge commit, its last four), so the person can match it.
+- Every go-live report names the version the console shows exactly as the rail reads it (`{YYMMDD}.{commit}`: the merge commit's first four characters, copied from `git log -1 --format=%h` output, never read off by eye), so the person can match it.
 - Never ask for a URL, key or asset the repo or config already holds. Check
   `js/config.js` and `css/` first.
 

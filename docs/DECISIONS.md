@@ -12567,3 +12567,13 @@ Eleven suites failed the full gate of 2 Dec; each was fixed at its cause, none b
 - `weight`: the Email row's rules first put the console 0.1 KB over its budget; the rules were folded into the shared small-type rule and the new comments taken out, and the console stands within it. The budget is not raised.
 
 - 2026-12-03 · An email's fine print reads left-aligned (the user: "go footer"). The whole foot was centred, so a reminder's legal note and the confidentiality notice, four or five lines each on a phone, read as ragged blocks. The marks, the company lines, the website row and the copyright line stay centred; every paragraph drawn as `fine` in `_shared/mail.ts` `layout()` takes `align="left"` and `text-align:left` (Outlook reads the attribute), same size and grey. The two Supabase templates in `docs/SIGN-IN-EMAILS.md` alike (re-applied to the dashboard by hand), and the console's previews (`.mt-pv-fine`, `.inv-mail-fine`). `mailfn` measures it in a browser at 700 and 390: every line of each fine paragraph starts at the column's left edge, the company lines and the copyright line centred; it failed on the old layout.
+
+### 2026-12-03 · The build reads the commit's first four
+- The user, after the coordinating session twice reported a build by the
+  wrong four characters (it cut the full hash at eight, `3d98ce78`, and
+  read `ce78` for `8ce7`): "how about you use the first 4; so you could read
+  it more quickly". The rail's build line (`showVersion`, `js/admin.js`) now
+  shows the short hash's first four (`3d98ce7` reads `3d98`), its name and
+  hover still all seven; a report copies the number from `git log -1
+  --format=%h` output, never by eye (CLAUDE.md §3). `tests/appver.js`
+  moved with it.
