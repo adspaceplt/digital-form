@@ -12577,3 +12577,6 @@ Eleven suites failed the full gate of 2 Dec; each was fixed at its cause, none b
   hover still all seven; a report copies the number from `git log -1
   --format=%h` output, never by eye (CLAUDE.md §3). `tests/appver.js`
   moved with it.
+
+### 2026-12-03 · Christmas receipts print at the host laptop
+The user asked for the thank-you receipt on an 80 mm thermal printer, compact, the whole receipt. The printer stands at the host laptop (USB) and no guest connects to it: a guest taps Print my receipt on their phone, the request joins a queue (`xmas2026.prints`), and the device with Print on this device switched on takes it every 4 seconds and prints from a hidden frame (`xmas26/receipt.js`). Chrome opened with `--kiosk-printing` prints with no dialog. A printer counts as ready while that device looked in the last 30 seconds; a guest prints three at most; one left printing a minute is taken again.

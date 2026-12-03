@@ -655,6 +655,62 @@
       });
   }
 
+  /* ---- The receipt printer (2026-12-03) ---------------------------------
+     A guest asks on their phone; the device with Print on this device
+     switched on (the laptop the printer is plugged into, kept in this
+     browser) takes the queue every 4 seconds and prints each in turn. */
+  var PRN = 'xmas2026-printer', printing = false;
+  var printOn = function () { try { return localStorage.getItem(PRN) === '1'; } catch (e) { return false; } };
+  $('printOn').checked = printOn();
+  $('printOn').addEventListener('change', function () {
+    try { localStorage.setItem(PRN, this.checked ? '1' : '0'); } catch (e) { /* this visit alone */ }
+    bar(this.checked ? 'Receipts will print on this device.' : 'Receipts will no longer print on this device.');
+    printLook();
+  });
+  var PSTATE = { queued: ['Waiting', 'is-wait'], printing: ['Printing', 'is-wait'], printed: ['Printed', 'is-ok'], skipped: ['Skipped', ''] };
+  function printList(d) {
+    var on = printOn();
+    $('printLine').textContent = on ? 'This device prints each receipt as guests ask.' + (d.waiting ? ' ' + d.waiting + ' waiting.' : '')
+      : d.printer ? 'Another device is printing.' + (d.waiting ? ' ' + d.waiting + ' waiting.' : '')
+      : 'No device is printing. Guests cannot ask for a receipt until one is.';
+    var ls = d.list || [];
+    $('prints').innerHTML = ls.length ? ls.map(function (r) {
+      var st = PSTATE[r.state] || ['', ''];
+      return '<li><span>' + X.esc(r.name || '') + '</span><span class="hs-mute">' + X.esc(r.receipt ? 'XMAS26-' + String(r.receipt).padStart(4, '0') : '') + '</span>' +
+        '<span><i class="hs-dot ' + st[1] + '" aria-hidden="true"></i> ' + st[0] + '</span>' +
+        '<span>' + (r.state === 'queued' ? '<button type="button" class="hs-link" data-pid="' + r.id + '" data-to="skipped">Skip</button>'
+          : r.state === 'printing' ? '' : '<button type="button" class="hs-link" data-pid="' + r.id + '" data-to="queued">Print again</button>') + '</span></li>';
+    }).join('') : '<li class="hs-mute">No receipts yet.</li>';
+  }
+  function printLook() {
+    if (printing || document.hidden && !printOn()) return;
+    var claim = printOn();
+    rpc('print_next', { p_claim: claim }).then(function (d) {
+      printList(d);
+      if (!d.job) return;
+      printing = true;
+      $('printLine').textContent = 'Printing ' + d.job.name + '’s receipt…';
+      return XmasReceipt.print(d.job).then(function () { return rpc('print_done', { p_id: d.job.id, p_state: 'printed' }); })
+        .catch(function () { /* taken again after a minute */ })
+        .then(function () { printing = false; printLook(); });
+    }).catch(function () { printing = false; });
+  }
+  $('prints').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pid]'); if (!b) return;
+    var to = b.getAttribute('data-to');
+    rpc('print_done', { p_id: +b.getAttribute('data-pid'), p_state: to }).then(function () {
+      bar(to === 'queued' ? 'The receipt will print again.' : 'The receipt is skipped.');
+      printLook();
+    }).catch(function (x) { bar(said(x && x.error), true); });
+  });
+  $('printTest').addEventListener('click', function () {
+    var ds = [];
+    for (var i = 0; i < 7; i++) ds.push({ src: '/xmas26/img/sample-' + (i % 6 + 1) + '.png', no: 40 + i, win: i === 0 });
+    XmasReceipt.print({ name: 'Farah', receipt: 9001, count: 7, winner: true, drawings: ds });
+  });
+  var printT = null;
+  function printStart() { if (printT) return; printLook(); printT = setInterval(printLook, 4000); }
+
   /* ---- Delete event data (an admin's) ----------------------------------- */
   function purge() {
     ask('Delete event data?', 'Every drawing, name, email address, zip and music file will be deleted. Download all first. This cannot be undone. Enter the master code to delete.', 'Delete', true, 'Master code', 'password').then(function (code) {
@@ -698,6 +754,7 @@
       /* The TV reports every 30 seconds; asked again each 30, judged each 10. */
       setInterval(function () { try { if (live.state === 'joined') live.send({ type: 'broadcast', event: 'music-ask', payload: {} }); } catch (e) { /* the next ask */ } }, 30000);
       setInterval(tvCheck, 10000);
+      printStart();
     });
   }
   /* The portal's own session; back from signing in there, the page looks again. */
