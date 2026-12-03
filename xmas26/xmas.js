@@ -185,8 +185,15 @@
     window.addEventListener('resize', size); size();
     var last = 0, slow = 0, frames = 0, fpsAt = performance.now(), cap = false;
     X.fps = 0;
+    var wasOff = false;
     function frame(t) {
       requestAnimationFrame(frame);
+      /* Switched off (the host's low-power look): one clear, then nothing. */
+      if (opts.off && opts.off()) {
+        if (!wasOff) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); wasOff = true; }
+        return;
+      }
+      wasOff = false;
       if (cap && t - last < 31) return;
       var dt = t - last; last = t;
       frames++;

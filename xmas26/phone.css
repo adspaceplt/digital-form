@@ -95,3 +95,5 @@ html { background: var(--x-red-deep); }
 .mn-grid li { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .mn-no { font-size: 13px; font-weight: 600; color: var(--x-soft); font-variant-numeric: tabular-nums; }
 .mn .ph-foot { position: sticky; bottom: 0; }
+/* A guest's own news (on top, the top taken): under the closing line, a few seconds (2026-12-03). */
+.ph-news { top: calc(116px + env(safe-area-inset-top, 0px)); background: #fbf6ec; }

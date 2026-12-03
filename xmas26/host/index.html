@@ -133,6 +133,8 @@
       <dl class="hs-facts hs-load" id="loadFacts"></dl>
       <div class="hs-musicrow">
         <label class="hs-switch"><input type="checkbox" id="testMode"> Test mode</label>
+        <label class="hs-switch"><input type="checkbox" id="approveMode"> Approve before showing</label>
+        <label class="hs-switch"><input type="checkbox" id="liteMode"> Low-power TV</label>
         <button type="button" class="hs-btn" id="purgeTest" hidden>Delete test data</button>
       </div>
     </section>
@@ -185,6 +187,11 @@
       </div>
     </section>
   </div>
+
+  <section class="hs-card hs-held" id="heldCard" aria-label="Waiting for approval" hidden>
+    <h2>Waiting for approval <span class="hs-mute" id="heldN"></span></h2>
+    <div class="hs-items" id="heldItems"></div>
+  </section>
 
   <section class="hs-card hs-all" aria-label="All ornaments">
     <div class="hs-allhead">

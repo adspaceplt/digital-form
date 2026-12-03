@@ -88256,6 +88256,9 @@ create table if not exists xmas2026.event (
   updated_at  timestamptz not null default now()
 );
 insert into xmas2026.event (id) values (1) on conflict (id) do nothing;
+/* Approve before showing and the TV's low-power look (2026-12-03). */
+alter table xmas2026.event add column if not exists approve boolean not null default false;
+alter table xmas2026.event add column if not exists lite boolean not null default false;
 /* The host's words for the tree before it opens (2026-12-03). */
 alter table xmas2026.event add column if not exists pre_words jsonb not null
   default '{"title1": "Merry", "title2": "Christmas", "line": "The tree opens soon. Get ready to draw your ornament."}'::jsonb;
@@ -88291,6 +88294,8 @@ create index if not exists drawings_person on xmas2026.drawings (person_id, crea
 create index if not exists drawings_state on xmas2026.drawings (state, live_at desc);
 /* The night's running number, shown as #0001 (2026-12-02). */
 alter table xmas2026.drawings add column if not exists no integer unique;
+/* Approve before showing (2026-12-03). */
+alter table xmas2026.drawings add column if not exists held boolean not null default false;
 
 create table if not exists xmas2026.tries (
   ip   text not null,
@@ -88520,6 +88525,7 @@ begin
     end if;
   end if;
   return jsonb_build_object('ok', true, 'no', (select d.no from xmas2026.drawings d where d.id = v_d.id),
+                            'held', (select d.held from xmas2026.drawings d where d.id = v_d.id),
                             'mine', (select count(*) from xmas2026.drawings d
                                       where d.person_id = v_d.person_id and d.state = 'live'));
 end $$;
@@ -88553,7 +88559,7 @@ language sql stable security definer set search_path = xmas2026, public as $$
   select xmas2026.news() || jsonb_build_object(
     'party_at', e.party_at, 'close_at', e.close_at, 'reveal_plan', e.reveal_plan, 'reveal_auto', e.reveal_auto,
     'intake', e.intake, 'beat_secs', e.beat_secs, 'top_secs', e.top_secs, 'music', e.music, 'cmd', e.cmd,
-    'pre', e.pre_words)
+    'pre', e.pre_words, 'lite', e.lite, 'approve', e.approve)
     from xmas2026.event e where e.id = 1
 $$;
 
@@ -88588,11 +88594,22 @@ $$;
 create or replace function xmas2026.state(p_device text)
 returns jsonb
 language plpgsql volatile security definer set search_path = xmas2026, public as $$
+declare
+  v_pid uuid;
+  v_ev  xmas2026.event;
 begin
   if btrim(coalesce(p_device, '')) ~ '^[A-Za-z0-9_-]{16,64}$' then
     perform xmas2026.seen_now(btrim(p_device));
+    select p.id into v_pid from xmas2026.people p where p.device = btrim(p_device);
   end if;
-  return xmas2026.state();
+  if v_pid is null then return xmas2026.state(); end if;
+  select * into v_ev from xmas2026.event e where e.id = 1;
+  /* This guest's own news: their drawing on top, the winner theirs, and
+     how many wait for the host's approval. */
+  return xmas2026.state() || jsonb_build_object(
+    'mine_top', exists (select 1 from xmas2026.drawings d where d.id = v_ev.tree[1] and d.person_id in (select xmas2026.print_people(v_pid))),
+    'mine_won', v_ev.winner_id is not null and exists (select 1 from xmas2026.drawings d where d.id = v_ev.winner_id and d.person_id in (select xmas2026.print_people(v_pid))),
+    'mine_held', (select count(*) from xmas2026.drawings d where d.person_id in (select xmas2026.print_people(v_pid)) and d.state = 'hidden' and d.held));
 end $$;
 
 /* What the TV hears on each change: the tree, the figures, the reveal and
@@ -89392,6 +89409,68 @@ end $$;
 
 revoke all on function xmas2026.pre_set(jsonb) from public, anon, authenticated;
 grant execute on function xmas2026.pre_set(jsonb) to authenticated, service_role;
+
+/* Approve before showing and the TV's look (2026-12-03-xmas2026-approve-lite.sql). */
+/* Approve before showing: a guest's drawing finished while it is on
+   waits, hidden and held, for the host. */
+create or replace function xmas2026.hold_new()
+returns trigger
+language plpgsql set search_path = xmas2026, public as $$
+begin
+  if old.state = 'pending' and new.state = 'live' and not new.is_test
+     and coalesce((select e.approve from xmas2026.event e where e.id = 1), false) then
+    new.state := 'hidden';
+    new.held := true;
+  end if;
+  return new;
+end $$;
+drop trigger if exists hold_new on xmas2026.drawings;
+create trigger hold_new before update of state on xmas2026.drawings
+  for each row execute function xmas2026.hold_new();
+
+/* The host's switches: Approve before showing, and the TV's low-power look. */
+create or replace function xmas2026.look_set(p jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  if (p ? 'approve' and jsonb_typeof(p -> 'approve') <> 'boolean') or (p ? 'lite' and jsonb_typeof(p -> 'lite') <> 'boolean') then
+    return jsonb_build_object('error', 'bad');
+  end if;
+  update xmas2026.event e set approve = coalesce((p ->> 'approve')::boolean, e.approve),
+         lite = coalesce((p ->> 'lite')::boolean, e.lite), updated_at = now() where e.id = 1;
+  perform xmas2026.ping();
+  return jsonb_build_object('ok', true);
+end $$;
+
+/* The drawings waiting for the host's approval, oldest first. */
+create or replace function xmas2026.held_list()
+returns jsonb
+language plpgsql stable security definer set search_path = xmas2026, public as $$
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('held', coalesce((select jsonb_agg(xmas2026.pic(d) || jsonb_build_object('at', d.live_at) order by d.live_at)
+                                                from xmas2026.drawings d where d.state = 'hidden' and d.held), '[]'::jsonb));
+end $$;
+
+/* The host approves a waiting drawing (it goes live; the beat brings it on
+   top) or keeps it off the tree. */
+create or replace function xmas2026.approve(p_id uuid, p_ok boolean)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  update xmas2026.drawings d set state = case when p_ok then 'live' else 'hidden' end, held = false
+   where d.id = p_id and d.state = 'hidden' and d.held;
+  if not found then return jsonb_build_object('error', 'not-found'); end if;
+  perform xmas2026.ping();
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function xmas2026.hold_new(), xmas2026.look_set(jsonb), xmas2026.held_list(), xmas2026.approve(uuid, boolean) from public, anon, authenticated;
+grant execute on function xmas2026.look_set(jsonb), xmas2026.held_list(), xmas2026.approve(uuid, boolean) to authenticated, service_role;
+revoke all on function xmas2026.state(text) from public, anon, authenticated;
+grant execute on function xmas2026.state(text) to anon, authenticated, service_role;
 
 /* The clock: one run a minute where pg_cron is installed (a run loops for
    58 seconds); the teardown unschedules it. */

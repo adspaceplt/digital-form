@@ -107,6 +107,8 @@
     $('figs').innerHTML = figs.map(function (r) { return '<div><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd><dt>' + r[0] + '</dt></div>'; }).join('');
     $('loadFacts').innerHTML = rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd><i class="hs-dot ' + r[2] + '" aria-hidden="true"></i>' + X.esc(r[1] == null ? 0 : r[1]) + '</dd>'; }).join('');
     $('testMode').checked = !!d.test_mode;
+    $('approveMode').checked = !!d.approve; $('liteMode').checked = !!d.lite;
+    heldOn = !!d.approve; if (!heldOn && !heldN) $('heldCard').hidden = true;
     $('purgeTest').hidden = !d.tests;
     $('purgeTest').textContent = 'Delete test data (' + d.tests + ')';
     var gs = d.guests || [];
@@ -309,6 +311,12 @@
   $('wait').addEventListener('input', function () { $('waitVal').textContent = this.value + ' s'; });
   $('wait').addEventListener('change', function () { act(rpc('save', { p: { wait_secs: +this.value } }), 'Wait set to ' + this.value + ' s.'); });
   $('intake').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) act(rpc('save', { p: { intake: b.getAttribute('data-in') } })); });
+  $('approveMode').addEventListener('change', function () {
+    act(rpc('look_set', { p: { approve: this.checked } }), this.checked ? 'New drawings now wait for your approval.' : 'New drawings go straight to the tree.').then(heldLook);
+  });
+  $('liteMode').addEventListener('change', function () {
+    act(rpc('look_set', { p: { lite: this.checked } }), this.checked ? 'The TV is in low-power mode.' : 'The TV is back to the full look.');
+  });
   $('testMode').addEventListener('change', function () { act(rpc('save', { p: { test_mode: this.checked } }), this.checked ? 'Test mode is on. New drawings stay off the tree.' : 'Test mode is off.'); });
   $('purgeTest').addEventListener('click', function () {
     ask('Delete test data?', 'Every drawing made in test mode will be deleted. This cannot be undone.', 'Delete', true).then(function (yes) {
@@ -665,6 +673,37 @@
           });
       });
   }
+
+  /* ---- Approve before showing (2026-12-03) --------------------------------
+     While it is on, each finished drawing waits here, oldest first; looked
+     at every 4 seconds, with those still waiting from before it was off. */
+  var heldOn = false, heldN = 0, heldBusy = false;
+  function heldLook() {
+    if (heldBusy || (!heldOn && !heldN)) return;
+    heldBusy = true;
+    rpc('held_list').then(function (d) {
+      var hs = d.held || [];
+      heldN = hs.length;
+      $('heldCard').hidden = !heldOn && !heldN;
+      $('heldN').textContent = heldN ? String(heldN) : '';
+      $('heldItems').innerHTML = hs.length ? hs.map(function (x) {
+        return '<figure class="hs-item" data-hid="' + X.esc(x.id) + '"><div class="hs-disc"><img decoding="async" width="96" height="96" alt="' + X.esc('A drawing by ' + x.name) + '" src="' + X.esc(X.pic(x.thumb)) + '"></div>' +
+          '<figcaption>' + X.esc(x.name) + (x.no ? ' <span class="hs-mute">' + X.no(x.no) + '</span>' : '') + '</figcaption>' +
+          '<div class="hs-heldacts"><button type="button" class="hs-btn hs-btn-sm hs-primary" data-ok="1">Approve</button><button type="button" class="hs-btn hs-btn-sm" data-ok="0">Hide</button></div></figure>';
+      }).join('') : '<p class="hs-mute">No drawings waiting.</p>';
+    }).catch(function () { /* the next look */ }).then(function () { heldBusy = false; });
+  }
+  $('heldItems').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ok]'); if (!b) return;
+    var f = b.closest('[data-hid]'), ok = b.getAttribute('data-ok') === '1';
+    b.disabled = true;
+    rpc('approve', { p_id: f.getAttribute('data-hid'), p_ok: ok }).then(function () {
+      f.remove(); heldN = Math.max(0, heldN - 1); $('heldN').textContent = heldN ? String(heldN) : '';
+      bar(ok ? 'Approved. It goes on the tree next.' : 'Hidden. It stays off the tree.');
+      heldLook();
+    }).catch(function (x) { b.disabled = false; bar(said(x && x.error), true); });
+  });
+  setInterval(function () { if (!document.hidden) heldLook(); }, 4000);
 
   /* ---- The receipt printer (2026-12-03) ---------------------------------
      A guest asks on their phone; the device with Print on this device
