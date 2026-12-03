@@ -84,7 +84,7 @@
     });
     return reading;
   }
-  var formTouched = false, musicTouched = false;
+  var formTouched = false, musicTouched = false, preTouched = false;
   function render() {
     var d = data, list = d.drawings || [], top = (d.tree || [])[0];
     view('host');
@@ -135,6 +135,10 @@
       $('closeTime').value = d.close_at ? parts(d.close_at).time : '';
       $('revealTime').value = d.reveal_plan ? parts(d.reveal_plan).time : '';
       $('revealAuto').value = d.reveal_auto ? '1' : '0';
+    }
+    if (!preTouched) {
+      var pw = d.pre || {};
+      $('preT1').value = pw.title1 || ''; $('preT2').value = pw.title2 || ''; $('preLine').value = pw.line || '';
     }
     if (!musicTouched) {
       var m = d.music || {};
@@ -339,6 +343,13 @@
   $('releaseBtn').addEventListener('click', function () { if (data.pinned) act(rpc('act', { p_id: data.pinned.id, p_act: 'release' }), 'The next new drawing will take the top.'); });
   $('beat').addEventListener('change', function () { act(rpc('save', { p: { beat_secs: +this.value } }), 'Tree changes every ' + this.value + ' s.'); });
   ['partyDay', 'partyTime', 'closeTime', 'revealTime', 'revealAuto'].forEach(function (id) { $(id).addEventListener('input', function () { formTouched = true; }); });
+  /* The TV's words before the tree opens (2026-12-03). */
+  ['preT1', 'preT2', 'preLine'].forEach(function (id) { $(id).addEventListener('input', function () { preTouched = true; }); });
+  $('preSave').addEventListener('click', function () {
+    if (!$('preT1').value.trim()) { bar('Enter a title.', true); return; }
+    act(rpc('pre_set', { p: { title1: $('preT1').value, title2: $('preT2').value, line: $('preLine').value } }))
+      .then(function (ok) { if (ok) { preTouched = false; savedHere('preSaved'); } });
+  });
   $('schedSave').addEventListener('click', function () {
     var day = $('partyDay').value, t = $('partyTime').value;
     if (!day || !t) { bar('Enter the date and time the party starts.', true); return; }

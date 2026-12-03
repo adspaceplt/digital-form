@@ -88256,6 +88256,9 @@ create table if not exists xmas2026.event (
   updated_at  timestamptz not null default now()
 );
 insert into xmas2026.event (id) values (1) on conflict (id) do nothing;
+/* The host's words for the tree before it opens (2026-12-03). */
+alter table xmas2026.event add column if not exists pre_words jsonb not null
+  default '{"title1": "Merry", "title2": "Christmas", "line": "The tree opens soon. Get ready to draw your ornament."}'::jsonb;
 
 create sequence if not exists xmas2026.receipt_seq start 1;
 
@@ -88549,7 +88552,8 @@ returns jsonb
 language sql stable security definer set search_path = xmas2026, public as $$
   select xmas2026.news() || jsonb_build_object(
     'party_at', e.party_at, 'close_at', e.close_at, 'reveal_plan', e.reveal_plan, 'reveal_auto', e.reveal_auto,
-    'intake', e.intake, 'beat_secs', e.beat_secs, 'top_secs', e.top_secs, 'music', e.music, 'cmd', e.cmd)
+    'intake', e.intake, 'beat_secs', e.beat_secs, 'top_secs', e.top_secs, 'music', e.music, 'cmd', e.cmd,
+    'pre', e.pre_words)
     from xmas2026.event e where e.id = 1
 $$;
 
@@ -89369,6 +89373,25 @@ revoke all on function xmas2026.print_people(uuid), xmas2026.print_guest(uuid), 
 grant execute on function xmas2026.print_state(text), xmas2026.print_ask(text) to anon, authenticated, service_role;
 grant execute on function xmas2026.print_next(boolean), xmas2026.print_done(bigint, text) to authenticated, service_role;
 grant execute on function xmas2026.print_people(uuid), xmas2026.print_guest(uuid) to service_role;
+
+/* The tree before it opens (2026-12-03-xmas2026-before-open.sql). */
+create or replace function xmas2026.pre_set(p jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = xmas2026, public as $$
+declare
+  v_t1 text := btrim(coalesce(p ->> 'title1', ''));
+  v_t2 text := btrim(coalesce(p ->> 'title2', ''));
+  v_ln text := btrim(coalesce(p ->> 'line', ''));
+begin
+  if not xmas2026.host_ok() then return jsonb_build_object('error', 'denied'); end if;
+  if v_t1 = '' or length(v_t1) > 24 or length(v_t2) > 24 or length(v_ln) > 90 then return jsonb_build_object('error', 'bad'); end if;
+  update xmas2026.event e set pre_words = jsonb_build_object('title1', v_t1, 'title2', v_t2, 'line', v_ln), updated_at = now() where e.id = 1;
+  perform xmas2026.ping();
+  return jsonb_build_object('ok', true);
+end $$;
+
+revoke all on function xmas2026.pre_set(jsonb) from public, anon, authenticated;
+grant execute on function xmas2026.pre_set(jsonb) to authenticated, service_role;
 
 /* The clock: one run a minute where pg_cron is installed (a run loops for
    58 seconds); the teardown unschedules it. */
