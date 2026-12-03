@@ -174,10 +174,9 @@ Moved whole from `CLAUDE.md` §2, which keeps a one-line pointer here; read whol
   registration is silent.
 - The rail's foot names the build with Settings' and the Activity record's marks (`#appVersion`,
   `.appver`, 11px mute): `{YYMMDD}.{commit}`, the deploy's day in
-  Malaysia and the last four of the merge commit's seven-character short
-  hash (`dcd08c6` reads `08c6`, never the full hash's last four) as one token
-  (`261006.b43a`; the user, 2026-10-06: short, but which build; 2026-11-17:
-  shorter), read from
+  Malaysia and the first four of the merge commit's hash (`dcd08c6` reads
+  `dcd0`) as one token (`261006.b43a`; the user, 2026-10-06: short, but which
+  build; 2026-11-17: shorter; 2026-12-03: the first four, read at a glance), read from
   `/version.json` (its name and hover hold all seven characters), which the Pages build writes through Jekyll
   (`site.github.build_revision`, `site.time`); never typed by hand. Read raw
   (no build) or missing, the line is hidden (`tests/appver.js`). The line is

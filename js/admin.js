@@ -3853,9 +3853,10 @@
       var sha = String(v.commit || '').slice(0, 7);
       if (!build.loaded) build.loaded = buildOf(v);
       var ver = new Date(at.getTime() + window.ADspaceClock.OFFSET).toISOString().slice(2, 10).replace(/-/g, '');
-      /* The line shows the commit's last four characters (2026-11-11: room
-         for the Handbook's mark); its name and hover hold all seven. */
-      box.textContent = ver + (/^[0-9a-f]{7}$/.test(sha) ? '.' + sha.slice(-4) : '');
+      /* The line shows the commit's first four characters (2026-12-03: the
+         user, read at a glance as the hash begins; room for the Handbook's
+         mark, 2026-11-11); its name and hover hold all seven. */
+      box.textContent = ver + (/^[0-9a-f]{7}$/.test(sha) ? '.' + sha.slice(0, 4) : '');
       box.setAttribute('aria-label', 'Refresh app, ' + ver + (/^[0-9a-f]{7}$/.test(sha) ? '.' + sha : ''));
       box.title = box.getAttribute('aria-label');
       box.hidden = false;
