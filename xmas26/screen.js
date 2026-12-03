@@ -149,6 +149,7 @@
     } catch (e) { /* the drawing stays as it is */ }
   })();
   $('star').innerHTML = X.STARDEF + X.STAR;
+  $('holdStar').innerHTML = X.STAR.replace('url(#gstar)', '#c9962b');
   $('drift').innerHTML = X.DRIFT('drift1600');
   $('rdrift').innerHTML = X.DRIFT('rdrift1600');
   $('sparks').innerHTML = [[440, 40, 14], [540, 30, 12], [452, 96, 10], [530, 104, 14], [410, 150, 10], [572, 160, 12], [200, 420, 10], [780, 380, 12], [150, 640, 10], [840, 600, 12]]
@@ -315,20 +316,35 @@
     countTimer = setInterval(step, 100);
   }
 
+  /* Three stages: before the party (the countdown); the party with Intake
+     Paused (the tree, the host's own words, the QR code's card without its
+     code: dinner and the briefing come first); and open (the code, the
+     figures, the drawings coming in). A pause mid-party keeps the
+     ornaments and hides the code. */
   var titleFor = null;
   function draw() {
-    var pre = before();
-    var want = pre ? 'countdown' : 'live';
-    if (titleFor !== want) { titleFor = want; $('title').innerHTML = X.rotating(X.titles[want] || []); }
-    $('slots').hidden = !pre;
+    var pre = before(), held = !pre && data.intake === 'paused', words = data.pre || {};
+    var empty = !((data.tree || []).some(Boolean));
+    var want = pre ? 'countdown' : held ? 'held:' + words.title1 + '|' + words.title2 : 'live';
+    if (titleFor !== want) {
+      titleFor = want;
+      $('title').innerHTML = held ? X.esc(words.title1 || '') + '<br>' + X.esc(words.title2 || '') : X.rotating(X.titles[want] || []);
+    }
+    $('slots').hidden = !(pre || (held && empty));
     $('baubles').hidden = pre;
     $('timer').hidden = !pre;
-    $('when').hidden = !pre;
+    $('when').hidden = !pre && !(held && words.line);
+    $('when').className = held ? 'sc-pre' : 'sc-date';
     $('qrBox').hidden = pre;
-    $('figs').hidden = pre;
-    $('url').hidden = pre;
+    $('qr').hidden = held; $('qrHold').hidden = !held;
+    $('figs').hidden = pre || (held && empty);
+    $('url').hidden = pre || held;
     if (pre) { $('latest').hidden = true; $('fresh').hidden = true; $('when').textContent = X.day(data.party_at) + ' · ' + X.time(data.party_at); drawTimer(); }
-    else drawTree();
+    else {
+      if (held) $('when').textContent = words.line || '';
+      drawTree();
+      if (held) { $('latest').hidden = true; $('fresh').hidden = true; }
+    }
     drawReveal();
     music(data.music);
     remote(data.cmd);

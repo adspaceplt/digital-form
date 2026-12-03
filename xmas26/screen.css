@@ -67,6 +67,10 @@ body.sc-body::before, .sc-board::before { background-image: radial-gradient(110%
 .sc-qr { width: 160px; height: 160px; flex: 0 0 auto; }
 .sc-qr { forced-color-adjust: none; }
 .sc-qr #qr img { width: 160px; height: 160px; display: block; }
+/* Before the tree opens: the card without its code (2026-12-03). */
+.sc-qrhold { width: 160px; height: 160px; border-radius: 20px; background: #fbf6ec; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.sc-qrhold span { font-size: 17px; font-weight: 500; color: #7f171d; }
+.sc-pre { margin: 18px 0 0; font-size: 26px; line-height: 1.35; color: var(--x-ink); max-width: 520px; }
 .sc-figs { margin: 0; display: grid; row-gap: 20px; }
 .sc-figs dt { font-size: 18px; color: var(--x-soft); }
 .sc-figs dd { margin: 4px 0 0; font-size: 52px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1; }
