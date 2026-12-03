@@ -219,3 +219,6 @@ a.hs-btn, a.hs-btn:hover, a.hs-btn:focus, a.hs-btn:active { text-decoration: non
   .hs-grp .hs-k { min-width: 44px; }
 }
 .hs-draws li.hs-mute { display: block; border-bottom: 0; }
+/* Approve before showing (2026-12-03): each waiting drawing with Approve and Hide. */
+.hs-held h2 { padding: 18px 20px 0; }
+.hs-heldacts { display: flex; gap: 6px; }

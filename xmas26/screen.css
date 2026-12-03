@@ -104,3 +104,29 @@ body.sc-body::before, .sc-board::before { background-image: radial-gradient(110%
 @keyframes ring { 0% { opacity: 0; transform: scale(.6); } 40% { opacity: .9; transform: scale(1.04); } 100% { opacity: .5; transform: scale(1); } }
 @keyframes rspark { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(90deg); } }
 .sc-reveal .spark { opacity: 0; }
+
+/* The host's low-power look (2026-12-03): no glass, no swing, no snow. */
+.is-lite-host .bb-gloss { display: none; }
+.is-lite-host .bb-disc { box-shadow: none; }
+.is-lite-host .bb-in { animation: none; }
+
+/* The final minute before a planned reveal, over the tree. */
+.sc-final { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); z-index: 9; margin: 0; padding: 14px 30px; border-radius: 999px;
+  background: #fff3c4; color: #5a0e14; font-size: 34px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: 0 12px 30px rgba(0,0,0,.35); white-space: nowrap; }
+.sc-final.is-last { animation: beat 1s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.08); } }
+
+/* The moment the tree opens: a few seconds over everything, then the code glows. */
+.sc-open { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(closest-side, rgba(40,4,8,.82), rgba(40,4,8,.55)); pointer-events: none; animation: openin 6s ease-in-out both; }
+.sc-open span { font-family: var(--font-head); font-size: 120px; line-height: 1; letter-spacing: -.02em; background: var(--x-sheen-text); background-size: 240% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 3s linear infinite; }
+.sc-open small { font-size: 34px; color: var(--x-ink); }
+@keyframes openin { 0% { opacity: 0; transform: scale(1.06); } 12%, 82% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+.sc-qr.is-new { animation: qrglow 1.6s ease-in-out 4; border-radius: 20px; }
+@keyframes qrglow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,217,138,0); } 50% { box-shadow: 0 0 0 10px rgba(255,217,138,.55), 0 0 40px rgba(255,217,138,.6); } }
+
+/* The winner's confetti. */
+.sc-cfbox { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+.cf { position: absolute; top: -20px; width: 10px; height: 16px; z-index: 3; border-radius: 2px; animation: cf linear 2 both; pointer-events: none; }
+@keyframes cf { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(var(--dx, 0), 960px) rotate(760deg); opacity: .9; } }
