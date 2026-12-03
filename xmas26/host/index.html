@@ -149,6 +149,16 @@
       </div>
     </section>
 
+    <section class="hs-card" aria-label="Receipt printer">
+      <h2>Receipt printer</h2>
+      <div class="hs-musicrow">
+        <label class="hs-switch"><input type="checkbox" id="printOn"> Print on this device</label>
+        <button type="button" class="hs-btn" id="printTest">Print a test receipt</button>
+      </div>
+      <p class="hs-printline" id="printLine" role="status"></p>
+      <ul class="hs-guests hs-prints" id="prints"></ul>
+    </section>
+
     <section class="hs-card" aria-label="Guests">
       <h2>Guests</h2>
       <ul class="hs-guests" id="guests"></ul>
@@ -194,6 +204,7 @@
     </div>
   </div>
 </div>
+<script src="/xmas26/receipt.js?v=dev"></script>
 <script src="/xmas26/host.js?v=dev"></script>
 </body>
 </html>

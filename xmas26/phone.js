@@ -43,7 +43,45 @@
   function show(id) {
     ['scStart', 'scDraw', 'scSent', 'scWait'].forEach(function (s) { $(s).hidden = s !== id; });
     window.scrollTo(0, 0);
+    if (id === 'scSent' || id === 'scWait') printLook();
   }
+
+  /* Print my receipt (2026-12-03): printed at the host's desk, never on
+     this phone; offered once this phone has a drawing on show and a
+     printer is ready. Looked at again every 10 seconds while it waits. */
+  var printT = null;
+  var PRINT_SAID = {
+    'no-printer': 'The printer is not ready. Please try again in a moment.',
+    limit: 'You have printed 3 receipts tonight.',
+    'no-drawings': 'Hang an ornament first, then print your receipt.'
+  };
+  function printShow(st, err) {
+    var p = st && st.print, can = !!(st && st.printer && st.drawn);
+    var line = err ? (PRINT_SAID[err] || 'Not sent. Please try again.')
+      : !p ? '' : p.state === 'queued' ? (p.place > 1 ? 'You are number ' + p.place + ' in line. ' : 'Up next. ') + 'Collect it at the host desk.'
+      : p.state === 'printing' ? 'Printing now. Collect it at the host desk.'
+      : p.state === 'printed' ? 'Printed. Collect it at the host desk.' : '';
+    var waits = p && (p.state === 'queued' || p.state === 'printing');
+    Array.prototype.forEach.call(document.querySelectorAll('.ph-print'), function (b) {
+      b.hidden = err ? err === 'limit' || err === 'no-drawings' : !can || waits;
+      b.textContent = p && p.state === 'printed' ? 'Print again' : 'Print my receipt';
+      b.disabled = false;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.ph-printmsg'), function (m) { m.textContent = line; });
+    clearTimeout(printT);
+    if (waits) printT = setTimeout(printLook, 10000);
+  }
+  function printLook() {
+    X.rpc('print_state', { p_device: device() }).then(function (st) { printShow(st); }).catch(function () { /* the button stays as it was */ });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.ph-print'); if (!b) return;
+    b.disabled = true;
+    X.rpc('print_ask', { p_device: device() }).then(function (r) {
+      if (r && r.error) { printShow(null, r.error); return; }
+      printShow(r);
+    }).catch(function () { printShow(null, 'failed'); });
+  });
   /* Before the party, or closed. */
   function waiting(st) {
     var why = st && st.why;

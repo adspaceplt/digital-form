@@ -94,7 +94,11 @@
         <p id="sentLine"></p>
       </div>
     </main>
-    <footer class="ph-foot"><button type="button" class="x-btn" id="again">Draw another</button></footer>
+    <footer class="ph-foot">
+      <p class="ph-printmsg" role="status"></p>
+      <button type="button" class="x-btn" id="again">Draw another</button>
+      <button type="button" class="x-btn x-quiet ph-print" hidden>Print my receipt</button>
+    </footer>
   </section>
 
   <!-- Before the party, and closed -->
@@ -111,6 +115,10 @@
       <h1 class="ph-title" id="waitTitle">Merry<br>Christmas</h1>
       <p class="ph-closed" id="waitLine" role="status"></p>
     </main>
+    <footer class="ph-foot">
+      <p class="ph-printmsg" role="status"></p>
+      <button type="button" class="x-btn x-quiet ph-print" hidden>Print my receipt</button>
+    </footer>
   </section>
 </div>
 <p class="ph-closing" id="closing" role="status" hidden></p>
