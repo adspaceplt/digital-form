@@ -17,7 +17,8 @@
  *     name (no registration number: the PDFs carry it), the address broken
  *     before its postcode and the phone; the website, the Privacy Policy
  *     and the Service Terms; the fine print (`fine`, else the standing
- *     confidentiality line) and the copyright line. Text #1a1a1a, never
+ *     confidentiality line) left-aligned under them (the user, 2026-12-03),
+ *     and the copyright line centred. Text #1a1a1a, never
  *     true black; secondary #515151, the footer #666666, fine print
  *     #8a8a8a, hairlines #e0e0e0, the one button the action blue. Every
  *     agency value is the profile's (`_shared/agency.ts`); `layout` is async.
@@ -140,7 +141,7 @@ export async function layout(o: { heading: string; body: string; foot?: string; 
   }
   const ps = list.map((p, i) => i === at ? String(o.block) : BLOCK.test(p) ? '' : para(p)).join('');
   const fine = (o.fine && o.fine.filter(Boolean).length ? o.fine.filter(Boolean) : [CONFIDENTIAL])
-    .map((t) => '<p class="fn" style="margin:12px 0 0;font-size:11px;line-height:1.5;color:' + FINE + ';">' + esc(t) + '</p>').join('');
+    .map((t) => '<p class="fn" align="left" style="margin:12px 0 0;text-align:left;font-size:11px;line-height:1.5;color:' + FINE + ';">' + esc(t) + '</p>').join('');
   const wordmark = a.mail_wordmark_url || a.wordmark_url || '';
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">' +
