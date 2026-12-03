@@ -22,8 +22,67 @@
   fit();
   var mapBoard = function () { return { s: scale, x: (window.innerWidth - 1600 * scale) / 2, y: (window.innerHeight - 900 * scale) / 2 }; };
 
+  /* The tree itself (2026-12-03, the user: polish the 2D tree): five
+     tiers of pine, each with a soft shadow on the one below, a needle
+     texture and light from the star's side; a trunk and gifts on
+     the snow; a halo behind the star. Drawn once, as one still picture, so
+     the TV's work each frame stays the snow and the swinging ornaments. */
+  function pine() {
+    var cx = X.CX, seed = 7;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    var TIERS = [{ top: 58, bot: 300, hw: 150 }, { top: 196, bot: 418, hw: 230 }, { top: 306, bot: 538, hw: 308 }, { top: 420, bot: 662, hw: 388 }, { top: 540, bot: 792, hw: 456 }];
+    var f = function (n) { return Math.round(n * 10) / 10; };
+    function shape(t, dy) {
+      var h = t.bot - t.top, n = Math.max(5, Math.round(t.hw * 2 / 58)), step = t.hw * 2 / n, d;
+      d = 'M' + cx + ' ' + f(t.top + dy) + ' C' + f(cx - t.hw * 0.22) + ' ' + f(t.top + h * 0.38 + dy) + ' ' + f(cx - t.hw * 0.7) + ' ' + f(t.bot - h * 0.16 + dy) + ' ' + f(cx - t.hw) + ' ' + f(t.bot + dy);
+      for (var i = 0; i < n; i++) {
+        var x0 = cx - t.hw + i * step, sag = 14 + (i % 2) * 6;
+        d += ' Q' + f(x0 + step / 2) + ' ' + f(t.bot + sag + dy) + ' ' + f(x0 + step) + ' ' + f(t.bot + dy);
+      }
+      return d + ' C' + f(cx + t.hw * 0.7) + ' ' + f(t.bot - h * 0.16 + dy) + ' ' + f(cx + t.hw * 0.22) + ' ' + f(t.top + h * 0.38 + dy) + ' ' + cx + ' ' + f(t.top + dy) + ' Z';
+    }
+    function needles(t) {
+      var d = '', h = t.bot - t.top, k = Math.round(t.hw * 0.9);
+      for (var i = 0; i < k; i++) {
+        var v = Math.sqrt(rnd()), y = t.top + 18 + v * (h - 18), w = t.hw * v * 0.92, x = cx + (rnd() * 2 - 1) * w;
+        var dir = x < cx ? -1 : 1, len = 7 + rnd() * 9;
+        d += 'M' + f(x) + ' ' + f(y) + 'l' + f(dir * len * 0.7) + ' ' + f(len * 0.7);
+      }
+      return d;
+    }
+    /* Gifts on the snow, between the lowest ornaments and at the tree's two
+       ends, so none hides a name. */
+    var gifts = [[92, 62, 48, '#a3262d', '#e6c46e'], [158, 42, 34, '#1f6b45', '#e6c46e'], [280, 40, 32, '#2a4a8a', '#e6c46e'],
+      [412, 40, 28, '#f3e9d8', '#a3262d'], [543, 40, 38, '#c9962b', '#a3262d'], [812, 56, 42, '#f3e9d8', '#1f6b45'], [872, 44, 56, '#a3262d', '#e6c46e']];
+    var svg = '<defs>' +
+      '<linearGradient id="pineG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f7c4c"></stop><stop offset="1" stop-color="#103a26"></stop></linearGradient>' +
+      '<linearGradient id="pineS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff2c8" stop-opacity=".16"></stop><stop offset=".42" stop-color="#fff2c8" stop-opacity="0"></stop>' +
+      '<stop offset=".6" stop-color="#000" stop-opacity="0"></stop><stop offset="1" stop-color="#000" stop-opacity=".3"></stop></linearGradient>' +
+      '<radialGradient id="halo"><stop offset="0" stop-color="#ffe3a0" stop-opacity=".55"></stop><stop offset="1" stop-color="#ffe3a0" stop-opacity="0"></stop></radialGradient>' +
+      '</defs>' +
+      '<circle cx="' + cx + '" cy="58" r="120" fill="url(#halo)"></circle>' +
+      '<rect x="' + (cx - 22) + '" y="770" width="44" height="52" fill="#4a2a18"></rect>';
+    for (var i = TIERS.length - 1; i >= 0; i--) {
+      var t = TIERS[i];
+      svg += '<path d="' + shape(t, 12) + '" fill="#000" opacity=".28"></path>' +
+        '<path d="' + shape(t, 0) + '" fill="url(#pineG)"></path>' +
+        '<path d="' + needles(t) + '" stroke="#5fae78" stroke-width="1.3" stroke-linecap="round" opacity=".32" fill="none"></path>' +
+        '<path d="' + shape(t, 0) + '" fill="url(#pineS)"></path>';
+    }
+    gifts.forEach(function (g) {
+      var x = g[0], w = g[1], h = g[2], y = 846 - h, mid = x + w / 2;
+      svg += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2" fill="' + g[3] + '"></rect>' +
+        '<rect x="' + f(x + w * 0.62) + '" y="' + y + '" width="' + f(w * 0.38) + '" height="' + h + '" fill="#000" opacity=".14"></rect>' +
+        '<rect x="' + f(mid - 4) + '" y="' + y + '" width="8" height="' + h + '" fill="' + g[4] + '"></rect>' +
+        '<rect x="' + x + '" y="' + f(y + h * 0.4) + '" width="' + w + '" height="7" fill="' + g[4] + '"></rect>' +
+        '<ellipse cx="' + f(mid - 9) + '" cy="' + (y - 4) + '" rx="10" ry="6" fill="none" stroke="' + g[4] + '" stroke-width="4"></ellipse>' +
+        '<ellipse cx="' + f(mid + 9) + '" cy="' + (y - 4) + '" rx="10" ry="6" fill="none" stroke="' + g[4] + '" stroke-width="4"></ellipse>';
+    });
+    return svg;
+  }
+
   /* What never moves: the garlands, the star, the drift, the marks. */
-  $('lines').innerHTML = '<path d="M494 70 L86 724 M494 70 L902 724" fill="none" stroke="#d9b76a" stroke-width="1" opacity=".22"></path>' +
+  $('lines').innerHTML = pine() +
     T.tiers.map(function (d) { return '<path d="' + d + '" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".75"></path>'; }).join('');
   $('star').innerHTML = X.STARDEF + X.STAR;
   $('drift').innerHTML = X.DRIFT('drift1600');
