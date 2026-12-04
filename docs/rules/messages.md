@@ -63,6 +63,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | creator-mail: the creator emails (queue, pg_cron) | Creator | `creator_emails` | Email |
   | quote-request: a quotation's signing code | Client, prospect | `quote_sign_codes` | Email (Code sent, never the code) |
   | invite-member: an invitation (Resend or Supabase) | Colleague, client | `system_emails` | Email |
+  | pay-create: a payment link emailed by hand; pay-hook: the receipt once paid (`docs/rules/payments.md`) | Client, walk-in payer | `system_emails` `pos_link`, `pos_receipt` | Email |
   | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
   | Supabase: a sign-in code (console, client portal, My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
   | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |

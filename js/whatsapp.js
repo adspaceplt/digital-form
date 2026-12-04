@@ -378,7 +378,7 @@
     hiring_pool: 'Talent pool', hiring_not: 'Application outcome', hiring_missed: 'Interview missed', hiring_screen: 'Voice screening invitation',
     hiring_screen_reminder: 'Voice screening reminder', hiring_screen_expired: 'Voice screening expired',
     hiring_doc: 'Employment document', hiring_code: 'Verification code', invite_team: 'Colleague invitation', invite_client: 'Client Portal invitation',
-    auth_code: 'Sign-in code', xmas_thanks: 'Christmas thank-you' };
+    auth_code: 'Sign-in code', xmas_thanks: 'Christmas thank-you', pos_link: 'Payment link', pos_receipt: 'Payment receipt' };
   var ML_STATE = { queued: ['Queued', 'is-warn'], sending: ['Sending', 'is-warn'], sent: ['Sent', 'is-live'], delivered: ['Delivered', 'is-ok'],
     opened: ['Opened', 'is-ok'], bounced: ['Bounced', 'is-danger'], complained: ['Marked as spam', 'is-danger'],
     failed: ['Not sent', 'is-danger'], unknown: ['Not confirmed', 'is-warn'], cancelled: ['Cancelled', 'is-off'],
