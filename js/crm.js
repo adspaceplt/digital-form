@@ -1310,7 +1310,7 @@
        call moves the stage, which reads the client back, and that used to
        throw somebody out of the pane they were working in. */
     var same = Boolean(state.client && state.client.id === c.id);
-    if (!same) { state.contacts = []; state.contactsFor = null; state.emailsFor = null; state.log = []; state.logDays = 0; state.touches = []; state.touchesGone = []; state.touchesRead = null; state.ovFail = {}; state.quotes = null; ba.id = null; if (document.querySelector('[data-a="delclient"]')) document.querySelector('[data-a="delclient"]').hidden = false; if ($('crmQuotes')) $('crmQuotes').hidden = true; }
+    if (!same) { state.contacts = []; state.contactsFor = null; state.emailsFor = null; state.log = []; state.logDays = 0; state.touches = []; state.touchesGone = []; state.touchesRead = null; state.ovFail = {}; state.quotes = null; state.workOrders = null; ba.id = null; if (document.querySelector('[data-a="delclient"]')) document.querySelector('[data-a="delclient"]').hidden = false; if ($('crmQuotes')) $('crmQuotes').hidden = true; if ($('crmWorkOrders')) $('crmWorkOrders').hidden = true; }
     /* A record opens at its top. Opened from a list scrolled down, it kept
        the list's scroll and drew halfway down its own page (2026-09-28). A
        refresh restores its own place (`restoring`). */
@@ -6789,6 +6789,10 @@
       attentionRole: (quoteContact() || {}).role || '',
       contact: quoteContact() || null,
       reload: function (done) { loadQuotes(done); },
+      /* Work orders (WORK ORDERS, 2026-12-04): an approved quotation's ⋯
+         offers Create work order while none stands for it. */
+      workOrders: state.workOrders || null,
+      workOrder: function (q, opener) { if (window.ADspaceWorkOrders) window.ADspaceWorkOrders.open(woCtx(), q, null, opener); },
       /* A quotation approved fills Billing and confirms its lines
          (QUOTATION SIGNING, 2026-10-31): both are read again. */
       refresh: function (done) {
@@ -6814,6 +6818,28 @@
       Q.paint(host, quoteCtx(), rows);
       paintSummary();
       railNext(state.client); wireGo($('crmNextBlock')); lastRule();
+      loadWorkOrders();
+      if (done) done(rows);
+    });
+  }
+  /* A client's work orders (js/workorders.js, WORK ORDERS, 2026-12-04):
+     read after the quotations they come from, painted under them; the
+     quotations painted again so each knows whether it has one. */
+  function woCtx() {
+    return { client: state.client, db: db, may: mayPart, msg: msg, undo: undoBar, team: state.team || [], quotes: state.quotes || [],
+      reload: function (done) { loadWorkOrders(done); } };
+  }
+  function loadWorkOrders(done) {
+    var WO = window.ADspaceWorkOrders, host = $('crmWorkOrders');
+    if (!host) return;
+    if (!WO || !state.client || !mayPart('clients.quotes', 'view')) { host.hidden = true; return; }
+    var id = state.client.id;
+    WO.load(woCtx(), function (rows, err) {
+      if (!state.client || state.client.id !== id) return;
+      if (err) { state.workOrders = null; failLine(host, window.ADspaceWords.line.workOrders, err.message || String(err), function () { loadWorkOrders(); }); host.hidden = false; return; }
+      state.workOrders = rows;
+      WO.paint(host, woCtx(), rows);
+      repaintQuotes();
       if (done) done(rows);
     });
   }

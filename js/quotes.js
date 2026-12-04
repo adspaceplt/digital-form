@@ -449,6 +449,12 @@
           /* The signed document's record (SIGNED DOCUMENT SEAL, 2026-11-17):
              every step to the second, and its seal once confirmed. */
           if (q.signed_at && !q.removed_at) items.unshift('<button class="kmenu-item" data-g="1" data-a="record" type="button" role="menuitem">Show document record</button>');
+          /* A confirmed quotation (signed and approved) makes the team's
+             work order, one while none stands (WORK ORDERS, 2026-12-04). */
+          if (maySet && ctx.workOrder && Array.isArray(ctx.workOrders) && !q.removed_at && q.reviewed_at && q.status !== 'not_proceeding' &&
+              !q.withdrawn_at && !q._revised && !ctx.workOrders.some(function (w) { return w.quotation_id === q.id && !w.removed_at; })) {
+            items.push('<button class="kmenu-item" data-g="2" data-a="workorder" type="button" role="menuitem">Create work order</button>');
+          }
           if (!q.removed_at) items.unshift('<button class="kmenu-item" data-g="1" data-a="pdf" type="button" role="menuitem">Download PDF</button>');
           if (edit) items.splice(2, 0, '<button class="kmenu-item" data-g="2" data-a="edit" type="button" role="menuitem">Edit</button>');
           return '<div class="svc-row qt-row' + (q.removed_at || st[1] === 'is-off' ? ' is-off' : '') + (acts.length || !q.removed_at ? ' has-acts' : '') + '" data-id="' + esc(q.id) + '">' +
@@ -915,6 +921,7 @@
        Edit makes its revision, as once sent out (2026-11-07). */
     if (a === 'edit') { if (sentOut(q) || (q._lines || []).length) build(ctx, q.selection, btn, q); else build(ctx, q.selection, btn, null, q); return; }
     if (a === 'delete') { remove(q, ctx); return; }
+    if (a === 'workorder') { ctx.workOrder(q, btn); return; }
     var back = { not_proceeding: 'proceeding', remove: 'restore' }[a];
     set(q, a, ctx, function () {
       if (!back) { ctx.msg('qtMsg', a === 'restore' || a === 'proceeding' ? 'Restored.' : a === 'no_contact' ? q.ref + ' marked Do not contact.' : 'Saved.', 'ok'); return; }

@@ -40,6 +40,9 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     `doc_letter`, `doc_internal`, `doc_standard`, 3 to 6 digits, Settings,
     Work: Numbering, Document numbers), counted a month, taken only at
     Issue (`doc_series_ref`; 2026-12-02);
+  - a work order `ADP/WO{YYMM}-{n}` (`id_formats` `work_order`, 3 to 6
+    digits, beside the document series in Document numbers), counted a
+    month, taken at Create (`work_order_ref`; 2026-12-04);
   - A new reference follows the house scheme (the user, 2026-11-26):
     the shortest prefix is the top of the structure and the longer ones
     hang under it. `ADP` names what the ADspace Digital Portal issued;

@@ -53,6 +53,7 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 | Video Scripts → Report | NOT LINKED | — | — | — |
 | Creator campaigns → Report | NOT LINKED | — | — | — |
 | Report → Invoice (Bukku) | NOT LINKED | — | — | Covered by the closed loop, which is on hold |
+| Quotation → Work order | LINKED (2026-12-04) | `work_orders.quotation_id` FK (cascade), `client_id` FK; made only from a quotation signed and approved (`work_order_ready`), one live a quotation | supabase/migrations/2026-12-04-work-orders.sql; js/workorders.js | Internal alone: no link, no email, no amount |
 | Quotation → Invoice (Bukku) | LINKED | `quotation_invoices` (quotation_id FK, cycle, kind, `bukku_id`); create or `quotation_invoice_link` | schema.sql:124112-124126; :166355; js/quotes.js:1655-1660; supabase/functions/bukku-sync/index.ts:1906 | **STANDARD §24 still calls this "on hold". The code says it is built (2026-11-27-quotation-invoice-link.sql)** |
 | Campaign → Invoice (Bukku) | LINKED | `campaigns.bukku_invoice_id` | schema.sql:159167 | — |
 | Client → Bukku contact/docs | LINKED (polymorphic) | `bukku_links (kind, record_id)` → `contact_id`; `bukku_docs.contact_id` | schema.sql:68365-68374; :132191-132206 | `record_id` has no FK |

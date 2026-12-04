@@ -1,4 +1,4 @@
-<!-- triggers: js/documents.js js/letters.js js/quotepdf.js js/ratecardpdf.js js/smreport.js js/scriptpdf.js js/seal.js js/hrdocs.js js/perf.js docs/templates/ -->
+<!-- triggers: js/documents.js js/workorders.js js/letters.js js/quotepdf.js js/ratecardpdf.js js/smreport.js js/scriptpdf.js js/seal.js js/hrdocs.js js/perf.js docs/templates/ -->
 # Print: every PDF (the templates, the head and the foot, a sealed copy's Record page, a quotation, letter tables)
 
 Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here; read whole before drawing or changing any PDF.
@@ -63,7 +63,7 @@ Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here
     sealed copy's Record page), ACL_NOSIGN for one that does not (an
     unsigned letter, the Employment Offer); ALP for an admin's working form
     (Employee Record Form, Interview Sheet, Onboarding Checklist, Welcome
-    Kit, a client's checklist, the Analytics Analysis, the public holidays list) and the Rate Card;
+    Kit, a client's checklist, the Analytics Analysis, the public holidays list, a work order) and the Rate Card;
     a document from a template: an Official letter ACL by its signature
     block, Standard AL, Standard for internal use ALP (`doc.letter`,
     `doc.standard`, `doc.internal`); AL for the rest (the Monthly
