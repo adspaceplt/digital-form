@@ -115,6 +115,7 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   functions still answer while their module is off (the user's call).
 - New-company setup (multi-company release 4, 2026-11-30): built (`tools/new-company/`, `docs/NEW-COMPANY-SETUP.md`). Open: applying each release's migrations to every copy (by hand, per copy, today).
 - The Christmas 2026 draw board (`xmas26/`, schema `xmas2026`, function `xmas2026`, short link `hi.adspace.me/xmas26`): built for Fri 4 Dec 2026 and removed whole about a month later on the user's word, every part listed in `xmas26/TEARDOWN.md`.
+- A payment page, /pos (the user, 2026-12-04): on hold. Agreed so far: a colleague with Finance access issues a HitPay payment link and QR for an amount (FPX, DuitNow QR, cards); the key and salt in Supabase secrets alone; paid only on a signed webhook (raw body, HMAC-SHA256, timing-safe) confirmed against HitPay's API and the stored amount, never on the return page; one payment a link, an expiry, every link logged; sandbox first, then one live RM1 FPX payment refunded. Not built.
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
   the email): mocked up and approved, held. The email reminders are built.
 - A supplier's approval email sent by itself on Approve: held until the
