@@ -61,7 +61,7 @@
 /* Three series beside the others in Settings › Numbering. */
 alter table public.id_formats drop constraint if exists id_formats_kind_check;
 alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard'));
+  'doc_letter', 'doc_internal', 'doc_standard')) not valid;
 insert into public.id_formats (kind, prefix, width, next_no) values
   ('doc_letter', 'LTR', 4, 1), ('doc_internal', 'INT', 4, 1), ('doc_standard', 'DOC', 4, 1)
 on conflict (kind) do nothing;

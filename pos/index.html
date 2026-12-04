@@ -17,6 +17,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
 <script src="/js/config.js?v=dev"></script>
+<script src="/js/icons.js?v=dev"></script>
 <script src="/js/words.js?v=dev"></script>
 <script src="/js/clock.js?v=dev"></script>
 <script src="/js/copy.js?v=dev"></script>
@@ -25,7 +26,6 @@
 <script src="/js/api.js?v=dev"></script>
 <script src="/js/maintenance.js?v=dev"></script>
 <script src="/js/money.js?v=dev"></script>
-<script src="/js/icons.js?v=dev"></script>
 </head>
 <body>
 
@@ -182,7 +182,7 @@
       <p class="pos-show-meta" lang="zh">扫码付款</p>
     </div>
     <div id="showPaid" hidden>
-      <span class="pos-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="pos-tick" aria-hidden="true"><svg data-ic="check"></svg></span>
       <p class="pos-show-paid">Payment received. Thank you.</p>
       <p class="pos-show-meta" lang="zh">付款成功，谢谢。</p>
       <p class="pos-show-meta" id="showMeta"></p>

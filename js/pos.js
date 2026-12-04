@@ -146,7 +146,7 @@
     var items = [].concat(all[0], all[1], all[2]);
     if (!items.length) return '<span class="team-act"></span>';
     return '<span class="team-act"><button class="kmenu-btn" data-a="menu" type="button" aria-label="More" aria-expanded="false">' +
-      '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></button>' +
+      window.ADspaceIcons.svg('more') + '</button>' +
       '<div class="kmenu" data-menu hidden role="menu">' + items.map(function (it) {
         return '<button class="kmenu-item' + (it[2] === 3 ? ' is-danger' : '') + '" data-g="' + it[2] + '" data-a="' + it[0] + '" type="button" role="menuitem">' + esc(it[1]) + '</button>';
       }).join('') + '</div></span>';
