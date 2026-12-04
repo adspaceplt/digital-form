@@ -40,6 +40,10 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     `doc_letter`, `doc_internal`, `doc_standard`, 3 to 6 digits, Settings,
     Work: Numbering, Document numbers), counted a month, taken only at
     Issue (`doc_series_ref`; 2026-12-02);
+  - a work order `WO-` and its quotation's serial (ADP/QT2612-C01 gives
+    WO-2612-C01; a revision's its own, WO-2611-C02-R1), no sequence of its
+    own, so the two always match, one a quotation (`work_order_ref`; the
+    user, 2026-12-04: "WO-{quotation serial}");
   - A new reference follows the house scheme (the user, 2026-11-26):
     the shortest prefix is the top of the structure and the longer ones
     hang under it. `ADP` names what the ADspace Digital Portal issued;

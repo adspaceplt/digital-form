@@ -4104,7 +4104,7 @@ language sql immutable parallel safe as $$
                     'client.quotation', 'client.review_on', 'client.service', 'client.service_changed',
                     'client.service_deleted', 'client.service_removed', 'client.service_restored', 'client.stage', 'client.touch',
                     'client.touch_deleted', 'client.touch_edited', 'client.touch_removed',
-                    'client.touch_restored', 'contact.added', 'contact.deleted',
+                    'client.touch_restored', 'client.work_order', 'contact.added', 'contact.deleted',
                     'contact.edited', 'contact.portal_invite', 'contact.portal_off',
                     'contact.portal_on', 'contact.primary', 'contact.removed',
                     'contact.restored',
@@ -91334,5 +91334,476 @@ revoke all on function public.passkey_reminder_off() from public, anon, authenti
 grant execute on function public.passkey_reminder_off() to authenticated;
 
 -- END OF PASSKEYS ON TEAM ---------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- WORK ORDERS (2026-12-04)
+-- ===========================================================================
+-- WHY: the user asked on 4 Dec for a work order: an internal document, made
+-- once a quotation is confirmed, showing the scope of works, the period and
+-- the arrangements, printed on the letterhead, and holding no amount of any
+-- kind. It is never sent to the client.
+-- LAYERS (DESIGN.md §7): `work_orders` links its client and its quotation
+-- by id (layer 1); its reference is its quotation's serial (layer 1: one a quotation);
+-- it is fed by an approved quotation (layer 4, docs/MAP.md
+-- §B: quotation → work order).
+-- WHAT IT CHANGES
+--   * A work order's reference is its quotation's serial after WO-
+--     (`work_order_ref`: ADP/QT2612-C01 gives WO-2612-C01; the user,
+--     2026-12-04: "WO-{quotation serial}"), one a quotation, a removed one
+--     brought back by Restore (`removed-exists`), never a second.
+--   * Before its quotation is signed and approved, a work order is a
+--     preview alone (`work_order_preview`, at View: the scope, period and
+--     arrangements it would carry, nothing saved, no reference).
+--   * `work_orders`: read by Clients: Quotations at View in the client's
+--     scope; written only by its functions (no write policy):
+--     `work_order_prefill` (what the sheet opens with), `work_order_save`
+--     (make or edit, at Work), `work_order_set` (issue and back to draft,
+--     complete, reopen, remove, restore), `work_order_delete` (a removed one never issued,
+--     at Full Access, its reference typed back).
+--   * A work order is made only from a quotation signed and approved by
+--     its reviewer (`work_order_ready`: `not-confirmed` before), one live
+--     a quotation (`exists`). Its scope is the quotation's lines read by the
+--     database (`work_order_scope`): a line's name with any amount cut off
+--     (`work_order_label`), its quantity, basis, months and the inclusions
+--     naming no amount; never a rate, total, discount, tax or term figure.
+--     Words typed with an amount are refused `has-amount`
+--     (`work_order_priced`).
+--   * `activity_section` files `client.work_order` under Clients.
+-- ORDER: this file first, then the pages. It only adds (a table, its
+-- functions, an Activity tag) and restates `activity_section` with one tag
+-- more, so an open tab of the pages before it meets nothing new. A failed
+-- run leaves the database as it was (one transaction); the pages then wait.
+-- Safe to run twice.
+-- ROLLBACK (in order): drop function public.work_order_delete(uuid, text);
+-- drop function public.work_order_set(uuid, text, timestamptz); drop
+-- function public.work_order_save(uuid, uuid, jsonb, timestamptz); drop
+-- function public.work_order_prefill(uuid); drop function
+-- public.work_order_preview(uuid); drop function
+-- public.work_order_period(public.quotations); drop function
+-- public.work_order_ref(text); drop function
+-- public.work_order_ready(public.quotations); drop function
+-- public.work_order_scope(uuid); drop function public.work_order_label(text);
+-- drop function public.work_order_priced(text); run `activity_section` from
+-- 2026-12-02-document-templates.sql again; drop table public.work_orders.
+-- ===========================================================================
+
+-- WORK ORDERS ----------------------------------------------------------------
+
+
+/* A work order: what ADspace will do for a confirmed quotation, when and
+   how, for the team alone. It holds no amount of any kind. */
+create table if not exists public.work_orders (
+  id            uuid primary key default gen_random_uuid(),
+  client_id     uuid not null references public.clients(id) on delete cascade,
+  quotation_id  uuid not null references public.quotations(id) on delete cascade,
+  ref           text not null unique,
+  status        text not null default 'draft' check (status in ('draft', 'issued', 'completed')),
+  scope         jsonb not null default '[]'::jsonb,
+  period_start  date not null,
+  period_end    date not null,
+  schedule      text,
+  lead_id       uuid references public.team_members(id) on delete set null,
+  lead_name     text,
+  contact_id    uuid references public.client_contacts(id) on delete set null,
+  contact       jsonb,
+  delivery      text,
+  notes         text,
+  made_by       text,
+  made_by_id    uuid references public.team_members(id) on delete set null,
+  updated_by    text,
+  updated_by_id uuid references public.team_members(id) on delete set null,
+  issued_at     timestamptz,
+  issued_by     text,
+  issued_by_id  uuid references public.team_members(id) on delete set null,
+  completed_at  timestamptz,
+  completed_by  text,
+  completed_by_id uuid references public.team_members(id) on delete set null,
+  removed_at    timestamptz,
+  removed_by    text,
+  removed_by_id uuid references public.team_members(id) on delete set null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  constraint work_orders_period_check check (period_end >= period_start)
+);
+create index if not exists work_orders_client_idx on public.work_orders (client_id, created_at desc);
+create index if not exists work_orders_quotation_idx on public.work_orders (quotation_id);
+alter table public.work_orders enable row level security;
+revoke all on table public.work_orders from public, anon, authenticated;
+grant select on table public.work_orders to authenticated;
+drop policy if exists work_orders_read on public.work_orders;
+create policy work_orders_read on public.work_orders for select to authenticated
+  using (public.allowed('clients.quotes', 'view'));
+drop policy if exists client_scope on public.work_orders;
+create policy client_scope on public.work_orders as restrictive for select to authenticated
+  using ((select public.client_scope_free('view')) or public.client_scope_ok('client', client_id, 'view'));
+drop trigger if exists client_scope_guard on public.work_orders;
+create trigger client_scope_guard before insert or update on public.work_orders
+  for each row execute function public.client_scope_guard('client', 'client_id');
+drop trigger if exists whom_ids on public.work_orders;
+create trigger whom_ids before insert or update on public.work_orders
+  for each row execute function public.whom_ids('made_by', 'made_by_id', 'updated_by', 'updated_by_id', 'issued_by', 'issued_by_id',
+    'completed_by', 'completed_by_id', 'removed_by', 'removed_by_id');
+
+/* Words that carry an amount: a currency with a figure, either way round. */
+create or replace function public.work_order_priced(p_text text)
+returns boolean language sql immutable set search_path = public as $$
+  select coalesce(p_text, '') ~* '(^|[^a-z])(rm|myr|sgd|usd)\s*[0-9]|\$\s*[0-9]|[0-9]\s*(rm|myr|sgd|usd)([^a-z]|$)'
+$$;
+revoke all on function public.work_order_priced(text) from public, anon, authenticated;
+
+/* A line's name without its amount: the name up to the part that prices
+   it (Meta advertising · budget up to RM 5,000 reads Meta advertising). */
+create or replace function public.work_order_label(p_text text)
+returns text language plpgsql immutable set search_path = public as $$
+declare
+  v_parts text[] := regexp_split_to_array(coalesce(p_text, ''), '\s*(·|,)\s*');
+  v_out text := '';
+  v_p text;
+begin
+  if not public.work_order_priced(p_text) then return coalesce(nullif(btrim(coalesce(p_text, '')), ''), 'Service'); end if;
+  foreach v_p in array v_parts loop
+    exit when public.work_order_priced(v_p);
+    v_out := case when v_out = '' then v_p else v_out || ' · ' || v_p end;
+  end loop;
+  if v_out = '' then
+    v_out := btrim(regexp_replace(regexp_replace(coalesce(p_text, ''),
+      '(rm|myr|sgd|usd|s\$|us\$|\$)\s*[0-9][0-9,]*(\.[0-9]+)?', '', 'gi'), '\s+(up to|to|of|at|from)?\s*$', '', 'i'));
+  end if;
+  return coalesce(nullif(btrim(v_out), ''), 'Service');
+end $$;
+revoke all on function public.work_order_label(text) from public, anon, authenticated;
+
+/* The scope a quotation gives a work order: each line's name, quantity,
+   basis, months and inclusions, with no rate, amount, discount or tax,
+   and no inclusion naming an amount. `i` is the line's place in the
+   quotation, the key the sheet's choices are made by. */
+create or replace function public.work_order_scope(p_quotation uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'i', o - 1,
+           'label', public.work_order_label(public.quote_line_label(q.totals, l)),
+           'qty', case when coalesce(l->>'qty', '') ~ '^[0-9]{1,4}(\.0+)?$' then (l->>'qty')::numeric::int else 1 end,
+           'basis', case when l->>'basis' = 'month' then 'month' else 'once' end,
+           'months', case when l->>'basis' = 'month'
+                          then coalesce(nullif(l->>'months', '')::int, nullif(q.totals->>'term', '')::int) end,
+           'detail', coalesce((select jsonb_agg(d) from jsonb_array_elements_text(
+                         case when jsonb_typeof(l->'detail') = 'array' then l->'detail' else '[]'::jsonb end) d
+                       where btrim(d) <> '' and not public.work_order_priced(d)), '[]'::jsonb))
+           order by o), '[]'::jsonb)
+    from public.quotations q, jsonb_array_elements(case when jsonb_typeof(q.lines) = 'array' then q.lines else '[]'::jsonb end) with ordinality x(l, o)
+   where q.id = p_quotation
+$$;
+revoke all on function public.work_order_scope(uuid) from public, anon, authenticated;
+
+/* A quotation a work order may be made from: signed and approved by its
+   reviewer (on its link or on paper), its lines Confirmed, not cancelled,
+   revised, withdrawn or removed. */
+create or replace function public.work_order_ready(q public.quotations)
+returns text language sql stable security definer set search_path = public as $$
+  select case
+    when q.id is null or q.removed_at is not null then 'not-found'
+    when q.signed_at is null or q.reviewed_at is null then 'not-confirmed'
+    when q.status = 'not_proceeding' or q.withdrawn_at is not null then 'not-proceeding'
+    when exists (select 1 from public.quotations x where x.replaces = q.id and x.removed_at is null) then 'revised'
+  end
+$$;
+revoke all on function public.work_order_ready(public.quotations) from public, anon, authenticated;
+
+
+/* A work order's reference is its quotation's serial after WO-
+   (ADP/QT2612-C01 gives WO-2612-C01, a revision ADP/QT2611-C02-R1
+   WO-2611-C02-R1), so the two always match: one a quotation. */
+create or replace function public.work_order_ref(p_quote_ref text)
+returns text language sql immutable set search_path = public as $$
+  select 'WO-' || case when coalesce(p_quote_ref, '') ~ '/QT' then regexp_replace(p_quote_ref, '^.*/QT', '')
+                       else regexp_replace(coalesce(p_quote_ref, ''), '[^A-Za-z0-9-]+', '-', 'g') end
+$$;
+revoke all on function public.work_order_ref(text) from public, anon, authenticated;
+
+/* The period a quotation gives: from the client's preferred start, else
+   its lines' start, else the day it was approved (else today), over its
+   term. */
+create or replace function public.work_order_period(q public.quotations)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_start date;
+  v_term int;
+begin
+  v_start := coalesce(q.commence_on,
+    (select min(s.start_on::date) from public.client_services s
+      where s.quotation_id = q.id and s.archived_at is null and s.start_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+    (q.reviewed_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date);
+  v_term := case when exists (select 1 from jsonb_array_elements(q.lines) l where l->>'basis' = 'month')
+                 then greatest(1, coalesce(nullif(q.totals->>'term', '')::int,
+                   (select max(nullif(l->>'months', '')::int) from jsonb_array_elements(q.lines) l), 1))
+                 else 0 end;
+  return jsonb_build_object('start', v_start,
+    'end', case when v_term > 0 then (v_start + make_interval(months => v_term) - interval '1 day')::date else v_start end);
+end $$;
+revoke all on function public.work_order_period(public.quotations) from public, anon, authenticated;
+
+/* Preview work order: what a quotation not yet signed and approved would
+   give, read at Clients: Quotations View, nothing saved and no reference
+   given (the user, 2026-12-04: "before quotation confirmation / sealed,
+   then work order only in preview"). */
+create or replace function public.work_order_preview(p_quotation uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  q  public.quotations;
+  c  public.clients;
+  v_per jsonb;
+  v_card jsonb;
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'view') then return jsonb_build_object('error', 'denied'); end if;
+  select * into q from public.quotations x where x.id = p_quotation;
+  if q.id is null or q.removed_at is not null or not public.client_scope_ok('client', q.client_id, 'view') then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  select * into c from public.clients x where x.id = q.client_id;
+  v_per := public.work_order_period(q);
+  select jsonb_strip_nulls(jsonb_build_object('name', k.name, 'salutation', k.salutation, 'role', k.role, 'phone', k.phone, 'email', k.email))
+    into v_card from public.client_contacts k
+   where k.client_id = q.client_id and k.archived_at is null
+   order by k.is_primary desc nulls last, k.created_at limit 1;
+  return jsonb_build_object('ok', true, 'quotation', case when q.confirmed_at is null and q.source <> 'website' then null else q.ref end,
+    'scope', public.work_order_scope(q.id), 'period_start', v_per->>'start', 'period_end', v_per->>'end',
+    'lead_name', (select t.name from public.team_members t where t.id = c.owner_id and t.active), 'contact', v_card);
+end $$;
+revoke all on function public.work_order_preview(uuid) from public, anon;
+grant execute on function public.work_order_preview(uuid) to authenticated;
+
+/* What the sheet opens with for a quotation: its scope, the period from
+   its start (the client's preferred start, else its lines' start, else the
+   day it was approved) over its term, the client's person in charge and
+   primary contact. */
+create or replace function public.work_order_prefill(p_quotation uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  q  public.quotations;
+  c  public.clients;
+  v_why text;
+  v_per jsonb;
+  v_contact uuid;
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into q from public.quotations x where x.id = p_quotation;
+  if q.id is null or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+  v_why := public.work_order_ready(q);
+  if v_why is not null then return jsonb_build_object('error', v_why); end if;
+  if exists (select 1 from public.work_orders w where w.quotation_id = q.id) then
+    return jsonb_build_object('error', case when exists (select 1 from public.work_orders w where w.quotation_id = q.id and w.removed_at is null)
+                                            then 'exists' else 'removed-exists' end);
+  end if;
+  select * into c from public.clients x where x.id = q.client_id;
+  v_per := public.work_order_period(q);
+  select k.id into v_contact from public.client_contacts k
+   where k.client_id = q.client_id and k.archived_at is null
+   order by k.is_primary desc nulls last, k.created_at limit 1;
+  return jsonb_build_object('ok', true, 'quotation', q.ref, 'scope', public.work_order_scope(q.id),
+    'ref', public.work_order_ref(q.ref), 'period_start', v_per->>'start', 'period_end', v_per->>'end',
+    'lead_id', (select t.id from public.team_members t where t.id = c.owner_id and t.active),
+    'contact_id', v_contact);
+end $$;
+revoke all on function public.work_order_prefill(uuid) from public, anon;
+grant execute on function public.work_order_prefill(uuid) to authenticated;
+
+
+/* Make or edit a work order. The scope is the quotation's, read again
+   here: the page sends only which lines stay and a note on each, never a
+   line's words. Typed words carrying an amount are refused. */
+create or replace function public.work_order_save(p_id uuid, p_quotation uuid, p_payload jsonb, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  pl  jsonb := coalesce(p_payload, '{}'::jsonb);
+  w   public.work_orders;
+  q   public.quotations;
+  v_why text;
+  v_base jsonb;
+  v_scope jsonb := '[]'::jsonb;
+  v_line jsonb;
+  v_pick jsonb;
+  v_note text;
+  v_start date;
+  v_end date;
+  v_schedule text := nullif(btrim(coalesce(pl->>'schedule', '')), '');
+  v_delivery text := nullif(btrim(coalesce(pl->>'delivery', '')), '');
+  v_notes text := nullif(btrim(coalesce(pl->>'notes', '')), '');
+  v_lead uuid;
+  v_lead_name text;
+  v_contact uuid;
+  v_card jsonb;
+  v_ref text;
+  v_kept int := 0;
+  v_now timestamptz := now();
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_id is not null then
+    select * into w from public.work_orders x where x.id = p_id for update;
+    if w.id is null or not public.client_scope_ok('client', w.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+    if w.removed_at is not null then return jsonb_build_object('error', 'removed'); end if;
+    if w.status = 'completed' then return jsonb_build_object('error', 'completed'); end if;
+    if p_expected is not null and w.updated_at is distinct from p_expected then
+      return jsonb_build_object('error', 'stale', 'row', to_jsonb(w));
+    end if;
+    select * into q from public.quotations x where x.id = w.quotation_id;
+  else
+    select * into q from public.quotations x where x.id = p_quotation for update;
+    if q.id is null or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+    v_why := public.work_order_ready(q);
+    if v_why is not null then return jsonb_build_object('error', v_why); end if;
+    if exists (select 1 from public.work_orders x where x.quotation_id = q.id) then
+      return jsonb_build_object('error', case when exists (select 1 from public.work_orders x where x.quotation_id = q.id and x.removed_at is null)
+                                              then 'exists' else 'removed-exists' end);
+    end if;
+  end if;
+
+  -- Every check before any write.
+  begin
+    v_start := nullif(pl->>'period_start', '')::date;
+    v_end := nullif(pl->>'period_end', '')::date;
+  exception when others then
+    return jsonb_build_object('error', 'bad-period');
+  end;
+  if v_start is null or v_end is null or v_end < v_start then return jsonb_build_object('error', 'bad-period'); end if;
+  if length(coalesce(v_schedule, '')) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'schedule', 'max', 2000); end if;
+  if length(coalesce(v_delivery, '')) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'delivery', 'max', 2000); end if;
+  if length(coalesce(v_notes, '')) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'notes', 'max', 2000); end if;
+  if public.work_order_priced(v_schedule) or public.work_order_priced(v_delivery) or public.work_order_priced(v_notes) then
+    return jsonb_build_object('error', 'has-amount');
+  end if;
+  if coalesce(pl->>'lead_id', '') <> '' then
+    if pl->>'lead_id' !~ '^[0-9a-f-]{36}$' then return jsonb_build_object('error', 'bad-lead'); end if;
+    select t.id, t.name into v_lead, v_lead_name from public.team_members t where t.id = (pl->>'lead_id')::uuid and t.active;
+    if v_lead is null then return jsonb_build_object('error', 'bad-lead'); end if;
+  end if;
+  if coalesce(pl->>'contact_id', '') <> '' then
+    if pl->>'contact_id' !~ '^[0-9a-f-]{36}$' then return jsonb_build_object('error', 'bad-contact'); end if;
+    select k.id, jsonb_strip_nulls(jsonb_build_object('name', k.name, 'salutation', k.salutation, 'role', k.role,
+             'phone', k.phone, 'email', k.email))
+      into v_contact, v_card
+      from public.client_contacts k where k.id = (pl->>'contact_id')::uuid and k.client_id = q.client_id and k.archived_at is null;
+    if v_contact is null then return jsonb_build_object('error', 'bad-contact'); end if;
+  end if;
+  v_base := public.work_order_scope(q.id);
+  for v_line in select * from jsonb_array_elements(v_base) loop
+    select p into v_pick from jsonb_array_elements(case when jsonb_typeof(pl->'lines') = 'array' then pl->'lines' else '[]'::jsonb end) p
+     where p->>'i' = v_line->>'i' limit 1;
+    v_note := nullif(btrim(coalesce(v_pick->>'note', '')), '');
+    if length(coalesce(v_note, '')) > 500 then return jsonb_build_object('error', 'too-long', 'field', 'n' || (v_line->>'i'), 'max', 500); end if;
+    if public.work_order_priced(v_note) then return jsonb_build_object('error', 'has-amount'); end if;
+    v_line := v_line || jsonb_build_object('included', coalesce((v_pick->>'included')::boolean, true));
+    if v_note is not null then v_line := v_line || jsonb_build_object('note', v_note); end if;
+    if (v_line->>'included')::boolean then v_kept := v_kept + 1; end if;
+    v_scope := v_scope || jsonb_build_array(v_line);
+  end loop;
+  if v_kept = 0 then return jsonb_build_object('error', 'no-lines'); end if;
+  if public.work_order_priced(v_scope::text) then return jsonb_build_object('error', 'has-amount'); end if;
+
+  if p_id is null then
+    v_ref := public.work_order_ref(q.ref);
+    insert into public.work_orders (client_id, quotation_id, ref, scope, period_start, period_end, schedule, lead_id, lead_name,
+                                    contact_id, contact, delivery, notes, made_by, made_by_id, updated_by, updated_by_id)
+    values (q.client_id, q.id, v_ref, v_scope, v_start, v_end, v_schedule, v_lead, v_lead_name, v_contact, v_card, v_delivery, v_notes,
+            me.name, me.id, me.name, me.id)
+    returning * into w;
+    insert into public.activity_log (actor, action, subject, detail, client_id)
+    values (me.name, 'client.work_order', q.brand, w.ref || ' created from ' || q.ref, q.client_id);
+  else
+    update public.work_orders
+       set scope = v_scope, period_start = v_start, period_end = v_end, schedule = v_schedule, lead_id = v_lead, lead_name = v_lead_name,
+           contact_id = v_contact, contact = v_card, delivery = v_delivery, notes = v_notes,
+           updated_by = me.name, updated_by_id = me.id, updated_at = v_now
+     where id = w.id
+    returning * into w;
+    insert into public.activity_log (actor, action, subject, detail, client_id)
+    values (me.name, 'client.work_order', q.brand, w.ref || ' edited', q.client_id);
+  end if;
+  return jsonb_build_object('ok', true, 'id', w.id, 'ref', w.ref, 'row', to_jsonb(w));
+end $$;
+revoke all on function public.work_order_save(uuid, uuid, jsonb, timestamptz) from public, anon;
+grant execute on function public.work_order_save(uuid, uuid, jsonb, timestamptz) to authenticated;
+
+/* Issue, Mark completed, Reopen, Remove and Restore, each with its way
+   back: `draft` takes an issued one back to Draft (Issue's Undo), Reopen a
+   completed one to Issued, Restore a removed one. */
+create or replace function public.work_order_set(p_id uuid, p_act text, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  w  public.work_orders;
+  v_brand text;
+  v_word text;
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_act, '') not in ('issue', 'draft', 'complete', 'reopen', 'remove', 'restore') then return jsonb_build_object('error', 'bad-act'); end if;
+  select * into w from public.work_orders x where x.id = p_id for update;
+  if w.id is null or not public.client_scope_ok('client', w.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+  if p_expected is not null and w.updated_at is distinct from p_expected then
+    return jsonb_build_object('error', 'stale', 'row', to_jsonb(w));
+  end if;
+  if p_act = 'restore' then
+    if w.removed_at is null then return jsonb_build_object('ok', true, 'row', to_jsonb(w)); end if;
+  elsif w.removed_at is not null then
+    return jsonb_build_object('error', 'removed');
+  end if;
+  if p_act = 'issue' and w.status <> 'draft' then return jsonb_build_object('error', 'not-draft'); end if;
+  if p_act in ('complete', 'draft') and w.status <> 'issued' then return jsonb_build_object('error', 'not-issued'); end if;
+  if p_act = 'reopen' and w.status <> 'completed' then return jsonb_build_object('error', 'not-completed'); end if;
+  update public.work_orders
+     set status = case p_act when 'issue' then 'issued' when 'draft' then 'draft' when 'complete' then 'completed' when 'reopen' then 'issued' else status end,
+         issued_at = case p_act when 'issue' then now() when 'draft' then null else issued_at end,
+         issued_by = case p_act when 'issue' then me.name when 'draft' then null else issued_by end,
+         issued_by_id = case p_act when 'issue' then me.id when 'draft' then null else issued_by_id end,
+         completed_at = case p_act when 'complete' then now() when 'reopen' then null else completed_at end,
+         completed_by = case p_act when 'complete' then me.name when 'reopen' then null else completed_by end,
+         completed_by_id = case p_act when 'complete' then me.id when 'reopen' then null else completed_by_id end,
+         removed_at = case p_act when 'remove' then now() when 'restore' then null else removed_at end,
+         removed_by = case p_act when 'remove' then me.name when 'restore' then null else removed_by end,
+         removed_by_id = case p_act when 'remove' then me.id when 'restore' then null else removed_by_id end,
+         updated_by = me.name, updated_by_id = me.id, updated_at = now()
+   where id = w.id
+  returning * into w;
+  select q.brand into v_brand from public.quotations q where q.id = w.quotation_id;
+  v_word := case p_act when 'issue' then ' issued' when 'draft' then ' reverted to draft' when 'complete' then ' marked completed' when 'reopen' then ' reopened'
+                       when 'remove' then ' removed' else ' restored' end;
+  insert into public.activity_log (actor, action, subject, detail, client_id)
+  values (me.name, 'client.work_order', coalesce(v_brand, ''), w.ref || v_word, w.client_id);
+  return jsonb_build_object('ok', true, 'row', to_jsonb(w));
+end $$;
+revoke all on function public.work_order_set(uuid, text, timestamptz) from public, anon;
+grant execute on function public.work_order_set(uuid, text, timestamptz) to authenticated;
+
+/* Delete: a removed work order that was never issued, its reference typed
+   back, at Clients: Quotations Full Access. An issued one is kept. */
+create or replace function public.work_order_delete(p_id uuid, p_ref text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  w  public.work_orders;
+  v_brand text;
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into w from public.work_orders x where x.id = p_id for update;
+  if w.id is null or not public.client_scope_ok('client', w.client_id, 'manage') then return jsonb_build_object('error', 'not-found'); end if;
+  if upper(btrim(coalesce(p_ref, ''))) <> upper(w.ref) then return jsonb_build_object('error', 'mismatch'); end if;
+  if w.removed_at is null then return jsonb_build_object('error', 'not-removed'); end if;
+  if w.issued_at is not null then return jsonb_build_object('error', 'issued'); end if;
+  select q.brand into v_brand from public.quotations q where q.id = w.quotation_id;
+  delete from public.work_orders where id = w.id;
+  insert into public.activity_log (actor, action, subject, detail, client_id)
+  values (me.name, 'client.work_order', coalesce(v_brand, ''), w.ref || ' deleted', w.client_id);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.work_order_delete(uuid, text) from public, anon;
+grant execute on function public.work_order_delete(uuid, text) to authenticated;
+
+grant execute on function public.activity_section(text) to authenticated;
+
+-- END OF WORK ORDERS ---------------------------------------------------------
 
 select public.functions_tidy();
