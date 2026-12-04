@@ -8,6 +8,8 @@
     ai_drafts: 'id report_id team_member_id outcome created_at client_id kind period_start period_end purpose result basis version_no brand_id batch_id input_tokens output_tokens model script_id web_searches agent_steps',
     brand_analyses: 'id client_id version analysis sources basis hypothesis model press_id created_by created_at confirmed_by confirmed_at',
     client_brands: 'id client_id name active logo created_at updated_at',
+
+    work_orders: 'id client_id quotation_id ref status scope period_start period_end schedule lead_id lead_name contact_id contact delivery notes made_by made_by_id updated_by updated_by_id issued_at issued_by issued_by_id completed_at completed_by completed_by_id removed_at removed_by removed_by_id created_at updated_at',
     meta_links: 'id client_id brand_id ad_accounts page instagram updated_at updated_by updated_by_id',
     sm_report_audits: 'id report_id version_no read_at by_id by_name outcome print diffs note',
     announcements: 'id audience tone body_en body_zh link starts_at ends_at ended_at created_by created_at updated_by updated_at created_by_id updated_by_id',
@@ -127,6 +129,8 @@
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
 
     doc_templates_list: '', doc_template_remove: 'p_id p_removed',
+
+    work_order_prefill: 'p_quotation', work_order_preview: 'p_quotation', work_order_save: 'p_id p_quotation p_payload p_expected', work_order_set: 'p_id p_act p_expected', work_order_delete: 'p_id p_ref',
     doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected',
     doc_access_set: 'p_kind p_key p_section p_level',
     doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem',
@@ -1425,7 +1429,7 @@
   }
 
   var SCOPE_KIND = {
-    clients: ['self', 'id'], client_contacts: ['client', 'client_id'], client_services: ['client', 'client_id'], quotations: ['client', 'client_id'],
+    clients: ['self', 'id'], client_contacts: ['client', 'client_id'], client_services: ['client', 'client_id'], quotations: ['client', 'client_id'], work_orders: ['client', 'client_id'],
     client_documents: ['client', 'client_id'], client_document_deletions: ['client', 'client_id'],
     client_requests: ['client', 'client_id'], client_touches: ['client', 'client_id'],
     documents: ['client', 'client_id'], drive_assets: ['client', 'client_id'], campaigns: ['client', 'client_id'],
@@ -1594,6 +1598,7 @@
     client_document_seq: { r: 'clients.documents:view' },
     client_document_deletions: { r: 'clients.documents:work' },
     quotations: { r: 'clients.quotes:view' },
+    work_orders: { r: 'clients.quotes:view' },
     links: { r: 'links:view', i: 'links:work', u: 'links:work', d: 'links:manage' },
     link_qrs: { r: 'links:view', i: 'links:work', u: 'links:work', d: 'links:manage' },
     link_clicks: { r: 'links:view' },
@@ -6743,6 +6748,167 @@ function cardSlugFree(name, self, email) {
     return RANK[held || 'none'] >= RANK[level || 'work'];
   }
 
+  function woPriced(t) { return /(^|[^a-z])(rm|myr|sgd|usd)\s*[0-9]|\$\s*[0-9]|[0-9]\s*(rm|myr|sgd|usd)([^a-z]|$)/i.test(String(t || '')); }
+  function woLabel(t) {
+    t = String(t || '');
+    if (!woPriced(t)) return t.trim() || 'Service';
+    var out = [];
+    t.split(/\s*(?:·|,)\s*/).some(function (p) { if (woPriced(p)) return true; out.push(p); return false; });
+    var s = out.join(' · ');
+    if (!s) s = t.replace(/(rm|myr|sgd|usd|s\$|us\$|\$)\s*[0-9][0-9,]*(\.[0-9]+)?/gi, '').replace(/\s+(up to|to|of|at|from)?\s*$/i, '').trim();
+    return s || 'Service';
+  }
+  function woScope(q) {
+    var t = q.totals || {}, brands = Array.isArray(t.brands) && t.brands.length > 1 ? t.brands : null;
+    return (q.lines || []).map(function (l, i) {
+      var lab = brands && /^[0-9]{1,2}$/.test(String(l.brand || '')) && brands[Number(l.brand)] && String(brands[Number(l.brand)].name || '').trim()
+        ? String(brands[Number(l.brand)].name).trim() + ' · ' + (String(l.label || '').trim() || 'Service') : (String(l.label || '').trim() || 'Service');
+      return { i: i, label: woLabel(lab), qty: /^[0-9]{1,4}(\.0+)?$/.test(String(l.qty == null ? '' : l.qty)) ? Math.round(Number(l.qty)) : 1,
+        basis: l.basis === 'month' ? 'month' : 'once', months: l.basis === 'month' ? (Number(l.months) || Number(t.term) || null) : null,
+        detail: (Array.isArray(l.detail) ? l.detail : []).filter(function (d) { return String(d).trim() && !woPriced(d); }) };
+    });
+  }
+  function woReady(q) {
+    if (!q || q.removed_at) return 'not-found';
+    if (!q.signed_at || !q.reviewed_at) return 'not-confirmed';
+    if (q.status === 'not_proceeding' || q.withdrawn_at) return 'not-proceeding';
+    if ((DB.quotations || []).some(function (x) { return x.replaces === q.id && !x.removed_at; })) return 'revised';
+    return null;
+  }
+  function woRef(r) { r = String(r || ''); return 'WO-' + (/\/QT/.test(r) ? r.replace(/^.*\/QT/, '') : r.replace(/[^A-Za-z0-9-]+/g, '-')); }
+  function woPeriod(q) {
+    var lines = q.lines || [], monthly = lines.some(function (l) { return l.basis === 'month'; });
+    var svcStart = (DB.client_services || []).filter(function (s) { return s.quotation_id === q.id && !s.archived_at && /^\d{4}-\d{2}-\d{2}$/.test(String(s.start_on || '')); })
+      .map(function (s) { return s.start_on; }).sort()[0];
+    var start = q.commence_on || svcStart || (q.reviewed_at ? new Date(Date.parse(q.reviewed_at) + 8 * 3600e3).toISOString().slice(0, 10) : kualaDay());
+    var term = monthly ? Math.max(1, Number((q.totals || {}).term) || lines.reduce(function (m, l) { return Math.max(m, Number(l.months) || 0); }, 0) || 1) : 0;
+    var end = start;
+    if (term) { var e = new Date(start + 'T00:00:00Z'); e.setUTCMonth(e.getUTCMonth() + term); e.setUTCDate(e.getUTCDate() - 1); end = e.toISOString().slice(0, 10); }
+    return [start, end];
+  }
+  function woContact(clientId) {
+    return (DB.client_contacts || []).filter(function (k) { return k.client_id === clientId && !k.archived_at; })
+      .sort(function (x, y) { return (y.is_primary ? 1 : 0) - (x.is_primary ? 1 : 0) || String(x.created_at || '').localeCompare(String(y.created_at || '')); })[0];
+  }
+  function woClientOk(clientId, level) {
+    var c = (DB.clients || []).filter(function (x) { return x.id === clientId; })[0];
+    return !c || scopeRowOk(c.stage, c.owner, c.owner_id, level, c.sales_by);
+  }
+  function workOrderRpc(name, a) {
+    var me = opsMe(), now = new Date().toISOString();
+    if (!DB.work_orders) DB.work_orders = [];
+    var log = function (w, detail) {
+      var q = (DB.quotations || []).filter(function (x) { return x.id === w.quotation_id; })[0];
+      logAct('client.work_order', (q && q.brand) || '', detail, w.client_id);
+    };
+    if (name === 'work_order_delete') {
+      if (!me || !opsAllowed('clients.quotes', 'manage')) return { error: 'denied' };
+      var dw = DB.work_orders.filter(function (x) { return x.id === a.p_id; })[0];
+      if (!dw || !woClientOk(dw.client_id, 'manage')) return { error: 'not-found' };
+      if (String(a.p_ref || '').trim().toUpperCase() !== dw.ref.toUpperCase()) return { error: 'mismatch' };
+      if (!dw.removed_at) return { error: 'not-removed' };
+      if (dw.issued_at) return { error: 'issued' };
+      DB.work_orders = DB.work_orders.filter(function (x) { return x.id !== dw.id; });
+      log(dw, dw.ref + ' deleted');
+      return { ok: true };
+    }
+    if (name === 'work_order_preview') {
+      if (!me || !opsAllowed('clients.quotes', 'view')) return { error: 'denied' };
+      var pq = (DB.quotations || []).filter(function (x) { return x.id === a.p_quotation && !x.removed_at; })[0];
+      if (!pq || !woClientOk(pq.client_id, 'view')) return { error: 'not-found' };
+      var pper = woPeriod(pq), pcl = (DB.clients || []).filter(function (c) { return c.id === pq.client_id; })[0] || {};
+      var plead = (DB.team_members || []).filter(function (m) { return m.id === pcl.owner_id && m.active !== false; })[0];
+      var pk = woContact(pq.client_id), pcard = null;
+      if (pk) { pcard = {}; ['name', 'salutation', 'role', 'phone', 'email'].forEach(function (f) { if (pk[f]) pcard[f] = pk[f]; }); }
+      return { ok: true, quotation: pq.confirmed_at === null && pq.source !== 'website' ? null : pq.ref, scope: woScope(pq),
+        period_start: pper[0], period_end: pper[1], lead_name: plead ? plead.name : null, contact: pcard };
+    }
+    if (!me || !opsAllowed('clients.quotes', 'work')) return { error: 'denied' };
+    if (name === 'work_order_set') {
+      var acts = ['issue', 'draft', 'complete', 'reopen', 'remove', 'restore'];
+      if (acts.indexOf(a.p_act) < 0) return { error: 'bad-act' };
+      var sw = DB.work_orders.filter(function (x) { return x.id === a.p_id; })[0];
+      if (!sw || !woClientOk(sw.client_id, 'work')) return { error: 'not-found' };
+      if (a.p_expected && sw.updated_at !== a.p_expected) return { error: 'stale', row: JSON.parse(JSON.stringify(sw)) };
+      if (a.p_act === 'restore') { if (!sw.removed_at) return { ok: true, row: JSON.parse(JSON.stringify(sw)) }; }
+      else if (sw.removed_at) return { error: 'removed' };
+      if (a.p_act === 'issue' && sw.status !== 'draft') return { error: 'not-draft' };
+      if ((a.p_act === 'complete' || a.p_act === 'draft') && sw.status !== 'issued') return { error: 'not-issued' };
+      if (a.p_act === 'reopen' && sw.status !== 'completed') return { error: 'not-completed' };
+      if (a.p_act === 'issue') Object.assign(sw, { status: 'issued', issued_at: now, issued_by: me.name, issued_by_id: me.id });
+      if (a.p_act === 'draft') Object.assign(sw, { status: 'draft', issued_at: null, issued_by: null, issued_by_id: null });
+      if (a.p_act === 'complete') Object.assign(sw, { status: 'completed', completed_at: now, completed_by: me.name, completed_by_id: me.id });
+      if (a.p_act === 'reopen') Object.assign(sw, { status: 'issued', completed_at: null, completed_by: null, completed_by_id: null });
+      if (a.p_act === 'remove') Object.assign(sw, { removed_at: now, removed_by: me.name, removed_by_id: me.id });
+      if (a.p_act === 'restore') Object.assign(sw, { removed_at: null, removed_by: null, removed_by_id: null });
+      Object.assign(sw, { updated_at: now, updated_by: me.name, updated_by_id: me.id });
+      log(sw, sw.ref + ({ issue: ' issued', draft: ' reverted to draft', complete: ' marked completed', reopen: ' reopened', remove: ' removed', restore: ' restored' })[a.p_act]);
+      return { ok: true, row: JSON.parse(JSON.stringify(sw)) };
+    }
+    var w = null, q = null;
+    if (name === 'work_order_save' && a.p_id) {
+      w = DB.work_orders.filter(function (x) { return x.id === a.p_id; })[0];
+      if (!w || !woClientOk(w.client_id, 'work')) return { error: 'not-found' };
+      if (w.removed_at) return { error: 'removed' };
+      if (w.status === 'completed') return { error: 'completed' };
+      if (a.p_expected && w.updated_at !== a.p_expected) return { error: 'stale', row: JSON.parse(JSON.stringify(w)) };
+      q = (DB.quotations || []).filter(function (x) { return x.id === w.quotation_id; })[0];
+    } else {
+      q = (DB.quotations || []).filter(function (x) { return x.id === a.p_quotation; })[0];
+      if (!q || !woClientOk(q.client_id, 'work')) return { error: 'not-found' };
+      var why = woReady(q);
+      if (why) return { error: why };
+      var held = DB.work_orders.filter(function (x) { return x.quotation_id === q.id; });
+      if (held.length) return { error: held.some(function (x) { return !x.removed_at; }) ? 'exists' : 'removed-exists' };
+    }
+    if (name === 'work_order_prefill') {
+      var per = woPeriod(q), start = per[0], end = per[1];
+      var cl = (DB.clients || []).filter(function (c) { return c.id === q.client_id; })[0] || {};
+      var lead = (DB.team_members || []).filter(function (m) { return m.id === cl.owner_id && m.active !== false; })[0];
+      var k0 = woContact(q.client_id);
+      return { ok: true, quotation: q.ref, ref: woRef(q.ref), scope: woScope(q), period_start: start, period_end: end, lead_id: lead ? lead.id : null, contact_id: k0 ? k0.id : null };
+    }
+    var pl = a.p_payload || {};
+    var s0 = String(pl.period_start || ''), e0 = String(pl.period_end || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s0) || !/^\d{4}-\d{2}-\d{2}$/.test(e0) || e0 < s0) return { error: 'bad-period' };
+    var txt = function (k) { return String(pl[k] || '').trim() || null; };
+    var longK = ['schedule', 'delivery', 'notes'].filter(function (k) { return (txt(k) || '').length > 2000; })[0];
+    if (longK) return { error: 'too-long', field: longK, max: 2000 };
+    if (['schedule', 'delivery', 'notes'].some(function (k) { return woPriced(txt(k)); })) return { error: 'has-amount' };
+    var lead2 = null, card = null, kid = null;
+    if (pl.lead_id) { lead2 = (DB.team_members || []).filter(function (m) { return m.id === pl.lead_id && m.active !== false; })[0]; if (!lead2) return { error: 'bad-lead' }; }
+    if (pl.contact_id) {
+      var k1 = (DB.client_contacts || []).filter(function (k) { return k.id === pl.contact_id && k.client_id === q.client_id && !k.archived_at; })[0];
+      if (!k1) return { error: 'bad-contact' };
+      kid = k1.id; card = {};
+      ['name', 'salutation', 'role', 'phone', 'email'].forEach(function (f) { if (k1[f]) card[f] = k1[f]; });
+    }
+    var picks = Array.isArray(pl.lines) ? pl.lines : [], scope = [], bad = '', longN = '';
+    woScope(q).forEach(function (l) {
+      var pk = picks.filter(function (p) { return String(p.i) === String(l.i); })[0] || {};
+      var note = String(pk.note || '').trim();
+      if (note.length > 500 && !bad) { bad = 'too-long'; longN = 'n' + l.i; }
+      if (woPriced(note)) bad = bad || 'has-amount';
+      l.included = pk.included === false ? false : true;
+      if (note) l.note = note;
+      scope.push(l);
+    });
+    if (bad) return bad === 'too-long' ? { error: bad, field: longN, max: 500 } : { error: bad };
+    if (!scope.some(function (l) { return l.included; })) return { error: 'no-lines' };
+    var vals = { scope: scope, period_start: s0, period_end: e0, schedule: txt('schedule'), lead_id: lead2 ? lead2.id : null, lead_name: lead2 ? lead2.name : null,
+      contact_id: kid, contact: card, delivery: txt('delivery'), notes: txt('notes'), updated_by: me.name, updated_by_id: me.id, updated_at: now };
+    if (!w) {
+      w = Object.assign({ id: nid('wo'), client_id: q.client_id, quotation_id: q.id, ref: woRef(q.ref), status: 'draft', made_by: me.name, made_by_id: me.id,
+        issued_at: null, issued_by: null, issued_by_id: null, completed_at: null, completed_by: null, completed_by_id: null,
+        removed_at: null, removed_by: null, removed_by_id: null, created_at: now }, vals);
+      DB.work_orders.push(w);
+      log(w, w.ref + ' created from ' + q.ref);
+    } else {
+      Object.assign(w, vals);
+      log(w, w.ref + ' edited');
+    }
+    return { ok: true, id: w.id, ref: w.ref, row: JSON.parse(JSON.stringify(w)) };
+  }
   function idFormats() {
     if (DB.id_formats) {
       if (!DB.id_formats.trip) DB.id_formats.trip = { prefix: 'OS', width: 2, next_no: 1 };
@@ -12664,6 +12830,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (tAdd + tMoved.length + tOff) logAct('team.changed', 'Tax codes', [args.p_replace ? 'Read from Bukku' : '', tAdd ? tAdd + ' added' : '',
         tMoved.join(', '), tOff ? tOff + ' no longer offered' : ''].filter(Boolean).join(' · '));
       return Promise.resolve({ data: tList(), error: null });
+    }
+
+    if (/^work_order_(prefill|preview|save|set|delete)$/.test(name)) {
+      var wfr = window.__refuseRpc && window.__refuseRpc[name];
+      if (wfr) return Promise.resolve({ data: null, error: { message: wfr } });
+      var woOut = workOrderRpc(name, args || {});
+      persist();
+      return Promise.resolve({ data: woOut, error: null });
     }
 
     if (name === 'id_formats_list' || name === 'id_format_set' || name === 'campaign_job_ref') {

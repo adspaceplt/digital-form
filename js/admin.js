@@ -3577,6 +3577,7 @@
     'client.billing':        ['Billing updated', '', 'clients'],
     'client.brand':          ['Brand updated', '', 'clients'],
     'client.quotation':      ['Quotation', '', 'clients'],
+    'client.work_order':     ['Work order', '', 'clients'],
     /* A prospect's or client's own step on a quotation link (QUOTATION LINK
        ACTIVITY, 2026-11-25), each line opening to its visit. */
     'quotation.requested':   ['Quotation requested', '', 'clients'],

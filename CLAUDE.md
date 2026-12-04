@@ -400,7 +400,7 @@ only a one-line pointer to it.
 | Personnel | `docs/rules/personnel.md` | `js/personnel.js`, `js/xlsx.js` |
 | Health | `docs/rules/health.md` | `js/health.js` |
 | Reports | `docs/rules/reports.md` | `js/reports.js`, `js/smreport.js`, `supabase/functions/report-draft`, `supabase/functions/meta-import` |
-| Services | `docs/rules/services.md` | `js/quotes.js`, `js/quotepdf.js`, `js/ratecardpdf.js`, `js/quote.js`, `quote/`, `supabase/functions/quote-request`, `js/money.js` |
+| Services | `docs/rules/services.md` | `js/quotes.js`, `js/workorders.js`, `js/quotepdf.js`, `js/ratecardpdf.js`, `js/quote.js`, `quote/`, `supabase/functions/quote-request`, `js/money.js` |
 | Client portal | `docs/rules/client-portal.md` | `client/`, `js/portal.js` |
 | Client feedback | `docs/rules/client-feedback.md` | `js/feedback.js`, `js/fbform.js`, `feedback/` |
 | Short Links | `docs/rules/short-links.md` | `workers/links` |
