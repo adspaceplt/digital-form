@@ -1,7 +1,7 @@
 /* The sign-in gate (2026-12-04, the user): one copy for every page outside
- * the console that only a colleague may use (/pos first; /xmas26/host moves
- * to it next, docs/rules/security.md). The page reads the console's own
- * session (js/api.js) and asks the database whether the person may open it;
+ * the console that only a colleague may use (/pos first,
+ * docs/rules/security.md). The page reads the console's own session
+ * (js/api.js) and asks the database whether the person may open it;
  * this script does the two things around that answer, the same on every page:
  *
  *   ADspaceGate.signIn()      — signed out: straight to the console's sign-in,
