@@ -170,6 +170,7 @@ Moved whole from `DESIGN.md` §6, which keeps a one-line pointer here; read whol
 - No dashes in copy where avoidable. Dates `12 Sept 2026`, months `Oct 2026`,
   money `RM 8,490.00`, agreement prose `16 September 2026`.
 - A date the reader waits on (a deadline, an appointment, a page back by) carries its weekday: `20 Nov 2026 (Friday)`, `2026年11月20日（星期五）`, with its time `20 Nov 2026 (Friday), 12:30pm` (`ADspaceClock.date` `named`, `ADspaceClock.due`; `named: 'ahead'` once it has passed); a history date never does (the user, 2026-11-20).
+- A cover's line of two sentences or more breaks between them, each sentence starting a line of its own, on every cover and lock (`.cover-panel > p`, `.lockcard > p`, never a `.msg`): drawn by `js/maintenance.js` (`sentences`, `br.sent-br`), never by a page, so the words are written as one line (the user, 2026-12-04).
 - Client-page cover words live in `js/words.js`:
   - "Link not recognised / Please contact your ADspace account manager.";
   - "Access code / Enter the access code provided.";

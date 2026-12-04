@@ -17,13 +17,18 @@
     return br && os ? br + ' on ' + os : (br || os);
   }
   function db(c) { return c || (window.ADspaceAPI && window.ADspaceAPI.client); }
+  /* The note of the latest sign-in on this page, while it is asked: a page
+     that moves on at once (the console sent back to a gated page,
+     js/gate.js) waits for it first. */
+  var noting = null;
   function signedIn(method, c) {
     try { localStorage.setItem(KEY + page(), method === 'passkey' ? 'passkey' : 'email'); } catch (e) { /* no tag */ }
     var d = db(c);
     if (!d) return Promise.resolve(false);
-    return Promise.resolve(d.rpc('signin_note', { p_method: method, p_device: device() }))
+    noting = Promise.resolve(d.rpc('signin_note', { p_method: method, p_device: device() }))
       .then(function (r) { return !!(r && !r.error); })
       .catch(function () { return false; });
+    return noting;
   }
   function before() {
     var d = db();
@@ -59,5 +64,5 @@
       if (d) d.auth.getSession().then(function (r) { if (r && r.data && r.data.session) signedIn('link'); }).catch(function () {});
     });
   }
-  window.ADspaceSignin = { signedIn: signedIn, lastUsed: lastUsed, lastWay: lastWay, before: before, line: line, device: device };
+  window.ADspaceSignin = { signedIn: signedIn, noting: function () { return noting; }, lastUsed: lastUsed, lastWay: lastWay, before: before, line: line, device: device };
 })();

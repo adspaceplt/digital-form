@@ -6,10 +6,13 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
 - Who: Finance access is Clients: Billing at Work, an admin always
   (`pos_may`); every `pos_*` function re-checks it and the client's scope
   (`client_seen`), never the page alone. `pos_payments` has RLS on, no
-  policy, no grant. Below it the page reads Payments is for colleagues with
-  Finance access. Signed out, one card opens the portal in a new tab and the
-  page looks again on its return (the console's own session,
-  `docs/rules/security.md`).
+  policy, no grant. The page is behind the sign-in gate (`js/gate.js`,
+  `docs/rules/security.md`): signed out, the console's sign-in and back;
+  below Finance access, the gate's cover titled POS. The page's own
+  markup (the list and its sheets) is drawn by `js/pos.js` only once
+  `pos_list` answers, so neither the refused page nor its head names
+  what it does (title ADspace POS, kicker POS, the description the
+  portal's).
 - Money: the amount and currency are fixed by the database at creation
   (`pos_open`): an invoice's amount is its balance in Bukku's copy
   (`bukku_docs`), never the page's figure; a custom amount is RM 1.00 to RM

@@ -708,6 +708,18 @@
       $('workspace').hidden = true;
       return;
     }
+    /* Sent here by a gated page (js/gate.js, /admin/?next=): once signed in,
+       the person goes back to it, once, after this sign-in's note. */
+    var back = window.ADspaceGate && !entered ? window.ADspaceGate.take() : null;
+    if (back) {
+      entered = true;
+      setTimeout(function () {
+        var n = window.ADspaceSignin && ADspaceSignin.noting && ADspaceSignin.noting();
+        var go = function () { location.replace(back); };
+        Promise.race([n || Promise.resolve(), new Promise(function (r) { setTimeout(r, 1500); })]).then(go, go);
+      }, 0);
+      return;
+    }
     // Already decided: a token refresh must not blank the console.
     if (meLoaded) { $('console').hidden = Boolean(!me); return; }
     if (entered) return;
