@@ -129,7 +129,8 @@
       on('codes', biz(), 'code_email_template_get'),
       on('candidates', biz(), 'hiring_email_templates_get'),
       on('clients', biz(), 'feedback_email_templates_get'),
-      on('clients', biz(), 'quote_email_templates_get')
+      on('clients', biz(), 'quote_email_templates_get'),
+      on('clients', biz(), 'pos_email_templates_get')
     ];
     var asked = calls.filter(Boolean).length;
     return Promise.all(calls).then(function (a) {
@@ -157,6 +158,13 @@
          saved with its p_lang (English alone since 2026-11-28). */
       langRows(out, a[9], 'feedback', 'Feedback', function (k) { return FB_WORD[k] || k; }, 'feedback_email_template_save');
       langRows(out, a[10], 'quote', 'Quotation requests', function () { return 'Ask for details'; }, 'quote_email_template_save');
+      /* A payment's link and receipt (PAYMENTS AT /POS, 2026-12-04): the
+         link's button its own, the receipt none. */
+      ((a[11] && a[11].rows) || []).forEach(function (t) {
+        out.push({ id: 'pos:' + t.kind, rec: 'clients', sec: 'Payments', name: t.kind === 'link' ? 'Payment link' : 'Payment receipt', kind: 'pos',
+          btn: t.kind === 'link', pvBtn: t.kind === 'link' ? t.button : '', subject: t.subject, body: t.body, button: t.button || '',
+          save: function (v) { return saveWith('pos_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: t.kind === 'link' ? v.button : null }); } });
+      });
       ((a[4] && a[4].rows) || []).forEach(function (t) {
         var to = t.audience === 'supplier' ? 'suppliers' : 'clients';
         if (to === r) out.push(free(t));
