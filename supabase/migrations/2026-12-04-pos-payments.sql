@@ -316,7 +316,8 @@ begin
     return jsonb_build_object('error', 'state', 'payment', public.pos_row(x));
   end if;
   return jsonb_build_object('ok', true, 'me', me.id, 'me_name', me.name, 'hitpay', x.hitpay_id,
-    'payment', public.pos_row(x), 'methods', to_jsonb(x.methods), 'email', x.payer_email);
+    'payment', public.pos_row(x), 'methods', to_jsonb(x.methods), 'email', x.payer_email,
+    'hand', public.send_ok('email'));
 end $$;
 revoke all on function public.pos_check(uuid, text) from public, anon;
 grant execute on function public.pos_check(uuid, text) to authenticated;
@@ -769,7 +770,8 @@ begin
   end loop;
   return jsonb_build_object('ok', true, 'subject', r[1], 'body', r[2], 'button', nullif(r[3], ''),
     'to', x.payer_email, 'to_name', coalesce(x.payer_name, x.client_name), 'client', x.client_id, 'ref', x.ref,
-    'url', case when public.pos_state(x) = 'waiting' then x.url end, 'by', x.created_by);
+    'url', case when public.pos_state(x) = 'waiting' then x.url end, 'by', x.created_by,
+    'auto', public.auto_send_on('email'));
 end $$;
 revoke all on function public.pos_mail(uuid, text) from public, anon, authenticated;
 grant execute on function public.pos_mail(uuid, text) to service_role;
