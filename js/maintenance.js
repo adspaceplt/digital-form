@@ -335,6 +335,32 @@
         '<span class="lockcard-mark" data-mark="' + o.g + '" aria-hidden="true">' + I.svg(o.g) + '</span>');
     });
   }
+  /* A sentence a line on every cover and lock (docs/rules/copy.md): a break
+     after each stop, the words' text left whole. */
+  var STOP = /([.!?]["'\u2019\u201d)]?)(\s+)(?=["'\u2018\u201c(]?[A-Z0-9\u4e00-\u9fff])|([\u3002\uff01\uff1f])(?=[^\s\u3002\uff01\uff1f\u201d\u300d)])/g;
+  function sentences() {
+    [].forEach.call(document.querySelectorAll('.cover .cover-panel > p:not(.msg):not(.cover-ref), .lockcard > p:not(.msg)'), function (p) {
+      if (p.getAttribute('data-sent') === p.textContent && (p.querySelector('br.sent-br') || p.getAttribute('data-sent-n') === '0')) return;
+      [].forEach.call(p.querySelectorAll('br.sent-br'), function (b) { b.remove(); });
+      p.normalize();
+      var walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, null, false), texts = [], t, n = 0;
+      while ((t = walk.nextNode())) texts.push(t);
+      texts.forEach(function (node) {
+        var cuts = [], m, v = node.nodeValue;
+        STOP.lastIndex = 0;
+        while ((m = STOP.exec(v))) cuts.push(m.index + (m[1] ? m[1].length : m[3].length));
+        for (var i = cuts.length - 1; i >= 0; i--) {
+          if (cuts[i] >= v.length) continue;
+          var rest = node.splitText(cuts[i]), br = document.createElement('br');
+          br.className = 'sent-br';
+          rest.parentNode.insertBefore(br, rest);
+          n++;
+        }
+      });
+      p.setAttribute('data-sent', p.textContent);
+      p.setAttribute('data-sent-n', String(n));
+    });
+  }
   /* Only where a colleague or a client signs in (the console, the client
      portal): a public page (/verify/, /quote/, a link's page) never draws
      a sign-in it does not use, which read as a second reference beside
@@ -343,6 +369,7 @@
   var refBusy = false;
   function refs() {
     marks();
+    sentences();
     if (refBusy) return;
     if (!REF_PAGE) { [].forEach.call(document.querySelectorAll('.cover-ref'), function (x) { x.remove(); }); return; }
     var panels = [].filter.call(document.querySelectorAll('.cover .cover-panel'), function (x) { return x.getClientRects().length; });

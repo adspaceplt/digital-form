@@ -288,6 +288,7 @@ edit of its script; no page keeps a copy of its own.
 - `js/captcha.js` is Turnstile: `docs/rules/mechanisms.md`.
 - `js/trace.js` is the viewer's trace over a screen of personal data: `docs/rules/security.md`.
 - `js/signin.js` is Last used and Last signed in, on the two pages that sign in: `docs/rules/security.md`.
+- `js/gate.js` is the sign-in gate, the one way in to a page outside the console that only colleagues use (/pos): `docs/rules/security.md`.
 - A short month is `Sept`, never the browser's `Sep`: `docs/rules/mechanisms.md`.
 
 ### Writes, refusals, reversibility
@@ -426,7 +427,7 @@ only a one-line pointer to it.
 | Forms and dates | `docs/rules/form.md` | `js/form.js` |
 | Tests, the stand-in, the walks | `docs/rules/tests.md` | `tests/` |
 | Access | `docs/rules/access.md` | `js/team.js`, `js/delreq.js`, `js/admin.js`, `supabase/` |
-| Sign-in, security, secrets | `docs/rules/security.md` | `supabase/functions/`, `client/`, `admin/index.html`, `js/passkey.js`, `js/portal.js`, `workers/`, `js/trace.js`, `js/signin.js` |
+| Sign-in, security, secrets | `docs/rules/security.md` | `supabase/functions/`, `client/`, `admin/index.html`, `js/passkey.js`, `js/portal.js`, `workers/`, `js/trace.js`, `js/signin.js`, `js/gate.js` |
 | Database | `docs/rules/database.md` | `supabase/` |
 
 ### Sign-in, security, secrets
