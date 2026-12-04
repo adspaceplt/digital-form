@@ -1,12 +1,12 @@
-<!-- triggers: supabase/functions/ client/ admin/index.html js/passkey.js js/portal.js workers/ js/trace.js js/signin.js -->
+<!-- triggers: supabase/functions/ client/ admin/index.html js/passkey.js js/portal.js workers/ js/trace.js js/signin.js js/gate.js -->
 # Sign-in, security, secrets
 
 Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets and the rule that nothing deletes from S3 stay loaded in `CLAUDE.md`.
 
-- A page outside the console that only colleagues may use (an event's host console, a tool) never builds a sign-in of its own (2026-12-01, the user):
-  it reads the console's own session (the same Supabase client config and storage key as `js/api.js`, listening to `onAuthStateChange`), opens at once for a
-  signed-in colleague the database allows, and otherwise shows one centred card with a button to `/admin/` that returns to it; every function it calls
-  re-checks the person (an admin, or `allowed(section, level)`) in the database, never on the page alone (`/xmas26/host`).
+- The sign-in gate (`js/gate.js`, the user, 2026-12-04) is the one way in to a page outside the console that only colleagues may use; such a page never builds a sign-in of its own. It reads the console's own session (`js/api.js`) and asks its own function whether the person may open it, which re-checks them in the database (an admin, or `allowed(section, level)`), never the page alone.
+  - Signed out: straight to `/admin/?next=<path>` (`ADspaceGate.signIn`), no page in between. The console takes `next` only where `ADspaceGate.safe` keeps it (one `/` then not a second, no scheme, backslash or control character, the same origin, nothing under `/admin` once decoded), holds it for the tab in `sessionStorage` `adspace-next` across the code and passkey steps, takes it out of the address, and once signed in (fresh or already) sends the person back to it once, after the sign-in's note (`ADspaceSignin.noting`, 1.5 s at most). Anything else lands in the console (`tests/signingate.js`).
+  - Signed in without access: the gate's cover (`ADspaceGate.refuse(title)`) under the page's own bar and kicker: the `lock` glyph, the page's short name (POS for /pos, no other page's), Your account does not have access. and Please ask an admin. (a line each), and a quiet Back to the portal to `/admin/`. Never a word of what the page does on the cover, its title, description or share card, nor in the page's markup before access is granted (the user: naming it invites attacks).
+  - `/pos` is behind it. `/xmas26/host` moves to it on 5 Dec 2026, the day after the party (its card to `/admin/` replaced by `signIn` and `refuse`), not before.
 - Send invitation always sends one (2026-11-11, the user: two went
   nowhere): Supabase invites only an address with no login, so for one that
   has a login `invite-member` sends the same invitation itself through

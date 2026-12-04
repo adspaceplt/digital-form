@@ -17,6 +17,148 @@
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return W.esc(s); };
   var rm = function (n) { return window.ADspaceMoney.money2(n); };
+  /* The page itself (the list and its sheets), drawn only once the
+     database lets this person in (js/gate.js): a refused or signed-out
+     visitor's page holds none of its words. */
+  var APP = [
+    '  <div id="app" hidden>',
+    '    <div class="viewhead">',
+    '      <span class="headmark"><h2>Payments</h2></span>',
+    '      <button class="btn btn-primary" id="posNew" type="button">New payment</button>',
+    '    </div>',
+    '    <dl class="cx-figs pos-figs" id="posFigs">',
+    '      <div><dt>Collected today</dt><dd id="figIn">–</dd></div>',
+    '      <div><dt>Waiting</dt><dd id="figWait">–</dd></div>',
+    '      <div><dt>Payments today</dt><dd id="figN">–</dd></div>',
+    '    </dl>',
+    '    <section class="panel pos-list">',
+    '      <div class="pos-bar">',
+    '        <select class="select" id="posRange" data-seg data-strip aria-label="Show">',
+    '          <option value="today">Today</option>',
+    '          <option value="week">This week</option>',
+    '          <option value="all">All</option>',
+    '        </select>',
+    '        <input class="input pos-find" id="posFind" type="search" placeholder="Search" aria-label="Search payments" autocomplete="off">',
+    '      </div>',
+    '      <div id="posRows" aria-live="polite"></div>',
+    '      <div class="undobar" id="posUndo" hidden></div>',
+    '      <div class="msg" id="posMsg"></div>',
+    '    </section>',
+    '  </div>'
+  ].join('\n');
+  var SHEETS = [
+    /* New payment */
+    '<div class="sheet" id="newSheet" hidden>',
+    '  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="newHeading">',
+    '    <div class="sheet-head">',
+    '      <h3 id="newHeading">New payment</h3>',
+    '      <button class="iconbtn" id="newClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>',
+    '    </div>',
+    '    <div class="sheet-body">',
+    '      <div class="row">',
+    '        <div><label class="field-label" for="newMode">Amount</label>',
+    '          <select class="select" id="newMode" data-seg data-seg-value data-nodraft>',
+    '            <option value="invoice">From an invoice</option>',
+    '            <option value="custom">Custom amount</option>',
+    '          </select></div>',
+    '      </div>',
+    '      <div id="invPart">',
+    '        <div class="row">',
+    '          <div><label class="field-label" for="newInvoice">Invoice</label>',
+    '            <select class="select" id="newInvoice" data-nodraft><option value="">Choose an invoice</option></select></div>',
+    '        </div>',
+    '        <dl class="pos-facts pos-invfacts" id="invFacts" hidden></dl>',
+    '      </div>',
+    '      <div id="customPart" hidden>',
+    '        <div class="row">',
+    '          <div><label class="field-label" for="newAmount">Amount (RM)</label>',
+    '            <input class="input pos-amount" id="newAmount" inputmode="decimal" autocomplete="off" placeholder="0.00" data-nodraft></div>',
+    '        </div>',
+    '        <div class="row">',
+    '          <div><label class="field-label" for="newWho">Client</label>',
+    '            <select class="select" id="newWho" data-seg data-seg-value data-nodraft>',
+    '              <option value="walkin">Walk-in</option>',
+    '              <option value="client">Existing client</option>',
+    '            </select></div>',
+    '        </div>',
+    '        <div class="row" id="clientRow" hidden>',
+    '          <div><label class="field-label" for="newClient">Client</label>',
+    '            <select class="select" id="newClient" data-nodraft><option value="">Choose a client</option></select></div>',
+    '        </div>',
+    '        <div class="row" id="nameRow">',
+    '          <div><label class="field-label" for="newName">Name (optional)</label>',
+    '            <input class="input" id="newName" maxlength="80" autocomplete="off" data-nodraft></div>',
+    '        </div>',
+    '      </div>',
+    '      <div class="row">',
+    '        <div><label class="field-label" for="newEmail">Receipt email (optional)</label>',
+    '          <input class="input" id="newEmail" type="email" inputmode="email" maxlength="200" autocomplete="off" data-nodraft></div>',
+    '      </div>',
+    '      <fieldset class="pos-methods">',
+    '        <legend class="field-label">Pay by</legend>',
+    '        <label class="tickline"><input type="checkbox" name="posMethod" value="fpx" checked> FPX</label>',
+    '        <label class="tickline"><input type="checkbox" name="posMethod" value="duitnow" checked> DuitNow QR</label>',
+    '        <label class="tickline"><input type="checkbox" name="posMethod" value="card" checked> Card and Apple Pay</label>',
+    '      </fieldset>',
+    '      <div class="row">',
+    '        <div><label class="field-label" for="newHours">Valid for</label>',
+    '          <select class="select" id="newHours" data-nodraft>',
+    '            <option value="24">24 hours</option>',
+    '            <option value="168">7 days</option>',
+    '            <option value="720">30 days</option>',
+    '          </select></div>',
+    '      </div>',
+    '      <div class="msg" id="newMsg"></div>',
+    '    </div>',
+    '    <div class="sheet-foot">',
+    '      <button class="btn btn-primary" id="newGo" type="button">Create payment link</button>',
+    '      <button class="btn btn-quiet" id="newCancel" type="button">Cancel</button>',
+    '    </div>',
+    '  </div>',
+    '</div>',
+    /* One payment link */
+    '<div class="sheet" id="linkSheet" hidden>',
+    '  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="linkHeading">',
+    '    <div class="sheet-head">',
+    '      <h3 id="linkHeading"></h3>',
+    '      <button class="iconbtn" id="linkClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>',
+    '    </div>',
+    '    <div class="sheet-body">',
+    '      <div class="pos-qrbox" id="linkQr" aria-label="QR code to pay" role="img"></div>',
+    '      <p class="pos-state" id="linkState"></p>',
+    '      <dl class="pos-facts" id="linkFacts"></dl>',
+    '      <div class="msg" id="linkMsg"></div>',
+    '    </div>',
+    '    <div class="sheet-foot pos-linkacts">',
+    '      <button class="btn btn-primary" id="linkShow" type="button">Show to client</button>',
+    '      <button class="btn" id="linkCopy" type="button">Copy link</button>',
+    '      <a class="btn" id="linkWa" href="#" target="_blank" rel="noopener">WhatsApp</a>',
+    '      <button class="btn" id="linkEmail" type="button">Email</button>',
+    '    </div>',
+    '  </div>',
+    '</div>',
+    /* Shown to the client: the amount and the QR, then the tick once paid. */
+    '<div class="pos-show" id="posShow" hidden role="dialog" aria-modal="true" aria-labelledby="showAmount">',
+    '  <button class="iconbtn pos-show-close" id="showClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>',
+    '  <div class="pos-show-in">',
+    '    <span class="pos-show-mark" id="showMark"></span>',
+    '    <p class="pos-show-client" id="showClient"></p>',
+    '    <p class="pos-show-amount" id="showAmount"></p>',
+    '    <div id="showWait">',
+    '      <div class="pos-show-qr" id="showQr" role="img" aria-label="QR code to pay"></div>',
+    '      <p class="pos-show-say">Scan to pay</p>',
+    '      <p class="pos-show-meta" lang="zh">扫码付款</p>',
+    '    </div>',
+    '    <div id="showPaid" hidden>',
+    '      <span class="pos-tick" aria-hidden="true"><svg data-ic="check"></svg></span>',
+    '      <p class="pos-show-paid">Payment received. Thank you.</p>',
+    '      <p class="pos-show-meta" lang="zh">付款成功，谢谢。</p>',
+    '      <p class="pos-show-meta" id="showMeta"></p>',
+    '    </div>',
+    '    <p class="pos-show-meta" id="showEnded" hidden></p>',
+    '  </div>',
+    '</div>'
+  ].join('\n');
   var st = { range: 'today', q: '', rows: [], open: null, invoices: null, clients: null, poll: null, findT: null, started: false };
 
   /* The database's and pay-create's refusals in the team's words. */
@@ -51,9 +193,22 @@
   var METHOD = { fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card', apple_pay: 'Apple Pay' };
 
   function msg(id, text, tone) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
-  function cover(title, text, go) {
-    $('posLoad').hidden = true; $('app').hidden = true; $('stateBox').hidden = false;
-    $('stateTitle').textContent = title; $('stateText').textContent = text; $('stateActs').hidden = !go;
+  /* The page's name on every cover, and nothing it does (js/gate.js). */
+  var TITLE = 'POS';
+  function cover(text) {
+    $('posLoad').hidden = true; if ($('app')) $('app').hidden = true; $('stateBox').hidden = false;
+    $('stateTitle').textContent = TITLE; $('stateText').textContent = text;
+  }
+  /* The list and its sheets join the page once, the first time the
+     database lets this person in, and are wired then. */
+  var mounted = false;
+  function mount() {
+    if (mounted) return;
+    mounted = true;
+    document.querySelector('main').insertAdjacentHTML('beforeend', APP);
+    var sh = document.querySelector('body > script[src*="/js/form.js"]');
+    if (sh) sh.insertAdjacentHTML('beforebegin', SHEETS); else document.body.insertAdjacentHTML('beforeend', SHEETS);
+    wire();
   }
   function rpc(fn, args) {
     return db.rpc(fn, args || {}).then(function (r) {
@@ -96,13 +251,13 @@
   // ---- The list ---------------------------------------------------------------
   function load() {
     return rpc('pos_list', { p_range: st.range, p_q: st.q }).then(function (d) {
-      if (d.error === 'denied') { cover('Payments', said('denied')); return; }
+      if (d.error === 'denied') { window.ADspaceGate.refuse(TITLE); return; }
       if (d.error) {
-        if (!st.started) cover('Payments', d.error === 'needs-update' ? W.line.notYet : 'Could not load. Refresh the page.');
+        if (!st.started) cover(d.error === 'needs-update' ? W.line.notYet : 'Could not load. Refresh the page.');
         else msg('posMsg', 'Could not load. Refresh the page.');
         return;
       }
-      if (!st.started) { st.started = true; $('posLoad').hidden = true; $('stateBox').hidden = true; $('app').hidden = false; }
+      if (!st.started) { mount(); st.started = true; $('posLoad').hidden = true; $('stateBox').hidden = true; $('app').hidden = false; }
       msg('posMsg', '');
       var f = d.figures || {};
       $('figIn').textContent = rm(f.collected || 0);
@@ -167,21 +322,23 @@
   });
   function rowOf(id) { return st.rows.filter(function (p) { return p.id === id; })[0]; }
 
-  $('posRows').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-a]');
-    if (!b || b.getAttribute('data-a') === 'menu') return;
-    var row = b.closest('.pos-row'), p = row && rowOf(row.getAttribute('data-id'));
-    if (!p) return;
-    Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (x) { x.hidden = true; });
-    var a = b.getAttribute('data-a');
-    if (a === 'open') linkSheet(p, row.querySelector('.pos-open'));
-    else if (a === 'show') show(p);
-    else if (a === 'copy') copyLink(b, p);
-    else if (a === 'email') emailLink(p, 'posMsg');
-    else if (a === 'cancel') cancel(p);
-    else if (a === 'receipt') simple({ action: 'receipt', id: p.id }, 'Receipt sent.');
-    else if (a === 'retry') simple({ action: 'retry', id: p.id }, 'Recorded in Bukku.');
-  });
+  function wireRows() {
+    $('posRows').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-a]');
+      if (!b || b.getAttribute('data-a') === 'menu') return;
+      var row = b.closest('.pos-row'), p = row && rowOf(row.getAttribute('data-id'));
+      if (!p) return;
+      Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (x) { x.hidden = true; });
+      var a = b.getAttribute('data-a');
+      if (a === 'open') linkSheet(p, row.querySelector('.pos-open'));
+      else if (a === 'show') show(p);
+      else if (a === 'copy') copyLink(b, p);
+      else if (a === 'email') emailLink(p, 'posMsg');
+      else if (a === 'cancel') cancel(p);
+      else if (a === 'receipt') simple({ action: 'receipt', id: p.id }, 'Receipt sent.');
+      else if (a === 'retry') simple({ action: 'retry', id: p.id }, 'Recorded in Bukku.');
+    });
+  }
   function simple(body, done) {
     msg('posMsg', '');
     return act(body).then(function (d) {
@@ -348,10 +505,12 @@
     ['linkShow', 'linkCopy', 'linkWa', 'linkEmail'].forEach(function (id) { $(id).hidden = !waiting; });
     $('linkWa').href = waHref(p);
   }
-  $('linkShow').addEventListener('click', function () { if (st.open) { window.ADspaceSheet.close(); show(st.open); } });
-  $('linkCopy').addEventListener('click', function () { if (st.open) copyLink($('linkCopy'), st.open); });
-  $('linkEmail').addEventListener('click', function () { if (st.open) emailLink(st.open, 'linkMsg'); });
-  $('linkClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
+  function wireLink() {
+    $('linkShow').addEventListener('click', function () { if (st.open) { window.ADspaceSheet.close(); show(st.open); } });
+    $('linkCopy').addEventListener('click', function () { if (st.open) copyLink($('linkCopy'), st.open); });
+    $('linkEmail').addEventListener('click', function () { if (st.open) emailLink(st.open, 'linkMsg'); });
+    $('linkClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
+  }
 
   // ---- Shown to the client ----------------------------------------------------
   function show(p) {
@@ -392,37 +551,37 @@
     document.documentElement.classList.remove('pos-showing');
     load();
   }
-  $('showClose').addEventListener('click', hideShow);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('posShow').hidden) hideShow(); });
+  // ---- Wiring, once the page is drawn (mount) ---------------------------------
+  function wire() {
+    wireRows();
+    wireLink();
+    $('showClose').addEventListener('click', hideShow);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('posShow').hidden) hideShow(); });
+    $('posNew').addEventListener('click', function () { openNew($('posNew')); });
+    $('newClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
+    $('newCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
+    $('newGo').addEventListener('click', create);
+    ['newMode', 'newWho'].forEach(function (id) { $(id).addEventListener('change', paintMode); });
+    $('newInvoice').addEventListener('change', paintInvoice);
+    $('posRange').addEventListener('change', function () { st.range = $('posRange').value; load(); });
+    $('posFind').addEventListener('input', function () {
+      clearTimeout(st.findT);
+      st.findT = setTimeout(function () { st.q = $('posFind').value.trim(); load(); }, 250);
+    });
+    /* Waiting links tick down, and the list catches a payment made meanwhile. */
+    setInterval(function () { if (st.started && !document.hidden && $('posShow').hidden && !window.ADspaceSheet.isOpen()) load(); }, 30000);
+    if (window.ADspaceIcons) window.ADspaceIcons.fill(document);
+    if (window.ADspaceForm) window.ADspaceForm.scan(document);
+  }
 
-  // ---- Wiring -----------------------------------------------------------------
-  $('posNew').addEventListener('click', function () { openNew($('posNew')); });
-  $('newClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
-  $('newCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
-  $('newGo').addEventListener('click', create);
-  ['newMode', 'newWho'].forEach(function (id) { $(id).addEventListener('change', paintMode); });
-  $('newInvoice').addEventListener('change', paintInvoice);
-  $('posRange').addEventListener('change', function () { st.range = $('posRange').value; load(); });
-  $('posFind').addEventListener('input', function () {
-    clearTimeout(st.findT);
-    st.findT = setTimeout(function () { st.q = $('posFind').value.trim(); load(); }, 250);
-  });
-  /* Waiting links tick down, and the list catches a payment made meanwhile. */
-  setInterval(function () { if (st.started && !document.hidden && $('posShow').hidden && !window.ADspaceSheet.isOpen()) load(); }, 30000);
-  if (window.ADspaceIcons) window.ADspaceIcons.fill(document);
-  if (window.ADspaceForm) window.ADspaceForm.scan(document);
-
-  /* The console's own session; back from signing in there, the page looks again. */
+  /* The console's own session: signed out, the gate sends the person to
+     sign in there and back (js/gate.js). */
   function start() {
-    if (!db) { cover('Payments', W.line.notYet); return; }
+    if (!db) { cover(W.line.notYet); return; }
     db.auth.getSession().then(function (r) {
       if (r && r.data && r.data.session) load();
-      else cover('Payments', 'Sign in to the portal to take payments.', true);
-    }).catch(function () { cover('Payments', 'Could not load. Refresh the page.'); });
-  }
-  if (db) {
-    db.auth.onAuthStateChange(function (ev, session) { if (session && !st.started) load(); });
-    window.addEventListener('focus', function () { if (!st.started) start(); });
+      else window.ADspaceGate.signIn();
+    }).catch(function () { cover('Could not load. Refresh the page.'); });
   }
   start();
 })();
