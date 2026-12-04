@@ -12597,3 +12597,6 @@ The user: a way back build, just in case. /xmas26/screen-safe/ is the big screen
 
 ### 2026-12-04 · The Christmas TV: the check's line on a slow start, and long titles
 The user, the day of the party: the LG TV showed the fault strip (No answer from the database) though the database answered, and some titles covered the date and the countdown. The tree's picture was built as 400 KB of live SVG and serialised before the first read went out, so on the TV the read came after the 10-second check. The picture is now built as text a moment after start, the check waits 25 seconds, and the check's own line goes once the tree is read. Titles keep two lines, each set smaller where it would not fit the column (Bring your / Christmas spirit), never wrapped over the date.
+
+### 2026-12-04 · Tree closes reaches the TV and the drawing phones
+The user set Tree closes at 2:06 pm in a test and nothing on screen changed: the database refused new drawings from then (`closed_why` 'closed'), but the TV read only the party's start, Intake and the reveal, and a drawing phone counted down only to the reveal's zero. The TV now counts the final minute to whichever comes first, the planned reveal or Tree closes, and at the close hides the code (the card reads Tree closed) and keeps who is on top; a drawing phone counts down to the same moment and then shows The tree is closed.
