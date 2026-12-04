@@ -559,12 +559,12 @@
   /* A ⋯ keeps to seven items shown (DESIGN.md §5 Menus 8): where the sends
      make it eight, Edit, the commonest act, stands on the row instead. The
      item itself moves, so it keeps its press (2026-11-13). */
-  /* Preview work order goes the same way where it makes the ⋯ eight (a
-     signed quotation waiting for its reviewer; WORK ORDERS, 2026-12-04). */
+  /* Preview work order goes first, so the ⋯ keeps the quotation's own acts
+     (WORK ORDERS, 2026-12-04). */
   function fitMenus(host) {
     Array.prototype.forEach.call(host.querySelectorAll('.qt-row[data-id]'), function (row) {
       var menu = row.querySelector('[data-menu]'), dl = row.querySelector('.qt-dl');
-      ['edit', 'wopreview'].forEach(function (k) {
+      ['wopreview', 'edit'].forEach(function (k) {
         var ed = menu && menu.querySelector('[data-a="' + k + '"]');
         if (!ed || !dl || menu.querySelectorAll('.kmenu-item:not([hidden])').length <= 7) return;
         ed.className = 'btn btn-sm'; ed.removeAttribute('role'); ed.removeAttribute('data-g');
