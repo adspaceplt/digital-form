@@ -25,7 +25,7 @@
     if (!window.Xmas) show('xmas.js did not run');
     else if (!window.XmasTV) show('screen.js did not finish starting');
     else if (!window.XmasTV.data) show('No answer from the database');
-  }, 10000);
+  }, 25000);
 })();
 </script>
 <link rel="stylesheet" href="/xmas26/xmas.css?v=dev">
@@ -60,7 +60,7 @@
       <div class="sc-latest sc-fresh" id="fresh" hidden><span class="sc-dot" aria-hidden="true"></span><span id="freshText"></span></div>
       <div class="sc-timer" id="timer" role="timer" aria-label="Time until the party" hidden></div>
       <div class="sc-foot">
-        <div class="sc-qr" id="qrBox" role="img" aria-label="QR code to the drawing page" hidden><div id="qr"></div><div class="sc-qrhold" id="qrHold" hidden><svg viewBox="0 0 100 100" width="56" height="56" aria-hidden="true" id="holdStar"></svg><span>Opening soon</span></div></div>
+        <div class="sc-qr" id="qrBox" role="img" aria-label="QR code to the drawing page" hidden><div id="qr"></div><div class="sc-qrhold" id="qrHold" hidden><svg viewBox="0 0 100 100" width="56" height="56" aria-hidden="true" id="holdStar"></svg><span id="qrHoldText">Opening soon</span></div></div>
         <dl class="sc-figs" id="figs" hidden>
           <div><dt>Ornaments</dt><dd id="count">0</dd></div>
           <div><dt>Artists</dt><dd id="people">0</dd></div>
