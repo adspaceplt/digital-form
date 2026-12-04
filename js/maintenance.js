@@ -335,13 +335,8 @@
         '<span class="lockcard-mark" data-mark="' + o.g + '" aria-hidden="true">' + I.svg(o.g) + '</span>');
     });
   }
-  /* A sentence a line (the user, 2026-12-04): on every cover and lock, a
-     line of text holding two sentences or more breaks between them, each
-     sentence starting a line of its own, never one running into the next
-     with a word or two left over. A break (`br.sent-br`) goes after each
-     sentence's stop, inside the text as it stands, so a line holding a name
-     or a link keeps it and its words read the same to a screen reader and
-     to `textContent`. Drawn again whenever the page writes the line anew. */
+  /* A sentence a line on every cover and lock (docs/rules/copy.md): a break
+     after each stop, the words' text left whole. */
   var STOP = /([.!?]["'\u2019\u201d)]?)(\s+)(?=["'\u2018\u201c(]?[A-Z0-9\u4e00-\u9fff])|([\u3002\uff01\uff1f])(?=[^\s\u3002\uff01\uff1f\u201d\u300d)])/g;
   function sentences() {
     [].forEach.call(document.querySelectorAll('.cover .cover-panel > p:not(.msg):not(.cover-ref), .lockcard > p:not(.msg)'), function (p) {

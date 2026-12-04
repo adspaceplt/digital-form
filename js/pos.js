@@ -20,6 +20,7 @@
   /* The page itself (the list and its sheets), drawn only once the
      database lets this person in (js/gate.js): a refused or signed-out
      visitor's page holds none of its words. */
+  var G = function (n) { return window.ADspaceIcons ? window.ADspaceIcons.glyph(n) : ''; };
   var APP = [
     '  <div id="app" hidden>',
     '    <div class="viewhead">',
@@ -52,7 +53,7 @@
     '  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="newHeading">',
     '    <div class="sheet-head">',
     '      <h3 id="newHeading">New payment</h3>',
-    '      <button class="iconbtn" id="newClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>',
+    '      <button class="iconbtn" id="newClose" type="button" aria-label="Close">' + G('x') + '</button>',
     '    </div>',
     '    <div class="sheet-body">',
     '      <div class="row">',
@@ -121,7 +122,7 @@
     '  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="linkHeading">',
     '    <div class="sheet-head">',
     '      <h3 id="linkHeading"></h3>',
-    '      <button class="iconbtn" id="linkClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>',
+    '      <button class="iconbtn" id="linkClose" type="button" aria-label="Close">' + G('x') + '</button>',
     '    </div>',
     '    <div class="sheet-body">',
     '      <div class="pos-qrbox" id="linkQr" aria-label="QR code to pay" role="img"></div>',
@@ -139,7 +140,7 @@
     '</div>',
     /* Shown to the client: the amount and the QR, then the tick once paid. */
     '<div class="pos-show" id="posShow" hidden role="dialog" aria-modal="true" aria-labelledby="showAmount">',
-    '  <button class="iconbtn pos-show-close" id="showClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>',
+    '  <button class="iconbtn pos-show-close" id="showClose" type="button" aria-label="Close">' + G('x') + '</button>',
     '  <div class="pos-show-in">',
     '    <span class="pos-show-mark" id="showMark"></span>',
     '    <p class="pos-show-client" id="showClient"></p>',
@@ -150,7 +151,7 @@
     '      <p class="pos-show-meta" lang="zh">扫码付款</p>',
     '    </div>',
     '    <div id="showPaid" hidden>',
-    '      <span class="pos-tick" aria-hidden="true"><svg data-ic="check"></svg></span>',
+    '      <span class="pos-tick" aria-hidden="true">' + G('check') + '</span>',
     '      <p class="pos-show-paid">Payment received. Thank you.</p>',
     '      <p class="pos-show-meta" lang="zh">付款成功，谢谢。</p>',
     '      <p class="pos-show-meta" id="showMeta"></p>',
