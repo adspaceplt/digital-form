@@ -110,7 +110,10 @@
   function heardZero(st) {
     if (!st) return;
     if (st.now) skew = Date.parse(st.now) - Date.now();
-    zeroAt = st.zero_at ? Date.parse(st.zero_at) : null;
+    /* The moment the tree stops taking drawings: the reveal's zero, or the
+       host's Tree closes time, whichever comes first (2026-12-04). */
+    var z = st.zero_at ? Date.parse(st.zero_at) : null, c = st.close_at ? Date.parse(st.close_at) : null;
+    zeroAt = z && c ? Math.min(z, c) : z || c;
   }
   function closing(text) {
     var el = $('closing');
@@ -129,7 +132,7 @@
     zeroT = setTimeout(function again() {
       X.rpc('state', { p_device: device() }).then(function (st) {
         heardZero(st);
-        if (st && st.winner) { zeroT = null; waiting(st); } else zeroT = setTimeout(again, 1500);
+        if (st && (st.winner || (st.why && st.why !== 'revealed'))) { zeroT = null; waiting(st); } else zeroT = setTimeout(again, 1500);
       }).catch(function () { zeroT = setTimeout(again, 2000); });
     }, 300 + Math.random() * 1500);
   }, 1000);

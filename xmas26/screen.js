@@ -137,17 +137,21 @@
   }
 
   /* What never moves: the garlands, the star, the drift, the marks. */
-  $('lines').innerHTML = pine() +
-    T.tiers.map(function (d) { return '<path d="' + d + '" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".75"></path>'; }).join('');
-  /* Held as one picture, not 300 KB of live drawing: the TV draws it once. */
-  (function () {
-    var svg = $('lines'), img = document.createElement('img');
+  /* The tree's picture: built as text and handed to the TV as one image
+     (never parsed as 300 KB of live drawing), a moment after start so the
+     first read of the tree goes out first (2026-12-04: on the LG TV the
+     drawing held the read past the 10-second check). */
+  setTimeout(function () {
+    var svg = $('lines');
     try {
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      var src = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 989 900" width="989" height="900">' + pine() +
+        T.tiers.map(function (d) { return '<path d="' + d + '" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".75"></path>'; }).join('') + '</svg>';
+      var img = document.createElement('img');
       img.className = svg.getAttribute('class'); img.alt = ''; img.setAttribute('aria-hidden', 'true');
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
       svg.parentNode.replaceChild(img, svg);
-    } catch (e) { /* the drawing stays as it is */ }
-  })();
+    } catch (e) { /* the garlands alone */ }
+  }, 300);
   $('star').innerHTML = X.STARDEF + X.STAR;
   $('holdStar').innerHTML = X.STAR.replace('url(#gstar)', '#c9962b');
   $('drift').innerHTML = X.DRIFT('drift1600');
@@ -355,14 +359,20 @@
   /* The final minute before a planned reveal, counted over the tree. */
   function drawFinal() {
     var el = $('final'), d = data;
-    var ms = d && d.reveal_auto && d.reveal_plan && !d.reveal_at ? Date.parse(d.reveal_plan) - now() : -1;
+    var r = d && d.reveal_auto && d.reveal_plan && !d.reveal_at ? Date.parse(d.reveal_plan) - now() : -1;
+    var c = d && d.close_at && !d.reveal_at ? Date.parse(d.close_at) - now() : -1;
+    var ms = r > 0 && c > 0 ? Math.min(r, c) : Math.max(r, c);
     if (ms <= 0 || ms > 60000 || before() || d.intake === 'paused') { el.hidden = true; return; }
     var s = Math.ceil(ms / 1000);
     el.hidden = false;
     el.textContent = 'Final minute · 0:' + String(s).padStart(2, '0');
     el.classList.toggle('is-last', s <= 10);
   }
-  setInterval(function () { if (data) drawFinal(); }, 250);
+  /* The host's Tree closes time: the tree stops taking drawings then, so
+     the code goes and the card says so (2026-12-04). */
+  var wasShut = false;
+  function closedNow() { return !!(data && data.close_at && !data.reveal_at && !before() && now() >= Date.parse(data.close_at)); }
+  setInterval(function () { if (!data) return; drawFinal(); if (closedNow() !== wasShut) draw(); }, 250);
 
   /* The moment the host opens the tree: seen live, never on a load. */
   var wasHeld = null;
@@ -377,32 +387,48 @@
     wasHeld = held;
   }
 
+  /* Every title on two lines at most, each line within the column: a
+     longer one is set smaller, never wrapped over the date and the
+     countdown (2026-12-04, Bring your / Christmas spirit). */
+  function fitTitle() {
+    var box = $('title'), w = box.clientWidth;
+    var spans = box.querySelectorAll('.x-rot');
+    (spans.length ? Array.prototype.slice.call(spans) : [box]).forEach(function (el) {
+      el.style.whiteSpace = 'nowrap'; el.style.fontSize = '';
+      var need = el.scrollWidth;
+      if (need > w) el.style.fontSize = Math.floor(98 * w / need) + 'px';
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitTitle(); });
   var titleFor = null;
   function draw() {
-    var pre = before(), held = !pre && data.intake === 'paused', words = data.pre || {};
+    var pre = before(), shut = closedNow(), held = !pre && (data.intake === 'paused' || shut), words = data.pre || {};
+    wasShut = shut;
     document.body.classList.toggle('is-lite', !!data.lite || document.body.classList.contains('is-lite-auto'));
     document.body.classList.toggle('is-lite-host', !!data.lite);
     opened(held);
     var empty = !((data.tree || []).some(Boolean));
-    var want = pre ? 'countdown' : held ? 'held:' + words.title1 + '|' + words.title2 : 'live';
+    var want = pre ? 'countdown' : held && !shut ? 'held:' + words.title1 + '|' + words.title2 : 'live';
     if (titleFor !== want) {
       titleFor = want;
-      $('title').innerHTML = held ? X.esc(words.title1 || '') + '<br>' + X.esc(words.title2 || '') : X.rotating(X.titles[want] || []);
+      $('title').innerHTML = held && !shut ? X.esc(words.title1 || '') + '<br>' + X.esc(words.title2 || '') : X.rotating(X.titles[want] || []);
+      fitTitle();
     }
     $('slots').hidden = !(pre || (held && empty));
     $('baubles').hidden = pre;
     $('timer').hidden = !pre;
-    $('when').hidden = !pre && !(held && words.line);
+    $('when').hidden = !pre && !(held && !shut && words.line);
     $('when').className = held ? 'sc-pre' : 'sc-date';
     $('qrBox').hidden = pre;
     $('qr').hidden = held; $('qrHold').hidden = !held;
+    $('qrHoldText').textContent = shut ? 'Tree closed' : 'Opening soon';
     $('figs').hidden = pre || (held && empty);
     $('url').hidden = pre || held;
     if (pre) { $('latest').hidden = true; $('fresh').hidden = true; $('when').textContent = X.day(data.party_at) + ' · ' + X.time(data.party_at); drawTimer(); }
     else {
-      if (held) $('when').textContent = words.line || '';
+      if (held && !shut) $('when').textContent = words.line || '';
       drawTree();
-      if (held) { $('latest').hidden = true; $('fresh').hidden = true; }
+      if (held) { $('fresh').hidden = true; if (!shut) $('latest').hidden = true; }
     }
     drawReveal();
     music(data.music);
@@ -415,6 +441,9 @@
     offset = Date.parse(d.now) - Date.now();
     data = d;
     window.XmasTV.data = true;
+    /* The check's own line goes once the tree is read. */
+    var dg = document.getElementById('diag');
+    if (dg && /No answer from the database$/.test(dg.textContent) && dg.textContent.split('\n').length === 2) dg.remove();
     draw();
   }
   function load() {
