@@ -31,6 +31,8 @@
 --     deposited to (Settings, Accounting, `team.settings` at Work).
 --   * `id_formats` takes `payment` (PAY, 4 digits, counted a month);
 --     `id_format_set` and `id_formats_list` take it (Payment numbers).
+--   * `page_keys` and `page_name` take `pos` (Payments), so /pos/ joins
+--     Page availability.
 --   * `pos_email_templates`: the link's and the receipt's words, edited in
 --     Settings (`pos_email_templates_get`, `pos_email_template_save`, the
 --     fields `template_fields('pos')`), filled by `pos_mail` (the service
@@ -51,7 +53,8 @@
 --     public.pos_email_templates_get(), public.pos_email_template_save(text, text, text, text),
 --     public.pos_mail(uuid, text), public.pos_payer_email(uuid, text);
 --   drop table if exists public.pos_payments, public.pos_email_templates;
---   restore `template_fields`, `template_fields_all` (DOCUMENT TEMPLATES and
+--   restore `page_keys` and `page_name` (FEEDBACK PAGE AVAILABLE and
+--   before), `template_fields`, `template_fields_all` (DOCUMENT TEMPLATES and
 --   before), `mail_log` and `system_emails_kind_check` (XMAS2026).
 --   alter table public.bukku_settings drop column if exists pay_account, drop column if exists pay_account_name;
 --   delete from public.id_formats where kind = 'payment'; restore
@@ -1025,6 +1028,27 @@ end $$;
 
 revoke all on function public.mail_log(date) from public, anon;
 grant execute on function public.mail_log(date) to authenticated;
+
+/* /pos/ joins Page availability (`page:pos`). */
+create or replace function public.page_keys()
+returns text[]
+language sql immutable set search_path = public as $$
+  select array['admin', 'client', 'review', 'script', 'details', 'creators', 'creator', 'quote', 'supplier', 'verify',
+               'careers', 'feedback', 'home', 'notfound', 'card', 'pos']
+$$;
+revoke all on function public.page_keys() from public, anon, authenticated;
+
+create or replace function public.page_name(p text)
+returns text
+language sql immutable set search_path = public as $$
+  select case p when 'admin' then 'Console' when 'client' then 'Client portal' when 'review' then 'Content Review'
+    when 'script' then 'Video Scripts' when 'details' then 'Details form' when 'creators' then 'Creator selection'
+    when 'creator' then 'Creator page' when 'quote' then 'Quotation portal' when 'supplier' then 'Supplier form'
+    when 'verify' then 'Verify a document' when 'careers' then 'Candidate page' when 'feedback' then 'Feedback form'
+    when 'home' then 'Front page' when 'notfound' then 'Page not found' when 'card' then 'Namecards'
+    when 'pos' then 'Payments' end
+$$;
+revoke all on function public.page_name(text) from public, anon, authenticated;
 
 -- END OF PAYMENTS AT /POS ----------------------------------------------------
 

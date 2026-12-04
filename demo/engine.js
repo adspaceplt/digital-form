@@ -710,6 +710,10 @@
     quotation_details_ask: 'p_id p_fields p_note', quote_details_mail_begin: 'p_id', quotation_not_quote: 'p_id p_reason',
     quotation_match_take: 'p_id p_take', quote_details_submit: 'p_key p_answers',
     quote_email_templates_get: '', quote_email_template_save: 'p_kind p_lang p_subject p_body p_button',
+
+    pos_open: 'p', pos_list: 'p_range p_q', pos_get: 'p_id', pos_invoices: 'p_q', pos_clients: '', pos_check: 'p_id p_act',
+    pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name',
+    pos_email_templates_get: '', pos_email_template_save: 'p_kind p_subject p_body p_button',
     quote_sign_code: 'p_key p_payload',
     quote_sign_finish: 'p_key p_code',
     quote_opened: 'p_key p_device', quote_seal_state: 'p_key', quote_seal_key: 'p_key',
@@ -2723,6 +2727,63 @@ function cardSlugFree(name, self, email) {
     var f = idFormats()[k];
     return f ? 'ADP/' + f.prefix + String(day).slice(2, 4) + String(day).slice(5, 7) + '-' : null;
   }
+
+  function posMay() { return !!opsMe() && opsGranted('clients.billing', 'work'); }
+  function posYm() { return new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', ''); }
+  function posSeed() {
+    if (DB.pos_payments) return DB.pos_payments;
+    var now = Date.now(), iso = function (ms) { return new Date(ms).toISOString(); }, ym = posYm();
+    var c = (DB.clients || []).filter(function (x) { return x.active !== false; })[0] || {};
+    var me = (DB.team_members || [])[0] || {};
+    var base = { currency: 'MYR', methods: ['fpx', 'duitnow', 'card'], by_id: me.id || null, by: me.name || 'Daniel Lim', hours: 24,
+      bukku: 'none', bukku_error: null, receipt: 'none', fee: null, net: null, mismatch: null, paid_at: null, method: null, cancelled_at: null };
+    DB.pos_payments = [
+      Object.assign({}, base, { id: 'pos-0004', ref: 'ADP/PAY' + ym + '-0004', amount: 1500, client_id: c.id || null, client: c.name || 'Lumen Coffee',
+        payer_name: null, payer_email: 'finance@lumen.example', invoice_no: 'IV-00501', invoice_doc_id: 5001, status: 'waiting',
+        url: 'https://securecheckout.sandbox.hit-pay.com/payment-request/@demo/pos-0004/checkout', expires_at: iso(now + 6 * 36e5), created_at: iso(now - 40 * 60000) }),
+      Object.assign({}, base, { id: 'pos-0003', ref: 'ADP/PAY' + ym + '-0003', amount: 320.5, client_id: null, client: null, payer_name: 'Aisyah Rahim',
+        payer_email: 'aisyah@example.com', invoice_no: null, invoice_doc_id: null, status: 'paid', method: 'card', fee: 7.69, net: 312.81,
+        paid_at: iso(now - 2 * 36e5), receipt: 'sent', url: null, expires_at: iso(now + 20 * 36e5), created_at: iso(now - 2.2 * 36e5) }),
+      Object.assign({}, base, { id: 'pos-0002', ref: 'ADP/PAY' + ym + '-0002', amount: 2400, client_id: c.id || null, client: c.name || 'Lumen Coffee',
+        payer_name: null, payer_email: null, invoice_no: 'IV-00488', invoice_doc_id: 4880, status: 'paid', method: 'fpx', paid_at: iso(now - 3 * 36e5),
+        bukku: 'failed', bukku_error: 'no-account', url: null, expires_at: iso(now + 4 * 864e5), hours: 168, created_at: iso(now - 3.5 * 36e5) }),
+      Object.assign({}, base, { id: 'pos-0001', ref: 'ADP/PAY' + ym + '-0001', amount: 88, client_id: null, client: null, payer_name: null, payer_email: null,
+        invoice_no: null, invoice_doc_id: null, status: 'cancelled', cancelled_at: iso(now - 26 * 36e5), url: null,
+        expires_at: iso(now - 2 * 36e5), created_at: iso(now - 27 * 36e5) })];
+    return DB.pos_payments;
+  }
+  function posRefNext() {
+    var f = idFormats().payment, h = 'ADP/' + f.prefix + posYm() + '-';
+    return (DB.pos_payments || []).reduce(function (n, x) {
+      return x.ref.indexOf(h) === 0 && /^[0-9]{1,9}$/.test(x.ref.slice(h.length)) ? Math.max(n, Number(x.ref.slice(h.length))) : n;
+    }, 0) + 1;
+  }
+  function posState(x) { return x.status === 'waiting' && Date.parse(x.expires_at) <= Date.now() ? 'expired' : x.status; }
+  function posRow(x) {
+    var st = posState(x);
+    return JSON.parse(JSON.stringify({ id: x.id, ref: x.ref, amount: x.amount, currency: x.currency, methods: x.methods, client_id: x.client_id,
+      client: x.client || x.payer_name || null, walkin: !x.client_id, payer_name: x.payer_name, payer_email: x.payer_email, invoice_no: x.invoice_no,
+      invoice: x.invoice_doc_id != null, state: st, url: st === 'waiting' ? x.url : null, expires_at: x.expires_at, hours: x.hours, by_id: x.by_id,
+      by: x.by, created_at: x.created_at, cancelled_at: x.cancelled_at, paid_at: x.paid_at, method: x.method, fee: x.fee, net: x.net,
+      mismatch: x.mismatch, bukku: x.bukku, bukku_error: x.bukku_error, receipt: x.receipt }));
+  }
+  function posInvoices() {
+    var cs = (DB.clients || []).filter(function (x) { return x.active !== false; });
+    var c0 = cs[0] || { id: null, name: 'Lumen Coffee' }, c1 = cs[1] || c0;
+    return [
+      { id: 5001, number: 'IV-00501', date: '2026-11-20', due: '2026-12-20', balance: 1500, client_id: c0.id, client: c0.name, company: String(c0.name || '').toUpperCase() + ' SDN BHD' },
+      { id: 5007, number: 'IV-00507', date: '2026-11-28', due: '2026-12-28', balance: 4280, client_id: c1.id, client: c1.name, company: String(c1.name || '').toUpperCase() + ' SDN BHD' },
+      { id: 5012, number: 'IV-00512', date: '2026-12-01', due: '2026-12-31', balance: 960, client_id: c0.id, client: c0.name, company: String(c0.name || '').toUpperCase() + ' SDN BHD' }
+    ].filter(function (i) { return !posSeed().some(function (x) { return x.invoice_doc_id === i.id && /^(waiting|paid)$/.test(posState(x)); }); });
+  }
+  window.__posPaid = function (id, method) {
+    var x = posSeed().filter(function (r) { return r.id === id; })[0];
+    if (!x || x.status === 'paid') return;
+    x.status = 'paid'; x.paid_at = new Date().toISOString(); x.method = method || 'duitnow';
+    if (x.invoice_doc_id != null) x.bukku = 'done';
+    if (x.payer_email) x.receipt = 'sent';
+    persist();
+  };
   function docSeriesNext(k, day) {
     var h = docSeriesHead(k, day || kualaDay());
     if (!h) return null;
@@ -6753,11 +6814,14 @@ function cardSlugFree(name, self, email) {
       if (!DB.id_formats.doc_letter) DB.id_formats.doc_letter = { prefix: 'LTR', width: 4, next_no: 1 };
       if (!DB.id_formats.doc_internal) DB.id_formats.doc_internal = { prefix: 'INT', width: 4, next_no: 1 };
       if (!DB.id_formats.doc_standard) DB.id_formats.doc_standard = { prefix: 'DOC', width: 4, next_no: 1 };
+
+      if (!DB.id_formats.payment) DB.id_formats.payment = { prefix: 'PAY', width: 4, next_no: 1 };
       return DB.id_formats;
     }
     DB.id_formats = { creator: { prefix: 'ADC', width: 4, next_no: 1, pattern: '{creator}/R{nnn}' }, campaign: { prefix: 'CC', width: 3, next_no: 1 }, job: { pattern: '{creator}/{campaign}' }, trip: { prefix: 'OS', width: 2, next_no: 1 },
       request: { prefix: 'REQ', width: 3, next_no: 1 }, revision: { prefix: 'R', width: 1, next_no: 1 },
-      doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 } };
+      doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 },
+      payment: { prefix: 'PAY', width: 4, next_no: 1 } };
     idBackfill();
     return DB.id_formats;
   }
@@ -6814,7 +6878,8 @@ function cardSlugFree(name, self, email) {
     'hr-document': ['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary', 'salary in words', 'probation salary',
       'probation salary in words', 'reply days', 'leave notice days'],
     guide: ['verification link'], performance: [], 'ad-report': ['short link address'],
-    'ai-prompt': ['brand', 'handle', 'what', 'ai.report-draft.avoid']
+    'ai-prompt': ['brand', 'handle', 'what', 'ai.report-draft.avoid'],
+    pos: ['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link', 'agency', 'agency legal name']
   };
 
   var TPL_TERMS = [
@@ -12671,10 +12736,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (dfr) return Promise.resolve({ data: null, error: { message: dfr } });
       var da = args || {}, dOut;
       idFormats();
-      if (name === 'id_formats_list') dOut = opsMe() ? ['creator', 'campaign', 'job', 'trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard'].map(function (k) { var f = DB.id_formats[k];
+      if (name === 'id_formats_list') dOut = opsMe() ? ['creator', 'campaign', 'job', 'trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'payment'].map(function (k) { var f = DB.id_formats[k];
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
-        var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : (f.next_no || null);
+        var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : k === 'payment' ? posRefNext() : (f.next_no || null);
         return { kind: k, prefix: f.prefix || null, width: f.width || null, next: dNx, pattern: f.pattern || null }; }) : [];
       else if (name === 'campaign_job_ref') {
         var dO = (DB.campaign_options || []).filter(function (o) { return o.id === da.p_option; })[0];
@@ -12683,7 +12748,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         dOut = dO && opsMe() ? DB.id_formats.job.pattern.replace('{creator}', (dC && dC.creator_code) || '').replace('{campaign}', (dM && dM.campaign_code) || '') : null;
       } else if (!opsGranted('team.settings', 'work')) dOut = { error: 'denied' };
       else {
-        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' })[da.p_kind];
+        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference'})[da.p_kind];
         if (!dF) dOut = { error: 'not-found' };
         else if (da.p_kind === 'job') {
           var dT = String(da.p_pattern || '').trim();
@@ -12692,11 +12757,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
         } else {
           var dP = String(da.p_prefix || '').trim().toUpperCase(), dWd = Number(da.p_width), dN = Number(da.p_next);
           var dRows = da.p_kind === 'creator' ? (DB.creators || []).map(function (c) { return c.creator_code; }) : (DB.campaigns || []).map(function (m) { return m.campaign_code; });
-          if (da.p_kind === 'trip' || da.p_kind === 'request' || da.p_kind === 'revision' || DOC_SERIES[da.p_kind]) { dRows = []; dN = dF.next_no; }
+          if (da.p_kind === 'trip' || da.p_kind === 'request' || da.p_kind === 'revision' || DOC_SERIES[da.p_kind] || da.p_kind === 'payment') { dRows = []; dN = dF.next_no; }
           var dTop = dRows.filter(function (c) { return c && new RegExp('^' + dP + '[0-9]+$').test(c); }).map(function (c) { return Number(c.slice(dP.length)); })
             .reduce(function (a, b) { return Math.max(a, b); }, 0);
           if (!/^[A-Z]{1,6}$/.test(dP)) dOut = { error: 'bad-prefix' };
-          else if (!(dWd >= (da.p_kind === 'revision' ? 1 : da.p_kind === 'request' || DOC_SERIES[da.p_kind] ? 3 : 2) && dWd <= (da.p_kind === 'revision' ? 3 : 6))) dOut = { error: 'bad-width' };
+          else if (!(dWd >= (da.p_kind === 'revision' ? 1 : da.p_kind === 'request' || DOC_SERIES[da.p_kind] || da.p_kind === 'payment' ? 3 : 2) && dWd <= (da.p_kind === 'revision' ? 3 : 6))) dOut = { error: 'bad-width' };
           else if (!(dN >= 1)) dOut = { error: 'bad-next' };
           else if (dTop && dN <= dTop) dOut = { error: 'bad-next', top: dTop };
           else if (da.p_kind === 'creator' && String(da.p_pattern || '').trim() && (String(da.p_pattern).trim().length > 40 || String(da.p_pattern).indexOf('{creator}') < 0 || !/\{n{1,6}\}/.test(da.p_pattern))) dOut = { error: 'bad-request-pattern' };
@@ -12707,7 +12772,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (dN !== dF.next_no) dMv.push('next ' + dF.next_no + ' → ' + dN);
             var dRp = da.p_kind === 'creator' ? String(da.p_pattern || '').trim() : '';
             if (dRp && dRp !== dF.pattern) { dMv.push('payment details reference ' + (dF.pattern || 'not set') + ' → ' + dRp); }
-            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] ? 'Document numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
+            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] ? 'Document numbers' : da.p_kind === 'payment' ? 'Payment numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
             dOut = { ok: true };
           }
         }
@@ -17167,10 +17232,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var mtNow = Date.now();
 
       var PG_KEYS = ['admin', 'client', 'review', 'script', 'details', 'creators', 'creator', 'quote', 'supplier', 'verify',
-        'careers', 'feedback', 'home', 'notfound', 'card'];
+        'careers', 'feedback', 'home', 'notfound', 'card', 'pos'];
       var PG_NAME = { admin: 'Console', client: 'Client portal', review: 'Content Review', script: 'Video Scripts', details: 'Details form',
         creators: 'Creator selection', creator: 'Creator page', quote: 'Quotation portal', supplier: 'Supplier form', verify: 'Verify a document',
-        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards' };
+        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'Payments' };
       var pgRow = function (k) {
         var rows = DB.app_flags || [];
         var f = rows.filter(function (x) { return x.key === 'page:' + k; })[0];
@@ -18446,6 +18511,94 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: JSON.parse(JSON.stringify(heOut)), error: null });
     }
 
+    if (/^pos_/.test(name)) {
+      var psNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
+      if (window.__refuseRpc && window.__refuseRpc[name]) return psNo(window.__refuseRpc[name]);
+      var psA = args || {};
+      if (name === 'pos_account') return Promise.resolve({ data: opsMe() ? JSON.parse(JSON.stringify(DB.pos_account || { id: null, name: null })) : {}, error: null });
+      if (name === 'pos_account_set') {
+        if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
+        if (!(Number(psA.p_id) >= 1)) return psNo('bad-request');
+        var psWas = (DB.pos_account || {}).name;
+        if (!DB.pos_account || DB.pos_account.id !== Number(psA.p_id)) {
+          DB.pos_account = { id: Number(psA.p_id), name: psA.p_name || null };
+          logAct('team.changed', 'Bukku', 'Payments deposited to: ' + (psWas || 'not set') + ' → ' + (psA.p_name || psA.p_id));
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
+      if (name === 'pos_email_templates_get' || name === 'pos_email_template_save') {
+        if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
+        if (!DB.pos_email_templates) DB.pos_email_templates = [
+          { kind: 'link', lang: 'en', subject: 'Payment of {amount} to {agency}', body: 'Dear {name},\n\nPlease pay {amount} using the button below. Your reference is {reference}.\n\nThe link is open until {expires}.', button: 'Pay now' },
+          { kind: 'receipt', lang: 'en', subject: 'Payment received: {reference}', body: 'Dear {name},\n\nThank you. We received your payment of {amount} by {method} on {paid on}.\n\nYour reference is {reference}.', button: null }];
+        if (name === 'pos_email_templates_get') return Promise.resolve({ data: { ok: true, rows: JSON.parse(JSON.stringify(DB.pos_email_templates)) }, error: null });
+        var peT = DB.pos_email_templates.filter(function (x) { return x.kind === psA.p_kind; })[0];
+        if (!peT) return psNo('not-found');
+        var peS = String(psA.p_subject || '').replace(/\s+/g, ' ').trim(), peB = String(psA.p_body || '').replace(/\r/g, '').trim(),
+          peN = String(psA.p_button || '').replace(/\s+/g, ' ').trim() || null;
+        if (peS.length < 2 || peS.length > 200) return psNo('bad-subject');
+        if (peB.length < 2 || peB.length > 5000) return psNo('bad-body');
+        if (peT.kind === 'link' && (!peN || peN.length < 2 || peN.length > 40)) return psNo('bad-button');
+        if (peT.kind === 'receipt') peN = null;
+        var peBad = tplCheck(peS + '\n' + peB + '\n' + (peN || ''), 'pos');
+        if (peBad) return tplNo(peBad);
+        if (peT.subject !== peS || peT.body !== peB || peT.button !== peN) {
+          logAct('team.changed', 'Email templates', (peT.kind === 'link' ? 'Payment link' : 'Payment receipt') + ' · ' +
+            [peT.subject !== peS ? 'Subject: ' + peT.subject + ' → ' + peS : '', peT.body !== peB ? 'Message' : '', peT.button !== peN ? 'Button: ' + (peT.button || '') + ' → ' + (peN || '') : ''].filter(Boolean).join(' · '));
+          peT.subject = peS; peT.body = peB; peT.button = peN;
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
+      if (!posMay()) return psNo('denied');
+      var psRows = posSeed();
+      var psOne = psRows.filter(function (x) { return x.id === psA.p_id; })[0];
+      if (name === 'pos_list') {
+        var psDay = Date.parse(kualaDay() + 'T00:00:00+08:00'), psNow = new Date(Date.now() + 8 * 36e5);
+        var psWeek = psDay - (((psNow.getUTCDay() + 6) % 7) * 864e5);
+        var psFrom = psA.p_range === 'all' ? -Infinity : psA.p_range === 'week' ? psWeek : psDay;
+        var psQ = String(psA.p_q || '').trim().toLowerCase();
+        var psList = psRows.filter(function (x) { return Date.parse(x.created_at) >= psFrom &&
+          (!psQ || [x.ref, x.client, x.payer_name, x.payer_email, x.invoice_no, x.by].join(' ').toLowerCase().indexOf(psQ) >= 0); })
+          .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+        var psPaidToday = psRows.filter(function (x) { return x.status === 'paid' && Date.parse(x.paid_at) >= psDay; });
+        var psWait = psRows.filter(function (x) { return posState(x) === 'waiting'; });
+        return Promise.resolve({ data: { ok: true, me: opsMe().id, figures: {
+          collected: psPaidToday.reduce(function (n, x) { return n + Number(x.amount); }, 0), paid_n: psPaidToday.length,
+          waiting: psWait.reduce(function (n, x) { return n + Number(x.amount); }, 0), waiting_n: psWait.length },
+          rows: psList.map(posRow) }, error: null });
+      }
+      if (name === 'pos_invoices') return Promise.resolve({ data: { ok: true, rows: JSON.parse(JSON.stringify(posInvoices())) }, error: null });
+      if (name === 'pos_clients') return Promise.resolve({ data: { ok: true, rows: (DB.clients || []).filter(function (c) { return c.active !== false; })
+        .map(function (c) { return { id: c.id, name: c.name }; }).sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; }) }, error: null });
+      if (!psOne) return psNo('not-found');
+      var psSt = posState(psOne);
+      if (name === 'pos_get') return Promise.resolve({ data: { ok: true, payment: posRow(psOne) }, error: null });
+      if (name === 'pos_check') {
+        var psAct = psA.p_act;
+        if ((psAct === 'cancel' || psAct === 'email') && psSt !== 'waiting' || psAct === 'reopen' && psSt !== 'cancelled' ||
+            psAct === 'receipt' && psSt !== 'paid' || psAct === 'retry' && !(psSt === 'paid' && /^(failed|pending)$/.test(psOne.bukku))) {
+          return Promise.resolve({ data: { error: 'state', payment: posRow(psOne) }, error: null });
+        }
+        return Promise.resolve({ data: { ok: true, me: opsMe().id, payment: posRow(psOne), methods: psOne.methods, email: psOne.payer_email, hand: true }, error: null });
+      }
+      if (name === 'pos_cancel') {
+        if (psSt !== 'waiting') return Promise.resolve({ data: { error: 'state', payment: posRow(psOne) }, error: null });
+        psOne.status = 'cancelled'; psOne.cancelled_at = new Date().toISOString(); psOne.url = null;
+        logAct('client.billing', psOne.client || psOne.payer_name || 'Walk-in', 'Payment link ' + psOne.ref + ' cancelled', psOne.client_id);
+        persist();
+        return Promise.resolve({ data: { ok: true, payment: posRow(psOne) }, error: null });
+      }
+      if (name === 'pos_payer_email') {
+        if (!window.ADspaceWords || !window.ADspaceWords.emailOk(String(psA.p_email || '').trim())) return psNo('bad-email');
+        if (!/^(waiting|paid)$/.test(psSt)) return psNo('state');
+        psOne.payer_email = String(psA.p_email).trim().toLowerCase();
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
+      return psNo('bad-request');
+    }
     if (name === 'quote_email_templates_get' || name === 'quote_email_template_save') {
       var qeNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return qeNo(window.__refuseRpc[name]);
@@ -22649,6 +22802,72 @@ function opsCodeRange(cid, period, ty, src, seq) {
       functions: { invoke: function fnInvoke(name, opts) {
         window.__signed = (window.__signed || []).concat([{ name: name, body: opts && opts.body }]);
 
+        if (name === 'pay-create') {
+          var pcB = (opts && opts.body) || {}, pcNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
+          if (window.__payCreate) return Promise.resolve({ data: { error: window.__payCreate }, error: null });
+          if (pcB.action === 'accounts') {
+            if (!opsMe() || !opsGranted('team.settings', 'work')) return pcNo('denied');
+            return Promise.resolve({ data: { ok: true, accounts: [{ id: 12, code: '310-001', name: 'Maybank Current' }, { id: 14, code: '310-002', name: 'HitPay Clearing' }] }, error: null });
+          }
+          if (!posMay()) return pcNo('denied');
+          var pcRows = posSeed(), pcNow = Date.now();
+          if (pcB.action === 'create') {
+            var pcM = (pcB.methods || []).filter(function (m) { return /^(fpx|duitnow|card)$/.test(m); });
+            if (!pcM.length) return pcNo('bad-methods');
+            if ([24, 168, 720].indexOf(Number(pcB.hours)) < 0) return pcNo('bad-expiry');
+            if (pcB.email && !window.ADspaceWords.emailOk(pcB.email)) return pcNo('bad-email');
+            var pcAmt, pcCli = null, pcCn = null, pcInv = null;
+            if (pcB.mode === 'invoice') {
+              pcInv = posInvoices().filter(function (i) { return String(i.id) === String(pcB.invoice); })[0];
+              if (!pcInv) return pcNo('busy');
+              pcAmt = pcInv.balance; pcCli = pcInv.client_id; pcCn = pcInv.client;
+            } else {
+              pcAmt = Math.round(Number(pcB.amount) * 100) / 100;
+              if (!(pcAmt >= 1 && pcAmt <= 999999.99) || pcAmt !== Number(pcB.amount)) return pcNo('bad-amount');
+              if (pcB.client) { var pcC = (DB.clients || []).filter(function (c) { return c.id === pcB.client; })[0]; if (!pcC) return pcNo('not-found'); pcCli = pcC.id; pcCn = pcC.name; }
+            }
+            var pcF = idFormats().payment, pcN = String(posRefNext());
+            while (pcN.length < pcF.width) pcN = '0' + pcN;
+            var pcRow = { id: nid('pos'), ref: 'ADP/' + pcF.prefix + posYm() + '-' + pcN, amount: pcAmt, currency: 'MYR', methods: pcM,
+              client_id: pcCli, client: pcCn, payer_name: pcB.mode === 'custom' && !pcCli && pcB.name ? String(pcB.name).slice(0, 80) : null,
+              payer_email: pcB.email ? String(pcB.email).toLowerCase() : null, invoice_no: pcInv ? pcInv.number : null, invoice_doc_id: pcInv ? pcInv.id : null,
+              status: 'waiting', hours: Number(pcB.hours), expires_at: new Date(pcNow + Number(pcB.hours) * 36e5).toISOString(),
+              created_at: new Date(pcNow).toISOString(), by_id: opsMe().id, by: opsMe().name, bukku: 'none', bukku_error: null, receipt: 'none',
+              fee: null, net: null, mismatch: null, paid_at: null, method: null, cancelled_at: null };
+            pcRow.url = 'https://securecheckout.sandbox.hit-pay.com/payment-request/@demo/' + pcRow.id + '/checkout';
+            pcRows.unshift(pcRow);
+            logAct('client.billing', pcCn || pcRow.payer_name || 'Walk-in', 'Payment link ' + pcRow.ref + (pcRow.invoice_no ? ' for ' + pcRow.invoice_no : '') + ': RM ' + pcAmt.toFixed(2) + ', issued', pcCli);
+            persist();
+            return Promise.resolve({ data: { ok: true, payment: posRow(pcRow) }, error: null });
+          }
+          var pcOne = pcRows.filter(function (x) { return x.id === pcB.id; })[0];
+          if (!pcOne) return pcNo('not-found');
+          var pcSt = posState(pcOne);
+          if (pcB.action === 'cancel') return freshRpc('pos_cancel', { p_id: pcOne.id }).then(function (r) { return { data: r.data, error: null }; });
+          if (pcB.action === 'reopen') {
+            if (pcSt !== 'cancelled') return pcNo('state');
+            pcOne.status = 'waiting'; pcOne.cancelled_at = null; pcOne.expires_at = new Date(pcNow + pcOne.hours * 36e5).toISOString();
+            pcOne.url = 'https://securecheckout.sandbox.hit-pay.com/payment-request/@demo/' + pcOne.id + '-b/checkout';
+            logAct('client.billing', pcOne.client || pcOne.payer_name || 'Walk-in', 'Payment link ' + pcOne.ref + ': RM ' + Number(pcOne.amount).toFixed(2) + ', opened again', pcOne.client_id);
+            persist();
+            return Promise.resolve({ data: { ok: true, payment: posRow(pcOne) }, error: null });
+          }
+          if (pcB.action === 'email') {
+            if (pcB.to) { if (!window.ADspaceWords.emailOk(pcB.to)) return pcNo('bad-email'); pcOne.payer_email = String(pcB.to).toLowerCase(); }
+            if (pcSt !== 'waiting') return pcNo('state');
+            if (!pcOne.payer_email) return pcNo('no-email');
+            persist();
+            return Promise.resolve({ data: { ok: true }, error: null });
+          }
+          if (pcB.action === 'receipt') return pcSt === 'paid' && pcOne.payer_email ? Promise.resolve({ data: { ok: true }, error: null }) : pcNo('state');
+          if (pcB.action === 'retry') {
+            if (!(pcSt === 'paid' && /^(failed|pending)$/.test(pcOne.bukku))) return pcNo('state');
+            if (!(DB.pos_account && DB.pos_account.id)) { pcOne.bukku_error = 'no-account'; return Promise.resolve({ data: { error: 'no-account', payment: posRow(pcOne) }, error: null }); }
+            pcOne.bukku = 'done'; pcOne.bukku_error = null; persist();
+            return Promise.resolve({ data: { ok: true, payment: posRow(pcOne) }, error: null });
+          }
+          return pcNo('bad-request');
+        }
         if (name === 'agency-deploy') {
           if (!opsMe() || !opsGranted('team.settings', 'manage')) return Promise.resolve({ data: null, error: { message: 'denied' } });
 

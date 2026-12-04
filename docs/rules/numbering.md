@@ -40,6 +40,7 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     `doc_letter`, `doc_internal`, `doc_standard`, 3 to 6 digits, Settings,
     Work: Numbering, Document numbers), counted a month, taken only at
     Issue (`doc_series_ref`; 2026-12-02);
+  - a payment link at /pos `ADP/{prefix}{YYMM}-{n}` (`id_formats` `payment`, PAY, 4 digits, 3 to 6, counted a month, taken at creation; Settings, Work: Numbering, Payment numbers; `docs/rules/payments.md`);
   - A new reference follows the house scheme (the user, 2026-11-26):
     the shortest prefix is the top of the structure and the longer ones
     hang under it. `ADP` names what the ADspace Digital Portal issued;

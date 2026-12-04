@@ -305,6 +305,21 @@
         return parts([n ? plural(n, 'template', 'templates') : 'No templates', plural(b, 'standard document', 'standard documents')]);
       });
     },
+    /* Payment numbers (PAYMENTS AT /POS, 2026-12-04): the next reference. */
+    payno: function () {
+      return db.rpc('id_formats_list').then(function (r) {
+        if (r.error || !Array.isArray(r.data)) throw r.error || new Error('payno');
+        var f = r.data.filter(function (x) { return x.kind === 'payment'; })[0];
+        return f ? 'Next ' + payWord(f) : '';
+      });
+    },
+    /* The Bukku account a payment taken at /pos/ is recorded into. */
+    posacct: function () {
+      return db.rpc('pos_account').then(function (r) {
+        if (r.error) throw r.error;
+        return (r.data && r.data.name) || 'Not chosen';
+      });
+    },
     /* Document numbers (2026-12-02): each series' next reference. */
     docno: function () {
       return db.rpc('id_formats_list').then(function (r) {
@@ -415,7 +430,9 @@
            REFERENCE, 2026-11-26), and a revision's suffix (#1504). */
         biz && { id: 'quoteno', name: 'Request and quotation numbers', kind: 'edit', meta: line('quoteno'), open: function () { openQuoteNo(); } },
         /* A document template's series (DOCUMENT TEMPLATES, 2026-12-02). */
-        biz && { id: 'docno', name: 'Document numbers', kind: 'edit', meta: line('docno'), open: function () { openDocNo(); } }]],
+        biz && { id: 'docno', name: 'Document numbers', kind: 'edit', meta: line('docno'), open: function () { openDocNo(); } },
+        /* A payment's reference (PAYMENTS AT /POS, 2026-12-04). */
+        biz && { id: 'payno', name: 'Payment numbers', kind: 'edit', meta: line('payno'), open: function () { openPayNo(); } }]],
       ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage },
         /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
            minutes against the cap, the switch, the wait, the months a
@@ -522,6 +539,8 @@
       /* Named by its word, as every row is (the Settings review, 2026-11-26). */
       biz && W.ADspaceBukku && { id: 'bukku', name: 'Bukku', kind: 'edit', meta: line('bukku'),
         open: function (btn) { W.ADspaceBukku.openConfig(btn, rowSay('bukku')); } },
+      /* Payments at /pos/ (2026-12-04): where Bukku records a paid invoice. */
+      biz && { id: 'posacct', name: 'Payments deposited to', kind: 'edit', meta: line('posacct'), open: function () { openPosAcct(); } },
       /* Payroll never enters the portal (2026-12-01): the accounts never
          read from Bukku, at Settings Manage alone. */
       bridge.may && bridge.may('team.settings', 'manage') && W.ADspaceBukku && { id: 'leftout', name: 'Accounts left out of the portal', kind: 'edit', meta: line('leftout'),
@@ -704,7 +723,7 @@
       ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
       ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'leavenotice', 'depts']]]],
-    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'leftout']]]],
+    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'posacct', 'leftout']]]],
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
     ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
@@ -716,7 +735,7 @@
     ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
     ['clients', 'Clients', 'work', [['', ['details', 'industries', 'followup', 'feedback', 'analytics']]]],
     ['creators', 'Creators', 'work', [['', ['creatorpay', 'crsheet', 'billdone']]]],
-    ['numbering', 'Numbering', 'work', [['', ['numbering', 'tripno', 'ids', 'quoteno', 'docno']]]],
+    ['numbering', 'Numbering', 'work', [['', ['numbering', 'tripno', 'ids', 'quoteno', 'docno', 'payno']]]],
     ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
     ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
@@ -785,7 +804,7 @@
     'mail-clients': 'clients', 'tpl-letter': 'clients',
     creatorpay: 'campaigns', crsheet: 'campaigns', billdone: 'campaigns', ids: 'campaigns', 'mail-creators': 'campaigns',
     quoteno: 'services', quotewa: 'services', 'tpl-quotation-terms': 'services',
-    'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
+    'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', posacct: 'bukku', payno: 'clients', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
     types: 'register', wording: 'register', doctpl: 'register', docno: 'register',
     hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring',
     'perf-months': 'performance', 'perf-quarters': 'performance', 'perf-company': 'performance', 'perf-commission': 'performance', 'tpl-performance': 'performance',
@@ -1722,6 +1741,76 @@
     }).catch(function () { rowSay('docno')('Could not load. Refresh the page.', 'err'); });
   }
   var DOCNO_WIDTH = 'Enter a number of digits from 3 to 6.';
+  /* A payment's next reference as the database writes it (`pos_ref_take`):
+     ADP/{prefix}{YYMM}-{n}, counted a month. */
+  function payWord(f, prefix, width) {
+    var t = window.ADspaceClock.today(), n = String(Math.max(1, Number(f.next) || 1)), w = Number(width || f.width) || 4;
+    while (n.length < w) n = '0' + n;
+    return 'ADP/' + (prefix || f.prefix) + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
+  }
+  function openPayNo() {
+    db.rpc('id_formats_list').then(function (r) {
+      var f = ((r && r.data) || []).filter(function (x) { return x.kind === 'payment'; })[0];
+      if (r.error || !f) {
+        rowSay('payno')(r.error && /function|schema cache/i.test(r.error.message) || !f ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
+        return;
+      }
+      window.ADspaceConfirm.ask({
+        title: 'Payment numbers', go: 'Save', wait: true,
+        fields: [
+          { name: 'prefix', label: 'Prefix', half: true, value: f.prefix || '', required: true },
+          { name: 'width', label: 'Digits', half: true, value: String(f.width || ''), required: true }],
+        preview: function (get) {
+          var p = String(get('prefix').value || '').trim().toUpperCase(), w = String(get('width').value || '').trim();
+          return ['Next:', payWord(f, /^[A-Z]{1,6}$/.test(p) ? p : '', /^[3-6]$/.test(w) ? w : ''), 'The count starts again each month.'];
+        },
+        check: function (v) {
+          if (!/^[A-Za-z]{1,6}$/.test(String(v.prefix || '').trim())) return IDS_SAID['bad-prefix'];
+          if (!/^[3-6]$/.test(String(v.width || '').trim())) return DOCNO_WIDTH;
+          return '';
+        }
+      }, function (v) {
+        var p = String(v.prefix).trim().toUpperCase(), w = Number(v.width);
+        if (p === f.prefix && w === Number(f.width)) { rowSay('payno')('No change.', 'ok'); return Promise.resolve(''); }
+        return db.rpc('id_format_set', { p_kind: 'payment', p_prefix: p, p_width: w, p_next: Number(f.next) || 1, p_pattern: null }).then(function (r2) {
+          if (r2.error) return /function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.';
+          var d = r2.data || {};
+          if (d.error) return d.error === 'bad-width' ? DOCNO_WIDTH : (IDS_SAID[d.error] || 'Not saved. Please try again.');
+          readLine('payno');
+          rowSay('payno')('Saved.', 'ok');
+          return '';
+        }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+      });
+    }).catch(function () { rowSay('payno')('Could not load. Refresh the page.', 'err'); });
+  }
+  /* The Bukku account payments at /pos/ go into: Bukku's bank and cash
+     accounts, read through pay-create as the colleague. */
+  var POSACCT_SAID = { denied: 'You do not have permission to change this. Please ask an admin.',
+    'bukku-not-set-up': 'Bukku is not set up yet. Please contact an admin.', 'bukku-token': 'Bukku refused the connection. Please contact an admin.' };
+  function openPosAcct() {
+    var say = rowSay('posacct');
+    Promise.all([window.ADspaceAPI.invokeFn('pay-create', { action: 'accounts' }), db.rpc('pos_account')]).then(function (a) {
+      var r = a[0], d = r.data || {}, cur = (a[1] && a[1].data) || {};
+      if (r.error || d.error) { say(POSACCT_SAID[d.error] || r.why || 'Could not load. Refresh the page.', 'err'); return; }
+      var list = d.accounts || [];
+      if (!list.length) { say('Bukku holds no bank or cash account.', 'err'); return; }
+      window.ADspaceConfirm.ask({
+        title: 'Payments deposited to', go: 'Save', wait: true,
+        fields: [{ name: 'acct', label: 'Bukku account', value: String(cur.id || ''), required: true,
+          choices: [['', 'Choose an account']].concat(list.map(function (x) { return [String(x.id), (x.code ? x.code + ' · ' : '') + x.name]; })) }],
+        check: function (v) { return v.acct ? '' : 'Choose an account.'; }
+      }, function (v) {
+        var pick = list.filter(function (x) { return String(x.id) === String(v.acct); })[0];
+        if (!pick) return Promise.resolve('Choose an account.');
+        return db.rpc('pos_account_set', { p_id: pick.id, p_name: (pick.code ? pick.code + ' · ' : '') + pick.name }).then(function (r2) {
+          var e = r2.error ? (/function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.')
+            : (r2.data || {}).error ? (POSACCT_SAID[r2.data.error] || 'Not saved. Please try again.') : '';
+          if (!e) { readLine('posacct'); say('Saved.', 'ok'); }
+          return e;
+        }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+      });
+    });
+  }
   /* Document templates: js/doctpl.js, fetched on the first press. */
   function openDocTpl(btn) {
     var go = function () { window.ADspaceDocTpl.manage({ opener: btn, done: function () { readLine('doctpl'); } }); };
@@ -2314,12 +2403,12 @@
      reaches; their own tick under it chooses them ("split under another
      select all"). */
   var pg = { rows: null, err: null, picking: false, picked: {} };
-  var PG_GROUPS = [['Team', ['admin']], ['Clients', ['client', 'review', 'script', 'details', 'feedback']],
+  var PG_GROUPS = [['Team', ['admin', 'pos']], ['Clients', ['client', 'review', 'script', 'details', 'feedback']],
     ['Creators', ['creators', 'creator']], ['Public', ['quote', 'supplier', 'verify', 'careers']], ['Other pages', ['home', 'notfound', 'card']]];
   var PG_SYS = { home: '/', notfound: 'Page not found', card: '/card/' };
   /* A page of a module switched off is not listed (MODULES, part B). */
   var PG_MOD = { client: 'clients', details: 'clients', feedback: 'clients', review: 'review', script: 'scripts', creators: 'campaigns',
-    creator: 'campaigns', quote: 'services', supplier: 'suppliers', verify: 'register', careers: 'hiring' };
+    creator: 'campaigns', quote: 'services', supplier: 'suppliers', verify: 'register', careers: 'hiring', pos: 'clients' };
   function pgMain() { return (pg.rows || []).filter(function (p) { return !PG_SYS[p.key]; }); }
   function pgSys() { return (pg.rows || []).filter(function (p) { return PG_SYS[p.key]; }); }
   var PG_WORD = { upgrade: 'Upgrade in progress', paused: 'Temporarily unavailable' };

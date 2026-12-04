@@ -7345,3 +7345,72 @@ input[type=radio]:checked ~ .qs-mark::after { transform: scale(1); }
 .crpay-row { grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; }
 .crpay-row .crpay-what { flex-direction: column; align-items: flex-start; gap: 2px; }
 .crpay-row .crpay-job { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+/* ---- Payments (/pos/, 2026-12-04) -------------------------------------------
+   A colleague's page on the client face: the day's figures, a list of links
+   (who over its reference, the amount, the status's dot and word, the ⋯),
+   the link's sheet with its QR, and Show to client, a white page over
+   everything with the amount and the QR, then the green tick once paid. */
+.pos-figs { margin: 0 0 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pos-figs dd { white-space: nowrap; }
+.pos-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 24px; margin: 0; font-size: 14px; }
+.pos-facts dt { font-size: 13px; color: var(--ink-mute); }
+.pos-facts dd { margin: 0; overflow-wrap: anywhere; }
+.pos-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.pos-bar .pos-find { flex: 1 1 200px; max-width: 280px; }
+.pos-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto var(--state-w) 34px; align-items: center; gap: 4px 16px;
+  padding: 10px 0; border-top: 1px solid var(--line-soft);
+}
+.pos-row:first-child { border-top: 0; }
+.pos-open {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0;
+  background: none; text-align: left; font: inherit; color: inherit; cursor: pointer;
+}
+.pos-who { font-size: 14px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-sub { font-size: 12.5px; color: var(--ink-mute); }
+.pos-sub > span { white-space: nowrap; }
+.pos-warn { font-size: 12.5px; color: var(--err); }
+.pos-amt { display: flex; flex-direction: column; align-items: flex-end; font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.pos-net { font-size: 12px; font-weight: 400; color: var(--ink-mute); }
+.pos-st { min-width: 0; }
+.pos-methods { border: 0; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.pos-methods legend { padding: 0; }
+.pos-amount { font-variant-numeric: tabular-nums; }
+.pos-invfacts { margin-top: 12px; }
+.pos-qrbox { display: flex; justify-content: center; margin: 4px 0 12px; }
+.pos-qrbox img, .pos-qrbox canvas { width: 208px; height: 208px; }
+.pos-state { display: flex; justify-content: center; margin: 0 0 12px; }
+.pos-linkacts { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .pos-row { grid-template-columns: minmax(0, 1fr) auto 34px; grid-template-areas: "who amt act" "st st act"; }
+  .pos-open { grid-area: who; }
+  .pos-amt { grid-area: amt; }
+  .pos-st { grid-area: st; }
+  .pos-row > .team-act { grid-area: act; }
+  .pos-bar .pos-find { max-width: none; }
+  .pos-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pos-linkacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.pos-show {
+  position: fixed; inset: 0; z-index: var(--z-sheet); background: var(--card); overflow: auto;
+  display: flex; align-items: center; justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+.pos-show[hidden] { display: none; }
+:root.pos-showing { overflow: hidden; }
+.pos-show-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; }
+.pos-show-in { width: 100%; max-width: 420px; text-align: center; }
+.pos-show-mark img { display: block; height: 28px; width: auto; margin: 0 auto 24px; }
+.pos-show-client { font-size: 16px; color: var(--ink-soft); margin: 0 0 4px; }
+.pos-show-amount { font-family: var(--font-head); font-size: 40px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 0 0 24px; }
+.pos-show-qr { display: flex; justify-content: center; }
+.pos-show-qr img, .pos-show-qr canvas { width: min(320px, 80vw); height: auto; aspect-ratio: 1; }
+.pos-show-say { font-size: 17px; margin: 16px 0 0; }
+.pos-tick {
+  display: inline-flex; align-items: center; justify-content: center; width: 96px; height: 96px; border-radius: 50%;
+  corner-shape: round; background: var(--ok-solid); color: var(--on-ok); margin: 8px 0 16px;
+}
+.pos-tick svg { width: 56px; height: 56px; }
+.pos-show-paid { font-family: var(--font-head); font-size: 24px; font-weight: 600; margin: 0 0 8px; }
+.pos-show-meta { font-size: 14px; color: var(--ink-soft); margin: 0; }
