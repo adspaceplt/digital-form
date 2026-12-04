@@ -23,15 +23,15 @@
   var STATE = { draft: ['Draft', 'is-off'], issued: ['Issued', 'is-warn'], completed: ['Completed', 'is-ok'] };
   var SAID = {
     denied: 'You do not have permission to change work orders. Please ask an admin.',
-    'not-found': 'This work order is no longer here. Refresh the page.',
-    'not-confirmed': 'A work order is made once the quotation is signed and approved.',
-    'not-proceeding': 'This quotation is cancelled or withdrawn.',
+    'not-found': 'This work order no longer exists. Refresh the page.',
+    'not-confirmed': 'Approve the signed quotation first.',
+    'not-proceeding': 'This quotation has been cancelled or withdrawn. Create the work order from a current quotation.',
     revised: 'This quotation was revised. Use its latest revision.',
     exists: 'This quotation already has a work order.',
+    'removed-exists': 'This quotation\'s work order was removed. Restore it from the removed work orders.',
     'has-amount': 'Leave out amounts. A work order shows no prices.',
     'bad-period': 'Choose an end date on or after the start date.',
     'no-lines': 'Keep at least one service.',
-    'too-long': 'Shorten the text.',
     'bad-lead': 'Choose an active colleague.',
     'bad-contact': 'Choose a current contact.',
     stale: 'Not saved. This work order was changed by someone else. The latest version is now shown.',
@@ -42,9 +42,11 @@
     'not-completed': 'This work order is not completed.',
     'not-removed': 'Remove this work order first.',
     issued: 'An issued work order is kept and cannot be deleted.',
-    mismatch: 'The reference does not match.',
-    'no-series': 'Set the work order numbers in Settings, Numbering.'
+    mismatch: 'The reference does not match.'
   };
+  var FIELD = { schedule: 'Schedule', delivery: 'Delivery and materials', notes: 'Notes' };
+  /* A refusal of words too long names its field and its limit. */
+  function tooLong(d) { return 'Enter ' + (FIELD[d.field] || 'a note') + ' of up to ' + Number(d.max || 0).toLocaleString('en') + ' characters.'; }
   function said(e) {
     if (!e) return '';
     var m = String(e.message || e);
@@ -68,6 +70,7 @@
       k.phone ? window.ADspaceAPI.phoneWord(k.phone) : '', k.email].filter(Boolean).join(' · ');
   }
   function fileName(w, ctx) {
+    if (w.preview) return 'Work Order Preview ' + ((ctx.client && ctx.client.name) || '') + '.pdf';
     return String(w.ref).replace(/\//g, '-') + ' Work Order ' + ((ctx.client && ctx.client.name) || '') + '.pdf';
   }
 
@@ -106,7 +109,7 @@
             : w.status === 'issued' && w.issued_at ? 'Issued ' + day(w.issued_at) : '';
           return '<div class="svc-row qt-row has-acts" data-id="' + esc(w.id) + '">' +
             '<span class="svc-name qt-name"><b class="qt-ref">' + window.ADspaceCopy.ref(w.ref) + '</b>' +
-              '<small>' + esc('From ' + (q ? q.ref : 'its quotation')) + '</small></span>' +
+              (q ? '<small>' + esc('From ' + q.ref) + '</small>' : '') + '</span>' +
             '<span class="svc-rate svc-amt qt-amt wo-period"><b>' + esc(day(w.period_start)) + '</b>' +
               (w.period_end && w.period_end !== w.period_start ? '<small>' + esc('to ' + day(w.period_end)) + '</small>' : '') + '</span>' +
             '<span class="qt-state"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + (by ? '<small>' + esc(by) + '</small>' : '') + '</span>' +
@@ -225,9 +228,9 @@
         fields.push({ name: 'n' + l.i, label: 'Note', value: l.note || '', required: false });
       });
       var team = (ctx.team || []).map(function (m) { return [m.id, m.name]; });
-      if (p.lead_id && !team.some(function (m) { return m[0] === p.lead_id; })) team.unshift([p.lead_id, (w && w.lead_name) || 'Unchanged']);
+      if (p.lead_id && !team.some(function (m) { return m[0] === p.lead_id; })) team.unshift([p.lead_id, (w && w.lead_name) || 'Former colleague']);
       var people = contacts.map(function (k) { return [k.id, window.ADspaceWords.person(k.salutation, k.name) + (k.role ? ' · ' + k.role : '')]; });
-      if (p.contact_id && !people.some(function (k) { return k[0] === p.contact_id; })) people.unshift([p.contact_id, (w && w.contact && w.contact.name) || 'Unchanged']);
+      if (p.contact_id && !people.some(function (k) { return k[0] === p.contact_id; })) people.unshift([p.contact_id, (w && w.contact && w.contact.name) || 'Former contact']);
       fields.push({ head: 'Period', name: 'start', label: 'Starts', type: 'date', half: true, required: true, value: p.period_start || '' });
       fields.push({ name: 'end', label: 'Ends', type: 'date', half: true, required: true, value: p.period_end || '' });
       fields.push({ head: 'Arrangements', name: 'lead', label: 'Person in charge', choices: [['', 'Not set']].concat(team), value: p.lead_id || '', required: false });
@@ -237,7 +240,7 @@
       fields.push({ name: 'notes', label: 'Notes', rows: 3, value: (w && w.notes) || '', required: false });
       window.ADspaceConfirm.ask({
         title: w ? 'Edit ' + w.ref : 'Create work order',
-        body: 'From ' + (q ? q.ref : 'its quotation') + '.',
+        body: q ? 'From ' + q.ref + '.' : '',
         fields: fields, go: w ? 'Save' : 'Create', wait: true, opener: opener,
         check: function (v) {
           if (v.start && v.end && v.end < v.start) return SAID['bad-period'];
@@ -254,7 +257,7 @@
           .then(function (r) {
             if (r.error) return said(r.error);
             var d = r.data || {};
-            if (d.error) { if (d.error === 'stale') ctx.reload(); return SAID[d.error] || said(d.error); }
+            if (d.error) { if (d.error === 'stale') ctx.reload(); return d.error === 'too-long' ? tooLong(d) : SAID[d.error] || said(d.error); }
             ctx.reload(function () { ctx.msg('woMsg', d.ref + (w ? ' saved.' : ' created.'), 'ok'); });
             return '';
           }).catch(function (e) { return said(e); });
@@ -282,7 +285,7 @@
   }
   function layout(pdf, PDF, fonts, w, ctx) {
     var D = window.ADspaceDocs;
-    var pn = D.pen(PDF, fonts, null, { kind: 'workorder', title: 'Work Order', ref: w.ref });
+    var pn = D.pen(PDF, fonts, null, { kind: 'workorder', title: 'Work Order', ref: w.preview ? '' : w.ref });
     var W = pn.W, H = pn.H, M = pn.M, R = pn.R, FULL = R - M, FLOOR = pn.BOT + 4;
     var ink = pn.ink, dark = pn.strong, fill = pn.shade, edge = pn.line;
     var book = fonts.font, med = fonts.med || fonts.bold;
@@ -310,12 +313,13 @@
       y -= hh;
     };
     var heading = function (s) { room(48); y -= 14; text(s, M, y - 10, 10.5, med, dark); y -= 18; };
-    var q = quoteOf(ctx, w), st = STATE[w.status] || STATE.draft;
+    var q = quoteOf(ctx, w), st = w.preview ? ['Preview'] : STATE[w.status] || STATE.draft;
+    var qref = w.preview ? w.quote_ref : q ? q.ref : '';
 
     newPage();
-    factRow('Reference', w.ref);
+    if (!w.preview) factRow('Reference', w.ref);
     factRow('Client', (ctx.client && ctx.client.name) || '');
-    factRow('Quotation', q ? q.ref : '');
+    if (qref) factRow('Quotation', qref);
     factRow('Period', period(w));
     factRow('Status', st[0] + (w.status === 'issued' && w.issued_at ? ', ' + day(w.issued_at) : w.status === 'completed' && w.completed_at ? ', ' + day(w.completed_at) : ''));
 
@@ -347,9 +351,24 @@
     factRow('Delivery and materials', w.delivery || 'Not set');
     if (w.notes) factRow('Notes', w.notes);
 
-    if (w.status === 'draft') pages.forEach(function (pg) { D.watermark(pg, 'DRAFT', book); });
-    D.letterFoot(pn, pages, w.ref);
+    if (w.preview || w.status === 'draft') pages.forEach(function (pg) { D.watermark(pg, w.preview ? 'PREVIEW' : 'DRAFT', book); });
+    D.letterFoot(pn, pages, w.preview ? '' : w.ref);
   }
 
-  window.ADspaceWorkOrders = { load: load, paint: paint, open: open, draw: draw, fileName: fileName };
+  /* Preview work order (the user, 2026-12-04: "before quotation
+     confirmation / sealed, then work order only in preview"): what the
+     quotation would give, drawn under PREVIEW from the database's reading
+     (no amount), nothing saved and no reference given. */
+  function preview(ctx, q) {
+    var D = window.ADspaceDocs, tab = D.previewTab();
+    ctx.db.rpc('work_order_preview', { p_quotation: q.id }).then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) throw new Error(r.error ? said(r.error) : SAID[d.error] || said(d.error));
+      var w = { preview: true, quote_ref: d.quotation || '', scope: d.scope || [], period_start: d.period_start, period_end: d.period_end,
+        lead_name: d.lead_name || '', contact: d.contact || null };
+      return draw(w, ctx).then(function (blob) { D.save(blob, fileName(w, ctx), tab); });
+    }).catch(function (e) { D.shut(tab); ctx.msg('qtMsg', (e && e.message) || 'The PDF could not be generated.', 'err'); });
+  }
+
+  window.ADspaceWorkOrders = { load: load, paint: paint, open: open, preview: preview, draw: draw, fileName: fileName };
 })();

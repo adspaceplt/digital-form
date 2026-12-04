@@ -6793,6 +6793,7 @@
          offers Create work order while none stands for it. */
       workOrders: state.workOrders || null,
       workOrder: function (q, opener) { if (window.ADspaceWorkOrders) window.ADspaceWorkOrders.open(woCtx(), q, null, opener); },
+      workOrderPreview: function (q) { if (window.ADspaceWorkOrders) window.ADspaceWorkOrders.preview(woCtx(), q); },
       /* A quotation approved fills Billing and confirms its lines
          (QUOTATION SIGNING, 2026-10-31): both are read again. */
       refresh: function (done) {

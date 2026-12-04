@@ -454,6 +454,10 @@
           if (maySet && ctx.workOrder && Array.isArray(ctx.workOrders) && !q.removed_at && q.reviewed_at && q.status !== 'not_proceeding' &&
               !q.withdrawn_at && !q._revised && !ctx.workOrders.some(function (w) { return w.quotation_id === q.id && !w.removed_at; })) {
             items.push('<button class="kmenu-item" data-g="2" data-a="workorder" type="button" role="menuitem">Create work order</button>');
+          } else if (ctx.workOrderPreview && !q.removed_at && !q.reviewed_at && q.status !== 'not_proceeding' && !q._revised && !awaiting(q)) {
+            /* Before it is signed and approved, a preview alone (the user,
+               2026-12-04). */
+            items.push('<button class="kmenu-item" data-g="2" data-a="wopreview" type="button" role="menuitem">Preview work order</button>');
           }
           if (!q.removed_at) items.unshift('<button class="kmenu-item" data-g="1" data-a="pdf" type="button" role="menuitem">Download PDF</button>');
           if (edit) items.splice(2, 0, '<button class="kmenu-item" data-g="2" data-a="edit" type="button" role="menuitem">Edit</button>');
@@ -555,13 +559,18 @@
   /* A ⋯ keeps to seven items shown (DESIGN.md §5 Menus 8): where the sends
      make it eight, Edit, the commonest act, stands on the row instead. The
      item itself moves, so it keeps its press (2026-11-13). */
+  /* Preview work order goes the same way where it makes the ⋯ eight (a
+     signed quotation waiting for its reviewer; WORK ORDERS, 2026-12-04). */
   function fitMenus(host) {
     Array.prototype.forEach.call(host.querySelectorAll('.qt-row[data-id]'), function (row) {
-      var menu = row.querySelector('[data-menu]'), ed = menu && menu.querySelector('[data-a="edit"]'), dl = row.querySelector('.qt-dl');
-      if (!ed || !dl || menu.querySelectorAll('.kmenu-item:not([hidden])').length <= 7) return;
-      ed.className = 'btn btn-sm'; ed.removeAttribute('role'); ed.removeAttribute('data-g');
-      var view = dl.querySelector('[data-a="view"]');
-      dl.insertBefore(ed, view ? view.nextSibling : dl.firstChild);
+      var menu = row.querySelector('[data-menu]'), dl = row.querySelector('.qt-dl');
+      ['edit', 'wopreview'].forEach(function (k) {
+        var ed = menu && menu.querySelector('[data-a="' + k + '"]');
+        if (!ed || !dl || menu.querySelectorAll('.kmenu-item:not([hidden])').length <= 7) return;
+        ed.className = 'btn btn-sm'; ed.removeAttribute('role'); ed.removeAttribute('data-g');
+        var view = dl.querySelector('[data-a="view"]');
+        dl.insertBefore(ed, view ? view.nextSibling : dl.firstChild);
+      });
     });
   }
 
@@ -922,6 +931,7 @@
     if (a === 'edit') { if (sentOut(q) || (q._lines || []).length) build(ctx, q.selection, btn, q); else build(ctx, q.selection, btn, null, q); return; }
     if (a === 'delete') { remove(q, ctx); return; }
     if (a === 'workorder') { ctx.workOrder(q, btn); return; }
+    if (a === 'wopreview') { ctx.workOrderPreview(q); return; }
     var back = { not_proceeding: 'proceeding', remove: 'restore' }[a];
     set(q, a, ctx, function () {
       if (!back) { ctx.msg('qtMsg', a === 'restore' || a === 'proceeding' ? 'Restored.' : a === 'no_contact' ? q.ref + ' marked Do not contact.' : 'Saved.', 'ok'); return; }

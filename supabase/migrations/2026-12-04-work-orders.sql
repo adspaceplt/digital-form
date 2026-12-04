@@ -6,13 +6,17 @@
 -- the arrangements, printed on the letterhead, and holding no amount of any
 -- kind. It is never sent to the client.
 -- LAYERS (DESIGN.md §7): `work_orders` links its client and its quotation
--- by id (layer 1); its reference is agency numbering (layer 2, `id_formats`
--- `work_order`); it is fed by an approved quotation (layer 4, docs/MAP.md
+-- by id (layer 1); its reference is its quotation's serial (layer 1: one a quotation);
+-- it is fed by an approved quotation (layer 4, docs/MAP.md
 -- §B: quotation → work order).
 -- WHAT IT CHANGES
---   * `id_formats` gains `work_order` (WO, 3 digits): ADP/WO{YYMM}-{n},
---     counted a month, in Settings › Numbering, Document numbers;
---     `id_format_set` and `id_formats_list` take it.
+--   * A work order's reference is its quotation's serial after WO-
+--     (`work_order_ref`: ADP/QT2612-C01 gives WO-2612-C01; the user,
+--     2026-12-04: "WO-{quotation serial}"), one a quotation, a removed one
+--     brought back by Restore (`removed-exists`), never a second.
+--   * Before its quotation is signed and approved, a work order is a
+--     preview alone (`work_order_preview`, at View: the scope, period and
+--     arrangements it would carry, nothing saved, no reference).
 --   * `work_orders`: read by Clients: Quotations at View in the client's
 --     scope; written only by its functions (no write policy):
 --     `work_order_prefill` (what the sheet opens with), `work_order_save`
@@ -29,33 +33,25 @@
 --     (`work_order_priced`).
 --   * `activity_section` files `client.work_order` under Clients.
 -- ORDER: this file first, then the pages. It only adds (a table, its
--- functions, a numbering row, an Activity tag) and restates
--- `id_formats_list`, `id_format_set` and `activity_section` with one kind
--- more each, so an open tab of the pages before it meets nothing new: its
--- Settings lists only the series it names. A failed run leaves the database
--- as it was (one transaction); the pages then wait.
+-- functions, an Activity tag) and restates `activity_section` with one tag
+-- more, so an open tab of the pages before it meets nothing new. A failed
+-- run leaves the database as it was (one transaction); the pages then wait.
 -- Safe to run twice.
 -- ROLLBACK (in order): drop function public.work_order_delete(uuid, text);
 -- drop function public.work_order_set(uuid, text, timestamptz); drop
 -- function public.work_order_save(uuid, uuid, jsonb, timestamptz); drop
 -- function public.work_order_prefill(uuid); drop function
--- public.work_order_ref(date); drop function public.work_order_next(); drop
--- function public.work_order_ready(public.quotations); drop function
+-- public.work_order_preview(uuid); drop function
+-- public.work_order_period(public.quotations); drop function
+-- public.work_order_ref(text); drop function
+-- public.work_order_ready(public.quotations); drop function
 -- public.work_order_scope(uuid); drop function public.work_order_label(text);
--- drop function public.work_order_priced(text); run `id_format_set`,
--- `id_formats_list` and `activity_section` from 2026-12-02-document-templates.sql
--- again; drop table public.work_orders; delete from public.id_formats where
--- kind = 'work_order'; restore `id_formats_kind_check` without it.
+-- drop function public.work_order_priced(text); run `activity_section` from
+-- 2026-12-02-document-templates.sql again; drop table public.work_orders.
 -- ===========================================================================
 
 -- WORK ORDERS ----------------------------------------------------------------
 
-/* The series in Settings › Numbering, Document numbers. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'work_order'));
-insert into public.id_formats (kind, prefix, width, next_no) values ('work_order', 'WO', 3, 1)
-on conflict (kind) do nothing;
 
 /* A work order: what ADspace will do for a confirmed quotation, when and
    how, for the team alone. It holds no amount of any kind. */
@@ -176,41 +172,70 @@ returns text language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.work_order_ready(public.quotations) from public, anon, authenticated;
 
-/* The month's next number, as Settings shows it. */
-create or replace function public.work_order_next()
-returns bigint language sql stable security definer set search_path = public as $$
-  select coalesce(max(substring(w.ref from length(h.head) + 1)::bigint), 0) + 1
-    from (select 'ADP/' || f.prefix || to_char(now() at time zone public.agency_tz(), 'YYMM') || '-' as head
-            from public.id_formats f where f.kind = 'work_order') h
-    left join public.work_orders w on upper(w.ref) like h.head || '%'
-     and substring(w.ref from length(h.head) + 1) ~ '^[0-9]{1,9}$' $$;
-revoke all on function public.work_order_next() from public, anon, authenticated;
 
-/* A work order's reference: ADP/{prefix}{YYMM}-{n}, counted a month,
-   under a lock on the month so two never take one number. */
-create or replace function public.work_order_ref(p_day date)
-returns text language plpgsql volatile security definer set search_path = public as $$
+
+/* A work order's reference is its quotation's serial after WO-
+   (ADP/QT2612-C01 gives WO-2612-C01, a revision ADP/QT2611-C02-R1
+   WO-2611-C02-R1), so the two always match: one a quotation. */
+create or replace function public.work_order_ref(p_quote_ref text)
+returns text language sql immutable set search_path = public as $$
+  select 'WO-' || case when coalesce(p_quote_ref, '') ~ '/QT' then regexp_replace(p_quote_ref, '^.*/QT', '')
+                       else regexp_replace(coalesce(p_quote_ref, ''), '[^A-Za-z0-9-]+', '-', 'g') end
+$$;
+revoke all on function public.work_order_ref(text) from public, anon, authenticated;
+
+/* The period a quotation gives: from the client's preferred start, else
+   its lines' start, else the day it was approved (else today), over its
+   term. */
+create or replace function public.work_order_period(q public.quotations)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
-  f public.id_formats;
-  v_head text;
-  v_n bigint;
-  v_ref text;
+  v_start date;
+  v_term int;
 begin
-  select * into f from public.id_formats x where x.kind = 'work_order';
-  if f.kind is null or f.prefix is null then return null; end if;
-  v_head := 'ADP/' || f.prefix || to_char(p_day, 'YYMM') || '-';
-  perform pg_advisory_xact_lock(hashtext('workorder:' || v_head));
-  select coalesce(max(substring(w.ref from length(v_head) + 1)::bigint), 0) + 1 into v_n
-    from public.work_orders w
-   where upper(w.ref) like v_head || '%' and substring(w.ref from length(v_head) + 1) ~ '^[0-9]{1,9}$';
-  loop
-    v_ref := v_head || lpad(v_n::text, greatest(coalesce(f.width, 3), length(v_n::text)), '0');
-    exit when not public.serial_taken(v_ref) and not exists (select 1 from public.work_orders w where upper(w.ref) = upper(v_ref));
-    v_n := v_n + 1;
-  end loop;
-  return v_ref;
+  v_start := coalesce(q.commence_on,
+    (select min(s.start_on::date) from public.client_services s
+      where s.quotation_id = q.id and s.archived_at is null and s.start_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+    (q.reviewed_at at time zone public.agency_tz())::date, (now() at time zone public.agency_tz())::date);
+  v_term := case when exists (select 1 from jsonb_array_elements(q.lines) l where l->>'basis' = 'month')
+                 then greatest(1, coalesce(nullif(q.totals->>'term', '')::int,
+                   (select max(nullif(l->>'months', '')::int) from jsonb_array_elements(q.lines) l), 1))
+                 else 0 end;
+  return jsonb_build_object('start', v_start,
+    'end', case when v_term > 0 then (v_start + make_interval(months => v_term) - interval '1 day')::date else v_start end);
 end $$;
-revoke all on function public.work_order_ref(date) from public, anon, authenticated;
+revoke all on function public.work_order_period(public.quotations) from public, anon, authenticated;
+
+/* Preview work order: what a quotation not yet signed and approved would
+   give, read at Clients: Quotations View, nothing saved and no reference
+   given (the user, 2026-12-04: "before quotation confirmation / sealed,
+   then work order only in preview"). */
+create or replace function public.work_order_preview(p_quotation uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  q  public.quotations;
+  c  public.clients;
+  v_per jsonb;
+  v_card jsonb;
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'view') then return jsonb_build_object('error', 'denied'); end if;
+  select * into q from public.quotations x where x.id = p_quotation;
+  if q.id is null or q.removed_at is not null or not public.client_scope_ok('client', q.client_id, 'view') then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  select * into c from public.clients x where x.id = q.client_id;
+  v_per := public.work_order_period(q);
+  select jsonb_strip_nulls(jsonb_build_object('name', k.name, 'salutation', k.salutation, 'role', k.role, 'phone', k.phone, 'email', k.email))
+    into v_card from public.client_contacts k
+   where k.client_id = q.client_id and k.archived_at is null
+   order by k.is_primary desc nulls last, k.created_at limit 1;
+  return jsonb_build_object('ok', true, 'quotation', case when q.confirmed_at is null and q.source <> 'website' then null else q.ref end,
+    'scope', public.work_order_scope(q.id), 'period_start', v_per->>'start', 'period_end', v_per->>'end',
+    'lead_name', (select t.name from public.team_members t where t.id = c.owner_id and t.active), 'contact', v_card);
+end $$;
+revoke all on function public.work_order_preview(uuid) from public, anon;
+grant execute on function public.work_order_preview(uuid) to authenticated;
 
 /* What the sheet opens with for a quotation: its scope, the period from
    its start (the client's preferred start, else its lines' start, else the
@@ -223,8 +248,7 @@ declare
   q  public.quotations;
   c  public.clients;
   v_why text;
-  v_start date;
-  v_term int;
+  v_per jsonb;
   v_contact uuid;
 begin
   if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
@@ -232,119 +256,23 @@ begin
   if q.id is null or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
   v_why := public.work_order_ready(q);
   if v_why is not null then return jsonb_build_object('error', v_why); end if;
-  if exists (select 1 from public.work_orders w where w.quotation_id = q.id and w.removed_at is null) then
-    return jsonb_build_object('error', 'exists');
+  if exists (select 1 from public.work_orders w where w.quotation_id = q.id) then
+    return jsonb_build_object('error', case when exists (select 1 from public.work_orders w where w.quotation_id = q.id and w.removed_at is null)
+                                            then 'exists' else 'removed-exists' end);
   end if;
   select * into c from public.clients x where x.id = q.client_id;
-  v_start := coalesce(q.commence_on,
-    (select min(s.start_on::date) from public.client_services s
-      where s.quotation_id = q.id and s.archived_at is null and s.start_on ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
-    (q.reviewed_at at time zone public.agency_tz())::date);
-  v_term := case when exists (select 1 from jsonb_array_elements(q.lines) l where l->>'basis' = 'month')
-                 then greatest(1, coalesce(nullif(q.totals->>'term', '')::int,
-                   (select max(nullif(l->>'months', '')::int) from jsonb_array_elements(q.lines) l), 1))
-                 else 0 end;
+  v_per := public.work_order_period(q);
   select k.id into v_contact from public.client_contacts k
    where k.client_id = q.client_id and k.archived_at is null
    order by k.is_primary desc nulls last, k.created_at limit 1;
   return jsonb_build_object('ok', true, 'quotation', q.ref, 'scope', public.work_order_scope(q.id),
-    'period_start', v_start,
-    'period_end', case when v_term > 0 then (v_start + make_interval(months => v_term) - interval '1 day')::date else v_start end,
+    'ref', public.work_order_ref(q.ref), 'period_start', v_per->>'start', 'period_end', v_per->>'end',
     'lead_id', (select t.id from public.team_members t where t.id = c.owner_id and t.active),
     'contact_id', v_contact);
 end $$;
 revoke all on function public.work_order_prefill(uuid) from public, anon;
 grant execute on function public.work_order_prefill(uuid) to authenticated;
-create or replace function public.id_format_set(p_kind text, p_prefix text, p_width int, p_next bigint, p_pattern text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me  public.team_members := public.ops_me();
-  f   public.id_formats;
-  v_p text := upper(btrim(coalesce(p_prefix, '')));
-  v_t text := btrim(coalesce(p_pattern, ''));
-  v_top bigint;
-  v_moved text[] := '{}';
-  v_word text;
-  v_monthly boolean := p_kind in ('trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'work_order');
-begin
-  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into f from public.id_formats where kind = p_kind for update;
-  if f.kind is null then return jsonb_build_object('error', 'not-found'); end if;
-  v_word := case p_kind when 'creator' then 'Creator ID' when 'campaign' then 'Campaign ID' when 'trip' then 'Outstation trip number'
-    when 'request' then 'Request number' when 'revision' then 'Quotation revision' when 'doc_letter' then 'Letters'
-    when 'doc_internal' then 'Internal forms' when 'doc_standard' then 'Standard documents' when 'work_order' then 'Work orders' else 'Job reference' end;
-  if p_kind = 'job' then
-    if length(v_t) > 40 or position('{creator}' in v_t) = 0 or position('{campaign}' in v_t) = 0 then
-      return jsonb_build_object('error', 'bad-pattern');
-    end if;
-    if v_t is distinct from f.pattern then
-      update public.id_formats set pattern = v_t, updated_at = now(), updated_by = me.id where kind = p_kind;
-      insert into public.activity_log (actor, action, subject, detail)
-      values (me.name, 'team.changed', 'Creator and campaign IDs', v_word || ': ' || f.pattern || ' → ' || v_t);
-    end if;
-    return jsonb_build_object('ok', true);
-  end if;
-  if v_p !~ '^[A-Z]{1,6}$' then return jsonb_build_object('error', 'bad-prefix'); end if;
-  if p_width is null or p_width < (case when p_kind = 'revision' then 1 when p_kind in ('request', 'doc_letter', 'doc_internal', 'doc_standard', 'work_order') then 3 else 2 end)
-     or p_width > (case p_kind when 'revision' then 3 else 6 end) then return jsonb_build_object('error', 'bad-width'); end if;
-  if p_next is null or p_next < 1 then return jsonb_build_object('error', 'bad-next'); end if;
-  -- A creator's payment details reference: its Creator ID and a run of n.
-  if p_kind = 'creator' and v_t <> '' and (length(v_t) > 40 or position('{creator}' in v_t) = 0 or v_t !~ '\{n{1,6}\}') then
-    return jsonb_build_object('error', 'bad-request-pattern');
-  end if;
-  -- The next number stays above every number in use under that prefix; a
-  -- trip's and a document series' number counts afresh each month, and a
-  -- request's letters are drawn at random, so none of them keeps a next
-  -- number.
-  if v_monthly then
-    v_top := null;
-  elsif p_kind = 'creator' then
-    select max(substring(c.creator_code from length(v_p) + 1)::bigint) into v_top
-      from public.creators c where c.creator_code ~ ('^' || v_p || '[0-9]+$');
-  else
-    select max(substring(m.campaign_code from length(v_p) + 1)::bigint) into v_top
-      from public.campaigns m where m.campaign_code ~ ('^' || v_p || '[0-9]+$');
-  end if;
-  if v_top is not null and p_next <= v_top then
-    return jsonb_build_object('error', 'bad-next', 'top', v_top);
-  end if;
-  v_moved := array_remove(array[
-    case when v_p <> f.prefix then 'prefix ' || f.prefix || ' → ' || v_p end,
-    case when p_width <> f.width then 'digits ' || f.width || ' → ' || p_width end,
-    case when not v_monthly and p_next <> f.next_no then 'next ' || f.next_no || ' → ' || p_next end,
-    case when p_kind = 'creator' and v_t <> '' and v_t is distinct from f.pattern
-         then 'payment details reference ' || coalesce(f.pattern, 'not set') || ' → ' || v_t end], null);
-  if cardinality(v_moved) = 0 then return jsonb_build_object('ok', true); end if;
-  update public.id_formats set prefix = v_p, width = p_width, next_no = case when v_monthly then f.next_no else p_next end,
-    pattern = case when p_kind = 'creator' and v_t <> '' then v_t else pattern end,
-    updated_at = now(), updated_by = me.id
-   where kind = p_kind;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', case when p_kind = 'trip' then 'Outstation trip numbers' when p_kind in ('request', 'revision') then 'Request and quotation numbers'
-    when p_kind in ('doc_letter', 'doc_internal', 'doc_standard', 'work_order') then 'Document numbers' else 'Creator and campaign IDs' end, v_word || ': ' || array_to_string(v_moved, ', '));
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.id_format_set(text, text, int, bigint, text) from public, anon;
-grant execute on function public.id_format_set(text, text, int, bigint, text) to authenticated;
 
-create or replace function public.id_formats_list()
-returns jsonb language sql stable security definer set search_path = public as $$
-  select case when public.is_team() then coalesce(jsonb_agg(jsonb_build_object(
-           'kind', f.kind, 'prefix', f.prefix, 'width', f.width,
-           'next', case when f.kind = 'trip'
-                        then coalesce((select m.last from public.outstation_ref_months m
-                                        where m.month = to_char(now() at time zone public.agency_tz(), 'YYYYMM')), 0) + 1
-                        when f.kind in ('doc_letter', 'doc_internal', 'doc_standard') then public.doc_series_next(f.kind)
-                        when f.kind = 'work_order' then public.work_order_next()
-                        else f.next_no end,
-           'pattern', f.pattern)
-           order by array_position(array['creator', 'campaign', 'job', 'trip', 'request', 'revision',
-             'doc_letter', 'doc_internal', 'doc_standard', 'work_order'], f.kind)), '[]'::jsonb)
-         else '[]'::jsonb end
-    from public.id_formats f
-$$;
-revoke all on function public.id_formats_list() from public, anon;
-grant execute on function public.id_formats_list() to authenticated;
 
 /* Make or edit a work order. The scope is the quotation's, read again
    here: the page sends only which lines stay and a note on each, never a
@@ -390,8 +318,9 @@ begin
     if q.id is null or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
     v_why := public.work_order_ready(q);
     if v_why is not null then return jsonb_build_object('error', v_why); end if;
-    if exists (select 1 from public.work_orders x where x.quotation_id = q.id and x.removed_at is null) then
-      return jsonb_build_object('error', 'exists');
+    if exists (select 1 from public.work_orders x where x.quotation_id = q.id) then
+      return jsonb_build_object('error', case when exists (select 1 from public.work_orders x where x.quotation_id = q.id and x.removed_at is null)
+                                              then 'exists' else 'removed-exists' end);
     end if;
   end if;
 
@@ -403,9 +332,9 @@ begin
     return jsonb_build_object('error', 'bad-period');
   end;
   if v_start is null or v_end is null or v_end < v_start then return jsonb_build_object('error', 'bad-period'); end if;
-  if length(coalesce(v_schedule, '')) > 2000 or length(coalesce(v_delivery, '')) > 2000 or length(coalesce(v_notes, '')) > 2000 then
-    return jsonb_build_object('error', 'too-long');
-  end if;
+  if length(coalesce(v_schedule, '')) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'schedule', 'max', 2000); end if;
+  if length(coalesce(v_delivery, '')) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'delivery', 'max', 2000); end if;
+  if length(coalesce(v_notes, '')) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'notes', 'max', 2000); end if;
   if public.work_order_priced(v_schedule) or public.work_order_priced(v_delivery) or public.work_order_priced(v_notes) then
     return jsonb_build_object('error', 'has-amount');
   end if;
@@ -427,7 +356,7 @@ begin
     select p into v_pick from jsonb_array_elements(case when jsonb_typeof(pl->'lines') = 'array' then pl->'lines' else '[]'::jsonb end) p
      where p->>'i' = v_line->>'i' limit 1;
     v_note := nullif(btrim(coalesce(v_pick->>'note', '')), '');
-    if length(coalesce(v_note, '')) > 500 then return jsonb_build_object('error', 'too-long'); end if;
+    if length(coalesce(v_note, '')) > 500 then return jsonb_build_object('error', 'too-long', 'field', 'n' || (v_line->>'i'), 'max', 500); end if;
     if public.work_order_priced(v_note) then return jsonb_build_object('error', 'has-amount'); end if;
     v_line := v_line || jsonb_build_object('included', coalesce((v_pick->>'included')::boolean, true));
     if v_note is not null then v_line := v_line || jsonb_build_object('note', v_note); end if;
@@ -438,8 +367,7 @@ begin
   if public.work_order_priced(v_scope::text) then return jsonb_build_object('error', 'has-amount'); end if;
 
   if p_id is null then
-    v_ref := public.work_order_ref((v_now at time zone public.agency_tz())::date);
-    if v_ref is null then return jsonb_build_object('error', 'no-series'); end if;
+    v_ref := public.work_order_ref(q.ref);
     insert into public.work_orders (client_id, quotation_id, ref, scope, period_start, period_end, schedule, lead_id, lead_name,
                                     contact_id, contact, delivery, notes, made_by, made_by_id, updated_by, updated_by_id)
     values (q.client_id, q.id, v_ref, v_scope, v_start, v_end, v_schedule, v_lead, v_lead_name, v_contact, v_card, v_delivery, v_notes,
@@ -503,7 +431,7 @@ begin
    where id = w.id
   returning * into w;
   select q.brand into v_brand from public.quotations q where q.id = w.quotation_id;
-  v_word := case p_act when 'issue' then ' issued' when 'draft' then ' back to Draft' when 'complete' then ' marked completed' when 'reopen' then ' reopened'
+  v_word := case p_act when 'issue' then ' issued' when 'draft' then ' reverted to draft' when 'complete' then ' marked completed' when 'reopen' then ' reopened'
                        when 'remove' then ' removed' else ' restored' end;
   insert into public.activity_log (actor, action, subject, detail, client_id)
   values (me.name, 'client.work_order', coalesce(v_brand, ''), w.ref || v_word, w.client_id);

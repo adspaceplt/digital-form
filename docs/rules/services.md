@@ -898,11 +898,16 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   user, 2026-12-04) is the team's own document, never sent to the client
   (no link, no email): the scope of works, the period and the
   arrangements, with no amount of any kind in the record, the screen or
-  the PDF. It is made only from a quotation signed and approved by its
-  reviewer (`work_order_ready`: `not-confirmed` before; cancelled,
-  withdrawn or revised refused), from that quotation's ⋯ (Create work
-  order, Clients: Quotations at Work, in scope), one live a quotation
-  (`exists`). Its scope is the quotation's lines read again by the
+  the PDF. Before its quotation is signed and approved it is a preview
+  alone (the user, 2026-12-04: "before quotation confirmation / sealed,
+  then work order only in preview"): the quotation's ⋯ offers Preview work
+  order (`work_order_preview`, at View: the PDF under PREVIEW, no
+  reference, nothing saved; moved onto the row where the ⋯ would pass
+  seven). Once signed and approved by its reviewer the ⋯ offers Create
+  work order (`work_order_ready`: `not-confirmed` before; cancelled,
+  withdrawn or revised refused; Clients: Quotations at Work, in scope),
+  one a quotation (`exists`; a removed one is brought back by Restore,
+  `removed-exists`, never made again). Its scope is the quotation's lines read again by the
   database (`work_order_scope`): a name cut before its amount
   (`work_order_label`), the quantity, basis, months and the inclusions
   naming none; the page sends only which lines stay and a note on each;
@@ -912,8 +917,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   charge is the client's, its contact the primary, each changeable. Draft,
   Issued (Undo back to Draft), Completed (Reopen); Remove soft with
   Undo and Restore; Delete only a removed one never issued, at Full
-  control, its reference typed back. Numbered `ADP/WO{YYMM}-{n}` at
-  Create (Settings, Numbering, Document numbers). Listed under Quotations
+  control, its reference typed back. Its reference is `WO-` and its
+  quotation's serial (`work_order_ref`: ADP/QT2612-C01 gives WO-2612-C01,
+  a revision ADP/QT2611-C02-R1 WO-2611-C02-R1; the user, 2026-12-04:
+  "WO-{quotation serial}"), taken at Create. Listed under Quotations
   in the Services pane (`#crmWorkOrders`, the quotation rows' shape:
   reference over From {quotation}, the period, the state, Preview PDF);
   its PDF the internal template (ALP), DRAFT over a draft

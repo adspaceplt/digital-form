@@ -309,7 +309,7 @@
     docno: function () {
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('docno');
-        return parts(r.data.filter(function (f) { return seriesWord(f.kind); }).map(function (f) { return docWord(f); }));
+        return parts(r.data.filter(function (f) { return window.ADspaceWords.line.docSeries[f.kind]; }).map(function (f) { return docWord(f); }));
       });
     },
     types: function () {
@@ -1663,23 +1663,20 @@
   function docWord(f, prefix, width) {
     var t = window.ADspaceClock.today(), n = String(Math.max(1, Number(f.next) || 1)), w = Number(width || f.width) || 4;
     while (n.length < w) n = '0' + n;
-    return seriesWord(f.kind) + ' ' + 'ADP/' + (prefix || f.prefix) + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
+    return window.ADspaceWords.line.docSeries[f.kind] + ' ' + 'ADP/' + (prefix || f.prefix) + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
   }
-  /* Work orders (WORK ORDERS, 2026-12-04) are numbered beside the
-     document series, counted a month the same way. */
-  var DOC_KINDS = ['doc_letter', 'doc_internal', 'doc_standard', 'work_order'];
-  function seriesWord(k) { return k === 'work_order' ? window.ADspaceWords.line.workOrders : window.ADspaceWords.line.docSeries[k]; }
+  var DOC_KINDS = ['doc_letter', 'doc_internal', 'doc_standard'];
   function openDocNo() {
     db.rpc('id_formats_list').then(function (r) {
       var by = {};
       ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
-      if (r.error || !by.doc_letter || !by.work_order) {
-        rowSay('docno')(r.error && /function|schema cache/i.test(r.error.message) || !by.doc_letter || !by.work_order ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
+      if (r.error || !by.doc_letter) {
+        rowSay('docno')(r.error && /function|schema cache/i.test(r.error.message) || !by.doc_letter ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
         return;
       }
       var fields = [];
       DOC_KINDS.forEach(function (k) {
-        fields.push({ name: k + '_prefix', label: 'Prefix', head: seriesWord(k), half: true, value: by[k].prefix || '', required: true });
+        fields.push({ name: k + '_prefix', label: 'Prefix', head: window.ADspaceWords.line.docSeries[k], half: true, value: by[k].prefix || '', required: true });
         fields.push({ name: k + '_width', label: 'Digits', half: true, value: String(by[k].width || ''), required: true });
       });
       window.ADspaceConfirm.ask({

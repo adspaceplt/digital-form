@@ -130,7 +130,7 @@
 
     doc_templates_list: '', doc_template_remove: 'p_id p_removed',
 
-    work_order_prefill: 'p_quotation', work_order_save: 'p_id p_quotation p_payload p_expected', work_order_set: 'p_id p_act p_expected', work_order_delete: 'p_id p_ref',
+    work_order_prefill: 'p_quotation', work_order_preview: 'p_quotation', work_order_save: 'p_id p_quotation p_payload p_expected', work_order_set: 'p_id p_act p_expected', work_order_delete: 'p_id p_ref',
     doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected',
     doc_access_set: 'p_kind p_key p_section p_level',
     doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem',
@@ -2721,8 +2721,6 @@ function cardSlugFree(name, self, email) {
   }
 
   var DOC_SERIES = { doc_letter: 1, doc_internal: 1, doc_standard: 1 };
-
-  var MONTH_SERIES = { work_order: 1 };
   var DOC_FIELDS = ['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference', 'signer name', 'signer title'];
   var DOC_AGENCY = ['agency', 'agency address', 'agency email', 'agency legal name', 'agency link domain', 'agency phone', 'agency portal',
     'agency registration no', 'agency short domain', 'agency tax no', 'agency website'];
@@ -2733,7 +2731,7 @@ function cardSlugFree(name, self, email) {
   function docSeriesNext(k, day) {
     var h = docSeriesHead(k, day || kualaDay());
     if (!h) return null;
-    return (k === 'work_order' ? (DB.work_orders || []).map(function (w) { return { serial: w.ref }; }) : DB.documents || []).reduce(function (n, d) {
+    return (DB.documents || []).reduce(function (n, d) {
       var s = String(d.serial || '').toUpperCase();
       return s.indexOf(h) === 0 && /^[0-9]{1,9}$/.test(s.slice(h.length)) ? Math.max(n, Number(s.slice(h.length))) : n;
     }, 0) + 1;
@@ -6777,6 +6775,21 @@ function cardSlugFree(name, self, email) {
     if ((DB.quotations || []).some(function (x) { return x.replaces === q.id && !x.removed_at; })) return 'revised';
     return null;
   }
+  function woRef(r) { r = String(r || ''); return 'WO-' + (/\/QT/.test(r) ? r.replace(/^.*\/QT/, '') : r.replace(/[^A-Za-z0-9-]+/g, '-')); }
+  function woPeriod(q) {
+    var lines = q.lines || [], monthly = lines.some(function (l) { return l.basis === 'month'; });
+    var svcStart = (DB.client_services || []).filter(function (s) { return s.quotation_id === q.id && !s.archived_at && /^\d{4}-\d{2}-\d{2}$/.test(String(s.start_on || '')); })
+      .map(function (s) { return s.start_on; }).sort()[0];
+    var start = q.commence_on || svcStart || (q.reviewed_at ? new Date(Date.parse(q.reviewed_at) + 8 * 3600e3).toISOString().slice(0, 10) : kualaDay());
+    var term = monthly ? Math.max(1, Number((q.totals || {}).term) || lines.reduce(function (m, l) { return Math.max(m, Number(l.months) || 0); }, 0) || 1) : 0;
+    var end = start;
+    if (term) { var e = new Date(start + 'T00:00:00Z'); e.setUTCMonth(e.getUTCMonth() + term); e.setUTCDate(e.getUTCDate() - 1); end = e.toISOString().slice(0, 10); }
+    return [start, end];
+  }
+  function woContact(clientId) {
+    return (DB.client_contacts || []).filter(function (k) { return k.client_id === clientId && !k.archived_at; })
+      .sort(function (x, y) { return (y.is_primary ? 1 : 0) - (x.is_primary ? 1 : 0) || String(x.created_at || '').localeCompare(String(y.created_at || '')); })[0];
+  }
   function woClientOk(clientId, level) {
     var c = (DB.clients || []).filter(function (x) { return x.id === clientId; })[0];
     return !c || scopeRowOk(c.stage, c.owner, c.owner_id, level, c.sales_by);
@@ -6799,6 +6812,17 @@ function cardSlugFree(name, self, email) {
       log(dw, dw.ref + ' deleted');
       return { ok: true };
     }
+    if (name === 'work_order_preview') {
+      if (!me || !opsAllowed('clients.quotes', 'view')) return { error: 'denied' };
+      var pq = (DB.quotations || []).filter(function (x) { return x.id === a.p_quotation && !x.removed_at; })[0];
+      if (!pq || !woClientOk(pq.client_id, 'view')) return { error: 'not-found' };
+      var pper = woPeriod(pq), pcl = (DB.clients || []).filter(function (c) { return c.id === pq.client_id; })[0] || {};
+      var plead = (DB.team_members || []).filter(function (m) { return m.id === pcl.owner_id && m.active !== false; })[0];
+      var pk = woContact(pq.client_id), pcard = null;
+      if (pk) { pcard = {}; ['name', 'salutation', 'role', 'phone', 'email'].forEach(function (f) { if (pk[f]) pcard[f] = pk[f]; }); }
+      return { ok: true, quotation: pq.confirmed_at === null && pq.source !== 'website' ? null : pq.ref, scope: woScope(pq),
+        period_start: pper[0], period_end: pper[1], lead_name: plead ? plead.name : null, contact: pcard };
+    }
     if (!me || !opsAllowed('clients.quotes', 'work')) return { error: 'denied' };
     if (name === 'work_order_set') {
       var acts = ['issue', 'draft', 'complete', 'reopen', 'remove', 'restore'];
@@ -6818,7 +6842,7 @@ function cardSlugFree(name, self, email) {
       if (a.p_act === 'remove') Object.assign(sw, { removed_at: now, removed_by: me.name, removed_by_id: me.id });
       if (a.p_act === 'restore') Object.assign(sw, { removed_at: null, removed_by: null, removed_by_id: null });
       Object.assign(sw, { updated_at: now, updated_by: me.name, updated_by_id: me.id });
-      log(sw, sw.ref + ({ issue: ' issued', draft: ' back to Draft', complete: ' marked completed', reopen: ' reopened', remove: ' removed', restore: ' restored' })[a.p_act]);
+      log(sw, sw.ref + ({ issue: ' issued', draft: ' reverted to draft', complete: ' marked completed', reopen: ' reopened', remove: ' removed', restore: ' restored' })[a.p_act]);
       return { ok: true, row: JSON.parse(JSON.stringify(sw)) };
     }
     var w = null, q = null;
@@ -6834,27 +6858,22 @@ function cardSlugFree(name, self, email) {
       if (!q || !woClientOk(q.client_id, 'work')) return { error: 'not-found' };
       var why = woReady(q);
       if (why) return { error: why };
-      if (DB.work_orders.some(function (x) { return x.quotation_id === q.id && !x.removed_at; })) return { error: 'exists' };
+      var held = DB.work_orders.filter(function (x) { return x.quotation_id === q.id; });
+      if (held.length) return { error: held.some(function (x) { return !x.removed_at; }) ? 'exists' : 'removed-exists' };
     }
     if (name === 'work_order_prefill') {
-      var lines = q.lines || [], monthly = lines.some(function (l) { return l.basis === 'month'; });
-      var svcStart = (DB.client_services || []).filter(function (s) { return s.quotation_id === q.id && !s.archived_at && /^\d{4}-\d{2}-\d{2}$/.test(String(s.start_on || '')); })
-        .map(function (s) { return s.start_on; }).sort()[0];
-      var start = q.commence_on || svcStart || new Date(Date.parse(q.reviewed_at) + 8 * 3600e3).toISOString().slice(0, 10);
-      var term = monthly ? Math.max(1, Number((q.totals || {}).term) || lines.reduce(function (m, l) { return Math.max(m, Number(l.months) || 0); }, 0) || 1) : 0;
-      var end = start;
-      if (term) { var e = new Date(start + 'T00:00:00Z'); e.setUTCMonth(e.getUTCMonth() + term); e.setUTCDate(e.getUTCDate() - 1); end = e.toISOString().slice(0, 10); }
+      var per = woPeriod(q), start = per[0], end = per[1];
       var cl = (DB.clients || []).filter(function (c) { return c.id === q.client_id; })[0] || {};
       var lead = (DB.team_members || []).filter(function (m) { return m.id === cl.owner_id && m.active !== false; })[0];
-      var k0 = (DB.client_contacts || []).filter(function (k) { return k.client_id === q.client_id && !k.archived_at; })
-        .sort(function (x, y) { return (y.is_primary ? 1 : 0) - (x.is_primary ? 1 : 0) || String(x.created_at || '').localeCompare(String(y.created_at || '')); })[0];
-      return { ok: true, quotation: q.ref, scope: woScope(q), period_start: start, period_end: end, lead_id: lead ? lead.id : null, contact_id: k0 ? k0.id : null };
+      var k0 = woContact(q.client_id);
+      return { ok: true, quotation: q.ref, ref: woRef(q.ref), scope: woScope(q), period_start: start, period_end: end, lead_id: lead ? lead.id : null, contact_id: k0 ? k0.id : null };
     }
     var pl = a.p_payload || {};
     var s0 = String(pl.period_start || ''), e0 = String(pl.period_end || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s0) || !/^\d{4}-\d{2}-\d{2}$/.test(e0) || e0 < s0) return { error: 'bad-period' };
     var txt = function (k) { return String(pl[k] || '').trim() || null; };
-    if (['schedule', 'delivery', 'notes'].some(function (k) { return (txt(k) || '').length > 2000; })) return { error: 'too-long' };
+    var longK = ['schedule', 'delivery', 'notes'].filter(function (k) { return (txt(k) || '').length > 2000; })[0];
+    if (longK) return { error: 'too-long', field: longK, max: 2000 };
     if (['schedule', 'delivery', 'notes'].some(function (k) { return woPriced(txt(k)); })) return { error: 'has-amount' };
     var lead2 = null, card = null, kid = null;
     if (pl.lead_id) { lead2 = (DB.team_members || []).filter(function (m) { return m.id === pl.lead_id && m.active !== false; })[0]; if (!lead2) return { error: 'bad-lead' }; }
@@ -6864,25 +6883,22 @@ function cardSlugFree(name, self, email) {
       kid = k1.id; card = {};
       ['name', 'salutation', 'role', 'phone', 'email'].forEach(function (f) { if (k1[f]) card[f] = k1[f]; });
     }
-    var picks = Array.isArray(pl.lines) ? pl.lines : [], scope = [], bad = '';
+    var picks = Array.isArray(pl.lines) ? pl.lines : [], scope = [], bad = '', longN = '';
     woScope(q).forEach(function (l) {
       var pk = picks.filter(function (p) { return String(p.i) === String(l.i); })[0] || {};
       var note = String(pk.note || '').trim();
-      if (note.length > 500) bad = bad || 'too-long';
+      if (note.length > 500 && !bad) { bad = 'too-long'; longN = 'n' + l.i; }
       if (woPriced(note)) bad = bad || 'has-amount';
       l.included = pk.included === false ? false : true;
       if (note) l.note = note;
       scope.push(l);
     });
-    if (bad) return { error: bad };
+    if (bad) return bad === 'too-long' ? { error: bad, field: longN, max: 500 } : { error: bad };
     if (!scope.some(function (l) { return l.included; })) return { error: 'no-lines' };
     var vals = { scope: scope, period_start: s0, period_end: e0, schedule: txt('schedule'), lead_id: lead2 ? lead2.id : null, lead_name: lead2 ? lead2.name : null,
       contact_id: kid, contact: card, delivery: txt('delivery'), notes: txt('notes'), updated_by: me.name, updated_by_id: me.id, updated_at: now };
     if (!w) {
-      var head = docSeriesHead('work_order', kualaDay());
-      var nx = docSeriesNext('work_order'), wd = (idFormats().work_order || {}).width || 3, ns = String(nx);
-      while (ns.length < wd) ns = '0' + ns;
-      w = Object.assign({ id: nid('wo'), client_id: q.client_id, quotation_id: q.id, ref: head + ns, status: 'draft', made_by: me.name, made_by_id: me.id,
+      w = Object.assign({ id: nid('wo'), client_id: q.client_id, quotation_id: q.id, ref: woRef(q.ref), status: 'draft', made_by: me.name, made_by_id: me.id,
         issued_at: null, issued_by: null, issued_by_id: null, completed_at: null, completed_by: null, completed_by_id: null,
         removed_at: null, removed_by: null, removed_by_id: null, created_at: now }, vals);
       DB.work_orders.push(w);
@@ -6903,14 +6919,11 @@ function cardSlugFree(name, self, email) {
       if (!DB.id_formats.doc_letter) DB.id_formats.doc_letter = { prefix: 'LTR', width: 4, next_no: 1 };
       if (!DB.id_formats.doc_internal) DB.id_formats.doc_internal = { prefix: 'INT', width: 4, next_no: 1 };
       if (!DB.id_formats.doc_standard) DB.id_formats.doc_standard = { prefix: 'DOC', width: 4, next_no: 1 };
-
-      if (!DB.id_formats.work_order) DB.id_formats.work_order = { prefix: 'WO', width: 3, next_no: 1 };
       return DB.id_formats;
     }
     DB.id_formats = { creator: { prefix: 'ADC', width: 4, next_no: 1, pattern: '{creator}/R{nnn}' }, campaign: { prefix: 'CC', width: 3, next_no: 1 }, job: { pattern: '{creator}/{campaign}' }, trip: { prefix: 'OS', width: 2, next_no: 1 },
       request: { prefix: 'REQ', width: 3, next_no: 1 }, revision: { prefix: 'R', width: 1, next_no: 1 },
-      doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 },
-      work_order: { prefix: 'WO', width: 3, next_no: 1 } };
+      doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 } };
     idBackfill();
     return DB.id_formats;
   }
@@ -12819,7 +12832,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: tList(), error: null });
     }
 
-    if (/^work_order_(prefill|save|set|delete)$/.test(name)) {
+    if (/^work_order_(prefill|preview|save|set|delete)$/.test(name)) {
       var wfr = window.__refuseRpc && window.__refuseRpc[name];
       if (wfr) return Promise.resolve({ data: null, error: { message: wfr } });
       var woOut = workOrderRpc(name, args || {});
@@ -12832,10 +12845,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (dfr) return Promise.resolve({ data: null, error: { message: dfr } });
       var da = args || {}, dOut;
       idFormats();
-      if (name === 'id_formats_list') dOut = opsMe() ? ['creator', 'campaign', 'job', 'trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'work_order'].map(function (k) { var f = DB.id_formats[k];
+      if (name === 'id_formats_list') dOut = opsMe() ? ['creator', 'campaign', 'job', 'trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard'].map(function (k) { var f = DB.id_formats[k];
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
-        var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] || MONTH_SERIES[k] ? docSeriesNext(k) : (f.next_no || null);
+        var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : (f.next_no || null);
         return { kind: k, prefix: f.prefix || null, width: f.width || null, next: dNx, pattern: f.pattern || null }; }) : [];
       else if (name === 'campaign_job_ref') {
         var dO = (DB.campaign_options || []).filter(function (o) { return o.id === da.p_option; })[0];
@@ -12844,7 +12857,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         dOut = dO && opsMe() ? DB.id_formats.job.pattern.replace('{creator}', (dC && dC.creator_code) || '').replace('{campaign}', (dM && dM.campaign_code) || '') : null;
       } else if (!opsGranted('team.settings', 'work')) dOut = { error: 'denied' };
       else {
-        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents', work_order: 'Work orders' })[da.p_kind];
+        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' })[da.p_kind];
         if (!dF) dOut = { error: 'not-found' };
         else if (da.p_kind === 'job') {
           var dT = String(da.p_pattern || '').trim();
@@ -12853,11 +12866,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
         } else {
           var dP = String(da.p_prefix || '').trim().toUpperCase(), dWd = Number(da.p_width), dN = Number(da.p_next);
           var dRows = da.p_kind === 'creator' ? (DB.creators || []).map(function (c) { return c.creator_code; }) : (DB.campaigns || []).map(function (m) { return m.campaign_code; });
-          if (da.p_kind === 'trip' || da.p_kind === 'request' || da.p_kind === 'revision' || DOC_SERIES[da.p_kind] || MONTH_SERIES[da.p_kind]) { dRows = []; dN = dF.next_no; }
+          if (da.p_kind === 'trip' || da.p_kind === 'request' || da.p_kind === 'revision' || DOC_SERIES[da.p_kind]) { dRows = []; dN = dF.next_no; }
           var dTop = dRows.filter(function (c) { return c && new RegExp('^' + dP + '[0-9]+$').test(c); }).map(function (c) { return Number(c.slice(dP.length)); })
             .reduce(function (a, b) { return Math.max(a, b); }, 0);
           if (!/^[A-Z]{1,6}$/.test(dP)) dOut = { error: 'bad-prefix' };
-          else if (!(dWd >= (da.p_kind === 'revision' ? 1 : da.p_kind === 'request' || DOC_SERIES[da.p_kind] || MONTH_SERIES[da.p_kind] ? 3 : 2) && dWd <= (da.p_kind === 'revision' ? 3 : 6))) dOut = { error: 'bad-width' };
+          else if (!(dWd >= (da.p_kind === 'revision' ? 1 : da.p_kind === 'request' || DOC_SERIES[da.p_kind] ? 3 : 2) && dWd <= (da.p_kind === 'revision' ? 3 : 6))) dOut = { error: 'bad-width' };
           else if (!(dN >= 1)) dOut = { error: 'bad-next' };
           else if (dTop && dN <= dTop) dOut = { error: 'bad-next', top: dTop };
           else if (da.p_kind === 'creator' && String(da.p_pattern || '').trim() && (String(da.p_pattern).trim().length > 40 || String(da.p_pattern).indexOf('{creator}') < 0 || !/\{n{1,6}\}/.test(da.p_pattern))) dOut = { error: 'bad-request-pattern' };
@@ -12868,7 +12881,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (dN !== dF.next_no) dMv.push('next ' + dF.next_no + ' → ' + dN);
             var dRp = da.p_kind === 'creator' ? String(da.p_pattern || '').trim() : '';
             if (dRp && dRp !== dF.pattern) { dMv.push('payment details reference ' + (dF.pattern || 'not set') + ' → ' + dRp); }
-            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] || MONTH_SERIES[da.p_kind] ? 'Document numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
+            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] ? 'Document numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
             dOut = { ok: true };
           }
         }
