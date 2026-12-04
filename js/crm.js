@@ -6808,40 +6808,55 @@
     var Q = window.ADspaceQuotes, host = $('crmQuotes');
     if (!Q || !host || !state.client || !mayPart('clients.quotes', 'view')) { if (host) host.hidden = true; return; }
     var id = state.client.id;
+    /* The work orders are read beside the quotations, so each quotation is
+       painted once knowing whether it has one (WORK ORDERS, 2026-12-04). */
+    var wo = readWorkOrders();
     Q.load(quoteCtx(), function (rows, err) {
       if (!state.client || state.client.id !== id) return;
       if (err) { state.quotes = null; failLine(host, 'Quotations', err.message || String(err), function () { loadQuotes(); }); host.hidden = false; if (always && done) done(); return; }
-      state.quotes = rows;
-      /* A signed quotation is the contract: `delete_client` refuses
-         `has-signed`, so Delete is not drawn (2026-11-27). */
-      var del = document.querySelector('[data-a="delclient"]');
-      if (del) del.hidden = rows.some(function (q) { return q.signed_at; });
-      Q.paint(host, quoteCtx(), rows);
-      paintSummary();
-      railNext(state.client); wireGo($('crmNextBlock')); lastRule();
-      loadWorkOrders();
-      if (done) done(rows);
+      wo.then(function (got) {
+        if (!state.client || state.client.id !== id) return;
+        state.quotes = rows;
+        state.workOrders = got.rows;
+        /* A signed quotation is the contract: `delete_client` refuses
+           `has-signed`, so Delete is not drawn (2026-11-27). */
+        var del = document.querySelector('[data-a="delclient"]');
+        if (del) del.hidden = rows.some(function (q) { return q.signed_at; });
+        Q.paint(host, quoteCtx(), rows);
+        paintWorkOrders(got);
+        paintSummary();
+        railNext(state.client); wireGo($('crmNextBlock')); lastRule();
+        if (done) done(rows);
+      });
     });
   }
-  /* A client's work orders (js/workorders.js, WORK ORDERS, 2026-12-04):
-     read after the quotations they come from, painted under them; the
-     quotations painted again so each knows whether it has one. */
+  /* A client's work orders (js/workorders.js, WORK ORDERS, 2026-12-04),
+     painted under the quotations they come from. */
   function woCtx() {
     return { client: state.client, db: db, may: mayPart, msg: msg, undo: undoBar, team: state.team || [], quotes: state.quotes || [],
       reload: function (done) { loadWorkOrders(done); } };
   }
-  function loadWorkOrders(done) {
+  function readWorkOrders() {
+    var WO = window.ADspaceWorkOrders;
+    if (!WO || !state.client || !mayPart('clients.quotes', 'view')) return Promise.resolve({ rows: null, off: true });
+    return new Promise(function (ok) { WO.load(woCtx(), function (rows, err) { ok({ rows: err ? null : rows, err: err }); }); });
+  }
+  function paintWorkOrders(got) {
     var WO = window.ADspaceWorkOrders, host = $('crmWorkOrders');
     if (!host) return;
-    if (!WO || !state.client || !mayPart('clients.quotes', 'view')) { host.hidden = true; return; }
-    var id = state.client.id;
-    WO.load(woCtx(), function (rows, err) {
+    if (got.off) { host.hidden = true; return; }
+    if (got.err) { failLine(host, WO.WORD, got.err.message || String(got.err), function () { loadWorkOrders(); }); host.hidden = false; return; }
+    WO.paint(host, woCtx(), got.rows);
+  }
+  /* After a work order's own act: it and the quotations' offers again. */
+  function loadWorkOrders(done) {
+    var id = state.client && state.client.id;
+    readWorkOrders().then(function (got) {
       if (!state.client || state.client.id !== id) return;
-      if (err) { state.workOrders = null; failLine(host, window.ADspaceWords.line.workOrders, err.message || String(err), function () { loadWorkOrders(); }); host.hidden = false; return; }
-      state.workOrders = rows;
-      WO.paint(host, woCtx(), rows);
+      state.workOrders = got.rows;
+      paintWorkOrders(got);
       repaintQuotes();
-      if (done) done(rows);
+      if (done && got.rows) done(got.rows);
     });
   }
   function repaintQuotes() {

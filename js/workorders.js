@@ -1,6 +1,6 @@
 /* ADspaceWorkOrders — a client's work orders (WORK ORDERS, 2026-12-04).
  *
- * A work order is the team's own: what ADspace will do for a confirmed
+ * A work order is the team's own: what the agency will do for a confirmed
  * quotation (the scope of works), when (the period) and how (the
  * arrangements), printed on the internal letterhead (ALP). It is never sent
  * to the client and holds no amount of any kind: the database copies the
@@ -20,6 +20,7 @@
   var COLS = 'id, client_id, quotation_id, ref, status, scope, period_start, period_end, schedule, lead_id, lead_name, contact_id, contact, ' +
     'delivery, notes, made_by, made_by_id, issued_at, issued_by, issued_by_id, completed_at, completed_by, completed_by_id, ' +
     'removed_at, removed_by, removed_by_id, created_at, updated_at';
+  var WORD = 'Work orders';
   var STATE = { draft: ['Draft', 'is-off'], issued: ['Issued', 'is-warn'], completed: ['Completed', 'is-ok'] };
   var SAID = {
     denied: 'You do not have permission to change work orders. Please ask an admin.',
@@ -90,7 +91,7 @@
     var maySet = ctx.may('clients.quotes', 'work');
     var approved = (ctx.quotes || []).some(function (q) { return q.reviewed_at && !q.removed_at; });
     if (!rows.length && !approved) { host.hidden = true; host.innerHTML = ''; return; }
-    var html = '<div class="viewhead qt-head"><span class="headmark"><h2>' + esc(window.ADspaceWords.line.workOrders) + '</h2>' +
+    var html = '<div class="viewhead qt-head"><span class="headmark"><h2>' + esc(WORD) + '</h2>' +
       (shown.length ? '<span class="tab-n part-n">' + shown.length + '</span>' : '') + '</span></div>' +
       '<div class="msg" id="woMsg"></div>';
     if (!shown.length) html += '<div class="empty">No work orders.</div>';
@@ -370,5 +371,5 @@
     }).catch(function (e) { D.shut(tab); ctx.msg('qtMsg', (e && e.message) || 'The PDF could not be generated.', 'err'); });
   }
 
-  window.ADspaceWorkOrders = { load: load, paint: paint, open: open, preview: preview, draw: draw, fileName: fileName };
+  window.ADspaceWorkOrders = { WORD: WORD, load: load, paint: paint, open: open, preview: preview, draw: draw, fileName: fileName };
 })();
