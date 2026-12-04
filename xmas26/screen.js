@@ -137,17 +137,21 @@
   }
 
   /* What never moves: the garlands, the star, the drift, the marks. */
-  $('lines').innerHTML = pine() +
-    T.tiers.map(function (d) { return '<path d="' + d + '" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".75"></path>'; }).join('');
-  /* Held as one picture, not 300 KB of live drawing: the TV draws it once. */
-  (function () {
-    var svg = $('lines'), img = document.createElement('img');
+  /* The tree's picture: built as text and handed to the TV as one image
+     (never parsed as 300 KB of live drawing), a moment after start so the
+     first read of the tree goes out first (2026-12-04: on the LG TV the
+     drawing held the read past the 10-second check). */
+  setTimeout(function () {
+    var svg = $('lines');
     try {
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      var src = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 989 900" width="989" height="900">' + pine() +
+        T.tiers.map(function (d) { return '<path d="' + d + '" fill="none" stroke="#d9b76a" stroke-width="1.4" opacity=".75"></path>'; }).join('') + '</svg>';
+      var img = document.createElement('img');
       img.className = svg.getAttribute('class'); img.alt = ''; img.setAttribute('aria-hidden', 'true');
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
       svg.parentNode.replaceChild(img, svg);
-    } catch (e) { /* the drawing stays as it is */ }
-  })();
+    } catch (e) { /* the garlands alone */ }
+  }, 300);
   $('star').innerHTML = X.STARDEF + X.STAR;
   $('holdStar').innerHTML = X.STAR.replace('url(#gstar)', '#c9962b');
   $('drift').innerHTML = X.DRIFT('drift1600');
@@ -377,6 +381,19 @@
     wasHeld = held;
   }
 
+  /* Every title on two lines at most, each line within the column: a
+     longer one is set smaller, never wrapped over the date and the
+     countdown (2026-12-04, Bring your / Christmas spirit). */
+  function fitTitle() {
+    var box = $('title'), w = box.clientWidth;
+    var spans = box.querySelectorAll('.x-rot');
+    (spans.length ? Array.prototype.slice.call(spans) : [box]).forEach(function (el) {
+      el.style.whiteSpace = 'nowrap'; el.style.fontSize = '';
+      var need = el.scrollWidth;
+      if (need > w) el.style.fontSize = Math.floor(98 * w / need) + 'px';
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitTitle(); });
   var titleFor = null;
   function draw() {
     var pre = before(), held = !pre && data.intake === 'paused', words = data.pre || {};
@@ -388,6 +405,7 @@
     if (titleFor !== want) {
       titleFor = want;
       $('title').innerHTML = held ? X.esc(words.title1 || '') + '<br>' + X.esc(words.title2 || '') : X.rotating(X.titles[want] || []);
+      fitTitle();
     }
     $('slots').hidden = !(pre || (held && empty));
     $('baubles').hidden = pre;
@@ -415,6 +433,9 @@
     offset = Date.parse(d.now) - Date.now();
     data = d;
     window.XmasTV.data = true;
+    /* The check's own line goes once the tree is read. */
+    var dg = document.getElementById('diag');
+    if (dg && /No answer from the database$/.test(dg.textContent) && dg.textContent.split('\n').length === 2) dg.remove();
     draw();
   }
   function load() {

@@ -12594,3 +12594,6 @@ The user asked for all six of the night's improvements. Approve before showing (
 
 ### 2026-12-03 · A way back for the Christmas TV
 The user: a way back build, just in case. /xmas26/screen-safe/ is the big screen exactly as it ran on the LG TV on 2 Dec (commit d5dcbff5), with its own copies of xmas.js and xmas.css so no later change reaches it; the database changes since are additions it ignores. It shows the QR code from the party's start whatever Intake reads. The whole site goes back by reverting merges on main to a known build (2 Dec d5dcbff5, then e666, 007e, 86d6, 1fd7, 410a); tags could not be pushed from the session.
+
+### 2026-12-04 · The Christmas TV: the check's line on a slow start, and long titles
+The user, the day of the party: the LG TV showed the fault strip (No answer from the database) though the database answered, and some titles covered the date and the countdown. The tree's picture was built as 400 KB of live SVG and serialised before the first read went out, so on the TV the read came after the 10-second check. The picture is now built as text a moment after start, the check waits 25 seconds, and the check's own line goes once the tree is read. Titles keep two lines, each set smaller where it would not fit the column (Bring your / Christmas spirit), never wrapped over the date.
