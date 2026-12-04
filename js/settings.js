@@ -1793,7 +1793,7 @@
       var r = a[0], d = r.data || {}, cur = (a[1] && a[1].data) || {};
       if (r.error || d.error) { say(POSACCT_SAID[d.error] || r.why || 'Could not load. Refresh the page.', 'err'); return; }
       var list = d.accounts || [];
-      if (!list.length) { say('Bukku holds no bank or cash account.', 'err'); return; }
+      if (!list.length) { say('No bank or cash account is listed in Bukku.', 'err'); return; }
       window.ADspaceConfirm.ask({
         title: 'Payments deposited to', go: 'Save', wait: true,
         fields: [{ name: 'acct', label: 'Bukku account', value: String(cur.id || ''), required: true,

@@ -20,7 +20,7 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
   `HITPAY_SALT` (constant-time compare), and HitPay's own record of the
   request, fetched back with the key, reads completed with a succeeded
   payment whose amount and currency are the stored ones. Any other amount or
-  currency reads Check payment (`mismatch`), filed, never paid. A second
+  currency reads Amount does not match (`mismatch`), filed, never paid. A second
   webhook changes nothing. The payer's return page marks nothing.
 - The secrets are Supabase's alone: `HITPAY_API_KEY`, `HITPAY_SALT`,
   `HITPAY_MODE` (`sandbox` unless `live`). Without the key and salt,
@@ -52,7 +52,7 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
   (not a send, `docs/rules/messages.md`). Copy link copies the link.
 - Show to client is a white page over everything: the wordmark, the client,
   the amount, the QR and Scan to pay; it reads the payment again every three
-  seconds (`pos_get`) and turns into the green tick, Paid · Thank you, with
+  seconds (`pos_get`) and turns into the green tick, Payment received. Thank you. (中文 under it), with
   the method, time and reference, without a reload.
 - The reference is `ADP/{prefix}{YYMM}-{n}` (`id_formats` `payment`, PAY, 4
   digits, counted a month; Settings, Numbering, Payment numbers).

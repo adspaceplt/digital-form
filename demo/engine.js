@@ -18530,8 +18530,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'pos_email_templates_get' || name === 'pos_email_template_save') {
         if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
         if (!DB.pos_email_templates) DB.pos_email_templates = [
-          { kind: 'link', lang: 'en', subject: 'Payment of {amount} to {agency}', body: 'Dear {name},\n\nPlease pay {amount} using the button below. Your reference is {reference}.\n\nThe link is open until {expires}.', button: 'Pay now' },
-          { kind: 'receipt', lang: 'en', subject: 'Payment received: {reference}', body: 'Dear {name},\n\nThank you. We received your payment of {amount} by {method} on {paid on}.\n\nYour reference is {reference}.', button: null }];
+          { kind: 'link', lang: 'en', subject: 'Payment of {amount} to {agency}', body: 'Dear {name},\n\nPlease pay {amount} using the button below. Your reference is {reference}.\n\nThis link is valid until {expires}.', button: 'Pay now' },
+          { kind: 'receipt', lang: 'en', subject: 'Payment received: {reference}', body: 'Dear {name},\n\nThank you. We have received your payment of {amount} by {method} on {paid on}.\n\nYour reference is {reference}.', button: null }];
         if (name === 'pos_email_templates_get') return Promise.resolve({ data: { ok: true, rows: JSON.parse(JSON.stringify(DB.pos_email_templates)) }, error: null });
         var peT = DB.pos_email_templates.filter(function (x) { return x.kind === psA.p_kind; })[0];
         if (!peT) return psNo('not-found');

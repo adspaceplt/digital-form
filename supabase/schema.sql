@@ -91708,10 +91708,10 @@ revoke all on table public.pos_email_templates from public, anon, authenticated;
 insert into public.pos_email_templates (kind, lang, subject, body, button)
 select x.kind, x.lang, x.subject, x.body, x.button from (values
   ('link', 'en', 'Payment of {amount} to {agency}',
-   E'Dear {name},\n\nPlease pay {amount} using the button below. Your reference is {reference}.\n\nThe link is open until {expires}.',
+   E'Dear {name},\n\nPlease pay {amount} using the button below. Your reference is {reference}.\n\nThis link is valid until {expires}.',
    'Pay now'),
   ('receipt', 'en', 'Payment received: {reference}',
-   E'Dear {name},\n\nThank you. We received your payment of {amount} by {method} on {paid on}.\n\nYour reference is {reference}.',
+   E'Dear {name},\n\nThank you. We have received your payment of {amount} by {method} on {paid on}.\n\nYour reference is {reference}.',
    null)
 ) as x (kind, lang, subject, body, button)
 where not exists (select 1 from public.pos_email_templates);
@@ -91787,7 +91787,8 @@ begin
     'reference', x.ref,
     'invoice no', coalesce(x.invoice_no, ''),
     'expires', case when x.expires_at is not null then public.register_day((x.expires_at at time zone public.agency_tz())::date)
-                    || ', ' || to_char(x.expires_at at time zone public.agency_tz(), 'FMHH12:MI am') end,
+                    || ' (' || to_char(x.expires_at at time zone public.agency_tz(), 'FMDay') || '), '
+                    || lower(to_char(x.expires_at at time zone public.agency_tz(), 'FMHH12:MIam')) end,
     'paid on', case when x.paid_at is not null then public.register_day((x.paid_at at time zone public.agency_tz())::date) end,
     'method', case x.paid_method when 'fpx' then 'FPX' when 'duitnow' then 'DuitNow QR' when 'card' then 'card'
                                  when 'apple_pay' then 'Apple Pay' else coalesce(x.paid_method, '') end,

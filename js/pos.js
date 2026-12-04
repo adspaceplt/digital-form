@@ -26,28 +26,28 @@
     'bad-methods': 'Choose at least one way to pay.',
     'bad-expiry': 'Choose how long the link stays open.',
     'bad-email': 'Enter a valid email address.',
-    'too-long': 'Keep the name to 80 characters.',
+    'too-long': 'Enter a name of up to 80 characters.',
     'not-open': 'This invoice has no balance left to pay. Choose another.',
-    currency: 'This invoice is not in ringgit. Take it in Bukku.',
+    currency: 'This invoice is not in ringgit. Record the payment in Bukku.',
     busy: 'This invoice already has a payment link. Open it from the list.',
     'not-found': 'This payment no longer exists.',
-    state: 'This payment has changed. The list is up to date.',
+    state: 'This payment was changed by someone else. The latest version is now shown.',
     'not-set-up': 'Payments are not set up yet. Please contact an admin.',
     'needs-update': W.line.notYet,
     'hitpay-refused': 'HitPay did not create the link. Please try again.',
     'hitpay-unreachable': 'HitPay could not be reached. Please try again.',
     'paid-meanwhile': 'This link was paid before it could be cancelled.',
     'not-filed': 'The link was not saved. Please try again.',
-    'email-off': 'Sending email is switched off in Settings.',
+    'email-off': 'Sending email is switched off. Please ask an admin.',
     'no-email': 'Enter the client\'s email address first.',
     'not-sent': W.line.notSent,
-    'not-confirmed': 'The email was handed over, but delivery is not confirmed yet. Check Messages.',
-    'no-account': 'Choose the Bukku account payments go into in Settings, then retry.',
+    'not-confirmed': 'The email was sent. Delivery is not confirmed. Check Messages.',
+    'no-account': 'Choose the Bukku account payments go into in Settings, then try again.',
     'bukku-token': 'Bukku refused the connection. Please contact an admin.',
     'bukku-not-set-up': 'Bukku is not set up yet. Please contact an admin.',
     'bukku-unreachable': 'Bukku could not be reached. Please try again.'
   };
-  var said = function (code) { return SAID[code] || 'Not done. Please try again.'; };
+  var said = function (code) { return SAID[code] || 'The request failed. Please try again.'; };
   var METHOD = { fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card', apple_pay: 'Apple Pay' };
 
   function msg(id, text, tone) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
@@ -76,7 +76,7 @@
     var min = Math.ceil(ms / 60000);
     if (min < 60) return min + ' min left';
     var h = Math.floor(min / 60);
-    if (h < 48) return h + ' h left';
+    if (h < 48) return h + (h === 1 ? ' hour left' : ' hours left');
     return Math.floor(h / 24) + ' days left';
   }
   function when(v) {
@@ -87,7 +87,7 @@
   function stateOf(p) {
     if (p.state === 'paid') return ['is-ok', 'Paid' + (p.method ? ' · ' + (METHOD[p.method] || p.method) : '')];
     if (p.state === 'waiting') return ['is-warn', 'Waiting' + (left(p.expires_at) ? ' · ' + left(p.expires_at) : '')];
-    if (p.state === 'mismatch') return ['is-danger', 'Check payment'];
+    if (p.state === 'mismatch') return ['is-danger', 'Amount does not match'];
     if (p.state === 'cancelled') return ['is-off', 'Cancelled'];
     return ['is-off', 'Expired'];
   }
@@ -96,7 +96,7 @@
   // ---- The list ---------------------------------------------------------------
   function load() {
     return rpc('pos_list', { p_range: st.range, p_q: st.q }).then(function (d) {
-      if (d.error === 'denied') { cover('Payments', 'Payments is for colleagues with Finance access. Please ask an admin.'); return; }
+      if (d.error === 'denied') { cover('Payments', said('denied')); return; }
       if (d.error) {
         if (!st.started) cover('Payments', d.error === 'needs-update' ? W.line.notYet : 'Could not load. Refresh the page.');
         else msg('posMsg', 'Could not load. Refresh the page.');
@@ -135,11 +135,11 @@
     var g1 = [], g2 = [], g3 = [];
     if (p.state === 'waiting') {
       g1.push(['show', 'Show to client'], ['copy', 'Copy link']);
-      g2.push(['email', p.payer_email ? 'Email link again' : 'Email link']);
+      g2.push(['email', p.payer_email ? 'Resend link' : 'Email link']);
       g3.push(['cancel', 'Cancel link']);
     }
     if (p.state === 'paid') {
-      if (p.payer_email) g2.push(['receipt', 'Send receipt again']);
+      if (p.payer_email) g2.push(['receipt', 'Resend receipt']);
       if (p.bukku === 'failed' || p.bukku === 'pending') g2.push(['retry', 'Record in Bukku again']);
     }
     var all = [g1, g2, g3].map(function (g, i) { return g.map(function (x) { return x.concat(i + 1); }); });
@@ -216,14 +216,14 @@
   // ---- Cancel, with its Undo --------------------------------------------------
   var undoT = null;
   function cancel(p) {
-    window.ADspaceConfirm.ask({ title: 'Cancel this payment link?', body: p.ref + ' for ' + rm(p.amount) + ' can no longer be paid. You can undo this.',
+    window.ADspaceConfirm.ask({ title: 'Cancel this payment link?', body: p.ref + ' for ' + rm(p.amount) + ' can no longer be paid.',
       go: 'Cancel link', tone: 'danger', wait: true }, function () {
       return act({ action: 'cancel', id: p.id }).then(function (d) {
         if (d.error) { load(); return said(d.error); }
         load();
         undoBar('Link ' + p.ref + ' cancelled.', function () {
           act({ action: 'reopen', id: p.id }).then(function (r) {
-            msg('posMsg', r.error ? said(r.error) : 'Link opened again.', r.error ? 'err' : 'ok');
+            msg('posMsg', r.error ? said(r.error) : 'Undone.', r.error ? 'err' : 'ok');
             load();
           });
         });

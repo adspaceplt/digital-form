@@ -86,7 +86,7 @@
     </div>
     <div class="sheet-body">
       <div class="row">
-        <div><label class="field-label" for="newMode">Amount from</label>
+        <div><label class="field-label" for="newMode">Amount</label>
           <select class="select" id="newMode" data-seg data-seg-value data-nodraft>
             <option value="invoice">From an invoice</option>
             <option value="custom">Custom amount</option>
@@ -108,11 +108,11 @@
           <div><label class="field-label" for="newWho">Client</label>
             <select class="select" id="newWho" data-seg data-seg-value data-nodraft>
               <option value="walkin">Walk-in</option>
-              <option value="client">Portal client</option>
+              <option value="client">Existing client</option>
             </select></div>
         </div>
         <div class="row" id="clientRow" hidden>
-          <div><label class="field-label" for="newClient">Portal client</label>
+          <div><label class="field-label" for="newClient">Client</label>
             <select class="select" id="newClient" data-nodraft><option value="">Choose a client</option></select></div>
         </div>
         <div class="row" id="nameRow">
@@ -131,7 +131,7 @@
         <label class="tickline"><input type="checkbox" name="posMethod" value="card" checked> Card and Apple Pay</label>
       </fieldset>
       <div class="row">
-        <div><label class="field-label" for="newHours">Link open for</label>
+        <div><label class="field-label" for="newHours">Valid for</label>
           <select class="select" id="newHours" data-nodraft>
             <option value="24">24 hours</option>
             <option value="168">7 days</option>
@@ -179,10 +179,12 @@
     <div id="showWait">
       <div class="pos-show-qr" id="showQr" role="img" aria-label="QR code to pay"></div>
       <p class="pos-show-say">Scan to pay</p>
+      <p class="pos-show-meta" lang="zh">扫码付款</p>
     </div>
     <div id="showPaid" hidden>
       <span class="pos-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <p class="pos-show-paid">Paid · Thank you</p>
+      <p class="pos-show-paid">Payment received. Thank you.</p>
+      <p class="pos-show-meta" lang="zh">付款成功，谢谢。</p>
       <p class="pos-show-meta" id="showMeta"></p>
     </div>
     <p class="pos-show-meta" id="showEnded" hidden></p>
