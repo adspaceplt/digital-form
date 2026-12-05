@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Team email reminders (mockup)</title>
+<!-- MOCKUP ONLY. Nothing here is built. Names, clients and figures are invented. -->
+<style>
+@font-face{font-family:"Agency Head";src:url(../css/fonts/bold.woff2) format("woff2");font-display:swap}
+:root{--ink:#1a1a1a;--ink-soft:#515151;--ink-mute:#666;--line:#e0e0e0;--line-soft:#ececec;--line-ctl:#8e8e8e;--page:#f5f5f5;--card:#fff;--sunk:#f9f9f9;
+--field:#f0f0f0;--tonal:rgba(26,26,26,.065);--action:#0071e3;--action-ink:#0066cc;--err:#b3261e;--dot-ok:#34c759;--dot-late:#ff3b30;--dot-wait:#ff9f0a;
+--raised:#fff;--line-lift:rgba(19,24,26,.16);--part-edge:rgba(26,26,26,.11);--shadow-lift:0 1px 2px rgba(19,24,26,.08),0 6px 14px rgba(19,24,26,.08),0 20px 44px rgba(19,24,26,.16);
+--frame:#f0f0f0;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--font-head:"Agency Head",var(--font);color-scheme:light}
+:root[data-theme="dark"]{--ink:#f0f0f0;--ink-soft:#c9c9c9;--ink-mute:#a9a9a9;--line:#3c3c3c;--line-soft:#2e2e2e;--line-ctl:#858585;--page:#171717;--card:#1f1f1f;--sunk:#272727;
+--field:#323232;--tonal:rgba(240,240,240,.09);--action-ink:#2997ff;--err:#e8837a;--dot-ok:#30d158;--dot-late:#ff453a;--raised:#272727;--line-lift:rgba(255,255,255,.14);
+--part-edge:rgba(240,240,240,.12);--shadow-lift:0 1px 2px rgba(0,0,0,.6),0 6px 14px rgba(0,0,0,.45),0 20px 44px rgba(0,0,0,.6);--frame:#121212;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--frame);color:var(--ink);font:14px/1.55 var(--font)}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 24px 48px}
+.mhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.mhead h1{font:600 22px/1.3 var(--font-head);letter-spacing:-.02em;margin:0}
+.mhead p{margin:0;color:var(--ink-mute);font-size:13px}
+.band{font-size:12px;font-weight:600;color:var(--ink-mute);margin:32px 0 12px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+/* ---- the inbox frame round an email (not part of the email) */
+.inbox{background:var(--card);border-radius:18px;outline:1px solid var(--part-edge);outline-offset:-1px;overflow:hidden}
+.inbox-h{padding:14px 20px;border-bottom:1px solid var(--line-soft);display:grid;grid-template-columns:76px minmax(0,1fr);gap:2px 8px;font-size:13px}
+.inbox-h dt{color:var(--ink-mute)}.inbox-h dd{margin:0;overflow-wrap:anywhere}
+.inbox-h .subj{font-weight:600}
+/* ---- the email itself: always light, one 560 column on white */
+.mail{background:#fff;color:#1a1a1a;padding:28px 16px 32px}
+.col{max-width:560px;margin:0 auto;font:16px/1.6 var(--font)}
+.wm{font:700 19px/1 var(--font-head);letter-spacing:-.02em;color:#515151;margin:0 0 28px}
+.col h2{font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.01em;margin:0 0 6px}
+.quiet{color:#515151;margin:0 0 24px}
+.grp{font-size:13px;font-weight:600;color:#515151;margin:20px 0 4px}
+.items{list-style:none;margin:0;padding:0}
+.items li{display:flex;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px solid #ececec;font-size:15px;line-height:1.45}
+.items li:last-child{border-bottom:0}
+.items .what{flex:1 1 auto;min-width:0}
+.items .when{display:block;font-size:13px;color:#515151}
+.items .when.late{color:#b3261e}
+.items a{color:#0066cc;font-weight:600;text-decoration:none;white-space:nowrap;font-size:15px}
+.mbtn{display:block;width:100%;max-width:560px;height:44px;line-height:44px;margin:28px 0 0;background:#0071e3;color:#fff;border-radius:10px;text-align:center;font-size:15px;font-weight:600;text-decoration:none}
+.facts{margin:0 0 4px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:15px}
+.facts dt{color:#515151}.facts dd{margin:0}
+.foot{margin-top:36px;padding-top:20px;border-top:1px solid #e0e0e0;text-align:center;color:#666;font-size:13px;line-height:1.6}
+.soc{display:flex;gap:14px;justify-content:center;margin-bottom:12px}
+.soc i{width:20px;height:20px;border-radius:5px;background:#666;display:block}
+.foot a{color:#666}
+.fine{text-align:left;color:#8a8a8a;font-size:12px;line-height:1.55;margin:16px 0 0}
+.copy{color:#8a8a8a;font-size:12px;margin-top:12px}
+@media (max-width:480px){.mbtn{height:46px;line-height:46px}.mail{padding:24px 16px 28px}}
+/* ---- console */
+.sheet{background:var(--card);border-radius:18px;outline:1px solid var(--part-edge);outline-offset:-1px;padding:18px 20px}
+.sheet h3{font-size:15px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
+.crumb{font-size:12px;font-weight:600;color:var(--ink-mute);margin:0 0 12px}
+.srow{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line-soft)}
+.srow:first-of-type{border-top:0}
+.srow .t{flex:1 1 auto;min-width:0}.srow .t b{font-weight:500;display:block}.srow .t span{color:var(--ink-mute);font-size:13px}
+.switch{width:42px;height:26px;border-radius:999px;background:#1f7a4d;position:relative;flex:none}
+.switch:after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 14px;border-radius:8px;background:var(--tonal);color:var(--ink);font:500 13px var(--font);border:0;flex:none}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
+.btn-p{background:var(--action);color:#fff;height:34px;min-width:116px;justify-content:center;border-radius:10px;font-weight:600}
+.btn-q{background:transparent;height:34px;min-width:116px;justify-content:center}
+.form{background:var(--raised);border-radius:18px;box-shadow:var(--shadow-lift);outline:1px solid var(--line-lift);outline-offset:-1px;padding:22px 24px 20px;max-width:520px}
+.form h4{font-size:19px;font-weight:600;letter-spacing:-.02em;margin:0 0 14px}
+.fld{margin-bottom:16px}.fld label{display:block;font-size:13px;color:var(--ink-mute);margin-bottom:6px}
+.box{height:36px;border-radius:10px;background:var(--field);display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:14px}
+.box .u{color:var(--ink-mute)}
+.box .chev{width:7px;height:7px;flex:none;margin-left:12px;border-right:1.6px solid var(--ink-soft);border-bottom:1.6px solid var(--ink-soft);transform:translateY(-2px) rotate(45deg)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--tonal);border-radius:10px;padding:2px;height:36px}
+.seg span{display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:13px;color:var(--ink-soft)}
+.seg span.on{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.seg3{grid-template-columns:repeat(3,1fr)}
+.acts{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line-soft);padding-top:16px;margin-top:4px}
+/* account menu */
+.menu{background:var(--raised);border-radius:14px;box-shadow:var(--shadow-lift);outline:1px solid var(--line-lift);outline-offset:-1px;padding:6px;width:300px;max-width:100%}
+.menu .who{padding:10px 10px 8px;border-bottom:1px solid var(--line-soft);margin-bottom:6px}
+.menu .who b{display:block;font-weight:600}.menu .who span{font-size:13px;color:var(--ink-mute)}
+.mrow{padding:8px 10px}.mrow .lab{font-size:12px;font-weight:600;color:var(--ink-mute);margin-bottom:6px}
+.mitem{height:34px;display:flex;align-items:center;padding:0 10px;border-radius:8px;font-size:14px}
+.opts{margin-top:6px;background:var(--raised);border-radius:10px;outline:1px solid var(--line-lift);outline-offset:-1px;padding:4px}
+.opts div{height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:6px;font-size:14px}
+.opts div.on{background:var(--line-soft)}
+.opts .tick{width:14px;color:var(--action-ink);font-weight:600}
+.menuwrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.note{font-size:13px;color:var(--ink-mute);margin:12px 0 0;max-width:520px}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.wrap{padding:16px 16px 40px}.inbox-h{grid-template-columns:64px minmax(0,1fr);padding:12px 16px}.sheet{padding:14px}.form{padding:18px 16px}.srow{flex-wrap:wrap}.srow .t{flex-basis:100%}}
+</style></head>
+<body>
+<div class="wrap">
+  <div class="mhead"><h1>Team email reminders</h1><p>Mockup, not built. Names and figures are invented.</p></div>
+
+  <div class="grid2">
+  <section>
+    <div class="band">1. Daily email, working days at 8:30am, sent only when something waits</div>
+    <div class="inbox">
+      <dl class="inbox-h">
+        <dt>From</dt><dd>ADspace Team &lt;portal@sc.adspace.me&gt;</dd>
+        <dt>Reply to</dt><dd>advertise@adspacestudios.com</dd>
+        <dt>To</dt><dd>Aina Rahman</dd>
+        <dt>Subject</dt><dd class="subj">6 items for 7 Dec 2026 (Monday)</dd>
+      </dl>
+      <div class="mail"><div class="col">
+        <p class="wm">ADspace</p>
+        <h2 style="margin-bottom:8px">6 items for today</h2>
+
+        <p class="grp">To sign or acknowledge</p>
+        <ul class="items">
+          <li><span class="what">HR Letter: Confirmation of Employment<span class="when">Sent 4 Dec 2026 (Friday)</span></span><a href="#">Open</a></li>
+        </ul>
+
+        <p class="grp">To approve</p>
+        <ul class="items">
+          <li><span class="what">Leave request from Daniel Tan, 10 to 11 Dec<span class="when">Requested 5 Dec 2026 (Saturday)</span></span><a href="#">Open</a></li>
+        </ul>
+
+        <p class="grp">Tasks</p>
+        <ul class="items">
+          <li><span class="what">Kopi Seri: Reel 2 draft<span class="when late">Late since 4 Dec 2026 (Friday)</span></span><a href="#">Open</a></li>
+          <li><span class="what">Bloom Café: December carousel captions<span class="when">Due today</span></span><a href="#">Open</a></li>
+        </ul>
+
+        <p class="grp">Unread notifications</p>
+        <ul class="items">
+          <li><span class="what">Bloom Café requested changes to Post 3</span><a href="#">Open</a></li>
+          <li><span class="what">Harbour Dental’s November report was published</span><a href="#">Open</a></li>
+        </ul>
+
+        <a class="mbtn" href="#">Open Dashboard</a>
+
+        <div class="foot">
+          <div class="soc"><i></i><i></i><i></i></div>
+          ADSPACE PLT<br>61-02 Jalan Mutiara Emas 2A, Taman Mount Austin,<br>81100 Johor Bahru, Johor, Malaysia<br>(60)18 762 5233<br>
+          <a href="#">adspace.me</a> · <a href="#">Privacy Policy</a> · <a href="#">Service Terms</a>
+          <p class="fine">Email reminders are set in the portal’s account menu.</p>
+          <p class="fine">This email is confidential and intended only for the named recipient.</p>
+          <div class="copy">© 2026 ADSPACE PLT. All Rights Reserved.</div>
+        </div>
+      </div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="band">2. Urgent email, a document unopened 24 hours after it was sent</div>
+    <div class="inbox">
+      <dl class="inbox-h">
+        <dt>From</dt><dd>ADspace Team &lt;portal@sc.adspace.me&gt;</dd>
+        <dt>Reply to</dt><dd>hr@adspacestudios.com</dd>
+        <dt>To</dt><dd>Aina Rahman</dd>
+        <dt>Subject</dt><dd class="subj">To acknowledge: HR Letter, Confirmation of Employment</dd>
+      </dl>
+      <div class="mail"><div class="col">
+        <p class="wm">ADspace</p>
+        <h2 style="margin-bottom:20px">HR Letter to acknowledge</h2>
+        <dl class="facts">
+          <dt>Document</dt><dd>Confirmation of Employment</dd>
+          <dt>Sent by</dt><dd>Nurul Huda</dd>
+          <dt>Sent on</dt><dd>4 Dec 2026 (Friday), 9:12am</dd>
+          <dt>Reference</dt><dd>HRL-2612-004</dd>
+        </dl>
+        <a class="mbtn" href="#">Open document</a>
+        <div class="foot">
+          <div class="soc"><i></i><i></i><i></i></div>
+          ADSPACE PLT<br>61-02 Jalan Mutiara Emas 2A, Taman Mount Austin,<br>81100 Johor Bahru, Johor, Malaysia<br>(60)18 762 5233<br>
+          <a href="#">adspace.me</a> · <a href="#">Privacy Policy</a> · <a href="#">Service Terms</a>
+          <p class="fine">Email reminders are set in the portal’s account menu.</p>
+          <p class="fine">This email is confidential and intended only for the named recipient.</p>
+          <div class="copy">© 2026 ADSPACE PLT. All Rights Reserved.</div>
+        </div>
+      </div></div>
+    </div>
+    <p class="note">Sent once an item. Reply to is the mailbox of the section that sent the item (HR here).</p>
+  </section>
+  </div>
+
+  <div class="grid2">
+  <section>
+    <div class="band">3. Admin: Settings, Portal, Messages</div>
+    <div class="sheet">
+      <p class="crumb">Messages</p>
+      <div class="srow"><div class="t"><b>Automatic emails to clients</b><span>Overdue reminders, feedback requests</span></div><span class="switch" aria-label="On"></span></div>
+      <div class="srow"><div class="t"><b>Team email reminders</b><span>Working days at 8:30am · Urgent after 24 hours · Default: Only without phone notifications</span></div>
+        <button class="btn"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit</button></div>
+    </div>
+    <div style="height:24px"></div>
+    <div class="form" role="dialog" aria-label="Team email reminders">
+      <h4>Team email reminders</h4>
+      <div class="fld"><label>Applies from</label><div class="box">07/12/2026<span class="u">▦</span></div></div>
+      <div class="fld"><label>Team email reminders</label><div class="seg"><span class="on">On</span><span>Off</span></div></div>
+      <div class="fld"><label>Time on working days</label><div class="box">8:30am<i class="chev"></i></div></div>
+      <div class="fld"><label>Urgent email after</label><div class="box">24<span class="u">hours</span></div></div>
+      <div class="fld"><label>Default for each colleague</label><div class="box">Only without phone notifications<i class="chev"></i></div></div>
+      <div class="acts"><button class="btn btn-q">Cancel</button><button class="btn btn-p">Save</button></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="band">4. Each colleague: the account menu</div>
+    <div class="menuwrap">
+      <div class="menu">
+        <div class="who"><b>Aina Rahman</b><span>Content Executive</span></div>
+        <div class="mrow"><div class="lab">Theme</div><div class="seg seg3"><span class="on">Auto</span><span>Light</span><span>Dark</span></div></div>
+        <div class="mrow"><div class="lab">Email reminders</div><div class="box">Only without phone notifications<i class="chev"></i></div>
+          <div class="opts" role="listbox">
+            <div><span class="tick"></span>On</div>
+            <div class="on"><span class="tick">✓</span>Only without phone notifications</div>
+            <div><span class="tick"></span>Off</div>
+          </div>
+        </div>
+        <div class="mitem">Phone notifications</div>
+        <div class="mitem">Sign out</div>
+      </div>
+    </div>
+    <p class="note">The list is drawn open here to show its three choices.</p>
+  </section>
+  </div>
+</div>
+</body></html>
