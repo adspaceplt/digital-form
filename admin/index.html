@@ -6785,6 +6785,10 @@ raya-2026        https://example.com/raya"></textarea>
               <div class="dtpl-fields" id="dtplFields" role="group" aria-label="Insert a field"></div>
               <textarea class="textarea" id="dtplBody" rows="10" aria-required="true" data-tplfield placeholder="Dear {attention},"></textarea></div>
           </div>
+          <div class="row" id="dtplClosingRow">
+            <div><label class="field-label" for="dtplClosing">Closing</label>
+              <input class="input" id="dtplClosing" maxlength="200" data-tplfield placeholder="Yours sincerely,"></div>
+          </div>
           <div class="row">
             <div><p class="field-label" id="dtplOwnLabel">Fields filled at issue</p>
               <ul class="dtpl-own" id="dtplOwn" aria-labelledby="dtplOwnLabel"></ul>
@@ -6823,10 +6827,12 @@ raya-2026        https://example.com/raya"></textarea>
         <section class="fsec">
           <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">4</span>Numbering</h4>
           <div class="row fgrid">
-            <div><label class="field-label" for="dtplSeries">Number series</label>
+            <div id="dtplSeriesWrap"><label class="field-label" for="dtplSeries">Number series</label>
               <select class="select" id="dtplSeries" aria-required="true"></select></div>
-            <div><p class="field-label">Next number</p>
+            <div id="dtplNextWrap"><p class="field-label">Next number</p>
               <p class="readfield" id="dtplNext"></p></div>
+            <div id="dtplSeriesFixed" hidden><p class="field-label">Reference</p>
+              <p class="readfield" id="dtplSeriesWord"></p></div>
           </div>
         </section>
       </div>
@@ -6878,9 +6884,12 @@ raya-2026        https://example.com/raya"></textarea>
         <div class="row fgrid">
           <div><label class="field-label" for="ndTpl">Template</label>
             <select class="select" id="ndTpl" aria-required="true"></select></div>
-          <div><label class="field-label" for="ndClient">Client</label>
+          <div id="ndClientWrap"><label class="field-label" for="ndClient">Client</label>
             <select class="select" id="ndClient"></select></div>
+          <div id="ndMemberWrap" hidden><label class="field-label" for="ndMember">Colleague</label>
+            <select class="select" id="ndMember" aria-required="true"></select></div>
         </div>
+        <label class="tickline" id="ndShareRow" hidden><input type="checkbox" id="ndShare" checked> <span id="ndShareWord">Share with the colleague</span></label>
       </section>
       <section class="fsec" id="ndRcpt">
         <h4 class="fsec-h">Recipient<small id="ndRcptNote" hidden>From the client record</small></h4>

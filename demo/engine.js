@@ -131,12 +131,12 @@
     doc_templates_list: '', doc_template_remove: 'p_id p_removed',
 
     work_order_prefill: 'p_quotation', work_order_preview: 'p_quotation', work_order_save: 'p_id p_quotation p_payload p_expected', work_order_set: 'p_id p_act p_expected', work_order_delete: 'p_id p_ref',
-    doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected p_signing',
+    doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected p_signing p_closing',
 
     doc_record: 'p_doc', doc_sign_paper: 'p_doc p_payload', doc_sign_revert: 'p_doc', doc_seal: 'p_doc p_key p_sha',
     doc_file_may: 'p_doc p_kind', doc_file_key: 'p_doc p_kind', doc_sign_read: 'p_key p_device', doc_sign_finish: 'p_key p_code',
     doc_access_set: 'p_kind p_key p_section p_level',
-    doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem p_fields p_email p_drafted_at',
+    doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem p_fields p_email p_drafted_at p_member',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
     consent_lines: 'p_keys', health_wording_read: '', health_wording_save: 'p_version p_care p_terms',

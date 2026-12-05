@@ -3086,7 +3086,7 @@
     });
     var is = host.querySelector('[data-r="issue"]');
     if (is) is.addEventListener('click', function () {
-      R.openIssue({ member: m, families: ['hr'], msg: 'mrecMsg', onDone: again });
+      R.create({ member: m, families: ['hr'], msg: 'mrecMsg', opener: is, onDone: again });
     });
     var ad = host.querySelector('[data-r="add"]');
     if (ad) ad.addEventListener('click', function () {

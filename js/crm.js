@@ -7892,16 +7892,16 @@
      issued: its sheet left the console on 2026-11-26). */
   wireLetterSheets();
 
-  /* The quotation cover and the letters to a client are issued from the same
-     sheet the Register uses, with this client fixed and its main contact
-     seeding the Attn line. */
+  /* A client's letters are made from their templates, picked as the
+     Register picks them, with this client fixed (LETTERS ON TEMPLATES,
+     2026-12-05); its main contact seeds the Attn line. */
   $('crmIssueDoc').addEventListener('click', function () {
     var R = window.ADspaceRegister, c = state.client;
     if (!R || !c) return;
     var main = (state.contacts || []).filter(function (p) { return p.is_primary && !p.archived_at; })[0] ||
                (state.contacts || []).filter(function (p) { return !p.archived_at; })[0] || null;
-    R.openIssue({ client: c, contact: main, families: ['client'], msg: 'crmDocMsg',
-                  onDone: function () { loadDocuments(); } });
+    R.create({ client: c, contact: main, families: ['client'], msg: 'crmDocMsg', opener: $('crmIssueDoc'),
+               onDone: function () { loadDocuments(); } });
   });
 
   // ---- Rate card (the Services section) ------------------------------------
