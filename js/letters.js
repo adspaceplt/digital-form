@@ -225,10 +225,110 @@
     if (!D || !D.lib) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
     return D.lib().then(function () {
       if (doc.body && doc.body.agreement) return drawAgreement(doc);
-      return doc.body && doc.body.template && doc.body.template.format === 'standard' ? drawStandard(doc) : drawLetter(doc);
+      return build(doc, {}).then(function (b) { return b.pdf.save(); });
     });
   }
-  function drawLetter(doc) {
+  /* A document from a template, drawn and kept open (DOCUMENT TEMPLATE
+     SIGNING, 2026-12-05): `opts.seal` (the Record page's info) counts the
+     Record page in every foot; `seal()` appends it. */
+  function build(doc, opts) {
+    return doc.body && doc.body.template && doc.body.template.format === 'standard' ? drawStandard(doc, opts) : drawLetter(doc, opts);
+  }
+  /* The execution block a template asks for: the agency's side (its
+     signature space and company chop) and the client's (its signature,
+     with its chop), side by side; none where the template asks neither,
+     the letter's own closing standing. */
+  function partiesOf(doc) {
+    var t = (doc.body || {}).template || {};
+    return Boolean(t.client_signs || t.company_chop);
+  }
+  /* The company chop, fetched as the PDF draws (its address kept with the
+     document as issued); a picture that cannot be read leaves the cell. */
+  function chopOf(pdf, doc) {
+    var t = (doc.body || {}).template || {};
+    return t.company_chop && t.chop_url && DOCS.chopImage ? DOCS.chopImage(pdf, t.chop_url) : Promise.resolve(null);
+  }
+  /* The parties, reserved whole under the body: each a lead line, the
+     party's name, a cell to sign in (the chop drawn inside it), the cell's
+     label, then Name, Designation and Date. */
+  function drawParties(pdf, pn, fonts, doc, chop, y, newPage) {
+    var t = (doc.body || {}).template || {};
+    var font = fonts.font, med = fonts.med || fonts.bold, M = pn.M, R = pn.R;
+    var sig = doc.signatory || {}, signed = doc.signedBy || null;
+    var ours = Boolean(doc.signed || t.company_chop), theirs = Boolean(t.client_signs);
+    var cols = [];
+    if (ours) cols.push({ lead: 'For and on behalf of', name: ORG.name, chop: t.company_chop ? chop : null,
+      label: [doc.signed ? 'Signature' : '', t.company_chop ? (doc.signed ? 'company chop' : 'Company chop') : ''].filter(Boolean).join(' and '),
+      rows: [['Name', doc.signed ? sig.name || '' : ''], ['Designation', doc.signed ? sig.designation || '' : ''], ['Date', '']] });
+    if (theirs) cols.push({ lead: 'Acknowledged and agreed by', name: String(t.company || (doc.recipient || {}).name || '').toUpperCase(), sig: signed && signed.signature,
+      label: 'Signature' + (t.client_chop ? ' and company chop' : ''),
+      rows: [['Name', signed ? signed.name || '' : ''], ['Designation', signed ? signed.designation || '' : ''],
+        ['Date', signed && signed.on ? DOCS.refDate(signed.on) : '']] });
+    if (!cols.length) return y;
+    var gap = 24, colW = cols.length > 1 ? (R - M - gap) / 2 : Math.min(240, R - M), cellH = 64, rowH = 13;
+    var blockH = 12 + LH * 2 + cellH + 14 + rowH * 3;
+    if (y - blockH < FLOOR) y = newPage();
+    else y -= LH;
+    var top = y;
+    cols.forEach(function (c, i) {
+      var x = M + i * (colW + gap), yy = top;
+      pn.text(c.lead, x, yy, BODY, font); yy -= LH;
+      pn.wrap(c.name, colW, BODY, med).slice(0, 2).forEach(function (ln) { pn.text(ln, x, yy, BODY, med, pn.strong); yy -= LH; });
+      yy -= 4;
+      pn.page.drawRectangle({ x: x, y: yy - cellH, width: colW, height: cellH, borderColor: pn.line, borderWidth: 0.6 });
+      /* A signature made online: the path drawn on the pad, or the name typed. */
+      if (c.sig && c.sig.type === 'drawn' && /^[MLQCZmlqcz0-9 .,-]+$/.test(String(c.sig.path || ''))) {
+        var ss = Math.min((colW - 16) / 300, (cellH - 8) / 100);
+        try { pn.page.drawSvgPath(String(c.sig.path), { x: x + 8, y: yy - 4, scale: ss, borderColor: pn.strong, borderWidth: 1.6 / ss }); } catch (e) { /* the cell stays as signed below */ }
+      } else if (c.sig && c.sig.type === 'typed' && c.sig.text) {
+        pn.text(String(c.sig.text).slice(0, 60), x + 10, yy - cellH / 2 - 4, 13, med, pn.strong);
+      }
+      if (c.chop) {
+        var d = cellH - 8, sc = Math.min(d / c.chop.width, d / c.chop.height);
+        pn.page.drawImage(c.chop, { x: x + colW - c.chop.width * sc - 6, y: yy - cellH + (cellH - c.chop.height * sc) / 2,
+          width: c.chop.width * sc, height: c.chop.height * sc });
+      }
+      yy -= cellH + 10;
+      if (c.label) pn.text(c.label, x, yy, 8, font, pn.mute);
+      yy -= 14;
+      c.rows.forEach(function (r) {
+        pn.text(r[0], x, yy, 8.5, font, pn.mute);
+        if (r[1]) pn.wrap(String(r[1]), colW - 64, 8.5, font).slice(0, 1).forEach(function (ln) { pn.text(ln, x + 64, yy, 8.5, font); });
+        yy -= rowH;
+      });
+    });
+    return top - blockH;
+  }
+  /* The sealed copy (DOCUMENT TEMPLATE SIGNING, 2026-12-05): the pages
+     as issued, hashed, then the shared Record of this Document after them
+     (js/sealpdf.js, version B), the agency's company chop in its issuer
+     card where one is kept, made print only. `info`: ref, docId, kind,
+     verifyUrl, record (the steps), company, signature, scan. Answers a Blob
+     carrying `seal`: the whole file's SHA-256 and the signed pages'. */
+  function seal(doc, info) {
+    var S = window.ADspaceSeal, P = window.ADspaceSealPdf, D = window.ADspaceDocs;
+    if (!S || !P || !D || !D.lib) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    var made = P.record(info.record || { steps: [] }, { issuer: ORG.name, company: info.company || '', signature: info.signature || null, scan: Boolean(info.scan) });
+    info.rows = made.rows; info.parties = made.parties; info.completed = made.completed;
+    var b;
+    return D.lib().then(function () { return build(doc, { seal: info }); }).then(function (x) {
+      b = x;
+      return D.chopImage ? D.chopImage(b.pdf) : null;
+    }).then(function (chop) {
+      if (chop) info.parties.forEach(function (p) { if (p.role === 'Issuer') p.chop = chop; });
+      return b.pdf.save();
+    }).then(S.sha256).then(function (pagesSha) {
+      var n = b.pdf.getPageCount();
+      info.pagesSha = pagesSha; info.signedPages = n; info.total = n + P.pagesFor(b.PDF, b.fonts, info);
+      P.addRecord(b.pdf, b.PDF, b.fonts, b.logo, info);
+      return b.pdf.save().then(S.finish).then(function (f) {
+        var blob = new Blob([f.bytes], { type: 'application/pdf' });
+        blob.seal = { sha: f.sha, pagesSha: pagesSha };
+        return blob;
+      });
+    });
+  }
+  function drawLetter(doc, opts) {
     var PDF = window.PDFLib;
     if (!PDF) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
     var langs = DOCS.letterLangs(doc);
@@ -237,7 +337,8 @@
     return PDF.PDFDocument.create().then(function (p) {
       pdf = p;
       /* Its Document ID (VERIFY DETAILS, 2026-11-20), never a preview's. */
-      return Promise.all([DOCS.embedFonts(pdf, PDF, { cjk: wantsCjk }), DOCS.embedLogo(pdf), DOCS.codeOf ? DOCS.codeOf('document', doc.draft ? null : doc.id) : '']);
+      return Promise.all([DOCS.embedFonts(pdf, PDF, { cjk: wantsCjk }), DOCS.embedLogo(pdf), DOCS.codeOf ? DOCS.codeOf('document', doc.draft ? null : doc.id) : '',
+        partiesOf(doc) ? chopOf(pdf, doc) : null]);
     }).then(function (got) {
       fonts = got[0]; logo = got[1];
       if (wantsCjk && !fonts.cjk) {
@@ -245,16 +346,23 @@
       }
       /* The template (ACL_SIGN or ACL_NOSIGN, by the To be signed tick)
          draws the head and the foot, its verify line and Document ID
-         included. */
-      var drawn = DOCS.letterPages(pdf, PDF, fonts, logo, DOCS.withCode ? DOCS.withCode(doc, got[2]) : doc);
-      DOCS.letterFoot(drawn.pn, drawn.pages, doc.serial);
+         included; a template's parties take the closing's place. */
+      var d = DOCS.withCode ? DOCS.withCode(doc, got[2] || (DOCS.codeWord ? DOCS.codeWord(doc.doc_code) : '')) : doc, parties = partiesOf(doc);
+      if (parties) { var c = {}; Object.keys(d).forEach(function (k) { c[k] = d[k]; }); c.parties = true; d = c; }
+      var drawn = DOCS.letterPages(pdf, PDF, fonts, logo, d);
+      if (parties) {
+        var pn = drawn.pn;
+        drawParties(pdf, pn, fonts, doc, got[3], drawn.y, function () { pn.page = pdf.addPage([pn.W, pn.H]); drawn.pages.push(pn.page); return pn.head(); });
+      }
+      var extra = opts && opts.seal && window.ADspaceSealPdf ? window.ADspaceSealPdf.pagesFor(PDF, fonts, opts.seal) : 0;
+      DOCS.letterFoot(drawn.pn, drawn.pages, doc.serial, '', extra ? drawn.pages.length + extra : 0);
       /* A Preview is a draft, and says so over every page (the user,
          2026-10-06), as a report not yet confirmed does. */
       if (doc.draft) drawn.pages.forEach(function (pg) { DOCS.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', fonts.font); });
       /* The reference in the file's title: an email of the letter is
          checked against it (supplier-mail, as wa-send checks a quotation). */
       DOCS.meta(pdf, String(doc.serial || ''), String(doc.kind || 'Letter'));
-      return pdf.save();
+      return { pdf: pdf, PDF: PDF, fonts: fonts, logo: logo, pages: drawn.pages };
     });
   }
 
@@ -264,7 +372,7 @@
      title over its hairline and PRIVATE & CONFIDENTIAL in the foot. Under
      the title the reference and the date, then the body, and where the
      template carries the signature block a space to sign over the signer. */
-  function drawStandard(doc) {
+  function drawStandard(doc, opts) {
     var PDF = window.PDFLib;
     if (!PDF) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
     var langs = DOCS.letterLangs(doc), zh = langs.indexOf('zh') > -1;
@@ -272,14 +380,15 @@
     var pdf, fonts, logo;
     return PDF.PDFDocument.create().then(function (p) {
       pdf = p;
-      return Promise.all([DOCS.embedFonts(pdf, PDF, { cjk: zh }), DOCS.embedLogo(pdf), DOCS.codeOf ? DOCS.codeOf('document', doc.draft ? null : doc.id) : '']);
+      return Promise.all([DOCS.embedFonts(pdf, PDF, { cjk: zh }), DOCS.embedLogo(pdf), DOCS.codeOf ? DOCS.codeOf('document', doc.draft ? null : doc.id) : '',
+        partiesOf(doc) ? chopOf(pdf, doc) : null]);
     }).then(function (got) {
       fonts = got[0]; logo = got[1];
       if (zh && !fonts.cjk) throw new Error(window.ADspaceWords.line.pdfCjk);
       var font = fonts.font, med = fonts.med || fonts.bold, cjk = fonts.cjk;
       var title = String(doc.title || '').trim(), cjTitle = DOCS.CJK.test(title) && cjk;
       var pn = DOCS.pen(PDF, fonts, logo, { kind: internal ? 'doc.internal' : 'doc.standard', title: internal && !cjTitle ? title : '',
-        code: internal ? '' : (got[2] || ''), ref: doc.serial });
+        code: internal ? '' : (got[2] || (DOCS.codeWord ? DOCS.codeWord(doc.doc_code) : '')), ref: doc.serial });
       var W = pn.W, H = pn.H, M = pn.M, R = pn.R;
       var pages = [], y;
       var newPage = function () { pn.page = pdf.addPage([W, H]); pages.push(pn.page); y = pn.head(); };
@@ -316,7 +425,9 @@
       /* The signature block, reserved whole: a space to sign over a
          hairline, the signer's name and title under it. */
       var sig = doc.signatory || {};
-      if (doc.signed) {
+      if (partiesOf(doc)) {
+        y = drawParties(pdf, pn, fonts, doc, got[3], y, function () { newPage(); return y; });
+      } else if (doc.signed) {
         need(60 + LH * 3);
         y -= 44;
         pn.page.drawLine({ start: { x: M, y: y }, end: { x: M + 180, y: y }, thickness: 0.6, color: pn.ink });
@@ -324,10 +435,11 @@
         if (sig.name) { pn.text(String(sig.name), M, y, BODY, med, pn.strong); y -= LH; }
         if (sig.designation) { pn.text(String(sig.designation), M, y, BODY, font); y -= LH; }
       }
-      DOCS.letterFoot(pn, pages, doc.serial);
+      var extra = opts && opts.seal && window.ADspaceSealPdf ? window.ADspaceSealPdf.pagesFor(PDF, fonts, opts.seal) : 0;
+      DOCS.letterFoot(pn, pages, doc.serial, '', extra ? pages.length + extra : 0);
       if (doc.draft) pages.forEach(function (pg) { DOCS.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', font); });
       DOCS.meta(pdf, String(doc.serial || ''), String(doc.kind || 'Document'));
-      return pdf.save();
+      return { pdf: pdf, PDF: PDF, fonts: fonts, logo: logo, pages: pages };
     });
   }
 
@@ -511,7 +623,7 @@
 
   window.ADspaceLetters = {
     types: types, list: list, listAll: listAll, issue: issue, reissue: reissue, addManual: addManual, updateManual: updateManual,
-    setVoid: setVoid, remove: remove, render: render, download: download,
+    setVoid: setVoid, remove: remove, render: render, download: download, seal: seal,
     fileName: fileName, fill: fill, stateOf: stateOf, clausesOf: clausesOf,
     FAMILY_WORD: FAMILY_WORD, LANG_WORD: LANG_WORD, WORD: WORD
   };
