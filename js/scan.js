@@ -208,9 +208,9 @@
     box.hidden = !take && !back;
     /* A list mixing items in and out says how many each act moves: each
        acts only on the items it applies to (release 2's check of 1b). */
-    var whole = function (n) { return n === list.length; };
-    box.innerHTML = (take ? '<button class="btn btn-primary" type="button" data-all="take">' + esc(whole(take) ? (area ? 'Take out' : 'Take out all') : 'Take out ' + take) + '</button>' : '') +
-      (back ? '<button class="btn" type="button" data-all="return">' + esc(whole(back) ? (area ? 'Return items' : 'Return all') : 'Return ' + back) + '</button>' : '');
+    var whole = function (n) { return n === list.length; }, count = function (words, n) { return words.replace('{n}', n).replace('items', n === 1 ? 'item' : 'items'); };
+    box.innerHTML = (take ? '<button class="btn btn-primary" type="button" data-all="take">' + esc(whole(take) ? (area ? 'Take out' : 'Take out all') : count('Take out {n} items', take)) + '</button>' : '') +
+      (back ? '<button class="btn" type="button" data-all="return">' + esc(whole(back) ? (area ? 'Return items' : 'Return all') : count('Return {n} items', back)) + '</button>' : '');
     Array.prototype.forEach.call(box.querySelectorAll('[data-all]'), function (b) {
       b.addEventListener('click', function () { goAll(b.getAttribute('data-all'), b); });
     });
