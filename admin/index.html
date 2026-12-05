@@ -4408,9 +4408,7 @@
         <div id="hirList"></div>
         <div id="hirRec" hidden></div>
       </div>
-      <!-- Assets (COMPANY ASSETS, 2026-12-05, js/assets.js): Team's tab at
-           `team.assets`, the register a card a group of types; an asset
-           opens in place (`asset=`), as a colleague does. -->
+      <!-- Assets (js/assets.js, 2026-12-05). -->
       <div id="teamAssetsPane" hidden>
         <div class="tallies" id="astTallies" hidden></div>
         <div class="cmdbar" id="astBar">
@@ -5538,8 +5536,6 @@
           <div class="msg" id="minePrsMsg"></div>
           <div id="minePrsBox" data-narrow="640"></div>
         </div>
-        <!-- Assets (js/assets.js, 2026-12-05): what the colleague holds, the
-             asset terms to acknowledge and what they returned. -->
         <div id="mineAssets" hidden>
           <div class="msg" id="mineAstMsg"></div>
           <div id="mineAstBox" data-narrow="780"></div>
@@ -6656,8 +6652,6 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
   </div>
 </div>
-<!-- Asset types (js/assets.js, 2026-12-05): Settings › Assets › Types,
-     each with its group and useful life; Select deletes several. -->
 <div class="sheet" id="astTypeSheet" hidden>
   <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="astTypeTitle" tabindex="-1">
     <div class="sheet-head">
@@ -7355,8 +7349,8 @@ raya-2026        https://example.com/raya"></textarea>
   "checklists": {"src": "/js/checklists.js?v=dev", "uses": ["documents"]},
   "crm": {"src": "/js/crm.js?v=dev", "first": ["documents", "engage"], "uses": ["documents", "register", "bukku", "invoices", "payments", "engage", "quotes", "workorders", "checklists", "sales", "ratecardpdf"]},
   "sales": {"src": "/js/sales.js?v=dev"},
-  "team": {"src": "/js/team.js?v=dev", "uses": ["register", "onboard", "perf", "health", "personnel", "assets"]},
-  "assets": {"src": "/js/assets.js?v=dev", "uses": ["documents"]},
+  "team": {"src": "/js/team.js?v=dev", "uses": ["register", "onboard", "perf", "health", "personnel"]},
+  "assets": {"src": "/js/assets.js?v=dev", "uses": ["documents", "perf", "settings"]},
   "namecard": {"src": "/js/namecard.js?v=dev"},
   "onboard": {"src": "/js/onboard.js?v=dev", "uses": ["bukku", "hrforms", "assets"]},
   "handbook": {"src": "/js/handbook.js?v=dev", "uses": ["documents", "onboard"]},

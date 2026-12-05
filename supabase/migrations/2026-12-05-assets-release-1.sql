@@ -472,7 +472,7 @@ declare
   me public.team_members := public.ops_me();
   a  public.assets;
 begin
-  if me.id is null or not public.assets_may('manage') then return jsonb_build_object('error', 'denied'); end if;
+  if me.id is null or not public.allowed('team.assets', 'manage') then return jsonb_build_object('error', 'denied'); end if;
   select * into a from public.assets x where x.id = p_id for update;
   if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
   if upper(btrim(coalesce(p_ref, ''))) <> upper(a.ref) then return jsonb_build_object('error', 'mismatch'); end if;
