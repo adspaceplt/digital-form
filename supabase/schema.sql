@@ -94596,7 +94596,7 @@ select public.functions_tidy();
 -- `asset_held_by`, `asset_due_run`, `activity_section`, `page_keys`,
 -- `page_name` and `app_settings_set` from 2026-12-05-assets-release-1.sql,
 -- 2026-12-05-document-template-signing.sql and 2026-12-05-team-email-reminders.sql;
--- delete from team_mail_ack_kinds where kind = 'asset.loan_overdue';
+-- delete from team_mail_ack_kinds where kind in ('asset.loan_overdue', 'asset.loan', 'asset.check');
 -- delete from app_settings where key = 'asset_loan_days'; drop table
 -- asset_loans.
 -- ===========================================================================
@@ -95386,8 +95386,10 @@ end $$;
 revoke all on function public.app_settings_set(date, jsonb) from public, anon;
 grant execute on function public.app_settings_set(date, jsonb) to authenticated;
 
-/* The team email reminders list an overdue loan while unread. */
-insert into public.team_mail_ack_kinds (kind) values ('asset.loan_overdue') on conflict do nothing;
+/* The team email reminders list an overdue loan while unread, and the
+   loan and yearly check kinds the plan names, beside asset.issued and
+   asset.terms. */
+insert into public.team_mail_ack_kinds (kind) values ('asset.loan_overdue'), ('asset.loan'), ('asset.check') on conflict do nothing;
 
 -- END OF ASSET LOANS ---------------------------------------------------------
 select public.functions_tidy();
