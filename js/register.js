@@ -496,11 +496,15 @@
                d.file_url && { a: 'open', label: 'Open file' },
                /* Its record: the Document ID, the steps and how many times it
                   was checked on /verify/ (VERIFY CHECKS COUNTED, 2026-11-21). */
-               d.source === 'portal' && window.ADspaceSeal && { a: 'record', label: 'Show document record' }],
+               /* A document from a template opens its own record: its
+                  status track, its next step and its sealed copy
+                  (DOCUMENT TEMPLATE SIGNING, 2026-12-05). */
+               d.template_id && { a: 'tplrec', label: 'Open document' },
+               d.source === 'portal' && !d.template_id && window.ADspaceSeal && { a: 'record', label: 'Show document record' }],
               [d.source === 'manual' && { a: 'edit', label: 'Edit', need: need + ':work' },
                /* A portal document is corrected by reissuing it: the same
                   serial, the earlier version kept and voided as Reissued. */
-               d.source === 'portal' && d.family !== 'quote_cover' && !(d.voided_at && d.void_reason === 'Reissued') && { a: 'reissue', label: 'Reissue', need: need + ':work' }],
+               d.source === 'portal' && !d.template_id && d.family !== 'quote_cover' && !(d.voided_at && d.void_reason === 'Reissued') && { a: 'reissue', label: 'Reissue', need: need + ':work' }],
               /* An HR letter is the colleague's to read once shared (My
                  records, Letters); shared later, or taken back. */
               [d.family === 'hr' && d.member_id && !d.voided_at &&
@@ -571,6 +575,12 @@
     on('review', function () {
       history.replaceState(null, '', '/admin/?s=team&tab=performance&m=' + String(d.period || '').slice(0, 7));
       if (bridge.show) bridge.show('team');
+    });
+    on('tplrec', function () {
+      var btn = el.querySelector('[data-a="menu"]');
+      var go = function () { window.ADspaceDocTpl.record({ id: d.id, opener: btn, done: function () { if (onChange) onChange(); else load(); } }); };
+      if (window.ADspaceDocTpl) { go(); return; }
+      if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { say('The document could not be opened. Refresh the page.', 'err'); });
     });
     on('edit', function () { openAdd(d, onChange); });
     on('reissue', function () { openIssue({ reissue: d, onDone: onChange, msg: sayTo }); });

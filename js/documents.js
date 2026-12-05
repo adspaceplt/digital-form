@@ -819,6 +819,9 @@
        over the name and the designation. Reserved together: a signature on
        a page of its own is a signature to nothing. */
     var sig = doc.signatory || {};
+    /* A template's parties (js/letters.js, DOCUMENT TEMPLATE SIGNING,
+       2026-12-05) take the closing's place, drawn by their own pen. */
+    if (doc.parties) return { pn: pn, pages: pages, y: y };
     /* Unsigned, the name and designation follow the company with no space
        to sign (the Issue sheet's To be signed tick, 2026-10-01). */
     var named = String(sig.name || '').trim() !== '';

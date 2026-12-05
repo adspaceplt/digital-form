@@ -21,6 +21,18 @@
  * The words are the template store's (kind `document`): a change is a new
  * version from its day, and a document is filled from the version in force
  * on its own date.
+ *
+ * DOCUMENT TEMPLATE SIGNING (2026-12-05; the user approved mockup v2 on
+ * 5 Dec): the template sheet runs in four steps (Format and language,
+ * Content with the fields filled at issue, Signing and chops, Numbering),
+ * each switch hidden where it cannot apply and the preview following it;
+ * New document asks the fields the template names and the recipient's
+ * email; once issued, a document opens its record (`record(o)`, `#drSheet`):
+ * its facts, its next step and its status track (Draft, Issued, Awaiting
+ * signature, Signed, Sealed). Mark as signed on paper takes the scan
+ * (`#dpSheet`, `doc_sign_paper`, Undo where it happened); the sealed copy
+ * is the pages as issued with the shared Record of this Document
+ * (`ADspaceLetters.seal`, js/seal.js), kept once (`doc_seal`).
  */
 (function () {
   'use strict';
@@ -64,7 +76,16 @@
     'bad-date': W.line.dateFloor,
     'no-signatory': 'Choose who signs the document.',
     'serial-taken': 'This reference was just used. Press Issue again for the next one.',
-    'no-serial': 'This number series is not set up yet. Please contact an admin.'
+    'no-serial': 'This number series is not set up yet. Please contact an admin.',
+    'no-chop': 'Add the company chop in Settings › Agency profile first.',
+    'bad-signer': 'Choose who signs the document.',
+    'bad-field-name': 'Enter a field name of 2 to 40 letters or numbers.',
+    'field-taken': 'This field is filled by the document. Choose another name.',
+    'field-twice': 'A field with this name already exists.',
+    'too-many-fields': 'Add up to 10 fields.',
+    'bad-fields': 'Fill in every field.',
+    'bad-email': 'Enter a valid email address.',
+    'bad-how': 'Choose how the client signs.'
   };
   function said(d, fallback) {
     if (!d) return fallback;
@@ -86,7 +107,24 @@
   function msg(id, text, tone) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
 
   // ---- What both sheets read -------------------------------------------------
-  var st = { rows: null, builtins: [], fields: [], manage: false, series: {}, err: '' };
+  var st = { rows: null, builtins: [], fields: [], manage: false, series: {}, err: '', chop: false, chopUrl: '', members: null };
+  /* The agency's name as a party (`{agency} signs`), and its company
+     chop's address, read from the profile for the preview alone. */
+  function agencyName() { return (window.ADspaceAgency || {}).trading_name || 'We'; }
+  function chopRead() {
+    if (st.chopUrl || !st.chop) return Promise.resolve(st.chopUrl);
+    return Promise.resolve(db.rpc('agency_profile_read')).then(function (r) {
+      st.chopUrl = r && !r.error && r.data && !r.data.error ? String(r.data.chop_url || '') : '';
+      return st.chopUrl;
+    }).catch(function () { return ''; });
+  }
+  function membersRead() {
+    if (st.members) return Promise.resolve(st.members);
+    return Promise.resolve(db.from('team_members').select('id, name, designation, active').eq('active', true).order('name')).then(function (r) {
+      st.members = (r && !r.error && r.data) || [];
+      return st.members;
+    }).catch(function () { st.members = []; return st.members; });
+  }
   function read() {
     return Promise.all([db.rpc('doc_templates_list'), db.rpc('id_formats_list')]).then(function (r) {
       var d = r[0].data || {};
@@ -95,6 +133,7 @@
       st.rows = d.rows || [];
       st.builtins = d.builtins || [];
       st.manage = Boolean(d.manage);
+      st.chop = Boolean(d.chop);
       st.fields = (d.fields || []).filter(function (f) { return !/^agency\b/.test(f); });
       st.series = {};
       ((r[1] && r[1].data) || []).forEach(function (f) { if (W.line.docSeries[f.kind]) st.series[f.kind] = f; });
@@ -110,6 +149,14 @@
     return 'ADP/' + f.prefix + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
   }
   function formatWord(t) { return docFormat(t.format, t.internal, t.signed); }
+  /* How a template is signed, as its row says it: who signs, the chops,
+     how the client signs and whether a sealed copy is kept. */
+  function signingWord(t) {
+    var both = t.client_signs && t.signed, chop = t.company_chop || t.client_chop;
+    var who = both ? 'Both sign' : t.client_signs ? 'Client signs' : t.signed ? agencyName() + ' signs' : chop ? 'Company chop' : 'None';
+    if (chop && (both || t.client_signs || t.signed)) who += ' and chop';
+    return [who, t.client_signs ? (t.sign_how === 'paper' ? 'on paper' : 'online') : '', t.sealed ? 'sealed' : ''].filter(Boolean).join(' · ');
+  }
   /* A built-in document: its name, and its format as the template it uses. */
   var BUILTIN_SIGNED = { offer: true, 'hr.offer': false, 'hr.contract': true };
   function builtinName(b) { return b.kind === 'type' ? b.name : DOC_BUILTIN[b.key] || b.key; }
@@ -127,23 +174,26 @@
     var f = function (s) { var o = window.ADspaceTpl.fill(agency(s), values || {}); return o.text; };
     var body = {}, lang = t.language || 'en';
     body[lang] = f(words.body);
-    body.template = { format: t.format, internal: Boolean(t.internal) };
+    body.template = { format: t.format, internal: Boolean(t.internal), recipient: t.recipient !== false,
+      client_signs: Boolean(t.client_signs), sign_how: t.sign_how, client_chop: Boolean(t.client_chop),
+      company_chop: Boolean(t.company_chop), chop_url: t.company_chop ? st.chopUrl || t.chop_url || '' : '', sealed: Boolean(t.sealed),
+      company: (values && (values.company || values['recipient name'])) || '{company}' };
     var sig = values && values['signer name'] ? { name: values['signer name'], designation: values['signer title'] || '' }
       : { name: '{signer name}', designation: '{signer title}' };
     return {
       serial: serial || 'PREVIEW', draft: true, family: 'other', kind: t.name || 'Document', signed: Boolean(t.signed),
       issued_at: (values && values.iso) || today(), title: f(words.subject), salutation: '', closing: '',
-      recipient: t.format === 'letter' ? { name: f(t.to_line), attn: f(t.attention_line), address: f(t.address_line), date: f(t.date_line) }
+      recipient: t.format === 'letter' && t.recipient !== false ? { name: f(t.to_line), attn: f(t.attention_line), address: f(t.address_line), date: f(t.date_line) }
         : { date: f(t.date_line) },
       body: body, languages: [lang], signatory: sig
     };
   }
 
   // ---- Settings › Templates › Documents ---------------------------------------
-  var mg = { opener: null, done: null, editing: null, preview: 0, painted: 0 };
+  var mg = { opener: null, done: null, editing: null, preview: 0, painted: 0, own: [] };
   function shutMenus() {
-    Array.prototype.forEach.call(document.querySelectorAll('#dtplList .kmenu'), function (m) { m.hidden = true; });
-    Array.prototype.forEach.call(document.querySelectorAll('#dtplList .kmenu-btn'), function (b) { b.setAttribute('aria-expanded', 'false'); });
+    Array.prototype.forEach.call(document.querySelectorAll('#dtplList .kmenu, #dtplOwn .kmenu'), function (m) { m.hidden = true; });
+    Array.prototype.forEach.call(document.querySelectorAll('#dtplList .kmenu-btn, #dtplOwn .kmenu-btn'), function (b) { b.setAttribute('aria-expanded', 'false'); });
   }
   function paintList() {
     var box = $('dtplList');
@@ -153,10 +203,10 @@
     if (!st.rows) { window.ADspaceState.skeleton(box, 4); return; }
     /* A row: the name, the format, who can use it and when it was last
        used; a phone reads the three facts under the name, on one line. */
-    var row = function (attr, name, chip, format, use, used, acts) {
+    var row = function (attr, name, chip, format, signing, use, used, acts) {
       used = used ? day(used) : 'Not used';
-      return '<tr ' + attr + '><td>' + esc(name) + chip + '<span class="dtpl-sub">' + esc([format, use, used].join(' · ')) + '</span></td>' +
-        '<td>' + esc(format) + '</td><td class="dtpl-mute">' + esc(use) + '</td><td class="dtpl-mute">' + esc(used) + '</td>' +
+      return '<tr ' + attr + '><td>' + esc(name) + chip + '<span class="dtpl-sub">' + esc([format, signing, use, used].join(' · ')) + '</span></td>' +
+        '<td>' + esc(format) + '</td><td class="dtpl-mute">' + esc(signing) + '</td><td class="dtpl-mute">' + esc(use) + '</td><td class="dtpl-mute">' + esc(used) + '</td>' +
         (st.manage ? '<td class="dtpl-act"><span class="dtpl-acts">' + acts + '</span></td>' : '') + '</tr>';
     };
     var menu = function (name, items) {
@@ -164,14 +214,15 @@
         '<div class="kmenu" data-menu hidden>' + window.ADspaceMenu.items(items) + '</div>';
     };
     var pen = function (name) { return '<button class="iconbtn" type="button" data-a="edit" aria-label="Edit ' + esc(name) + '">' + PEN + '</button>'; };
-    var head = '<thead><tr><th>Name</th><th>Format</th><th>Who can use it</th><th>Last used</th>' +
+    var head = '<thead><tr><th>Name</th><th>Format</th><th>Signing</th><th>Who can use it</th><th>Last used</th>' +
       (st.manage ? '<th><span class="sr">Actions</span></th>' : '') + '</tr></thead>';
     var own = st.rows.map(function (t) {
-      return row('data-id="' + esc(t.id) + '"', t.name, t.language === 'zh' ? ' <span class="chip">中文</span>' : '', formatWord(t), useWord(t), t.last_used_at,
+      return row('data-id="' + esc(t.id) + '"', t.name, t.language === 'zh' ? ' <span class="chip">中文</span>' : '', docFormat(t.format, t.internal, false), signingWord(t), useWord(t), t.last_used_at,
         pen(t.name) + menu(t.name, [[{ a: 'dup', label: 'Duplicate' }], [{ a: 'remove', label: 'Remove' }]]));
     }).join('');
     var built = st.builtins.map(function (x) {
-      return row('data-builtin="' + esc(x.kind + ':' + x.key) + '"', builtinName(x), '', builtinFormat(x), useWord(x), x.last_used_at,
+      return row('data-builtin="' + esc(x.kind + ':' + x.key) + '"', builtinName(x), '', docFormat('letter', false, false),
+        (x.kind === 'type' ? x.signed : BUILTIN_SIGNED[x.key]) ? agencyName() + ' signs' : 'None', useWord(x), x.last_used_at,
         pen(builtinName(x)) + menu(builtinName(x), [[{ a: 'use', label: 'Change who can use it' }]]));
     }).join('');
     box.innerHTML = '<h4 class="fsec-h">Your templates</h4>' +
@@ -247,27 +298,60 @@
     }).catch(function () { msg('dtplMsg', 'Not removed. The database refused the request.'); });
   }
 
-  /* One template: the fields at the left, the paper at the right. */
+  /* One template in four steps: the fields at the left, the paper at the
+     right. A switch is the form's own, saved by Save. */
+  function isOn(id) { var b = $(id); return Boolean(b) && b.getAttribute('aria-checked') === 'true'; }
+  function setOn(id, v) { var b = $(id); if (b) b.setAttribute('aria-checked', String(Boolean(v))); }
   function fillSeries(sel, cur) {
     sel.innerHTML = Object.keys(W.line.docSeries).map(function (k) {
-      var nx = nextRef(k);
-      return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(W.line.docSeries[k] + (nx ? ' · ' + nx : '')) + '</option>';
+      return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(W.line.docSeries[k]) + '</option>';
     }).join('');
   }
+  function fillSigner(cur) {
+    var sel = $('dtplSigner');
+    sel.innerHTML = '<option value="">Chosen at issue</option>' + (st.members || []).map(function (m) {
+      return '<option value="' + esc(m.id) + '">' + esc(m.name + (m.designation ? ' · ' + m.designation : '')) + '</option>';
+    }).join('');
+    sel.value = cur && (st.members || []).some(function (m) { return m.id === cur; }) ? cur : '';
+  }
+  /* Each option shown where it can apply: the recipient block on an
+     Official letter, Internal use only on a Standard document; nothing
+     signs an internal form; How and the client's chop follow Client signs;
+     Signed by follows our signature; the chop's picture follows the chop. */
   function shape() {
     var letter = $('dtplFormat').value === 'letter';
-    $('dtplRcpt').hidden = !letter;
+    if (letter) setOn('dtplInternal', false);
+    var internal = !letter && isOn('dtplInternal');
+    $('dtplRcptRow').hidden = !letter;
     $('dtplInternalRow').hidden = letter;
-    if (letter) $('dtplInternal').checked = false;
+    $('dtplRcpt').hidden = !letter || !isOn('dtplRcptOn');
+    $('dtplClientPart').hidden = internal;
+    $('dtplSealRow').hidden = internal;
+    if (internal) { setOn('dtplClientSigns', false); setOn('dtplSealed', false); }
+    var cs = isOn('dtplClientSigns');
+    $('dtplClientDep').hidden = !cs;
+    if (!cs) setOn('dtplClientChop', false);
+    $('dtplClientChopNote').textContent = $('dtplHow').value === 'paper' ? 'On the scanned copy' : 'Uploaded while signing';
+    $('dtplSignerDep').hidden = !isOn('dtplSigned');
+    $('dtplChopDep').hidden = !isOn('dtplChop') || !st.chopUrl;
+    $('dtplChopNote').hidden = st.chop;
+    var img = $('dtplChopImg'), u = W.absUrl(st.chopUrl);
+    if (u && img.getAttribute('src') !== u) img.setAttribute('src', u);
+    $('dtplNext').textContent = nextRef($('dtplSeries').value) || '—';
+    $('dtplPrevNote').hidden = !isOn('dtplSealed') || internal;
   }
   function typed() {
+    var letter = $('dtplFormat').value === 'letter';
     return {
       name: $('dtplName').value.trim(), language: $('dtplLang').value, format: $('dtplFormat').value,
-      internal: $('dtplFormat').value === 'standard' && $('dtplInternal').checked, signed: $('dtplSigned').checked,
+      internal: !letter && isOn('dtplInternal'), signed: isOn('dtplSigned'),
       series: $('dtplSeries').value, to_line: $('dtplTo').value.trim(), attention_line: $('dtplAttn').value.trim(),
       address_line: $('dtplAddr').value.trim(), date_line: $('dtplDate').value.trim(),
       subject: $('dtplSubject').value.trim(), body: $('dtplBody').value.replace(/\r/g, '').trim(),
-      use_section: $('dtplUse').value, use_level: $('dtplUseLevel').value
+      use_section: $('dtplUse').value, use_level: $('dtplUseLevel').value,
+      recipient: !letter || isOn('dtplRcptOn'), client_signs: isOn('dtplClientSigns'), sign_how: $('dtplHow').value,
+      client_chop: isOn('dtplClientChop'), company_chop: isOn('dtplChop'), sealed: isOn('dtplSealed'),
+      signer_id: $('dtplSigner').value || null, issue_fields: mg.own.slice(), chop_url: st.chopUrl
     };
   }
   /* The preview, drawn a moment after the typing stops; a later drawing
@@ -290,33 +374,97 @@
       }).catch(function () { if (seq === mg.painted) host.textContent = W.line.pdfFail; });
     }, 500);
   }
+  /* The buttons that put a field at the caret: the document's own, then
+     the template's fields filled at issue. */
+  function paintFieldButtons() {
+    $('dtplFields').innerHTML = st.fields.concat(mg.own.map(function (f) { return f.name; })).map(function (f) {
+      return '<button class="btn btn-sm" type="button" data-field="' + esc(f) + '">{' + esc(f) + '}</button>';
+    }).join('');
+  }
+  var TYPE_WORD = { list: 'List', text: 'Text' };
+  function paintOwn() {
+    var box = $('dtplOwn');
+    box.innerHTML = mg.own.map(function (f, i) {
+      return '<li data-i="' + i + '"><span class="dtpl-own-name">' + esc(f.name.charAt(0).toUpperCase() + f.name.slice(1)) +
+        '<small>' + esc([TYPE_WORD[f.type] || 'Text', f.hint].filter(Boolean).join(' · ')) + '</small></span>' +
+        '<span class="dtpl-acts"><button class="kmenu-btn" data-a="ownmenu" type="button" aria-label="More actions for ' + esc(f.name) + '" aria-expanded="false">' + DOTS + '</button>' +
+        '<div class="kmenu" data-menu hidden>' + window.ADspaceMenu.items([[{ a: 'ownedit', label: 'Edit' }], [{ a: 'owndel', label: 'Remove' }]]) + '</div></span></li>';
+    }).join('');
+    box.hidden = !mg.own.length;
+    $('dtplOwnAdd').hidden = mg.own.length >= 10;
+    paintFieldButtons();
+  }
+  /* A field filled at issue: its name (the words write it in braces), a
+     list or a line of text, and the example a box shows. */
+  function askOwn(i) {
+    var f = i == null ? null : mg.own[i];
+    window.ADspaceConfirm.ask({
+      title: f ? 'Edit field' : 'Add field', go: f ? 'Save' : 'Add',
+      fields: [
+        { name: 'name', label: 'Field name', value: f ? f.name : '', required: true, note: 'Written in the body as {field name}.' },
+        { name: 'type', label: 'Type', choices: [['text', 'Text'], ['list', 'List']], seg: true, value: f ? f.type : 'text' },
+        { name: 'hint', label: 'Example', value: f ? f.hint || '' : '', required: false }],
+      check: function (v) {
+        var n = String(v.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!/^[a-z][a-z0-9 ]{1,39}$/.test(n)) return SAID['bad-field-name'];
+        if (st.fields.indexOf(n) > -1) return SAID['field-taken'];
+        if (mg.own.some(function (x, j) { return x.name === n && j !== i; })) return SAID['field-twice'];
+        if (String(v.hint || '').trim().length > 80) return 'Enter an example of up to 80 characters.';
+        return '';
+      }
+    }, function (v) {
+      var n = String(v.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      var next = { name: n, type: v.type === 'list' ? 'list' : 'text', hint: String(v.hint || '').trim() };
+      if (f) {
+        /* A renamed field is renamed in the words that hold it. */
+        if (f.name !== n) ['dtplBody', 'dtplSubject', 'dtplTo', 'dtplAttn', 'dtplAddr', 'dtplDate'].forEach(function (id) {
+          $(id).value = $(id).value.replace(new RegExp('\\{\\s*' + f.name.replace(/ /g, '\\s+') + '\\s*\\}', 'gi'), '{' + n + '}');
+        });
+        mg.own[i] = next;
+      } else mg.own.push(next);
+      paintOwn();
+      preview();
+    });
+  }
   function openEdit(t, copy) {
     mg.editing = copy ? null : t;
     var v = t || { language: 'en', format: 'letter', signed: true, series: 'doc_letter', to_line: '{recipient name}',
-      attention_line: '{attention}', address_line: '{company}\n{address}', date_line: '{date}', subject: '', body: '' };
+      attention_line: '{attention}', address_line: '{company}\n{address}', date_line: '{date}', subject: '', body: '',
+      recipient: true, client_signs: false, sign_how: 'online', client_chop: false, company_chop: false, sealed: false, issue_fields: [] };
     $('dtplEditHead').textContent = t && !copy ? 'Edit document template' : 'New document template';
     $('dtplName').value = copy ? 'Copy of ' + v.name : v.name || '';
     $('dtplLang').value = v.language || 'en';
     $('dtplFormat').value = v.format || 'letter';
-    $('dtplInternal').checked = Boolean(v.internal);
-    $('dtplSigned').checked = v.signed !== false;
+    $('dtplHow').value = v.sign_how === 'paper' ? 'paper' : 'online';
+    setOn('dtplInternal', v.internal);
+    setOn('dtplRcptOn', v.recipient !== false);
+    setOn('dtplSigned', v.signed !== false);
+    setOn('dtplClientSigns', v.client_signs);
+    setOn('dtplClientChop', v.client_chop);
+    setOn('dtplChop', v.company_chop);
+    setOn('dtplSealed', v.sealed);
+    $('dtplWeSignName').textContent = agencyName() + ' signs';
     fillSeries($('dtplSeries'), v.series || 'doc_letter');
+    fillSigner(v.signer_id || '');
     $('dtplUse').innerHTML = useChoices(false).map(function (c) { return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>'; }).join('');
     $('dtplUse').value = v.use_section || 'register.documents';
     $('dtplUseLevel').value = v.use_level || 'work';
     $('dtplTo').value = v.to_line || ''; $('dtplAttn').value = v.attention_line || '';
     $('dtplAddr').value = v.address_line || ''; $('dtplDate').value = v.date_line || '';
     $('dtplSubject').value = v.subject || ''; $('dtplBody').value = v.body || '';
-    $('dtplFields').innerHTML = st.fields.map(function (f) {
-      return '<button class="btn btn-sm" type="button" data-field="' + esc(f) + '">{' + esc(f) + '}</button>';
-    }).join('');
-    ['dtplLang', 'dtplFormat'].forEach(function (id) { if (window.ADspaceForm && window.ADspaceForm.segment) window.ADspaceForm.segment($(id)); });
+    mg.own = (v.issue_fields || []).map(function (f) { return { name: f.name, type: f.type, hint: f.hint || '' }; });
+    paintOwn();
+    ['dtplLang', 'dtplFormat', 'dtplHow'].forEach(function (id) { if (window.ADspaceForm && window.ADspaceForm.segment) window.ADspaceForm.segment($(id)); });
     shape();
     msg('dtplEditMsg', '');
     $('dtplPreview').innerHTML = '';
     window.ADspaceSheet.show($('dtplEdit'), { opener: mg.opener, onClose: function () { clearTimeout(mg.preview); mg.painted++; } });
     if (window.ADspaceGrow) window.ADspaceGrow.fit($('dtplEdit'));
     preview();
+  }
+  /* The sheet waits for the signers and the chop's picture it offers. */
+  function openEditReady(t, copy) {
+    Promise.all([membersRead(), chopRead()]).then(function () { openEdit(t, copy); }).catch(function () { openEdit(t, copy); });
   }
   var lastField = null;
   function insertField(name) {
@@ -332,12 +480,15 @@
     var b = $('dtplSave'), v = typed(), t = mg.editing;
     if (!v.name) { msg('dtplEditMsg', SAID['bad-name']); $('dtplName').focus(); return; }
     if (!v.body) { msg('dtplEditMsg', SAID['bad-body']); $('dtplBody').focus(); return; }
+    if (v.company_chop && !st.chop) { msg('dtplEditMsg', SAID['no-chop']); return; }
     b.disabled = true;
     db.rpc('doc_template_save', {
       p_id: t ? t.id : null, p_name: v.name, p_language: v.language, p_format: v.format, p_internal: v.internal,
       p_signed: v.signed, p_series: v.series, p_to: v.to_line, p_attention: v.attention_line, p_address: v.address_line,
       p_date_line: v.date_line, p_subject: v.subject, p_body: v.body, p_use_section: v.use_section, p_use_level: v.use_level,
-      p_expected: t ? t.updated_at : null
+      p_expected: t ? t.updated_at : null,
+      p_signing: { recipient: v.recipient, client_signs: v.client_signs, sign_how: v.sign_how, client_chop: v.client_chop,
+        company_chop: v.company_chop, sealed: v.sealed, signer_id: v.signer_id, fields: v.issue_fields }
     }).then(function (r) {
       b.disabled = false;
       var d = r.data || {};
@@ -353,63 +504,142 @@
   }
 
   // ---- Documents › New document -----------------------------------------------
-  var nd = { clients: null, members: [], contact: null, idem: '', done: null, seq: 0 };
+  var nd = { clients: null, members: [], contact: null, idem: '', done: null, seq: 0, opened: null, lists: {} };
   function ndTpl() { return byId($('ndTpl').value); }
-  function words(t) { return [t.to_line, t.attention_line, t.address_line, t.date_line, t.subject, t.body].join('\n'); }
+  function words(t) { return [t.format === 'letter' && t.recipient === false ? '' : [t.to_line, t.attention_line, t.address_line].join('\n'), t.date_line, t.subject, t.body].join('\n'); }
   function holds(t, f) { return new RegExp('\\{\\s*' + f.replace(/ /g, '\\s+') + '\\s*\\}', 'i').test(words(t)); }
+  /* A field filled at issue: a line of text, or a list typed an item at a
+     time (Enter or a comma adds it, × takes it off). */
+  function ownId(i) { return 'ndOwn' + i; }
+  function paintOwnFields(t) {
+    var own = (t.issue_fields || []).filter(function (f) { return holds(t, f.name); });
+    $('ndOwnPart').hidden = !own.length;
+    nd.lists = {};
+    $('ndOwn').innerHTML = own.map(function (f, i) {
+      var label = f.name.charAt(0).toUpperCase() + f.name.slice(1);
+      if (f.type === 'list') {
+        nd.lists[f.name] = [];
+        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
+          '<div class="dtpl-listbox" data-list="' + esc(f.name) + '"><span class="dtpl-items"></span>' +
+          '<input class="dtpl-listin" id="' + ownId(i) + '" maxlength="80" placeholder="' + esc(f.hint || 'Add') + '"></div></div></div>';
+      }
+      return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
+        '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" maxlength="400" placeholder="' + esc(f.hint || '') + '"></div></div>';
+    }).join('');
+  }
+  function paintItems(box) {
+    var name = box.getAttribute('data-list'), items = nd.lists[name] || [];
+    box.querySelector('.dtpl-items').innerHTML = items.map(function (x, i) {
+      return '<span class="chip dtpl-item">' + esc(x) + '<button class="dtpl-itemx" type="button" data-i="' + i + '" aria-label="Remove ' + esc(x) + '">' +
+        window.ADspaceIcons.glyph('x') + '</button></span>';
+    }).join('');
+  }
+  function listAdd(input) {
+    var box = input.closest('[data-list]'), name = box.getAttribute('data-list');
+    var v = input.value.replace(/,+$/, '').trim();
+    if (!v) return;
+    if ((nd.lists[name] || []).length >= 20) { msg('ndMsg', 'Add up to 20 items.'); return; }
+    nd.lists[name].push(v.slice(0, 80));
+    input.value = '';
+    paintItems(box);
+  }
+  function ndOwnValues(t) {
+    var out = {};
+    (t.issue_fields || []).forEach(function (f) {
+      if (!holds(t, f.name)) return;
+      if (f.type === 'list') {
+        var box = document.querySelector('#ndOwn [data-list="' + f.name.replace(/"/g, '') + '"]');
+        var left = box ? box.querySelector('.dtpl-listin').value.trim() : '';
+        out[f.name] = (nd.lists[f.name] || []).concat(left ? [left] : []);
+      } else {
+        var el = document.querySelector('#ndOwn [data-own="' + f.name.replace(/"/g, '') + '"]');
+        out[f.name] = el ? el.value.trim() : '';
+      }
+    });
+    return out;
+  }
+  /* A list read as words, as the database writes it: a, b and c. */
+  function listWords(items, zh) {
+    items = (items || []).filter(Boolean);
+    if (items.length < 2) return items.join('');
+    return items.slice(0, -1).join(zh ? '、' : ', ') + (zh ? '和' : ' and ') + items[items.length - 1];
+  }
+  function memberOf(id) { return nd.members.filter(function (m) { return m.id === id; })[0]; }
   function ndShape() {
     var t = ndTpl();
     if (!t) return;
-    $('ndRcpt').hidden = t.format !== 'letter';
+    var letter = t.format === 'letter', rcpt = letter && t.recipient !== false;
+    $('ndRcpt').hidden = !rcpt && !t.client_signs;
+    ['ndToWrap', 'ndAttnWrap', 'ndAddrWrap'].forEach(function (id) { $(id).hidden = !rcpt; });
+    $('ndEmailWrap').hidden = !t.client_signs;
+    $('ndRcptNote').hidden = !$('ndClient').value;
     $('ndSubjectWrap').hidden = !holds(t, 'subject');
-    $('ndSignerWrap').hidden = !t.signed && !holds(t, 'signer name') && !holds(t, 'signer title');
+    var fixed = t.signed && t.signer_id ? memberOf(t.signer_id) : null;
+    $('ndSignerWrap').hidden = Boolean(fixed) || (!t.signed && !holds(t, 'signer name') && !holds(t, 'signer title'));
+    $('ndSignerFixed').hidden = !fixed;
+    $('ndSignerName').textContent = fixed ? fixed.name + (fixed.designation ? ' · ' + fixed.designation : '') : '';
+    $('ndClientSigns').hidden = !t.client_signs;
+    $('ndClientHow').textContent = t.sign_how === 'paper' ? 'On paper, scan' : 'Online, email code';
     var nx = nextRef(t.series);
     $('ndRef').textContent = nx ? nx + ' (next in ' + W.line.docSeries[t.series] + ')' : W.line.docSeries[t.series] || '';
+    paintOwnFields(t);
   }
   function clientOf(id) { return (nd.clients || []).filter(function (c) { return c.id === id; })[0]; }
   /* The recipient from the client record: its registered name, billing
-     address and main contact, each changeable; a line typed over is kept. */
-  var seeded = { to: '', addr: '', attn: '' };
+     address and main contact with their email, each changeable; a line
+     typed over is kept. */
+  var seeded = { to: '', addr: '', attn: '', email: '' };
   function ndSeed() {
     var c = clientOf($('ndClient').value), seq = ++nd.seq;
     var put = function (id, key, v) { var el = $(id); if (!el.value.trim() || el.value === seeded[key]) { el.value = v || ''; seeded[key] = el.value; } };
     put('ndTo', 'to', c ? c.legal_name || c.name : '');
     put('ndAddr', 'addr', c ? c.billing_address || '' : '');
     put('ndAttn', 'attn', '');
+    put('ndEmail', 'email', '');
+    $('ndRcptNote').hidden = !c;
     if (!c) return;
-    db.from('client_contacts').select('name, salutation, is_primary').eq('client_id', c.id).is('archived_at', null).then(function (r) {
+    db.from('client_contacts').select('name, salutation, email, is_primary').eq('client_id', c.id).is('archived_at', null).then(function (r) {
       if (seq !== nd.seq || r.error || !(r.data || []).length) return;
       var p = r.data.filter(function (x) { return x.is_primary; })[0] || r.data[0];
       put('ndAttn', 'attn', [p.salutation, p.name].filter(Boolean).join(' '));
+      put('ndEmail', 'email', p.email || '');
     }).catch(function () {});
   }
   function ndValues() {
-    var c = clientOf($('ndClient').value), sg = nd.members.filter(function (m) { return m.id === $('ndSigner').value; })[0];
+    var t = ndTpl(), c = clientOf($('ndClient').value);
+    var fixed = t && t.signed && t.signer_id ? memberOf(t.signer_id) : null;
+    var sg = fixed || memberOf($('ndSigner').value);
     var iso = $('ndDate').value || today();
-    return {
+    var v = {
       iso: iso, date: window.ADspaceDocs.refDate(iso), 'recipient name': $('ndTo').value.trim(), attention: $('ndAttn').value.trim(),
       company: c ? c.legal_name || c.name : $('ndTo').value.trim(), address: $('ndAddr').value.trim(),
-      subject: $('ndSubject').value.trim(), 'signer name': sg ? sg.name : '', 'signer title': sg ? sg.designation || '' : ''
+      subject: $('ndSubject').value.trim(), 'signer name': sg ? sg.name : '', 'signer title': sg ? sg.designation || '' : '',
+      email: $('ndEmail').value.trim(), own: t ? ndOwnValues(t) : {}
     };
+    if (t) Object.keys(v.own).forEach(function (k) { v[k] = Array.isArray(v.own[k]) ? listWords(v.own[k], t.language === 'zh') : v.own[k]; });
+    return v;
   }
   /* A field the words hold and nothing fills is named before anything is
      drawn or spent; the reference is the database's at Issue. */
   function ndMissing(t, v) {
     var miss = '';
-    ['recipient name', 'attention', 'company', 'address', 'subject', 'signer name', 'signer title'].some(function (f) {
-      if (holds(t, f) && !String(v[f] || '').trim()) { miss = f; return true; }
-      return false;
-    });
+    ['recipient name', 'attention', 'company', 'address', 'subject', 'signer name', 'signer title']
+      .concat((t.issue_fields || []).map(function (f) { return f.name; })).some(function (f) {
+        if (holds(t, f) && !String(v[f] || '').trim()) { miss = f; return true; }
+        return false;
+      });
     return miss;
   }
+  function ownWord(f) { return 'Fill in ' + f.charAt(0).toUpperCase() + f.slice(1) + '.'; }
   function ndGather(forIssue) {
     var t = ndTpl();
     if (!t) { msg('ndMsg', 'Choose a template.'); return null; }
     var v = ndValues();
     if (forIssue) {
       var miss = ndMissing(t, v);
-      if (miss) { msg('ndMsg', missingWord(miss)); return null; }
+      if (miss) { msg('ndMsg', MISSING[miss] ? missingWord(miss) : ownWord(miss)); return null; }
       if (t.signed && !v['signer name']) { msg('ndMsg', SAID['no-signatory']); $('ndSigner').focus(); return null; }
+      if (v.email && !W.emailOk(v.email)) { msg('ndMsg', SAID['bad-email']); $('ndEmail').focus(); return null; }
     }
     return { t: t, v: v };
   }
@@ -418,14 +648,16 @@
     if (!g) return;
     msg('ndMsg', '');
     var vals = {}, k;
-    for (k in g.v) if (g.v[k]) vals[k] = g.v[k];
+    for (k in g.v) if (g.v[k] && k !== 'own') vals[k] = g.v[k];
     vals.reference = nextRef(g.t.series) || 'PREVIEW';
-    var doc = draft(g.t, { subject: g.t.subject, body: g.t.body }, vals, vals.reference);
     var btn = $('ndPreview'), tab = window.ADspaceDocs.previewTab();
     btn.disabled = true;
-    window.ADspaceLetters.render(doc).then(function (bytes) {
-      btn.disabled = false;
-      window.ADspaceDocs.save(new Blob([bytes], { type: 'application/pdf' }), 'Preview ' + window.ADspaceLetters.fileName(doc), tab);
+    chopRead().then(function () {
+      var doc = draft(g.t, { subject: g.t.subject, body: g.t.body }, vals, vals.reference);
+      return window.ADspaceLetters.render(doc).then(function (bytes) {
+        btn.disabled = false;
+        window.ADspaceDocs.save(new Blob([bytes], { type: 'application/pdf' }), 'Preview ' + window.ADspaceLetters.fileName(doc), tab);
+      });
     }).catch(function (e) {
       btn.disabled = false;
       window.ADspaceDocs.shut && window.ADspaceDocs.shut(tab);
@@ -442,20 +674,22 @@
       p_template: g.t.id, p_client: $('ndClient').value || null,
       p_values: { date: v.date, 'recipient name': v['recipient name'], attention: v.attention, company: v.company, address: v.address },
       p_subject: v.subject, p_issued_at: v.iso,
-      p_signatory: v['signer name'] ? { name: v['signer name'], designation: v['signer title'] } : null, p_idem: nd.idem
+      p_signatory: v['signer name'] ? { name: v['signer name'], designation: v['signer title'] } : null, p_idem: nd.idem,
+      p_fields: v.own, p_email: g.t.client_signs ? v.email || null : null, p_drafted_at: nd.opened
     }).then(function (r) {
       go.disabled = false; go.textContent = 'Issue';
       var d = r.data || {};
-      if (r.error || d.error) { msg('ndMsg', d.error === 'denied' ? SAID['use-denied'] : said(d, rpcFail(r, 'Not issued. Please try again.'))); return; }
+      if (r.error || d.error) {
+        msg('ndMsg', d.error === 'denied' ? SAID['use-denied'] : d.error === 'missing-field' && !MISSING[d.field] ? ownWord(d.field) : said(d, rpcFail(r, 'Not issued. Please try again.')));
+        return;
+      }
       nd.idem = '';
       var done = nd.done;
       window.ADspaceSheet.clean();
       window.ADspaceSheet.close();
-      db.from('documents').select('*').eq('id', d.id).single().then(function (r2) {
-        var line = d.serial + (d.repeat ? ' was already issued.' : ' issued.');
-        if (r2.error || !r2.data) { if (done) done(line + ' ' + W.line.issuedNoPdf, 'warn'); return; }
-        window.ADspaceLetters.download(r2.data, function (warn) { if (done) done(line + (warn ? ' ' + warn : ''), warn ? 'warn' : 'ok'); });
-      }).catch(function () { if (done) done(d.serial + ' issued. ' + W.line.issuedNoPdf, 'warn'); });
+      if (done) done(d.serial + (d.repeat ? ' was already issued.' : ' issued.'), 'ok');
+      /* Once issued, the document's record: its next step and its track. */
+      record({ id: d.id, done: done });
     }).catch(function () { go.disabled = false; go.textContent = 'Issue'; msg('ndMsg', 'Not issued. Please try again.'); });
   }
   function ndPeople() {
@@ -464,16 +698,17 @@
     return Promise.all([
       mod ? API.readPages(function () { return db.from('clients').select('id, name, client_code, stage').order('name').order('id'); })
         .then(function (r) { return r.error ? [] : API.withBilling(r.data || []).then(function () { return r.data || []; }); }) : Promise.resolve([]),
-      db.from('team_members').select('id, name, designation, active').eq('active', true).order('name')
+      membersRead()
     ]).then(function (r) {
       nd.clients = r[0] || [];
-      nd.members = (r[1] && !r[1].error && r[1].data) || [];
+      nd.members = r[1] || [];
     });
   }
   function ndOpen(o) {
     o = o || {};
     nd.done = o.done || null;
     nd.idem = '';
+    nd.opened = new Date().toISOString();
     msg('ndMsg', '');
     Promise.all([read(), ndPeople()]).then(function () {
       if (!st.rows.some(function (t) { return t.may_use; })) {
@@ -495,13 +730,277 @@
         return '<option value="' + esc(m.id) + '">' + esc(m.name + (m.designation ? ' · ' + m.designation : '')) + '</option>';
       }).join('');
       if (me && me.id) $('ndSigner').value = me.id;
-      ['ndTo', 'ndAttn', 'ndAddr', 'ndSubject'].forEach(function (id) { $(id).value = ''; });
-      seeded = { to: '', addr: '', attn: '' };
+      ['ndTo', 'ndAttn', 'ndAddr', 'ndSubject', 'ndEmail'].forEach(function (id) { $(id).value = ''; });
+      seeded = { to: '', addr: '', attn: '', email: '' };
       $('ndDate').value = today(); $('ndDate').max = today();
       ndShape(); ndSeed();
       window.ADspaceSheet.show($('ndSheet'), { opener: o.opener || null });
       if (window.ADspaceForm && window.ADspaceForm.scan) window.ADspaceForm.scan($('ndSheet'));
     }).catch(function (e) { if (nd.done) nd.done((e && e.message) || 'The templates could not be loaded.', 'err'); });
+  }
+
+  // ---- A document's record ------------------------------------------------------
+  /* The record of a document from a template (`#drSheet`): its facts, its
+     next step and its status track. Draft and Issued are done once issued;
+     Awaiting signature and Signed where the client signs; Sealed where the
+     template keeps a sealed copy. */
+  var dr = { id: null, rec: null, doc: null, done: null, opener: null };
+  var REC_SAID = {
+    'not-found': 'This document no longer exists. Refresh the page.',
+    'not-template': 'This document has no record. Download it from Documents.',
+    denied: 'You do not have permission to change documents. Please ask an admin.',
+    voided: 'This document is void.',
+    'not-signed-kind': 'The client does not sign this document.',
+    signed: 'This document is already signed.',
+    'no-scan': 'Choose the scanned copy.',
+    'bad-name': 'Enter who signed it.',
+    'too-long': 'Enter a designation of up to 80 characters.',
+    'bad-date': 'Choose a date from the day the document was issued to today.',
+    'not-signed': 'This document is not signed.',
+    sealed: 'The sealed copy is kept, so the signature stands.',
+    online: 'A signature made online stays as signed.',
+    'not-ready': 'This document cannot be sealed yet.',
+    'bad-key': 'The sealed copy could not be saved. Please try again.',
+    'bad-sha': 'The sealed copy could not be saved. Please try again.'
+  };
+  function recSaid(d, fallback) { return (d && REC_SAID[d.error]) || fallback; }
+  function when(iso) { var C = window.ADspaceClock; return iso && C ? C.date(iso) + ', ' + C.clock(iso) : ''; }
+  function stateOf(r) {
+    if (r.voided) return ['Void', 'is-danger'];
+    if (r.sealed) return ['Sealed', 'is-ok'];
+    if (r.client_signs && r.signed_at) return ['Signed', 'is-ok'];
+    if (r.client_signs) return ['Awaiting signature', 'is-warn'];
+    return ['Issued', 'is-off'];
+  }
+  function track(r) {
+    var I = window.ADspaceIcons, sub = function (iso) { return iso ? esc(when(iso)) : ''; };
+    var signedNow = r.client_signs && !r.signed_at && !r.voided, sealNow = r.sealed_copy && !r.sealed && !signedNow && !r.voided;
+    return I.stepList([
+      { state: 'done', glyph: 'pen', title: 'Draft', sub: sub(r.drafted_at) },
+      { state: 'done', glyph: 'plane', title: 'Issued', sub: sub(r.issued_at) },
+      r.client_signs && { state: r.signed_at ? 'done' : signedNow ? 'now' : '', glyph: 'mail', title: 'Awaiting signature',
+        sub: r.signed_at ? '' : '', now: signedNow ? (r.sign_how === 'paper' ? 'On paper' : 'Online') : '' },
+      r.client_signs && { state: r.signed_at ? 'done' : '', glyph: 'pen', title: 'Signed', sub: sub(r.signed_at) },
+      r.sealed_copy && { state: r.sealed ? 'done' : sealNow ? 'now' : '', glyph: 'lock', title: 'Sealed', sub: sub(r.sealed_at),
+        now: sealNow ? 'Ready to seal' : '' }
+    ]);
+  }
+  function drPaint() {
+    var r = dr.rec, body = $('drBody');
+    if (!r) return;
+    var st0 = stateOf(r), sg = r.signatory || {}, sd = r.signed || {}, who = sd.signer || {};
+    var fact = function (k, v) { return v ? '<div><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>' : ''; };
+    var signedWord = r.signed_at ? esc([who.name, who.designation].filter(Boolean).join(', ')) +
+      ' · ' + esc(sd.via === 'paper' ? 'on paper' + (sd.on ? ', ' + day(sd.on) : '') : when(r.signed_at)) : '';
+    var mayWork = r.may_work && !r.voided;
+    var canPaper = mayWork && r.client_signs && !r.signed_at;
+    var canSeal = mayWork && r.sealed_copy && !r.sealed && (!r.client_signs || r.signed_at);
+    var acts = [];
+    /* The next step is the one blue act: signing on paper while it is
+       awaited (online signing follows in its own release), then the seal. */
+    if (canPaper) acts.push('<button class="btn btn-primary" type="button" data-a="paper"><svg aria-hidden="true" data-ic="upload"></svg>Mark as signed on paper</button>');
+    if (canSeal) acts.push('<button class="btn btn-primary" type="button" data-a="seal"><svg aria-hidden="true" data-ic="lock"></svg>Make sealed copy</button>');
+    acts.push('<button class="btn" type="button" data-a="dl">' + (r.sealed ? 'Download sealed copy' : 'Download') + '</button>');
+    if (r.scan) acts.push('<button class="btn" type="button" data-a="scan">Scanned copy</button>');
+    if (mayWork && r.signed_at && sd.via === 'paper' && !r.sealed) acts.push('<button class="btn btn-quiet" type="button" data-a="unsign">Clear signature</button>');
+    $('drHead').textContent = r.kind || 'Document';
+    body.innerHTML =
+      '<div class="dr-head"><p class="dr-sub">' + window.ADspaceCopy.ref(r.serial) + (r.company || r.client ? ' · ' + esc(r.company || r.client) : '') + '</p>' +
+        '<span class="chip-state ' + st0[1] + '">' + esc(st0[0]) + '</span></div>' +
+      '<dl class="ovfacts dr-facts">' +
+        fact('Issued', esc(when(r.issued_at)) + (r.issued_by ? ' · ' + esc(r.issued_by) : '')) +
+        fact('Signed by', esc([sg.name, sg.designation].filter(Boolean).join(', '))) +
+        fact('Client signs', r.client_signs ? esc([(r.recipient || {}).attn, (r.recipient || {}).email].filter(Boolean).join(' · ') || (r.sign_how === 'paper' ? 'On paper' : 'Online')) : '') +
+        fact('Signed', signedWord + (sd.via === 'paper' && r.client_chop ? esc(sd.chop ? ' · chop on the scan' : ' · no chop on the scan') : '')) +
+        fact('Sealed', r.sealed ? esc(when(r.sealed_at) + (r.sealed_by ? ' · ' + r.sealed_by : '')) : '') +
+        fact('Document ID', r.code ? '<span class="seal-mono">' + esc(DOCS().codeWord ? DOCS().codeWord(r.code) : r.code) + '</span>' : '') +
+        (r.checks ? fact('Verify', esc(W.line.checked(r.checks))) : '') +
+      '</dl>' +
+      '<div class="dr-acts">' + acts.join('') + '</div>' +
+      '<section class="dr-track" aria-labelledby="drTrackH"><h4 class="fsec-h" id="drTrackH">Status</h4>' + track(r) + '</section>';
+    if (window.ADspaceIcons.fill) window.ADspaceIcons.fill(body);
+  }
+  function DOCS() { return window.ADspaceDocs || {}; }
+  function drLoad() {
+    var id = dr.id;
+    window.ADspaceState.skeleton($('drBody'), 4);
+    return Promise.all([db.rpc('doc_record', { p_doc: id }), db.from('documents').select('*').eq('id', id).maybeSingle()]).then(function (r) {
+      if (id !== dr.id) return;
+      var d = r[0].data || {};
+      if (r[0].error || d.error) throw new Error(recSaid(d, rpcFail(r[0], 'The record could not be loaded.')));
+      dr.rec = d; dr.doc = r[1] && !r[1].error ? r[1].data : null;
+      drPaint();
+    }).catch(function (e) {
+      if (id !== dr.id) return;
+      window.ADspaceState.failLine($('drBody'), 'The record', (e && e.message) || '', drLoad);
+    });
+  }
+  function record(o) {
+    if (!$('drSheet')) return;
+    wire();
+    dr.id = o.id; dr.rec = null; dr.doc = null; dr.done = o.done || dr.done; dr.opener = o.opener || null;
+    msg('drMsg', '');
+    window.ADspaceSheet.show($('drSheet'), { opener: dr.opener });
+    drLoad();
+  }
+  /* What the PDF draws: the document as issued, the paper signer's name for
+     the client's cell where it was entered online (release B). */
+  function drDoc() {
+    var d = dr.doc;
+    if (!d) return null;
+    var c = {}; Object.keys(d).forEach(function (k) { c[k] = d[k]; });
+    var sd = (dr.rec && dr.rec.signed) || null;
+    if (sd && sd.via === 'online') c.signedBy = { name: (sd.signer || {}).name, designation: (sd.signer || {}).designation, on: dr.rec.signed_at };
+    return c;
+  }
+  function drDownload(btn) {
+    var r = dr.rec, d = drDoc();
+    if (!r || !d) { msg('drMsg', 'The document could not be loaded. Refresh the page.', 'err'); return; }
+    if (r.sealed) { fileRead('seal', btn, window.ADspaceLetters.fileName(d)); return; }
+    btn.disabled = true;
+    window.ADspaceLetters.download(d, function (warn) { btn.disabled = false; if (warn) msg('drMsg', warn, 'err'); });
+  }
+  /* A kept file (the sealed copy, the scan), read through sign-download. */
+  function fileRead(kind, btn, name) {
+    var tab = DOCS().tabFor ? DOCS().tabFor() : null;
+    btn.disabled = true;
+    db.functions.invoke('sign-download', { body: { document: { id: dr.id, kind: kind } } }).then(function (r) {
+      return r.error ? null : API.fileOf(r.data);
+    }).then(function (b) {
+      btn.disabled = false;
+      if (!b) throw new Error('unread');
+      var ext = b.type === 'application/pdf' ? '.pdf' : b.type === 'image/png' ? '.png' : '.jpg';
+      DOCS().save(b, kind === 'seal' ? name : String(dr.rec.serial).replace(/\//g, '-') + ' signed' + ext, tab);
+    }).catch(function () {
+      btn.disabled = false;
+      if (DOCS().shut) DOCS().shut(tab);
+      msg('drMsg', 'The file could not be opened. Please try again.', 'err');
+    });
+  }
+  /* The sealed copy: the pages as issued with the Record of this Document
+     after them, uploaded with its hash signed into the PUT, then kept. */
+  function recordSteps(r) {
+    var sd = r.signed || {}, who = sd.signer || {}, sg = r.signatory || {};
+    var steps = [{ step: 'issued', at: r.issued_at, by: r.issued_by, team: true }];
+    (r.steps || []).forEach(function (x) {
+      if (x.step === 'sent') steps.push({ step: 'sent', at: x.at, via: 'email', to: x.email, by: r.sent_by, team: true });
+      if (x.step === 'opened' || x.step === 'code') steps.push({ step: x.step, at: x.at, email: x.email, country: x.country, device: x.device, party: 'Client' });
+    });
+    if (r.signed_at) steps.push({ step: 'signed', at: r.signed_at, by: who.name, role: who.designation, via: sd.via, entered_by: sd.via === 'paper' ? sd.by : '' });
+    void sg;
+    return steps;
+  }
+  function drSeal(btn) {
+    var r = dr.rec, d = drDoc(), S = window.ADspaceSeal, s3 = (window.ADSPACE_CONFIG || {}).s3 || {};
+    if (!r || !d || !S || !admin().putToS3) { msg('drMsg', W.line.pdfLib, 'err'); return; }
+    var company = r.company || r.client || '';
+    var info = { ref: r.serial, docId: DOCS().codeWord ? DOCS().codeWord(r.code) : r.code, kind: 'document',
+      verifyUrl: window.ADSPACE_CONFIG.verify.page + '?s=' + encodeURIComponent(r.serial),
+      rows: S.rows({ steps: recordSteps(r) }),
+      sub: (r.kind || 'Document') + ' ' + r.serial + (r.signed_at ? ', signed' + ((r.signed || {}).via === 'paper' ? ' on paper' : '') + ' by ' +
+        (((r.signed || {}).signer || {}).name || '') + (company ? ' for ' + company : '') : ', issued' + (company ? ' to ' + company : '')) +
+        ' and sealed by ' + (ORG().name || agencyName()) + '.' };
+    var blob;
+    btn.disabled = true; btn.textContent = 'Sealing…';
+    var fail = function (e) {
+      btn.disabled = false; btn.innerHTML = window.ADspaceIcons.glyph('lock') + 'Make sealed copy';
+      msg('drMsg', (e && e.message) || 'The sealed copy could not be saved. Please try again.', 'err');
+    };
+    window.ADspaceLetters.seal(d, info).then(function (b) {
+      blob = b;
+      return db.functions.invoke(s3.functionName || 'sign-upload', {
+        body: { ext: 'pdf', size: b.size, private: true, purpose: 'docseal', documentId: dr.id, sha256: b.seal.sha } });
+    }).then(function (u) {
+      var x = u.data || {};
+      if (u.error || !x.uploadUrl || !x.key) throw new Error('The sealed copy could not be saved. Please try again.');
+      return admin().putToS3(x.uploadUrl, blob, x.contentType || 'application/pdf', null,
+        x.checksum ? { 'x-amz-checksum-sha256': x.checksum } : null).then(function () {
+        return db.rpc('doc_seal', { p_doc: dr.id, p_key: x.key, p_sha: blob.seal.pagesSha });
+      });
+    }).then(function (res) {
+      var x = res.data || {};
+      if (res.error || x.error) throw new Error(recSaid(x, rpcFail(res, 'The sealed copy could not be saved. Please try again.')));
+      if (x.ok && x.id) { dr.rec = x; drPaint(); } else drLoad();
+      msg('drMsg', r.serial + ' sealed.', 'ok');
+      if (dr.done) dr.done(r.serial + ' sealed.', 'ok');
+    }).catch(fail);
+  }
+  function ORG() { return window.ADSPACE_ORG || {}; }
+  function drUnsign() {
+    var r = dr.rec;
+    window.ADspaceConfirm.ask({ title: 'Clear the signature?', body: 'The scanned copy is kept. The document goes back to Awaiting signature.',
+      go: 'Clear', tone: 'warn' }, function () {
+      db.rpc('doc_sign_revert', { p_doc: dr.id }).then(function (res) {
+        var x = res.data || {};
+        if (res.error || x.error) { msg('drMsg', recSaid(x, rpcFail(res, 'Not changed. The database refused the request.')), 'err'); return; }
+        dr.rec = x; drPaint();
+        msg('drMsg', r.serial + ': signature cleared.', 'ok');
+      }).catch(function () { msg('drMsg', 'Not changed. The database refused the request.', 'err'); });
+    });
+  }
+
+  // ---- Mark as signed on paper ---------------------------------------------------
+  var dp = { file: null };
+  function dpPaintFile() {
+    var f = dp.file, box = $('dpFileBox');
+    box.innerHTML = f
+      ? '<div class="dm-attach"><span class="dm-attach-word"><span class="dm-attach-name">' + esc(f.name) + '</span><small class="muted">' +
+          esc(f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB') + '</small></span>' +
+          '<button class="btn btn-sm" type="button" data-a="dpdrop">Remove</button></div>'
+      : '<button class="btn btn-sm" type="button" data-a="dppick"><svg aria-hidden="true" data-ic="upload"></svg>Choose file</button>';
+    if (window.ADspaceIcons.fill) window.ADspaceIcons.fill(box);
+  }
+  function dpOpen(opener) {
+    var r = dr.rec;
+    if (!r) return;
+    dp.file = null;
+    $('dpFile').value = '';
+    dpPaintFile();
+    $('dpName').value = (r.recipient || {}).attn ? String(r.recipient.attn).replace(/^(Mr|Ms|Mrs|Mdm|Dr|Dato|Datin|Tan Sri|Puan|Encik|Cik)\.?\s+/i, '') : '';
+    $('dpRole').value = '';
+    $('dpDate').value = today(); $('dpDate').max = today(); $('dpDate').min = String(dr.doc && dr.doc.issued_at || '').slice(0, 10);
+    $('dpChopRow').hidden = !r.client_chop;
+    setOn('dpChop', true);
+    msg('dpMsg', '');
+    window.ADspaceSheet.show($('dpSheet'), { opener: opener || null });
+  }
+  function dpGo() {
+    var b = $('dpGo'), s3 = (window.ADSPACE_CONFIG || {}).s3 || {}, f = dp.file;
+    var name = $('dpName').value.trim(), on = $('dpDate').value;
+    if (!f) { msg('dpMsg', REC_SAID['no-scan']); return; }
+    if (name.length < 2) { msg('dpMsg', REC_SAID['bad-name']); $('dpName').focus(); return; }
+    if (!on) { msg('dpMsg', REC_SAID['bad-date']); $('dpDate').focus(); return; }
+    var ext = /pdf$/i.test(f.type) ? 'pdf' : /png$/i.test(f.type) ? 'png' : /jpe?g$/i.test(f.type) ? 'jpg' : '';
+    if (!ext) { msg('dpMsg', 'Choose a PDF, JPG or PNG file.'); return; }
+    if (f.size > 20 * 1024 * 1024) { msg('dpMsg', 'Choose a file of up to 20 MB.'); return; }
+    b.disabled = true; b.textContent = 'Uploading…';
+    var stop = function (line) { b.disabled = false; b.textContent = 'Mark as signed'; msg('dpMsg', line); };
+    db.functions.invoke(s3.functionName || 'sign-upload', { body: { ext: ext, size: f.size, private: true, purpose: 'docscan', documentId: dr.id } }).then(function (u) {
+      var x = u.data || {};
+      if (u.error || !x.uploadUrl || !x.key) throw new Error('The file could not be uploaded. Please try again.');
+      return admin().putToS3(x.uploadUrl, f, x.contentType || f.type, null).then(function () {
+        return db.rpc('doc_sign_paper', { p_doc: dr.id, p_payload: { scan_key: x.key, name: name, designation: $('dpRole').value.trim(),
+          signed_on: on, chop: dr.rec.client_chop ? isOn('dpChop') : false } });
+      });
+    }).then(function (res) {
+      var x = res.data || {};
+      if (res.error || x.error) { stop(recSaid(x, rpcFail(res, 'Not saved. Please try again.'))); return; }
+      b.disabled = false; b.textContent = 'Mark as signed';
+      window.ADspaceSheet.clean();
+      dr.rec = x;
+      record({ id: dr.id });
+      var serial = x.serial;
+      /* The way back, where it happened. */
+      setTimeout(function () {
+        if (admin().undoHere) admin().undoHere(serial + ' marked as signed.', function () {
+          db.rpc('doc_sign_revert', { p_doc: dr.id }).then(function (r2) {
+            var y = r2.data || {};
+            if (r2.error || y.error) { msg('drMsg', recSaid(y, 'Not undone. The database refused the request.'), 'err'); return; }
+            dr.rec = y; drPaint();
+          }).catch(function () { msg('drMsg', 'Not undone. The database refused the request.', 'err'); });
+        }, $('drBody'));
+      }, 300);
+    }).catch(function (e) { stop((e && e.message) || 'Not saved. Please try again.'); });
   }
 
   // ---- Documents › Create document ------------------------------------------
@@ -539,7 +1038,7 @@
     var on = function (id, ev, fn) { var el = $(id); if (el) el.addEventListener(ev, fn); };
     on('dtplClose', 'click', function () { window.ADspaceSheet.close(); });
     on('dtplCancel', 'click', function () { window.ADspaceSheet.close(); });
-    on('dtplNew', 'click', function () { openEdit(null); });
+    on('dtplNew', 'click', function () { openEditReady(null); });
     on('dtplEditClose', 'click', function () { openList({}); });
     on('dtplEditCancel', 'click', function () { openList({}); });
     on('dtplSave', 'click', save);
@@ -560,8 +1059,8 @@
       }
       shutMenus();
       if (x) { if (act === 'edit') openBuiltin(x, a); else if (act === 'use') askUse(x); return; }
-      if (act === 'edit') openEdit(t);
-      else if (act === 'dup') openEdit(t, true);
+      if (act === 'edit') openEditReady(t);
+      else if (act === 'dup') openEditReady(t, true);
       else if (act === 'remove') removeOne(t);
     });
     on('dtplFields', 'mousedown', function (e) { if (e.target.closest('[data-field]')) e.preventDefault(); });
@@ -569,7 +1068,7 @@
     on('dtplEdit', 'focusin', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-tplfield')) lastField = e.target; });
     on('dtplEdit', 'input', preview);
     on('dtplEdit', 'change', preview);
-    document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#dtplList .dtpl-acts')) shutMenus(); });
+    document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#dtplList .dtpl-acts, #dtplOwn .dtpl-acts')) shutMenus(); });
     window.ADspaceMenu.onScroll(shutMenus);
     on('cdClose', 'click', function () { window.ADspaceSheet.close(); });
     on('cdCancel', 'click', function () { window.ADspaceSheet.close(); });
@@ -587,6 +1086,81 @@
     on('ndClient', 'change', ndSeed);
     on('ndPreview', 'click', ndPreview);
     on('ndGo', 'click', ndIssue);
+    on('ndClient', 'change', ndShape);
+    on('ndOwn', 'keydown', function (e) {
+      var inp = e.target.closest && e.target.closest('.dtpl-listin');
+      if (!inp) return;
+      if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); listAdd(inp); }
+      else if (e.key === 'Backspace' && !inp.value) {
+        var box = inp.closest('[data-list]'), name = box.getAttribute('data-list');
+        if ((nd.lists[name] || []).length) { nd.lists[name].pop(); paintItems(box); }
+      }
+    });
+    on('ndOwn', 'focusout', function (e) { var inp = e.target.closest && e.target.closest('.dtpl-listin'); if (inp) listAdd(inp); });
+    on('ndOwn', 'click', function (e) {
+      var x = e.target.closest('.dtpl-itemx');
+      if (x) {
+        var box = x.closest('[data-list]'), name = box.getAttribute('data-list');
+        nd.lists[name].splice(Number(x.getAttribute('data-i')), 1);
+        paintItems(box);
+        box.querySelector('.dtpl-listin').focus();
+        return;
+      }
+      var lb = e.target.closest('.dtpl-listbox');
+      if (lb && e.target === lb) lb.querySelector('.dtpl-listin').focus();
+    });
+    /* The template's switches and its fields filled at issue. */
+    ['dtplRcptOn', 'dtplInternal', 'dtplClientSigns', 'dtplClientChop', 'dtplSigned', 'dtplChop', 'dtplSealed'].forEach(function (id) {
+      on(id, 'click', function () {
+        if (id === 'dtplChop' && !isOn(id) && !st.chop) { msg('dtplEditMsg', SAID['no-chop']); return; }
+        setOn(id, !isOn(id));
+        /* A sealed copy follows the client's signature, still changeable. */
+        if (id === 'dtplClientSigns') setOn('dtplSealed', isOn(id));
+        shape(); preview();
+      });
+    });
+    on('dtplHow', 'change', function () { shape(); preview(); });
+    on('dtplSeries', 'change', shape);
+    on('dtplOwnAdd', 'click', function () { askOwn(null); });
+    on('dtplOwn', 'click', function (e) {
+      var a = e.target.closest('[data-a]'), li = e.target.closest('li[data-i]');
+      if (!a || !li) return;
+      var i = Number(li.getAttribute('data-i')), act = a.getAttribute('data-a');
+      if (act === 'ownmenu') {
+        e.stopPropagation();
+        var m = li.querySelector('[data-menu]'), was = m.hidden;
+        shutMenus();
+        m.hidden = !was; a.setAttribute('aria-expanded', String(was));
+        if (was) window.ADspaceMenu.place(a, m);
+        return;
+      }
+      shutMenus();
+      if (act === 'ownedit') askOwn(i);
+      else if (act === 'owndel') { mg.own.splice(i, 1); paintOwn(); preview(); }
+    });
+    /* The record and Mark as signed on paper. */
+    on('drClose', 'click', function () { window.ADspaceSheet.close(); });
+    on('drBody', 'click', function (e) {
+      var a = e.target.closest('[data-a]');
+      if (!a) return;
+      var act = a.getAttribute('data-a');
+      if (act === 'paper') dpOpen(a);
+      else if (act === 'seal') drSeal(a);
+      else if (act === 'dl') drDownload(a);
+      else if (act === 'scan') fileRead('scan', a, '');
+      else if (act === 'unsign') drUnsign();
+    });
+    on('dpClose', 'click', function () { record({ id: dr.id }); });
+    on('dpCancel', 'click', function () { record({ id: dr.id }); });
+    on('dpGo', 'click', dpGo);
+    on('dpChop', 'click', function () { setOn('dpChop', !isOn('dpChop')); });
+    on('dpFileBox', 'click', function (e) {
+      var a = e.target.closest('[data-a]');
+      if (!a) return;
+      if (a.getAttribute('data-a') === 'dppick') $('dpFile').click();
+      else { dp.file = null; $('dpFile').value = ''; dpPaintFile(); }
+    });
+    on('dpFile', 'change', function () { dp.file = $('dpFile').files[0] || null; dpPaintFile(); msg('dpMsg', ''); });
   }
 
   window.ADspaceDocTpl = {
@@ -603,6 +1177,9 @@
        standard document's own Issue sheet; `o.mayType(x)` keeps one the
        page would refuse off the list. */
     pick: function (o) { if (!$('cdSheet')) return; wire(); pickOpen(o); },
+    /* A document from a template: its record (`o.id`, `o.opener`,
+       `o.done(line, tone)`). */
+    record: function (o) { record(o || {}); },
     /* The Settings row's line: how many templates stand. */
     count: function () { return read().then(function (rows) { return rows.length; }); }
   };
