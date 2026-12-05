@@ -80,8 +80,9 @@ Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here
     margin); a `#f5f5f5` card a party (8pt corner, two to a row, one
     height a row): its role and company (6.5pt Medium) with its state at
     the right after a filled tick, a white 24pt disc of initials, the name
-    once (11pt Medium) over designation and company (8pt), a white 46pt
-    box of the signature as drawn or typed with its chop where kept (a
+    once (11pt Medium) over the title alone (8pt), a white 46pt
+    box of the signature as drawn or typed, the agency's chop beside it
+    where kept and no line naming it (a
     signing on paper: the scan's signature block, 92 by 38, captioned
     Signed on the scanned copy), then its facts (7.3pt, labels Medium
     `#515151` in a 38pt column, values `#1a1a1a`); under them, at the

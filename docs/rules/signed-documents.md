@@ -24,12 +24,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the issuer's company, the signer's company, the signature, the agency's chop,
   whether a paper signing came with its scan, and a paper signing's entry
   time). A card a party: who confirmed for the issuer, each who signed;
-  a fact printed only where recorded (the issuer's Chop only where the
-  agency's is kept, none today; a client signing online gives no chop, its
-  chop only the paper scan's (the user, 2026-12-05); Printed for signing only from a recorded
+  the name once over the title alone, the company on the card's first
+  line; no line names a chop (the user, 2026-12-05: the agency's chop
+  image is drawn only where one is kept, none today, and a client signing
+  online gives none); a fact printed only where recorded ( Printed for signing only from a recorded
   `printed` step, none yet). A signing on paper reads Signed on paper,
-  Scan Uploaded by {colleague} on {day} (Recorded by {colleague} on {day} with no scan), Chop On
-  the scan, and no email or device; its timeline step is Marked as signed
+  Scan Uploaded by {colleague} on {day} (Recorded by {colleague} on {day} with no scan), and no email or
+  device; its timeline step is Marked as signed
   on paper at the colleague's entry, the day signed in its small line.
   The QR code of `/verify/?s={ref}#d={Document ID}` (Documents, A QR
   code's pass) is 84pt with a 5pt white margin, never a module under

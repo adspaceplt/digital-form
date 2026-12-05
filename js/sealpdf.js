@@ -80,8 +80,8 @@
      step holds none), party (Client, Candidate), signature ({ type, path }
      or { type, text }), issuerChop (the agency's chop, an embedded image,
      where one is kept), scan (a signing on paper came with its scan). A
-     client signing online gives no chop (the user, 2026-12-05): its chop
-     is only the paper scan's. A fact is printed only where recorded. */
+     client signing online gives no chop, and no line names a chop (the
+     user, 2026-12-05). A fact is printed only where recorded. */
   function parties(rec, o) {
     o = o || {};
     var steps = rec.steps || [], out = [];
@@ -90,8 +90,7 @@
     if (conf) {
       out.push({ role: 'Issuer', company: o.issuer || window.ADSPACE_CONFIG.agencyName, name: conf.by || '', initials: initials(conf.by),
         designation: conf.role || '', state: 'Confirmed', chop: o.issuerChop || null,
-        facts: [['Confirmed', when(conf.at)]].concat(issued && issued.team && issued.by ? [['Prepared by', issued.by]] : [])
-          .concat(o.issuerChop ? [['Chop', 'On file']] : []) });
+        facts: [['Confirmed', when(conf.at)]].concat(issued && issued.team && issued.by ? [['Prepared by', issued.by]] : []) });
     }
     steps.filter(function (x) { return x.step === 'signed'; }).forEach(function (st) {
       var paper = st.via === 'paper', scan = Boolean(st.scan || o.scan), facts;
@@ -99,7 +98,6 @@
         var on = st.entered_at && C() ? C().date(st.entered_at) : '';
         facts = [['Signed', st.at && C() ? C().date(st.at) : ''], ['Method', 'Signed on paper']];
         if (st.entered_by) facts.push(scan ? ['Scan', 'Uploaded by ' + st.entered_by + (on ? ' on ' + on : '')] : ['Recorded by', st.entered_by + (on ? ' on ' + on : '')]);
-        if (scan) facts.push(['Chop', 'On the scan']);
       } else {
         facts = [['Signed', when(st.at)], ['Method', st.email ? 'Online, email code' : 'Online']];
         if (st.email) facts.push(['Email', st.email + ' confirmed']);
@@ -314,7 +312,8 @@
       var roleW = wd(p.state, T.state, fm) + 13;
       var roleLines = fl([p.role, p.company].filter(Boolean).join(' · '), inner - roleW - 8, inner - roleW - 8, T.role, fm);
       var nameLines = fl(p.name || '', inner - T.ini - 8, inner - T.ini - 8, T.name, fm);
-      var desLines = fl([p.designation, p.company].filter(Boolean).join(', '), inner - T.ini - 8, inner - T.ini - 8, T.des, f);
+      /* The title alone: the company is on the card's first line. */
+      var desLines = fl(p.designation || '', inner - T.ini - 8, inner - T.ini - 8, T.des, f);
       if (!desLines[0]) desLines = [];
       var roleH = Math.max(T.roleLead, roleLines.length * T.roleLead), textH = nameLines.length * T.nameLead + desLines.length * T.desLead;
       var whoH = Math.max(T.ini, textH);
