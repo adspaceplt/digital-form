@@ -12620,3 +12620,6 @@ QR then took every Chop line off the page (the paper card's On the scan too; the
 
 ### 2026-12-05 · A new client-facing screen is mocked up before it is built
 The user asked where the document signing page was: the document templates release had started building the client's online signing page from the approved console mockup (#1691), which never drew that page, and the user had been told earlier that digital signing "already worked" for documents when only the shared mechanism did. The rule now says a new client-facing screen is mocked up and approved before it is built, not only screenshotted before merge; the build session was stopped on that page and asked for its mockup first.
+
+### 2026-12-05 · Prepared by only where it names someone else
+QR approved the signing release on the condition that the Record page's issuer card hides Prepared by when the colleague who prepared the document is the one who confirmed it: the same name twice on one card is a repeat. `samePerson` in `js/sealpdf.js` compares the two names; Prepared by prints only where they differ.

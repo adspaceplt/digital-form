@@ -24,6 +24,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the issuer's company, the signer's company, the signature, the agency's chop,
   whether a paper signing came with its scan, and a paper signing's entry
   time). A card a party: who confirmed for the issuer, each who signed;
+  the issuer card's Prepared by only where another colleague prepared it;
   the name once over the title alone, the company on the card's first
   line; no line names a chop (the user, 2026-12-05: the agency's chop
   image is drawn only where one is kept, none today, and a client signing
