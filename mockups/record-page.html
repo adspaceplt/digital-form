@@ -8,15 +8,15 @@
 <link rel="stylesheet" href="../css/portal.css">
 <link rel="stylesheet" href="../css/console.css">
 <!--
-  A proposal, not a page of the portal (2026-12-05): two redesigns of a
-  sealed copy's Record of this Document (js/seal.js; print.md). The same
-  proof, presented as a summary, the parties, a timeline and a
-  verification block. Print inks alone (#515151 words, #1a1a1a titles,
-  #cfd0d4 hairlines, #f5f5f5 shade, #a1a1a1 the head's and foot's marks),
-  so the page prints in black and white. Agency and client are made up
-  (the demo's Sample Studio and Harbourline Realty); the QR code is a
-  stand-in pattern. Glyphs come from js/icons.js. `?print` draws each
-  page at full size, one under the other.
+  A proposal, not a page of the portal (2026-12-05, revised the same day):
+  version B of a sealed copy's Record of this Document (js/seal.js;
+  print.md), chosen by the user, drawn twice: both parties signing online,
+  and the client signing on paper with the scan uploaded. Print inks alone
+  (#515151 words, #1a1a1a titles, #cfd0d4 hairlines, #f5f5f5 shade, #a1a1a1
+  the head's and foot's marks), so the page prints in black and white.
+  Agency and client are made up (the demo's Sample Studio and Harbourline
+  Realty); the QR code is a stand-in pattern. Glyphs come from
+  js/icons.js. `?print` draws each page at full size, one under the other.
 -->
 <style>
   body { background: var(--frame, var(--page)); color: var(--ink); }
@@ -80,38 +80,16 @@
   .a4 .tl .w { padding-top: 3px; }
   .a4 .tl small { display: block; font-size: 6.3px; line-height: 8px; margin-top: 1px; }
 
-  /* ---- Version A: calm and minimal ---- */
-  .a4.va .band { background: #f5f5f5; border-radius: 6px; padding: 12px 14px; margin-top: 8px; }
-  .a4.va .band .ttl { font-size: 13px; line-height: 16px; font-weight: 500; color: #1a1a1a; }
-  .a4.va .band .ref { margin-top: 2px; }
-  .a4.va .bandfacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; padding-top: 8px; border-top: .6px solid #cfd0d4; }
-  .a4.va .bandfacts dd { font-size: 9px; line-height: 12px; margin-top: 1px; }
-  .a4.va .bandfacts .id { font-size: 11px; font-weight: 500; color: #1a1a1a; letter-spacing: .03em; }
-  .a4.va .sec { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 8px; }
-  .a4.va .sec .hair { flex: 1 1 auto; align-self: center; }
-  .a4.va .parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .a4.va .party { padding-right: 14px; }
-  .a4.va .party + .party { padding: 0 0 0 14px; border-left: .6px solid #cfd0d4; }
-  .a4.va .party .nm { font-size: 10px; line-height: 12px; font-weight: 500; color: #1a1a1a; }
-  .a4.va .pfacts { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 2px 6px; margin-top: 6px; font-size: 7.5px; line-height: 9.5px; }
-  .a4.va .pfacts dt { color: #515151; font-weight: 500; }
-  .a4.va .verify { position: absolute; left: 54px; right: 54px; top: 664px; display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start;
-    padding-top: 12px; border-top: .6px solid #cfd0d4; }
-  .a4.va .verify svg.qr { width: 72px; height: 72px; display: block; }
-  .a4.va .verify .scan { font-size: 9px; line-height: 11px; font-weight: 500; color: #1a1a1a; }
-  .a4.va .verify .big { font-size: 15px; line-height: 18px; font-weight: 500; color: #1a1a1a; letter-spacing: .04em; margin: 1px 0 6px; }
-  .a4.va .verify .fp { font-size: 9px; line-height: 12px; color: #1a1a1a; font-weight: 500; letter-spacing: .03em; margin: 1px 0 4px; }
-
   /* ---- Version B: the parties lead ---- */
-  .a4.vb .top { display: flex; align-items: center; gap: 8px; }
-  .a4.vb .top .kick { flex: 1 1 auto; }
+  .a4.vb .top { display: flex; align-items: flex-start; gap: 12px; }
+  .a4.vb .top > div:first-child { flex: 1 1 auto; min-width: 0; }
+  .a4.vb .rstatus { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .a4.vb .rstatus .when { font-size: 7.5px; line-height: 9px; }
   .a4.vb .rstate { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 4px; border-radius: 999px; corner-shape: round; background: #1a1a1a; color: #fff; font-size: 7.5px; line-height: 9px; font-weight: 500; }
   .a4.vb .rstate i { display: inline-flex; width: 9px; height: 9px; border-radius: 50%; corner-shape: round; background: #fff; color: #1a1a1a; align-items: center; justify-content: center; }
   .a4.vb .rstate i svg { width: 7px; height: 7px; stroke-width: 3; }
-  .a4.vb .ttl { margin-top: 8px; font-size: 15px; line-height: 18px; font-weight: 500; color: #1a1a1a; letter-spacing: -.01em; }
-  .a4.vb .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 5px; font-size: 8px; }
+  .a4.vb .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 8px; }
   .a4.vb .meta span b { margin-left: 3px; }
-  .a4.vb .sent { margin-top: 3px; }
   .a4.vb .pcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
   .a4.vb .pcard { background: #f5f5f5; border-radius: 8px; padding: 10px 12px 11px; }
   .a4.vb .pcard .role { display: flex; justify-content: space-between; align-items: center; }
@@ -122,7 +100,8 @@
   .a4.vb .pcard .marks { display: flex; align-items: center; gap: 10px; height: 46px; margin-top: 8px; padding: 0 10px; background: #fff; border-radius: 5px; }
   .a4.vb .pcard .marks .sig { flex: 1 1 auto; font: italic 18px/1 "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive; color: #1a1a1a; transform: rotate(-3deg); }
   .a4.vb .pcard .marks svg { width: 38px; height: 38px; flex: 0 0 auto; }
-  .a4.vb .pcard .marks .lbl { position: absolute; }
+  .a4.vb .pcard .marks .scanthumb { width: 92px; height: 38px; }
+  .a4.vb .pcard .marks .scancap { flex: 1 1 auto; font-size: 7px; line-height: 9px; }
   .a4.vb .pfacts { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 2.5px 6px; margin-top: 8px; font-size: 7.3px; line-height: 9px; }
   .a4.vb .pfacts dt { font-weight: 500; }
   .a4.vb .body { display: grid; grid-template-columns: minmax(0, 1fr) 144px; gap: 18px; margin-top: 14px; }
@@ -149,42 +128,41 @@
 <main class="mk">
   <header class="mk-head">
     <h1>Record of this Document</h1>
-    <p>Proposal · two versions · the same proof as today · Sample Studio and Harbourline Realty, made-up data</p>
+    <p>Proposal · version B, revised · online and on paper · Sample Studio and Harbourline Realty, made-up data</p>
   </header>
 
   <section class="mk-part" id="versions">
     <h2>The confidentiality undertaking, page 2 <small>ACL_SIGN · A4 · prints in black and white</small></h2>
     <div class="a4row">
-      <div id="a">
-        <p class="a4cap">A · Calm <span>· minimal</span></p>
-        <div class="a4wrap"><div class="a4 va" data-v="a"></div></div>
-      </div>
       <div id="b">
-        <p class="a4cap">B · Parties first <span>· richer</span></p>
+        <p class="a4cap">Both online <span>· email code, chops given</span></p>
         <div class="a4wrap"><div class="a4 vb" data-v="b"></div></div>
+      </div>
+      <div id="c">
+        <p class="a4cap">Client on paper <span>· we sign online, the client signs the print</span></p>
+        <div class="a4wrap"><div class="a4 vb" data-v="c"></div></div>
       </div>
     </div>
   </section>
 
   <section class="mk-part" id="kept">
-    <h2>Every fact today's page records <small>where each stands in A and B</small></h2>
+    <h2>Every fact today's page records <small>where each stands</small></h2>
     <table class="mk-table">
-      <thead><tr><th>Fact</th><th>A</th><th>B</th></tr></thead>
+      <thead><tr><th>Fact</th><th>Both online</th><th>Client on paper</th></tr></thead>
       <tbody>
-        <tr><td>Title and padlock</td><td>Kicker over the summary</td><td>Kicker over the title</td></tr>
-        <tr><td>Document ID</td><td>Summary and verification, large</td><td>Under the title and in the verification card, large</td></tr>
-        <tr><td>The sentence</td><td>Under the summary</td><td>Under the title</td></tr>
-        <tr><td>Each step to the second, under its Malaysian day (GMT+8)</td><td>Timeline</td><td>Timeline</td></tr>
-        <tr><td>Who did it: name, designation, company</td><td>Timeline and party columns</td><td>Timeline and party cards</td></tr>
-        <tr><td>Email confirmed by the code, the address it went to</td><td>Timeline and party columns</td><td>Timeline and party cards</td></tr>
-        <tr><td>IP address, country, browser, system, screen, language</td><td>Each step's small line</td><td>Each step's small line; the signing device on each card</td></tr>
-        <tr><td>Online or on paper</td><td>Method, per party</td><td>Method, per party</td></tr>
-        <tr><td>QR code to /verify/ (Document ID in the fragment)</td><td>72pt, Scan to verify this document</td><td>84pt, Scan to verify this document</td></tr>
-        <tr><td>Signed pages' SHA-256, whole</td><td>Shortened, then whole in fine print</td><td>Shortened, then whole in fine print</td></tr>
-        <tr><td>Reference, verify line, page count</td><td colspan="2">The lettered foot, unchanged</td></tr>
+        <tr><td>Title and padlock</td><td colspan="2">Record of this Document, top left</td></tr>
+        <tr><td>Document ID</td><td colspan="2">Under the title, and large in the verification card</td></tr>
+        <tr><td>Each step to the second, under its Malaysian day (GMT+8)</td><td colspan="2">Timeline</td></tr>
+        <tr><td>Who: name, designation, company</td><td colspan="2">The signer cards; the timeline names the person alone</td></tr>
+        <tr><td>Email confirmed by the code</td><td>Each card and its Signed step</td><td>Our card and our Signed step; none for the client</td></tr>
+        <tr><td>IP address, country, browser, system, screen, language</td><td>Each step's small line; the signing device on each card</td><td>The same for our steps; none for the client</td></tr>
+        <tr><td>Online or on paper</td><td>Method: Online, email code</td><td>Client's Method: Signed on paper, the date as the colleague gave it, who uploaded the scan and when</td></tr>
+        <tr><td>QR code to /verify/ (Document ID in the fragment)</td><td colspan="2">84pt, Scan to verify this document</td></tr>
+        <tr><td>Signed pages' SHA-256, whole</td><td colspan="2">Shortened, then whole in fine print</td></tr>
+        <tr><td>Reference, verify line, page count</td><td colspan="2">The reference under the title; the lettered foot, unchanged</td></tr>
       </tbody>
     </table>
-    <p class="mk-note">New on both: the status (Completed), the completed date, and Chop on file per party, all read from the same record.</p>
+    <p class="mk-note">Taken off on review: the document's title and the sentence under it. Printed for signing shows only where the portal recorded the print.</p>
   </section>
 </main>
 <script src="../js/words.js"></script>
@@ -220,7 +198,7 @@
 
   /* ---- The record (the same facts today's page prints) ---- */
   var DOC = { title: 'Confidentiality undertaking on leads and contact information', ref: 'ACL/AC014/26120501', id: '7K3P-Q9WD',
-    completed: '6 Dec 2026, 9:10:44am', completedDay: '6 Dec 2026',
+    completed: '6 Dec 2026, 9:10:44am',
     sha: '9f2c4e0b7a1d63f5c8e2b4a6d0f1e3c5a7b9d1f3e5c7a9b1d3f5e7c9a1b3d5f7', verify: 'portal.example.com/verify' };
   DOC.short = DOC.sha.slice(0, 4) + ' ' + DOC.sha.slice(4, 8) + ' … ' + DOC.sha.slice(-8, -4) + ' ' + DOC.sha.slice(-4);
   var MAC = 'IP 203.0.113.24 · Malaysia · Chrome 131 · macOS 15 · 1512×982 · en-GB';
@@ -233,25 +211,39 @@
       signed: '5 Dec 2026, 2:24:12pm', method: 'Online, email code', email: 'aisyah@harbourline.example',
       device: 'Safari on iPhone · IP 198.51.100.7', chop: chop('HARBOURLINE REALTY SDN BHD · HARBOURLINE', '000000000214', 'c2') }
   ];
+  /* The client on paper: we print, they sign and chop by hand, a colleague uploads the scan. */
+  var PAPER = [PARTIES[0], { role: 'Client', co: 'Harbourline Realty Sdn Bhd', name: 'Nur Aisyah Karim', ini: 'NK', des: 'Director', paper: true,
+    signed: '5 Dec 2026', method: 'Signed on paper', scan: 'Uploaded by Daniel Lim on 8 Dec 2026' }];
   var DAYS = [
     { day: '5 Dec 2026 · GMT+8', steps: [
-      ['10:02:11', 'doc', 'Issued', 'by Daniel Lim, Director, Sample Studio Sdn Bhd', MAC],
+      ['10:02:11', 'doc', 'Issued', 'by Daniel Lim', MAC],
       ['10:02:58', 'key', 'Code verified', 'by Daniel Lim, sent to daniel@samplestudio.example at 10:02:20', MAC],
-      ['10:03:31', 'pen', 'Signed online', 'by Daniel Lim, Director, for Sample Studio Sdn Bhd, with its company chop', 'daniel@samplestudio.example confirmed · ' + MAC, true],
+      ['10:03:31', 'pen', 'Signed online', 'by Daniel Lim', 'daniel@samplestudio.example confirmed · ' + MAC, true],
       ['10:03:40', 'mail', 'Sent', 'by email to aisyah@harbourline.example by Daniel Lim', ''],
-      ['14:21:05', 'eye', 'Opened', 'in Johor Bahru on iPhone by the Client', PHONE],
+      ['14:21:05', 'eye', 'Opened', 'in Johor Bahru on iPhone', PHONE],
       ['14:23:02', 'key', 'Code verified', 'by Nur Aisyah Karim, sent to aisyah@harbourline.example at 14:22:30', PHONE],
-      ['14:24:12', 'pen', 'Signed online', 'by Nur Aisyah Karim, Director, for Harbourline Realty Sdn Bhd, with its company chop', 'aisyah@harbourline.example confirmed · ' + PHONE, true]
+      ['14:24:12', 'pen', 'Signed online', 'by Nur Aisyah Karim', 'aisyah@harbourline.example confirmed · ' + PHONE, true]
     ] },
     { day: '6 Dec 2026 · GMT+8', steps: [
-      ['09:10:44', 'lock', 'Sealed', 'by Daniel Lim, Director, Sample Studio Sdn Bhd', MAC, true]
+      ['09:10:44', 'lock', 'Sealed', 'by Daniel Lim', MAC, true]
     ] }
   ];
-  var SENTENCE = 'Every step taken on this document, as the portal recorded it.';
+  var PAPER_DAYS = [
+    { day: '5 Dec 2026 · GMT+8', steps: [
+      ['10:02:11', 'doc', 'Issued', 'by Daniel Lim', MAC],
+      ['10:02:58', 'key', 'Code verified', 'by Daniel Lim, sent to daniel@samplestudio.example at 10:02:20', MAC],
+      ['10:03:31', 'pen', 'Signed online', 'by Daniel Lim', 'daniel@samplestudio.example confirmed · ' + MAC, true],
+      ['10:05:12', 'file', 'Printed for signing', 'by Daniel Lim', MAC]
+    ] },
+    { day: '8 Dec 2026 · GMT+8', steps: [
+      ['11:40:03', 'upload', 'Marked as signed on paper', 'by Daniel Lim, with the scan', 'Signed by Nur Aisyah Karim on 5 Dec 2026, as given · ' + MAC, true],
+      ['11:40:20', 'lock', 'Sealed', 'by Daniel Lim', MAC, true]
+    ] }
+  ];
 
-  function timeline() {
-    var h = '', all = DAYS.reduce(function (n, d) { return n + d.steps.length; }, 0), i = 0;
-    DAYS.forEach(function (d) {
+  function timeline(days) {
+    var h = '', all = days.reduce(function (n, d) { return n + d.steps.length; }, 0), i = 0;
+    days.forEach(function (d) {
       h += '<p class="tl-day">' + d.day + '</p>';
       d.steps.forEach(function (s) {
         i++;
@@ -266,48 +258,30 @@
     ' · Document ID ' + DOC.id + '</span><span class="pg">Page 2 of 2</span></p>';
   var DONE = '<span class="done"><i>' + g('check') + '</i>Completed</span>';
 
-  /* A: one summary band, two quiet columns, the timeline, the verification row at the foot. */
-  function versionA() {
-    var parties = PARTIES.map(function (p) {
-      return '<div class="party"><span class="lbl">' + p.role + '</span><p class="nm">' + p.name + '</p><p>' + p.des + ', ' + p.co + '</p>' +
-        '<dl class="pfacts"><dt>Signed</dt><dd>' + p.signed + '</dd><dt>Method</dt><dd>' + p.method + '</dd>' +
-        '<dt>Email</dt><dd>' + p.email + ' confirmed</dd><dt>Chop</dt><dd>On file</dd></dl></div>';
-    }).join('');
-    return HEAD + '<div class="flow">' +
-      '<p class="kick">' + g('lock') + 'Record of this Document</p>' +
-      '<div class="band"><p class="ttl">' + DOC.title + '</p><p class="ref">' + DOC.ref + '</p>' +
-      '<dl class="bandfacts"><div><dt class="lbl">Status</dt><dd>' + DONE + '</dd></div>' +
-      '<div><dt class="lbl">Document ID</dt><dd class="id">' + DOC.id + '</dd></div>' +
-      '<div><dt class="lbl">Completed</dt><dd>' + DOC.completed + '</dd></div></dl></div>' +
-      '<p style="margin-top:6px">' + SENTENCE + '</p>' +
-      '<div class="sec"><span class="h">Signed by</span><span class="hair"></span></div>' +
-      '<div class="parties">' + parties + '</div>' +
-      '<div class="sec"><span class="h">Timeline</span><span class="hair"></span></div>' + timeline() + '</div>' +
-      '<div class="verify">' + qr() +
-      '<div><p class="scan">Scan to verify this document</p><p>' + DOC.verify + '</p>' +
-      '<p class="lbl" style="margin-top:9px">Document ID</p><p class="big">' + DOC.id + '</p></div>' +
-      '<div><p class="lbl">Fingerprint (SHA-256), page 1</p><p class="fp">' + DOC.short + '</p>' +
-      '<p class="hash">' + DOC.sha.slice(0, 32) + '<br>' + DOC.sha.slice(32) + '</p>' +
-      '<p class="fine" style="margin-top:5px">Any change to page 1 changes this fingerprint. A copy that does not match is not this document.</p></div></div>' +
-      FOOT;
-  }
+  /* A scan's signature block, small: the rows, the hand and the chop, as the uploaded copy shows them. */
+  var SCAN = '<svg class="scanthumb" viewBox="0 0 92 38" aria-label="Signature block on the scan"><rect x=".5" y=".5" width="91" height="37" rx="2" fill="#f5f5f5" stroke="#cfd0d4"/>' +
+    '<path d="M6 9h48M6 18h48M6 27h48M6 33h48" stroke="#cfd0d4" stroke-width=".6"/>' +
+    '<path d="M9 15c4-6 6 3 9-1s3-5 6 0 4 3 7-2 3 4 6 2" fill="none" stroke="#515151" stroke-width=".9"/>' +
+    '<path d="M8 24h20M8 30h14" stroke="#515151" stroke-width=".6"/>' +
+    '<circle cx="73" cy="19" r="13" fill="none" stroke="#515151" stroke-width=".8" opacity=".8"/><circle cx="73" cy="19" r="7.5" fill="none" stroke="#515151" stroke-width=".5" opacity=".8"/></svg>';
 
-  /* B: the title and status, the parties as cards (signature and chop), the timeline beside the verification card. */
-  function versionB() {
-    var cards = PARTIES.map(function (p) {
+  /* B: the status with its date, the parties as cards, the timeline beside the verification card. */
+  function versionB(parties, days, completed) {
+    var cards = parties.map(function (p) {
+      var marks = p.paper ? SCAN + '<span class="scancap">Signed on the scanned copy</span>' : '<span class="sig">' + p.sig + '</span>' + p.chop;
+      var facts = p.paper ?
+        '<dt>Signed</dt><dd>' + p.signed + '</dd><dt>Method</dt><dd>' + p.method + '</dd><dt>Scan</dt><dd>' + p.scan + '</dd><dt>Chop</dt><dd>On the scan</dd>' :
+        '<dt>Signed</dt><dd>' + p.signed + '</dd><dt>Method</dt><dd>' + p.method + '</dd><dt>Email</dt><dd>' + p.email + ' confirmed</dd><dt>Device</dt><dd>' + p.device + '</dd><dt>Chop</dt><dd>On file</dd>';
       return '<div class="pcard"><div class="role"><span class="lbl">' + p.role + ' · ' + p.co + '</span>' + DONE.replace('Completed', 'Signed') + '</div>' +
         '<div class="who"><span class="ini">' + p.ini + '</span><div><p class="nm">' + p.name + '</p><p>' + p.des + ', ' + p.co + '</p></div></div>' +
-        '<div class="marks"><span class="sig">' + p.sig + '</span>' + p.chop + '</div>' +
-        '<dl class="pfacts"><dt>Signed</dt><dd>' + p.signed + '</dd><dt>Method</dt><dd>' + p.method + '</dd>' +
-        '<dt>Email</dt><dd>' + p.email + ' confirmed</dd><dt>Device</dt><dd>' + p.device + '</dd><dt>Chop</dt><dd>On file</dd></dl></div>';
+        '<div class="marks">' + marks + '</div><dl class="pfacts">' + facts + '</dl></div>';
     }).join('');
     return HEAD + '<div class="flow">' +
-      '<div class="top"><p class="kick">' + g('lock') + 'Record of this Document</p><span class="rstate"><i>' + g('check') + '</i>Completed</span></div>' +
-      '<p class="ttl">' + DOC.title + '</p>' +
-      '<p class="meta"><span>Reference<b>' + DOC.ref + '</b></span><span>Document ID<b>' + DOC.id + '</b></span><span>Completed<b>' + DOC.completed + '</b></span></p>' +
-      '<p class="sent">' + SENTENCE + '</p>' +
+      '<div class="top"><div><p class="kick">' + g('lock') + 'Record of this Document</p>' +
+      '<p class="meta"><span>Reference<b>' + DOC.ref + '</b></span><span>Document ID<b>' + DOC.id + '</b></span></p></div>' +
+      '<div class="rstatus"><span class="rstate"><i>' + g('check') + '</i>Completed</span><span class="when">' + completed + '</span></div></div>' +
       '<div class="pcards">' + cards + '</div>' +
-      '<div class="body"><div><p class="h">Timeline</p>' + timeline() + '</div>' +
+      '<div class="body"><div><p class="h">Timeline</p>' + timeline(days) + '</div>' +
       '<div class="vcard">' + qr() + '<p class="scan">Scan to verify this document</p><p class="url">' + DOC.verify + '</p>' +
       '<p class="hr"></p><p class="lbl">Document ID</p><p class="big">' + DOC.id + '</p>' +
       '<p class="lbl">Fingerprint (SHA-256), page 1</p><p class="fp">' + DOC.short + '</p>' +
@@ -315,8 +289,8 @@
       FOOT;
   }
 
-  document.querySelector('[data-v="a"]').innerHTML = versionA();
-  document.querySelector('[data-v="b"]').innerHTML = versionB();
+  document.querySelector('[data-v="b"]').innerHTML = versionB(PARTIES, DAYS, DOC.completed);
+  document.querySelector('[data-v="c"]').innerHTML = versionB(PAPER, PAPER_DAYS, '8 Dec 2026, 11:40:20am');
 
   /* The page fits its column: a phone shows it whole, as a PDF viewer would. */
   function fit() {
