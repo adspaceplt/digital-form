@@ -80,7 +80,7 @@
     'no-chop': 'Add the company chop in Settings › Agency profile first.',
     'bad-signer': 'Choose who signs the document.',
     'bad-field-name': 'Enter a field name of 2 to 40 letters or numbers.',
-    'field-taken': 'This field is filled by the document. Choose another name.',
+    'field-taken': 'This name is already used by a standard field. Choose another name.',
     'field-twice': 'A field with this name already exists.',
     'too-many-fields': 'Add up to 10 fields.',
     'bad-fields': 'Fill in every field.',
@@ -309,7 +309,7 @@
   }
   function fillSigner(cur) {
     var sel = $('dtplSigner');
-    sel.innerHTML = '<option value="">Chosen at issue</option>' + (st.members || []).map(function (m) {
+    sel.innerHTML = '<option value="">Chosen when issued</option>' + (st.members || []).map(function (m) {
       return '<option value="' + esc(m.id) + '">' + esc(m.name + (m.designation ? ' · ' + m.designation : '')) + '</option>';
     }).join('');
     sel.value = cur && (st.members || []).some(function (m) { return m.id === cur; }) ? cur : '';
@@ -756,13 +756,13 @@
     'not-signed-kind': 'The client does not sign this document.',
     signed: 'This document is already signed.',
     'no-scan': 'Choose the scanned copy.',
-    'bad-name': 'Enter who signed it.',
+    'bad-name': 'Enter the signer\'s name.',
     'too-long': 'Enter a designation of up to 80 characters.',
     'bad-date': 'Choose a date from the day the document was issued to today.',
     'not-signed': 'This document is not signed.',
-    sealed: 'The sealed copy is kept, so the signature stands.',
-    online: 'A signature made online stays as signed.',
-    'not-ready': 'This document cannot be sealed yet.',
+    sealed: 'This document is sealed. The signature cannot be changed.',
+    online: 'A signature made online cannot be changed.',
+    'not-ready': 'Mark the document signed before sealing it.',
     'bad-key': 'The sealed copy could not be saved. Please try again.',
     'bad-sha': 'The sealed copy could not be saved. Please try again.'
   };
@@ -805,16 +805,16 @@
        signed on paper where it signs on paper; both stay offered. */
     var online = r.sign_how !== 'paper';
     if (canPaper) {
-      var sendB = '<button class="btn' + (online ? ' btn-primary' : '') + '" type="button" data-a="send"><svg aria-hidden="true" data-ic="mail"></svg>' +
+      var sendB = '<button class="btn' + (online ? ' btn-primary' : '') + '" type="button" data-a="send">' + window.ADspaceIcons.glyph('mail') + '' +
         (r.sent_at ? 'Send again' : 'Send for signature') + '</button>';
-      var paperB = '<button class="btn' + (online ? '' : ' btn-primary') + '" type="button" data-a="paper"><svg aria-hidden="true" data-ic="upload"></svg>Mark as signed on paper</button>';
+      var paperB = '<button class="btn' + (online ? '' : ' btn-primary') + '" type="button" data-a="paper">' + window.ADspaceIcons.glyph('upload') + 'Mark as signed on paper</button>';
       acts.push(online ? sendB + paperB : paperB + sendB);
     }
-    if (canSeal) acts.push('<button class="btn btn-primary" type="button" data-a="seal"><svg aria-hidden="true" data-ic="lock"></svg>Make sealed copy</button>');
+    if (canSeal) acts.push('<button class="btn btn-primary" type="button" data-a="seal">' + window.ADspaceIcons.glyph('lock') + 'Seal</button>');
     acts.push('<button class="btn" type="button" data-a="dl">' + (r.sealed ? 'Download sealed copy' : 'Download') + '</button>');
-    if (r.scan) acts.push('<button class="btn" type="button" data-a="scan">Scanned copy</button>');
-    if (mayWork && r.sealed && r.sent_to && sd.via === 'online') acts.push('<button class="btn" type="button" data-a="copy"><svg aria-hidden="true" data-ic="mail"></svg>Email signed copy</button>');
-    if (mayWork && r.signed_at && sd.via === 'paper' && !r.sealed) acts.push('<button class="btn btn-quiet" type="button" data-a="unsign">Clear signature</button>');
+    if (r.scan) acts.push('<button class="btn" type="button" data-a="scan">Open scanned copy</button>');
+    if (mayWork && r.sealed && r.sent_to && sd.via === 'online') acts.push('<button class="btn" type="button" data-a="copy">' + window.ADspaceIcons.glyph('mail') + 'Email signed copy</button>');
+    if (mayWork && r.signed_at && sd.via === 'paper' && !r.sealed) acts.push('<button class="btn btn-quiet" type="button" data-a="unsign">Mark not signed</button>');
     $('drHead').textContent = r.kind || 'Document';
     body.innerHTML =
       '<div class="dr-head"><p class="dr-sub">' + window.ADspaceCopy.ref(r.serial) + (r.company || r.client ? ' · ' + esc(r.company || r.client) : '') + '</p>' +
@@ -824,7 +824,7 @@
         fact('Signed by', esc([sg.name, sg.designation].filter(Boolean).join(', '))) +
         fact('Client signs', r.client_signs ? esc([(r.recipient || {}).attn, (r.recipient || {}).email].filter(Boolean).join(' · ') || (r.sign_how === 'paper' ? 'On paper' : 'Online')) : '') +
         fact('Sent', r.sent_at && !r.signed_at ? esc(when(r.sent_at) + (r.sent_to ? ' · ' + r.sent_to : '')) : '') +
-        fact('Signed', signedWord + (sd.via === 'paper' && r.client_chop ? esc(sd.chop ? ' · chop on the scan' : ' · no chop on the scan') : '')) +
+        fact('Signed', signedWord + (sd.via === 'paper' && r.client_chop ? esc(sd.chop ? ' · client\'s chop on the scan' : ' · without the client\'s chop') : '')) +
         fact('Sealed', r.sealed ? esc(when(r.sealed_at) + (r.sealed_by ? ' · ' + r.sealed_by : '')) : '') +
         fact('Document ID', r.code ? '<span class="seal-mono">' + esc(DOCS().codeWord ? DOCS().codeWord(r.code) : r.code) + '</span>' : '') +
         (r.checks ? fact('Verify', esc(W.line.checked(r.checks))) : '') +
@@ -916,7 +916,7 @@
     var blob;
     btn.disabled = true; btn.textContent = 'Sealing…';
     var fail = function (e) {
-      btn.disabled = false; btn.innerHTML = window.ADspaceIcons.glyph('lock') + 'Make sealed copy';
+      btn.disabled = false; btn.innerHTML = window.ADspaceIcons.glyph('lock') + 'Seal';
       msg('drMsg', (e && e.message) || 'The sealed copy could not be saved. Please try again.', 'err');
     };
     window.ADspaceLetters.seal(d, info).then(function (b) {
@@ -943,7 +943,7 @@
      the doc-sign function sends the request in the template's words. */
   var SEND_SAID = { 'bad-email': 'Enter a valid email address.', signed: 'This document is already signed.', voided: 'This document is void.',
     'not-signed-kind': 'The client does not sign this document.', denied: REC_SAID.denied, 'not-sent': 'Not sent. Please try again.',
-    'not-sealed': 'The sealed copy is not kept yet.', 'module-off': W.line.notYet };
+    'not-sealed': 'Seal the document first.', 'module-off': W.line.notYet };
   function drSend() {
     var r = dr.rec;
     window.ADspaceConfirm.ask({ title: r.sent_at ? 'Send again?' : 'Send for signature', go: 'Send', wait: true,
@@ -970,13 +970,13 @@
   }
   function drUnsign() {
     var r = dr.rec;
-    window.ADspaceConfirm.ask({ title: 'Clear the signature?', body: 'The scanned copy is kept. The document goes back to Awaiting signature.',
-      go: 'Clear', tone: 'warn' }, function () {
+    window.ADspaceConfirm.ask({ title: 'Mark not signed?', body: 'The scanned copy is kept. The document goes back to Awaiting signature.',
+      go: 'Mark not signed', tone: 'warn' }, function () {
       db.rpc('doc_sign_revert', { p_doc: dr.id }).then(function (res) {
         var x = res.data || {};
         if (res.error || x.error) { msg('drMsg', recSaid(x, rpcFail(res, 'Not changed. The database refused the request.')), 'err'); return; }
         dr.rec = x; drPaint();
-        msg('drMsg', r.serial + ': signature cleared.', 'ok');
+        msg('drMsg', r.serial + ': marked not signed.', 'ok');
       }).catch(function () { msg('drMsg', 'Not changed. The database refused the request.', 'err'); });
     });
   }
@@ -989,7 +989,7 @@
       ? '<div class="dm-attach"><span class="dm-attach-word"><span class="dm-attach-name">' + esc(f.name) + '</span><small class="muted">' +
           esc(f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB') + '</small></span>' +
           '<button class="btn btn-sm" type="button" data-a="dpdrop">Remove</button></div>'
-      : '<button class="btn btn-sm" type="button" data-a="dppick"><svg aria-hidden="true" data-ic="upload"></svg>Choose file</button>';
+      : '<button class="btn btn-sm" type="button" data-a="dppick">' + window.ADspaceIcons.glyph('upload') + 'Choose file</button>';
     if (window.ADspaceIcons.fill) window.ADspaceIcons.fill(box);
   }
   function dpOpen(opener) {

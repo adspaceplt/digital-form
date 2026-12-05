@@ -33,17 +33,36 @@
     agree: 'I have read this document and sign it for {c}.', send: 'Send code', sending: 'Sending…',
     codeTitle: 'Confirm with the code', codeL: 'Enter the code sent to {e}.', resendQ: 'Did not receive it?', resend: 'Send again',
     resendIn: 'Send again ({s}s)', resent: 'A new code has been sent.', back: 'Back', go: 'Sign', going: 'Signing…',
-    rec: 'The time, IP address and device are recorded with your signature.',
-    codeNote: 'A 6-digit code is sent to {e} to confirm it is you.',
+    rec: 'The time, IP address and device will be recorded with your signature.',
+    codeNote: 'A 6-digit code will be sent to {e} to confirm your signature.',
     lead: 'From {a}, for {c}.', ref: 'Reference', issued: 'Issued', by: 'Signed by', dl: 'Download PDF', dlSealed: 'Download sealed copy',
     doneT: 'Document signed', doneP: 'Signed by {n} on {d} at {t} ({z}).', doneNote: '{a} will email you the sealed copy once it is confirmed.',
     sealedT: 'Document sealed', sealedNote: 'Keep the sealed copy for your records.',
     tIssued: 'Issued', tSigned: 'Signed', tSealed: 'Sealed', tWait: 'Awaiting {a}',
     voidT: 'Document no longer valid', voidP: 'This document was withdrawn. Please contact {a}.',
     say: { name: 'Enter your full name.', role: 'Enter your designation.', sig: 'Sign in the box, or type your name.', agree: 'Tick to confirm you have read the document.',
-      code: 'Enter the 6-digit code.', wrong: 'The code is not correct. {n} tries left.', expired: 'The code has expired. Send a new one.',
-      locked: 'Too many tries. Send a new code.', many: 'Too many codes were sent. Please try again in an hour.', any: 'Something went wrong. Please try again.',
+      code: 'Enter the 6-digit code.', wrong: 'The code is incorrect. {n} attempts remaining.', expired: 'The code has expired. Please request a new code.',
+      locked: 'Too many attempts. Please request a new code.', many: 'Too many codes were sent. Please try again in an hour.', any: 'Something went wrong. Please try again.',
       captcha: 'The security check did not pass. Refresh the page and try again.' }
+  };
+  /* A document issued in Chinese is read and signed in Chinese. */
+  var ZH = {
+    title: '签署本文件', step: '第{n}步，共2步', name: '全名', role: '职位', sig: '签名', clear: '清除',
+    typeIn: '改为输入', drawIn: '改为手写', padHint: '请在此签名', typedPh: '请输入您的全名',
+    agree: '本人已阅读本文件，并代表{c}签署。', send: '发送验证码', sending: '发送中…',
+    codeTitle: '验证码确认', codeL: '请输入发送至 {e} 的验证码。', resendQ: '没有收到？', resend: '重新发送',
+    resendIn: '重新发送（{s}秒）', resent: '新的验证码已发送。', back: '返回', go: '签署', going: '签署中…',
+    rec: '签署时间、IP 地址及设备将与您的签名一并记录。',
+    codeNote: '6位验证码将发送至 {e}，以确认您的签名。',
+    lead: '由{a}发出，致{c}。', ref: '编号', issued: '签发日期', by: '签署人', dl: '下载 PDF', dlSealed: '下载封存副本',
+    doneT: '文件已签署', doneP: '由{n}于{d} {t}（{z}）签署。', doneNote: '{a}确认后，将以电邮发送封存副本给您。',
+    sealedT: '文件已封存', sealedNote: '请保存封存副本以备查阅。',
+    tIssued: '签发', tSigned: '已签署', tSealed: '已封存', tWait: '等待{a}确认',
+    voidT: '文件已失效', voidP: '本文件已撤回。请联系{a}。',
+    say: { name: '请输入您的全名。', role: '请输入您的职位。', sig: '请在框内签名，或输入您的姓名。', agree: '请勾选，确认您已阅读本文件。',
+      code: '请输入6位验证码。', wrong: '验证码不正确，还可尝试{n}次。', expired: '验证码已过期，请重新获取。',
+      locked: '尝试次数过多，请重新获取验证码。', many: '发送次数过多，请一小时后再试。', any: '出现错误，请重试。',
+      captcha: '安全验证未通过，请刷新页面后重试。' }
   };
   function f(s, v) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] == null ? m : v[k]; }); }
   function say(id, text, tone) { var m = $(id); if (m) { m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); } }
@@ -63,6 +82,7 @@
       if (d.error) { cover(W.en.notFound, W.en.notFoundText, 'linkoff'); return; }
       if (d.state === 'void') { cover(T.voidT, f(T.voidP, { a: AG.trading_name }), 'block'); return; }
       R = d;
+      if ((d.doc && d.doc.languages || [])[0] === 'zh') { T = ZH; document.documentElement.lang = 'zh'; }
       if (d.state === 'open') paintOpen(); else paintDone();
     }).catch(function () { cover(W.en.failTitle, W.en.failText); });
   }
@@ -263,7 +283,7 @@
     var at = s.at ? f(T.doneP, { n: s.name || '', d: dayOf(C.day(s.at)), t: C.clock(s.at), z: C.GMT }) : '';
     root().innerHTML = '<div class="sg-done">' + I.received({
       title: sealed ? T.sealedT : T.doneT, line: at,
-      note: sealed ? T.sealedNote : f(T.doneNote, { a: AG.trading_name }), ref: R.doc.serial,
+      note: sealed ? T.sealedNote : '', ref: R.doc.serial,
       steps: [
         { state: 'done', glyph: 'plane', title: T.tIssued, sub: esc(dayOf(R.doc.issued_at)) },
         { state: 'done', glyph: 'pen', title: T.tSigned, sub: s.at ? esc(dayOf(C.day(s.at)) + ', ' + C.clock(s.at)) : '' },

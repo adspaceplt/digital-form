@@ -217,12 +217,7 @@
     addrGone: 'Address deleted',
     addrGoneWhen: 'Deleted after 12 months',
     bodyGone: 'The message was deleted after 12 months.',
-    docDate: 'Choose a date from 14 Aug 2023 to today.',
     terms: 'Enter up to ten terms, each of up to 400 characters.',
-    issuedNoPdf: 'Issued. The PDF could not be generated. Download it from Documents.',
-    reissuedNoPdf: 'Reissued. The PDF could not be generated. Download it from Documents.',
-    serialShape: 'Enter a reference of 3 to 40 characters: letters, digits, slashes, dots, underscores or dashes.',
-    issuerName: 'Your name is not set. Set it on the Team page, then issue the letter.',
     sentRecently: 'This was sent recently. Send it again only if it is still needed.',
     dupTitle: 'Possible duplicate',
     dupGo: 'Send again',
@@ -7367,7 +7362,7 @@ raya-2026        https://example.com/raya"></textarea>
 <script type="application/json" id="lazyScripts">
 {
   "documents": {"src": "/js/documents.js?v=dev", "uses": ["tpl"]},
-  "letters": {"src": "/js/letters.js?v=dev", "first": ["documents"], "uses": ["documents"]},
+  "letters": {"src": "/js/letters.js?v=dev", "first": ["documents"], "uses": ["documents", "seal"]},
   "tpl": {"src": "/js/tpl.js?v=dev"},
   "smreport": {"src": "/js/smreport.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl"]},
   "reports": {"src": "/js/reports.js?v=dev", "uses": ["documents", "smreport"]},
@@ -7406,7 +7401,7 @@ raya-2026        https://example.com/raya"></textarea>
   "outstation": {"src": "/js/outstation.js?v=dev"},
   "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl"]},
   "tplstore": {"src": "/js/tplstore.js?v=dev"},
-  "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl"], "uses": ["documents", "letters", "tpl", "register", "tplstore"]},
+  "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl"], "uses": ["documents", "letters", "tpl", "register", "seal", "tplstore"]},
   "screencheck": {"src": "/js/screencheck.js?v=dev"}
 }
 </script>

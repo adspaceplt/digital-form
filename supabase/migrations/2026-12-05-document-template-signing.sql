@@ -663,7 +663,7 @@ begin
   insert into public.signing_steps (doc_kind, doc_id, step) values ('document', d.id, 'unsigned');
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'document.unsigned', coalesce((select c.name from public.clients c where c.id = d.client_id), 'Documents'),
-    d.serial || ' · signature on paper cleared');
+    d.serial || ' · marked not signed');
   return public.doc_record(d.id);
 end $$;
 revoke all on function public.doc_sign_revert(uuid) from public, anon;
@@ -714,7 +714,7 @@ begin
   insert into public.signing_steps (doc_kind, doc_id, step) values ('document', d.id, 'sealed');
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'document.sealed', coalesce((select c.name from public.clients c where c.id = d.client_id), 'Documents'),
-    d.serial || ' · sealed copy kept');
+    d.serial || ' · sealed');
   return public.doc_record(d.id);
 end $$;
 revoke all on function public.doc_seal(uuid, text, text) from public, anon;
@@ -778,10 +778,12 @@ revoke all on table public.docsign_email_templates from public, anon, authentica
 insert into public.docsign_email_templates (kind, lang, subject, body, button)
 select x.kind, x.lang, x.subject, x.body, x.button from (values
   ('request', 'en', 'Please sign: {document} ({reference})',
-   E'Dear {name},\n\n{issued by} of {agency} has issued the {document} ({reference}) for {company} to sign.\n\nYou confirm your signature with a code sent to this email address.',
+   E'Dear {name},\n\n{issued by} of {agency} has issued the {document} ({reference}) for {company} to sign.\n\n'
+     || E'You will confirm your signature with a code sent to this email address.',
    'Read and sign'),
   ('copy', 'en', 'Signed copy: {document} ({reference})',
-   E'Dear {name},\n\nThe {document} ({reference}), signed by {signed by} on {signed on}, is confirmed and sealed. Keep this copy for your records.\n\nIts Document ID is {document id}.',
+   E'Dear {name},\n\nThe {document} ({reference}), signed by {signed by} on {signed on}, is confirmed and sealed. '
+     || E'Keep this copy for your records.\n\nIts Document ID is {document id}.',
    'Download signed copy')
 ) as x (kind, lang, subject, body, button)
 where not exists (select 1 from public.docsign_email_templates);
