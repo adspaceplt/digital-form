@@ -144,8 +144,17 @@
           /* A copy sealed from this release prints the Document ID the foot
              of every page prints; one sealed before printed its uuid, which
              /verify/ still takes for a sealed copy. */
-          info = { ref: q.ref, docId: opts.code || seal.record.id, kind: 'quotation', verifyUrl: seal.verifyUrl, rows: S.rows(seal.record),
-            sub: 'Quotation ' + q.ref + ', accepted by ' + co + ' and confirmed by ' + issuer() + '.' };
+          /* A signing on paper stands at its entry, with or without its scan. */
+          var sg = opts.signed || {}, rec = seal.record;
+          if (sg.via === 'paper') rec = { steps: (rec.steps || []).map(function (st) {
+            if (st.step !== 'signed') return st;
+            var x = {}; Object.keys(st).forEach(function (k) { x[k] = st[k]; });
+            x.entered_at = (sg.record || {}).entered_at || null; x.scan = Boolean(sg.scan);
+            return x;
+          }) };
+          info = { ref: q.ref, docId: opts.code || seal.record.id, kind: 'quotation', verifyUrl: seal.verifyUrl };
+          var made = S.record(rec, { issuer: issuer(), company: co, signature: sg.signature || null, scan: Boolean(sg.scan) });
+          info.rows = made.rows; info.parties = made.parties; info.completed = made.completed;
           opts.extraPages = S.pagesFor(PDF, got[0], info);
         }
         KEPT = opts.agency ? { a: opts.agency, t: opts.termsUrl || '' } : null;

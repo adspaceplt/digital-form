@@ -257,9 +257,11 @@
   function seal(doc, pay, record) {
     var S = window.ADspaceSeal;
     if (!S) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
-    var title = doc.kind === 'contract' ? 'Employment Contract' : 'Employment Offer';
-    var info = { ref: doc.serial, docId: record.id, kind: doc.kind === 'contract' ? 'hr.contract' : 'hr.offer', verifyUrl: window.ADSPACE_CONFIG.verify.page + '?s=' + encodeURIComponent(doc.serial),
-      rows: S.rows(record), sub: title + ' ' + doc.serial + ', ' + (doc.kind === 'contract' ? 'signed' : 'accepted') + ' by ' + (doc.name || '') + ' and confirmed by ' + ORG.name + '.' };
+    var info = { ref: doc.serial, docId: record.id, kind: doc.kind === 'contract' ? 'hr.contract' : 'hr.offer', verifyUrl: window.ADSPACE_CONFIG.verify.page + '?s=' + encodeURIComponent(doc.serial) };
+    /* The candidate's signature as drawn (an SVG path in a 300 by 100 box). */
+    var sig = doc.signed && doc.signed.signature, made = S.record(record, { issuer: ORG.name, party: 'Candidate',
+      signature: typeof sig === 'string' ? { type: 'drawn', path: sig } : sig || null });
+    info.rows = made.rows; info.parties = made.parties; info.completed = made.completed;
     var d;
     return draw(doc, pay, { seal: info }).then(function (x) {
       d = x;

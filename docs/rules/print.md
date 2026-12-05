@@ -71,21 +71,33 @@ Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here
     scripts), whose bodies keep their own
     layout between the template's margins; a white-label report puts its
     partner's logo in the wordmark's place;
-  - a sealed copy's Record page (`js/seal.js`, the user, 2026-11-21: "Sorry
-    what i mean is to use this", Apple's print design the model) is a dated
-    timeline in about a quarter of the page: Record of this Document 13pt
-    Slate Medium after the padlock, the Document ID at its right on its
-    baseline (Document ID 7pt, the code 9pt Slate Medium); the sentence
-    8pt; a hairline; at the left the steps under their Malaysian day
-    (`12 Jan 1988 · GMT+8`, 7pt Slate Medium, no weekday), each a line of
-    8pt on 10pt: the time to the second in a 54pt column, the step's word
-    in Slate Medium, the rest a sentence, and its device on one 6.3pt line;
-    a 4pt dot a step on a 0.6pt hairline, filled for Signed and Confirmed;
-    at the right, at least 96pt, the QR code 32pt, Scan to check this copy
-    over the verify address, then SHA-256, pages 1 to n over the hash on
-    two lines of 32 characters, all 6pt; inks as above (the words
-    `#515151`, a step's word, the title and the code `#1a1a1a`, never
-    `#a1a1a1`); a long record runs on under the same head;
+  - a sealed copy's Record page (`js/seal.js`, version B, the user,
+    2026-12-05, PR #1746) leads with the parties, and carries no document
+    title and no sentence: the padlock and Record of this Document (8pt
+    Slate Medium) over Reference and Document ID (8pt, values Medium
+    `#1a1a1a`); at the right Completed, a 15pt ink pill with a white tick
+    disc and white word, over its day and time (7.5pt, right edge on the
+    margin); a `#f5f5f5` card a party (8pt corner, two to a row, one
+    height a row): its role and company (6.5pt Medium) with its state at
+    the right after a filled tick, a white 24pt disc of initials, the name
+    once (11pt Medium) over designation and company (8pt), a white 46pt
+    box of the signature as drawn or typed with its chop where kept (a
+    signing on paper: the scan's signature block, 92 by 38, captioned
+    Signed on the scanned copy), then its facts (7.3pt, labels Medium
+    `#515151` in a 38pt column, values `#1a1a1a`); under them, at the
+    left, Timeline (9pt Medium) and the steps under their Malaysian day
+    (`12 Jan 1988 · GMT+8`, 7pt Medium `#1a1a1a`, no weekday): a 16pt
+    `#f5f5f5` disc holding the step's 9pt glyph of `js/icons.js` (ink
+    filled, glyph white, for a signing, a paper entry, Confirmed and
+    Sealed) on a 0.6pt `#cfd0d4` hairline, the time to the second, the
+    step's word in Medium `#1a1a1a`, the person alone, and the device and
+    address on 6.3pt lines; at the right a 144pt `#f5f5f5` verification
+    card: the QR code 84pt with a white 5pt margin, Scan to verify this
+    document (8pt Medium) over the address (6.5pt), a hairline, Document
+    ID over the code at 13pt Medium, Fingerprint (SHA-256), pages 1 to n
+    over the hash shortened (8.5pt Medium, `9f2c 4e0b … a1b3 d5f7`) and
+    whole in three 6pt lines of 22; nothing `#a1a1a1` but the head and
+    foot; a long record runs on under the same head, full width;
   - a lettered foot is one row (the user,
     2026-11-24: "the serial id or document id and the computer generated
     document and the page x of x should be same in line same row"): the
