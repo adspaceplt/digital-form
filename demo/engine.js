@@ -7104,6 +7104,7 @@ function cardSlugFree(name, self, email) {
 
   function astDb() {
     if (DB.asset_types) return;
+    var BOSS = ((DB.team_members || []).filter(function (m) { return m.id === 't0'; })[0] || {}).name || '';
     var T = [['Laptop', 'device', 4], ['Desktop', 'device', 4], ['Monitor', 'device', 5], ['Phone', 'device', 3], ['Tablet', 'device', 3], ['Other device', 'device', 3],
       ['Camera and gear', 'gear', 5], ['Microphone', 'gear', 5], ['Lighting', 'gear', 5], ['Access card', 'access', null], ['Key', 'access', null], ['Parking bay', 'access', null],
       ['Namecard', 'other', null], ['Folder', 'other', null], ['Other', 'other', null]];
@@ -7112,7 +7113,7 @@ function cardSlugFree(name, self, email) {
     var sup = (DB.suppliers || [])[0];
     var A = function (n, ref, type, o) { return Object.assign({ id: 'ast' + n, ref: ref, type_id: ty(type), name: o.name, serial: o.serial || null, location: o.location || null,
       condition: o.condition || 'good', supplier_id: o.supplier ? (sup && sup.id) || null : null, purchased_on: o.bought || null, cost: o.cost == null ? null : o.cost,
-      warranty_until: o.warranty || null, bukku_bill: o.bill || null, note: null, made_by: 'ADspace', made_by_id: 't0',
+      warranty_until: o.warranty || null, bukku_bill: o.bill || null, note: null, made_by: BOSS, made_by_id: 't0',
       created_at: (o.bought || '2025-06-12') + 'T02:00:00Z', updated_at: (o.bought || '2025-06-12') + 'T02:00:00Z' }); };
     DB.assets = [
       A(1, 'AST-0001', 'Laptop', { name: 'MacBook Air M3', serial: 'C02XQ1', location: 'Johor Bahru office', supplier: true, bought: '2025-06-12', cost: 5499, warranty: '2026-06-11', bill: 'PI-00231' }),
@@ -7123,23 +7124,23 @@ function cardSlugFree(name, self, email) {
       A(6, 'AST-0006', 'Access card', { name: 'Office access card 004417' }),
       A(7, 'AST-0007', 'Key', { name: 'Main door key 2' }),
       A(8, 'AST-0008', 'Parking bay', { name: 'Parking bay B2-14' })];
-    var H = function (n, asset, who, name, on, o) { return Object.assign({ id: 'ash' + n, asset_id: asset, member_id: who, member_name: name, handed_on: on, handed_by: 'ADspace',
+    var H = function (n, asset, who, name, on, o) { return Object.assign({ id: 'ash' + n, asset_id: asset, member_id: who, member_name: name, handed_on: on, handed_by: BOSS,
       handed_by_id: 't0', condition: 'good', due_back: null, terms_version: null, acked_at: null, returned_on: null, received_by: null, return_condition: null,
       return_note: null, created_at: on + 'T03:00:00Z', updated_at: on + 'T03:00:00Z' }, o || {}); };
     var ack = function (on) { return { terms_version: 1, acked_at: on + 'T04:00:00Z' }; };
     DB.asset_assignments = [
-      H(1, 'ast3', 't1', 'Qiao Rou', '2025-03-03', { returned_on: '2026-10-30', received_by: 'ADspace', return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
+      H(1, 'ast3', 't1', 'Qiao Rou', '2025-03-03', { returned_on: '2026-10-30', received_by: BOSS, return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
       H(2, 'ast1', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02')),
       H(3, 'ast2', 't1', 'Qiao Rou', '2026-11-02', ack('2026-11-02')),
       H(4, 'ast6', 't2', 'Aisyah', appToday()),
       H(5, 'ast8', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02'))];
     DB.asset_files = [{ id: 'asf1', asset_id: 'ast1', assignment_id: null, kind: 'receipt', key: 'private/assets/ast1/receipt.pdf', name: 'Receipt-PI-00231.pdf', size: 120000,
-      made_by: 'ADspace', created_at: '2025-06-12T02:00:00Z', removed_at: null }];
+      made_by: BOSS, created_at: '2025-06-12T02:00:00Z', removed_at: null }];
     DB.asset_terms_acks = [{ member_id: 't2', version: 1, acked_at: '2026-11-02T04:00:00Z' }, { member_id: 't1', version: 1, acked_at: '2025-03-03T04:00:00Z' }];
 
     var ago = function (d, h) { return new Date(Date.now() - d * 864e5 - (h || 0) * 36e5).toISOString(); };
     DB.asset_loans = [
-      { id: 'asl1', asset_id: 'ast5', out_at: ago(9, 2), out_to: 't1', out_to_name: 'Qiao Rou', back_at: ago(8), returned_by: 't2', returned_by_name: 'Aisyah', back_how: 'scan', created_at: ago(9, 2) },
+      { id: 'asl1', asset_id: 'ast4', out_at: ago(9, 2), out_to: 't1', out_to_name: 'Qiao Rou', back_at: ago(8), returned_by: 't2', returned_by_name: 'Aisyah', back_how: 'scan', created_at: ago(9, 2) },
       { id: 'asl2', asset_id: 'ast4', out_at: ago(5), out_to: 't1', out_to_name: 'Qiao Rou', back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: ago(5) }];
     idFormats();
     DB.id_formats.asset.next_no = 9;

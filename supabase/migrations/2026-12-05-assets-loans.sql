@@ -364,9 +364,11 @@ grant execute on function public.scan_take(uuid[]) to authenticated;
 /* A loan closed: the overdue notices on it read. */
 create or replace function public.asset_loan_close(l public.asset_loans, p_me public.team_members, p_how text)
 returns void language plpgsql volatile security definer set search_path = public as $$
-declare a public.assets;
+declare
+  a public.assets;
+  v_who text := p_me.name;
 begin
-  update public.asset_loans set back_at = greatest(now(), l.out_at), returned_by = p_me.id, returned_by_name = p_me.name, back_how = p_how
+  update public.asset_loans set back_at = greatest(now(), l.out_at), returned_by = p_me.id, returned_by_name = v_who, back_how = p_how
    where id = l.id;
   update public.ops_notifications set read_at = coalesce(read_at, now())
    where dedupe_key like 'asset.loan_overdue:' || l.id::text || ':%';
@@ -416,11 +418,12 @@ declare
   v_id uuid;
   l public.asset_loans;
   a public.assets;
-  n int := 0;
+  v_loans uuid[] := '{}';
 begin
   if me.id is null then return jsonb_build_object('error', 'denied'); end if;
   if coalesce(p_kind, '') not in ('take', 'return') then return jsonb_build_object('error', 'bad-request'); end if;
   if coalesce(cardinality(p_ids), 0) = 0 or cardinality(p_ids) > 100 then return jsonb_build_object('error', 'bad-request'); end if;
+  /* Every item is checked before any is changed: all or none. */
   for v_id in select distinct x from unnest(p_ids) x where x is not null loop
     select * into a from public.assets x where x.id = v_id for update;
     if a.id is null then continue; end if;
@@ -428,9 +431,6 @@ begin
       select * into l from public.asset_loans x
        where x.asset_id = a.id and x.back_at is null and x.out_to = me.id and x.out_at > now() - interval '15 minutes';
       if l.id is null then return jsonb_build_object('error', 'moved-on', 'ref', a.ref); end if;
-      delete from public.asset_loans where id = l.id;
-      insert into public.activity_log (actor, action, subject, detail)
-      values (me.name, 'asset.loan_undone', a.ref, a.name || ': taken out by ' || me.name || ', undone');
     else
       select * into l from public.asset_loans x
        where x.asset_id = a.id and x.back_at is not null and x.returned_by = me.id and x.back_at > now() - interval '15 minutes'
@@ -438,13 +438,22 @@ begin
       if l.id is null or exists (select 1 from public.asset_loans x where x.asset_id = a.id and x.out_at > l.out_at) then
         return jsonb_build_object('error', 'moved-on', 'ref', a.ref);
       end if;
+    end if;
+    v_loans := v_loans || l.id;
+  end loop;
+  for l in select * from public.asset_loans x where x.id = any(v_loans) loop
+    select * into a from public.assets x where x.id = l.asset_id;
+    if p_kind = 'take' then
+      delete from public.asset_loans where id = l.id;
+      insert into public.activity_log (actor, action, subject, detail)
+      values (me.name, 'asset.loan_undone', a.ref, a.name || ': taken out by ' || me.name || ', undone');
+    else
       update public.asset_loans set back_at = null, returned_by = null, returned_by_name = null, back_how = null where id = l.id;
       insert into public.activity_log (actor, action, subject, detail)
       values (me.name, 'asset.loan_undone', a.ref, a.name || ': returned by ' || me.name || ', undone');
     end if;
-    n := n + 1;
   end loop;
-  return jsonb_build_object('ok', true, 'undone', n);
+  return jsonb_build_object('ok', true, 'undone', cardinality(v_loans));
 end $$;
 revoke all on function public.scan_undo(text, uuid[]) from public, anon;
 grant execute on function public.scan_undo(text, uuid[]) to authenticated;
