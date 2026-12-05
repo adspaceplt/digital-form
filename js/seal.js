@@ -211,7 +211,7 @@
   }
 
   window.ADspaceSeal = {
-    device: device, sha256: sha256, when: when, rows: rows, panel: panel, stateOf: stateOf, open: open, checksOf: checksOf, checksWord: checksWord,
+    device: device, sha256: sha256, when: when, panel: panel, stateOf: stateOf, open: open, checksOf: checksOf, checksWord: checksWord,
     finish: finish, LOCK: LOCK, country: country, printable: printable, STEP: STEP, VIA: VIA
   };
 })();
