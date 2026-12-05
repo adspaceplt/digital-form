@@ -3644,6 +3644,22 @@
     'asset.loaned':          ['Equipment taken out', '', 'team'],
     'asset.loan_returned':   ['Equipment returned', '', 'team'],
     'asset.loan_undone':     ['Equipment change undone', 'is-warn', 'team'],
+    /* Release 2 (2026-12-06): damage reports, decisions, payments,
+       repairs, disposal and the yearly check. */
+    'asset.reported':        ['Damage reported', 'is-warn', 'team'],
+    'asset.report_edited':   ['Damage report edited', '', 'team'],
+    'asset.report_deleted':  ['Damage report deleted', 'is-danger', 'team'],
+    'asset.recommended':     ['Damage recommendation made', '', 'team'],
+    'asset.decided':         ['Damage decision made', '', 'team'],
+    'asset.reverted':        ['Damage decision reverted', 'is-warn', 'team'],
+    'asset.accepted':        ['Damage decision accepted', 'is-ok', 'team'],
+    'asset.disputed':        ['Damage decision disputed', 'is-warn', 'team'],
+    'asset.paid':            ['Damage payment recorded', '', 'team'],
+    'asset.deducted':        ['Salary deductions marked as deducted', '', 'team'],
+    'asset.repair':          ['Asset repair changed', '', 'team'],
+    'asset.repaired':        ['Asset repaired', 'is-ok', 'team'],
+    'asset.disposed':        ['Asset disposal changed', 'is-warn', 'team'],
+    'asset.check':           ['Yearly asset check', '', 'team'],
     'client.removed':        ['Client removed', 'is-danger', 'review'],
     'client.deleted':        ['Client deleted', 'is-danger', 'clients'],
     'review.removed':        ['Removed from review', 'is-warn', 'review'],
@@ -7067,7 +7083,10 @@
     mclock: [511, 1141, true], wquiet: [3, 90, true], wref: [0, 10, true],
     /* Team email reminders (2026-12-05): the half hours of the morning, the
        urgent email's wait, the default as 2 nopush, 1 on, 0 off. */
-    tclock: [600, 1100, true], urgh: [1, 168, true], tmdef: [0, 2, true] };
+    tclock: [600, 1100, true], urgh: [1, 168, true], tmdef: [0, 2, true],
+    /* Company assets, release 2 (2026-12-06): % by cause in whole figures,
+       the dispute window, the deduction's months, the check's month and days. */
+    pcti: [0, 100, true], dispw: [1, 30, true], dmon: [1, 24, true], chkm: [0, 12, true], chkd: [7, 90, true] };
   /* WORKING HOURS (2026-11-20, the user: "Give working hours a setting",
      "by default 10am to 7pm monday to friday, Saturday and sunday on
      demand"): a weekday's start and end as HHMM (1000, 1900), the lunch in
@@ -7306,6 +7325,22 @@
        longer than this tells the colleague and HR; 0 tells no one. */
     astloans: { title: 'Loans', keys: [['asset_loan_days', 'Overdue after', 'loand', '', 'Overdue after', per('day')]],
       notes: { asset_loan_days: '0 turns this off.' } },
+    /* Damage and loss (COMPANY ASSETS 2, 2026-12-06): what the colleague
+       pays by cause, capped at the current value; who decides; the dispute
+       window; the salary deduction's limits; the yearly check. */
+    astpay: { title: 'Colleague pays, by cause', keys: [['asset_pay_wear', 'Fair wear', 'pcti', '', 'Fair wear', pctOf],
+      ['asset_pay_accident', 'Accident', 'pcti', '', 'Accident', pctOf],
+      ['asset_pay_negligence', 'Negligence', 'pcti', '', 'Negligence', pctOf],
+      ['asset_pay_loss', 'Loss', 'pcti', '', 'Loss', pctOf]],
+      notes: { asset_pay_loss: 'Percentage of the cost, up to the current value.' } },
+    astdecide: { title: 'Who decides', keys: [['asset_decide_two', 'HR recommends before an admin decides', 'onoff', '', 'HR recommends first', function (v) { return Number(v) ? 'on' : 'off'; }]] },
+    astdispute: { title: 'Dispute window', keys: [['asset_dispute_days', 'From the decision', 'dispw', '', 'Dispute window', per('day')]] },
+    astdeduct: { title: 'Salary deduction', keys: [['asset_deduct_months', 'Maximum months', 'dmon', '', 'Maximum months', per('month')],
+      ['asset_deduct_max', 'Maximum per month', 'rm', '', 'Maximum per month', function (v) { return 'RM ' + v; }]],
+      notes: { asset_deduct_max: 'Never above half of monthly wages with every other deduction (Employment Act 1955). That limit cannot be raised.' } },
+    astcheck: { title: 'Yearly check', keys: [['asset_check_month', 'Opens in month', 'chkm', '', 'Opens in month', function (v) { return Number(v) ? window.ADspaceClock.LONG[Number(v) - 1] : 'never'; }],
+      ['asset_check_days', 'Days to answer', 'chkd', '', 'Days to answer', per('day')]],
+      notes: { asset_check_month: '0 turns this off.' } },
     nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input', function (v) { return 'US$ ' + v; }],

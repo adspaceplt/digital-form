@@ -21,6 +21,13 @@
  *     its All gear here code over a grid of the items' codes) and Loans
  *     (overdue after N days). The scanning itself is /scan/ (js/scan.js).
  *
+ *   * Release 2 (2026-12-06): damage reports (`report=`, a record of its
+ *     own: HR recommends, an admin decides, the colleague accepts or
+ *     disputes in My records), repairs and disposal on an asset's record,
+ *     Deductions (`aview=deductions`, a month's lines for payroll) and the
+ *     Yearly check (`aview=check`); Settings › Assets' figures are
+ *     Business settings (js/admin.js SETTING_SHEETS).
+ *
  * Status and value are the database's (`asset_json`): never worked out
  * here.
  */
@@ -76,18 +83,66 @@
     taken: 'A type already has this name. Enter another name.',
     'bad-group': 'Choose a group.',
     'bad-life': 'Enter a useful life of 1 to 30 years, or leave it empty for no value.',
-    'too-long': 'Enter fewer characters.'
+    'too-long': 'Enter fewer characters.',
+    'rep-gone': 'This damage report no longer exists. Refresh the page.',
+    'not-held': 'You can report only an asset you hold.',
+    'police-needed': 'Add the police report for a theft.',
+    disposed: 'This asset has been disposed of. Revert the disposal first.',
+    'in-repair': 'This asset is in repair. Mark it repaired first.',
+    held: 'This asset is held by a colleague. Return it first.',
+    'bad-kind': 'Choose what happened.',
+    decided: 'This report has been decided. Revert the decision first.',
+    'not-decided': 'This report has no decision yet. Refresh the page.',
+    'not-recommended': 'HR recommends first. Ask HR to recommend.',
+    'bad-outcome': 'Choose an outcome.',
+    'bad-cause': 'Choose a cause.',
+    'bad-pct': 'Enter a percentage from 0 to 100.',
+    'bad-amount': 'Enter an amount above zero and no more than the cost.',
+    'bad-how': 'Choose how it is paid.',
+    'bad-months': 'Enter the number of months.',
+    'over-value': 'Enter a cost no more than the asset\'s current value.',
+    'over-limit': 'This is more than the law allows per month. Spread it over more months, or choose One payment.',
+    'no-salary': 'A salary deduction needs the colleague\'s salary in Personnel. Choose One payment, or ask HR to add the salary.',
+    paid: 'A payment or deduction has been recorded, so the decision cannot be reverted.',
+    'bad-report': 'Choose a damage report of this asset.',
+    'bad-back': 'Choose a Back by date on or after the Sent on date.',
+    'bad-why': 'Choose a reason.',
+    done: 'This repair is already done. Refresh the page.',
+    'not-disposed': 'This asset has not been disposed of. Refresh the page.',
+    exists: 'This year\'s check is already open.',
+    closed: 'This check has closed.',
+    accepted: 'You have accepted this decision.',
+    'window-closed': 'The time to dispute has passed. Accept it, or speak to HR.',
+    'reason-needed': 'Enter your reason.',
+    'agree-needed': 'Tick that you agree.',
+    'name-needed': 'Type your full name.'
   };
   function said(r) {
     var m = r && r.error && (r.error.message || '');
     if (m && /could not find|does not exist|schema cache/i.test(m)) return W.line.notYet;
     var d = (r && r.data) || r || {};
     if (d.error === 'too-long' && d.max) return 'Enter up to ' + d.max.toLocaleString('en') + ' characters.';
+    if (d.error === 'too-many-months' && d.max) return 'Enter ' + d.max + ' months or fewer.';
+    if (d.error === 'over-month-cap' && d.max != null) return 'Spread it over more months: at most ' + money(d.max, true) + ' per month.';
+    if (d.error === 'over-value' && d.value != null) return 'Enter a cost no more than the current value, ' + money(d.value, true) + '.';
+    if (d.error === 'bad-amount' && d.owed != null) return 'Enter an amount above zero and no more than ' + money(d.owed, true) + '.';
     return SAID[d.error] || 'Not saved. Please try again.';
   }
 
   var GROUPS = [['device', 'Devices'], ['gear', 'Shared equipment'], ['access', 'Access and parking'], ['other', 'Other']];
-  var STATE = { available: ['Available', 'is-off'], assigned: ['Assigned', 'is-ok'], on_loan: ['On loan', 'is-ok'], overdue: ['Overdue', 'is-danger'] };
+  var STATE = { available: ['Available', 'is-off'], assigned: ['Assigned', 'is-ok'], on_loan: ['On loan', 'is-ok'], overdue: ['Overdue', 'is-danger'],
+    in_repair: ['In repair', 'is-warn'], lost: ['Lost', 'is-danger'], disposed: ['Disposed', 'is-off'] };
+  var RSTATE = { reported: ['Waiting for HR', 'is-warn'], recommended: ['Waiting for decision', 'is-warn'], decided: ['Waiting for colleague', 'is-warn'],
+    disputed: ['Disputed', 'is-danger'], settling: ['Settling', 'is-warn'], closed: ['Closed', 'is-off'] };
+  var KINDW = { damaged: 'Damaged', lost: 'Lost', stolen: 'Stolen', stopped: 'Stopped working' };
+  var KIND_CHOICES = [['damaged', 'Damaged'], ['lost', 'Lost'], ['stolen', 'Stolen'], ['stopped', 'Stopped working']];
+  var OUT = { pays: 'Colleague pays', none: 'No charge', repair: 'Company repairs', insurance: 'Insurance claim', writeoff: 'Write off' };
+  var OUT_CHOICES = Object.keys(OUT).map(function (k) { return [k, OUT[k]]; });
+  var CAUSE = { wear: 'Fair wear', accident: 'Accident', negligence: 'Negligence', loss: 'Loss' };
+  var CAUSE_CHOICES = Object.keys(CAUSE).map(function (k) { return [k, CAUSE[k]]; });
+  var WHYW = { warranty: 'Warranty', wear: 'Wear and tear', damage: 'Damage repair' };
+  var DISP = { sold: 'Sold', scrapped: 'Scrapped', lost: 'Lost for good', donated: 'Donated' };
+  var DISP_CHOICES = Object.keys(DISP).map(function (k) { return [k, DISP[k]]; });
   var COND = { 'new': 'New', good: 'Good', fair: 'Fair', damaged: 'Damaged', missing: 'Missing parts' };
   var KIND = { receipt: 'Receipt', photo: 'Photo', handover: 'Handover photo', 'return': 'Return photo' };
   function chip(a) {
@@ -97,7 +152,12 @@
   }
 
   var st = { rows: null, types: [], people: [], suppliers: [], terms: null, find: '', fstate: '', fheld: '',
-             open: null, rec: null, picking: false, picked: {}, wired: false, view: 'register' };
+             open: null, rec: null, picking: false, picked: {}, wired: false, view: 'register', reports: [], report: null, rep: null, decideTwo: true };
+  var VIEWS = ['register', 'loans', 'deductions', 'check'];
+  function viewOf(v) { return VIEWS.indexOf(v) > -1 ? v : 'register'; }
+  function hideViews() {
+    ['astViewsBox', 'astRegView', 'astLoanView', 'astDedView', 'astChkView', 'astList', 'astBar', 'astTallies', 'astBulk'].forEach(function (k) { if ($(k)) $(k).hidden = true; });
+  }
 
   // ---- Team › Assets ------------------------------------------------------
   function wire() {
@@ -119,10 +179,13 @@
     $('astViews').addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('.acttab');
       if (!b) return;
-      st.view = b.getAttribute('data-av') === 'loans' ? 'loans' : 'register';
+      st.view = viewOf(b.getAttribute('data-av'));
       setUrl(); showView();
     });
     $('astLoanFind').addEventListener('input', function () { lo.find = this.value.trim().toLowerCase(); paintLoans(); });
+    $('astDedMonth').addEventListener('change', function () { de.month = this.value; loadDed(); });
+    $('astDedCopy').addEventListener('click', function () { dedCopy(this); });
+    $('astDedDown').addEventListener('click', dedDown);
     window.addEventListener('popstate', function () { if ($('teamAssetsPane') && !$('teamAssetsPane').hidden) enter(); });
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#teamAssetsPane .team-act')) shutMenus(); });
     if (window.ADspaceMenu) window.ADspaceMenu.onScroll(shutMenus);
@@ -135,12 +198,15 @@
     wire();
     var q = new URLSearchParams(location.search);
     st.open = q.get('asset') || null;
-    st.view = q.get('aview') === 'loans' ? 'loans' : 'register';
+    st.report = q.get('report') || null;
+    st.view = viewOf(q.get('aview'));
     $('astAdd').hidden = !may('work');
-    if (st.view === 'loans' && !st.open) { showView(); return; }
+    if (st.view !== 'register' && !st.open && !st.report) { showView(); return; }
     load();
   }
-  function urlState() { return { aview: st.view === 'loans' && !st.open ? 'loans' : '', asset: st.open || '' }; }
+  function urlState() {
+    return { aview: st.view !== 'register' && !st.open && !st.report ? st.view : '', asset: st.report ? '' : st.open || '', report: st.report || '' };
+  }
   /* The two views (Register, Loans) under their strip; an open record
      holds the pane alone. */
   function strip() {
@@ -152,14 +218,14 @@
     if (window.ADspaceForm && window.ADspaceForm.thumb) window.ADspaceForm.thumb($('astViews'));
   }
   function showView() {
+    if (st.report) { openReport(st.report); return; }
     if (st.open) { openRec(st.open); return; }
-    $('astViewsBox').hidden = false;
+    hideViews();
+    $('astViewsBox').hidden = false; $('astRec').hidden = true;
     strip();
-    if (st.view === 'loans') {
-      $('astRegView').hidden = true; $('astRec').hidden = true; $('astLoanView').hidden = false;
-      loadLoans();
-      return;
-    }
+    if (st.view === 'loans') { $('astLoanView').hidden = false; loadLoans(); return; }
+    if (st.view === 'deductions') { $('astDedView').hidden = false; loadDed(); return; }
+    if (st.view === 'check') { $('astChkView').hidden = false; loadCheck(); return; }
     paint();
   }
   function setUrl() { if (bridge.setUrl) bridge.setUrl(); }
@@ -172,8 +238,9 @@
       var d = r.data || {};
       if (r.error || d.error) { st.rows = null; $('astTallies').hidden = true; UI.failLine(box, 'The assets', said(r), load); return; }
       st.rows = d.rows || []; st.types = d.types || []; st.people = d.people || []; st.suppliers = d.suppliers || [];
-      st.terms = d.terms || null; st.nextRef = d.next_ref || '';
+      st.terms = d.terms || null; st.nextRef = d.next_ref || ''; st.reports = d.reports || []; st.decideTwo = d.decide_two !== false;
       fillHeld();
+      if (st.report) return openReport(st.report);
       if (st.open) return openRec(st.open);
       paint();
     });
@@ -201,19 +268,23 @@
     var valued = all.filter(function (a) { return a.value != null; });
     var val = valued.reduce(function (t, a) { return t + Number(a.value); }, 0), cost = valued.reduce(function (t, a) { return t + Number(a.cost || 0); }, 0);
     var waiting = all.filter(function (a) { return a.holder && !a.holder.acked_at; }).length;
+    var reps = st.reports || [], owed = reps.reduce(function (t, r) { return t + Number(r.owed || 0); }, 0);
+    var owers = {}; reps.forEach(function (r) { if (Number(r.owed) > 0) owers[r.member_id || r.name] = 1; });
     var cell = function (label, fig, line, warn) {
       return '<div class="tally-cell' + (warn ? ' is-warn' : '') + '"><span>' + esc(label) + '</span><b>' + esc(fig) + '</b>' + (line ? '<small>' + esc(line) + '</small>' : '') + '</div>';
     };
     box.innerHTML = '<div class="tally ast-tally">' +
       cell('Assets', String(all.length), n('assigned') + ' assigned · ' + n('available') + ' available') +
       cell('Current value', money(val), valued.length ? 'of ' + money(cost) : '') +
-      cell('Waiting for acknowledgement', String(waiting), '', waiting > 0) + '</div>';
+      cell('Waiting for acknowledgement', String(waiting), '', waiting > 0) +
+      cell('Damage reports open', String(reps.length), '', false) +
+      cell('Owed to the company', money(owed), Object.keys(owers).length ? plural(Object.keys(owers).length, 'colleague', 'colleagues') : '', false) + '</div>';
   }
   function paint() {
     var box = $('astList');
-    if (st.view === 'loans') { showView(); return; }
+    if (st.view !== 'register') { showView(); return; }
     $('astViewsBox').hidden = false; strip();
-    $('astLoanView').hidden = true; $('astRegView').hidden = false;
+    $('astLoanView').hidden = true; $('astDedView').hidden = true; $('astChkView').hidden = true; $('astRegView').hidden = false;
     $('astRec').hidden = true; box.hidden = false; $('astBar').hidden = false;
     if (!st.picking) $('astBulk').hidden = true;
     /* A write set the rows aside: read them again before drawing. */
@@ -232,6 +303,17 @@
     }
     box.innerHTML = '';
     var G = window.ADspaceGroup, filtered = rows.length !== all.length;
+    /* The open damage reports first, a card of their own (release 2). */
+    if (!filtered && (st.reports || []).length) {
+      box.appendChild(G.section({
+        route: 'assets', key: 'reports', name: 'Damage reports', count: st.reports.length, shut: G.shut('assets', 'reports', false),
+        table: function () {
+          var t = G.table('svc-row ast-row prow', ['Damage report', 'Colleague', 'Owed', 'Status', '']);
+          G.more(t, st.reports, 30, 'assets', reportRow);
+          return t;
+        }
+      }));
+    }
     GROUPS.forEach(function (g) {
       var mine = rows.filter(function (a) { return (a.grp || 'other') === g[0]; });
       if (!mine.length) return;
@@ -261,9 +343,9 @@
   function row(a) {
     var picking = st.picking, el = document.createElement(picking ? 'label' : 'button');
     if (!picking) el.type = 'button';
-    el.className = 'svc-row ast-row prow' + (picking ? ' is-picking' : '');
+    el.className = 'svc-row ast-row prow' + (picking ? ' is-picking' : '') + (a.state === 'disposed' ? ' is-faded' : '');
     var meta = [a.ref, a.type, a.serial ? 'SN ' + a.serial : ''].filter(Boolean);
-    var held = a.holder ? esc(a.holder.name) : '<span class="muted">—</span>';
+    var held = a.holder ? esc(a.holder.name) : a.disposal ? esc(DISP[a.disposal.how] + ' ' + day(a.disposal.on)) : '<span class="muted">—</span>';
     /* On a phone (`.prow`): the name over its reference and holder, the
        state on the name's line, the value under it. */
     el.innerHTML = '<span class="svc-name pr-main"><b>' + esc(a.name) + '</b><small>' + esc(meta.join(' · ')) + '</small>' +
@@ -375,8 +457,7 @@
   // ---- The record -----------------------------------------------------------
   function openRec(id) {
     var rec = $('astRec');
-    $('astViewsBox').hidden = true; $('astRegView').hidden = true; $('astLoanView').hidden = true;
-    $('astList').hidden = true; $('astBar').hidden = true; $('astTallies').hidden = true; $('astBulk').hidden = true; rec.hidden = false;
+    hideViews(); rec.hidden = false;
     if (!st.rec || st.rec.row.id !== id) UI.skeleton(rec, 4);
     return rpc('asset_get', { p_id: id }).then(function (r) {
       if (st.open !== id) return;
@@ -451,12 +532,18 @@
       if (l.back_at) out.push({ at: l.back_at, who: l.returned_by, key: a.id,
         what: l.returned_by && l.returned_by !== l.name ? 'Returned by ' + l.returned_by + ' for ' + l.name : 'Returned by ' + (l.returned_by || l.name) });
     });
+    recHistory(d, a, out);
     out.push({ at: a.created_at, who: a.made_by, what: a.cost != null ? 'Added at ' + money(a.cost) : 'Added', key: a.id });
     return out.sort(function (x, y) { return String(y.at).localeCompare(String(x.at)); });
   }
   function nextStep(a) {
     if (a.loan) return '<p class="railnote">With ' + esc(a.loan.name) + ' since ' + esc(at(a.loan.out_at)) + '.</p>' +
       (may('work') ? '<button class="btn ast-next" type="button" data-a="loanback">Mark returned</button>' : '');
+    if (a.state === 'disposed') return '<p class="railnote">' + esc(DISP[a.disposal.how] + ' on ' + day(a.disposal.on)) + '.</p>' +
+      (may('work') ? '<button class="btn ast-next" type="button" data-a="unbin">Revert</button>' : '');
+    if (a.state === 'in_repair' && a.repair) return '<p class="railnote">' + esc('With ' + (a.repair.supplier || 'the repairer') + (a.repair.back_by ? ', due back ' + day(a.repair.back_by) : '') + '.' +
+      '') + '</p>' +
+      (may('work') ? '<button class="btn btn-primary ast-next" type="button" data-a="fixed">Mark repaired</button>' : '');
     if (!may('work')) return '';
     if (a.state === 'available') return '<p class="railnote">Available to assign.</p><button class="btn btn-primary ast-next" type="button" data-a="assign">Assign</button>';
     if (a.holder && !a.holder.acked_at) return '<p class="railnote">Waiting for ' + esc(a.holder.name) + ' to acknowledge it in My records.</p>';
@@ -467,8 +554,13 @@
     var d = st.rec, a = d.row, rec = $('astRec'), work = may('work');
     var menu = (work ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="edit">Edit</button>' +
         (a.state === 'available' ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="assign">Assign</button>'
+          : a.state === 'disposed' || (!a.holder && !a.loan) ? ''
           : a.loan ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="loanback">Mark returned</button>'
           : '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="return">Return asset</button>') : '') +
+      (work && a.state !== 'disposed' ? '<button class="kmenu-item" data-g="4" type="button" role="menuitem" data-a="report">Report damage</button>' : '') +
+      (work && a.state !== 'disposed' && a.state !== 'in_repair' && !a.loan ? '<button class="kmenu-item" data-g="4" type="button" role="menuitem" data-a="repair">Send for repair</button>' : '') +
+      (work && a.state === 'disposed' ? '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-a="unbin">Revert disposal</button>' : '') +
+      (work && !a.holder && !a.loan && a.state !== 'disposed' && a.state !== 'in_repair' ? '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-a="dispose">Dispose</button>' : '') +
       (!a.used && may('manage') ? '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="delete" data-need="team.assets:manage">Delete</button>' : '');
     var files = d.files.filter(function (f) { return !f.removed_at || work; });
     var open = d.assignments.filter(function (h) { return !h.returned_on; })[0];
@@ -484,7 +576,7 @@
     var holders = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Assignments</h2>' +
         (d.assignments.length ? '<span class="tab-n">' + d.assignments.length + '</span>' : '') + '</div>' +
         (work && !a.loan ? open ? '<button class="btn btn-sm btn-quiet" type="button" data-a="return">' + RET + 'Return asset</button>'
-          : '<button class="btn btn-sm btn-quiet" type="button" data-a="assign">' + PLUS + 'Assign</button>' : '') + '</div>' +
+          : a.state === 'available' ? '<button class="btn btn-sm btn-quiet" type="button" data-a="assign">' + PLUS + 'Assign</button>' : '' : '') + '</div>' +
         (d.assignments.length ? '<div class="ast-holds">' + d.assignments.map(holderRow).join('') + '</div>' : '<p class="empty">Not assigned yet.</p>') + '</section>';
     var loans = d.loans || [];
     var scans = a.grp === 'gear' || loans.length ? '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Scan history</h2>' +
@@ -495,6 +587,7 @@
     var value = '<div class="railblock"><h3 class="railtitle">Value</h3><dl class="railmoney">' +
         '<div><dt>Cost</dt><dd>' + (a.cost != null ? esc(money(a.cost, true)) : '—') + '</dd></div>' +
         '<div><dt>Useful life</dt><dd>' + (a.life ? esc(plural(a.life, 'year', 'years')) : 'No value') + '</dd></div>' +
+        (Number(d.spent) > 0 ? '<div><dt>Spent on repairs</dt><dd>' + esc(money(d.spent, true)) + '</dd></div>' : '') +
         '<div class="is-total"><dt>Current value</dt><dd>' + (a.value != null ? esc(money(a.value, true)) : '—') + '</dd></div></dl></div>';
     var next = nextStep(a);
     rec.innerHTML = '<button class="backlink" type="button" data-a="back">' + BACK + 'Back</button>' +
@@ -503,7 +596,7 @@
           [a.ref, a.type, a.holder ? 'Assigned to ' + a.holder.name : a.loan ? 'With ' + a.loan.name : ''].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</p></div>' +
         '<div class="rec-ctl">' + chip(a) + (menu ? '<span class="team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="More actions" aria-expanded="false">' + DOTS +
           '</button><div class="kmenu" hidden role="menu">' + menu + '</div></span>' : '') + '</div></div></section>' +
-      '<div class="rec ast-body"><div class="rec-panes"><div class="msg" id="astRecMsg"></div><div class="rec-pane">' + details + holders + scans + hist + '</div></div>' +
+      '<div class="rec ast-body"><div class="rec-panes"><div class="msg" id="astRecMsg"></div><div class="rec-pane">' + details + holders + recParts(d, a, work) + scans + hist + '</div></div>' +
       '<aside class="rec-rail" aria-label="Asset value">' + value + (next ? '<div class="railblock"><h3 class="railtitle">Next step</h3>' + next + '</div>' : '') + '</aside></div>';
     if (window.ADspaceRecords) window.ADspaceRecords.paint($('astLog'), history(d), { empty: 'No entries.' });
     if (window.ADspaceActs && window.ADspaceActs.scan) window.ADspaceActs.scan(rec);
@@ -532,6 +625,14 @@
         if (k === 'addfile') addFile(a, b);
         if (k === 'file') openFile(b.getAttribute('data-id'), b);
         if (k === 'unfile-go' || k === 'unfile') fileRemove(b.getAttribute('data-id'), k === 'unfile-go');
+        if (k === 'report') openReportSheet({ asset: a, done: function () { openRec(a.id); } });
+        if (k === 'openrep') openReportAt(b.getAttribute('data-id'));
+        if (k === 'repair') openRepair(a, null);
+        if (k === 'repedit') openRepair(a, (st.rec.repairs || []).filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]);
+        if (k === 'fixed') markFixed(a, b.getAttribute('data-id'));
+        if (k === 'repdel') delRepair(a, b.getAttribute('data-id'));
+        if (k === 'dispose') openDispose(a);
+        if (k === 'unbin') unbin(a);
       });
     });
   }
@@ -547,6 +648,687 @@
         st.open = null; st.rec = null; st.rows = null; setUrl(); load();
         msg('astMsg', a.ref + ' deleted.', 'ok');
         return '';
+      });
+    });
+  }
+
+
+  // ---- Release 2: damage reports, repairs, disposal ------------------------------
+  /* A file picked in a sheet goes up at once, under the asset's own private
+     folder (sign-upload asks `asset_file_may`: Edit, or the colleague holding
+     it); the sheet's act joins it by its id. */
+  function upload(assetId, f, kind) {
+    var ext = /pdf$/i.test(f.type) ? 'pdf' : /png$/i.test(f.type) ? 'png' : 'jpg';
+    if (f.size > 10 * 1024 * 1024) return Promise.reject(new Error('Choose a file of 10 MB at most.'));
+    var cfg = window.ADSPACE_CONFIG || {};
+    return db.functions.invoke((cfg.s3 && cfg.s3.functionName) || 'sign-upload', { body: { purpose: 'asset', assetId: assetId, ext: ext, size: f.size } }).then(function (r) {
+      if (r.error || !r.data || !r.data.uploadUrl) throw new Error(SAID.denied);
+      return fetch(r.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': r.data.contentType }, body: f }).then(function (res) {
+        if (!res.ok) throw new Error('The file could not be saved. Try again.');
+        return rpc('asset_file_add', { p_asset: assetId, p_kind: kind || (ext === 'pdf' ? 'receipt' : 'photo'), p_key: r.data.key, p_name: f.name, p_size: f.size });
+      });
+    }).then(function (x) {
+      var d = (x && x.data) || {};
+      if (!x || x.error || d.error) throw new Error(said(x));
+      return d.id;
+    });
+  }
+  /* A sheet's file field: its act picks files and says how many are added;
+     `ids` keeps them for the sheet's answer. */
+  function fileField(label, word, ids, assetOf, kind, note) {
+    return { name: '__files', label: label, type: 'hidden', required: false, note: note,
+      act: [word, function (get, say, btn) {
+        var aid = assetOf(get);
+        if (!aid) { say('Choose an asset first.', 'err'); return; }
+        var pick = document.createElement('input');
+        pick.type = 'file'; pick.multiple = true; pick.accept = 'image/jpeg,image/png,application/pdf';
+        pick.addEventListener('change', function () {
+          var list = Array.prototype.slice.call(pick.files || []);
+          if (!list.length) return;
+          btn.disabled = true; say('Adding…');
+          list.reduce(function (p, f) { return p.then(function () { return upload(aid, f, kind).then(function (fid) { ids.push(fid); }); }); }, Promise.resolve())
+            .then(function () { btn.disabled = false; say(plural(ids.length, 'file', 'files') + ' added.', 'ok'); })
+            .catch(function (e) { btn.disabled = false; say((e && e.message) || 'The file could not be saved. Try again.', 'err'); });
+        });
+        pick.click();
+      }] };
+  }
+  function rchip(r) {
+    var s = RSTATE[r.state] || RSTATE.reported;
+    return '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span>';
+  }
+  function decisionWords(x) {
+    if (!x) return '';
+    if (x.outcome !== 'pays') return OUT[x.outcome] || '';
+    return 'Colleague pays ' + money(x.amount, true);
+  }
+  function decisionLine(x) {
+    if (!x || x.outcome !== 'pays') return x && x.cause ? CAUSE[x.cause] : '';
+    return [CAUSE[x.cause], Number(x.pct) + '% of ' + money(x.cost, true),
+      x.how === 'salary' ? 'Salary deduction over ' + plural(x.months, 'month', 'months') : 'One payment'].filter(Boolean).join(' · ');
+  }
+  /* A report as a row of the register's Damage reports card and the record's
+     part: the asset over its reference and kind, the colleague, what is owed. */
+  function reportRow(r) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'svc-row ast-row ast-reprow prow';
+    el.innerHTML = '<span class="svc-name pr-main"><b>' + esc(r.asset) + '</b><small>' + esc([r.ref, KINDW[r.kind], day(r.happened_on)].join(' · ')) + '</small>' +
+      '<small class="ast-who">' + esc(r.name) + '</small></span>' +
+      '<span class="ast-held">' + esc(r.name) + '</span>' +
+      '<span class="ast-val svc-amt pr-end">' + (r.owed > 0 ? '<b>' + esc(money(r.owed)) + '</b>' : '<span class="muted">—</span>') + '</span>' +
+      '<span class="ast-state pr-state">' + rchip(r) + '</span><span class="ast-go">' + CHEV + '</span>';
+    el.addEventListener('click', function () { openReportAt(r.id); });
+    return el;
+  }
+  function openReportAt(id) { st.report = id; pushUrl(); openReport(id); }
+  function partHead(title, n, act) {
+    return '<div class="viewhead"><div class="headmark"><h2>' + esc(title) + '</h2>' + (n ? '<span class="tab-n">' + esc(n) + '</span>' : '') + '</div>' + (act || '') + '</div>';
+  }
+  function quiet(k, glyph, word, extra) {
+    return '<button class="btn btn-sm btn-quiet" type="button" data-a="' + k + '"' + (extra || '') + '>' + (glyph || '') + esc(word) + '</button>';
+  }
+  /* The record's Damage reports, Repairs and servicing, and Disposal parts. */
+  function recParts(d, a, work) {
+    var reps = d.reports || [], fix = d.repairs || [], gone = d.disposals || [];
+    var held = a.holder ? a.holder.member_id : a.loan ? a.loan.member_id : null;
+    var out = '<section class="rec-part ast-part">' + partHead('Damage reports', reps.length,
+        work && a.state !== 'disposed' ? quiet('report', PLUS, 'Report damage') : '') +
+      (reps.length ? '<div class="ast-holds">' + reps.map(function (r) {
+        return '<button class="ast-hold ast-holdbtn" type="button" data-a="openrep" data-id="' + esc(r.id) + '"><span class="ast-hold-who"><b>' + esc(KINDW[r.kind]) + ' · ' + esc(r.name) + '</b><small>' +
+          esc([r.ref, day(r.happened_on), r.final ? decisionWords(r.final) : ''].filter(Boolean).join(' · ')) + '</small></span>' + rchip(r) + '</button>';
+      }).join('') + '</div>' : '<p class="empty">No damage reported.</p>') + '</section>';
+    out += '<section class="rec-part ast-part">' + partHead('Repairs and servicing', fix.length,
+        work && a.state !== 'disposed' && a.state !== 'in_repair' && !a.loan ? quiet('repair', PLUS, 'Send for repair') : '') +
+      (fix.length ? '<div class="ast-holds">' + fix.map(function (x) {
+        var s = x.done_on ? ['Done', 'is-off'] : ['In repair', 'is-warn'];
+        var line = [x.why === 'damage' && x.report_ref ? 'From ' + x.report_ref : WHYW[x.why], x.supplier,
+          x.done_on ? day(x.sent_on) + ' to ' + day(x.done_on) : day(x.sent_on) + (x.back_by ? ', back by ' + day(x.back_by) : '')].filter(Boolean);
+        var menu = work ? '<span class="team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="More actions for this repair" aria-expanded="false">' + DOTS + '</button>' +
+          '<div class="kmenu" hidden role="menu">' + (x.done_on ? '' : '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-a="fixed" data-id="' + esc(x.id) + '">Mark repaired</button>') +
+          '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="repedit" data-id="' + esc(x.id) + '">Edit</button>' +
+          (may('manage') ? '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="repdel" data-id="' + esc(x.id) + '" data-need="team.assets:manage">Delete</button>' : '') +
+          '</div></span>' : '';
+        return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(WHYW[x.why]) + '</b><small>' + esc(line.join(' · ')) + '</small></span>' +
+          '<span class="ast-hold-end"><span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span><span class="ast-sum">' + (x.cost != null ? esc(money(x.cost, true)) : '—') + '</span>' + menu + '</span></div>';
+      }).join('') + '<div class="ast-hold ast-total"><span class="ast-hold-who"><b>Spent on repairs</b></span><span class="ast-sum">' + esc(money(d.spent || 0, true)) + '</span></div></div>'
+        : '<p class="empty">No repairs.</p>') + '</section>';
+    if (gone.length) {
+      out += '<section class="rec-part ast-part">' + partHead('Disposal', '', work && a.disposal ? quiet('unbin', RET, 'Revert') : '') +
+        '<div class="ast-holds">' + gone.map(function (x) {
+          var gain = x.received != null && x.value_then != null ? Number(x.received) - Number(x.value_then) : null;
+          var line = [day(x.on), 'Value at disposal ' + money(x.value_then || 0, true), x.received != null ? 'received ' + money(x.received, true) : '',
+            gain == null ? '' : gain >= 0 ? money(gain, true) + ' gain' : money(-gain, true) + ' loss', x.note || ''].filter(Boolean);
+          return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(DISP[x.how]) + '</b><small>' + esc(line.join(' · ')) + '</small></span>' +
+            '<span class="chip-state ' + (x.reverted_at ? 'is-off">Reverted' : 'is-off">Disposed') + '</span></div>';
+        }).join('') + '</div></section>';
+    }
+    void held;
+    return out;
+  }
+  function recHistory(d, a, out) {
+    (d.reports || []).forEach(function (r) { out.push({ at: r.created_at, who: r.made_by, what: KINDW[r.kind] + ' reported: ' + r.ref, key: a.id }); });
+    (d.repairs || []).forEach(function (x) {
+      out.push({ at: x.created_at, who: x.made_by, what: 'Sent for repair to ' + (x.supplier || 'a repairer'), key: a.id });
+      if (x.done_on) out.push({ at: x.done_on + 'T12:00:00', who: '', what: 'Repaired', key: a.id });
+    });
+    (d.disposals || []).forEach(function (x) {
+      out.push({ at: x.created_at, who: x.made_by, what: DISP[x.how], key: a.id });
+      if (x.reverted_at) out.push({ at: x.reverted_at, who: x.reverted_by, what: 'Disposal reverted', key: a.id });
+    });
+  }
+
+  /* Report damage or loss: from an asset's record (the asset given, its
+     holder the colleague), from the register (both chosen), or a return in
+     poor condition (`o.from`). */
+  function openReportSheet(o) {
+    var a = o.asset, ids = [];
+    var held = (st.rows || []).filter(function (x) { return x.state !== 'disposed'; });
+    var who = a && (a.holder || a.loan) ? (a.holder || a.loan).member_id : '';
+    window.ADspaceConfirm.ask({
+      title: 'Report damage or loss', go: 'Send report', wait: true,
+      body: a ? a.name + ' · ' + a.ref : '',
+      fields: [
+        a ? null : { name: 'asset', label: 'Asset', choices: [['', 'Choose an asset']].concat(held.map(function (x) { return [x.id, x.name + ' · ' + x.ref]; })) },
+        { name: 'member', label: 'Colleague', choices: [['', 'Choose a colleague']].concat(st.people.map(function (p) { return [p.id, p.name]; })), value: who },
+        { name: 'kind', label: 'What happened', choices: KIND_CHOICES, seg: true, value: 'damaged' },
+        { name: 'on', label: 'On', type: 'date', value: today(), max: today() },
+        { name: 'what', label: 'Details', rows: 3 },
+        fileField('Photos', 'Add photos', ids, function (get) { return a ? a.id : get('asset') && get('asset').value; }, 'damage', 'For a theft, add the police report.')
+      ].filter(Boolean),
+      check: function (x) { return x.asset === '' ? 'Choose an asset.' : !x.member ? SAID['bad-colleague'] : x.kind === 'stolen' && !ids.length ? SAID['police-needed'] : ''; }
+    }, function (x) {
+      return rpc('asset_report_add', { p_asset: a ? a.id : x.asset, p_member: x.member, p_kind: x.kind, p_on: x.on, p_what: x.what, p_files: ids, p_assignment: null }).then(function (r) {
+        var d = r.data || {};
+        if (r.error || d.error) return said(r);
+        st.rows = null;
+        msg(o.host || 'astRecMsg', d.ref + ' sent to HR.', 'ok');
+        if (o.done) o.done(d);
+        return '';
+      });
+    });
+  }
+
+  // ---- A damage report's record -------------------------------------------------
+  function openReport(id) {
+    var rec = $('astRec');
+    hideViews(); rec.hidden = false;
+    if (!st.rep || st.rep.row.id !== id) UI.skeleton(rec, 4);
+    return rpc('asset_report_get', { p_id: id }).then(function (r) {
+      if (st.report !== id) return;
+      var d = r.data || {};
+      if (r.error || d.error) {
+        if (d.error === 'not-found') { st.report = null; st.rep = null; setUrl(); showView(); msg('astMsg', SAID['rep-gone'], 'err'); return; }
+        UI.failLine(rec, 'The damage report', said(r), function () { openReport(id); });
+        return;
+      }
+      st.rep = d;
+      paintReport();
+    });
+  }
+  function box(title, x, by, tag) {
+    if (!x) return '<div class="ast-box is-empty"><h4>' + esc(title) + '</h4><p class="muted">' + esc(by) + '</p></div>';
+    return '<div class="ast-box"><h4>' + esc(title) + (tag ? ' <span class="chip">' + esc(tag) + '</span>' : '') + '</h4><p>' + esc(decisionWords(x)) + '</p>' +
+      (decisionLine(x) ? '<p class="sub">' + esc(decisionLine(x)) + '</p>' : '') + (x.note ? '<p class="sub">' + esc(x.note) + '</p>' : '') +
+      '<p class="sub">' + esc([x.by, day(x.at)].filter(Boolean).join(' · ')) + '</p></div>';
+  }
+  function track(r, two) {
+    var steps = [['Reported', day(r.created_at)]];
+    if (two) steps.push(['HR recommends', r.rec ? day(r.rec.at) : '']);
+    steps.push(['Admin decides', r.final ? day(r.final.at) : '']);
+    var pays = r.final && r.final.amount > 0;
+    if (!r.final || pays) steps.push(['Accepted', r.accepted_at ? day(r.accepted_at) : '']);
+    if (!r.final || pays) steps.push(['Settling', pays && r.paid > 0 ? money(r.paid) + ' of ' + money(r.final.amount) : '']);
+    steps.push(['Closed', r.state === 'closed' ? 'Nothing owed' : '']);
+    var done = { Reported: true, 'HR recommends': !!r.rec || !!r.final, 'Admin decides': !!r.final, Accepted: !!r.accepted_at || (r.final && r.paid > 0),
+      Settling: r.state === 'closed', Closed: r.state === 'closed' };
+    var now = false;
+    return '<ol class="ast-track">' + steps.map(function (s) {
+      var cls = done[s[0]] ? 'is-done' : now ? 'is-todo' : 'is-now';
+      if (!done[s[0]]) now = true;
+      return '<li class="' + cls + '"><b>' + esc(s[0]) + '</b>' + (s[1] ? '<small>' + esc(s[1]) + '</small>' : '') + '</li>';
+    }).join('') + '</ol>';
+  }
+  function paintReport() {
+    var d = st.rep, r = d.row, a = d.asset || {}, rec = $('astRec'), work = may('work'), boss = may('manage');
+    var undecided = !r.final, two = d.decide_two;
+    var paid = (r.lines || []).some(function (l) { return l.done_at; });
+    var menu = (work && undecided ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="redit">Edit</button>' : '') +
+      (boss && r.state === 'reported' && !(r.rounds || []).length && !(d.repairs || []).length ?
+        '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="rdel" data-need="team.assets:manage">Delete</button>' : '');
+    var files = (d.files || []).filter(function (f) { return !f.removed_at; });
+    var what = '<section class="rec-part ast-part">' + partHead('What happened') +
+      '<p class="ast-text">' + esc(r.what) + '</p>' +
+      '<dl class="facts ast-facts">' + fact('Type', esc(KINDW[r.kind])) + fact('Happened on', esc(day(r.happened_on))) +
+        fact('Reported by', esc(r.made_by || '')) + fact('About', esc(r.name)) + '</dl>' +
+      (files.length ? '<div class="ast-files">' + files.map(function (f) {
+        return '<button class="btn btn-sm btn-quiet" type="button" data-a="file" data-id="' + esc(f.id) + '">' + (f.kind === 'police' || /\.pdf$/i.test(f.name) ? FILE : CAM) + '<span>' + esc(f.name) + '</span></button>';
+      }).join('') + '</div>' : '') + '</section>';
+    var acts = '';
+    if (undecided && work && two) acts += quiet('recommend', '', r.rec ? 'Change recommendation' : 'Recommend');
+    if (!undecided && boss && !paid) acts += quiet('revert', RET, 'Revert');
+    var answer = r.accepted_at ? '<div class="ast-holds"><div class="ast-hold"><span class="ast-hold-who"><b>' + esc(r.name) + ' accepted</b><small>' +
+        esc(r.consent_words + ' Signed ' + r.consent_name + ' · ' + day(r.accepted_at)) + '</small></span><span class="chip-state is-ok">Accepted</span></div></div>'
+      : r.state === 'decided' ? '<p class="railnote">Waiting for ' + esc(r.name) + ' to accept or dispute by ' + esc(day(r.until)) + '.</p>' : '';
+    var rounds = (r.rounds || []).map(function (x) {
+      return '<div class="ast-hold"><span class="ast-hold-who"><b>Disputed by ' + esc(r.name) + '</b><small>' +
+        esc([day(x.disputed_at), x.reason, x.final ? 'was: ' + decisionWords(x.final) : ''].filter(Boolean).join(' · ')) + '</small></span><span class="chip-state is-danger">Disputed</span></div>';
+    }).join('');
+    var decision = '<section class="rec-part ast-part">' + partHead('Decision', '', acts) +
+      '<div class="ast-decide">' + (two ? box('HR recommends', r.rec, 'Not recommended') : '') +
+        box('Final decision', r.final, undecided ? 'Not decided' : '', r.final ? (r.as_rec ? 'As HR recommended' : two && r.rec ? 'Changed' : '') : '') + '</div>' +
+      answer + (rounds ? '<div class="ast-holds">' + rounds + '</div>' : '') + '</section>';
+    var lines = r.lines || [];
+    var pays = lines.length ? '<section class="rec-part ast-part">' + partHead('Payments', lines.filter(function (l) { return l.done_at; }).length + ' of ' + lines.length) +
+      '<div class="ast-holds">' + lines.map(function (l) {
+        var t = l.kind === 'salary' ? monthWord(l.month) + ' salary' : 'Payment on ' + day(l.paid_on);
+        var sub = l.done_at ? (l.kind === 'salary' ? 'Deducted · marked by ' + (l.done_by || '') + ' · ' + day(l.done_at) : 'Recorded by ' + (l.done_by || '') + (l.note ? ' · ' + l.note : '')) : 'Due';
+        return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(t) + (l.kind === 'salary' ? ' · ' + l.n + ' of ' + l.of_n : '') + '</b><small>' + esc(sub) + '</small></span>' +
+          '<span class="ast-hold-end"><span class="ast-sum">' + esc(money(l.amount, true)) + '</span>' +
+          (work && l.kind === 'payment' ? '<button class="btn btn-sm btn-quiet" type="button" data-a="payundo" data-id="' + esc(l.id) + '">Undo</button>' : '') + '</span></div>';
+      }).join('') + '</div></section>' : '';
+    var owed = r.final && r.final.amount > 0 ? '<div class="railblock"><h3 class="railtitle">Still owed</h3><p class="ast-big">' + esc(money(r.owed, true)) + '</p>' +
+        '<p class="railnote">of ' + esc(money(r.final.amount, true)) + nextDue(lines) + '</p>' +
+        (work && r.owed > 0 ? '<button class="btn btn-primary ast-next" type="button" data-a="pay">Record payment</button>' : '') + '</div>' : '';
+    var next = '';
+    if (undecided && two && !r.rec && work) next = '<p class="railnote">HR recommends what happens next.</p><button class="btn btn-primary ast-next" type="button" data-a="recommend">Recommend</button>';
+    else if (undecided && (r.rec || !two) && boss) next = '<p class="railnote">' + (r.rec ? 'HR has recommended. Confirm or change it.' : 'Decide what happens next.') + '</p><button class="btn btn-primary ast-next" type="button" data-a="decide">Decide</button>';
+    else if (undecided && r.rec) next = '<p class="railnote">Waiting for an admin to decide.</p>';
+    var side = owed + (next ? '<div class="railblock"><h3 class="railtitle">Next step</h3>' + next + '</div>' : '') +
+      '<div class="railblock"><h3 class="railtitle">Asset</h3><dl class="railmoney"><div><dt>Reference</dt><dd>' + esc(a.ref || '') + '</dd></div>' +
+      '<div><dt>Current value</dt><dd>' + (a.value != null ? esc(money(a.value, true)) : '—') + '</dd></div>' +
+      '<div><dt>Status</dt><dd>' + esc((STATE[a.state] || STATE.available)[0]) + '</dd></div></dl>' +
+      '<button class="btn btn-sm btn-quiet ast-next" type="button" data-a="toasset">Open asset</button></div>';
+    rec.innerHTML = '<button class="backlink" type="button" data-a="rback">' + BACK + 'Back</button>' +
+      '<section class="panel rec-head ast-head"><div class="rec-id is-nomark"><div class="rec-who"><div class="rec-name"><h2>' + esc(KINDW[r.kind] + ': ' + r.asset) + '</h2></div>' +
+        '<p class="rec-id-meta">' + [r.ref, r.asset_ref, r.name].map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</p></div>' +
+        '<div class="rec-ctl">' + rchip(r) + (menu ? '<span class="team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="More actions" aria-expanded="false">' + DOTS +
+          '</button><div class="kmenu" hidden role="menu">' + menu + '</div></span>' : '') + '</div></div></section>' +
+      '<section class="rec-part ast-part ast-trackpart">' + track(r, two) + '</section>' +
+      '<div class="rec ast-body"><div class="rec-panes"><div class="msg" id="astRecMsg"></div><div class="rec-pane">' + what + decision + pays + '</div></div>' +
+      '<aside class="rec-rail" aria-label="What is owed">' + side + '</aside></div>';
+    if (window.ADspaceActs && window.ADspaceActs.scan) window.ADspaceActs.scan(rec);
+    Array.prototype.forEach.call(rec.querySelectorAll('.kmenu'), function (m) { if (window.ADspaceMenu.tidy) window.ADspaceMenu.tidy(m); });
+    Array.prototype.forEach.call(rec.querySelectorAll('[data-a]'), function (b) {
+      b.addEventListener('click', function (e) {
+        var k = b.getAttribute('data-a');
+        e.stopPropagation();
+        if (k === 'menu') {
+          var m = b.parentNode.querySelector('.kmenu'), open = m.hidden;
+          shutMenus(); m.hidden = !open; b.setAttribute('aria-expanded', String(open));
+          if (open) window.ADspaceMenu.place(b, m);
+          return;
+        }
+        shutMenus();
+        if (k === 'rback') { st.report = null; st.rep = null; setUrl(); showView(); window.ADspaceChrome.scrollTo(0); }
+        if (k === 'toasset') { st.report = null; st.rep = null; st.open = r.asset_id; pushUrl(); openRec(r.asset_id); }
+        if (k === 'recommend') openDecide(r, d, false);
+        if (k === 'decide') openDecide(r, d, true);
+        if (k === 'revert') revertDecision(r);
+        if (k === 'pay') openPay(r);
+        if (k === 'payundo') payUndo(r, b.getAttribute('data-id'));
+        if (k === 'redit') editReport(r);
+        if (k === 'rdel') delReport(r);
+        if (k === 'file') openFile(b.getAttribute('data-id'), b);
+      });
+    });
+  }
+  function monthWord(m) { return m ? window.ADspaceClock.month(String(m).slice(0, 10), { long: true }) : ''; }
+  function nextDue(lines) {
+    var n = (lines || []).filter(function (l) { return l.kind === 'salary' && !l.done_at; })[0];
+    return n ? ' · next ' + money(n.amount, true) + ' with ' + monthWord(n.month) + '’s salary' : '';
+  }
+  function reloadRep(r) { st.rows = null; return openReport(r.id); }
+  /* HR's recommendation (Edit) and the final decision (Full control): one
+     sheet, the % following the cause's setting, the amount worked out and
+     changeable, the payment's way and months. */
+  function openDecide(r, d, final) {
+    var base = (final ? r.rec : null) || {}, pays = d.pays || {}, lim = d.limits || {};
+    var val = d.asset && d.asset.value;
+    var cause0 = base.cause || 'negligence';
+    var on = function (get, name, show) { var f = get(name); var w = f && f.closest && f.closest('.askentry'); if (w) w.hidden = !show; };
+    var amountOf = function (get) {
+      var typed = String(get('amount').value || '').replace(/,/g, '').trim();
+      if (typed !== '') return Number(typed);
+      var c = Number(String(get('cost').value || '').replace(/,/g, '')), p = Number(get('pct').value);
+      return isFinite(c) && isFinite(p) ? Math.round(c * p) / 100 : 0;
+    };
+    window.ADspaceConfirm.ask({
+      title: final ? 'Decide' : 'Recommend', go: final ? 'Confirm decision' : 'Recommend', wait: true,
+      body: r.ref + ' · ' + r.asset + ' · ' + r.name,
+      fields: [
+        final && r.rec ? { line: 'HR recommends: ' + decisionWords(r.rec) + (decisionLine(r.rec) ? ' · ' + decisionLine(r.rec) : '') } : null,
+        { name: 'outcome', label: 'Outcome', choices: OUT_CHOICES, value: base.outcome || 'pays' },
+        { name: 'cause', label: 'Cause', choices: CAUSE_CHOICES, seg: true, value: cause0, required: false },
+        { name: 'cost', label: 'Cost', pre: 'RM', inputMode: 'decimal', check: 'number', required: false, half: true,
+          value: base.cost != null ? Number(base.cost).toFixed(2) : '', note: val != null ? 'At most the current value, ' + money(val, true) + '.' : '' },
+        { name: 'pct', label: 'Colleague pays', unit: '%', inputMode: 'decimal', check: 'number', required: false, half: true,
+          value: String(base.pct != null ? Number(base.pct) : pays[cause0] != null ? Number(pays[cause0]) : 100) },
+        { name: 'amount', label: 'Amount', pre: 'RM', inputMode: 'decimal', check: 'number', required: false,
+          value: base.amount != null && base.outcome === 'pays' ? Number(base.amount).toFixed(2) : '', note: 'Leave empty to work it out from the cost and the %.' },
+        { name: 'how', label: 'Paid by', choices: [['salary', 'Salary deduction'], ['once', 'One payment']], seg: true, value: base.how || 'salary', required: false, half: true },
+        { name: 'months', label: 'Months', inputMode: 'numeric', check: 'whole', required: false, half: true,
+          value: String(base.months || Math.min(4, Number(lim.months) || 4)), note: lim.months ? 'At most ' + plural(Number(lim.months), 'month', 'months') + ' and ' + money(lim.max, true) + ' per month.' : '' },
+        { name: 'note', label: final ? 'Note to ' + r.name : 'Note', rows: 2, required: false, value: base.note || '' }
+      ].filter(Boolean),
+      preview: function (get) {
+        if (get('outcome').value !== 'pays') return ['', '', ''];
+        var amt = amountOf(get), m = Number(get('months').value) || 0;
+        return ['Amount payable', money(amt, true), get('how').value === 'salary' && m > 0 ? money(Math.round(amt * 100 / m) / 100, true) + ' per month. Needs ' + r.name + '’s written consent.' : ''];
+      },
+      change: function (name, get) {
+        var pay = get('outcome').value === 'pays';
+        ['cause', 'cost', 'pct', 'amount', 'how'].forEach(function (k) { on(get, k, pay || k === 'cause' || k === 'cost'); });
+        on(get, 'months', pay && get('how').value === 'salary');
+        if (name === 'cause' && pays[get('cause').value] != null) get('pct').value = String(Number(pays[get('cause').value]));
+      },
+      check: function (x) {
+        if (x.outcome !== 'pays') return '';
+        if (!x.cause) return SAID['bad-cause'];
+        if (!(Number(String(x.cost).replace(/,/g, '')) > 0)) return SAID['bad-cost'];
+        if (x.how === 'salary' && !(Number(x.months) >= 1)) return SAID['bad-months'];
+        return '';
+      }
+    }, function (x) {
+      var num = function (v) { var t = String(v || '').replace(/,/g, '').trim(); return t === '' ? null : Number(t); };
+      var vals = { outcome: x.outcome, cause: x.cause || null, cost: num(x.cost), note: x.note || '' };
+      if (x.outcome === 'pays') { vals.pct = num(x.pct); vals.amount = num(x.amount); vals.how = x.how; vals.months = x.how === 'salary' ? num(x.months) : null; }
+      return rpc(final ? 'asset_report_decide' : 'asset_report_recommend', { p_id: r.id, p_values: vals, p_expected: r.updated_at }).then(function (res) {
+        var dd = res.data || {};
+        if (dd.error === 'stale') { reloadRep(r); return said(res); }
+        if (res.error || dd.error) return said(res);
+        reloadRep(r);
+        return '';
+      });
+    });
+    setTimeout(function () { var g = document.querySelector('select[id^="askSheetField"] option[value="pays"]'); if (g) g.parentNode.dispatchEvent(new Event('change', { bubbles: true })); }, 0);
+  }
+  function revertDecision(r) {
+    window.ADspaceConfirm.ask({ title: 'Revert the decision?', tone: 'warn', go: 'Revert', wait: true,
+      body: r.name + '’s answer and the deductions still to come will be deleted. The report will wait for a new decision.' }, function () {
+      return rpc('asset_report_revert', { p_id: r.id }).then(function (res) {
+        var dd = res.data || {};
+        if (res.error || dd.error) return said(res);
+        reloadRep(r);
+        return '';
+      });
+    });
+  }
+  function openPay(r) {
+    window.ADspaceConfirm.ask({ title: 'Record payment', go: 'Record payment', wait: true, body: r.ref + ' · ' + money(r.owed, true) + ' still owed',
+      fields: [
+        { name: 'amount', label: 'Amount', pre: 'RM', inputMode: 'decimal', check: 'number', value: Number(r.owed).toFixed(2), half: true },
+        { name: 'on', label: 'Paid on', type: 'date', value: today(), max: today(), half: true },
+        { name: 'note', label: 'Note', required: false, placeholder: 'Cash, bank transfer' }]
+    }, function (x) {
+      return rpc('asset_report_pay', { p_id: r.id, p_amount: Number(String(x.amount).replace(/,/g, '')), p_on: x.on, p_note: x.note || '' }).then(function (res) {
+        var dd = res.data || {};
+        if (res.error || dd.error) return said(res);
+        reloadRep(r).then(function () {
+          if (bridge.undoHere) bridge.undoHere('Payment recorded.', function () { payUndo(r, dd.id); }, $('astRecMsg'));
+        });
+        return '';
+      });
+    });
+  }
+  function payUndo(r, line) {
+    rpc('asset_report_pay_undo', { p_line: line }).then(function (res) {
+      var dd = res.data || {};
+      if (res.error || dd.error) { msg('astRecMsg', said(res), 'err'); return; }
+      reloadRep(r);
+    });
+  }
+  function editReport(r) {
+    window.ADspaceConfirm.ask({ title: 'Edit damage report', go: 'Save', wait: true, body: r.ref,
+      fields: [
+        { name: 'kind', label: 'What happened', choices: KIND_CHOICES, seg: true, value: r.kind },
+        { name: 'on', label: 'On', type: 'date', value: r.happened_on, max: today() },
+        { name: 'what', label: 'Details', rows: 3, value: r.what }]
+    }, function (x) {
+      return rpc('asset_report_edit', { p_id: r.id, p_kind: x.kind, p_on: x.on, p_what: x.what, p_expected: r.updated_at }).then(function (res) {
+        var dd = res.data || {};
+        if (dd.error === 'stale') { reloadRep(r); return said(res); }
+        if (res.error || dd.error) return said(res);
+        reloadRep(r);
+        return '';
+      });
+    });
+  }
+  function delReport(r) {
+    window.ADspaceConfirm.ask({ title: 'Delete damage report?', tone: 'danger', go: 'Delete', wait: true,
+      body: r.ref + ' will be deleted. Its photos stay with the asset. This cannot be undone.',
+      field: { label: 'Type the reference to confirm', match: r.ref } }, function (v) {
+      return rpc('asset_report_delete', { p_id: r.id, p_ref: v }).then(function (res) {
+        var dd = res.data || {};
+        if (res.error || dd.error) return said(res);
+        st.report = null; st.rep = null; st.rows = null; setUrl(); showView();
+        msg('astMsg', r.ref + ' deleted.', 'ok');
+        return '';
+      });
+    });
+  }
+
+  // ---- Repairs and disposal -----------------------------------------------------
+  function openRepair(a, x) {
+    var ids = [], reps = (st.rec && st.rec.reports || []).filter(function (r) { return r.state !== 'closed' || (x && x.report_id === r.id); });
+    var v = x || {};
+    window.ADspaceConfirm.ask({
+      title: x ? 'Edit repair' : 'Send for repair', go: x ? 'Save' : 'Send for repair', wait: true, body: a.name + ' · ' + a.ref,
+      fields: [
+        { name: 'why', label: 'Reason', choices: [['warranty', 'Warranty'], ['wear', 'Wear and tear'], ['damage', 'Damage report']], seg: true, value: v.why || (reps.length ? 'damage' : 'wear') },
+        { name: 'report', label: 'Damage report', required: false, value: v.report_id || (reps[0] && reps[0].id) || '',
+          choices: [['', 'Choose a report']].concat((st.rec && st.rec.reports || []).map(function (r) { return [r.id, r.ref + ' · ' + KINDW[r.kind] + ' · ' + r.name]; })) },
+        { name: 'supplier', label: 'Repairer', value: v.supplier_id || '', note: 'From Suppliers.',
+          choices: [['', 'Choose a supplier']].concat(st.suppliers.map(function (s) { return [s.id, s.name]; })) },
+        { name: 'sent', label: 'Sent on', type: 'date', value: v.sent_on || today(), max: today(), half: true },
+        { name: 'back', label: 'Back by', type: 'date', value: v.back_by || '', required: false, half: true },
+        { name: 'cost', label: 'Cost', pre: 'RM', inputMode: 'decimal', check: 'number', required: false, value: v.cost != null ? Number(v.cost).toFixed(2) : '' },
+        fileField('Quote or invoice', 'Add file', ids, function () { return a.id; }, 'quote'),
+        { name: 'note', label: 'Note', rows: 2, required: false, value: v.note || '' }],
+      change: function (name, get) { var w = get('report').closest('.askentry'); if (w) w.hidden = get('why').value !== 'damage'; },
+      check: function (y) { return y.why === 'damage' && !y.report ? 'Choose a report.' : !y.supplier ? SAID['bad-supplier'] : y.back && y.back < y.sent ? SAID['bad-back'] : ''; }
+    }, function (y) {
+      var vals = { why: y.why, report_id: y.why === 'damage' ? y.report : null, supplier_id: y.supplier, sent_on: y.sent, back_by: y.back || null,
+        cost: y.cost === '' ? null : Number(String(y.cost).replace(/,/g, '')), note: y.note || '', files: ids };
+      return rpc('asset_repair_save', { p_id: x ? x.id : null, p_asset: a.id, p_values: vals, p_expected: x ? x.updated_at : null }).then(function (res) {
+        var dd = res.data || {};
+        if (res.error || dd.error) return said(res);
+        st.rows = null; openRec(a.id);
+        return '';
+      });
+    });
+    setTimeout(function () { var g = document.querySelector('select[id^="askSheetField"] option[value="warranty"]'); if (g) g.parentNode.dispatchEvent(new Event('change', { bubbles: true })); }, 0);
+  }
+  function markFixed(a, id) {
+    var x = (st.rec.repairs || []).filter(function (y) { return y.id === id; })[0] || (st.rec.repairs || []).filter(function (y) { return !y.done_on; })[0];
+    if (!x) return;
+    window.ADspaceConfirm.ask({ title: 'Mark repaired', go: 'Mark repaired', wait: true,
+      body: a.name + (a.holder ? ' goes back to ' + a.holder.name + '.' : ' is available again.'),
+      fields: [{ name: 'on', label: 'Back on', type: 'date', value: today(), max: today(), min: x.sent_on }] }, function (y) {
+      return rpc('asset_repair_done', { p_id: x.id, p_on: y.on }).then(function (res) {
+        var dd = res.data || {};
+        if (res.error || dd.error) return said(res);
+        st.rows = null;
+        openRec(a.id).then(function () {
+          if (bridge.undoHere) bridge.undoHere(a.name + ' repaired.', function () {
+            rpc('asset_repair_done', { p_id: x.id, p_on: null }).then(function (u) {
+              var ud = u.data || {};
+              if (u.error || ud.error) { msg('astRecMsg', said(u), 'err'); return; }
+              st.rows = null; openRec(a.id);
+            });
+          }, $('astRecMsg'));
+        });
+        return '';
+      });
+    });
+  }
+  function delRepair(a, id) {
+    window.ADspaceConfirm.ask({ title: 'Delete repair?', tone: 'danger', go: 'Delete', wait: true,
+      body: 'This repair and its cost will be deleted. Its files stay with the asset. This cannot be undone.' }, function () {
+      return rpc('asset_repair_delete', { p_id: id }).then(function (res) {
+        var dd = res.data || {};
+        if (res.error || dd.error) return said(res);
+        st.rows = null; openRec(a.id);
+        return '';
+      });
+    });
+  }
+  function openDispose(a) {
+    var ids = [];
+    window.ADspaceConfirm.ask({
+      title: 'Dispose', go: 'Dispose', wait: true, body: a.name + ' · ' + a.ref,
+      fields: [
+        { name: 'how', label: 'Reason', choices: DISP_CHOICES, seg: true, value: 'sold' },
+        { name: 'on', label: 'On', type: 'date', value: today(), max: today(), half: true },
+        { name: 'received', label: 'Received', pre: 'RM', inputMode: 'decimal', check: 'number', required: false, half: true },
+        { name: 'note', label: 'Note', rows: 2, required: false },
+        fileField('Proof', 'Add receipt or letter', ids, function () { return a.id; }, 'proof'),
+        { line: 'The asset\u2019s history is kept. Revert disposal brings it back.' }],
+      preview: function (get) {
+        var got = String(get('received').value || '').replace(/,/g, '').trim();
+        if (a.value == null || got === '' || !isFinite(Number(got))) return ['', '', ''];
+        var diff = Number(got) - Number(a.value);
+        return [diff >= 0 ? money(diff, true) + ' gain' : money(-diff, true) + ' loss', '', 'Current value ' + money(a.value, true) + ' · received ' + money(Number(got), true)];
+      }
+    }, function (x) {
+      return rpc('asset_dispose', { p_asset: a.id, p_values: { how: x.how, on: x.on, received: x.received === '' ? null : Number(String(x.received).replace(/,/g, '')), note: x.note || '', files: ids } }).then(function (res) {
+        var dd = res.data || {};
+        if (res.error || dd.error) return said(res);
+        st.rows = null;
+        openRec(a.id).then(function () {
+          if (bridge.undoHere) bridge.undoHere(a.name + ' disposed.', function () { unbin(a); }, $('astRecMsg'));
+        });
+        return '';
+      });
+    });
+  }
+  function unbin(a) {
+    rpc('asset_dispose_revert', { p_asset: a.id }).then(function (res) {
+      var dd = res.data || {};
+      if (res.error || dd.error) { msg('astRecMsg', said(res), 'err'); return; }
+      st.rows = null; openRec(a.id);
+    });
+  }
+
+  // ---- Team › Assets › Deductions -------------------------------------------------
+  /* A month's salary deduction lines for payroll: Copy for payroll, Download,
+     and a tick once deducted in AutoCount. */
+  var de = { d: null, month: '' };
+  function loadDed() {
+    var box = $('astDedList');
+    if (!de.d) UI.skeleton(box, 3);
+    return rpc('asset_deductions_list', { p_month: de.month || null }).then(function (r) {
+      var d = r.data || {};
+      if (st.view !== 'deductions' || st.open || st.report) return;
+      if (r.error || d.error) { de.d = null; $('astDedCount').textContent = ''; UI.failLine(box, 'The deductions', said(r), loadDed); return; }
+      de.d = d; de.month = d.month;
+      paintDed();
+    });
+  }
+  function paintDed() {
+    var d = de.d, box = $('astDedList'), rows = d.rows || [], work = may('work');
+    var sel = $('astDedMonth');
+    sel.innerHTML = (d.months || []).map(function (m) { return '<option value="' + esc(m) + '">' + esc(monthWord(m) + ' salary') + '</option>'; }).join('');
+    sel.value = d.month;
+    var total = rows.reduce(function (t, x) { return t + Number(x.amount); }, 0), done = rows.filter(function (x) { return x.done_at; }).length;
+    $('astDedCount').textContent = rows.length ? plural(rows.length, 'line', 'lines') + ' · ' + money(total, true) + ' · ' + done + ' done' : '';
+    $('astDedCopy').hidden = !rows.length; $('astDedDown').hidden = !rows.length;
+    if (!rows.length) { UI.emptyLine(box, 'No salary deductions this month.', '', null); return; }
+    var t = document.createElement('div');
+    t.className = 'crm-table ast-table';
+    t.innerHTML = '<div class="svc-row ast-row ast-drow crm-head prow" aria-hidden="true"><span>Colleague</span><span>For</span><span>Instalment</span><span>Amount</span><span>Deducted</span></div>' +
+      rows.map(function (x) {
+        return '<div class="svc-row ast-row ast-drow prow"><span class="svc-name pr-main"><b>' + esc(x.name) + '</b><small>' + esc(x.code ? 'Employee ID ' + x.code : '') + '</small>' +
+          '<small class="ast-who">' + esc(x.ref + ' · ' + x.asset + ' · ' + x.n + ' of ' + x.of_n) + '</small></span>' +
+          '<span class="ast-held"><button class="linkbtn" type="button" data-rep="' + esc(x.report_id) + '">' + esc(x.ref) + '</button> · ' + esc(x.asset) + '</span>' +
+          '<span class="ast-inst">' + esc(x.n + ' of ' + x.of_n) + '</span>' +
+          '<span class="ast-val svc-amt pr-end"><b>' + esc(money(x.amount, true)) + '</b></span>' +
+          '<span class="ast-done pr-state"><label class="tickline"><input type="checkbox" value="' + esc(x.id) + '"' + (x.done_at ? ' checked' : '') + (work ? '' : ' disabled') +
+            ' aria-label="Deducted for ' + esc(x.name) + '"><span>' + esc(x.done_at ? day(x.done_at) : 'To do') + '</span></label></span></div>';
+      }).join('');
+    box.innerHTML = '';
+    var part = document.createElement('section');
+    part.className = 'panel';
+    part.appendChild(t);
+    box.appendChild(part);
+    var hint = document.createElement('p');
+    hint.className = 'asknote';
+    hint.textContent = 'Tick each deduction once payroll has made it.';
+    box.appendChild(hint);
+    Array.prototype.forEach.call(box.querySelectorAll('input[type="checkbox"]'), function (c) {
+      c.addEventListener('change', function () {
+        c.disabled = true;
+        rpc('asset_deduction_done', { p_ids: [c.value], p_done: c.checked }).then(function (r) {
+          var dd = r.data || {};
+          if (r.error || dd.error) { c.checked = !c.checked; c.disabled = false; msg('astDedMsg', said(r), 'err'); return; }
+          loadDed();
+        });
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-rep]'), function (b) {
+      b.addEventListener('click', function () { openReportAt(b.getAttribute('data-rep')); });
+    });
+  }
+  function dedRows() {
+    return (de.d && de.d.rows || []).map(function (x) { return [x.code || '', x.name, x.ref, x.n + ' of ' + x.of_n, Number(x.amount).toFixed(2)]; });
+  }
+  var DED_HEAD = ['Employee ID', 'Name', 'Reference', 'Instalment', 'Amount (RM)'];
+  function dedCopy(btn) {
+    var payroll = [DED_HEAD].concat(dedRows()).map(function (r) { return r.join('\t'); }).join('\n');
+    window.ADspaceCopy.to(btn, payroll);
+  }
+  function dedDown() {
+    var csv = [DED_HEAD].concat(dedRows()).map(function (r) {
+      return r.map(function (v) { var s = String(v); if (/^[=+\-@]/.test(s)) s = '\'' + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');
+    }).join('\r\n');
+    var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'deductions-' + String(de.month).slice(0, 7) + '.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---- Team › Assets › Yearly check ------------------------------------------------
+  var ck = { d: null };
+  var CKSTATE = { waiting: ['Waiting', 'is-warn'], confirmed: ['Confirmed', 'is-ok'], difference: ['Difference', 'is-danger'] };
+  function loadCheck() {
+    var box = $('astChkBox');
+    if (!ck.d) UI.skeleton(box, 3);
+    return rpc('asset_checks_list').then(function (r) {
+      var d = r.data || {};
+      if (st.view !== 'check' || st.open || st.report) return;
+      if (r.error || d.error) { ck.d = null; UI.failLine(box, 'The yearly check', said(r), loadCheck); return; }
+      ck.d = d;
+      paintCheck();
+    });
+  }
+  function paintCheck() {
+    var d = ck.d, box = $('astChkBox'), c = d.check, work = may('work'), rows = d.rows || [];
+    var openNow = work && (!c || c.year < d.year);
+    if (!c) {
+      UI.emptyLine(box, 'No yearly check yet.', openNow ? 'Open check' : '', openCheck);
+      return;
+    }
+    var yes = rows.filter(function (x) { return x.state === 'confirmed'; }).length;
+    var pct = rows.length ? Math.round(yes * 100 / rows.length) : 0;
+    var act = work ? c.closed_at ? (openNow ? quiet('copen', PLUS, 'Open ' + d.year + ' check') : quiet('creopen', RET, 'Reopen')) : quiet('cclose', '', 'Close check') : '';
+    box.innerHTML = '<section class="rec-part ast-part">' + partHead(c.year + ' check', '', act) +
+      '<p class="ast-text">' + esc(['Started ' + day(c.opened_on), (c.closed_at ? 'closed ' + day(c.closed_at) : 'closes ' + day(c.due_on))].join(' · ')) +
+        ' · <b>' + esc(yes + ' of ' + plural(rows.length, 'colleague', 'colleagues')) + '</b> confirmed</p>' +
+      '<div class="ast-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Confirmed"><i style="width:' + pct + '%"></i></div></section>' +
+      '<div id="astChkList"></div>';
+    var list = $('astChkList');
+    if (!rows.length) UI.emptyLine(list, 'Nobody held an asset when the check opened.', '', null);
+    else {
+      var t = document.createElement('section');
+      t.className = 'panel';
+      var G = window.ADspaceGroup, tbl = G.table('svc-row ast-row prow', ['Colleague', 'Holds', 'Answered', 'Status', '']);
+      rows.forEach(function (x) {
+        var el = document.createElement('button');
+        el.type = 'button'; el.className = 'svc-row ast-row prow';
+        var s = CKSTATE[x.state];
+        el.innerHTML = '<span class="svc-name pr-main"><b>' + esc(x.name) + '</b>' + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span>' +
+          '<span class="ast-held">' + esc(plural(x.held.length, 'asset', 'assets')) + '</span>' +
+          '<span class="ast-val pr-end">' + esc(x.answered_at ? day(x.answered_at) : '—') + '</span>' +
+          '<span class="ast-state pr-state"><span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></span><span class="ast-go">' + CHEV + '</span>';
+        el.addEventListener('click', function () { checkAnswer(x); });
+        tbl.appendChild(el);
+      });
+      t.appendChild(tbl);
+      list.appendChild(t);
+    }
+    Array.prototype.forEach.call(box.querySelectorAll('[data-a]'), function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-a');
+        if (k === 'copen') openCheck();
+        if (k === 'cclose' || k === 'creopen') closeCheck(c, k === 'cclose');
+      });
+    });
+  }
+  function checkAnswer(x) {
+    var kept = x.kept || [];
+    var lines = x.held.map(function (h) { return (kept.indexOf(h.id) > -1 ? 'Still holds ' : x.answered_at ? 'Does not hold ' : 'Holds ') + h.name + ' · ' + h.ref; });
+    window.ADspaceConfirm.ask({ title: x.name, go: 'Close', cancel: false,
+      body: lines.join('\n') + (x.note ? '\n\nWhat is different: ' + x.note : '') + (x.answered_at ? '\n\nAnswered ' + day(x.answered_at) + '.' : '\n\nNot answered yet.') }, function () {});
+  }
+  function openCheck() {
+    window.ADspaceConfirm.ask({ title: 'Open yearly check?', go: 'Open check', wait: true,
+      body: 'Each colleague holding an asset is asked to confirm what they hold, within ' + plural(Number(ck.d && ck.d.days) || 30, 'day', 'days') + '.' }, function () {
+      return rpc('asset_check_open').then(function (r) {
+        var dd = r.data || {};
+        if (r.error || dd.error) return said(r);
+        loadCheck();
+        return '';
+      });
+    });
+  }
+  function closeCheck(c, close) {
+    rpc('asset_check_close', { p_id: c.id, p_close: close }).then(function (r) {
+      var dd = r.data || {};
+      if (r.error || dd.error) { msg('astChkMsg', said(r), 'err'); return; }
+      loadCheck().then(function () {
+        if (close && bridge.undoHere) bridge.undoHere('Yearly check closed.', function () { closeCheck(c, false); }, $('astChkMsg'));
       });
     });
   }
@@ -644,13 +1426,22 @@
       fields: [
         { name: 'on', label: 'Received on', type: 'date', value: today(), max: today(), min: h.handed_on },
         { name: 'condition', label: 'Condition', choices: [['good', 'Good'], ['fair', 'Fair'], ['damaged', 'Damaged'], ['missing', 'Missing parts']], seg: true, value: 'good' },
-        { name: 'note', label: 'Issue', rows: 2, required: false }
+        { name: 'note', label: 'Issue', rows: 2, required: false },
+        /* A return in poor condition can start a damage report (release 2). */
+        { name: 'report', label: 'Start a damage report', sw: true, value: '0', note: h.name + ' is told. HR recommends what happens next.' }
       ],
       check: function (x) { return (x.condition === 'damaged' || x.condition === 'missing') && !String(x.note || '').trim() ? SAID['note-needed'] : ''; }
     }, function (x) {
       return rpc('asset_return', { p_assignment: h.id, p_on: x.on, p_condition: x.condition, p_note: x.note || '', p_files: null }).then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) return said(r);
+        if (x.report === '1' && h.member_id) {
+          rpc('asset_report_add', { p_asset: a.id, p_member: h.member_id, p_kind: 'damaged', p_on: x.on,
+            p_what: String(x.note || '').trim() || 'Returned in ' + COND[x.condition].toLowerCase() + ' condition.', p_files: null, p_assignment: h.id }).then(function (rr) {
+            var rd = rr.data || {};
+            msg(host || 'astRecMsg', rr.error || rd.error ? said(rr) : rd.ref + ' sent to HR.', rr.error || rd.error ? 'err' : 'ok');
+          });
+        }
         st.rows = null;
         var after = done || function () { openRec(a.id); };
         after();
@@ -756,6 +1547,18 @@
     if (!box || !d) return;
     var terms = d.terms || {}, held = d.held || [], waiting = held.filter(function (h) { return !h.acked_at; });
     var termsDue = held.length && terms.version && !terms.acked_at && !waiting.length;
+    var reps = d.reports || [], chk = d.check;
+    var ask = function (glyph, title, line, act, word, primary) {
+      return '<div class="ast-ask"><span class="ast-ask-glyph" aria-hidden="true">' + glyph + '</span><span class="ast-ask-text"><b>' + esc(title) + '</b><small>' +
+        esc(line) + '</small></span><button class="btn btn-sm' + (primary ? ' btn-primary' : '') + '" type="button" data-m="' + act + '">' + esc(word) + '</button></div>';
+    };
+    /* Release 2: the yearly check and a decision to accept or dispute come
+       first, before an asset to acknowledge. */
+    var first = (chk && !chk.answered_at ? ask(I.glyph('check'), 'Yearly check: confirm the ' + plural(chk.held.length, 'asset', 'assets') + ' you hold',
+        'By ' + day(chk.due_on), 'check', 'Confirm', true) : '') +
+      reps.filter(function (r) { return r.state === 'decided'; }).map(function (r) {
+        return ask(FILE, 'Decision: ' + r.asset, 'You pay ' + money(r.final.amount, true) + '. Accept or dispute by ' + day(r.until) + '.', 'answer" data-id="' + esc(r.id), 'Answer', true);
+      }).join('');
     var asks = waiting.map(function (h) {
       return '<div class="ast-ask"><span class="ast-ask-glyph" aria-hidden="true">' + FILE + '</span><span class="ast-ask-text"><b>' + esc(h.asset) + '</b><small>' +
         esc('Handed over by ' + (h.handed_by || 'HR') + ' on ' + day(h.handed_on) + '. Read the asset terms and acknowledge.') + '</small></span>' +
@@ -768,9 +1571,12 @@
         (list.length ? '<span class="tab-n">' + list.length + '</span>' : '') + '</div>' + (act || '') + '</div>' +
         (list.length ? '<div class="ast-holds">' + list.map(rowOf).join('') + '</div>' : '<p class="empty">' + esc(empty) + '</p>') + '</section>';
     };
-    box.innerHTML = '<div class="ast-mine">' + asks +
+    var canReport = held.length || (d.loans || []).length;
+    box.innerHTML = '<div class="ast-mine">' + first + asks +
       part('Your assets', held, function (h) { return mineRow(h, !h.acked_at); }, 'No assets.',
-        terms.version ? '<button class="btn btn-sm btn-quiet" type="button" data-m="read">' + FILE + 'Asset terms</button>' : '') +
+        (canReport ? '<button class="btn btn-sm btn-quiet" type="button" data-m="report">' + I.glyph('alert') + 'Report damage</button>' : '') +
+        (terms.version ? '<button class="btn btn-sm btn-quiet" type="button" data-m="read">' + FILE + 'Asset terms</button>' : '')) +
+      (reps.length ? part('Damage and loss', reps, mineReport, '') : '') +
       ((d.loans || []).length ? part('On loan', d.loans, mineLoan, '') : '') +
       ((d.returned || []).length ? part('Returned', d.returned, function (h) { return mineRow(h, false); }, '') : '') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('[data-m]'), function (b) {
@@ -779,6 +1585,102 @@
         if (k === 'ack') ackOne(held.filter(function (h) { return h.id === b.getAttribute('data-id'); })[0], b);
         if (k === 'terms') ackTerms(b);
         if (k === 'read') readTerms(b);
+        if (k === 'report') mineReportSheet(d);
+        if (k === 'check') mineCheck(d.check);
+        if (k === 'answer') mineAnswer(reps.filter(function (r) { return r.id === b.getAttribute('data-id'); })[0]);
+      });
+    });
+  }
+  /* A damage report of the colleague's own: what they pay and what is still owed. */
+  function mineReport(r) {
+    var line = [r.ref, r.final ? (r.final.amount > 0 ? 'You pay ' + money(r.final.amount, true) +
+      (r.final.how === 'salary' ? ' over ' + plural(r.final.months, 'month', 'months') : '') : OUT[r.final.outcome]) : '',
+      r.owed > 0 && r.accepted_at ? money(r.owed, true) + ' still owed' : ''].filter(Boolean);
+    var s = r.state === 'decided' ? ['Waiting for you', 'is-warn'] : r.state === 'closed' ? ['Closed', 'is-off'] : r.state === 'settling' ? ['Settling', 'is-warn']
+      : r.state === 'disputed' ? ['Disputed', 'is-warn'] : ['Waiting for HR', 'is-warn'];
+    return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(KINDW[r.kind] + ' · ' + r.asset) + '</b><small>' + esc(line.join(' · ')) + '</small></span>' +
+      '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></div>';
+  }
+  function mineReportSheet(d) {
+    var ids = [], list = (d.held || []).map(function (h) { return [h.asset_id, h.asset + ' · ' + h.ref]; })
+      .concat((d.loans || []).map(function (l) { return [l.asset_id, l.asset + ' · ' + l.ref]; }));
+    window.ADspaceConfirm.ask({
+      title: 'Report damage or loss', go: 'Send report', wait: true,
+      fields: [
+        { name: 'asset', label: 'Asset', choices: (list.length > 1 ? [['', 'Choose an asset']] : []).concat(list), value: list.length === 1 ? list[0][0] : '' },
+        { name: 'kind', label: 'What happened', choices: KIND_CHOICES, seg: true, value: 'damaged' },
+        { name: 'on', label: 'On', type: 'date', value: today(), max: today() },
+        { name: 'what', label: 'Details', rows: 3 },
+        fileField('Photos', 'Add photos', ids, function (get) { return get('asset').value; }, 'damage', 'For a theft, add the police report.')],
+      check: function (x) { return !x.asset ? 'Choose an asset.' : x.kind === 'stolen' && !ids.length ? SAID['police-needed'] : ''; }
+    }, function (x) {
+      return new Promise(function (ok) {
+        mineCall('asset_report_mine', { p_asset: x.asset, p_kind: x.kind, p_on: x.on, p_what: x.what, p_files: ids }, function (r) {
+          if (r.error) { ok(said({ data: r })); return; }
+          ok(''); mine.d = null; enterMine();
+        });
+      });
+    });
+  }
+  /* Accept with a tick and the colleague's typed name (the written consent),
+     or dispute with a reason inside the window. */
+  function mineAnswer(r) {
+    if (!r) return;
+    var f = r.final, each = f.how === 'salary' ? Math.round(f.amount * 100 / f.months) / 100 : 0;
+    var consent = f.how === 'salary'
+      ? 'I agree to ' + money(each, true) + ' being deducted from my salary each month until ' + money(f.amount, true) + ' is paid.'
+      : 'I agree to pay ' + money(f.amount, true) + ' in one payment.';
+    window.ADspaceConfirm.ask({
+      title: KINDW[r.kind] + ': decision', go: 'Accept', wait: true,
+      body: 'You pay ' + money(f.amount, true) + ': ' + Number(f.pct) + '% of ' + money(f.cost, true) + ' for ' + r.asset + '.\n' +
+        (f.how === 'salary' ? 'Salary deduction, ' + money(each, true) + ' per month over ' + plural(f.months, 'month', 'months') + '.' : 'One payment.') +
+        (f.note ? '\n' + f.note : '') + '\nDecided on ' + day(f.at) + '. You have until ' + day(r.until) + ' to dispute. Disputing returns it to HR with your reason.',
+      fields: [
+        { name: 'agree', tick: true, label: consent },
+        { name: 'name', label: 'Type your full name', required: false }],
+      alt: { label: 'Dispute', run: function () { setTimeout(function () { mineDispute(r); }, 0); return ''; } }
+    }, function (x) {
+      if (x.agree !== 'on') return SAID['agree-needed'];
+      if (String(x.name || '').trim().length < 2) return SAID['name-needed'];
+      return new Promise(function (ok) {
+        mineCall('asset_report_accept', { p_id: r.id, p_agree: true, p_name: String(x.name).trim() }, function (d) {
+          if (d.error) { ok(said({ data: d })); return; }
+          ok(''); mine.d = null; enterMine();
+        });
+      });
+    });
+  }
+  function mineDispute(r) {
+    window.ADspaceConfirm.ask({ title: 'Dispute the decision', go: 'Dispute', wait: true, body: r.ref + ' · ' + r.asset,
+      fields: [{ name: 'why', label: 'Your reason', rows: 3 }] }, function (x) {
+      return new Promise(function (ok) {
+        mineCall('asset_report_dispute', { p_id: r.id, p_reason: x.why || x }, function (d) {
+          if (d.error) { ok(said({ data: d })); return; }
+          ok(''); mine.d = null; enterMine();
+        });
+      });
+    });
+  }
+  /* The yearly check: tick each asset still held; one not ticked asks what
+     is different. */
+  function mineCheck(c) {
+    if (!c) return;
+    var kept = c.kept || c.held.map(function (h) { return h.id; });
+    window.ADspaceConfirm.ask({
+      title: 'Yearly check ' + c.year, go: 'Send', wait: true, body: 'Tick each asset you still have.',
+      fields: c.held.map(function (h) { return { name: 'k' + h.id.replace(/-/g, ''), tick: true, label: h.name + ' · ' + h.ref, value: kept.indexOf(h.id) > -1 }; })
+        .concat([{ name: 'note', label: 'What is different', rows: 2, required: false, value: c.note || '', note: 'Needed where an asset is not ticked.' }]),
+      check: function (x) {
+        var all = c.held.every(function (h) { return x['k' + h.id.replace(/-/g, '')] === 'on'; });
+        return !all && !String(x.note || '').trim() ? 'Say what is different.' : '';
+      }
+    }, function (x) {
+      var ticked = c.held.filter(function (h) { return x['k' + h.id.replace(/-/g, '')] === 'on'; }).map(function (h) { return h.id; });
+      return new Promise(function (ok) {
+        mineCall('asset_check_answer', { p_check: c.id, p_kept: ticked, p_note: x.note || '' }, function (d) {
+          if (d.error) { ok(said({ data: d })); return; }
+          ok(''); mine.d = null; enterMine();
+        });
       });
     });
   }
@@ -846,7 +1748,7 @@
           return;
         }
         var x = list.filter(function (y) { return y.id === b.getAttribute('data-id'); })[0];
-        if (x) openReturn({ id: x.id, name: o.name, handed_on: x.issued }, { id: x.asset_id, name: x.asset, ref: x.ref }, b, o.refresh, host);
+        if (x) openReturn({ id: x.id, name: o.name, handed_on: x.issued, member_id: o.member }, { id: x.asset_id, name: x.asset, ref: x.ref }, b, o.refresh, host);
       });
     });
   }
