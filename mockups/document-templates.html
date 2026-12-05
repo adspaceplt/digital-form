@@ -8,45 +8,82 @@
 <link rel="stylesheet" href="../css/portal.css">
 <link rel="stylesheet" href="../css/console.css">
 <!--
-  A proposal, not a page of the portal: Settings › Templates › Documents on
-  three preset formats (Official letter, Standard, Standard for internal use)
-  and Documents › New document issuing from them. Static; nothing here is
-  wired. Agency and clients are made up (the demo's Sample Studio).
+  A proposal, not a page of the portal (v2, 2026-12-05): one template setup
+  for the three formats (Official letter, Standard, Standard for internal
+  use), every signing feature an option on the template, a live A4 preview,
+  the scenario's confidentiality undertaking filled in, and Documents › New
+  document with its status track. The switches and segments of part 1 work;
+  nothing is saved. Agency and clients are made up (the demo's Sample
+  Studio). Glyphs come from js/icons.js.
 -->
 <style>
   /* Mockup frame only. The paper keeps print.md's inks, light in every theme. */
   body { background: var(--frame, var(--page)); color: var(--ink); }
-  .mk { max-width: 1240px; margin: 0 auto; padding: 24px 32px 48px; }
-  .mk-head { display: block; position: static; height: auto; padding: 0; background: none; border: 0; }
-  .mk { overflow-x: clip; }
+  .mk { max-width: 1240px; margin: 0 auto; padding: 24px 32px 48px; overflow-x: clip; }
   .mk-head h1 { font: 600 22px/1.3 var(--font-head); letter-spacing: -.02em; }
   .mk-head p { margin-top: 4px; font-size: 13.6px; color: var(--ink-soft); }
   .mk-part { margin-top: 24px; background: var(--card); border-radius: var(--radius-lg);
     outline: 1px solid var(--part-edge, var(--line)); outline-offset: -1px; padding: 20px 24px 24px; }
   .mk-part > h2 { font: 600 15px/1.3 var(--font-head); letter-spacing: -.01em; }
   .mk-part > h2 small { margin-left: 8px; font: 400 12px var(--font); color: var(--ink-mute); }
-  .mk-note { margin-top: 4px; font-size: 12.5px; color: var(--ink-mute); }
-  .mk-crumb { font-size: 12px; color: var(--ink-mute); margin-bottom: 8px; }
+  .mk-note { margin-top: 8px; font-size: 12.5px; color: var(--ink-mute); }
+  .mk-note + .mk-note { margin-top: 2px; }
+  .mk-sub { margin-top: 24px; font: 600 15px/1.3 var(--font-head); letter-spacing: -.01em; }
+  .mk-sub small { margin-left: 8px; font: 400 12px var(--font); color: var(--ink-mute); }
 
   /* A sheet drawn in place, not over a scrim. */
   .mk-sheet, .mk-sheet .sheet-card { animation: none; }
   .mk-sheet { position: static; display: block; padding: 0; background: none; margin-top: 16px; }
-  .mk-sheet .sheet-card { width: 100%; max-height: none; box-shadow: none;
+  .mk-sheet .sheet-card { width: 100%; max-width: none; max-height: none; box-shadow: none;
     outline: 1px solid var(--line-lift, var(--line)); outline-offset: -1px; border-radius: var(--radius-lg); }
   .mk-sheet .sheet-body { overflow: visible; }
-  .mk-split { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 24px; align-items: start; }
+  .mk-sheet.is-narrow .sheet-card { max-width: 560px; }
+  .mk-split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
   .mk-preview { position: sticky; top: 16px; }
   .mk-preview .field-label { margin-bottom: 8px; }
+  .mk-preview .mk-note { margin-top: 8px; }
+
+  /* The four groups of a template: a number in a disc before the group's title. */
+  .mk-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 8px;
+    border-radius: 50%; corner-shape: round; background: var(--line-soft); color: var(--ink); font-size: 12px; font-weight: 600; }
+  .fsec-h.mk-step { display: flex; align-items: center; justify-content: flex-start; gap: 0; font-size: 15px; }
+  .mk-sheet .fsec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+  /* A switch row: the name, the switch at the right edge. */
+  .mk-sw { margin-top: 12px; }
+  .mk-sw + .mk-sw { margin-top: 4px; }
+  .mk-swgroup { margin-top: 16px; }
+  .mk-swgroup > .field-label { display: block; margin-bottom: 0; }
+  .mk-dep { margin: 4px 0 8px; padding: 12px 14px; border-radius: var(--radius); background: var(--sunk);
+    --field: var(--card); --select-ground: var(--card); --field-edge: var(--line-ctl); } /* a grey card's fields, as portal.css's list */
+  .mk-dep .mk-sw { margin-top: 8px; }
+  .mk-dep > .field-label { display: block; margin-bottom: 6px; }
+  .mk-dep .select { width: 100%; }
+  .mk-chop { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 13px; }
+  .mk-chopimg { width: 44px; height: 44px; flex: 0 0 auto; }
 
   .mk-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .mk-token { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 8px;
     border-radius: 5px; background: var(--tonal); color: var(--ink-soft); border: 0; cursor: pointer; }
-  .mk-body { min-height: 170px; line-height: 1.6; }
+  .mk-body { min-height: 170px; line-height: 1.6; white-space: normal; }
   .mk-body .mk-token { padding: 1px 5px; }
-  .mk-alt { margin-top: 16px; padding: 14px 16px; border-radius: var(--radius); background: var(--sunk); }
-  .mk-alt .field-label { margin-bottom: 8px; }
-  .mk-alt .tickline { margin-top: 8px; }
-  .mk-lock { font-size: 13px; color: var(--ink-mute); margin-top: 8px; }
+  .mk-body ol { margin: 6px 0 6px 18px; padding: 0; }
+  .mk-own { margin-top: 12px; border-radius: var(--radius); background: var(--sunk); padding: 4px 14px; }
+  .mk-own li { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+  .mk-own li:last-child { border-bottom: 0; }
+  .mk-own li > span:first-child { flex: 1 1 auto; min-width: 0; font-weight: 500; }
+  .mk-own .mute { display: block; color: var(--ink-mute); font-size: 13px; font-weight: 400; }
+  .mk-own li { padding: 6px 0; }
+  .mk-add { margin-top: 8px; }
+  .ic { width: 15px; height: 15px; flex: 0 0 auto; }
+  .btn .ic { margin-right: 6px; }
+
+  /* A list field filled at issue: its items as tags, a box to add one. */
+  .mk-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; min-height: var(--ctl-h);
+    border-radius: var(--radius-sm); background: var(--field); }
+  .mk-list .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--card); }
+  .mk-list .chip .ic { width: 12px; height: 12px; }
+  .mk-list input { flex: 1 1 80px; min-width: 80px; border: 0; background: none; font: inherit; font-size: var(--field-text); padding: 2px 4px; color: var(--ink); }
 
   /* Lists */
   .mk-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
@@ -57,13 +94,35 @@
   .mk-table .mute { color: var(--ink-mute); font-size: 13px; }
   .mk-table .chip { margin-left: 6px; }
 
+  /* The issued record: its head, its next step, its track. */
+  .mk-rec { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; margin-top: 16px; align-items: start; }
+  .mk-card { background: var(--card); border-radius: var(--radius-lg); outline: 1px solid var(--part-edge, var(--line)); outline-offset: -1px; padding: 18px 20px; }
+  .mk-rechead { display: flex; align-items: flex-start; gap: 12px; }
+  .mk-rechead > div { flex: 1 1 auto; min-width: 0; }
+  .mk-rechead h3 { font: 600 19px/1.3 var(--font-head); letter-spacing: -.02em; }
+  .mk-rechead p { margin-top: 2px; font-size: 13px; color: var(--ink-mute); }
+  .mk-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px; margin-top: 16px; }
+  .mk-facts dt { font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+  .mk-facts dd { margin: 2px 0 0; font-size: 14px; }
+  .mk-next { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+  .mk-next .btn { flex: 1 1 50%; min-width: 0; }
+  .mk-card .rcv-track { padding: 0; }
+  .mk-card .rcv-dot { background: var(--sunk); }
+  .mk-card .is-done > .rcv-dot { background: var(--ok-solid); }
+  .mk-card .is-now > .rcv-dot { background: var(--card); }
+  .mk-trackhead { font: 600 15px/1.3 var(--font-head); margin-bottom: 14px; }
+  .mk-file { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--sunk); font-size: 14px; }
+  .mk-file > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mk-file small { color: var(--ink-mute); font-size: 12.5px; }
+
   /* The paper: 595 × 842pt drawn at --s px a point. */
-  .a4row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 16px; }
+  .a4row { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 16px; }
   .a4cap { font-size: 13px; font-weight: 500; margin-bottom: 8px; }
   .a4cap span { font-weight: 400; color: var(--ink-mute); }
   .a4wrap { --s: .62; width: calc(595px * var(--s)); height: calc(842px * var(--s)); overflow: hidden;
     border-radius: 4px; outline: 1px solid var(--line); background: #fff; }
-  .mk-preview .a4wrap { --s: .55; }
+  .mk-preview .a4wrap { --s: .605; }
+  .mk-letter .a4wrap { --s: .9; }
   .a4 { width: 595px; height: 842px; position: relative; transform: scale(var(--s)); transform-origin: 0 0;
     background: #fff; color: #515151; font: 11px/12.5px var(--font-head); font-weight: 400; }
   .a4 * { margin: 0; }
@@ -77,39 +136,76 @@
   .a4 .mono { right: 54px; top: 44px; width: 20px; height: 20px; border-radius: 3px; background: #1a1a1a; color: #fff;
     font: 9px/20px var(--font-mark), serif; text-align: center; }
   .a4 .internal { left: 0; right: 0; top: 52px; text-align: center; font-size: 8px; font-weight: 500; color: #a1a1a1; }
-  .a4 .count { left: 493.75px; top: 788px; font-size: 8px; color: #a1a1a1; }
-  .a4 .count.acl { left: auto; right: 54px; font-size: 7.5px; }
-  .a4 .pc { left: 54px; top: 786px; font-size: 8px; font-weight: 500; color: #a1a1a1; }
-  .a4 .verify { left: 54px; top: 789px; font-size: 6px; color: #a1a1a1; }
+  .a4 .foot { left: 54px; right: 54px; top: 788px; display: flex; gap: 12px; align-items: baseline; font-size: 6px; color: #a1a1a1; }
+  .a4 .foot > span:first-child { flex: 1 1 auto; }
+  .a4 .foot .pg { font-size: 7.5px; }
+  .a4 .foot.alp { font-size: 8px; } .a4 .foot.alp > span:first-child { font-weight: 500; }
   .a4 .strong { color: #1a1a1a; font-weight: 500; }
-  .a4 p + p, .a4 .gap { margin-top: 12.5px; }
+  .a4 p + p, .a4 .gap { margin-top: 10px; }
+  .a4 .tight p + p { margin-top: 6px; }
+  .a4 ol { margin: 6px 0 0 14px; padding: 0; }
+  .a4 ol li { padding-left: 4px; }
+  .a4 ol li + li { margin-top: 5px; }
   .a4 .ttl { font-size: 17.8px; line-height: 1.2; color: #1a1a1a; font-weight: 500; }
   .a4 .ttl.form { font-size: 15px; padding-bottom: 6px; border-bottom: .75px solid #cfd0d4; }
   .a4 .refrow { display: flex; gap: 40px; }
-  .a4 .refrow > p { margin-top: 0; }
-  .a4 .box { background: #f5f5f5; color: #1a1a1a; padding: 8px 10px; border-radius: 2px; }
-  .a4 table { width: 100%; border-collapse: collapse; font-size: 10px; }
-  .a4 table td, .a4 table th { padding: 4px 0; border-bottom: .75px solid #cfd0d4; text-align: left; font-weight: 400; }
-  .a4 table th { color: #1a1a1a; font-weight: 500; }
-  .a4 .sig { display: flex; gap: 48px; }
-  .a4 .sig > div { flex: 1; }
-  .a4 .sigline { height: 28px; border-bottom: .75px solid #515151; margin-bottom: 4px; }
+  .a4 .flow .refrow > p { margin-top: 0; }
   .a4 .fieldv { background: #fff3c4; border-radius: 2px; padding: 0 2px; }
+
+  /* The execution block: a column a party, the signing and chop cell over Name, Designation and Date. */
+  .a4 .exec { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 28px; margin-top: 14px; }
+  .a4 .exec.is-one { --cols: 1; max-width: 230px; }
+  .a4 .party > p { margin-top: 0; font-size: 9.5px; line-height: 11.5px; }
+  .a4 .cell { position: relative; height: 66px; margin-top: 6px; border: .75px solid #cfd0d4; border-bottom: 0; }
+  .a4 .cell em { position: absolute; left: 6px; bottom: 4px; font: normal 7px/1 var(--font-head); color: #a1a1a1; }
+  .a4 .rows { border: .75px solid #cfd0d4; font-size: 9px; }
+  .a4 .rows > div { display: grid; grid-template-columns: 64px 1fr; border-top: .75px solid #cfd0d4; }
+  .a4 .rows > div:first-child { border-top: 0; }
+  .a4 .rows span { padding: 3px 6px; min-height: 15px; }
+  .a4 .rows span:first-child { color: #a1a1a1; border-right: .75px solid #cfd0d4; }
+  .a4 .sign { position: absolute; left: 14px; top: 14px; font: italic 26px/1 "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive; color: #1d2b5c; transform: rotate(-4deg); z-index: 2; }
+  .a4 .chopmark { position: absolute; right: 10px; top: 5px; width: 56px; height: 56px; opacity: .82; }
+  .a4 .nosign { color: #a1a1a1; font-size: 8px; margin-top: 14px; }
+
+  /* A sealed copy's Record page (print.md). */
+  .a4 .rechead { display: flex; align-items: baseline; gap: 8px; padding-bottom: 8px; border-bottom: .6px solid #cfd0d4; }
+  .a4 .rechead b { font-size: 13px; font-weight: 500; color: #1a1a1a; flex: 1 1 auto; display: flex; align-items: center; gap: 6px; }
+  .a4 .rechead svg { width: 11px; height: 11px; }
+  .a4 .rechead small { font-size: 7px; } .a4 .rechead i { font: normal 500 9px var(--font-head); color: #1a1a1a; }
+  .a4 .recsent { font-size: 8px; margin: 8px 0; }
+  .a4 .recgrid { display: grid; grid-template-columns: 1fr 104px; gap: 18px; margin-top: 10px; }
+  .a4 .recday { font-size: 7px; font-weight: 500; color: #1a1a1a; margin: 8px 0 4px; }
+  .a4 .recday:first-child { margin-top: 0; }
+  .a4 .step { position: relative; display: grid; grid-template-columns: 54px 1fr; font-size: 8px; line-height: 10px; padding: 0 0 6px 10px; border-left: .6px solid #cfd0d4; margin-left: 2px; }
+  .a4 .step::before { content: ""; position: absolute; left: -2.3px; top: 3px; width: 4px; height: 4px; border-radius: 50%; background: #fff; border: .6px solid #515151; box-sizing: border-box; }
+  .a4 .step.is-key::before { background: #515151; }
+  .a4 .step b { color: #1a1a1a; font-weight: 500; }
+  .a4 .step small { display: block; font-size: 6.3px; line-height: 8px; color: #515151; }
+  .a4 .qrbox { font-size: 6px; line-height: 7.5px; }
+  .a4 .qrbox svg { width: 32px; height: 32px; display: block; margin-bottom: 4px; }
+  .a4 .qrbox p + p { margin-top: 4px; }
+  .a4 .qrbox code { font: 6px/7.5px ui-monospace, Menlo, monospace; word-break: break-all; display: block; }
 
   .mk-map td:nth-child(2) { white-space: nowrap; }
   .mk-fixed { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; font-size: 14px; }
   .mk-fixed li { list-style: none; padding-left: 16px; position: relative; }
   .mk-fixed li::before { content: ""; position: absolute; left: 0; top: .65em; width: 6px; height: 6px; border-radius: 50%; background: var(--line-ctl); }
   .mk-fixed b { font-weight: 500; }
+  .mk-sample { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+
+  [hidden] { display: none !important; }
 
   @media (max-width: 900px) {
     .mk { padding: 16px 16px 40px; }
     .mk-part { padding: 16px 14px 18px; }
-    .mk-split { grid-template-columns: minmax(0, 1fr); }
+    .mk-split, .mk-rec { grid-template-columns: minmax(0, 1fr); }
     .mk-sheet .sheet-card { width: 100%; min-width: 0; }
     .mk-preview { position: static; }
-    .a4row { grid-template-columns: 1fr; justify-items: start; }
-    .a4wrap, .mk-preview .a4wrap { --s: .58; }
+    .a4wrap, .mk-preview .a4wrap, .mk-letter .a4wrap { --s: .5; }
+    .mk-facts { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .mk-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .mk-facts dd { margin: 0; text-align: right; }
+    .mk-next .btn { flex: 1 1 100%; min-width: 0; }
     .mk-fixed { grid-template-columns: 1fr; }
     .mk-table.mk-wide thead { display: none; }
     .mk-table.mk-wide tr { display: grid; grid-template-columns: 1fr auto; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
@@ -122,246 +218,400 @@
 <main class="mk">
   <header class="mk-head">
     <h1>Document templates</h1>
-    <p>Proposal · each company builds its own documents on three preset formats · Sample Studio, made-up data</p>
+    <p>Proposal v2 · one setup for the three formats · Sample Studio, made-up data</p>
   </header>
 
-  <!-- 1. The template sheet -->
-  <section class="mk-part">
-    <h2>1. New document template <small>Settings › Templates › Documents</small></h2>
+  <!-- 1. The template setup -->
+  <section class="mk-part" id="setup">
+    <h2>1. New template <small>Settings › Templates › Documents</small></h2>
     <div class="sheet mk-sheet">
       <div class="sheet-card">
-        <div class="sheet-head"><h3>New document template</h3></div>
+        <div class="sheet-head"><h3>New template</h3></div>
         <div class="sheet-body">
           <div class="mk-split">
             <div>
-              <div class="row fgrid">
-                <div><label class="field-label" for="tName">Template name</label><input class="input" id="tName" value="Letter of Appointment"></div>
-                <div><label class="field-label">Language</label>
-                  <div class="seg" role="group"><button class="seg-opt is-on" type="button">English</button><button class="seg-opt" type="button">中文</button></div></div>
-              </div>
-
+              <!-- 1 Format and language -->
               <div class="fsec">
+                <h4 class="fsec-h mk-step"><span class="mk-n">1</span>Format and language</h4>
                 <div class="row fgrid">
-                  <div><label class="field-label">Format</label>
-                    <div class="seg" role="group"><button class="seg-opt is-on" type="button">Official letter</button><button class="seg-opt" type="button">Standard</button></div></div>
-                  <div><label class="field-label" for="tSeries">Number series</label>
-                    <select class="select" id="tSeries"><option>Letters · SS/LTR/2612/0001</option><option>Internal forms · SS/INT/2612/0001</option><option>Documents · SS/DOC/2612/0001</option></select></div>
+                  <div><label class="field-label" for="tName">Template name</label><input class="input" id="tName" value="Confidentiality undertaking"></div>
+                  <div><span class="field-label">Language</span>
+                    <div class="seg" role="group" data-seg="lang"><button class="seg-opt is-on" type="button" data-v="en">English</button><button class="seg-opt" type="button" data-v="zh">中文</button></div></div>
                 </div>
-                <label class="tickline"><input type="checkbox" checked> Signature block</label>
+                <div class="mk-swgroup">
+                  <span class="field-label">Format</span>
+                  <div class="seg" role="group" data-seg="format" style="margin-top:6px"><button class="seg-opt is-on" type="button" data-v="letter">Official letter</button><button class="seg-opt" type="button" data-v="standard">Standard</button></div>
+                </div>
+                <div class="askentry is-switch mk-sw" data-show="letter"><span class="askswitch-name">Recipient block</span><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Recipient block" data-sw="recipient"></button></div>
+                <div class="askentry is-switch mk-sw" data-show="standard"><span class="askswitch-name">Internal use only</span><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Internal use only" data-sw="internal"></button></div>
               </div>
 
+              <!-- 2 Content -->
               <div class="fsec">
-                <h4 class="fsec-h">Recipient</h4>
-                <div class="row fgrid">
-                  <div><label class="field-label">To</label><input class="input" value="{recipient name}"></div>
-                  <div><label class="field-label">Attention</label><input class="input" value="{attention}"></div>
-                </div>
-                <div class="row fgrid" style="margin-top:16px">
-                  <div><label class="field-label">Address</label><input class="input" value="{company} · {address}"></div>
-                  <div><label class="field-label">Date line</label><input class="input" value="{date}"></div>
-                </div>
-              </div>
-
-              <div class="fsec">
-                <h4 class="fsec-h">Content</h4>
+                <h4 class="fsec-h mk-step"><span class="mk-n">2</span>Content</h4>
                 <label class="field-label" for="tSubj">Subject</label>
-                <input class="input" id="tSubj" value="Appointment as {subject}" style="width:100%">
-                <label class="field-label" style="margin-top:16px">Body</label>
-                <div class="mk-fields">
-                  <button class="mk-token" type="button">{date}</button><button class="mk-token" type="button">{recipient name}</button><button class="mk-token" type="button">{attention}</button><button class="mk-token" type="button">{company}</button><button class="mk-token" type="button">{address}</button><button class="mk-token" type="button">{subject}</button><button class="mk-token" type="button">{reference}</button><button class="mk-token" type="button">{signer name}</button><button class="mk-token" type="button">{signer title}</button>
+                <input class="input" id="tSubj" value="Confidentiality undertaking on leads and contact information" style="width:100%">
+                <span class="field-label" style="display:block;margin-top:16px">Body</span>
+                <div class="mk-fields" aria-label="Insert a field">
+                  <button class="mk-token" type="button">{date}</button><button class="mk-token" type="button">{reference}</button><button class="mk-token" type="button">{client}</button><button class="mk-token" type="button">{attention}</button><button class="mk-token" type="button">{signer}</button><button class="mk-token" type="button">{protected industries}</button><button class="mk-token" type="button">{period}</button>
                 </div>
-                <div class="input textarea mk-body">Dear <span class="mk-token">{attention}</span>,<br><br>We are pleased to confirm the appointment of Sample Studio as <span class="mk-token">{subject}</span> to <span class="mk-token">{company}</span>, from 1 January 2027 for twelve months, on the terms set out below.<br><br>Please sign and return a copy of this letter to confirm.</div>
+                <div class="input textarea mk-body">In connection with the services Sample Studio Sdn Bhd ("Sample Studio") provides to <span class="mk-token">{client}</span> ("the Client"), Sample Studio undertakes as follows:<ol><li>Leads and contact information received from or collected for the Client ("Client Data") are used only to provide services to the Client.</li><li>Sample Studio will not disclose, sell or share Client Data with any third party, including any party in <span class="mk-token">{protected industries}</span>, whether or not that party is also a client of Sample Studio.</li><li>…</li></ol></div>
+                <span class="field-label" style="display:block;margin-top:16px">Fields filled at issue</span>
+                <ul class="mk-own">
+                  <li><span>Protected industries<small class="mute">List · required</small></span><button class="iconbtn" type="button" aria-label="More"><i data-ic="more"></i></button></li>
+                  <li><span>Period<small class="mute">Text · two (2) years</small></span><button class="iconbtn" type="button" aria-label="More"><i data-ic="more"></i></button></li>
+                </ul>
+                <button class="btn btn-quiet btn-sm mk-add" type="button"><i data-ic="plus"></i>Add field</button>
               </div>
 
-              <div class="mk-alt">
-                <label class="field-label">Format set to Standard</label>
-                <div class="seg" role="group" style="max-width:320px"><button class="seg-opt" type="button">Official letter</button><button class="seg-opt is-on" type="button">Standard</button></div>
-                <label class="tickline"><input type="checkbox" checked> For internal use only</label>
-                <p class="mk-lock">Recipient leaves the sheet.</p>
+              <!-- 3 Signing and chops -->
+              <div class="fsec">
+                <h4 class="fsec-h mk-step"><span class="mk-n">3</span>Signing and chops</h4>
+                <div data-hide="internal">
+                  <div class="askentry is-switch mk-sw"><span class="askswitch-name">Client signs</span><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Client signs" data-sw="client"></button></div>
+                  <div class="mk-dep" data-show="client">
+                    <span class="field-label">How</span>
+                    <div class="seg" role="group" data-seg="how"><button class="seg-opt is-on" type="button" data-v="online">Online, email code</button><button class="seg-opt" type="button" data-v="paper">On paper, scan</button></div>
+                    <div class="askentry is-switch mk-sw"><span class="askswitch-name">Client's chop<small data-how="online">Uploaded while signing</small><small data-how="paper" hidden>On the scanned copy</small></span><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Client's chop" data-sw="clientChop"></button></div>
+                  </div>
+                </div>
+                <div class="askentry is-switch mk-sw"><span class="askswitch-name">Sample Studio signs</span><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Sample Studio signs" data-sw="us"></button></div>
+                <div class="mk-dep" data-show="us">
+                  <label class="field-label" for="tSigner">Signed by</label>
+                  <select class="select" id="tSigner"><option>Daniel Lim · Director</option><option>Hana Ong · Operations Manager</option><option>Chosen at issue</option></select>
+                </div>
+                <div class="askentry is-switch mk-sw"><span class="askswitch-name">Company chop</span><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Company chop" data-sw="chop"></button></div>
+                <div class="mk-dep mk-chop" data-show="chop"><svg class="mk-chopimg" data-chop="us" viewBox="0 0 60 60"></svg><button class="linkbtn" type="button">Agency profile<i data-ic="chevron" class="ovgo-chev"></i></button></div>
+                <div class="askentry is-switch mk-sw"><span class="askswitch-name">Sealed copy<small>Record page and QR code</small></span><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Sealed copy" data-sw="sealed"></button></div>
+              </div>
+
+              <!-- 4 Numbering -->
+              <div class="fsec">
+                <h4 class="fsec-h mk-step"><span class="mk-n">4</span>Numbering</h4>
+                <div class="row fgrid">
+                  <div><label class="field-label" for="tSeries">Number series</label>
+                    <select class="select" id="tSeries"><option>Client letters</option><option>Internal forms</option><option>Documents</option></select></div>
+                  <div><span class="field-label">Next number</span><p class="readfield" data-next>ACL/AC014/26120501</p></div>
+                </div>
               </div>
             </div>
 
             <aside class="mk-preview">
-              <label class="field-label">Preview</label>
-              <div class="a4wrap"><div class="a4">
-                <p class="wm acl">Sample Studio</p><p class="mono">SS</p>
-                <p class="reg">Co. Reg. 000000000001</p>
-                <p class="addr">1 Jalan Contoh<br>80250 Johor Bahru<br>Johor, Malaysia</p>
-                <p class="contact">+60 12-345 6789<br>hello@example.com<br>example.com</p>
-                <div class="flow" style="top:155px">
-                  <p class="strong">PRIVATE &amp; CONFIDENTIAL</p>
-                  <div class="refrow gap"><p>Our Ref: <span class="fieldv">{reference}</span></p><p>Date: <span class="fieldv">{date}</span></p></div>
-                  <p class="gap"><span class="fieldv">{recipient name}</span><br><span class="fieldv">{company}</span><br><span class="fieldv">{address}</span></p>
-                  <p>Attention: <span class="fieldv">{attention}</span></p>
-                  <p class="strong">Appointment as <span class="fieldv">{subject}</span></p>
-                  <p>Dear <span class="fieldv">{attention}</span>,</p>
-                  <p>We are pleased to confirm the appointment of Sample Studio as <span class="fieldv">{subject}</span> to <span class="fieldv">{company}</span>, from 1 January 2027 for twelve months, on the terms set out below.</p>
-                  <p>Please sign and return a copy of this letter to confirm.</p>
-                  <p>Yours sincerely,</p>
-                  <div class="sig gap"><div><div class="sigline"></div><p class="strong">SAMPLE STUDIO SDN BHD</p><p><span class="fieldv">{signer name}</span>, <span class="fieldv">{signer title}</span></p></div><div><div class="sigline"></div><p class="strong">Accepted by</p><p>Name, title and date</p></div></div>
-                </div>
-                <p class="verify">This is a computer-generated document. Verify document authenticity: portal.example.com/verify · Document ID ····-····</p>
-                <p class="count acl">Page 1 of 1</p>
-              </div></div>
+              <span class="field-label">Preview</span>
+              <div class="a4wrap"><div class="a4" data-preview></div></div>
+              <p class="mk-note" data-p2>Page 2: Record of this Document</p>
             </aside>
           </div>
         </div>
-        <div class="sheet-foot"><button class="btn" type="button">Cancel</button><button class="btn btn-primary" type="button">Save</button></div>
+        <div class="sheet-foot"><button class="btn btn-primary" type="button">Create</button><button class="btn btn-quiet" type="button">Cancel</button></div>
       </div>
     </div>
+    <p class="mk-note">Every switch and segment above works in this mockup; the preview follows it.</p>
+    <p class="mk-note">Each option is hidden where it cannot apply: Client signs leaves on Internal use only, How and Client's chop leave with Client signs.</p>
   </section>
 
-  <!-- 2. The three formats -->
-  <section class="mk-part">
-    <h2>2. The three formats <small>A4, print.md's head and foot</small></h2>
+  <!-- 2. The scenario letter -->
+  <section class="mk-part mk-letter" id="letter">
+    <h2>2. The confidentiality undertaking, signed and sealed <small>Official letter · A4</small></h2>
+    <p class="mk-sample"><span class="chip">Sample wording</span>To be approved by a lawyer before use.</p>
     <div class="a4row">
       <div>
-        <p class="a4cap">Official letter <span>· the full letterhead, sealed</span></p>
-        <div class="a4wrap"><div class="a4">
-          <p class="wm acl">Sample Studio</p><p class="mono">SS</p>
-          <p class="reg">Co. Reg. 000000000001</p>
-          <p class="addr">1 Jalan Contoh<br>80250 Johor Bahru<br>Johor, Malaysia</p>
-          <p class="contact">+60 12-345 6789<br>hello@example.com<br>example.com</p>
-          <div class="flow" style="top:155px">
-            <p class="strong">PRIVATE &amp; CONFIDENTIAL</p>
-            <div class="refrow gap"><p>Our Ref: SS/LTR/2612/0004</p><p>Date: 1 Dec 2026</p></div>
-            <p class="gap">Lumen Coffee Sdn Bhd<br>12 Jalan Bakawali 3<br>81200 Johor Bahru, Johor</p>
-            <p>Attention: Ms Aina Rahman</p>
-            <p class="strong">Appointment as social media agency</p>
-            <p>Dear Ms Aina Rahman,</p>
-            <p>We are pleased to confirm the appointment of Sample Studio as social media agency to Lumen Coffee Sdn Bhd, from 1 January 2027 for twelve months, on the terms set out below.</p>
-            <p>The monthly retainer covers twelve posts, four short videos and a monthly report. Additional work is quoted before it starts.</p>
-            <p>Please sign and return a copy of this letter to confirm.</p>
-            <p>Yours sincerely,</p>
-            <div class="sig gap"><div><div class="sigline"></div><p class="strong">SAMPLE STUDIO SDN BHD</p><p>Daniel Lim, Director</p></div><div><div class="sigline"></div><p class="strong">Accepted by</p><p>Name, title and date</p></div></div>
-          </div>
-          <p class="verify">This is a computer-generated document. Verify document authenticity: portal.example.com/verify · Document ID 7K3P-Q9WD</p>
-          <p class="count acl">Page 1 of 1</p>
-        </div></div>
+        <p class="a4cap">Page 1 <span>· signed and chopped by both parties</span></p>
+        <div class="a4wrap"><div class="a4" data-letter></div></div>
       </div>
-
       <div>
-        <p class="a4cap">Standard, internal use <span>· FOR INTERNAL USE</span></p>
-        <div class="a4wrap"><div class="a4">
-          <p class="wm">Sample Studio</p>
-          <p class="internal">FOR INTERNAL USE</p>
-          <div class="flow" style="top:82px">
-            <p class="ttl form">Production Brief</p>
-            <div class="refrow gap"><p>Ref: SS/INT/2612/0011</p><p>Date: 1 Dec 2026</p></div>
-            <table class="gap">
-              <tr><th>Client</th><td>Lumen Coffee Sdn Bhd</td></tr>
-              <tr><th>Campaign</th><td>Year-end menu launch</td></tr>
-              <tr><th>Shoot date</th><td>8 Dec 2026, 9:00 am</td></tr>
-              <tr><th>Location</th><td>Lumen Coffee, Taman Molek outlet</td></tr>
-              <tr><th>Crew</th><td>Hana Ong (producer), Ravi Kumar (camera)</td></tr>
-              <tr><th>Deliverables</th><td>4 reels, 12 photos</td></tr>
-            </table>
-            <p class="gap strong">Notes</p>
-            <div class="box">Shoot the new drinks before 11:00 am, while the outlet is quiet. The client approves the shot list by 5 Dec.</div>
-          </div>
-          <p class="pc">PRIVATE &amp; CONFIDENTIAL</p>
-          <p class="count">Page 1 of 1</p>
-        </div></div>
-      </div>
-
-      <div>
-        <p class="a4cap">Standard <span>· the wordmark and the page count</span></p>
-        <div class="a4wrap"><div class="a4">
-          <p class="wm">Sample Studio</p>
-          <div class="flow" style="top:82px">
-            <p class="ttl">Service Schedule</p>
-            <div class="refrow gap"><p>Ref: SS/DOC/2612/0007</p><p>Date: 1 Dec 2026</p></div>
-            <p class="gap">Prepared for Lumen Coffee Sdn Bhd.</p>
-            <table class="gap">
-              <tr><th>Month</th><th>Posts</th><th>Videos</th><th>Report</th></tr>
-              <tr><td>Jan 2027</td><td>12</td><td>4</td><td>5 Feb</td></tr>
-              <tr><td>Feb 2027</td><td>12</td><td>4</td><td>5 Mar</td></tr>
-              <tr><td>Mar 2027</td><td>12</td><td>4</td><td>5 Apr</td></tr>
-            </table>
-            <p class="gap">Content is shared for review five working days before it is posted. Two rounds of changes are included in each month.</p>
-          </div>
-          <p class="verify" style="font-size:6.5px">Document ID 4M8T-L2XC · Verify document authenticity: portal.example.com/verify</p>
-          <p class="count">Page 1 of 1</p>
-        </div></div>
+        <p class="a4cap">Page 2 <span>· Record of this Document</span></p>
+        <div class="a4wrap"><div class="a4" data-record></div></div>
       </div>
     </div>
   </section>
 
   <!-- 3. Issuing -->
-  <section class="mk-part">
+  <section class="mk-part" id="issue">
     <h2>3. Issuing <small>Documents › New document</small></h2>
-    <div class="sheet mk-sheet">
+    <div class="sheet mk-sheet is-narrow">
       <div class="sheet-card">
         <div class="sheet-head"><h3>New document</h3></div>
         <div class="sheet-body">
           <div class="row fgrid">
-            <div><label class="field-label" for="iTpl">Template</label>
-              <select class="select" id="iTpl"><option>Letter of Appointment · Official letter</option><option>Payment Reminder · Official letter</option><option>Production Brief · Internal</option><option>Service Schedule · Standard</option></select></div>
-            <div><label class="field-label" for="iClient">Client</label><input class="input" id="iClient" value="Lumen Coffee Sdn Bhd"></div>
+            <div><label class="field-label" for="iTpl">Template</label><select class="select" id="iTpl"><option>Confidentiality undertaking</option><option>Payment reminder</option><option>Production brief</option></select></div>
+            <div><label class="field-label" for="iClient">Client</label><input class="input" id="iClient" value="Harbourline Realty Sdn Bhd"></div>
           </div>
           <div class="fsec">
             <h4 class="fsec-h">Recipient <small>From the client record</small></h4>
             <div class="row fgrid">
-              <div><label class="field-label">To</label><input class="input" value="Lumen Coffee Sdn Bhd"></div>
-              <div><label class="field-label">Attention</label><input class="input" value="Ms Aina Rahman"></div>
+              <div><label class="field-label" for="iAttn">Attention</label><input class="input" id="iAttn" value="Ms Nur Aisyah Karim"></div>
+              <div><label class="field-label" for="iEmail">Email</label><input class="input" id="iEmail" value="aisyah@harbourline.example"></div>
             </div>
-            <label class="field-label" style="margin-top:16px">Address</label>
-            <textarea class="input textarea" rows="2" style="--box-h:var(--box-h-sm)">12 Jalan Bakawali 3
-81200 Johor Bahru, Johor</textarea>
+            <label class="field-label" for="iAddr" style="display:block;margin-top:16px">Address</label>
+            <textarea class="input textarea" id="iAddr" rows="2" style="--box-h:var(--box-h-sm)">Level 8, Menara Contoh, Jalan Sample 1
+80000 Johor Bahru, Johor</textarea>
+          </div>
+          <div class="fsec">
+            <h4 class="fsec-h">Fields</h4>
+            <label class="field-label" aria-required="true">Protected industries</label>
+            <div class="mk-list"><span class="chip">Property development<i data-ic="x"></i></span><span class="chip">Property agency<i data-ic="x"></i></span><span class="chip">Real estate marketing<i data-ic="x"></i></span><input aria-label="Add an industry" placeholder="Add"></div>
+            <label class="field-label" for="iPeriod" style="display:block;margin-top:16px">Period</label>
+            <input class="input" id="iPeriod" value="two (2) years" style="width:100%">
           </div>
           <div class="fsec">
             <div class="row fgrid">
-              <div><label class="field-label">Subject</label><input class="input" value="social media agency"></div>
-              <div><label class="field-label">Reference</label><p class="readfield">SS/LTR/2612/0005 <span style="color:var(--ink-mute)">· next in Letters</span></p></div>
+              <div><span class="field-label">Reference</span><p class="readfield">ACL/AC014/26120501</p></div>
+              <div><label class="field-label" for="iDate">Date</label><input class="input" id="iDate" value="5 Dec 2026"></div>
             </div>
             <div class="row fgrid" style="margin-top:16px">
-              <div><label class="field-label">Date</label><input class="input" value="1 Dec 2026"></div>
-              <div><label class="field-label">Signed by</label><select class="select"><option>Daniel Lim · Director</option><option>Hana Ong · Producer</option></select></div>
+              <div><label class="field-label" for="iSigner">Signed by</label><select class="select" id="iSigner"><option>Daniel Lim · Director</option><option>Hana Ong · Operations Manager</option></select></div>
+              <div><span class="field-label">Client signs</span><p class="readfield">Online, email code</p></div>
             </div>
           </div>
         </div>
-        <div class="sheet-foot"><button class="btn" type="button">Cancel</button><button class="btn" type="button">Preview</button><button class="btn btn-primary" type="button">Issue</button></div>
+        <div class="sheet-foot"><button class="btn btn-primary" type="button">Issue</button><button class="btn" type="button">Preview<i data-ic="out" style="margin:0 0 0 6px"></i></button><button class="btn btn-quiet" type="button">Cancel</button></div>
       </div>
     </div>
-    <p class="mk-note">Issue takes the next number from the template's series. An official letter is sealed and checks at /verify/, as letters do today.</p>
 
-    <h2 style="margin-top:24px;font:600 15px/1.3 var(--font-head)">Templates <small style="margin-left:8px;font:400 12px var(--font);color:var(--ink-mute)">Settings › Templates › Documents</small></h2>
+    <h3 class="mk-sub">After Issue <small>The document's record</small></h3>
+    <div class="mk-rec">
+      <div class="mk-card">
+        <div class="mk-rechead">
+          <div><h3>Confidentiality undertaking</h3><p>ACL/AC014/26120501 · Harbourline Realty Sdn Bhd</p></div>
+          <span class="chip-state is-off">Issued</span>
+        </div>
+        <dl class="mk-facts">
+          <div><dt>Issued</dt><dd>5 Dec 2026, 10:02 am</dd></div>
+          <div><dt>Signed by</dt><dd>Daniel Lim</dd></div>
+          <div><dt>Client signs</dt><dd>Ms Nur Aisyah Karim</dd></div>
+        </dl>
+        <div class="mk-next">
+          <button class="btn btn-primary" type="button"><i data-ic="mail"></i>Send for signature</button>
+          <button class="btn" type="button"><i data-ic="upload"></i>Mark as signed on paper</button>
+        </div>
+      </div>
+      <div class="mk-card">
+        <p class="mk-trackhead">Status</p>
+        <ol class="rcv-track">
+          <li class="is-done"><span class="rcv-dot"><i data-ic="check"></i></span><span><b>Draft</b><small>5 Dec, 10:01 am</small></span></li>
+          <li class="is-done"><span class="rcv-dot"><i data-ic="check"></i></span><span><b>Issued</b><small>5 Dec, 10:02 am</small></span></li>
+          <li class="is-now" aria-current="step"><span class="rcv-dot"><i data-ic="mail"></i></span><span><b>Awaiting signature</b></span></li>
+          <li><span class="rcv-dot"><i data-ic="pen"></i></span><span><b>Signed</b></span></li>
+          <li><span class="rcv-dot"><i data-ic="lock"></i></span><span><b>Sealed</b></span></li>
+        </ol>
+      </div>
+    </div>
+    <p class="mk-note">Send for signature is blue where the template signs online; Mark as signed on paper is blue where it signs on paper. Both stay offered.</p>
+    <p class="mk-note">Where the client does not sign, the record stops at Issued, or Sealed when the sealed copy is on.</p>
+
+    <h3 class="mk-sub">Mark as signed on paper</h3>
+    <div class="sheet mk-sheet is-narrow">
+      <div class="sheet-card">
+        <div class="sheet-head"><h3>Mark as signed on paper</h3></div>
+        <div class="sheet-body">
+          <span class="field-label" aria-required="true" style="display:block;margin-bottom:6px">Scanned copy</span>
+          <div class="mk-file"><i data-ic="doc"></i><span>Undertaking-signed.pdf <small>· 1.2 MB</small></span><button class="iconbtn" type="button" aria-label="Remove"><i data-ic="x"></i></button></div>
+          <div class="row fgrid" style="margin-top:16px">
+            <div><label class="field-label" for="pName">Signed by</label><input class="input" id="pName" value="Ms Nur Aisyah Karim"></div>
+            <div><label class="field-label" for="pDate">Signed on</label><input class="input" id="pDate" value="8 Dec 2026"></div>
+          </div>
+          <div class="askentry is-switch mk-sw"><span class="askswitch-name">Client's chop on the scan</span><button class="switch" type="button" role="switch" aria-checked="true" aria-label="Client's chop on the scan"></button></div>
+        </div>
+        <div class="sheet-foot"><button class="btn btn-primary" type="button">Mark as signed</button><button class="btn btn-quiet" type="button">Cancel</button></div>
+      </div>
+    </div>
+
+    <h3 class="mk-sub">Templates <small>Settings › Templates › Documents</small></h3>
     <table class="mk-table mk-wide">
-      <thead><tr><th>Name</th><th>Format</th><th>Series</th><th>Last used</th></tr></thead>
+      <thead><tr><th>Name</th><th>Format</th><th>Signing</th><th>Series</th></tr></thead>
       <tbody>
-        <tr><td>Letter of Appointment<span class="chip">中文</span></td><td>Official letter · signed</td><td class="mute">Letters</td><td class="mute">1 Dec 2026</td></tr>
-        <tr><td>Payment Reminder</td><td>Official letter</td><td class="mute">Letters</td><td class="mute">27 Nov 2026</td></tr>
-        <tr><td>Production Brief</td><td>Standard · internal</td><td class="mute">Internal forms</td><td class="mute">29 Nov 2026</td></tr>
-        <tr><td>Service Schedule</td><td>Standard</td><td class="mute">Documents</td><td class="mute">18 Nov 2026</td></tr>
-        <tr><td>Leave Approval<span class="chip">中文</span></td><td>Official letter</td><td class="mute">HR letters</td><td class="mute">Not used yet</td></tr>
+        <tr><td>Confidentiality undertaking</td><td>Official letter</td><td class="mute">Both sign and chop · online · sealed</td><td class="mute">Client letters</td></tr>
+        <tr><td>Letter of appointment<span class="chip">中文</span></td><td>Official letter</td><td class="mute">Both sign · on paper</td><td class="mute">Client letters</td></tr>
+        <tr><td>Payment reminder</td><td>Official letter</td><td class="mute">Sample Studio signs</td><td class="mute">Client letters</td></tr>
+        <tr><td>Production brief</td><td>Standard · internal</td><td class="mute">None</td><td class="mute">Internal forms</td></tr>
+        <tr><td>Service schedule</td><td>Standard</td><td class="mute">None</td><td class="mute">Documents</td></tr>
       </tbody>
     </table>
   </section>
 
   <!-- 4. Mapping -->
   <section class="mk-part">
-    <h2>4. Today's documents on the presets</h2>
+    <h2>4. Today's documents on the formats</h2>
     <table class="mk-table mk-map mk-wide">
-      <thead><tr><th>Today</th><th>Preset</th><th>Print layout</th><th>Note</th></tr></thead>
+      <thead><tr><th>Today</th><th>Format</th><th>Print layout</th><th>Note</th></tr></thead>
       <tbody>
-        <tr><td>Letter of Offer</td><td>Official letter · signed</td><td class="mute">ACL_SIGN</td><td class="mute">Its services table stays a block the template holds</td></tr>
-        <tr><td>Client, HR and supplier letters</td><td>Official letter</td><td class="mute">ACL_SIGN / ACL_NOSIGN</td><td class="mute">By the signature block</td></tr>
-        <tr><td>Employment Offer, Employment Contract</td><td>Official letter</td><td class="mute">ACL_NOSIGN / ACL_SIGN</td><td class="mute"></td></tr>
+        <tr><td>Client, HR and supplier letters</td><td>Official letter</td><td class="mute">ACL_SIGN / ACL_NOSIGN</td><td class="mute">By whether anyone signs</td></tr>
+        <tr><td>Employment Offer, Employment Contract</td><td>Official letter</td><td class="mute">ACL_NOSIGN / ACL_SIGN</td><td class="mute">The candidate signs online</td></tr>
         <tr><td>Employee Record, Interview Sheet, Onboarding Checklist, Welcome Kit</td><td>Standard · internal</td><td class="mute">ALP</td><td class="mute"></td></tr>
-        <tr><td>Client checklists, Rate Card, Analytics Analysis, public holidays</td><td>Standard · internal</td><td class="mute">ALP</td><td class="mute">Drawn from data, not a body</td></tr>
+        <tr><td>Client checklists, Rate Card, Analytics Analysis</td><td>Standard · internal</td><td class="mute">ALP</td><td class="mute">Drawn from data, not a body</td></tr>
         <tr><td>Monthly Performance Record</td><td>Standard</td><td class="mute">AL</td><td class="mute">Drawn from data</td></tr>
         <tr><td>Quotation, Social Media Report, Video Scripts</td><td>Own layout</td><td class="mute">AL</td><td class="mute">Stay as they are</td></tr>
       </tbody>
     </table>
     <ul class="mk-fixed">
-      <li><b>Head and foot</b> from the agency profile: wordmark, registration, address, contact</li>
+      <li><b>Head and foot</b> from the agency profile</li>
       <li><b>Page geometry</b>, faces and inks as print.md sets them</li>
-      <li><b>Numbering</b> from Settings › Numbering; a template picks a series</li>
-      <li><b>Sealing</b> and the /verify/ check on every official letter</li>
-      <li><b>Document ID</b> and the verify line in the foot</li>
-      <li><b>Language</b>: English and 中文, as every template</li>
+      <li><b>Numbering</b> from Settings › Numbering</li>
+      <li><b>Signing</b> through the quotations' one mechanism (ADspaceSeal)</li>
+      <li><b>Company chop</b> from the agency profile</li>
+      <li><b>Sealed copy</b> print only, checked at /verify/</li>
     </ul>
   </section>
 </main>
+<script src="../js/words.js"></script>
+<script src="../js/icons.js"></script>
+<script>
+(function () {
+  'use strict';
+  var I = window.ADspaceIcons;
+  function glyphs(root) {
+    [].forEach.call((root || document).querySelectorAll('i[data-ic]'), function (i) {
+      var s = I.svg(i.getAttribute('data-ic')); if (!s) return;
+      var t = document.createElement('span'); t.innerHTML = s;
+      var svg = t.firstChild; if (i.className) svg.setAttribute('class', svg.getAttribute('class') + ' ' + i.className);
+      if (i.getAttribute('style')) svg.setAttribute('style', i.getAttribute('style'));
+      i.replaceWith(svg);
+    });
+  }
+
+  /* A chop, as the agency profile's image would be. */
+  function chop(name, sub) {
+    return '<svg viewBox="0 0 60 60" aria-hidden="true"><defs><path id="c' + sub.length + name.length + '" d="M30 30m-21 0a21 21 0 1 1 42 0a21 21 0 1 1 -42 0"/></defs>' +
+      '<circle cx="30" cy="30" r="28" fill="none" stroke="#33478f" stroke-width="1.6"/><circle cx="30" cy="30" r="16" fill="none" stroke="#33478f" stroke-width=".8"/>' +
+      '<text font-size="6.2" font-family="Arial" font-weight="700" fill="#33478f" letter-spacing=".3"><textPath href="#c' + sub.length + name.length + '">' + name + '</textPath></text>' +
+      '<text x="30" y="29" text-anchor="middle" font-size="4.6" font-family="Arial" fill="#33478f">' + sub + '</text>' +
+      '<text x="30" y="35" text-anchor="middle" font-size="4" font-family="Arial" fill="#33478f">JOHOR BAHRU</text></svg>';
+  }
+  var US_CHOP = chop('SAMPLE STUDIO SDN BHD · SAMPLE STUDIO', '000000000001');
+  var CL_CHOP = chop('HARBOURLINE REALTY SDN BHD · HARBOURLINE', '000000000214');
+  [].forEach.call(document.querySelectorAll('[data-chop="us"]'), function (s) { s.outerHTML = US_CHOP.replace('<svg ', '<svg class="mk-chopimg" '); });
+
+  var HEAD_ACL = '<p class="wm acl">Sample Studio</p><p class="mono">SS</p><p class="reg">Co. Reg. 000000000001</p>' +
+    '<p class="addr">1 Jalan Contoh<br>80250 Johor Bahru<br>Johor, Malaysia</p><p class="contact">+60 12-345 6789<br>hello@example.com<br>example.com</p>';
+
+  function f(v, fill, filled) { return filled ? fill : '<span class="fieldv">' + v + '</span>'; }
+
+  /* The letter: one drawing for the template's preview (fields marked) and the filled copy. */
+  function letter(st, filled) {
+    var std = st.format === 'standard', internal = std && st.internal;
+    var clientSigns = !internal && st.client, usSigns = st.us, chopOn = st.chop;
+    var h = '';
+    if (!std) h += HEAD_ACL;
+    else h += '<p class="wm">Sample Studio</p>' + (internal ? '<p class="internal">FOR INTERNAL USE</p>' : '');
+    h += '<div class="flow tight" style="top:' + (std ? 92 : 150) + 'px">';
+    if (!std) h += '<p class="strong">PRIVATE &amp; CONFIDENTIAL</p>';
+    h += '<div class="refrow' + (std ? '' : ' gap') + '"><p>' + (std ? 'Ref: ' : 'Our Ref: ') + f('{reference}', 'ACL/AC014/26120501', filled) + '</p><p>Date: ' + f('{date}', '5 Dec 2026', filled) + '</p></div>';
+    if (!std && st.recipient) {
+      h += '<p class="gap">' + f('{client}', 'Harbourline Realty Sdn Bhd', filled) + '<br>' + f('{address}', 'Level 8, Menara Contoh, Jalan Sample 1<br>80000 Johor Bahru, Johor', filled) + '</p>' +
+        '<p>Attn: ' + f('{attention}', 'Ms Nur Aisyah Karim', filled) + '</p>';
+    }
+    h += '<p class="' + (std ? 'ttl gap' : 'strong gap') + '">Confidentiality undertaking on leads and contact information</p>';
+    if (!std && st.recipient) h += '<p>Dear ' + f('{attention}', 'Ms Nur Aisyah Karim', filled) + ',</p>';
+    var client = f('{client}', 'Harbourline Realty Sdn Bhd', filled);
+    h += '<p>In connection with the social media and lead generation services Sample Studio Sdn Bhd ("Sample Studio") provides to ' + client + ' ("the Client"), Sample Studio undertakes as follows:</p>' +
+      '<ol><li>Leads and contact information received from or collected for the Client ("Client Data") are used only to provide services to the Client.</li>' +
+      '<li>Sample Studio will not disclose, sell, share or otherwise make available any Client Data to any third party, including any property developer, property agent or other party in ' + f('{protected industries}', 'property development, property agency and real estate marketing', filled) + ', whether or not that party is also a client of Sample Studio.</li>' +
+      '<li>Client Data is not used in work for any other client, and is not combined with any other client\'s data.</li>' +
+      '<li>Access to Client Data is limited to the team members who work on the Client\'s account, each bound by a duty of confidentiality.</li>' +
+      '<li>Client Data is handled in accordance with the Personal Data Protection Act 2010, and is returned or deleted at the Client\'s written request or within 30 days after the services end.</li>' +
+      '<li>This undertaking takes effect on the date of the last signature below and continues for ' + f('{period}', 'two (2) years', filled) + ' after the services end.</li></ol>';
+    if (clientSigns) h += '<p class="gap">Please sign' + (st.clientChop ? ' and chop' : '') + ' below to acknowledge and agree to this undertaking.</p>';
+    h += '<p class="gap">Yours sincerely,</p>';
+    var cols = [];
+    if (usSigns || chopOn) {
+      cols.push(party('For and on behalf of', 'SAMPLE STUDIO SDN BHD',
+        (usSigns ? (filled ? '<span class="sign">D. Lim</span>' : '') : '') + (chopOn ? '<span class="chopmark">' + US_CHOP + '</span>' : ''),
+        usSigns ? f('{signer}', 'Daniel Lim', filled) : '', usSigns ? f('{signer title}', 'Director', filled) : '', filled ? '5 Dec 2026' : '',
+        (usSigns ? 'Signature' : '') + (usSigns && chopOn ? ' and ' : '') + (chopOn ? (usSigns ? 'company chop' : 'Company chop') : '')));
+    } else {
+      h += '<p class="strong" style="margin-top:4px">SAMPLE STUDIO SDN BHD</p>';
+    }
+    if (clientSigns) {
+      cols.push(party('Acknowledged and agreed by', filled ? 'HARBOURLINE REALTY SDN BHD' : f('{client}', '', false),
+        (filled ? '<span class="sign">Aisyah K.</span>' : '') + (filled && st.clientChop ? '<span class="chopmark">' + CL_CHOP + '</span>' : ''),
+        filled ? 'Nur Aisyah Karim' : '', filled ? 'Director' : '', filled ? '5 Dec 2026' : '',
+        'Signature' + (st.clientChop ? ' and company chop' : '')));
+    }
+    if (cols.length) h += '<div class="exec' + (cols.length === 1 ? ' is-one' : '') + '">' + cols.join('') + '</div>';
+    h += '</div>';
+    var noSig = !usSigns && !clientSigns;
+    var pages = (st.sealed ? 2 : 1);
+    if (std && internal) h += '<p class="foot alp"><span>PRIVATE &amp; CONFIDENTIAL</span><span class="pg">Page 1 of 1</span></p>';
+    else if (std) h += '<p class="foot"><span>Document ID 7K3P-Q9WD · Verify document authenticity: portal.example.com/verify</span><span class="pg">Page 1 of ' + pages + '</span></p>';
+    else h += '<p class="foot"><span>ACL/AC014/26120501 · This is a computer-generated document. ' + (noSig ? 'No signature required. ' : '') + 'Verify document authenticity: portal.example.com/verify · Document ID 7K3P-Q9WD</span><span class="pg">Page 1 of ' + pages + '</span></p>';
+    return h;
+  }
+  function party(lead, name, cell, n, d, date, cellLabel) {
+    return '<div class="party"><p>' + lead + '</p><p class="strong">' + name + '</p>' +
+      '<div class="cell">' + cell + '<em>' + cellLabel + '</em></div>' +
+      '<div class="rows"><div><span>Name</span><span>' + n + '</span></div><div><span>Designation</span><span>' + d + '</span></div><div><span>Date</span><span>' + date + '</span></div></div></div>';
+  }
+
+  function record() {
+    var lock = I.svg('lock');
+    var qr = '<svg viewBox="0 0 33 33" shape-rendering="crispEdges">';
+    var seed = 7;
+    for (var y = 0; y < 33; y++) for (var x = 0; x < 33; x++) {
+      var fin = function (a, b) { return a < 7 && b < 7; };
+      var inF = fin(x, y) || fin(32 - x, y) || fin(x, 32 - y);
+      var on;
+      if (inF) { var lx = x < 7 ? x : 32 - x, ly = y < 7 ? y : 32 - y; on = lx === 0 || ly === 0 || lx === 6 || ly === 6 || (lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4); }
+      else { seed = (seed * 9301 + 49297) % 233280; on = seed / 233280 > .52 && !(x < 8 && y < 8) && !(x > 24 && y < 8) && !(x < 8 && y > 24); }
+      if (on) qr += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="#1a1a1a"/>';
+    }
+    qr += '</svg>';
+    function step(t, w, rest, dev, key) { return '<div class="step' + (key ? ' is-key' : '') + '"><span>' + t + '</span><span><b>' + w + '</b> ' + rest + (dev ? '<small>' + dev + '</small>' : '') + '</span></div>'; }
+    return '<p class="wm acl">Sample Studio</p><p class="mono">SS</p>' +
+      '<div class="flow" style="top:96px">' +
+      '<div class="rechead"><b>' + lock + 'Record of this Document</b><small>Document ID</small><i>7K3P-Q9WD</i></div>' +
+      '<p class="recsent">Every step taken on this document, as the portal recorded it.</p>' +
+      '<div class="recgrid"><div>' +
+      '<p class="recday">5 Dec 2026 · GMT+8</p>' +
+      step('10:02:11', 'Issued', 'by Daniel Lim, signed and chopped for Sample Studio Sdn Bhd.', 'Chrome 131 · macOS 15 · 1512×982 · Asia/Kuala_Lumpur · en-GB') +
+      step('10:03:40', 'Sent', 'by email to aisyah@harbourline.example.') +
+      step('14:21:05', 'Opened', 'from Johor Bahru, Malaysia.', 'Safari 18 · iOS 18 · 390×844 · Asia/Kuala_Lumpur · en-MY') +
+      step('14:22:30', 'Code sent', 'to aisyah@harbourline.example and entered at 14:23:02.') +
+      step('14:24:12', 'Signed', 'by Nur Aisyah Karim, Director, for Harbourline Realty Sdn Bhd, with its company chop uploaded.', 'Safari 18 · iOS 18 · 390×844 · Asia/Kuala_Lumpur · en-MY', true) +
+      '<p class="recday">6 Dec 2026 · GMT+8</p>' +
+      step('09:10:44', 'Sealed', 'by Daniel Lim.', '', true) +
+      '</div><div class="qrbox">' + qr + '<p>Scan to check this copy<br>portal.example.com/verify</p>' +
+      '<p>SHA-256, page 1<code>9f2c4e0b7a1d63f5c8e2b4a6d0f1e3c5<br>a7b9d1f3e5c7a9b1d3f5e7c9a1b3d5f7</code></p></div></div></div>' +
+      '<p class="foot"><span>ACL/AC014/26120501 · This is a computer-generated document. Verify document authenticity: portal.example.com/verify · Document ID 7K3P-Q9WD</span><span class="pg">Page 2 of 2</span></p>';
+  }
+
+  /* Part 1's state, from its switches and segments. */
+  var st = { lang: 'en', format: 'letter', recipient: true, internal: false, client: true, how: 'online', clientChop: true, us: true, chop: true, sealed: true };
+  if (location.hash === '#signing-off') { st.client = false; st.us = false; st.chop = false; st.sealed = false; }
+  var setup = document.getElementById('setup');
+  function paint() {
+    [].forEach.call(setup.querySelectorAll('[data-sw]'), function (b) { b.setAttribute('aria-checked', String(!!st[b.getAttribute('data-sw')])); });
+    [].forEach.call(setup.querySelectorAll('[data-seg]'), function (g) {
+      [].forEach.call(g.children, function (o) { o.classList.toggle('is-on', o.getAttribute('data-v') === st[g.getAttribute('data-seg')]); o.setAttribute('aria-pressed', String(o.classList.contains('is-on'))); });
+    });
+    var internal = st.format === 'standard' && st.internal;
+    [].forEach.call(setup.querySelectorAll('[data-show]'), function (el) {
+      var k = el.getAttribute('data-show');
+      el.hidden = k === 'letter' ? st.format !== 'letter' : k === 'standard' ? st.format !== 'standard' : !st[k];
+    });
+    [].forEach.call(setup.querySelectorAll('[data-hide="internal"]'), function (el) { el.hidden = internal; });
+    [].forEach.call(setup.querySelectorAll('[data-how]'), function (el) { el.hidden = el.getAttribute('data-how') !== st.how; });
+    setup.querySelector('[data-preview]').innerHTML = letter(st, false);
+    setup.querySelector('[data-p2]').hidden = !st.sealed || internal;
+    setup.querySelector('[data-next]').textContent = internal ? 'SS/INT/2612/0012' : st.format === 'standard' ? 'SS/DOC/2612/0031' : 'ACL/AC014/26120501';
+    setup.querySelector('#tSeries').selectedIndex = internal ? 1 : st.format === 'standard' ? 2 : 0;
+  }
+  setup.addEventListener('click', function (e) {
+    var sw = e.target.closest('[data-sw]');
+    if (sw) {
+      var k = sw.getAttribute('data-sw'); st[k] = !st[k];
+      if (k === 'client') st.sealed = st.client;            // prefilled from Client signs, still changeable
+      paint(); return;
+    }
+    var opt = e.target.closest('[data-seg] > .seg-opt');
+    if (opt) { st[opt.parentNode.getAttribute('data-seg')] = opt.getAttribute('data-v'); paint(); }
+  });
+  paint();
+  document.querySelector('[data-letter]').innerHTML = letter({ format: 'letter', recipient: true, client: true, clientChop: true, us: true, chop: true, sealed: true }, true);
+  document.querySelector('[data-record]').innerHTML = record();
+  glyphs();
+  document.querySelectorAll('button.switch:not([data-sw])').forEach(function (b) { b.addEventListener('click', function () { b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); }); });
+})();
+</script>
 </body>
 </html>
