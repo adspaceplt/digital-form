@@ -7871,6 +7871,7 @@ button.ast-holdbtn:focus-visible { outline: 2px solid var(--action-ring); outlin
 .ast-drow { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 100px 120px 120px; }
 .ast-done .tickline { font-size: 13px; }
 #astDedList > .asknote { margin: 12px 0 0; }
+#astChkList { margin-top: 16px; }
 @media (max-width: 640px) {
   .ast-track { grid-auto-flow: row; grid-auto-columns: auto; }
 }
