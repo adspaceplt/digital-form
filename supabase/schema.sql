@@ -92027,10 +92027,12 @@ select public.functions_tidy();
 --     Settings, Templates, Emails, Team email templates
 --     (`team_email_templates_get`, `team_email_template_save`, template kind
 --     `team`); `template_fields` and `template_fields_all` take it.
+--   * `team_mail_ack_kinds`: the bell's kinds that ask to be acknowledged
+--     (`hr.letter`); a release adding one inserts its kind, no code.
 --   * `team_mail_detect()`: as the colleague calling it, what waits on them,
---     plain data: to sign or acknowledge (a required Handbook file, a
---     performance review released to them, an HR letter shared with them
---     and its notification unread), to approve (a due date change asked of
+--     plain data: to acknowledge (a required Handbook file, a performance
+--     review released to them, an unread notification of a kind in
+--     `team_mail_ack_kinds`), to approve (a due date change asked of
 --     them), Morning watch's items (`morning_watch_detect`: tasks late or
 --     due today, then the clients' items), and their unread notifications.
 --     Each with its words, its day and its address in the console
@@ -92057,7 +92059,7 @@ select public.functions_tidy();
 -- queue fills and the wake meets nothing; once it is, the next ten-minute
 -- run wakes it again, so nothing waits past the day. Safe to run twice.
 -- ROLLBACK: unschedule `team-mail`; drop the eleven new functions and the
--- three tables; delete the four settings' rows; run `app_settings_set`,
+-- four tables; delete the four settings' rows; run `app_settings_set`,
 -- `template_fields`, `template_fields_all` and `mail_log` from
 -- 2026-12-01-morning-watch.sql, 2026-12-04-pos-payments.sql (their last
 -- bands) and `ops_notifications_push` from schema.sql before this band;
@@ -92079,6 +92081,17 @@ create table if not exists public.team_mail_prefs (
 );
 alter table public.team_mail_prefs enable row level security;
 revoke all on table public.team_mail_prefs from public, anon, authenticated;
+
+/* The bell's kinds that ask the colleague to acknowledge something: an
+   unread one of these is To acknowledge in the daily email, and an urgent
+   email once it waits past the hours set. A release adding such a kind
+   inserts it here; nothing else changes. RLS on, no policy, no grant. */
+create table if not exists public.team_mail_ack_kinds (
+  kind text primary key
+);
+alter table public.team_mail_ack_kinds enable row level security;
+revoke all on table public.team_mail_ack_kinds from public, anon, authenticated;
+insert into public.team_mail_ack_kinds (kind) values ('hr.letter') on conflict do nothing;
 
 create table if not exists public.team_mails (
   id         uuid primary key default gen_random_uuid(),
@@ -92117,7 +92130,7 @@ revoke all on table public.team_email_templates from public, anon, authenticated
 
 insert into public.team_email_templates (kind, lang, subject, body, button)
 select x.kind, x.lang, x.subject, x.body, x.button from (values
-  ('digest', 'en', '{count} for {date}', '{list}', 'Open Dashboard'),
+  ('digest', 'en', '{count} waiting for you', '{list}', 'Open Dashboard'),
   ('urgent', 'en', 'To acknowledge: {item}', E'Dear {first name},\n\n{item} has been waiting for your acknowledgement since {since}.', 'Open')
 ) as x (kind, lang, subject, body, button)
 where not exists (select 1 from public.team_email_templates);
@@ -92249,15 +92262,16 @@ begin
       from public.perf_reviews p
      where p.team_member_id = me.id and p.status = 'released' and p.released_at is not null), '[]'::jsonb);
   end if;
-  /* An HR letter shared with the caller whose notification is unread. */
-  v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'letter:' || d.id,
-      'group', 'ack', 'title', 'HR Letter: ' || coalesce(nullif(btrim(d.kind), ''), 'Letter'), 'opened', false,
-      'since', d.shared_at,
-      'note', 'Sent ' || public.team_mail_day((d.shared_at at time zone public.agency_tz())::date),
-      'url', '/admin/?s=mine&view=letters') order by d.shared_at)
-    from public.documents d
-    join public.ops_notifications n on n.dedupe_key = 'hr.letter:' || d.id::text and n.team_member_id = me.id
-   where d.family = 'hr' and d.member_id = me.id and d.shared_at is not null and n.read_at is null), '[]'::jsonb);
+  /* An unread notification of a kind that asks to be acknowledged (an HR
+     letter, and whatever kind a release adds to `team_mail_ack_kinds`). */
+  v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'ack:' || n.id,
+      'group', 'ack', 'title', left(n.title || coalesce(': ' || nullif(btrim(n.body), ''), ''), 200), 'opened', false,
+      'since', n.created_at,
+      'note', 'Sent ' || public.team_mail_day((n.created_at at time zone public.agency_tz())::date),
+      'url', public.ops_notification_url(n)) order by n.created_at)
+    from public.ops_notifications n
+   where n.team_member_id = me.id and n.read_at is null and n.hidden_at is null
+     and n.kind in (select k.kind from public.team_mail_ack_kinds k)), '[]'::jsonb);
   /* To approve: a due date change asked of the caller. */
   if public.morning_watch_kind_ok('task_late') then
     v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'due:' || q.id,
@@ -92276,17 +92290,16 @@ begin
       'group', case when i ->> 'kind' in ('task_late', 'task_today') then 'task' else 'client' end,
       'title', case when coalesce(i ->> 'client', '') <> '' and i ->> 'client' is distinct from i ->> 'title'
                     then (i ->> 'client') || ': ' || (i ->> 'title') else i ->> 'title' end,
-      'late', i ->> 'kind' <> 'task_today' and not (i ->> 'kind' = 'next_action' and coalesce((i ->> 'days')::integer, 0) = 0),
+      'late', i ->> 'kind' in ('task_late', 'invoice_overdue', 'report_late') or (i ->> 'kind' in ('next_action', 'lead_followup') and d.n > 0),
       'note', case i ->> 'kind'
-        when 'task_late' then 'Late since ' || public.team_mail_day((i ->> 'due')::date)
+        when 'task_late' then case when d.n > 0 then 'Late ' || d.w else 'Late' end
         when 'task_today' then 'Due today'
-        when 'next_action' then case when coalesce((i ->> 'days')::integer, 0) = 0 then 'Follow-up due today'
-                                     else 'Follow-up due ' || public.team_mail_day((i ->> 'due')::date) end
-        when 'lead_followup' then 'Follow-up overdue'
-        when 'client_quiet' then 'No contact for ' || (i ->> 'days') || ' days'
-        when 'set_waiting' then 'Waiting on the client for ' || (i ->> 'days') || ' days'
-        when 'invoice_overdue' then 'Overdue by ' || (i ->> 'days') || case when (i ->> 'days') = '1' then ' day' else ' days' end
-        when 'report_late' then 'Report late'
+        when 'next_action' then case when d.n > 0 then 'Follow-up ' || d.w || ' overdue' else 'Follow-up due today' end
+        when 'lead_followup' then case when d.n > 0 then 'Follow-up ' || d.w || ' overdue' else 'Follow-up due today' end
+        when 'client_quiet' then 'No contact for ' || d.w
+        when 'set_waiting' then 'Waiting on the client ' || d.w
+        when 'invoice_overdue' then d.w || ' overdue'
+        when 'report_late' then case when d.n > 0 then 'Late ' || d.w else 'Late' end
         else '' end,
       'url', case o ->> 'kind'
         when 'task' then '/admin/?s=work&open=' || (o ->> 'id')
@@ -92295,15 +92308,17 @@ begin
         else '/admin/?s=clients&client=' || coalesce(o ->> 'slug', o ->> 'id') || coalesce('&tab=' || (o ->> 'tab'), '') end)
       order by w.n)
     from jsonb_array_elements(case when jsonb_typeof(v_watch) = 'array' then v_watch else '[]'::jsonb end) with ordinality as w (i, n)
-    cross join lateral (select w.i -> 'open' as o) x), '[]'::jsonb);
-  /* The caller's unread notifications, newest first, eight at most; a
-     letter's is listed above. */
+    cross join lateral (select w.i -> 'open' as o) x
+    /* A day count as the Dashboard says it: 1 day, 4 days. */
+    cross join lateral (select coalesce((w.i ->> 'days')::integer, 0) as n,
+      coalesce((w.i ->> 'days')::integer, 0) || case when coalesce((w.i ->> 'days')::integer, 0) = 1 then ' day' else ' days' end as w) d), '[]'::jsonb);
+  /* The caller's other unread notifications, newest first, eight at most. */
   v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'notice:' || n.id,
       'group', 'notice', 'title', left(n.title || coalesce(': ' || nullif(btrim(n.body), ''), ''), 200),
       'since', n.created_at, 'url', public.ops_notification_url(n)) order by n.created_at desc)
     from (select x.* from public.ops_notifications x
            where x.team_member_id = me.id and x.read_at is null and x.hidden_at is null
-             and x.kind <> 'hr.letter'
+             and x.kind not in (select k.kind from public.team_mail_ack_kinds k)
            order by x.created_at desc limit 8) n), '[]'::jsonb);
   return v_items;
 end $$;

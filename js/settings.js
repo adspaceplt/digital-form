@@ -400,7 +400,7 @@
         biz && { id: 'teammail', name: 'Team email reminders', kind: 'edit',
           meta: num('team_mail_on') == null ? '' : num('team_mail_on') !== 1 ? 'Off'
             : parts(['Working days at ' + (bridge.clockWord ? bridge.clockWord(num('team_mail_at')) : num('team_mail_at')),
-              'Urgent after ' + plural(num('team_mail_urgent_hours'), 'hour', 'hours'), 'Default: ' + remindWord(num('team_mail_default'))]) },
+              'Urgent email after ' + plural(num('team_mail_urgent_hours'), 'hour', 'hours'), 'Default: ' + remindWord(num('team_mail_default'))]) },
         /* Each group's own switches and sections are Team's Groups tab. */
         W.ADspaceAdmin && W.ADspaceAdmin.isAdmin && W.ADspaceAdmin.isAdmin() &&
           { id: 'teamaccess', name: 'User groups', kind: 'open', meta: line('teamaccess'), open: function () {
@@ -736,8 +736,8 @@
     ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'posacct', 'leftout']]]],
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
-    ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa', 'teammail']],
-      ['Sent by colleagues', ['clientmailon', 'clientwaon']]]],
+    ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
+      ['Sent by colleagues', ['clientmailon', 'clientwaon']], ['Sent to colleagues', ['teammail']]]],
     ['access', 'Access and security', 'portal', [['Access', ['teamaccess', 'delreq', 'demo']],
       ['Sign-in', ['idle', 'abroadays', 'reveal']], ['Data kept', ['actkeep', 'healthkeep']]]],
     ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices', 'voice']]]],
@@ -749,7 +749,7 @@
     ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
     ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
-    ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes', 'mail-team']]]],
+    ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']], ['Sent to colleagues', ['mail-team']]]],
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
     ['documents', 'Documents', 'templates', [['Templates and types', ['doctpl', 'types']], ['Wording', ['tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
     ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
