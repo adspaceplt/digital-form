@@ -3708,7 +3708,7 @@
       if (st.tab === 'health') return { tab: 'health' };
       if (st.tab === 'assets') {
         var as = window.ADspaceAssets ? window.ADspaceAssets.urlState() : {};
-        return { tab: 'assets', aview: as.aview || '', asset: as.asset || '' };
+        return { tab: 'assets', aview: as.aview || '', asset: as.asset || '', report: as.report || '' };
       }
       if (st.tab === 'hiring') {
         /* The tab first, then the candidate and its pane, as the address reads. */

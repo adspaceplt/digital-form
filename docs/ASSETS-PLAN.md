@@ -3,7 +3,7 @@
 Approved by the user on 2026-12-05 from the mockups in the tests repository
 (`walk/assets/`, screens 1 to 18 at 1280 and 390, `walk/assets/assets-mockup.js`
 redraws them). Build from those screenshots; this file says what they hold.
-Releases 1 and 1b are built (2026-12-05): their rules are `docs/rules/assets.md`. This
+Releases 1, 1b (2026-12-05) and 2 (2026-12-06) are built: their rules are `docs/rules/assets.md`. This
 file keeps what is still to build.
 
 ## Where it lives
@@ -104,8 +104,9 @@ window ends), `asset.reported` (HR), `asset.recommended` (admins),
    A loan row an asset: out_at, out_to, back_at, returned_by; shared gear is
    a type in the `gear` group. Its acknowledge kinds join `team_mail_ack_kinds`
    once the team reminders have landed.
-2. Damage reports, decision (HR then admin), accept or dispute, deduction list,
-   repairs, disposal, yearly check, the rest of Settings.
+2. Built 2026-12-06 (`docs/rules/assets.md`): damage reports, decision (HR then
+   admin), accept or dispute, deduction list, repairs, disposal, yearly check,
+   the rest of Settings.
 
 Every record has add, edit, its ⋯ and Select for several; delete only where
 nothing names it (an asset with history is disposed, never deleted); every act
