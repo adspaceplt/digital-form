@@ -720,7 +720,7 @@
   var HEADS = [['agency', 'Agency'], ['portal', 'Portal'], ['work', 'Work'], ['people', 'People'], ['templates', 'Templates'], ['system', 'System']];
   var LAYOUT = [
     ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
-      ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
+      ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web', 'ag-chop']], ['Contact', ['mailboxes', 'ag-map']],
       ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'leavenotice', 'depts']]]],
     ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'posacct', 'leftout']]]],

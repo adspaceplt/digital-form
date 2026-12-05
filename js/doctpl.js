@@ -330,8 +330,11 @@
     if (internal) { setOn('dtplClientSigns', false); setOn('dtplSealed', false); }
     var cs = isOn('dtplClientSigns');
     $('dtplClientDep').hidden = !cs;
-    if (!cs) setOn('dtplClientChop', false);
-    $('dtplClientChopNote').textContent = $('dtplHow').value === 'paper' ? 'On the scanned copy' : 'Uploaded while signing';
+    /* A client's chop comes only on paper, on the scan: online signing is
+       the signature alone (the user, 5 Dec). */
+    var paper = cs && $('dtplHow').value === 'paper';
+    $('dtplClientChopRow').hidden = !paper;
+    if (!paper) setOn('dtplClientChop', false);
     $('dtplSignerDep').hidden = !isOn('dtplSigned');
     $('dtplChopDep').hidden = !isOn('dtplChop') || !st.chopUrl;
     $('dtplChopNote').hidden = st.chop;

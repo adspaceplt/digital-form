@@ -92016,7 +92016,7 @@ select public.functions_tidy();
 --     sealed, signer_id (a fixed signer, else chosen at issue) and
 --     issue_fields (a list or a line asked at issue), each refused where it
 --     cannot apply (an internal form is never signed or sealed, a client's
---     chop needs the client's signature).
+--     chop comes only with a signature on paper, on the scan).
 --   * `doc_template_save` takes `p_signing` (a page from before sends none
 --     and keeps the template's), checks the words against the document's
 --     fields and the template's own, refuses `no-chop` where the agency
@@ -92071,7 +92071,7 @@ alter table public.doc_templates add column if not exists issue_fields jsonb not
 alter table public.doc_templates drop constraint if exists doc_templates_signing_check;
 alter table public.doc_templates add constraint doc_templates_signing_check check (
   sign_how in ('online', 'paper') and jsonb_typeof(issue_fields) = 'array'
-  and (client_signs or not client_chop) and not (internal and (client_signs or sealed))) not valid;
+  and ((client_signs and sign_how = 'paper') or not client_chop) and not (internal and (client_signs or sealed))) not valid;
 
 /* The agency's company chop, an image on the web, set in Settings ›
    Agency profile. Never published with the pages' build: read by a
@@ -92280,7 +92280,9 @@ begin
   v_rcpt := coalesce((v_sg ->> 'recipient')::boolean, v_old.recipient, true);
   v_cs := coalesce((v_sg ->> 'client_signs')::boolean, v_old.client_signs, false) and not v_int;
   v_how := coalesce(v_sg ->> 'sign_how', v_old.sign_how, 'online');
-  v_cc := coalesce((v_sg ->> 'client_chop')::boolean, v_old.client_chop, false) and v_cs;
+  /* A client's chop comes only on paper, on the scan: online signing is
+     the signature alone (the user, 5 Dec). */
+  v_cc := coalesce((v_sg ->> 'client_chop')::boolean, v_old.client_chop, false) and v_cs and v_how = 'paper';
   v_chop := coalesce((v_sg ->> 'company_chop')::boolean, v_old.company_chop, false);
   v_seal := coalesce((v_sg ->> 'sealed')::boolean, v_old.sealed, false) and not v_int;
   v_signer := case when v_sg is not null and v_sg ? 'signer_id' then nullif(v_sg ->> 'signer_id', '')::uuid else v_old.signer_id end;
