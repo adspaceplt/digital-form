@@ -47,6 +47,8 @@
 --     moved into the register once (the column is kept, read by nothing);
 --     `onboarding_assets_save` refuses `moved`; an Exit tick is refused
 --     `assets-held` while the colleague holds an asset.
+--   * The team reminders' acknowledge items take `asset.issued` and
+--     `asset.terms` (`team_mail_ack_kinds`).
 --   * `activity_section` files `asset.*` under Team; `delete_kinds` takes
 --     `asset_delete` and `asset_type_delete`.
 -- ORDER: this file first (an open tab of the pages before it meets the
@@ -61,7 +63,8 @@
 -- `onboarding_assets_save`, `activity_section`, `template_fields` and
 -- `template_fields_all` from their definitions before this banner; delete
 -- from delete_kinds where kind in ('rpc:asset_delete',
--- 'rpc:asset_type_delete'); delete from id_formats where kind = 'asset'
+-- 'rpc:asset_type_delete'); delete from team_mail_ack_kinds where kind in
+-- ('asset.issued', 'asset.terms'); delete from id_formats where kind = 'asset'
 -- and restore `id_formats_kind_check`; drop the five tables (asset_files,
 -- asset_terms_acks, asset_assignments, assets, asset_types). The moved
 -- Onboarding rows are still in `team_onboarding.assets`. The terms' two
@@ -882,7 +885,7 @@ begin
              from public.asset_assignments h join public.assets a on a.id = h.asset_id
             where h.returned_on is null and h.due_back = v_today + 1 and h.member_id is not null loop
     insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
-    values (r.member_id, 'asset.return_due', 'Due back tomorrow: ' || r.asset_name, 'Return it to HR by ' || public.register_day(r.due_back) || ' (' || btrim(to_char(r.due_back, 'Day')) || ').',
+    values (r.member_id, 'asset.return_due', 'Due back tomorrow: ' || r.asset_name, 'Return it to HR by ' || public.team_mail_day(r.due_back) || '.',
             v_link || '?s=mine&view=assets', 'asset.return_due:' || r.id::text || ':' || r.due_back::text)
     on conflict (dedupe_key) do nothing;
     n := n + 1;
@@ -1176,9 +1179,9 @@ language sql immutable set search_path = public as $$
     when 'docsign' then array['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link']
       || public.agency_field_names()
     when 'asset-terms' then array['agency', 'agency legal name']
-    when 'asset-terms' then array['agency', 'agency legal name']
     when 'pos' then array['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link']
       || public.agency_field_names()
+    when 'team' then array['first name', 'name', 'count', 'date', 'list', 'item', 'since'] || public.agency_field_names()
   end $$;
 revoke all on function public.template_fields(text) from public, anon, authenticated;
 
@@ -1206,6 +1209,7 @@ language sql stable security definer set search_path = public as $$
     'ai-prompt', to_jsonb(public.template_fields('ai-prompt')),
     'pos', to_jsonb(public.template_fields('pos')),
     'docsign', to_jsonb(public.template_fields('docsign')),
+    'team', to_jsonb(public.template_fields('team'))),
     'asset-terms', to_jsonb(public.template_fields('asset-terms'))) end $$;
 grant execute on function public.template_fields_all() to authenticated;
 
@@ -1280,6 +1284,10 @@ language sql immutable parallel safe as $$
   from (select p_action as action) t
 $$;
 grant execute on function public.activity_section(text) to authenticated;
+
+/* The team reminders' acknowledge items (TEAM EMAIL REMINDERS): an asset
+   handed over and a new version of the asset terms, while unread. */
+insert into public.team_mail_ack_kinds (kind) values ('asset.issued'), ('asset.terms') on conflict do nothing;
 
 insert into public.delete_kinds (kind, section, id_arg, word, label_table, label_key, label_col) values
   ('rpc:asset_delete',      'team.assets',   'p_id', 'Asset',      'assets',      'id', 'ref'),

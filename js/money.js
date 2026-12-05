@@ -63,7 +63,10 @@
     ad_prepay_pct: 80, ad_credit_fee_pct: 20,
     /* Morning watch (2026-12-01): on, at 7:41am, a client with no contact
        after 14 days, a set waiting after 3, three refreshes a day. */
-    watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3 };
+    watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3,
+    /* Team email reminders (2026-12-05): on, at 8:30am, urgent after 24
+       hours, each colleague only without phone notifications. */
+    team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2 };
   var ROWS = [];
   var loading = null;
   function today() {

@@ -382,6 +382,7 @@
     menu.hidden = false;
     this.setAttribute('aria-expanded', 'true');
     lastSignIn();
+    remindRead();
     if (acctPhone && acctPhone.matches && window.ADspaceMenu) window.ADspaceMenu.pop(this, menu, 'right');
     /* The theme's segment was laid while the menu was hidden. */
     var seg = $('themePick') && $('themePick').__seg;
@@ -479,6 +480,54 @@
       var err = r && r.error;
       if (err === 'dismissed') return;
       pushSay(PUSH_WHY[err] || PUSH_WHY.failed);
+    });
+  });
+
+  /* Email reminders (TEAM EMAIL REMINDERS, 2026-12-05): the colleague's
+     own choice, read each time the menu opens and kept at its change; the
+     row stays hidden where the database cannot answer. */
+  function remindSay(text) {
+    var m = $('acctRemindMsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'msg acct-msg' + (text ? ' err' : '');
+    m.hidden = !text;
+  }
+  function remindPaint(d) {
+    var row = $('acctRemind'), pick = $('acctRemindPick');
+    if (!row || !pick) return;
+    if (!d || d.error || !d.mode) { row.hidden = true; return; }
+    if (!pick.options.length) {
+      pick.innerHTML = window.ADspaceWords.line.mailRemind.map(function (c) {
+        return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>';
+      }).join('');
+    }
+    pick.value = d.mode;
+    row.hidden = false;
+  }
+  function remindRead() {
+    if (!$('acctRemind') || !me) return;
+    Promise.resolve().then(function () { return db.rpc('team_mail_pref'); })
+      .then(function (r) { remindPaint(r.error ? null : r.data); })
+      .catch(function () { remindPaint(null); });
+  }
+  if ($('acctRemindPick')) $('acctRemindPick').addEventListener('change', function () {
+    var pick = this, was = pick.getAttribute('data-was') || '';
+    pick.disabled = true;
+    remindSay('');
+    Promise.resolve().then(function () { return db.rpc('team_mail_pref_set', { p_mode: pick.value }); }).then(function (r) {
+      pick.disabled = false;
+      if (r.error || !r.data || r.data.error) {
+        if (was) pick.value = was;
+        remindSay(window.ADspaceWords.en.notSaved);
+        return;
+      }
+      remindPaint(r.data);
+      pick.setAttribute('data-was', r.data.mode);
+    }).catch(function () {
+      pick.disabled = false;
+      if (was) pick.value = was;
+      remindSay(window.ADspaceWords.en.notSaved);
     });
   });
 
@@ -7011,7 +7060,10 @@
     months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], vwrap: [15, 120, true], vclose: [5, 60, true], link: [7, 90, true],
     sback: [0, 30, true], adreq: [1, 100, true], reuse: [0, 120, true],
     /* Morning watch (2026-12-01): its time a jittered :11 or :41, its limits. */
-    mclock: [511, 1141, true], wquiet: [3, 90, true], wref: [0, 10, true] };
+    mclock: [511, 1141, true], wquiet: [3, 90, true], wref: [0, 10, true],
+    /* Team email reminders (2026-12-05): the half hours of the morning, the
+       urgent email's wait, the default as 2 nopush, 1 on, 0 off. */
+    tclock: [600, 1100, true], urgh: [1, 168, true], tmdef: [0, 2, true] };
   /* WORKING HOURS (2026-11-20, the user: "Give working hours a setting",
      "by default 10am to 7pm monday to friday, Saturday and sunday on
      demand"): a weekday's start and end as HHMM (1000, 1900), the lunch in
@@ -7053,8 +7105,16 @@
     mclock: watchChoices,
     lunch: function () { return [0, 30, 45, 60, 90, 120].map(function (n) { return [String(n), lunchOfSetting(n)]; }); },
     weekend: function () { return WEEKEND_WORD.map(function (w, i) { return [String(i), w]; }); },
-    onoff: function () { return [['1', 'On'], ['0', 'Off']]; }
+    onoff: function () { return [['1', 'On'], ['0', 'Off']]; },
+    tclock: function () { var out = []; for (var t = 600; t <= 1100; t += (t % 100 ? 70 : 30)) out.push([String(t), clockOfSetting(t)]); return out; },
+    tmdef: function () { return window.ADspaceWords.line.mailRemind.map(function (c) { return [String(TMDEF[c[0]]), c[1]]; }); }
   };
+  /* A colleague's reminder choice as Settings stores its default. */
+  var TMDEF = { nopush: 2, on: 1, off: 0 };
+  function tmdefWord(v) {
+    var hit = window.ADspaceWords.line.mailRemind.filter(function (c) { return TMDEF[c[0]] === Number(v); })[0];
+    return hit ? hit[1] : '';
+  }
   /* The hours in force on a day (`at`, today where none): the week's, the
      weekend's and the lunch in words, the Settings row's value line, and
      the Welcome Kit's lines as "Label: value" facts. */
@@ -7149,6 +7209,7 @@
     stage_back_days: [null, '', 'days back', '0 allows none.'],
     priority_urgent_hours: [null, '', 'hours'], priority_high_hours: [null, '', 'hours'], priority_medium_hours: [null, '', 'hours'],
     task_remind_hours: [null, '', 'hours', '0 turns this off.'],
+    team_mail_urgent_hours: [null, '', 'hours'],
     watch_quiet_days: [null, '', 'days'], watch_wait_days: [null, '', 'days'], watch_refresh_day: [null, '', 'per day', '0 turns Refresh off.'],
     task_start_days: [null, '', 'days before the due date', '0 turns this off.'],
     ai_price_in: [null, 'US$'], ai_price_out: [null, 'US$'], ai_price_search: [null, 'US$'],
@@ -7230,6 +7291,13 @@
       ['watch_quiet_days', 'Client with no contact after', 'wquiet', '', 'Client with no contact after', per('day')],
       ['watch_wait_days', 'Content set waiting on the client after', 'away', '', 'Content set waiting after', per('day')],
       ['watch_refresh_day', 'Refreshes per colleague per day', 'wref', '', 'Refreshes', function (v) { return v + ' per day'; }]] },
+    /* Team email reminders (2026-12-05): the daily email at its time on
+       working days, the urgent one after its hours, each colleague's
+       default choice. */
+    teammail: { title: 'Team email reminders', keys: [['team_mail_on', 'Team email reminders', 'onoff', '', 'Team email reminders', function (v) { return Number(v) ? 'on' : 'off'; }],
+      ['team_mail_at', 'Time on working days', 'tclock', '', 'At', clockOfSetting],
+      ['team_mail_urgent_hours', 'Urgent email after', 'urgh', '', 'Urgent email after', per('hour')],
+      ['team_mail_default', 'Default for each colleague', 'tmdef', '', 'Default', tmdefWord]] },
     nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input', function (v) { return 'US$ ' + v; }],

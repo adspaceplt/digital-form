@@ -36,8 +36,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
     availability, Require latest version (Edit, Off while none is
     required), Announcements, Notices). Messages: Automatic emails,
     Automatic WhatsApp, Repeat messages, Undo before sending, Quotation
-    portal on WhatsApp (how many a day are told on WhatsApp), then Sent by
-    colleagues (Send by email, Send on WhatsApp). Access and security:
+    portal on WhatsApp (how many a day are told on WhatsApp), Team email
+    reminders (`SETTING_SHEETS.teammail`: on, the time on working days on
+    the half hour, Urgent email after, Default for each colleague; its line
+    Working days at 8:30am · Urgent after 24 hours · Default: …), then Sent by
+    colleagues (Send by email, Send on WhatsApp). Templates, Emails ends
+    with Team email templates (the daily and urgent reminders). Access and security:
     Access (User groups, an admin's, opening Team's Groups; Delete
     requests, the count, each request waiting a row of Waiting for you for
     an admin; Demo access), Sign-in (Signed-in devices, Overseas approval,

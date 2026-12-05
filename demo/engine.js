@@ -727,6 +727,9 @@
     pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name',
     pos_email_templates_get: '', pos_email_template_save: 'p_kind p_subject p_body p_button',
     docsign_email_templates_get: '', docsign_email_template_save: 'p_kind p_subject p_body p_button',
+
+    team_email_templates_get: '', team_email_template_save: 'p_kind p_subject p_body p_button',
+    team_mail_pref: '', team_mail_pref_set: 'p_mode',
     quote_sign_code: 'p_key p_payload',
     quote_sign_finish: 'p_key p_code',
     quote_opened: 'p_key p_device', quote_seal_state: 'p_key', quote_seal_key: 'p_key',
@@ -4413,7 +4416,7 @@ function cardSlugFree(name, self, email) {
     var r = on.length ? on[on.length - 1] : rows[0];
     return r ? Number(r.value) : null;
   }
-  var APP_SEED = { leave_notice_days: 7, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
+  var APP_SEED = { leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
     term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10, report_due_days: 7, revision_due_days: 1, ai_price_in: 4, ai_price_out: 20, ai_price_search: 10,
 
     meta_checks: 1, reach_allowance_pct: 0.5,
@@ -4468,7 +4471,8 @@ function cardSlugFree(name, self, email) {
     analytics_from: 202308, analytics_change_pct: 10, analytics_churn_pct: 10,
 
     ad_prepay_pct: 80, ad_credit_fee_pct: 20 };
-  var APP_WORD = { lead_followup_hours: ['Lead follow-up limit', ' hours'], proposal_followup_days: ['Proposal follow-up limit', ' days'],
+  var APP_WORD = { team_mail_on: ['Team email reminders', ''], team_mail_at: ['Team email reminders time', ''],
+    team_mail_urgent_hours: ['Urgent team email after', ' hours'], team_mail_default: ['Team email reminders default', ''], lead_followup_hours: ['Lead follow-up limit', ' hours'], proposal_followup_days: ['Proposal follow-up limit', ' days'],
     fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'], sst_pct: ['SST', '%'],
     term_1_3: ['Under 3 months', '%'], term_4_5: ['3-month commitment', '%'], term_6_11: ['6-month commitment', '%'], term_12_23: ['12-month commitment', '%'], term_18_23: ['18-month commitment', '%'],
     term_24: ['24-month commitment', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
@@ -5311,7 +5315,10 @@ function cardSlugFree(name, self, email) {
           (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) ||
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
           (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) ||
-          (k === 'watch_on' && v !== 0 && v !== 1) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
+          (k === 'watch_on' && v !== 0 && v !== 1) ||
+
+          (k === 'team_mail_on' && v !== 0 && v !== 1) || (k === 'team_mail_at' && (v < 600 || v > 1100 || v % 1 || [0, 30].indexOf(v % 100) < 0)) ||
+          (k === 'team_mail_urgent_hours' && (v < 1 || v > 168 || v % 1)) || (k === 'team_mail_default' && [0, 1, 2].indexOf(v) < 0) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
           (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_wrap_s' && (v < 15 || v > 120 || v % 1)) || (k === 'voice_close_s' && (v < 5 || v > 60 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
@@ -5362,6 +5369,20 @@ function cardSlugFree(name, self, email) {
         };
         DB.activity_log.push({ id: nid('log'), actor: m.name, action: 'team.changed', subject: 'Settings',
           detail: APP_WORD[key][0] + ': ' + hw(was) + ' → ' + hw(to) + ' · from ' + dayWord(from), created_at: now });
+        moved.push(key);
+        return;
+      }
+
+      if (/^team_mail_(on|at|default)$/.test(key)) {
+        var tw = function (x) {
+          if (x == null) return 'not set';
+          if (key === 'team_mail_on') return x === 1 ? 'On' : 'Off';
+          if (key === 'team_mail_default') return x === 1 ? 'On' : x === 0 ? 'Off' : 'Only without phone notifications';
+          var h = Math.floor(x / 100);
+          return ((h + 11) % 12 + 1) + ':' + String(x % 100).padStart(2, '0') + (h < 12 ? 'am' : 'pm');
+        };
+        DB.activity_log.push({ id: nid('log'), actor: m.name, action: 'team.changed', subject: 'Settings',
+          detail: APP_WORD[key][0] + ': ' + tw(was) + ' → ' + tw(to) + ' · from ' + dayWord(from), created_at: now });
         moved.push(key);
         return;
       }
@@ -7589,6 +7610,7 @@ function cardSlugFree(name, self, email) {
     'ai-prompt': ['brand', 'handle', 'what', 'ai.report-draft.avoid'],
     pos: ['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link', 'agency', 'agency legal name'],
     docsign: ['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link', 'agency', 'agency legal name'],
+    team: ['first name', 'name', 'count', 'date', 'list', 'item', 'since', 'agency', 'agency legal name'],
     'asset-terms': ['agency', 'agency legal name']
   };
 
@@ -19248,7 +19270,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: JSON.parse(JSON.stringify(heOut)), error: null });
     }
 
-    if (/^pos_|^docsign_email_template/.test(name)) {
+    if (/^pos_|^docsign_email_template|^team_mail_pref|^team_email_template/.test(name)) {
       var psNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return psNo(window.__refuseRpc[name]);
       var psA = args || {};
@@ -19287,6 +19309,46 @@ function opsCodeRange(cid, period, ty, src, seq) {
         }
         persist();
         return Promise.resolve({ data: { ok: true }, error: null });
+      }
+
+      if (name === 'team_email_templates_get' || name === 'team_email_template_save') {
+        if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
+        if (!DB.team_email_templates) DB.team_email_templates = [
+          { kind: 'digest', lang: 'en', subject: '{count} waiting for you', body: '{list}', button: 'Open Dashboard' },
+          { kind: 'urgent', lang: 'en', subject: 'To acknowledge: {item}', body: 'Dear {first name},\n\n{item} has been waiting for your acknowledgement since {since}.', button: 'Open' }];
+        if (name === 'team_email_templates_get') return Promise.resolve({ data: { ok: true, rows: JSON.parse(JSON.stringify(DB.team_email_templates)) }, error: null });
+        var teT = DB.team_email_templates.filter(function (x) { return x.kind === psA.p_kind; })[0];
+        if (!teT) return psNo('not-found');
+        var teS = String(psA.p_subject || '').replace(/\s+/g, ' ').trim(), teB = String(psA.p_body || '').replace(/\r/g, '').trim(),
+          teN = String(psA.p_button || '').replace(/\s+/g, ' ').trim();
+        if (teS.length < 2 || teS.length > 200) return psNo('bad-subject');
+        if (teB.length < 2 || teB.length > 5000) return psNo('bad-body');
+        if (teN.length < 2 || teN.length > 40) return psNo('bad-button');
+        if (teT.kind === 'digest' && !/\{\s*list\s*\}/i.test(teB)) return psNo('no-list');
+        var teBad = tplCheck(teS + '\n' + teB + '\n' + teN, 'team');
+        if (teBad) return tplNo(teBad);
+        if (teT.subject !== teS || teT.body !== teB || teT.button !== teN) {
+          logAct('team.changed', 'Email templates', (teT.kind === 'digest' ? 'Daily reminder' : 'Urgent reminder') + ' · ' +
+            [teT.subject !== teS ? 'Subject: ' + teT.subject + ' → ' + teS : '', teT.body !== teB ? 'Message' : '', teT.button !== teN ? 'Button: ' + teT.button + ' → ' + teN : ''].filter(Boolean).join(' · '));
+          teT.subject = teS; teT.body = teB; teT.button = teN;
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
+      if (name === 'team_mail_pref' || name === 'team_mail_pref_set') {
+        var tmMe = opsMe();
+        if (!tmMe) return psNo('denied');
+        if (!DB.team_mail_prefs) DB.team_mail_prefs = [];
+        if (name === 'team_mail_pref_set') {
+          if (psA.p_mode != null && ['on', 'nopush', 'off'].indexOf(psA.p_mode) < 0) return psNo('bad-mode');
+          DB.team_mail_prefs = DB.team_mail_prefs.filter(function (x) { return x.member_id !== tmMe.id; });
+          if (psA.p_mode != null) DB.team_mail_prefs.push({ member_id: tmMe.id, mode: psA.p_mode, set_at: new Date().toISOString() });
+          persist();
+        }
+        var tmOwn = DB.team_mail_prefs.filter(function (x) { return x.member_id === tmMe.id; })[0];
+        var tmDef = appSet('team_mail_default', appToday());
+        return Promise.resolve({ data: { ok: true, mode: tmOwn ? tmOwn.mode : tmDef === 1 ? 'on' : tmDef === 0 ? 'off' : 'nopush',
+          own: Boolean(tmOwn), on: appSet('team_mail_on', appToday()) === 1 }, error: null });
       }
       if (name === 'pos_email_templates_get' || name === 'pos_email_template_save') {
         if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');

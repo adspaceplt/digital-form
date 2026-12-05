@@ -41,6 +41,11 @@
   }
   function num(k) { var M = window.ADspaceMoney; return M && M.setting ? M.setting(k) : null; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  /* A reminder default as Settings stores it (2 nopush, 1 on, 0 off), in the words the account menu says. */
+  function remindWord(v) {
+    var key = Number(v) === 1 ? 'on' : Number(v) === 0 ? 'off' : 'nopush';
+    return (window.ADspaceWords.line.mailRemind.filter(function (c) { return c[0] === key; })[0] || [])[1] || '';
+  }
   /* A whole number of years reads in years: 36 months is 3 years. */
   function span(months) { var m = Number(months); return m >= 12 && m % 12 === 0 ? plural(m / 12, 'year', 'years') : plural(m, 'month', 'months'); }
   /* A line of parts wraps between its parts, never inside one. */
@@ -402,6 +407,11 @@
           meta: num('watch_on') == null ? '' : num('watch_on') !== 1 ? 'Off'
             : parts(['On', 'Working days at ' + (bridge.clockWord ? bridge.clockWord(num('watch_at')) : num('watch_at')),
               'No contact after ' + plural(num('watch_quiet_days'), 'day', 'days'), 'Content set waiting after ' + plural(num('watch_wait_days'), 'day', 'days')]) },
+        /* Team email reminders (2026-12-05): Settings, Messages. */
+        biz && { id: 'teammail', name: 'Team email reminders', kind: 'edit',
+          meta: num('team_mail_on') == null ? '' : num('team_mail_on') !== 1 ? 'Off'
+            : parts(['Working days at ' + (bridge.clockWord ? bridge.clockWord(num('team_mail_at')) : num('team_mail_at')),
+              'Urgent email after ' + plural(num('team_mail_urgent_hours'), 'hour', 'hours'), 'Default: ' + remindWord(num('team_mail_default'))]) },
         /* Each group's own switches and sections are Team's Groups tab. */
         W.ADspaceAdmin && W.ADspaceAdmin.isAdmin && W.ADspaceAdmin.isAdmin() &&
           { id: 'teamaccess', name: 'User groups', kind: 'open', meta: line('teamaccess'), open: function () {
@@ -748,7 +758,7 @@
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
     ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
-      ['Sent by colleagues', ['clientmailon', 'clientwaon']]]],
+      ['Sent by colleagues', ['clientmailon', 'clientwaon']], ['Sent to colleagues', ['teammail']]]],
     ['access', 'Access and security', 'portal', [['Access', ['teamaccess', 'delreq', 'demo']],
       ['Sign-in', ['idle', 'abroadays', 'reveal']], ['Data kept', ['actkeep', 'healthkeep']]]],
     ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices', 'voice']]]],
@@ -761,7 +771,7 @@
     ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
     ['assets', 'Assets', 'people', [['', ['asttypes', 'astterms']]]],
-    ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']]]],
+    ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']], ['Sent to colleagues', ['mail-team']]]],
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
     ['documents', 'Documents', 'templates', [['Templates and types', ['doctpl', 'types']], ['Wording', ['tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
     ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
