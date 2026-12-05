@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en" data-layout="v3">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Record page (mockup)</title>
+<link rel="stylesheet" href="../css/portal.css">
+<link rel="stylesheet" href="../css/console.css">
+<!--
+  A proposal, not a page of the portal (2026-12-05): two redesigns of a
+  sealed copy's Record of this Document (js/seal.js; print.md). The same
+  proof, presented as a summary, the parties, a timeline and a
+  verification block. Print inks alone (#515151 words, #1a1a1a titles,
+  #cfd0d4 hairlines, #f5f5f5 shade, #a1a1a1 the head's and foot's marks),
+  so the page prints in black and white. Agency and client are made up
+  (the demo's Sample Studio and Harbourline Realty); the QR code is a
+  stand-in pattern. Glyphs come from js/icons.js. `?print` draws each
+  page at full size, one under the other.
+-->
+<style>
+  body { background: var(--frame, var(--page)); color: var(--ink); }
+  .mk { max-width: 1340px; margin: 0 auto; padding: 24px 32px 48px; overflow-x: clip; }
+  .mk-head h1 { font: 600 22px/1.3 var(--font-head); letter-spacing: -.02em; }
+  .mk-head p { margin-top: 4px; font-size: 13.6px; color: var(--ink-soft); }
+  .mk-part { margin-top: 24px; background: var(--card); border-radius: var(--radius-lg);
+    outline: 1px solid var(--part-edge, var(--line)); outline-offset: -1px; padding: 20px 24px 24px; }
+  .mk-part > h2 { font: 600 15px/1.3 var(--font-head); letter-spacing: -.01em; }
+  .mk-part > h2 small { margin-left: 8px; font: 400 12px var(--font); color: var(--ink-mute); }
+  .mk-note { margin-top: 8px; font-size: 13px; color: var(--ink-mute); }
+  .a4row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 16px; }
+  .a4cap { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+  .a4cap span { font-weight: 400; color: var(--ink-mute); }
+  .a4wrap { --s: .9; width: calc(595px * var(--s)); height: calc(842px * var(--s)); overflow: hidden;
+    border-radius: 4px; outline: 1px solid var(--line); background: #fff; }
+  .mk-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+  .mk-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding: 12px 15px 8px; border-bottom: 1px solid var(--line-soft); }
+  .mk-table td { padding: 10px 15px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .mk-table tr:last-child td { border-bottom: 0; }
+  .mk-table td:first-child { font-weight: 500; }
+  .mk-table .mute { color: var(--ink-mute); }
+  html.is-print .a4row { grid-template-columns: minmax(0, 1fr); }
+
+  /* ---- The paper: 595 × 842pt, a point a pixel at --s 1. Print inks only. ---- */
+  .a4 { width: 595px; height: 842px; position: relative; transform: scale(var(--s)); transform-origin: 0 0;
+    background: #fff; color: #515151; font: 8px/10px var(--font-head); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .a4 * { margin: 0; padding: 0; box-sizing: border-box; }
+  .a4 > * { position: absolute; }
+  .a4 .flow { left: 54px; right: 54px; top: 96px; }
+  .a4 .wm { font: 14px/1 var(--font-mark), Candara, serif; left: 54px; top: 44px; }
+  .a4 .mono { right: 54px; top: 41px; width: 20px; height: 20px; border-radius: 3px; background: #1a1a1a; color: #fff;
+    font: 9px/20px var(--font-mark), serif; text-align: center; }
+  .a4 .foot { left: 54px; right: 54px; top: 788px; display: flex; gap: 12px; align-items: baseline; font-size: 6px; color: #a1a1a1; }
+  .a4 .foot > span:first-child { flex: 1 1 auto; }
+  .a4 .foot .pg { font-size: 7.5px; }
+  .a4 b, .a4 .strong { color: #1a1a1a; font-weight: 500; }
+  .a4 .lbl { display: block; font-size: 6.5px; line-height: 8px; font-weight: 500; color: #515151; }
+  .a4 .kick { display: flex; align-items: center; gap: 5px; font-size: 8px; font-weight: 500; color: #1a1a1a; }
+  .a4 .kick svg { width: 10px; height: 10px; stroke-width: 2; }
+  .a4 .hair { height: 0; border-top: .6px solid #cfd0d4; }
+  .a4 .h { font-size: 9px; line-height: 11px; font-weight: 500; color: #1a1a1a; }
+  /* The status: a filled disc with a white tick before its word (no colour, so it prints). */
+  .a4 .done { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; color: #1a1a1a; }
+  .a4 .done i { display: inline-flex; width: 9px; height: 9px; border-radius: 50%; corner-shape: round; background: #1a1a1a; color: #fff; align-items: center; justify-content: center; }
+  .a4 .done i svg { width: 7px; height: 7px; stroke-width: 3; }
+  .a4 .fine { font-size: 6px; line-height: 7.5px; }
+  .a4 .hash { font-size: 6px; line-height: 7.5px; letter-spacing: .02em; word-break: break-all; }
+
+  /* The timeline: a glyph in an #f5f5f5 disc (a quotation's section-head mark) on a hairline. */
+  .a4 .tl-day { font-size: 7px; line-height: 9px; font-weight: 500; color: #1a1a1a; margin: 8px 0 5px 24px; }
+  .a4 .tl-day:first-child { margin-top: 0; }
+  .a4 .tl { position: relative; display: grid; grid-template-columns: 16px 40px minmax(0, 1fr); column-gap: 8px; padding-bottom: 7px; }
+  .a4 .tl::before { content: ""; position: absolute; left: 7.7px; top: 16px; bottom: 0; border-left: .6px solid #cfd0d4; }
+  .a4 .tl.is-last::before { display: none; }
+  .a4 .tl .dot { width: 16px; height: 16px; border-radius: 50%; corner-shape: round; background: #f5f5f5; color: #515151;
+    display: flex; align-items: center; justify-content: center; }
+  .a4 .tl .dot svg { width: 9px; height: 9px; stroke-width: 1.6; }
+  .a4 .tl.is-key .dot { background: #1a1a1a; color: #fff; }
+  .a4 .tl .t { padding-top: 3px; }
+  .a4 .tl .w { padding-top: 3px; }
+  .a4 .tl small { display: block; font-size: 6.3px; line-height: 8px; margin-top: 1px; }
+
+  /* ---- Version A: calm and minimal ---- */
+  .a4.va .band { background: #f5f5f5; border-radius: 6px; padding: 12px 14px; margin-top: 8px; }
+  .a4.va .band .ttl { font-size: 13px; line-height: 16px; font-weight: 500; color: #1a1a1a; }
+  .a4.va .band .ref { margin-top: 2px; }
+  .a4.va .bandfacts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; padding-top: 8px; border-top: .6px solid #cfd0d4; }
+  .a4.va .bandfacts dd { font-size: 9px; line-height: 12px; margin-top: 1px; }
+  .a4.va .bandfacts .id { font-size: 11px; font-weight: 500; color: #1a1a1a; letter-spacing: .03em; }
+  .a4.va .sec { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 8px; }
+  .a4.va .sec .hair { flex: 1 1 auto; align-self: center; }
+  .a4.va .parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .a4.va .party { padding-right: 14px; }
+  .a4.va .party + .party { padding: 0 0 0 14px; border-left: .6px solid #cfd0d4; }
+  .a4.va .party .nm { font-size: 10px; line-height: 12px; font-weight: 500; color: #1a1a1a; }
+  .a4.va .pfacts { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 2px 6px; margin-top: 6px; font-size: 7.5px; line-height: 9.5px; }
+  .a4.va .pfacts dt { color: #515151; font-weight: 500; }
+  .a4.va .verify { position: absolute; left: 54px; right: 54px; top: 664px; display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start;
+    padding-top: 12px; border-top: .6px solid #cfd0d4; }
+  .a4.va .verify svg.qr { width: 72px; height: 72px; display: block; }
+  .a4.va .verify .scan { font-size: 9px; line-height: 11px; font-weight: 500; color: #1a1a1a; }
+  .a4.va .verify .big { font-size: 15px; line-height: 18px; font-weight: 500; color: #1a1a1a; letter-spacing: .04em; margin: 1px 0 6px; }
+  .a4.va .verify .fp { font-size: 9px; line-height: 12px; color: #1a1a1a; font-weight: 500; letter-spacing: .03em; margin: 1px 0 4px; }
+
+  /* ---- Version B: the parties lead ---- */
+  .a4.vb .top { display: flex; align-items: center; gap: 8px; }
+  .a4.vb .top .kick { flex: 1 1 auto; }
+  .a4.vb .rstate { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 4px; border-radius: 999px; corner-shape: round; background: #1a1a1a; color: #fff; font-size: 7.5px; line-height: 9px; font-weight: 500; }
+  .a4.vb .rstate i { display: inline-flex; width: 9px; height: 9px; border-radius: 50%; corner-shape: round; background: #fff; color: #1a1a1a; align-items: center; justify-content: center; }
+  .a4.vb .rstate i svg { width: 7px; height: 7px; stroke-width: 3; }
+  .a4.vb .ttl { margin-top: 8px; font-size: 15px; line-height: 18px; font-weight: 500; color: #1a1a1a; letter-spacing: -.01em; }
+  .a4.vb .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 5px; font-size: 8px; }
+  .a4.vb .meta span b { margin-left: 3px; }
+  .a4.vb .sent { margin-top: 3px; }
+  .a4.vb .pcards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .a4.vb .pcard { background: #f5f5f5; border-radius: 8px; padding: 10px 12px 11px; }
+  .a4.vb .pcard .role { display: flex; justify-content: space-between; align-items: center; }
+  .a4.vb .pcard .who { display: flex; gap: 8px; align-items: center; margin-top: 7px; }
+  .a4.vb .pcard .ini { width: 24px; height: 24px; flex: 0 0 auto; border-radius: 50%; corner-shape: round; background: #fff; color: #1a1a1a;
+    font-size: 8.5px; font-weight: 500; display: flex; align-items: center; justify-content: center; }
+  .a4.vb .pcard .nm { font-size: 11px; line-height: 13px; font-weight: 500; color: #1a1a1a; }
+  .a4.vb .pcard .marks { display: flex; align-items: center; gap: 10px; height: 46px; margin-top: 8px; padding: 0 10px; background: #fff; border-radius: 5px; }
+  .a4.vb .pcard .marks .sig { flex: 1 1 auto; font: italic 18px/1 "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive; color: #1a1a1a; transform: rotate(-3deg); }
+  .a4.vb .pcard .marks svg { width: 38px; height: 38px; flex: 0 0 auto; }
+  .a4.vb .pcard .marks .lbl { position: absolute; }
+  .a4.vb .pfacts { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 2.5px 6px; margin-top: 8px; font-size: 7.3px; line-height: 9px; }
+  .a4.vb .pfacts dt { font-weight: 500; }
+  .a4.vb .body { display: grid; grid-template-columns: minmax(0, 1fr) 144px; gap: 18px; margin-top: 14px; }
+  .a4.vb .body .h { margin-bottom: 8px; }
+  .a4.vb .vcard { background: #f5f5f5; border-radius: 8px; padding: 12px; }
+  .a4.vb .vcard svg.qr { width: 84px; height: 84px; display: block; margin: 2px auto 8px; background: #fff; padding: 5px; border-radius: 4px; }
+  .a4.vb .vcard .scan { font-size: 8px; line-height: 10.5px; font-weight: 500; color: #1a1a1a; text-align: center; }
+  .a4.vb .vcard .url { text-align: center; font-size: 6.5px; margin-top: 1px; }
+  .a4.vb .vcard .hr { margin: 9px 0 7px; border-top: .6px solid #cfd0d4; }
+  .a4.vb .vcard .big { font-size: 13px; line-height: 16px; font-weight: 500; color: #1a1a1a; letter-spacing: .04em; margin: 1px 0 7px; }
+  .a4.vb .vcard .fp { font-size: 8.5px; line-height: 11px; color: #1a1a1a; font-weight: 500; letter-spacing: .02em; margin: 1px 0 4px; }
+
+  @media (max-width: 900px) {
+    .mk { padding: 16px 16px 40px; }
+    .mk-part { padding: 16px 14px 18px; }
+    .a4row { grid-template-columns: minmax(0, 1fr); }
+    .mk-table thead { display: none; }
+    .mk-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+    .mk-table td { display: block; padding: 2px 0; border: 0; }
+  }
+</style>
+</head>
+<body>
+<main class="mk">
+  <header class="mk-head">
+    <h1>Record of this Document</h1>
+    <p>Proposal · two versions · the same proof as today · Sample Studio and Harbourline Realty, made-up data</p>
+  </header>
+
+  <section class="mk-part" id="versions">
+    <h2>The confidentiality undertaking, page 2 <small>ACL_SIGN · A4 · prints in black and white</small></h2>
+    <div class="a4row">
+      <div id="a">
+        <p class="a4cap">A · Calm <span>· minimal</span></p>
+        <div class="a4wrap"><div class="a4 va" data-v="a"></div></div>
+      </div>
+      <div id="b">
+        <p class="a4cap">B · Parties first <span>· richer</span></p>
+        <div class="a4wrap"><div class="a4 vb" data-v="b"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-part" id="kept">
+    <h2>Every fact today's page records <small>where each stands in A and B</small></h2>
+    <table class="mk-table">
+      <thead><tr><th>Fact</th><th>A</th><th>B</th></tr></thead>
+      <tbody>
+        <tr><td>Title and padlock</td><td>Kicker over the summary</td><td>Kicker over the title</td></tr>
+        <tr><td>Document ID</td><td>Summary and verification, large</td><td>Under the title and in the verification card, large</td></tr>
+        <tr><td>The sentence</td><td>Under the summary</td><td>Under the title</td></tr>
+        <tr><td>Each step to the second, under its Malaysian day (GMT+8)</td><td>Timeline</td><td>Timeline</td></tr>
+        <tr><td>Who did it: name, designation, company</td><td>Timeline and party columns</td><td>Timeline and party cards</td></tr>
+        <tr><td>Email confirmed by the code, the address it went to</td><td>Timeline and party columns</td><td>Timeline and party cards</td></tr>
+        <tr><td>IP address, country, browser, system, screen, language</td><td>Each step's small line</td><td>Each step's small line; the signing device on each card</td></tr>
+        <tr><td>Online or on paper</td><td>Method, per party</td><td>Method, per party</td></tr>
+        <tr><td>QR code to /verify/ (Document ID in the fragment)</td><td>72pt, Scan to verify this document</td><td>84pt, Scan to verify this document</td></tr>
+        <tr><td>Signed pages' SHA-256, whole</td><td>Shortened, then whole in fine print</td><td>Shortened, then whole in fine print</td></tr>
+        <tr><td>Reference, verify line, page count</td><td colspan="2">The lettered foot, unchanged</td></tr>
+      </tbody>
+    </table>
+    <p class="mk-note">New on both: the status (Completed), the completed date, and Chop on file per party, all read from the same record.</p>
+  </section>
+</main>
+<script src="../js/words.js"></script>
+<script src="../js/icons.js"></script>
+<script>
+(function () {
+  'use strict';
+  var I = window.ADspaceIcons;
+  var g = function (n) { return I.glyph(n, '', ''); };
+  if (/[?&]print\b/.test(location.search)) document.documentElement.classList.add('is-print');
+
+  /* A stand-in QR pattern: three finders and noise (the real code is qrcodejs's). */
+  function qr(n) {
+    n = n || 33;
+    var s = '<svg class="qr" viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" aria-label="QR code">', seed = 7, e = n - 1;
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      var fin = function (a, b) { return a < 7 && b < 7; }, on;
+      if (fin(x, y) || fin(e - x, y) || fin(x, e - y)) {
+        var lx = x < 7 ? x : e - x, ly = y < 7 ? y : e - y;
+        on = lx === 0 || ly === 0 || lx === 6 || ly === 6 || (lx >= 2 && lx <= 4 && ly >= 2 && ly <= 4);
+      } else { seed = (seed * 9301 + 49297) % 233280; on = seed / 233280 > .52 && !(x < 8 && y < 8) && !(x > n - 9 && y < 8) && !(x < 8 && y > n - 9); }
+      if (on) s += '<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="#1a1a1a"/>';
+    }
+    return s + '</svg>';
+  }
+  /* A chop as kept on file, in the page's ink. */
+  function chop(name, sub, id) {
+    return '<svg viewBox="0 0 60 60" aria-label="Company chop"><defs><path id="' + id + '" d="M30 30m-21 0a21 21 0 1 1 42 0a21 21 0 1 1 -42 0"/></defs>' +
+      '<circle cx="30" cy="30" r="28" fill="none" stroke="#515151" stroke-width="1.6"/><circle cx="30" cy="30" r="16" fill="none" stroke="#515151" stroke-width=".8"/>' +
+      '<text font-size="6.2" font-family="Arial" font-weight="700" fill="#515151" letter-spacing=".3"><textPath href="#' + id + '">' + name + '</textPath></text>' +
+      '<text x="30" y="32" text-anchor="middle" font-size="4.6" font-family="Arial" fill="#515151">' + sub + '</text></svg>';
+  }
+
+  /* ---- The record (the same facts today's page prints) ---- */
+  var DOC = { title: 'Confidentiality undertaking on leads and contact information', ref: 'ACL/AC014/26120501', id: '7K3P-Q9WD',
+    completed: '6 Dec 2026, 9:10:44am', completedDay: '6 Dec 2026',
+    sha: '9f2c4e0b7a1d63f5c8e2b4a6d0f1e3c5a7b9d1f3e5c7a9b1d3f5e7c9a1b3d5f7', verify: 'portal.example.com/verify' };
+  DOC.short = DOC.sha.slice(0, 4) + ' ' + DOC.sha.slice(4, 8) + ' … ' + DOC.sha.slice(-8, -4) + ' ' + DOC.sha.slice(-4);
+  var MAC = 'IP 203.0.113.24 · Malaysia · Chrome 131 · macOS 15 · 1512×982 · en-GB';
+  var PHONE = 'IP 198.51.100.7 · Malaysia · Safari 18 · iOS 18 · 390×844 · en-MY';
+  var PARTIES = [
+    { role: 'Issuer', co: 'Sample Studio Sdn Bhd', name: 'Daniel Lim', ini: 'DL', des: 'Director', sig: 'D. Lim',
+      signed: '5 Dec 2026, 10:03:31am', method: 'Online, email code', email: 'daniel@samplestudio.example',
+      device: 'Chrome on macOS · IP 203.0.113.24', chop: chop('SAMPLE STUDIO SDN BHD · SAMPLE STUDIO', '000000000001', 'c1') },
+    { role: 'Client', co: 'Harbourline Realty Sdn Bhd', name: 'Nur Aisyah Karim', ini: 'NK', des: 'Director', sig: 'Aisyah K.',
+      signed: '5 Dec 2026, 2:24:12pm', method: 'Online, email code', email: 'aisyah@harbourline.example',
+      device: 'Safari on iPhone · IP 198.51.100.7', chop: chop('HARBOURLINE REALTY SDN BHD · HARBOURLINE', '000000000214', 'c2') }
+  ];
+  var DAYS = [
+    { day: '5 Dec 2026 · GMT+8', steps: [
+      ['10:02:11', 'doc', 'Issued', 'by Daniel Lim, Director, Sample Studio Sdn Bhd', MAC],
+      ['10:02:58', 'key', 'Code verified', 'by Daniel Lim, sent to daniel@samplestudio.example at 10:02:20', MAC],
+      ['10:03:31', 'pen', 'Signed online', 'by Daniel Lim, Director, for Sample Studio Sdn Bhd, with its company chop', 'daniel@samplestudio.example confirmed · ' + MAC, true],
+      ['10:03:40', 'mail', 'Sent', 'by email to aisyah@harbourline.example by Daniel Lim', ''],
+      ['14:21:05', 'eye', 'Opened', 'in Johor Bahru on iPhone by the Client', PHONE],
+      ['14:23:02', 'key', 'Code verified', 'by Nur Aisyah Karim, sent to aisyah@harbourline.example at 14:22:30', PHONE],
+      ['14:24:12', 'pen', 'Signed online', 'by Nur Aisyah Karim, Director, for Harbourline Realty Sdn Bhd, with its company chop', 'aisyah@harbourline.example confirmed · ' + PHONE, true]
+    ] },
+    { day: '6 Dec 2026 · GMT+8', steps: [
+      ['09:10:44', 'lock', 'Sealed', 'by Daniel Lim, Director, Sample Studio Sdn Bhd', MAC, true]
+    ] }
+  ];
+  var SENTENCE = 'Every step taken on this document, as the portal recorded it.';
+
+  function timeline() {
+    var h = '', all = DAYS.reduce(function (n, d) { return n + d.steps.length; }, 0), i = 0;
+    DAYS.forEach(function (d) {
+      h += '<p class="tl-day">' + d.day + '</p>';
+      d.steps.forEach(function (s) {
+        i++;
+        h += '<div class="tl' + (s[5] ? ' is-key' : '') + (i === all ? ' is-last' : '') + '"><span class="dot">' + g(s[1]) + '</span>' +
+          '<span class="t">' + s[0] + '</span><span class="w"><b>' + s[2] + '</b> ' + s[3] + (s[4] ? '<small>' + s[4] + '</small>' : '') + '</span></div>';
+      });
+    });
+    return h;
+  }
+  var HEAD = '<p class="wm">Sample Studio</p><p class="mono">SS</p>';
+  var FOOT = '<p class="foot"><span>' + DOC.ref + ' · This is a computer-generated document. Verify document authenticity: ' + DOC.verify +
+    ' · Document ID ' + DOC.id + '</span><span class="pg">Page 2 of 2</span></p>';
+  var DONE = '<span class="done"><i>' + g('check') + '</i>Completed</span>';
+
+  /* A: one summary band, two quiet columns, the timeline, the verification row at the foot. */
+  function versionA() {
+    var parties = PARTIES.map(function (p) {
+      return '<div class="party"><span class="lbl">' + p.role + '</span><p class="nm">' + p.name + '</p><p>' + p.des + ', ' + p.co + '</p>' +
+        '<dl class="pfacts"><dt>Signed</dt><dd>' + p.signed + '</dd><dt>Method</dt><dd>' + p.method + '</dd>' +
+        '<dt>Email</dt><dd>' + p.email + ' confirmed</dd><dt>Chop</dt><dd>On file</dd></dl></div>';
+    }).join('');
+    return HEAD + '<div class="flow">' +
+      '<p class="kick">' + g('lock') + 'Record of this Document</p>' +
+      '<div class="band"><p class="ttl">' + DOC.title + '</p><p class="ref">' + DOC.ref + '</p>' +
+      '<dl class="bandfacts"><div><dt class="lbl">Status</dt><dd>' + DONE + '</dd></div>' +
+      '<div><dt class="lbl">Document ID</dt><dd class="id">' + DOC.id + '</dd></div>' +
+      '<div><dt class="lbl">Completed</dt><dd>' + DOC.completed + '</dd></div></dl></div>' +
+      '<p style="margin-top:6px">' + SENTENCE + '</p>' +
+      '<div class="sec"><span class="h">Signed by</span><span class="hair"></span></div>' +
+      '<div class="parties">' + parties + '</div>' +
+      '<div class="sec"><span class="h">Timeline</span><span class="hair"></span></div>' + timeline() + '</div>' +
+      '<div class="verify">' + qr() +
+      '<div><p class="scan">Scan to verify this document</p><p>' + DOC.verify + '</p>' +
+      '<p class="lbl" style="margin-top:9px">Document ID</p><p class="big">' + DOC.id + '</p></div>' +
+      '<div><p class="lbl">Fingerprint (SHA-256), page 1</p><p class="fp">' + DOC.short + '</p>' +
+      '<p class="hash">' + DOC.sha.slice(0, 32) + '<br>' + DOC.sha.slice(32) + '</p>' +
+      '<p class="fine" style="margin-top:5px">Any change to page 1 changes this fingerprint. A copy that does not match is not this document.</p></div></div>' +
+      FOOT;
+  }
+
+  /* B: the title and status, the parties as cards (signature and chop), the timeline beside the verification card. */
+  function versionB() {
+    var cards = PARTIES.map(function (p) {
+      return '<div class="pcard"><div class="role"><span class="lbl">' + p.role + ' · ' + p.co + '</span>' + DONE.replace('Completed', 'Signed') + '</div>' +
+        '<div class="who"><span class="ini">' + p.ini + '</span><div><p class="nm">' + p.name + '</p><p>' + p.des + ', ' + p.co + '</p></div></div>' +
+        '<div class="marks"><span class="sig">' + p.sig + '</span>' + p.chop + '</div>' +
+        '<dl class="pfacts"><dt>Signed</dt><dd>' + p.signed + '</dd><dt>Method</dt><dd>' + p.method + '</dd>' +
+        '<dt>Email</dt><dd>' + p.email + ' confirmed</dd><dt>Device</dt><dd>' + p.device + '</dd><dt>Chop</dt><dd>On file</dd></dl></div>';
+    }).join('');
+    return HEAD + '<div class="flow">' +
+      '<div class="top"><p class="kick">' + g('lock') + 'Record of this Document</p><span class="rstate"><i>' + g('check') + '</i>Completed</span></div>' +
+      '<p class="ttl">' + DOC.title + '</p>' +
+      '<p class="meta"><span>Reference<b>' + DOC.ref + '</b></span><span>Document ID<b>' + DOC.id + '</b></span><span>Completed<b>' + DOC.completed + '</b></span></p>' +
+      '<p class="sent">' + SENTENCE + '</p>' +
+      '<div class="pcards">' + cards + '</div>' +
+      '<div class="body"><div><p class="h">Timeline</p>' + timeline() + '</div>' +
+      '<div class="vcard">' + qr() + '<p class="scan">Scan to verify this document</p><p class="url">' + DOC.verify + '</p>' +
+      '<p class="hr"></p><p class="lbl">Document ID</p><p class="big">' + DOC.id + '</p>' +
+      '<p class="lbl">Fingerprint (SHA-256), page 1</p><p class="fp">' + DOC.short + '</p>' +
+      '<p class="hash">' + DOC.sha.slice(0, 22) + '<br>' + DOC.sha.slice(22, 44) + '<br>' + DOC.sha.slice(44) + '</p></div></div></div>' +
+      FOOT;
+  }
+
+  document.querySelector('[data-v="a"]').innerHTML = versionA();
+  document.querySelector('[data-v="b"]').innerHTML = versionB();
+
+  /* The page fits its column: a phone shows it whole, as a PDF viewer would. */
+  function fit() {
+    [].forEach.call(document.querySelectorAll('.a4wrap'), function (w) {
+      var room = w.parentNode.clientWidth;
+      w.style.setProperty('--s', Math.min(1, room / 595).toFixed(4));
+    });
+  }
+  fit();
+  window.addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>
