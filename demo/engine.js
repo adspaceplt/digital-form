@@ -47,7 +47,7 @@
     doc_builtins: 'key use_section use_level updated_at updated_by_id',
     document_deletions: 'id serial family kind actor reason deleted_at actor_id',
     documents: 'id type_id family kind serial client_id member_id issued_at title salutation closing recipient body languages signatory signed source file_url note issued_by idem_key created_at voided_at voided_by void_reason replaces shared_at shared_by supplier_id doc_code issued_by_id shared_by_id voided_by_id template_id template_version',
-    doc_templates: 'id name language format internal signed series to_line attention_line address_line date_line use_section use_level tpl_key last_used_at created_by_id created_at updated_at removed_at removed_by_id',
+    doc_templates: 'id name language format internal signed series to_line attention_line address_line date_line use_section use_level tpl_key last_used_at created_by_id created_at updated_at removed_at removed_by_id type_id closing_line',
     drive_assets: 'id client_id drive_id url mime_type width height bytes created_at poster_url',
     handbook_docs: 'id title category summary link_url current_version archived_at created_at created_by updated_at required created_by_id',
     handbook_versions: 'id doc_id version_no file_path file_name file_size mime note created_at created_by created_by_id',
@@ -2691,6 +2691,7 @@ function cardSlugFree(name, self, email) {
     if (!t) return { error: 'not-found' };
     var on = Boolean(a.p_on);
     if ((t.active !== false) === on) return { ok: true, unchanged: true };
+    if (on && docTplSeed().some(function (x) { return x.type_id === t.id && !x.removed_at; })) return { error: 'on-template' };
     if (on && t.family === 'hr' && (DB.doc_types || []).some(function (x) { return x.family === 'hr' && x.active !== false && x.id !== t.id && String(x.code || '').toUpperCase() === String(t.code || '').toUpperCase(); })) return { error: 'code-taken' };
     t.active = on;
     docTypeFiled(t.name + ' · ' + (on ? 'Inactive → Active' : 'Active → Inactive'));
@@ -2729,7 +2730,7 @@ function cardSlugFree(name, self, email) {
   }
 
   var DOC_SERIES = { doc_letter: 1, doc_internal: 1, doc_standard: 1 };
-  var DOC_FIELDS = ['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference', 'signer name', 'signer title'];
+  var DOC_FIELDS = ['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference', 'signer name', 'signer title', 'name', 'first name', 'role'];
   var DOC_AGENCY = ['agency', 'agency address', 'agency email', 'agency legal name', 'agency link domain', 'agency phone', 'agency portal',
     'agency registration no', 'agency short domain', 'agency tax no', 'agency website'];
   function docSeriesHead(k, day) {
@@ -2838,6 +2839,20 @@ function cardSlugFree(name, self, email) {
         created_at: '2026-11-20T02:00:00Z', updated_at: '2026-11-20T02:00:00Z', removed_at: null, removed_by_id: null, created_by_id: null,
         recipient: true, client_signs: false, sign_how: 'online', client_chop: false, company_chop: false, sealed: false, signer_id: null, issue_fields: [] });
       DB.templates.push({ id: nid('tp'), key: key, kind: 'document', language: r[1], version: 1, subject: r[6], body: r[7], status: 'live', effective_from: '2026-11-20', sample: false });
+    });
+
+    (DB.doc_types || []).filter(function (d) { return d.id === 'dt-letter' || d.id === 'dt-hr'; }).forEach(function (d) {
+      var key = 'document.type.' + d.id.replace(/[^a-z0-9]/g, '');
+      var hr = d.family === 'hr', body = [d.salutation, d.body_en || '{letter}'].filter(Boolean).join('\n\n');
+      var own = (body.match(/\{([^{}]+)\}/g) || []).map(function (x) { return x.slice(1, -1).toLowerCase(); })
+        .filter(function (n, i, all) { return all.indexOf(n) === i && DOC_FIELDS.concat(DOC_AGENCY).indexOf(n) < 0; })
+        .map(function (n) { return { name: n, type: n === 'letter' ? 'paragraph' : /date/.test(n) ? 'date' : 'text', hint: '' }; });
+      DB.doc_templates.push({ id: 'dtpl-' + d.id, name: d.name, language: 'en', format: 'letter', internal: false, signed: d.signed !== false, series: 'type',
+        to_line: hr ? '' : '{recipient name}', attention_line: hr ? '' : '{attention}', address_line: hr ? '' : '{address}', date_line: '', tpl_key: key,
+        last_used_at: null, use_section: docTypeUse(d), use_level: 'work', created_at: '2026-12-05T02:00:00Z', updated_at: '2026-12-05T02:00:00Z',
+        removed_at: null, removed_by_id: null, created_by_id: null, recipient: true, client_signs: false, sign_how: 'online', client_chop: false,
+        company_chop: false, sealed: false, signer_id: null, issue_fields: own, type_id: d.id, closing_line: d.closing || '' });
+      DB.templates.push({ id: nid('tp'), key: key, kind: 'document', language: 'en', version: 1, subject: d.title || '{subject}', body: body, status: 'live', effective_from: '2026-12-05', sample: false });
     });
     return DB.doc_templates;
   }
@@ -2968,6 +2983,8 @@ function cardSlugFree(name, self, email) {
             recipient: t.recipient !== false, client_signs: Boolean(t.client_signs), sign_how: t.sign_how || 'online', client_chop: Boolean(t.client_chop),
             company_chop: Boolean(t.company_chop), sealed: Boolean(t.sealed), signer_id: t.signer_id || null, issue_fields: (t.issue_fields || []).slice(),
             may_use: opsAllowed(t.use_section || 'register.documents', t.use_level || 'work'), last_used_at: t.last_used_at, updated_at: t.updated_at, version: w.version, effective_from: w.effective_from,
+            type_id: t.type_id || null, family: t.type_id ? (docType(t.type_id) || {}).family || null : null, type_code: t.type_id ? (docType(t.type_id) || {}).code || null : null,
+            closing_line: t.closing_line || '',
             subject: w.subject, body: w.body };
         }).sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; }) };
     }
@@ -2980,7 +2997,14 @@ function cardSlugFree(name, self, email) {
       if (nm.length < 2 || nm.length > 80) return { error: 'bad-name' };
       if (['en', 'zh'].indexOf(a.p_language) < 0) return { error: 'bad-lang' };
       if (['letter', 'standard'].indexOf(a.p_format) < 0) return { error: 'bad-format' };
-      if (!DOC_SERIES[a.p_series]) return { error: 'bad-series' };
+      var tyOld = a.p_id ? rows.filter(function (x) { return x.id === a.p_id; })[0] || {} : {};
+      if (tyOld.type_id) {
+        if (a.p_series !== 'type') return { error: 'bad-series' };
+        if (a.p_format !== 'letter') return { error: 'bad-format' };
+        if (((docType(tyOld.type_id) || {}).family === 'hr') !== (a.p_use_section === 'register.hr')) return { error: 'bad-use' };
+      } else if (!DOC_SERIES[a.p_series]) return { error: 'bad-series' };
+      var clo = String(a.p_closing != null ? a.p_closing : tyOld.closing_line || '').trim();
+      if (clo.length > 200) return { error: 'too-long' };
       if (sb.length > 200) return { error: 'bad-subject' };
       if (bd.length < 2 || bd.length > 20000) return { error: 'bad-body' };
       if (ln[0].length > 200 || ln[1].length > 200 || ln[2].length > 400 || ln[3].length > 200) return { error: 'too-long' };
@@ -3004,11 +3028,12 @@ function cardSlugFree(name, self, email) {
         if (!/^[a-z][a-z0-9 ]{1,39}$/.test(fn0)) return { error: 'bad-field-name', field: fn0 };
         if (DOC_FIELDS.concat(DOC_AGENCY).indexOf(fn0) > -1) return { error: 'field-taken', field: fn0 };
         if (seen.indexOf(fn0) > -1) return { error: 'field-twice', field: fn0 };
-        if (['text', 'list'].indexOf(ft) < 0) return { error: 'bad-field-type', field: fn0 };
+        if (['text', 'list', 'date', 'paragraph'].indexOf(ft) < 0) return { error: 'bad-field-type', field: fn0 };
         seen.push(fn0); own.push({ name: fn0, type: ft, hint: String(flds[fi].hint || '').trim().slice(0, 80) });
       }
       opt.issue_fields = own;
-      var chk = docTplCheck(ln.concat([sb, bd]).join('\n'), seen);
+      opt.closing_line = clo;
+      var chk = docTplCheck(ln.concat([sb, bd, clo]).join('\n'), seen);
       if (chk) return chk;
       if (rows.some(function (t) { return !t.removed_at && t.name.toLowerCase() === nm.toLowerCase() && t.id !== a.p_id; })) return { error: 'taken' };
       var now = new Date().toISOString(), internal = Boolean(a.p_internal) && a.p_format === 'standard';
@@ -3075,7 +3100,14 @@ function cardSlugFree(name, self, email) {
       var useS = tt.use_section || 'register.documents', useL = tt.use_level || 'work';
       if (!opsAllowed(useS, useL)) return { error: 'denied' };
       if (useS === 'clients.documents' && !a.p_client) return { error: 'no-client' };
+
+      var ty0 = tt.type_id ? docType(tt.type_id) : null;
+      if (tt.type_id && !ty0) return { error: 'no-type' };
+      if (ty0 && ty0.family === 'client' && !a.p_client) return { error: 'no-client' };
+      if (ty0 && ty0.family === 'hr' && !a.p_member) return { error: 'no-member' };
       var fam = useS === 'register.hr' ? 'hr' : a.p_client ? 'client' : 'other';
+      var mb0 = a.p_member && fam === 'hr' ? (DB.team_members || []).filter(function (m) { return m.id === a.p_member; })[0] : null;
+      if (a.p_member && fam === 'hr' && !mb0) return { error: 'no-member' };
       if (!regMay(fam, 'view')) return { error: 'denied' };
       var dday = a.p_issued_at ? String(a.p_issued_at).slice(0, 10) : day;
       if (!docDayOk(dday)) return { error: 'bad-date' };
@@ -3099,6 +3131,14 @@ function cardSlugFree(name, self, email) {
         if (f.type === 'list') {
           var it = (Array.isArray(v) ? v : []).map(function (x) { return String(x).replace(/\s+/g, ' ').trim(); }).filter(Boolean);
           ownV[f.name] = it.length < 2 ? it.join('') : it.slice(0, -1).join(tt.language === 'zh' ? '、' : ', ') + (tt.language === 'zh' ? '和' : ' and ') + it[it.length - 1];
+        } else if (f.type === 'date') {
+          var dv = String(v == null ? '' : v).trim();
+          if (dv && !/^\d{4}-\d{2}-\d{2}$/.test(dv)) { ownV.__bad = true; return; }
+          var LM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+          ownV[f.name] = !dv ? '' : tt.language === 'zh' ? Number(dv.slice(0, 4)) + '年' + Number(dv.slice(5, 7)) + '月' + Number(dv.slice(8, 10)) + '日'
+            : Number(dv.slice(8, 10)) + ' ' + LM[Number(dv.slice(5, 7)) - 1] + ' ' + dv.slice(0, 4);
+        } else if (f.type === 'paragraph') {
+          ownV[f.name] = String(v == null ? '' : v).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
         } else ownV[f.name] = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
       });
       var idem = String(a.p_idem || '').trim();
@@ -3106,17 +3146,28 @@ function cardSlugFree(name, self, email) {
         var had = (DB.documents || []).filter(function (d) { return d.idem_key === idem; })[0];
         if (had) return { ok: true, repeat: true, id: had.id, serial: had.serial };
       }
+      if (ownV.__bad) return { error: 'bad-fields' };
       var w = docTplWords(tt, dday);
       if (!w) return { error: 'no-template' };
-      var head = docSeriesHead(tt.series, dday), n = docSeriesNext(tt.series, dday), f = idFormats()[tt.series], ref;
-      do { ref = head + String(n).padStart(f.width || 4, '0'); n++; } while (serialTaken(ref));
+      var ref;
+      if (ty0) {
+        if (ty0.family === 'hr' && !(mb0 && mb0.staff_code)) return { error: 'no-staff-code' };
+        if (ty0.family === 'client' && !(cl && cl.client_code)) return { error: 'no-client-code' };
+        ref = buildSerial(ty0, cl, mb0, dday);
+        if (!ref) return { error: 'no-serial' };
+      } else {
+        var head = docSeriesHead(tt.series, dday), n = docSeriesNext(tt.series, dday), f = idFormats()[tt.series];
+        do { ref = head + String(n).padStart(f.width || 4, '0'); n++; } while (serialTaken(ref));
+      }
       var vals = { reference: ref, subject: sub, 'signer name': signer, 'signer title': String(sig.designation || '').trim(),
         agency: (window.ADspaceAgency || {}).trading_name, 'agency legal name': (window.ADspaceAgency || {}).legal_name };
       var pv = a.p_values || {};
       ['date', 'recipient name', 'attention', 'company', 'address'].forEach(function (k) { if (pv[k] != null) vals[k] = String(pv[k]).trim().slice(0, 400); });
+      if (mb0) { vals.name = mb0.name; vals['first name'] = String(mb0.name || '').trim().split(' ')[0]; vals.role = mb0.designation || ''; }
       Object.keys(ownV).forEach(function (k) { vals[k] = ownV[k]; });
       var out = {}, miss = null, noRc = tt.format === 'letter' && tt.recipient === false;
-      [['to', noRc ? '' : tt.to_line], ['attn', noRc ? '' : tt.attention_line], ['address', noRc ? '' : tt.address_line], ['date', tt.date_line], ['title', w.subject], ['body', w.body]].some(function (p) {
+      [['to', noRc ? '' : tt.to_line], ['attn', noRc ? '' : tt.attention_line], ['address', noRc ? '' : tt.address_line], ['date', tt.date_line], ['title', w.subject], ['body', w.body],
+       ['closing', tt.closing_line || '']].some(function (p) {
         var fl = docTplFill(p[1], vals);
         if (fl.missing) { miss = fl.missing; return true; }
         out[p[0]] = fl.text;
@@ -3127,9 +3178,11 @@ function cardSlugFree(name, self, email) {
         recipient: tt.recipient !== false, client_signs: Boolean(tt.client_signs), sign_how: tt.sign_how || 'online', client_chop: Boolean(tt.client_chop),
         company_chop: Boolean(tt.company_chop), chop_url: tt.company_chop ? (DB.agency_profile || {}).chop_url || null : null, sealed: Boolean(tt.sealed),
         company: cl ? cl.legal_name || cl.name : out.to || null, fields: ownV };
-      var doc = { id: nid('doc'), type_id: null, family: fam, kind: tt.name, serial: ref, client_id: a.p_client || null, member_id: null,
-        issued_at: dday, title: out.title, salutation: '', closing: '',
-        recipient: Object.assign({ name: out.to, attn: out.attn, address: out.address, date: out.date }, em ? { email: em } : {}), body: body, languages: [tt.language],
+      var rc0 = mb0 ? { name: mb0.name, role: mb0.designation || '', staff_code: mb0.staff_code || '', date: out.date }
+        : { name: out.to, attn: out.attn, address: out.address, date: out.date };
+      var doc = { id: nid('doc'), type_id: ty0 ? ty0.id : null, family: fam, kind: tt.name, serial: ref, client_id: ty0 && ty0.family === 'hr' ? null : a.p_client || null,
+        member_id: mb0 ? mb0.id : null, issued_at: dday, title: out.title, salutation: '', closing: out.closing || '',
+        recipient: Object.assign(rc0, em ? { email: em } : {}), body: body, languages: [tt.language],
         signatory: signer ? { name: signer, designation: String(sig.designation || '').trim() } : null, signed: tt.signed,
         source: 'portal', issued_by: me.name, idem_key: idem || null, created_at: new Date().toISOString(), voided_at: null,
         template_id: tt.id, template_version: w.version, doc_code: null };
@@ -3137,7 +3190,8 @@ function cardSlugFree(name, self, email) {
       var drafted = a.p_drafted_at && Date.parse(a.p_drafted_at) > Date.now() - 864e5 && Date.parse(a.p_drafted_at) <= Date.now() ? a.p_drafted_at : doc.created_at;
       (DB.document_signing = DB.document_signing || {})[doc.id] = { document_id: doc.id, drafted_at: drafted, issued_at: doc.created_at };
       tt.last_used_at = new Date().toISOString();
-      logAct('document.issued', cl ? cl.name : 'Documents', ref + ' · ' + tt.name);
+      if (fam === 'hr') logAct('document.issued', 'HR', tt.name);
+      else logAct('document.issued', cl ? cl.name : 'Documents', ref + ' · ' + tt.name);
       persist();
       return { ok: true, id: doc.id, serial: ref };
     }

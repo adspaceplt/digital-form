@@ -87,10 +87,10 @@
     'bad-email': 'Enter a valid email address.',
     'bad-how': 'Choose how the client signs.',
     /* A template that upgrades a document type (LETTERS ON TEMPLATES, 2026-12-05). */
-    'bad-format': 'This letter stays an Official letter.',
+    'bad-format': 'This template replaces a letter type, so it stays an Official letter. Choose Official letter.',
     'no-member': 'Choose the colleague.',
     'no-staff-code': 'Add this colleague\'s Employee ID in Team first.',
-    'no-client-code': 'Add this client\'s Client ID in its record first.',
+    'no-client-code': 'Add this client\'s Client ID in Clients first.',
     'no-type': 'This template is no longer offered. Choose another.'
   };
   function said(d, fallback) {
@@ -105,8 +105,8 @@
   var MISSING = { 'recipient name': 'Enter the recipient\'s name.', attention: 'Enter the name under Attention.',
     company: 'Choose a client, or enter the recipient\'s name.', address: 'Enter the address.', subject: 'Enter the subject.',
     date: 'Choose the date.', 'signer name': 'Choose who signs the document.',
-    name: 'Choose the colleague.', 'first name': 'Choose the colleague.', role: 'Choose the colleague. Their designation is set in Team.',
-    'signer title': 'Choose who signs the document. Their designation is set in Team.' };
+    name: 'Choose the colleague.', 'first name': 'Choose the colleague.', role: 'Choose the colleague. Add their position in Team first.',
+    'signer title': 'Choose who signs the document. Add their position in Team first.' };
   function missingWord(f) { return MISSING[f] || 'Fill in every field the template holds.'; }
   function rpcFail(r, fallback) {
     return r && r.error && /function|schema cache/i.test(r.error.message || '') ? W.line.notYet : fallback;
