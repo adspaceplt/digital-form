@@ -12,6 +12,7 @@ selection), `creator/` (a creator's own page), `review/` (content review),
 `feedback/` (a client's feedback on its link),
 `supplier/` (a supplier's details form; `supplier-details/` forwards to it),
 `pos/` (a colleague's payment links and QR, HitPay),
+`scan/` (a colleague taking shared equipment out and back by QR),
 `sign/` (a client signing a document online),
 `careers/` (a candidate's own page), `/` and
 `404.html` (covers). Supabase behind
@@ -411,7 +412,7 @@ only a one-line pointer to it.
 | Video Scripts | `docs/rules/video-scripts.md` | `js/scripts.js`, `js/scriptpdf.js`, `js/script.js`, `script/`, `js/frames.js`, `js/animatic.js`, `supabase/functions/script-draft`, `supabase/functions/script-pictures` |
 | Handbook | `docs/rules/handbook.md` | `js/handbook.js` |
 | Team | `docs/rules/team.md` | `js/team.js`, `js/namecard.js`, `js/card.js`, `card/`, `supabase/functions/invite-member` |
-| Company assets | `docs/rules/assets.md` | `js/assets.js` |
+| Company assets | `docs/rules/assets.md` | `js/assets.js`, `js/scan.js`, `scan/` |
 | Activity record | `docs/rules/activity.md` | `js/records.js` |
 | Messages: WhatsApp and Email | `docs/rules/messages.md` | `js/whatsapp.js`, `js/mailtpl.js`, `supabase/functions/wa-send`, `supabase/functions/wa-hook`, `supabase/functions/_shared/mail.ts` |
 | Push notifications | `docs/rules/push.md` | `js/push.js`, `js/push-sw.js`, `supabase/functions/push-send` |
