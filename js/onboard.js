@@ -12,7 +12,8 @@
  *     words a section at a time.
  *   * Team, a colleague's record, Onboarding (`mtab=onboarding`, the Hiring or
  *     Personnel part; `paneTeam`): the checklist (what the portal knows ticks
- *     itself, the rest ticked by hand), the assets issued and returned, and
+ *     itself, the rest ticked by hand), the assets they hold, read from the
+ *     register (js/assets.js), and
  *     the internal entry and exit steps, each tick naming who and when.
  *
  * What a reader is sent is the database's decision (`welcome_kit_*`,
@@ -30,7 +31,6 @@
   function esc(s) { return window.ADspaceWords.esc(s); }
   var UI = window.ADspaceState;
   var PEN = window.ADspaceIcons.glyph('pen');
-  var PLUS = window.ADspaceIcons.glyph('plus');
   var DOTS = window.ADspaceIcons.glyph('more');
   var DM_ASK = 'Please check with your direct manager.';
 
@@ -55,7 +55,9 @@
     'bad-kind': 'Choose an item.',
     'bad-detail': 'Enter the detail, 200 characters at most.',
     'bad-date': 'Choose the date it was issued.',
-    'bad-returned': 'The return date cannot be before the date it was issued.'
+    'bad-returned': 'The return date cannot be before the date it was issued.',
+    'assets-held': 'Not ticked. Exit can be ticked once every asset is returned.',
+    moved: 'Not saved. Assets are now kept in Team › Assets. Refresh the page.'
   };
   function said(r) {
     var d = (r && r.data) || {};
@@ -234,9 +236,6 @@
   var DOCS = [['nda', 'Non-Disclosure Agreement'], ['tp', 'TP1 / TP2 / TP3'], ['entryexit', 'Entry/Exit Form']];
   var STEPS = [['email', 'Company email'], ['systems', 'AutoCount HRMS, Bukku and Digital Portal'], ['files', 'Work files access'],
     ['cp22', 'CP22 / CP22A'], ['tp3', 'TP3 / PCB release'], ['device', 'Device setup / cleanup'], ['desk', 'Desk setup / cleanup']];
-  var KINDS = [['access_card', 'Access card'], ['key', 'Key'], ['device', 'Company device'], ['namecard', 'Business namecard'],
-    ['folder', 'Folder'], ['other', 'Other']];
-  function kindWord(k) { return (KINDS.filter(function (x) { return x[0] === k; })[0] || [])[1] || k; }
   var team = { m: null, host: null, live: null, rec: null };
   function paneTeam(m, host, live) {
     team.m = m; team.host = host; team.live = live;
@@ -285,8 +284,8 @@
     ]).concat(DOCS.map(function (x) { var t = ticks['doc:' + x[0]]; return [x[1], t ? 'Received ' + by(t) : 'Not received']; }));
     var sections = [{ h: 'Checklist', table: { cols: ['Item', 'Status'], rows: items } }];
     var assets = r.assets || [];
-    sections.push(assets.length ? { h: 'Assets', table: { cols: ['Item', 'Detail', 'Issued', 'Returned'],
-      rows: assets.map(function (a) { return [kindWord(a.kind), a.detail, day(a.issued), a.returned ? day(a.returned) : '']; }) } }
+    sections.push(assets.length ? { h: 'Assets', table: { cols: ['Asset', 'Reference', 'Issued', 'Returned'],
+      rows: assets.map(function (a) { return [a.asset, a.ref, day(a.issued), a.returned ? day(a.returned) : '']; }) } }
       : { h: 'Assets', lines: ['No assets.'] });
     sections.push({ h: 'Entry and exit', table: { cols: ['Item', 'Entry', 'Exit'], rows: STEPS.map(function (x) {
       return [x[1], by(ticks['entry:' + x[0]]), by(ticks['exit:' + x[0]])];
@@ -329,18 +328,9 @@
     box.innerHTML = '<div class="onb-grid"><div class="onb-main readgroups">' + from +
       grp('Checklist <span class="tab-n">' + done + ' of ' + all + '</span>', '<div class="onb-list">' + rows.join('') + '</div>',
         isAdminMe() && window.ADspaceHrForms ? '<button class="btn btn-sm" type="button" id="onbPdf">Download</button>' : '') +
-      grp('Assets', assets.length ? '<div class="onb-assets">' +
-          '<div class="onb-asset is-head" aria-hidden="true"><span>Item</span><span>Detail</span><span>Issued</span><span>Returned</span><span></span></div>' +
-          assets.map(function (a, i) {
-            return '<div class="onb-asset" data-i="' + i + '"><span class="onb-a-kind">' + esc(kindWord(a.kind)) + '</span>' +
-              '<span class="onb-a-detail">' + esc(a.detail) + '</span>' +
-              '<span class="onb-a-day"><span class="onb-a-lbl">Issued </span>' + esc(day(a.issued)) + '</span>' +
-              '<span class="onb-a-day' + (a.returned ? '' : ' is-empty') + '"><span class="onb-a-lbl">Returned </span>' + (a.returned ? esc(day(a.returned)) : '—') + '</span>' +
-              '<span class="onb-a-acts"><button class="iconbtn" type="button" data-a="edit" aria-label="Edit ' + esc(kindWord(a.kind)) + '" title="Edit">' + PEN + '</button>' +
-              '<span class="team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="More actions for ' + esc(kindWord(a.kind)) + '" aria-expanded="false">' + DOTS + '</button>' +
-              '<div class="kmenu" hidden role="menu"><button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="delete">Delete</button></div></span></span></div>';
-          }).join('') + '</div>' : '<p class="emptyline">No assets.</p>',
-        '<button class="btn btn-sm btn-quiet" type="button" id="onbAddAsset">' + PLUS + 'Add asset</button>') +
+      /* The register's rows for this colleague (COMPANY ASSETS, 2026-12-05,
+         js/assets.js): Assign asset and Return where Team › Assets is Edit. */
+      '<section class="readgroup" id="onbAssets"></section>' +
       '</div><div class="onb-side readgroups">' +
       grp('Entry and exit', '<div class="onb-steps"><div class="onb-step is-head" aria-hidden="true"><span>Item</span><span>Entry</span><span>Exit</span></div>' +
         STEPS.map(function (x) {
@@ -367,65 +357,13 @@
     if ($('onbPdf')) $('onbPdf').addEventListener('click', function () {
       window.ADspaceHrForms.download($('onbPdf'), 'onboarding', team.m.name, function () { return Promise.resolve(checklistForm()); }, $('onbMsg'));
     });
-    $('onbAddAsset').addEventListener('click', function () { msg('onbMsg', ''); askAsset(null); });
-    Array.prototype.forEach.call(box.querySelectorAll('.onb-asset[data-i]'), function (row) {
-      var i = Number(row.getAttribute('data-i'));
-      row.querySelector('[data-a="edit"]').addEventListener('click', function () { msg('onbMsg', ''); askAsset(i); });
-      var mb = row.querySelector('[data-a="menu"]');
-      mb.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var mn = row.querySelector('.kmenu'), open = mn.hidden;
-        Array.prototype.forEach.call(box.querySelectorAll('.kmenu'), function (m) { m.hidden = true; });
-        mn.hidden = !open; mb.setAttribute('aria-expanded', String(open));
-        if (open) { if (window.ADspaceMenu.tidy) window.ADspaceMenu.tidy(mn); window.ADspaceMenu.place(mb, mn); }
-      });
-      row.querySelector('[data-a="delete"]').addEventListener('click', function () {
-        row.querySelector('.kmenu').hidden = true;
-        var a = team.rec.assets[i];
-        window.ADspaceConfirm.ask({ title: 'Delete', tone: 'danger', go: 'Delete', wait: true,
-          body: kindWord(a.kind) + ' (' + a.detail + ') will be deleted from the assets. This cannot be undone.' },
-        function () {
-          var list = team.rec.assets.slice(); list.splice(i, 1);
-          return saveAssets(list, 'Deleted.');
-        });
-      });
-    });
+    var part = function () {
+      window.ADspaceAssets.onboardPart($('onbAssets'), assets, { member: team.m.id, name: team.m.name, may: Boolean(r.assets_may),
+        held: Boolean(r.assets_held), refresh: function () { if (team.m && team.host) paneTeam(team.m, team.host, team.live); } });
+    };
+    if (window.ADspaceAssets) part();
+    else if (window.ADspaceAdmin && window.ADspaceAdmin.need) window.ADspaceAdmin.need('assets').then(function () { if (window.ADspaceAssets && $('onbAssets')) part(); });
     if (window.ADspaceActs && window.ADspaceActs.scan) window.ADspaceActs.scan(box);
   }
-  function saveAssets(list, said0) {
-    return rpc('onboarding_assets_save', { p_member: team.m.id, p_assets: list, p_expected: team.rec.updated_at || null }).then(function (x) {
-      var d = x.data || {};
-      if (d.error === 'stale') { team.rec.assets = d.assets; team.rec.ticks = d.ticks; team.rec.updated_at = d.updated_at; paint(); }
-      if (x.error || d.error) return said(x);
-      team.rec.assets = d.assets; team.rec.updated_at = d.updated_at;
-      paint();
-      msg('onbMsg', said0, 'ok');
-      return '';
-    });
-  }
-  function askAsset(i) {
-    var a = i == null ? null : team.rec.assets[i];
-    var today = window.ADspaceClock.today();
-    window.ADspaceConfirm.ask({ title: a ? 'Edit asset' : 'Add asset', go: a ? 'Save' : 'Add asset', wait: true,
-      fields: [
-        { name: 'kind', label: 'Item', choices: KINDS, value: a ? a.kind : 'access_card' },
-        { name: 'detail', label: 'Detail', value: a ? a.detail : '', placeholder: 'Serial No., model or location' },
-        { name: 'issued', label: 'Issued', type: 'date', value: a ? a.issued : today, half: true },
-        { name: 'returned', label: 'Returned', type: 'date', value: a && a.returned ? a.returned : '', required: false }],
-      check: function (v) {
-        if (!String(v.detail || '').trim()) return 'Enter the detail.';
-        if (!v.issued) return 'Choose the date it was issued.';
-        if (v.returned && v.returned < v.issued) return SAID['bad-returned'];
-        return '';
-      } },
-    function (v) {
-      var row = { kind: v.kind, detail: String(v.detail || '').trim(), issued: v.issued };
-      if (v.returned) row.returned = v.returned;
-      var list = team.rec.assets.slice();
-      if (a) list[i] = row; else list.push(row);
-      return saveAssets(list, 'Saved.');
-    });
-  }
-
   window.ADspaceOnboard = { kit: kit, openKit: openKit, paneTeam: paneTeam, sectionHtml: sectionHtml };
 })();

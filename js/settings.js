@@ -313,6 +313,17 @@
         return f ? 'Next ' + payWord(f) : '';
       });
     },
+    /* Asset numbers (COMPANY ASSETS, 2026-12-05): the next reference. */
+    astno: function () {
+      return db.rpc('id_formats_list').then(function (r) {
+        if (r.error || !Array.isArray(r.data)) throw r.error || new Error('astno');
+        var f = r.data.filter(function (x) { return x.kind === 'asset'; })[0];
+        return f ? 'Next ' + astWord(f) : '';
+      });
+    },
+    /* Settings › Assets: the types and the terms (js/assets.js). */
+    asttypes: function () { return window.ADspaceAssets ? window.ADspaceAssets.settingsLine('asttypes') : Promise.resolve(''); },
+    astterms: function () { return window.ADspaceAssets ? window.ADspaceAssets.settingsLine('astterms') : Promise.resolve(''); },
     /* The Bukku account a payment taken at /pos/ is recorded into. */
     posacct: function () {
       return db.rpc('pos_account').then(function (r) {
@@ -432,7 +443,9 @@
         /* A document template's series (DOCUMENT TEMPLATES, 2026-12-02). */
         biz && { id: 'docno', name: 'Document numbers', kind: 'edit', meta: line('docno'), open: function () { openDocNo(); } },
         /* A payment's reference (PAYMENTS AT /POS, 2026-12-04). */
-        biz && { id: 'payno', name: 'Payment numbers', kind: 'edit', meta: line('payno'), open: function () { openPayNo(); } }]],
+        biz && { id: 'payno', name: 'Payment numbers', kind: 'edit', meta: line('payno'), open: function () { openPayNo(); } },
+        /* An asset's reference (COMPANY ASSETS, 2026-12-05). */
+        biz && { id: 'astno', name: 'Asset numbers', kind: 'edit', meta: line('astno'), open: function () { openAstNo(); } }]],
       ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage },
         /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
            minutes against the cap, the switch, the wait, the months a
@@ -671,6 +684,14 @@
       ['New colleagues', [
         biz && W.ADspaceOnboard && { id: 'welcomekit', name: 'Welcome Kit', kind: 'open', meta: line('welcomekit'),
           open: function (btn) { W.ADspaceOnboard.openKit(btn); } }]]]);
+    /* Assets (COMPANY ASSETS, 2026-12-05): the types and their useful
+       life, and the asset terms a colleague acknowledges (a template,
+       English and 中文, versioned). */
+    add('assets', 'Assets', 'team', [
+      ['Register', [biz && W.ADspaceAssets && { id: 'asttypes', name: 'Types', kind: 'open', meta: line('asttypes'),
+        open: function (btn) { W.ADspaceAssets.openTypes(btn); } }]],
+      ['Terms', [biz && { id: 'astterms', name: 'Asset terms', kind: 'open', meta: line('astterms'),
+        open: function (btn) { openStore('asset-terms', 'Asset terms', btn, 'astterms'); } }]]]);
     /* Templates: the wording that is no message (the overnight review,
        2026-11-10: the emails and WhatsApp went to Messages). */
     add('templates', 'Templates', 'register', [['Documents and tasks', [
@@ -735,10 +756,11 @@
     ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
     ['clients', 'Clients', 'work', [['', ['details', 'industries', 'followup', 'feedback', 'analytics']]]],
     ['creators', 'Creators', 'work', [['', ['creatorpay', 'crsheet', 'billdone']]]],
-    ['numbering', 'Numbering', 'work', [['Work', ['numbering', 'tripno', 'ids']], ['Clients and documents', ['quoteno', 'docno', 'payno']]]],
+    ['numbering', 'Numbering', 'work', [['Work', ['numbering', 'tripno', 'ids', 'astno']], ['Clients and documents', ['quoteno', 'docno', 'payno']]]],
     ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
     ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
+    ['assets', 'Assets', 'people', [['Register', ['asttypes']], ['Terms', ['astterms']]]],
     ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']]]],
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
     ['documents', 'Documents', 'templates', [['Templates and types', ['doctpl', 'types']], ['Wording', ['tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
@@ -755,7 +777,7 @@
     ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator, quotation and document numbers', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document templates and types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator, asset, quotation and document numbers', assets: 'Types and useful life, asset terms', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document templates and types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -1422,10 +1444,11 @@
   /* ---- The template store's editors (2026-11-29) -------------------------
      One row a kind with no editor of its own; the editor is js/tplstore.js,
      fetched on the first press. */
-  function openStore(kind, name, btn) {
-    var go = function () { window.ADspaceTplStore.open({ kind: kind, title: name, opener: btn, done: function () { readLine('tpl-' + kind); } }); };
+  function openStore(kind, name, btn, row) {
+    var id = row || 'tpl-' + kind;
+    var go = function () { window.ADspaceTplStore.open({ kind: kind, title: name, opener: btn, done: function () { readLine(id); } }); };
     if (window.ADspaceTplStore) { go(); return; }
-    if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['tplstore']).then(go).catch(function () { rowSay('tpl-' + kind)('Could not load. Refresh the page.', 'err'); });
+    if (window.ADspaceChrome && window.ADspaceChrome.need) window.ADspaceChrome.need(['tplstore']).then(go).catch(function () { rowSay(id)('Could not load. Refresh the page.', 'err'); });
   }
 
   function openMailboxes() {
@@ -1782,6 +1805,51 @@
         }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
       });
     }).catch(function () { rowSay('payno')('Could not load. Refresh the page.', 'err'); });
+  }
+  /* Asset numbers (COMPANY ASSETS, 2026-12-05): {prefix}-{n}, a running
+     count, the next number kept above every number in use. */
+  function astWord(f, prefix, width, next) {
+    var n = String(Math.max(1, Number(next || f.next) || 1)), w = Number(width || f.width) || 4;
+    while (n.length < w) n = '0' + n;
+    return (prefix || f.prefix) + '-' + n;
+  }
+  function openAstNo() {
+    db.rpc('id_formats_list').then(function (r) {
+      var f = ((r && r.data) || []).filter(function (x) { return x.kind === 'asset'; })[0];
+      if (r.error || !f) {
+        rowSay('astno')(r.error && /function|schema cache/i.test(r.error.message) || !f ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
+        return;
+      }
+      window.ADspaceConfirm.ask({
+        title: 'Asset numbers', go: 'Save', wait: true,
+        fields: [
+          { name: 'prefix', label: 'Prefix', third: true, value: f.prefix || '', required: true },
+          { name: 'width', label: 'Digits', third: true, value: String(f.width || ''), required: true },
+          { name: 'next', label: 'Next number', third: true, value: String(f.next || 1), required: true }],
+        preview: function (get) {
+          var p = String(get('prefix').value || '').trim().toUpperCase(), w = String(get('width').value || '').trim(), n = String(get('next').value || '').trim();
+          return ['Next:', astWord(f, /^[A-Z]{1,6}$/.test(p) ? p : '', /^[2-6]$/.test(w) ? w : '', /^[1-9]\d{0,8}$/.test(n) ? n : ''), ''];
+        },
+        check: function (v) {
+          if (!/^[A-Za-z]{1,6}$/.test(String(v.prefix || '').trim())) return IDS_SAID['bad-prefix'];
+          if (!/^[2-6]$/.test(String(v.width || '').trim())) return 'Enter 2 to 6 digits.';
+          if (!/^[1-9]\d{0,8}$/.test(String(v.next || '').trim())) return IDS_SAID['bad-next'];
+          return '';
+        }
+      }, function (v) {
+        var p = String(v.prefix).trim().toUpperCase(), w = Number(v.width), n = Number(v.next);
+        if (p === f.prefix && w === Number(f.width) && n === Number(f.next)) { rowSay('astno')('No change.', 'ok'); return Promise.resolve(''); }
+        return db.rpc('id_format_set', { p_kind: 'asset', p_prefix: p, p_width: w, p_next: n, p_pattern: null }).then(function (r2) {
+          if (r2.error) return /function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.';
+          var d = r2.data || {};
+          if (d.error === 'bad-next' && d.top != null) return 'Enter a next number above ' + d.top + ', the highest in use.';
+          if (d.error) return d.error === 'bad-width' ? 'Enter 2 to 6 digits.' : (IDS_SAID[d.error] || 'Not saved. Please try again.');
+          readLine('astno');
+          rowSay('astno')('Saved.', 'ok');
+          return '';
+        }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+      });
+    }).catch(function () { rowSay('astno')('Could not load. Refresh the page.', 'err'); });
   }
   /* The Bukku account payments at /pos/ go into: Bukku's bank and cash
      accounts, read through pay-create as the colleague. */

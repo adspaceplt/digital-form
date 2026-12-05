@@ -4259,6 +4259,7 @@
         <div class="tabrow" id="teamTabs" role="tablist" hidden>
           <button class="tab is-on" id="teamTabMembers" data-tab="members" type="button" role="tab">Members</button>
           <button class="tab" id="teamTabHiring" data-tab="hiring" type="button" role="tab" hidden>Hiring</button>
+          <button class="tab" id="teamTabAssets" data-tab="assets" type="button" role="tab" hidden>Assets</button>
           <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Groups</button>
           <button class="tab" id="teamTabPerf" data-module="performance" data-tab="performance" type="button" role="tab">Performance</button>
           <button class="tab tab-health" id="teamTabHealth" data-module="health" data-tab="health" type="button" role="tab" hidden><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
@@ -4406,6 +4407,38 @@
         <div class="msg" id="hirMsg"></div>
         <div id="hirList"></div>
         <div id="hirRec" hidden></div>
+      </div>
+      <!-- Assets (COMPANY ASSETS, 2026-12-05, js/assets.js): Team's tab at
+           `team.assets`, the register a card a group of types; an asset
+           opens in place (`asset=`), as a colleague does. -->
+      <div id="teamAssetsPane" hidden>
+        <div class="tallies" id="astTallies" hidden></div>
+        <div class="cmdbar" id="astBar">
+          <span class="cmdbar-find">
+            <svg aria-hidden="true" data-ic="search"></svg>
+            <input class="input input-sm" id="astFind" type="search" placeholder="Search name, reference or serial" aria-label="Search assets" autocomplete="off">
+          </span>
+          <select class="select select-sm" id="astState" aria-label="Status">
+            <option value="">All statuses</option>
+            <option value="available">Available</option>
+            <option value="assigned">Assigned</option>
+          </select>
+          <select class="select select-sm" id="astHeld" aria-label="Held by"><option value="">All people</option></select>
+          <span class="cmdbar-end">
+            <span class="cmdbar-quiet"><span class="cmdbar-count" id="astCount"></span></span>
+            <span class="cmdbar-acts">
+              <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
+              <span class="team-act" id="astMoreWrap" hidden><button class="kmenu-btn" id="astMore" type="button" aria-label="More actions" aria-expanded="false"><svg aria-hidden="true" data-ic="more"></svg></button>
+                <div class="kmenu" id="astMoreMenu" hidden role="menu"><button class="kmenu-item" id="astSelect" data-g="1" type="button" role="menuitem">Select</button></div></span>
+              <button class="btn btn-sm btn-danger" id="astDel" type="button" data-g="6" data-need="team.assets:manage" hidden>Delete</button>
+              <button class="btn btn-sm" id="astDone" type="button" hidden>Done</button>
+              <button class="btn btn-sm btn-primary" id="astAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add asset</button>
+            </span>
+          </span>
+        </div>
+        <div class="msg" id="astMsg"></div>
+        <div id="astList"></div>
+        <div id="astRec" hidden></div>
       </div>
       <div id="teamGroupsPane" hidden>
       <!-- The tab names the list, so the pane opens on its bar as Members
@@ -5462,6 +5495,7 @@
           <button class="acttab btn-sm" data-module="performance" data-mv="recognition" type="button" aria-pressed="false">Recognition</button>
           <button class="acttab btn-sm" data-mv="letters" type="button" aria-pressed="false">Letters</button>
           <button class="acttab btn-sm" data-module="personnel" data-mv="personnel" type="button" aria-pressed="false">Personnel</button>
+          <button class="acttab btn-sm" data-mv="assets" type="button" aria-pressed="false">Assets</button>
           <button class="acttab btn-sm acttab-health" data-module="health" data-mv="health" type="button" aria-pressed="false"><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
         </span></div>
         <div id="mineReviews" data-trace>
@@ -5499,6 +5533,12 @@
         <div id="minePersonnel" hidden>
           <div class="msg" id="minePrsMsg"></div>
           <div id="minePrsBox" data-narrow="640"></div>
+        </div>
+        <!-- Assets (js/assets.js, 2026-12-05): what the colleague holds, the
+             asset terms to acknowledge and what they returned. -->
+        <div id="mineAssets" hidden>
+          <div class="msg" id="mineAstMsg"></div>
+          <div id="mineAstBox" data-narrow="780"></div>
         </div>
         <!-- Health (js/health.js, 2026-10-07): the colleague's own check-in
              every half month once they have agreed, and their talks. -->
@@ -6612,6 +6652,28 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
   </div>
 </div>
+<!-- Asset types (js/assets.js, 2026-12-05): Settings › Assets › Types,
+     each with its group and useful life; Select deletes several. -->
+<div class="sheet" id="astTypeSheet" hidden>
+  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="astTypeTitle" tabindex="-1">
+    <div class="sheet-head">
+      <h3 id="astTypeTitle">Asset types</h3>
+      <button class="iconbtn" id="astTypeClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="tax-bar"><span class="tax-count" id="astTypeCount"></span>
+        <span class="tax-acts">
+          <button class="btn btn-sm" id="astTypeAdd" type="button">Add type</button>
+          <button class="btn btn-sm btn-danger" id="astTypeDel" type="button" data-g="6" data-need="team.settings:manage" hidden>Delete</button>
+          <button class="btn btn-sm" id="astTypeSelect" type="button">Select</button>
+        </span></div>
+      <div id="astTypeList"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-quiet" id="astTypeDone" type="button">Close</button>
+    </div>
+  </div>
+</div>
 <div class="sheet" id="dtSheet" hidden>
   <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="dtHead">
     <div class="sheet-head">
@@ -7289,9 +7351,10 @@ raya-2026        https://example.com/raya"></textarea>
   "checklists": {"src": "/js/checklists.js?v=dev", "uses": ["documents"]},
   "crm": {"src": "/js/crm.js?v=dev", "first": ["documents", "engage"], "uses": ["documents", "register", "bukku", "invoices", "payments", "engage", "quotes", "workorders", "checklists", "sales", "ratecardpdf"]},
   "sales": {"src": "/js/sales.js?v=dev"},
-  "team": {"src": "/js/team.js?v=dev", "uses": ["register", "onboard", "perf", "health", "personnel"]},
+  "team": {"src": "/js/team.js?v=dev", "uses": ["register", "onboard", "perf", "health", "personnel", "assets"]},
+  "assets": {"src": "/js/assets.js?v=dev", "uses": ["documents"]},
   "namecard": {"src": "/js/namecard.js?v=dev"},
-  "onboard": {"src": "/js/onboard.js?v=dev", "uses": ["bukku", "hrforms"]},
+  "onboard": {"src": "/js/onboard.js?v=dev", "uses": ["bukku", "hrforms", "assets"]},
   "handbook": {"src": "/js/handbook.js?v=dev", "uses": ["documents", "onboard"]},
   "frames": {"src": "/js/frames.js?v=dev"},
   "animatic": {"src": "/js/animatic.js?v=dev"},
@@ -7299,13 +7362,13 @@ raya-2026        https://example.com/raya"></textarea>
   "scriptpdf": {"src": "/js/scriptpdf.js?v=dev", "uses": ["documents"]},
   "ratecardpdf": {"src": "/js/ratecardpdf.js?v=dev", "uses": ["documents"]},
   "campaigns": {"src": "/js/campaigns.js?v=dev", "uses": ["bukku"]},
-  "perf": {"src": "/js/perf.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl", "letters", "hiring", "seal", "team", "health", "personnel"]},
+  "perf": {"src": "/js/perf.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl", "letters", "hiring", "seal", "team", "health", "personnel", "assets"]},
   "health": {"src": "/js/health.js?v=dev", "uses": ["perf"]},
   "xlsx": {"src": "/js/xlsx.js?v=dev"},
   "personnel": {"src": "/js/personnel.js?v=dev", "first": ["tpl"], "uses": ["documents", "hrforms", "perf", "xlsx", "tpl", "settings"]},
   "analytics": {"src": "/js/analytics.js?v=dev", "uses": ["documents", "crm", "sales"]},
   "outstation": {"src": "/js/outstation.js?v=dev"},
-  "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl"]},
+  "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl", "assets"]},
   "tplstore": {"src": "/js/tplstore.js?v=dev"},
   "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl"], "uses": ["documents", "letters", "tpl", "register", "tplstore"]},
   "screencheck": {"src": "/js/screencheck.js?v=dev"}
