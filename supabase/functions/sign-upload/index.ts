@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     ext?: string; clientId?: string; size?: number;
     creatorCode?: string; optionId?: string; private?: boolean;
     purpose?: string; batchId?: string; campaignId?: string; versionId?: string; scriptId?: string; quotationId?: string;
-    memberId?: string | null; kind?: string; tripId?: string; sha256?: string; documentId?: string;
+    memberId?: string | null; kind?: string; tripId?: string; assetId?: string; sha256?: string; documentId?: string;
   };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400, origin); }
 
@@ -213,6 +213,36 @@ Deno.serve(async (req) => {
         aws: { signQuery: true, allHeaders: true }
       });
       return json({ uploadUrl: psigned.url, publicUrl: null, key: pkey, contentType: ptype }, 200, origin);
+    }
+
+    /* An asset's file (COMPANY ASSETS, 2026-12-05): a receipt or a photo,
+       private under the asset's own folder, signed only where the
+       database answers that the caller may add one (`asset_file_may`,
+       Team › Assets at Edit, asked as the caller). */
+    if (body.purpose === 'asset') {
+      const want = String(body.assetId ?? '');
+      if (!UUID.test(want)) return json({ error: 'bad_parent' }, 400, origin);
+      const { data: assetOk, error: assetErr } = await supa.rpc('asset_file_may', { p_asset: want });
+      if (assetErr || !assetOk || String(assetOk) !== want) return json({ error: 'not_allowed' }, 403, origin);
+      const aext = String(body.ext ?? '').toLowerCase() === 'jpeg' ? 'jpg' : String(body.ext ?? '').toLowerCase();
+      if (!['jpg', 'png', 'pdf'].includes(aext)) return json({ error: 'bad_extension' }, 400, origin);
+      const asize = Number(body.size ?? 0);
+      if (!Number.isSafeInteger(asize) || asize < 1 || asize > 10 * 1024 * 1024) return json({ error: 'too_large' }, 400, origin);
+      const akey = `private/assets/${want}/${crypto.randomUUID()}.${aext}`;
+      const areg = Deno.env.get('S3_REGION')!;
+      const atype = EXT_TYPE[aext];
+      const aaws = new AwsClient({
+        accessKeyId: Deno.env.get('AWS_ACCESS_KEY_ID')!,
+        secretAccessKey: Deno.env.get('AWS_SECRET_ACCESS_KEY')!,
+        region: areg,
+        service: 's3'
+      });
+      const asigned = await aaws.sign(`https://${Deno.env.get('S3_BUCKET')!}.s3.${areg}.amazonaws.com/${akey}?X-Amz-Expires=${PUT_EXPIRES}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': atype, 'Content-Length': String(asize) },
+        aws: { signQuery: true, allHeaders: true }
+      });
+      return json({ uploadUrl: asigned.url, publicUrl: null, key: akey, contentType: atype }, 200, origin);
     }
 
     /* A trip's photo (OUTSTATION RECORD, 2026-11-23): a JPEG the page took

@@ -411,6 +411,7 @@ only a one-line pointer to it.
 | Video Scripts | `docs/rules/video-scripts.md` | `js/scripts.js`, `js/scriptpdf.js`, `js/script.js`, `script/`, `js/frames.js`, `js/animatic.js`, `supabase/functions/script-draft`, `supabase/functions/script-pictures` |
 | Handbook | `docs/rules/handbook.md` | `js/handbook.js` |
 | Team | `docs/rules/team.md` | `js/team.js`, `js/namecard.js`, `js/card.js`, `card/`, `supabase/functions/invite-member` |
+| Company assets | `docs/rules/assets.md` | `js/assets.js` |
 | Activity record | `docs/rules/activity.md` | `js/records.js` |
 | Messages: WhatsApp and Email | `docs/rules/messages.md` | `js/whatsapp.js`, `js/mailtpl.js`, `supabase/functions/wa-send`, `supabase/functions/wa-hook`, `supabase/functions/_shared/mail.ts` |
 | Push notifications | `docs/rules/push.md` | `js/push.js`, `js/push-sw.js`, `supabase/functions/push-send` |

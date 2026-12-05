@@ -3,9 +3,8 @@
 Approved by the user on 2026-12-05 from the mockups in the tests repository
 (`walk/assets/`, screens 1 to 18 at 1280 and 390, `walk/assets/assets-mockup.js`
 redraws them). Build from those screenshots; this file says what they hold.
-Not built yet. When a release ships, its rules move to `docs/rules/assets.md`
-(a new area file, triggers `js/assets.js`) and this file keeps only what is
-still to build.
+Release 1 is built (2026-12-05): its rules are `docs/rules/assets.md`. This
+file keeps what is still to build.
 
 ## Where it lives
 - **Team › Assets**, a tab after Hiring, with four views: Register, Loans,
@@ -67,7 +66,7 @@ still to build.
   of monthly wages with every other deduction (Employment Act 1955): checked by
   the database against the salary in force (`personnel_salaries`), never shown;
   this limit is not a setting and cannot be raised. Written consent required.
-- Loans: back within 3 days unless set; overdue tells the colleague and HR.
+- Loans: overdue after 3 days unless set (release 1b); overdue tells the colleague and HR.
 - Yearly check: every December, 30 days to answer.
 - Asset terms: a template (English and 中文), versioned; a new version is
   acknowledged again.
@@ -83,9 +82,28 @@ window ends), `asset.reported` (HR), `asset.recommended` (admins),
 (HR). Whichever of the two releases merges second wires these into the digest.
 
 ## Releases
-1. Register, purchase details, assign, acknowledge, return, short loans,
-   My records › Assets, Onboarding reading the register (with the jsonb rows
-   moved), Settings › Assets (types, loans, terms).
+1. Built 2026-12-05: register, purchase details, assign, acknowledge,
+   return, My records › Assets, Onboarding reading the register (the jsonb
+   rows moved), Settings › Assets (types, terms), Asset numbers.
+1b. Shared-gear loans by QR sheet (the user, 2026-12-05, replacing the loan
+   sheet and its one-press acknowledge): Settings › Assets › Print QR sheet
+   (items or a location, one A4 sheet an equipment area: a header printed
+   once with the area name, a larger All gear here QR and "Scan to take out
+   or return"; then a plain grid of cells, each the item's QR, name and code
+   alone, no cut lines; the print rules; mockup `walk/assets/scan-6-label-sheet-a4.png`);
+   `/scan/?a={asset code}` and `/scan/?l={location}` behind `js/gate.js`,
+   the link granting no access (a new page: Page availability, the walks,
+   chrome); one code read by the phone's camera opens the item, one press
+   Take out or Return (anyone may return; the record names who) with Undo
+   (scan-1 to 3); Scan mode in the page reads codes into a list (a tick or
+   haptic, never twice, × to remove), then Take out all or Return all, each
+   line stamped with who and when, then Undo (scan-4, 5); All gear here a
+   tick list doing the same; overdue after N days (optional setting, 3):
+   the bell to the colleague and HR, and the team digest; Team › Assets ›
+   Loans who holds each item since when, the asset's scan history (19 to 21).
+   A loan row an asset: out_at, out_to, back_at, returned_by; shared gear is
+   a type in the `gear` group. Its acknowledge kinds join `team_mail_ack_kinds`
+   once the team reminders have landed.
 2. Damage reports, decision (HR then admin), accept or dispute, deduction list,
    repairs, disposal, yearly check, the rest of Settings.
 

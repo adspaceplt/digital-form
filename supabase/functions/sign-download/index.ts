@@ -168,7 +168,8 @@ Deno.serve(async (req) => {
     thumbs?: { report?: string; keys?: unknown };
     personnel?: { member?: string | null; kind?: string };
     voice?: string;
-    outstation?: { photo?: string; trip?: string } };
+    outstation?: { photo?: string; trip?: string };
+    asset?: { file?: string } };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400, origin); }
 
   const url = Deno.env.get('SUPABASE_URL')!;
@@ -416,6 +417,38 @@ Deno.serve(async (req) => {
          octet-stream or a PDF, and an image/jpeg answer reached it as text
          (2026-11-24); the page names the type (`ADspaceAPI.fileOf`). */
       headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', ...cors(origin) }
+    });
+  }
+
+  if (body.asset) {
+    /* An asset's file (COMPANY ASSETS, 2026-12-05), as bytes: the key is
+       what `asset_file_key` answers the caller (Team › Assets at View),
+       under that asset's own private folder. */
+    const auth = req.headers.get('Authorization') ?? '';
+    if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
+    const file = String(body.asset.file ?? '');
+    if (!UUID.test(file)) return json({ error: 'bad_request' }, 400, origin);
+    const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+    const { data, error } = await supa.rpc('asset_file_key', { p_file: file });
+    if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
+    if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
+    const key = String(data.key || ''), asset = String(data.asset || '');
+    const m = key.match(/^private\/assets\/([0-9a-f-]{36})\/[0-9a-f-]{36}\.(jpg|png|pdf)$/);
+    if (!m || m[1] !== asset) return json({ error: 'bad_key' }, 400, origin);
+    const aws = new AwsClient({
+      accessKeyId: Deno.env.get('AWS_ACCESS_KEY_ID')!,
+      secretAccessKey: Deno.env.get('AWS_SECRET_ACCESS_KEY')!,
+      region: Deno.env.get('S3_REGION')!,
+      service: 's3'
+    });
+    const got = await s3get(aws, `https://${Deno.env.get('S3_BUCKET')!}.s3.${Deno.env.get('S3_REGION')!}.amazonaws.com/${key}`);
+    if (got === 'timeout') return json({ error: 'timeout' }, 504, origin);
+    if (!got.ok || !got.body) return json({ error: 'none' }, 404, origin);
+    /* A picture as octet-stream, as a trip's photo (2026-11-24). */
+    const type = m[2] === 'pdf' ? 'application/pdf' : 'application/octet-stream';
+    return new Response(got.body, {
+      status: 200,
+      headers: { 'Content-Type': type, 'Cache-Control': 'no-store', ...cors(origin) }
     });
   }
 

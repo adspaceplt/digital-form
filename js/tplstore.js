@@ -41,7 +41,7 @@
   /* A wording's name from its key: the kind's own prefix left off, each
      part in words (hr.contract.annual-leave → Contract · Annual leave). */
   var PREFIX = { letter: ['letter.'], 'quotation-terms': ['quotation.', 'quote.'], 'hr-document': ['hr.'], consent: ['consent.'], guide: ['guide.'],
-    performance: ['performance.'], 'ad-report': ['ad-report.'], 'ai-prompt': ['ai.'] };
+    performance: ['performance.'], 'ad-report': ['ad-report.'], 'ai-prompt': ['ai.'], 'asset-terms': ['asset.'] };
   /* The quotation page's own words (quote.*) read as its page's. */
   var LEAD = { 'quote.': 'Quotation page · ' };
   function nameOf(key) {
