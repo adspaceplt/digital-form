@@ -12,6 +12,7 @@ selection), `creator/` (a creator's own page), `review/` (content review),
 `feedback/` (a client's feedback on its link),
 `supplier/` (a supplier's details form; `supplier-details/` forwards to it),
 `pos/` (a colleague's payment links and QR, HitPay),
+`sign/` (a client signing a document online),
 `careers/` (a candidate's own page), `/` and
 `404.html` (covers). Supabase behind
 `js/api.js`; schema in `supabase/schema.sql` (re-runnable). Migrations are
@@ -387,7 +388,7 @@ only a one-line pointer to it.
 | The Assistant | `docs/rules/assistant.md` | `js/agent.js`, `supabase/functions/portal-agent` |
 | Console search | `docs/rules/search.md` | `js/search.js` |
 | Clients | `docs/rules/clients.md` | `js/crm.js`, `js/engage.js`, `js/sales.js`, `js/checklists.js`, `js/details.js`, `details/`, `supabase/functions/brand-analysis`, `supabase/functions/checklist-draft` |
-| Documents | `docs/rules/documents.md` | `js/documents.js`, `js/letters.js`, `js/register.js`, `js/verify.js`, `verify/`, `js/docmail.js` |
+| Documents | `docs/rules/documents.md` | `js/documents.js`, `js/letters.js`, `js/register.js`, `js/verify.js`, `verify/`, `js/docmail.js`, `js/doctpl.js`, `js/sign.js`, `sign/`, `supabase/functions/doc-sign` |
 | Suppliers | `docs/rules/suppliers.md` | `js/suppliers.js`, `js/supplierform.js`, `supplier/`, `supabase/functions/supplier-mail` |
 | Signed documents | `docs/rules/signed-documents.md` | `js/seal.js` |
 | Hiring | `docs/rules/hiring.md` | `js/hiring.js`, `js/careers.js`, `js/hrdocs.js`, `js/onboard.js`, `careers/`, `supabase/functions/hiring-mail`, `supabase/functions/voice-start`, `supabase/functions/voice-tool`, `supabase/functions/voice-hook` |
