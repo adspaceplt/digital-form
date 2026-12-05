@@ -10303,8 +10303,8 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-fields .btn { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 .dtpl-list { width: 100%; border-collapse: collapse; table-layout: fixed; }
 /* Your templates and Standard documents share one grid. */
-.dtpl-list th:nth-child(1) { width: 32%; } .dtpl-list th:nth-child(2) { width: 24%; }
-.dtpl-list th:nth-child(3) { width: 18%; } .dtpl-list th:nth-child(4) { width: 15%; }
+.dtpl-list th:nth-child(1) { width: 26%; } .dtpl-list th:nth-child(2) { width: 16%; }
+.dtpl-list th:nth-child(3) { width: 24%; } .dtpl-list th:nth-child(4) { width: 15%; } .dtpl-list th:nth-child(5) { width: 12%; }
 .dtpl-list th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding: 12px 15px 8px; border-bottom: 1px solid var(--line-soft); }
 .dtpl-list td { padding: 10px 15px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
 .dtpl-list tr:last-child td { border-bottom: 0; }
@@ -10322,6 +10322,45 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .cd-name { font-weight: 500; }
 .cd-meta { font-size: 13px; color: var(--ink-mute); }
 .dtpl-list .dtpl-acts { display: inline-flex; align-items: center; gap: 4px; position: relative; }
+/* The template in four steps (DOCUMENT TEMPLATE SIGNING, 2026-12-05): each
+   step's number in an ink badge before its title; an option that hangs off
+   a switch sits under it; the fields filled at issue as rows, each with
+   its ⋯; who can use it a section and its level side by side. */
+.dtpl-step { justify-content: flex-start; gap: 8px; }
+.dtpl-n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round;
+  background: var(--fill); color: var(--on-fill); font-size: 11.5px; font-weight: 600; }
+.dtpl-use { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 132px); gap: 8px; }
+.dtpl-form .fsec > .askentry { margin-top: 12px; }
+.dtpl-form .fsec > .fsec-h + .askentry, .dtpl-form .fsec > [hidden] + .askentry { margin-top: 0; }
+.dtpl-dep { margin-top: 12px; display: grid; gap: 8px; }
+.dtpl-dep .field-label { margin: 0; }
+.dtpl-dep .askentry { margin-top: 4px; }
+.dtpl-chopimg { width: 72px; height: 72px; object-fit: contain; border-radius: var(--radius-sm); background: var(--sunk); }
+.dtpl-own { list-style: none; margin: 0 0 8px; padding: 0; }
+.dtpl-own li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--ctl-h); padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.dtpl-own li:last-child { border-bottom: 0; }
+.dtpl-own-name { display: grid; gap: 2px; font-weight: 500; }
+.dtpl-own-name small { font-size: 12.5px; font-weight: 400; color: var(--ink-mute); }
+.dtpl-own .dtpl-acts { position: relative; }
+.dtpl-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-mute); }
+/* A list typed at issue: its items as tags, the box taking the next. */
+.dtpl-listbox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: var(--ctl-h); padding: 4px 8px;
+  border-radius: var(--radius-sm); background: var(--field); cursor: text; }
+.dtpl-listbox:focus-within { background: var(--card); box-shadow: inset 0 0 0 1px var(--action), var(--field-ring, 0 0 0 3px var(--focus)); }
+.dtpl-items { display: contents; }
+.dtpl-item { gap: 4px; align-self: center; }
+.dtpl-itemx { display: inline-flex; padding: 0; border: 0; background: none; color: var(--ink-mute); cursor: pointer; }
+.dtpl-itemx .ic { width: 12px; height: 12px; }
+.dtpl-listin { flex: 1 1 120px; min-width: 120px; height: calc(var(--ctl-h) - 8px); border: 0; background: none; font: inherit; font-size: var(--field-text); color: var(--ink); outline: 0; }
+.dtpl-listin::placeholder { color: var(--ink-mute); }
+/* A document's record (#drSheet): its reference and state, its facts, its
+   acts, then its status track. */
+.dr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.dr-sub { margin: 0; min-width: 0; font-size: 13.5px; color: var(--ink-soft); }
+.dr-facts { margin: 0; }
+.dr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.dr-track { margin-top: 24px; }
+.dr-track .rcv-track { padding: 0; }
 @media (max-width: 760px) {
   .dtpl-split { grid-template-columns: minmax(0, 1fr); }
   .dtpl-preview { position: static; }

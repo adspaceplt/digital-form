@@ -163,6 +163,8 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, origin);
 
   let body: { campaignId?: string; token?: string; passcode?: string; reportVersion?: string; quotation?: string; quoteKey?: string;
+    document?: { id?: string; kind?: string };
+    docSignKey?: string;
     thumbs?: { report?: string; keys?: unknown };
     personnel?: { member?: string | null; kind?: string };
     voice?: string;
@@ -292,6 +294,51 @@ Deno.serve(async (req) => {
     const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
     const { data, error } = await supa.rpc('quotation_seal_key', { p_id: id });
     return kept(data, error, true);
+  }
+  /* A document from a template (DOCUMENT TEMPLATE SIGNING, 2026-12-05):
+     its sealed copy or the scan of the copy signed on paper, the database
+     answering the colleague as themselves; the file is under the
+     document's own folder. */
+  /* The signing link's own sealed copy (`docSignKey`): the service role
+     reads the document the link opens, once its copy is sealed. */
+  if (body.document || body.docSignKey) {
+    let id = '', kind = 'seal';
+    // deno-lint-ignore no-explicit-any
+    let data: any = null, error: unknown = null;
+    if (body.docSignKey) {
+      const sk = String(body.docSignKey);
+      if (!/^[a-z0-9]{12}$/.test(sk)) return json({ error: 'bad_key' }, 400, origin);
+      const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      ({ data, error } = await admin.rpc('doc_sign_seal_key', { p_key: sk }));
+      id = data && data.client ? String(data.client).replace(/^documents\//, '') : '';
+    } else {
+      const auth = req.headers.get('Authorization') ?? '';
+      if (!auth.startsWith('Bearer ')) return json({ error: 'not_signed_in' }, 401, origin);
+      id = String(body.document!.id ?? '');
+      kind = String(body.document!.kind ?? '');
+      if (!UUID.test(id) || !['seal', 'scan'].includes(kind)) return json({ error: 'bad_document' }, 400, origin);
+      const supa = createClient(url, anon, { global: { headers: { Authorization: auth } } });
+      ({ data, error } = await supa.rpc('doc_file_key', { p_doc: id, p_kind: kind }));
+    }
+    if (error || !data) return json({ error: 'not_allowed' }, 403, origin);
+    if (data.error) return json({ error: data.error === 'not-kept' ? 'none' : 'not_allowed' }, data.error === 'not-kept' ? 404 : 403, origin);
+    const key = String(data.key || '');
+    const m = key.match(/^private\/documents\/([0-9a-f-]{36})\/[0-9a-f-]{36}\.(jpg|png|pdf)$/);
+    if (!m || m[1] !== id || (kind === 'seal' && m[2] !== 'pdf')) return json({ error: 'bad_key' }, 400, origin);
+    const aws = new AwsClient({
+      accessKeyId: Deno.env.get('AWS_ACCESS_KEY_ID')!,
+      secretAccessKey: Deno.env.get('AWS_SECRET_ACCESS_KEY')!,
+      region: Deno.env.get('S3_REGION')!,
+      service: 's3'
+    });
+    const got = await s3get(aws, `https://${Deno.env.get('S3_BUCKET')!}.s3.${Deno.env.get('S3_REGION')!}.amazonaws.com/${key}`);
+    if (got === 'timeout') return json({ error: 'timeout' }, 504, origin);
+    if (!got.ok || !got.body) return json({ error: 'none' }, 404, origin);
+    /* A picture as octet-stream, as a colleague's file (2026-11-24). */
+    return new Response(got.body, {
+      status: 200,
+      headers: { 'Content-Type': m[2] === 'pdf' ? 'application/pdf' : 'application/octet-stream', 'Cache-Control': 'no-store', ...cors(origin) }
+    });
   }
   if (body.quoteKey) {
     const qk = String(body.quoteKey);

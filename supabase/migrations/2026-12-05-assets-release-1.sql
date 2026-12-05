@@ -1173,6 +1173,9 @@ language sql immutable set search_path = public as $$
     when 'ai-prompt' then array['brand', 'handle', 'what', 'ai.report-draft.avoid'] || public.agency_field_names()
     when 'document' then array['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference',
       'signer name', 'signer title'] || public.agency_field_names()
+    when 'docsign' then array['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link']
+      || public.agency_field_names()
+    when 'asset-terms' then array['agency', 'agency legal name']
     when 'asset-terms' then array['agency', 'agency legal name']
     when 'pos' then array['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link']
       || public.agency_field_names()
@@ -1202,6 +1205,7 @@ language sql stable security definer set search_path = public as $$
     'quotation-terms', to_jsonb(public.template_fields('quotation-terms')),
     'ai-prompt', to_jsonb(public.template_fields('ai-prompt')),
     'pos', to_jsonb(public.template_fields('pos')),
+    'docsign', to_jsonb(public.template_fields('docsign')),
     'asset-terms', to_jsonb(public.template_fields('asset-terms'))) end $$;
 grant execute on function public.template_fields_all() to authenticated;
 
@@ -1250,7 +1254,7 @@ language sql immutable parallel safe as $$
     when action in ('document.deleted', 'document.issued', 'document.reissued',
                     'document.restored', 'document.signed', 'document.superseded',
                     'document.unsigned', 'document.verified', 'document.voided',
-                    'document.template', 'register.added', 'register.edited') then 'register'
+                    'document.template', 'document.sealed', 'document.sent', 'register.added', 'register.edited') then 'register'
     when action in ('supplier.added', 'supplier.approved', 'supplier.deleted', 'supplier.edited') then 'suppliers'
     when action in ('assistant.set', 'client.drive', 'client.handles', 'client.profile',
                     'client.removed', 'drive.imported', 'link.reset', 'post.added',
@@ -1270,8 +1274,7 @@ language sql immutable parallel safe as $$
     when action in ('team.added', 'team.changed', 'team.edited', 'team.group_added',
                     'team.group_changed', 'team.group_removed', 'team.invited', 'team.revealed',
                     'asset.acknowledged', 'asset.added', 'asset.assigned', 'asset.deleted', 'asset.edited',
-                    'asset.file', 'asset.returned', 'asset.type',
-                    'asset.undone') then 'team'
+                    'asset.file', 'asset.returned', 'asset.type', 'asset.undone') then 'team'
     else 'other'
   end
   from (select p_action as action) t

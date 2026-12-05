@@ -125,7 +125,7 @@ Deno.serve(async (req) => {
     ext?: string; clientId?: string; size?: number;
     creatorCode?: string; optionId?: string; private?: boolean;
     purpose?: string; batchId?: string; campaignId?: string; versionId?: string; scriptId?: string; quotationId?: string;
-    memberId?: string | null; kind?: string; tripId?: string; assetId?: string; sha256?: string;
+    memberId?: string | null; kind?: string; tripId?: string; assetId?: string; sha256?: string; documentId?: string;
   };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400, origin); }
 
@@ -271,6 +271,77 @@ Deno.serve(async (req) => {
         aws: { signQuery: true, allHeaders: true }
       });
       return json({ uploadUrl: osigned.url, publicUrl: null, key: okey, contentType: 'image/jpeg' }, 200, origin);
+    }
+
+    /* A document from a template (DOCUMENT TEMPLATE SIGNING, 2026-12-05):
+       the scan of a copy signed on paper (a PDF or a picture) or its sealed
+       copy (a PDF whose SHA-256 is signed into the PUT and recorded through
+       `doc_seal_intent`, the service role's), private under the document's
+       own folder, signed only where the database answers that the caller
+       may add it now (`doc_file_may`, asked as the caller). */
+    if (body.purpose === 'docscan' || body.purpose === 'docseal') {
+      const want = String(body.documentId ?? '');
+      if (!UUID.test(want)) return json({ error: 'bad_parent' }, 400, origin);
+      const sealing = body.purpose === 'docseal';
+      const { data: docOk, error: docErr } = await supa.rpc('doc_file_may', { p_doc: want, p_kind: sealing ? 'seal' : 'scan' });
+      if (docErr || !docOk || String(docOk) !== want) return json({ error: 'not_allowed' }, 403, origin);
+      const dext = String(body.ext ?? '').toLowerCase();
+      if (!(sealing ? ['pdf'] : ['pdf', 'jpg', 'png']).includes(dext)) return json({ error: 'bad_extension' }, 400, origin);
+      const dsize = Number(body.size ?? 0);
+      if (!Number.isSafeInteger(dsize) || dsize < 1 || dsize > 20 * 1024 * 1024) return json({ error: 'too_large' }, 400, origin);
+      const dkey = `private/documents/${want}/${crypto.randomUUID()}.${dext}`;
+      const dtype = EXT_TYPE[dext];
+      const dheaders: Record<string, string> = { 'Content-Type': dtype, 'Content-Length': String(dsize) };
+      let dsum = '';
+      if (sealing) {
+        const hex = String(body.sha256 ?? '').toLowerCase();
+        if (!/^[0-9a-f]{64}$/.test(hex)) return json({ error: 'bad_sha' }, 400, origin);
+        dsum = btoa(String.fromCharCode(...(hex.match(/../g) as string[]).map((h) => parseInt(h, 16))));
+        dheaders['x-amz-checksum-sha256'] = dsum;
+        const { data: meant, error: meantErr } = await admin.rpc('doc_seal_intent', { p_doc: want, p_key: dkey, p_sha: hex });
+        if (meantErr || !meant || meant.error) return json({ error: (meant && meant.error) || 'not_allowed' }, 403, origin);
+      }
+      const dreg = Deno.env.get('S3_REGION')!;
+      const daws = new AwsClient({
+        accessKeyId: Deno.env.get('AWS_ACCESS_KEY_ID')!,
+        secretAccessKey: Deno.env.get('AWS_SECRET_ACCESS_KEY')!,
+        region: dreg,
+        service: 's3'
+      });
+      const dsigned = await daws.sign(`https://${Deno.env.get('S3_BUCKET')!}.s3.${dreg}.amazonaws.com/${dkey}?X-Amz-Expires=${PUT_EXPIRES}`, {
+        method: 'PUT',
+        headers: dheaders,
+        aws: { signQuery: true, allHeaders: true }
+      });
+      return json({ uploadUrl: dsigned.url, publicUrl: null, key: dkey, contentType: dtype, ...(dsum ? { checksum: dsum } : {}) }, 200, origin);
+    }
+
+    /* The agency's company chop (DOCUMENT TEMPLATE SIGNING, 2026-12-05): a
+       picture, at Business settings Manage alone (`agency_deploy_ok`,
+       asked as the caller), under the bucket's `agency/` folder, served
+       through the CDN as every document that prints it reads it. */
+    if (body.purpose === 'chop') {
+      const { data: chopOk, error: chopErr } = await supa.rpc('agency_deploy_ok');
+      if (chopErr || chopOk !== true) return json({ error: 'not_allowed' }, 403, origin);
+      const cext = String(body.ext ?? '').toLowerCase();
+      if (!['png', 'jpg', 'jpeg'].includes(cext)) return json({ error: 'bad_extension' }, 400, origin);
+      const csize = Number(body.size ?? 0);
+      if (!Number.isSafeInteger(csize) || csize < 1 || csize > 2 * 1024 * 1024) return json({ error: 'too_large' }, 400, origin);
+      const ckey = `${Deno.env.get('S3_PREFIX') ?? 'content'}/agency/${crypto.randomUUID()}.${cext}`;
+      const creg = Deno.env.get('S3_REGION')!;
+      const caws = new AwsClient({
+        accessKeyId: Deno.env.get('AWS_ACCESS_KEY_ID')!,
+        secretAccessKey: Deno.env.get('AWS_SECRET_ACCESS_KEY')!,
+        region: creg,
+        service: 's3'
+      });
+      const csigned = await caws.sign(`https://${Deno.env.get('S3_BUCKET')!}.s3.${creg}.amazonaws.com/${ckey}?X-Amz-Expires=${PUT_EXPIRES}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': EXT_TYPE[cext], 'Content-Length': String(csize) },
+        aws: { signQuery: true, allHeaders: true }
+      });
+      const ccdn = (Deno.env.get('CDN_BASE') ?? '').replace(/\/+$/, '');
+      return json({ uploadUrl: csigned.url, publicUrl: `${ccdn}/${ckey}`, key: ckey, contentType: EXT_TYPE[cext] }, 200, origin);
     }
 
     const clientId = String(body.clientId ?? '');
