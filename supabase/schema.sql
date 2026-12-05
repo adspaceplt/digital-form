@@ -94989,7 +94989,7 @@ begin
       end if;
       update public.asset_loans set back_at = null, returned_by = null, returned_by_name = null, back_how = null where id = l.id;
       insert into public.activity_log (actor, action, subject, detail)
-      values (me.name, 'asset.loan_undone', a.ref, a.name || ': return by ' || me.name || ', undone');
+      values (me.name, 'asset.loan_undone', a.ref, a.name || ': returned by ' || me.name || ', undone');
     end if;
     n := n + 1;
   end loop;
@@ -95052,7 +95052,7 @@ begin
              from public.asset_assignments h join public.assets a on a.id = h.asset_id
             where h.returned_on is null and h.due_back = v_today + 1 and h.member_id is not null loop
     insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
-    values (r.member_id, 'asset.return_due', 'Due back tomorrow: ' || r.asset_name, 'Return it to HR by ' || public.team_mail_day(r.due_back) || '.',
+    values (r.member_id, 'asset.return_due', 'Due back tomorrow: ' || r.asset_name, 'Return it by ' || public.team_mail_day(r.due_back) || '.',
             v_link || '?s=mine&view=assets', 'asset.return_due:' || r.id::text || ':' || r.due_back::text)
     on conflict (dedupe_key) do nothing;
     n := n + 1;

@@ -7368,7 +7368,7 @@ function cardSlugFree(name, self, email) {
             .sort(function (x, y) { return String(y.back_at).localeCompare(String(x.back_at)); })[0];
           if (!rl || DB.asset_loans.some(function (l) { return l.asset_id === ux.id && l.out_at > rl.out_at; })) return { error: 'moved-on', ref: ux.ref };
           Object.assign(rl, { back_at: null, returned_by: null, returned_by_name: null, back_how: null });
-          logAct('asset.loan_undone', ux.ref, ux.name + ': return by ' + me.name + ', undone');
+          logAct('asset.loan_undone', ux.ref, ux.name + ': returned by ' + me.name + ', undone');
         }
         n++;
       }

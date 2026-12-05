@@ -332,9 +332,9 @@
     var box = $('astLoanList'), d = lo.d;
     if (!d) return;
     var out = (d.out || []).filter(loanMatch), back = (d.back || []).filter(loanMatch), all = (d.out || []).length;
-    $('astLoanCount').textContent = !all ? '' : out.length === all ? plural(all, 'item out', 'items out') : out.length + ' of ' + all + ' out';
+    $('astLoanCount').textContent = !all ? '' : out.length === all ? plural(all, 'item on loan', 'items on loan') : out.length + ' of ' + all + ' on loan';
     if (!(d.out || []).length && !(d.back || []).length) {
-      UI.emptyLine(box, d.shared ? 'No items out.' : 'No shared equipment.', '', null);
+      UI.emptyLine(box, d.shared ? 'No items on loan.' : 'No shared equipment.', '', null);
       return;
     }
     if (!out.length && !back.length) {
@@ -343,12 +343,12 @@
     }
     box.innerHTML = '';
     var G = window.ADspaceGroup;
-    [['out', 'Out', out, 'Taken out'], ['back', 'Returned in the last 30 days', back, 'Returned']].forEach(function (g) {
+    [['out', 'On loan', out, 'Taken out'], ['back', 'Returned in the last 30 days', back, 'Returned']].forEach(function (g) {
       if (!g[2].length) return;
       box.appendChild(G.section({
         route: 'astloans', key: g[0], name: g[1], count: g[2].length, shut: g[0] === 'back' && G.shut('astloans', 'back', true),
         table: function () {
-          var t = G.table('svc-row ast-row ast-lrow prow', ['Item', 'Held by', g[3], 'Status', '']);
+          var t = G.table('svc-row ast-row ast-lrow prow', ['Item', 'Taken out by', g[3], 'Status', '']);
           G.more(t, g[2], 30, 'astloans', loanListRow);
           return t;
         }
@@ -420,7 +420,7 @@
       st.rows = null; lo.d = null;
       var who = a.loan ? a.loan.name : '';
       openRec(a.id).then(function () {
-        if (bridge.undoHere) bridge.undoHere(a.name + ' marked returned' + (who ? ' from ' + who : '') + '.', function () {
+        if (bridge.undoHere) bridge.undoHere(a.name + ' returned' + (who ? ' for ' + who : '') + '.', function () {
           rpc('scan_undo', { p_kind: 'return', p_ids: [a.id] }).then(function (u) {
             var ud = u.data || {};
             if (u.error || ud.error) { msg('astRecMsg', ud.error === 'moved-on' ? 'This can no longer be undone.' : said(u), 'err'); return; }
@@ -889,13 +889,13 @@
     var go = function (rows) {
       var gear = rows.filter(function (a) { return a.grp === 'gear'; });
       if (!gear.length) {
-        window.ADspaceConfirm.ask({ title: 'Print QR sheet', body: 'No shared equipment. Add an asset of a shared equipment type in Team › Assets.', go: 'Close', cancel: false }, function () {});
+        window.ADspaceConfirm.ask({ title: 'Print QR sheet', body: 'No shared equipment. Add an asset under Shared equipment in Team › Assets.', go: 'Close', cancel: false }, function () {});
         return;
       }
       var areas = areasOf(gear), named = areas.filter(function (g) { return g.name; });
       window.ADspaceConfirm.ask({
-        title: 'Print QR sheet', go: 'Continue', wait: true,
-        fields: [{ name: 'area', label: 'Print', value: named.length === 1 ? named[0].name.toLowerCase() : '',
+        title: 'Print QR sheet', go: 'Download', wait: true,
+        fields: [{ name: 'area', label: 'Location', value: named.length === 1 ? named[0].name.toLowerCase() : '',
           choices: [['', 'Choose a location']].concat(named.map(function (g) { return [g.name.toLowerCase(), g.name + ' · ' + plural(g.items.length, 'item', 'items')]; }))
             .concat(named.length > 1 ? [['*', 'Every location']] : []).concat([['#', 'Choose items']]) }],
         check: function (x) { return x.area ? '' : 'Choose a location.'; }

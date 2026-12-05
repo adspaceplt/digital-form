@@ -40,7 +40,7 @@
   st.mode = st.code ? 'one' : st.area ? 'area' : 'scan';
 
   var SAID = {
-    'not-found': 'This code is not in the register.',
+    'not-found': 'This code is not recognised.',
     nothing: 'Choose an item.',
     'too-many': 'Choose up to 100 items at a time.',
     'moved-on': 'This can no longer be undone.',
@@ -284,7 +284,7 @@
      moment is the same code still in view. */
   function read(text) {
     var p = parse(text);
-    if (!p) { msg('camMsg', 'This code is not in the register.', 'warn'); return Promise.resolve(); }
+    if (!p) { msg('camMsg', 'This code is not recognised. Scan another code.', 'warn'); return Promise.resolve(); }
     var key = p.code ? 'a:' + p.code.toUpperCase() : 'l:' + p.area.toLowerCase();
     var now = Date.now();
     if (recent[key] && now - recent[key].at < 2500) return Promise.resolve();
@@ -356,7 +356,7 @@
     var v = $('scanVideo');
     msg('camMsg', '');
     $('camStart').hidden = true;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFail('This browser cannot use the camera here. Open the code with the camera app instead.'); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFail('This browser cannot use the camera here. Scan the code with the phone\'s camera app instead.'); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (s) {
       cam.stream = s; v.srcObject = s;
       var p = v.play(); if (p && p.catch) p.catch(function () {});
@@ -398,7 +398,7 @@
     var args = st.mode === 'one' ? { p_code: st.code, p_area: null } : st.mode === 'area' ? { p_code: null, p_area: st.area } : { p_code: null, p_area: null };
     return rpc('scan_read', args).then(function (d) {
       if (d.error === 'denied') { window.ADspaceGate.refuse(TITLE); return; }
-      if (d.error) { cover(d.error === 'needs-update' ? W.line.notYet : d.error === 'not-found' ? SAID['not-found'] : 'Could not load. Refresh the page.'); return; }
+      if (d.error) { cover(d.error === 'needs-update' ? W.line.notYet : d.error === 'not-found' ? SAID['not-found'] : 'The items did not load. Refresh the page.'); return; }
       show();
       st.me = d.me || '';
       st.rows = d.rows || [];
@@ -416,7 +416,7 @@
     db.auth.getSession().then(function (r) {
       if (r && r.data && r.data.session) load();
       else window.ADspaceGate.signIn();
-    }).catch(function () { cover('Could not load. Refresh the page.'); });
+    }).catch(function () { cover('The items did not load. Refresh the page.'); });
   }
   /* What the camera does, for a test or a reader of another kind. */
   window.ADspaceScan = { read: read, parse: parse };

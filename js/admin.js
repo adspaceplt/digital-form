@@ -7305,7 +7305,7 @@
     /* Shared equipment loans (COMPANY ASSETS 1B, 2026-12-05): a loan out
        longer than this tells the colleague and HR; 0 tells no one. */
     astloans: { title: 'Loans', keys: [['asset_loan_days', 'Overdue after', 'loand', '', 'Overdue after', per('day')]],
-      notes: { asset_loan_days: 'Enter 0 for no overdue notices.' } },
+      notes: { asset_loan_days: '0 turns this off.' } },
     nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input', function (v) { return 'US$ ' + v; }],
