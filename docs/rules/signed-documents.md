@@ -1,4 +1,4 @@
-<!-- triggers: js/seal.js -->
+<!-- triggers: js/seal.js, js/sealpdf.js -->
 # Signed documents (`js/seal.js`, `2026-11-17-signed-seal.sql`; specs/SEAL-SPEC.md)
 
 Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the area is changed (a hook names this file on the first edit of a matching path). One place per fact, as CLAUDE.md §0.
@@ -16,14 +16,28 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (`signed.record.device`).
 - Approving a signed quotation seals it once (`quotation_review` ok, then
   the reviewer's page): drawn with its Record of this Document as the last
-  page (the title with the Document ID at its right; the steps as a dated
-  timeline grouped by Malaysian day, each to the second with who and where
-  it was done; at the right a QR code of `/verify/?s={ref}#d={Document ID}`
-  (Documents, A QR code's pass) 32pt square at least, never a module under
-  0.34mm (`QR`, `QR_MODULE`: 33 modules up to 62 characters, else the
-  square grows, 37 modules at 35.7pt), its
-  caption and the signed pages' SHA-256 whole on two lines; DESIGN.md §2
-  Print; 2026-11-21), every foot counting the Record page), stored private
+  page, version B from 2026-12-05 (`js/sealpdf.js`, the console's alone,
+  on demand after `seal.js`, so a client page reading `device()` or
+  `sha256()` carries none of it; `ADspaceSealPdf.record(rec, o)`: the
+  rows, the parties and Completed from the record's own steps, one copy
+  for every signed document; a caller adds only what the record lacks:
+  the issuer's company, the signer's company, the signature, the agency's chop,
+  whether a paper signing came with its scan, and a paper signing's entry
+  time). A card a party: who confirmed for the issuer, each who signed;
+  the name once over the title alone, the company on the card's first
+  line; no line names a chop (the user, 2026-12-05: the agency's chop
+  image is drawn only where one is kept, none today, and a client signing
+  online gives none); a fact printed only where recorded ( Printed for signing only from a recorded
+  `printed` step, none yet). A signing on paper reads Signed on paper,
+  Scan Uploaded by {colleague} on {day} (Recorded by {colleague} on {day} with no scan), and no email or
+  device; its timeline step is Marked as signed
+  on paper at the colleague's entry, the day signed in its small line.
+  The QR code of `/verify/?s={ref}#d={Document ID}` (Documents, A QR
+  code's pass) is 84pt with a 5pt white margin, never a module under
+  0.34mm (`QR`, `QR_MODULE`; the square grows first), and the signed
+  pages' SHA-256 shortened over its whole. A copy sealed before stays as
+  it was drawn (never redrawn); `docs/rules/print.md`), every foot
+  counting the Record page, stored private
   (`sign-upload` `seal`), kept by `quotation_seal` (Quotations Work, once;
   `not-reviewed`, `bad-key`, `bad-sha`, a second answering `kept`) with the
   whole file's SHA-256 beside the pages'. Never drawn again: every Download,

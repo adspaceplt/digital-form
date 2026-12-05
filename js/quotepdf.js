@@ -121,8 +121,8 @@
        pages are drawn and hashed first; the Record of this Document is then
        appended, printing that hash, and the whole file is hashed too. The
        blob carries both (`seal.sha`, `seal.pagesSha`). */
-    var seal = opts.seal || null, S = window.ADspaceSeal, got, info, signedN;
-    if (seal && !S) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    var seal = opts.seal || null, S = window.ADspaceSeal, P = window.ADspaceSealPdf, got, info, signedN;
+    if (seal && !(S && P)) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
     /* Settings' figures read before the draw (the ad spend line's). */
     var M = window.ADspaceMoney, figures = M && M.load ? M.load() : null;
     /* The terms in force on its day of issue (today for a draft). */
@@ -144,9 +144,18 @@
           /* A copy sealed from this release prints the Document ID the foot
              of every page prints; one sealed before printed its uuid, which
              /verify/ still takes for a sealed copy. */
-          info = { ref: q.ref, docId: opts.code || seal.record.id, kind: 'quotation', verifyUrl: seal.verifyUrl, rows: S.rows(seal.record),
-            sub: 'Quotation ' + q.ref + ', accepted by ' + co + ' and confirmed by ' + issuer() + '.' };
-          opts.extraPages = S.pagesFor(PDF, got[0], info);
+          /* A signing on paper stands at its entry, with or without its scan. */
+          var sg = opts.signed || {}, rec = seal.record;
+          if (sg.via === 'paper') rec = { steps: (rec.steps || []).map(function (st) {
+            if (st.step !== 'signed') return st;
+            var x = {}; Object.keys(st).forEach(function (k) { x[k] = st[k]; });
+            x.entered_at = (sg.record || {}).entered_at || null; x.scan = Boolean(sg.scan);
+            return x;
+          }) };
+          info = { ref: q.ref, docId: opts.code || seal.record.id, kind: 'quotation', verifyUrl: seal.verifyUrl };
+          var made = P.record(rec, { issuer: issuer(), company: co, signature: sg.signature || null, scan: Boolean(sg.scan) });
+          info.rows = made.rows; info.parties = made.parties; info.completed = made.completed;
+          opts.extraPages = P.pagesFor(PDF, got[0], info);
         }
         KEPT = opts.agency ? { a: opts.agency, t: opts.termsUrl || '' } : null;
         BOOK = book;
@@ -161,7 +170,7 @@
         if (!seal) return pdf.save();
         return pdf.save().then(S.sha256).then(function (pagesSha) {
           info.pagesSha = pagesSha; info.signedPages = signedN; info.total = signedN + opts.extraPages;
-          S.addRecord(pdf, PDF, got[0], got[1], info);
+          P.addRecord(pdf, PDF, got[0], got[1], info);
           return pdf.save().then(S.finish).then(function (f) { return { bytes: f.bytes, sha: f.sha, pagesSha: pagesSha }; });
         });
       }).then(function (out) {
