@@ -146,6 +146,9 @@
     deployLater: 'Pages update at the next deploy.',
     meetChannel: { onsite: 'On site', google_meet: 'Google Meet', zoom: 'Zoom', other: 'Other' },
     updated: 'Updated',
+    /* Team email reminders (2026-12-05): a colleague's three choices, in
+       the account menu and as Settings' default for each colleague. */
+    mailRemind: [['nopush', 'Only without phone notifications'], ['on', 'On'], ['off', 'Off']],
     /* A document template's number series (DOCUMENT TEMPLATES, 2026-12-02):
        Settings › Numbering and Settings › Templates alike. */
     docSeries: { doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' },
@@ -692,6 +695,14 @@
             <svg aria-hidden="true" data-ic="bell"></svg><span class="acct-push-word">Notifications</span><span class="acct-val" id="acctPushWord">Off</span>
           </button>
           <p class="msg acct-msg" id="acctPushMsg" role="status" hidden></p>
+          <!-- Email reminders (2026-12-05): whether the portal emails this
+               colleague what waits on them; its words ADspaceWords.line.mailRemind.
+               Hidden until the database answers. -->
+          <div class="acct-remind" id="acctRemind" hidden>
+            <label class="acct-remind-word" for="acctRemindPick"><svg aria-hidden="true" data-ic="messages"></svg>Email reminders</label>
+            <select class="select select-sm" id="acctRemindPick" data-nofind></select>
+            <p class="msg acct-msg" id="acctRemindMsg" role="status" hidden></p>
+          </div>
           <!-- Upgrade mode, Announcements, Notices and WhatsApp's templates are
                on the Settings page (2026-10-10); the menu keeps what is the
                person's own. -->

@@ -212,7 +212,7 @@
     if (/^hiring/.test(x.kind)) return 'hiring';
     if (x.source === 'invoice' || x.kind === 'invoice' || x.kind === 'reminder') return 'bukku';
     if (x.kind === 'quotation') return 'services';
-    if (x.kind === 'invite_team' || (x.kind === 'auth_code' && !x.client_id)) return '';
+    if (x.kind === 'invite_team' || /^team_/.test(x.kind) || (x.kind === 'auth_code' && !x.client_id)) return '';
     return x.client_id || x.client || x.source === 'signing' || /^(offer|letter|details|invite_client)$/.test(x.kind) ? 'clients' : '';
   }
   function mlOn(x) { return modOn(mlMod(x)) && (!x.client_id || modOn('clients')); }
@@ -378,7 +378,8 @@
     hiring_pool: 'Talent pool', hiring_not: 'Application outcome', hiring_missed: 'Interview missed', hiring_screen: 'Voice screening invitation',
     hiring_screen_reminder: 'Voice screening reminder', hiring_screen_expired: 'Voice screening expired',
     hiring_doc: 'Employment document', hiring_code: 'Verification code', invite_team: 'Colleague invitation', invite_client: 'Client Portal invitation',
-    auth_code: 'Sign-in code', xmas_thanks: 'Christmas thank-you', pos_link: 'Payment link', pos_receipt: 'Payment receipt' };
+    auth_code: 'Sign-in code', xmas_thanks: 'Christmas thank-you', pos_link: 'Payment link', pos_receipt: 'Payment receipt',
+    team_digest: 'Daily reminder', team_urgent: 'Urgent reminder' };
   var ML_STATE = { queued: ['Queued', 'is-warn'], sending: ['Sending', 'is-warn'], sent: ['Sent', 'is-live'], delivered: ['Delivered', 'is-ok'],
     opened: ['Opened', 'is-ok'], bounced: ['Bounced', 'is-danger'], complained: ['Marked as spam', 'is-danger'],
     failed: ['Not sent', 'is-danger'], unknown: ['Not confirmed', 'is-warn'], cancelled: ['Cancelled', 'is-off'],
