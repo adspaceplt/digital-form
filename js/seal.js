@@ -196,6 +196,47 @@
     paint();
   }
 
+  // ---- The signature pad ----------------------------------------------------
+  /* A finger or a mouse draws one path in a 300 by 100 box (`el` holding a
+     `path` and a `.qs-pad-hint`); `st.path` keeps it, and `done(st)` is
+     told after each stroke. The one pad for every document a client signs:
+     the quotation link (js/quote.js) and the signing page (js/sign.js). */
+  function pad(el, st, done) {
+    if (!el || el.getAttribute('data-wired')) return;
+    el.setAttribute('data-wired', '1');
+    var path = el.querySelector('path'), on = false, lx = 0, ly = 0;
+    var pt = function (e) {
+      var r = el.getBoundingClientRect();
+      return [Math.max(0, Math.min(300, (e.clientX - r.left) / r.width * 300)), Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100))];
+    };
+    var fx = function (n) { return (Math.round(n * 10) / 10).toString(); };
+    el.addEventListener('pointerdown', function (e) {
+      if (st.path.length > 28000) return;
+      e.preventDefault(); on = true;
+      try { el.setPointerCapture(e.pointerId); } catch (x) {}
+      var p = pt(e); lx = p[0]; ly = p[1];
+      st.path += (st.path ? ' ' : '') + 'M' + fx(lx) + ' ' + fx(ly);
+      path.setAttribute('d', st.path);
+      var hint = el.querySelector('.qs-pad-hint'); if (hint) hint.hidden = true;
+      el.removeAttribute('aria-invalid');
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (!on || st.path.length > 28000) return;
+      var p = pt(e);
+      if (Math.abs(p[0] - lx) + Math.abs(p[1] - ly) < 1.2) return;
+      lx = p[0]; ly = p[1];
+      st.path += ' L' + fx(lx) + ' ' + fx(ly);
+      path.setAttribute('d', st.path);
+    });
+    var end = function () {
+      if (!on) return; on = false;
+      // A dot alone is a stroke too: a point beside itself.
+      if (/M[\d.]+ [\d.]+$/.test(st.path)) { st.path += ' L' + fx(lx + 0.5) + ' ' + fx(ly + 0.5); path.setAttribute('d', st.path); }
+      if (done) done(st);
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
+  }
+
   // ---- Print only: the sealed file's protection ---------------------------
   /* js/sealprotect.js, at the seal alone, under its own stamp. */
   var protWait = null;
@@ -212,6 +253,6 @@
 
   window.ADspaceSeal = {
     device: device, sha256: sha256, when: when, panel: panel, stateOf: stateOf, open: open, checksOf: checksOf, checksWord: checksWord,
-    finish: finish, LOCK: LOCK, country: country, printable: printable, STEP: STEP, VIA: VIA
+    finish: finish, LOCK: LOCK, country: country, printable: printable, STEP: STEP, VIA: VIA, pad: pad
   };
 })();

@@ -265,6 +265,10 @@
     var d;
     return draw(doc, pay, { seal: info }).then(function (x) {
       d = x;
+      /* The agency's company chop in the issuer card, where one is kept. */
+      return window.ADspaceDocs && window.ADspaceDocs.chopImage ? window.ADspaceDocs.chopImage(d.pdf) : null;
+    }).then(function (chop) {
+      if (chop) info.parties.forEach(function (p) { if (p.role === 'Issuer') p.chop = chop; });
       return d.pdf.save();
     }).then(S.sha256).then(function (pagesSha) {
       var n = d.pdf.getPageCount();

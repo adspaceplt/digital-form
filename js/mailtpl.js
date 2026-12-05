@@ -134,6 +134,7 @@
       on('clients', biz(), 'feedback_email_templates_get'),
       on('clients', biz(), 'quote_email_templates_get'),
       on('clients', biz(), 'pos_email_templates_get'),
+      on('clients', biz(), 'docsign_email_templates_get'),
       on('team', biz(), 'team_email_templates_get')
     ];
     var asked = calls.filter(Boolean).length;
@@ -169,7 +170,14 @@
           btn: t.kind === 'link', pvBtn: t.kind === 'link' ? t.button : '', subject: t.subject, body: t.body, button: t.button || '',
           save: function (v) { return saveWith('pos_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: t.kind === 'link' ? v.button : null }); } });
       });
+      /* A document's request to sign and its signed copy (DOCUMENT TEMPLATE
+         SIGNING, 2026-12-05): each with its button. */
       ((a[12] && a[12].rows) || []).forEach(function (t) {
+        out.push({ id: 'docsign:' + t.kind, rec: 'clients', sec: 'Signing', name: t.kind === 'request' ? 'Request to sign' : 'Signed copy', kind: 'docsign',
+          btn: true, pvBtn: t.button, subject: t.subject, body: t.body, button: t.button || '',
+          save: function (v) { return saveWith('docsign_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: v.button }); } });
+      });
+      ((a[13] && a[13].rows) || []).forEach(function (t) {
         out.push({ id: 'team:' + t.kind, rec: 'team', sec: 'Reminders', name: TM_WORD[t.kind] || t.kind, kind: 'team',
           btn: true, pvBtn: t.button, subject: t.subject, body: t.body, button: t.button || '',
           save: function (v) { return saveWith('team_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: v.button }); } });

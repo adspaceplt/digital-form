@@ -54,9 +54,10 @@
 -- ROLLBACK: unschedule `team-mail`; drop the eleven new functions and the
 -- four tables; delete the four settings' rows; run `app_settings_set`,
 -- `template_fields`, `template_fields_all` and `mail_log` from
--- 2026-12-01-morning-watch.sql, 2026-12-04-pos-payments.sql (their last
--- bands) and `ops_notifications_push` from schema.sql before this band;
--- put `system_emails_kind_check` back as 2026-12-04-pos-payments.sql holds
+-- 2026-12-01-morning-watch.sql and 2026-12-05-document-template-signing.sql
+-- (their last bands) and `ops_notifications_push` from schema.sql before
+-- this band; put `system_emails_kind_check` back as
+-- 2026-12-05-document-template-signing.sql holds
 -- it. The pages read `missing-fn` and draw nothing.
 -- ===========================================================================
 
@@ -525,7 +526,7 @@ begin
                       'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
                       'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
                       'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired', 'auth_code', 'xmas_thanks',
-                      'pos_link', 'pos_receipt', 'team_digest', 'team_urgent'));
+                      'pos_link', 'pos_receipt', 'doc_sign_request', 'doc_sign_copy', 'team_digest', 'team_urgent'));
   end if;
 end $$;
 
@@ -844,69 +845,13 @@ language sql immutable set search_path = public as $$
     when 'ai-prompt' then array['brand', 'handle', 'what', 'ai.report-draft.avoid'] || public.agency_field_names()
     when 'document' then array['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference',
       'signer name', 'signer title'] || public.agency_field_names()
+    when 'docsign' then array['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link']
+      || public.agency_field_names()
     when 'pos' then array['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link']
       || public.agency_field_names()
     when 'team' then array['first name', 'name', 'count', 'date', 'list', 'item', 'since'] || public.agency_field_names()
   end $$;
 revoke all on function public.template_fields(text) from public, anon, authenticated;
-
-/* A document type's who can use it: its own, else its family's. */
-create or replace function public.doc_type_use(p_family text, p_use text) returns text
-language sql immutable set search_path = public as $$
-  select coalesce(p_use, case p_family when 'hr' then 'register.hr' when 'supplier' then 'suppliers'
-    when 'client' then 'clients.documents' else 'register.documents' end) $$;
-revoke all on function public.doc_type_use(text, text) from public, anon, authenticated;
-
-/* Every standing template with its words in force today (the latest
-   version where none is yet), for Settings and for Documents › New
-   document. */
-create or replace function public.doc_templates_list()
-returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare
-  v_today date := (now() at time zone public.agency_tz())::date;
-  v_admin boolean := public.ops_granted('team.settings', 'manage');
-begin
-  if not public.is_team() then return jsonb_build_object('error', 'denied'); end if;
-  return jsonb_build_object('ok', true, 'manage', v_admin,
-    'fields', to_jsonb(public.template_fields('document')),
-    'rows', coalesce((select jsonb_agg(jsonb_build_object(
-      'id', t.id, 'name', t.name, 'language', t.language, 'format', t.format, 'internal', t.internal,
-      'signed', t.signed, 'series', t.series, 'to_line', t.to_line, 'attention_line', t.attention_line,
-      'address_line', t.address_line, 'date_line', t.date_line, 'last_used_at', t.last_used_at,
-      'use_section', t.use_section, 'use_level', t.use_level, 'may_use', public.allowed(t.use_section, t.use_level),
-      'updated_at', t.updated_at, 'version', w.version, 'effective_from', w.effective_from,
-      'subject', w.subject, 'body', w.body) order by lower(t.name))
-      from public.doc_templates t
-      cross join lateral (
-        select x.version, x.effective_from, x.subject, x.body from public.templates x
-         where x.key = t.tpl_key and x.language = t.language and x.status = 'live'
-         order by (x.effective_from <= v_today) desc, case when x.effective_from <= v_today then x.effective_from end desc nulls last,
-                  case when x.effective_from <= v_today then x.version end desc nulls last, x.effective_from, x.version
-         limit 1) w
-      where t.removed_at is null and (v_admin or public.allowed(t.use_section, t.use_level))), '[]'::jsonb),
-    /* The built-in documents beside them: each document type offered (a
-       Quotation Cover never: it opens every quotation), the Letter of
-       Offer and the employment letters, each with who can use it. */
-    'builtins', coalesce((select jsonb_agg(b order by b ->> 'order', b ->> 'name') from (
-      select jsonb_build_object('kind', 'type', 'key', d.id, 'name', d.name, 'family', d.family, 'signed', d.signed,
-               'use_section', public.doc_type_use(d.family, d.use_section), 'use_level', d.use_level,
-               'may_use', public.allowed(public.doc_type_use(d.family, d.use_section), d.use_level) and public.register_may(d.family, 'work'),
-               'last_used_at', (select max(x.created_at) from public.documents x where x.type_id = d.id),
-               'order', '1-' || lpad(d.position::text, 4, '0')) as b
-        from public.doc_types d
-       where d.active and d.family <> 'quote_cover'
-         and (v_admin or (public.allowed(public.doc_type_use(d.family, d.use_section), d.use_level) and public.register_may(d.family, 'work')))
-      union all
-      select jsonb_build_object('kind', 'builtin', 'key', k.key, 'use_section', k.use_section, 'use_level', k.use_level,
-               'may_use', public.allowed(k.use_section, k.use_level),
-               'last_used_at', case k.key when 'offer' then (select max(c.created_at) from public.client_documents c where c.kind = 'offer')
-                 else (select max(h.made_at) from public.hiring_docs h where h.kind = substr(k.key, 4)) end,
-               'order', '2-' || k.key) as b
-        from public.doc_builtins k
-       where v_admin) z), '[]'::jsonb));
-end $$;
-revoke all on function public.doc_templates_list() from public, anon;
-grant execute on function public.doc_templates_list() to authenticated;
 
 create or replace function public.template_fields_all() returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -931,25 +876,9 @@ language sql stable security definer set search_path = public as $$
     'quotation-terms', to_jsonb(public.template_fields('quotation-terms')),
     'ai-prompt', to_jsonb(public.template_fields('ai-prompt')),
     'pos', to_jsonb(public.template_fields('pos')),
+    'docsign', to_jsonb(public.template_fields('docsign')),
     'team', to_jsonb(public.template_fields('team'))) end $$;
 grant execute on function public.template_fields_all() to authenticated;
-
-/* The profile's public values (2026-11-29, the user's option A): what the
-   Pages build reads before it stamps, so `js/config.js` is the build's
-   output. A fixed list of keys, each public by nature (names, address,
-   registration, domains, files, faces, tokens, country), and the General
-   mailbox as `email`; anything added to the profile later is answered only
-   once named here (`agencysql` fails on a key it does not list). */
-
-/* Who may start the pages' rebuild after a save (`agency-deploy`): the
-   profile's own editors, Business settings at Manage. */
-create or replace function public.agency_deploy_ok()
-returns boolean
-language sql stable security definer set search_path = public as $$
-  select (public.ops_me()).id is not null and public.ops_granted('team.settings', 'manage');
-$$;
-revoke all on function public.agency_deploy_ok() from public, anon;
-grant execute on function public.agency_deploy_ok() to authenticated;
 
 create or replace function public.mail_log(p_month date default null)
 returns jsonb
@@ -1059,6 +988,10 @@ begin
                             and (e.client_id is null or public.client_seen(e.client_id, 'view'))
                        -- A colleague's reminder (TEAM EMAIL REMINDERS, 2026-12-05).
                        when e.kind in ('team_digest', 'team_urgent') then v_team
+                       -- A document's request to sign and its signed copy (DOCUMENT
+                       -- TEMPLATE SIGNING, 2026-12-05): at Documents, a client's in scope.
+                       when e.kind in ('doc_sign_request', 'doc_sign_copy') then public.register_may(case when e.client_id is null then 'other' else 'client' end, 'view')
+                            and (e.client_id is null or public.client_seen(e.client_id, 'view'))
                        else false end)
           union all
           -- A feedback request emailed (FEEDBACK IN THE EMAIL LOG, 2026-12-01):

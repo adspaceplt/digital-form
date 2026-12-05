@@ -730,7 +730,7 @@
   var HEADS = [['agency', 'Agency'], ['portal', 'Portal'], ['work', 'Work'], ['people', 'People'], ['templates', 'Templates'], ['system', 'System']];
   var LAYOUT = [
     ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
-      ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web']], ['Contact', ['mailboxes', 'ag-map']],
+      ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web', 'ag-chop']], ['Contact', ['mailboxes', 'ag-map']],
       ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'leavenotice', 'depts']]]],
     ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'posacct', 'leftout']]]],
@@ -1298,6 +1298,9 @@
       ['linkedin_icon_url', 'LinkedIn icon'], ['linkedin_icon_light_url', 'LinkedIn icon, dark mode']],
       meta: function () { return parts([fileOf(pv('mail_wordmark_url')), pv('facebook_icon_url') || pv('instagram_icon_url') || pv('linkedin_icon_url') ? 'Social icons' : ''].filter(Boolean)); } },
     'ag-map': { name: 'Map link', keys: [['map_url', 'Map link']], meta: function () { return pv('map_url').replace(/^https:\/\//, ''); } },
+    /* The company chop a document template prints (DOCUMENT TEMPLATE
+       SIGNING, 2026-12-05): a picture's address, or one uploaded here. */
+    'ag-chop': { name: 'Company chop', keys: [['chop_url', 'Company chop']], meta: function () { return fileOf(pv('chop_url')) || 'Not set'; } },
     'ag-country': { name: 'Country and time zone', keys: [['country', 'Country'], ['time_zone', 'Time zone']],
       meta: function () { return parts([countryWord(pv('country')), pv('time_zone')].filter(Boolean)); } },
     'ag-money': { name: 'Currency and number format', keys: [['currency', 'Currency'], ['currency_sign', 'Currency sign'], ['locale', 'Number format']],
@@ -1320,7 +1323,7 @@
       } }
   };
   /* What a value needs before it is sent: the database checks the same. */
-  var AG_OPTIONAL = /^(reg_no|tax_no|deploy_key_expires)$/;
+  var AG_OPTIONAL = /^(reg_no|tax_no|deploy_key_expires|chop_url)$/;
   var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', privacy_url: 'Without https://', country: 'Two letters, for example MY.',
     currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
@@ -1367,6 +1370,7 @@
     a.keys.forEach(function (k) { seen[k[0]] = pv(k[0]); });
     window.ADspaceConfirm.ask({
       title: a.name, go: 'Save', wait: true,
+      alt: id === 'ag-chop' ? { label: 'Upload picture', run: function () { return chopUpload(id, seen); } } : null,
       fields: a.keys.map(function (k) {
         var f = { name: k[0], label: agFieldLabel(k[0], k[1]), value: seen[k[0]], required: !AG_OPTIONAL.test(k[0]), note: AG_NOTE[k[0]] || '' };
         if (k[2]) f.rows = k[2];
@@ -1391,6 +1395,33 @@
       return agSave(id, vals, was);
     });
     void btn;
+  }
+  /* The company chop uploaded (a PNG or JPG of 2 MB at most), kept in the
+     bucket's agency folder and saved as the profile's address at once. */
+  function chopUpload(id, seen) {
+    return new Promise(function (done) {
+      var inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/png,image/jpeg'; inp.hidden = true;
+      document.body.appendChild(inp);
+      var end = function (why) { inp.remove(); done(why || ''); };
+      inp.addEventListener('cancel', function () { end(''); });
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        if (!f) { end(''); return; }
+        var ext = /png$/i.test(f.type) ? 'png' : /jpe?g$/i.test(f.type) ? 'jpg' : '';
+        if (!ext) { end('Choose a PNG or JPG picture.'); return; }
+        if (f.size > 2 * 1024 * 1024) { end('Choose a picture of up to 2 MB.'); return; }
+        var cfg = window.ADSPACE_CONFIG || {};
+        db.functions.invoke((cfg.s3 || {}).functionName || 'sign-upload', { body: { purpose: 'chop', ext: ext, size: f.size } }).then(function (u) {
+          var x = u.data || {};
+          if (u.error || !x.uploadUrl || !x.publicUrl) throw new Error('up');
+          return window.ADspaceAdmin.putToS3(x.uploadUrl, f, x.contentType || f.type, null).then(function () {
+            return agSave(id, { chop_url: x.publicUrl }, { chop_url: seen.chop_url || '' });
+          });
+        }).then(function (why) { end(why); }).catch(function () { end('The picture could not be uploaded. Please try again.'); });
+      });
+      inp.click();
+    });
   }
   /* One save: the values read are the expected ones, the answer the profile
      read back; Undo puts back what was there, expecting what was saved. */
@@ -2413,12 +2444,12 @@
      reaches; their own tick under it chooses them ("split under another
      select all"). */
   var pg = { rows: null, err: null, picking: false, picked: {} };
-  var PG_GROUPS = [['Team', ['admin', 'pos']], ['Clients', ['client', 'review', 'script', 'details', 'feedback']],
+  var PG_GROUPS = [['Team', ['admin', 'pos']], ['Clients', ['client', 'review', 'script', 'details', 'feedback', 'sign']],
     ['Creators', ['creators', 'creator']], ['Public', ['quote', 'supplier', 'verify', 'careers']], ['Other pages', ['home', 'notfound', 'card']]];
   var PG_SYS = { home: '/', notfound: 'Page not found', card: '/card/' };
   /* A page of a module switched off is not listed (MODULES, part B). */
   var PG_MOD = { client: 'clients', details: 'clients', feedback: 'clients', review: 'review', script: 'scripts', creators: 'campaigns',
-    creator: 'campaigns', quote: 'services', supplier: 'suppliers', verify: 'register', careers: 'hiring', pos: 'clients' };
+    creator: 'campaigns', quote: 'services', supplier: 'suppliers', verify: 'register', careers: 'hiring', pos: 'clients', sign: 'register' };
   function pgMain() { return (pg.rows || []).filter(function (p) { return !PG_SYS[p.key]; }); }
   function pgSys() { return (pg.rows || []).filter(function (p) { return PG_SYS[p.key]; }); }
   var PG_WORD = { upgrade: 'Upgrade in progress', paused: 'Temporarily unavailable' };
