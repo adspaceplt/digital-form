@@ -14,8 +14,15 @@
  *   * A colleague's Onboarding › Assets reads the register (`onboardPart`).
  *   * Settings › Assets: the types and their useful life (`openTypes`).
  *
+ *   * Release 1b (2026-12-05): shared equipment lent by QR sheet. Team ›
+ *     Assets › Loans (`aview=loans`): who holds each item since when; the
+ *     record's Scan history and Mark returned; My records' On loan;
+ *     Settings › Assets › Print QR sheet (`openQr`: one A4 page an area,
+ *     its All gear here code over a grid of the items' codes) and Loans
+ *     (overdue after N days). The scanning itself is /scan/ (js/scan.js).
+ *
  * Status and value are the database's (`asset_json`): never worked out
- * here. Shared-gear loans by QR sheet are the next release.
+ * here.
  */
 (function () {
   'use strict';
@@ -34,6 +41,8 @@
 
   function may(level) { return Boolean(bridge.may && bridge.may('team.assets', level)); }
   function day(s) { return s ? (window.ADspaceClock.date(String(s).slice(0, 10)) || String(s)) : ''; }
+  /* A moment: 5 Dec, 10:12am (Malaysia's clock). */
+  function at(v) { var C = window.ADspaceClock; return v ? C.date(v) + ', ' + C.clock(v) : ''; }
   function today() { return window.ADspaceClock.today(); }
   function money(n, cents) { var M = window.ADspaceMoney; return n == null ? '' : cents ? M.money2(n) : M.money(n); }
   function msg(id, text, kind) { var m = typeof id === 'string' ? $(id) : id; if (!m) return; m.textContent = text || ''; m.className = 'msg' + (kind && text ? ' ' + kind : ''); }
@@ -53,6 +62,8 @@
     'bad-condition': 'Choose a condition.',
     'bad-colleague': 'Choose an active colleague.',
     'not-available': 'This asset is already assigned. Refresh the page.',
+    'on-loan': 'This item is on loan. Mark it returned first.',
+    'not-out': 'This item has already been returned. Refresh the page.',
     returned: 'This asset has already been returned. Refresh the page.',
     'note-needed': 'Describe the issue.',
     acknowledged: 'This assignment has been acknowledged, so it cannot be undone. Return the asset instead.',
@@ -75,8 +86,8 @@
     return SAID[d.error] || 'Not saved. Please try again.';
   }
 
-  var GROUPS = [['device', 'Devices'], ['gear', 'Shared gear'], ['access', 'Access and parking'], ['other', 'Other']];
-  var STATE = { available: ['Available', 'is-off'], assigned: ['Assigned', 'is-ok'] };
+  var GROUPS = [['device', 'Devices'], ['gear', 'Shared equipment'], ['access', 'Access and parking'], ['other', 'Other']];
+  var STATE = { available: ['Available', 'is-off'], assigned: ['Assigned', 'is-ok'], on_loan: ['On loan', 'is-ok'], overdue: ['Overdue', 'is-danger'] };
   var COND = { 'new': 'New', good: 'Good', fair: 'Fair', damaged: 'Damaged', missing: 'Missing parts' };
   var KIND = { receipt: 'Receipt', photo: 'Photo', handover: 'Handover photo', 'return': 'Return photo' };
   function chip(a) {
@@ -86,7 +97,7 @@
   }
 
   var st = { rows: null, types: [], people: [], suppliers: [], terms: null, find: '', fstate: '', fheld: '',
-             open: null, rec: null, picking: false, picked: {}, wired: false };
+             open: null, rec: null, picking: false, picked: {}, wired: false, view: 'register' };
 
   // ---- Team › Assets ------------------------------------------------------
   function wire() {
@@ -105,6 +116,13 @@
       if (on) (st.rows || []).filter(matches).forEach(function (a) { if (!a.used) st.picked[a.id] = a; });
       paint();
     });
+    $('astViews').addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.acttab');
+      if (!b) return;
+      st.view = b.getAttribute('data-av') === 'loans' ? 'loans' : 'register';
+      setUrl(); showView();
+    });
+    $('astLoanFind').addEventListener('input', function () { lo.find = this.value.trim().toLowerCase(); paintLoans(); });
     window.addEventListener('popstate', function () { if ($('teamAssetsPane') && !$('teamAssetsPane').hidden) enter(); });
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#teamAssetsPane .team-act')) shutMenus(); });
     if (window.ADspaceMenu) window.ADspaceMenu.onScroll(shutMenus);
@@ -115,11 +133,35 @@
   }
   function enter() {
     wire();
-    st.open = new URLSearchParams(location.search).get('asset') || null;
+    var q = new URLSearchParams(location.search);
+    st.open = q.get('asset') || null;
+    st.view = q.get('aview') === 'loans' ? 'loans' : 'register';
     $('astAdd').hidden = !may('work');
+    if (st.view === 'loans' && !st.open) { showView(); return; }
     load();
   }
-  function urlState() { return { asset: st.open || '' }; }
+  function urlState() { return { aview: st.view === 'loans' && !st.open ? 'loans' : '', asset: st.open || '' }; }
+  /* The two views (Register, Loans) under their strip; an open record
+     holds the pane alone. */
+  function strip() {
+    Array.prototype.forEach.call(document.querySelectorAll('#astViews .acttab'), function (b) {
+      var me = b.getAttribute('data-av') === st.view;
+      b.classList.toggle('is-on', me);
+      b.setAttribute('aria-pressed', String(me));
+    });
+    if (window.ADspaceForm && window.ADspaceForm.thumb) window.ADspaceForm.thumb($('astViews'));
+  }
+  function showView() {
+    if (st.open) { openRec(st.open); return; }
+    $('astViewsBox').hidden = false;
+    strip();
+    if (st.view === 'loans') {
+      $('astRegView').hidden = true; $('astRec').hidden = true; $('astLoanView').hidden = false;
+      loadLoans();
+      return;
+    }
+    paint();
+  }
   function setUrl() { if (bridge.setUrl) bridge.setUrl(); }
   function pushUrl() { if (bridge.pushUrl) bridge.pushUrl(); else setUrl(); }
 
@@ -169,6 +211,9 @@
   }
   function paint() {
     var box = $('astList');
+    if (st.view === 'loans') { showView(); return; }
+    $('astViewsBox').hidden = false; strip();
+    $('astLoanView').hidden = true; $('astRegView').hidden = false;
     $('astRec').hidden = true; box.hidden = false; $('astBar').hidden = false;
     if (!st.picking) $('astBulk').hidden = true;
     /* A write set the rows aside: read them again before drawing. */
@@ -264,16 +309,80 @@
     });
   }
 
+
+  // ---- Team › Assets › Loans ------------------------------------------------
+  /* Who holds each item and since when, then what came back in the last 30
+     days (`asset_loans_list`); a row opens the item's record. */
+  var lo = { d: null, find: '' };
+  function loadLoans() {
+    var box = $('astLoanList');
+    if (!lo.d) UI.skeleton(box, 3);
+    return rpc('asset_loans_list').then(function (r) {
+      var d = r.data || {};
+      if (st.view !== 'loans' || st.open) return;
+      if (r.error || d.error) { lo.d = null; $('astLoanCount').textContent = ''; UI.failLine(box, 'The loans', said(r), loadLoans); return; }
+      lo.d = d;
+      paintLoans();
+    });
+  }
+  function loanMatch(l) {
+    return !lo.find || [l.asset, l.ref, l.type, l.location, l.name, l.returned_by].join(' ').toLowerCase().indexOf(lo.find) > -1;
+  }
+  function paintLoans() {
+    var box = $('astLoanList'), d = lo.d;
+    if (!d) return;
+    var out = (d.out || []).filter(loanMatch), back = (d.back || []).filter(loanMatch), all = (d.out || []).length;
+    $('astLoanCount').textContent = !all ? '' : out.length === all ? plural(all, 'item on loan', 'items on loan') : out.length + ' of ' + all + ' on loan';
+    if (!(d.out || []).length && !(d.back || []).length) {
+      UI.emptyLine(box, d.shared ? 'No items on loan.' : 'No shared equipment.', '', null);
+      return;
+    }
+    if (!out.length && !back.length) {
+      UI.emptyLine(box, 'No matches.', 'Clear search', function () { lo.find = ''; $('astLoanFind').value = ''; paintLoans(); });
+      return;
+    }
+    box.innerHTML = '';
+    var G = window.ADspaceGroup;
+    [['out', 'On loan', out, 'Taken out'], ['back', 'Returned in the last 30 days', back, 'Returned']].forEach(function (g) {
+      if (!g[2].length) return;
+      box.appendChild(G.section({
+        route: 'astloans', key: g[0], name: g[1], count: g[2].length, shut: g[0] === 'back' && G.shut('astloans', 'back', true),
+        table: function () {
+          var t = G.table('svc-row ast-row ast-lrow prow', ['Item', 'Taken out by', g[3], 'Status', '']);
+          G.more(t, g[2], 30, 'astloans', loanListRow);
+          return t;
+        }
+      }));
+    });
+  }
+  function loanListRow(l) {
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'svc-row ast-row ast-lrow prow';
+    var s = l.back_at ? ['Returned', 'is-off'] : l.late ? ['Overdue', 'is-danger'] : ['On loan', 'is-ok'];
+    var when = l.back_at ? at(l.back_at) : at(l.out_at);
+    var by = l.back_at && l.returned_by && l.returned_by !== l.name ? 'by ' + l.returned_by : '';
+    el.innerHTML = '<span class="svc-name pr-main"><b>' + esc(l.asset) + '</b><small>' + esc([l.ref, l.location].filter(Boolean).join(' · ')) + '</small>' +
+      '<small class="ast-who">' + esc(l.name) + '</small></span>' +
+      '<span class="ast-held">' + esc(l.name) + '</span>' +
+      '<span class="ast-val pr-end"><span class="ast-when">' + esc(when) + '</span>' + (by ? '<small>' + esc(by) + '</small>' : '') + '</span>' +
+      '<span class="ast-state pr-state"><span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></span>' +
+      '<span class="ast-go">' + CHEV + '</span>';
+    el.addEventListener('click', function () { st.open = l.asset_id; pushUrl(); openRec(l.asset_id); });
+    return el;
+  }
+
   // ---- The record -----------------------------------------------------------
   function openRec(id) {
     var rec = $('astRec');
+    $('astViewsBox').hidden = true; $('astRegView').hidden = true; $('astLoanView').hidden = true;
     $('astList').hidden = true; $('astBar').hidden = true; $('astTallies').hidden = true; $('astBulk').hidden = true; rec.hidden = false;
     if (!st.rec || st.rec.row.id !== id) UI.skeleton(rec, 4);
     return rpc('asset_get', { p_id: id }).then(function (r) {
       if (st.open !== id) return;
       var d = r.data || {};
       if (r.error || d.error) {
-        if (d.error === 'not-found') { st.open = null; st.rec = null; setUrl(); paint(); msg('astMsg', SAID['not-found'], 'err'); return; }
+        if (d.error === 'not-found') { st.open = null; st.rec = null; setUrl(); showView(); msg('astMsg', SAID['not-found'], 'err'); return; }
         UI.failLine(rec, 'The asset', said(r), function () { openRec(id); });
         return;
       }
@@ -295,6 +404,32 @@
     return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(h.name) + '</b><small>' + esc(line.filter(Boolean).join(' · ')) + '</small></span>' +
       '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></div>';
   }
+  /* A loan in the record's Scan history: who, out and back, its state. */
+  function loanRow(l) {
+    var s = l.back_at ? ['Returned', 'is-off'] : l.late ? ['Overdue', 'is-danger'] : ['On loan', 'is-ok'];
+    var line = ['Taken out ' + at(l.out_at), l.back_at ? 'Returned ' + at(l.back_at) + (l.returned_by && l.returned_by !== l.name ? ' by ' + l.returned_by : '') : ''];
+    return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(l.name) + '</b><small>' + esc(line.filter(Boolean).join(' · ')) + '</small></span>' +
+      '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></div>';
+  }
+  /* Mark returned, for when the QR sheet is out of reach; Undo where it
+     happened, as a scan's return. */
+  function loanBack(a) {
+    rpc('asset_loan_return', { p_asset: a.id }).then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) { msg('astRecMsg', said(r), 'err'); return; }
+      st.rows = null; lo.d = null;
+      var who = a.loan ? a.loan.name : '';
+      openRec(a.id).then(function () {
+        if (bridge.undoHere) bridge.undoHere(a.name + ' returned' + (who ? ' for ' + who : '') + '.', function () {
+          rpc('scan_undo', { p_kind: 'return', p_ids: [a.id] }).then(function (u) {
+            var ud = u.data || {};
+            if (u.error || ud.error) { msg('astRecMsg', ud.error === 'moved-on' ? 'This can no longer be undone.' : said(u), 'err'); return; }
+            st.rows = null; lo.d = null; openRec(a.id);
+          });
+        }, $('astRecMsg'));
+      });
+    });
+  }
   function fileTile(f) {
     return '<span class="ast-file' + (f.removed_at ? ' is-off' : '') + '"><button class="btn btn-sm btn-quiet" type="button" data-a="file" data-id="' + esc(f.id) + '">' +
       (f.kind === 'receipt' ? FILE : CAM) + '<span>' + esc(f.name) + '</span></button>' +
@@ -311,10 +446,17 @@
       if (h.returned_on) out.push({ at: h.returned_on + 'T12:00:00', who: h.received_by, what: 'Returned by ' + h.name, key: a.id,
         detail: COND[h.return_condition] + (h.return_note ? ' · ' + h.return_note : '') });
     });
+    (d.loans || []).forEach(function (l) {
+      out.push({ at: l.out_at, who: l.name, what: 'Taken out by ' + l.name, key: a.id });
+      if (l.back_at) out.push({ at: l.back_at, who: l.returned_by, key: a.id,
+        what: l.returned_by && l.returned_by !== l.name ? 'Returned by ' + l.returned_by + ' for ' + l.name : 'Returned by ' + (l.returned_by || l.name) });
+    });
     out.push({ at: a.created_at, who: a.made_by, what: a.cost != null ? 'Added at ' + money(a.cost) : 'Added', key: a.id });
     return out.sort(function (x, y) { return String(y.at).localeCompare(String(x.at)); });
   }
   function nextStep(a) {
+    if (a.loan) return '<p class="railnote">With ' + esc(a.loan.name) + ' since ' + esc(at(a.loan.out_at)) + '.</p>' +
+      (may('work') ? '<button class="btn ast-next" type="button" data-a="loanback">Mark returned</button>' : '');
     if (!may('work')) return '';
     if (a.state === 'available') return '<p class="railnote">Available to assign.</p><button class="btn btn-primary ast-next" type="button" data-a="assign">Assign</button>';
     if (a.holder && !a.holder.acked_at) return '<p class="railnote">Waiting for ' + esc(a.holder.name) + ' to acknowledge it in My records.</p>';
@@ -325,6 +467,7 @@
     var d = st.rec, a = d.row, rec = $('astRec'), work = may('work');
     var menu = (work ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="edit">Edit</button>' +
         (a.state === 'available' ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="assign">Assign</button>'
+          : a.loan ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="loanback">Mark returned</button>'
           : '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="return">Return asset</button>') : '') +
       (!a.used && may('manage') ? '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="delete" data-need="team.assets:manage">Delete</button>' : '');
     var files = d.files.filter(function (f) { return !f.removed_at || work; });
@@ -340,9 +483,14 @@
           (work ? '<button class="btn btn-sm btn-quiet" type="button" data-a="addfile">' + PLUS + 'Add receipt or photo</button>' : '') + '</div></section>';
     var holders = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Assignments</h2>' +
         (d.assignments.length ? '<span class="tab-n">' + d.assignments.length + '</span>' : '') + '</div>' +
-        (work ? open ? '<button class="btn btn-sm btn-quiet" type="button" data-a="return">' + RET + 'Return asset</button>'
+        (work && !a.loan ? open ? '<button class="btn btn-sm btn-quiet" type="button" data-a="return">' + RET + 'Return asset</button>'
           : '<button class="btn btn-sm btn-quiet" type="button" data-a="assign">' + PLUS + 'Assign</button>' : '') + '</div>' +
         (d.assignments.length ? '<div class="ast-holds">' + d.assignments.map(holderRow).join('') + '</div>' : '<p class="empty">Not assigned yet.</p>') + '</section>';
+    var loans = d.loans || [];
+    var scans = a.grp === 'gear' || loans.length ? '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Scan history</h2>' +
+        (loans.length ? '<span class="tab-n">' + loans.length + '</span>' : '') + '</div>' +
+'</div>' +
+        (loans.length ? '<div class="ast-holds">' + loans.map(loanRow).join('') + '</div>' : '<p class="empty">Not taken out.</p>') + '</section>' : '';
     var hist = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>History</h2></div></div><div class="ast-log" id="astLog"></div></section>';
     var value = '<div class="railblock"><h3 class="railtitle">Value</h3><dl class="railmoney">' +
         '<div><dt>Cost</dt><dd>' + (a.cost != null ? esc(money(a.cost, true)) : '—') + '</dd></div>' +
@@ -352,10 +500,10 @@
     rec.innerHTML = '<button class="backlink" type="button" data-a="back">' + BACK + 'Back</button>' +
       '<section class="panel rec-head ast-head"><div class="rec-id is-nomark">' +
         '<div class="rec-who"><div class="rec-name"><h2>' + esc(a.name) + '</h2></div><p class="rec-id-meta">' +
-          [a.ref, a.type, a.holder ? 'Assigned to ' + a.holder.name : ''].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</p></div>' +
+          [a.ref, a.type, a.holder ? 'Assigned to ' + a.holder.name : a.loan ? 'With ' + a.loan.name : ''].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</p></div>' +
         '<div class="rec-ctl">' + chip(a) + (menu ? '<span class="team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="More actions" aria-expanded="false">' + DOTS +
           '</button><div class="kmenu" hidden role="menu">' + menu + '</div></span>' : '') + '</div></div></section>' +
-      '<div class="rec ast-body"><div class="rec-panes"><div class="msg" id="astRecMsg"></div><div class="rec-pane">' + details + holders + hist + '</div></div>' +
+      '<div class="rec ast-body"><div class="rec-panes"><div class="msg" id="astRecMsg"></div><div class="rec-pane">' + details + holders + scans + hist + '</div></div>' +
       '<aside class="rec-rail" aria-label="Asset value">' + value + (next ? '<div class="railblock"><h3 class="railtitle">Next step</h3>' + next + '</div>' : '') + '</aside></div>';
     if (window.ADspaceRecords) window.ADspaceRecords.paint($('astLog'), history(d), { empty: 'No entries.' });
     if (window.ADspaceActs && window.ADspaceActs.scan) window.ADspaceActs.scan(rec);
@@ -375,11 +523,12 @@
           return;
         }
         shutMenus();
-        if (k === 'back') { st.open = null; st.rec = null; setUrl(); paint(); window.ADspaceChrome.scrollTo(0); }
+        if (k === 'back') { st.open = null; st.rec = null; setUrl(); showView(); window.ADspaceChrome.scrollTo(0); }
         if (k === 'edit') openEdit(a, b);
         if (k === 'assign') openAssign({ asset: a, done: function () { openRec(a.id); } });
         if (k === 'return') openReturn(st.rec.assignments.filter(function (h) { return !h.returned_on; })[0], a, b);
         if (k === 'delete') delOne(a);
+        if (k === 'loanback') loanBack(a);
         if (k === 'addfile') addFile(a, b);
         if (k === 'file') openFile(b.getAttribute('data-id'), b);
         if (k === 'unfile-go' || k === 'unfile') fileRemove(b.getAttribute('data-id'), k === 'unfile-go');
@@ -594,6 +743,14 @@
     return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(h.asset) + '</b><small>' + esc(line.filter(Boolean).join(' · ')) + '</small></span>' +
       '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></div>';
   }
+  /* An item the colleague took out with the QR sheet: returned by scanning
+     it again. */
+  function mineLoan(l) {
+    var s = l.late ? ['Overdue', 'is-danger'] : ['On loan', 'is-ok'];
+    return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(l.asset) + '</b><small>' +
+      esc([l.ref, 'Taken out ' + at(l.out_at), l.location || ''].filter(Boolean).join(' · ')) + '</small></span>' +
+      '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></div>';
+  }
   function paintMine() {
     var box = $('mineAstBox'), d = mine.d;
     if (!box || !d) return;
@@ -614,6 +771,7 @@
     box.innerHTML = '<div class="ast-mine">' + asks +
       part('Your assets', held, function (h) { return mineRow(h, !h.acked_at); }, 'No assets.',
         terms.version ? '<button class="btn btn-sm btn-quiet" type="button" data-m="read">' + FILE + 'Asset terms</button>' : '') +
+      ((d.loans || []).length ? part('On loan', d.loans, mineLoan, '') : '') +
       ((d.returned || []).length ? part('Returned', d.returned, function (h) { return mineRow(h, false); }, '') : '') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('[data-m]'), function (b) {
       b.addEventListener('click', function () {
@@ -689,6 +847,157 @@
         }
         var x = list.filter(function (y) { return y.id === b.getAttribute('data-id'); })[0];
         if (x) openReturn({ id: x.id, name: o.name, handed_on: x.issued }, { id: x.asset_id, name: x.asset, ref: x.ref }, b, o.refresh, host);
+      });
+    });
+  }
+
+
+  // ---- Settings › Assets › Print QR sheet ---------------------------------------
+  /* One A4 page an equipment area (the user, 2026-12-05): its name and a
+     larger All gear here code, printed once, over a plain grid of the
+     items' codes, each with its name and reference alone, no cut lines.
+     Chosen by location, every location, or items (grouped by their
+     location). The internal template (ALP), the shared pen. */
+  function scanUrl(q) { return 'https://' + (window.ADspaceAgency || {}).portal_domain + '/scan/?' + q; }
+  function qrModules(text) {
+    if (!window.QRCode) return null;
+    try {
+      var box = document.createElement('div');
+      var q = new window.QRCode(box, { text: text, width: 64, height: 64, correctLevel: window.QRCode.CorrectLevel.M });
+      var m = q && q._oQRCode;
+      if (!m || !m.getModuleCount) return null;
+      var n = m.getModuleCount(), out = [];
+      for (var r = 0; r < n; r++) { out.push([]); for (var c = 0; c < n; c++) out[r].push(m.isDark(r, c)); }
+      return out;
+    } catch (e) { return null; }
+  }
+  /* The shared equipment by area: the location as the register holds it,
+     its case and spaces aside, as /scan/?l= reads it. */
+  function areasOf(rows) {
+    var by = {}, order = [];
+    rows.forEach(function (a) {
+      var k = String(a.location || '').trim().toLowerCase();
+      if (!by[k]) { by[k] = { name: String(a.location || '').trim(), items: [] }; order.push(k); }
+      by[k].items.push(a);
+    });
+    return order.sort(function (x, y) { return (x === '') - (y === '') || x.localeCompare(y); }).map(function (k) {
+      by[k].items.sort(function (x, y) { return x.name.localeCompare(y.name) || x.ref.localeCompare(y.ref); });
+      return by[k];
+    });
+  }
+  function openQr(btn) {
+    var go = function (rows) {
+      var gear = rows.filter(function (a) { return a.grp === 'gear'; });
+      if (!gear.length) {
+        window.ADspaceConfirm.ask({ title: 'Print QR sheet', body: 'No shared equipment. Add an asset under Shared equipment in Team › Assets.', go: 'Close', cancel: false }, function () {});
+        return;
+      }
+      var areas = areasOf(gear), named = areas.filter(function (g) { return g.name; });
+      window.ADspaceConfirm.ask({
+        title: 'Print QR sheet', go: 'Download', wait: true,
+        fields: [{ name: 'area', label: 'Location', value: named.length === 1 ? named[0].name.toLowerCase() : '',
+          choices: [['', 'Choose a location']].concat(named.map(function (g) { return [g.name.toLowerCase(), g.name + ' · ' + plural(g.items.length, 'item', 'items')]; }))
+            .concat(named.length > 1 ? [['*', 'Every location']] : []).concat([['#', 'Choose items']]) }],
+        check: function (x) { return x.area ? '' : 'Choose a location.'; }
+      }, function (x) {
+        if (x.area === '#') { setTimeout(function () { pickQr(gear); }, 0); return ''; }
+        var list = x.area === '*' ? named : areas.filter(function (g) { return g.name.toLowerCase() === x.area; });
+        return printQr(list);
+      });
+    };
+    if (st.rows) { go(st.rows); return; }
+    rpc('assets_list').then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) { window.ADspaceConfirm.ask({ title: 'Print QR sheet', body: said(r), go: 'Close', cancel: false }, function () {}); return; }
+      st.rows = d.rows || []; st.types = d.types || []; st.people = d.people || []; st.suppliers = d.suppliers || []; st.terms = d.terms || null;
+      go(st.rows);
+    });
+  }
+  function pickQr(gear) {
+    window.ADspaceConfirm.ask({
+      title: 'Choose items', go: 'Download', wait: true,
+      fields: areasOf(gear).reduce(function (all, g) {
+        return all.concat(g.items.map(function (a, i) {
+          return { name: 'i' + a.id.replace(/-/g, ''), tick: true, label: a.name + ' · ' + a.ref, head: i === 0 ? (g.name || 'No location') : null };
+        }));
+      }, []),
+      check: function (x) { return Object.keys(x).some(function (k) { return x[k] === 'on'; }) ? '' : 'Choose an item.'; }
+    }, function (x) {
+      var keep = gear.filter(function (a) { return x['i' + a.id.replace(/-/g, '')] === 'on'; });
+      return printQr(areasOf(keep));
+    });
+  }
+  function printQr(areas) {
+    var D0 = window.ADspaceDocs, tab = D0 && D0.tabFor ? D0.tabFor() : null;
+    return (bridge.need ? bridge.need(['documents']) : Promise.resolve()).then(function () {
+      return drawQr(areas);
+    }).then(function (bytes) {
+      var name = areas.length === 1 && areas[0].name ? 'QR sheet ' + areas[0].name + '.pdf' : 'QR sheet.pdf';
+      return window.ADspaceDocs.save(new Blob([bytes], { type: 'application/pdf' }), name, tab);
+    }).then(function () { return ''; }).catch(function () {
+      if (window.ADspaceDocs) window.ADspaceDocs.shut(tab);
+      return W.line.pdfFail;
+    });
+  }
+  /* The grid: four codes a row, 84pt each, the name (two lines at most) and
+     the reference under it, 24pt between rows; the area's code 120pt. */
+  var QRS = { area: 120, cell: 84, cols: 4, name: 9, ref: 8, gapY: 24, title: 0 };
+  function drawQr(areas) {
+    var D = window.ADspaceDocs;
+    return D.lib().then(function (PDF) {
+      var pdf;
+      return PDF.PDFDocument.create().then(function (p) {
+        pdf = p;
+        return D.embedFonts(pdf, PDF, {});
+      }).then(function (fonts) {
+        var pn = D.pen(PDF, fonts, null, { kind: 'asset.qr' });
+        var M = pn.M, R = pn.R, Wd = pn.W, H = pn.H, FLOOR = pn.BOT + 4, med = fonts.med || fonts.bold, book = fonts.font;
+        var pages = [], y;
+        var text = function (s, x, yy, size, f, color) { if (s) pn.page.drawText(pn.safe(s), { x: x, y: yy, size: size, font: f || book, color: color || pn.ink }); };
+        var width = function (s, size, f) { return (f || book).widthOfTextAtSize(pn.safe(s), size); };
+        var code = function (url, x, top, size) {
+          var m = qrModules(url);
+          if (!m) throw new Error('qr');
+          var n = m.length, u = size / n;
+          for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) {
+            if (m[r][c]) pn.page.drawRectangle({ x: x + c * u, y: top - (r + 1) * u, width: u + 0.05, height: u + 0.05, color: pn.strong });
+          }
+        };
+        var title = function (name) {
+          pn.page = pdf.addPage([Wd, H]); pages.push(pn.page); y = pn.head();
+          var tz = D.TITLE, lines = pn.wrap(name, R - M, tz, med);
+          y -= 5;
+          lines.forEach(function (ln, i) { text(ln, M, y - i * (tz + 4), tz, med, pn.strong); });
+          y = y - (lines.length - 1) * (tz + 4) - 12;
+          pn.rule(y); y -= 24;
+        };
+        areas.forEach(function (g) {
+          title(g.name || 'Shared equipment');
+          if (g.name) {
+            /* All gear here, printed once: the larger code, its two lines beside it. */
+            code(scanUrl('l=' + encodeURIComponent(g.name)), M, y, QRS.area);
+            text('All gear here', M + QRS.area + 18, y - 40, 15, med, pn.strong);
+            text('Scan to take out or return', M + QRS.area + 18, y - 60, 11);
+            y -= QRS.area + 32;
+          }
+          var colW = (R - M) / QRS.cols, cellH = QRS.cell + 10 + QRS.name * 2 * 1.3 + QRS.ref + 4;
+          g.items.forEach(function (a, i) {
+            var col = i % QRS.cols;
+            if (col === 0 && i > 0) y -= cellH + QRS.gapY;
+            if (col === 0 && y - cellH < FLOOR) { title(g.name || 'Shared equipment'); }
+            var x = M + col * colW, cx = x + (colW - QRS.cell) / 2;
+            code(scanUrl('a=' + encodeURIComponent(a.ref)), cx, y, QRS.cell);
+            var ty = y - QRS.cell - 10 - QRS.name;
+            pn.wrap(a.name, colW - 8, QRS.name, med).slice(0, 2).forEach(function (ln, k) {
+              text(ln, x + (colW - width(ln, QRS.name, med)) / 2, ty - k * QRS.name * 1.3, QRS.name, med, pn.strong);
+            });
+            var nl = Math.min(2, pn.wrap(a.name, colW - 8, QRS.name, med).length);
+            text(a.ref, x + (colW - width(a.ref, QRS.ref)) / 2, ty - nl * QRS.name * 1.3 - 2, QRS.ref);
+          });
+        });
+        D.letterFoot(pn, pages, '', '', 0);
+        D.meta(pdf, 'QR sheet', 'Shared equipment');
+        return pdf.save();
       });
     });
   }
@@ -816,8 +1125,8 @@
 
   window.ADspaceAssets = {
     enter: enter, urlState: urlState, enterMine: enterMine, openMine: function () { mine.d = null; enterMine(); },
-    onboardPart: onboardPart, openAssign: openAssign, openTypes: openTypes, settingsLine: settingsLine,
-    close: function () { st.open = null; st.rec = null; }
+    onboardPart: onboardPart, openAssign: openAssign, openTypes: openTypes, openQr: openQr, qrPdf: drawQr, settingsLine: settingsLine,
+    close: function () { st.open = null; st.rec = null; st.view = 'register'; }
   };
   if ($('teamAssetsPane') && !$('teamAssetsPane').hidden) enter();
   if ($('mineAssets') && !$('mineAssets').hidden) enterMine();

@@ -4414,8 +4414,14 @@
         <div id="hirList"></div>
         <div id="hirRec" hidden></div>
       </div>
-      <!-- Assets (js/assets.js, 2026-12-05). -->
+      <!-- Assets (js/assets.js, 2026-12-05): the Register and, since
+           release 1b, the Loans of shared equipment. -->
       <div id="teamAssetsPane" hidden>
+        <div class="actstrip perf-views" id="astViewsBox"><span class="cmdbar-views actviews" id="astViews" role="group" aria-label="View">
+          <button class="acttab btn-sm is-on" data-av="register" type="button" aria-pressed="true">Register</button>
+          <button class="acttab btn-sm" data-av="loans" type="button" aria-pressed="false">Loans</button>
+        </span></div>
+        <div id="astRegView">
         <div class="tallies" id="astTallies" hidden></div>
         <div class="cmdbar" id="astBar">
           <span class="cmdbar-find">
@@ -4426,6 +4432,8 @@
             <option value="">All statuses</option>
             <option value="available">Available</option>
             <option value="assigned">Assigned</option>
+            <option value="on_loan">On loan</option>
+            <option value="overdue">Overdue</option>
           </select>
           <select class="select select-sm" id="astHeld" aria-label="Assigned to"><option value="">All people</option></select>
           <span class="cmdbar-end">
@@ -4446,6 +4454,20 @@
         </div>
         <div class="msg" id="astMsg"></div>
         <div id="astList"></div>
+        </div>
+        <div id="astLoanView" hidden>
+          <div class="cmdbar" id="astLoanBar">
+            <span class="cmdbar-find">
+              <svg aria-hidden="true" data-ic="search"></svg>
+              <input class="input input-sm" id="astLoanFind" type="search" placeholder="Search item, reference or colleague" aria-label="Search loans" autocomplete="off">
+            </span>
+            <span class="cmdbar-end">
+              <span class="cmdbar-quiet"><span class="cmdbar-count" id="astLoanCount"></span></span>
+            </span>
+          </div>
+          <div class="msg" id="astLoanMsg"></div>
+          <div id="astLoanList"></div>
+        </div>
         <div id="astRec" hidden></div>
       </div>
       <div id="teamGroupsPane" hidden>

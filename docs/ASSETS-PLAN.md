@@ -3,7 +3,7 @@
 Approved by the user on 2026-12-05 from the mockups in the tests repository
 (`walk/assets/`, screens 1 to 18 at 1280 and 390, `walk/assets/assets-mockup.js`
 redraws them). Build from those screenshots; this file says what they hold.
-Release 1 is built (2026-12-05): its rules are `docs/rules/assets.md`. This
+Releases 1 and 1b are built (2026-12-05): their rules are `docs/rules/assets.md`. This
 file keeps what is still to build.
 
 ## Where it lives
@@ -85,7 +85,7 @@ window ends), `asset.reported` (HR), `asset.recommended` (admins),
 1. Built 2026-12-05: register, purchase details, assign, acknowledge,
    return, My records › Assets, Onboarding reading the register (the jsonb
    rows moved), Settings › Assets (types, terms), Asset numbers.
-1b. Shared-gear loans by QR sheet (the user, 2026-12-05, replacing the loan
+1b. Built 2026-12-05 (`docs/rules/assets.md`). Shared-gear loans by QR sheet (the user, 2026-12-05, replacing the loan
    sheet and its one-press acknowledge): Settings › Assets › Print QR sheet
    (items or a location, one A4 sheet an equipment area: a header printed
    once with the area name, a larger All gear here QR and "Scan to take out

@@ -135,6 +135,7 @@
     assets_mine: '', asset_ack: 'p_assignment', asset_terms_ack: 'p_version', asset_types_list: '', asset_type_save: 'p_id p_name p_grp p_life',
     asset_type_delete: 'p_id', asset_terms_status: '', asset_file_may: 'p_asset', asset_file_add: 'p_asset p_kind p_key p_name p_size',
     asset_file_key: 'p_file', asset_file_remove: 'p_file p_remove',
+    asset_loans_list: '', asset_loan_return: 'p_asset', scan_read: 'p_code p_area', scan_take: 'p_ids', scan_return: 'p_ids', scan_undo: 'p_kind p_ids',
     work_order_prefill: 'p_quotation', work_order_preview: 'p_quotation', work_order_save: 'p_id p_quotation p_payload p_expected', work_order_set: 'p_id p_act p_expected', work_order_delete: 'p_id p_ref',
     doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected p_signing',
 
@@ -4416,7 +4417,7 @@ function cardSlugFree(name, self, email) {
     var r = on.length ? on[on.length - 1] : rows[0];
     return r ? Number(r.value) : null;
   }
-  var APP_SEED = { leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
+  var APP_SEED = { asset_loan_days: 3, leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
     term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10, report_due_days: 7, revision_due_days: 1, ai_price_in: 4, ai_price_out: 20, ai_price_search: 10,
 
     meta_checks: 1, reach_allowance_pct: 0.5,
@@ -4471,7 +4472,7 @@ function cardSlugFree(name, self, email) {
     analytics_from: 202308, analytics_change_pct: 10, analytics_churn_pct: 10,
 
     ad_prepay_pct: 80, ad_credit_fee_pct: 20 };
-  var APP_WORD = { team_mail_on: ['Team email reminders', ''], team_mail_at: ['Team email reminders time', ''],
+  var APP_WORD = { asset_loan_days: ['Loans overdue after', ' days'], team_mail_on: ['Team email reminders', ''], team_mail_at: ['Team email reminders time', ''],
     team_mail_urgent_hours: ['Urgent team email after', ' hours'], team_mail_default: ['Team email reminders default', ''], lead_followup_hours: ['Lead follow-up limit', ' hours'], proposal_followup_days: ['Proposal follow-up limit', ' days'],
     fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'], sst_pct: ['SST', '%'],
     term_1_3: ['Under 3 months', '%'], term_4_5: ['3-month commitment', '%'], term_6_11: ['6-month commitment', '%'], term_12_23: ['12-month commitment', '%'], term_18_23: ['18-month commitment', '%'],
@@ -5317,7 +5318,7 @@ function cardSlugFree(name, self, email) {
           (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) ||
           (k === 'watch_on' && v !== 0 && v !== 1) ||
 
-          (k === 'team_mail_on' && v !== 0 && v !== 1) || (k === 'team_mail_at' && (v < 600 || v > 1100 || v % 1 || [0, 30].indexOf(v % 100) < 0)) ||
+          (k === 'team_mail_on' && v !== 0 && v !== 1) || (k === 'asset_loan_days' && (v < 0 || v > 60 || v % 1)) || (k === 'team_mail_at' && (v < 600 || v > 1100 || v % 1 || [0, 30].indexOf(v % 100) < 0)) ||
           (k === 'team_mail_urgent_hours' && (v < 1 || v > 168 || v % 1)) || (k === 'team_mail_default' && [0, 1, 2].indexOf(v) < 0) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
           (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_wrap_s' && (v < 15 || v > 120 || v % 1)) || (k === 'voice_close_s' && (v < 5 || v > 60 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
@@ -7103,6 +7104,7 @@ function cardSlugFree(name, self, email) {
 
   function astDb() {
     if (DB.asset_types) return;
+    var BOSS = ((DB.team_members || []).filter(function (m) { return m.id === 't0'; })[0] || {}).name || '';
     var T = [['Laptop', 'device', 4], ['Desktop', 'device', 4], ['Monitor', 'device', 5], ['Phone', 'device', 3], ['Tablet', 'device', 3], ['Other device', 'device', 3],
       ['Camera and gear', 'gear', 5], ['Microphone', 'gear', 5], ['Lighting', 'gear', 5], ['Access card', 'access', null], ['Key', 'access', null], ['Parking bay', 'access', null],
       ['Namecard', 'other', null], ['Folder', 'other', null], ['Other', 'other', null]];
@@ -7111,30 +7113,35 @@ function cardSlugFree(name, self, email) {
     var sup = (DB.suppliers || [])[0];
     var A = function (n, ref, type, o) { return Object.assign({ id: 'ast' + n, ref: ref, type_id: ty(type), name: o.name, serial: o.serial || null, location: o.location || null,
       condition: o.condition || 'good', supplier_id: o.supplier ? (sup && sup.id) || null : null, purchased_on: o.bought || null, cost: o.cost == null ? null : o.cost,
-      warranty_until: o.warranty || null, bukku_bill: o.bill || null, note: null, made_by: 'ADspace', made_by_id: 't0',
+      warranty_until: o.warranty || null, bukku_bill: o.bill || null, note: null, made_by: BOSS, made_by_id: 't0',
       created_at: (o.bought || '2025-06-12') + 'T02:00:00Z', updated_at: (o.bought || '2025-06-12') + 'T02:00:00Z' }); };
     DB.assets = [
       A(1, 'AST-0001', 'Laptop', { name: 'MacBook Air M3', serial: 'C02XQ1', location: 'Johor Bahru office', supplier: true, bought: '2025-06-12', cost: 5499, warranty: '2026-06-11', bill: 'PI-00231' }),
       A(2, 'AST-0002', 'Phone', { name: 'iPhone 15', serial: 'F2LX09', bought: '2025-09-01', cost: 3999 }),
       A(3, 'AST-0003', 'Monitor', { name: 'Dell 27" monitor', bought: '2024-03-03', cost: 1200 }),
-      A(4, 'AST-0004', 'Camera and gear', { name: 'Sony ZV-E10 kit', bought: '2025-01-10', cost: 2650 }),
-      A(5, 'AST-0005', 'Lighting', { name: 'Godox SL60 light ×2', bought: '2025-02-01', cost: 1450 }),
+      A(4, 'AST-0004', 'Camera and gear', { name: 'Sony ZV-E10 kit', location: 'Studio cabinet', bought: '2025-01-10', cost: 2650 }),
+      A(5, 'AST-0005', 'Lighting', { name: 'Godox SL60 light ×2', location: 'Studio cabinet', bought: '2025-02-01', cost: 1450 }),
       A(6, 'AST-0006', 'Access card', { name: 'Office access card 004417' }),
       A(7, 'AST-0007', 'Key', { name: 'Main door key 2' }),
       A(8, 'AST-0008', 'Parking bay', { name: 'Parking bay B2-14' })];
-    var H = function (n, asset, who, name, on, o) { return Object.assign({ id: 'ash' + n, asset_id: asset, member_id: who, member_name: name, handed_on: on, handed_by: 'ADspace',
+    var H = function (n, asset, who, name, on, o) { return Object.assign({ id: 'ash' + n, asset_id: asset, member_id: who, member_name: name, handed_on: on, handed_by: BOSS,
       handed_by_id: 't0', condition: 'good', due_back: null, terms_version: null, acked_at: null, returned_on: null, received_by: null, return_condition: null,
       return_note: null, created_at: on + 'T03:00:00Z', updated_at: on + 'T03:00:00Z' }, o || {}); };
     var ack = function (on) { return { terms_version: 1, acked_at: on + 'T04:00:00Z' }; };
     DB.asset_assignments = [
-      H(1, 'ast3', 't1', 'Qiao Rou', '2025-03-03', { returned_on: '2026-10-30', received_by: 'ADspace', return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
+      H(1, 'ast3', 't1', 'Qiao Rou', '2025-03-03', { returned_on: '2026-10-30', received_by: BOSS, return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
       H(2, 'ast1', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02')),
       H(3, 'ast2', 't1', 'Qiao Rou', '2026-11-02', ack('2026-11-02')),
       H(4, 'ast6', 't2', 'Aisyah', appToday()),
       H(5, 'ast8', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02'))];
     DB.asset_files = [{ id: 'asf1', asset_id: 'ast1', assignment_id: null, kind: 'receipt', key: 'private/assets/ast1/receipt.pdf', name: 'Receipt-PI-00231.pdf', size: 120000,
-      made_by: 'ADspace', created_at: '2025-06-12T02:00:00Z', removed_at: null }];
+      made_by: BOSS, created_at: '2025-06-12T02:00:00Z', removed_at: null }];
     DB.asset_terms_acks = [{ member_id: 't2', version: 1, acked_at: '2026-11-02T04:00:00Z' }, { member_id: 't1', version: 1, acked_at: '2025-03-03T04:00:00Z' }];
+
+    var ago = function (d, h) { return new Date(Date.now() - d * 864e5 - (h || 0) * 36e5).toISOString(); };
+    DB.asset_loans = [
+      { id: 'asl1', asset_id: 'ast4', out_at: ago(9, 2), out_to: 't1', out_to_name: 'Qiao Rou', back_at: ago(8), returned_by: 't2', returned_by_name: 'Aisyah', back_how: 'scan', created_at: ago(9, 2) },
+      { id: 'asl2', asset_id: 'ast4', out_at: ago(5), out_to: 't1', out_to_name: 'Qiao Rou', back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: ago(5) }];
     idFormats();
     DB.id_formats.asset.next_no = 9;
   }
@@ -7155,16 +7162,32 @@ function cardSlugFree(name, self, email) {
     if (!e) return null;
     return { version: e.version, from: e.effective_from, en: agencyWord(e.body), zh: z ? agencyWord(z.body) : null };
   }
+
+  function astLate(out) {
+    var n = Number(appSet('asset_loan_days', appToday()) || 0);
+    if (!n) return false;
+    var d = new Date(new Date(out).getTime() + 8 * 36e5).toISOString().slice(0, 10);
+    var due = new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    return due < appToday();
+  }
+  function astLoanJson(l) {
+    var a = DB.assets.filter(function (x) { return x.id === l.asset_id; })[0] || {}, t = DB.asset_types.filter(function (x) { return x.id === a.type_id; })[0] || {};
+    return { id: l.id, asset_id: l.asset_id, ref: a.ref, asset: a.name, type: t.name, location: a.location || null, member_id: l.out_to, name: l.out_to_name,
+      out_at: l.out_at, back_at: l.back_at, returned_by: l.returned_by_name, returned_by_id: l.returned_by, back_how: l.back_how, late: !l.back_at && astLate(l.out_at) };
+  }
+  function astOpenLoan(assetId) { return (DB.asset_loans || []).filter(function (l) { return l.asset_id === assetId && !l.back_at; })[0]; }
   function astJson(id) {
     var a = DB.assets.filter(function (x) { return x.id === id; })[0];
     if (!a) return null;
     var t = DB.asset_types.filter(function (x) { return x.id === a.type_id; })[0] || {};
     var h = DB.asset_assignments.filter(function (x) { return x.asset_id === a.id && !x.returned_on; })[0];
+    var lo = astOpenLoan(a.id);
     var s = (DB.suppliers || []).filter(function (x) { return x.id === a.supplier_id; })[0];
     return Object.assign(JSON.parse(JSON.stringify(a)), { type: t.name, grp: t.grp, life: t.life_years == null ? null : t.life_years, supplier: s ? s.name : null,
-      value: astValue(a.cost, a.purchased_on, t.life_years, appToday()), state: h ? 'assigned' : 'available',
+      value: astValue(a.cost, a.purchased_on, t.life_years, appToday()), state: h ? 'assigned' : lo ? (astLate(lo.out_at) ? 'overdue' : 'on_loan') : 'available',
       holder: h ? { id: h.id, member_id: h.member_id, name: h.member_name, since: h.handed_on, due_back: h.due_back, acked_at: h.acked_at, terms_version: h.terms_version } : null,
-      used: DB.asset_assignments.some(function (x) { return x.asset_id === a.id; }) });
+      loan: lo ? { id: lo.id, member_id: lo.out_to, name: lo.out_to_name, out_at: lo.out_at } : null,
+      used: DB.asset_assignments.some(function (x) { return x.asset_id === a.id; }) || (DB.asset_loans || []).some(function (x) { return x.asset_id === a.id; }) });
   }
   function astAsg(h) {
     var a = DB.assets.filter(function (x) { return x.id === h.asset_id; })[0] || {}, t = DB.asset_types.filter(function (x) { return x.id === a.type_id; })[0] || {};
@@ -7176,7 +7199,8 @@ function cardSlugFree(name, self, email) {
       .sort(function (x, y) { return (x.returned_on ? 1 : 0) - (y.returned_on ? 1 : 0) || String(y.handed_on).localeCompare(String(x.handed_on)); })
       .map(function (h) { var j = astAsg(h); return Object.assign(j, { kind: 'asset', detail: j.asset + ' · ' + j.ref, issued: h.handed_on, returned: h.returned_on, state: astJson(h.asset_id).state }); });
   }
-  function astHeld(member) { astDb(); return DB.asset_assignments.some(function (h) { return h.member_id === member && !h.returned_on; }); }
+  function astHeld(member) { astDb(); return DB.asset_assignments.some(function (h) { return h.member_id === member && !h.returned_on; }) ||
+    (DB.asset_loans || []).some(function (l) { return l.out_to === member && !l.back_at; }); }
   function astNotify(member, kind, title, body, key) {
     if (!member) return;
     DB.ops_notifications = DB.ops_notifications || [];
@@ -7202,6 +7226,7 @@ function cardSlugFree(name, self, email) {
       return { ok: true,
         held: DB.asset_assignments.filter(function (h) { return h.member_id === me.id && !h.returned_on; }).map(function (h) { return Object.assign(astAsg(h), { state: 'assigned' }); }),
         returned: DB.asset_assignments.filter(function (h) { return h.member_id === me.id && h.returned_on; }).map(astAsg),
+        loans: (DB.asset_loans || []).filter(function (l) { return l.out_to === me.id && !l.back_at; }).sort(function (x, y) { return String(y.out_at).localeCompare(String(x.out_at)); }).map(astLoanJson),
         terms: tm ? Object.assign(tm, { acked_at: tk ? tk.acked_at : null }) : null };
     }
     if (name === 'asset_ack') {
@@ -7268,6 +7293,104 @@ function cardSlugFree(name, self, email) {
       var fk = DB.asset_files.filter(function (f) { return f.id === a.p_file; })[0];
       return fk ? { key: fk.key, asset: fk.asset_id, name: fk.name } : { error: 'not-kept' };
     }
+
+    var scanMe = me && !me.system && !me.removed_at && me.active !== false ? me : null;
+    var scanItem = function (id) {
+      var sa = find(id); if (!sa) return null;
+      var st2 = DB.asset_types.filter(function (x) { return x.id === sa.type_id; })[0] || {}, sl = astOpenLoan(sa.id);
+      var asg = DB.asset_assignments.some(function (h) { return h.asset_id === sa.id && !h.returned_on; });
+      return { id: sa.id, ref: sa.ref, name: sa.name, type: st2.name, location: sa.location || null, shared: st2.grp === 'gear',
+        state: st2.grp !== 'gear' ? 'not-shared' : asg ? 'assigned' : sl ? 'out' : 'in',
+        loan: sl ? { id: sl.id, name: sl.out_to_name, mine: sl.out_to === me.id, out_at: sl.out_at, late: astLate(sl.out_at) } : null };
+    };
+    var ids = function (l) { return (l || []).filter(function (x, i, all) { return x && all.indexOf(x) === i; }); };
+    var closeLoan = function (l, how) {
+      Object.assign(l, { back_at: now, returned_by: me.id, returned_by_name: me.name, back_how: how });
+      (DB.ops_notifications || []).forEach(function (n) { if (String(n.dedupe_key || '').indexOf('asset.loan_overdue:' + l.id + ':') === 0 && !n.read_at) n.read_at = now; });
+      var ca = find(l.asset_id);
+      logAct('asset.loan_returned', ca.ref, ca.name + ' returned' + (l.out_to !== me.id ? ' for ' + l.out_to_name : ''));
+    };
+    if (name === 'scan_read') {
+      if (!scanMe) return { error: 'denied' };
+      var code = String(a.p_code || '').trim().toUpperCase(), area = String(a.p_area || '').trim().toLowerCase();
+      if (code) {
+        var ca2 = DB.assets.filter(function (x) { return x.ref.toUpperCase() === code; })[0];
+        return ca2 ? { ok: true, me: me.name, rows: [scanItem(ca2.id)] } : { error: 'not-found' };
+      }
+      if (area) {
+        var inArea = DB.assets.filter(function (x) {
+          var xt = DB.asset_types.filter(function (y) { return y.id === x.type_id; })[0] || {};
+          return xt.grp === 'gear' && String(x.location || '').trim().toLowerCase() === area;
+        });
+        if (!inArea.length) return { error: 'not-found' };
+        return { ok: true, me: me.name, area: inArea.slice().sort(function (x, y) { return String(x.created_at).localeCompare(String(y.created_at)); })[0].location,
+          rows: inArea.slice().sort(function (x, y) { return x.name.toLowerCase().localeCompare(y.name.toLowerCase()) || x.ref.localeCompare(y.ref); }).map(function (x) { return scanItem(x.id); }) };
+      }
+      return { ok: true, me: me.name, rows: [] };
+    }
+    if (name === 'scan_take' || name === 'scan_return') {
+      if (!scanMe) return { error: 'denied' };
+      var list = ids(a.p_ids);
+      if (!list.length) return { error: 'nothing' };
+      if (list.length > 100) return { error: 'too-many', max: 100 };
+      var done = [], skipped = [];
+      DB.asset_loans = DB.asset_loans || [];
+      list.forEach(function (id) {
+        var si = scanItem(id); if (!si) return;
+        if (name === 'scan_take') {
+          if (si.state !== 'in') { skipped.push(Object.assign(si, { why: si.state === 'out' && si.loan.mine ? 'yours' : si.state })); return; }
+          DB.asset_loans.push({ id: nid('asl'), asset_id: id, out_at: now, out_to: me.id, out_to_name: me.name, back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: now });
+          logAct('asset.loaned', si.ref, si.name + ' taken out by ' + me.name);
+          done.push(scanItem(id));
+        } else {
+          var ol = astOpenLoan(id);
+          if (!ol) { skipped.push(Object.assign(si, { why: 'in' })); return; }
+          closeLoan(ol, 'scan');
+          done.push(Object.assign(scanItem(id), { loan_id: ol.id }));
+        }
+      });
+      return name === 'scan_take' ? { ok: true, taken: done, skipped: skipped } : { ok: true, returned: done, skipped: skipped };
+    }
+    if (name === 'scan_undo') {
+      if (!scanMe) return { error: 'denied' };
+      if (['take', 'return'].indexOf(a.p_kind) < 0) return { error: 'bad-request' };
+      var ul = ids(a.p_ids);
+      if (!ul.length || ul.length > 100) return { error: 'bad-request' };
+      var cut = Date.now() - 15 * 6e4, n = 0;
+      for (var ui = 0; ui < ul.length; ui++) {
+        var ux = find(ul[ui]); if (!ux) continue;
+        if (a.p_kind === 'take') {
+          var tl = (DB.asset_loans || []).filter(function (l) { return l.asset_id === ux.id && !l.back_at && l.out_to === me.id && Date.parse(l.out_at) > cut; })[0];
+          if (!tl) return { error: 'moved-on', ref: ux.ref };
+          DB.asset_loans = DB.asset_loans.filter(function (l) { return l.id !== tl.id; });
+          logAct('asset.loan_undone', ux.ref, ux.name + ': taken out by ' + me.name + ', undone');
+        } else {
+          var rl = (DB.asset_loans || []).filter(function (l) { return l.asset_id === ux.id && l.back_at && l.returned_by === me.id && Date.parse(l.back_at) > cut; })
+            .sort(function (x, y) { return String(y.back_at).localeCompare(String(x.back_at)); })[0];
+          if (!rl || DB.asset_loans.some(function (l) { return l.asset_id === ux.id && l.out_at > rl.out_at; })) return { error: 'moved-on', ref: ux.ref };
+          Object.assign(rl, { back_at: null, returned_by: null, returned_by_name: null, back_how: null });
+          logAct('asset.loan_undone', ux.ref, ux.name + ': returned by ' + me.name + ', undone');
+        }
+        n++;
+      }
+      return { ok: true, undone: n };
+    }
+    if (name === 'asset_loans_list') {
+      if (!may('view')) return { error: 'denied' };
+      var month = Date.now() - 30 * 864e5;
+      return { ok: true, days: Number(appSet('asset_loan_days', today) || 0),
+        out: (DB.asset_loans || []).filter(function (l) { return !l.back_at; }).sort(function (x, y) { return String(x.out_at).localeCompare(String(y.out_at)); }).map(astLoanJson),
+        back: (DB.asset_loans || []).filter(function (l) { return l.back_at && Date.parse(l.back_at) > month; }).sort(function (x, y) { return String(y.back_at).localeCompare(String(x.back_at)); }).map(astLoanJson),
+        shared: DB.assets.filter(function (x) { return (DB.asset_types.filter(function (y) { return y.id === x.type_id; })[0] || {}).grp === 'gear'; }).length };
+    }
+    if (name === 'asset_loan_return') {
+      if (!may('work')) return { error: 'denied' };
+      if (!find(a.p_asset)) return { error: 'not-found' };
+      var ml = astOpenLoan(a.p_asset);
+      if (!ml) return { error: 'not-out', row: astJson(a.p_asset) };
+      closeLoan(ml, 'console');
+      return { ok: true, loan: ml.id, row: astJson(a.p_asset) };
+    }
     if (name === 'asset_file_may') return may('work') && find(a.p_asset) ? a.p_asset : null;
     if (!may('view')) return { error: 'denied' };
     if (name === 'assets_list') {
@@ -7287,6 +7410,7 @@ function cardSlugFree(name, self, email) {
       if (!gj) return { error: 'not-found' };
       return { ok: true, row: gj,
         assignments: DB.asset_assignments.filter(function (h) { return h.asset_id === a.p_id; }).sort(function (x, y) { return String(y.handed_on).localeCompare(String(x.handed_on)); }).map(astAsg),
+        loans: (DB.asset_loans || []).filter(function (l) { return l.asset_id === a.p_id; }).sort(function (x, y) { return String(y.out_at).localeCompare(String(x.out_at)); }).map(astLoanJson),
         files: DB.asset_files.filter(function (x) { return x.asset_id === a.p_id; }).map(function (x) { return JSON.parse(JSON.stringify(x)); }) };
     }
     if (name === 'asset_delete') {
@@ -7294,7 +7418,7 @@ function cardSlugFree(name, self, email) {
       var da = find(a.p_id);
       if (!da) return { error: 'not-found' };
       if (String(a.p_ref || '').trim().toUpperCase() !== da.ref.toUpperCase()) return { error: 'mismatch' };
-      if (DB.asset_assignments.some(function (h) { return h.asset_id === da.id; })) return { error: 'in-use' };
+      if (DB.asset_assignments.some(function (h) { return h.asset_id === da.id; }) || (DB.asset_loans || []).some(function (l) { return l.asset_id === da.id; })) return { error: 'in-use' };
       DB.assets = DB.assets.filter(function (x) { return x.id !== da.id; });
       DB.asset_files = DB.asset_files.filter(function (x) { return x.asset_id !== da.id; });
       logAct('asset.deleted', da.ref, da.name + ' deleted');
@@ -7352,6 +7476,7 @@ function cardSlugFree(name, self, email) {
       var gc = a.p_condition || 'good';
       if (['new', 'good', 'fair', 'damaged'].indexOf(gc) < 0) return { error: 'bad-condition' };
       if (DB.asset_assignments.some(function (h) { return h.asset_id === ga.id && !h.returned_on; })) return { error: 'not-available', row: astJson(ga.id) };
+      if (astOpenLoan(ga.id)) return { error: 'on-loan', row: astJson(ga.id) };
       var gh = { id: nid('ash'), asset_id: ga.id, member_id: gp.id, member_name: gp.name, handed_on: a.p_on, handed_by: me.name, handed_by_id: me.id, condition: gc,
         due_back: a.p_due || null, terms_version: null, acked_at: null, returned_on: null, received_by: null, return_condition: null, return_note: null, created_at: now, updated_at: now };
       DB.asset_assignments.push(gh);
@@ -13470,7 +13595,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: tList(), error: null });
     }
 
-    if (/^(assets_(list|mine)|asset_(get|save|delete|assign|return|undo|ack|terms_ack|types_list|type_save|type_delete|terms_status|file_may|file_add|file_key|file_remove))$/.test(name)) {
+    if (/^(assets_(list|mine)|asset_(get|save|delete|assign|return|undo|ack|terms_ack|types_list|type_save|type_delete|terms_status|file_may|file_add|file_key|file_remove|loans_list|loan_return)|scan_(read|take|return|undo))$/.test(name)) {
       var afr = window.__refuseRpc && window.__refuseRpc[name];
       if (afr) return Promise.resolve({ data: null, error: { message: afr } });
       var aFresh = (session && session.amr || []).some(function (x) {
@@ -17990,10 +18115,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var mtNow = Date.now();
 
       var PG_KEYS = ['admin', 'client', 'review', 'script', 'details', 'creators', 'creator', 'quote', 'supplier', 'verify',
-        'careers', 'feedback', 'home', 'notfound', 'card', 'pos'];
+        'careers', 'feedback', 'home', 'notfound', 'card', 'pos', 'sign', 'scan'];
       var PG_NAME = { admin: 'Console', client: 'Client portal', review: 'Content Review', script: 'Video Scripts', details: 'Details form',
         creators: 'Creator selection', creator: 'Creator page', quote: 'Quotation portal', supplier: 'Supplier form', verify: 'Verify a document',
-        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'Payments' };
+        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'Payments',
+        sign: 'Document signing', scan: 'Equipment scan' };
       var pgRow = function (k) {
         var rows = DB.app_flags || [];
         var f = rows.filter(function (x) { return x.key === 'page:' + k; })[0];
