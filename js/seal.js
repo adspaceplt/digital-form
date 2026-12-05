@@ -150,9 +150,10 @@
      signed document): who confirmed for the issuer, then each who signed.
      o: issuer (the agency's company), company (the signer's, where the
      step holds none), party (Client, Candidate), signature ({ type, path }
-     or { type, text }), chop (an embedded image, where one is kept), scan
-     (a signing on paper came with its scan). A fact is printed only where
-     it was recorded. */
+     or { type, text }), issuerChop (the agency's chop, an embedded image,
+     where one is kept), scan (a signing on paper came with its scan). A
+     client signing online gives no chop (the user, 2026-12-05): its chop
+     is only the paper scan's. A fact is printed only where recorded. */
   function parties(rec, o) {
     o = o || {};
     var steps = rec.steps || [], out = [];
@@ -160,8 +161,9 @@
     var issued = steps.filter(function (x) { return x.step === 'issued'; })[0];
     if (conf) {
       out.push({ role: 'Issuer', company: o.issuer || window.ADSPACE_CONFIG.agencyName, name: conf.by || '', initials: initials(conf.by),
-        designation: conf.role || '', state: 'Confirmed',
-        facts: [['Confirmed', when(conf.at)]].concat(issued && issued.team && issued.by ? [['Prepared by', issued.by]] : []) });
+        designation: conf.role || '', state: 'Confirmed', chop: o.issuerChop || null,
+        facts: [['Confirmed', when(conf.at)]].concat(issued && issued.team && issued.by ? [['Prepared by', issued.by]] : [])
+          .concat(o.issuerChop ? [['Chop', 'On file']] : []) });
     }
     steps.filter(function (x) { return x.step === 'signed'; }).forEach(function (st) {
       var paper = st.via === 'paper', scan = Boolean(st.scan || o.scan), facts;
@@ -174,11 +176,10 @@
         facts = [['Signed', when(st.at)], ['Method', st.email ? 'Online, email code' : 'Online']];
         if (st.email) facts.push(['Email', st.email + ' confirmed']);
         if (deviceShort(st)) facts.push(['Device', deviceShort(st)]);
-        if (o.chop) facts.push(['Chop', 'On file']);
       }
       out.push({ role: st.party || o.party || 'Client', company: st.company || o.company || '', name: st.by || '', initials: initials(st.by),
         designation: st.role || '', state: 'Signed', paper: paper, scan: paper && scan, signature: paper ? null : o.signature || null,
-        chop: paper ? null : o.chop || null, facts: facts.filter(function (r) { return r[1]; }) });
+        chop: null, facts: facts.filter(function (r) { return r[1]; }) });
     });
     return out;
   }
