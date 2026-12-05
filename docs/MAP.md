@@ -63,6 +63,7 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 | Content Review → My Work | LINKED | Same post link as above. The client's note is read under the task at Revision (Client) | js/ops.js:3631; docs/rules/my-work.md:460-484 | Queued item, **now built** (8feedbc, #1566) |
 | Creator booking → Bukku bill | LINKED | `creator_bills.option_id` FK; on Completed, `createbill` with `auto` runs after `creator_bill_auto_ok` (setting `creator_bill_on_completed`) | schema.sql:103411-103423; :166838; js/campaigns.js:6300 | Queued item, **now built** (3994242, #1575) |
 | Short Links → client record | LINKED | `links.client_id`, `links.campaign_id` FK; `link_hit` counts visits | schema.sql:167742-167743; :167777; workers/links/worker.js:337 | Queued item, **now built** (e1d07b9, #1581); the Worker is deployed (ca7f5d0) |
+| Asset register → Onboarding, My records | LINKED (2026-12-05) | `asset_assignments.asset_id`, `member_id` FK (set null, the name kept); Onboarding and My records read the register (`onboarding_assets_of`, `assets_mine`) | supabase/migrations/2026-12-05-assets-release-1.sql | Loans by QR sheet next; damage and deductions release 2 |
 | Outstation → My Work | NOT LINKED | `outstation_stops.client_id`, `touch_id` only; no task key | schema.sql:142630-142648 | On hold |
 | Meta reports → Analytics | NOT LINKED | js/analytics.js has 0 `sm_report` references | — | On hold |
 

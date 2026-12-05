@@ -4428,13 +4428,17 @@
             <span class="cmdbar-quiet"><span class="cmdbar-count" id="astCount"></span></span>
             <span class="cmdbar-acts">
               <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
-              <span class="team-act" id="astMoreWrap" hidden><button class="kmenu-btn" id="astMore" type="button" aria-label="More actions" aria-expanded="false"><svg aria-hidden="true" data-ic="more"></svg></button>
-                <div class="kmenu" id="astMoreMenu" hidden role="menu"><button class="kmenu-item" id="astSelect" data-g="1" type="button" role="menuitem">Select</button></div></span>
-              <button class="btn btn-sm btn-danger" id="astDel" type="button" data-g="6" data-need="team.assets:manage" hidden>Delete</button>
-              <button class="btn btn-sm" id="astDone" type="button" hidden>Done</button>
+              <button class="btn btn-sm" id="astSelect" type="button" data-need="team.assets:manage" data-rare data-g="1">Select</button>
               <button class="btn btn-sm btn-primary" id="astAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add asset</button>
             </span>
           </span>
+        </div>
+        <div class="bulkbar" id="astBulk" hidden>
+          <label class="tickline bulkbar-all"><input type="checkbox" id="astBulkAll"> <span id="astBulkCount">0 selected</span></label>
+          <span class="bulkbar-acts">
+            <button class="btn btn-sm btn-danger" id="astDel" type="button" data-g="6" data-need="team.assets:manage" hidden>Delete</button>
+          </span>
+          <button class="btn btn-sm btn-quiet bulkbar-done" id="astDone" type="button">Done</button>
         </div>
         <div class="msg" id="astMsg"></div>
         <div id="astList"></div>

@@ -96,14 +96,14 @@
     $('astState').addEventListener('change', function () { st.fstate = this.value; paint(); });
     $('astHeld').addEventListener('change', function () { st.fheld = this.value; paint(); });
     $('astAdd').addEventListener('click', function () { openEdit(null, this); });
-    $('astSelect').addEventListener('click', function () { shutMenus(); st.picking = true; st.picked = {}; paint(); });
+    $('astSelect').addEventListener('click', function () { st.picking = true; st.picked = {}; paint(); });
     $('astDone').addEventListener('click', function () { st.picking = false; st.picked = {}; paint(); });
     $('astDel').addEventListener('click', delPicked);
-    $('astMore').addEventListener('click', function (e) {
-      e.stopPropagation();
-      var m = $('astMoreMenu'), open = m.hidden;
-      shutMenus(); m.hidden = !open; this.setAttribute('aria-expanded', String(open));
-      if (open) window.ADspaceMenu.place(this, m);
+    $('astBulkAll').addEventListener('change', function () {
+      var on = this.checked;
+      st.picked = {};
+      if (on) (st.rows || []).filter(matches).forEach(function (a) { if (!a.used) st.picked[a.id] = a; });
+      paint();
     });
     window.addEventListener('popstate', function () { if ($('teamAssetsPane') && !$('teamAssetsPane').hidden) enter(); });
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#teamAssetsPane .team-act')) shutMenus(); });
@@ -117,7 +117,6 @@
     wire();
     st.open = new URLSearchParams(location.search).get('asset') || null;
     $('astAdd').hidden = !may('work');
-    $('astMoreWrap').hidden = !may('manage');
     load();
   }
   function urlState() { return { asset: st.open || '' }; }
@@ -171,15 +170,14 @@
   function paint() {
     var box = $('astList');
     $('astRec').hidden = true; box.hidden = false; $('astBar').hidden = false;
-    if (!st.rows) return;
+    if (!st.picking) $('astBulk').hidden = true;
+    /* A write set the rows aside: read them again before drawing. */
+    if (!st.rows) { load(); return; }
     paintTallies();
     var all = st.rows, rows = all.filter(matches);
-    $('astCount').textContent = st.picking ? Object.keys(st.picked).length + ' selected'
-      : !all.length ? '' : rows.length === all.length ? plural(all.length, 'asset', 'assets') : rows.length + ' of ' + all.length;
-    $('astSelect').closest('.team-act').hidden = st.picking || !all.length;
-    $('astDone').hidden = !st.picking;
-    $('astDel').hidden = !st.picking || !Object.keys(st.picked).length;
-    $('astAdd').hidden = st.picking || !may('work');
+    $('astCount').textContent = !all.length ? '' : rows.length === all.length ? plural(all.length, 'asset', 'assets') : rows.length + ' of ' + all.length;
+    $('astSelect').hidden = st.picking || !all.length || !may('manage');
+    paintBulk(rows);
     if (!all.length) { UI.emptyLine(box, 'No assets.', may('work') ? 'Add asset' : '', function () { openEdit(null, $('astAdd')); }); return; }
     if (!rows.length) {
       UI.emptyLine(box, 'No matches.', 'Clear filters', function () {
@@ -202,6 +200,19 @@
       }));
     });
   }
+  /* Select (the bar's rare act): the shared bulk bar, Delete drawn once an
+     asset is ticked; one with history is never ticked. */
+  function paintBulk(rows) {
+    var bar = $('astBulk');
+    bar.hidden = !st.picking;
+    if (!st.picking) return;
+    var free = (rows || []).filter(function (a) { return !a.used; }), n = Object.keys(st.picked).length;
+    $('astBulkCount').textContent = n + ' selected';
+    $('astBulkAll').checked = n > 0 && n === free.length;
+    $('astBulkAll').indeterminate = n > 0 && n < free.length;
+    $('astBulkAll').disabled = !free.length;
+    $('astDel').hidden = !n;
+  }
   function row(a) {
     var picking = st.picking, el = document.createElement(picking ? 'label' : 'button');
     if (!picking) el.type = 'button';
@@ -220,8 +231,7 @@
     if (picking) {
       el.querySelector('input').addEventListener('change', function () {
         if (this.checked) st.picked[a.id] = a; else delete st.picked[a.id];
-        $('astCount').textContent = Object.keys(st.picked).length + ' selected';
-        $('astDel').hidden = !Object.keys(st.picked).length;
+        paintBulk((st.rows || []).filter(matches));
       });
     } else {
       el.addEventListener('click', function () { st.open = a.id; pushUrl(); openRec(a.id); });
@@ -257,7 +267,7 @@
   // ---- The record -----------------------------------------------------------
   function openRec(id) {
     var rec = $('astRec');
-    $('astList').hidden = true; $('astBar').hidden = true; $('astTallies').hidden = true; rec.hidden = false;
+    $('astList').hidden = true; $('astBar').hidden = true; $('astTallies').hidden = true; $('astBulk').hidden = true; rec.hidden = false;
     if (!st.rec || st.rec.row.id !== id) UI.skeleton(rec, 4);
     return rpc('asset_get', { p_id: id }).then(function (r) {
       if (st.open !== id) return;
@@ -689,7 +699,7 @@
   function openTypes(btn) {
     var sh = $('astTypeSheet');
     if (!sh) return;
-    window.ADspaceSheet.show(sh, btn);
+    window.ADspaceSheet.show(sh, { opener: btn });
     paintTypes();
   }
   var types = { rows: null, picking: false, picked: {} };

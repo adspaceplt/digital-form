@@ -115,7 +115,7 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   functions still answer while their module is off (the user's call).
 - New-company setup (multi-company release 4, 2026-11-30): built (`tools/new-company/`, `docs/NEW-COMPANY-SETUP.md`). Open: applying each release's migrations to every copy (by hand, per copy, today).
 - The Christmas 2026 draw board (`xmas26/`, schema `xmas2026`, function `xmas2026`, short link `hi.adspace.me/xmas26`): built for Fri 4 Dec 2026 and removed whole about a month later on the user's word, every part listed in `xmas26/TEARDOWN.md`.
-- Company assets (Team › Assets, My records › Assets; the user, 2026-12-05): mockups approved, not built; plan and releases in `docs/ASSETS-PLAN.md`.
+- Company assets (Team › Assets, My records › Assets; the user, 2026-12-05): release 1 built (`docs/rules/assets.md`); shared-gear loans by QR sheet next, then release 2 (damage, decisions, deductions, repairs, disposal, yearly check); plan in `docs/ASSETS-PLAN.md`.
 - A payment page, /pos (the user, 2026-12-04): built (`docs/rules/payments.md`). Waiting on the live sandbox check: one link paid with HitPay's test card, read Paid, its Bukku draft and receipt; then live mode and one RM1 FPX payment refunded. Not built: Tap to Pay (HitPay's own app), a number pad of the page's own (a phone's decimal keypad stands in).
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
   the email): mocked up and approved, held. The email reminders are built.
