@@ -136,9 +136,12 @@
     asset_type_delete: 'p_id', asset_terms_status: '', asset_file_may: 'p_asset', asset_file_add: 'p_asset p_kind p_key p_name p_size',
     asset_file_key: 'p_file', asset_file_remove: 'p_file p_remove',
     work_order_prefill: 'p_quotation', work_order_preview: 'p_quotation', work_order_save: 'p_id p_quotation p_payload p_expected', work_order_set: 'p_id p_act p_expected', work_order_delete: 'p_id p_ref',
-    doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected',
+    doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected p_signing',
+
+    doc_record: 'p_doc', doc_sign_paper: 'p_doc p_payload', doc_sign_revert: 'p_doc', doc_seal: 'p_doc p_key p_sha',
+    doc_file_may: 'p_doc p_kind', doc_file_key: 'p_doc p_kind', doc_sign_read: 'p_key p_device', doc_sign_finish: 'p_key p_code',
     doc_access_set: 'p_kind p_key p_section p_level',
-    doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem',
+    doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem p_fields p_email p_drafted_at',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
     consent_lines: 'p_keys', health_wording_read: '', health_wording_save: 'p_version p_care p_terms',
@@ -723,6 +726,7 @@
     pos_open: 'p', pos_list: 'p_range p_q', pos_get: 'p_id', pos_invoices: 'p_q', pos_clients: '', pos_check: 'p_id p_act',
     pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name',
     pos_email_templates_get: '', pos_email_template_save: 'p_kind p_subject p_body p_button',
+    docsign_email_templates_get: '', docsign_email_template_save: 'p_kind p_subject p_body p_button',
     quote_sign_code: 'p_key p_payload',
     quote_sign_finish: 'p_key p_code',
     quote_opened: 'p_key p_device', quote_seal_state: 'p_key', quote_seal_key: 'p_key',
@@ -2836,13 +2840,99 @@ function cardSlugFree(name, self, email) {
         to_line: r[2] === 'letter' ? '{recipient name}' : '', attention_line: r[2] === 'letter' ? '{attention}' : '',
         address_line: r[2] === 'letter' ? '{company}\n{address}' : '', date_line: '{date}', tpl_key: key, last_used_at: r[8],
         use_section: r[0] === 'Leave Approval' ? 'register.hr' : r[0] === 'Letter of Appointment' ? 'clients.documents' : 'register.documents', use_level: 'work',
-        created_at: '2026-11-20T02:00:00Z', updated_at: '2026-11-20T02:00:00Z', removed_at: null, removed_by_id: null, created_by_id: null });
+        created_at: '2026-11-20T02:00:00Z', updated_at: '2026-11-20T02:00:00Z', removed_at: null, removed_by_id: null, created_by_id: null,
+        recipient: true, client_signs: false, sign_how: 'online', client_chop: false, company_chop: false, sealed: false, signer_id: null, issue_fields: [] });
       DB.templates.push({ id: nid('tp'), key: key, kind: 'document', language: r[1], version: 1, subject: r[6], body: r[7], status: 'live', effective_from: '2026-11-20', sample: false });
     });
     return DB.doc_templates;
   }
-  function docTplCheck(text) {
-    var all = DOC_FIELDS.concat(DOC_AGENCY), m, re = /\{\s*([^{}]*?)\s*\}/g;
+
+  function docSigning(id) {
+    var g = (DB.document_signing = DB.document_signing || {});
+    return g[id] || null;
+  }
+
+  window.__docSignSeed = function () {
+    DB.agency_profile = DB.agency_profile || {};
+    if (!DB.agency_profile.chop_url) DB.agency_profile.chop_url = '/img/icon-512.png';
+    DB.__docSignOn = true;
+    docSignSeed();
+    persist();
+  };
+  function docSignSeed() {
+    if (DB.__docSignSeeded || !DB.__docSignOn) return;
+    DB.__docSignSeeded = true;
+
+    var t = { id: nid('dtpl'), name: 'Confidentiality Undertaking', language: 'en', format: 'letter', internal: false, signed: true, series: 'doc_letter',
+      to_line: '{recipient name}', attention_line: '{attention}', address_line: '{company}\n{address}', date_line: '{date}', tpl_key: 'document.sample9',
+      last_used_at: new Date(Date.now() - 2 * 864e5).toISOString(), use_section: 'clients.documents', use_level: 'work',
+      created_at: '2026-12-01T02:00:00Z', updated_at: '2026-12-01T02:00:00Z', removed_at: null, removed_by_id: null, created_by_id: null,
+      recipient: true, client_signs: true, sign_how: 'paper', client_chop: true, company_chop: true, sealed: true, signer_id: null,
+      issue_fields: [{ name: 'protected industries', type: 'list', hint: 'Property development' }, { name: 'period', type: 'text', hint: 'two (2) years' }] };
+    docTplSeed().push(t);
+    DB.templates.push({ id: nid('tp'), key: t.tpl_key, kind: 'document', language: 'en', version: 1, status: 'live', effective_from: '2026-12-01', sample: false,
+      subject: 'Confidentiality undertaking on leads and contact information',
+      body: 'Dear {attention},\n\nIn connection with the services {agency} provides to {company}, {agency} will not disclose, sell or share Client Data with any party in {protected industries}.\n\nThis undertaking continues for {period} after the services end.\n\nPlease sign and chop below to acknowledge and agree to this undertaking.' });
+    var cl = (DB.clients || []).filter(function (c) { return c.stage === 'active'; })[0] || (DB.clients || [])[0];
+    if (!t || !cl) return;
+    var at = function (d, h) { return new Date(Date.now() - d * 864e5 - (h || 0) * 36e5).toISOString(); };
+    var mk = function (n, state, ago) {
+      var id = nid('doc'), serial = 'ADP/LTR' + kualaDay().slice(2, 4) + kualaDay().slice(5, 7) + '-' + String(90 + n).padStart(4, '0');
+      var body = { en: 'Dear Ms Nur Aisyah Karim,\n\nIn connection with the services ' + ((window.ADspaceAgency || {}).trading_name || '') + ' provides to ' + (cl.legal_name || cl.name) +
+        ', we will not disclose, sell or share Client Data with any party in property development, property agency and real estate marketing.\n\nThis undertaking continues for two (2) years after the services end.',
+        template: { format: 'letter', internal: false, subject: '', recipient: true, client_signs: true, sign_how: 'paper', client_chop: true, company_chop: true,
+          chop_url: '', sealed: true, company: cl.legal_name || cl.name, fields: { 'protected industries': 'property development, property agency and real estate marketing', period: 'two (2) years' } } };
+      (DB.documents = DB.documents || []).push({ id: id, type_id: null, family: 'client', kind: t.name, serial: serial, client_id: cl.id, member_id: null,
+        issued_at: at(ago).slice(0, 10), title: 'Confidentiality undertaking on leads and contact information', salutation: '', closing: '',
+        recipient: { name: cl.legal_name || cl.name, attn: 'Ms Nur Aisyah Karim', address: 'Level 8, Menara Contoh', date: '', email: 'aisyah@example.com' },
+        body: body, languages: ['en'], signatory: { name: 'Daniel Lim', designation: 'Director' }, signed: true, source: 'portal', issued_by: 'Daniel Lim',
+        idem_key: null, created_at: at(ago, 1), voided_at: null, template_id: t.id, template_version: 1, doc_code: 'K3PQ9WD' + n });
+      var g = { document_id: id, drafted_at: at(ago, 2), issued_at: at(ago, 1), signed_at: null, signed: null, scan_key: null, seal_key: null, seal_sha: null, file_sha: null,
+        sealed_at: null, sealed_by: null, sent_at: null, sent_to: null, sent_by: null };
+      if (state !== 'issued') {
+        g.signed_at = at(ago - 1); g.scan_key = 'private/documents/' + id + '/aaaaaaaa-0000-4000-8000-00000000000' + n + '.pdf';
+        g.signed = { via: 'paper', signer: { name: 'Nur Aisyah Karim', designation: 'Director' }, on: at(ago - 1).slice(0, 10), chop: true, by: 'Daniel Lim' };
+      }
+      if (state === 'sealed') { g.seal_key = 'private/documents/' + id + '/bbbbbbbb-0000-4000-8000-00000000000' + n + '.pdf'; g.seal_sha = 'cd'.repeat(32); g.file_sha = 'ab'.repeat(32);
+        g.sealed_at = at(ago - 2); g.sealed_by = 'Daniel Lim'; }
+      (DB.document_signing = DB.document_signing || {})[id] = g;
+    };
+    mk(1, 'issued', 3); mk(2, 'signed', 6); mk(3, 'sealed', 9);
+
+    var first = (DB.documents || []).filter(function (x) { return x.template_id === t.id; })[0];
+    if (first) {
+      var g0 = DB.document_signing[first.id];
+      first.body.template.sign_how = 'online'; first.body.template.client_chop = false;
+      g0.sign_key = 'sgnwalk00001'; g0.sent_at = new Date(Date.now() - 2 * 864e5).toISOString(); g0.sent_to = 'aisyah@example.com'; g0.sent_by = 'Daniel Lim';
+      g0.steps = [{ step: 'sent', at: g0.sent_at, email: g0.sent_to }];
+    }
+  }
+  function docRecord(id) {
+    docSignSeed();
+    var d = (DB.documents || []).filter(function (x) { return x.id === id; })[0];
+    if (!d || !regMay(d.family, 'view')) return { error: 'not-found' };
+    if (!d.template_id) return { error: 'not-template' };
+    var g = docSigning(id) || { drafted_at: d.created_at, issued_at: d.created_at };
+    var o = (d.body || {}).template || {};
+    return { ok: true, id: d.id, serial: d.serial, kind: d.kind, title: d.title, family: d.family, client_id: d.client_id,
+      client: ((DB.clients || []).filter(function (c) { return c.id === d.client_id; })[0] || {}).name || null,
+      company: o.company || null, recipient: d.recipient, signatory: d.signatory, issued_by: d.issued_by, voided: Boolean(d.voided_at), code: d.doc_code,
+      client_signs: Boolean(o.client_signs), sign_how: o.sign_how || 'online', client_chop: Boolean(o.client_chop), company_chop: Boolean(o.company_chop),
+      sealed_copy: Boolean(o.sealed), drafted_at: g.drafted_at, issued_at: g.issued_at, sent_at: g.sent_at || null, sent_to: g.sent_to || null, sent_by: g.sent_by || null,
+      signed_at: g.signed_at || null, signed: g.signed || null, scan: Boolean(g.scan_key), sealed_at: g.sealed_at || null, sealed_by: g.sealed_by || null,
+      sealed: Boolean(g.seal_key), seal_sha: g.seal_sha || null, steps: (g.steps || []).slice(), checks: 0, may_work: regMay(d.family, 'work') };
+  }
+  function docFileMay(id, kind) {
+    var d = (DB.documents || []).filter(function (x) { return x.id === id; })[0];
+    if (!opsMe() || !d || d.voided_at || !d.template_id || !regMay(d.family, 'work')) return null;
+    var g = docSigning(id), o = (d.body || {}).template || {};
+    if (!g || g.seal_key) return null;
+    if (kind === 'scan' && o.client_signs && !g.signed_at) return d.id;
+    if (kind === 'seal' && o.sealed && (g.signed_at || !o.client_signs)) return d.id;
+    return null;
+  }
+  function docTplCheck(text, own) {
+    var all = DOC_FIELDS.concat(DOC_AGENCY).concat(own || []), m, re = /\{\s*([^{}]*?)\s*\}/g;
     while ((m = re.exec(text))) {
       var k = m[1].toLowerCase().replace(/\s+/g, ' ');
       if (all.indexOf(k) < 0) return { error: 'unknown-field', field: '{' + m[1] + '}', fields: all };
@@ -2865,7 +2955,7 @@ function cardSlugFree(name, self, email) {
     if (name === 'doc_templates_list') {
       if (!me) return { error: 'denied' };
       var bl = docBuiltins();
-      return { ok: true, manage: manage, fields: DOC_FIELDS.concat(DOC_AGENCY),
+      return { ok: true, manage: manage, fields: DOC_FIELDS.concat(DOC_AGENCY), chop: Boolean((DB.agency_profile || {}).chop_url),
         builtins: (DB.doc_types || []).filter(function (d) { return d.active !== false && d.family !== 'quote_cover'; }).map(function (d) {
           var use = docTypeUse(d), may = opsAllowed(use, d.use_level || 'work') && regMay(d.family, 'work');
           var last = (DB.documents || []).filter(function (x) { return x.type_id === d.id; }).map(function (x) { return x.created_at; }).sort().pop() || null;
@@ -2880,6 +2970,8 @@ function cardSlugFree(name, self, email) {
           return { id: t.id, name: t.name, language: t.language, format: t.format, internal: t.internal, signed: t.signed, series: t.series,
             to_line: t.to_line, attention_line: t.attention_line, address_line: t.address_line, date_line: t.date_line,
             use_section: t.use_section || 'register.documents', use_level: t.use_level || 'work',
+            recipient: t.recipient !== false, client_signs: Boolean(t.client_signs), sign_how: t.sign_how || 'online', client_chop: Boolean(t.client_chop),
+            company_chop: Boolean(t.company_chop), sealed: Boolean(t.sealed), signer_id: t.signer_id || null, issue_fields: (t.issue_fields || []).slice(),
             may_use: opsAllowed(t.use_section || 'register.documents', t.use_level || 'work'), last_used_at: t.last_used_at, updated_at: t.updated_at, version: w.version, effective_from: w.effective_from,
             subject: w.subject, body: w.body };
         }).sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; }) };
@@ -2897,7 +2989,31 @@ function cardSlugFree(name, self, email) {
       if (sb.length > 200) return { error: 'bad-subject' };
       if (bd.length < 2 || bd.length > 20000) return { error: 'bad-body' };
       if (ln[0].length > 200 || ln[1].length > 200 || ln[2].length > 400 || ln[3].length > 200) return { error: 'too-long' };
-      var chk = docTplCheck(ln.concat([sb, bd]).join('\n'));
+
+      var old0 = a.p_id ? rows.filter(function (x) { return x.id === a.p_id; })[0] || {} : {};
+      var sgn = a.p_signing && typeof a.p_signing === 'object' ? a.p_signing : {};
+      var pick = function (k, d) { return sgn[k] !== undefined ? sgn[k] : old0[k] !== undefined ? old0[k] : d; };
+      var intl = Boolean(a.p_internal) && a.p_format === 'standard';
+      var opt = { recipient: pick('recipient', true) !== false, client_signs: Boolean(pick('client_signs', false)) && !intl, sign_how: pick('sign_how', 'online'),
+        company_chop: Boolean(pick('company_chop', false)), sealed: Boolean(pick('sealed', false)) && !intl,
+        signer_id: 'signer_id' in sgn ? sgn.signer_id || null : old0.signer_id || null };
+      opt.client_chop = Boolean(pick('client_chop', false)) && opt.client_signs && opt.sign_how === 'paper';
+      if (['online', 'paper'].indexOf(opt.sign_how) < 0) return { error: 'bad-how' };
+      if (opt.company_chop && !(DB.agency_profile || {}).chop_url) return { error: 'no-chop' };
+      if (opt.signer_id && !(DB.team_members || []).some(function (m) { return m.id === opt.signer_id && m.active !== false; })) return { error: 'bad-signer' };
+      var flds = 'fields' in sgn ? sgn.fields : old0.issue_fields || [], seen = [], own = [];
+      if (!Array.isArray(flds)) return { error: 'bad-fields' };
+      if (flds.length > 10) return { error: 'too-many-fields' };
+      for (var fi = 0; fi < flds.length; fi++) {
+        var fn0 = String(flds[fi].name || '').toLowerCase().replace(/\s+/g, ' ').trim(), ft = flds[fi].type || 'text';
+        if (!/^[a-z][a-z0-9 ]{1,39}$/.test(fn0)) return { error: 'bad-field-name', field: fn0 };
+        if (DOC_FIELDS.concat(DOC_AGENCY).indexOf(fn0) > -1) return { error: 'field-taken', field: fn0 };
+        if (seen.indexOf(fn0) > -1) return { error: 'field-twice', field: fn0 };
+        if (['text', 'list'].indexOf(ft) < 0) return { error: 'bad-field-type', field: fn0 };
+        seen.push(fn0); own.push({ name: fn0, type: ft, hint: String(flds[fi].hint || '').trim().slice(0, 80) });
+      }
+      opt.issue_fields = own;
+      var chk = docTplCheck(ln.concat([sb, bd]).join('\n'), seen);
       if (chk) return chk;
       if (rows.some(function (t) { return !t.removed_at && t.name.toLowerCase() === nm.toLowerCase() && t.id !== a.p_id; })) return { error: 'taken' };
       var now = new Date().toISOString(), internal = Boolean(a.p_internal) && a.p_format === 'standard';
@@ -2907,6 +3023,7 @@ function cardSlugFree(name, self, email) {
           series: a.p_series, to_line: ln[0], attention_line: ln[1], address_line: ln[2], date_line: ln[3], tpl_key: key,
           use_section: a.p_use_section, use_level: a.p_use_level,
           last_used_at: null, created_by_id: me.id, created_at: now, updated_at: now, removed_at: null, removed_by_id: null };
+        Object.keys(opt).forEach(function (k) { row[k] = opt[k]; });
         rows.push(row);
         DB.templates.push({ id: nid('tp'), key: key, kind: 'document', language: a.p_language, version: 1, subject: sb, body: bd, status: 'live', effective_from: day, sample: false });
         logAct('document.template', 'Document templates', nm + ' · created');
@@ -2927,6 +3044,7 @@ function cardSlugFree(name, self, email) {
       t.name = nm; t.language = a.p_language; t.format = a.p_format; t.internal = internal; t.signed = Boolean(a.p_signed); t.series = a.p_series;
       t.to_line = ln[0]; t.attention_line = ln[1]; t.address_line = ln[2]; t.date_line = ln[3]; t.updated_at = now;
       t.use_section = a.p_use_section; t.use_level = a.p_use_level;
+      Object.keys(opt).forEach(function (k) { t[k] = opt[k]; });
       logAct('document.template', 'Document templates', nm + ' · Version ' + ver);
       persist();
       return { ok: true, id: t.id, version: ver, updated_at: now };
@@ -2971,7 +3089,23 @@ function cardSlugFree(name, self, email) {
       var cl = a.p_client ? (DB.clients || []).filter(function (c) { return c.id === a.p_client; })[0] : null;
       if (a.p_client && !cl) return { error: 'no-client' };
       var sig = a.p_signatory || {}, signer = String(sig.name || '').trim();
+      if (tt.signed && tt.signer_id) {
+        var fx = (DB.team_members || []).filter(function (m) { return m.id === tt.signer_id; })[0];
+        if (!fx) return { error: 'no-signatory' };
+        sig = { name: fx.name, designation: fx.designation || '' }; signer = fx.name;
+      }
       if (tt.signed && !signer) return { error: 'no-signatory' };
+      var em = String(a.p_email || '').trim().toLowerCase();
+      if (em && !/^[^@\s<>"']+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(em)) return { error: 'bad-email' };
+      if (tt.company_chop && !(DB.agency_profile || {}).chop_url) return { error: 'no-chop' };
+      var ownV = {}, pf = a.p_fields && typeof a.p_fields === 'object' ? a.p_fields : {};
+      (tt.issue_fields || []).forEach(function (f) {
+        var v = pf[f.name];
+        if (f.type === 'list') {
+          var it = (Array.isArray(v) ? v : []).map(function (x) { return String(x).replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+          ownV[f.name] = it.length < 2 ? it.join('') : it.slice(0, -1).join(tt.language === 'zh' ? '、' : ', ') + (tt.language === 'zh' ? '和' : ' and ') + it[it.length - 1];
+        } else ownV[f.name] = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+      });
       var idem = String(a.p_idem || '').trim();
       if (idem) {
         var had = (DB.documents || []).filter(function (d) { return d.idem_key === idem; })[0];
@@ -2985,26 +3119,111 @@ function cardSlugFree(name, self, email) {
         agency: (window.ADspaceAgency || {}).trading_name, 'agency legal name': (window.ADspaceAgency || {}).legal_name };
       var pv = a.p_values || {};
       ['date', 'recipient name', 'attention', 'company', 'address'].forEach(function (k) { if (pv[k] != null) vals[k] = String(pv[k]).trim().slice(0, 400); });
-      var out = {}, miss = null;
-      [['to', tt.to_line], ['attn', tt.attention_line], ['address', tt.address_line], ['date', tt.date_line], ['title', w.subject], ['body', w.body]].some(function (p) {
+      Object.keys(ownV).forEach(function (k) { vals[k] = ownV[k]; });
+      var out = {}, miss = null, noRc = tt.format === 'letter' && tt.recipient === false;
+      [['to', noRc ? '' : tt.to_line], ['attn', noRc ? '' : tt.attention_line], ['address', noRc ? '' : tt.address_line], ['date', tt.date_line], ['title', w.subject], ['body', w.body]].some(function (p) {
         var fl = docTplFill(p[1], vals);
         if (fl.missing) { miss = fl.missing; return true; }
         out[p[0]] = fl.text;
         return false;
       });
       if (miss) return { error: 'missing-field', field: miss };
-      var body = {}; body[tt.language] = out.body; body.template = { format: tt.format, internal: tt.internal, subject: sub };
+      var body = {}; body[tt.language] = out.body; body.template = { format: tt.format, internal: tt.internal, subject: sub,
+        recipient: tt.recipient !== false, client_signs: Boolean(tt.client_signs), sign_how: tt.sign_how || 'online', client_chop: Boolean(tt.client_chop),
+        company_chop: Boolean(tt.company_chop), chop_url: tt.company_chop ? (DB.agency_profile || {}).chop_url || null : null, sealed: Boolean(tt.sealed),
+        company: cl ? cl.legal_name || cl.name : out.to || null, fields: ownV };
       var doc = { id: nid('doc'), type_id: null, family: fam, kind: tt.name, serial: ref, client_id: a.p_client || null, member_id: null,
         issued_at: dday, title: out.title, salutation: '', closing: '',
-        recipient: { name: out.to, attn: out.attn, address: out.address, date: out.date }, body: body, languages: [tt.language],
+        recipient: Object.assign({ name: out.to, attn: out.attn, address: out.address, date: out.date }, em ? { email: em } : {}), body: body, languages: [tt.language],
         signatory: signer ? { name: signer, designation: String(sig.designation || '').trim() } : null, signed: tt.signed,
         source: 'portal', issued_by: me.name, idem_key: idem || null, created_at: new Date().toISOString(), voided_at: null,
         template_id: tt.id, template_version: w.version, doc_code: null };
       (DB.documents = DB.documents || []).push(doc);
+      var drafted = a.p_drafted_at && Date.parse(a.p_drafted_at) > Date.now() - 864e5 && Date.parse(a.p_drafted_at) <= Date.now() ? a.p_drafted_at : doc.created_at;
+      (DB.document_signing = DB.document_signing || {})[doc.id] = { document_id: doc.id, drafted_at: drafted, issued_at: doc.created_at };
       tt.last_used_at = new Date().toISOString();
       logAct('document.issued', cl ? cl.name : 'Documents', ref + ' · ' + tt.name);
       persist();
       return { ok: true, id: doc.id, serial: ref };
+    }
+
+    if (name === 'doc_record') { if (!me) return { error: 'denied' }; return docRecord(a.p_doc); }
+    if (name === 'doc_file_may') return docFileMay(a.p_doc, a.p_kind);
+
+    if (name === 'doc_sign_read' || name === 'doc_sign_finish') {
+      docSignSeed();
+      var sk = String(a.p_key || ''), sid = Object.keys(DB.document_signing || {}).filter(function (k) { return DB.document_signing[k].sign_key === sk; })[0];
+      var sg0 = sid && DB.document_signing[sid], sd0 = sid && (DB.documents || []).filter(function (x) { return x.id === sid; })[0];
+      if (!/^[a-z0-9]{12}$/.test(sk) || !sg0 || !sd0) return { error: 'not-found' };
+      if (name === 'doc_sign_finish') {
+        if (sd0.voided_at) return { error: 'void' };
+        if (sg0.signed_at) return { error: 'signed', id: sd0.id };
+        var pc = sg0.pending_code;
+        if (!pc) return { error: 'no-code' };
+        if (String(a.p_code || '') !== pc.code) { pc.tries = (pc.tries || 0) + 1; persist(); return { error: 'wrong', left: Math.max(0, 5 - pc.tries) }; }
+        sg0.signed_at = new Date().toISOString();
+        sg0.signed = { via: 'online', signer: pc.payload.signer, signature: pc.payload.signature, record: { at: sg0.signed_at, email: sg0.sent_to } };
+        (sg0.steps = sg0.steps || []).push({ step: 'signed', at: sg0.signed_at, email: sg0.sent_to });
+        sg0.pending_code = null;
+        logAct('document.signed', 'Documents', sd0.serial + ' · signed online by ' + pc.payload.signer.name, sd0.client_id);
+        persist();
+        return { ok: true, at: sg0.signed_at };
+      }
+      var st0 = sd0.voided_at ? 'void' : sg0.seal_key ? 'sealed' : sg0.signed_at ? 'signed' : 'open';
+      if (st0 === 'void') return { ok: true, state: 'void', serial: sd0.serial };
+      var em0 = String(sg0.sent_to || '');
+      var rc0 = {}; Object.keys(sd0.recipient || {}).forEach(function (k) { if (k !== 'email') rc0[k] = sd0.recipient[k]; });
+      return { ok: true, state: st0, email: em0.indexOf('@') > 0 ? em0.charAt(0) + '•••@' + em0.split('@')[1] : '',
+        doc: { id: sd0.id, serial: sd0.serial, kind: sd0.kind, family: 'other', issued_at: sd0.issued_at, title: sd0.title, salutation: sd0.salutation,
+          closing: sd0.closing, recipient: rc0, body: sd0.body, languages: sd0.languages, signatory: sd0.signatory, signed: sd0.signed, doc_code: sd0.doc_code },
+        company: ((sd0.body || {}).template || {}).company || null,
+        signed: sg0.signed_at ? { name: sg0.signed.signer.name, designation: sg0.signed.signer.designation, at: sg0.signed_at,
+          signature: sg0.signed.via === 'online' ? sg0.signed.signature : null } : null, sealed_at: sg0.sealed_at || null };
+    }
+    if (name === 'doc_file_key') {
+      docSignSeed();
+      var fd = (DB.documents || []).filter(function (x) { return x.id === a.p_doc; })[0];
+      if (!me || !fd || !regMay(fd.family, 'view')) return { error: 'not-found' };
+      var fg = docSigning(fd.id) || {}, fk = a.p_kind === 'seal' ? fg.seal_key : a.p_kind === 'scan' ? fg.scan_key : null;
+      return fk ? { key: fk, client: 'documents/' + fd.id } : { error: 'not-kept' };
+    }
+    if (name === 'doc_sign_paper' || name === 'doc_sign_revert' || name === 'doc_seal') {
+      docSignSeed();
+      if (!me) return { error: 'denied' };
+      var sd = (DB.documents || []).filter(function (x) { return x.id === a.p_doc; })[0];
+      if (!sd || !regMay(sd.family, 'view')) return { error: 'not-found' };
+      if (!regMay(sd.family, 'work')) return { error: 'denied' };
+      var sg = docSigning(sd.id), so = (sd.body || {}).template || {};
+      if (!sg) return { error: 'not-found' };
+      var who0 = (DB.clients || []).filter(function (c) { return c.id === sd.client_id; })[0];
+      if (name === 'doc_sign_paper') {
+        var pl = a.p_payload || {}, nm0 = String(pl.name || '').replace(/\s+/g, ' ').trim(), on0 = String(pl.signed_on || '');
+        if (sd.voided_at) return { error: 'voided' };
+        if (!so.client_signs) return { error: 'not-signed-kind' };
+        if (sg.signed_at) return { error: 'signed' };
+        if (!new RegExp('^private/documents/' + sd.id + '/[0-9a-f-]{36}\\.(pdf|jpg|png)$').test(String(pl.scan_key || ''))) return { error: 'no-scan' };
+        if (nm0.length < 2 || nm0.length > 80) return { error: 'bad-name' };
+        if (String(pl.designation || '').length > 80) return { error: 'too-long' };
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(on0) || on0 < String(sd.issued_at).slice(0, 10) || on0 > kualaDay()) return { error: 'bad-date' };
+        sg.signed_at = new Date().toISOString(); sg.scan_key = pl.scan_key;
+        sg.signed = { via: 'paper', signer: { name: nm0, designation: String(pl.designation || '').trim() }, on: on0, chop: Boolean(pl.chop), by: me.name, by_id: me.id };
+        logAct('document.signed', who0 ? who0.name : 'Documents', sd.serial + ' · signed on paper by ' + nm0, sd.client_id);
+      } else if (name === 'doc_sign_revert') {
+        if (!sg.signed_at) return { error: 'not-signed' };
+        if (sg.seal_key) return { error: 'sealed' };
+        if ((sg.signed || {}).via !== 'paper') return { error: 'online' };
+        sg.signed_at = null; sg.signed = null; sg.scan_key = null;
+        logAct('document.unsigned', who0 ? who0.name : 'Documents', sd.serial + ' · marked not signed', sd.client_id);
+      } else {
+        if (sg.seal_key) return { ok: true, kept: true };
+        if (!docFileMay(sd.id, 'seal')) return { error: 'not-ready' };
+        if (!sg.seal_intent || sg.seal_intent.key !== a.p_key) return { error: 'bad-key' };
+        if (!/^[0-9a-f]{64}$/.test(String(a.p_sha || ''))) return { error: 'bad-sha' };
+        sg.seal_key = a.p_key; sg.file_sha = sg.seal_intent.sha; sg.seal_sha = a.p_sha; sg.sealed_at = new Date().toISOString(); sg.sealed_by = me.name;
+        logAct('document.sealed', who0 ? who0.name : 'Documents', sd.serial + ' · sealed', sd.client_id);
+      }
+      persist();
+      return docRecord(sd.id);
     }
     return null;
   }
@@ -7369,6 +7588,7 @@ function cardSlugFree(name, self, email) {
     guide: ['verification link'], performance: [], 'ad-report': ['short link address'],
     'ai-prompt': ['brand', 'handle', 'what', 'ai.report-draft.avoid'],
     pos: ['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link', 'agency', 'agency legal name'],
+    docsign: ['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link', 'agency', 'agency legal name'],
     'asset-terms': ['agency', 'agency legal name']
   };
 
@@ -13796,7 +14016,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (name === 'campaign_revert_approval') return Promise.resolve({ data: revertApproval(args), error: null });
 
-    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_access_set$/.test(name)) {
+    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_access_set$|^doc_(record|sign_paper|sign_revert|seal|file_may|file_key|sign_read|sign_finish)$/.test(name)) {
       var dtR = window.__refuseRpc && window.__refuseRpc[name];
       if (dtR) return Promise.resolve({ data: null, error: { message: dtR } });
       return Promise.resolve({ data: docTpl(name, args || {}), error: null });
@@ -18251,7 +18471,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (!apV || typeof apV !== 'object' || Array.isArray(apV)) return apNo('bad-request');
       var AP_EDIT = ['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website', 'facebook_url', 'map_url', 'wordmark_url',
         'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone',
-        'currency', 'currency_sign', 'locale', 'tax_label'];
+        'currency', 'currency_sign', 'locale', 'tax_label', 'chop_url'];
       var AP_LOCK = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
       var AP_SYSTEM = ['deploy_key_expires'];
       var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Business Registration Number (BRN)', tax_no: 'Tax Registration Number', address: 'Address',
@@ -18260,7 +18480,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         font_medium: 'Medium font', font_mark: 'Agency name font', country: 'Country', time_zone: 'Time zone', currency: 'Currency', currency_sign: 'Currency sign',
         locale: 'Number format', tax_label: 'Tax name', portal_domain: 'Portal address', link_domain: 'Short links', short_domain: 'File access domain',
         sender_domain: 'Sending domain', cdn_base: 'Files', verify_url: 'Verify address', service_terms_url: 'Service Terms address',
-        deploy_key_expires: 'Deploy key expires on' };
+        deploy_key_expires: 'Deploy key expires on', chop_url: 'Company chop' };
       var apSafe = '[^\\s"\'<>`\\\\]';
       var apOk = function (k, v) {
         if (k === 'trading_name' || k === 'legal_name') return v.length >= 1 && v.length <= 120;
@@ -18271,6 +18491,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (k === 'website' || k === 'verify_url' || k === 'service_terms_url') return new RegExp('^[a-z0-9-]+(\\.[a-z0-9-]+)+(/' + apSafe + '*)?$').test(v);
         if (/^(facebook_url|map_url|cdn_base|wordmark_url)$/.test(k)) return new RegExp('^https://' + apSafe + '+$').test(v);
         if (/^(monogram_url|favicon_url|touch_icon_url|icon_url|font_text|font_bold|font_medium|font_mark)$/.test(k)) return new RegExp('^(https://|/)' + apSafe + '+$').test(v);
+        if (k === 'chop_url') return v === '' || new RegExp('^(https://|/)' + apSafe + '+$').test(v);
         if (k === 'country') return /^[A-Z]{2}$/.test(v);
         if (k === 'currency') return /^[A-Z]{3}$/.test(v);
         if (k === 'currency_sign') return v.length >= 1 && v.length <= 6;
@@ -19027,7 +19248,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: JSON.parse(JSON.stringify(heOut)), error: null });
     }
 
-    if (/^pos_/.test(name)) {
+    if (/^pos_|^docsign_email_template/.test(name)) {
       var psNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return psNo(window.__refuseRpc[name]);
       var psA = args || {};
@@ -19039,6 +19260,30 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!DB.pos_account || DB.pos_account.id !== Number(psA.p_id)) {
           DB.pos_account = { id: Number(psA.p_id), name: psA.p_name || null };
           logAct('team.changed', 'Bukku', 'Payments deposited to: ' + (psWas || 'not set') + ' → ' + (psA.p_name || psA.p_id));
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
+
+      if (name === 'docsign_email_templates_get' || name === 'docsign_email_template_save') {
+        if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
+        if (!DB.docsign_email_templates) DB.docsign_email_templates = [
+          { kind: 'request', lang: 'en', subject: 'Please sign: {document} ({reference})', body: 'Dear {name},\n\n{issued by} of {agency} has issued the {document} ({reference}) for {company} to sign.\n\nYou will confirm your signature with a code sent to this email address.', button: 'Read and sign' },
+          { kind: 'copy', lang: 'en', subject: 'Signed copy: {document} ({reference})', body: 'Dear {name},\n\nThe {document} ({reference}), signed by {signed by} on {signed on}, is confirmed and sealed. Keep this copy for your records.\n\nIts Document ID is {document id}.', button: 'Download signed copy' }];
+        if (name === 'docsign_email_templates_get') return Promise.resolve({ data: { ok: true, rows: JSON.parse(JSON.stringify(DB.docsign_email_templates)) }, error: null });
+        var dsT = DB.docsign_email_templates.filter(function (x) { return x.kind === psA.p_kind; })[0];
+        if (!dsT) return psNo('not-found');
+        var dsS = String(psA.p_subject || '').replace(/\s+/g, ' ').trim(), dsBd = String(psA.p_body || '').replace(/\r/g, '').trim(),
+          dsN = String(psA.p_button || '').replace(/\s+/g, ' ').trim();
+        if (dsS.length < 2 || dsS.length > 200) return psNo('bad-subject');
+        if (dsBd.length < 2 || dsBd.length > 5000) return psNo('bad-body');
+        if (dsN.length < 2 || dsN.length > 40) return psNo('bad-button');
+        var dsBad = tplCheck(dsS + '\n' + dsBd + '\n' + dsN, 'docsign');
+        if (dsBad) return tplNo(dsBad);
+        if (dsT.subject !== dsS || dsT.body !== dsBd || dsT.button !== dsN) {
+          logAct('team.changed', 'Email templates', (dsT.kind === 'request' ? 'Request to sign' : 'Signed copy') + ' · ' +
+            [dsT.subject !== dsS ? 'Subject: ' + dsT.subject + ' → ' + dsS : '', dsT.body !== dsBd ? 'Message' : '', dsT.button !== dsN ? 'Button: ' + dsT.button + ' → ' + dsN : ''].filter(Boolean).join(' · '));
+          dsT.subject = dsS; dsT.body = dsBd; dsT.button = dsN;
         }
         persist();
         return Promise.resolve({ data: { ok: true }, error: null });
@@ -19067,6 +19312,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         persist();
         return Promise.resolve({ data: { ok: true }, error: null });
       }
+      if (/^docsign_/.test(name)) return psNo('not-found');
       if (!posMay()) return psNo('denied');
       var psRows = posSeed();
       var psOne = psRows.filter(function (x) { return x.id === psA.p_id; })[0];
@@ -23324,6 +23570,55 @@ function opsCodeRange(cid, period, ty, src, seq) {
       functions: { invoke: function fnInvoke(name, opts) {
         window.__signed = (window.__signed || []).concat([{ name: name, body: opts && opts.body }]);
 
+        if (name === 'doc-sign') {
+          var dsB = (opts && opts.body) || {}, dsNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
+          docSignSeed();
+          if (dsB.action === 'send' || dsB.action === 'copy') {
+            var dsMe = opsMe(), dsD = (DB.documents || []).filter(function (x) { return x.id === dsB.document; })[0];
+            if (!dsMe || !dsD || !regMay(dsD.family, 'view')) return dsNo('not-found');
+            if (!regMay(dsD.family, 'work')) return dsNo('denied');
+            var dsG = DB.document_signing[dsD.id];
+            if (dsB.action === 'copy') {
+              if (!dsG.seal_key || !dsG.sent_to) return dsNo('not-sealed');
+              (DB.system_emails = DB.system_emails || []).push({ id: nid('se'), kind: 'doc_sign_copy', to_email: dsG.sent_to, reference: dsD.serial, created_at: new Date().toISOString(), status: 'sent' });
+              persist();
+              return Promise.resolve({ data: { ok: true, email: dsG.sent_to, status: 'sent' }, error: null });
+            }
+            if (dsD.voided_at) return dsNo('voided');
+            if (!((dsD.body || {}).template || {}).client_signs) return dsNo('not-signed-kind');
+            if (dsG.signed_at) return dsNo('signed');
+            var dsEm = String(dsB.email || (dsD.recipient || {}).email || '').trim().toLowerCase();
+            if (!/^[^@\s<>"']+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(dsEm)) return dsNo('bad-email');
+            dsG.sign_key = dsG.sign_key || Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8);
+            while (dsG.sign_key.length < 12) dsG.sign_key += 'x';
+            dsG.sign_key = dsG.sign_key.slice(0, 12);
+            dsG.sent_at = new Date().toISOString(); dsG.sent_to = dsEm; dsG.sent_by = dsMe.name;
+            (dsG.steps = dsG.steps || []).push({ step: 'sent', at: dsG.sent_at, email: dsEm });
+            (DB.system_emails = DB.system_emails || []).push({ id: nid('se'), kind: 'doc_sign_request', to_email: dsEm, reference: dsD.serial, created_at: dsG.sent_at, status: 'sent' });
+            logAct('document.sent', 'Documents', dsD.serial + ' · sent for signature to ' + dsEm, dsD.client_id);
+            persist();
+            return Promise.resolve({ data: { ok: true, email: dsEm, status: 'sent' }, error: null });
+          }
+          if (dsB.action === 'code') {
+            var ck0 = String(dsB.key || ''), cid = Object.keys(DB.document_signing || {}).filter(function (k) { return DB.document_signing[k].sign_key === ck0; })[0];
+            var cg = cid && DB.document_signing[cid];
+            if (!cg) return dsNo('not-found');
+            if (cg.signed_at) return dsNo('signed');
+            var pl = dsB.payload || {};
+            if (!pl.signer || String(pl.signer.name || '').trim().length < 2) return dsNo('bad-signer_name');
+            if (String(pl.signer.designation || '').trim().length < 2) return dsNo('bad-signer_designation');
+            if (!pl.signature || !(pl.signature.type === 'drawn' ? /L/.test(String(pl.signature.path || '')) : String(pl.signature.text || '').trim().length >= 2)) return dsNo('bad-signature');
+            if (pl.agree !== 'true') return dsNo('bad-agree');
+            var code = String(100000 + Math.floor(Math.random() * 900000));
+            cg.pending_code = { code: code, payload: pl, tries: 0 };
+            window.__docSignCode = code;
+            (cg.steps = cg.steps || []).push({ step: 'code', at: new Date().toISOString(), email: cg.sent_to });
+            persist();
+            var em1 = String(cg.sent_to || '');
+            return Promise.resolve({ data: { ok: true, email: em1.charAt(0) + '•••@' + em1.split('@')[1] }, error: null });
+          }
+          return dsNo('bad-request');
+        }
         if (name === 'pay-create') {
           var pcB = (opts && opts.body) || {}, pcNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
           if (window.__payCreate) return Promise.resolve({ data: { error: window.__payCreate }, error: null });
@@ -23468,6 +23763,24 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (r.error || d.error) return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', status: d.error === 'not-kept' ? 404 : 403 } };
             window.__voicePlayed = (window.__voicePlayed || []).concat([d.screen]);
             return { data: { url: 'data:audio/mpeg;base64,', expires_in: 300 }, error: null };
+          });
+        }
+
+        if (name === 'sign-download' && opts && opts.body && (opts.body.document || opts.body.docSignKey)) {
+          var dfErr = function (status) { return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', status: status } }; };
+          var dfAsk = opts.body.docSignKey ? Promise.resolve((function () {
+            var k1 = String(opts.body.docSignKey), i1 = Object.keys(DB.document_signing || {}).filter(function (k) { return DB.document_signing[k].sign_key === k1; })[0];
+            var g1 = i1 && DB.document_signing[i1];
+            return { data: g1 && g1.seal_key ? { key: g1.seal_key, client: 'documents/' + i1 } : { error: 'not-kept' } };
+          })()) : rpc('doc_file_key', { p_doc: opts.body.document.id, p_kind: opts.body.document.kind });
+          return dfAsk.then(function (r) {
+            var d = r.data || {};
+            if (r.error || d.error) return dfErr(d.error === 'not-kept' ? 404 : 403);
+            if (String(d.key).indexOf('private/' + d.client + '/') !== 0) return dfErr(400);
+            return fetch('https://s3.test/get/' + d.key).then(function (res) {
+              if (!res.ok) return dfErr(404);
+              return res.blob().then(function (b) { return { data: new Blob([b], { type: /\.pdf$/.test(d.key) ? 'application/pdf' : 'application/octet-stream' }), error: null }; });
+            }).catch(function () { return { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' } }; });
           });
         }
         if (name === 'sign-download' && opts && opts.body && opts.body.personnel) {
@@ -25170,6 +25483,31 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var pk2 = 'private/personnel/' + r.data + '/' + [ph(8), ph(4), ph(4), ph(4), ph(12)].join('-') + '.' + String(bd.ext).toLowerCase();
             return { data: { uploadUrl: 'https://s3.test/put/' + pk2, publicUrl: null, key: pk2, contentType: upType }, error: null };
           });
+        }
+
+        if (name === 'sign-upload' && (bd.purpose === 'docscan' || bd.purpose === 'docseal')) {
+          var dsl = bd.purpose === 'docseal', dx = String(bd.ext || '').toLowerCase();
+          if ((dsl ? ['pdf'] : ['pdf', 'jpg', 'png']).indexOf(dx) < 0) return upRefuse('bad_extension');
+          if (!(Number(bd.size) >= 1 && Number(bd.size) <= 20971520)) return upRefuse('too_large');
+          return rpc('doc_file_may', { p_doc: bd.documentId || null, p_kind: dsl ? 'seal' : 'scan' }).then(function (r) {
+            if (r.error || !r.data || r.data !== bd.documentId) return upRefuse('not_allowed');
+            var dh = function (n) { var o = ''; while (o.length < n) o += Math.random().toString(16).slice(2); return o.slice(0, n); };
+            var dk = 'private/documents/' + r.data + '/' + [dh(8), dh(4), dh(4), dh(4), dh(12)].join('-') + '.' + dx;
+            if (!dsl) return { data: { uploadUrl: 'https://s3.test/put/' + dk, publicUrl: null, key: dk, contentType: upType }, error: null };
+            var dsh = String(bd.sha256 || '').toLowerCase();
+            if (!/^[0-9a-f]{64}$/.test(dsh)) return upRefuse('bad_sha');
+            DB.document_signing[r.data].seal_intent = { key: dk, sha: dsh, at: new Date().toISOString() };
+            persist();
+            var dck = btoa(dsh.match(/../g).map(function (h) { return String.fromCharCode(parseInt(h, 16)); }).join(''));
+            return { data: { uploadUrl: 'https://s3.test/put/' + dk, publicUrl: null, key: dk, contentType: upType, checksum: dck }, error: null };
+          });
+        }
+        if (name === 'sign-upload' && bd.purpose === 'chop') {
+          if (['png', 'jpg', 'jpeg'].indexOf(String(bd.ext || '').toLowerCase()) < 0) return upRefuse('bad_extension');
+          if (!(Number(bd.size) >= 1 && Number(bd.size) <= 2097152)) return upRefuse('too_large');
+          if (!opsMe() || !opsGranted('team.settings', 'manage')) return upRefuse('not_allowed');
+          var chk2 = 'content/agency/' + Date.now().toString(16) + '-chop.' + String(bd.ext).toLowerCase();
+          return Promise.resolve({ data: { uploadUrl: 'https://s3.test/put/' + chk2, publicUrl: window.ADspaceAgency.cdn_base + '/' + chk2, key: chk2, contentType: upType }, error: null });
         }
 
         if (name === 'sign-upload' && bd.purpose === 'outstation') {
