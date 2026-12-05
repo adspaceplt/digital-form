@@ -95571,7 +95571,7 @@ begin
   if (r.kind, r.happened_on, r.what) is not distinct from (p_kind, p_on, v_what) then return jsonb_build_object('ok', true, 'same', true); end if;
   update public.asset_reports set kind = p_kind, happened_on = p_on, what = v_what, updated_at = now() where id = r.id;
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'asset.report_edited', r.ref, 'What happened changed');
+  values (me.name, 'asset.report_edited', r.ref, 'Description edited');
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.asset_report_edit(uuid, text, date, text, timestamptz) from public, anon;
@@ -96035,7 +96035,7 @@ begin
   if n > 0 then
     insert into public.activity_log (actor, action, subject, detail)
     values (me.name, 'asset.deducted', 'Deductions', n || case when n = 1 then ' line' else ' lines' end ||
-            case when p_done then ' ticked as deducted' else ' unticked' end);
+            case when p_done then ' marked as deducted' else ' unmarked' end);
   end if;
   return jsonb_build_object('ok', true, 'changed', n);
 end $$;
@@ -96255,7 +96255,7 @@ begin
   if d.id is null then return jsonb_build_object('error', 'not-disposed'); end if;
   update public.asset_disposals set reverted_at = now(), reverted_by = me.name, reverted_by_id = me.id where id = d.id;
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'asset.disposed', a.ref, a.name || ': disposal reverted, back in the register');
+  values (me.name, 'asset.disposed', a.ref, a.name || ': disposal reverted');
   return jsonb_build_object('ok', true, 'row', public.asset_json(a.id));
 end $$;
 revoke all on function public.asset_dispose_revert(uuid) from public, anon;
@@ -96325,7 +96325,7 @@ begin
     update public.ops_notifications set read_at = coalesce(read_at, now()) where dedupe_key like 'asset.check:' || c.id::text || ':%';
   end if;
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'asset.check', 'Yearly check ' || c.year, case when p_close then 'Yearly check closed' else 'Yearly check opened again' end);
+  values (me.name, 'asset.check', 'Yearly check ' || c.year, case when p_close then 'Yearly check closed' else 'Yearly check reopened' end);
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.asset_check_close(uuid, boolean) from public, anon;
@@ -96849,7 +96849,7 @@ begin
         when 'asset_pay_wear' then 'Colleague pays for fair wear' when 'asset_pay_accident' then 'Colleague pays for an accident'
         when 'asset_pay_negligence' then 'Colleague pays for negligence' when 'asset_pay_loss' then 'Colleague pays for a loss'
         when 'asset_decide_two' then 'HR recommends before an admin decides' when 'asset_dispute_days' then 'Dispute window'
-        when 'asset_deduct_months' then 'Salary deduction, most months' when 'asset_deduct_max' then 'Salary deduction, most a month'
+        when 'asset_deduct_months' then 'Salary deduction, maximum months' when 'asset_deduct_max' then 'Salary deduction, maximum per month'
         when 'asset_check_month' then 'Yearly check month' when 'asset_check_days' then 'Yearly check, days to answer'
         when 'leave_notice_days' then 'Leave notice'
         else 'Report due' end;

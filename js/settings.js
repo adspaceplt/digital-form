@@ -715,7 +715,7 @@
           meta: num('asset_dispute_days') == null ? '' : plural(Number(num('asset_dispute_days')), 'day', 'days') + ' from the decision' },
         biz && { id: 'astdeduct', name: 'Salary deduction', kind: 'edit',
           meta: num('asset_deduct_months') == null ? '' : 'At most ' + plural(Number(num('asset_deduct_months')), 'month', 'months') + ' · at most RM ' +
-            Number(num('asset_deduct_max')).toFixed(2) + ' a month · never above half of monthly wages · written consent required' },
+            Number(num('asset_deduct_max')).toFixed(2) + ' per month · never above half of monthly wages · written consent required' },
         biz && { id: 'astcheck', name: 'Yearly check', kind: 'edit',
           meta: num('asset_check_month') == null ? '' : Number(num('asset_check_month')) ? 'Every ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
             ' · ' + plural(Number(num('asset_check_days')), 'day', 'days') + ' to answer' : 'Off' }]]]);

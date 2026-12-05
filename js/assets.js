@@ -87,7 +87,7 @@
     'rep-gone': 'This damage report no longer exists. Refresh the page.',
     'not-held': 'You can report only an asset you hold.',
     'police-needed': 'Add the police report for a theft.',
-    disposed: 'This asset has been disposed. Revert the disposal first.',
+    disposed: 'This asset has been disposed of. Revert the disposal first.',
     'in-repair': 'This asset is in repair. Mark it repaired first.',
     held: 'This asset is held by a colleague. Return it first.',
     'bad-kind': 'Choose what happened.',
@@ -105,10 +105,10 @@
     'no-salary': 'A salary deduction needs the colleague\'s salary in Personnel. Choose One payment, or ask HR to add the salary.',
     paid: 'A payment or deduction has been recorded, so the decision cannot be reverted.',
     'bad-report': 'Choose a damage report of this asset.',
-    'bad-back': 'Choose a back by date on or after the sent date.',
-    'bad-why': 'Choose why it is being repaired.',
+    'bad-back': 'Choose a Back by date on or after the Sent on date.',
+    'bad-why': 'Choose a reason.',
     done: 'This repair is already done. Refresh the page.',
-    'not-disposed': 'This asset is not disposed. Refresh the page.',
+    'not-disposed': 'This asset has not been disposed of. Refresh the page.',
     exists: 'This year\'s check is already open.',
     closed: 'This check has closed.',
     accepted: 'You have accepted this decision.',
@@ -123,7 +123,7 @@
     var d = (r && r.data) || r || {};
     if (d.error === 'too-long' && d.max) return 'Enter up to ' + d.max.toLocaleString('en') + ' characters.';
     if (d.error === 'too-many-months' && d.max) return 'Enter ' + d.max + ' months or fewer.';
-    if (d.error === 'over-month-cap' && d.max != null) return 'Spread it over more months: at most ' + money(d.max, true) + ' a month.';
+    if (d.error === 'over-month-cap' && d.max != null) return 'Spread it over more months: at most ' + money(d.max, true) + ' per month.';
     if (d.error === 'over-value' && d.value != null) return 'Enter a cost no more than the current value, ' + money(d.value, true) + '.';
     if (d.error === 'bad-amount' && d.owed != null) return 'Enter an amount above zero and no more than ' + money(d.owed, true) + '.';
     return SAID[d.error] || 'Not saved. Please try again.';
@@ -542,7 +542,7 @@
     if (a.state === 'disposed') return '<p class="railnote">' + esc(DISP[a.disposal.how] + ' on ' + day(a.disposal.on)) + '.</p>' +
       (may('work') ? '<button class="btn ast-next" type="button" data-a="unbin">Revert</button>' : '');
     if (a.state === 'in_repair' && a.repair) return '<p class="railnote">' + esc('With ' + (a.repair.supplier || 'the repairer') + (a.repair.back_by ? ', due back ' + day(a.repair.back_by) : '') + '.' +
-      (a.holder ? ' Mark it repaired and it goes back to ' + a.holder.name + '.' : '')) + '</p>' +
+      '') + '</p>' +
       (may('work') ? '<button class="btn btn-primary ast-next" type="button" data-a="fixed">Mark repaired</button>' : '');
     if (!may('work')) return '';
     if (a.state === 'available') return '<p class="railnote">Available to assign.</p><button class="btn btn-primary ast-next" type="button" data-a="assign">Assign</button>';
@@ -757,7 +757,7 @@
       out += '<section class="rec-part ast-part">' + partHead('Disposal', '', work && a.disposal ? quiet('unbin', RET, 'Revert') : '') +
         '<div class="ast-holds">' + gone.map(function (x) {
           var gain = x.received != null && x.value_then != null ? Number(x.received) - Number(x.value_then) : null;
-          var line = [day(x.on), 'Value then ' + money(x.value_then || 0, true), x.received != null ? 'received ' + money(x.received, true) : '',
+          var line = [day(x.on), 'Value at disposal ' + money(x.value_then || 0, true), x.received != null ? 'received ' + money(x.received, true) : '',
             gain == null ? '' : gain >= 0 ? money(gain, true) + ' gain' : money(-gain, true) + ' loss', x.note || ''].filter(Boolean);
           return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(DISP[x.how]) + '</b><small>' + esc(line.join(' · ')) + '</small></span>' +
             '<span class="chip-state ' + (x.reverted_at ? 'is-off">Reverted' : 'is-off">Disposed') + '</span></div>';
@@ -793,7 +793,7 @@
         { name: 'member', label: 'Colleague', choices: [['', 'Choose a colleague']].concat(st.people.map(function (p) { return [p.id, p.name]; })), value: who },
         { name: 'kind', label: 'What happened', choices: KIND_CHOICES, seg: true, value: 'damaged' },
         { name: 'on', label: 'On', type: 'date', value: today(), max: today() },
-        { name: 'what', label: 'Tell us more', rows: 3 },
+        { name: 'what', label: 'Details', rows: 3 },
         fileField('Photos', 'Add photos', ids, function (get) { return a ? a.id : get('asset') && get('asset').value; }, 'damage', 'For a theft, add the police report.')
       ].filter(Boolean),
       check: function (x) { return x.asset === '' ? 'Choose an asset.' : !x.member ? SAID['bad-colleague'] : x.kind === 'stolen' && !ids.length ? SAID['police-needed'] : ''; }
@@ -859,7 +859,7 @@
     var files = (d.files || []).filter(function (f) { return !f.removed_at; });
     var what = '<section class="rec-part ast-part">' + partHead('What happened') +
       '<p class="ast-text">' + esc(r.what) + '</p>' +
-      '<dl class="facts ast-facts">' + fact('Kind', esc(KINDW[r.kind])) + fact('Happened on', esc(day(r.happened_on))) +
+      '<dl class="facts ast-facts">' + fact('Type', esc(KINDW[r.kind])) + fact('Happened on', esc(day(r.happened_on))) +
         fact('Reported by', esc(r.made_by || '')) + fact('About', esc(r.name)) + '</dl>' +
       (files.length ? '<div class="ast-files">' + files.map(function (f) {
         return '<button class="btn btn-sm btn-quiet" type="button" data-a="file" data-id="' + esc(f.id) + '">' + (f.kind === 'police' || /\.pdf$/i.test(f.name) ? FILE : CAM) + '<span>' + esc(f.name) + '</span></button>';
@@ -875,14 +875,14 @@
         esc([day(x.disputed_at), x.reason, x.final ? 'was: ' + decisionWords(x.final) : ''].filter(Boolean).join(' · ')) + '</small></span><span class="chip-state is-danger">Disputed</span></div>';
     }).join('');
     var decision = '<section class="rec-part ast-part">' + partHead('Decision', '', acts) +
-      '<div class="ast-decide">' + (two ? box('HR recommends', r.rec, 'Not yet') : '') +
-        box('Final decision', r.final, undecided ? 'Not yet' : '', r.final ? (r.as_rec ? 'As HR recommended' : two && r.rec ? 'Changed' : '') : '') + '</div>' +
+      '<div class="ast-decide">' + (two ? box('HR recommends', r.rec, 'Not recommended') : '') +
+        box('Final decision', r.final, undecided ? 'Not decided' : '', r.final ? (r.as_rec ? 'As HR recommended' : two && r.rec ? 'Changed' : '') : '') + '</div>' +
       answer + (rounds ? '<div class="ast-holds">' + rounds + '</div>' : '') + '</section>';
     var lines = r.lines || [];
     var pays = lines.length ? '<section class="rec-part ast-part">' + partHead('Payments', lines.filter(function (l) { return l.done_at; }).length + ' of ' + lines.length) +
       '<div class="ast-holds">' + lines.map(function (l) {
         var t = l.kind === 'salary' ? monthWord(l.month) + ' salary' : 'Payment on ' + day(l.paid_on);
-        var sub = l.done_at ? (l.kind === 'salary' ? 'Deducted, ticked by ' + (l.done_by || '') + ' · ' + day(l.done_at) : 'Recorded by ' + (l.done_by || '') + (l.note ? ' · ' + l.note : '')) : 'Due';
+        var sub = l.done_at ? (l.kind === 'salary' ? 'Deducted · marked by ' + (l.done_by || '') + ' · ' + day(l.done_at) : 'Recorded by ' + (l.done_by || '') + (l.note ? ' · ' + l.note : '')) : 'Due';
         return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(t) + (l.kind === 'salary' ? ' · ' + l.n + ' of ' + l.of_n : '') + '</b><small>' + esc(sub) + '</small></span>' +
           '<span class="ast-hold-end"><span class="ast-sum">' + esc(money(l.amount, true)) + '</span>' +
           (work && l.kind === 'payment' ? '<button class="btn btn-sm btn-quiet" type="button" data-a="payundo" data-id="' + esc(l.id) + '">Undo</button>' : '') + '</span></div>';
@@ -895,7 +895,7 @@
     else if (undecided && (r.rec || !two) && boss) next = '<p class="railnote">' + (r.rec ? 'HR has recommended. Confirm or change it.' : 'Decide what happens next.') + '</p><button class="btn btn-primary ast-next" type="button" data-a="decide">Decide</button>';
     else if (undecided && r.rec) next = '<p class="railnote">Waiting for an admin to decide.</p>';
     var side = owed + (next ? '<div class="railblock"><h3 class="railtitle">Next step</h3>' + next + '</div>' : '') +
-      '<div class="railblock"><h3 class="railtitle">Asset</h3><dl class="railmoney"><div><dt>Asset</dt><dd>' + esc(a.ref || '') + '</dd></div>' +
+      '<div class="railblock"><h3 class="railtitle">Asset</h3><dl class="railmoney"><div><dt>Reference</dt><dd>' + esc(a.ref || '') + '</dd></div>' +
       '<div><dt>Current value</dt><dd>' + (a.value != null ? esc(money(a.value, true)) : '—') + '</dd></div>' +
       '<div><dt>Status</dt><dd>' + esc((STATE[a.state] || STATE.available)[0]) + '</dd></div></dl>' +
       '<button class="btn btn-sm btn-quiet ast-next" type="button" data-a="toasset">Open asset</button></div>';
@@ -968,13 +968,13 @@
           value: base.amount != null && base.outcome === 'pays' ? Number(base.amount).toFixed(2) : '', note: 'Leave empty to work it out from the cost and the %.' },
         { name: 'how', label: 'Paid by', choices: [['salary', 'Salary deduction'], ['once', 'One payment']], seg: true, value: base.how || 'salary', required: false, half: true },
         { name: 'months', label: 'Months', inputMode: 'numeric', check: 'whole', required: false, half: true,
-          value: String(base.months || Math.min(4, Number(lim.months) || 4)), note: lim.months ? 'At most ' + plural(Number(lim.months), 'month', 'months') + ' and ' + money(lim.max, true) + ' a month.' : '' },
+          value: String(base.months || Math.min(4, Number(lim.months) || 4)), note: lim.months ? 'At most ' + plural(Number(lim.months), 'month', 'months') + ' and ' + money(lim.max, true) + ' per month.' : '' },
         { name: 'note', label: final ? 'Note to ' + r.name : 'Note', rows: 2, required: false, value: base.note || '' }
       ].filter(Boolean),
       preview: function (get) {
         if (get('outcome').value !== 'pays') return ['', '', ''];
         var amt = amountOf(get), m = Number(get('months').value) || 0;
-        return ['Amount payable', money(amt, true), get('how').value === 'salary' && m > 0 ? money(Math.round(amt * 100 / m) / 100, true) + ' a month. Needs ' + r.name + '’s written consent.' : ''];
+        return ['Amount payable', money(amt, true), get('how').value === 'salary' && m > 0 ? money(Math.round(amt * 100 / m) / 100, true) + ' per month. Needs ' + r.name + '’s written consent.' : ''];
       },
       change: function (name, get) {
         var pay = get('outcome').value === 'pays';
@@ -1005,7 +1005,7 @@
   }
   function revertDecision(r) {
     window.ADspaceConfirm.ask({ title: 'Revert the decision?', tone: 'warn', go: 'Revert', wait: true,
-      body: r.name + '’s answer and the deductions still to come go with it. The report goes back to waiting for a decision.' }, function () {
+      body: r.name + '’s answer and the deductions still to come will be deleted. The report will wait for a new decision.' }, function () {
       return rpc('asset_report_revert', { p_id: r.id }).then(function (res) {
         var dd = res.data || {};
         if (res.error || dd.error) return said(res);
@@ -1043,7 +1043,7 @@
       fields: [
         { name: 'kind', label: 'What happened', choices: KIND_CHOICES, seg: true, value: r.kind },
         { name: 'on', label: 'On', type: 'date', value: r.happened_on, max: today() },
-        { name: 'what', label: 'Tell us more', rows: 3, value: r.what }]
+        { name: 'what', label: 'Details', rows: 3, value: r.what }]
     }, function (x) {
       return rpc('asset_report_edit', { p_id: r.id, p_kind: x.kind, p_on: x.on, p_what: x.what, p_expected: r.updated_at }).then(function (res) {
         var dd = res.data || {};
@@ -1075,7 +1075,7 @@
     window.ADspaceConfirm.ask({
       title: x ? 'Edit repair' : 'Send for repair', go: x ? 'Save' : 'Send for repair', wait: true, body: a.name + ' · ' + a.ref,
       fields: [
-        { name: 'why', label: 'Why', choices: [['warranty', 'Warranty'], ['wear', 'Wear and tear'], ['damage', 'Damage report']], seg: true, value: v.why || (reps.length ? 'damage' : 'wear') },
+        { name: 'why', label: 'Reason', choices: [['warranty', 'Warranty'], ['wear', 'Wear and tear'], ['damage', 'Damage report']], seg: true, value: v.why || (reps.length ? 'damage' : 'wear') },
         { name: 'report', label: 'Damage report', required: false, value: v.report_id || (reps[0] && reps[0].id) || '',
           choices: [['', 'Choose a report']].concat((st.rec && st.rec.reports || []).map(function (r) { return [r.id, r.ref + ' · ' + KINDW[r.kind] + ' · ' + r.name]; })) },
         { name: 'supplier', label: 'Repairer', value: v.supplier_id || '', note: 'From Suppliers.',
@@ -1138,12 +1138,12 @@
     window.ADspaceConfirm.ask({
       title: 'Dispose', go: 'Dispose', wait: true, body: a.name + ' · ' + a.ref,
       fields: [
-        { name: 'how', label: 'Why', choices: DISP_CHOICES, seg: true, value: 'sold' },
+        { name: 'how', label: 'Reason', choices: DISP_CHOICES, seg: true, value: 'sold' },
         { name: 'on', label: 'On', type: 'date', value: today(), max: today(), half: true },
         { name: 'received', label: 'Received', pre: 'RM', inputMode: 'decimal', check: 'number', required: false, half: true },
         { name: 'note', label: 'Note', rows: 2, required: false },
         fileField('Proof', 'Add receipt or letter', ids, function () { return a.id; }, 'proof'),
-        { line: 'The asset leaves the register with its history kept. Revert brings it back.' }],
+        { line: 'The asset\u2019s history is kept. Revert disposal brings it back.' }],
       preview: function (get) {
         var got = String(get('received').value || '').replace(/,/g, '').trim();
         if (a.value == null || got === '' || !isFinite(Number(got))) return ['', '', ''];
@@ -1213,7 +1213,7 @@
     box.appendChild(part);
     var hint = document.createElement('p');
     hint.className = 'asknote';
-    hint.textContent = 'Each line had written consent and was checked against the legal limit when it was accepted. Tick it once payroll deducts it in AutoCount.';
+    hint.textContent = 'Tick each deduction once payroll has made it.';
     box.appendChild(hint);
     Array.prototype.forEach.call(box.querySelectorAll('input[type="checkbox"]'), function (c) {
       c.addEventListener('change', function () {
@@ -1271,7 +1271,7 @@
     }
     var yes = rows.filter(function (x) { return x.state === 'confirmed'; }).length;
     var pct = rows.length ? Math.round(yes * 100 / rows.length) : 0;
-    var act = work ? c.closed_at ? (openNow ? quiet('copen', PLUS, 'Open ' + d.year + ' check') : quiet('creopen', RET, 'Open again')) : quiet('cclose', '', 'Close check') : '';
+    var act = work ? c.closed_at ? (openNow ? quiet('copen', PLUS, 'Open ' + d.year + ' check') : quiet('creopen', RET, 'Reopen')) : quiet('cclose', '', 'Close check') : '';
     box.innerHTML = '<section class="rec-part ast-part">' + partHead(c.year + ' check', '', act) +
       '<p class="ast-text">' + esc(['Started ' + day(c.opened_on), (c.closed_at ? 'closed ' + day(c.closed_at) : 'closes ' + day(c.due_on))].join(' · ')) +
         ' · <b>' + esc(yes + ' of ' + plural(rows.length, 'colleague', 'colleagues')) + '</b> confirmed</p>' +
@@ -1596,7 +1596,7 @@
       (r.final.how === 'salary' ? ' over ' + plural(r.final.months, 'month', 'months') : '') : OUT[r.final.outcome]) : '',
       r.owed > 0 && r.accepted_at ? money(r.owed, true) + ' still owed' : ''].filter(Boolean);
     var s = r.state === 'decided' ? ['Waiting for you', 'is-warn'] : r.state === 'closed' ? ['Closed', 'is-off'] : r.state === 'settling' ? ['Settling', 'is-warn']
-      : r.state === 'disputed' ? ['Disputed', 'is-warn'] : ['With HR', 'is-warn'];
+      : r.state === 'disputed' ? ['Disputed', 'is-warn'] : ['Waiting for HR', 'is-warn'];
     return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(KINDW[r.kind] + ' · ' + r.asset) + '</b><small>' + esc(line.join(' · ')) + '</small></span>' +
       '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></div>';
   }
@@ -1609,7 +1609,7 @@
         { name: 'asset', label: 'Asset', choices: (list.length > 1 ? [['', 'Choose an asset']] : []).concat(list), value: list.length === 1 ? list[0][0] : '' },
         { name: 'kind', label: 'What happened', choices: KIND_CHOICES, seg: true, value: 'damaged' },
         { name: 'on', label: 'On', type: 'date', value: today(), max: today() },
-        { name: 'what', label: 'Tell us more', rows: 3 },
+        { name: 'what', label: 'Details', rows: 3 },
         fileField('Photos', 'Add photos', ids, function (get) { return get('asset').value; }, 'damage', 'For a theft, add the police report.')],
       check: function (x) { return !x.asset ? 'Choose an asset.' : x.kind === 'stolen' && !ids.length ? SAID['police-needed'] : ''; }
     }, function (x) {
@@ -1632,7 +1632,7 @@
     window.ADspaceConfirm.ask({
       title: KINDW[r.kind] + ': decision', go: 'Accept', wait: true,
       body: 'You pay ' + money(f.amount, true) + ': ' + Number(f.pct) + '% of ' + money(f.cost, true) + ' for ' + r.asset + '.\n' +
-        (f.how === 'salary' ? 'Salary deduction, ' + money(each, true) + ' a month over ' + plural(f.months, 'month', 'months') + '.' : 'One payment.') +
+        (f.how === 'salary' ? 'Salary deduction, ' + money(each, true) + ' per month over ' + plural(f.months, 'month', 'months') + '.' : 'One payment.') +
         (f.note ? '\n' + f.note : '') + '\nDecided on ' + day(f.at) + '. You have until ' + day(r.until) + ' to dispute. Disputing returns it to HR with your reason.',
       fields: [
         { name: 'agree', tick: true, label: consent },
