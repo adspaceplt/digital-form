@@ -135,7 +135,7 @@
      (#a1a1a1 stays the head's and the foot's); nothing under 6pt. */
   var T = { kick: 8, kickLead: 10, lockG: 10, meta: 8, metaLead: 10, metaGap: 6, pill: 7.5, pillH: 15, when: 7.5, whenLead: 9,
     cardTop: 12, cardGap: 10, cardR: 8, padT: 10, padX: 12, padB: 11, role: 6.5, roleLead: 10, state: 8, ini: 24, iniText: 8.5,
-    name: 11, nameLead: 13, des: 8, desLead: 10, marksH: 46, part: 8, fact: 7.3, factLead: 9, factGap: 2.5, factW: 38, scanCap: 7, scanLead: 9,
+    name: 11, nameLead: 13, des: 8, desLead: 10, marksH: 46, part: 8, fact: 7.3, factLead: 9, factGap: 2.5, factW: 38,
     bodyTop: 14, head: 9, headLead: 11, headGap: 8, day: 7, dayLead: 9, dayTop: 8, dayGap: 5, dot: 16, glyph: 9, timeW: 40, col: 8,
     step: 8, lead: 10, dev: 6.3, devLead: 8, rowGap: 7, sideW: 144, colGap: 18, vPad: 12, qrPad: 5,
     scan: 8, scanLead2: 10.5, url: 6.5, urlLead: 8, lbl: 6.5, lblLead: 8, big: 13, bigLead: 16, fp: 8.5, fpLead: 11, hash: 6, hashLead: 7.5 };
@@ -339,11 +339,9 @@
         yy -= T.part;
         rbox(xi, yy, inner, T.marksH, 5, pn.white);
         if (p.paper) {
+          /* The block alone: Method and Scan say how it was signed. */
           var tx = xi + 10, tTop = yy - (T.marksH - 38) / 2;
           SCAN_THUMB.forEach(function (s) { svg(s[0], tx, tTop, 1, s[1] ? pn[s[1]] : null, pn[s[2]], s[3]); });
-          var capW = inner - 20 - 92 - 10, capL = fl('Signed on the scanned copy', capW, capW, T.scanCap, f);
-          var cTop = yy - (T.marksH - capL.length * T.scanLead) / 2;
-          capL.forEach(function (ln, i) { txt(ln, tx + 92 + 10, base(cTop - i * T.scanLead, T.scanCap, T.scanLead), T.scanCap, f, pn.ink); });
         } else {
           var chopW = p.chop ? 38 + 10 : 0, sw = inner - 20 - chopW, sig = p.signature;
           if (sig && sig.type === 'drawn' && /^[MLQCZmlqcz0-9 .,-]+$/.test(String(sig.path || ''))) {

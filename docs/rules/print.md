@@ -83,8 +83,7 @@ Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here
     once (11pt Medium) over the title alone (8pt), a white 46pt
     box of the signature as drawn or typed, the agency's chop beside it
     where kept and no line naming it (a
-    signing on paper: the scan's signature block, 92 by 38, captioned
-    Signed on the scanned copy), then its facts (7.3pt, labels Medium
+    signing on paper: the scan's signature block alone, 92 by 38), then its facts (7.3pt, labels Medium
     `#515151` in a 38pt column, values `#1a1a1a`); under them, at the
     left, Timeline (9pt Medium) and the steps under their Malaysian day
     (`12 Jan 1988 · GMT+8`, 7pt Medium `#1a1a1a`, no weekday): a 16pt
