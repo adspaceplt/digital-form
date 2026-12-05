@@ -10281,3 +10281,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
   .dtpl-list .dtpl-act { width: auto; }
   .dtpl-list .dtpl-sub { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--ink-mute); }
 }
+/* Email reminders (2026-12-05): its label over a select the menu's width,
+   so its longest choice reads whole. */
+.acct-remind { display: grid; gap: 6px; padding: 8px 10px; }
+.acct-remind-word { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink); cursor: default; }
+.acct-remind-word svg { width: 15px; height: 15px; stroke-width: 1.8; flex: 0 0 auto; color: var(--ink-mute); }
+.acct-remind .select { width: 100%; }
+.popcard.is-dock.acct-menu .acct-remind-word { font-size: 15px; gap: 12px; }
+.popcard.is-dock.acct-menu .acct-remind-word svg { width: 17px; height: 17px; }

@@ -441,6 +441,9 @@
        (the cover family, 2026-11-22). */
     codeSent: 'If {email} is registered, a sign-in code and link have been sent to it.',
     dateFloor: 'Choose a date from 14 Aug 2023.',
+    /* Team email reminders (2026-12-05): a colleague's three choices, in
+       the account menu and as Settings' default for each colleague. */
+    mailRemind: [['nopush', 'Only without phone notifications'], ['on', 'On'], ['off', 'Off']],
     /* A notice's or a page's window (Page availability, Upgrade,
        Announcements). */
     badWindow: 'Choose an end date later than the start date and the current time.',
