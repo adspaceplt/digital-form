@@ -121,8 +121,8 @@
        pages are drawn and hashed first; the Record of this Document is then
        appended, printing that hash, and the whole file is hashed too. The
        blob carries both (`seal.sha`, `seal.pagesSha`). */
-    var seal = opts.seal || null, S = window.ADspaceSeal, got, info, signedN;
-    if (seal && !(S && S.addRecord)) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    var seal = opts.seal || null, S = window.ADspaceSeal, P = window.ADspaceSealPdf, got, info, signedN;
+    if (seal && !(S && P)) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
     /* Settings' figures read before the draw (the ad spend line's). */
     var M = window.ADspaceMoney, figures = M && M.load ? M.load() : null;
     /* The terms in force on its day of issue (today for a draft). */
@@ -153,9 +153,9 @@
             return x;
           }) };
           info = { ref: q.ref, docId: opts.code || seal.record.id, kind: 'quotation', verifyUrl: seal.verifyUrl };
-          var made = S.record(rec, { issuer: issuer(), company: co, signature: sg.signature || null, scan: Boolean(sg.scan) });
+          var made = P.record(rec, { issuer: issuer(), company: co, signature: sg.signature || null, scan: Boolean(sg.scan) });
           info.rows = made.rows; info.parties = made.parties; info.completed = made.completed;
-          opts.extraPages = S.pagesFor(PDF, got[0], info);
+          opts.extraPages = P.pagesFor(PDF, got[0], info);
         }
         KEPT = opts.agency ? { a: opts.agency, t: opts.termsUrl || '' } : null;
         BOOK = book;
@@ -170,7 +170,7 @@
         if (!seal) return pdf.save();
         return pdf.save().then(S.sha256).then(function (pagesSha) {
           info.pagesSha = pagesSha; info.signedPages = signedN; info.total = signedN + opts.extraPages;
-          S.addRecord(pdf, PDF, got[0], got[1], info);
+          P.addRecord(pdf, PDF, got[0], got[1], info);
           return pdf.save().then(S.finish).then(function (f) { return { bytes: f.bytes, sha: f.sha, pagesSha: pagesSha }; });
         });
       }).then(function (out) {

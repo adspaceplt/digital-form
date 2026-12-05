@@ -1,7 +1,7 @@
 /* The Record of this Document, a sealed copy's last page (version B, the
  * user, 2026-12-05, draft PR #1746), and the words it prints. One copy for
- * every signed document, extending `window.ADspaceSeal` (js/seal.js, which
- * loads first): `record(rec, o)` answers the rows, the parties and
+ * every signed document, `window.ADspaceSealPdf` (js/seal.js loads first,
+ * its words read here): `record(rec, o)` answers the rows, the parties and
  * Completed from a record's own steps; `pagesFor` counts the page before
  * the signed pages are drawn, so their foot counts it; `addRecord` draws
  * it. The console's alone (the PDF scripts, on demand): a client page that
@@ -251,12 +251,12 @@
   /* A scan's signature block, small (92 by 38): its rows, the hand and the
      chop as an uploaded copy shows them, in the page's inks. */
   var SCAN_THUMB = [
-    ['M1 3a2 2 0 0 1 2-2h86a2 2 0 0 1 2 2v32a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z', 'shade', 'line', 0.6],
-    ['M6 9h48M6 18h48M6 27h48M6 33h48', null, 'line', 0.6],
-    ['M9 15c4-6 6 3 9-1s3-5 6 0 4 3 7-2 3 4 6 2', null, 'ink', 0.9],
-    ['M8 24h20M8 30h14', null, 'ink', 0.6],
-    ['M60 19a13 13 0 1 0 26 0a13 13 0 1 0 -26 0z', null, 'ink', 0.8],
-    ['M65.5 19a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0z', null, 'ink', 0.5]
+    ['M1,3a2,2,0,0,1,2-2h86a2,2,0,0,1,2,2v32a2,2,0,0,1-2,2H3a2,2,0,0,1-2-2z', 'shade', 'line', 0.6],
+    ['M6,9h48M6,18h48M6,27h48M6,33h48', null, 'line', 0.6],
+    ['M9,15c4-6,6,3,9-1s3-5,6,0,4,3,7-2,3,4,6,2', null, 'ink', 0.9],
+    ['M8,24h20M8,30h14', null, 'ink', 0.6],
+    ['M60,19a13,13,0,1,0,26,0a13,13,0,1,0,-26,0z', null, 'ink', 0.8],
+    ['M65.5,19a7.5,7.5,0,1,0,15,0a7.5,7.5,0,1,0,-15,0z', null, 'ink', 0.5]
   ];
   var CJK = /[　-鿿＀-￯]/;
   /* The page laid out once, drawn or only counted: `draw` false answers how
@@ -498,5 +498,5 @@
   }
 
 
-  S.rows = rows; S.parties = parties; S.record = record; S.pagesFor = pagesFor; S.addRecord = addRecord; S.scanUrl = scanUrl;
+  window.ADspaceSealPdf = { rows: rows, parties: parties, record: record, pagesFor: pagesFor, addRecord: addRecord, scanUrl: scanUrl };
 })();

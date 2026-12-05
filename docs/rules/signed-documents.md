@@ -18,7 +18,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the reviewer's page): drawn with its Record of this Document as the last
   page, version B from 2026-12-05 (`js/sealpdf.js`, the console's alone,
   on demand after `seal.js`, so a client page reading `device()` or
-  `sha256()` carries none of it; `ADspaceSeal.record(rec, o)`: the
+  `sha256()` carries none of it; `ADspaceSealPdf.record(rec, o)`: the
   rows, the parties and Completed from the record's own steps, one copy
   for every signed document; a caller adds only what the record lacks:
   the issuer's company, the signer's company, the signature, the agency's chop,
