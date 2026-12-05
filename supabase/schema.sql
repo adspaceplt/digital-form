@@ -93466,7 +93466,8 @@ begin
       /* A passage typed at issue: its own paragraphs kept. */
       if v_v is not null and jsonb_typeof(v_v) <> 'string' then return jsonb_build_object('error', 'bad-fields'); end if;
       if length(btrim(coalesce(v_v #>> '{}', ''))) > 6000 then return jsonb_build_object('error', 'too-long'); end if;
-      v_own := v_own || jsonb_build_object(v_x ->> 'name', btrim(regexp_replace(replace(coalesce(v_v #>> '{}', ''), E'\r', ''), E'\n{3,}', E'\n\n', 'g')));
+      v_own := v_own || jsonb_build_object(v_x ->> 'name',
+        btrim(regexp_replace(replace(coalesce(v_v #>> '{}', ''), E'\r', ''), E'\n{3,}', E'\n\n', 'g')));
     else
       if v_v is not null and jsonb_typeof(v_v) <> 'string' then return jsonb_build_object('error', 'bad-fields'); end if;
       if length(btrim(coalesce(v_v #>> '{}', ''))) > 400 then return jsonb_build_object('error', 'too-long'); end if;
