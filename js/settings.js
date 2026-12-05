@@ -2434,12 +2434,12 @@
      reaches; their own tick under it chooses them ("split under another
      select all"). */
   var pg = { rows: null, err: null, picking: false, picked: {} };
-  var PG_GROUPS = [['Team', ['admin', 'pos']], ['Clients', ['client', 'review', 'script', 'details', 'feedback']],
+  var PG_GROUPS = [['Team', ['admin', 'pos']], ['Clients', ['client', 'review', 'script', 'details', 'feedback', 'sign']],
     ['Creators', ['creators', 'creator']], ['Public', ['quote', 'supplier', 'verify', 'careers']], ['Other pages', ['home', 'notfound', 'card']]];
   var PG_SYS = { home: '/', notfound: 'Page not found', card: '/card/' };
   /* A page of a module switched off is not listed (MODULES, part B). */
   var PG_MOD = { client: 'clients', details: 'clients', feedback: 'clients', review: 'review', script: 'scripts', creators: 'campaigns',
-    creator: 'campaigns', quote: 'services', supplier: 'suppliers', verify: 'register', careers: 'hiring', pos: 'clients' };
+    creator: 'campaigns', quote: 'services', supplier: 'suppliers', verify: 'register', careers: 'hiring', pos: 'clients', sign: 'register' };
   function pgMain() { return (pg.rows || []).filter(function (p) { return !PG_SYS[p.key]; }); }
   function pgSys() { return (pg.rows || []).filter(function (p) { return PG_SYS[p.key]; }); }
   var PG_WORD = { upgrade: 'Upgrade in progress', paused: 'Temporarily unavailable' };

@@ -268,7 +268,7 @@
     if (ours) cols.push({ lead: 'For and on behalf of', name: ORG.name, chop: t.company_chop ? chop : null,
       label: [doc.signed ? 'Signature' : '', t.company_chop ? (doc.signed ? 'company chop' : 'Company chop') : ''].filter(Boolean).join(' and '),
       rows: [['Name', doc.signed ? sig.name || '' : ''], ['Designation', doc.signed ? sig.designation || '' : ''], ['Date', '']] });
-    if (theirs) cols.push({ lead: 'Acknowledged and agreed by', name: String(t.company || (doc.recipient || {}).name || '').toUpperCase(),
+    if (theirs) cols.push({ lead: 'Acknowledged and agreed by', name: String(t.company || (doc.recipient || {}).name || '').toUpperCase(), sig: signed && signed.signature,
       label: 'Signature' + (t.client_chop ? ' and company chop' : ''),
       rows: [['Name', signed ? signed.name || '' : ''], ['Designation', signed ? signed.designation || '' : ''],
         ['Date', signed && signed.on ? DOCS.refDate(signed.on) : '']] });
@@ -284,6 +284,13 @@
       pn.wrap(c.name, colW, BODY, med).slice(0, 2).forEach(function (ln) { pn.text(ln, x, yy, BODY, med, pn.strong); yy -= LH; });
       yy -= 4;
       pn.page.drawRectangle({ x: x, y: yy - cellH, width: colW, height: cellH, borderColor: pn.line, borderWidth: 0.6 });
+      /* A signature made online: the path drawn on the pad, or the name typed. */
+      if (c.sig && c.sig.type === 'drawn' && /^[MLQCZmlqcz0-9 .,-]+$/.test(String(c.sig.path || ''))) {
+        var ss = Math.min((colW - 16) / 300, (cellH - 8) / 100);
+        try { pn.page.drawSvgPath(String(c.sig.path), { x: x + 8, y: yy - 4, scale: ss, borderColor: pn.strong, borderWidth: 1.6 / ss }); } catch (e) { /* the cell stays as signed below */ }
+      } else if (c.sig && c.sig.type === 'typed' && c.sig.text) {
+        pn.text(String(c.sig.text).slice(0, 60), x + 10, yy - cellH / 2 - 4, 13, med, pn.strong);
+      }
       if (c.chop) {
         var d = cellH - 8, sc = Math.min(d / c.chop.width, d / c.chop.height);
         pn.page.drawImage(c.chop, { x: x + colW - c.chop.width * sc - 6, y: yy - cellH + (cellH - c.chop.height * sc) / 2,
@@ -341,7 +348,7 @@
       /* The template (ACL_SIGN or ACL_NOSIGN, by the To be signed tick)
          draws the head and the foot, its verify line and Document ID
          included; a template's parties take the closing's place. */
-      var d = DOCS.withCode ? DOCS.withCode(doc, got[2]) : doc, parties = partiesOf(doc);
+      var d = DOCS.withCode ? DOCS.withCode(doc, got[2] || (DOCS.codeWord ? DOCS.codeWord(doc.doc_code) : '')) : doc, parties = partiesOf(doc);
       if (parties) { var c = {}; Object.keys(d).forEach(function (k) { c[k] = d[k]; }); c.parties = true; d = c; }
       var drawn = DOCS.letterPages(pdf, PDF, fonts, logo, d);
       if (parties) {
@@ -382,7 +389,7 @@
       var font = fonts.font, med = fonts.med || fonts.bold, cjk = fonts.cjk;
       var title = String(doc.title || '').trim(), cjTitle = DOCS.CJK.test(title) && cjk;
       var pn = DOCS.pen(PDF, fonts, logo, { kind: internal ? 'doc.internal' : 'doc.standard', title: internal && !cjTitle ? title : '',
-        code: internal ? '' : (got[2] || ''), ref: doc.serial });
+        code: internal ? '' : (got[2] || (DOCS.codeWord ? DOCS.codeWord(doc.doc_code) : '')), ref: doc.serial });
       var W = pn.W, H = pn.H, M = pn.M, R = pn.R;
       var pages = [], y;
       var newPage = function () { pn.page = pdf.addPage([W, H]); pages.push(pn.page); y = pn.head(); };

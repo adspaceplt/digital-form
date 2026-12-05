@@ -56730,14 +56730,6 @@ update public.creator_email_templates
 -- ROLLBACK: restore `page_keys` and `page_name` from EVERY PAGE AVAILABLE;
 -- then remove the `page:feedback` row from app_flags (SQL Editor).
 
-create or replace function public.page_keys()
-returns text[]
-language sql immutable set search_path = public as $$
-  select array['admin', 'client', 'review', 'script', 'details', 'creators', 'creator', 'quote', 'supplier', 'verify',
-               'careers', 'feedback', 'home', 'notfound', 'card', 'pos']
-$$;
-revoke all on function public.page_keys() from public, anon, authenticated;
-
 
 -- END OF FEEDBACK PAGE AVAILABLE ---------------------------------------------
 
@@ -58710,17 +58702,6 @@ revoke all on function public.quote_web_check(jsonb, text) from public, anon, au
 /* Before Submit, and before Request these changes: what changed since the
    page read it, never a price. */
 
-create or replace function public.page_name(p text)
-returns text
-language sql immutable set search_path = public as $$
-  select case p when 'admin' then 'Console' when 'client' then 'Client portal' when 'review' then 'Content Review'
-    when 'script' then 'Video Scripts' when 'details' then 'Details form' when 'creators' then 'Creator selection'
-    when 'creator' then 'Creator page' when 'quote' then 'Quotation portal' when 'supplier' then 'Supplier form'
-    when 'verify' then 'Verify a document' when 'careers' then 'Candidate page' when 'feedback' then 'Feedback form'
-    when 'home' then 'Front page' when 'notfound' then 'Page not found' when 'card' then 'Namecards'
-    when 'pos' then 'Payments' end
-$$;
-revoke all on function public.page_name(text) from public, anon, authenticated;
 
 /* A quotation requested on the quotation portal names the Rate Card
    version it was checked and priced on (QUOTATION PREFLIGHT, 2026-11-25). */
@@ -91839,6 +91820,8 @@ select public.functions_tidy();
 --     `docsign_email_template_save`, fields `template_fields('docsign')`),
 --     filed in Messages' Email log (`system_emails` kinds `doc_sign_request`,
 --     `doc_sign_copy`; `mail_log`).
+--   * `page_keys` and `page_name` take `sign` (Document signing): Page
+--     availability covers the signing page.
 -- ORDER: 2026-10-07-function-hygiene.sql again (`doc_sign_read` and
 -- `doc_sign_finish` join `open_to_anon`), this file, then `sign-upload`,
 -- `sign-download` and `doc-sign`, then the pages.
@@ -91860,8 +91843,8 @@ select public.functions_tidy();
 -- client_signs, sign_how, client_chop, company_chop, sealed, signer_id,
 -- issue_fields; drop the online signing functions named above, then table
 -- public.document_sign_codes and public.docsign_email_templates; run
--- `template_fields`, `template_fields_all` and `mail_log` from their last
--- bands. The profile's `chop_url` row may stay. Safe to run twice.
+-- `template_fields`, `template_fields_all`, `mail_log`, `page_keys` and
+-- `page_name` from their last bands. The profile's `chop_url` row may stay. Safe to run twice.
 -- ===========================================================================
 
 -- DOCUMENT TEMPLATE SIGNING -------------------------------------------------
@@ -93458,8 +93441,28 @@ begin
         order by u.created_at desc
         limit 2000) x), '[]'::jsonb));
 end $$;
-revoke all on function public.mail_log(date) from public, anon;
-grant execute on function public.mail_log(date) to authenticated;
+
+
+/* The signing page joins Page availability (DOCUMENT TEMPLATE SIGNING). */
+create or replace function public.page_keys()
+returns text[]
+language sql immutable set search_path = public as $$
+  select array['admin', 'client', 'review', 'script', 'details', 'creators', 'creator', 'quote', 'supplier', 'verify',
+               'careers', 'feedback', 'home', 'notfound', 'card', 'pos', 'sign']
+$$;
+revoke all on function public.page_keys() from public, anon, authenticated;
+
+create or replace function public.page_name(p text)
+returns text
+language sql immutable set search_path = public as $$
+  select case p when 'admin' then 'Console' when 'client' then 'Client portal' when 'review' then 'Content Review'
+    when 'script' then 'Video Scripts' when 'details' then 'Details form' when 'creators' then 'Creator selection'
+    when 'creator' then 'Creator page' when 'quote' then 'Quotation portal' when 'supplier' then 'Supplier form'
+    when 'verify' then 'Verify a document' when 'careers' then 'Candidate page' when 'feedback' then 'Feedback form'
+    when 'home' then 'Front page' when 'notfound' then 'Page not found' when 'card' then 'Namecards'
+    when 'pos' then 'Payments' when 'sign' then 'Document signing' end
+$$;
+revoke all on function public.page_name(text) from public, anon, authenticated;
 
 -- END OF DOCUMENT TEMPLATE SIGNING --------------------------------------------
 

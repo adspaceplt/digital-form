@@ -801,10 +801,19 @@
     var acts = [];
     /* The next step is the one blue act: signing on paper while it is
        awaited (online signing follows in its own release), then the seal. */
-    if (canPaper) acts.push('<button class="btn btn-primary" type="button" data-a="paper"><svg aria-hidden="true" data-ic="upload"></svg>Mark as signed on paper</button>');
+    /* Send for signature is blue where the template signs online, Mark as
+       signed on paper where it signs on paper; both stay offered. */
+    var online = r.sign_how !== 'paper';
+    if (canPaper) {
+      var sendB = '<button class="btn' + (online ? ' btn-primary' : '') + '" type="button" data-a="send"><svg aria-hidden="true" data-ic="mail"></svg>' +
+        (r.sent_at ? 'Send again' : 'Send for signature') + '</button>';
+      var paperB = '<button class="btn' + (online ? '' : ' btn-primary') + '" type="button" data-a="paper"><svg aria-hidden="true" data-ic="upload"></svg>Mark as signed on paper</button>';
+      acts.push(online ? sendB + paperB : paperB + sendB);
+    }
     if (canSeal) acts.push('<button class="btn btn-primary" type="button" data-a="seal"><svg aria-hidden="true" data-ic="lock"></svg>Make sealed copy</button>');
     acts.push('<button class="btn" type="button" data-a="dl">' + (r.sealed ? 'Download sealed copy' : 'Download') + '</button>');
     if (r.scan) acts.push('<button class="btn" type="button" data-a="scan">Scanned copy</button>');
+    if (mayWork && r.sealed && r.sent_to && sd.via === 'online') acts.push('<button class="btn" type="button" data-a="copy"><svg aria-hidden="true" data-ic="mail"></svg>Email signed copy</button>');
     if (mayWork && r.signed_at && sd.via === 'paper' && !r.sealed) acts.push('<button class="btn btn-quiet" type="button" data-a="unsign">Clear signature</button>');
     $('drHead').textContent = r.kind || 'Document';
     body.innerHTML =
@@ -814,6 +823,7 @@
         fact('Issued', esc(when(r.issued_at)) + (r.issued_by ? ' · ' + esc(r.issued_by) : '')) +
         fact('Signed by', esc([sg.name, sg.designation].filter(Boolean).join(', '))) +
         fact('Client signs', r.client_signs ? esc([(r.recipient || {}).attn, (r.recipient || {}).email].filter(Boolean).join(' · ') || (r.sign_how === 'paper' ? 'On paper' : 'Online')) : '') +
+        fact('Sent', r.sent_at && !r.signed_at ? esc(when(r.sent_at) + (r.sent_to ? ' · ' + r.sent_to : '')) : '') +
         fact('Signed', signedWord + (sd.via === 'paper' && r.client_chop ? esc(sd.chop ? ' · chop on the scan' : ' · no chop on the scan') : '')) +
         fact('Sealed', r.sealed ? esc(when(r.sealed_at) + (r.sealed_by ? ' · ' + r.sealed_by : '')) : '') +
         fact('Document ID', r.code ? '<span class="seal-mono">' + esc(DOCS().codeWord ? DOCS().codeWord(r.code) : r.code) + '</span>' : '') +
@@ -853,7 +863,7 @@
     if (!d) return null;
     var c = {}; Object.keys(d).forEach(function (k) { c[k] = d[k]; });
     var sd = (dr.rec && dr.rec.signed) || null;
-    if (sd && sd.via === 'online') c.signedBy = { name: (sd.signer || {}).name, designation: (sd.signer || {}).designation, on: dr.rec.signed_at };
+    if (sd && sd.via === 'online') c.signedBy = { name: (sd.signer || {}).name, designation: (sd.signer || {}).designation, on: dr.rec.signed_at, signature: sd.signature };
     return c;
   }
   function drDownload(btn) {
@@ -929,6 +939,35 @@
     }).catch(fail);
   }
   function ORG() { return window.ADSPACE_ORG || {}; }
+  /* Send for signature: the address prefilled from the document, changeable;
+     the doc-sign function sends the request in the template's words. */
+  var SEND_SAID = { 'bad-email': 'Enter a valid email address.', signed: 'This document is already signed.', voided: 'This document is void.',
+    'not-signed-kind': 'The client does not sign this document.', denied: REC_SAID.denied, 'not-sent': 'Not sent. Please try again.',
+    'not-sealed': 'The sealed copy is not kept yet.', 'module-off': W.line.notYet };
+  function drSend() {
+    var r = dr.rec;
+    window.ADspaceConfirm.ask({ title: r.sent_at ? 'Send again?' : 'Send for signature', go: 'Send', wait: true,
+      fields: [{ name: 'email', label: 'Email', value: r.sent_to || (r.recipient || {}).email || '', check: 'email' }] }, function (v) {
+      var em = String((v && v.email) || v || '').trim();
+      if (!W.emailOk(em)) return Promise.resolve(SEND_SAID['bad-email']);
+      return db.functions.invoke('doc-sign', { body: { action: 'send', document: dr.id, email: em } }).then(function (res) {
+        var x = res.data || {};
+        if (res.error || x.error) return SEND_SAID[x.error] || 'Not sent. Please try again.';
+        msg('drMsg', 'Sent to ' + x.email + '.', 'ok');
+        drLoad();
+        return '';
+      }).catch(function () { return 'Not sent. Please try again.'; });
+    });
+  }
+  function drCopy(btn) {
+    btn.disabled = true;
+    db.functions.invoke('doc-sign', { body: { action: 'copy', document: dr.id } }).then(function (res) {
+      btn.disabled = false;
+      var x = res.data || {};
+      if (res.error || x.error) { msg('drMsg', SEND_SAID[x.error] || 'Not sent. Please try again.', 'err'); return; }
+      msg('drMsg', 'Signed copy sent to ' + x.email + '.', 'ok');
+    }).catch(function () { btn.disabled = false; msg('drMsg', 'Not sent. Please try again.', 'err'); });
+  }
   function drUnsign() {
     var r = dr.rec;
     window.ADspaceConfirm.ask({ title: 'Clear the signature?', body: 'The scanned copy is kept. The document goes back to Awaiting signature.',
@@ -1148,6 +1187,8 @@
       if (!a) return;
       var act = a.getAttribute('data-a');
       if (act === 'paper') dpOpen(a);
+      else if (act === 'send') drSend();
+      else if (act === 'copy') drCopy(a);
       else if (act === 'seal') drSeal(a);
       else if (act === 'dl') drDownload(a);
       else if (act === 'scan') fileRead('scan', a, '');
