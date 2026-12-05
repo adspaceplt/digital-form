@@ -30,7 +30,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   cover, never a lock: the database keeps answering, but the quotation
   website covered makes nothing (`quote_website_create` `unavailable`).
   - A row of `app_flags` a page (`page:{key}`: admin, client, review,
-    script, details, creators, creator, quote, supplier, verify, careers, and the system pages home, notfound, card; RLS on, no
+    script, details, creators, creator, quote, supplier, verify, careers, pos, sign, scan, and the system pages home, notfound, card; RLS on, no
     policy, no grant), its `kind` (`upgrade` Upgrade in progress, `paused`
     Temporarily unavailable), window, note, Chinese note and whether its
     cover offers Chat on WhatsApp. `page_states()` (anon) answers every page

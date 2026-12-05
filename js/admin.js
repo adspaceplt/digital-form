@@ -3640,6 +3640,10 @@
     'asset.undone':          ['Asset change undone', 'is-warn', 'team'],
     'asset.file':            ['Asset file changed', '', 'team'],
     'asset.type':            ['Asset types changed', 'is-warn', 'team'],
+    /* Shared equipment loans (release 1b): taken out, returned, undone. */
+    'asset.loaned':          ['Equipment taken out', '', 'team'],
+    'asset.loan_returned':   ['Equipment returned', '', 'team'],
+    'asset.loan_undone':     ['Equipment change undone', 'is-warn', 'team'],
     'client.removed':        ['Client removed', 'is-danger', 'review'],
     'client.deleted':        ['Client deleted', 'is-danger', 'clients'],
     'review.removed':        ['Removed from review', 'is-warn', 'review'],
@@ -7057,7 +7061,7 @@
     lat: [-90, 90, false, 6], lng: [-180, 180, false, 6], accm: [5, 500, true],
     /* The ranges app_settings_set holds (2026-11-25: months, orad and remh
        were missing, so their sheets refused nothing and threw at Save). */
-    months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], vwrap: [15, 120, true], vclose: [5, 60, true], link: [7, 90, true],
+    loand: [0, 60, true], months: [1, 24, true], keepc: [1, 36, true], actw: [1, 90, true], actr: [1, 36, true], actk: [12, 120, true], jobk: [1, 90, true], undos: [10, 300, true], orad: [20, 1000, true], remh: [1, 12, true], inv: [1, 14, true], vrem: [1, 6, true], vwrap: [15, 120, true], vclose: [5, 60, true], link: [7, 90, true],
     sback: [0, 30, true], adreq: [1, 100, true], reuse: [0, 120, true],
     /* Morning watch (2026-12-01): its time a jittered :11 or :41, its limits. */
     mclock: [511, 1141, true], wquiet: [3, 90, true], wref: [0, 10, true],
@@ -7298,6 +7302,10 @@
       ['team_mail_at', 'Time on working days', 'tclock', '', 'At', clockOfSetting],
       ['team_mail_urgent_hours', 'Urgent email after', 'urgh', '', 'Urgent email after', per('hour')],
       ['team_mail_default', 'Default for each colleague', 'tmdef', '', 'Default', tmdefWord]] },
+    /* Shared equipment loans (COMPANY ASSETS 1B, 2026-12-05): a loan out
+       longer than this tells the colleague and HR; 0 tells no one. */
+    astloans: { title: 'Loans', keys: [['asset_loan_days', 'Overdue after', 'loand', '', 'Overdue after', per('day')]],
+      notes: { asset_loan_days: 'Enter 0 for no overdue notices.' } },
     nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input', function (v) { return 'US$ ' + v; }],

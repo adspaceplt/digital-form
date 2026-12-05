@@ -701,7 +701,13 @@
       ['', [biz && W.ADspaceAssets && { id: 'asttypes', name: 'Types', kind: 'open', meta: line('asttypes'),
         open: function (btn) { W.ADspaceAssets.openTypes(btn); } },
         biz && { id: 'astterms', name: 'Asset terms', kind: 'open', meta: line('astterms'),
-          open: function (btn) { openStore('asset-terms', 'Asset terms', btn, 'astterms'); } }]]]);
+          open: function (btn) { openStore('asset-terms', 'Asset terms', btn, 'astterms'); } }]],
+      /* Shared equipment (release 1b): when a loan is overdue, and the A4
+         QR sheet an equipment area. */
+      ['Shared equipment', [biz && { id: 'astloans', name: 'Loans', kind: 'edit',
+          meta: num('asset_loan_days') == null ? '' : Number(num('asset_loan_days')) ? 'Overdue after ' + plural(num('asset_loan_days'), 'day', 'days') : 'No overdue notices' },
+        may('team.assets') && W.ADspaceAssets && { id: 'astqr', name: 'Print QR sheet', kind: 'open', meta: '',
+          open: function (btn) { W.ADspaceAssets.openQr(btn); } }]]]);
     /* Templates: the wording that is no message (the overnight review,
        2026-11-10: the emails and WhatsApp went to Messages). */
     add('templates', 'Templates', 'register', [['Documents and tasks', [
@@ -770,7 +776,7 @@
     ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
     ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
-    ['assets', 'Assets', 'people', [['', ['asttypes', 'astterms']]]],
+    ['assets', 'Assets', 'people', [['', ['asttypes', 'astterms']], ['Shared equipment', ['astloans', 'astqr']]]],
     ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']], ['Sent to colleagues', ['mail-team']]]],
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
     ['documents', 'Documents', 'templates', [['Templates and types', ['doctpl', 'types']], ['Wording', ['tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
@@ -787,7 +793,7 @@
     ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator, asset, quotation and document numbers', assets: 'Types and useful life, asset terms', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document templates and types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
+  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator, asset, quotation and document numbers', assets: 'Types and useful life, asset terms, shared equipment', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document templates and types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
   /* An address from before the arrangement lands on the page that holds
      what its group did (2026-11-29). */
   var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
@@ -2512,7 +2518,7 @@
      reaches; their own tick under it chooses them ("split under another
      select all"). */
   var pg = { rows: null, err: null, picking: false, picked: {} };
-  var PG_GROUPS = [['Team', ['admin', 'pos']], ['Clients', ['client', 'review', 'script', 'details', 'feedback', 'sign']],
+  var PG_GROUPS = [['Team', ['admin', 'pos', 'scan']], ['Clients', ['client', 'review', 'script', 'details', 'feedback', 'sign']],
     ['Creators', ['creators', 'creator']], ['Public', ['quote', 'supplier', 'verify', 'careers']], ['Other pages', ['home', 'notfound', 'card']]];
   var PG_SYS = { home: '/', notfound: 'Page not found', card: '/card/' };
   /* A page of a module switched off is not listed (MODULES, part B). */

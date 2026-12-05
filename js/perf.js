@@ -3706,7 +3706,10 @@
     urlState: function () {
       if (st.tab === 'groups') return { tab: 'groups' };
       if (st.tab === 'health') return { tab: 'health' };
-      if (st.tab === 'assets') return { tab: 'assets', asset: window.ADspaceAssets ? window.ADspaceAssets.urlState().asset : '' };
+      if (st.tab === 'assets') {
+        var as = window.ADspaceAssets ? window.ADspaceAssets.urlState() : {};
+        return { tab: 'assets', aview: as.aview || '', asset: as.asset || '' };
+      }
       if (st.tab === 'hiring') {
         /* The tab first, then the candidate and its pane, as the address reads. */
         var hs = window.ADspaceHiring ? window.ADspaceHiring.urlState() : {};

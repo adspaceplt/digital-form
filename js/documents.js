@@ -477,7 +477,7 @@
     'hr.offer': 'ACL_NOSIGN', 'hr.contract': 'ACL_SIGN', seal: 'ACL',
     perf: 'AL', quotation: 'AL', report: 'AL', script: 'AL',
     ratecard: 'ALP', 'hr.record': 'ALP', 'hr.sheet': 'ALP', 'hr.onboarding': 'ALP', 'hr.kit': 'ALP',
-    checklist: 'ALP', analytics: 'ALP', holidays: 'ALP', workorder: 'ALP',
+    checklist: 'ALP', analytics: 'ALP', holidays: 'ALP', workorder: 'ALP', 'asset.qr': 'ALP',
     /* A document from a template (DOCUMENT TEMPLATES, 2026-12-02): an
        Official letter is 'ACL' by its signature block; Standard AL, for
        internal use ALP. */
