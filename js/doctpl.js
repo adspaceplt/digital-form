@@ -893,14 +893,17 @@
   /* The sealed copy: the pages as issued with the Record of this Document
      after them, uploaded with its hash signed into the PUT, then kept. */
   function recordSteps(r) {
-    var sd = r.signed || {}, who = sd.signer || {}, sg = r.signatory || {};
+    var sd = r.signed || {}, who = sd.signer || {}, me = admin().me ? admin().me() : null;
     var steps = [{ step: 'issued', at: r.issued_at, by: r.issued_by, team: true }];
     (r.steps || []).forEach(function (x) {
       if (x.step === 'sent') steps.push({ step: 'sent', at: x.at, via: 'email', to: x.email, by: r.sent_by, team: true });
       if (x.step === 'opened' || x.step === 'code') steps.push({ step: x.step, at: x.at, email: x.email, country: x.country, device: x.device, party: 'Client' });
     });
-    if (r.signed_at) steps.push({ step: 'signed', at: r.signed_at, by: who.name, role: who.designation, via: sd.via, entered_by: sd.via === 'paper' ? sd.by : '' });
-    void sg;
+    if (r.signed_at) steps.push({ step: 'signed', at: sd.via === 'paper' && sd.on ? sd.on + 'T04:00:00Z' : r.signed_at, by: who.name, role: who.designation,
+      via: sd.via, email: sd.via === 'online' ? (sd.record || {}).email : '', device: sd.via === 'online' ? (sd.record || {}).device : '',
+      entered_by: sd.via === 'paper' ? sd.by : '', entered_at: sd.via === 'paper' ? r.signed_at : null, scan: Boolean(r.scan), company: r.company || '' });
+    /* The colleague who seals confirms it for the agency. */
+    steps.push({ step: 'confirmed', at: new Date().toISOString(), by: me && me.name ? me.name : '', role: me && me.designation ? me.designation : '', team: true });
     return steps;
   }
   function drSeal(btn) {
@@ -909,7 +912,7 @@
     var company = r.company || r.client || '';
     var info = { ref: r.serial, docId: DOCS().codeWord ? DOCS().codeWord(r.code) : r.code, kind: 'document',
       verifyUrl: window.ADSPACE_CONFIG.verify.page + '?s=' + encodeURIComponent(r.serial),
-      rows: S.rows({ steps: recordSteps(r) }),
+      record: { steps: recordSteps(r) }, company: company, scan: Boolean(r.scan), signature: (r.signed || {}).via === 'online' ? (r.signed || {}).signature : null,
       sub: (r.kind || 'Document') + ' ' + r.serial + (r.signed_at ? ', signed' + ((r.signed || {}).via === 'paper' ? ' on paper' : '') + ' by ' +
         (((r.signed || {}).signer || {}).name || '') + (company ? ' for ' + company : '') : ', issued' + (company ? ' to ' + company : '')) +
         ' and sealed by ' + (ORG().name || agencyName()) + '.' };
@@ -919,7 +922,7 @@
       btn.disabled = false; btn.innerHTML = window.ADspaceIcons.glyph('lock') + 'Seal';
       msg('drMsg', (e && e.message) || 'The sealed copy could not be saved. Please try again.', 'err');
     };
-    window.ADspaceLetters.seal(d, info).then(function (b) {
+    window.ADspaceChrome.need(['sealpdf']).then(function () { return window.ADspaceLetters.seal(d, info); }).then(function (b) {
       blob = b;
       return db.functions.invoke(s3.functionName || 'sign-upload', {
         body: { ext: 'pdf', size: b.size, private: true, purpose: 'docseal', documentId: dr.id, sha256: b.seal.sha } });

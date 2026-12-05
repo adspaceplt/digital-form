@@ -246,15 +246,7 @@
      document as issued); a picture that cannot be read leaves the cell. */
   function chopOf(pdf, doc) {
     var t = (doc.body || {}).template || {};
-    var u = t.company_chop ? window.ADspaceWords.absUrl(t.chop_url || '') : '';
-    if (!u || !window.fetch) return Promise.resolve(null);
-    return fetch(u, { mode: 'cors', credentials: 'omit' }).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (buf) {
-      if (!buf) return null;
-      var b = new Uint8Array(buf);
-      if (b[0] === 0x89 && b[1] === 0x50) return pdf.embedPng(buf);
-      if (b[0] === 0xFF && b[1] === 0xD8) return pdf.embedJpg(buf);
-      return null;
-    }).catch(function () { return null; });
+    return t.company_chop && t.chop_url && DOCS.chopImage ? DOCS.chopImage(pdf, t.chop_url) : Promise.resolve(null);
   }
   /* The parties, reserved whole under the body: each a lead line, the
      party's name, a cell to sign in (the chop drawn inside it), the cell's
@@ -309,19 +301,26 @@
   }
   /* The sealed copy (DOCUMENT TEMPLATE SIGNING, 2026-12-05): the pages
      as issued, hashed, then the shared Record of this Document after them
-     (js/seal.js), made print only. Answers a Blob carrying `seal`: the
-     whole file's SHA-256 and the signed pages'. */
+     (js/sealpdf.js, version B), the agency's company chop in its issuer
+     card where one is kept, made print only. `info`: ref, docId, kind,
+     verifyUrl, record (the steps), company, signature, scan. Answers a Blob
+     carrying `seal`: the whole file's SHA-256 and the signed pages'. */
   function seal(doc, info) {
-    var S = window.ADspaceSeal, D = window.ADspaceDocs;
-    if (!S || !D || !D.lib) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    var S = window.ADspaceSeal, P = window.ADspaceSealPdf, D = window.ADspaceDocs;
+    if (!S || !P || !D || !D.lib) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    var made = P.record(info.record || { steps: [] }, { issuer: ORG.name, company: info.company || '', signature: info.signature || null, scan: Boolean(info.scan) });
+    info.rows = made.rows; info.parties = made.parties; info.completed = made.completed;
     var b;
     return D.lib().then(function () { return build(doc, { seal: info }); }).then(function (x) {
       b = x;
+      return D.chopImage ? D.chopImage(b.pdf) : null;
+    }).then(function (chop) {
+      if (chop) info.parties.forEach(function (p) { if (p.role === 'Issuer') p.chop = chop; });
       return b.pdf.save();
     }).then(S.sha256).then(function (pagesSha) {
       var n = b.pdf.getPageCount();
-      info.pagesSha = pagesSha; info.signedPages = n; info.total = n + S.pagesFor(b.PDF, b.fonts, info);
-      S.addRecord(b.pdf, b.PDF, b.fonts, b.logo, info);
+      info.pagesSha = pagesSha; info.signedPages = n; info.total = n + P.pagesFor(b.PDF, b.fonts, info);
+      P.addRecord(b.pdf, b.PDF, b.fonts, b.logo, info);
       return b.pdf.save().then(S.finish).then(function (f) {
         var blob = new Blob([f.bytes], { type: 'application/pdf' });
         blob.seal = { sha: f.sha, pagesSha: pagesSha };
@@ -355,7 +354,7 @@
         var pn = drawn.pn;
         drawParties(pdf, pn, fonts, doc, got[3], drawn.y, function () { pn.page = pdf.addPage([pn.W, pn.H]); drawn.pages.push(pn.page); return pn.head(); });
       }
-      var extra = opts && opts.seal && window.ADspaceSeal ? window.ADspaceSeal.pagesFor(PDF, fonts, opts.seal) : 0;
+      var extra = opts && opts.seal && window.ADspaceSealPdf ? window.ADspaceSealPdf.pagesFor(PDF, fonts, opts.seal) : 0;
       DOCS.letterFoot(drawn.pn, drawn.pages, doc.serial, '', extra ? drawn.pages.length + extra : 0);
       /* A Preview is a draft, and says so over every page (the user,
          2026-10-06), as a report not yet confirmed does. */
@@ -436,7 +435,7 @@
         if (sig.name) { pn.text(String(sig.name), M, y, BODY, med, pn.strong); y -= LH; }
         if (sig.designation) { pn.text(String(sig.designation), M, y, BODY, font); y -= LH; }
       }
-      var extra = opts && opts.seal && window.ADspaceSeal ? window.ADspaceSeal.pagesFor(PDF, fonts, opts.seal) : 0;
+      var extra = opts && opts.seal && window.ADspaceSealPdf ? window.ADspaceSealPdf.pagesFor(PDF, fonts, opts.seal) : 0;
       DOCS.letterFoot(pn, pages, doc.serial, '', extra ? pages.length + extra : 0);
       if (doc.draft) pages.forEach(function (pg) { DOCS.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', font); });
       DOCS.meta(pdf, String(doc.serial || ''), String(doc.kind || 'Document'));

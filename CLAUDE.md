@@ -390,7 +390,7 @@ only a one-line pointer to it.
 | Clients | `docs/rules/clients.md` | `js/crm.js`, `js/engage.js`, `js/sales.js`, `js/checklists.js`, `js/details.js`, `details/`, `supabase/functions/brand-analysis`, `supabase/functions/checklist-draft` |
 | Documents | `docs/rules/documents.md` | `js/documents.js`, `js/letters.js`, `js/register.js`, `js/verify.js`, `verify/`, `js/docmail.js`, `js/doctpl.js`, `js/sign.js`, `sign/`, `supabase/functions/doc-sign` |
 | Suppliers | `docs/rules/suppliers.md` | `js/suppliers.js`, `js/supplierform.js`, `supplier/`, `supabase/functions/supplier-mail` |
-| Signed documents | `docs/rules/signed-documents.md` | `js/seal.js` |
+| Signed documents | `docs/rules/signed-documents.md` | `js/seal.js`, `js/sealpdf.js` |
 | Hiring | `docs/rules/hiring.md` | `js/hiring.js`, `js/careers.js`, `js/hrdocs.js`, `js/onboard.js`, `careers/`, `supabase/functions/hiring-mail`, `supabase/functions/voice-start`, `supabase/functions/voice-tool`, `supabase/functions/voice-hook` |
 | Bukku | `docs/rules/bukku.md` | `js/bukku.js`, `js/invoices.js`, `supabase/functions/bukku-sync` |
 | Content Review | `docs/rules/content-review.md` | `review/`, `js/review.js`, `js/mockups.js`, `js/media.js`, `supabase/functions/caption-draft` |
@@ -632,7 +632,7 @@ work is shaped to spend it on the fix, not on overhead.
 - The portal suggests and the person decides: a choice a person makes (which set, template, owner, stage, recipient) is preselected from data and always changeable at the act, never fixed silently from a position, role or other field; nothing is hardcoded or assumed (the user, 2026-11-29: "I'm the person who sends them … don't hardcode, die-code and assume this and that").
 - "Do not state the obvious." "Be concise and direct." No explanatory copy.
 - "Every action needs a way back." "Same status throughout." "Prefilled, not
-  fixed." "A phone screenshot is reviewed, not just taken." "A change a client-facing page shows is shown to the user as screenshots and approved before it merges; a console change merges once tested." "Intake asks for
+  fixed." "A phone screenshot is reviewed, not just taken." "A new client-facing screen is mocked up and approved before it is built; a change a client-facing page shows is shown to the user as screenshots and approved before it merges; a console change merges once tested." "Intake asks for
   what is known on day one." "Not AI SaaS."
 - **Replies to the user are corporate, short and instructions first**: what
   changed, what it means for them, what they must do. No narration, no essays.

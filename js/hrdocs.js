@@ -148,7 +148,7 @@
            Document ID every page's foot prints; one sealed before printed
            its uuid, which /verify/ still takes for a sealed copy. */
         if (opts.seal && code) opts.seal.docId = code;
-        if (opts.seal && window.ADspaceSeal) opts.extraPages = window.ADspaceSeal.pagesFor(PDF, fonts, opts.seal);
+        if (opts.seal && window.ADspaceSealPdf) opts.extraPages = window.ADspaceSealPdf.pagesFor(PDF, fonts, opts.seal);
         var font = fonts.font, bold = fonts.bold, med = fonts.med || bold;
         /* The contract is signed (ACL_SIGN); the offer is accepted on the
            application page (ACL_NOSIGN). */
@@ -255,19 +255,25 @@
     });
   }
   function seal(doc, pay, record) {
-    var S = window.ADspaceSeal;
-    if (!S) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
-    var title = doc.kind === 'contract' ? 'Employment Contract' : 'Employment Offer';
-    var info = { ref: doc.serial, docId: record.id, kind: doc.kind === 'contract' ? 'hr.contract' : 'hr.offer', verifyUrl: window.ADSPACE_CONFIG.verify.page + '?s=' + encodeURIComponent(doc.serial),
-      rows: S.rows(record), sub: title + ' ' + doc.serial + ', ' + (doc.kind === 'contract' ? 'signed' : 'accepted') + ' by ' + (doc.name || '') + ' and confirmed by ' + ORG.name + '.' };
+    var S = window.ADspaceSeal, P = window.ADspaceSealPdf;
+    if (!S || !P) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    var info = { ref: doc.serial, docId: record.id, kind: doc.kind === 'contract' ? 'hr.contract' : 'hr.offer', verifyUrl: window.ADSPACE_CONFIG.verify.page + '?s=' + encodeURIComponent(doc.serial) };
+    /* The candidate's signature as drawn (an SVG path in a 300 by 100 box). */
+    var sig = doc.signed && doc.signed.signature, made = P.record(record, { issuer: ORG.name, party: 'Candidate',
+      signature: typeof sig === 'string' ? { type: 'drawn', path: sig } : sig || null });
+    info.rows = made.rows; info.parties = made.parties; info.completed = made.completed;
     var d;
     return draw(doc, pay, { seal: info }).then(function (x) {
       d = x;
+      /* The agency's company chop in the issuer card, where one is kept. */
+      return window.ADspaceDocs && window.ADspaceDocs.chopImage ? window.ADspaceDocs.chopImage(d.pdf) : null;
+    }).then(function (chop) {
+      if (chop) info.parties.forEach(function (p) { if (p.role === 'Issuer') p.chop = chop; });
       return d.pdf.save();
     }).then(S.sha256).then(function (pagesSha) {
       var n = d.pdf.getPageCount();
-      info.pagesSha = pagesSha; info.signedPages = n; info.total = n + (window.ADspaceSeal.pagesFor(d.PDF, d.fonts, info));
-      S.addRecord(d.pdf, d.PDF, d.fonts, d.logo, info);
+      info.pagesSha = pagesSha; info.signedPages = n; info.total = n + (P.pagesFor(d.PDF, d.fonts, info));
+      P.addRecord(d.pdf, d.PDF, d.fonts, d.logo, info);
       return d.pdf.save().then(S.finish).then(function (f) {
         var blob = new Blob([f.bytes], { type: 'application/pdf' });
         blob.seal = { sha: f.sha, pagesSha: pagesSha };
