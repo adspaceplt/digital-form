@@ -170,7 +170,7 @@
       if (paper) {
         var on = st.entered_at && C() ? C().date(st.entered_at) : '';
         facts = [['Signed', st.at && C() ? C().date(st.at) : ''], ['Method', 'Signed on paper']];
-        if (st.entered_by) facts.push([scan ? 'Scan' : 'Entered', (scan ? 'Uploaded by ' : 'By ') + st.entered_by + (on ? ' on ' + on : '')]);
+        if (st.entered_by) facts.push(scan ? ['Scan', 'Uploaded by ' + st.entered_by + (on ? ' on ' + on : '')] : ['Recorded by', st.entered_by + (on ? ' on ' + on : '')]);
         if (scan) facts.push(['Chop', 'On the scan']);
       } else {
         facts = [['Signed', when(st.at)], ['Method', st.email ? 'Online, email code' : 'Online']];

@@ -26,7 +26,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   agency's is kept, none today; a client signing online gives no chop, its
   chop only the paper scan's (the user, 2026-12-05); Printed for signing only from a recorded
   `printed` step, none yet). A signing on paper reads Signed on paper,
-  Scan Uploaded by {colleague} on {day} (Entered with no scan), Chop On
+  Scan Uploaded by {colleague} on {day} (Recorded by {colleague} on {day} with no scan), Chop On
   the scan, and no email or device; its timeline step is Marked as signed
   on paper at the colleague's entry, the day signed in its small line.
   The QR code of `/verify/?s={ref}#d={Document ID}` (Documents, A QR
