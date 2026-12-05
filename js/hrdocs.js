@@ -148,7 +148,7 @@
            Document ID every page's foot prints; one sealed before printed
            its uuid, which /verify/ still takes for a sealed copy. */
         if (opts.seal && code) opts.seal.docId = code;
-        if (opts.seal && window.ADspaceSeal) opts.extraPages = window.ADspaceSeal.pagesFor(PDF, fonts, opts.seal);
+        if (opts.seal && window.ADspaceSeal && window.ADspaceSeal.pagesFor) opts.extraPages = window.ADspaceSeal.pagesFor(PDF, fonts, opts.seal);
         var font = fonts.font, bold = fonts.bold, med = fonts.med || bold;
         /* The contract is signed (ACL_SIGN); the offer is accepted on the
            application page (ACL_NOSIGN). */
@@ -256,7 +256,7 @@
   }
   function seal(doc, pay, record) {
     var S = window.ADspaceSeal;
-    if (!S) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    if (!S || !S.addRecord) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
     var info = { ref: doc.serial, docId: record.id, kind: doc.kind === 'contract' ? 'hr.contract' : 'hr.offer', verifyUrl: window.ADSPACE_CONFIG.verify.page + '?s=' + encodeURIComponent(doc.serial) };
     /* The candidate's signature as drawn (an SVG path in a 300 by 100 box). */
     var sig = doc.signed && doc.signed.signature, made = S.record(record, { issuer: ORG.name, party: 'Candidate',

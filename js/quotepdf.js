@@ -122,7 +122,7 @@
        appended, printing that hash, and the whole file is hashed too. The
        blob carries both (`seal.sha`, `seal.pagesSha`). */
     var seal = opts.seal || null, S = window.ADspaceSeal, got, info, signedN;
-    if (seal && !S) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
+    if (seal && !(S && S.addRecord)) return Promise.reject(new Error(window.ADspaceWords.line.pdfLib));
     /* Settings' figures read before the draw (the ad spend line's). */
     var M = window.ADspaceMoney, figures = M && M.load ? M.load() : null;
     /* The terms in force on its day of issue (today for a draft). */
