@@ -688,10 +688,10 @@
        life, and the asset terms a colleague acknowledges (a template,
        English and 中文, versioned). */
     add('assets', 'Assets', 'team', [
-      ['Register', [biz && W.ADspaceAssets && { id: 'asttypes', name: 'Types', kind: 'open', meta: line('asttypes'),
-        open: function (btn) { W.ADspaceAssets.openTypes(btn); } }]],
-      ['Terms', [biz && { id: 'astterms', name: 'Asset terms', kind: 'open', meta: line('astterms'),
-        open: function (btn) { openStore('asset-terms', 'Asset terms', btn, 'astterms'); } }]]]);
+      ['', [biz && W.ADspaceAssets && { id: 'asttypes', name: 'Types', kind: 'open', meta: line('asttypes'),
+        open: function (btn) { W.ADspaceAssets.openTypes(btn); } },
+        biz && { id: 'astterms', name: 'Asset terms', kind: 'open', meta: line('astterms'),
+          open: function (btn) { openStore('asset-terms', 'Asset terms', btn, 'astterms'); } }]]]);
     /* Templates: the wording that is no message (the overnight review,
        2026-11-10: the emails and WhatsApp went to Messages). */
     add('templates', 'Templates', 'register', [['Documents and tasks', [
@@ -760,7 +760,7 @@
     ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
     ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
-    ['assets', 'Assets', 'people', [['Register', ['asttypes']], ['Terms', ['astterms']]]],
+    ['assets', 'Assets', 'people', [['', ['asttypes', 'astterms']]]],
     ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']]]],
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
     ['documents', 'Documents', 'templates', [['Templates and types', ['doctpl', 'types']], ['Wording', ['tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],

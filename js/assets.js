@@ -52,26 +52,26 @@
     'bad-supplier': 'Choose a supplier from the list.',
     'bad-condition': 'Choose a condition.',
     'bad-colleague': 'Choose an active colleague.',
-    'not-available': 'This asset is already held. Refresh the page.',
+    'not-available': 'This asset is already assigned. Refresh the page.',
     returned: 'This asset has already been returned. Refresh the page.',
-    'note-needed': 'Describe what is wrong.',
+    'note-needed': 'Describe the issue.',
     acknowledged: 'This assignment has been acknowledged, so it cannot be undone. Return the asset instead.',
     'moved-on': 'This asset has been assigned again since, so the return cannot be undone.',
     'not-returned': 'This asset has not been returned. Refresh the page.',
-    'in-use': 'This asset has been assigned before, so it is kept with its history.',
+    'in-use': 'This asset has been assigned before, so it cannot be deleted. It is kept with its history.',
     mismatch: 'That reference does not match. Enter it as shown.',
     'no-number': 'Asset numbers are not set up. Please contact an admin.',
     'no-terms': 'The asset terms are not set up yet. Please contact an admin.',
     taken: 'A type already has this name. Enter another name.',
     'bad-group': 'Choose a group.',
     'bad-life': 'Enter a useful life of 1 to 30 years, or leave it empty for no value.',
-    'too-long': 'Shorten the text.'
+    'too-long': 'Enter fewer characters.'
   };
   function said(r) {
     var m = r && r.error && (r.error.message || '');
     if (m && /could not find|does not exist|schema cache/i.test(m)) return W.line.notYet;
     var d = (r && r.data) || r || {};
-    if (d.error === 'too-long' && d.max) return 'Keep it to ' + d.max.toLocaleString('en') + ' characters.';
+    if (d.error === 'too-long' && d.max) return 'Enter up to ' + d.max.toLocaleString('en') + ' characters.';
     return SAID[d.error] || 'Not saved. Please try again.';
   }
 
@@ -193,7 +193,7 @@
       box.appendChild(G.section({
         route: 'assets', key: g[0], name: g[1], count: mine.length, shut: !filtered && G.shut('assets', g[0], false),
         table: function () {
-          var t = G.table('svc-row ast-row prow', ['Asset', 'Held by', 'Current value', 'Status', '']);
+          var t = G.table('svc-row ast-row prow', ['Asset', 'Assigned to', 'Current value', 'Status', '']);
           G.more(t, mine, 30, 'assets', row);
           return t;
         }
@@ -245,7 +245,7 @@
     if (!list.length) return;
     window.ADspaceConfirm.ask({
       title: 'Delete ' + plural(list.length, 'asset', 'assets') + '?', tone: 'danger', go: 'Delete', wait: true,
-      body: list.map(function (a) { return a.ref; }).join(', ') + ' will be deleted. There is no restore.',
+      body: list.map(function (a) { return a.ref; }).join(', ') + ' will be deleted. This cannot be undone.',
       field: { label: 'Type ' + list.length + ' to confirm', match: String(list.length) }
     }, function () {
       return list.reduce(function (p, a) {
@@ -287,11 +287,11 @@
   function holderRow(h) {
     var open = !h.returned_on;
     var line = open
-      ? ['Since ' + day(h.handed_on), h.acked_at ? 'Acknowledged terms v' + h.terms_version + ' on ' + day(h.acked_at) : '',
-         'Handed over in ' + COND[h.condition] + ' condition', h.due_back ? 'Due back ' + day(h.due_back) : '']
-      : [day(h.handed_on) + ' to ' + day(h.returned_on), 'Returned in ' + COND[h.return_condition] + ' condition' + (h.received_by ? ', received by ' + h.received_by : ''),
+      ? ['Since ' + day(h.handed_on), h.acked_at ? 'Acknowledged asset terms, version ' + h.terms_version + ', on ' + day(h.acked_at) : '',
+         'Handed over in ' + COND[h.condition].toLowerCase() + ' condition', h.due_back ? 'Due back ' + day(h.due_back) : '']
+      : [day(h.handed_on) + ' to ' + day(h.returned_on), 'Returned in ' + COND[h.return_condition].toLowerCase() + ' condition' + (h.received_by ? ', received by ' + h.received_by : ''),
          h.return_note || ''];
-    var s = open ? (h.acked_at ? ['Holding', 'is-ok'] : ['Waiting for acknowledgement', 'is-warn']) : ['Returned', 'is-off'];
+    var s = open ? (h.acked_at ? ['Acknowledged', 'is-ok'] : ['Waiting for acknowledgement', 'is-warn']) : ['Returned', 'is-off'];
     return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(h.name) + '</b><small>' + esc(line.filter(Boolean).join(' · ')) + '</small></span>' +
       '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></div>';
   }
@@ -325,34 +325,34 @@
     var d = st.rec, a = d.row, rec = $('astRec'), work = may('work');
     var menu = (work ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="edit">Edit</button>' +
         (a.state === 'available' ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="assign">Assign</button>'
-          : '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="return">Return</button>') : '') +
+          : '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="return">Return asset</button>') : '') +
       (!a.used && may('manage') ? '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="delete" data-need="team.assets:manage">Delete</button>' : '');
     var files = d.files.filter(function (f) { return !f.removed_at || work; });
     var open = d.assignments.filter(function (h) { return !h.returned_on; })[0];
     var details = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Purchase and details</h2></div>' +
         (work ? '<button class="iconbtn" type="button" data-a="edit" aria-label="Edit purchase and details" title="Edit">' + PEN + '</button>' : '') + '</div>' +
-        '<dl class="facts ast-facts">' + fact('Supplier', a.supplier ? esc(a.supplier) : '') + fact('Purchased', esc(day(a.purchased_on))) +
+        '<dl class="facts ast-facts">' + fact('Supplier', a.supplier ? esc(a.supplier) : '') + fact('Purchase date', esc(day(a.purchased_on))) +
           fact('Cost', a.cost != null ? esc(money(a.cost, true)) : '') + fact('Serial', esc(a.serial || '')) +
           fact('Warranty until', esc(day(a.warranty_until))) + fact('Condition', esc(COND[a.condition] || '')) +
           fact('Location', esc(a.location || '')) + fact('Bukku bill', esc(a.bukku_bill || '')) +
           (a.note ? fact('Note', esc(a.note)) : '') + '</dl>' +
         '<div class="ast-files">' + files.map(fileTile).join('') +
           (work ? '<button class="btn btn-sm btn-quiet" type="button" data-a="addfile">' + PLUS + 'Add receipt or photo</button>' : '') + '</div></section>';
-    var holders = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Holders</h2>' +
+    var holders = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Assignments</h2>' +
         (d.assignments.length ? '<span class="tab-n">' + d.assignments.length + '</span>' : '') + '</div>' +
-        (work ? open ? '<button class="btn btn-sm btn-quiet" type="button" data-a="return">' + RET + 'Return</button>'
+        (work ? open ? '<button class="btn btn-sm btn-quiet" type="button" data-a="return">' + RET + 'Return asset</button>'
           : '<button class="btn btn-sm btn-quiet" type="button" data-a="assign">' + PLUS + 'Assign</button>' : '') + '</div>' +
         (d.assignments.length ? '<div class="ast-holds">' + d.assignments.map(holderRow).join('') + '</div>' : '<p class="empty">Not assigned yet.</p>') + '</section>';
     var hist = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>History</h2></div></div><div class="ast-log" id="astLog"></div></section>';
     var value = '<div class="railblock"><h3 class="railtitle">Value</h3><dl class="railmoney">' +
-        '<div><dt>Bought for</dt><dd>' + (a.cost != null ? esc(money(a.cost, true)) : '—') + '</dd></div>' +
+        '<div><dt>Cost</dt><dd>' + (a.cost != null ? esc(money(a.cost, true)) : '—') + '</dd></div>' +
         '<div><dt>Useful life</dt><dd>' + (a.life ? esc(plural(a.life, 'year', 'years')) : 'No value') + '</dd></div>' +
         '<div class="is-total"><dt>Current value</dt><dd>' + (a.value != null ? esc(money(a.value, true)) : '—') + '</dd></div></dl></div>';
     var next = nextStep(a);
     rec.innerHTML = '<button class="backlink" type="button" data-a="back">' + BACK + 'Back</button>' +
       '<section class="panel rec-head ast-head"><div class="rec-id is-nomark">' +
         '<div class="rec-who"><div class="rec-name"><h2>' + esc(a.name) + '</h2></div><p class="rec-id-meta">' +
-          [a.ref, a.type, a.holder ? 'Held by ' + a.holder.name : ''].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</p></div>' +
+          [a.ref, a.type, a.holder ? 'Assigned to ' + a.holder.name : ''].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</p></div>' +
         '<div class="rec-ctl">' + chip(a) + (menu ? '<span class="team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="More actions" aria-expanded="false">' + DOTS +
           '</button><div class="kmenu" hidden role="menu">' + menu + '</div></span>' : '') + '</div></div></section>' +
       '<div class="rec ast-body"><div class="rec-panes"><div class="msg" id="astRecMsg"></div><div class="rec-pane">' + details + holders + hist + '</div></div>' +
@@ -389,7 +389,7 @@
   function delOne(a) {
     window.ADspaceConfirm.ask({
       title: 'Delete asset?', tone: 'danger', go: 'Delete', wait: true,
-      body: a.ref + ' · ' + a.name + ' and its files will be deleted. There is no restore.',
+      body: a.ref + ' · ' + a.name + ' and its files will be deleted. This cannot be undone.',
       field: { label: 'Type the reference to confirm', match: a.ref }
     }, function (v) {
       return rpc('asset_delete', { p_id: a.id, p_ref: v }).then(function (r) {
@@ -416,7 +416,7 @@
         { name: 'condition', label: 'Condition', choices: [['new', 'New'], ['good', 'Good'], ['fair', 'Fair'], ['damaged', 'Damaged']], seg: true, value: v.condition || 'new', half: true },
         { name: 'location', label: 'Location', value: v.location || '', required: false },
         { head: 'Purchase', name: 'supplier_id', label: 'Supplier', choices: [['', 'No supplier']].concat(st.suppliers.map(function (s) { return [s.id, s.name]; })), value: v.supplier_id || '', required: false, half: true },
-        { name: 'purchased_on', label: 'Purchased', type: 'date', value: v.purchased_on || '', required: false, half: true, max: today() },
+        { name: 'purchased_on', label: 'Purchase date', type: 'date', value: v.purchased_on || '', required: false, half: true, max: today() },
         { name: 'cost', label: 'Cost', pre: window.ADspaceMoney.money(0).split(' ')[0], inputMode: 'decimal', check: 'number', value: v.cost != null ? Number(v.cost).toFixed(2) : '', required: false, half: true },
         { name: 'warranty_until', label: 'Warranty until', type: 'date', value: v.warranty_until || '', required: false, half: true },
         { name: 'bukku_bill', label: 'Bukku bill', value: v.bukku_bill || '', placeholder: 'PI-00231', required: false },
@@ -454,9 +454,8 @@
           o.member ? null : { name: 'member', label: 'Colleague', choices: [['', 'Choose a colleague']].concat(people.map(function (p) { return [p.id, p.name]; })), half: true },
           { name: 'on', label: 'Handed over on', type: 'date', value: today(), max: today(), half: !o.member },
           { name: 'condition', label: 'Condition', choices: [['new', 'New'], ['good', 'Good'], ['fair', 'Fair']], seg: true, value: 'good', half: true },
-          { name: 'due', label: 'Due back', type: 'date', required: false, half: true, note: 'For a set period. Leave empty while they work here.' },
-          { line: t ? 'Asset terms, version ' + t + '. ' + (o.memberName ? o.memberName : 'They') + ' acknowledge' + (o.memberName ? 's' : '') +
-            ' them in My records. Until then, it shows as Waiting for acknowledgement.' : '' }
+          { name: 'due', label: 'Due back', type: 'date', required: false, half: true },
+          { line: t ? (o.memberName || 'The colleague') + ' will acknowledge the asset terms, version ' + t + ', in My records.' : '' }
         ].filter(function (f) { return f && (f.line == null || f.line); }),
         check: function (x) { return x.asset === '' ? 'Choose an asset.' : x.member === '' ? SAID['bad-colleague'] : x.due && x.due < x.on ? SAID['bad-due'] : ''; }
       }, function (x) {
@@ -491,12 +490,12 @@
   function openReturn(h, a, opener, done, host) {
     if (!h) return;
     window.ADspaceConfirm.ask({
-      title: 'Return asset', go: 'Receive', wait: true,
+      title: 'Return asset', go: 'Return asset', wait: true,
       body: a.name + ' · ' + a.ref + ' · returned by ' + h.name,
       fields: [
         { name: 'on', label: 'Received on', type: 'date', value: today(), max: today(), min: h.handed_on },
         { name: 'condition', label: 'Condition', choices: [['good', 'Good'], ['fair', 'Fair'], ['damaged', 'Damaged'], ['missing', 'Missing parts']], seg: true, value: 'good' },
-        { name: 'note', label: 'What is wrong', rows: 2, required: false }
+        { name: 'note', label: 'Issue', rows: 2, required: false }
       ],
       check: function (x) { return (x.condition === 'damaged' || x.condition === 'missing') && !String(x.note || '').trim() ? SAID['note-needed'] : ''; }
     }, function (x) {
@@ -590,7 +589,7 @@
   }
   function mineRow(h, act) {
     var s = act ? ['Waiting for you', 'is-warn'] : h.returned_on ? ['Returned', 'is-off'] : ['Acknowledged', 'is-ok'];
-    var line = h.returned_on ? [h.ref, day(h.handed_on) + ' to ' + day(h.returned_on), COND[h.return_condition] + ' condition']
+    var line = h.returned_on ? [h.ref, day(h.handed_on) + ' to ' + day(h.returned_on), COND[h.return_condition].toLowerCase() + ' condition']
       : [h.ref, 'Since ' + day(h.handed_on), h.due_back ? 'Due back ' + day(h.due_back) : ''];
     return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(h.asset) + '</b><small>' + esc(line.filter(Boolean).join(' · ')) + '</small></span>' +
       '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></div>';
@@ -613,7 +612,7 @@
         (list.length ? '<div class="ast-holds">' + list.map(rowOf).join('') + '</div>' : '<p class="empty">' + esc(empty) + '</p>') + '</section>';
     };
     box.innerHTML = '<div class="ast-mine">' + asks +
-      part('Your assets', held, function (h) { return mineRow(h, !h.acked_at); }, 'You hold no assets.',
+      part('Your assets', held, function (h) { return mineRow(h, !h.acked_at); }, 'No assets.',
         terms.version ? '<button class="btn btn-sm btn-quiet" type="button" data-m="read">' + FILE + 'Asset terms</button>' : '') +
       ((d.returned || []).length ? part('Returned', d.returned, function (h) { return mineRow(h, false); }, '') : '') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('[data-m]'), function (b) {
@@ -678,9 +677,9 @@
         return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(x.asset) + '</b><small>' +
           esc([x.ref, x.returned ? day(x.issued) + ' to ' + day(x.returned) : 'Since ' + day(x.issued)].join(' · ')) + '</small></span>' +
           '<span class="ast-hold-end"><span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span>' +
-          (o.may && !x.returned ? '<button class="btn btn-sm btn-quiet" type="button" data-o="return" data-id="' + esc(x.id) + '">Return</button>' : '') + '</span></div>';
+          (o.may && !x.returned ? '<button class="btn btn-sm btn-quiet" type="button" data-o="return" data-id="' + esc(x.id) + '">Return asset</button>' : '') + '</span></div>';
       }).join('') + '</div>' : '<p class="emptyline">No assets.</p>') +
-      (o.held ? '<p class="asknote ast-exit">Exit can be ticked once every asset is returned.</p>' : '');
+'';
     var say = function (t, k) { var m = host.querySelector('.msg') || host.appendChild(document.createElement('div')); msg(m, t, k); };
     Array.prototype.forEach.call(host.querySelectorAll('[data-o]'), function (b) {
       b.addEventListener('click', function () {
@@ -722,7 +721,7 @@
     $('astTypeSelect').textContent = types.picking ? 'Done' : 'Select';
     $('astTypeDel').hidden = !types.picking || !n;
     var grpWord = {}; GROUPS.forEach(function (g) { grpWord[g[0]] = g[1]; });
-    box.innerHTML = '<div class="ind-row ind-head ast-trow" aria-hidden="true"><span>Type</span><span>Group</span><span>Useful life</span><span></span></div>' +
+    box.innerHTML = '<div class="ind-row ind-head ast-trow" aria-hidden="true"><span>Type</span><span>Category</span><span>Useful life</span><span></span></div>' +
       types.rows.map(function (t) {
         var cells = '<span class="ind-name">' + esc(t.name) + (t.count ? ' <small class="muted">' + esc(plural(t.count, 'asset', 'assets')) + '</small>' : '') + '</span>' +
           '<span>' + esc(grpWord[t.grp] || '') + '</span><span>' + (t.life ? esc(plural(t.life, 'year', 'years')) : 'No value') + '</span>';
@@ -759,7 +758,7 @@
       title: t ? 'Edit type' : 'Add type', go: t ? 'Save' : 'Add type', wait: true,
       fields: [
         { name: 'name', label: 'Name', value: t ? t.name : '' },
-        { name: 'grp', label: 'Group', choices: GRP_CHOICES, value: t ? t.grp : 'device' },
+        { name: 'grp', label: 'Category', choices: GRP_CHOICES, value: t ? t.grp : 'device' },
         { name: 'life', label: 'Useful life', unit: 'years', inputMode: 'numeric', check: 'whole', value: t && t.life ? String(t.life) : '', required: false,
           note: 'Leave empty where the asset holds no value, such as a key.' }
       ]
@@ -775,7 +774,7 @@
   function delTypes(list) {
     window.ADspaceConfirm.ask({
       title: list.length === 1 ? 'Delete type?' : 'Delete ' + plural(list.length, 'type', 'types') + '?', tone: 'danger', go: 'Delete', wait: true,
-      body: list.map(function (t) { return t.name; }).join(', ') + ' will be deleted. There is no restore.'
+      body: list.map(function (t) { return t.name; }).join(', ') + ' will be deleted. This cannot be undone.'
     }, function () {
       return list.reduce(function (p, t) {
         return p.then(function (why) {

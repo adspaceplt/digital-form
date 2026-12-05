@@ -7835,7 +7835,6 @@ button.ast-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
 .ast-ask-text { display: flex; flex-direction: column; min-width: 0; }
 .ast-ask-text b { font-weight: 500; }
 .ast-ask-text small { font-size: 12.5px; color: var(--ink-mute); }
-.ast-exit { margin: 8px 0 0; }
 .ast-trow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 110px 76px; }
 @media (max-width: 640px) {
   .ast-ask { grid-template-columns: 18px minmax(0, 1fr); }

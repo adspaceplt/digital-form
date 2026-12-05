@@ -882,7 +882,7 @@ begin
              from public.asset_assignments h join public.assets a on a.id = h.asset_id
             where h.returned_on is null and h.due_back = v_today + 1 and h.member_id is not null loop
     insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
-    values (r.member_id, 'asset.return_due', 'Due back tomorrow: ' || r.asset_name, 'Return it to HR by ' || public.register_day(r.due_back) || '.',
+    values (r.member_id, 'asset.return_due', 'Due back tomorrow: ' || r.asset_name, 'Return it to HR by ' || public.register_day(r.due_back) || ' (' || btrim(to_char(r.due_back, 'Day')) || ').',
             v_link || '?s=mine&view=assets', 'asset.return_due:' || r.id::text || ':' || r.due_back::text)
     on conflict (dedupe_key) do nothing;
     n := n + 1;
@@ -923,13 +923,13 @@ begin
                                              when 'namecard' then 'namecard' when 'folder' then 'folder' else 'other' end;
     if v_type is null then select y.id into v_type from public.asset_types y order by y.sort desc limit 1; end if;
     insert into public.assets (ref, type_id, name, made_by)
-    values (public.asset_ref_take(), v_type, left(coalesce(nullif(btrim(r.a->>'detail'), ''), 'Asset'), 120), 'Onboarding list')
+    values (public.asset_ref_take(), v_type, left(coalesce(nullif(btrim(r.a->>'detail'), ''), 'Asset'), 120), 'Onboarding Checklist')
     returning id into v_asset;
     insert into public.asset_assignments (asset_id, member_id, member_name, handed_on, handed_by, returned_on, received_by, return_condition, returned_at)
     values (v_asset, r.member_id, r.member_name, coalesce(nullif(r.a->>'issued', '')::date, (now() at time zone public.agency_tz())::date),
-            'Onboarding list', case when nullif(r.a->>'returned', '') is not null
+            'Onboarding Checklist', case when nullif(r.a->>'returned', '') is not null
                                     then greatest(nullif(r.a->>'returned', '')::date, nullif(r.a->>'issued', '')::date) end,
-            case when nullif(r.a->>'returned', '') is not null then 'Onboarding list' end,
+            case when nullif(r.a->>'returned', '') is not null then 'Onboarding Checklist' end,
             case when nullif(r.a->>'returned', '') is not null then 'good' end,
             case when nullif(r.a->>'returned', '') is not null then now() end);
   end loop;

@@ -56,7 +56,7 @@
     'bad-detail': 'Enter the detail, 200 characters at most.',
     'bad-date': 'Choose the date it was issued.',
     'bad-returned': 'The return date cannot be before the date it was issued.',
-    'assets-held': 'Not ticked. Exit can be ticked once every asset is returned.',
+    'assets-held': 'Not ticked. Return every asset before ticking Exit.',
     moved: 'Not saved. Assets are now kept in Team › Assets. Refresh the page.'
   };
   function said(r) {
