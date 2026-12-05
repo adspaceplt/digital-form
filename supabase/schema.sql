@@ -543,7 +543,7 @@ declare
     'get_review_feed', 'link_moved', 'link_resolve', 'maintenance_state', 'page_states',
     'get_scripts', 'namecard_get', 'page_pulse', 'post_link_ok', 'post_platform_key',
     'profile_of', 'push_public_key', 'push_status', 'push_subscribe', 'push_unsubscribe',
-    'quote_catalogue', 'quote_preflight', 'quote_website_preview', 'quote_change_request', 'quote_website_read', 'quote_proceed', 'quote_details_submit', 'quote_sign_finish', 'public_holidays_between', 'industries_list',
+    'quote_catalogue', 'quote_preflight', 'quote_website_preview', 'quote_change_request', 'quote_website_read', 'quote_proceed', 'quote_details_submit', 'quote_sign_finish', 'doc_sign_read', 'doc_sign_finish', 'public_holidays_between', 'industries_list',
     'client_details_read', 'client_details_submit', 'supplier_form_read', 'supplier_form_submit',
     'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit', 'consent_lines', 'template_texts', 'agency_profile_public'];
   has_server constant boolean := exists (select 1 from pg_roles r where r.rolname = 'service_role');
@@ -79704,30 +79704,6 @@ select public.functions_tidy();
 /* The AI prompts' fields (2026-11-29), so Settings › Templates saves a
    prompt as every other kind: the four its versions already hold. */
 
-create or replace function public.template_fields_all() returns jsonb
-language sql stable security definer set search_path = public as $$
-  select case when public.is_team() then jsonb_build_object(
-    'supplier', to_jsonb(public.template_fields('supplier')),
-    'client', to_jsonb(public.template_fields('client')),
-    'free', to_jsonb(public.template_fields('free')),
-    'invoice', to_jsonb(public.template_fields('invoice')),
-    'creator-details', to_jsonb(public.template_fields('creator-details')),
-    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
-    'meeting', to_jsonb(public.template_fields('meeting')),
-    'code', to_jsonb(public.template_fields('code')),
-    'candidate', to_jsonb(public.template_fields('candidate')),
-    'feedback', to_jsonb(public.template_fields('feedback')),
-    'quote', to_jsonb(public.template_fields('quote')),
-    'hr-document', to_jsonb(public.template_fields('hr-document')),
-    'consent', to_jsonb(public.template_fields('consent')),
-    'guide', to_jsonb(public.template_fields('guide')),
-    'performance', to_jsonb(public.template_fields('performance')),
-    'ad-report', to_jsonb(public.template_fields('ad-report')),
-    'letter', to_jsonb(public.template_fields('letter')),
-    'quotation-terms', to_jsonb(public.template_fields('quotation-terms')),
-    'ai-prompt', to_jsonb(public.template_fields('ai-prompt')),
-    'pos', to_jsonb(public.template_fields('pos'))) end $$;
-grant execute on function public.template_fields_all() to authenticated;
 
 /* The profile's public values (2026-11-29, the user's option A): what the
    Pages build reads before it stamps, so `js/config.js` is the build's
@@ -89234,154 +89210,7 @@ begin
 end $$;
 
 /* Messages' Email log reads a Christmas thank-you at Team View. */
-create or replace function public.mail_log(p_month date default null)
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  me     public.team_members := public.ops_me();
-  v_from date := date_trunc('month', coalesce(p_month, (now() at time zone public.agency_tz())::date))::date;
-  v_a    timestamptz;
-  v_b    timestamptz;
-  v_sup  boolean;
-  v_bill boolean;
-  v_quo  boolean;
-  v_all  boolean;
-  v_cr   boolean;
-  v_team boolean;
-  v_con  boolean;
-begin
-  if me.id is null or not public.allowed('whatsapp', 'view') then return jsonb_build_object('error', 'denied'); end if;
-  v_a := v_from::timestamp at time zone public.agency_tz();
-  v_b := (v_from + interval '1 month')::timestamp at time zone public.agency_tz();
-  v_sup := public.allowed('suppliers', 'view');
-  v_bill := public.allowed('clients.billing', 'view');
-  v_quo := public.allowed('clients.quotes', 'view');
-  v_all := public.client_scope_free('view');
-  v_cr := public.allowed('campaigns.creators', 'view');
-  v_team := public.allowed('team', 'view');
-  v_con := public.allowed('clients.contacts', 'view');
-  return jsonb_build_object(
-    'month', v_from,
-    'senders', (select jsonb_object_agg(m.key, m.name || ' <' || m.address || '>') from public.mail_senders m),
-    'items', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
-        select * from (
-          select 'supplier'::text as source, e.id, e.purpose as kind, e.to_email, e.cc_email, e.subject, e.body,
-                 t.name as sent_by, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
-                 null::uuid as client_id, null::text as client, e.supplier_id, s.name as supplier, s.code as supplier_code,
-                 d.serial as reference, null::text as to_name, null::uuid as ref_id, null::uuid as again_of, e.sent_by as sent_by_id
-            from public.supplier_emails e
-            left join public.suppliers s on s.id = e.supplier_id
-            left join public.documents d on d.id = e.document_id
-            left join public.team_members t on t.id = e.sent_by
-           where v_sup and e.created_at >= v_a and e.created_at < v_b
-          union all
-          select 'client', e.id, e.kind, e.to_email, e.cc_email, e.subject, e.body,
-                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
-                 e.client_id, c.name, null, null, null,
-                 e.reference, k.name, null, null, e.sent_by
-            from public.client_emails e
-            left join public.clients c on c.id = e.client_id
-            left join public.client_contacts k on k.id = e.contact_id
-            left join public.team_members t on t.id = e.sent_by
-           where e.created_at >= v_a and e.created_at < v_b
-             and public.client_email_may(e.kind, 'view')
-             and (case when e.client_id is null then v_all else public.client_seen(e.client_id, 'view') end)
-          union all
-          select 'invoice', e.id, e.purpose, e.to_email, e.cc_email, e.subject, e.body,
-                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
-                 e.client_id, coalesce(c.name, e.client_name), null, null, null,
-                 (select string_agg(i->>'number', ', ' order by o) from jsonb_array_elements(e.invoices) with ordinality as a (i, o)),
-                 null, null, null, e.sent_by
-            from public.invoice_emails e
-            left join public.clients c on c.id = e.client_id
-            left join public.team_members t on t.id = e.sent_by
-           where v_bill and e.created_at >= v_a and e.created_at < v_b
-             and (case when e.client_id is null then v_all else public.client_seen(e.client_id, 'view') end)
-          union all
-          select 'manual', e.id, 'message', e.to_email, e.cc_email, e.subject, e.body,
-                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
-                 e.client_id, c.name, e.supplier_id, s.name, s.code,
-                 e.attachment, e.to_name, null, null, e.sent_by
-            from public.team_emails e
-            left join public.clients c on c.id = e.client_id
-            left join public.suppliers s on s.id = e.supplier_id
-            left join public.team_members t on t.id = e.sent_by
-           where e.created_at >= v_a and e.created_at < v_b
-             and (case when e.client_id is not null then public.allowed('clients.contacts', 'view') and public.client_seen(e.client_id, 'view')
-                       when e.supplier_id is not null then v_sup else true end)
-             and (not e.finance or v_bill)
-          union all
-          select 'creator', e.id, 'creator_' || e.purpose, e.to_email, null, e.subject, e.body,
-                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
-                 null, null, null, null, null,
-                 r.ref, k.name, null, e.again_of, e.sent_by
-            from public.creator_emails e
-            left join public.creators k on k.id = e.creator_id
-            left join public.creator_pay_requests r on r.id = e.request_id
-            left join public.team_members t on t.id = e.sent_by
-           where v_cr and e.created_at >= v_a and e.created_at < v_b
-          union all
-          select 'system', e.id, e.kind, e.to_email, null, e.subject, e.body,
-                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
-                 e.client_id, c.name, null, null, null,
-                 e.reference, e.to_name, e.ref_id, e.again_of, e.sent_by
-            from public.system_emails e
-            left join public.clients c on c.id = e.client_id
-            left join public.team_members t on t.id = e.sent_by
-           where e.created_at >= v_a and e.created_at < v_b
-             and (case when e.kind like 'hiring%' then public.hiring_role(e.candidate_id) is not null
-                       when e.kind = 'invite_team' then v_team
-                       when e.kind = 'invite_client' then v_con and e.client_id is not null and public.client_seen(e.client_id, 'view')
-                       -- A code Supabase sent (EVERY SEND IN MESSAGES, 2026-12-01).
-                       when e.kind = 'auth_code' then (case when e.client_id is null then v_team
-                                                            else v_con and public.client_seen(e.client_id, 'view') end)
-                       -- A Christmas thank-you (XMAS2026, filed without its address).
-                       when e.kind = 'xmas_thanks' then v_team
-                       -- A payment's link and receipt (PAYMENTS AT /POS, 2026-12-04).
-                       when e.kind in ('pos_link', 'pos_receipt') then public.allowed('clients.billing', 'view')
-                            and (e.client_id is null or public.client_seen(e.client_id, 'view'))
-                       else false end)
-          union all
-          -- A feedback request emailed (FEEDBACK IN THE EMAIL LOG, 2026-12-01):
-          -- every email tried, `mail_status` set; a WhatsApp copy alone holds
-          -- none. Its words carry the form's link, so they are not kept; an
-          -- older request's subject is its template's, filled as it was.
-          select 'feedback', q.id, 'feedback', q.sent_to_email, null,
-                 coalesce(q.mail_subject, (select left(regexp_replace(regexp_replace(regexp_replace(public.agency_fill(ft.subject),
-                   '\{\s*contact name\s*\}', replace(coalesce(public.contact_named(k.salutation, k.name), q.sent_to_name, ''), '\', '\\'), 'gi'),
-                   '\{\s*client name\s*\}', replace(coalesce(c.name, ''), '\', '\\'), 'gi'), '\{\s*link\s*\}', '', 'gi'), 200)
-                   from public.feedback_email_templates ft where ft.kind = q.kind and ft.lang = 'en')),
-                 null,
-                 t.name, coalesce(q.mailed_at, q.created_at), q.mail_status, q.mail_error, q.mailed_at, null, null, null,
-                 q.client_id, c.name, null, null, null,
-                 null, coalesce(q.sent_to_name, public.contact_named(k.salutation, k.name)), null, null, q.sent_by
-            from public.feedback_requests q
-            left join public.clients c on c.id = q.client_id
-            left join public.client_contacts k on k.id = q.contact_id
-            left join public.team_members t on t.id = q.sent_by
-           where q.mail_status is not null
-             and coalesce(q.mailed_at, q.created_at) >= v_a and coalesce(q.mailed_at, q.created_at) < v_b
-             and public.allowed('clients', 'view') and public.client_seen(q.client_id, 'view')
-          union all
-          select 'signing', g.id, 'signing', g.email, null, 'Your ' || public.agency('trading_name') || ' signing code for quotation ' || q.ref, null,
-                 null, g.created_at,
-                 case when g.used_at is not null then 'used' when g.expires_at < now() then 'expired' else 'requested' end,
-                 null, g.created_at, null, null, null,
-                 q.client_id, c.name, null, null, null,
-                 q.ref, nullif(btrim(coalesce(g.payload->'contact'->>'salutation', '') || ' ' || coalesce(g.payload->'contact'->>'name', '')), ''),
-                 null, null, null::uuid
-            from public.quote_sign_codes g
-            join public.quotations q on q.id = g.quotation_id
-            left join public.clients c on c.id = q.client_id
-           where v_quo and g.created_at >= v_a and g.created_at < v_b
-             and (case when q.client_id is null then v_all else public.client_seen(q.client_id, 'view') end)
-        ) u
-        order by u.created_at desc
-        limit 2000) x), '[]'::jsonb));
-end $$;
 
-revoke all on function public.mail_log(date) from public, anon;
-grant execute on function public.mail_log(date) to authenticated;
 
 -- END OF XMAS2026 ------------------------------------------------------------
 select public.functions_tidy();
@@ -90314,43 +90143,6 @@ $$;
 revoke all on function public.id_formats_list() from public, anon;
 grant execute on function public.id_formats_list() to authenticated;
 
-create or replace function public.template_fields(p_kind text) returns text[]
-language sql immutable set search_path = public as $$
-  select case p_kind
-    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
-      'document title', 'document reference', 'document date', 'reply by', 'sender name'] || public.agency_field_names()
-    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
-      'document date', 'valid until', 'sender name'] || public.agency_field_names()
-    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name'] || public.agency_field_names()
-    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices'] || public.agency_field_names()
-    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
-      'review link', 'date', 'chinese date', 'changes'] || public.agency_field_names()
-    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
-      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link'] || public.agency_field_names()
-    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
-    when 'code' then array['name', 'code', 'minutes', 'purpose'] || public.agency_field_names()
-    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
-      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
-      'document reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'] || public.agency_field_names()
-    when 'feedback' then array['contact name', 'client name', 'link'] || public.agency_field_names()
-    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] || public.agency_field_names()
-    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
-      'salary in words', 'probation salary', 'probation salary in words', 'reply days', 'leave notice days']
-    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
-    when 'guide' then array['verification link']
-    when 'performance' then array[]::text[]
-    when 'ad-report' then array['short link address']
-    when 'letter' then array['name', 'company', 'months', 'total', 'date', 'number']
-    when 'quotation-terms' then array['agency', 'document reference', 'document date', 'prepared for', 'days', 'days in words',
-      'valid until', 'amount', 'items', 'prepay percent', 'credit fee percent', 'service terms link', 'rate card version',
-      'minimum term', 'minimum term in words', 'currency', 'ad budget', 'credit fee', 'company name']
-    when 'ai-prompt' then array['brand', 'handle', 'what', 'ai.report-draft.avoid'] || public.agency_field_names()
-    when 'document' then array['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference',
-      'signer name', 'signer title'] || public.agency_field_names()
-    when 'pos' then array['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link']
-      || public.agency_field_names()
-  end $$;
-revoke all on function public.template_fields(text) from public, anon, authenticated;
 
 /* A document type's who can use it: its own, else its family's. */
 create or replace function public.doc_type_use(p_family text, p_use text) returns text
@@ -92035,7 +91827,21 @@ select public.functions_tidy();
 --     Documents.
 --   * `verify_find` answers a sealed document's steps and its file check;
 --     `verify_file` checks a sealed document's file.
--- ORDER: this file, then `sign-upload` and `sign-download`, then the pages.
+--   * Online signing (the client's /sign/ page, approved by the user on
+--     5 Dec): `doc_sign_send` (the doc-sign function as the colleague) makes
+--     the link's key and files the send; `doc_sign_read` and
+--     `doc_sign_finish` (anon, joining `open_to_anon`), `doc_sign_code`,
+--     `doc_sign_mail` and `doc_sign_seal_key` (the service role's);
+--     `document_sign_codes` (RLS on, no policy, no grant). A signature
+--     online is the signature alone, with no chop.
+--   * `docsign_email_templates`: the request to sign and the signed copy,
+--     edited in Settings › Templates › Emails (`docsign_email_templates_get`,
+--     `docsign_email_template_save`, fields `template_fields('docsign')`),
+--     filed in Messages' Email log (`system_emails` kinds `doc_sign_request`,
+--     `doc_sign_copy`; `mail_log`).
+-- ORDER: 2026-10-07-function-hygiene.sql again (`doc_sign_read` and
+-- `doc_sign_finish` join `open_to_anon`), this file, then `sign-upload`,
+-- `sign-download` and `doc-sign`, then the pages.
 -- An open tab from before saves and issues as before (the new arguments
 -- default), and reads no record.
 -- ROLLBACK (in order): the pages from before; `sign-upload` and
@@ -92052,7 +91858,10 @@ select public.functions_tidy();
 -- drop table public.document_signing; alter table public.doc_templates
 -- drop constraint doc_templates_signing_check, drop column recipient,
 -- client_signs, sign_how, client_chop, company_chop, sealed, signer_id,
--- issue_fields. The profile's `chop_url` row may stay. Safe to run twice.
+-- issue_fields; drop the online signing functions named above, then table
+-- public.document_sign_codes and public.docsign_email_templates; run
+-- `template_fields`, `template_fields_all` and `mail_log` from their last
+-- bands. The profile's `chop_url` row may stay. Safe to run twice.
 -- ===========================================================================
 
 -- DOCUMENT TEMPLATE SIGNING -------------------------------------------------
@@ -92722,6 +92531,383 @@ end $$;
 revoke all on function public.doc_file_key(uuid, text) from public, anon;
 grant execute on function public.doc_file_key(uuid, text) to authenticated;
 
+-- ONLINE SIGNING -------------------------------------------------------------
+
+/* A signing code: six digits kept hashed, 15 minutes, five tries, five a
+   document an hour and ten an address an hour, as a quotation's. */
+create table if not exists public.document_sign_codes (
+  id          uuid primary key default gen_random_uuid(),
+  document_id uuid not null references public.documents(id) on delete cascade,
+  code_hash   text not null,
+  email       text not null,
+  payload     jsonb not null,
+  tries       int not null default 0,
+  used_at     timestamptz,
+  caller_ip   text,
+  created_at  timestamptz not null default now(),
+  expires_at  timestamptz not null
+);
+create index if not exists document_sign_codes_doc_idx on public.document_sign_codes (document_id, created_at desc);
+alter table public.document_sign_codes enable row level security;
+revoke all on table public.document_sign_codes from public, anon, authenticated;
+
+/* The two emails' words: the request to sign and the signed copy, edited
+   in Settings › Templates › Emails (Client email templates, Signing). */
+create table if not exists public.docsign_email_templates (
+  kind        text not null check (kind in ('request', 'copy')),
+  lang        text not null check (lang in ('en')),
+  subject     text not null,
+  body        text not null,
+  button      text not null,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid references public.team_members(id) on delete set null,
+  primary key (kind, lang)
+);
+alter table public.docsign_email_templates enable row level security;
+revoke all on table public.docsign_email_templates from public, anon, authenticated;
+insert into public.docsign_email_templates (kind, lang, subject, body, button)
+select x.kind, x.lang, x.subject, x.body, x.button from (values
+  ('request', 'en', 'Please sign: {document} ({reference})',
+   E'Dear {name},\n\n{issued by} of {agency} has issued the {document} ({reference}) for {company} to sign.\n\nYou confirm your signature with a code sent to this email address.',
+   'Read and sign'),
+  ('copy', 'en', 'Signed copy: {document} ({reference})',
+   E'Dear {name},\n\nThe {document} ({reference}), signed by {signed by} on {signed on}, is confirmed and sealed. Keep this copy for your records.\n\nIts Document ID is {document id}.',
+   'Download signed copy')
+) as x (kind, lang, subject, body, button)
+where not exists (select 1 from public.docsign_email_templates);
+
+create or replace function public.docsign_email_templates_get()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.ops_me() is null or not public.ops_granted('team.settings', 'work') then jsonb_build_object('error', 'denied')
+    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object(
+      'kind', t.kind, 'lang', t.lang, 'subject', t.subject, 'body', t.body, 'button', t.button,
+      'updated_at', t.updated_at, 'updated_by', m.name)
+      order by array_position(array['request', 'copy'], t.kind))
+      from public.docsign_email_templates t left join public.team_members m on m.id = t.updated_by), '[]'::jsonb)) end
+$$;
+revoke all on function public.docsign_email_templates_get() from public, anon;
+grant execute on function public.docsign_email_templates_get() to authenticated;
+
+create or replace function public.docsign_email_template_save(p_kind text, p_subject text, p_body text, p_button text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  t     public.docsign_email_templates;
+  v_s   text := btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g'));
+  v_b   text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
+  v_btn text := btrim(regexp_replace(coalesce(p_button, ''), '\s+', ' ', 'g'));
+  moved text[] := '{}';
+  v_bad jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into t from public.docsign_email_templates x where x.kind = p_kind and x.lang = 'en' for update;
+  if t.kind is null then return jsonb_build_object('error', 'not-found'); end if;
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  if length(v_btn) < 2 or length(v_btn) > 40 then return jsonb_build_object('error', 'bad-button'); end if;
+  v_bad := public.template_check(v_s || E'\n' || v_b || E'\n' || v_btn, 'docsign');
+  if v_bad is not null then return v_bad; end if;
+  if t.subject is distinct from v_s then moved := moved || ('Subject: ' || t.subject || ' → ' || v_s); end if;
+  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
+  if t.button is distinct from v_btn then moved := moved || ('Button: ' || t.button || ' → ' || v_btn); end if;
+  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
+  update public.docsign_email_templates x set subject = v_s, body = v_b, button = v_btn, updated_at = now(), updated_by = me.id
+   where x.kind = t.kind and x.lang = t.lang;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Email templates',
+          case t.kind when 'request' then 'Request to sign' else 'Signed copy' end || ' · ' || array_to_string(moved, ' · '));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.docsign_email_template_save(text, text, text, text) from public, anon;
+grant execute on function public.docsign_email_template_save(text, text, text, text) to authenticated;
+
+/* An address shown on the signing page: its first letter and its domain. */
+create or replace function public.doc_sign_masked(p_email text)
+returns text language sql immutable set search_path = public as $$
+  select case when position('@' in coalesce(p_email, '')) > 1
+    then left(p_email, 1) || '•••@' || split_part(p_email, '@', 2) else '' end $$;
+revoke all on function public.doc_sign_masked(text) from public, anon, authenticated;
+
+/* The document a signing link opens, while it may be signed: issued from a
+   template the client signs, not void, not yet signed. */
+create or replace function public.doc_sign_open(p_key text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  g public.document_signing;
+  d public.documents;
+begin
+  if coalesce(p_key, '') !~ '^[a-z0-9]{12}$' then return jsonb_build_object('error', 'not-found'); end if;
+  select * into g from public.document_signing x where x.sign_key = p_key;
+  if g.document_id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into d from public.documents x where x.id = g.document_id;
+  if d.id is null or d.voided_at is not null then return jsonb_build_object('error', 'void'); end if;
+  if g.signed_at is not null then return jsonb_build_object('error', 'signed', 'id', d.id); end if;
+  return jsonb_build_object('ok', true, 'id', d.id);
+end $$;
+revoke all on function public.doc_sign_open(text) from public, anon, authenticated;
+
+/* Send for signature (the doc-sign function, as the colleague who
+   pressed): the link's key made once, the address it goes to, the step
+   and the Activity record; answers what the email names. */
+create or replace function public.doc_sign_send(p_doc uuid, p_email text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  me public.team_members := public.ops_me();
+  d  public.documents;
+  g  public.document_signing;
+  v_email text;
+  v_key text;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  select * into d from public.documents x where x.id = p_doc;
+  if d.id is null or not public.register_may(d.family, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+  if not public.register_may(d.family, 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if d.voided_at is not null then return jsonb_build_object('error', 'voided'); end if;
+  if not coalesce((d.body -> 'template' ->> 'client_signs')::boolean, false) then return jsonb_build_object('error', 'not-signed-kind'); end if;
+  select * into g from public.document_signing x where x.document_id = d.id for update;
+  if g.document_id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if g.signed_at is not null then return jsonb_build_object('error', 'signed'); end if;
+  v_email := lower(btrim(coalesce(nullif(btrim(p_email), ''), d.recipient ->> 'email', '')));
+  if length(v_email) > 254 or v_email !~ '^[^@\s<>"'']+@[a-z0-9-]+(\.[a-z0-9-]+)+$' then return jsonb_build_object('error', 'bad-email'); end if;
+  v_key := coalesce(g.sign_key, left(encode(gen_random_bytes(9), 'hex'), 12));
+  update public.document_signing x set sign_key = v_key, sent_at = now(), sent_to = v_email, sent_by = me.name, sent_by_id = me.id,
+         updated_at = now()
+   where x.document_id = d.id;
+  insert into public.signing_steps (doc_kind, doc_id, step, email) values ('document', d.id, 'sent', v_email);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'document.sent', coalesce((select c.name from public.clients c where c.id = d.client_id), 'Documents'),
+    d.serial || ' · sent for signature to ' || v_email);
+  return jsonb_build_object('ok', true, 'id', d.id, 'email', v_email);
+end $$;
+revoke all on function public.doc_sign_send(uuid, text) from public, anon;
+grant execute on function public.doc_sign_send(uuid, text) to authenticated;
+
+/* An email's words, filled (the service role's): the request to sign
+   while it may be signed, the signed copy once sealed. */
+create or replace function public.doc_sign_mail(p_doc uuid, p_kind text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  d  public.documents;
+  g  public.document_signing;
+  t  public.docsign_email_templates;
+  v  jsonb;
+  f  text;
+  r  text[] := '{}';
+  sd jsonb;
+begin
+  select * into d from public.documents x where x.id = p_doc;
+  select * into g from public.document_signing x where x.document_id = p_doc;
+  select * into t from public.docsign_email_templates x where x.kind = p_kind and x.lang = 'en';
+  if d.id is null or g.document_id is null or t.kind is null or g.sign_key is null or g.sent_to is null then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  if p_kind = 'request' and (g.signed_at is not null or d.voided_at is not null) then return jsonb_build_object('error', 'signed'); end if;
+  if p_kind = 'copy' and g.seal_key is null then return jsonb_build_object('error', 'not-sealed'); end if;
+  sd := coalesce(g.signed, '{}'::jsonb);
+  v := public.agency_fields() || jsonb_strip_nulls(jsonb_build_object(
+    'name', coalesce(nullif(d.recipient ->> 'attn', ''), d.recipient ->> 'name', ''),
+    'company', coalesce(d.body -> 'template' ->> 'company', d.recipient ->> 'name', ''),
+    'document', d.kind, 'reference', d.serial,
+    'issued by', coalesce(d.signatory ->> 'name', d.issued_by, ''),
+    'signed by', sd -> 'signer' ->> 'name',
+    'signed on', case when g.signed_at is not null then public.register_day((g.signed_at at time zone public.agency_tz())::date) end,
+    'document id', case when d.doc_code is not null then left(d.doc_code, 4) || '-' || substr(d.doc_code, 5) end,
+    'link', 'https://' || public.agency('portal_domain') || '/sign/?k=' || g.sign_key));
+  foreach f in array array[t.subject, t.body, t.button] loop
+    r := r || ((public.template_fill(f, v)) ->> 'text');
+  end loop;
+  return jsonb_build_object('ok', true, 'subject', r[1], 'body', r[2], 'button', r[3], 'url', v ->> 'link',
+    'to', g.sent_to, 'to_name', v ->> 'name', 'client', d.client_id, 'ref', d.serial);
+end $$;
+revoke all on function public.doc_sign_mail(uuid, text) from public, anon, authenticated;
+grant execute on function public.doc_sign_mail(uuid, text) to service_role;
+
+/* Whether the colleague may email the signed copy (the doc-sign function,
+   as the caller): sealed, signed online, sent to an address. */
+create or replace function public.doc_sign_copy_ok(p_doc uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  d public.documents;
+  g public.document_signing;
+begin
+  if (public.ops_me()).id is null then return jsonb_build_object('error', 'denied'); end if;
+  select * into d from public.documents x where x.id = p_doc;
+  if d.id is null or not public.register_may(d.family, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+  if not public.register_may(d.family, 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into g from public.document_signing x where x.document_id = d.id;
+  if g.seal_key is null or g.sent_to is null then return jsonb_build_object('error', 'not-sealed'); end if;
+  return jsonb_build_object('ok', true, 'id', d.id);
+end $$;
+revoke all on function public.doc_sign_copy_ok(uuid) from public, anon;
+grant execute on function public.doc_sign_copy_ok(uuid) to authenticated;
+
+/* The signing page's one read (anon): the document as issued, to be drawn
+   by the PDF's own pen, and where it stands. The first opening in an hour
+   from an address is a step of its record. */
+create or replace function public.doc_sign_read(p_key text, p_device text default null)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  g  public.document_signing;
+  d  public.documents;
+  v_ip text := nullif(public.request_ip(), '');
+  v_state text;
+  o jsonb;
+begin
+  if coalesce(p_key, '') !~ '^[a-z0-9]{12}$' then return jsonb_build_object('error', 'not-found'); end if;
+  select * into g from public.document_signing x where x.sign_key = p_key;
+  if g.document_id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into d from public.documents x where x.id = g.document_id;
+  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_state := case when d.voided_at is not null then 'void' when g.seal_key is not null then 'sealed'
+                  when g.signed_at is not null then 'signed' else 'open' end;
+  if v_state = 'open' and not public.is_team() and (select count(*) from public.signing_steps s where s.doc_kind = 'document' and s.doc_id = d.id) < 100
+     and not exists (select 1 from public.signing_steps s where s.doc_kind = 'document' and s.doc_id = d.id and s.step = 'opened'
+                      and s.at > now() - interval '1 hour' and s.ip is not distinct from v_ip) then
+    insert into public.signing_steps (doc_kind, doc_id, step, ip, country, device)
+    values ('document', d.id, 'opened', v_ip, nullif(public.request_country(), ''), public.seal_device(p_device));
+  end if;
+  if v_state = 'void' then return jsonb_build_object('ok', true, 'state', 'void', 'serial', d.serial); end if;
+  o := coalesce(d.body -> 'template', '{}'::jsonb);
+  return jsonb_build_object('ok', true, 'state', v_state, 'email', public.doc_sign_masked(g.sent_to),
+    'doc', jsonb_build_object('id', d.id, 'serial', d.serial, 'kind', d.kind, 'family', 'other', 'issued_at', d.issued_at,
+      'title', d.title, 'salutation', d.salutation, 'closing', d.closing, 'recipient', d.recipient - 'email',
+      'body', d.body, 'languages', d.languages, 'signatory', d.signatory, 'signed', d.signed, 'doc_code', d.doc_code),
+    'company', o ->> 'company',
+    'signed', case when g.signed_at is not null then jsonb_build_object('name', g.signed -> 'signer' ->> 'name',
+      'designation', g.signed -> 'signer' ->> 'designation', 'at', g.signed_at,
+      'signature', case when g.signed ->> 'via' = 'online' then g.signed -> 'signature' end) end,
+    'sealed_at', g.sealed_at);
+end $$;
+revoke all on function public.doc_sign_read(text, text) from public;
+grant execute on function public.doc_sign_read(text, text) to anon, authenticated;
+
+/* A code to sign (the doc-sign function, the service role's alone): the
+   signer, their designation and signature checked as a quotation's, the
+   agreement ticked; the code goes to the address the link was sent to. */
+create or replace function public.doc_sign_code(p_key text, p_payload jsonb)
+returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  o   jsonb := public.doc_sign_open(p_key);
+  g   public.document_signing;
+  d   public.documents;
+  pl  jsonb := coalesce(p_payload, '{}'::jsonb);
+  c3  jsonb;
+  v_code text;
+  v_id uuid;
+  v_ip text := nullif(public.request_ip(), '');
+  v_dev text := public.seal_device(pl ->> 'device');
+begin
+  if o ? 'error' then return o; end if;
+  select * into g from public.document_signing x where x.document_id = (o ->> 'id')::uuid for update;
+  o := public.doc_sign_open(p_key);
+  if o ? 'error' then return o; end if;
+  select * into d from public.documents x where x.id = g.document_id;
+  c3 := public.quote_sign_signer(pl -> 'signer', pl -> 'signature'); if c3 ? 'error' then return c3; end if;
+  if coalesce(pl ->> 'agree', '') <> 'true' then return jsonb_build_object('error', 'bad-agree'); end if;
+  if (select count(*) from public.document_sign_codes s where s.document_id = d.id and s.created_at > now() - interval '1 hour') >= 5 then
+    return jsonb_build_object('error', 'too-many');
+  end if;
+  update public.document_sign_codes s set caller_ip = null where s.caller_ip is not null and s.created_at < now() - interval '1 hour';
+  if v_ip is not null and (select count(*) from public.document_sign_codes s
+       where s.caller_ip = v_ip and s.created_at > now() - interval '1 hour') >= 10 then
+    return jsonb_build_object('error', 'too-many');
+  end if;
+  v_code := lpad(((('x' || encode(gen_random_bytes(4), 'hex'))::bit(32)::bigint) % 1000000)::text, 6, '0');
+  insert into public.document_sign_codes (document_id, code_hash, email, payload, expires_at, caller_ip)
+  values (d.id, crypt(v_code, gen_salt('bf', 6)), g.sent_to,
+          jsonb_build_object('signer', c3 -> 'signer', 'signature', c3 -> 'signature', 'device', v_dev),
+          now() + interval '15 minutes', v_ip)
+  returning id into v_id;
+  insert into public.signing_steps (doc_kind, doc_id, step, email, ip, device) values ('document', d.id, 'code', g.sent_to, v_ip, v_dev);
+  return jsonb_build_object('ok', true, 'id', v_id, 'code', v_code, 'email', g.sent_to, 'ref', d.serial,
+    'name', c3 -> 'signer' ->> 'name', 'shown', public.doc_sign_masked(g.sent_to));
+end $$;
+revoke all on function public.doc_sign_code(text, jsonb) from public, anon, authenticated;
+grant execute on function public.doc_sign_code(text, jsonb) to service_role;
+
+/* Signed with the code (anon): the signature kept with the time, address,
+   country and device, the step and the Activity record. */
+create or replace function public.doc_sign_finish(p_key text, p_code text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  o   jsonb := public.doc_sign_open(p_key);
+  g   public.document_signing;
+  d   public.documents;
+  s   public.document_sign_codes;
+  h   json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json;
+  v_at timestamptz := now();
+  v_c text := regexp_replace(coalesce(p_code, ''), '\s+', '', 'g');
+begin
+  if o ? 'error' then return o; end if;
+  select * into g from public.document_signing x where x.document_id = (o ->> 'id')::uuid for update;
+  o := public.doc_sign_open(p_key);
+  if o ? 'error' then return o; end if;
+  select * into d from public.documents x where x.id = g.document_id;
+  select * into s from public.document_sign_codes x where x.document_id = d.id and x.used_at is null
+   order by x.created_at desc limit 1 for update;
+  if s.id is null then return jsonb_build_object('error', 'no-code'); end if;
+  if s.expires_at <= now() then return jsonb_build_object('error', 'code-expired'); end if;
+  if s.tries >= 5 then return jsonb_build_object('error', 'locked'); end if;
+  if v_c !~ '^[0-9]{6}$' or crypt(v_c, s.code_hash) <> s.code_hash then
+    update public.document_sign_codes x set tries = x.tries + 1 where x.id = s.id;
+    return jsonb_build_object('error', 'wrong', 'left', greatest(0, 4 - s.tries));
+  end if;
+  update public.document_sign_codes x set used_at = v_at where x.id = s.id;
+  update public.document_signing x
+     set signed_at = v_at, updated_at = now(),
+         signed = jsonb_build_object('via', 'online', 'signer', s.payload -> 'signer', 'signature', s.payload -> 'signature',
+           'record', jsonb_build_object('at', v_at, 'email', s.email, 'ip', nullif(public.request_ip(), ''),
+             'country', nullif(public.request_country(), ''), 'agent', left(coalesce(h ->> 'user-agent', ''), 300),
+             'device', s.payload ->> 'device'))
+   where x.document_id = d.id;
+  insert into public.signing_steps (doc_kind, doc_id, step, email, ip, country, device)
+  values ('document', d.id, 'signed', s.email, nullif(public.request_ip(), ''), nullif(public.request_country(), ''), s.payload ->> 'device');
+  insert into public.activity_log (actor, action, subject, detail)
+  values ('Signing page', 'document.signed', coalesce((select c.name from public.clients c where c.id = d.client_id), 'Documents'),
+    d.serial || ' · signed online by ' || (s.payload -> 'signer' ->> 'name'));
+  return jsonb_build_object('ok', true, 'at', v_at);
+end $$;
+revoke all on function public.doc_sign_finish(text, text) from public;
+grant execute on function public.doc_sign_finish(text, text) to anon, authenticated;
+
+/* The sealed copy for the signing link (sign-download, the service role's). */
+create or replace function public.doc_sign_seal_key(p_key text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  g public.document_signing;
+begin
+  if coalesce(p_key, '') !~ '^[a-z0-9]{12}$' then return jsonb_build_object('error', 'not-found'); end if;
+  select * into g from public.document_signing x where x.sign_key = p_key;
+  if g.document_id is null or g.seal_key is null then return jsonb_build_object('error', 'not-kept'); end if;
+  return jsonb_build_object('key', g.seal_key, 'client', 'documents/' || g.document_id::text);
+end $$;
+revoke all on function public.doc_sign_seal_key(text) from public, anon, authenticated;
+grant execute on function public.doc_sign_seal_key(text) to service_role;
+
+/* The two emails are filed in Messages' Email log (no ghost sends). */
+do $$
+begin
+  if to_regclass('public.system_emails') is not null then
+    alter table public.system_emails drop constraint if exists system_emails_kind_check;
+    alter table public.system_emails add constraint system_emails_kind_check
+      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
+                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
+                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
+                      'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired', 'auth_code', 'xmas_thanks',
+                      'pos_link', 'pos_receipt', 'doc_sign_request', 'doc_sign_copy'));
+  end if;
+end $$;
+
 create or replace function public.agency_profile_set(p_values jsonb, p_expected jsonb default null)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -92836,8 +93022,6 @@ begin
   v_prof := public.agency_profile_read();
   return jsonb_build_object('ok', true, 'changed', coalesce(array_length(v_said, 1), 0), 'profile', v_prof);
 end $$;
-revoke all on function public.agency_profile_set(jsonb, jsonb) from public, anon;
-grant execute on function public.agency_profile_set(jsonb, jsonb) to authenticated;
 
 grant execute on function public.activity_section(text) to authenticated;
 
@@ -93058,6 +93242,224 @@ begin
   return null;
 end $$;
 revoke all on function public.verify_find(text) from public, anon, authenticated;
+
+create or replace function public.template_fields(p_kind text) returns text[]
+language sql immutable set search_path = public as $$
+  select case p_kind
+    when 'supplier' then array['contact name', 'supplier name', 'supplier id', 'payment term', 'currency',
+      'document title', 'document reference', 'document date', 'reply by', 'sender name'] || public.agency_field_names()
+    when 'client' then array['contact name', 'client name', 'company name', 'document title', 'document reference',
+      'document date', 'valid until', 'sender name'] || public.agency_field_names()
+    when 'free' then array['contact name', 'company name', 'client name', 'supplier name', 'sender name'] || public.agency_field_names()
+    when 'invoice' then array['contact name', 'client', 'invoice no', 'count', 'total', 'sign off', 'invoices'] || public.agency_field_names()
+    when 'creator-details' then array['creator name', 'creator id', 'reference', 'payee', 'method', 'account ending',
+      'review link', 'date', 'chinese date', 'changes'] || public.agency_field_names()
+    when 'creator-booking' then array['creator name', 'creator id', 'job reference', 'campaign', 'posted date', 'pay by',
+      'payee', 'method', 'account ending', 'amount', 'bill number', 'review link'] || public.agency_field_names()
+    when 'meeting' then array['meeting', 'date', 'time', 'month', 'channel', 'link']
+    when 'code' then array['name', 'code', 'minutes', 'purpose'] || public.agency_field_names()
+    when 'candidate' then array['candidate name', 'position', 'interview length', 'where', 'times', 'reply by', 'note',
+      'time', 'previous time', 'new time', 'place', 'google meet notice', 'decision date', 'months', 'document', 'reference',
+      'document reference', 'requested action', 'purpose', 'reason', 'document date', 'contact', 'sign-off', 'button'] || public.agency_field_names()
+    when 'feedback' then array['contact name', 'client name', 'link'] || public.agency_field_names()
+    when 'quote' then array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] || public.agency_field_names()
+    when 'hr-document' then array['agency name', 'position', 'duties', 'start', 'end', 'place', 'probation', 'salary',
+      'salary in words', 'probation salary', 'probation salary in words', 'reply days', 'leave notice days']
+    when 'consent' then array['agency', 'agency legal name', 'months', 'date']
+    when 'guide' then array['verification link']
+    when 'performance' then array[]::text[]
+    when 'ad-report' then array['short link address']
+    when 'letter' then array['name', 'company', 'months', 'total', 'date', 'number']
+    when 'quotation-terms' then array['agency', 'document reference', 'document date', 'prepared for', 'days', 'days in words',
+      'valid until', 'amount', 'items', 'prepay percent', 'credit fee percent', 'service terms link', 'rate card version',
+      'minimum term', 'minimum term in words', 'currency', 'ad budget', 'credit fee', 'company name']
+    when 'ai-prompt' then array['brand', 'handle', 'what', 'ai.report-draft.avoid'] || public.agency_field_names()
+    when 'document' then array['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference',
+      'signer name', 'signer title'] || public.agency_field_names()
+    when 'docsign' then array['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link']
+      || public.agency_field_names()
+    when 'pos' then array['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link']
+      || public.agency_field_names()
+  end $$;
+revoke all on function public.template_fields(text) from public, anon, authenticated;
+
+create or replace function public.template_fields_all() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object(
+    'supplier', to_jsonb(public.template_fields('supplier')),
+    'client', to_jsonb(public.template_fields('client')),
+    'free', to_jsonb(public.template_fields('free')),
+    'invoice', to_jsonb(public.template_fields('invoice')),
+    'creator-details', to_jsonb(public.template_fields('creator-details')),
+    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
+    'meeting', to_jsonb(public.template_fields('meeting')),
+    'code', to_jsonb(public.template_fields('code')),
+    'candidate', to_jsonb(public.template_fields('candidate')),
+    'feedback', to_jsonb(public.template_fields('feedback')),
+    'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document')),
+    'consent', to_jsonb(public.template_fields('consent')),
+    'guide', to_jsonb(public.template_fields('guide')),
+    'performance', to_jsonb(public.template_fields('performance')),
+    'ad-report', to_jsonb(public.template_fields('ad-report')),
+    'letter', to_jsonb(public.template_fields('letter')),
+    'quotation-terms', to_jsonb(public.template_fields('quotation-terms')),
+    'ai-prompt', to_jsonb(public.template_fields('ai-prompt')),
+    'pos', to_jsonb(public.template_fields('pos')),
+    'docsign', to_jsonb(public.template_fields('docsign'))) end $$;
+grant execute on function public.template_fields_all() to authenticated;
+
+create or replace function public.mail_log(p_month date default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  v_from date := date_trunc('month', coalesce(p_month, (now() at time zone public.agency_tz())::date))::date;
+  v_a    timestamptz;
+  v_b    timestamptz;
+  v_sup  boolean;
+  v_bill boolean;
+  v_quo  boolean;
+  v_all  boolean;
+  v_cr   boolean;
+  v_team boolean;
+  v_con  boolean;
+begin
+  if me.id is null or not public.allowed('whatsapp', 'view') then return jsonb_build_object('error', 'denied'); end if;
+  v_a := v_from::timestamp at time zone public.agency_tz();
+  v_b := (v_from + interval '1 month')::timestamp at time zone public.agency_tz();
+  v_sup := public.allowed('suppliers', 'view');
+  v_bill := public.allowed('clients.billing', 'view');
+  v_quo := public.allowed('clients.quotes', 'view');
+  v_all := public.client_scope_free('view');
+  v_cr := public.allowed('campaigns.creators', 'view');
+  v_team := public.allowed('team', 'view');
+  v_con := public.allowed('clients.contacts', 'view');
+  return jsonb_build_object(
+    'month', v_from,
+    'senders', (select jsonb_object_agg(m.key, m.name || ' <' || m.address || '>') from public.mail_senders m),
+    'items', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
+        select * from (
+          select 'supplier'::text as source, e.id, e.purpose as kind, e.to_email, e.cc_email, e.subject, e.body,
+                 t.name as sent_by, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
+                 null::uuid as client_id, null::text as client, e.supplier_id, s.name as supplier, s.code as supplier_code,
+                 d.serial as reference, null::text as to_name, null::uuid as ref_id, null::uuid as again_of, e.sent_by as sent_by_id
+            from public.supplier_emails e
+            left join public.suppliers s on s.id = e.supplier_id
+            left join public.documents d on d.id = e.document_id
+            left join public.team_members t on t.id = e.sent_by
+           where v_sup and e.created_at >= v_a and e.created_at < v_b
+          union all
+          select 'client', e.id, e.kind, e.to_email, e.cc_email, e.subject, e.body,
+                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
+                 e.client_id, c.name, null, null, null,
+                 e.reference, k.name, null, null, e.sent_by
+            from public.client_emails e
+            left join public.clients c on c.id = e.client_id
+            left join public.client_contacts k on k.id = e.contact_id
+            left join public.team_members t on t.id = e.sent_by
+           where e.created_at >= v_a and e.created_at < v_b
+             and public.client_email_may(e.kind, 'view')
+             and (case when e.client_id is null then v_all else public.client_seen(e.client_id, 'view') end)
+          union all
+          select 'invoice', e.id, e.purpose, e.to_email, e.cc_email, e.subject, e.body,
+                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
+                 e.client_id, coalesce(c.name, e.client_name), null, null, null,
+                 (select string_agg(i->>'number', ', ' order by o) from jsonb_array_elements(e.invoices) with ordinality as a (i, o)),
+                 null, null, null, e.sent_by
+            from public.invoice_emails e
+            left join public.clients c on c.id = e.client_id
+            left join public.team_members t on t.id = e.sent_by
+           where v_bill and e.created_at >= v_a and e.created_at < v_b
+             and (case when e.client_id is null then v_all else public.client_seen(e.client_id, 'view') end)
+          union all
+          select 'manual', e.id, 'message', e.to_email, e.cc_email, e.subject, e.body,
+                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
+                 e.client_id, c.name, e.supplier_id, s.name, s.code,
+                 e.attachment, e.to_name, null, null, e.sent_by
+            from public.team_emails e
+            left join public.clients c on c.id = e.client_id
+            left join public.suppliers s on s.id = e.supplier_id
+            left join public.team_members t on t.id = e.sent_by
+           where e.created_at >= v_a and e.created_at < v_b
+             and (case when e.client_id is not null then public.allowed('clients.contacts', 'view') and public.client_seen(e.client_id, 'view')
+                       when e.supplier_id is not null then v_sup else true end)
+             and (not e.finance or v_bill)
+          union all
+          select 'creator', e.id, 'creator_' || e.purpose, e.to_email, null, e.subject, e.body,
+                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
+                 null, null, null, null, null,
+                 r.ref, k.name, null, e.again_of, e.sent_by
+            from public.creator_emails e
+            left join public.creators k on k.id = e.creator_id
+            left join public.creator_pay_requests r on r.id = e.request_id
+            left join public.team_members t on t.id = e.sent_by
+           where v_cr and e.created_at >= v_a and e.created_at < v_b
+          union all
+          select 'system', e.id, e.kind, e.to_email, null, e.subject, e.body,
+                 t.name, e.created_at, e.status, e.error, e.sent_at, e.delivered_at, e.opened_at, e.bounced_at,
+                 e.client_id, c.name, null, null, null,
+                 e.reference, e.to_name, e.ref_id, e.again_of, e.sent_by
+            from public.system_emails e
+            left join public.clients c on c.id = e.client_id
+            left join public.team_members t on t.id = e.sent_by
+           where e.created_at >= v_a and e.created_at < v_b
+             and (case when e.kind like 'hiring%' then public.hiring_role(e.candidate_id) is not null
+                       when e.kind = 'invite_team' then v_team
+                       when e.kind = 'invite_client' then v_con and e.client_id is not null and public.client_seen(e.client_id, 'view')
+                       -- A code Supabase sent (EVERY SEND IN MESSAGES, 2026-12-01).
+                       when e.kind = 'auth_code' then (case when e.client_id is null then v_team
+                                                            else v_con and public.client_seen(e.client_id, 'view') end)
+                       -- A Christmas thank-you (XMAS2026, filed without its address).
+                       when e.kind = 'xmas_thanks' then v_team
+                       -- A payment's link and receipt (PAYMENTS AT /POS, 2026-12-04).
+                       when e.kind in ('pos_link', 'pos_receipt') then public.allowed('clients.billing', 'view')
+                            and (e.client_id is null or public.client_seen(e.client_id, 'view'))
+                       -- A document's request to sign and its signed copy (DOCUMENT
+                       -- TEMPLATE SIGNING, 2026-12-05): at Documents, a client's in scope.
+                       when e.kind in ('doc_sign_request', 'doc_sign_copy') then public.register_may(case when e.client_id is null then 'other' else 'client' end, 'view')
+                            and (e.client_id is null or public.client_seen(e.client_id, 'view'))
+                       else false end)
+          union all
+          -- A feedback request emailed (FEEDBACK IN THE EMAIL LOG, 2026-12-01):
+          -- every email tried, `mail_status` set; a WhatsApp copy alone holds
+          -- none. Its words carry the form's link, so they are not kept; an
+          -- older request's subject is its template's, filled as it was.
+          select 'feedback', q.id, 'feedback', q.sent_to_email, null,
+                 coalesce(q.mail_subject, (select left(regexp_replace(regexp_replace(regexp_replace(public.agency_fill(ft.subject),
+                   '\{\s*contact name\s*\}', replace(coalesce(public.contact_named(k.salutation, k.name), q.sent_to_name, ''), '\', '\\'), 'gi'),
+                   '\{\s*client name\s*\}', replace(coalesce(c.name, ''), '\', '\\'), 'gi'), '\{\s*link\s*\}', '', 'gi'), 200)
+                   from public.feedback_email_templates ft where ft.kind = q.kind and ft.lang = 'en')),
+                 null,
+                 t.name, coalesce(q.mailed_at, q.created_at), q.mail_status, q.mail_error, q.mailed_at, null, null, null,
+                 q.client_id, c.name, null, null, null,
+                 null, coalesce(q.sent_to_name, public.contact_named(k.salutation, k.name)), null, null, q.sent_by
+            from public.feedback_requests q
+            left join public.clients c on c.id = q.client_id
+            left join public.client_contacts k on k.id = q.contact_id
+            left join public.team_members t on t.id = q.sent_by
+           where q.mail_status is not null
+             and coalesce(q.mailed_at, q.created_at) >= v_a and coalesce(q.mailed_at, q.created_at) < v_b
+             and public.allowed('clients', 'view') and public.client_seen(q.client_id, 'view')
+          union all
+          select 'signing', g.id, 'signing', g.email, null, 'Your ' || public.agency('trading_name') || ' signing code for quotation ' || q.ref, null,
+                 null, g.created_at,
+                 case when g.used_at is not null then 'used' when g.expires_at < now() then 'expired' else 'requested' end,
+                 null, g.created_at, null, null, null,
+                 q.client_id, c.name, null, null, null,
+                 q.ref, nullif(btrim(coalesce(g.payload->'contact'->>'salutation', '') || ' ' || coalesce(g.payload->'contact'->>'name', '')), ''),
+                 null, null, null::uuid
+            from public.quote_sign_codes g
+            join public.quotations q on q.id = g.quotation_id
+            left join public.clients c on c.id = q.client_id
+           where v_quo and g.created_at >= v_a and g.created_at < v_b
+             and (case when q.client_id is null then v_all else public.client_seen(q.client_id, 'view') end)
+        ) u
+        order by u.created_at desc
+        limit 2000) x), '[]'::jsonb));
+end $$;
+revoke all on function public.mail_log(date) from public, anon;
+grant execute on function public.mail_log(date) to authenticated;
 
 -- END OF DOCUMENT TEMPLATE SIGNING --------------------------------------------
 
