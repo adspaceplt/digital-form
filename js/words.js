@@ -455,6 +455,13 @@
     pdfFail: 'The PDF could not be generated. Please try again.',
     pdfCjk: 'The Chinese text could not be added to the PDF. Check the connection and try again.',
     nextBatchLead: 'Planned creatives for the next period, based on this period\'s results.',
+    /* A letter's issue lines: js/letters.js reads them on the console and
+       on the signing page alike (DOCUMENT TEMPLATE SIGNING, 2026-12-05). */
+    docDate: 'Choose a date from 14 Aug 2023 to today.',
+    issuedNoPdf: 'Issued. The PDF could not be generated. Download it from Documents.',
+    reissuedNoPdf: 'Reissued. The PDF could not be generated. Download it from Documents.',
+    serialShape: 'Enter a reference of 3 to 40 characters: letters, digits, slashes, dots, underscores or dashes.',
+    issuerName: 'Your name is not set. Set it on the Team page, then issue the letter.',
   };
   /* A notice's glyph by its title, English or 中文 (the cover family,
      2026-11-22): js/maintenance.js draws it in the locks' disc wherever a

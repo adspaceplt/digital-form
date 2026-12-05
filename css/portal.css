@@ -7385,3 +7385,43 @@ input[type=radio]:checked ~ .qs-mark::after { transform: scale(1); }
 .pos-show-meta, .pos-show-client { color: var(--ink-soft); margin: 4px 0 0; }
 .pos-tick { display: inline-grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; corner-shape: round; background: var(--ok-solid); color: var(--on-ok); margin: 8px 0 16px; }
 .pos-tick svg { width: 56px; height: 56px; }
+
+/* The signing page (/sign/, js/sign.js; DOCUMENT TEMPLATE SIGNING,
+   2026-12-05): the document at the left as the PDF draws it, Sign this
+   document at the right on its shaded card, fields white on it; one column
+   on a phone, the card under the document. */
+.sg-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; padding-top: 32px; }
+.sg-title { margin: 0; font: 600 24px/1.25 var(--font-head); letter-spacing: -.02em; }
+.sg-lead { margin: 6px 0 0; font-size: 14px; color: var(--ink-soft); }
+.sg-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 20px 0 0; font-size: 14px; }
+.sg-facts dt { color: var(--ink-mute); }
+.sg-facts dd { margin: 0; overflow-wrap: anywhere; }
+.sg-doc { margin-top: 24px; padding: 16px; border-radius: var(--radius); background: var(--sunk); }
+.sg-doc-acts { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.sg-paper { min-height: 240px; }
+.sg-paper .pdfpage { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.sg-paper .pdfpage + .pdfpage { margin-top: 12px; }
+.sg-side { position: sticky; top: calc(var(--head-h) + 16px); padding: 22px; border-radius: var(--radius-lg); background: var(--sunk);
+  --field: var(--card); --select-ground: var(--card); --field-edge: var(--line-ctl); }
+.sg-side h2 { margin: 0; font: 600 17px/1.3 var(--font-head); }
+.sg-steps { display: flex; gap: 6px; margin: 12px 0 4px; }
+.sg-steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.sg-steps span.is-on { background: var(--ink); }
+.sg-field { margin-top: 14px; }
+.sg-field > .field-label { display: block; margin-bottom: 6px; }
+.sg-field .input { width: 100%; }
+.sg-side .qs-pad { background: var(--card); }
+.sg-consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: 14px; }
+.sg-consent input { margin-top: 3px; flex: 0 0 auto; }
+.sg-go { width: 100%; margin-top: 16px; }
+.sg-note { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-mute); }
+.sg-side > .field-label { display: block; margin: 16px 0 8px; }
+.sg-resend { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; color: var(--ink-soft); }
+.sg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.sg-done { max-width: 560px; margin: 0 auto; padding-top: 32px; }
+@media (max-width: 760px) {
+  .sg-main { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 20px; }
+  .sg-side { position: static; padding: 18px 16px; }
+  .sg-title { font-size: 21px; }
+  .sg-doc { padding: 12px; }
+}

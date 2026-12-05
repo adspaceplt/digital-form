@@ -359,14 +359,21 @@
         (o.note ? '<p class="rcv-note">' + (window.ADspaceWords && window.ADspaceWords.note ? window.ADspaceWords.note(o.note) : esc(o.note)) + '</p>' : '') +
         (o.ref || o.refHtml ? '<p class="rcv-ref">' + (o.refHtml || esc(o.ref)) + '</p>' : '') +
         (o.reqRef ? '<p class="rcv-ref rcv-req">' + esc((o.reqLabel || 'Reference') + ' ' + o.reqRef) + '</p>' : '') + '</div>' +
-      (steps.length ? '<ol class="rcv-track">' + steps.map(function (x) {
-        var cls = x.state === 'done' ? 'is-done' : x.state === 'now' ? 'is-now' : '';
-        return '<li' + (cls ? ' class="' + cls + '"' : '') + (x.state === 'now' ? ' aria-current="step"' : '') + '>' +
-          '<span class="rcv-dot">' + svg(x.state === 'done' ? 'check' : x.glyph) + '</span>' +
-          '<span><b>' + esc(x.title) + '</b>' + (x.now ? '<small><i class="rcv-amber" aria-hidden="true"></i>' + esc(x.now) + '</small>' : x.sub ? '<small>' + x.sub + '</small>' : '') + '</span></li>';
-      }).join('') + '</ol>' : '') +
+      (steps.length ? stepList(steps) : '') +
       (o.cards || []).filter(Boolean).join('') + '</div>' +
       (o.foot ? '<div class="qs-foot">' + o.foot + '</div>' : '');
+  }
+  /* A status track, the one copy (`received`'s, and a document's record in
+     the console, DOCUMENT TEMPLATE SIGNING, 2026-12-05): a 32px disc a
+     step, the done one green with its tick, the one in hand ringed in ink. */
+  function stepList(steps) {
+    var esc = window.ADspaceWords.esc;
+    return '<ol class="rcv-track">' + steps.filter(Boolean).map(function (x) {
+      var cls = x.state === 'done' ? 'is-done' : x.state === 'now' ? 'is-now' : '';
+      return '<li' + (cls ? ' class="' + cls + '"' : '') + (x.state === 'now' ? ' aria-current="step"' : '') + '>' +
+        '<span class="rcv-dot">' + svg(x.state === 'done' ? 'check' : x.glyph) + '</span>' +
+        '<span><b>' + esc(x.title) + '</b>' + (x.now ? '<small><i class="rcv-amber" aria-hidden="true"></i>' + esc(x.now) + '</small>' : x.sub ? '<small>' + x.sub + '</small>' : '') + '</span></li>';
+    }).join('') + '</ol>';
   }
   /* A shaded card under its heading, holding any markup (Contact {agency},
      Follow {agency}, Your request). */
@@ -383,5 +390,5 @@
       (acts ? '<div class="rcv-acts">' + acts + '</div>' : '') + '</section>';
   }
   window.ADspaceIcons = { svg: svg, glyph: glyph, drawing: drawing, ring: ring, fill: fill, means: MEANS, platform: platform, mark: mark, journey: journey, track: track, legend: legend, stepOf: stepOf, has: function (n) { return !!drawn(n); },
-    stepCards: stepCards, stepTrack: stepTrack, stepHead: stepHead, summary: summary, received: received, card: card, contactCard: contactCard };
+    stepCards: stepCards, stepTrack: stepTrack, stepHead: stepHead, summary: summary, received: received, card: card, contactCard: contactCard, stepList: stepList };
 })();

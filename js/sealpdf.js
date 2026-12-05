@@ -82,6 +82,11 @@
      where one is kept), scan (a signing on paper came with its scan). A
      client signing online gives no chop, and no line names a chop (the
      user, 2026-12-05). A fact is printed only where recorded. */
+  /* Prepared by is printed only where another colleague prepared it than the
+     one who confirmed (the user, 2026-12-05). */
+  function samePerson(a, b) {
+    return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  }
   function parties(rec, o) {
     o = o || {};
     var steps = rec.steps || [], out = [];
@@ -90,7 +95,7 @@
     if (conf) {
       out.push({ role: 'Issuer', company: o.issuer || window.ADSPACE_CONFIG.agencyName, name: conf.by || '', initials: initials(conf.by),
         designation: conf.role || '', state: 'Confirmed', chop: o.issuerChop || null,
-        facts: [['Confirmed', when(conf.at)]].concat(issued && issued.team && issued.by ? [['Prepared by', issued.by]] : []) });
+        facts: [['Confirmed', when(conf.at)]].concat(issued && issued.team && issued.by && !samePerson(issued.by, conf.by) ? [['Prepared by', issued.by]] : []) });
     }
     steps.filter(function (x) { return x.step === 'signed'; }).forEach(function (st) {
       var paper = st.via === 'paper', scan = Boolean(st.scan || o.scan), facts;

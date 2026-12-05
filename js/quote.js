@@ -1874,42 +1874,12 @@
     };
     tick(); resendTimer = setInterval(tick, 1000);
   }
-  /* The pad: a finger or a mouse draws one path in a 300 by 100 box. */
+  /* The pad: the one copy (ADspaceSeal.pad, js/seal.js). */
   function padWire() {
-    var pad = $('sgPad');
-    if (!pad || pad.getAttribute('data-wired')) return;
-    pad.setAttribute('data-wired', '1');
-    var path = pad.querySelector('path'), on = false, lx = 0, ly = 0;
-    var pt = function (e) {
-      var r = pad.getBoundingClientRect();
-      return [Math.max(0, Math.min(300, (e.clientX - r.left) / r.width * 300)), Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100))];
-    };
-    var fx = function (n) { return (Math.round(n * 10) / 10).toString(); };
-    pad.addEventListener('pointerdown', function (e) {
-      if (SG.path.length > 28000) return;
-      e.preventDefault(); on = true;
-      try { pad.setPointerCapture(e.pointerId); } catch (x) {}
-      var p = pt(e); lx = p[0]; ly = p[1];
-      SG.path += (SG.path ? ' ' : '') + 'M' + fx(lx) + ' ' + fx(ly);
-      path.setAttribute('d', SG.path);
-      var hint = pad.querySelector('.qs-pad-hint'); if (hint) hint.hidden = true;
-      pad.removeAttribute('aria-invalid'); say('sgPadMsg', '');
-    });
-    pad.addEventListener('pointermove', function (e) {
-      if (!on || SG.path.length > 28000) return;
-      var p = pt(e);
-      if (Math.abs(p[0] - lx) + Math.abs(p[1] - ly) < 1.2) return;
-      lx = p[0]; ly = p[1];
-      SG.path += ' L' + fx(lx) + ' ' + fx(ly);
-      path.setAttribute('d', SG.path);
-    });
-    var end = function () {
-      if (!on) return; on = false;
-      // A dot alone is a stroke too: a point beside itself.
-      if (/M[\d.]+ [\d.]+$/.test(SG.path)) { SG.path += ' L' + fx(lx + 0.5) + ' ' + fx(ly + 0.5); path.setAttribute('d', SG.path); }
+    window.ADspaceSeal.pad($('sgPad'), SG, function () {
+      say('sgPadMsg', '');
       var c = $('qsSide').querySelector('[data-a="signclear"]'); if (c) c.hidden = !SG.path;
-    };
-    pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end); pad.addEventListener('lostpointercapture', end);
+    });
   }
   function signWire() {
     if (!SG || !$('qsSide')) return;

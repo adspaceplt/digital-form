@@ -700,6 +700,33 @@
       return /\.jpe?g(\?|$)/i.test(url) ? pdf.embedJpg(bytes) : pdf.embedPng(bytes);
     }).catch(function () { delete assetCache[url]; if (onFail) onFail(); return null; });
   }
+  /* The agency's company chop (Settings › Agency profile, `chop_url`; DOCUMENT
+     TEMPLATE SIGNING, 2026-12-05): its address read once a visit by a
+     colleague (`agency_profile_read`; any other page reads none), embedded
+     by its own first bytes; none kept, none drawn and nothing said. `url`
+     draws a chop a document kept as issued. */
+  var chopAt = null;
+  function chopUrl() {
+    if (chopAt) return chopAt;
+    var api = window.ADspaceAPI, db = api && api.client;
+    chopAt = !db ? Promise.resolve('') : Promise.resolve(db.rpc('agency_profile_read')).then(function (r) {
+      return r && !r.error && r.data && !r.data.error ? String(r.data.chop_url || '') : '';
+    }).catch(function () { chopAt = null; return ''; });
+    return chopAt;
+  }
+  function chopImage(pdf, url) {
+    return Promise.resolve(url === undefined ? chopUrl() : url).then(function (u) {
+      /* An address on the web, or a path on the portal itself, as the profile takes either. */
+      u = /^\/[^\s"'<>`\\]+$/.test(u || '') ? u : window.ADspaceWords && window.ADspaceWords.absUrl ? window.ADspaceWords.absUrl(u || '') : '';
+      if (!u) return null;
+      return fetchBytes(u).then(function (bytes) {
+        var b = new Uint8Array(bytes);
+        if (b[0] === 0x89 && b[1] === 0x50) return pdf.embedPng(bytes);
+        if (b[0] === 0xFF && b[1] === 0xD8) return pdf.embedJpg(bytes);
+        return null;
+      });
+    }).catch(function () { return null; });
+  }
   function embedLogo(pdf) {
     logoWarn = '';
     return embedImage(pdf, ORG.logo || CFG.brandLogo, function () { logoWarn = 'Logo not loaded.'; });
@@ -819,6 +846,9 @@
        over the name and the designation. Reserved together: a signature on
        a page of its own is a signature to nothing. */
     var sig = doc.signatory || {};
+    /* A template's parties (js/letters.js, DOCUMENT TEMPLATE SIGNING,
+       2026-12-05) take the closing's place, drawn by their own pen. */
+    if (doc.parties) return { pn: pn, pages: pages, y: y };
     /* Unsigned, the name and designation follow the company with no space
        to sign (the Issue sheet's To be signed tick, 2026-10-01). */
     var named = String(sig.name || '').trim() !== '';
@@ -1711,7 +1741,7 @@
     setSigned: setSigned, verify: verify, mapOf: mapOf,
     liveDoc: liveDoc, letterState: letterState, idemKey: idemKey,
     // What js/letters.js draws with, so there is one letterhead.
-    pen: pen, codeOf: codeOf, codeWord: codeWord, withCode: withCode, TEMPLATE: TEMPLATE, templateOf: templateOf, INTERNAL: INTERNAL, verifyLine: verifyLine, PAGE: G, embedFonts: embedFonts, embedLogo: embedLogo, letterDate: letterDate, refDate: refDate, TITLE: TITLE, watermark: watermark,
+    pen: pen, chopImage: chopImage, codeOf: codeOf, codeWord: codeWord, withCode: withCode, TEMPLATE: TEMPLATE, templateOf: templateOf, INTERNAL: INTERNAL, verifyLine: verifyLine, PAGE: G, embedFonts: embedFonts, embedLogo: embedLogo, letterDate: letterDate, refDate: refDate, TITLE: TITLE, watermark: watermark,
     letterPages: letterPages, letterFoot: letterFoot, paintPages: paintPages, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
     logoWarn: function () { return logoWarn; }
   };

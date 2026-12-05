@@ -217,12 +217,7 @@
     addrGone: 'Address deleted',
     addrGoneWhen: 'Deleted after 12 months',
     bodyGone: 'The message was deleted after 12 months.',
-    docDate: 'Choose a date from 14 Aug 2023 to today.',
     terms: 'Enter up to ten terms, each of up to 400 characters.',
-    issuedNoPdf: 'Issued. The PDF could not be generated. Download it from Documents.',
-    reissuedNoPdf: 'Reissued. The PDF could not be generated. Download it from Documents.',
-    serialShape: 'Enter a reference of 3 to 40 characters: letters, digits, slashes, dots, underscores or dashes.',
-    issuerName: 'Your name is not set. Set it on the Team page, then issue the letter.',
     sentRecently: 'This was sent recently. Send it again only if it is still needed.',
     dupTitle: 'Possible duplicate',
     dupGo: 'Send again',
@@ -6736,7 +6731,9 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
     <div class="sheet-body dtpl-split">
       <div class="dtpl-form">
+        <!-- 1 Format and language -->
         <section class="fsec">
+          <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">1</span>Format and language</h4>
           <div class="row fgrid">
             <div><label class="field-label" for="dtplName">Template name</label>
               <input class="input" id="dtplName" aria-required="true" maxlength="80" placeholder="Letter of Appointment"></div>
@@ -6752,26 +6749,24 @@ raya-2026        https://example.com/raya"></textarea>
                 <option value="letter">Official letter</option>
                 <option value="standard">Standard</option>
               </select></div>
-            <div><label class="field-label" for="dtplSeries">Number series</label>
-              <select class="select" id="dtplSeries" aria-required="true"></select></div>
-          </div>
-          <div class="row fgrid">
             <div><label class="field-label" for="dtplUse">Who can use it</label>
-              <select class="select" id="dtplUse" aria-required="true"></select></div>
-            <div><label class="field-label" for="dtplUseLevel">Level</label>
-              <select class="select" id="dtplUseLevel">
-                <option value="work">Edit</option>
-                <option value="manage">Full control</option>
-              </select></div>
+              <div class="dtpl-use">
+                <select class="select" id="dtplUse" aria-required="true"></select>
+                <select class="select" id="dtplUseLevel" aria-label="Level">
+                  <option value="work">Edit</option>
+                  <option value="manage">Full control</option>
+                </select>
+              </div></div>
           </div>
-          <div class="tickstack">
-            <label class="tickline" id="dtplInternalRow" hidden><input type="checkbox" id="dtplInternal"> <span>For internal use only</span></label>
-            <label class="tickline"><input type="checkbox" id="dtplSigned" checked> <span>Signature block</span></label>
-          </div>
+          <div class="askentry is-switch" id="dtplRcptRow"><span class="askswitch-name">Recipient block</span>
+            <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Recipient block" id="dtplRcptOn"></button></div>
+          <div class="askentry is-switch" id="dtplInternalRow" hidden><span class="askswitch-name">Internal use only</span>
+            <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Internal use only" id="dtplInternal"></button></div>
         </section>
-        <section class="fsec" id="dtplRcpt">
-          <h4 class="fsec-h">Recipient</h4>
-          <div class="row fgrid">
+        <!-- 2 Content -->
+        <section class="fsec">
+          <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">2</span>Content</h4>
+          <div class="row fgrid" id="dtplRcpt">
             <div><label class="field-label" for="dtplTo">To</label>
               <input class="input" id="dtplTo" maxlength="200" data-tplfield></div>
             <div><label class="field-label" for="dtplAttn">Attention</label>
@@ -6781,9 +6776,6 @@ raya-2026        https://example.com/raya"></textarea>
             <div><label class="field-label" for="dtplDate">Date line</label>
               <input class="input" id="dtplDate" maxlength="200" data-tplfield></div>
           </div>
-        </section>
-        <section class="fsec">
-          <h4 class="fsec-h">Content</h4>
           <div class="row">
             <div><label class="field-label" for="dtplSubject">Subject</label>
               <input class="input" id="dtplSubject" maxlength="200" data-tplfield placeholder="Appointment as {subject}"></div>
@@ -6793,11 +6785,55 @@ raya-2026        https://example.com/raya"></textarea>
               <div class="dtpl-fields" id="dtplFields" role="group" aria-label="Insert a field"></div>
               <textarea class="textarea" id="dtplBody" rows="10" aria-required="true" data-tplfield placeholder="Dear {attention},"></textarea></div>
           </div>
+          <div class="row">
+            <div><p class="field-label" id="dtplOwnLabel">Fields filled at issue</p>
+              <ul class="dtpl-own" id="dtplOwn" aria-labelledby="dtplOwnLabel"></ul>
+              <button class="btn btn-sm btn-quiet" id="dtplOwnAdd" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Add field</button></div>
+          </div>
+        </section>
+        <!-- 3 Signing and chops -->
+        <section class="fsec">
+          <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">3</span>Signing and chops</h4>
+          <div id="dtplClientPart">
+            <div class="askentry is-switch"><span class="askswitch-name">Client signs</span>
+              <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Client signs" id="dtplClientSigns"></button></div>
+            <div class="dtpl-dep" id="dtplClientDep" hidden>
+              <label class="field-label" for="dtplHow">How</label>
+              <select class="select" id="dtplHow" data-seg data-seg-value>
+                <option value="online">Online, email code</option>
+                <option value="paper">On paper, scan</option>
+              </select>
+              <div class="askentry is-switch" id="dtplClientChopRow" hidden><span class="askswitch-name">Client's chop<small>On the scan</small></span>
+                <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Client's chop" id="dtplClientChop"></button></div>
+            </div>
+          </div>
+          <div class="askentry is-switch"><span class="askswitch-name" id="dtplWeSignName">We sign</span>
+            <button class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="dtplWeSignName" id="dtplSigned"></button></div>
+          <div class="dtpl-dep" id="dtplSignerDep">
+            <label class="field-label" for="dtplSigner">Signed by</label>
+            <select class="select" id="dtplSigner"></select>
+          </div>
+          <div class="askentry is-switch"><span class="askswitch-name">Company chop<small id="dtplChopNote" hidden>Add the company chop in Settings › Agency profile first.</small></span>
+            <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Company chop" id="dtplChop"></button></div>
+          <div class="dtpl-dep dtpl-chop" id="dtplChopDep" hidden><img class="dtpl-chopimg" id="dtplChopImg" alt="Company chop"></div>
+          <div class="askentry is-switch" id="dtplSealRow"><span class="askswitch-name">Sealed copy<small>Record page and QR code</small></span>
+            <button class="switch" type="button" role="switch" aria-checked="false" aria-label="Sealed copy" id="dtplSealed"></button></div>
+        </section>
+        <!-- 4 Numbering -->
+        <section class="fsec">
+          <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">4</span>Numbering</h4>
+          <div class="row fgrid">
+            <div><label class="field-label" for="dtplSeries">Number series</label>
+              <select class="select" id="dtplSeries" aria-required="true"></select></div>
+            <div><p class="field-label">Next number</p>
+              <p class="readfield" id="dtplNext"></p></div>
+          </div>
         </section>
       </div>
       <div class="dtpl-preview">
         <p class="field-label" id="dtplPrevLabel">Preview</p>
         <div class="dtpl-paper" id="dtplPreview" aria-labelledby="dtplPrevLabel"></div>
+        <p class="dtpl-note" id="dtplPrevNote" hidden>Last page: Record of this Document</p>
       </div>
     </div>
     <div class="sheet-foot">
@@ -6847,15 +6883,21 @@ raya-2026        https://example.com/raya"></textarea>
         </div>
       </section>
       <section class="fsec" id="ndRcpt">
-        <h4 class="fsec-h">Recipient</h4>
+        <h4 class="fsec-h">Recipient<small id="ndRcptNote" hidden>From the client record</small></h4>
         <div class="row fgrid">
-          <div><label class="field-label" for="ndTo">To</label>
+          <div id="ndToWrap"><label class="field-label" for="ndTo">To</label>
             <input class="input" id="ndTo" maxlength="200"></div>
-          <div><label class="field-label" for="ndAttn">Attention</label>
+          <div id="ndAttnWrap"><label class="field-label" for="ndAttn">Attention</label>
             <input class="input" id="ndAttn" maxlength="200"></div>
-          <div class="span-all"><label class="field-label" for="ndAddr">Address</label>
+          <div id="ndEmailWrap"><label class="field-label" for="ndEmail">Email</label>
+            <input class="input" id="ndEmail" type="email" maxlength="254"></div>
+          <div class="span-all" id="ndAddrWrap"><label class="field-label" for="ndAddr">Address</label>
             <textarea class="input" id="ndAddr" rows="2" maxlength="400"></textarea></div>
         </div>
+      </section>
+      <section class="fsec" id="ndOwnPart" hidden>
+        <h4 class="fsec-h">Fields</h4>
+        <div id="ndOwn"></div>
       </section>
       <section class="fsec">
         <h4 class="fsec-h">Document</h4>
@@ -6868,6 +6910,10 @@ raya-2026        https://example.com/raya"></textarea>
             <input class="input" id="ndDate" type="date" aria-required="true"></div>
           <div id="ndSignerWrap"><label class="field-label" for="ndSigner">Signed by</label>
             <select class="select" id="ndSigner"></select></div>
+          <div id="ndSignerFixed" hidden><p class="field-label">Signed by</p>
+            <p class="readfield" id="ndSignerName"></p></div>
+          <div id="ndClientSigns" hidden><p class="field-label">Client signs</p>
+            <p class="readfield" id="ndClientHow"></p></div>
         </div>
         <button class="btn btn-sm" id="ndPreview" type="button">Preview</button>
       </section>
@@ -6877,6 +6923,55 @@ raya-2026        https://example.com/raya"></textarea>
       <button class="btn btn-quiet" id="ndCancel" type="button">Cancel</button>
     </div>
     <div class="msg" id="ndMsg"></div>
+  </div>
+</div>
+
+<!-- A document from a template: its record (DOCUMENT TEMPLATE SIGNING,
+     2026-12-05): the facts, its next step and its status track. -->
+<div class="sheet" id="drSheet" hidden>
+  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="drHead">
+    <div class="sheet-head">
+      <h3 id="drHead">Document</h3>
+      <button class="iconbtn" id="drClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="drBody"></div>
+    <div class="msg" id="drMsg" role="status"></div>
+  </div>
+</div>
+
+<!-- Mark as signed on paper: the scan, who signed and when. -->
+<div class="sheet" id="dpSheet" hidden>
+  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="dpHead">
+    <div class="sheet-head">
+      <h3 id="dpHead">Mark as signed on paper</h3>
+      <button class="iconbtn" id="dpClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <section class="fsec">
+        <p class="field-label" id="dpFileLabel" aria-required="true">Scanned copy</p>
+        <div id="dpFileBox"></div>
+        <input type="file" id="dpFile" accept="application/pdf,image/jpeg,image/png" hidden>
+        <div class="row fgrid">
+          <div><label class="field-label" for="dpName">Signed by</label>
+            <input class="input" id="dpName" maxlength="80" aria-required="true"></div>
+          <div><label class="field-label" for="dpRole">Designation</label>
+            <input class="input" id="dpRole" maxlength="80"></div>
+          <div><label class="field-label" for="dpDate">Signed on</label>
+            <input class="input" id="dpDate" type="date" aria-required="true"></div>
+        </div>
+        <div class="askentry is-switch" id="dpChopRow" hidden><span class="askswitch-name">Client's chop on the scan</span>
+          <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Client's chop on the scan" id="dpChop"></button></div>
+      </section>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-primary" id="dpGo" type="button">Mark as signed</button>
+      <button class="btn btn-quiet" id="dpCancel" type="button">Cancel</button>
+    </div>
+    <div class="msg" id="dpMsg"></div>
   </div>
 </div>
 
@@ -7267,7 +7362,7 @@ raya-2026        https://example.com/raya"></textarea>
 <script type="application/json" id="lazyScripts">
 {
   "documents": {"src": "/js/documents.js?v=dev", "uses": ["tpl"]},
-  "letters": {"src": "/js/letters.js?v=dev", "first": ["documents"], "uses": ["documents"]},
+  "letters": {"src": "/js/letters.js?v=dev", "first": ["documents"], "uses": ["documents", "seal", "sealpdf"]},
   "tpl": {"src": "/js/tpl.js?v=dev"},
   "smreport": {"src": "/js/smreport.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl"]},
   "reports": {"src": "/js/reports.js?v=dev", "uses": ["documents", "smreport"]},
@@ -7307,7 +7402,7 @@ raya-2026        https://example.com/raya"></textarea>
   "outstation": {"src": "/js/outstation.js?v=dev"},
   "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl"]},
   "tplstore": {"src": "/js/tplstore.js?v=dev"},
-  "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl"], "uses": ["documents", "letters", "tpl", "register", "tplstore"]},
+  "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl"], "uses": ["documents", "letters", "tpl", "register", "seal", "tplstore"]},
   "screencheck": {"src": "/js/screencheck.js?v=dev"}
 }
 </script>

@@ -135,7 +135,9 @@
       return PDF.PDFDocument.create().then(function (doc) {
         pdf = doc;
         /* Its Document ID (VERIFY DETAILS, 2026-11-20), never a draft's. */
-        return Promise.all([docs.embedFonts(pdf, PDF, { cjk: cjk }), docs.embedLogo(pdf), docs.codeOf ? docs.codeOf('quotation', opts.draft ? null : q.id, opts.key) : '']);
+        /* The agency's company chop for the Record page's issuer card, where one is kept. */
+        return Promise.all([docs.embedFonts(pdf, PDF, { cjk: cjk }), docs.embedLogo(pdf), docs.codeOf ? docs.codeOf('quotation', opts.draft ? null : q.id, opts.key) : '',
+          seal && docs.chopImage ? docs.chopImage(pdf) : null]);
       }).then(function (g) {
         got = g;
         opts.code = g[2] || '';
@@ -153,7 +155,7 @@
             return x;
           }) };
           info = { ref: q.ref, docId: opts.code || seal.record.id, kind: 'quotation', verifyUrl: seal.verifyUrl };
-          var made = P.record(rec, { issuer: issuer(), company: co, signature: sg.signature || null, scan: Boolean(sg.scan) });
+          var made = P.record(rec, { issuer: issuer(), company: co, signature: sg.signature || null, scan: Boolean(sg.scan), issuerChop: g[3] || null });
           info.rows = made.rows; info.parties = made.parties; info.completed = made.completed;
           opts.extraPages = P.pagesFor(PDF, got[0], info);
         }
