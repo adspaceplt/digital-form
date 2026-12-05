@@ -1209,7 +1209,7 @@ language sql stable security definer set search_path = public as $$
     'ai-prompt', to_jsonb(public.template_fields('ai-prompt')),
     'pos', to_jsonb(public.template_fields('pos')),
     'docsign', to_jsonb(public.template_fields('docsign')),
-    'team', to_jsonb(public.template_fields('team'))),
+    'team', to_jsonb(public.template_fields('team')),
     'asset-terms', to_jsonb(public.template_fields('asset-terms'))) end $$;
 grant execute on function public.template_fields_all() to authenticated;
 
