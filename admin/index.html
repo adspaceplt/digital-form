@@ -4420,6 +4420,8 @@
         <div class="actstrip perf-views" id="astViewsBox"><span class="cmdbar-views actviews" id="astViews" role="group" aria-label="View">
           <button class="acttab btn-sm is-on" data-av="register" type="button" aria-pressed="true">Register</button>
           <button class="acttab btn-sm" data-av="loans" type="button" aria-pressed="false">Loans</button>
+          <button class="acttab btn-sm" data-av="deductions" type="button" aria-pressed="false">Deductions</button>
+          <button class="acttab btn-sm" data-av="check" type="button" aria-pressed="false">Yearly check</button>
         </span></div>
         <div id="astRegView">
         <div class="tallies" id="astTallies" hidden></div>
@@ -4434,6 +4436,9 @@
             <option value="assigned">Assigned</option>
             <option value="on_loan">On loan</option>
             <option value="overdue">Overdue</option>
+            <option value="in_repair">In repair</option>
+            <option value="lost">Lost</option>
+            <option value="disposed">Disposed</option>
           </select>
           <select class="select select-sm" id="astHeld" aria-label="Assigned to"><option value="">All people</option></select>
           <span class="cmdbar-end">
@@ -4467,6 +4472,26 @@
           </div>
           <div class="msg" id="astLoanMsg"></div>
           <div id="astLoanList"></div>
+        </div>
+        <!-- Release 2 (2026-12-06): a month's salary deduction lines for
+             payroll, and the yearly check. -->
+        <div id="astDedView" hidden>
+          <div class="cmdbar" id="astDedBar">
+            <span class="ast-dedmonth"><select class="select select-sm" id="astDedMonth" aria-label="Month"></select></span>
+            <span class="cmdbar-end">
+              <span class="cmdbar-quiet"><span class="cmdbar-count" id="astDedCount"></span></span>
+              <span class="cmdbar-acts">
+                <button class="btn btn-sm" id="astDedCopy" type="button"><svg aria-hidden="true" data-ic="copy"></svg>Copy for payroll</button>
+                <button class="btn btn-sm btn-primary" id="astDedDown" type="button"><svg aria-hidden="true" data-ic="download"></svg>Download</button>
+              </span>
+            </span>
+          </div>
+          <div class="msg" id="astDedMsg"></div>
+          <div id="astDedList"></div>
+        </div>
+        <div id="astChkView" hidden>
+          <div class="msg" id="astChkMsg"></div>
+          <div id="astChkBox"></div>
         </div>
         <div id="astRec" hidden></div>
       </div>

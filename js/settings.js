@@ -319,13 +319,8 @@
       });
     },
     /* Asset numbers (COMPANY ASSETS, 2026-12-05): the next reference. */
-    astno: function () {
-      return db.rpc('id_formats_list').then(function (r) {
-        if (r.error || !Array.isArray(r.data)) throw r.error || new Error('astno');
-        var f = r.data.filter(function (x) { return x.kind === 'asset'; })[0];
-        return f ? 'Next ' + astWord(f) : '';
-      });
-    },
+    astno: function () { return astLine('asset'); },
+    dmgno: function () { return astLine('damage'); },
     /* Settings › Assets: the types and the terms (js/assets.js). */
     asttypes: function () { return window.ADspaceAssets ? window.ADspaceAssets.settingsLine('asttypes') : Promise.resolve(''); },
     astterms: function () { return window.ADspaceAssets ? window.ADspaceAssets.settingsLine('astterms') : Promise.resolve(''); },
@@ -455,7 +450,9 @@
         /* A payment's reference (PAYMENTS AT /POS, 2026-12-04). */
         biz && { id: 'payno', name: 'Payment numbers', kind: 'edit', meta: line('payno'), open: function () { openPayNo(); } },
         /* An asset's reference (COMPANY ASSETS, 2026-12-05). */
-        biz && { id: 'astno', name: 'Asset numbers', kind: 'edit', meta: line('astno'), open: function () { openAstNo(); } }]],
+        biz && { id: 'astno', name: 'Asset numbers', kind: 'edit', meta: line('astno'), open: function () { openAstNo('asset'); } },
+        /* A damage report's reference (COMPANY ASSETS 2, 2026-12-06). */
+        biz && { id: 'dmgno', name: 'Damage report numbers', kind: 'edit', meta: line('dmgno'), open: function () { openAstNo('damage'); } }]],
       ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage },
         /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
            minutes against the cap, the switch, the wait, the months a
@@ -707,7 +704,21 @@
       ['Shared equipment', [biz && { id: 'astloans', name: 'Loans', kind: 'edit',
           meta: num('asset_loan_days') == null ? '' : Number(num('asset_loan_days')) ? 'Overdue after ' + plural(num('asset_loan_days'), 'day', 'days') : 'No overdue notices' },
         may('team.assets') && W.ADspaceAssets && { id: 'astqr', name: 'Print QR sheet', kind: 'open', meta: '',
-          open: function (btn) { W.ADspaceAssets.openQr(btn); } }]]]);
+          open: function (btn) { W.ADspaceAssets.openQr(btn); } }]],
+      /* Damage and loss, and the yearly check (release 2, 2026-12-06). */
+      ['Damage and loss', [biz && { id: 'astpay', name: 'Colleague pays, by cause', kind: 'edit',
+          meta: num('asset_pay_wear') == null ? '' : ['Fair wear ' + num('asset_pay_wear') + '%', 'Accident ' + num('asset_pay_accident') + '%',
+            'Negligence ' + num('asset_pay_negligence') + '%', 'Loss ' + num('asset_pay_loss') + '%', 'capped at the current value'].join(' · ') },
+        biz && { id: 'astdecide', name: 'Who decides', kind: 'edit',
+          meta: num('asset_decide_two') == null ? '' : Number(num('asset_decide_two')) ? 'HR recommends · an admin confirms or changes it' : 'An admin decides' },
+        biz && { id: 'astdispute', name: 'Dispute window', kind: 'edit',
+          meta: num('asset_dispute_days') == null ? '' : plural(Number(num('asset_dispute_days')), 'day', 'days') + ' from the decision' },
+        biz && { id: 'astdeduct', name: 'Salary deduction', kind: 'edit',
+          meta: num('asset_deduct_months') == null ? '' : 'At most ' + plural(Number(num('asset_deduct_months')), 'month', 'months') + ' · at most RM ' +
+            Number(num('asset_deduct_max')).toFixed(2) + ' a month · never above half of monthly wages · written consent required' },
+        biz && { id: 'astcheck', name: 'Yearly check', kind: 'edit',
+          meta: num('asset_check_month') == null ? '' : Number(num('asset_check_month')) ? 'Every ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
+            ' · ' + plural(Number(num('asset_check_days')), 'day', 'days') + ' to answer' : 'Off' }]]]);
     /* Templates: the wording that is no message (the overnight review,
        2026-11-10: the emails and WhatsApp went to Messages). */
     add('templates', 'Templates', 'register', [['Documents and tasks', [
@@ -772,11 +783,12 @@
     ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
     ['clients', 'Clients', 'work', [['', ['details', 'industries', 'followup', 'feedback', 'analytics']]]],
     ['creators', 'Creators', 'work', [['', ['creatorpay', 'crsheet', 'billdone']]]],
-    ['numbering', 'Numbering', 'work', [['Work', ['numbering', 'tripno', 'ids', 'astno']], ['Clients and documents', ['quoteno', 'docno', 'payno']]]],
+    ['numbering', 'Numbering', 'work', [['Work', ['numbering', 'tripno', 'ids', 'astno', 'dmgno']], ['Clients and documents', ['quoteno', 'docno', 'payno']]]],
     ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
     ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
     ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
-    ['assets', 'Assets', 'people', [['', ['asttypes', 'astterms']], ['Shared equipment', ['astloans', 'astqr']]]],
+    ['assets', 'Assets', 'people', [['', ['asttypes', 'astterms']], ['Shared equipment', ['astloans', 'astqr']],
+      ['Damage and loss', ['astpay', 'astdecide', 'astdispute', 'astdeduct', 'astcheck']]]],
     ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']], ['Sent to colleagues', ['mail-team']]]],
     ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
     ['documents', 'Documents', 'templates', [['Templates and types', ['doctpl', 'types']], ['Wording', ['tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
@@ -1860,15 +1872,25 @@
     while (n.length < w) n = '0' + n;
     return (prefix || f.prefix) + '-' + n;
   }
-  function openAstNo() {
+  /* One sheet for both running counts: Asset numbers and Damage report
+     numbers (release 2), each its own row. */
+  function astLine(kind) {
+    return db.rpc('id_formats_list').then(function (r) {
+      if (r.error || !Array.isArray(r.data)) throw r.error || new Error(kind);
+      var f = r.data.filter(function (x) { return x.kind === kind; })[0];
+      return f ? 'Next ' + astWord(f) : '';
+    });
+  }
+  function openAstNo(kind) {
+    var row = kind === 'damage' ? 'dmgno' : 'astno', title = kind === 'damage' ? 'Damage report numbers' : 'Asset numbers';
     db.rpc('id_formats_list').then(function (r) {
-      var f = ((r && r.data) || []).filter(function (x) { return x.kind === 'asset'; })[0];
+      var f = ((r && r.data) || []).filter(function (x) { return x.kind === kind; })[0];
       if (r.error || !f) {
-        rowSay('astno')(r.error && /function|schema cache/i.test(r.error.message) || !f ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
+        rowSay(row)(r.error && /function|schema cache/i.test(r.error.message) || !f ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
         return;
       }
       window.ADspaceConfirm.ask({
-        title: 'Asset numbers', go: 'Save', wait: true,
+        title: title, go: 'Save', wait: true,
         fields: [
           { name: 'prefix', label: 'Prefix', third: true, value: f.prefix || '', required: true },
           { name: 'width', label: 'Digits', third: true, value: String(f.width || ''), required: true },
@@ -1885,18 +1907,18 @@
         }
       }, function (v) {
         var p = String(v.prefix).trim().toUpperCase(), w = Number(v.width), n = Number(v.next);
-        if (p === f.prefix && w === Number(f.width) && n === Number(f.next)) { rowSay('astno')('No change.', 'ok'); return Promise.resolve(''); }
-        return db.rpc('id_format_set', { p_kind: 'asset', p_prefix: p, p_width: w, p_next: n, p_pattern: null }).then(function (r2) {
+        if (p === f.prefix && w === Number(f.width) && n === Number(f.next)) { rowSay(row)('No change.', 'ok'); return Promise.resolve(''); }
+        return db.rpc('id_format_set', { p_kind: kind, p_prefix: p, p_width: w, p_next: n, p_pattern: null }).then(function (r2) {
           if (r2.error) return /function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.';
           var d = r2.data || {};
           if (d.error === 'bad-next' && d.top != null) return 'Enter a next number above ' + d.top + ', the highest in use.';
           if (d.error) return d.error === 'bad-width' ? 'Enter 2 to 6 digits.' : (IDS_SAID[d.error] || 'Not saved. Please try again.');
-          readLine('astno');
-          rowSay('astno')('Saved.', 'ok');
+          readLine(row);
+          rowSay(row)('Saved.', 'ok');
           return '';
         }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
       });
-    }).catch(function () { rowSay('astno')('Could not load. Refresh the page.', 'err'); });
+    }).catch(function () { rowSay(row)('Could not load. Refresh the page.', 'err'); });
   }
   /* The Bukku account payments at /pos/ go into: Bukku's bank and cash
      accounts, read through pay-create as the colleague. */

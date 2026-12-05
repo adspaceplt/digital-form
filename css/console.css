@@ -7842,6 +7842,38 @@ button.ast-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
 .ast-ask-text b { font-weight: 500; }
 .ast-ask-text small { font-size: 12.5px; color: var(--ink-mute); }
 .ast-trow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 110px 76px; }
+/* Release 2 (2026-12-06): a report's row in the record, a repair's cost,
+   a decision's two boxes, the report's steps, the deduction and yearly
+   check tables. */
+button.ast-holdbtn { width: 100%; border: 0; border-top: 1px solid var(--line-soft); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.ast-holdbtn:first-child { border-top: 0; }
+@media (hover: hover) { button.ast-holdbtn:hover { background: var(--sunk); } }
+button.ast-holdbtn:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -2px; }
+.ast-sum { font-size: 13.5px; font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.ast-total .ast-hold-who b { font-weight: 600; }
+.ast-text { margin: 0; padding: 0 15px 12px; font-size: 14px; line-height: 1.55; }
+.ast-decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0 15px 12px; }
+.ast-box { background: var(--sunk); border-radius: var(--radius); padding: 14px 16px; }
+.ast-box h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.ast-box p { margin: 0; font-size: 14px; }
+.ast-box p.sub { margin-top: 4px; font-size: 12.5px; color: var(--ink-mute); }
+.ast-trackpart { margin: 16px 0; }
+.ast-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 14px 15px; list-style: none; }
+.ast-track li { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 2px solid var(--line); font-size: 13px; min-width: 0; }
+.ast-track li b { font-weight: 500; }
+.ast-track li small { font-size: 12px; color: var(--ink-mute); }
+.ast-track li.is-done { border-top-color: var(--ok-solid); }
+.ast-track li.is-now { border-top-color: var(--dot-wait); }
+.ast-track li.is-todo b { color: var(--ink-mute); }
+.ast-big { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ast-progress { height: 6px; margin: 0 15px 14px; border-radius: 999px; corner-shape: round; background: var(--line-soft); overflow: hidden; }
+.ast-progress > i { display: block; height: 100%; background: var(--fill); }
+.ast-drow { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 100px 120px 120px; }
+.ast-done .tickline { font-size: 13px; }
+#astDedList > .asknote { margin: 12px 0 0; }
+@media (max-width: 640px) {
+  .ast-track { grid-auto-flow: row; grid-auto-columns: auto; }
+}
 @media (max-width: 640px) {
   .ast-ask { grid-template-columns: 18px minmax(0, 1fr); }
   .ast-ask > .btn { grid-column: 2; justify-self: start; }
