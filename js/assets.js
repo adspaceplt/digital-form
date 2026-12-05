@@ -101,7 +101,7 @@
     'bad-how': 'Choose how it is paid.',
     'bad-months': 'Enter the number of months.',
     'over-value': 'Enter a cost no more than the asset\'s current value.',
-    'over-limit': 'This deduction is more than the law allows in a month. Spread it over more months, or choose One payment.',
+    'over-limit': 'This is more than the law allows per month. Spread it over more months, or choose One payment.',
     'no-salary': 'A salary deduction needs the colleague\'s salary in Personnel. Choose One payment, or ask HR to add the salary.',
     paid: 'A payment or deduction has been recorded, so the decision cannot be reverted.',
     'bad-report': 'Choose a damage report of this asset.',
@@ -1234,7 +1234,8 @@
   }
   var DED_HEAD = ['Employee ID', 'Name', 'Reference', 'Instalment', 'Amount (RM)'];
   function dedCopy(btn) {
-    window.ADspaceCopy.to(btn, [DED_HEAD].concat(dedRows()).map(function (r) { return r.join('\t'); }).join('\n'));
+    var payroll = [DED_HEAD].concat(dedRows()).map(function (r) { return r.join('\t'); }).join('\n');
+    window.ADspaceCopy.to(btn, payroll);
   }
   function dedDown() {
     var csv = [DED_HEAD].concat(dedRows()).map(function (r) {

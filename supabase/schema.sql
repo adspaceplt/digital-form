@@ -93660,7 +93660,7 @@ select x.name, x.grp, x.life, x.sort
 /* Asset numbers beside the others (Settings › Numbering): AST-0001. */
 alter table public.id_formats drop constraint if exists id_formats_kind_check;
 alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset'));
+  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
 insert into public.id_formats (kind, prefix, width, next_no) values ('asset', 'AST', 4, 1)
 on conflict (kind) do nothing;
 
