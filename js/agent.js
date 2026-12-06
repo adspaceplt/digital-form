@@ -1078,7 +1078,7 @@
       'priority-not-yours': 'Only the person who set the task can change its priority.', 'no-tasks': 'That colleague does not take tasks. Choose another colleague.',
       'bad-date': 'Choose a date from 14 Aug 2023 to 31 Dec 2099.', 'client-scope': 'You do not have permission to work on that client. Please ask an admin.',
       'not-yours': 'Only the person asked, or an admin, can decide this extension.', decided: 'This extension has already been approved or declined.',
-      'not-open': 'Only a task marked Open to take can be taken. Ask whoever it is assigned to to offer it.', 'already-yours': 'This task is already assigned to you.',
+      'not-open': 'Only a task marked Open to take can be taken. Ask the assigned colleague to offer it to the team.', 'already-yours': 'This task is already assigned to you.',
       finished: 'This task is finished. Reopen it in My Work first.', 'title-required': 'Enter the new title.',
       'too-long': 'Keep the brief to 4,000 characters.', 'bad-priority': 'Choose Urgent, High, Medium or Normal.' };
     return m[code] || 'Not saved. Please try again.';
@@ -1275,7 +1275,7 @@
       title: function (a) { return a.decision === 'decline' ? 'Decline extension' : 'Approve extension'; },
       card: function (a) {
         if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to decide extensions. Please ask an admin.'));
-        if (a.decision !== 'approve' && a.decision !== 'decline') return Promise.reject(new Error('Say whether to approve or decline it.'));
+        if (a.decision !== 'approve' && a.decision !== 'decline') return Promise.reject(new Error('Choose Approve or Decline.'));
         return Promise.all([team(), task(a.task_id), db.from('ops_due_requests').select('id, kind, was_at, wants_at, reason, note, asked_by, decider_id')
           .eq('task_id', a.task_id).eq('state', 'asked').order('asked_at', { ascending: false }).limit(1)]).then(function (g) {
           if (g[2].error) throw new Error('The extension could not be read. Try again.');
@@ -1335,7 +1335,7 @@
       title: function (a) { return EDIT_TITLE[a.field] || 'Change task'; },
       card: function (a) {
         if (!may('ops', 'work')) return Promise.reject(new Error('You do not have permission to change tasks. Please ask an admin.'));
-        if (!EDIT_TITLE[a.field]) return Promise.reject(new Error('Say whether to change the title, the brief or the priority.'));
+        if (!EDIT_TITLE[a.field]) return Promise.reject(new Error('Choose the title, the brief or the priority.'));
         var v = String(a.value == null ? '' : a.value).trim();
         if (a.field === 'priority' && !PRIORITY[v.toLowerCase()]) return Promise.reject(new Error('Choose Urgent, High, Medium or Normal.'));
         if (a.field === 'title' && !v) return Promise.reject(new Error('Enter the new title.'));
