@@ -476,7 +476,8 @@
       } },
     { key: 'team', head: 'Team', can: function () { return may('team'); },
       read: function (q) {
-        return read(db.from('team_members').select('id, name, staff_code, designation, email, active')
+        /* A system account is never found as a colleague (2026-12-06). */
+        return read(db.from('team_members').select('id, name, staff_code, designation, email, active').eq('system', false)
           .or(any(['name', 'staff_code'], q)).order('name').limit(LIMIT));
       },
       row: function (m) {

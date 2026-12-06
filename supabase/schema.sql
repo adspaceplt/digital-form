@@ -15638,20 +15638,6 @@ revoke all on function public.card_slug_free(text, uuid) from public, anon, auth
 
 revoke all on function public.team_card_slug() from public, anon, authenticated;
 
-create or replace function public.namecard_get(p_key text)
-returns jsonb language sql security definer stable set search_path = public as $$
-  select coalesce((
-    select jsonb_build_object(
-             'name', t.name,
-             'designation', t.designation,
-             'mobile', case when t.card_mobile then nullif(btrim(coalesce(t.mobile, '')), '') end,
-             'email', lower(t.email),
-             'slug', t.card_slug)
-      from public.team_members t
-     where t.card_key = lower(btrim(coalesce(p_key, ''))) and t.active and t.card_on
-     limit 1), jsonb_build_object('error', 'not-found'))
-$$;
-grant execute on function public.namecard_get(text) to anon, authenticated;
 
 -- END OF NAMECARD SHORT LINK SHOWN --------------------------------------------
 
@@ -83165,94 +83151,6 @@ alter table public.feedback_requests drop constraint if exists feedback_requests
 alter table public.feedback_requests add constraint feedback_requests_channel_check
   check (channel in ('email', 'whatsapp', 'both'));
 
-create or replace function public.feedback_request(p_client uuid, p_kind text, p_again boolean default false,
-  p_channel text default 'email')
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  me     public.team_members := public.ops_me();
-  v_cl   public.clients;
-  v_ct   public.client_contacts;
-  v_mgr  public.team_members;
-  v_key  text;
-  v_req  public.feedback_requests;
-begin
-  if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if p_kind is null or p_kind not in ('quick', 'review') then return jsonb_build_object('error', 'bad-kind'); end if;
-  if p_channel is null or p_channel not in ('email', 'whatsapp') then return jsonb_build_object('error', 'bad-channel'); end if;
-  select * into v_cl from public.clients c where c.id = p_client;
-  if v_cl.id is null or not public.client_seen(v_cl.id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
-  if v_cl.stage in ('lead', 'contacted', 'proposal') then return jsonb_build_object('error', 'not-active'); end if;
-  -- An email needs the primary contact's address; a copy for WhatsApp
-  -- needs the contact alone (their name and language).
-  select * into v_ct from public.client_contacts k
-   where k.client_id = p_client and k.is_primary and k.archived_at is null
-     and (p_channel = 'whatsapp' or nullif(btrim(coalesce(k.email, '')), '') is not null)
-   limit 1;
-  if v_ct.id is null then
-    return jsonb_build_object('error', case when p_channel = 'whatsapp' then 'no-primary' else 'no-contact' end);
-  end if;
-  perform pg_advisory_xact_lock(hashtext('feedback_request:' || p_client::text || ':' || p_kind));
-  -- None while one is still going out, and none again within the repeat
-  -- hours unless asked again, whichever way either went.
-  if exists (select 1 from public.feedback_requests r where r.client_id = p_client and r.kind = p_kind
-              and r.mail_status = 'sending' and r.created_at > now() - interval '10 minutes') then
-    return jsonb_build_object('error', 'sending');
-  end if;
-  -- The same colleague emailing the same form to the same contact soon
-  -- after copying it for WhatsApp (`feedback_reuse_minutes`, 0 off) sends
-  -- that request: its link, its row, the channel both, never a second.
-  if p_channel = 'email' then
-    select * into v_req from public.feedback_requests r
-     where r.client_id = p_client and r.kind = p_kind and r.channel = 'whatsapp'
-       and r.closed_at is null and r.answered_at is null and r.mail_status is null
-       and r.sent_by = me.id and r.contact_id = v_ct.id
-       and r.created_at > now() - make_interval(mins => coalesce(public.app_setting('feedback_reuse_minutes', (now() at time zone public.agency_tz())::date), 10)::int)
-     order by r.created_at desc limit 1;
-    if v_req.id is not null then
-      update public.feedback_requests r set channel = 'both', sent_to_email = nullif(lower(btrim(coalesce(v_ct.email, ''))), '')
-       where r.id = v_req.id
-      returning * into v_req;
-      return jsonb_build_object('ok', true, 'id', v_req.id, 'key', v_req.access_key, 'kind', v_req.kind,
-        'to_name', v_req.sent_to_name, 'to_email', v_req.sent_to_email, 'lang', coalesce(v_ct.lang, 'en'),
-        'manager', v_req.manager_name, 'created_at', v_req.created_at, 'channel', v_req.channel, 'reused', true);
-    end if;
-  end if;
-  select * into v_req from public.feedback_requests r
-   where r.client_id = p_client and r.kind = p_kind and coalesce(r.mail_status, 'sent') not in ('failed', 'sending')
-     and r.closed_reason is distinct from 'withdrawn'
-     and r.created_at > now() - make_interval(hours => coalesce(public.app_setting('wa_repeat_hours', (now() at time zone public.agency_tz())::date), 24)::int)
-   order by r.created_at desc limit 1;
-  if v_req.id is not null and not coalesce(p_again, false) then
-    return jsonb_build_object('error', 'recent', 'recent',
-      jsonb_build_object('at', v_req.created_at, 'by', v_req.sent_by_name, 'to', v_req.sent_to_name,
-        'channel', v_req.channel));
-  end if;
-  v_req := null;
-  select * into v_mgr from public.team_members m
-   where m.id = v_cl.owner_id and m.active and m.removed_at is null;
-  update public.feedback_requests r set closed_at = now(), closed_reason = 'replaced'
-   where r.client_id = p_client and r.kind = p_kind and r.closed_at is null;
-  loop
-    v_key := public.new_link_key() || public.new_link_key();
-    exit when not exists (select 1 from public.feedback_requests r where r.access_key = v_key);
-  end loop;
-  insert into public.feedback_requests (client_id, kind, access_key, sent_by, sent_by_name, contact_id,
-    sent_to_name, sent_to_email, manager_id, manager_name, channel)
-  values (p_client, p_kind, v_key, me.id, me.name, v_ct.id, v_ct.name, nullif(lower(btrim(coalesce(v_ct.email, ''))), ''),
-    v_mgr.id, coalesce(v_mgr.name, nullif(btrim(coalesce(v_cl.owner, '')), '')), p_channel)
-  returning * into v_req;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'client.edited', v_cl.name,
-          (case p_kind when 'quick' then 'Service rating' else 'Performance review' end)
-          || ' requested from ' || v_ct.name
-          || case when p_channel = 'whatsapp' then ', copied for WhatsApp' else '' end);
-  return jsonb_build_object('ok', true, 'id', v_req.id, 'key', v_req.access_key, 'kind', v_req.kind,
-    'to_name', v_req.sent_to_name, 'to_email', v_req.sent_to_email, 'lang', coalesce(v_ct.lang, 'en'),
-    'manager', v_req.manager_name, 'created_at', v_req.created_at, 'channel', v_req.channel);
-end $$;
-revoke all on function public.feedback_request(uuid, text, boolean, text) from public, anon;
-grant execute on function public.feedback_request(uuid, text, boolean, text) to authenticated;
 
 create or replace function public.feedback_mail_done(p_id uuid, p_status text, p_provider text, p_error text)
 returns jsonb
@@ -97238,6 +97136,10 @@ on conflict (key) do nothing;
 --     `doc_template_issue` (a template's own signer or one chosen),
 --     `issue_document`, `document_reissue` and `issue_letter` refuse it
 --     (`issuer-name`). It is now plpgsql, stable (it reads the team).
+--   * `feedback_request` names the client's manager through `client_rep`
+--     (as every client page does), never a system account, a leaver or a
+--     typed name; none named, the manager's questions are left out.
+--   * `namecard_get` answers no system account's or removed colleague's card.
 -- ORDER: this file, then the pages. An open tab from before still lists
 -- the system account in the two Documents pickers; choosing it is refused
 -- with the words each sheet already has.
@@ -97258,7 +97160,7 @@ revoke all on function public.team_choosable(uuid) from public, anon, authentica
 
 create or replace function public.issuer_name_ok(p_name text)
 returns boolean
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable set search_path = public as $$
 begin
   if coalesce(btrim(p_name), '') = '' or position('@' in p_name) > 0
      or lower(btrim(p_name)) in (
@@ -97272,7 +97174,8 @@ begin
   return not exists (select 1 from public.team_members s
                       where coalesce(s.system, false) and lower(btrim(s.name)) = lower(btrim(p_name)))
       or exists (select 1 from public.team_members m
-                  where public.team_choosable(m.id) and lower(btrim(m.name)) = lower(btrim(p_name)));
+                  where m.active and m.removed_at is null and not coalesce(m.system, false)
+                    and lower(btrim(m.name)) = lower(btrim(p_name)));
 end $$;
 grant execute on function public.issuer_name_ok(text) to authenticated;
 
@@ -97281,7 +97184,7 @@ returns boolean
 language sql security definer stable set search_path = public as $$
   select exists (
     select 1 from public.team_members t
-     where t.id = p_member and public.team_choosable(t.id)
+     where t.id = p_member and t.active and t.removed_at is null and not coalesce(t.system, false)
        and (coalesce(t.is_admin, false) or coalesce(t.role, '') = 'admin'
             or public.level_rank(t.access ->> 'ops') >= 2));
 $$;
@@ -97494,6 +97397,114 @@ begin
 end $$;
 revoke all on function public.health_talk_ask(uuid, text) from public, anon, authenticated;
 grant execute on function public.health_talk_ask(uuid, text) to authenticated;
+
+
+create or replace function public.feedback_request(p_client uuid, p_kind text, p_again boolean default false,
+  p_channel text default 'email')
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me     public.team_members := public.ops_me();
+  v_cl   public.clients;
+  v_ct   public.client_contacts;
+  v_mgr  public.team_members;
+  v_key  text;
+  v_req  public.feedback_requests;
+begin
+  if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_kind is null or p_kind not in ('quick', 'review') then return jsonb_build_object('error', 'bad-kind'); end if;
+  if p_channel is null or p_channel not in ('email', 'whatsapp') then return jsonb_build_object('error', 'bad-channel'); end if;
+  select * into v_cl from public.clients c where c.id = p_client;
+  if v_cl.id is null or not public.client_seen(v_cl.id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+  if v_cl.stage in ('lead', 'contacted', 'proposal') then return jsonb_build_object('error', 'not-active'); end if;
+  -- An email needs the primary contact's address; a copy for WhatsApp
+  -- needs the contact alone (their name and language).
+  select * into v_ct from public.client_contacts k
+   where k.client_id = p_client and k.is_primary and k.archived_at is null
+     and (p_channel = 'whatsapp' or nullif(btrim(coalesce(k.email, '')), '') is not null)
+   limit 1;
+  if v_ct.id is null then
+    return jsonb_build_object('error', case when p_channel = 'whatsapp' then 'no-primary' else 'no-contact' end);
+  end if;
+  perform pg_advisory_xact_lock(hashtext('feedback_request:' || p_client::text || ':' || p_kind));
+  -- None while one is still going out, and none again within the repeat
+  -- hours unless asked again, whichever way either went.
+  if exists (select 1 from public.feedback_requests r where r.client_id = p_client and r.kind = p_kind
+              and r.mail_status = 'sending' and r.created_at > now() - interval '10 minutes') then
+    return jsonb_build_object('error', 'sending');
+  end if;
+  -- The same colleague emailing the same form to the same contact soon
+  -- after copying it for WhatsApp (`feedback_reuse_minutes`, 0 off) sends
+  -- that request: its link, its row, the channel both, never a second.
+  if p_channel = 'email' then
+    select * into v_req from public.feedback_requests r
+     where r.client_id = p_client and r.kind = p_kind and r.channel = 'whatsapp'
+       and r.closed_at is null and r.answered_at is null and r.mail_status is null
+       and r.sent_by = me.id and r.contact_id = v_ct.id
+       and r.created_at > now() - make_interval(mins => coalesce(public.app_setting('feedback_reuse_minutes', (now() at time zone public.agency_tz())::date), 10)::int)
+     order by r.created_at desc limit 1;
+    if v_req.id is not null then
+      update public.feedback_requests r set channel = 'both', sent_to_email = nullif(lower(btrim(coalesce(v_ct.email, ''))), '')
+       where r.id = v_req.id
+      returning * into v_req;
+      return jsonb_build_object('ok', true, 'id', v_req.id, 'key', v_req.access_key, 'kind', v_req.kind,
+        'to_name', v_req.sent_to_name, 'to_email', v_req.sent_to_email, 'lang', coalesce(v_ct.lang, 'en'),
+        'manager', v_req.manager_name, 'created_at', v_req.created_at, 'channel', v_req.channel, 'reused', true);
+    end if;
+  end if;
+  select * into v_req from public.feedback_requests r
+   where r.client_id = p_client and r.kind = p_kind and coalesce(r.mail_status, 'sent') not in ('failed', 'sending')
+     and r.closed_reason is distinct from 'withdrawn'
+     and r.created_at > now() - make_interval(hours => coalesce(public.app_setting('wa_repeat_hours', (now() at time zone public.agency_tz())::date), 24)::int)
+   order by r.created_at desc limit 1;
+  if v_req.id is not null and not coalesce(p_again, false) then
+    return jsonb_build_object('error', 'recent', 'recent',
+      jsonb_build_object('at', v_req.created_at, 'by', v_req.sent_by_name, 'to', v_req.sent_to_name,
+        'channel', v_req.channel));
+  end if;
+  v_req := null;
+  /* The manager named to the client is its Person in charge as every
+     client page names one (client_rep: never a system account, a leaver
+     or a name typed; 2026-12-06), else nobody. */
+  select * into v_mgr from public.team_members m where m.id = public.client_rep(p_client, 'service');
+  update public.feedback_requests r set closed_at = now(), closed_reason = 'replaced'
+   where r.client_id = p_client and r.kind = p_kind and r.closed_at is null;
+  loop
+    v_key := public.new_link_key() || public.new_link_key();
+    exit when not exists (select 1 from public.feedback_requests r where r.access_key = v_key);
+  end loop;
+  insert into public.feedback_requests (client_id, kind, access_key, sent_by, sent_by_name, contact_id,
+    sent_to_name, sent_to_email, manager_id, manager_name, channel)
+  values (p_client, p_kind, v_key, me.id, me.name, v_ct.id, v_ct.name, nullif(lower(btrim(coalesce(v_ct.email, ''))), ''),
+    v_mgr.id, v_mgr.name, p_channel)
+  returning * into v_req;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'client.edited', v_cl.name,
+          (case p_kind when 'quick' then 'Service rating' else 'Performance review' end)
+          || ' requested from ' || v_ct.name
+          || case when p_channel = 'whatsapp' then ', copied for WhatsApp' else '' end);
+  return jsonb_build_object('ok', true, 'id', v_req.id, 'key', v_req.access_key, 'kind', v_req.kind,
+    'to_name', v_req.sent_to_name, 'to_email', v_req.sent_to_email, 'lang', coalesce(v_ct.lang, 'en'),
+    'manager', v_req.manager_name, 'created_at', v_req.created_at, 'channel', v_req.channel);
+end $$;
+revoke all on function public.feedback_request(uuid, text, boolean, text) from public, anon;
+grant execute on function public.feedback_request(uuid, text, boolean, text) to authenticated;
+
+create or replace function public.namecard_get(p_key text)
+returns jsonb language sql security definer stable set search_path = public as $$
+  select coalesce((
+    select jsonb_build_object(
+             'name', t.name,
+             'designation', t.designation,
+             'mobile', case when t.card_mobile then nullif(btrim(coalesce(t.mobile, '')), '') end,
+             'email', lower(t.email),
+             'slug', t.card_slug)
+      from public.team_members t
+     where t.card_key = lower(btrim(coalesce(p_key, ''))) and t.active and t.card_on
+       and t.removed_at is null and not coalesce(t.system, false)
+     limit 1), jsonb_build_object('error', 'not-found'))
+$$;
+grant execute on function public.namecard_get(text) to anon, authenticated;
 
 -- END OF NO SYSTEM ACCOUNT CHOSEN ------------------------------------------
 

@@ -3241,7 +3241,7 @@
   }
   function openCommission(opener) {
     var d = st.com || {}, F = window.ADspaceForm;
-    var members = (d.members || []).slice().sort(F.byStaff);
+    var A = window.ADspaceAdmin, members = (A && A.choosable ? A.choosable(d.members) : (d.members || [])).slice().sort(F.byStaff);
     $('rwMWho').innerHTML = '<option value="">Choose</option>' + members.map(function (m) {
       return '<option value="' + esc(m.id) + '">' + esc(F.named(m.staff_code, m.name)) + '</option>';
     }).join('');
