@@ -747,12 +747,45 @@
   /* The template's body: the body face 11pt on single lines (12.5pt) with a
      blank line between paragraphs. */
   var LH = G.line, PARA = G.line, BODY = 11, FLOOR = BOT + 4;
-  function paragraphs(s) {
-    return String(s || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (p) {
-      return p.replace(/\s*\n\s*/g, ' ').trim();
-    }).filter(Boolean);
-  }
   var CJK = /[\u3000-\u9fff\uff00-\uffef]/;
+  /* A body as typed (QR, 2026-12-06, item n): a blank line parts two
+     paragraphs and a single break stays a break, so a short line before a
+     list keeps its own line; a line opening `1.`, `2)`, `-` or `•` is a list
+     item, its number as typed (a dash or a dot a bullet). One copy, read by
+     every letter and Standard document and so by every preview. */
+  var ITEM = /^(\d{1,3}[.)]|[-\u2022])\s+(\S.*)$/;
+  function bodyBlocks(s) {
+    return String(s || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (p) {
+      return p.split('\n').map(function (l) {
+        l = l.replace(/\s+/g, ' ').trim();
+        var m = ITEM.exec(l);
+        return m ? { mark: /^\d/.test(m[1]) ? m[1] : '\u2022', text: m[2] } : { mark: '', text: l };
+      }).filter(function (l) { return l.text; });
+    }).filter(function (p) { return p.length; });
+  }
+  /* A paragraph's rows: an item's words hang at the indent, its mark at
+     the margin; Chinese (a zh block, or a line holding it) takes the
+     Chinese face and breaks by glyph. */
+  var HANG = 18;
+  function bodyRows(pn, para, size, f, cjk, zh) {
+    var rows = [];
+    para.forEach(function (ln) {
+      var x = ln.mark ? pn.M + HANG : pn.M, w = pn.R - x;
+      var c = cjk && (zh || CJK.test(ln.text)) ? cjk : null;
+      (c ? pn.wrapCjk(ln.text, w, size, c) : pn.wrap(ln.text, w, size, f)).forEach(function (t, i) {
+        rows.push({ s: t, f: c || f, x: x, mark: i ? '' : ln.mark });
+      });
+    });
+    return rows;
+  }
+  function bodyRow(pn, r, y, size, color) {
+    var put = function (t, x) {
+      if (r.f === pn.fonts.cjk) pn.page.drawText(t, { x: x, y: y, size: size, font: r.f, color: color || pn.ink });
+      else pn.text(t, x, y, size, r.f, color);
+    };
+    if (r.mark) put(r.mark, pn.M);
+    put(r.s, r.x);
+  }
   function letterLangs(doc) {
     return (doc.languages && doc.languages.length ? doc.languages : ['en']).filter(function (l) {
       return l === 'en' || String((doc.body || {})[l] || '').trim();
@@ -778,18 +811,10 @@
     var line = function (s, f, size, color) { need(LH); text(s, M, y, size || BODY, f, color); y -= LH; };
     /* A paragraph of three lines or fewer is never split over a page
        (as hrdocs' para). */
-    var para = function (s, f, size) {
-      var lines = wrap(s, R - M, size || BODY, f);
-      if (lines.length <= 3) need(lines.length * LH);
-      lines.forEach(function (ln) { line(ln, f, size); });
-      y -= PARA;
-    };
-    var paraCjk = function (s) {
-      var lines = pn.wrapCjk(s, R - M, BODY, fonts.cjk);
-      if (lines.length <= 3) need(lines.length * LH);
-      lines.forEach(function (ln) {
-        need(LH); pn.page.drawText(ln, { x: M, y: y, size: BODY, font: fonts.cjk, color: pn.ink }); y -= LH;
-      });
+    var para = function (p, zh) {
+      var rows = bodyRows(pn, p, BODY, font, fonts.cjk, zh);
+      if (rows.length <= 3) need(rows.length * LH);
+      rows.forEach(function (r) { need(LH); bodyRow(pn, r, y, BODY); y -= LH; });
       y -= PARA;
     };
     newPage();
@@ -838,7 +863,7 @@
       /* The rule sits midway between the blocks it divides: after the
          paragraph's blank line y is a line under the last baseline. */
       if (i) { need(38); y += 4; rule(y); y -= 20; }
-      paragraphs(body[l]).forEach(function (p) { l === 'zh' ? paraCjk(p) : para(p); });
+      bodyBlocks(body[l]).forEach(function (p) { para(p, l === 'zh'); });
     });
 
     /* The closing, as the template signs off: Yours sincerely, then
@@ -1742,7 +1767,7 @@
     liveDoc: liveDoc, letterState: letterState, idemKey: idemKey,
     // What js/letters.js draws with, so there is one letterhead.
     pen: pen, chopImage: chopImage, codeOf: codeOf, codeWord: codeWord, withCode: withCode, TEMPLATE: TEMPLATE, templateOf: templateOf, INTERNAL: INTERNAL, verifyLine: verifyLine, PAGE: G, embedFonts: embedFonts, embedLogo: embedLogo, letterDate: letterDate, refDate: refDate, TITLE: TITLE, watermark: watermark,
-    letterPages: letterPages, letterFoot: letterFoot, paintPages: paintPages, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
+    letterPages: letterPages, letterFoot: letterFoot, bodyBlocks: bodyBlocks, bodyRows: bodyRows, bodyRow: bodyRow, paintPages: paintPages, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
     logoWarn: function () { return logoWarn; }
   };
 })();
