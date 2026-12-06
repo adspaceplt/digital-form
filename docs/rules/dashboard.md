@@ -116,6 +116,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the Sales and Operations tiles and Active clients by month moved to
   Analytics (phase 3, 2026-11-13); a tile with clients behind it (New
   leads) opens Analytics on its card.
+- A test client (`clients.is_test`; TEST CLIENT, 2026-12-06) is on no
+  card: the database's lists leave it out (`morning_watch_read` and
+  `_detect`, `sm_reports_owed`, `client_checklists_due`,
+  `ops_months_not_invoiced`, `ops_month_links_missing`, `feedback_figures`),
+  the Dashboard's and Analytics' client reads ask `is_test` false, and the
+  late work the work figures name (`ops_reports`' `late`, `ops_timeliness`'
+  `worst`) is filtered by its tasks (`testWork`); their counts of work
+  delivered stay the team's (`tests/testclientsql.js`, `tests/testclient.js`).
 - Two pages, from the mockup the user approved (2026-10-12, task 47;
   `digital-form-tests` `mockups/dashboard/`) and then read as the company's
   director would (the user, the same day: "act as the company ceo"; the
