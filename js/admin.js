@@ -1482,10 +1482,9 @@
   }
   /* A Business setting read as on (any figure above 0), its default where
      none is set. */
-  function setOn(key, dflt) {
+  function setOn(key) {
     var M = window.ADspaceMoney;
-    var v = M && M.setting ? M.setting(key, window.ADspaceClock ? window.ADspaceClock.today() : undefined) : null;
-    return Number(v == null ? dflt : v) > 0;
+    return Boolean(M && M.setting && Number(M.setting(key, window.ADspaceClock ? window.ADspaceClock.today() : undefined)) > 0);
   }
   /* Whether a stopped act may go now, and why not (SEND SWITCHES,
      SWITCHED-OFF ACTS, 2026-11-21). A send by hand: the portal's switch
@@ -1575,10 +1574,10 @@
     if (base === 'meet') return learned('meet') ? { on: false, title: 'Google Meet', reason: L.meetOff } : GATE_ON;
     if (base === 'meta') {
       if (learned('meta')) return { on: false, title: 'Meta', reason: L.metaOff };
-      if (use === 'checks' && !setOn('meta_checks', 0)) return { on: false, title: 'Meta', reason: L.metaChecksOff };
+      if (use === 'checks' && !setOn('meta_checks')) return { on: false, title: 'Meta', reason: L.metaChecksOff };
       return GATE_ON;
     }
-    if (base === 'quotewa') return setOn('quote_wa_day', 30) ? GATE_ON : { on: false, title: 'WhatsApp', reason: L.quoteWaOff };
+    if (base === 'quotewa') return setOn('quote_wa_day') ? GATE_ON : { on: false, title: 'WhatsApp', reason: L.quoteWaOff };
     if (base === 'ai') {
       if (!portalOn('ai_on')) return { on: false, title: 'AI', reason: L.aiPortalOff, portal: true };
       var u = use && AI_USE[use] && aiUses && aiUses.uses ? aiUses.uses[use] : null;
@@ -7158,6 +7157,8 @@
     /* Team email reminders (2026-12-05): the half hours of the morning, the
        urgent email's wait, the default as 2 nopush, 1 on, 0 off. */
     tclock: [600, 1100, true], urgh: [1, 168, true], tmdef: [0, 2, true],
+    /* The database plan, as app_settings_set holds it (2026-12-07). */
+    dbmb: [100, 1000000, true], dbal: [10, 100, true],
     /* Company assets, release 2 (2026-12-06): % by cause in whole figures,
        the dispute window, the deduction's months, the check's month and days. */
     pcti: [0, 100, true], dispw: [1, 30, true], dmon: [1, 24, true], chkm: [0, 12, true], chkd: [7, 90, true] };
@@ -7309,7 +7310,10 @@
     team_mail_urgent_hours: [null, '', 'hours'],
     watch_quiet_days: [null, '', 'days'], watch_wait_days: [null, '', 'days'], watch_refresh_day: [null, '', 'per day', '0 turns Refresh off.'],
     task_start_days: [null, '', 'days before the due date', '0 turns this off.'],
-    ai_price_in: [null, 'US$'], ai_price_out: [null, 'US$'], ai_price_search: [null, 'US$'],
+    ai_price_in: [null, 'US$'], ai_price_out: [null, 'US$'], ai_price_search: [null, 'US$'], ai_price_image: [null, 'US$'],
+    plan_db_mb: [null, '', 'MB'], plan_db_alert_pct: [null, '', '%'],
+    /* The home currency, the profile's (2026-12-07). */
+    asset_deduct_max: [null, AGENCY.currency_sign],
     reach_allowance_pct: [null, '', '%'],
     bench_cpr_low: [null, 'RM'], bench_cpr_mid: [null, 'RM'], bench_cpr_high: [null, 'RM'], bench_cpr_top: [null, 'RM'],
     bench_msg_min: [null, 'RM'], bench_msg_target: [null, 'RM'], bench_msg_max: [null, 'RM'],
@@ -7409,7 +7413,7 @@
       notes: { asset_pay_loss: 'Percentage of the cost, up to the current value.' } },
     astdispute: { title: 'Dispute window', keys: [['asset_dispute_days', 'From the decision', 'dispw', '', 'Dispute window', per('day')]] },
     astdeduct: { title: 'Salary deduction', keys: [['asset_deduct_months', 'Maximum months', 'dmon', '', 'Maximum months', per('month')],
-      ['asset_deduct_max', 'Maximum per month', 'rm', '', 'Maximum per month', function (v) { return 'RM ' + v; }]],
+      ['asset_deduct_max', 'Maximum per month', 'rm', '', 'Maximum per month', function (v) { return AGENCY.currency_sign + ' ' + v; }]],
       notes: { asset_deduct_max: 'Never above half of monthly wages with every other deduction (Employment Act 1955). That limit cannot be raised.' } },
     astcheck: { title: 'Yearly check', keys: [['asset_check_month', 'Opens in month', 'chkm', '', 'Opens in month', function (v) { return Number(v) ? window.ADspaceClock.LONG[Number(v) - 1] : 'never'; }],
       ['asset_check_days', 'Days to answer', 'chkd', '', 'Days to answer', per('day')]],
@@ -7418,7 +7422,12 @@
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input tokens', function (v) { return 'US$ ' + v + ' per million'; }],
       ['ai_price_out', 'Output price per million tokens', 'usd', '', 'Output tokens', function (v) { return 'US$ ' + v + ' per million'; }],
-      ['ai_price_search', 'Price per 1,000 web searches', 'usd', '', 'Web searches', function (v) { return 'US$ ' + v + ' per 1,000'; }]] },
+      ['ai_price_search', 'Price per 1,000 web searches', 'usd', '', 'Web searches', function (v) { return 'US$ ' + v + ' per 1,000'; }],
+      /* A scene picture's price, read by AI usage (Saved settings = every display, 2026-12-07). */
+      ['ai_price_image', 'Price per scene picture', 'usd', '', 'Scene pictures', function (v) { return 'US$ ' + v + ' per picture'; }]] },
+    /* The database plan Usage measures against (2026-12-07: shown, never editable). */
+    dbplan: { title: 'Database plan', keys: [['plan_db_mb', 'Database plan', 'dbmb', '', 'Database plan', function (v) { return v + ' MB'; }],
+      ['plan_db_alert_pct', 'Alert at', 'dbal', '', 'Alert at', pctOf]] },
     reach: { title: 'Reach allowance', keys: [['reach_allowance_pct', 'Allowed difference from Meta\'s reach', 'allow', '', 'Reach within', pctOf]] },
     /* The Meta Malaysia benchmarks the Brand analysis weighs a budget
        against (2026-10-15, the client analysis playbook). */

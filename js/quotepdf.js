@@ -86,7 +86,7 @@
   function pctOf(v) { return String(Math.round(Number(v) * 100) / 100); }
   function adWays(q, formal) {
     var M = window.ADspaceMoney, at = q.issued_at || undefined;
-    var pct = pctOf(M && M.setting ? M.setting('ad_prepay_pct', at) : 80), fee = pctOf(M && M.setting ? M.setting('ad_credit_fee_pct', at) : 20);
+    var pct = pctOf(M.setting('ad_prepay_pct', at)), fee = pctOf(M.setting('ad_credit_fee_pct', at));
     return say(formal ? 'quotation.terms.ad-ways' : 'quotation.notes.ad-ways', { 'prepay percent': pct, 'credit fee percent': fee });
   }
   function longDay(iso) {

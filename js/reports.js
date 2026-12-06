@@ -1539,8 +1539,11 @@
      in the 27 seconds after an import, every other figure held): within the
      allowance of Meta's (Business settings, `reach_allowance_pct`) it is a
      match. Every other figure is exact. */
+  /* The allowance in force on the report's last day, so a later change
+     never judges a past report again (2026-12-07). */
+  function reachPct(r) { return Number(window.ADspaceMoney.setting('reach_allowance_pct', r && r.period_end || undefined)) || 0; }
   function nearReach(a, b) {
-    var M = window.ADspaceMoney, pct = M && M.setting ? Number(M.setting('reach_allowance_pct')) : 0;
+    var pct = reachPct(st.open);
     if (!(pct > 0) || a == null || a === '' || b == null || b === '') return false;
     var x = Number(a), y = Number(b);
     return y > 0 && Math.abs(x - y) <= y * pct / 100;
@@ -1691,9 +1694,8 @@
     return share !== null ? out + ' (' + share + '%)' : out;
   }
   /* What the allowance let through, said once on the card. */
-  function withinWord(n) {
-    var M = window.ADspaceMoney, pct = M && M.setting ? Number(M.setting('reach_allowance_pct')) : 0;
-    return 'Reach within ' + pct + '% of Meta on ' + n + (n === 1 ? ' figure' : ' figures');
+  function withinWord(n, r) {
+    return 'Reach within ' + reachPct(r) + '% of Meta on ' + n + (n === 1 ? ' figure' : ' figures');
   }
   /* One reading: Meta read, compared, and filed, so the reviewer and the
      database read the same. Meta not answering is filed too (Submit then
@@ -1981,7 +1983,7 @@
            mark led by the amber dot, never the green tick (2026-10-20, RPT-4). */
         mark = !lst.current ? ' is-missing' : lst.outcome === 'override' ? ' is-override' : ' is-done';
         note = !lst.current ? 'Figures changed since ' + whenWord(lst.at)
-          : lst.outcome === 'match' ? 'Matches Meta as of ' + whenWord(lst.at) + (a.within ? ' · ' + withinWord(a.within) : '')
+          : lst.outcome === 'match' ? 'Matches Meta as of ' + whenWord(lst.at) + (a.within ? ' · ' + withinWord(a.within, r) : '')
           : 'Continued without Meta · ' + (lst.by || 'An admin') + ', ' + whenWord(lst.at);
         if (!lst.current) notes.push('A figure changed after Meta was read on ' + whenWord(lst.at) + '. Run the audit again.');
         else if (lst.outcome === 'override') notes.push('Meta did not answer, so the figures were not read. Reason given: ' + (lst.note || 'none') + '.');
@@ -4454,10 +4456,10 @@
     var n = d.limit == null ? 1 : d.limit;
     var who = d.scope === 'report' ? (n === 0 ? 'Drafts are turned off. Please ask an admin to turn them on.' : 'You have used ' + (n === 1 ? 'today\'s draft' : 'your ' + n + ' drafts') + ' on this report.')
       : d.scope === 'report_check' ? (n === 0 ? 'Commentary checks are turned off. Please ask an admin to turn them on.' : 'You have used ' + (n === 1 ? 'today\'s commentary check' : 'your ' + n + ' commentary checks') + ' on this report.')
-      : d.scope === 'drafts' ? 'You have used your ' + (d.limit || 10) + ' report drafts for today.'
-      : d.scope === 'checks' ? 'You have used your ' + (d.limit || 10) + ' commentary checks for today.'
-      : d.scope === 'next' ? 'You have used ' + ((d.limit || 3) === 1 ? 'today\'s Next batch run.' : 'your ' + (d.limit || 3) + ' Next batch runs for today.')
-      : 'You have used your ' + (d.limit || 10) + ' AI uses for today.';
+      : d.scope === 'drafts' ? 'You have used your ' + n + ' report drafts for today.'
+      : d.scope === 'checks' ? 'You have used your ' + n + ' commentary checks for today.'
+      : d.scope === 'next' ? 'You have used ' + (n === 1 ? 'today\'s Next batch run.' : 'your ' + n + ' Next batch runs for today.')
+      : 'You have used your ' + n + ' AI uses for today.';
     return who + (when ? ' Resets at ' + when + '.' : '');
   }
   var AI_SAID = {

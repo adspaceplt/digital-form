@@ -166,7 +166,7 @@
     if (!q.details_asked_at) return 'none';
     if (q.details_at) return 'received';
     var due = new Date(q.details_due).getTime(), now = Date.now();
-    var close = Number(MON.setting('quote_details_close_days', window.ADspaceClock.day(q.details_due))) || 7;
+    var close = Number(MON.setting('quote_details_close_days', window.ADspaceClock.day(q.details_due))) || 0;
     if (now > due + close * 864e5) return 'closed';
     return now > due ? 'late' : 'asked';
   }
@@ -1942,9 +1942,9 @@
     $('qbDate').value = /^\d{4}-\d{2}-\d{2}$/.test(String(sel.date || '')) ? sel.date : window.ADspaceClock.today(); $('qbDate').max = window.ADspaceClock.today();
     $('qbHeading').value = String(sel.title || '');
     $('qbPay').value = String(MON.PAY_DAYS.indexOf(Number(sel.pay)) > -1 ? Number(sel.pay) : 7);
-    $('qbValid').value = String(VALID_DAYS.indexOf(Number(sel.valid)) > -1 ? Number(sel.valid) : validDefault());
+    validOptions(sel.valid);
     advLoad(sel);
-    FX = MON.curOf(ctx.client) === 'SG' ? Number(MON.setting('fx_sgd')) || 0 : null;
+    FX = MON.curOf(ctx.client) === 'SG' ? Number(MON.setting('fx_sgd', qbDay())) || 0 : null;
     CUR = FX == null ? 'RM' : 'S$';
     if (FX === 0) { ctx.msg('qtMsg', SAID['no-fx'], 'err'); B = null; return; }
     /* A build started again, or cancelled, meanwhile: this answer is not
@@ -2734,18 +2734,30 @@
   function validFor(q) {
     var v = Number(q && q.selection && q.selection.valid);
     if (VALID_DAYS.indexOf(v) > -1) return v;
-    return Number(window.ADspaceMoney && window.ADspaceMoney.setting ? window.ADspaceMoney.setting('quote_valid_days') : 30) || 30;
+    return validDefault(q && q.selection && q.selection.date);
   }
+  /* The Business setting on the quotation's day, whatever figure it holds
+     (Saved settings = every display, 2026-12-07). */
   function validDefault(at) {
-    var d = Number(window.ADspaceMoney && window.ADspaceMoney.setting ? window.ADspaceMoney.setting('quote_valid_days', at) : 30) || 30;
-    return VALID_DAYS.indexOf(d) > -1 ? d : 30;
+    return Number(MON.setting('quote_valid_days', at || undefined)) || 0;
+  }
+  /* Valid for's choices: the five, and the setting's own figure where it
+     is none of them, sent blank so the database applies the setting
+     (quote_extras takes the five alone). */
+  function validOptions(keep) {
+    var d = validDefault(qbDay()), box = $('qbValid'), on = VALID_DAYS.indexOf(Number(keep)) > -1 ? String(Number(keep)) : null;
+    var opts = VALID_DAYS.map(function (n) { return [String(n), n]; });
+    if (d && VALID_DAYS.indexOf(d) < 0) opts.push(['', d]);
+    opts.sort(function (a, b) { return a[1] - b[1]; });
+    box.innerHTML = opts.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + ' days</option>'; }).join('');
+    box.value = on != null ? on : VALID_DAYS.indexOf(d) > -1 ? String(d) : '';
   }
   function extras(sel) {
     var rows = (sel.ads || []).map(function (r) {
       var n = r.freq === 'once' ? null : r.months;
       return { platform: r.platform, freq: r.freq, budget: r.budget, months: n, amount: MON.cents(r.budget * (n || 1)) };
     });
-    var out = { layout: 2, pay_days: sel.pay || 7, valid_days: sel.valid || validDefault(), ads: rows, terms: sel.terms || [], title: sel.title || null,
+    var out = { layout: 2, pay_days: sel.pay || 7, valid_days: sel.valid || validDefault(sel.date), ads: rows, terms: sel.terms || [], title: sel.title || null,
       ads_total: MON.cents(rows.reduce(function (a, r) { return a + r.amount; }, 0)) };
     var ent = sel.entity && (B.entities || []).filter(function (x) { return x.id === sel.entity; })[0];
     if (ent) out.bill_to = { entity_id: ent.id, legal_name: ent.legal_name, company_no: ent.company_no, billing_address: ent.billing_address };
@@ -2876,7 +2888,7 @@
        prices. */
     sel.addons = aoAll().filter(function (k) { return (B.aoOn || []).indexOf(k) >= 0; });
     sel.pay = Number($('qbPay').value) || 7;
-    sel.valid = Number($('qbValid').value) || validDefault();
+    sel.valid = Number($('qbValid').value) || null;
     var title = $('qbHeading').value.replace(/\s+/g, ' ').trim();
     if (title) sel.title = title;
     if (B.order && B.order.length) sel.order = B.order.slice();
@@ -2928,15 +2940,25 @@
      so only a changed S$ rate or SST reprices, never during a save, and
      the same build keeps its key: a Create that timed out after its row
      was made is never made twice (2026-11-27). */
-  function rates() { return String(MON.setting('fx_sgd')) + '|' + String(MON.setting('sst_pct')); }
+  function rates() { return String(MON.setting('fx_sgd', qbDay())) + '|' + String(MON.setting('sst_pct', qbDay())); }
   document.addEventListener('adspace-settings', function () {
     if (!B || !B.ctx || B.saving) return;
     var now = rates();
     if (now === B.rates) return;
     B.rates = now;
-    if (FX != null) { var fx = Number(MON.setting('fx_sgd')) || 0; if (fx > 0) FX = fx; }
+    if (FX != null) { var fx = Number(MON.setting('fx_sgd', qbDay())) || 0; if (fx > 0) FX = fx; }
     if (B.priced) preview(true);
   });
+  /* A backdated quotation takes the S$ rate and Valid for of its own day. */
+  function dayFigures() {
+    if (!B || !B.ctx || B.saving) return;
+    validOptions($('qbValid').value);
+    var now = rates();
+    if (now === B.rates) return;
+    B.rates = now;
+    if (FX != null) { var fx = Number(MON.setting('fx_sgd', qbDay())) || 0; if (fx > 0) FX = fx; }
+    if (B.priced) preview(true);
+  }
   var timer = null;
   function preview(keepKey) {
     clearTimeout(timer);
@@ -3591,6 +3613,7 @@
       $(id).addEventListener('input', on);
     });
     $('qbDate').addEventListener('change', termOptions);
+    $('qbDate').addEventListener('change', dayFigures);
     /* A date on another version's days takes that version, until one is chosen. */
     $('qbDate').addEventListener('change', function () {
       if (!B || B.cardPicked || !B.card) return;
