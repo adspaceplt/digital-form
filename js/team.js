@@ -984,7 +984,8 @@
     }).catch(function () { then(none, {}, true); });
   }
   function takers(m) {
-    return state.rows.filter(function (x) { return x.active && x.id !== m.id && x.name && !x.system; })
+    var A = window.ADspaceAdmin;
+    return (A && A.choosable ? A.choosable(state.rows) : state.rows).filter(function (x) { return x.active && x.id !== m.id && x.name && !x.system; })
       .slice().sort(window.ADspaceForm.byStaff);
   }
   /* A leaver usually hands everything to one person (TEAM-2, 2026-10-14):

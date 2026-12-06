@@ -492,7 +492,7 @@
     db.from('team_members').select('id, name, email, staff_code, designation, department, role, is_admin, system, active').eq('active', true).order('name').then(function (r) {
       /* A system account (2026-10-08) holds no clients and is never offered. */
       var S = window.ADspaceAdmin;
-      state.team = ((r.data) || []).filter(function (m) { return !(S && S.isSystem && S.isSystem(m)); });
+      state.team = S && S.choosable ? S.choosable(r.data) : (r.data || []);
       var first = !state.teamRead; state.teamRead = true;
       if (first && state.client) { paintFacts(state.client); paintIdentity(state.client); }
       else if (first && state.clients.length) paintList();

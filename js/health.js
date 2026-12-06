@@ -573,7 +573,7 @@
     if (!d || !box) return;
     /* A system account (2026-10-08) is no colleague to check on. */
     var S = window.ADspaceAdmin;
-    var people = (d.people || []).filter(function (p) { return !(S && S.isSystem && S.isSystem(p.team_member_id || p.id)); });
+    var people = S && S.choosable ? S.choosable(d.people) : (d.people || []);
     var standing = people.filter(function (p) { return p.consent && !p.consent.withdrawn_at && p.consent.current !== false; });
     var done = standing.filter(function (p) { return p.period && p.period.current; });
     var weekly = people.filter(function (p) { return p.period && p.period.kind === 'week'; });

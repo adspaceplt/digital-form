@@ -701,7 +701,7 @@
     var S = window.ADspaceAdmin;
     /* A colleague who has left is listed for a month they were reviewed in,
        never offered for the list (2026-11-15). */
-    var people = (st.month.people || []).filter(function (p) { return p.active !== false && !(S && S.isSystem && S.isSystem(p.team_member_id)); }).sort(F.byStaff);
+    var people = (S && S.choosable ? S.choosable(st.month.people) : (st.month.people || [])).sort(F.byStaff);
     $('prList').innerHTML = people.map(function (p) {
       return '<label class="tickline"><input type="checkbox" data-id="' + esc(p.team_member_id) + '"' +
         (p.reviewed ? ' checked' : '') + '> <span>' + esc(F.named(p.staff_code, p.name)) + '</span></label>';
@@ -3582,7 +3582,7 @@
       if (!res || res.error) { fail(); return; }
       msg('mineRecMsg', '');
       var F = window.ADspaceForm, mine = (me() || {}).id;
-      recPeople = (res.data || []).filter(function (p) { return !p.system && p.id !== mine; })
+      recPeople = (window.ADspaceAdmin && window.ADspaceAdmin.choosable ? window.ADspaceAdmin.choosable(res.data) : (res.data || [])).filter(function (p) { return p.id !== mine; })
         .sort(F && F.byStaff ? F.byStaff : function () { return 0; });
       then();
     }).catch(fail);

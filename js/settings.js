@@ -339,9 +339,13 @@
       });
     },
     types: function () {
-      return db.from('doc_types').select('id, active').then(function (r) {
+      return Promise.all([db.from('doc_types').select('id, active'),
+        db.rpc('doc_types_on_template').then(function (x) { return x && !x.error && Array.isArray(x.data) ? x.data : []; }).catch(function () { return []; })
+      ]).then(function (g) {
+        var r = g[0];
         if (r.error) throw r.error;
-        var all = r.data || [];
+        /* A type a template issues is counted with the templates (2026-12-06). */
+        var all = (r.data || []).filter(function (t) { return g[1].indexOf(t.id) < 0; });
         return all.filter(function (t) { return t.active !== false; }).length + ' of ' + all.length + ' on';
       });
     }
