@@ -1950,10 +1950,7 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 }
 .notif-btn[aria-expanded="true"] { color: var(--ink); background: var(--line-soft); }
 /* A count of what is unread is a fact, never the action blue: the ink
-   surface and its own ink (SHELL-4, 2026-10-22). It sits on the glyph's
-   top right corner, read from the glyph's centre at every box size, so the
-   bell stays whole (QR, 6 Dec: pinned to the box's corner it covered the
-   bell); a ring of the head's ground parts it from the glyph. */
+   surface and its own ink (SHELL-4, 2026-10-22), on the glyph's corner. */
 .notif-count {
   position: absolute; left: calc(50% + 3px); bottom: calc(50% + 2px); min-width: 16px; height: 16px; padding: 0 4px;
   box-shadow: 0 0 0 2px var(--chrome-solid);
