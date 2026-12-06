@@ -2887,7 +2887,7 @@
     ['Rate targets (%)', [['target_posting', 'On-time posting', 'target', 'On-time posting target'],
       ['target_timeline', 'Timeline adherence', 'target', 'Timeline adherence target'],
       ['target_satisfaction', 'Client satisfaction', 'target', 'Client satisfaction target'],
-      ['target_pacing', 'Budget pacing variance, at most', 'target', 'Budget pacing variance target'],
+      ['target_pacing', 'Pacing variance, at most', 'target', 'Budget pacing variance target'],
       ['target_sla', 'Response within SLA', 'target', 'Response within SLA target']], 'fgrid-3', 'months'],
     ['Reminders (0 turns this off)', [['remind_before_days', 'Days before a health check-in closes', 'remind', 'Health check-in reminder, days before it closes'],
       ['remind_again_days', 'Days after the 1st to remind again', 'remind', 'Second reminder, days after the 1st']], 'fgrid', 'months'],
