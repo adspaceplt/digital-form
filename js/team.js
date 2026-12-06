@@ -1607,7 +1607,7 @@
         ]
       }, function (v) {
         if (v.job === 'settings' && ['none', 'manage'].indexOf(v.level) < 0) return AG_SAID['bad-value'];
-        if (((r.jobs || {})[v.job] || 'none') === v.level) return r.name + ' already has this access. Choose another.';
+        if (((r.jobs || {})[v.job] || 'none') === v.level) return r.name + ' already has this access, so no exception is needed.';
         return setEx(v.job, v.level, function () { load(); });
       });
     });
