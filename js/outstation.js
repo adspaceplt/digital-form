@@ -70,7 +70,7 @@
     'no-place': 'Choose the client, or choose No client and enter the venue.',
     'bad-client': 'You do not have access to this client. Please ask an admin.',
     'bad-companion': 'One of the colleagues chosen cannot join this trip. Untick them and try again.',
-    'bad-location': 'The location could not be read. Press Locate again.',
+    'bad-location': 'The location could not be read. Please try again.',
     'bad-time': 'The photo\'s time does not match this trip. Take the photo again.',
     'no-photo': 'Take a photo at this stop first.',
     'too-many': 'This trip has reached the maximum number of stops or photos. Check out and start a new trip.',
@@ -814,8 +814,8 @@
         if (o.ctl !== ctl) return;
         again.hidden = false;
         say('danger', 'Location unavailable', e && e.code === 'denied'
-          ? 'Location access is off for this site. Allow it in the browser\'s settings, then press Locate again.'
-          : 'The location could not be read. Move to an open spot, then press Locate again. ' + PRECISE);
+          ? 'Location access is off for this site. Allow it in the browser\'s settings, then try again.'
+          : 'The location could not be read. Move to an open spot, then try again. ' + PRECISE);
       });
     };
     again.addEventListener('click', o.read);
@@ -997,7 +997,7 @@
     if (!cv) { stopMsg(SAID['no-place'], 'err'); $('ostClient').focus(); return; }
     var atVenue = cv === 'other' || $('ostWhere').value === 'venue';
     if (atVenue && !venue) { stopMsg('Enter the venue.', 'err'); $('ostVenue').focus(); return; }
-    if (!spot) { stopMsg('The location must be accurate to within ' + setting('outstation_accuracy_m', 50) + ' m. Press Locate again.', 'err'); return; }
+    if (!spot) { stopMsg('The location must be accurate to within ' + setting('outstation_accuracy_m', 50) + ' m. Move to an open spot, then try again.', 'err'); return; }
     /* A reading is good for ten minutes in the database: one older than
        nine is read again here, never sent to be refused (2026-11-24: a
        reading left open while the driver did something else read "could not
@@ -1050,7 +1050,7 @@
         if (window.ADspaceSheet.clean) window.ADspaceSheet.clean();
         window.ADspaceSheet.close();
         stopKit.shots.reset();
-        st.msg = failed ? { text: plural(failed, 'photo', 'photos') + ' could not be saved. Press Add photo to take ' + (failed === 1 ? 'it' : 'them') + ' again.', tone: 'err' }
+        st.msg = failed ? { text: plural(failed, 'photo', 'photos') + ' could not be saved. Please take ' + (failed === 1 ? 'it' : 'them') + ' again.', tone: 'err' }
           : { text: trip ? 'Stop added.' : 'Checked in.', tone: 'ok' };
         paint(); st.msg = null;
         geo({ stop: stop.id }).then(function () { return geo({ trip: t.id }); }).then(reread);
@@ -1145,7 +1145,7 @@
         /* Moved away from the office meanwhile: the sheet says so and the
            next press is the ordinary check-out. */
         st.office = { trip: trip.id, at: null }; outSheet.office = null; $('ostOutFacts').hidden = true;
-        outMsg('This device is no longer at the office. Press Check out again.', 'warn');
+        outMsg('This device is no longer at the office. Please check out again.', 'warn');
         return;
       }
       if (r.error || !r.data || r.data.error) { outMsg(r.data && r.data.error ? said(r.data) : (r.error && r.error.message) || W.notSaved, 'err'); return; }

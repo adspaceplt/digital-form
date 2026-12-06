@@ -966,7 +966,7 @@
     replaced: ['Replaced', 'is-off'], withdrawn: ['Withdrawn', 'is-off'] };
   /* A bill made whose list Bukku did not answer (bukku-sync `list-not-read`,
      2026-11-24): the bill stands; the list is read again by hand. */
-  var UNREAD = ' The bills could not be read back from Bukku. Press Read from Bukku to show them.';
+  var UNREAD = ' The bills could not be read back from Bukku. Please read them from Bukku again.';
   var PAY_MAIL = { received: 'Details received', review: 'Details to review', approved: 'Details approved', changed: 'Details changed',
     request: 'Payment request', posted: 'Post recorded', paid: 'Payment sent' };
   /* A booking's payment (2026-11-09, Creator R3): its Bukku bill read back,
@@ -988,8 +988,8 @@
     'no-product': 'Bukku has no product with the item SKU chosen for creator bills. Check the SKU in Bukku, or in Settings, Accounting, Bukku.',
     'no-bukku-account': 'Bukku has no account with the account code chosen for creator bills. Check the account in Bukku, or in Settings, Accounting, Bukku.',
     'no-fx': FX_UNSET,
-    creating: 'This bill is already being created. Press Read from Bukku in a minute.',
-    'not-confirmed': 'Bukku did not confirm the bill. Press Read from Bukku in a few minutes before you create it again.' };
+    creating: 'This bill is already being created. Read the bills from Bukku again in a minute.',
+    'not-confirmed': 'Bukku did not confirm the bill. Read the bills from Bukku in a few minutes before you create it again.' };
   var payJobs = null;
   var PAY_SAID = { denied: 'You do not have permission to decide payment details. Please ask an admin.',
     'not-found': 'These details no longer exist.', decided: 'These details were approved or declined by someone else. The latest version is now shown.',
@@ -1295,7 +1295,7 @@
     }).then(function (x) {
       if (x.url) { if (tab) tab.location.href = x.url; else window.open(x.url, '_blank', 'noopener'); return; }
       if (tab) tab.close();
-      if (m) { m.textContent = 'Bill ' + num + ' could not be opened in Bukku. Press Read from Bukku, then try again.'; m.className = 'msg err'; }
+      if (m) { m.textContent = 'Bill ' + num + ' could not be opened in Bukku. Read the bills from Bukku, then try again.'; m.className = 'msg err'; }
     }).catch(function () { if (tab) tab.close(); });
   }
   function pastSaid(d) {
@@ -1404,7 +1404,7 @@
           if (d.list) out.list = d.list;
           d.results.forEach(function (x) {
             var j = byOption[x.option] || { job: '' };
-            if (x.error === 'in-bukku') out.refused.push(j.job + ': Bill ' + (x.number || '') + ' in Bukku already has this Job reference. Press Read from Bukku.');
+            if (x.error === 'in-bukku') out.refused.push(j.job + ': Bill ' + (x.number || '') + ' in Bukku already has this Job reference. Read the bills from Bukku.');
             else if (x.error === 'not-confirmed') out.unsure.push(j.job);
             else if (x.error) out.refused.push(j.job + ': ' + (JOB_SAID[x.error] || (window.ADspaceBukku && window.ADspaceBukku.said ? window.ADspaceBukku.said(x) : x.error)));
             else { out.done.push(x.made || j.job); if (x.note === 'list-not-read') out.unread = true; }
@@ -1422,7 +1422,7 @@
     if (out.done.length) parts.push(one && !out.refused.length && !out.unsure.length ? 'Draft bill ' + out.done[0] + ' created in Bukku.'
       : (out.refused.length || out.unsure.length ? 'Created ' + out.done.join(', ') + '.' : out.done.length + ' draft bills created in Bukku.'));
     if (out.refused.length) parts.push('Not created: ' + out.refused.join(' '));
-    if (out.unsure.length) parts.push('Bukku did not confirm ' + out.unsure.join(', ') + '. Press Read from Bukku, then try again.');
+    if (out.unsure.length) parts.push('Bukku did not confirm ' + out.unsure.join(', ') + '. Read the bills from Bukku, then try again.');
     return parts.join(' ') + (out.unread ? UNREAD : '');
   }
   function makeBills(list, btn) {
@@ -1434,12 +1434,12 @@
       var sgd = (j1.fee && j1.fee.currency === 'SGD') || ((payJobs && payJobs.jobs) || []).some(function (x) { return x.fee && x.fee.currency === 'SGD'; });
       field = { name: 'fee', label: 'Amount' + (sgd ? ' (S$)' : ' (RM)'), type: 'text',
         value: j1.fee ? Number(j1.fee.amount).toFixed(2) : '', required: true };
-      body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + c.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then press Read from Bukku.';
+      body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + c.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then read the bills from Bukku.';
     } else {
       var sums = {};
       list.forEach(function (j) { var k = j.fee.currency || 'MYR'; sums[k] = (sums[k] || 0) + Number(j.fee.amount); });
       var total = Object.keys(sums).map(function (k) { return billMoney(Math.round(sums[k] * 100) / 100, k); }).join(' and ');
-      body = list.length + ' bills totalling ' + total + ' will be created in Bukku as drafts on ' + c.name + '\'s supplier contact, each with its Job reference. Post them in Bukku, then press Read from Bukku.';
+      body = list.length + ' bills totalling ' + total + ' will be created in Bukku as drafts on ' + c.name + '\'s supplier contact, each with its Job reference. Post them in Bukku, then read the bills from Bukku.';
     }
     window.ADspaceConfirm.ask({ title: one ? 'Create bill in Bukku?' : 'Create ' + list.length + ' bills in Bukku?', go: one ? 'Create bill' : 'Create ' + list.length + ' bills',
       opener: btn, body: body, field: field, wait: one,
@@ -1767,7 +1767,7 @@
     }).then(function (x) {
       if (x.url) { if (tab) tab.location.href = x.url; else window.open(x.url, '_blank', 'noopener'); return; }
       if (tab) tab.close();
-      cpqSaid('Bill ' + num + ' could not be opened in Bukku. Press Read from Bukku, then try again.', 'err');
+      cpqSaid('Bill ' + num + ' could not be opened in Bukku. Read the bills from Bukku, then try again.', 'err');
     }).catch(function () { if (tab) tab.close(); });
   }
   /* Read from Bukku for every creator the queue holds who is linked, one
@@ -1787,7 +1787,7 @@
       });
     }, Promise.resolve()).then(function () {
       btn.disabled = false;
-      cpqSaid(failed ? 'Read ' + (ids.length - failed) + ' of ' + ids.length + ' creators. Bukku could not be read for ' + failed + (failed === 1 ? ' creator' : ' creators') + '. Press Read from Bukku again.' : 'Read from Bukku.', failed ? 'err' : 'ok');
+      cpqSaid(failed ? 'Read ' + (ids.length - failed) + ' of ' + ids.length + ' creators. Bukku could not be read for ' + failed + (failed === 1 ? ' creator' : ' creators') + '. Please try again.' : 'Read from Bukku.', failed ? 'err' : 'ok');
       loadQueue();
     });
   }
@@ -1798,12 +1798,12 @@
     var one = list.length === 1, j1 = list[0], field, body;
     if (one) {
       field = { name: 'fee', label: 'Amount' + (j1.currency === 'SGD' ? ' (S$)' : ' (RM)'), type: 'text', value: j1.fee ? Number(j1.fee.amount).toFixed(2) : '', required: true };
-      body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + j1.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then press Read from Bukku.';
+      body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + j1.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then read the bills from Bukku.';
     } else {
       var sums = {};
       list.forEach(function (j) { var k = j.fee.currency || 'MYR'; sums[k] = (sums[k] || 0) + Number(j.fee.amount); });
       body = list.length + ' bills totalling ' + Object.keys(sums).map(function (k) { return billMoney(Math.round(sums[k] * 100) / 100, k); }).join(' and ') +
-        ' will be created in Bukku as drafts, each on its creator\'s supplier contact with its Job reference. Post them in Bukku, then press Read from Bukku.';
+        ' will be created in Bukku as drafts, each on its creator\'s supplier contact with its Job reference. Post them in Bukku, then read the bills from Bukku.';
     }
     window.ADspaceConfirm.ask({ title: one ? 'Create bill in Bukku?' : 'Create ' + list.length + ' bills in Bukku?', go: one ? 'Create bill' : 'Create ' + list.length + ' bills',
       opener: btn, body: body, field: field, wait: one,
@@ -6382,7 +6382,7 @@
       var x = (d.results || [])[0] || d;
       if (x.error === 'auto-off' || x.error === 'not-completed') return;
       if (x.error === 'not-confirmed' || x.error === 'failed') { cardSay(o, BILL_DONE.unsure, 'warn'); return; }
-      if (x.error === 'in-bukku') { cardSay(o, BILL_DONE.notMade + ' ' + 'Bill ' + (x.number || '') + ' in Bukku already has this Job reference. Press Read from Bukku.', 'warn'); return; }
+      if (x.error === 'in-bukku') { cardSay(o, BILL_DONE.notMade + ' ' + 'Bill ' + (x.number || '') + ' in Bukku already has this Job reference. Read the bills from Bukku.', 'warn'); return; }
       if (x.error) {
         cardSay(o, BILL_DONE.notMade + ' ' + (JOB_SAID[x.error] || (window.ADspaceBukku && window.ADspaceBukku.said ? window.ADspaceBukku.said(x) : x.error)), 'warn');
         return;
@@ -6393,7 +6393,7 @@
   var BILL_DONE = {
     notMade: 'No bill created in Bukku.',
     denied: 'You do not have permission to create bills. Please ask an admin.',
-    unsure: 'Bukku did not confirm the bill. Open the creator\u2019s Payment tab and press Read from Bukku.'
+    unsure: 'Bukku did not confirm the bill. Read the creator\u2019s bills from Bukku before you create it again.'
   };
 
   /* A placement as the page names it. Older rows hold what somebody typed

@@ -104,17 +104,27 @@ draft. Nothing is typed when sending.
    on words):
 
    ```
-   Hi {{1}},
+   Dear {{1}},
 
-   This is a gentle reminder from ADspace. The following is waiting for your approval:
-   {{3}} ({{2}})
+   This is a reminder that the following is awaiting your approval:
 
-   Please tap the button below to review it. Thank you.
+   {{3}}
+   Brand: {{2}}
+
+   Please review and approve it at your earliest convenience.
+
+   Thank you.
    ```
+
+   This is version 2 (QR, 2026-12-07: no message names a control or a
+   place on the screen), made as a new template, `approval_reminder_v2`,
+   with the same variables and button. Until Meta shows it **Active** and
+   step 7 chooses it, the console keeps sending `approval_reminder`, whose
+   body ends "Please tap the button below to review it. Thank you.".
 
 4. Variable type **Number**. Samples, which Meta asks for: `{{1}}` Ms Jane
    Doe · `{{2}}` ADspace Advertising · `{{3}}` 2 posts in October posts.
-5. Footer optional (`ADspace`).
+5. Footer `Approval Reminder - ADspace Digital`.
 6. **Buttons** → **Visit website**: text `Review now`, URL type **Dynamic**,
    URL `https://digital.adspace.me/` and nothing after it: Meta adds `{{1}}`
    itself once the type is Dynamic. Never type `{{1}}` into the address:

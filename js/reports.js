@@ -4515,7 +4515,7 @@
     var ads = st.ads.length, linked = st.metaLinks && (st.metaLinks.ad_accounts || []).length;
     var s = n && n.source;
     if (s && s.meta) return ['Read from Meta', plural(s.ads || 0, 'ad') + ' · Frequency and CTR by day' + (s.read_at ? ' · Read ' + aiWhen(s.read_at) : '')];
-    if (s) return ['Report figures only', plural(ads, 'ad') + ' · ' + (s.why === 'meta-off' ? 'Meta checks are off.' : s.why === 'no-mapping' ? 'No ad account is linked.' : 'Meta did not answer. Press Write with AI to try again.')];
+    if (s) return ['Report figures only', plural(ads, 'ad') + ' · ' + (s.why === 'meta-off' ? 'Meta checks are off.' : s.why === 'no-mapping' ? 'No ad account is linked.' : 'Meta did not answer. Please try again.')];
     if (st.meta && linked) return ['Will read from Meta', plural(ads, 'ad') + ' · Frequency and CTR by day, the last 14 days of the period'];
     return ['Report figures only', plural(ads, 'ad') + ' · ' + (!metaOn() ? 'Meta checks are off.' : 'No ad account is linked.')];
   }

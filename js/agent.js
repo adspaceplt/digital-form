@@ -65,7 +65,7 @@
     'ai-refused': 'The Assistant cannot help with that. Ask about a client, a task or a report.',
     'too-many-steps': 'That question needed too many steps. Ask about one thing at a time.',
     'expired': 'This question has expired. Please ask it again.',
-    'too-long': 'This conversation is too long. Press Clear, then ask again.',
+    'too-long': 'This conversation is too long. Start a new conversation, then ask again.',
     denied: 'You do not have permission to use the Assistant. Please ask an admin.'
   };
   function saidOf(code) { return SAID[code] || 'The Assistant could not answer. Try again.'; }
@@ -1687,7 +1687,7 @@
     if (k === 'slot-taken') return 'The shared calendar already has a meeting' + (d.start ? ' at ' + CLOCK.clock(d.start) + (d.end ? ' to ' + CLOCK.clock(d.end) : '') : '') + '. Choose another time.';
     if (k === 'meet-not-set-up') return 'Google Meet is not set up yet. Please contact an admin.';
     if (k === 'google-token' || k === 'google-refused') return 'Google Meet is not available at the moment. Please contact an admin.';
-    if (k === 'meet-pending') return 'Google is still creating the link. Open the month and press Create Google Meet in a moment.';
+    if (k === 'meet-pending') return 'Google is still creating the link. Open the month and try again in a minute.';
     return 'Google Meet could not be reached. Try again.';
   }
 
@@ -2365,7 +2365,7 @@
       if (!(a.kind === 'my_work' || a.kind === 'dashboard' || a.id)) return Promise.resolve(result(use, { error: 'id required' }, true));
       if (!mayOpen(a)) return Promise.resolve(result(use, a.kind === 'result' ? { error: 'not-found' } : noAccess('this page', null), false));
       add('', 'ag-ai ag-opens').appendChild(openBtn(a));
-      return Promise.resolve(result(use, { shown: 'A button to open it is shown.' }, false));
+      return Promise.resolve(result(use, { shown: 'A link to open it is shown.' }, false));
     }
     return Promise.resolve(result(use, { error: 'unknown-tool' }, true));
   }

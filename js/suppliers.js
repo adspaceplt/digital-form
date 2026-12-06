@@ -206,7 +206,7 @@
   var BILL_SAID = {
     denied: 'You do not have permission to read supplier bills. Please ask an admin.',
     'needs-update': window.ADspaceWords.line.notYet,
-    'not-found': 'This bill is no longer in Bukku. Press Read from Bukku, then try again.',
+    'not-found': 'This bill is no longer in Bukku. Read the bills from Bukku, then try again.',
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
     'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
@@ -470,7 +470,7 @@
     }, function () { return { error: 'failed' }; }).then(function (d) {
       bills.reading = false; btn.disabled = false;
       if (d.error) { msg(msgId, billSaid(d), 'err'); return; }
-      msg(msgId, d.more ? 'Read from Bukku. Some bills are still to be read. Press Read from Bukku again.' : 'Read from Bukku.', 'ok');
+      msg(msgId, d.more ? 'Read from Bukku. Some bills are still to be read. Please try again.' : 'Read from Bukku.', 'ok');
       done();
     });
   }

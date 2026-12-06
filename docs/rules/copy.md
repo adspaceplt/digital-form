@@ -215,8 +215,11 @@ screenshotted, and the push names any line it could not settle.
    "Please select Send again." or "Please click …", nor a place on the
    screen ("the link below", "Open the quotation below."). The gate is
    `tests/words.js` through `tests/wordsctl.js`, standing on every release,
-   over the client pages, the schema, new migrations, the edge functions and
-   the sign-in emails (`tests/wordsself.js` its own test).
+   over every script in `js/`, the console's `#consoleLines`, the schema
+   (its dollar-quoted guides too), new migrations, the edge functions and
+   the sign-in emails (`tests/wordsself.js` its own test). A keyboard
+   shortcut where the browser refused to copy (Press Ctrl C) stays: it is
+   the only way to finish the act.
 6. **One word per thing, one thing per word.** Before a new noun or verb,
    grep `js/words.js`, this section's vocabulary and the screen it joins;
    use the word already in use. A new word for an existing thing is

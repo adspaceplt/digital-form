@@ -5860,7 +5860,7 @@
         text = window.ADspaceWords.en.uploadTooLarge.replace('{n}', capMB().toLocaleString('en-GB'));
       }
       throw new Error(text + ' ' + left + ' of ' + items.length +
-        ' not uploaded. Select Add to set to send the rest.');
+        ' not uploaded. Add them to the set again to send the rest.');
     });
   }
 
@@ -6297,7 +6297,7 @@
         state.drafts.push(res.draft);
         renderDrafts();
         $('mediaUrl').value = '';
-        msg('setMsg', f.name + ' ready. Add the caption below, then select Add to set.', 'ok');
+        msg('setMsg', f.name + ' ready. Add the caption, then add it to the set.', 'ok');
       });
     }).catch(function (e) {
       if (e.name === 'AbortError') {
@@ -6632,7 +6632,7 @@
         if (!toobig.length) {
           msg('driveMsg', done + (done === 1 ? ' file is' : ' files are') + ' ready' +
             (reused ? ', ' + reused + ' of them already uploaded' : '') +
-            '. Add the caption below, then select Add to set.', 'ok');
+            '. Add the caption, then add them to the set.', 'ok');
         }
       })
       .catch(function (e) {

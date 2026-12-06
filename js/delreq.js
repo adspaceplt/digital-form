@@ -138,7 +138,7 @@
       'too-many': 'You have made 30 requests in the last 24 hours. Try again later.',
       'not-found': 'This item no longer exists.',
       denied: 'You do not have permission to request this. Please ask an admin.',
-      'may-delete': 'You can now delete this yourself. Refresh the page, then press Delete.'
+      'may-delete': 'You can now delete this yourself. Refresh the page, then delete it.'
     })[c] || 'Not requested. Please try again.';
   }
 
