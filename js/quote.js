@@ -80,7 +80,7 @@
       koc: 'KOC creators', kocNone: 'None', kocN: '{n} creators', kocCustom: 'Custom list (quoted on request)',
       kol: 'KOL campaign (quoted on request)', verify: 'Choose accounts to verify',
       detailsT: 'Your details', salutation: 'Salutation', name: 'Name', email: 'Work email', wa: 'WhatsApp number',
-      waHint: 'Malaysian or Singaporean number', brand: 'Brand', industry: 'Industry', optional: 'Optional',
+      waHint: 'Malaysia or Singapore number', brand: 'Brand', industry: 'Industry', optional: 'Optional',
       commence: 'Planned commencement', choose: 'Select', starts3: [['1_3', 'Within 3 months'], ['3_6', '3 to 6 months'], ['6_plus', 'More than 6 months'], ['date', 'On a specific date']],
       startOn: 'Preferred start date',
       /* The intake (QUOTE INTAKE, 2026-11-27): what the team needs to quote
@@ -88,12 +88,12 @@
       ik: {
         secContact: 'Contact person', secBiz: 'Business registration', secBrand: 'Brand', secStart: 'Commencement',
         kind: 'Registering as', kinds: [['company', 'Company'], ['soleprop', 'Sole / Partnership']],
-        brn: 'Business Registration No. (BRN)', brnPh: '12 digits', legal: 'Registered Name', site: 'Website', noSite: 'No website',
+        brn: 'Business Registration No.', brnPh: '12 digits', legal: 'Registered Company Name', site: 'Website', noSite: 'No website',
         plat: 'Platform', plats: [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['xhs', 'rednote']],
         handle: 'Social media account', comments: 'Comments',
         say: { brn: window.ADspaceWords.en.brnBad,
-          toSole: 'This number is registered to a sole proprietorship or partnership. Choose Sole / Partnership above.',
-          toCo: 'This number is registered to a company. Choose Company above.', legal: 'Enter the Registered Name.',
+          toSole: 'This number is registered to a sole proprietorship or partnership, not a company.',
+          toCo: 'This number is registered to a company, not a sole proprietorship or partnership.', legal: 'Enter the Registered Company Name.',
           industry: 'Choose your industry.', site: 'Enter your website, or tick No website.', siteBad: 'Enter a web address.',
           handle: 'Enter a social media account.', handleBad: 'Enter the account name only, such as @' + AGENCY.trading_name.toLowerCase() + '.',
           comments: 'Enter no more than 1,000 characters.' },
@@ -101,15 +101,15 @@
         askNote: 'Note from ' + AGENCY.trading_name, submit: 'Submit', rcvDetails: 'Details received', reqClosedT: 'This quotation request has been closed'
       },
       consent: 'I consent to ' + AGENCY.trading_name + ' keeping these details to prepare my quotation and to contact me about it.',
-      fullBrand: 'Your quotation will be prepared for your brand. Incomplete requests may not receive a quotation.',
+      fullBrand: 'Incomplete requests may not receive a quotation.',
       freeMail: 'A work email address is recommended.',
-      waBad: 'Enter a Malaysian or Singaporean WhatsApp number.',
+      waBad: 'Enter a Malaysia or Singapore WhatsApp number.',
       req: { name: 'Enter your name.', email: 'Enter a valid email address.', brand: 'Enter your brand name.', commence: 'Choose when you plan to commence.', startOn: 'Choose a preferred start date from today onwards.', consent: window.ADspaceWords.en.tickToContinue },
       make: 'View quotation',
       /* What changed since the page read the Rate Card (QUOTATION PREFLIGHT, 2026-11-25). */
       pf: {
         pfHead: 'Changes to your selection', pfEdit: 'Edit', pfCont: 'Continue', pfThing: 'A selected item',
-        pfWait: 'Please review the changes above to continue.',
+        pfWait: 'Please review the changes to your selection to continue.',
         pageOff: 'The quotation portal is temporarily unavailable. Please try again later.',
         cardMoved: 'The Rate Card was updated while this page was open. Your quotation will be prepared on the current Rate Card.',
         gonePlan: '{x} is no longer offered. Please choose another plan.',
@@ -130,7 +130,7 @@
       /* How ad spend works (2026-11-27): an explainer, no choice; the
          figures are Settings' (`ad_prepay_pct`, `ad_credit_fee_pct`). */
       ads: {
-        lead: 'Choose one of the two options below to pay the advertising budget.', opt: 'Option {n}', or: 'or',
+        lead: 'Choose how to pay the advertising budget.', opt: 'Option {n}', or: 'or',
         /* The two options side by side (the user, 2026-11-27: either one, never both). */
         cmp: { paid: 'Paid to', paidA: 'Meta, charged to your credit card', paidB: AGENCY.trading_name, when: 'Payment timing', whenA: 'As the ads run', whenB: 'Before each month',
           fee: 'Agency Credit Term Fee', feeA: 'None', feeB: 'None when prepaid; {fee}% if billed with the invoice' },
@@ -163,11 +163,11 @@
       newQuote: 'New quotation',
       chgT: 'Change your selection', chgReq: 'Request these changes', chgCancel: 'Cancel', chgTotal: 'Your quotation with these changes',
       chgNone: 'Change a choice to see the revised price.', chgPendT: 'Changes requested',
-      chgPend: 'Your changes were requested on {d}. ' + AGENCY.trading_name + ' will send the revised quotation by {r}.', chgWithdraw: 'Withdraw request',
+      chgPend: 'You requested changes on {d}. ' + AGENCY.trading_name + ' will send the revised quotation by {r}.', chgWithdraw: 'Withdraw request',
       perMonth: '{a} per month', plusMonth: '+{a} per month', incl: 'Included', each: '{a} each', eachMonth: '{a} each per month',
       err: {
-        captcha: 'The security check did not complete. Please try again.', limit: 'You have reached the daily limit of five quotations. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
-        'bad-whatsapp': 'Enter a Malaysian or Singaporean WhatsApp number.', 'bad-email': 'Enter a valid email address.',
+        captcha: window.ADspaceWords.en.captcha, limit: 'You have reached the daily limit of five quotations. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
+        'bad-whatsapp': 'Enter a Malaysia or Singapore WhatsApp number.', 'bad-email': 'Enter a valid email address.',
         'bad-name': 'Enter your name only, without a web address.', 'bad-brand': 'Enter the brand name only, without a web address.', 'bad-commence': 'Choose when you plan to commence.', 'bad-start-date': 'Choose a preferred start date from today onwards.',
         'bad-industry': 'The industry you selected is no longer offered. Please select your industry again.',
         expired: 'This quotation has expired. Please request a new quotation.', 'not-proceeding': 'This quotation has been cancelled. Please request a new quotation.', 'not-sent': AGENCY.trading_name + ' will review this quotation and send it to you on WhatsApp.', unavailable: 'Online quotations are not available at the moment. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
@@ -204,11 +204,11 @@
           agree: 'Tick the box to confirm you are authorised to sign.', code: 'Enter the six-digit code.',
           wrong: 'The code is incorrect. {n} attempts remaining.', wrong1: 'The code is incorrect. 1 attempt remaining.',
           locked: 'Too many incorrect attempts. Please send a new code.', expired: 'This code has expired. Please send a new code.',
-          noCode: 'Please send a new code.', tooMany: 'Too many codes have been requested. Please try again in an hour.'
+          noCode: 'Please send a new code.', tooMany: window.ADspaceWords.en.codesMany
         }
       },
       lostT: 'Quotation not found', lostP: 'Please check the link, or request a new quotation.',
-      offT: 'Unable to load', offP: 'Please refresh the page, or contact ' + AGENCY.trading_name + ' on WhatsApp.',
+      offT: window.ADspaceWords.en.failTitle, offP: 'Please refresh the page, or contact ' + AGENCY.trading_name + ' on WhatsApp.',
       plat: { meta: 'Facebook and Instagram', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' },
       lang3: { en: 'English', zh: '中文', ms: 'Bahasa Melayu' }
     },
@@ -257,12 +257,12 @@
       ik: {
         secContact: '联系人', secBiz: '商业登记', secBrand: '品牌', secStart: '开始时间',
         kind: '登记类别', kinds: [['company', '公司'], ['soleprop', '独资 / 合伙']],
-        brn: '商业注册号码（BRN）', brnPh: '12位数字', legal: '注册名称', site: '网站', noSite: '没有网站',
+        brn: '商业注册号码', brnPh: '12位数字', legal: '公司注册名称', site: '网站', noSite: '没有网站',
         plat: '平台', plats: [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['xhs', '小红书']],
         handle: '社交媒体账号', comments: '备注',
         say: { brn: window.ADspaceWords.zh.brnBad,
-          toSole: '此号码属于独资或合伙企业，请在上方选择“独资 / 合伙”。',
-          toCo: '此号码属于公司，请在上方选择“公司”。', legal: '请填写注册名称。',
+          toSole: '此号码属于独资或合伙企业，并非公司。',
+          toCo: '此号码属于公司，并非独资或合伙企业。', legal: '请填写公司注册名称。',
           industry: '请选择行业。', site: '请填写网站，或勾选“没有网站”。', siteBad: '请填写有效的网址。',
           handle: '请填写社交媒体账号。', handleBad: '请只填写账号名称，例如 @' + AGENCY.trading_name.toLowerCase() + '。',
           comments: '请勿超过1,000个字符。' },
@@ -270,14 +270,14 @@
         askNote: AGENCY.trading_name + ' 备注', submit: '提交', rcvDetails: '资料已收到', reqClosedT: '本报价申请已关闭'
       },
       consent: '本人同意 ' + AGENCY.trading_name + ' 保存以上资料，以便准备报价并就此与本人联系。',
-      fullBrand: '报价将按您的品牌拟定。资料不完整的申请可能无法获得报价。',
+      fullBrand: '资料不完整的申请可能无法获得报价。',
       freeMail: '建议使用工作邮箱。',
-      waBad: '请填写马来西亚或新加坡的 WhatsApp 号码。',
+      waBad: '请输入马来西亚或新加坡的 WhatsApp 号码。',
       req: { name: '请填写姓名。', email: '请填写有效的邮箱地址。', brand: '请填写品牌。', commence: '请选择计划开始时间。', startOn: '请选择今天或之后的期望开始日期。', consent: window.ADspaceWords.zh.tickToContinue },
       make: '查看报价',
       pf: {
         pfHead: '您的选择有变动', pfEdit: '修改', pfCont: '继续', pfThing: '所选项目',
-        pfWait: '请先查看以上变动，再继续。',
+        pfWait: '请先查看您所选内容的变动，再继续。',
         pageOff: '报价门户暂时无法使用，请稍后再试。',
         cardMoved: '本页打开期间，价目表已更新。您的报价将按最新价目表编制。',
         gonePlan: '{x}已不再提供，请选择其他方案。',
@@ -296,7 +296,7 @@
       download: '下载', pdfFail: 'PDF 未能生成，请重试。', chat: 'WhatsApp 咨询',
       adHow: '广告费用如何支付',
       ads: {
-        lead: '请从以下两种方式中选择一种支付广告预算。', opt: '方式 {n}', or: '或',
+        lead: '请选择广告预算的支付方式。', opt: '方式 {n}', or: '或',
         cmp: { paid: '付款对象', paidA: 'Meta（您的信用卡）', paidB: AGENCY.trading_name, when: '付款时间', whenA: '广告投放时扣款', whenB: '每月投放前',
           fee: '账期服务费', feeA: '无', feeB: '预付则无；随发票结算加收{fee}%' },
         own: '您自己的广告账户',
@@ -334,8 +334,8 @@
       chgPend: '您已于{d}提交修改请求，' + AGENCY.trading_name + ' 将于{r}前发送修订后的报价。', chgWithdraw: '撤回请求',
       perMonth: '每月 {a}', plusMonth: '每月另加 {a}', incl: '已包含', each: '每项 {a}', eachMonth: '每项每月 {a}',
       err: {
-        captcha: '安全验证未完成，请重试。', limit: '此联系方式今日已获取五份报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
-        'bad-whatsapp': '请填写马来西亚或新加坡的 WhatsApp 号码。', 'bad-email': '请填写有效的邮箱地址。',
+        captcha: window.ADspaceWords.zh.captcha, limit: '此联系方式今日已获取五份报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
+        'bad-whatsapp': '请输入马来西亚或新加坡的 WhatsApp 号码。', 'bad-email': '请填写有效的邮箱地址。',
         'bad-name': '请只填写姓名，不要包含网址。', 'bad-brand': '请只填写品牌名称，不要包含网址。', 'bad-commence': '请选择计划开始时间。', 'bad-start-date': '请选择今天或之后的期望开始日期。',
         'bad-industry': '您选择的行业已不再提供，请重新选择行业。',
         expired: '本报价已过期，请申请新的报价。', 'not-proceeding': '本报价已取消，请申请新的报价。', 'not-sent': AGENCY.trading_name + ' 将审核本报价，并通过 WhatsApp 发送给您。', unavailable: '目前暂不提供在线报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
@@ -371,11 +371,11 @@
           agree: '请勾选，确认您获授权签署。', code: '请输入六位数验证码。',
           wrong: '验证码不正确，还可尝试{n}次。', wrong1: '验证码不正确，还可尝试1次。',
           locked: '错误次数过多，请重新发送验证码。', expired: '验证码已过期，请重新发送。',
-          noCode: '请重新发送验证码。', tooMany: '请求验证码次数过多，请一小时后再试。'
+          noCode: '请重新发送验证码。', tooMany: window.ADspaceWords.zh.codesMany
         }
       },
       lostT: '找不到报价', lostP: '请检查链接，或申请新的报价。',
-      offT: '无法加载', offP: '请刷新页面，或通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
+      offT: window.ADspaceWords.zh.failTitle, offP: '请刷新页面，或通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
       plat: { meta: 'Facebook 与 Instagram', tiktok: 'TikTok', rednote: '小红书', linkedin: 'LinkedIn' },
       lang3: { en: 'English', zh: '中文', ms: '马来文' }
     }
