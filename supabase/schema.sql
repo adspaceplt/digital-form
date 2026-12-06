@@ -11429,7 +11429,7 @@ begin
      and (select t.id from public.team_members t
            where t.auth_user_id = auth.uid() and t.active limit 1) is not null
      and not public.allowed('clients', 'manage') and not public.allowed('team', 'manage') then
-    raise exception 'Only a colleague at Clients Full Access can change the Person in charge. Please ask one.' using errcode = '42501', hint = 'owner-change';
+    raise exception 'You do not have permission to change the Person in charge. Please ask an admin.' using errcode = '42501', hint = 'owner-change';
   end if;
   return new;
 end $$;
@@ -20118,7 +20118,7 @@ begin
   if v_val = v_row.value then return jsonb_build_object('ok', true, 'same', true); end if;
   update public.rate_card_text t set value = v_val, updated_at = now(), updated_by = me.name where t.key = p_key;
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'service.changed', 'Rate card wording', v_row.label || ' changed');
+  values (me.name, 'service.changed', 'Rate Card wording', v_row.label || ' changed');
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.rate_card_text_save(text, text) from public, anon;
@@ -66911,7 +66911,7 @@ declare
   was text := current_setting('request.jwt.claims', true);
 begin
   update public.ops_recurring_rules r
-     set last_error = 'No active colleague can make it: whoever set it and the owner of its task have left.',
+     set last_error = 'No active colleague can create it: the colleague who scheduled it and the colleague assigned to its task have left.',
          last_error_at = now()
    where r.active
      and not exists (
@@ -66940,7 +66940,7 @@ begin
     perform set_config('request.jwt.claims',
       jsonb_build_object('email', a.email, 'sub', a.auth_user_id, 'role', 'authenticated')::text, true);
     update public.ops_recurring_rules r
-       set last_error = 'Its colleague can no longer see the task it copies.', last_error_at = now()
+       set last_error = 'The colleague assigned to it no longer has access to the original task.', last_error_at = now()
      where r.id = any (a.rules) and r.source_task_id is not null
        and not public.ops_may_see_task(r.source_task_id);
     foreach pp in array public.ops_recurring_periods() loop
@@ -67014,7 +67014,7 @@ begin
       v_fail := v_fail + 1;
       if m.id is not null and m.active then
         insert into public.ops_notifications (team_member_id, kind, title, body, dedupe_key)
-        values (m.id, 'assistant.failed', left('Not done: ' || s.title, 200), v_why, 'agent.failed.' || s.id)
+        values (m.id, 'assistant.failed', left('Not completed: ' || s.title, 200), v_why, 'agent.failed.' || s.id)
         on conflict (dedupe_key) do nothing;
       end if;
     end if;
@@ -70837,7 +70837,7 @@ begin
            where id = t.id;
           perform public.ops_log(t.id, 'stage_changed', jsonb_build_object('stage_key', t.stage_key),
             jsonb_build_object('stage_key', 'cancelled'),
-            jsonb_build_object('note', 'The month no longer asks for this report.'));
+            jsonb_build_object('note', 'This report is no longer planned for the month.'));
           gone := gone + 1;
         end if;
       end loop;
@@ -70946,7 +70946,7 @@ begin
   values (v_ver, p_valid_until, v_note, v_snap, me.name)
   returning id into v_id;
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'service.published', 'Rate card',
+  values (me.name, 'service.published', 'Rate Card',
           'v.' || v_ver || case when p_valid_until is not null then ' · valid until ' || public.register_day(p_valid_until) else '' end ||
           coalesce(' · ' || v_note, ''));
   return jsonb_build_object('ok', true, 'id', v_id, 'version', v_ver);
@@ -72439,7 +72439,7 @@ begin
     insert into public.ops_notifications (team_member_id, kind, title, body, client_id, dedupe_key)
     select m.id, 'quote.proceed', 'Ready to proceed, waiting · ' || r.brand,
            r.ref || ' · ' || public.quote_proceed_words(r.proceed_start, r.proceed_decider) ||
-             ' · nobody has taken the lead · contact by ' ||
+             ' · Unassigned · contact by ' ||
              public.register_day((r.proceed_due at time zone public.agency_tz())::date) || ', ' ||
              lower(to_char(r.proceed_due at time zone public.agency_tz(), 'FMHH12:MIam')),
            r.client_id, 'quote.proceed:' || r.id || ':remind:' || m.id
@@ -73288,7 +73288,7 @@ begin
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'client.quotation', q.brand,
           q.ref || ' withdrawn from ' || public.register_day(p_on) || ' · ' || v_reason ||
-          case when v_n > 0 then ' · ' || v_n || case when v_n = 1 then ' service line' else ' service lines' end || ' returned to To quote' else '' end);
+          case when v_n > 0 then ' · ' || v_n || case when v_n = 1 then ' service line' else ' service lines' end || ' reverted to To quote' else '' end);
   return jsonb_build_object('ok', true, 'lines', v_n);
 end $$;
 revoke all on function public.quotation_withdraw(uuid, date, text, boolean) from public, anon;
@@ -75295,7 +75295,7 @@ begin
    where id = w.id;
   insert into public.activity_log (actor, action, subject, detail)
   values ('Quotation portal', 'client.quotation', w.brand,
-          w.ref || ' · Ready to proceed on the website' ||
+          w.ref || ' · Ready to proceed on the Quotation portal' ||
           coalesce(' by ' || nullif(btrim(w.contact->>'name'), ''), '') || ' · ' || v_words);
   perform public.quote_tell(w.client_id, 'quote.proceed', 'Ready to proceed · ' || w.brand,
     w.ref || coalesce(' · ' || nullif(btrim(w.contact->>'name'), ''), '') || ' · ' || v_words || ' · contact by ' ||
@@ -75441,7 +75441,7 @@ begin
     if v_open and v_made then continue; end if;
     insert into public.ops_notifications (team_member_id, task_id, kind, title, body, dedupe_key)
     values (m.id, null, 'tasks.empty',
-            case when not v_open then 'No open tasks are assigned to you. Add the work you are on in My Work.'
+            case when not v_open then 'No open tasks are assigned to you. Add the tasks you are working on in My Work.'
                  else 'Add the tasks you are working on in My Work.' end,
             null, 'tasks.remind.' || m.id || '.' || v_today)
     on conflict (dedupe_key) do nothing;
@@ -75791,8 +75791,8 @@ begin
           v_q.ref || case when p_source = 'website' then ' requested · ' else ' drafted · ' end || coalesce('Monthly incl. SST ' || case when v_fx is null then 'RM ' else 'S$ ' end ||
             to_char((v_q.totals->'month'->>'incl')::numeric, 'FM999,999,990.00'), 'one-time') ||
           ' · Rate Card v.' || v_q.version ||
-          case coalesce((v_p->>'adjusted')::int, 0) when 0 then '' when 1 then ' · 1 line changed'
-               else ' · ' || (v_p->>'adjusted') || ' lines changed' end);
+          case coalesce((v_p->>'adjusted')::int, 0) when 0 then '' when 1 then ' · 1 service changed'
+               else ' · ' || (v_p->>'adjusted') || ' services changed' end);
   return jsonb_build_object('ok', true, 'id', v_q.id, 'ref', v_q.ref, 'key', v_q.access_key);
 end $$;
 revoke all on function public.quotation_make(uuid, jsonb, text, text, text, jsonb) from public, anon, authenticated;
@@ -75929,7 +75929,7 @@ begin
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'client.quotation', q.brand,
           q.ref || ' signed on paper by ' || v_name || ' for ' || (c1->'company'->>'legal_name') || ' on ' ||
-          public.register_day(v_d) || ' · keyed in by ' || me.name);
+          public.register_day(v_d) || ' · entered by ' || me.name);
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.quotation_paper(uuid, jsonb) from public, anon;
@@ -75974,7 +75974,7 @@ begin
     v_ids := v_ids || v_id;
   end loop;
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'client.quotation', v_q.brand, v_q.ref || ' · ' || array_length(v_ids, 1) || ' lines To quote for the Letter of Offer');
+  values (me.name, 'client.quotation', v_q.brand, v_q.ref || ' · ' || array_length(v_ids, 1) || ' services To quote for the Letter of Offer');
   return jsonb_build_object('ok', true, 'ids', to_jsonb(v_ids));
 end $$;
 revoke all on function public.quotation_offer(uuid) from public, anon;
@@ -76236,8 +76236,8 @@ begin
           coalesce(v_cur || to_char(v_was, 'FM999,999,990.00'), 'not set') || ' → ' ||
           coalesce(v_cur || to_char(v_is, 'FM999,999,990.00'), 'not set') ||
           ' · Rate Card v.' || v_q.version ||
-          case coalesce((v_p->>'adjusted')::int, 0) when 0 then '' when 1 then ' · 1 line changed'
-               else ' · ' || (v_p->>'adjusted') || ' lines changed' end);
+          case coalesce((v_p->>'adjusted')::int, 0) when 0 then '' when 1 then ' · 1 service changed'
+               else ' · ' || (v_p->>'adjusted') || ' services changed' end);
   return jsonb_build_object('ok', true, 'id', v_q.id, 'ref', v_q.ref);
 end $$;
 revoke all on function public.quotation_edit(uuid, jsonb) from public, anon;
@@ -78526,7 +78526,7 @@ begin
   -- A row left at Sending may stand in the sheet: never tried again by itself
   -- (audit 2026-11-15), so the bank details are never added twice.
   update public.creator_sheet_rows x set status = 'failed', tries = 5,
-         error = 'Not confirmed. Check the sheet before adding the row again.'
+         error = 'Not confirmed. Check the Google Sheet before adding the creator again.'
    where x.status = 'sending' and x.claimed_at < now() - interval '10 minutes';
   get diagnostics k = row_count; n := n + k;
   -- An email the shared queue claimed and never closed: not confirmed,
@@ -81481,7 +81481,7 @@ begin
       insert into public.voice_agents (agent_id, updated_by_id) values (v_agent, me.id);
     end if;
     insert into public.activity_log (actor, action, subject, detail)
-    values (me.name, 'team.changed', 'Settings', case when v_agent is null then 'Voice screening Agent ID cleared' else 'Voice screening Agent ID changed' end
+    values (me.name, 'team.changed', 'Settings', case when v_agent is null then 'Voice screening Agent ID removed' else 'Voice screening Agent ID changed' end
       || ' · from ' || public.register_day(v_today));
   end if;
   return jsonb_build_object('ok', true);
@@ -89158,7 +89158,7 @@ returns table (member_id uuid, passkeys integer)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.allowed('team', 'view') then
-    raise exception 'denied' using hint = 'Team at View or above.';
+    raise exception 'denied' using hint = 'You do not have permission to view passkeys. Please ask an admin.';
   end if;
   if to_regclass('auth.webauthn_credentials') is null then
     return query select t.id, 0 from public.team_members t;
@@ -97286,7 +97286,7 @@ begin
                                 website, handle_ig, handle_fb, handle_tiktok, handle_xhs)
     values (v_brand, public.new_link_key(), 'lead', v_ind, 'website',
             case when v_wa like '65%' then 'SG' else 'MY' end, v_slug,
-            coalesce(v_cm, 'Quotation requested on the website.'), v_start, v_reg->>'website',
+            coalesce(v_cm, 'Quotation requested on the Quotation portal.'), v_start, v_reg->>'website',
             case when v_col = 'ig' then v_reg->>'handle' end, case when v_col = 'fb' then v_reg->>'handle' end,
             case when v_col = 'tiktok' then v_reg->>'handle' end, case when v_col = 'xhs' then v_reg->>'handle' end)
     returning * into v_c;
