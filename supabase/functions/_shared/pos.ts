@@ -96,14 +96,19 @@ export function refusedMethod(data: any, sent: string[]): string | null {
    time with the header HitPay sent. */
 export async function signatureOk(raw: string, given: string): Promise<boolean> {
   const salt = secret('HITPAY_SALT');
-  if (!salt || !/^[0-9a-f]{64}$/i.test(given || '')) return false;
+  /* A refused signature names its reason in the function's log, never the
+     header, the salt or the body: a wrong salt reads mismatch. */
+  const no = (why: string) => { console.error('pay-hook: signature refused,', why); return false; };
+  if (!salt) return no('salt not set');
+  if (!given) return no('header missing');
+  if (!/^[0-9a-f]{64}$/i.test(given)) return no('header not 64 hex characters');
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(salt), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(raw)));
   const want = Array.from(mac).map((b) => b.toString(16).padStart(2, '0')).join('');
   const got = given.toLowerCase();
   let diff = 0;
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
-  return diff === 0;
+  return diff === 0 || no('mismatch');
 }
 
 /* HitPay's own record of a request: completed, and its succeeded payment's

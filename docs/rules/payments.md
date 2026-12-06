@@ -69,3 +69,6 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
   `payment_methods.{n}` switches that method off by the service role
   (`pos_method_refused`, filed under Bukku) and names it to the colleague;
   any other refusal is `hitpay-refused` (2026-12-06, card refused live).
+- A refused webhook signature logs its reason alone (salt not set, header
+  missing, header not 64 hex characters, mismatch), never the salt, the
+  header or the body (`signatureOk`; 2026-12-06: three live 401s).
