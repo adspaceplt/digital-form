@@ -31,7 +31,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   select drawn as the value, saved alone through `patchMember`, refused
   in place as the sheet refuses, a name, email or Employee ID another
   colleague holds included (2026-10-27, TEAM-2), filed from and to; no Edit button; the
-  user, 2026-10-18), Work (each open task they own, each client they are
+  user, 2026-10-18; Performance reviews' Open reviews there, at Performance View, opening the
+  months searched for their name behind Performance's own lock: no Performance tab, 2026-12-07), Work (each open task they own, each client they are
   person in charge of, each open campaign they run, a row a record opening
   it as search does, one line at a desk, an overdue task's date in red;
   the tasks' counts first (overdue, due within 7 days, later, no due
@@ -43,8 +44,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   an HR letter naming nobody takes the one colleague whose Employee ID its
   reference carries, trigger `documents_hr_member`,
   `2026-10-18-hr-letters-find-their-colleague.sql`; Issue document and
-  Log document open on them), Performance (Open reviews: the months searched for their name,
-  behind its own lock) and Health (their check-ins and talks from
+  Log document open on them) and Health (their check-ins and talks from
   `health_team`, an admin's behind the master code), each drawn only where readable
   (`tests/teamrec.js`).
 - A colleague's record has a rail, as a client's (`.rec`, 1.618 : 1,
