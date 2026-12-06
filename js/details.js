@@ -3,9 +3,10 @@
  * BRN, TIN, contact hp, address, email etc. like a full set").
  *
  * `/details/?k={key}`, a link the team makes on a client's Billing pane
- * (`client_details_link`). The page reads only the brand the link is for and
- * when it ends (`client_details_read`), never a value the record holds, and
- * sends the answers once (`client_details_submit`); they wait on the client's
+ * (`client_details_link`). The page reads the brand the link is for, when it
+ * ends and what the agency already holds (`client_details_read` `prefill`,
+ * QR, 2026-12-07: every field filled for the client to check, an empty one
+ * left empty), and sends the answers once (`client_details_submit`); they wait on the client's
  * Billing for the team to take into the record. English and 中文. */
 (function () {
   var AGENCY = window.ADspaceAgency || {};
@@ -31,7 +32,7 @@
       badAddr: 'Enter the full billing address.', badCode: 'Enter {a} to {b} letters or digits, as registered.',
       doneP: 'Thank you. ' + AGENCY.trading_name + ' will review your details.',
       /* The form in steps (2026-11-25, the approved canvas). */
-      introP: 'Provide your company\'s billing details to ' + AGENCY.trading_name + '.', billing: 'Billing',
+      introP: 'Check your company\'s billing details, then submit.', billing: 'Billing',
       companyLine: 'Registered Company Name, Business Registration No., Old Registration No., Tax Identification Number (TIN) and SST Registration No.',
       billingLine: 'Billing address and finance email.', contactLine: 'Salutation, name, mobile number and email.',
       reviewLine: 'Confirm that the details are correct, then submit.',
@@ -50,7 +51,7 @@
       badEmail: '请输入有效的邮箱地址。', 
       badAddr: '请填写完整的账单地址。', badCode: '请按注册资料填写{a}至{b}位字母或数字。',
       doneP: '谢谢。' + AGENCY.trading_name + ' 将审阅这些资料。',
-      introP: '请向 ' + AGENCY.trading_name + ' 提供贵公司的账单资料。', billing: '账单',
+      introP: '请核对贵公司的账单资料后提交。', billing: '账单',
       companyLine: '公司注册名称、商业注册号码、旧注册号码、税务识别号（TIN）及 SST 注册号码。',
       billingLine: '账单地址及财务邮箱。', contactLine: '称谓、姓名、手机号码及邮箱。',
       reviewLine: '确认资料无误后提交。',
@@ -262,6 +263,16 @@
      client's UEN or BRN, every other client's 12-digit BRN
      (`client_details_read`). */
   function sg() { return !!(info && info.market === 'SG'); }
+  /* What the agency holds fills each field once, on the read; a salutation
+     the form does not offer is left for the client to choose. */
+  function seed(p) {
+    if (!p || typeof p !== 'object') return;
+    FIELDS.forEach(function (k) {
+      var x = p[k] == null ? '' : String(p[k]).trim();
+      if (!x || (k === 'contact_salutation' && SALUTATIONS.indexOf(x) < 0)) return;
+      typed[k] = x;
+    });
+  }
   var CODE = { company_no_old: [4, 20], tin: [6, 20], sst_no: [6, 25] };
   /* What a field's refusal says: its own fault, never "This is required." under an optional field. */
   function fault(k) {
@@ -343,7 +354,7 @@
     else if (d.error === 'submitted') { state = 'submitted'; reqRef = d.request_ref || ''; }
     else if (d.error || !d.ok) state = 'bad';
     else if (!both[1]) state = 'fail';
-    else { info = d; state = 'open'; }
+    else { info = d; state = 'open'; seed(d.prefill); }
     paint();
   }).catch(function () { state = 'fail'; paint(); });
 })();
