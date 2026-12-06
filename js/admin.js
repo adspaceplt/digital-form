@@ -1035,20 +1035,8 @@
      user: every list led by a client shows its logo): the logo on a white
      disc, else its initials, a VIC's ring with the crown on it. A logo that
      will not load gives way to the initials (the one listener below). */
-  /* A colleague as an initials disc in a tint of their own (v3,
-     2026-11-12): the tint is taken from the name, so a colleague reads the
-     same colour on every list. */
-  var AV_TINT = ['work', 'clients', 'review', 'scripts', 'campaigns', 'reports', 'messages'];
-  function avatar(name) {
-    name = String(name || '');
-    if (!name) return '';
-    var h = 0;
-    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 997;
-    var ini = window.ADspaceState ? window.ADspaceState.initials(name) : name.slice(0, 2).toUpperCase();
-    /* The initials are drawn by the stylesheet (`data-ini`), so a cell's
-       words stay the colleague's name alone where a page reads them. */
-    return '<span class="tav tav-' + AV_TINT[h % AV_TINT.length] + '" data-ini="' + esc(ini) + '" aria-hidden="true"></span>';
-  }
+  /* A colleague as an initials disc (`ADspaceState.avatar`, the one copy). */
+  function avatar(name) { return window.ADspaceState ? window.ADspaceState.avatar(name) : ''; }
   function clientMark(c, id) {
     c = c || {};
     var ini = window.ADspaceState ? window.ADspaceState.initials(c.name || '') : '';
@@ -1421,7 +1409,7 @@
        like the four above, and for the same reason: administering the team
        is not reading everybody's scores. The database asks for the master
        code on top of this, every time. */
-    team:      ['performance', 'perfadmin', 'settings', 'upgrade', 'invite', 'handbook', 'announce', 'notice', 'analytics', 'personnel', 'hiring', 'sessions'],
+    team:      ['performance', 'perfadmin', 'settings', 'upgrade', 'invite', 'handbook', 'announce', 'notice', 'analytics', 'personnel', 'hiring', 'sessions', 'scan'],
     /* White label (2026-10-07): granted like the ones above, so an admin
        holds it and any other group only once it is set. So is every act an
        admin alone could take before (2026-10-07, ADMIN PARTS): task
@@ -1438,7 +1426,7 @@
     'reports.whitelabel': 1, 'ops.numbering': 1, 'ops.override': 1, 'team.perfadmin': 1, 'team.settings': 1,
     'team.upgrade': 1, 'team.invite': 1, 'team.handbook': 1, 'reports.transfer': 1, 'reports.ai': 1,
     'team.announce': 1, 'register.types': 1, 'team.notice': 1, 'reports.meta': 1,
-    'campaigns.files_delete': 1, 'clients.vic': 1, 'team.analytics': 1, 'team.personnel': 1, 'team.hiring': 1, 'team.sessions': 1, 'ops.outstation': 1 };
+    'campaigns.files_delete': 1, 'clients.vic': 1, 'team.analytics': 1, 'team.personnel': 1, 'team.hiring': 1, 'team.sessions': 1, 'ops.outstation': 1, 'team.scan': 1 };
   var RANK = { none: 0, view: 1, work: 2, manage: 3 };
   function level(key) {
     /* No key is no access, never an exception. A permission check that throws
@@ -1753,8 +1741,21 @@
        switch draws them disabled instead (SWITCHED-OFF ACTS). */
     document.documentElement.classList.toggle('no-ai', !may('use.ai', 'work'));
     paintGatesNow();
+    paintScan();
     /* ===== Console search (js/search.js): drawn once the ladder is known. */
     if (window.ADspaceSearch) window.ADspaceSearch.access();
+  }
+  /* Scan (2026-12-06, QR): the head's way to /scan/ in Scan mode, under a
+     finger alone (a phone or a tablet; never a desk, which holds no camera
+     to point), for a colleague holding Scan shared equipment. */
+  var scanTouch = window.matchMedia ? window.matchMedia('(hover: none) and (pointer: coarse)') : null;
+  function paintScan() {
+    var b = $('scanOpen');
+    if (b) b.hidden = !(me && scanTouch && scanTouch.matches && may('team.scan', 'work'));
+  }
+  if (scanTouch) {
+    if (scanTouch.addEventListener) scanTouch.addEventListener('change', paintScan);
+    else if (scanTouch.addListener) scanTouch.addListener(paintScan);
   }
 
   /* On a narrow desk window the rail is a drawer; under the tab bar it is

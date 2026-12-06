@@ -5324,6 +5324,66 @@ body.is-canvas { overflow: hidden; }
 .pushpop-acts { display: flex; justify-content: flex-end; }
 .pushpop .msg { margin: 0; }
 /* =========================================================================
+   WHO IS SIGNED IN (moved from css/console.css, 2026-12-06, QR)
+   The console's account control and a colleague's initials disc, one copy:
+   the console's head draws the control with its menu, a page behind the
+   sign-in gate (js/gate.js: /pos, /scan) the same chip with no menu
+   (`.acct-btn.is-plain`, a span, the disc before the name).
+   ========================================================================= */
+.acct { position: relative; flex: 0 0 auto; }
+/* No outline. It was the last outlined thing in the console bar, beside an
+   Activity link and a bell that both carry nothing but ink and a fill on
+   hover, so the person's own name read as the one action up there — the same
+   fault the bell's own ring had, corrected the same way. The fill on hover and
+   while the menu is open is what says it is pressable. */
+.acct-btn {
+  display: grid; place-items: center; width: var(--ctl-h); height: var(--ctl-h);
+  border: 0; border-radius: 50%; corner-shape: round; background: none; padding: 0;
+  transition: background var(--t-fast) var(--ease-out);
+}
+.acct-mark { font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--ink-soft); }
+/* The name, where the bar can hold it. The control is then a pill rather than
+   a disc, because a disc is the shape of a picture and there is none: it read
+   as an avatar that had failed to load. A long name truncates rather than
+   pushing the section's name, which never gives way. Below 640 the name goes
+   and the initial comes back, the rule the Activity link already follows. */
+.acct-name {
+  display: none; font-size: 13px; font-weight: 600; color: var(--ink-soft);
+  max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (min-width: 641px) {
+.acct-btn:has(.acct-name:not(:empty)) {
+    width: auto; border-radius: var(--radius-ctl);
+    grid-auto-flow: column; gap: 0; padding: 0 12px;
+  }
+}
+@media (hover: hover) {
+button.acct-btn:hover .acct-name { color: var(--ink); }
+button.acct-btn:hover { background: var(--line-soft); }
+button.acct-btn:hover .acct-mark { color: var(--ink); }
+}
+.acct-btn[aria-expanded="true"] { background: var(--line-soft); }
+@media (min-width: 641px) {.acct-btn:has(.acct-name:not(:empty)) .acct-mark { display: none; }
+  .acct-name { display: block; }
+}
+/* No menu, so no press: the disc and the name read, never a fill. */
+.acct-btn.is-plain { cursor: default; }
+@media (min-width: 641px) {.acct-btn.is-plain:has(.acct-name:not(:empty)) { gap: 8px; padding: 0 12px 0 6px; }
+}
+/* A colleague as an initials disc in a tint of their own (v3,
+   2026-11-12): the tint is taken from the name (`ADspaceState.avatar`). */
+.tav { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; corner-shape: round; flex: 0 0 auto;
+  font-size: 9.5px; font-weight: 600; letter-spacing: 0; background: var(--sec-bg, var(--tonal)); color: var(--sec, var(--ink-soft)); }
+.tav::before { content: attr(data-ini); }
+.tav-work { --sec: var(--sec-work); --sec-bg: var(--sec-work-bg); }
+.tav-clients { --sec: var(--sec-clients); --sec-bg: var(--sec-clients-bg); }
+.tav-review { --sec: var(--sec-review); --sec-bg: var(--sec-review-bg); }
+.tav-scripts { --sec: var(--sec-scripts); --sec-bg: var(--sec-scripts-bg); }
+.tav-campaigns { --sec: var(--sec-campaigns); --sec-bg: var(--sec-campaigns-bg); }
+.tav-reports { --sec: var(--sec-reports); --sec-bg: var(--sec-reports-bg); }
+.tav-messages { --sec: var(--sec-messages); --sec-bg: var(--sec-messages-bg); }
+
+/* =========================================================================
    THE CLIENT PAGES' BAR
    The bell, sign out and the language toggle are one family, read left to
    right bell, sign out, 中文 (the user, 2026-09-28): the same height, the
