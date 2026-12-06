@@ -2400,7 +2400,7 @@
      readable. The list stays the way in; Back returns to it. */
   var rec = { id: null, pane: 'overview', seq: 0 };
   var BACK = window.ADspaceIcons.glyph('back');  /* the one way back every record draws (`.backlink`) */
-  var PANES = [['overview', 'Overview'], ['work', 'Work'], ['personnel', 'Personnel'], ['onboarding', 'Onboarding'], ['documents', 'Documents'], ['performance', 'Performance'], ['health', 'Health']];
+  var PANES = [['overview', 'Overview'], ['work', 'Work'], ['personnel', 'Personnel'], ['onboarding', 'Onboarding'], ['documents', 'Documents'], ['health', 'Health']];
   function paneOk(k) {
     if (k === 'work') return may('team', 'manage');
     if (k === 'documents') return may('register.hr', 'view');
@@ -2408,7 +2408,6 @@
     if (k === 'personnel') return may('team.personnel', 'work') && Boolean(window.ADspacePersonnel);
     /* Onboarding (2026-11-17, release H2 step E1): the Hiring or Personnel part. */
     if (k === 'onboarding') return (may('team.personnel', 'work') || may('team.hiring', 'work')) && Boolean(window.ADspaceOnboard);
-    if (k === 'performance') return may('team.performance', 'view');
     if (k === 'health') return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()) && modOn('health');
     return true;
   }
@@ -2530,7 +2529,6 @@
     if (rec.pane === 'documents') return paneDocs(m, host, live);
     if (rec.pane === 'personnel') return window.ADspacePersonnel.paneTeam(m, host, live, state.rows || []);
     if (rec.pane === 'onboarding') return window.ADspaceOnboard.paneTeam(m, host, live);
-    if (rec.pane === 'performance') return panePerf(m, host);
     if (rec.pane === 'health') return paneHealth(m, host, live);
     paneOverview(m, host);
   }
@@ -2667,7 +2665,16 @@
         pick('card_mobile', 'Mobile on card', [['show', 'Show'], ['hide', 'Hide']], m.card_mobile === false ? 'hide' : 'show', m.card_mobile === false ? 'Hide' : 'Show') +
         word('card_slug', 'Short link', link) +
         pick('card_on', 'Card', [['on', 'On'], ['off', 'Off']], m.card_on === false ? 'off' : 'on', m.card_on === false ? 'Off' : 'On') + '</dl>') +
+      /* Reviews sit behind Performance's own lock, so Overview opens them
+         there, the list searched for this colleague (#1776 item 14: a tab
+         of one sentence and this button until 7 Dec). */
+      (may('team.performance', 'view') && !m.system ? group('Performance reviews', '',
+        '<button class="btn btn-sm" type="button" data-r="perf">Open reviews</button>') : '') +
       '</div></div>';
+    var perf = host.querySelector('[data-r="perf"]');
+    if (perf) perf.addEventListener('click', function () {
+      if (window.ADspacePerf && window.ADspacePerf.openFor) window.ADspacePerf.openFor(m.name || '');
+    });
     wireAbroad(m, host);
     Array.prototype.forEach.call(host.querySelectorAll('[data-pen]'), function (pen) {
       var k = pen.getAttribute('data-pen'), val = host.querySelector('.mval[data-k="' + k + '"]');
@@ -3109,16 +3116,6 @@
     var ad = host.querySelector('[data-r="add"]');
     if (ad) ad.addEventListener('click', function () {
       R.openAdd({ member: m, msg: 'mrecMsg', onDone: again });
-    });
-  }
-  /* Reviews sit behind Performance's own lock, so the record opens them
-     there, the list searched for this colleague. */
-  function panePerf(m, host) {
-    host.innerHTML = '<div class="panel mrec-card"><div class="readgroups">' + group('Monthly reviews',
-      '<p class="muted">Reviews open in Performance, behind its master code.</p>',
-      '<button class="btn btn-sm" type="button" data-r="perf">Open reviews</button>') + '</div></div>';
-    host.querySelector('[data-r="perf"]').addEventListener('click', function () {
-      if (window.ADspacePerf && window.ADspacePerf.openFor) window.ADspacePerf.openFor(m.name || '');
     });
   }
   function paneHealth(m, host, live) {

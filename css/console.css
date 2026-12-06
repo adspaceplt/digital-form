@@ -1475,7 +1475,7 @@ button.appver:hover { color: var(--ink-soft); }
 .link-row > .link-label:empty { display: none; }
 .crm-head.link-row { display: none; }
 }
-.team-head.team-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 96px 18px; }
+.team-head.team-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) 18px; }
 .team-state { min-width: 0; }
 @media (max-width: 640px) {
 .team-head.team-row { display: none; }
@@ -1950,9 +1950,13 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 }
 .notif-btn[aria-expanded="true"] { color: var(--ink); background: var(--line-soft); }
 /* A count of what is unread is a fact, never the action blue: the ink
-   surface and its own ink (SHELL-4, 2026-10-22). */
+   surface and its own ink (SHELL-4, 2026-10-22). It sits on the glyph's
+   top right corner, read from the glyph's centre at every box size, so the
+   bell stays whole (QR, 6 Dec: pinned to the box's corner it covered the
+   bell); a ring of the head's ground parts it from the glyph. */
 .notif-count {
-  position: absolute; top: 4px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px;
+  position: absolute; left: calc(50% + 3px); bottom: calc(50% + 2px); min-width: 16px; height: 16px; padding: 0 4px;
+  box-shadow: 0 0 0 2px var(--chrome-solid);
   border-radius: 8px; corner-shape: round; background: var(--fill); color: var(--on-fill);
   font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
 }
@@ -4434,7 +4438,7 @@ button.cr-row:focus-visible { outline: 2px solid var(--action-ring); outline-off
    took the whole width, so a four hundred pixel column held two short lines
    and the ⋯ was marooned at the far edge. It is a column of its own now. */
 .team-row {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 96px 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) 18px;
 }
 /* The row is the colleague, as a client's row is the client (2026-10-18):
    the name first (no disc since 2026-11-04), the chevron last, no ⋯. */
@@ -4459,7 +4463,7 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
    column's width; on a phone it stands under the state, on the address's
    line, the right column of the phone row. */
 .team-row.has-pk, .team-head.team-row.has-pk {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) 96px 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) var(--state-w) 18px;
 }
 .team-pk { min-width: 0; white-space: nowrap; }
 @media (max-width: 640px) {
