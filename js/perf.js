@@ -182,8 +182,7 @@
   var STATUS = { none: ['Not started', 'is-off'], draft: ['Draft', 'is-off'], released: ['Shared', 'is-warn'],
                  disputed: ['Query raised', 'is-warn'], resolved: ['Query answered', 'is-warn'],
                  acknowledged: ['Acknowledged', 'is-warn'], final: ['Final', 'is-ok'] };
-  var GRADES = [['A', '90–100', 'Distinction'], ['B', '80–89', 'Strong'], ['C', '70–79', 'Baseline'],
-                ['D', '60–69', 'Needs support'], ['E', 'Under 60', 'Improvement plan']];
+  var GRADES = [['A', '', 'Distinction'], ['B', '', 'Strong'], ['C', '', 'Baseline'], ['D', '', 'Needs support'], ['E', '', 'Improvement plan']];
   /* A grade is a fact about a month, never a status colour (2026-10-07): a
      grey tag whatever it is, so a grade cannot read as an alarm. */
   var GRADE_TONE = { A: '', B: '', C: '', D: '', E: '' };
@@ -2114,10 +2113,11 @@
 
     heading('Result', ROW * 4);
     /* The grade scale as one row, the month's grade shaded; nothing black. */
-    var RANGE = { A: '90 to 100', B: '80 to 89', C: '70 to 79', D: '60 to 69', E: 'Under 60' };
+    var bd = res.bands || {}, RANGE = {};
+    if (bd.D != null) { 'ABCD'.split('').forEach(function (k, i) { RANGE[k] = num(bd[k]) + ' to ' + (i ? Math.ceil(bd['ABCD'[i - 1]]) - 1 : 100); }); RANGE.E = 'Under ' + num(bd.D); }
     var gw = W / GRADES.length;
     table(GRADES.map(function () { return { w: gw, align: 'center' }; }), null, [
-      GRADES.map(function (gr) { var on = gr[0] === res.grade; return { t: gr[0] + ' · ' + RANGE[gr[0]], f: on ? med : book, fill: on ? MARK : null, color: on ? INK : SOFT }; }),
+      GRADES.map(function (gr) { var on = gr[0] === res.grade; return { t: gr[0] + (RANGE[gr[0]] ? ' · ' + RANGE[gr[0]] : ''), f: on ? med : book, fill: on ? MARK : null, color: on ? INK : SOFT }; }),
       GRADES.map(function (gr) { var on = gr[0] === res.grade; return { t: gr[2], f: on ? med : book, fill: on ? MARK : null, color: on ? INK : SOFT, size: TY.small }; })
     ]);
     y -= SP.line;
