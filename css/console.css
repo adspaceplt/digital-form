@@ -10423,3 +10423,13 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .clamp-more[hidden] { display: none; }
 .clamp-more-chev { transition: transform var(--t) var(--ease); }
 .clamp-more[aria-expanded="true"] .clamp-more-chev { transform: rotate(180deg); }
+
+/* Rich text on a document's body box (js/rich.js; QR, 2026-12-06, item m):
+   the toolbar over the box, the box the shared field, a list item at the
+   PDF's hanging indent; the box it stands for is kept out of view. */
+.rt-src { display: none; }
+.rt-bar { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 4px; }
+.rt-tool b, .rt-tool i, .rt-tool u { font-size: 14px; font-family: var(--font); }
+.rt-ed { display: block; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.rt-ed > .rt-item { padding-left: 18px; text-indent: -18px; }
+.rt-ed:empty::before { content: attr(data-placeholder); color: var(--ink-mute); pointer-events: none; }

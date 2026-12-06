@@ -15,7 +15,6 @@
   var AGENCY = window.ADspaceAgency || {};
   var API = window.ADspaceAPI;
   var db = API && API.client;
-  var ORG = window.ADSPACE_ORG || {};
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return window.ADspaceWords.esc(s); }
@@ -27,7 +26,7 @@
       notFound: 'Not found', notFoundText: 'Please check the reference or the Document ID, or contact ' + AGENCY.trading_name + '.', enterRef: 'Enter the reference or the Document ID.',
       failed: 'Unable to check', failedText: 'Please try again.',
       locked: 'Too many checks', lockedText: 'Too many checks were made from this network. Please try again in {wait}.',
-      ref: 'Reference', issuedBy: 'Issued by', doc: 'Document', issued: 'Issued', docId: 'Document ID', status: 'Status',
+      ref: 'Reference', doc: 'Document', issued: 'Issued', docId: 'Document ID', status: 'Status',
       note: 'This result confirms that ' + AGENCY.legal_name + ' issued a document under this reference. It does not confirm the copy you hold.',
       more: 'More details', moreText: 'Enter the Document ID printed on your copy.', moreGo: 'Show details',
       file: 'File check', fileGo: 'Check a file', fileText: 'Compare a PDF with the sealed copy. The file stays on this device.',
@@ -52,7 +51,7 @@
       notFound: '未找到', notFoundText: '请核对编号或文件识别码，或联系 ' + AGENCY.trading_name + '。', enterRef: '请输入编号或文件识别码。',
       failed: '无法核验', failedText: '请稍后再试。',
       locked: '查询次数过多', lockedText: '此网络的查询次数过多。请于{wait}后重试。',
-      ref: '编号', issuedBy: '签发方', doc: '文件', issued: '签发', docId: '文件识别码', status: '状态',
+      ref: '编号', doc: '文件', issued: '签发', docId: '文件识别码', status: '状态',
       note: '此结果确认 ' + AGENCY.legal_name + ' 曾以此编号签发文件，但不确认您所持有的副本。',
       more: '更多详情', moreText: '请输入您副本上印有的文件识别码。', moreGo: '显示详情',
       file: '文件比对', fileGo: '核验文件', fileText: '将 PDF 与封存副本比对。文件不会离开此设备。',
@@ -114,7 +113,6 @@
     var m = t().kind;
     return (m && m[String(k || '').trim().toLowerCase()]) || k || '';
   }
-  function issuer() { return ORG.name + (ORG.regno ? ' (' + ORG.regno + ')' : ''); }
   function stateTone(s) { return s === 'valid' ? 'is-ok' : s === 'voided' ? 'is-danger' : 'is-off'; }
   function ic(n) { return window.ADspaceIcons ? window.ADspaceIcons.svg(n) : ''; }
   /* A step's glyph on the History's line (2026-11-25, the approved boards);
@@ -142,18 +140,18 @@
        the right (2026-11-25, the approved boards); each label is said to a
        screen reader. The facts under the hairline say the rest once. */
     var sr = function (w) { return '<span class="cx-sr">' + esc(w) + ' </span>'; };
+    var facts = (a.by_code ? row(t().docId, '<span class="verify-code">' + esc(a.serial || '') + '</span>') : '') +
+      (d ? row(t().issued, esc(dayWord(d.issued_on))) : month ? row(t().issued, esc(monthWord(month))) : '') +
+      (d && d.document_id && !a.by_code ? row(t().docId, '<span class="verify-code">' + esc(d.document_id) + '</span>') : '');
     return '<div class="verify-head"><span class="verify-disc">' + ic('doccheck') + '</span>' +
       '<div class="verify-head-words"><b>' + sr(t().doc) + esc(kindWord(a.kind)) + '</b>' +
         /* A report or a script holds no reference: its Document ID is what
            was asked, and stands in the facts in the reference's place (2026-11-24). */
         (a.by_code ? '' : '<span class="verify-ref">' + sr(t().ref) + esc(a.serial || '') + '</span>') + '</div>' +
       '<span class="verify-state">' + sr(t().status) + '<span class="tone ' + stateTone(state) + '">' + esc(t().state[state] || state) + '</span></span></div>' +
-      '<dl class="verify-facts">' +
-      (a.by_code ? row(t().docId, '<span class="verify-code">' + esc(a.serial || '') + '</span>') : '') +
-      row(t().issuedBy, esc(issuer())) +
-      (d ? row(t().issued, esc(dayWord(d.issued_on))) : month ? row(t().issued, esc(monthWord(month))) : '') +
-      (d && d.document_id && !a.by_code ? row(t().docId, '<span class="verify-code">' + esc(d.document_id) + '</span>') : '') +
-      '</dl>';
+      /* No facts to say (the first answer where the name may stand for the
+         ID), no list and no hairline (2026-12-07, Issued by removed). */
+      (facts ? '<dl class="verify-facts">' + facts + '</dl>' : '');
   }
 
   /* How many times this document has been checked here, one small line
