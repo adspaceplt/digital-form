@@ -575,13 +575,14 @@
     if (window.ADspaceForm) window.ADspaceForm.scan(document);
   }
 
-  /* The console's own session: signed out, the gate sends the person to
-     sign in there and back (js/gate.js). */
+  /* The console's own session: signed out, the gate's cover with Sign in
+     there and back (js/gate.js). Signed in from another tab, the page looks
+     again and opens. */
   function start() {
     if (!db) { cover(W.line.notYet); return; }
     db.auth.getSession().then(function (r) {
-      if (r && r.data && r.data.session) load();
-      else window.ADspaceGate.signIn();
+      if (r && r.data && r.data.session) { if (document.getElementById('gateCover')) location.reload(); else load(); }
+      else window.ADspaceGate.out(TITLE, start);
     }).catch(function () { cover('Could not load. Refresh the page.'); });
   }
   start();
