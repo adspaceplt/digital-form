@@ -240,6 +240,13 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   every colleague picker, the capacity bars, the review list, Health and the
   report reviewers leave it out (`ADspaceAdmin.isSystem`, one read beside
   `me()`; `sm_report_may_review`); Set access expiry for everyone skips it.
+- Every list a colleague is chosen from or read as the team (a signer, an
+  owner, an assignee, a holder, a recipient, a month's people) passes through
+  `ADspaceAdmin.choosable` (system accounts, inactive and removed left out),
+  never a script's own filter (`pickguard`); the database's reading is
+  `team_choosable(id)`, asked wherever a function takes a colleague, and
+  `issuer_name_ok` refuses a system account's name as a signatory
+  (2026-12-06; `sysacct`, `sql`).
   It is the super admin (`2026-11-14-super-admin.sql`; the user,
   2026-11-14: "the most highest power on the portal"): it takes no work
   notice (trigger `ops_notifications_a_super_quiet` writes none to it, so no

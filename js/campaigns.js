@@ -2296,7 +2296,7 @@
     db.from('team_members').select('id, name, staff_code').eq('active', true).order('name').then(function (r) {
       /* A system account (2026-10-08) never runs a campaign. */
       var S = window.ADspaceAdmin;
-      state.team = ((r.data) || []).filter(function (m) { return !(S && S.isSystem && S.isSystem(m.name)); });
+      state.team = S && S.choosable ? S.choosable(r.data) : (r.data || []);
       if (then) then();
     }, function () { if (then) then(); });
   }

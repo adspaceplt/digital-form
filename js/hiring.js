@@ -2086,7 +2086,7 @@
     if (state.team) return Promise.resolve(state.team);
     return db.from('team_members').select('id, name, staff_code, active').eq('active', true).then(function (r) {
       if (r.error) throw r.error;
-      state.team = (r.data || []).filter(function (m) { return !(bridge.isSystem && bridge.isSystem(m.id)); });
+      state.team = bridge.choosable ? bridge.choosable(r.data) : (r.data || []);
       return state.team;
     });
   }

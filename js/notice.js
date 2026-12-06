@@ -219,8 +219,8 @@
     return db().from('team_members').select('id, name, staff_code, active, system').eq('active', true).then(function (r) {
       if (r.error) throw r.error;
       var F = window.ADspaceForm;
-      people = (r.data || []).filter(function (m) {
-        return !m.system && !(S && S.isSystem && S.isSystem(m)) && !(me && me.id === m.id);
+      people = (S && S.choosable ? S.choosable(r.data) : (r.data || [])).filter(function (m) {
+        return !(me && me.id === m.id);
       }).sort(F && F.byStaff ? F.byStaff : function () { return 0; });
       return people;
     });
