@@ -93,7 +93,7 @@
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
     'bad-steps': 'Enter interviewer instructions of 20 to 4,000 characters.', 'bad-words': 'Enter reassurance of 10 to 2,000 characters.',
     'bad-minutes': 'Enter a warm-up allowance of 0 to 10 minutes.', 'bad-warmup': 'Enter the instructions, reassurance and warm-up allowance.',
-    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Enter each question in 5 to 500 characters, a follow-up of up to 500 and an expected answer of up to 1,000.',
+    'bad-questions': 'Enter 1 to 10 questions.', 'bad-question': 'Shorten the question: 5 to 500 characters, a follow-up 500, an expected answer 1,000.',
     'bad-weights': 'Enter the four English weights as whole numbers that add up to 100.', 'before-planned': 'Choose an Applies from date on or after the next version\'s date.'
   };
   function said(r) {

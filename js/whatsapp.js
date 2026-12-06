@@ -1495,7 +1495,7 @@
      (2026-10-17, the review's finding 11). */
   function recentDup(rec, r, note) {
     return { what: 'This message', at: rec.at, by: rec.by, auto: !rec.by, to: rec.to || r.name, note: note,
-      did: rec.state === 'sent' || rec.state === 'unknown' ? 'was sent on WhatsApp' : 'is waiting to be sent on WhatsApp',
+      did: rec.state === 'sent' || rec.state === 'unknown' ? 'was sent on WhatsApp' : 'was not yet sent on WhatsApp',
       after: rec.state === 'unknown' ? 'It was not confirmed and may already have been delivered.' : '' };
   }
 
