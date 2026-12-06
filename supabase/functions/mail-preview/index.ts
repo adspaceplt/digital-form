@@ -42,20 +42,20 @@ const SAMPLE: Record<string, string> = {
   'contact name': 'Aisha Rahman', 'client name': 'Sample Brand', client: 'Sample Brand Sdn Bhd', 'company name': 'Sample Brand Sdn Bhd',
   company: 'Sample Brand Sdn Bhd', brand: 'Sample Brand', 'supplier name': 'Sample Studio', 'supplier id': 'SUP-0001',
   'payment term': '30 days', currency: 'MYR', 'document title': 'Letter of Offer', 'document reference': 'REF-0001',
-  'document date': '6 Dec 2026', 'valid until': '20 Dec 2026', 'reply by': '13 Dec 2026 (Sunday)', 'sender name': 'Daniel Lee',
+  'document date': '6 Dec 2026', 'valid until': '20 Dec 2026 (Sunday)', 'reply by': '13 Dec 2026 (Sunday)', 'sender name': 'Daniel Lee',
   'invoice no': 'INV-00128 and INV-00131', count: '2', total: 'RM 4,240.00', 'sign off': 'Yours sincerely',
   'creator name': 'Mei Ling', 'creator id': 'CR-0001', reference: 'REF-0001', payee: 'Mei Ling', method: 'Bank transfer',
   'account ending': '4821', 'review link': 'the review page', date: '6 Dec 2026', 'chinese date': '2026年12月6日',
   changes: 'Bank account', 'job reference': 'JOB-0001', campaign: 'Year-end campaign', 'posted date': '4 Dec 2026',
   'pay by': '20 Dec 2026 (Sunday)', amount: 'RM 1,200.00', 'bill number': 'PB-00042', name: 'Aisha Rahman', minutes: '10',
-  purpose: 'to sign in', 'candidate name': 'Aisha Rahman', position: 'Content Executive', 'interview length': '45 minutes',
-  where: 'Google Meet', times: '8 Dec 2026, 10:00 am\n8 Dec 2026, 2:30 pm', note: 'Please bring your portfolio.',
-  time: '8 Dec 2026, 10:00 am', 'previous time': '8 Dec 2026, 10:00 am', 'new time': '9 Dec 2026, 3:00 pm',
-  place: 'Our office', 'google meet notice': 'The meeting link is sent with the calendar invitation.', 'decision date': '15 Dec 2026',
+  purpose: 'to sign in', 'candidate name': 'Aisha Rahman', position: 'Content Executive', 'interview length': '45',
+  where: 'on Google Meet', times: '• 8 Dec 2026 (Tuesday), 10:00am (Malaysia time)\n• 8 Dec 2026 (Tuesday), 2:30pm (Malaysia time)', note: 'Please bring your portfolio.',
+  time: '8 Dec 2026 (Tuesday), 10:00am', 'previous time': '8 Dec 2026 (Tuesday), 10:00am', 'new time': '9 Dec 2026 (Wednesday), 3:00pm',
+  place: 'Our office', 'google meet notice': 'The meeting link will be sent with the calendar invitation.', 'decision date': '15 Dec 2026 (Tuesday)',
   months: '6', document: 'Employment Offer', 'requested action': 'review and sign', reason: 'The role has been filled.',
   contact: 'hr@example.com', 'sign-off': 'Yours sincerely', details: 'Business Registration No.', link: 'the link below',
   'issued by': 'Daniel Lee', 'signed by': 'Aisha Rahman', 'signed on': '6 Dec 2026', 'document id': 'VBV6QDRH',
-  expires: '13 Dec 2026', 'paid on': '6 Dec 2026', 'first name': 'Daniel', item: 'Review the year-end campaign', since: '2 Dec 2026'
+  expires: '13 Dec 2026 (Sunday)', 'paid on': '6 Dec 2026', 'first name': 'Daniel', item: 'Review the year-end campaign', since: '2 Dec 2026'
 };
 /* Fields the layout itself places: left for it. */
 const PLACED = new Set(['invoices', 'list', 'code']);
