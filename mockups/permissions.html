@@ -296,7 +296,69 @@
     </table></div></div>
   </section>
 
-  <!-- 6. Decisions -->
+  <!-- 6. Sweep -->
+  <section class="mk-part" id="sweep">
+    <h2>Sweep: every key and action</h2>
+    <p class="mk-sub">98 in all: 81 access keys (68 sections and parts from access_keys, schema.sql and the pages, plus 13 activity.{section} parts), 8 switches, 9 retired names (8 can_* columns and hr). Each maps to one job or to none.</p>
+    <div class="card"><div class="tw"><table class="stack" aria-label="Every key">
+      <thead><tr><th>Keys</th><th>Job</th><th>Note</th></tr></thead>
+      <tbody>
+<tr><td class="mono" data-l="Keys">clients; clients.contacts, .brand, .checklists, .calls</td><td data-l="Job">Clients</td><td class="chg">Parts follow the section</td></tr>
+<tr><td class="mono" data-l="Keys">clients.leads, .past, .quotes, .services, .requests, .documents; services</td><td data-l="Job">Sales</td><td class="chg">Written none below Sales: View</td></tr>
+<tr><td class="mono" data-l="Keys">whatsapp (Messages)</td><td data-l="Job">Clients · Manage</td><td class="chg">Only Directors and Admin reach Messages, as today</td></tr>
+<tr><td class="mono" data-l="Keys">ops; ops.all, .reports, .workflows, .time, .override; ops.list, .board, .calendar</td><td data-l="Job">Content and review</td><td class="chg">Views follow ops, not offered</td></tr>
+<tr><td class="mono" data-l="Keys">review; review.sets, review.settings; scripts; links</td><td data-l="Job">Content and review</td><td class="chg">Short Links at Edit opens to interns (decision)</td></tr>
+<tr><td class="mono" data-l="Keys">reports; reports.whitelabel, .transfer</td><td data-l="Job">Reports and ads</td><td class="chg"></td></tr>
+<tr><td class="mono" data-l="Keys">clients.reports</td><td data-l="Job">Reports and ads</td><td class="chg">Legacy: an older reading policy on reports; finding</td></tr>
+<tr><td class="mono" data-l="Keys">campaigns; campaigns.campaigns, .creators</td><td data-l="Job">Creators</td><td class="chg">Client price on a booking held by proposed campaigns.rate</td></tr>
+<tr><td class="mono" data-l="Keys">register; register.documents</td><td data-l="Job">Documents</td><td class="chg"></td></tr>
+<tr><td class="mono" data-l="Keys">clients.billing; campaigns.finance; POS (pos_may reads clients.billing)</td><td data-l="Job">Client money</td><td class="chg">Lead and above</td></tr>
+<tr><td class="mono" data-l="Keys">suppliers; suppliers.pay; campaigns.pay</td><td data-l="Job">Supplier and creator payments</td><td class="chg">Writes clients.billing none, so sensitive_on cannot open it</td></tr>
+<tr><td class="mono" data-l="Keys">register.hr; team.hiring, .performance, .personnel; ops.outstation</td><td data-l="Job">People</td><td class="chg">Salary also asks the master-code unlock</td></tr>
+<tr><td class="mono" data-l="Keys">team.scan; Team › Assets</td><td data-l="Job">Assets</td><td class="chg"></td></tr>
+<tr><td class="mono" data-l="Keys">team; team.invite, .sessions, .handbook, .announce, .notice, .analytics; overview; analytics; activity</td><td data-l="Job">Team admin</td><td class="chg">Activity record: Director and above only (decision)</td></tr>
+<tr><td class="mono" data-l="Keys">activity.{section} (13 parts)</td><td data-l="Job">Team admin</td><td class="chg">Held with activity, never per job: own-clients groups may not hold it</td></tr>
+<tr><td class="mono" data-l="Keys">team.settings, .upgrade, .perfadmin; ops.numbering; register.types; reports.meta, .ai; clients.vic; campaigns.files_delete</td><td data-l="Job">Settings</td><td class="chg">Admin tools, Manage only</td></tr>
+<tr><td class="mono" data-l="Keys">Health answers by name</td><td data-l="Job">None</td><td class="chg">An admin's alone, no key; unchanged</td></tr>
+<tr><td class="mono" data-l="Keys">ai_on, email_on, whatsapp_on (group and portal)</td><td data-l="Job">Tools on the level</td><td class="chg">Portal switch still above</td></tr>
+<tr><td class="mono" data-l="Keys">sensitive_on</td><td data-l="Job">Client money and Supplier and creator payments</td><td class="chg">Two jobs: on when either is View or more; finding, resolved by writing parts</td></tr>
+<tr><td class="mono" data-l="Keys">client_scope; reports_to</td><td data-l="Job">The person</td><td class="chg">Own clients covers Clients and Sales together</td></tr>
+<tr><td class="mono" data-l="Keys">is_admin; system</td><td data-l="Job">Admin level; System account</td><td class="chg">Unchanged, super admin rules kept</td></tr>
+<tr><td class="mono" data-l="Keys">can_clients, can_review, can_campaigns, can_links, can_activity, can_billing, can_remove, can_doc_void; hr</td><td data-l="Job">None</td><td class="chg">Retired, refused today; drop in the build (decision)</td></tr>
+<tr><td class="mono" data-l="Keys">clients.whatsapp, campaigns.whatsapp</td><td data-l="Job">None</td><td class="chg">Retired 2026-11-17; nothing reads them</td></tr>
+      </tbody>
+    </table></div></div>
+    <div class="card"><h3>Sensitive fields by level (Creative and Marketing)</h3><div class="tw"><table aria-label="Sensitive fields">
+      <thead><tr><th>Field</th><th>Key</th><th>Intern</th><th>Executive</th><th>Lead</th><th>Director</th><th>Admin</th></tr></thead>
+      <tbody>
+<tr><td class="job">Client billing details</td><td class="mono" data-l="Key">clients.billing</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Manage</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Invoice amounts, Bukku invoices, payments, POS</td><td class="mono" data-l="Key">clients.billing, campaigns.finance</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Manage</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Client price on a creator booking</td><td class="mono" data-l="Key">campaigns.rate (proposed)</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None*</td><td class="lv" data-l="">View</td><td class="lv" data-l="">View</td><td class="lv" data-l="">View</td></tr>
+<tr><td class="job">Margin (client price less creator fee)</td><td class="mono" data-l="Key">team.perfadmin</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Admin</td></tr>
+<tr><td class="job">Supplier bank details</td><td class="mono" data-l="Key">suppliers.pay</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Edit</td></tr>
+<tr><td class="job">Creator bank details and payment schedule</td><td class="mono" data-l="Key">campaigns.pay</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Manage</td><td class="lv" data-l="">Manage</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Candidate NRIC and answers</td><td class="mono" data-l="Key">team.hiring</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Colleague NRIC and personal details</td><td class="mono" data-l="Key">team.personnel</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Salary</td><td class="mono" data-l="Key">team.personnel + master-code unlock</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Admin</td></tr>
+<tr><td class="job">Performance scores</td><td class="mono" data-l="Key">team.performance</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Revenue and profit</td><td class="mono" data-l="Key">team.perfadmin</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Admin</td></tr>
+<tr><td class="job">Health answers by name</td><td class="mono" data-l="Key">none (admin)</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Admin</td></tr>
+      </tbody>
+    </table></div><p class="mk-sub" style="margin:8px 0 0">* Without campaigns.rate an Executive at Creators: Edit sees it. Management Executives hold People: Edit, so they see candidates' details.</p></div>
+    <div class="card"><h3>Findings</h3>
+      <ol class="qs">
+        <li>sensitive_on spans two jobs. Resolved: it turns on with either money job, and the other job's parts are written None. Without that, an Executive with payments would see client billing.</li>
+        <li>Short Links (links) at Content: Edit opens creating and changing links to interns and Executives. Today no intern holds it.</li>
+        <li>clients.reports is an older reading policy on reports beside the reports section: two keys for one thing.</li>
+        <li>Activity record: mapping activity.{section} to each job would open it to everyone. Held under Team admin, Director and above.</li>
+        <li>can_*, hr, clients.whatsapp and campaigns.whatsapp map to nothing: retired, kept as columns or names.</li>
+        <li>Deletes at Edit stay requests to an admin; only Manage deletes. Lim, Jie and Qiao lose direct deletes (already shown).</li>
+        <li>Re-check of the 13: no change beyond the colleague table. Interns' Edit on Short Links stands until decision 4.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 7. Decisions -->
   <section class="mk-part" id="decide">
     <h2>For QR to decide</h2>
     <div class="card">
@@ -304,6 +366,9 @@
         <li>Kim: two exceptions, or a sixth level, Card only?</li>
         <li>Add campaigns.rate? Without it an Executive sees both the client's price and the creator's fee, so the margin can be worked out.</li>
         <li>Sales has no Lead: who do Ben and Kim report to?</li>
+        <li>Short Links: keep at Content: Edit (interns edit links), or move to Content: Manage, Lead and above?</li>
+        <li>Activity record: Director and above only, as proposed?</li>
+        <li>In the build, drop the retired can_* columns and clients.reports, or keep them unread?</li>
       </ol>
     </div>
   </section>
