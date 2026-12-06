@@ -57320,8 +57320,16 @@ revoke all on table public.bukku_send_claims from public, anon, authenticated;
 -- `outstation_ref_take`, ID FORMATS' list and set again.
 -- ===========================================================================
 
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip'));
+/* Restated only while it lacks 'trip': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''trip''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('trip', 'OS', 2, 1) on conflict (kind) do nothing;
 
 
@@ -60659,8 +60667,16 @@ grant select (confirmed_at, confirmed_by, revises, request_ref) on table public.
 
 /* A website request's number and a revision's suffix are Settings'
    numbering, beside the others (`id_formats`). */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision'));
+/* Restated only while it lacks 'revision': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''revision''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision')) not valid;
+  end if;
+end $$;
 alter table public.id_formats drop constraint if exists id_formats_check;
 alter table public.id_formats add constraint id_formats_check check ((kind = 'job' and pattern is not null)
   or (kind <> 'job' and prefix ~ '^[A-Z]{1,6}$' and width between (case when kind = 'revision' then 1 else 2 end) and 6 and next_no >= 1));
@@ -88815,9 +88831,17 @@ select public.functions_tidy();
 -- DOCUMENT TEMPLATES ---------------------------------------------------------
 
 /* Three series beside the others in Settings › Numbering. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard')) not valid;
+/* Restated only while it lacks 'doc_standard': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''doc_standard''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values
   ('doc_letter', 'LTR', 4, 1), ('doc_internal', 'INT', 4, 1), ('doc_standard', 'DOC', 4, 1)
 on conflict (kind) do nothing;
@@ -89256,9 +89280,17 @@ grant execute on function public.passkey_reminder_off() to authenticated;
 
 -- PAYMENTS AT /POS -----------------------------------------------------------
 
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment'));
+/* Restated only while it lacks 'payment': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''payment''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('payment', 'PAY', 4, 1)
 on conflict (kind) do nothing;
 
@@ -89373,80 +89405,6 @@ revoke all on function public.pos_ref_take() from public, anon, authenticated;
    the colleague). The amount is the invoice's balance as Bukku's copy
    holds it, or the custom amount checked here; the page's figure for an
    invoice is never read. */
-create or replace function public.pos_open(p jsonb)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me      public.team_members := public.ops_me();
-  v_mode  text := coalesce(p ->> 'mode', '');
-  v_amt   numeric;
-  v_cli   uuid;
-  v_cname text;
-  v_pname text := nullif(btrim(coalesce(p ->> 'name', '')), '');
-  v_mail  text := nullif(lower(btrim(coalesce(p ->> 'email', ''))), '');
-  v_hours int;
-  v_meth  text[];
-  v_doc   public.bukku_docs;
-  v_ref   text;
-  v_id    uuid;
-begin
-  if me.id is null or not public.pos_may('work') then return jsonb_build_object('error', 'denied'); end if;
-  if v_mode not in ('invoice', 'custom') then return jsonb_build_object('error', 'bad-request'); end if;
-  if v_pname is not null and length(v_pname) > 80 then return jsonb_build_object('error', 'too-long'); end if;
-  if v_mail is not null and (length(v_mail) > 200 or v_mail !~ '^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$') then
-    return jsonb_build_object('error', 'bad-email');
-  end if;
-  begin v_hours := (p ->> 'hours')::int; exception when others then v_hours := null; end;
-  if v_hours is null or v_hours not in (24, 168, 720) then return jsonb_build_object('error', 'bad-expiry'); end if;
-  select coalesce(array_agg(distinct m order by m), '{}') into v_meth
-    from jsonb_array_elements_text(case when jsonb_typeof(p -> 'methods') = 'array' then p -> 'methods' else '[]'::jsonb end) m;
-  if cardinality(v_meth) = 0 or not (v_meth <@ array['fpx', 'duitnow', 'card']) then
-    return jsonb_build_object('error', 'bad-methods');
-  end if;
-
-  if v_mode = 'invoice' then
-    begin
-      select * into v_doc from public.bukku_docs d
-       where d.kind = 'invoice' and d.doc_id = (p ->> 'invoice')::bigint;
-    exception when others then v_doc := null;
-    end;
-    if v_doc.doc_id is null or v_doc.gone or v_doc.balance <= 0 then return jsonb_build_object('error', 'not-open'); end if;
-    if upper(v_doc.currency) <> 'MYR' then return jsonb_build_object('error', 'currency'); end if;
-    select b.record_id into v_cli from public.bukku_links b where b.kind = 'client' and b.contact_id = v_doc.contact_id limit 1;
-    if v_cli is not null and not public.client_seen(v_cli, 'view') then return jsonb_build_object('error', 'denied'); end if;
-    if v_cli is null and not public.client_scope_free('view') then return jsonb_build_object('error', 'denied'); end if;
-    if exists (select 1 from public.pos_payments x where x.invoice_doc_id = v_doc.doc_id
-                 and public.pos_state(x) in ('creating', 'waiting', 'paid')
-                 and not (x.status = 'creating' and x.created_at < now() - interval '10 minutes')) then
-      return jsonb_build_object('error', 'busy');
-    end if;
-    v_amt := v_doc.balance;
-    v_cname := coalesce((select c.name from public.clients c where c.id = v_cli), v_doc.contact_name);
-  else
-    begin v_amt := round((p ->> 'amount')::numeric, 2); exception when others then v_amt := null; end;
-    if v_amt is null or v_amt <> (p ->> 'amount')::numeric or v_amt < 1 or v_amt > 999999.99 then
-      return jsonb_build_object('error', 'bad-amount');
-    end if;
-    if nullif(p ->> 'client', '') is not null then
-      begin v_cli := (p ->> 'client')::uuid; exception when others then return jsonb_build_object('error', 'bad-request'); end;
-      select c.name into v_cname from public.clients c where c.id = v_cli;
-      if v_cname is null then return jsonb_build_object('error', 'not-found'); end if;
-      if not public.client_seen(v_cli, 'view') then return jsonb_build_object('error', 'denied'); end if;
-    end if;
-  end if;
-
-  v_ref := public.pos_ref_take();
-  if v_ref is null then return jsonb_build_object('error', 'not-set-up'); end if;
-  insert into public.pos_payments (ref, amount, currency, methods, client_id, client_name, payer_name, payer_email,
-                                   invoice_doc_id, invoice_no, bukku_contact, hours, created_by, created_by_name)
-  values (v_ref, v_amt, 'MYR', v_meth, v_cli, v_cname, v_pname, v_mail,
-          v_doc.doc_id, v_doc.number, v_doc.contact_id, v_hours, me.id, me.name)
-  returning id into v_id;
-  return jsonb_build_object('ok', true, 'id', v_id, 'ref', v_ref, 'amount', v_amt, 'currency', 'MYR',
-    'methods', to_jsonb(v_meth), 'hours', v_hours, 'name', coalesce(v_pname, v_cname), 'email', v_mail,
-    'invoice_no', v_doc.number, 'by', me.id);
-end $$;
-revoke all on function public.pos_open(jsonb) from public, anon;
-grant execute on function public.pos_open(jsonb) to authenticated;
 
 /* HitPay answered: its id, its link and when it ends (pay-create, the
    service role's). A new link, or a cancelled one opened again (Undo). */
@@ -92160,9 +92118,17 @@ select x.name, x.grp, x.life, x.sort
  where not exists (select 1 from public.asset_types);
 
 /* Asset numbers beside the others (Settings › Numbering): AST-0001. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+/* Restated only while it lacks 'asset': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''asset''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('asset', 'AST', 4, 1)
 on conflict (kind) do nothing;
 
@@ -93163,18 +93129,6 @@ language sql immutable set search_path = public as $$
 $$;
 revoke all on function public.page_keys() from public, anon, authenticated;
 
-create or replace function public.page_name(p text)
-returns text
-language sql immutable set search_path = public as $$
-  select case p when 'admin' then 'Console' when 'client' then 'Client portal' when 'review' then 'Content Review'
-    when 'script' then 'Video Scripts' when 'details' then 'Details form' when 'creators' then 'Creator selection'
-    when 'creator' then 'Creator page' when 'quote' then 'Quotation portal' when 'supplier' then 'Supplier form'
-    when 'verify' then 'Verify a document' when 'careers' then 'Candidate page' when 'feedback' then 'Feedback form'
-    when 'home' then 'Front page' when 'notfound' then 'Page not found' when 'card' then 'Namecards'
-    when 'pos' then 'Payments' when 'sign' then 'Document signing'
-    when 'scan' then 'Equipment scan' end
-$$;
-revoke all on function public.page_name(text) from public, anon, authenticated;
 
 /* Settings › Assets › Loans: overdue after N days, a Business setting. */
 
@@ -93444,9 +93398,17 @@ select x.k, date '2023-08-14', x.v
  where not exists (select 1 from public.app_settings s where s.key = x.k);
 
 /* Damage report numbers beside the others (Settings › Numbering): DMG-0001. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+/* Restated only while it lacks 'damage': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''damage''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('damage', 'DMG', 4, 1)
 on conflict (kind) do nothing;
 
@@ -97679,6 +97641,214 @@ grant execute on function public.asset_bill_find(text) to authenticated;
 
 select public.functions_tidy();
 
+-- POS PAGE NAME — Page availability names /pos/ POS (2026-12-06)
+-- ===========================================================================
+-- WHY (QR, 6 Dec, relayed by the coordinator): the page reads ADspace POS in
+-- its own title and the gate's cover; Settings › Page availability named it
+-- Payments.
+-- LAYERS (DESIGN.md §7): presentation (one page's name); no table, value or
+-- word elsewhere.
+-- WHAT IT CHANGES
+--   * `page_name('pos')` answers POS. Every other name stays.
+-- ORDER: this file alone; an open Settings tab reads the new name on its
+-- next load.
+-- ROLLBACK: run `page_name` from 2026-12-05-assets-loans.sql.
+-- Safe to run twice.
+-- ===========================================================================
+
+-- POS PAGE NAME ----------------------------------------------------------------
+
+create or replace function public.page_name(p text)
+returns text
+language sql immutable set search_path = public as $$
+  select case p when 'admin' then 'Console' when 'client' then 'Client portal' when 'review' then 'Content Review'
+    when 'script' then 'Video Scripts' when 'details' then 'Details form' when 'creators' then 'Creator selection'
+    when 'creator' then 'Creator page' when 'quote' then 'Quotation portal' when 'supplier' then 'Supplier form'
+    when 'verify' then 'Verify a document' when 'careers' then 'Candidate page' when 'feedback' then 'Feedback form'
+    when 'home' then 'Front page' when 'notfound' then 'Page not found' when 'card' then 'Namecards'
+    when 'pos' then 'POS' when 'sign' then 'Document signing'
+    when 'scan' then 'Equipment scan' end
+$$;
+revoke all on function public.page_name(text) from public, anon, authenticated;
+
+-- END OF POS PAGE NAME ---------------------------------------------------------
+select public.functions_tidy();
+
+
+-- ===========================================================================
+-- POS PAYMENT METHODS — /pos offers only the ways to pay HitPay takes
+-- (2026-12-06)
+-- ===========================================================================
+-- WHY (QR, 6 Dec, a live fault relayed by the coordinator): New payment sent
+-- card to HitPay, which refused the whole link (422, "The selected payment
+-- method (card) is unavailable for your account"), and the colleague read
+-- only "HitPay did not create the link." HitPay's API lists no business's
+-- payment methods, so the ways to pay are a list the admin keeps.
+-- LAYERS (DESIGN.md §7): business chain (one setting beside Payments
+-- deposited to); no new table or word in the database.
+-- WHAT IT CHANGES
+--   * `bukku_settings.pay_methods`: the ways to pay switched on, of fpx,
+--     duitnow and card; none set is all three, as before this file.
+--   * `pos_methods_on()` (a helper), `pos_methods()` for the team (New
+--     payment's ticks, the Settings row), `pos_methods_set(p_methods)` at
+--     Business settings Work, filed `team.changed` under Bukku.
+--   * `pos_method_refused(p_method)`, the service role's: a way to pay
+--     HitPay refused is switched off, filed, so it is never sent again
+--     until an admin switches it back on.
+--   * `pos_open` refuses a way to pay switched off, `method-off` with it.
+-- ORDER: this file, then pay-create, then the pages. A page from before
+--   ticks all three and meets `method-off` naming the one off; pay-create
+--   from before reads the refusal as it did.
+-- ROLLBACK: run `pos_open` from 2026-12-04-pos-payments.sql; drop the four
+--   functions; alter table public.bukku_settings drop column if exists
+--   pay_methods. Safe to run twice.
+-- ===========================================================================
+
+-- POS PAYMENT METHODS ------------------------------------------------------------
+
+alter table public.bukku_settings add column if not exists pay_methods text[];
+alter table public.bukku_settings drop constraint if exists bukku_settings_pay_methods_check;
+alter table public.bukku_settings add constraint bukku_settings_pay_methods_check
+  check (pay_methods is null or pay_methods <@ array['fpx', 'duitnow', 'card']);
+
+/* The ways to pay switched on: Settings' list, all three where none is set. */
+create or replace function public.pos_methods_on()
+returns text[] language sql stable security definer set search_path = public as $$
+  select coalesce((select s.pay_methods from public.bukku_settings s where s.id = 1), array['fpx', 'duitnow', 'card'])
+$$;
+revoke all on function public.pos_methods_on() from public, anon, authenticated;
+grant execute on function public.pos_methods_on() to service_role;
+
+create or replace function public.pos_methods()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object('methods', to_jsonb(public.pos_methods_on())) else '{}'::jsonb end
+$$;
+revoke all on function public.pos_methods() from public, anon;
+grant execute on function public.pos_methods() to authenticated;
+
+/* Settings › Accounting › Payment methods: the ways to pay switched on. */
+create or replace function public.pos_methods_set(p_methods text[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  v_was text[] := public.pos_methods_on();
+  v_new text[];
+  v_w   jsonb := '{"fpx": "FPX", "duitnow": "DuitNow QR", "card": "Card and Apple Pay"}'::jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select coalesce(array_agg(distinct m order by m), '{}') into v_new from unnest(coalesce(p_methods, '{}')) m;
+  if cardinality(v_new) = 0 then return jsonb_build_object('error', 'bad-methods'); end if;
+  if not (v_new <@ array['fpx', 'duitnow', 'card']) then return jsonb_build_object('error', 'bad-request'); end if;
+  if v_new @> v_was and v_was @> v_new then return jsonb_build_object('ok', true); end if;
+  insert into public.bukku_settings (id, pay_methods, set_by, set_at) values (1, v_new, me.id, now())
+  on conflict (id) do update set pay_methods = excluded.pay_methods, set_by = excluded.set_by, set_at = excluded.set_at;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Bukku', 'Payment methods: '
+    || (select string_agg(v_w ->> m, ', ' order by m) from unnest(v_was) m) || ' → '
+    || (select string_agg(v_w ->> m, ', ' order by m) from unnest(v_new) m));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.pos_methods_set(text[]) from public, anon;
+grant execute on function public.pos_methods_set(text[]) to authenticated;
+
+/* HitPay refused a way to pay (pay-create, the service role's): switched
+   off until an admin switches it on again in Settings. */
+create or replace function public.pos_method_refused(p_method text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_was text[] := public.pos_methods_on();
+  v_w   jsonb := '{"fpx": "FPX", "duitnow": "DuitNow QR", "card": "Card and Apple Pay"}'::jsonb;
+begin
+  if not (p_method = any (v_was)) then return jsonb_build_object('ok', true); end if;
+  insert into public.bukku_settings (id, pay_methods, set_at) values (1, array_remove(v_was, p_method), now())
+  on conflict (id) do update set pay_methods = excluded.pay_methods, set_at = excluded.set_at;
+  insert into public.activity_log (actor, action, subject, detail)
+  values ('HitPay', 'team.changed', 'Bukku', 'Payment methods: ' || (v_w ->> p_method) || ' turned off. HitPay did not accept it.');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.pos_method_refused(text) from public, anon, authenticated;
+grant execute on function public.pos_method_refused(text) to service_role;
+
+create or replace function public.pos_open(p jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me      public.team_members := public.ops_me();
+  v_mode  text := coalesce(p ->> 'mode', '');
+  v_amt   numeric;
+  v_cli   uuid;
+  v_cname text;
+  v_pname text := nullif(btrim(coalesce(p ->> 'name', '')), '');
+  v_mail  text := nullif(lower(btrim(coalesce(p ->> 'email', ''))), '');
+  v_hours int;
+  v_meth  text[];
+  v_off   text;
+  v_doc   public.bukku_docs;
+  v_ref   text;
+  v_id    uuid;
+begin
+  if me.id is null or not public.pos_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if v_mode not in ('invoice', 'custom') then return jsonb_build_object('error', 'bad-request'); end if;
+  if v_pname is not null and length(v_pname) > 80 then return jsonb_build_object('error', 'too-long'); end if;
+  if v_mail is not null and (length(v_mail) > 200 or v_mail !~ '^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$') then
+    return jsonb_build_object('error', 'bad-email');
+  end if;
+  begin v_hours := (p ->> 'hours')::int; exception when others then v_hours := null; end;
+  if v_hours is null or v_hours not in (24, 168, 720) then return jsonb_build_object('error', 'bad-expiry'); end if;
+  select coalesce(array_agg(distinct m order by m), '{}') into v_meth
+    from jsonb_array_elements_text(case when jsonb_typeof(p -> 'methods') = 'array' then p -> 'methods' else '[]'::jsonb end) m;
+  if cardinality(v_meth) = 0 or not (v_meth <@ array['fpx', 'duitnow', 'card']) then
+    return jsonb_build_object('error', 'bad-methods');
+  end if;
+  /* Only a way to pay switched on in Settings (HitPay refused the rest). */
+  select m into v_off from unnest(v_meth) m where not (m = any (public.pos_methods_on())) order by m limit 1;
+  if v_off is not null then return jsonb_build_object('error', 'method-off', 'method', v_off); end if;
+
+  if v_mode = 'invoice' then
+    begin
+      select * into v_doc from public.bukku_docs d
+       where d.kind = 'invoice' and d.doc_id = (p ->> 'invoice')::bigint;
+    exception when others then v_doc := null;
+    end;
+    if v_doc.doc_id is null or v_doc.gone or v_doc.balance <= 0 then return jsonb_build_object('error', 'not-open'); end if;
+    if upper(v_doc.currency) <> 'MYR' then return jsonb_build_object('error', 'currency'); end if;
+    select b.record_id into v_cli from public.bukku_links b where b.kind = 'client' and b.contact_id = v_doc.contact_id limit 1;
+    if v_cli is not null and not public.client_seen(v_cli, 'view') then return jsonb_build_object('error', 'denied'); end if;
+    if v_cli is null and not public.client_scope_free('view') then return jsonb_build_object('error', 'denied'); end if;
+    if exists (select 1 from public.pos_payments x where x.invoice_doc_id = v_doc.doc_id
+                 and public.pos_state(x) in ('creating', 'waiting', 'paid')
+                 and not (x.status = 'creating' and x.created_at < now() - interval '10 minutes')) then
+      return jsonb_build_object('error', 'busy');
+    end if;
+    v_amt := v_doc.balance;
+    v_cname := coalesce((select c.name from public.clients c where c.id = v_cli), v_doc.contact_name);
+  else
+    begin v_amt := round((p ->> 'amount')::numeric, 2); exception when others then v_amt := null; end;
+    if v_amt is null or v_amt <> (p ->> 'amount')::numeric or v_amt < 1 or v_amt > 999999.99 then
+      return jsonb_build_object('error', 'bad-amount');
+    end if;
+    if nullif(p ->> 'client', '') is not null then
+      begin v_cli := (p ->> 'client')::uuid; exception when others then return jsonb_build_object('error', 'bad-request'); end;
+      select c.name into v_cname from public.clients c where c.id = v_cli;
+      if v_cname is null then return jsonb_build_object('error', 'not-found'); end if;
+      if not public.client_seen(v_cli, 'view') then return jsonb_build_object('error', 'denied'); end if;
+    end if;
+  end if;
+
+  v_ref := public.pos_ref_take();
+  if v_ref is null then return jsonb_build_object('error', 'not-set-up'); end if;
+  insert into public.pos_payments (ref, amount, currency, methods, client_id, client_name, payer_name, payer_email,
+                                   invoice_doc_id, invoice_no, bukku_contact, hours, created_by, created_by_name)
+  values (v_ref, v_amt, 'MYR', v_meth, v_cli, v_cname, v_pname, v_mail,
+          v_doc.doc_id, v_doc.number, v_doc.contact_id, v_hours, me.id, me.name)
+  returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id, 'ref', v_ref, 'amount', v_amt, 'currency', 'MYR',
+    'methods', to_jsonb(v_meth), 'hours', v_hours, 'name', coalesce(v_pname, v_cname), 'email', v_mail,
+    'invoice_no', v_doc.number, 'by', me.id);
+end $$;
+revoke all on function public.pos_open(jsonb) from public, anon;
+grant execute on function public.pos_open(jsonb) to authenticated;
+
+-- END OF POS PAYMENT METHODS -----------------------------------------------------
 -- ============================================================================
 -- ACCESS BY DEPARTMENT AND LEVEL, release 1 of 5 (2026-12-06)
 -- ============================================================================
@@ -97953,6 +98123,7 @@ begin
    where m.id = v.id and m.role = v.was
      and exists (select 1 from public.team_roles r where r.slug = v.slug);
 end $$;
+
 
 select public.functions_tidy();
 

@@ -21,8 +21,16 @@
 -- `outstation_ref_take`, ID FORMATS' list and set again.
 -- ===========================================================================
 
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip'));
+/* Restated only while it lacks 'trip': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''trip''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('trip', 'OS', 2, 1) on conflict (kind) do nothing;
 
 create or replace function public.id_formats_list()

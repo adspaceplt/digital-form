@@ -729,7 +729,7 @@
       '') + '</p>' +
       (may('work') ? '<button class="btn btn-primary ast-next" type="button" data-a="fixed">Mark repaired</button>' : '');
     if (!may('work')) return '';
-    if (a.state === 'available') return '<p class="railnote">Available to assign.</p><button class="btn btn-primary ast-next" type="button" data-a="assign">Assign</button>';
+    if (a.state === 'available') return '<p class="railnote">Available to assign.</p><button class="btn btn-primary ast-next" type="button" data-a="assign">' + PLUS + 'Assign</button>';
     if (a.holder && !a.holder.acked_at) return '<p class="railnote">Waiting for ' + esc(a.holder.name) + ' to acknowledge it in My records.</p>';
     if (a.holder) return '<p class="railnote">Assigned to ' + esc(a.holder.name) + (a.holder.due_back ? ' until ' + esc(day(a.holder.due_back)) : '') + '.</p>';
     return '';
