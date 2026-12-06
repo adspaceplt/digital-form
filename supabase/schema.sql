@@ -97984,7 +97984,7 @@ select public.functions_tidy();
 -- ORDER: this file, then the pages (the pages ask for the column). An open
 -- tab from before reads every client as it did; the lists above leave the
 -- test client out at once.
--- ROLLBACK: run the six functions as schema.sql held them before this band
+-- ROLLBACK: run the seven functions as schema.sql held them before this band
 -- (origin/main 245c7bb), then
 --   drop function if exists public.client_test_set(uuid, boolean);
 --   drop trigger if exists clients_test_guard on public.clients;
