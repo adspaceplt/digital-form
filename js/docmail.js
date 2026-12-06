@@ -125,6 +125,7 @@
     $('dmReply').textContent = '';
     $('dmCcLine').hidden = true;
     $('dmSubject').value = ''; $('dmBody').value = '';
+    $('dmMail').innerHTML = '';
     $('dmAttachName').textContent = o.doc && o.doc.title ? o.doc.title : '';
     $('dmGo').disabled = true;
     window.ADspaceSheet.show(sheet, { opener: o.opener || null });
@@ -163,10 +164,22 @@
       rc.hidden = !d.recent;
       if (d.recent) rc.textContent = 'Emailed ' + day(d.recent.at) + (d.recent.by ? ' by ' + d.recent.by : '') + ' to ' + d.recent.to + '.';
       $('dmGo').disabled = false;
+      paintMail();
     }).catch(function () {
       if (cx !== mine) return;
       msg('dmMsg', SAID['not-sent'], 'err');
     });
+  }
+  /* The email as it will go, before Send (PREVIEW BEFORE SEND,
+     2026-12-06): supplier-mail's own words and renderer, nothing filed. */
+  function paintMail() {
+    var mine = cx;
+    if (!mine || !mine.prep) return;
+    window.ADspaceMailView.soon($('dmMail'), function () {
+      var f = fields();
+      return { fn: 'supplier-mail', body: { client: true, kind: mine.o.kind, ref: mine.o.ref, contact: f.contact, cc: f.cc,
+        subject: f.subject, body: f.body } };
+    }, function (code) { return said(code, mine.o.kind); });
   }
   function preview() {
     if (!cx || !cx.o.doc || !cx.o.doc.file) return;
@@ -242,6 +255,7 @@
     if (!$('dmSheet') || $('dmSheet').__wired) return;
     $('dmSheet').__wired = true;
     $('dmTo').addEventListener('change', function () { if (cx && cx.prep) prepare(this.value || null); });
+    ['dmSubject', 'dmBody', 'dmCc'].forEach(function (id) { $(id).addEventListener('input', paintMail); $(id).addEventListener('change', paintMail); });
     $('dmPreview').addEventListener('click', preview);
     $('dmGo').addEventListener('click', ask);
     $('dmCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });

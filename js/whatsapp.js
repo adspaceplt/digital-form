@@ -666,8 +666,18 @@
   function mlResend(x, btn) {
     var msg = $('emlMsg');
     var say = function (t, tone) { msg.hidden = !t; msg.className = 'msg' + (tone ? ' ' + tone : ''); msg.textContent = t || ''; };
+    /* The email as it will go again, before the press (PREVIEW BEFORE
+       SEND, 2026-12-06): a candidate's through hiring-mail's own preview,
+       a creator's in its first words through the one renderer; an
+       invitation is no template and goes as it went. */
+    var hk0 = HIRE_KIND[x.kind], pv = null;
+    if (hk0) { pv = { fn: 'hiring-mail', body: { kind: hk0[0], againOf: x.id } }; pv.body[hk0[1]] = x.ref_id; }
+    else if (x.source === 'creator' && x.body) {
+      pv = { family: 'creator', kind: String(x.kind || '').replace(/^creator_/, ''), words: { subject: x.subject || '', body: x.body } };
+    }
     window.ADspaceConfirm.ask({ title: 'Send again?', go: 'Send again',
-      body: 'The email will be sent to ' + (x.to_name ? x.to_name + ' (' + x.to_email + ')' : x.to_email) + ' again.' }, function () {
+      body: 'The email will be sent to ' + (x.to_name ? x.to_name + ' (' + x.to_email + ')' : x.to_email) + ' again.',
+      mail: pv ? function (get, host) { window.ADspaceMailView.render(host, pv, function (code) { return AGAIN_SAID[code] || ''; }); } : null }, function () {
       btn.disabled = true;
       if (window.ADspaceActs && window.ADspaceActs.busy) window.ADspaceActs.busy(btn, true);
       var fn = function (name, body) {
@@ -1574,6 +1584,7 @@
     $('nemCcTyped').value = pre.audience === 'other' && pre.ccs && pre.ccs[0] ? pre.ccs[0] : '';
     $('nemFile').value = '';
     neMsg(''); $('nemToNote').hidden = true;
+    $('nemView').innerHTML = ''; $('nemViewSec').hidden = true;
     $('nemSend').disabled = false;
     neFile();
     neFor();
@@ -1618,6 +1629,7 @@
         : '<option value="">' + esc(note) + '</option>';
       $('nemTo').disabled = !ne.opts.length;
       neCc();
+      nePaint();
     };
     if (!id) { paint(aud === 'supplier' ? 'Choose a supplier first' : 'Choose a client first'); return; }
     paint('Loading…');
@@ -1673,11 +1685,27 @@
     if (t) { $('nemSubject').value = t.subject; $('nemBody').value = t.body; }
     else if (untouched && last) { $('nemSubject').value = ''; $('nemBody').value = ''; }
     ne.lastTpl = t;
+    nePaint();
   }
   function neFile() {
     $('nemFileName').textContent = ne.file ? ne.file.name : 'None';
     $('nemFileOff').hidden = !ne.file;
     $('nemFilePick').hidden = !!ne.file;
+  }
+  /* The email as it will go, before Send (PREVIEW BEFORE SEND,
+     2026-12-06): supplier-mail's own fields, words and renderer, nothing
+     filed and no key spent; drawn once the client or supplier is chosen
+     and there is a subject or a message. */
+  function nePaint() {
+    var aud = $('nemFor').value, party = aud === 'other' ? null : $('nemParty').value;
+    var has = (aud === 'other' || party) && (String($('nemSubject').value || '').trim() || String($('nemBody').value || '').trim());
+    $('nemViewSec').hidden = !has;
+    if (!has) { $('nemView').innerHTML = ''; return; }
+    window.ADspaceMailView.soon($('nemView'), function () {
+      return { fn: 'supplier-mail', body: { manual: true, audience: aud, client: aud === 'client' ? party || null : null,
+        supplier: aud === 'supplier' ? party || null : null, to: aud === 'other' ? String($('nemToTyped').value || '').trim() : $('nemTo').value,
+        subject: String($('nemSubject').value || '').trim(), body: String($('nemBody').value || '').trim() } };
+    }, function (code) { return NE_SAID[code] || ''; });
   }
   function neSend() {
     if (ne.busy) return;
@@ -1747,6 +1775,9 @@
     });
     $('nemFileOff').addEventListener('click', function () { ne.file = null; neFile(); $('nemFilePick').focus(); });
     $('nemSend').addEventListener('click', neSend);
+    ['input', 'change'].forEach(function (ev) {
+      $('nemSheet').addEventListener(ev, function (e) { if (e.target && e.target.id !== 'nemFile') nePaint(); });
+    });
     $('nemCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
     $('nemClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
   }

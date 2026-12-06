@@ -57,6 +57,19 @@
  *                          the clients' sender, a supplier's the suppliers';
  *                          replies to the colleague who sends.
  *
+ *   POST { …any of the above, preview: true }
+ *                          the email as it will go, before Send (PREVIEW
+ *                          BEFORE SEND, 2026-12-06): the same checks, words
+ *                          and renderer as the send, read through the
+ *                          read-only prepares (`supplier_email_prepare`,
+ *                          `client_email_prepare`, `email_new_prepare`,
+ *                          `feedback_mail_words`, `quote_details_words`)
+ *                          and `email_words`; nothing is filed, queued or
+ *                          sent. → { ok, preview: { subject, to, cc, html } }.
+ *                          A link made at the send (a feedback request's
+ *                          key, a quotation's copied link) is drawn
+ *                          without its key.
+ *
  * The email is the portal's one layout (_shared/mail.ts, the sign-in
  * emails' white card on the light grey page, docs/SIGN-IN-EMAILS.md): the subject as its heading,
  * then the message the colleague wrote in the Send email sheet, word for
@@ -169,6 +182,17 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
 
+  if (body.preview === true) {
+    const prep = await db.rpc('supplier_email_prepare', { p_supplier: supplier, p_purpose: purpose, p_document: document });
+    if (prep.error) return json({ error: 'needs-update' }, 200, origin);
+    const p = (prep.data || {}) as Record<string, any>;
+    if (p.error) return json({ error: p.error }, 200, origin);
+    const w = await words(db, body, p.values);
+    if ('error' in w) return json(w, 200, origin);
+    const formUrl = purpose === 'request' && p.key ? (await PORTAL()) + '/supplier/?k=' + encodeURIComponent(String(p.key)) : '';
+    const { html } = await renderMail('supplier', purpose, w, { url: formUrl, doc: (p.document || null) as Record<string, string> | null });
+    return json({ ok: true, preview: { subject: w.subject, to: p.to || null, cc: body.cc === true ? p.cc || null : null, html } }, 200, origin);
+  }
   /* A document's PDF is read before anything is filed, so a wrong file
      files nothing. */
   let attach: { filename: string; content: string } | null = null;
@@ -211,6 +235,15 @@ Deno.serve(async (req) => {
   return json(status === 'sent' ? { ok: true, id: b.id } : { error: status === 'unknown' ? 'not-confirmed' : 'not-sent' }, 200, origin);
 });
 
+/* A preview's words, filled by `email_words` as the begin files them. */
+async function words(db: any, body: Record<string, any>, values: unknown): Promise<{ subject: string; body: string } | { error: string }> {
+  const r = await db.rpc('email_words', { p_subject: String(body.subject || ''), p_body: String(body.body || ''), p_values: values || {} });
+  if (r.error) return { error: 'needs-update' };
+  const d = (r.data || {}) as Record<string, any>;
+  if (d.error) return { error: String(d.error) };
+  return { subject: String(d.subject || ''), body: String(d.body || '') };
+}
+
 /* The caller's address for a function that records it (quotation_link
    keeps where a colleague copied a link): the Cloudflare address beside
    the relay secret, as media-pass, sign-upload and sign-download ask. */
@@ -237,6 +270,13 @@ async function clientMail(req: Request, body: Record<string, any>, origin: strin
   if (prep.error) return json({ error: 'needs-update' }, 200, origin);
   const p = (prep.data || {}) as Record<string, any>;
   if (p.error) return json({ error: p.error }, 200, origin);
+  if (body.preview === true) {
+    const w = await words(db, body, p.values);
+    if ('error' in w) return json(w, 200, origin);
+    const to = (p.contacts || []).filter((k: Record<string, string>) => k.id === contact)[0] || p.to || null;
+    const { html } = await renderMail('client', kind, w, { url: kind === 'quotation' ? (await PORTAL()) + '/quote/' : '', doc_title: (p.document || {}).title });
+    return json({ ok: true, preview: { subject: w.subject, to, cc: body.cc === true ? p.cc || null : null, html } }, 200, origin);
+  }
   const bytes = pdfFrom(String(body.pdf || ''));
   if (!bytes || !(await namesRef(bytes, String((p.document || {}).serial || '')))) return json({ error: 'bad-file' }, 200, origin);
   const filename = String(body.filename || 'Document.pdf').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 200);
@@ -311,6 +351,17 @@ async function manualMail(req: Request, body: Record<string, any>, origin: strin
       (template && !uuid.test(template))) {
     return json({ error: 'bad-request' }, 400, origin);
   }
+  if (body.preview === true) {
+    const pv = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    const r = await pv.rpc('email_new_prepare', { p_audience: audience, p_client: client, p_supplier: supplier, p_to: String(body.to || ''),
+      p_subject: String(body.subject || ''), p_body: String(body.body || '') });
+    if (r.error) return json({ error: 'needs-update' }, 200, origin);
+    const d = (r.data || {}) as Record<string, any>;
+    if (d.error) return json({ error: d.error }, 200, origin);
+    const { html } = await renderMail('free', '', { subject: String(d.subject || ''), body: String(d.body || '') });
+    return json({ ok: true, preview: { subject: d.subject, to: d.to || null, to_name: d.to_name || null, html } }, 200, origin);
+  }
   const file = fileOf(body.file);
   if (file === 'bad-file' || file === 'too-big') return json({ error: file }, 200, origin);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
@@ -349,6 +400,15 @@ async function feedbackMail(req: Request, body: Record<string, any>, origin: str
   if (!uuid.test(client) || !['quick', 'review'].includes(kind)) return json({ error: 'bad-request' }, 400, origin);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+  if (body.preview === true) {
+    const r = await db.rpc('feedback_mail_words', { p_client: client, p_kind: kind, p_channel: 'email', p_contact: null, p_key: null });
+    if (r.error) return json({ error: 'needs-update' }, 200, origin);
+    const d = (r.data || {}) as Record<string, any>;
+    if (d.error) return json({ error: d.error }, 200, origin);
+    const { html } = await renderMail('feedback', kind, { subject: String(d.subject || ''), body: String(d.body || ''), button: String(d.button || '') },
+      { url: (await PORTAL()) + '/feedback/?k=' });
+    return json({ ok: true, preview: { subject: d.subject, to: d.to_email || null, to_name: d.to_name || null, html } }, 200, origin);
+  }
   const begun = await db.rpc('feedback_mail_begin', { p_client: client, p_kind: kind, p_again: body.again === true });
   if (begun.error) return json({ error: 'needs-update' }, 200, origin);
   const b = (begun.data || {}) as Record<string, any>;
@@ -379,6 +439,16 @@ async function quoteAskMail(req: Request, body: Record<string, any>, origin: str
   if (!uuid.test(id)) return json({ error: 'bad-request' }, 400, origin);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+  if (body.preview === true) {
+    const fields = Array.isArray(body.fields) ? body.fields.filter((x: unknown) => typeof x === 'string').slice(0, 8) : [];
+    const r = await db.rpc('quote_details_words', { p_id: id, p_fields: fields, p_note: body.note ? String(body.note) : null, p_due: null, p_channel: 'email' });
+    if (r.error) return json({ error: 'needs-update' }, 200, origin);
+    const d = (r.data || {}) as Record<string, any>;
+    if (d.error) return json({ error: d.error }, 200, origin);
+    const { html } = await renderMail('quote', '', { subject: String(d.subject || ''), body: String(d.body || ''), button: String(d.button || '') },
+      { url: (await PORTAL()) + '/quote/?q=' + encodeURIComponent(String(d.key || '')) });
+    return json({ ok: true, preview: { subject: d.subject, to: d.to_email || null, to_name: d.to_name || null, html } }, 200, origin);
+  }
   const begun = await db.rpc('quote_details_mail_begin', { p_id: id });
   if (begun.error) return json({ error: 'needs-update' }, 200, origin);
   const b = (begun.data || {}) as Record<string, any>;

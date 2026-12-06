@@ -34424,6 +34424,7 @@ declare
   p   jsonb;
   v_s text;
   v_b text;
+  w   jsonb;
   v_id uuid;
 begin
   if me.id is null then return jsonb_build_object('error', 'denied'); end if;
@@ -34437,8 +34438,9 @@ begin
   if jsonb_typeof(p->'recent') = 'object' and not coalesce(p_again, false) then
     return jsonb_build_object('error', 'recent', 'recent', p->'recent');
   end if;
-  v_s := btrim(regexp_replace(public.supplier_email_fill(p_subject, p->'values'), '\s+', ' ', 'g'));
-  v_b := btrim(replace(public.supplier_email_fill(p_body, p->'values'), E'\r', ''));
+  w := public.email_words(p_subject, p_body, p->'values');
+  v_s := w->>'subject';
+  v_b := w->>'body';
   if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
   if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
   insert into public.client_emails (client_id, kind, ref_id, reference, contact_id, to_email, cc_email, reply_to, subject, body, sent_by)
@@ -47093,6 +47095,7 @@ declare
   v_bad int;
   v_s   text;
   v_b   text;
+  w     jsonb;
   v_att text := nullif(btrim(regexp_replace(coalesce(p_attachment, ''), '[\\/:*?"<>|[:cntrl:]]+', ' ', 'g')), '');
   v_rep text;
   v_id  uuid;
@@ -47150,12 +47153,9 @@ begin
   if p_template is not null and not exists (select 1 from public.email_templates x where x.id = p_template) then
     return jsonb_build_object('error', 'bad-template');
   end if;
-  v_s := btrim(regexp_replace(public.supplier_email_fill(coalesce(p_subject, ''), jsonb_build_object(
-           'contact name', v_who, 'client name', coalesce(c.name, ''), 'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name, su.name, ''),
-           'supplier name', coalesce(su.name, ''), 'sender name', me.name)), '\s+', ' ', 'g'));
-  v_b := btrim(replace(public.supplier_email_fill(coalesce(p_body, ''), jsonb_build_object(
-           'contact name', v_who, 'client name', coalesce(c.name, ''), 'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name, su.name, ''),
-           'supplier name', coalesce(su.name, ''), 'sender name', me.name)), E'\r', ''));
+  w := public.email_words(p_subject, p_body, public.email_new_fields(c.id, su.id, v_who));
+  v_s := w->>'subject';
+  v_b := w->>'body';
   if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
   if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
   if v_att is not null and (length(v_att) > 200 or v_att !~* '\.(pdf|png|jpe?g|webp|docx?|xlsx?|pptx?|csv)$') then
@@ -79440,6 +79440,7 @@ declare
   p   jsonb;
   v_s text;
   v_b text;
+  w   jsonb;
   v_id uuid;
 begin
   -- One send at a time for a supplier, a purpose and a document, and none
@@ -79457,8 +79458,9 @@ begin
   if (p->'recent') is not null and jsonb_typeof(p->'recent') = 'object' and not coalesce(p_again, false) then
     return jsonb_build_object('error', 'recent', 'recent', p->'recent');
   end if;
-  v_s := btrim(regexp_replace(public.supplier_email_fill(p_subject, p->'values'), '\s+', ' ', 'g'));
-  v_b := btrim(replace(public.supplier_email_fill(p_body, p->'values'), E'\r', ''));
+  w := public.email_words(p_subject, p_body, p->'values');
+  v_s := w->>'subject';
+  v_b := w->>'body';
   if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
   if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
   insert into public.supplier_emails (supplier_id, document_id, purpose, to_email, cc_email, subject, body, sent_by)
@@ -84393,15 +84395,8 @@ language plpgsql volatile security definer set search_path = public as $$
 declare
   me    public.team_members := public.ops_me();
   r     jsonb;
-  v_cl  public.clients;
   v_ct  public.client_contacts;
-  v_t   public.feedback_email_templates;
-  v_zh  boolean;
-  v_url text;
-  v_b   text;
-  v_btn text;
-  v_k   text;
-  v_v   text;
+  w     jsonb;
 begin
   if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
   if not public.send_ok('whatsapp') then return jsonb_build_object('error', 'send-off'); end if;
@@ -84411,27 +84406,11 @@ begin
   end if;
   r := public.feedback_request(p_client, p_kind, p_again, 'whatsapp');
   if r ? 'error' then return r; end if;
-  select * into v_cl from public.clients c where c.id = p_client;
   select * into v_ct from public.client_contacts k
    where k.id = (select q.contact_id from public.feedback_requests q where q.id = (r->>'id')::uuid);
-  v_zh := coalesce(v_ct.lang, 'en') = 'zh';
-  select * into v_t from public.feedback_email_templates x
-   where x.kind = p_kind and x.lang = case when v_zh then 'zh' else 'en' end;
-  v_url := 'https://' || public.agency('portal_domain') || '/feedback/?k=' || (r->>'key');
-  v_b := public.agency_fill(v_t.body);
-  v_btn := public.agency_fill(v_t.button);
-  foreach v_k in array array['contact name', 'client name', 'link'] loop
-    v_v := case v_k when 'contact name' then public.contact_named(v_ct.salutation, v_ct.name)
-      when 'client name' then v_cl.name else v_url end;
-    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-  end loop;
-  -- The email's button is the link's words here; a message already
-  -- holding the link keeps it where it was written.
-  if position(v_url in v_b) = 0 then
-    v_b := btrim(v_b) || E'\n\n' || btrim(v_btn) || case when v_zh then '：' else ': ' end || v_url;
-  end if;
-  return r || jsonb_build_object('text', v_b, 'lang', case when v_zh then 'zh' else 'en' end);
+  w := public.feedback_mail_words(p_client, p_kind, 'whatsapp', v_ct.id, r->>'key');
+  if w ? 'error' then return w; end if;
+  return r || jsonb_build_object('text', w->>'text', 'lang', w->>'lang');
 end $$;
 revoke all on function public.feedback_wa_copy(uuid, text, boolean) from public, anon;
 grant execute on function public.feedback_wa_copy(uuid, text, boolean) to authenticated;
@@ -84443,17 +84422,13 @@ declare
   me    public.team_members := public.ops_me();
   q     public.quotations;
   v_ds  text;
-  v_zh  boolean;
-  v_t   public.quote_email_templates;
   v_s   text;
   v_b   text;
   v_btn text;
-  v_k   text;
-  v_v   text;
+  w     jsonb;
   v_to  text;
   v_ct  uuid;
   v_id  uuid;
-  v_f   text[];
 begin
   if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
   if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
@@ -84469,31 +84444,19 @@ begin
   if q.no_contact_at is not null then return jsonb_build_object('error', 'no-contact'); end if;
   v_to := lower(btrim(coalesce(q.contact->>'email', '')));
   if not (v_to ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$') then return jsonb_build_object('error', 'no-email'); end if;
-  -- Every email in English, whatever the prospect's language (the user, 2026-11-28).
-  v_zh := false;
-  select * into v_t from public.quote_email_templates x where x.kind = 'details' and x.lang = case when v_zh then 'zh' else 'en' end;
-  if v_t.kind is null then return jsonb_build_object('error', 'not-found'); end if;
-  v_f := array(select jsonb_array_elements_text(q.details_ask->'fields'));
-  v_s := public.agency_fill(v_t.subject); v_b := public.agency_fill(v_t.body); v_btn := public.agency_fill(v_t.button);
-  foreach v_k in array array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] loop
-    v_v := case v_k when 'contact name' then public.contact_named(q.contact->>'salutation', q.contact->>'name')
-      when 'brand' then coalesce(q.contact->>'brand', q.brand) when 'reference' then q.ref
-      when 'details' then public.quote_details_lines(v_f, q.details_ask->>'note', v_zh)
-      when 'reply by' then public.quote_day_word((q.details_due at time zone public.agency_tz())::date, v_zh)
-      else 'https://' || public.agency('portal_domain') || '/quote/?q=' || q.access_key end;
-    v_s := regexp_replace(v_s, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-  end loop;
+  w := public.quote_details_words(q.id, array(select jsonb_array_elements_text(q.details_ask->'fields')),
+    q.details_ask->>'note', q.details_due, 'email');
+  if w ? 'error' then return w; end if;
+  v_s := w->>'subject'; v_b := w->>'body'; v_btn := w->>'button';
   select k.id into v_ct from public.client_contacts k
    where k.client_id = q.client_id and k.archived_at is null and lower(btrim(coalesce(k.email, ''))) = v_to
    order by k.is_primary desc, k.created_at limit 1;
   insert into public.client_emails (client_id, kind, ref_id, reference, contact_id, to_email, reply_to, subject, body, sent_by)
-  values (q.client_id, 'details', q.id, q.ref, v_ct, v_to, public.mail_sender('clients')->>'reply_to', left(v_s, 200), v_b, me.id)
+  values (q.client_id, 'details', q.id, q.ref, v_ct, v_to, public.mail_sender('clients')->>'reply_to', v_s, v_b, me.id)
   returning id into v_id;
   return jsonb_build_object('ok', true, 'id', v_id, 'to_email', v_to,
     'to_name', public.contact_named(q.contact->>'salutation', q.contact->>'name'),
-    'subject', left(v_s, 200), 'body', v_b, 'button', v_btn, 'key', q.access_key);
+    'subject', v_s, 'body', v_b, 'button', v_btn, 'key', q.access_key);
 end $$;
 revoke all on function public.quote_details_mail_begin(uuid) from public, anon;
 grant execute on function public.quote_details_mail_begin(uuid) to authenticated;
@@ -84507,12 +84470,7 @@ declare
   v_f    text[];
   v_note text := nullif(btrim(regexp_replace(coalesce(p_note, ''), '[ \t]+', ' ', 'g')), '');
   v_due  timestamptz;
-  v_zh   boolean;
-  v_t    public.quote_email_templates;
-  v_link text;
-  v_body text;
-  v_k    text;
-  v_v    text;
+  w      jsonb;
 begin
   if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
   select * into q from public.quotations x where x.id = p_id for update;
@@ -84538,22 +84496,224 @@ begin
           replace(substr(public.quote_details_lines(v_f, v_note, false), 3), E'\n• ', ', ') ||
           ' · Reply by ' || public.register_day((v_due at time zone public.agency_tz())::date));
   -- The same words as the email, for WhatsApp by hand.
-  v_zh := coalesce(q.contact->>'lang', 'en') = 'zh';
+  w := public.quote_details_words(q.id, v_f, v_note, v_due, 'whatsapp');
+  return jsonb_build_object('ok', true, 'due', v_due, 'key', q.access_key, 'text', w->>'text');
+end $$;
+revoke all on function public.quotation_details_ask(uuid, text[], text) from public, anon;
+grant execute on function public.quotation_details_ask(uuid, text[], text) to authenticated;
+
+/* A hand-sent email's words filled as its sender files them
+   (PREVIEW BEFORE SEND, 2026-12-06): the subject on one line, the message
+   without carriage returns, every field from the record's values and the
+   agency's. `client_email_begin`, `supplier_email_begin` and
+   `email_new_begin` file these words, and the send sheets' preview
+   (`supplier-mail` `preview`) draws them, so the two cannot differ. Reads
+   nothing but what it is given. */
+create or replace function public.email_words(p_subject text, p_body text, p_values jsonb)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when (public.ops_me()).id is null then jsonb_build_object('error', 'denied') else jsonb_build_object(
+    'subject', btrim(regexp_replace(public.supplier_email_fill(p_subject, p_values), '\s+', ' ', 'g')),
+    'body', btrim(replace(public.supplier_email_fill(p_body, p_values), E'\r', ''))) end $$;
+revoke all on function public.email_words(text, text, jsonb) from public, anon;
+grant execute on function public.email_words(text, text, jsonb) to authenticated;
+
+/* A New email's fields (PREVIEW BEFORE SEND, 2026-12-06): the contact's
+   name as the recipient is held, the client's or the supplier's, the
+   registered name at Clients: Billing View alone, the colleague who sends.
+   `email_new_begin` and `email_new_prepare` alike. */
+create or replace function public.email_new_fields(p_client uuid, p_supplier uuid, p_who text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  c  public.clients;
+  su public.suppliers;
+begin
+  select * into c from public.clients x where x.id = p_client;
+  select * into su from public.suppliers x where x.id = p_supplier;
+  return jsonb_build_object(
+    'contact name', p_who, 'client name', coalesce(c.name, ''),
+    'company name', coalesce(case when public.allowed('clients.billing', 'view') then nullif(c.legal_name, '') end, c.name, su.name, ''),
+    'supplier name', coalesce(su.name, ''), 'sender name', (public.ops_me()).name);
+end $$;
+revoke all on function public.email_new_fields(uuid, uuid, text) from public, anon, authenticated;
+
+/* A New email as it will go, before Send (PREVIEW BEFORE SEND,
+   2026-12-06): the same recipient checks and fields as `email_new_begin`,
+   nothing filed, no key spent. */
+create or replace function public.email_new_prepare(p_audience text, p_client uuid, p_supplier uuid, p_to text,
+  p_subject text, p_body text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  opts  jsonb := '[]'::jsonb;
+  pick  jsonb;
+  c     public.clients;
+  su    public.suppliers;
+  v_to  text;
+  v_who text;
+  w     jsonb;
+begin
+  if me.id is null or not public.allowed('whatsapp', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_audience is null or p_audience not in ('client', 'supplier', 'other') then return jsonb_build_object('error', 'bad-request'); end if;
+  if p_audience = 'client' then
+    if not public.allowed('clients.contacts', 'view') then return jsonb_build_object('error', 'denied'); end if;
+    select * into c from public.clients x where x.id = p_client;
+    if c.id is null or not public.client_seen(c.id, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+    opts := public.email_client_options(c.id);
+  elsif p_audience = 'supplier' then
+    if not public.allowed('suppliers', 'view') then return jsonb_build_object('error', 'denied'); end if;
+    select * into su from public.suppliers x where x.id = p_supplier;
+    if su.id is null then return jsonb_build_object('error', 'not-found'); end if;
+    opts := public.email_supplier_options(su.id);
+  end if;
+  if p_audience = 'other' then
+    v_to := lower(btrim(coalesce(p_to, '')));
+    v_who := 'Sir or Madam';
+  else
+    select x into pick from jsonb_array_elements(opts) x where lower(x->>'email') = lower(btrim(coalesce(p_to, ''))) limit 1;
+    v_to := pick->>'email';
+    v_who := coalesce(pick->>'name', 'Sir or Madam');
+  end if;
+  w := public.email_words(p_subject, p_body, public.email_new_fields(c.id, su.id, v_who));
+  return w || jsonb_build_object('ok', true, 'to', v_to, 'to_name', case when v_who <> 'Sir or Madam' then v_who end);
+end $$;
+revoke all on function public.email_new_prepare(text, uuid, uuid, text, text, text) from public, anon;
+grant execute on function public.email_new_prepare(text, uuid, uuid, text, text, text) to authenticated;
+
+/* A feedback request's words (PREVIEW BEFORE SEND, 2026-12-06): the email's
+   subject, message and button, or the WhatsApp copy's message with the
+   link, filled for the contact (the request's, else the primary contact
+   the request would take) and the request's key (none yet: the link
+   without it). `feedback_mail_begin` and `feedback_wa_copy` file these
+   words; the request sheet shows them before Send or Copy. Nothing is
+   filed. */
+create or replace function public.feedback_mail_words(p_client uuid, p_kind text, p_channel text, p_contact uuid, p_key text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  v_cl  public.clients;
+  v_ct  public.client_contacts;
+  v_t   public.feedback_email_templates;
+  v_zh  boolean;
+  v_url text;
+  v_s   text;
+  v_b   text;
+  v_btn text;
+  v_k   text;
+  v_v   text;
+begin
+  if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_kind is null or p_kind not in ('quick', 'review') or p_channel is null or p_channel not in ('email', 'whatsapp') then
+    return jsonb_build_object('error', 'bad-request');
+  end if;
+  if (select count(*) from public.feedback_email_templates x where x.kind = p_kind) < 2 then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  select * into v_cl from public.clients c where c.id = p_client;
+  if v_cl.id is null or not public.client_seen(v_cl.id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+  if p_contact is not null then
+    select * into v_ct from public.client_contacts k where k.id = p_contact and k.client_id = p_client;
+  else
+    select * into v_ct from public.client_contacts k
+     where k.client_id = p_client and k.is_primary and k.archived_at is null
+       and (p_channel = 'whatsapp' or nullif(btrim(coalesce(k.email, '')), '') is not null)
+     limit 1;
+  end if;
+  if v_ct.id is null then
+    return jsonb_build_object('error', case when p_channel = 'whatsapp' then 'no-primary' else 'no-contact' end);
+  end if;
+  -- Every email in English, whatever the contact's language (the user,
+  -- 2026-11-28); a WhatsApp copy in the contact's own.
+  v_zh := p_channel = 'whatsapp' and coalesce(v_ct.lang, 'en') = 'zh';
+  select * into v_t from public.feedback_email_templates x
+   where x.kind = p_kind and x.lang = case when v_zh then 'zh' else 'en' end;
+  v_url := 'https://' || public.agency('portal_domain') || '/feedback/?k=' || coalesce(p_key, '');
+  v_s := public.agency_fill(v_t.subject);
+  v_b := public.agency_fill(v_t.body);
+  v_btn := public.agency_fill(v_t.button);
+  foreach v_k in array array['contact name', 'client name', 'link'] loop
+    v_v := case v_k when 'contact name' then public.contact_named(v_ct.salutation, v_ct.name)
+      when 'client name' then v_cl.name else v_url end;
+    v_s := regexp_replace(v_s, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+  end loop;
+  if p_channel = 'whatsapp' then
+    -- The email's button is the link's words here; a message already
+    -- holding the link keeps it where it was written.
+    if position(v_url in v_b) = 0 then
+      v_b := btrim(v_b) || E'\n\n' || btrim(v_btn) || case when v_zh then '：' else ': ' end || v_url;
+    end if;
+    return jsonb_build_object('ok', true, 'text', v_b, 'lang', case when v_zh then 'zh' else 'en' end,
+      'to_name', v_ct.name);
+  end if;
+  return jsonb_build_object('ok', true, 'subject', left(v_s, 200), 'body', v_b, 'button', v_btn, 'lang', 'en',
+    'to_name', v_ct.name, 'to_email', nullif(lower(btrim(coalesce(v_ct.email, ''))), ''));
+end $$;
+revoke all on function public.feedback_mail_words(uuid, text, text, uuid, text) from public, anon;
+grant execute on function public.feedback_mail_words(uuid, text, text, uuid, text) to authenticated;
+
+/* The details a website request lacks, as the email or the WhatsApp copy
+   words them (PREVIEW BEFORE SEND, 2026-12-06): the fields ticked and the
+   note, the reply-by day (the one asked, else the one asking now would
+   set), the prospect's own link. `quote_details_mail_begin` and
+   `quotation_details_ask` file these words; Ask for details shows them
+   before Send email or Copy. Nothing is filed. */
+create or replace function public.quote_details_words(p_id uuid, p_fields text[], p_note text, p_due timestamptz, p_channel text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  q     public.quotations;
+  v_f   text[];
+  v_note text := nullif(btrim(regexp_replace(coalesce(p_note, ''), '[ \t]+', ' ', 'g')), '');
+  v_due timestamptz := coalesce(p_due, public.ops_add_business_days(now(),
+    coalesce(public.app_setting('quote_details_days', (now() at time zone public.agency_tz())::date), 3)::int));
+  v_zh  boolean;
+  v_t   public.quote_email_templates;
+  v_link text;
+  v_s   text;
+  v_b   text;
+  v_btn text;
+  v_k   text;
+  v_v   text;
+begin
+  if me.id is null or not public.allowed('clients.quotes', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_channel is null or p_channel not in ('email', 'whatsapp') then return jsonb_build_object('error', 'bad-request'); end if;
+  select * into q from public.quotations x where x.id = p_id;
+  if q.id is null or q.source <> 'website' or q.removed_at is not null
+     or not public.client_scope_ok('client', q.client_id, 'work') then return jsonb_build_object('error', 'not-found'); end if;
+  v_f := array(select x from unnest(array['registration', 'industry', 'online', 'commence']) x where x = any(coalesce(p_fields, '{}')));
+  -- Every email in English (the user, 2026-11-28); a WhatsApp copy in the
+  -- prospect's own language.
+  v_zh := p_channel = 'whatsapp' and coalesce(q.contact->>'lang', 'en') = 'zh';
   select * into v_t from public.quote_email_templates x where x.kind = 'details' and x.lang = case when v_zh then 'zh' else 'en' end;
+  if v_t.kind is null then return jsonb_build_object('error', 'not-found'); end if;
   v_link := 'https://' || public.agency('portal_domain') || '/quote/?q=' || q.access_key;
-  v_body := coalesce(public.agency_fill(v_t.body), '');
+  v_s := public.agency_fill(v_t.subject); v_b := public.agency_fill(v_t.body); v_btn := public.agency_fill(v_t.button);
+  if p_channel = 'whatsapp' then v_b := coalesce(v_b, ''); end if;
   foreach v_k in array array['contact name', 'brand', 'reference', 'details', 'reply by', 'link'] loop
     v_v := case v_k when 'contact name' then public.contact_named(q.contact->>'salutation', q.contact->>'name')
       when 'brand' then coalesce(q.contact->>'brand', q.brand) when 'reference' then q.ref
       when 'details' then public.quote_details_lines(v_f, v_note, v_zh)
       when 'reply by' then public.quote_day_word((v_due at time zone public.agency_tz())::date, v_zh)
       else v_link end;
-    v_body := regexp_replace(v_body, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_s := regexp_replace(v_s, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
+    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
   end loop;
-  return jsonb_build_object('ok', true, 'due', v_due, 'key', q.access_key, 'text', v_body || E'\n\n' || v_link);
+  if p_channel = 'whatsapp' then
+    return jsonb_build_object('ok', true, 'text', v_b || E'\n\n' || v_link, 'key', q.access_key);
+  end if;
+  return jsonb_build_object('ok', true, 'subject', left(v_s, 200), 'body', v_b, 'button', v_btn, 'key', q.access_key,
+    'to_email', lower(btrim(coalesce(q.contact->>'email', ''))),
+    'to_name', public.contact_named(q.contact->>'salutation', q.contact->>'name'));
 end $$;
-revoke all on function public.quotation_details_ask(uuid, text[], text) from public, anon;
-grant execute on function public.quotation_details_ask(uuid, text[], text) to authenticated;
+revoke all on function public.quote_details_words(uuid, text[], text, timestamptz, text) from public, anon;
+grant execute on function public.quote_details_words(uuid, text[], text, timestamptz, text) to authenticated;
 
 create or replace function public.code_email_template_read()
 returns jsonb
@@ -85724,13 +85884,10 @@ declare
   r     jsonb;
   v_cl  public.clients;
   v_ct  public.client_contacts;
-  v_t   public.feedback_email_templates;
-  v_zh  boolean;
   v_s   text;
   v_b   text;
   v_btn text;
-  v_k   text;
-  v_v   text;
+  w     jsonb;
 begin
   if me.id is null or not public.allowed('clients', 'work') then return jsonb_build_object('error', 'denied'); end if;
   if not public.send_ok('email') then return jsonb_build_object('error', 'send-off'); end if;
@@ -85746,24 +85903,14 @@ begin
   select * into v_cl from public.clients c where c.id = p_client;
   select * into v_ct from public.client_contacts k
    where k.id = (select q.contact_id from public.feedback_requests q where q.id = (r->>'id')::uuid);
-  -- Every email in English, whatever the contact's language (the user, 2026-11-28).
-  v_zh := false;
-  select * into v_t from public.feedback_email_templates x
-   where x.kind = p_kind and x.lang = case when v_zh then 'zh' else 'en' end;
-  v_s := public.agency_fill(v_t.subject);
-  v_b := public.agency_fill(v_t.body);
-  v_btn := public.agency_fill(v_t.button);
-  foreach v_k in array array['contact name', 'client name', 'link'] loop
-    v_v := case v_k when 'contact name' then public.contact_named(v_ct.salutation, v_ct.name)
-      when 'client name' then v_cl.name
-      else 'https://' || public.agency('portal_domain') || '/feedback/?k=' || (r->>'key') end;
-    v_s := regexp_replace(v_s, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_b := regexp_replace(v_b, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-    v_btn := regexp_replace(v_btn, '\{\s*' || v_k || '\s*\}', replace(coalesce(v_v, ''), '\', '\\'), 'gi');
-  end loop;
+  w := public.feedback_mail_words(p_client, p_kind, 'email', v_ct.id, r->>'key');
+  if w ? 'error' then return w; end if;
+  v_s := w->>'subject';
+  v_b := w->>'body';
+  v_btn := w->>'button';
   -- The subject as sent, for the Email log (FEEDBACK IN THE EMAIL LOG).
-  update public.feedback_requests q set mail_status = 'sending', mail_subject = left(v_s, 200) where q.id = (r->>'id')::uuid;
-  return r || jsonb_build_object('subject', left(v_s, 200), 'body', v_b, 'button', v_btn, 'lang', case when v_zh then 'zh' else 'en' end);
+  update public.feedback_requests q set mail_status = 'sending', mail_subject = v_s where q.id = (r->>'id')::uuid;
+  return r || jsonb_build_object('subject', v_s, 'body', v_b, 'button', v_btn, 'lang', 'en');
 end $$;
 revoke all on function public.feedback_mail_begin(uuid, text, boolean) from public, anon;
 grant execute on function public.feedback_mail_begin(uuid, text, boolean) to authenticated;
@@ -91144,7 +91291,12 @@ revoke all on function public.doc_sign_open(text) from public, anon, authenticat
 
 /* An email's words, filled (the service role's): the request to sign
    while it may be signed, the signed copy once sealed. */
-create or replace function public.doc_sign_mail(p_doc uuid, p_kind text)
+/* A document's signing email in its words (PREVIEW BEFORE SEND,
+   2026-12-06): the request to sign or the signed copy, filled for the
+   address it goes to and the signing link's key (none yet: the link
+   without it). `doc_sign_mail` sends these words and `doc_sign_preview`
+   shows them; the checks are each caller's. */
+create or replace function public.doc_sign_words(p_doc uuid, p_kind text, p_to text, p_key text)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -91159,11 +91311,7 @@ begin
   select * into d from public.documents x where x.id = p_doc;
   select * into g from public.document_signing x where x.document_id = p_doc;
   select * into t from public.docsign_email_templates x where x.kind = p_kind and x.lang = 'en';
-  if d.id is null or g.document_id is null or t.kind is null or g.sign_key is null or g.sent_to is null then
-    return jsonb_build_object('error', 'not-found');
-  end if;
-  if p_kind = 'request' and (g.signed_at is not null or d.voided_at is not null) then return jsonb_build_object('error', 'signed'); end if;
-  if p_kind = 'copy' and g.seal_key is null then return jsonb_build_object('error', 'not-sealed'); end if;
+  if d.id is null or t.kind is null then return jsonb_build_object('error', 'not-found'); end if;
   sd := coalesce(g.signed, '{}'::jsonb);
   v := public.agency_fields() || jsonb_strip_nulls(jsonb_build_object(
     'name', coalesce(nullif(d.recipient ->> 'attn', ''), d.recipient ->> 'name', ''),
@@ -91173,15 +91321,72 @@ begin
     'signed by', sd -> 'signer' ->> 'name',
     'signed on', case when g.signed_at is not null then public.register_day((g.signed_at at time zone public.agency_tz())::date) end,
     'document id', case when d.doc_code is not null then left(d.doc_code, 4) || '-' || substr(d.doc_code, 5) end,
-    'link', 'https://' || public.agency('portal_domain') || '/sign/?k=' || g.sign_key));
+    'link', 'https://' || public.agency('portal_domain') || '/sign/?k=' || coalesce(p_key, '')));
   foreach f in array array[t.subject, t.body, t.button] loop
     r := r || ((public.template_fill(f, v)) ->> 'text');
   end loop;
   return jsonb_build_object('ok', true, 'subject', r[1], 'body', r[2], 'button', r[3], 'url', v ->> 'link',
-    'to', g.sent_to, 'to_name', v ->> 'name', 'client', d.client_id, 'ref', d.serial);
+    'to', p_to, 'to_name', v ->> 'name', 'client', d.client_id, 'ref', d.serial);
+end $$;
+revoke all on function public.doc_sign_words(uuid, text, text, text) from public, anon, authenticated;
+
+create or replace function public.doc_sign_mail(p_doc uuid, p_kind text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  d  public.documents;
+  g  public.document_signing;
+begin
+  select * into d from public.documents x where x.id = p_doc;
+  select * into g from public.document_signing x where x.document_id = p_doc;
+  if d.id is null or g.document_id is null or g.sign_key is null or g.sent_to is null
+     or not exists (select 1 from public.docsign_email_templates x where x.kind = p_kind and x.lang = 'en') then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  if p_kind = 'request' and (g.signed_at is not null or d.voided_at is not null) then return jsonb_build_object('error', 'signed'); end if;
+  if p_kind = 'copy' and g.seal_key is null then return jsonb_build_object('error', 'not-sealed'); end if;
+  return public.doc_sign_words(p_doc, p_kind, g.sent_to, g.sign_key);
 end $$;
 revoke all on function public.doc_sign_mail(uuid, text) from public, anon, authenticated;
 grant execute on function public.doc_sign_mail(uuid, text) to service_role;
+
+/* Send for signature and Email signed copy, as they will go, before the
+   press (PREVIEW BEFORE SEND, 2026-12-06): `doc_sign_send`'s checks for a
+   request (the address typed, else the recipient's; the link's key where
+   it would be kept), `doc_sign_copy_ok`'s for the copy; nothing filed, no
+   key made. */
+create or replace function public.doc_sign_preview(p_doc uuid, p_kind text, p_email text)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  d  public.documents;
+  g  public.document_signing;
+  ok jsonb;
+  v_email text;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if p_kind = 'copy' then
+    ok := public.doc_sign_copy_ok(p_doc);
+    if ok ? 'error' then return ok; end if;
+    return public.doc_sign_mail(p_doc, 'copy');
+  end if;
+  if p_kind is distinct from 'request' then return jsonb_build_object('error', 'bad-request'); end if;
+  select * into d from public.documents x where x.id = p_doc;
+  if d.id is null or not public.register_may(d.family, 'view') then return jsonb_build_object('error', 'not-found'); end if;
+  if not public.register_may(d.family, 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if d.voided_at is not null then return jsonb_build_object('error', 'voided'); end if;
+  if not coalesce((d.body -> 'template' ->> 'client_signs')::boolean, false) then return jsonb_build_object('error', 'not-signed-kind'); end if;
+  select * into g from public.document_signing x where x.document_id = d.id;
+  if g.document_id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if g.signed_at is not null then return jsonb_build_object('error', 'signed'); end if;
+  v_email := lower(btrim(coalesce(nullif(btrim(p_email), ''), d.recipient ->> 'email', '')));
+  if length(v_email) > 254 or v_email !~ '^[^@\s<>"'']+@[a-z0-9-]+(\.[a-z0-9-]+)+$' then return jsonb_build_object('error', 'bad-email'); end if;
+  return public.doc_sign_words(p_doc, 'request', v_email,
+    case when g.sign_key is not null and g.sent_to = v_email then g.sign_key end);
+end $$;
+revoke all on function public.doc_sign_preview(uuid, text, text) from public, anon;
+grant execute on function public.doc_sign_preview(uuid, text, text) to authenticated;
 
 /* Whether the colleague may email the signed copy (the doc-sign function,
    as the caller): sealed, signed online, sent to an address. */
@@ -97853,5 +98058,282 @@ revoke all on function public.asset_bill_find(text) from public, anon;
 grant execute on function public.asset_bill_find(text) to authenticated;
 
 -- END OF COMPANY ASSETS: BUKKU BILLS ------------------------------------------
+
+select public.functions_tidy();
+
+-- ============================================================================
+-- ACCESS BY DEPARTMENT AND LEVEL, release 1 of 5 (2026-12-06)
+-- ============================================================================
+-- WHY (QR, 2026-12-06: "User Groups is simply too complex to understand";
+-- the mockup on PR #1768 and QR's decisions on it). A colleague's access is
+-- their Department and Level: Intern, Executive, Lead, Director, or Admin.
+-- The pair is a cell of the grid, and each cell sets twelve plain jobs to
+-- none, view, work or manage: Clients, Sales, Content and review, Reports and
+-- ads, Creators, Documents, Client money, Supplier and creator payments,
+-- People, Assets, Team admin and Settings. Each job at a level writes
+-- today's keys (access_job_keys), so allowed(section, level) and every
+-- policy stay exactly as they are. A fixed set (Part time: Reports only,
+-- Card only) is a group holding its own map, with no jobs.
+--
+-- This release is the data alone: the two tables, three columns on
+-- team_roles, two helpers, the groups for the cells in use, and every
+-- colleague moved into one, as the mockup's colleague table shows. The Team
+-- page still edits groups as it does today (release 2 draws the grid);
+-- campaigns.rate (the client's price below Lead) is release 4.
+--
+-- Departments are the one list, public.departments (Settings, Portal):
+-- the grid references it, as Team and Performance do.
+--
+-- WHAT
+--   * access_job_keys (job, level, keys): RLS on, no policy, no grant.
+--   * access_grid (department, level, jobs, ai_on, email_on, whatsapp_on,
+--     client_scope): RLS on, no policy, no grant. Seeded once, into an empty
+--     table, for the departments that exist.
+--   * team_roles.department, .level, .jobs.
+--   * access_compose(jobs) -> the access map; access_roles_build() writes
+--     each jobs group's access and Sensitive details (on where Client money or
+--     Supplier and creator payments is above none). Helpers, closed to every
+--     caller.
+--   * First run only (no group holds jobs yet): the groups Creative and
+--     Marketing Intern, Executive and Lead, Sales Executive (the
+--     sales-executive group, kept by its slug), Part time: Reports only (was
+--     Ads Specialist) and Card only (was Namecard), each colleague moved by
+--     id from the group they hold today. Reports to: an Intern and an
+--     Executive to their department's Lead, a Lead and Sales to Admin.
+--     The old groups Intern (account) and Team (managers) stay, empty.
+--
+-- ORDER: this file alone; no page changes. An open tab keeps working: it
+-- reads the new groups as ordinary groups.
+--
+-- ROLLBACK (each colleague back to their group, the new groups and columns gone):
+--   update public.team_members set role = 'managers' where id in
+--     ('d1c26fde-8c53-470b-888e-843f03762f7c', '53fac227-abd1-49b7-ae1e-2fa4899f1ff8',
+--      'f1452bd7-e8aa-4290-a4c3-3d56c084523e', '52f64769-2f82-4193-b8ed-8f3e4fdd56d7',
+--      'e16feae0-4dca-4ba4-aba7-c440ff92accd');
+--   update public.team_members set role = 'account' where id in
+--     ('0269339b-a1e0-4589-9a0e-ff3b0577fc08', 'b82d9c43-3696-449a-bb01-55eef95ad018',
+--      '010340f1-d5c4-483b-877c-0809a4fcc0cd');
+--   update public.team_roles set name = 'Business Development', jobs = null, level = null, department = null,
+--     ai_on = false, email_on = false, whatsapp_on = false, sensitive_on = false, client_scope = 'own',
+--     access = '{"ops": "view", "team": "none", "links": "none", "review": "none", "clients": "work", "reports": "none", "scripts": "none", "activity": "none", "overview": "none", "register": "none", "services": "none", "whatsapp": "none", "analytics": "none", "campaigns": "none", "suppliers": "none", "team.scan": "work", "clients.past": "view", "clients.brand": "none", "clients.checklists": "none"}'::jsonb
+--     where slug = 'sales-executive';
+--   update public.team_roles set name = 'Ads Specialist', level = null, reports_to = 'managers' where slug = 'marketing-ads';
+--   update public.team_roles set name = 'Namecard', level = null, reports_to = null where slug = 'namecard';
+--   update public.team_roles set name = 'Intern', reports_to = 'managers' where slug = 'account';
+--   update public.team_roles set level = null, department = null where slug = 'admin';
+--   delete from public.team_roles where slug in ('creative-intern', 'creative-executive', 'creative-lead',
+--     'marketing-intern', 'marketing-executive', 'marketing-lead');
+--   alter table public.team_roles drop column if exists jobs, drop column if exists level, drop column if exists department;
+--   drop function if exists public.access_roles_build();
+--   drop function if exists public.access_compose(jsonb);
+--   drop table if exists public.access_grid;
+--   drop table if exists public.access_job_keys;
+-- ============================================================================
+
+create table if not exists public.access_job_keys (
+  job   text not null,
+  level text not null check (level in ('none', 'view', 'work', 'manage')),
+  keys  jsonb not null default '{}'::jsonb,
+  primary key (job, level)
+);
+alter table public.access_job_keys enable row level security;
+revoke all on table public.access_job_keys from public, anon, authenticated;
+
+create table if not exists public.access_grid (
+  department   text not null references public.departments(key) on update cascade on delete cascade,
+  level        text not null check (level in ('intern', 'executive', 'lead', 'director')),
+  jobs         jsonb not null,
+  ai_on        boolean not null default false,
+  email_on     boolean not null default false,
+  whatsapp_on  boolean not null default false,
+  client_scope text not null default 'all' check (client_scope in ('all', 'own')),
+  primary key (department, level)
+);
+alter table public.access_grid enable row level security;
+revoke all on table public.access_grid from public, anon, authenticated;
+
+alter table public.team_roles add column if not exists department text;
+alter table public.team_roles add column if not exists level text;
+alter table public.team_roles add column if not exists jobs jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'team_roles_department_fkey') then
+    alter table public.team_roles add constraint team_roles_department_fkey
+      foreign key (department) references public.departments(key) on update cascade on delete set null;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'team_roles_level_check') then
+    alter table public.team_roles add constraint team_roles_level_check
+      check (level is null or level in ('intern', 'executive', 'lead', 'director', 'admin', 'set'));
+  end if;
+end $$;
+
+-- Each job at each level: the keys it writes. A seed is a first run.
+do $$ begin
+  if exists (select 1 from public.access_job_keys) then return; end if;
+  insert into public.access_job_keys (job, level, keys) values
+    ('clients', 'none', '{"clients": "none", "whatsapp": "none"}'::jsonb),
+    ('clients', 'view', '{"clients": "view", "whatsapp": "none"}'::jsonb),
+    ('clients', 'work', '{"clients": "work", "whatsapp": "none"}'::jsonb),
+    ('clients', 'manage', '{"clients": "manage", "whatsapp": "manage"}'::jsonb),
+    ('sales', 'none', '{"clients.leads": "none", "clients.past": "none", "clients.quotes": "none", "clients.services": "none", "clients.requests": "none", "clients.documents": "none", "services": "none"}'::jsonb),
+    ('sales', 'view', '{"clients.leads": "view", "clients.past": "view", "clients.quotes": "view", "clients.services": "view", "clients.requests": "view", "clients.documents": "view", "services": "view"}'::jsonb),
+    ('sales', 'work', '{"clients.leads": "work", "clients.past": "work", "clients.quotes": "work", "clients.services": "work", "clients.requests": "work", "clients.documents": "work", "services": "view"}'::jsonb),
+    ('sales', 'manage', '{"clients.leads": "work", "clients.past": "work", "clients.quotes": "manage", "clients.services": "manage", "clients.requests": "manage", "clients.documents": "manage", "services": "manage"}'::jsonb),
+    ('content', 'none', '{"ops": "none", "review": "none", "scripts": "none", "links": "none"}'::jsonb),
+    ('content', 'view', '{"ops": "view", "review": "view", "scripts": "view", "links": "view"}'::jsonb),
+    ('content', 'work', '{"ops": "work", "review": "work", "scripts": "work", "links": "work", "ops.all": "view"}'::jsonb),
+    ('content', 'manage', '{"ops": "manage", "review": "manage", "scripts": "manage", "links": "manage", "ops.all": "view", "ops.reports": "view", "ops.time": "manage", "ops.workflows": "work", "ops.override": "work"}'::jsonb),
+    ('reports', 'none', '{"reports": "none"}'::jsonb),
+    ('reports', 'view', '{"reports": "view"}'::jsonb),
+    ('reports', 'work', '{"reports": "work", "reports.whitelabel": "work"}'::jsonb),
+    ('reports', 'manage', '{"reports": "manage", "reports.whitelabel": "work", "reports.transfer": "work"}'::jsonb),
+    ('creators', 'none', '{"campaigns": "none"}'::jsonb),
+    ('creators', 'view', '{"campaigns": "view"}'::jsonb),
+    ('creators', 'work', '{"campaigns": "work"}'::jsonb),
+    ('creators', 'manage', '{"campaigns": "manage"}'::jsonb),
+    ('documents', 'none', '{"register": "none"}'::jsonb),
+    ('documents', 'view', '{"register": "view"}'::jsonb),
+    ('documents', 'work', '{"register": "work"}'::jsonb),
+    ('documents', 'manage', '{"register": "manage"}'::jsonb),
+    ('client_money', 'none', '{"clients.billing": "none", "campaigns.finance": "none"}'::jsonb),
+    ('client_money', 'view', '{"clients.billing": "view", "campaigns.finance": "view"}'::jsonb),
+    ('client_money', 'work', '{"clients.billing": "work", "campaigns.finance": "work"}'::jsonb),
+    ('client_money', 'manage', '{"clients.billing": "manage", "campaigns.finance": "manage"}'::jsonb),
+    ('payments', 'none', '{"suppliers": "none"}'::jsonb),
+    ('payments', 'view', '{"suppliers": "view"}'::jsonb),
+    ('payments', 'work', '{"suppliers": "work"}'::jsonb),
+    ('payments', 'manage', '{"suppliers": "manage"}'::jsonb),
+    ('people', 'none', '{"register.hr": "none", "team.hiring": "none", "team.performance": "none", "team.personnel": "none", "ops.outstation": "none"}'::jsonb),
+    ('people', 'view', '{"register.hr": "view", "ops.outstation": "view"}'::jsonb),
+    ('people', 'work', '{"register.hr": "work", "team.hiring": "work", "ops.outstation": "view"}'::jsonb),
+    ('people', 'manage', '{"register.hr": "manage", "team.hiring": "work", "team.performance": "manage", "team.personnel": "work", "ops.outstation": "view"}'::jsonb),
+    ('assets', 'none', '{"team.scan": "none"}'::jsonb),
+    ('assets', 'view', '{"team.scan": "none"}'::jsonb),
+    ('assets', 'work', '{"team.scan": "work"}'::jsonb),
+    ('assets', 'manage', '{"team.scan": "work"}'::jsonb),
+    ('team_admin', 'none', '{"team": "none", "activity": "none", "overview": "none", "analytics": "none"}'::jsonb),
+    ('team_admin', 'view', '{"team": "view", "activity": "view"}'::jsonb),
+    ('team_admin', 'work', '{"team": "work", "activity": "view", "team.announce": "work", "team.notice": "work"}'::jsonb),
+    ('team_admin', 'manage', '{"team": "manage", "activity": "view", "team.announce": "work", "team.notice": "work", "team.invite": "work", "team.sessions": "work", "team.handbook": "work", "team.analytics": "work"}'::jsonb),
+    ('settings', 'none', '{}'::jsonb),
+    ('settings', 'view', '{}'::jsonb),
+    ('settings', 'work', '{}'::jsonb),
+    ('settings', 'manage', '{"team.settings": "work", "team.upgrade": "work", "team.perfadmin": "work", "ops.numbering": "work", "register.types": "work", "reports.meta": "work", "reports.ai": "work", "clients.vic": "work", "campaigns.files_delete": "work"}'::jsonb);
+end $$;
+
+-- The grid, for the departments this install holds. A seed is a first run.
+do $$ begin
+  if exists (select 1 from public.access_grid) then return; end if;
+  insert into public.access_grid (department, level, jobs, ai_on, email_on, whatsapp_on, client_scope)
+  select v.department, v.level, v.jobs, v.ai_on, v.email_on, v.whatsapp_on, v.client_scope
+    from (values
+      ('creative', 'intern', '{"clients": "view", "sales": "none", "content": "work", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, true, false, false, 'all'),
+      ('creative', 'executive', '{"clients": "work", "sales": "none", "content": "work", "reports": "work", "creators": "work", "documents": "work", "client_money": "none", "payments": "work", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('creative', 'lead', '{"clients": "work", "sales": "work", "content": "manage", "reports": "manage", "creators": "manage", "documents": "work", "client_money": "manage", "payments": "work", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('creative', 'director', '{"clients": "manage", "sales": "manage", "content": "manage", "reports": "manage", "creators": "manage", "documents": "manage", "client_money": "manage", "payments": "manage", "people": "view", "assets": "manage", "team_admin": "view", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('marketing', 'intern', '{"clients": "view", "sales": "none", "content": "work", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, true, false, false, 'all'),
+      ('marketing', 'executive', '{"clients": "work", "sales": "none", "content": "work", "reports": "manage", "creators": "work", "documents": "work", "client_money": "none", "payments": "work", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('marketing', 'lead', '{"clients": "work", "sales": "work", "content": "manage", "reports": "manage", "creators": "manage", "documents": "work", "client_money": "manage", "payments": "work", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('marketing', 'director', '{"clients": "manage", "sales": "manage", "content": "manage", "reports": "manage", "creators": "manage", "documents": "manage", "client_money": "manage", "payments": "manage", "people": "view", "assets": "manage", "team_admin": "view", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('sales', 'intern', '{"clients": "work", "sales": "none", "content": "view", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, false, false, false, 'own'),
+      ('sales', 'executive', '{"clients": "work", "sales": "work", "content": "view", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, false, false, false, 'own'),
+      ('sales', 'lead', '{"clients": "manage", "sales": "manage", "content": "view", "reports": "view", "creators": "view", "documents": "work", "client_money": "work", "payments": "view", "people": "none", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('sales', 'director', '{"clients": "manage", "sales": "manage", "content": "manage", "reports": "view", "creators": "view", "documents": "manage", "client_money": "manage", "payments": "manage", "people": "view", "assets": "manage", "team_admin": "view", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('management', 'intern', '{"clients": "view", "sales": "none", "content": "view", "reports": "none", "creators": "none", "documents": "view", "client_money": "none", "payments": "none", "people": "view", "assets": "work", "team_admin": "none", "settings": "none"}'::jsonb, true, false, false, 'all'),
+      ('management', 'executive', '{"clients": "view", "sales": "none", "content": "view", "reports": "view", "creators": "view", "documents": "work", "client_money": "work", "payments": "work", "people": "work", "assets": "work", "team_admin": "view", "settings": "none"}'::jsonb, true, true, false, 'all'),
+      ('management', 'lead', '{"clients": "work", "sales": "view", "content": "work", "reports": "work", "creators": "work", "documents": "manage", "client_money": "manage", "payments": "manage", "people": "manage", "assets": "manage", "team_admin": "work", "settings": "none"}'::jsonb, true, true, true, 'all'),
+      ('management', 'director', '{"clients": "manage", "sales": "manage", "content": "manage", "reports": "manage", "creators": "manage", "documents": "manage", "client_money": "manage", "payments": "manage", "people": "manage", "assets": "manage", "team_admin": "manage", "settings": "none"}'::jsonb, true, true, true, 'all')
+    ) v(department, level, jobs, ai_on, email_on, whatsapp_on, client_scope)
+   where exists (select 1 from public.departments d where d.key = v.department);
+end $$;
+
+/* The access map a set of jobs writes: each job's keys at its level, a job
+   not named at none. */
+create or replace function public.access_compose(p_jobs jsonb)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+    from public.access_job_keys k
+    cross join lateral jsonb_each(k.keys) e
+   where k.level = coalesce(p_jobs ->> k.job, 'none')
+$$;
+revoke all on function public.access_compose(jsonb) from public, anon, authenticated;
+
+/* Every jobs group's access and Sensitive details, written from its jobs
+   where they differ; the group's colleagues take it through team_role_sync.
+   A fixed set (no jobs) is left as it stands. */
+create or replace function public.access_roles_build()
+returns integer language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  update public.team_roles r
+     set access = x.access, sensitive_on = x.sensitive_on, updated_at = now()
+    from (select g.slug, public.access_compose(g.jobs) as access,
+                 coalesce(g.jobs ->> 'client_money', 'none') <> 'none'
+                   or coalesce(g.jobs ->> 'payments', 'none') <> 'none' as sensitive_on
+            from public.team_roles g where g.jobs is not null) x
+   where r.slug = x.slug
+     and (r.access is distinct from x.access or r.sensitive_on is distinct from x.sensitive_on);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.access_roles_build() from public, anon, authenticated;
+
+-- First run: the groups for the cells in use, and each colleague moved.
+do $$
+declare
+  c record;
+  lv_name text;
+begin
+  if exists (select 1 from public.team_roles where jobs is not null) then return; end if;
+  for c in select g.*, d.name as dept_name
+             from public.access_grid g join public.departments d on d.key = g.department
+            where (g.department, g.level) in (('creative', 'intern'), ('creative', 'executive'), ('creative', 'lead'),
+                                              ('marketing', 'intern'), ('marketing', 'executive'), ('marketing', 'lead'),
+                                              ('sales', 'executive'))
+  loop
+    lv_name := case c.level when 'intern' then 'Intern' when 'executive' then 'Executive'
+                            when 'lead' then 'Lead' else 'Director' end;
+    insert into public.team_roles (slug, name, position, department, level, jobs,
+                                   ai_on, email_on, whatsapp_on, client_scope)
+    values (c.department || '-' || c.level, c.dept_name || ' · ' || lv_name,
+            case c.department when 'creative' then 10 when 'marketing' then 20 else 30 end
+              + case c.level when 'intern' then 1 when 'executive' then 2 else 3 end,
+            c.department, c.level, c.jobs, c.ai_on, c.email_on, c.whatsapp_on, c.client_scope)
+    on conflict (slug) do update
+      set name = excluded.name, position = excluded.position, department = excluded.department,
+          level = excluded.level, jobs = excluded.jobs, ai_on = excluded.ai_on,
+          email_on = excluded.email_on, whatsapp_on = excluded.whatsapp_on,
+          client_scope = excluded.client_scope;
+  end loop;
+  perform public.access_roles_build();
+
+  update public.team_roles set name = 'Part time: Reports only', level = 'set' where slug = 'marketing-ads';
+  update public.team_roles set name = 'Card only', level = 'set' where slug = 'namecard';
+  update public.team_roles set level = 'admin',
+         department = (select d.key from public.departments d where d.key = 'management')
+   where slug = 'admin';
+
+  update public.team_roles set reports_to = 'creative-lead'
+   where slug in ('creative-intern', 'creative-executive')
+     and exists (select 1 from public.team_roles x where x.slug = 'creative-lead');
+  update public.team_roles set reports_to = 'marketing-lead'
+   where slug in ('marketing-intern', 'marketing-executive', 'marketing-ads')
+     and exists (select 1 from public.team_roles x where x.slug = 'marketing-lead');
+  update public.team_roles set reports_to = 'admin'
+   where slug in ('creative-lead', 'marketing-lead', 'sales-executive', 'namecard');
+
+  -- Each colleague, by id, from the group they hold today.
+  update public.team_members m set role = v.slug
+    from (values ('d1c26fde-8c53-470b-888e-843f03762f7c'::uuid, 'managers', 'creative-lead'),
+                 ('53fac227-abd1-49b7-ae1e-2fa4899f1ff8'::uuid, 'managers', 'marketing-lead'),
+                 ('f1452bd7-e8aa-4290-a4c3-3d56c084523e'::uuid, 'managers', 'creative-executive'),
+                 ('52f64769-2f82-4193-b8ed-8f3e4fdd56d7'::uuid, 'managers', 'creative-executive'),
+                 ('e16feae0-4dca-4ba4-aba7-c440ff92accd'::uuid, 'managers', 'marketing-executive'),
+                 ('0269339b-a1e0-4589-9a0e-ff3b0577fc08'::uuid, 'account', 'creative-intern'),
+                 ('b82d9c43-3696-449a-bb01-55eef95ad018'::uuid, 'account', 'marketing-intern'),
+                 ('010340f1-d5c4-483b-877c-0809a4fcc0cd'::uuid, 'account', 'marketing-executive')
+         ) v(id, was, slug)
+   where m.id = v.id and m.role = v.was
+     and exists (select 1 from public.team_roles r where r.slug = v.slug);
+end $$;
 
 select public.functions_tidy();
