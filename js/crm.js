@@ -2144,7 +2144,7 @@
       if (!state.client || state.client.id !== c.id) return;
       paintTest(c);
       msg('crmWorkMsg', '', '');
-      if (!undone) undoBar(on ? 'Marked as a test client.' : 'Test client unmarked.', function () { setTest(c, !on, true); });
+      if (!undone) undoBar(on ? 'Marked as a test client.' : 'No longer a test client.', function () { setTest(c, !on, true); });
     }).catch(function (e) { msg('crmWorkMsg', String((e && e.message) || e), 'err'); });
   }
   /* PAST CLIENTS LEAVE THE CLIENT PORTAL (2026-11-24; the review's finding

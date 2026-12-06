@@ -97801,7 +97801,7 @@ begin
   end if;
   if (tg_op = 'INSERT' and new.is_test) or (tg_op = 'UPDATE' and new.is_test is distinct from old.is_test) then
     raise exception 'test-function'
-      using hint = 'A client is marked as a test client only from its record, at Clients Manage.';
+      using hint = 'Mark a test client from the ⋯ on its page in Clients.';
   end if;
   return new;
 end $$;

@@ -931,7 +931,7 @@ Moved from DESIGN.md §4 on 2026-11-22.
 | A client's checklist (`js/checklists.js`) | Read first: `.ovcard.ck-head` (title over version, `.ck-ctl` the state, Write with AI, Preview PDF and Download beside it (no ⋯), then `.ovfacts`), a `.ck-sec` card a section (its `fsec-h`, Edit with the pen at the right, a platform's Not applicable beside it): ticks as `.ck-row.is-tick` pressed in place, answers as `dl.ovfacts`, a table read as `.ck-table.is-read`; Edit is `#ckEditSheet`, never a field open on the pane. A sheet's table stacks a row a `--sunk` card under `data-narrow="560"`, never cells splitting a word |
 - A test client (`clients.is_test`, TEST CLIENT, 2026-12-06; QR): a client
   kept for trying the portal, marked from the record's ⋯ (Mark as test
-  client / Unmark test client) at Clients Manage through
+  client / Not a test client) at Clients Manage through
   `client_test_set` alone (`clients_test_guard` refuses a page's own write,
   insert included), filed `client.edited` from and to, Undo on the record;
   the name carries a grey Test client tag. It stays in every list and
