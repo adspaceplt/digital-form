@@ -1112,6 +1112,7 @@
     mail = { supplier: s.id, docs: [], asked: Boolean(asked) };
     msg('supMailMsg', ''); $('supMailRecent').hidden = true;
     $('supMailTo').textContent = 'Loading…';
+    $('supMailView').innerHTML = '';
     var tpl = $('supMailTpl');
     tpl.querySelector('option[value="approved"]').disabled = s.status !== 'active';
     tpl.querySelector('option[value="request"]').disabled = !requestOpen();
@@ -1153,7 +1154,19 @@
       var rc = $('supMailRecent');
       rc.hidden = !d.recent;
       if (d.recent) rc.textContent = 'Sent ' + window.ADspaceClock.date(d.recent.at) + (d.recent.by ? ' by ' + d.recent.by : '') + ' to ' + d.recent.to + '.';
+      paintMail();
     });
+  }
+  /* The email as it will go, before Send (PREVIEW BEFORE SEND,
+     2026-12-06): supplier-mail's own words and renderer, nothing filed. */
+  function paintMail() {
+    if (!mail || !mail.prep) return;
+    var m = mail;
+    window.ADspaceMailView.soon($('supMailView'), function () {
+      var purpose = $('supMailTpl').value;
+      return { fn: 'supplier-mail', body: { supplier: m.supplier, purpose: purpose, document: purpose === 'document' ? $('supMailDoc').value || null : null,
+        cc: !$('supMailCcLine').hidden && $('supMailCc').checked, subject: $('supMailSubject').value.trim(), body: $('supMailBody').value.trim() } };
+    }, function (code) { return SAID[code] || ''; });
   }
   function b64(bytes) {
     var out = '', i, CH = 0x8000;
@@ -1218,6 +1231,7 @@
     $('supMailTpl').addEventListener('change', function () { if (mail) prepare(); });
     $('supMailDoc').addEventListener('change', function () { if (mail) prepare(); });
     $('supMailGo').addEventListener('click', askMail);
+    ['supMailSubject', 'supMailBody', 'supMailCc'].forEach(function (id) { $(id).addEventListener('input', paintMail); $(id).addEventListener('change', paintMail); });
     $('supMailCancel').addEventListener('click', shutMail);
     $('supMailClose').addEventListener('click', shutMail);
   }

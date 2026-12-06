@@ -459,7 +459,7 @@
        ONE EMAIL RENDERER, 2026-12-06) from these words and lines. */
     var remind = rv.purpose !== 'invoice';
     var fill = function (t) { return window.ADspaceAPI.agencyFill(t || ''); };
-    var mail = '<div class="inv-mail" id="odRvMail"></div>';
+    var mail = '<div class="mail-view" id="odRvMail"></div>';
     var mailReq = { family: 'invoice', kind: remind ? 'reminder' : 'invoice',
       words: { subject: f.subject, body: f.body, legal: fill(rv.tpl && rv.tpl.legal), disclaimer: fill(rv.tpl && rv.tpl.disclaimer) },
       data: { lines: g.lines.map(function (l) { return { number: l.number, due: l.due, amount: l.amount, currency: l.currency, part: l.part || null, link: l.link || '' }; }) } };

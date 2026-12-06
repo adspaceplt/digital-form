@@ -330,7 +330,7 @@
     client_details_state: 'p_client',
     client_details_read: 'p_key',
     request_ref_find: 'p_q',
-    feedback_request: 'p_client p_kind p_again p_channel', feedback_wa_copy: 'p_client p_kind p_again', feedback_withdraw: 'p_id', feedback_mail_begin: 'p_client p_kind p_again', feedback_mail_done: 'p_id p_status p_provider p_error', feedback_read: 'p_key', feedback_submit: 'p_key p_answers',
+    feedback_request: 'p_client p_kind p_again p_channel', feedback_wa_copy: 'p_client p_kind p_again', feedback_withdraw: 'p_id', feedback_mail_begin: 'p_client p_kind p_again', feedback_mail_words: 'p_client p_kind p_channel p_contact p_key', feedback_mail_done: 'p_id p_status p_provider p_error', feedback_read: 'p_key', feedback_submit: 'p_key p_answers',
     portal_feedback: 'p_client', feedback_client: 'p_client', feedback_followup: 'p_response p_task', feedback_figures: 'p_from p_to',
     client_checklist: 'p_client p_kind',
     client_checklist_set: 'p_client p_kind p_item p_state p_note p_value',
@@ -396,7 +396,7 @@
     payment_analysis: 'p_currency', bukku_docs_take: 'p_kind p_rows p_back_to', supplier_bills: 'p_supplier p_paid_from p_doc',
     payments_cash_flow: 'p_currency', payments_owed: 'p_source p_currency', payments_left_out_read: '', payments_left_out_set: 'p_accounts',
     invoice_email_template_save: 'p_subject_one p_subject_many p_body p_legal p_disclaimer',
-    invoice_send_template_get: '', invoice_recipients: 'p_client p_contact', email_templates_list: '', email_template_save: 'p_id p_audience p_name p_subject p_body', email_template_delete: 'p_id', email_parties: '', email_recipients: 'p_client p_supplier', email_new_begin: 'p_audience p_client p_supplier p_template p_to p_ccs p_subject p_body p_attachment p_idem', email_new_done: 'p_id p_status p_provider p_error', team_emails_of: 'p_client', invoice_send_template_save: 'p_subject_one p_subject_many p_body p_legal p_disclaimer',
+    invoice_send_template_get: '', invoice_recipients: 'p_client p_contact', email_templates_list: '', email_template_save: 'p_id p_audience p_name p_subject p_body', email_template_delete: 'p_id', email_parties: '', email_recipients: 'p_client p_supplier', email_new_begin: 'p_audience p_client p_supplier p_template p_to p_ccs p_subject p_body p_attachment p_idem', email_new_prepare: 'p_audience p_client p_supplier p_to p_subject p_body', email_words: 'p_subject p_body p_values', doc_sign_preview: 'p_doc p_kind p_email', email_new_done: 'p_id p_status p_provider p_error', team_emails_of: 'p_client', invoice_send_template_save: 'p_subject_one p_subject_many p_body p_legal p_disclaimer',
     invoice_email_begin: 'p_actor p_client p_contact p_name p_email p_invoices p_cc p_subject p_body p_again', invoice_email_done: 'p_id p_status p_provider p_error',
     supplier_email_prepare: 'p_supplier p_purpose p_document', supplier_email_begin: 'p_supplier p_purpose p_document p_cc p_subject p_body p_again',
     supplier_email_done: 'p_id p_status p_provider p_error', supplier_emails_of: 'p_supplier',
@@ -729,7 +729,7 @@
     public_holiday_save: 'p_day p_name p_was',
     public_holiday_delete: 'p_day',
     quote_website_read: 'p_key',
-    quotation_details_ask: 'p_id p_fields p_note', quote_details_mail_begin: 'p_id', quotation_not_quote: 'p_id p_reason',
+    quotation_details_ask: 'p_id p_fields p_note', quote_details_words: 'p_id p_fields p_note p_due p_channel', quote_details_mail_begin: 'p_id', quotation_not_quote: 'p_id p_reason',
     quotation_match_take: 'p_id p_take', quote_details_submit: 'p_key p_answers',
     quote_email_templates_get: '', quote_email_template_save: 'p_kind p_lang p_subject p_body p_button',
 
@@ -3280,6 +3280,35 @@ function cardSlugFree(name, self, email) {
       if (!me || !fd || !regMay(fd.family, 'view')) return { error: 'not-found' };
       var fg = docSigning(fd.id) || {}, fk = a.p_kind === 'seal' ? fg.seal_key : a.p_kind === 'scan' ? fg.scan_key : null;
       return fk ? { key: fk, client: 'documents/' + fd.id } : { error: 'not-kept' };
+    }
+
+    if (name === 'doc_sign_preview') {
+      docSignSeed();
+      if (!me) return { error: 'denied' };
+      var pd = (DB.documents || []).filter(function (x) { return x.id === a.p_doc; })[0];
+      if (!pd || !regMay(pd.family, 'view')) return { error: 'not-found' };
+      if (!regMay(pd.family, 'work')) return { error: 'denied' };
+      var pg = docSigning(pd.id);
+      if (!pg) return { error: 'not-found' };
+      var pTo, pKey;
+      if (a.p_kind === 'copy') {
+        if (!pg.seal_key || !pg.sent_to) return { error: 'not-sealed' };
+        pTo = pg.sent_to; pKey = pg.sign_key;
+      } else if (a.p_kind === 'request') {
+        if (pd.voided_at) return { error: 'voided' };
+        if (!((pd.body || {}).template || {}).client_signs) return { error: 'not-signed-kind' };
+        if (pg.signed_at) return { error: 'signed' };
+        pTo = String(a.p_email || (pd.recipient || {}).email || '').trim().toLowerCase();
+        if (!/^[^@\s<>"']+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(pTo)) return { error: 'bad-email' };
+        pKey = pg.sign_key && pg.sent_to === pTo ? pg.sign_key : '';
+      } else return { error: 'bad-request' };
+      var pName = (pd.recipient || {}).attn || (pd.recipient || {}).name || '';
+      var pUrl = 'https://' + window.ADspaceAgency.portal_domain + '/sign/?k=' + (pKey || '');
+      return a.p_kind === 'copy'
+        ? { ok: true, subject: 'Signed copy: ' + pd.kind + ' ' + pd.serial, body: 'Dear ' + pName + ',\n\nThe signed copy of ' + pd.kind + ' ' + pd.serial + ' is ready.',
+            button: 'View signed copy', url: pUrl, to: pTo, to_name: pName, ref: pd.serial }
+        : { ok: true, subject: 'Please sign: ' + pd.kind + ' ' + pd.serial, body: 'Dear ' + pName + ',\n\nPlease review and sign ' + pd.kind + ' ' + pd.serial + '.',
+            button: 'Review and sign', url: pUrl, to: pTo, to_name: pName, ref: pd.serial };
     }
     if (name === 'doc_sign_paper' || name === 'doc_sign_revert' || name === 'doc_seal') {
       docSignSeed();
@@ -15943,6 +15972,28 @@ function opsCodeRange(cid, period, ty, src, seq) {
           detail: fbKword(md.kind) + ({ sent: ' emailed to ', unknown: ' emailed, not confirmed, to ', failed: ' not emailed to ' })[args.p_status] + md.sent_to_email, created_at: fbNow });
         return fbOk();
       }
+
+      if (name === 'feedback_mail_words') {
+        if (!opsAllowed('clients', 'work')) return fbNo('denied');
+        if (!/^(quick|review)$/.test(args.p_kind) || !/^(email|whatsapp)$/.test(args.p_channel)) return fbNo('bad-request');
+        if (fbTpls().filter(function (x) { return x.kind === args.p_kind; }).length < 2) return fbNo('not-found');
+        var wcl = DB.clients.filter(function (c) { return c.id === args.p_client; })[0];
+        if (!wcl || !scopeSeen(wcl.id, 'work')) return fbNo('not-found');
+        var wk = (DB.client_contacts || []).filter(function (k) {
+          return args.p_contact ? k.id === args.p_contact : k.client_id === wcl.id && k.is_primary && !k.archived_at && (args.p_channel === 'whatsapp' || String(k.email || '').trim());
+        })[0];
+        if (!wk) return fbNo(args.p_channel === 'whatsapp' ? 'no-primary' : 'no-contact');
+        var wzh = args.p_channel === 'whatsapp' && wk.lang === 'zh', wwho = String((wk.salutation ? wk.salutation + ' ' : '') + (wk.name || '')).trim();
+        var wurl = 'https://' + window.ADspaceAgency.portal_domain + '/feedback/?k=' + (args.p_key || '');
+        var wt = fbTpls().filter(function (x) { return x.kind === args.p_kind && x.lang === (wzh ? 'zh' : 'en'); })[0];
+        var wfill = function (t) { return String(t).replace(/\{\s*contact name\s*\}/gi, wwho).replace(/\{\s*client name\s*\}/gi, wcl.name || '').replace(/\{\s*link\s*\}/gi, wurl); };
+        if (args.p_channel === 'whatsapp') {
+          var wtext = wfill(wt.body);
+          if (wtext.indexOf(wurl) < 0) wtext = wtext.trim() + '\n\n' + wfill(wt.button).trim() + (wzh ? '\uff1a' : ': ') + wurl;
+          return fbOk({ text: wtext, lang: wzh ? 'zh' : 'en', to_name: wk.name });
+        }
+        return fbOk({ subject: wfill(wt.subject).slice(0, 200), body: wfill(wt.body), button: wfill(wt.button), lang: 'en', to_name: wk.name, to_email: String(wk.email || '').trim().toLowerCase() });
+      }
       if (name === 'feedback_mail_begin') {
         if (!opsAllowed('clients', 'work')) return fbNo('denied');
         if (typeof sendOk === 'function' && !sendOk('email')) return fbNo('send-off');
@@ -17107,7 +17158,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           translation: on('language').length > 0 })));
       }
 
-      if (/^quotation_details_ask$|^quote_details_mail_begin$|^quotation_not_quote$|^quotation_match_take$/.test(name)) {
+      if (/^quotation_details_ask$|^quote_details_mail_begin$|^quote_details_words$|^quotation_not_quote$|^quotation_match_take$/.test(name)) {
         if (!qtMe || !opsAllowed('clients.quotes', 'work')) return qtOk({ error: 'denied' });
         var dq = DB.quotations.filter(function (q) { return q.id === args.p_id; })[0];
         if (!dq) return qtOk({ error: 'not-found' });
@@ -17127,6 +17178,18 @@ function opsCodeRange(cid, period, ty, src, seq) {
             details_due: dDue.toISOString(), details_at: null, details: null });
           dLog(' · Details asked: ' + qdLines(dF, dNote, false).replace(/^• /, '').replace(/\n• /g, ', ') + ' · Reply by ' + qdDay(dDue, false).replace(/ \(.*$/, ''));
           return qtOk({ ok: true, due: dq.details_due, key: dq.access_key, text: qdFill(dq, qdTpl(dq).body) + '\n\nhttps://' + window.ADspaceAgency.portal_domain + '/quote/?q=' + dq.access_key });
+        }
+
+        if (name === 'quote_details_words') {
+          if (!/^(email|whatsapp)$/.test(args.p_channel)) return qtOk({ error: 'bad-request' });
+          var wAll = ['registration', 'industry', 'online', 'commence'], wF = wAll.filter(function (k) { return (args.p_fields || []).indexOf(k) >= 0; });
+          var wq = Object.assign({}, dq, { details_ask: { fields: wF, note: String(args.p_note || '').replace(/[ \t]+/g, ' ').trim() || null },
+            details_due: args.p_due || qtWorkDays(Number(appSet('quote_details_days', qtToday) || 3)).toISOString() });
+          if (args.p_channel === 'email') wq.contact = Object.assign({}, wq.contact || {}, { lang: 'en' });
+          var wT = qdTpl(wq);
+          if (args.p_channel === 'whatsapp') return qtOk({ ok: true, text: qdFill(wq, wT.body) + '\n\nhttps://' + window.ADspaceAgency.portal_domain + '/quote/?q=' + dq.access_key, key: dq.access_key });
+          return qtOk({ ok: true, subject: qdFill(wq, wT.subject), body: qdFill(wq, wT.body), button: qdFill(wq, wT.button), key: dq.access_key,
+            to_email: String((dq.contact || {}).email || '').trim().toLowerCase(), to_name: qdNamed(dq) });
         }
         if (name === 'quote_details_mail_begin') {
           if (window.__mailOff) return qtOk({ error: 'email-off' });
@@ -18700,7 +18763,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: name === 'maintenance_set' ? mtState() : { ok: true, pages: JSON.parse(JSON.stringify(pgAll())) }, error: null });
     }
 
-    if (/^email_(templates_list|template_save|template_delete|parties|recipients|new_begin|new_done)$|^team_emails_of$/.test(name)) {
+    if (/^email_(templates_list|template_save|template_delete|parties|recipients|new_begin|new_done|new_prepare|words)$|^team_emails_of$/.test(name)) {
       var emOk = function (d) { persist(); return Promise.resolve({ data: JSON.parse(JSON.stringify(Object.assign({ ok: true }, d || {}))), error: null }); };
       var emNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return emNo(window.__refuseRpc[name]);
@@ -18785,6 +18848,28 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (args.p_client) { if (!opsAllowed('clients.contacts', 'view')) return emNo('denied'); if (!scopeSeen(args.p_client, 'view')) return emNo('not-found'); return emOk({ options: emCl(args.p_client) }); }
         if (args.p_supplier) { if (!opsAllowed('suppliers', 'view')) return emNo('denied'); return emOk({ options: emSup(args.p_supplier) }); }
         return emNo('bad-request');
+      }
+
+      var emWords = function (sj, bd, vals) {
+        var v = agencyVals(vals || {});
+        var f = function (t) { return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { var x = v[k.toLowerCase().replace(/\s+/g, ' ')]; return x != null && x !== '' ? x : m; }); };
+        return { subject: f(sj).replace(/\s+/g, ' ').trim(), body: f(bd).replace(/\r/g, '').trim() };
+      };
+      if (name === 'email_words') {
+        if (!emMe) return emNo('denied');
+        return emOk(emWords(args.p_subject, args.p_body, args.p_values));
+      }
+      if (name === 'email_new_prepare') {
+        if (!emMe || !opsAllowed('whatsapp', 'work')) return emNo('denied');
+        var aP = args.p_audience, clP = null, spP = null, opP = [];
+        if (['client', 'supplier', 'other'].indexOf(aP) < 0) return emNo('bad-request');
+        if (aP === 'client') { if (!opsAllowed('clients.contacts', 'view')) return emNo('denied'); clP = (DB.clients || []).filter(function (x) { return x.id === args.p_client; })[0]; if (!clP || !scopeSeen(clP.id, 'view')) return emNo('not-found'); opP = emCl(clP.id); }
+        if (aP === 'supplier') { if (!opsAllowed('suppliers', 'view')) return emNo('denied'); spP = (DB.suppliers || []).filter(function (x) { return x.id === args.p_supplier; })[0]; if (!spP) return emNo('not-found'); opP = emSup(spP.id); }
+        var toP = String(args.p_to || '').trim().toLowerCase(), pkP = aP === 'other' ? null : opP.filter(function (o) { return o.email.toLowerCase() === toP; })[0] || null;
+        var whoP = aP === 'other' ? 'Sir or Madam' : (pkP && pkP.name) || 'Sir or Madam';
+        var wP = emWords(args.p_subject, args.p_body, { 'contact name': whoP, 'client name': clP ? clP.name : '',
+          'company name': clP ? ((opsAllowed('clients.billing', 'view') && clP.legal_name) || clP.name) : spP ? spP.name : '', 'supplier name': spP ? spP.name : '', 'sender name': emMe.name });
+        return emOk(Object.assign(wP, { to: aP === 'other' ? toP : pkP ? pkP.email : null, to_name: whoP !== 'Sir or Madam' ? whoP : null }));
       }
       if (name === 'email_new_begin') {
         if (!sendOk('email')) return emNo('send-off');
@@ -24258,6 +24343,89 @@ function opsCodeRange(cid, period, ty, src, seq) {
       functions: { invoke: function fnInvoke(name, opts) {
         window.__signed = (window.__signed || []).concat([{ name: name, body: opts && opts.body }]);
 
+        if (opts && opts.body && opts.body.preview === true && /^(supplier-mail|hiring-mail|doc-sign|pay-create)$/.test(name)) {
+          var pb = opts.body;
+          (window.__previewAsked = window.__previewAsked || []).push({ fn: name, body: JSON.parse(JSON.stringify(pb)) });
+          var pvNo = function (e) { return { data: { error: e }, error: null }; };
+          var pvDraw = function (family, kind, w, to, toName) {
+            return fnInvoke('mail-preview', { body: { family: family, kind: kind, words: w } }).then(function (r) {
+              return { data: { ok: true, preview: { subject: w.subject, to: to || null, to_name: toName || null, html: r.data.html } }, error: null };
+            });
+          };
+          var pvWords = function (prep, then) {
+            return rpc(prep[0], prep[1]).then(function (r) {
+              var p = r.data || {};
+              if (r.error) return pvNo('needs-update');
+              if (p.error) return pvNo(p.error);
+              return then(p);
+            });
+          };
+          if (window.__mailOff) return Promise.resolve(pvNo('mail-not-set-up'));
+          if (name === 'supplier-mail' && pb.manual === true) {
+            return pvWords(['email_new_prepare', { p_audience: pb.audience, p_client: pb.client || null, p_supplier: pb.supplier || null, p_to: pb.to || '', p_subject: pb.subject || '', p_body: pb.body || '' }],
+              function (d) { return pvDraw('free', '', { subject: d.subject, body: d.body }, d.to, d.to_name); });
+          }
+          if (name === 'supplier-mail' && pb.feedback === true) {
+            return pvWords(['feedback_mail_words', { p_client: pb.client, p_kind: pb.kind, p_channel: 'email', p_contact: null, p_key: null }],
+              function (d) { return pvDraw('feedback', pb.kind, { subject: d.subject, body: d.body, button: d.button }, d.to_email, d.to_name); });
+          }
+          if (name === 'supplier-mail' && pb.quoteAsk === true) {
+            return pvWords(['quote_details_words', { p_id: pb.quotation, p_fields: pb.fields || [], p_note: pb.note || null, p_due: null, p_channel: 'email' }],
+              function (d) { return pvDraw('quote', '', { subject: d.subject, body: d.body, button: d.button }, d.to_email, d.to_name); });
+          }
+          if (name === 'supplier-mail') {
+            var cli = pb.client === true;
+            return pvWords(cli ? ['client_email_prepare', { p_kind: pb.kind, p_ref: pb.ref, p_contact: pb.contact || null }]
+              : ['supplier_email_prepare', { p_supplier: pb.supplier, p_purpose: pb.purpose, p_document: pb.document || null }], function (p) {
+              return pvWords(['email_words', { p_subject: pb.subject || '', p_body: pb.body || '', p_values: p.values || {} }], function (w) {
+                return pvDraw(cli ? 'client' : 'supplier', cli ? pb.kind : pb.purpose, { subject: w.subject, body: w.body }, (p.to || {}).email, (p.to || {}).name);
+              });
+            });
+          }
+          if (name === 'doc-sign') {
+            return pvWords(['doc_sign_preview', { p_doc: pb.document, p_kind: pb.action === 'copy' ? 'copy' : 'request', p_email: pb.email || null }],
+              function (m) { return pvDraw('docsign', pb.action === 'copy' ? 'copy' : 'request', { subject: m.subject, body: m.body, button: m.button }, m.to, m.to_name); });
+          }
+          if (name === 'pay-create') {
+            var pp0 = (DB.pos_payments || []).filter(function (x) { return x.id === pb.id; })[0];
+            if (!pp0) return Promise.resolve(pvNo('not-found'));
+            return pvDraw('pos', 'link', { subject: 'Payment request ' + pp0.ref, body: 'Please pay ' + pp0.ref + ' using the link below.', button: 'Pay now' }, pp0.payer_email || null, null);
+          }
+          var hk = pb.kind === 'outcome' ? 'Your application' : pb.kind === 'doc' ? 'Your document' : pb.kind === 'screen' ? 'Voice screening' : 'Your interview';
+          return pvDraw('candidate', pb.kind, { subject: hk, body: 'Dear candidate,\n\n' + hk + '.' }, null, null);
+        }
+        if (name === 'mail-preview') {
+          var mp = (opts && opts.body) || {}, mw = mp.words || {}, mpE = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+          var MPS = { 'contact name': 'Aisha Rahman', client: 'Sample Brand Sdn Bhd', 'client name': 'Sample Brand', total: 'RM 4,240.00', 'invoice no': 'INV-00128 and INV-00131', count: '2', 'sign off': 'Yours sincerely', name: 'Aisha Rahman', link: 'the link below' };
+          var AGF = { agency: (window.ADspaceAgency || {}).trading_name || '', 'agency legal name': (window.ADspaceAgency || {}).legal_name || '', 'agency website': (window.ADspaceAgency || {}).website || '' };
+          var known = (mp.fields || []).map(function (f) { return String(f).toLowerCase(); });
+          var mpFill = function (t) {
+            return mpE(t).replace(/\{\s*([^{}]*?)\s*\}/g, function (all, k) {
+              var key = k.toLowerCase().replace(/\s+/g, ' ');
+              if (key === 'invoices' || key === 'list' || key === 'code') return all;
+              if (!mp.sample) return AGF[key] != null ? mpE(AGF[key]) : all;
+              var v = AGF[key] != null ? AGF[key] : known.indexOf(key) > -1 || !known.length ? (MPS[key] || key) : null;
+              return v != null ? '<span class="pv-f">' + mpE(v) + '</span>' : '<span class="pv-f is-bad">' + all + '</span>';
+            });
+          };
+          var lines = (mp.data && mp.data.lines) || (mp.family === 'invoice' ? [{ number: 'INV-00128', amount: 2650, currency: 'MYR' }, { number: 'INV-00131', amount: 1590, currency: 'MYR' }] : []);
+          var btn = mp.family === 'invoice' ? (mp.kind === 'invoice' ? (lines.length === 1 ? 'View PDF' : '') : 'View invoices')
+            : mp.family === 'supplier' ? (mp.kind === 'request' ? 'Provide details' : '') : mp.family === 'client' ? (mp.kind === 'quotation' ? 'View quotation' : '')
+            : mp.family === 'free' || mp.family === 'code' ? '' : mp.family === 'pos' ? (mp.kind === 'link' ? (mw.button || 'Pay now') : '') : (mw.button || '');
+          var block = (mp.family === 'invoice' ? '<table class="pv-t">' + lines.map(function (l) { return '<tr><td>' + mpE(l.number) + '</td><td>' + mpE(String(l.amount)) + '</td></tr>'; }).join('') + '<tr><td>Total due</td><td></td></tr></table>' : '') +
+            (btn ? '<a class="pv-btn" href="#">' + mpFill(btn) + '</a>' : '');
+          var heading = mp.family === 'invoice' ? String(mw.subject || '').split(/\s+·\s+/)[0] : String(mw.subject || '');
+          var paras = String(mw.body || '').split(/\n\s*\n/).filter(function (x) { return x.trim(); });
+          var placed = false;
+          var body = paras.map(function (x) { if (/^\{\s*(invoices|list)\s*\}$/i.test(x.trim())) { placed = true; return block; } return '<p>' + mpFill(x).replace(/\n/g, '<br>') + '</p>'; }).join('') + (placed ? '' : block);
+          var A = window.ADspaceAgency || {};
+          var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + mpE(heading) + '</title></head><body style="margin:0;background:#fff;font-family:sans-serif">' +
+            '<div style="max-width:560px;margin:0 auto;padding:48px 0"><h1>' + mpFill(heading) + '</h1>' + body +
+            (mw.foot ? '<p class="mu">' + mpFill(mw.foot) + '</p>' : '') +
+            '<div class="ft"><p>' + mpE(A.legal_name || '') + '</p><p>' + mpE(A.website || '') + ' · Privacy Policy · Service Terms</p>' +
+            (mw.legal ? '<p class="fn">' + mpFill(mw.legal) + '</p>' : '') + (mw.disclaimer ? '<p class="fn">' + mpFill(mw.disclaimer) + '</p>' : '') + '</div></div></body></html>';
+          return Promise.resolve({ data: { ok: true, heading: heading, html: html }, error: null });
+        }
         if (name === 'doc-sign') {
           var dsB = (opts && opts.body) || {}, dsNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
           docSignSeed();

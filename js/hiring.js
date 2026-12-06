@@ -657,6 +657,17 @@
       return x.queued ? { queued: x.queued } : !x.skipped;
     });
   }
+  /* An email sent by hand asks first, showing it as it will go
+     (PREVIEW BEFORE SEND, 2026-12-06): hiring-mail's own prepare, template
+     and renderer, nothing filed or sent until Send. A step's own email is
+     automatic and goes without. */
+  function mailAsk(body, send) {
+    var c = state.rec || {};
+    window.ADspaceConfirm.ask({ title: 'Email ' + (c.name || 'the candidate') + '?', go: 'Send', wait: true,
+      mail: function (get, host) {
+        window.ADspaceMailView.render(host, { fn: 'hiring-mail', body: body }, function (code) { return SAID[code] || ''; });
+      } }, function () { return send().then(function () { return ''; }); });
+  }
   function outcomeMail(id, hand) { return hMail({ candidateId: id || state.rec.id, kind: 'outcome', byHand: Boolean(hand) }); }
   function decide(o) {
     var c = state.rec, mails = o !== 'proceed';
@@ -935,8 +946,10 @@
           });
         }
         if (k === 'mail') {
-          b.disabled = true;
-          vsMail(b.getAttribute('data-id')).then(function () { hLogged(c.id); loadVoice(c.id); });
+          var sid = b.getAttribute('data-id');
+          mailAsk({ screenId: sid, kind: 'screen', byHand: true }, function () {
+            return vsMail(sid).then(function () { hLogged(c.id); loadVoice(c.id); });
+          });
         }
         if (k === 'cancel') {
           var id = b.getAttribute('data-id');
@@ -1985,13 +1998,19 @@
     on('docpay', function (b) { docPay(docOf(b), b); });
     on('docpreview', function (b) { docPreview(docOf(b), b); });
     on('docsend', function (b) { docSend(docOf(b), b); });
-    on('docmail', function (b) { b.disabled = true; docMail(docOf(b), true).then(function (ok) { openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); }); }); });
+    on('docmail', function (b) {
+      var d = docOf(b);
+      mailAsk({ docId: d.id, kind: 'doc', byHand: true }, function () { return docMail(d, true).then(function (ok) { openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); }); }); });
+    });
     on('docwithdraw', function (b) { docWithdraw(docOf(b), false); });
     on('docrestore', function (b) { docWithdraw(docOf(b), true); });
     on('docmark', function (b) { docMark(docOf(b)); });
     on('docback', function (b) { docBack(docOf(b)); });
     on('docconfirm', function (b) { docConfirm(docOf(b), b); });
-    on('docconfirmmail', function (b) { b.disabled = true; confirmedMail(docOf(b), true).then(function (ok) { openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); }); }); });
+    on('docconfirmmail', function (b) {
+      var d = docOf(b);
+      mailAsk({ docId: d.id, kind: 'confirmed', byHand: true }, function () { return confirmedMail(d, true).then(function (ok) { openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); }); }); });
+    });
     on('docseal', function (b) { docSealed(docOf(b), b); });
     on('docscan', function (b) { openPath(docOf(b).signed.path, b); });
     on('docrecord', function (b) { docRecord(docOf(b), b); });
@@ -2002,9 +2021,9 @@
     on('ivapprove', function (b) { approve(b.getAttribute('data-id')); });
     on('ivmeet', function (b) { b.disabled = true; meetThenMail(b.getAttribute('data-id'), 'online'); });
     on('ivmail', function (b) {
-      b.disabled = true;
-      sendMail(b.getAttribute('data-id'), b.getAttribute('data-kind'), true).then(function (ok) {
-        openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); });
+      var id = b.getAttribute('data-id'), kind = b.getAttribute('data-kind');
+      mailAsk({ interviewId: id, kind: kind, byHand: true }, function () {
+        return sendMail(id, kind, true).then(function (ok) { openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); }); });
       });
     });
     on('ivcancel', function (b) { cancelIv(b.getAttribute('data-id')); });
@@ -2015,7 +2034,9 @@
     on('score', score);
     on('ivpdf', function (b) { window.ADspaceHrForms.download(b, 'sheet', c.name, function () { return Promise.resolve(sheetForm(c)); }, $('hirRecMsg')); });
     on('decide', function (b) { decide(b.getAttribute('data-o')); });
-    on('outmail', function (b) { b.disabled = true; outcomeMail(null, true).then(function (ok) { openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); }); }); });
+    on('outmail', function () {
+      mailAsk({ candidateId: c.id, kind: 'outcome', byHand: true }, function () { return outcomeMail(null, true).then(function (ok) { openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); }); }); });
+    });
     on('reopen', function () {
       rpc('hiring_decide', { p_id: c.id, p_outcome: 'reopen', p_note: null }).then(function (r) {
         if (r.error || (r.data || {}).error) { msg('hirRecMsg', said(r), 'err'); return; }

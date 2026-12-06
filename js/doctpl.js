@@ -1066,7 +1066,13 @@
   function drSend() {
     var r = dr.rec;
     window.ADspaceConfirm.ask({ title: r.sent_at ? 'Send again?' : 'Send for signature', go: 'Send', wait: true,
-      fields: [{ name: 'email', label: 'Email', value: r.sent_to || (r.recipient || {}).email || '', check: 'email' }] }, function (v) {
+      fields: [{ name: 'email', label: 'Email', value: r.sent_to || (r.recipient || {}).email || '', check: 'email' }],
+      mail: function (get, host) {
+        var em = String((get('email') && get('email').value) || '').trim();
+        if (!W.emailOk(em)) { host.innerHTML = ''; host.classList.remove('mail-view'); return; }
+        window.ADspaceMailView.soon(host, function () { return { fn: 'doc-sign', body: { action: 'send', document: dr.id, email: em } }; },
+          function (code) { return SEND_SAID[code] || ''; });
+      } }, function (v) {
       var em = String((v && v.email) || v || '').trim();
       if (!W.emailOk(em)) return Promise.resolve(SEND_SAID['bad-email']);
       return db.functions.invoke('doc-sign', { body: { action: 'send', document: dr.id, email: em } }).then(function (res) {
@@ -1078,14 +1084,22 @@
       }).catch(function () { return 'Not sent. Please try again.'; });
     });
   }
+  /* Email signed copy asks first, showing the email as it will go
+     (PREVIEW BEFORE SEND, 2026-12-06). */
   function drCopy(btn) {
-    btn.disabled = true;
-    db.functions.invoke('doc-sign', { body: { action: 'copy', document: dr.id } }).then(function (res) {
-      btn.disabled = false;
-      var x = res.data || {};
-      if (res.error || x.error) { msg('drMsg', SEND_SAID[x.error] || 'Not sent. Please try again.', 'err'); return; }
-      msg('drMsg', 'Signed copy sent to ' + x.email + '.', 'ok');
-    }).catch(function () { btn.disabled = false; msg('drMsg', 'Not sent. Please try again.', 'err'); });
+    var r = dr.rec;
+    window.ADspaceConfirm.ask({ title: 'Email signed copy?', go: 'Send', wait: true,
+      body: r.sent_to ? 'To ' + r.sent_to + '.' : '',
+      mail: function (get, host) {
+        window.ADspaceMailView.render(host, { fn: 'doc-sign', body: { action: 'copy', document: dr.id } }, function (code) { return SEND_SAID[code] || ''; });
+      } }, function () {
+      return db.functions.invoke('doc-sign', { body: { action: 'copy', document: dr.id } }).then(function (res) {
+        var x = res.data || {};
+        if (res.error || x.error) return SEND_SAID[x.error] || 'Not sent. Please try again.';
+        msg('drMsg', 'Signed copy sent to ' + x.email + '.', 'ok');
+        return '';
+      }).catch(function () { return 'Not sent. Please try again.'; });
+    });
   }
   function drUnsign() {
     var r = dr.rec;

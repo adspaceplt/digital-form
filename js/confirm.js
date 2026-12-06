@@ -31,6 +31,7 @@
  *   ADspaceConfirm.ask({ …, fields: […], check: function (values) { return 'Why not' or '' } }, onYes)
  *   ADspaceConfirm.ask({ …, wait: true }, function (v) { return promiseOf('' or 'Why not') })
  *   ADspaceConfirm.ask({ …, alt: { label, run: function (v, btn) { return promiseOf('' or 'Why not') } } }, onYes)
+ *   ADspaceConfirm.ask({ …, mail: function (fieldOf, host) { draw what will be sent into host } }, onYes)
  *   ADspaceConfirm.dup({ what, did, at, by, auto, to, note, go, wait, gate }, onYes)
  *
  * A field may be `tick: true` (a checkbox with its label, answering 'on' or
@@ -577,6 +578,23 @@
       };
       paintPreview();
       rows.forEach(function (x) { x.input.addEventListener('input', paintPreview); x.input.addEventListener('change', paintPreview); });
+    }
+    /* `mail(fieldOf, host)` draws what the act will send, under the
+       fields, before its button is pressed (PREVIEW BEFORE SEND,
+       2026-12-06): the email as it goes (`ADspaceMailTpl.render` into
+       `host`) or a WhatsApp copy's words; asked again as any field
+       changes. */
+    card.classList.toggle('askcard-mail', !!o.mail);
+    if (o.mail) {
+      var mh = el('div', 'askmail');
+      mh.setAttribute('aria-live', 'polite');
+      elFields.appendChild(mh);
+      o.mail(fieldOf, mh);
+      rows.forEach(function (x) {
+        var again = function () { o.mail(fieldOf, mh); };
+        x.input.addEventListener('change', again);
+        if (!x.spec.tick && !x.spec.seg) x.input.addEventListener('input', again);
+      });
     }
     /* `change(name, fieldOf)` hears every field as it is typed in (the
        Business settings sheet follows its From day). */

@@ -431,38 +431,9 @@
           legal: val('legal'), disclaimer: val('disclaimer'), foot: val('foot') } });
     }, 250);
   }
-  /* An email drawn by `mail-preview` through the senders' own renderer
-     (ONE EMAIL RENDERER, 2026-12-06), on its own white page in a frame
-     sized to it: Settings' preview and every send sheet's alike. A later
-     ask for the same host replaces an earlier one still out. */
-  var PV_FAIL = 'The preview could not be generated. Please try again.', PV_SEEN = {};
-  function render(host, req) {
-    if (!host) return Promise.resolve();
-    var seq = host.mvSeq = (host.mvSeq || 0) + 1;
-    var fr = host.querySelector('iframe.mail-frame');
-    if (!fr) {
-      host.innerHTML = '<iframe class="mail-frame" sandbox="allow-same-origin" title="Email preview"></iframe><p class="msg mail-frame-msg" role="status"></p>';
-      fr = host.querySelector('iframe.mail-frame');
-      fr.addEventListener('load', function () {
-        var d = fr.contentDocument;
-        if (d && d.documentElement) fr.style.height = d.documentElement.scrollHeight + 'px';
-      });
-    }
-    var key = JSON.stringify(req);
-    if (PV_SEEN[key]) { fr.hidden = false; fr.srcdoc = PV_SEEN[key]; return Promise.resolve(); }
-    host.setAttribute('aria-busy', 'true');
-    return window.ADspaceAPI.invokeFn('mail-preview', req).then(function (r) {
-      if (r && !r.error && r.data && r.data.html) PV_SEEN[key] = r.data.html;
-      if (seq !== host.mvSeq) return;
-      host.removeAttribute('aria-busy');
-      var m = host.querySelector('.mail-frame-msg');
-      var ok = !r.error && r.data && r.data.html;
-      m.className = 'msg mail-frame-msg' + (ok ? '' : ' err');
-      m.textContent = ok ? '' : r.why && r.why !== 'bad-request' ? r.why : PV_FAIL;
-      fr.hidden = !ok;
-      if (ok) fr.srcdoc = r.data.html;
-    });
-  }
+  /* The preview frame is `js/mailview.js` (PREVIEW BEFORE SEND,
+     2026-12-06): Settings' editor and every send sheet draw through it. */
+  function render(host, req, said) { return window.ADspaceMailView.render(host, req, said); }
   function insert(field) {
     var el = last && document.body.contains(last) ? last : $('mt-body');
     var s = el.selectionStart == null ? el.value.length : el.selectionStart, e = el.selectionEnd == null ? s : el.selectionEnd;
@@ -586,5 +557,5 @@
     $('mtEdClose').addEventListener('click', back);
   }
 
-  window.ADspaceMailTpl = { open: open, may: mayRec, count: count, render: render, RECS: RECS, NAME: REC_WORD, _odd: odd };
+  window.ADspaceMailTpl = { open: open, may: mayRec, count: count, render: render, renderSoon: function (h, r, s) { return window.ADspaceMailView.soon(h, r, s); }, RECS: RECS, NAME: REC_WORD, _odd: odd };
 })();

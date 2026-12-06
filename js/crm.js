@@ -2966,7 +2966,7 @@
     'not-sent': 'Not sent. Please try again.', 'not-confirmed': 'Sent, but delivery was not confirmed.',
     'needs-update': ADspaceWords.line.notYet, sending: ADspaceWords.line.mailSending,
     'no-primary': 'The client has no primary contact. Add one under Account first.',
-    'not-copied': 'Not copied. Please try again.', 'copy-again': 'Not copied. Press Copy again.' };
+    'not-copied': window.ADspaceWords.line.notCopied, 'copy-again': 'Not copied. Press Copy again.' };
   /* A request made within the repeat hours, either way it went, asked as
      a possible duplicate (ADspaceConfirm.dup). */
   function fbDup(rc, kind) {
@@ -3045,8 +3045,33 @@
       title: 'Request feedback', go: byMail ? 'Send' : copy.label, wait: true, gate: byMail ? 'email' : 'whatsapp',
       body: byMail && primary && primary.email ? 'Email to ' + primary.name + ', ' + primary.email + '.' : '',
       alt: byMail && byWa ? copy : null,
-      fields: [{ name: 'k', label: 'Form', seg: true, choices: [['quick', 'Service rating'], ['review', 'Performance review']], value: 'quick' }]
+      fields: [{ name: 'k', label: 'Form', seg: true, choices: [['quick', 'Service rating'], ['review', 'Performance review']], value: 'quick' }],
+      mail: fbPreview(c, byMail, byWa)
     }, function (v, b) { return byMail ? sendFeedback(c, (v && v.k) || 'quick', false) : copy.run(v, b); });
+  }
+  /* What Request feedback sends, before Send or Copy (PREVIEW BEFORE SEND,
+     2026-12-06): the email as supplier-mail will send it and the WhatsApp
+     message as it will be copied, from the request's own words
+     (`feedback_mail_words`); nothing is made or filed until the press. The
+     form's link is drawn without its key, which the press makes. */
+  function fbPreview(c, byMail, byWa) {
+    return function (get, host) {
+      var k = (get('k') && get('k').value) || 'quick';
+      if (!host.firstChild) {
+        host.innerHTML = (byMail ? '<p class="field-label">Email</p><div data-pv="mail"></div>' : '') +
+          (byWa ? '<p class="field-label">WhatsApp message</p><div data-pv="wa"></div>' : '');
+      }
+      if (byMail) window.ADspaceMailView.render(host.querySelector('[data-pv="mail"]'), { fn: 'supplier-mail', body: { feedback: true, client: c.id, kind: k } },
+        function (code) { return FB_SAID[code] || ''; });
+      if (byWa) {
+        var wa = host.querySelector('[data-pv="wa"]'), seq = wa.pvSeq = (wa.pvSeq || 0) + 1;
+        db.rpc('feedback_mail_words', { p_client: c.id, p_kind: k, p_channel: 'whatsapp', p_contact: null, p_key: null }).then(function (r) {
+          if (seq !== wa.pvSeq) return;
+          var d = r.data || {};
+          window.ADspaceMailView.words(wa, !r.error && !d.error ? d.text : null);
+        }).catch(function () { if (seq === wa.pvSeq) window.ADspaceMailView.words(wa, null); });
+      }
+    };
   }
 
   /* The record's Feedback pane: every request, newest first, its answer
@@ -4473,7 +4498,7 @@
       return;
     }
     if (a === 'copy') { window.ADspaceCopy.to(b, $('crmDfLink').value); return; }
-    if (a === 'copymsg') { window.ADspaceAdmin.waCopy(b, dfMessage($('crmDfLink').value, f), { purpose: 'details_form', client: state.client.id }); return; }
+    if (a === 'copymsg') { window.ADspaceAdmin.waCopyAsk({ words: dfMessage($('crmDfLink').value, f), note: { purpose: 'details_form', client: state.client.id } }); return; }
     if (a === 'again') {
       box.querySelector('[data-df-menu]').hidden = true;
       window.ADspaceConfirm.ask({ title: 'Request again?',

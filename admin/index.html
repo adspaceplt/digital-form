@@ -278,6 +278,7 @@
 <script src="/js/announce.js?v=dev"></script>
 <script src="/js/notice.js?v=dev"></script>
 <script src="/js/whatsapp.js?v=dev"></script>
+<script src="/js/mailview.js?v=dev"></script>
 <script src="/js/mailtpl.js?v=dev"></script>
 <script src="/js/docmail.js?v=dev"></script>
 <script src="/js/push.js?v=dev"></script>
@@ -5094,6 +5095,10 @@
                 <input id="nemFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv" hidden data-nodraft>
               </div></div></div>
           </section>
+          <section class="fsec" id="nemViewSec" hidden>
+            <h4 class="fsec-h">Preview</h4>
+            <div id="nemView"></div>
+          </section>
           <div class="msg" id="nemMsg" role="status"></div>
         </div>
         <div class="sheet-foot">
@@ -7296,6 +7301,10 @@ raya-2026        https://example.com/raya"></textarea>
         </div>
         <p class="readfield sup-attach" id="supMailAttach" hidden></p>
       </section>
+      <section class="fsec">
+        <h4 class="fsec-h">Preview</h4>
+        <div id="supMailView"></div>
+      </section>
       <p class="msg warn" id="supMailRecent" hidden></p>
       <div class="msg" id="supMailMsg"></div>
     </div>
@@ -7341,6 +7350,10 @@ raya-2026        https://example.com/raya"></textarea>
           <span class="dm-attach-word"><span class="field-label">Attachment</span><span class="dm-attach-name" id="dmAttachName"></span></span>
           <button class="btn btn-sm" id="dmPreview" type="button">Preview PDF</button>
         </div>
+      </section>
+      <section class="fsec">
+        <h4 class="fsec-h">Preview</h4>
+        <div id="dmMail"></div>
       </section>
       <p class="msg warn" id="dmRecent" hidden></p>
       <div class="msg" id="dmMsg" role="status"></div>
