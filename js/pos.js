@@ -166,7 +166,7 @@
   var SAID = {
     denied: 'You do not have permission to take payments. Please ask an admin.',
     'bad-amount': 'Enter an amount from RM 1.00 to RM 999,999.99.',
-    'bad-methods': 'Choose at least one way to pay.',
+    'bad-methods': 'Choose at least one payment method.',
     'bad-expiry': 'Choose how long the link stays open.',
     'bad-email': 'Enter a valid email address.',
     'too-long': 'Enter a name of up to 80 characters.',
@@ -194,7 +194,7 @@
   /* A way to pay HitPay refused names itself (pay-create switched it off
      in Settings). */
   var said = function (code, d) {
-    if (code === 'method-off') return (METHOD[d && d.method] || 'This way to pay') + ' is not switched on in HitPay. Turn it on in HitPay, or choose another way to pay.';
+    if (code === 'method-off') return (METHOD[d && d.method] || 'This payment method') + ' is not enabled in HitPay. Enable it in HitPay, or choose another payment method.';
     return SAID[code] || 'The request failed. Please try again.';
   };
 

@@ -86,7 +86,7 @@ begin
   insert into public.bukku_settings (id, pay_methods, set_at) values (1, array_remove(v_was, p_method), now())
   on conflict (id) do update set pay_methods = excluded.pay_methods, set_at = excluded.set_at;
   insert into public.activity_log (actor, action, subject, detail)
-  values ('HitPay', 'team.changed', 'Bukku', 'Payment methods: ' || (v_w ->> p_method) || ' switched off. HitPay refused it.');
+  values ('HitPay', 'team.changed', 'Bukku', 'Payment methods: ' || (v_w ->> p_method) || ' disabled. HitPay refused it.');
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.pos_method_refused(text) from public, anon, authenticated;

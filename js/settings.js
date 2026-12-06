@@ -1971,7 +1971,7 @@
       window.ADspaceConfirm.ask({
         title: 'Payment methods', go: 'Save', wait: true,
         fields: POSMETH.map(function (m) { return { name: m[0], label: m[1], tick: true, value: on.indexOf(m[0]) >= 0 ? 'on' : '' }; }),
-        check: function (v) { return POSMETH.some(function (m) { return v[m[0]]; }) ? '' : 'Choose at least one way to pay.'; }
+        check: function (v) { return POSMETH.some(function (m) { return v[m[0]]; }) ? '' : 'Choose at least one payment method.'; }
       }, function (v) {
         var pick = POSMETH.filter(function (m) { return v[m[0]]; }).map(function (m) { return m[0]; });
         return db.rpc('pos_methods_set', { p_methods: pick }).then(function (r2) {
