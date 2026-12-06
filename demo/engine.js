@@ -22460,7 +22460,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var vag = DB.voice_agents.filter(function (x) { return x.active; })[0];
           var vres = DB.hiring_screens.filter(function (x) { return x.state === 'calling'; }).reduce(function (a, x) { return a + (x.limit_s || 0); }, 0);
           return hOk({ month: vMonth + '-01', used_s: vUsed(), reserved_s: vres, calls: DB.voice_calls.length, cap_min: vSetting('voice_month_minutes', 70),
-            wait_min: vSetting('voice_wait_minutes', 30), keep_months: vSetting('voice_keep_months', 6), written_min: vSetting('voice_written_minutes', 18), on: vSetting('voice_on', 1) === 1, agent: vag ? vag.agent_id : null });
+            wait_min: vSetting('voice_wait_minutes', 30), keep_months: vSetting('voice_keep_months', 6), written_min: vSetting('voice_written_minutes', 18), on: vSetting('voice_on', 1) === 1, agent: vag ? vag.agent_id : null,
+            plan_min: (limRows().filter(function (x) { return x.key === 'voice_minutes_month'; })[0] || {}).value == null ? null : limRows().filter(function (x) { return x.key === 'voice_minutes_month'; })[0].value });
         }
 
         if (name === 'voice_mail_prepare' || name === 'voice_mail_done') {
