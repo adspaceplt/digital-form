@@ -5389,7 +5389,7 @@
     }
     if (tg === 'client_review' || (tstage && tstage.key === 'client_review')) {
       n.title = 'Send to the client';
-      n.line = linked() ? 'Send once it passes review.' : 'Send it on WhatsApp, or add the draft link below.';
+      n.line = linked() ? 'Send once it passes review.' : 'Send it on WhatsApp, or add the draft link.';
       if (work) n.go = linked() ? stepAct(t, target) : waAct(t);
       return n;
     }
@@ -8568,7 +8568,7 @@
     if (k === 'google-token' || (k === 'google-refused' && /accessNotConfigured|SERVICE_DISABLED|insufficient|PERMISSION_DENIED|forbidden/i.test(String(d.reason || '')))) {
       return 'Google Meet is not available at the moment. Paste a link instead, and contact an admin.';
     }
-    if (k === 'meet-pending') return 'The calendar event is booked and Google is still creating its Meet link. Press Create Google Meet again in a moment.';
+    if (k === 'meet-pending') return 'The calendar event is booked. ' + window.ADspaceWords.line.meetPending;
     if (k === 'unreachable') return 'Google Meet could not be reached. Try again, or paste a link.';
     if (k === 'slot-taken') {
       var span = d.start ? clock(d.start) + (d.end ? ' to ' + clock(d.end) : '') : '';

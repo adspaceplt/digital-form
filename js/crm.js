@@ -2994,7 +2994,7 @@
     'not-sent': 'Not sent. Please try again.', 'not-confirmed': 'Sent, but delivery was not confirmed.',
     'needs-update': ADspaceWords.line.notYet, sending: ADspaceWords.line.mailSending,
     'no-primary': 'The client has no primary contact. Add one under Account first.',
-    'not-copied': window.ADspaceWords.line.notCopied, 'copy-again': 'Not copied. Press Copy again.' };
+    'not-copied': window.ADspaceWords.line.notCopied, 'copy-again': 'Not copied. Please try again.' };
   /* A request made within the repeat hours, either way it went, asked as
      a possible duplicate (ADspaceConfirm.dup). */
   function fbDup(rc, kind) {
@@ -3891,7 +3891,7 @@
     'stale': 'Not saved. This record was changed by someone else. The latest version is now shown.',
     'main': 'The primary billing entity cannot be removed. Make another entity primary first.',
     'needs-update': 'This feature is not available yet. Please contact an admin.',
-    'held': 'This entity\'s details are kept in Bukku. They have been read from Bukku; press Edit again to save to Bukku.',
+    'held': 'These details are now managed in Bukku, and the latest are shown. Make your changes again, then save.',
     'brn-taken': 'An entity with this Business Registration No. already exists. Add that entity instead.'
   };
   function entSaid(r) {

@@ -135,7 +135,7 @@
       st.reading = false;
       b.disabled = false;
       if (d.error) { msg.textContent = said(d); msg.className = 'msg err'; return; }
-      msg.textContent = d.more ? 'Read from Bukku. Earlier months were not read. Press Read from Bukku again.' : 'Read from Bukku.';
+      msg.textContent = d.more ? 'Read from Bukku. Earlier months were not read. Please try again.' : 'Read from Bukku.';
       msg.className = 'msg ok';
       load();
     });

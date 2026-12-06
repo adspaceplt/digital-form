@@ -481,7 +481,7 @@
     'bukku-unreachable': W.line.bukkuNoAnswer,
     'bukku-refused': W.line.bukkuRefused,
     'not-found': 'No Bukku bill has this number. Check the number, then try again.',
-    'no-bill': 'This bill is no longer in Bukku. Press Read from Bukku, then try again.',
+    'no-bill': 'This bill is no longer in Bukku. Read the bills from Bukku, then try again.',
     'moved-on': 'An asset has changed since, so the update cannot be undone. Edit the asset instead.',
     nothing: 'Tick the assets to update.',
     failed: 'The request failed. Please try again.'
