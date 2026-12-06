@@ -324,7 +324,7 @@
       declined: '已拒绝', declinedT: '您已拒绝此报价',
       withdrawn: '已撤回', withdrawnP: '此报价已于{d}起撤回。',
       monthSub: '每月小计', monthExcl: '每月（未含 ' + TX + '）',
-      sst: TX + ' {p}%', sstNone: '不适用 ' + TX, onceSub: '一次性小计', onceTag: '一次性',
+      sst: TX + ' {p}%', sstNone: TX + ' 不适用', onceSub: '一次性小计', onceTag: '一次性',
       packH: '套餐', aoH: '附加服务费率', aoLead: '以下服务可于合约期内任何月份另行申请，费率如下。所有费率均未含 ' + TX + '。',
       aoTerm: '附加服务不包括在上述费用内。每项附加服务须于开始前以书面确认，并于确认后次月开具发票。', aoExtra: '追加内容', pack: { not: function (list) { return '本套餐不包括' + list.map(function (x) { return String(x || '').trim().replace(/[.;。；]+$/, ''); }).join('、') + '。'; } },
       monthlyNone: '每月', firstNone: '首月', oneOffNone: '一次性合计',
