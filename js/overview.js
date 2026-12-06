@@ -920,7 +920,7 @@
     /* The clients nobody has asked lately: a line under the tiles, drawn
        only where there are some. */
     fbRead().then(function (d) {
-      var n = Number(d.quiet) || 0, m = Number(d.quiet_months) || 6;
+      var n = Number(d.quiet) || 0, m = Number(d.quiet_months) || Number(window.ADspaceMoney.setting('feedback_quiet_months'));
       if (!n) return;
       var p = document.createElement('p');
       p.className = 'ovw-fbquiet';
@@ -1930,7 +1930,8 @@
   function tlLate(n) { return n === 1 ? '1 day late' : n + ' days late'; }
   function tlTarget(d) {
     var t = d.target || {};
-    return { pct: tlNum(t.pct) == null ? 85 : tlNum(t.pct), late: tlNum(t.late_days) == null ? 1 : tlNum(t.late_days) };
+    var M = window.ADspaceMoney;
+    return { pct: tlNum(t.pct) == null ? Number(M.setting('timely_pct')) : tlNum(t.pct), late: tlNum(t.late_days) == null ? Number(M.setting('timely_late_days')) : tlNum(t.late_days) };
   }
   function tlRate(x) {
     var n = Number(x.n) || 0;

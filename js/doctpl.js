@@ -518,6 +518,7 @@
     $('dtplUseLevel').value = v.use_level || 'work';
     $('dtplTo').value = v.to_line || ''; $('dtplAttn').value = v.attention_line || '';
     $('dtplAddr').value = v.address_line || ''; $('dtplDate').value = v.date_line || '';
+    if (window.ADspaceRich) window.ADspaceRich.attach($('dtplBody'));
     $('dtplSubject').value = v.subject || ''; $('dtplBody').value = v.body || '';
     $('dtplClosing').value = v.closing_line || '';
     /* An HR letter type stays HR's; a client letter type is never HR's. */
@@ -547,6 +548,7 @@
   var lastField = null;
   function insertField(name) {
     var el = lastField && document.body.contains(lastField) ? lastField : $('dtplBody');
+    if (window.ADspaceRich && window.ADspaceRich.insert(el, '{' + name + '}')) return;
     var word = '{' + name + '}', at = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
     var end = typeof el.selectionEnd === 'number' ? el.selectionEnd : at;
     el.value = el.value.slice(0, at) + word + el.value.slice(end);
@@ -623,6 +625,8 @@
       return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
         '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" maxlength="400" placeholder="' + esc(f.hint || '') + '"></div></div>';
     }).join('');
+    /* A paragraph asked at issue is a body box: the rich text toolbar (item m). */
+    if (window.ADspaceRich) Array.prototype.forEach.call($('ndOwn').querySelectorAll('textarea[data-own]'), window.ADspaceRich.attach);
     own.forEach(function (f) {
       if (f.type === 'list') {
         nd.lists[f.name] = (lists[f.name] || []).slice();

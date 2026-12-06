@@ -466,6 +466,8 @@
         /* A damage report's reference (COMPANY ASSETS 2, 2026-12-06). */
         biz && { id: 'dmgno', name: 'Damage report numbers', kind: 'edit', meta: line('dmgno'), open: function () { openAstNo('damage'); } }]],
       ['Plan', [biz && { id: 'usage', name: 'Storage and plan', kind: 'open', meta: line('usage'), open: openUsage },
+        biz && num('plan_db_mb') != null && { id: 'dbplan', name: 'Database plan', kind: 'edit',
+          meta: parts([num('plan_db_mb') + ' MB', 'alert at ' + num('plan_db_alert_pct') + '%']) },
         /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
            minutes against the cap, the switch, the wait, the months a
            transcript is kept and the agent. */
@@ -588,7 +590,8 @@
       may('reports.ai') && { id: 'aiuse', name: 'AI usage and limits', kind: 'open', meta: line('aiuse'),
         open: function (btn) { if (W.ADspaceReports && W.ADspaceReports.aiUsage) W.ADspaceReports.aiUsage(btn); } },
       biz && { id: 'prices', name: 'AI prices', kind: 'edit',
-        meta: pin == null ? '' : parts(['US$ ' + pin + ' per million input tokens', 'US$ ' + pout + ' per million output tokens']) }]]]);
+        meta: pin == null ? '' : parts(['US$ ' + pin + ' per million input tokens', 'US$ ' + pout + ' per million output tokens',
+          'US$ ' + num('ai_price_image') + ' per picture']) }]]]);
     /* Messages (the overnight review, 2026-11-10): what the portal sends
        and how, by channel, as the Messages section is (Email, WhatsApp). */
     var rep2 = num('wa_repeat_hours'), qwa = num('quote_wa_day');
@@ -735,7 +738,7 @@
         biz && { id: 'astdispute', name: 'Dispute window', kind: 'edit',
           meta: num('asset_dispute_days') == null ? '' : plural(Number(num('asset_dispute_days')), 'day', 'days') + ' from the decision' },
         biz && { id: 'astdeduct', name: 'Salary deduction', kind: 'edit',
-          meta: num('asset_deduct_months') == null ? '' : 'At most ' + plural(Number(num('asset_deduct_months')), 'month', 'months') + ' · at most RM ' +
+          meta: num('asset_deduct_months') == null ? '' : 'At most ' + plural(Number(num('asset_deduct_months')), 'month', 'months') + ' · at most ' + AGENCY.currency_sign + ' ' +
             Number(num('asset_deduct_max')).toFixed(2) + ' per month · never above half of monthly wages · written consent required' },
         biz && { id: 'astcheck', name: 'Yearly check', kind: 'edit',
           meta: num('asset_check_month') == null ? '' : Number(num('asset_check_month')) ? 'Every ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
@@ -796,7 +799,7 @@
     ['portal', 'Portal', [['general', 'Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['access', 'Access, sign-in and data retention', ['teamaccess', 'delreq', 'demo', 'idle', 'abroadays', 'reveal', 'actkeep', 'healthkeep']],
       ['pages', 'Pages and notices', ['pages', 'build', 'announce', 'notice']],
-      ['usage', 'Usage and plan', ['usage', 'aiuse', 'prices']]]],
+      ['usage', 'Usage and plan', ['usage', 'dbplan', 'aiuse', 'prices']]]],
     /* Messages (QR's change 1): what is sent and when, then every email's
        and WhatsApp's wording, with the mailboxes replies go to. */
     ['messages', 'Messages', [['auto', 'Sent by the portal', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
@@ -825,7 +828,7 @@
     /* What the System account alone sees and changes (multi-company
        releases 1 and 2): drawn for nobody else, admins included. Always
        on folds into the features as a locked row. */
-    ['system', 'System', [['system', 'Web addresses and deploy key', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files', 'ag-deploykey']],
+    ['system', 'System', [['system', 'Web addresses and deploy key', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files', 'ag-deploykey', 'ag-verifyfrom']],
       ['modules', 'Features', ['mod-ops', 'mod-review', 'mod-scripts', 'mod-reports', 'mod-whatsapp', 'mod-clients', 'mod-campaigns', 'mod-suppliers', 'mod-bukku',
         'mod-core', 'mod-register', 'mod-services', 'mod-links', 'mod-handbook', 'mod-outstation', 'mod-hiring', 'mod-health', 'mod-personnel', 'mod-performance']],
       ['plan', 'Plan limits', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
@@ -1425,6 +1428,11 @@
       var kind = a.locked && !unlocked ? 'lock' : 'edit';
       return { id: id, name: a.name, kind: kind, meta: a.meta() || 'Not set', open: function (btn) { openAgency(id, btn); } };
     });
+    /* The day /verify/ prints document IDs from, fixed by migration and shown
+       here (Saved settings = every display, 2026-12-07). */
+    var vf = String(num('verify_code_from') || '');
+    if (sys && /^\d{8}$/.test(vf)) out.push({ id: 'ag-verifyfrom', name: 'Document IDs printed from', kind: 'lock',
+      meta: window.ADspaceClock.date(vf.slice(0, 4) + '-' + vf.slice(4, 6) + '-' + vf.slice(6)) });
     if (sys) out.push({ id: 'ag-unlock', name: 'Web address editing', kind: 'act', act: unlocked ? 'Lock' : 'Unlock',
       meta: unlocked ? 'Unlocked' : 'Locked', open: function () { toggleUnlock(); } });
     return out;
@@ -1581,7 +1589,11 @@
               : r2.data.error === 'bad-email' ? (boxes.filter(function (b) { return b.key === r2.data.field; })[0] || { label: 'A mailbox' }).label + ': Enter a valid email address.'
               : 'Not saved. Try again.') : '';
           if (e) return e;
+          /* The General mailbox is printed on the built pages (the client
+             portal, the front door, the 404 cover): a save rebuilds them,
+             as the profile's does (2026-12-07). */
           rowSay('mailboxes')('Saved.', 'ok');
+          agDeploy().then(function (word) { rowSay('mailboxes')('Saved. ' + word, 'ok'); });
           return '';
         }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
       });
@@ -1742,7 +1754,7 @@
     var num = String(Number(n) >= 1 ? Math.floor(Number(n)) : 1);
     while (num.length < (Number(f.width) || 2)) num = '0' + num;
     var t = window.ADspaceClock.today();
-    return '#' + (f.prefix || 'OS') + String(t).slice(2, 4) + String(t).slice(5, 7) + num;
+    return '#' + (f.prefix || '') + String(t).slice(2, 4) + String(t).slice(5, 7) + num;
   }
   /* A request's number, every public submission's (ADP/{prefix}{YYMM}-{letters}, the letters
      random, never a count) and a revision's suffix under its family
@@ -1750,7 +1762,7 @@
   var REQ_EG = 'BCDFGH';
   function reqWord(f) {
     var t = window.ADspaceClock.today(), w = Math.max(3, Math.min(6, Number(f.width) || 3));
-    return 'ADP/' + (f.prefix || 'REQ') + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + REQ_EG.slice(0, w);
+    return 'ADP/' + (f.prefix || '') + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + REQ_EG.slice(0, w);
   }
   function revWord(f) {
     var w = Math.max(1, Math.min(3, Number(f.width) || 1)), n = '1';
@@ -2186,6 +2198,8 @@
     return next ? 'Next ' + next.name + ', ' + holDay(next.day) : 'None ahead';
   }
   function holLine() { var meta = holMeta(); if (meta) fillLine('holidays', meta); }
+  /* A holiday saved or deleted reaches My Work's calendar at once (2026-12-07). */
+  function holChanged() { document.dispatchEvent(new CustomEvent('adspace-holidays')); }
   function readHol(done) {
     var y = Number(holToday().slice(0, 4));
     db.rpc('public_holidays_between', { p_from: y + '-01-01', p_to: (y + 1) + '-12-31' }).then(function (r) {
@@ -2266,7 +2280,7 @@
       if (said) { holMsg(said); if (btn) btn.disabled = false; nameF.focus(); return; }
       hol.year = Number(day.slice(0, 4)); hol.editing = null;
       readHol(function () {
-        paintHol(); paint(); say(''); holMsg(was ? 'Saved.' : 'Added.', 'ok');
+        paintHol(); paint(); say(''); holMsg(was ? 'Saved.' : 'Added.', 'ok'); holChanged();
         if (!was) { var n = $('holNewName'); if (n) n.focus(); }
       });
     }).catch(function (e) { holMsg((e && e.message) || 'Not saved. Please try again.'); if (btn) btn.disabled = false; });
@@ -2284,7 +2298,7 @@
           var said = holSaid(r);
           if (said) return said;
           hol.editing = null;
-          return new Promise(function (ok) { readHol(function () { paintHol(); paint(); holMsg('Deleted.', 'ok'); ok(''); }); });
+          return new Promise(function (ok) { readHol(function () { paintHol(); paint(); holMsg('Deleted.', 'ok'); holChanged(); ok(''); }); });
         }).catch(function (e) { return (e && e.message) || 'Not deleted. Please try again.'; });
       });
   }

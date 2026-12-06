@@ -7608,7 +7608,8 @@ raya-2026        https://example.com/raya"></textarea>
   "tpl": {"src": "/js/tpl.js?v=dev"},
   "smreport": {"src": "/js/smreport.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl"]},
   "reports": {"src": "/js/reports.js?v=dev", "uses": ["documents", "smreport"]},
-  "register": {"src": "/js/register.js?v=dev", "first": ["documents", "letters"], "uses": ["documents", "letters", "quotes", "seal", "crm", "doctpl"]},
+  "rich": {"src": "/js/rich.js?v=dev"},
+  "register": {"src": "/js/register.js?v=dev", "first": ["documents", "letters", "rich"], "uses": ["documents", "letters", "quotes", "seal", "crm", "doctpl", "rich"]},
   "suppliers": {"src": "/js/suppliers.js?v=dev", "uses": ["letters", "register", "bukku"]},
   "hiring": {"src": "/js/hiring.js?v=dev", "uses": ["documents", "seal", "hrdocs", "hrforms", "team"]},
   "bukku": {"src": "/js/bukku.js?v=dev"},
@@ -7645,7 +7646,7 @@ raya-2026        https://example.com/raya"></textarea>
   "outstation": {"src": "/js/outstation.js?v=dev"},
   "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl", "assets"]},
   "tplstore": {"src": "/js/tplstore.js?v=dev"},
-  "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl"], "uses": ["documents", "letters", "tpl", "register", "seal", "tplstore"]},
+  "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl", "rich"], "uses": ["documents", "letters", "tpl", "register", "seal", "tplstore", "rich"]},
   "screencheck": {"src": "/js/screencheck.js?v=dev"}
 }
 </script>

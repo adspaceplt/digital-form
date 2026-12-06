@@ -66,7 +66,12 @@
     watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3,
     /* Team email reminders (2026-12-05): on, at 8:30am, urgent after 24
        hours, each colleague only without phone notifications. */
-    team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2 };
+    team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2,
+    /* Every other seed a page reads, so no page keeps its own default
+       (Saved settings = every display, 2026-12-07). */
+    wa_repeat_hours: 24, quote_wa_day: 30, quote_details_close_days: 7, meta_checks: 0,
+    timely_pct: 85, timely_late_days: 1, outstation_accuracy_m: 50, outstation_office_radius_m: 100,
+    plan_db_mb: 500, plan_db_alert_pct: 80 };
   var ROWS = [];
   var loading = null;
   function today() {
@@ -116,7 +121,6 @@
     var p = loading = db.rpc('app_settings_read').then(function (r) {
       if (r.error || !r.data) { if (loading === p) loading = null; return null; }
       ROWS = (r.data.settings || []).map(function (x) { return { key: x.key, from: String(x.from).slice(0, 10), value: x.value, by: x.by, at: x.at }; });
-      TAX.rate = setting('sst_pct') / 100; TAX.label = taxLabel();
       /* Read afresh: what follows a switch (a send drawn off) repaints. */
       try { document.dispatchEvent(new CustomEvent('adspace-settings')); } catch (e) { /* an old browser */ }
       return r.data;
@@ -166,8 +170,6 @@
     hit.sort(function (a, b) { return (/^SV/i.test(b.code) ? 1 : 0) - (/^SV/i.test(a.code) ? 1 : 0) || String(a.code).localeCompare(String(b.code)); });
     return hit[0] || null;
   }
-  // Malaysian service tax. One rate, because we are one entity.
-  var TAX = { label: ag('tax_label') + ' ' + FIRST.sst_pct + '%', rate: FIRST.sst_pct / 100 };
 
   function market(m) { var h = home(); return MARKETS[String(m || h).toUpperCase()] || MARKETS[h]; }
 
