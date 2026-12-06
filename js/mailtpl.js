@@ -146,7 +146,7 @@
       var CK = { quotation: 'Quotation', offer: 'Letter of Offer', letter: 'Client letter' };
       ((a[1] && a[1].rows) || []).forEach(function (t) {
         out.push({ id: 'client:' + t.kind, rec: 'clients', sec: 'Client documents', name: CK[t.kind] || t.kind, kind: 'client',
-          pvBtn: t.kind === 'quotation' ? 'View quotation' : '', subject: t.subject, body: t.body,
+          subject: t.subject, body: t.body,
           save: function (v) { return saveWith('client_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body }); } });
       });
       [[a[2], 'overdue', 'Overdue reminder', 'invoice_email_template_save'], [a[3], 'invoice', 'Invoice email', 'invoice_send_template_save']].forEach(function (x) {
@@ -167,19 +167,19 @@
          link's button its own, the receipt none. */
       ((a[11] && a[11].rows) || []).forEach(function (t) {
         out.push({ id: 'pos:' + t.kind, rec: 'clients', sec: 'Payments', name: t.kind === 'link' ? 'Payment link' : 'Payment receipt', kind: 'pos',
-          btn: t.kind === 'link', pvBtn: t.kind === 'link' ? t.button : '', subject: t.subject, body: t.body, button: t.button || '',
+          btn: t.kind === 'link', subject: t.subject, body: t.body, button: t.button || '',
           save: function (v) { return saveWith('pos_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: t.kind === 'link' ? v.button : null }); } });
       });
       /* A document's request to sign and its signed copy (DOCUMENT TEMPLATE
          SIGNING, 2026-12-05): each with its button. */
       ((a[12] && a[12].rows) || []).forEach(function (t) {
         out.push({ id: 'docsign:' + t.kind, rec: 'clients', sec: 'Signing', name: t.kind === 'request' ? 'Request to sign' : 'Signed copy', kind: 'docsign',
-          btn: true, pvBtn: t.button, subject: t.subject, body: t.body, button: t.button || '',
+          btn: true, subject: t.subject, body: t.body, button: t.button || '',
           save: function (v) { return saveWith('docsign_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: v.button }); } });
       });
       ((a[13] && a[13].rows) || []).forEach(function (t) {
         out.push({ id: 'team:' + t.kind, rec: 'team', sec: 'Reminders', name: TM_WORD[t.kind] || t.kind, kind: 'team',
-          btn: true, pvBtn: t.button, subject: t.subject, body: t.body, button: t.button || '',
+          btn: true, subject: t.subject, body: t.body, button: t.button || '',
           save: function (v) { return saveWith('team_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: v.button }); } });
       });
       ((a[4] && a[4].rows) || []).forEach(function (t) {
@@ -189,7 +189,7 @@
       var SK = { approved: 'Supplier approved', request: 'Details request', document: 'Document' };
       ((a[5] && a[5].rows) || []).forEach(function (t) {
         out.push({ id: 'supplier:' + t.purpose, rec: 'suppliers', sec: 'Supplier emails', name: SK[t.purpose] || t.purpose, kind: 'supplier',
-          pvBtn: t.purpose === 'request' ? 'Provide details' : '', subject: t.subject, body: t.body,
+          subject: t.subject, body: t.body,
           save: function (v) { return saveWith('supplier_email_template_save', { p_purpose: t.purpose, p_subject: v.subject, p_body: v.body }); } });
       });
       ((a[6] && a[6].rows) || []).forEach(function (t) {
@@ -407,12 +407,6 @@
   }
   var TEXTS = ['subject', 'subject2', 'body', 'button', 'legal', 'disclaimer', 'foot'];
   function texts() { return TEXTS.map(val).join('\n'); }
-  function marked(text, list) {
-    return esc(text).replace(/\{\s*([^{}]*?)\s*\}/g, function (all, k) {
-      var ok = list.indexOf(k.toLowerCase().replace(/\s+/g, ' ')) >= 0;
-      return '<span class="mt-f' + (ok ? '' : ' is-bad') + '">' + all + '</span>';
-    });
-  }
   function preview() {
     var it = st.ed, list = fieldsOf(it.kind);
     var bad = odd(texts(), list);
@@ -423,29 +417,51 @@
       var el = $('mt-' + n);
       if (el) el.setAttribute('aria-invalid', String(odd(el.value, list).length > 0));
     });
-    /* As the email draws it (_shared/mail.ts, 2026-11-29): the subject as
-       its heading, a paragraph of numbered lines a list, the one button
-       after the first list, else after the message, then the footer. */
-    var paras = val('body').split(/\n{2,}/).filter(Boolean);
-    var STEP = /^\d{1,2}[.)]\s+\S/;
-    var steps = function (p) { var ls = p.split('\n'); return ls.length > 1 && ls.every(function (l) { return STEP.test(l.trim()); }); };
-    var btn = val('button') ? marked(val('button'), list) : it.pvBtn ? esc(it.pvBtn) : '';
-    var at = btn ? paras.map(steps).indexOf(true) : -1;
-    var btnHtml = btn ? '<p class="mt-pv-btn"><span>' + btn + '</span></p>' : '';
-    var body = paras.map(function (p, i) {
-      var h = steps(p) ? '<ol>' + p.split('\n').map(function (l) { return '<li>' + marked(l.trim().replace(/^\d{1,2}[.)]\s+/, ''), list) + '</li>'; }).join('') + '</ol>'
-        : '<p>' + marked(p, list).replace(/\n/g, '<br>') + '</p>';
-      return h + (i === at ? btnHtml : '');
-    }).join('');
-    var links = [AGENCY.website, 'Privacy Policy', 'Service Terms'].filter(Boolean).map(esc).join(' · ');
-    $('mtPreview').innerHTML = '<div class="inv-mail-card">' +
-      '<p class="mt-pv-subj">' + (val('subject') ? marked(val('subject'), list) : '<span class="mt-pv-none">No subject</span>') + '</p>' +
-      (paras.length ? body : '<p class="mt-pv-none">No message</p>') +
-      (btn && at < 0 ? btnHtml : '') +
-      (val('foot') ? '<p class="mt-pv-mu">' + marked(val('foot'), list) + '</p>' : '') +
-      '<div class="inv-mail-foot"><p>' + esc(AGENCY.legal_name || '') + '</p><p>' + links + '</p>' +
-      (val('legal') ? '<p class="mt-pv-fine">' + marked(val('legal'), list) + '</p>' : '') +
-      (val('disclaimer') ? '<p class="mt-pv-fine">' + marked(val('disclaimer'), list) + '</p>' : '') + '</div></div>';
+    /* The email as it is sent, filled with sample values, from the one
+       renderer (`mail-preview`), a moment after the typing stops. */
+    clearTimeout(st.pvT);
+    st.pvT = setTimeout(function () {
+      if (st.ed !== it) return;
+      var id = String(it.id), cut = id.indexOf(':');
+      var family = id.slice(0, cut), kind = id.slice(cut + 1);
+      if (family === 'invoice') kind = kind === 'overdue' ? 'reminder' : 'invoice';
+      if (family === 'free') kind = '';
+      render($('mtPreview'), { family: family, kind: kind, sample: true, fields: list,
+        words: { subject: it.two ? val('subject2') || val('subject') : val('subject'), body: val('body'), button: val('button') || it.button || '',
+          legal: val('legal'), disclaimer: val('disclaimer'), foot: val('foot') } });
+    }, 250);
+  }
+  /* An email drawn by `mail-preview` through the senders' own renderer
+     (ONE EMAIL RENDERER, 2026-12-06), on its own white page in a frame
+     sized to it: Settings' preview and every send sheet's alike. A later
+     ask for the same host replaces an earlier one still out. */
+  var PV_FAIL = 'The preview could not be generated. Please try again.', PV_SEEN = {};
+  function render(host, req) {
+    if (!host) return Promise.resolve();
+    var seq = host.mvSeq = (host.mvSeq || 0) + 1;
+    var fr = host.querySelector('iframe.mail-frame');
+    if (!fr) {
+      host.innerHTML = '<iframe class="mail-frame" sandbox="allow-same-origin" title="Email preview"></iframe><p class="msg mail-frame-msg" role="status"></p>';
+      fr = host.querySelector('iframe.mail-frame');
+      fr.addEventListener('load', function () {
+        var d = fr.contentDocument;
+        if (d && d.documentElement) fr.style.height = d.documentElement.scrollHeight + 'px';
+      });
+    }
+    var key = JSON.stringify(req);
+    if (PV_SEEN[key]) { fr.hidden = false; fr.srcdoc = PV_SEEN[key]; return Promise.resolve(); }
+    host.setAttribute('aria-busy', 'true');
+    return window.ADspaceAPI.invokeFn('mail-preview', req).then(function (r) {
+      if (r && !r.error && r.data && r.data.html) PV_SEEN[key] = r.data.html;
+      if (seq !== host.mvSeq) return;
+      host.removeAttribute('aria-busy');
+      var m = host.querySelector('.mail-frame-msg');
+      var ok = !r.error && r.data && r.data.html;
+      m.className = 'msg mail-frame-msg' + (ok ? '' : ' err');
+      m.textContent = ok ? '' : r.why && r.why !== 'bad-request' ? r.why : PV_FAIL;
+      fr.hidden = !ok;
+      if (ok) fr.srcdoc = r.data.html;
+    });
   }
   function insert(field) {
     var el = last && document.body.contains(last) ? last : $('mt-body');
@@ -570,5 +586,5 @@
     $('mtEdClose').addEventListener('click', back);
   }
 
-  window.ADspaceMailTpl = { open: open, may: mayRec, count: count, RECS: RECS, NAME: REC_WORD, _odd: odd };
+  window.ADspaceMailTpl = { open: open, may: mayRec, count: count, render: render, RECS: RECS, NAME: REC_WORD, _odd: odd };
 })();

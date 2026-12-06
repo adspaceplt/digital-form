@@ -160,11 +160,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
-import { esc, FONT, layout, resend, sender, button, queue } from '../_shared/mail.ts';
-import { agencyProfile, portalUrl } from '../_shared/agency.ts';
-/* Where a reminder's View invoices opens: the client portal's Services tab,
-   which lists the client's invoices. */
-const servicesUrl = async () => portalUrl(await agencyProfile()) + '/client/?tab=services';
+import { resend, sender, queue } from '../_shared/mail.ts';
+import { renderMail, money, day, invoiceTable, partWord } from '../_shared/mailrender.ts';
+/* The invoice table and an instalment's words, read by the suites here. */
+export { invoiceTable, partWord };
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -1288,15 +1287,6 @@ export function overdueOf(inv: any, today: string): any | null | undefined {
   if (open === null) return undefined;
   return overdueFrom(open, cents(inv.balance), today);
 }
-/* The instalments a line covers, first to last: "Instalment 2 of 3", or
-   "Instalments 1 to 2 of 3" where several have passed (review 2026-10-29,
-   4: the last one's number stood beside the first one's date). `n` is the
-   last, as an open page before this read it. */
-export function partWord(p: any): string {
-  if (!p || !p.of) return '';
-  const from = Number(p.from || p.n), to = Number(p.to || p.n);
-  return from === to ? 'Instalment ' + to + ' of ' + p.of : 'Instalments ' + from + ' to ' + to + ' of ' + p.of;
-}
 /* What of an invoice read whole is overdue: `openTerms` read whole. */
 export function overdueWhole(inv: any, today: string): any | null {
   return overdueFrom(openTerms(inv, true) || [], cents(inv.balance), today);
@@ -1782,41 +1772,6 @@ export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: nu
     more: !back || back > from || settle.length >= 24 };
 }
 
-const money = (n: number, cur: string) => (cur === 'MYR' ? 'RM ' : cur === 'SGD' ? 'S$ ' : cur + ' ') +
-  cents(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
-const day = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : ''; };
-/* The invoices as the email's table (redrawn 2026-11-29, the user's
-   approved mock-up): hairline rows, Invoice, Due and Amount due, built here
-   from Bukku's figures read at the send, never from a page. A reminder
-   carries one View invoices button to the client portal's Services, where
-   every invoice is; an invoice email one View PDF button for one invoice,
-   else each row its own View PDF. Totals are kept per currency. */
-export function invoiceTable(lines: any[], portal?: string): string {
-  const cell = 'padding:12px 0;border-top:1px solid #e0e0e0;font-size:15px;line-height:1.4;color:#1a1a1a;';
-  const head = 'padding:0 0 10px;font-size:13px;font-weight:600;color:#666666;text-align:left;';
-  const many = lines.length > 1 && !portal;
-  const rows = lines.map((l) => '<tr class="rw"><td style="' + cell + '">' + esc(l.number) +
-      (l.part ? '<br><span style="font-size:13px;color:#666666;">' + esc(partWord(l.part)) + '</span>' : '') + '</td>' +
-    '<td class="hide-sm" style="' + cell + 'white-space:nowrap;">' + esc(day(l.due)) + '</td>' +
-    '<td style="' + cell + 'text-align:right;white-space:nowrap;">' + esc(money(l.amount, l.currency)) + '</td>' +
-    (many ? '<td style="' + cell + 'padding-left:16px;text-align:right;white-space:nowrap;">' +
-      (l.link ? '<a href="' + esc(l.link) + '" style="color:#0066cc;text-decoration:none;font-weight:500;font-size:14px;">View PDF</a>' : '') + '</td>' : '') +
-    '</tr>').join('');
-  const byCur: Record<string, number> = {};
-  for (const l of lines) byCur[l.currency] = cents((byCur[l.currency] || 0) + l.amount);
-  const tot = Object.keys(byCur).sort().map((c) => money(byCur[c], c)).join('<br>');
-  const table = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 24px;font-family:' + FONT + ';">' +
-    '<tr class="rw"><th style="' + head + '">Invoice</th><th class="hide-sm" style="' + head + '">Due</th>' +
-    '<th style="' + head + 'text-align:right;">Amount due</th>' + (many ? '<th style="' + head + '"></th>' : '') + '</tr>' + rows +
-    '<tr class="rw"><td style="' + cell + 'font-weight:700;">Total due</td><td class="hide-sm" style="' + cell + '"></td>' +
-    '<td style="' + cell + 'font-weight:700;text-align:right;white-space:nowrap;">' + tot + '</td>' + (many ? '<td style="' + cell + '"></td>' : '') + '</tr></table>';
-  const one = portal ? button({ label: 'View invoices', url: portal })
-    : !many && lines[0] && lines[0].link ? button({ label: 'View PDF', url: lines[0].link })
-    : '';
-  return table + one;
-}
-
 /* A contact counts for a client where it is the client's own, or its
    company bills that client (`clients`, BUKKU BY ENTITY). */
 export function billsFor(link: any, client: string): boolean {
@@ -1933,9 +1888,8 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
   if (begun.error) return json({ error: 'needs-update' }, 200, origin);
   const b = begun.data || {};
   if (b.error) return json({ ...b, ...left }, 200, origin);
-  const heading = String(b.subject || '').split(/\s+·\s+/)[0].trim() || (deliver ? 'Invoice' : 'Payment reminder');
-  const html = await layout({ heading, body: String(b.body || ''), preheader: String(b.subject || ''), block: invoiceTable(lines, deliver ? undefined : await servicesUrl()),
-    fine: [String(b.legal || ''), String(b.disclaimer || '')] });
+  const { html } = await renderMail('invoice', deliver ? 'invoice' : 'reminder',
+    { subject: String(b.subject || ''), body: String(b.body || ''), legal: String(b.legal || ''), disclaimer: String(b.disclaimer || '') }, { lines });
   const text = String(b.body || '').replace(/\{\s*invoices\s*\}/i, lines.map((l) => l.number + '  ' + money(l.amount, l.currency) +
     '  due ' + day(l.due) + (l.link ? '  ' + l.link : '')).join('\n'));
   const who = await sender('finance');
