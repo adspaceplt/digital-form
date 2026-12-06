@@ -187,9 +187,17 @@ select x.name, x.grp, x.life, x.sort
  where not exists (select 1 from public.asset_types);
 
 /* Asset numbers beside the others (Settings › Numbering): AST-0001. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+/* Restated only while it lacks 'asset': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''asset''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('asset', 'AST', 4, 1)
 on conflict (kind) do nothing;
 

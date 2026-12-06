@@ -27,12 +27,12 @@
     '      <span class="headmark"><h2>Payments</h2></span>',
     '      <button class="btn btn-primary" id="posNew" type="button">New payment</button>',
     '    </div>',
-    '    <dl class="cx-figs pos-figs" id="posFigs">',
-    '      <div><dt>Collected today</dt><dd id="figIn">–</dd></div>',
-    '      <div><dt>Waiting</dt><dd id="figWait">–</dd></div>',
-    '      <div><dt>Payments today</dt><dd id="figN">–</dd></div>',
-    '    </dl>',
     '    <section class="panel pos-list">',
+    '      <dl class="cx-figs pos-figs" id="posFigs">',
+    '        <div><dt>Collected today</dt><dd id="figIn">–</dd></div>',
+    '        <div><dt>Waiting</dt><dd id="figWait">–</dd></div>',
+    '        <div><dt>Payments today</dt><dd id="figN">–</dd></div>',
+    '      </dl>',
     '      <div class="pos-bar">',
     '        <select class="select" id="posRange" data-seg data-strip aria-label="Show">',
     '          <option value="today">Today</option>',
@@ -166,7 +166,7 @@
   var SAID = {
     denied: 'You do not have permission to take payments. Please ask an admin.',
     'bad-amount': 'Enter an amount from RM 1.00 to RM 999,999.99.',
-    'bad-methods': 'Choose at least one way to pay.',
+    'bad-methods': 'Choose at least one payment method.',
     'bad-expiry': 'Choose how long the link stays open.',
     'bad-email': 'Enter a valid email address.',
     'too-long': 'Enter a name of up to 80 characters.',
@@ -190,8 +190,13 @@
     'bukku-not-set-up': 'Bukku is not set up yet. Please contact an admin.',
     'bukku-unreachable': 'Bukku could not be reached. Please try again.'
   };
-  var said = function (code) { return SAID[code] || 'The request failed. Please try again.'; };
   var METHOD = { fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card', apple_pay: 'Apple Pay' };
+  /* A way to pay HitPay refused names itself (pay-create switched it off
+     in Settings). */
+  var said = function (code, d) {
+    if (code === 'method-off') return ((d && d.method === 'card' ? 'Card and Apple Pay' : METHOD[d && d.method]) || 'This payment method') + ' is not enabled in HitPay. Choose another payment method, or ask an admin to turn it on in HitPay and in Settings.';
+    return SAID[code] || 'The request failed. Please try again.';
+  };
 
   function msg(id, text, tone) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
   /* The page's name on every cover, and nothing it does (js/gate.js). */
@@ -221,7 +226,10 @@
     return A.invokeFn('pay-create', body).then(function (r) {
       var d = r.data || {};
       if (!r.error) return d;
-      return { error: d.error || 'failed', payment: d.payment };
+      /* The refusal whole, with what came with it (the way to pay refused). */
+      var out = {}; Object.keys(d).forEach(function (k) { out[k] = d[k]; });
+      out.error = d.error || 'failed';
+      return out;
     });
   }
 
@@ -386,7 +394,7 @@
         load();
         undoBar('Link ' + p.ref + ' cancelled.', function () {
           act({ action: 'reopen', id: p.id }).then(function (r) {
-            msg('posMsg', r.error ? said(r.error) : 'Undone.', r.error ? 'err' : 'ok');
+            msg('posMsg', r.error ? said(r.error, r) : 'Undone.', r.error ? 'err' : 'ok');
             load();
           });
         });
@@ -451,6 +459,20 @@
     ['newAmount', 'newName', 'newEmail'].forEach(function (id) { $(id).value = ''; });
     window.ADspaceSheet.show($('newSheet'), { opener: btn });
     paintMode();
+    paintMethods();
+  }
+  /* Only the ways to pay switched on in Settings (Accounting, Payment
+     methods): one HitPay refused is never offered. A database from before
+     the list offers all three, as it did. */
+  function paintMethods() {
+    return rpc('pos_methods').then(function (d) {
+      var on = d && Array.isArray(d.methods) ? d.methods : null;
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="posMethod"]'), function (x) {
+        var shown = !on || on.indexOf(x.value) >= 0;
+        x.closest('label').hidden = !shown;
+        if (!shown) x.checked = false;
+      });
+    });
   }
   function create() {
     var methods = Array.prototype.map.call(document.querySelectorAll('input[name="posMethod"]:checked'), function (x) { return x.value; });
@@ -474,7 +496,12 @@
     go.disabled = true; msg('newMsg', '');
     act(body).then(function (d) {
       go.disabled = false;
-      if (d.error) { msg('newMsg', said(d.error)); if (d.error === 'busy' || d.error === 'not-open') { st.invoices = null; readInvoices(); } return; }
+      if (d.error) {
+        msg('newMsg', said(d.error, d));
+        if (d.error === 'busy' || d.error === 'not-open') { st.invoices = null; readInvoices(); }
+        if (d.error === 'method-off') paintMethods();
+        return;
+      }
       st.invoices = null;
       window.ADspaceSheet.clean();
       window.ADspaceSheet.close();
