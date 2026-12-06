@@ -929,3 +929,11 @@ Moved from DESIGN.md §4 on 2026-11-22.
 | A read group with its own act (Brand: Meta) | `.readgroup` > `.readgroup-head` (the `fsec-h` title, then a `.btn-sm` with its glyph at the right edge) over its `dl.ovfacts`; its sheet holds a ticked list (`.meta-accs`, its own scroll past 40dvh) and the selects |
 | An AI analysis read first (a client's Brand analysis) | `.readgroup.ba`: the head's acts at the right (`.ba-acts`: blue Confirm while a draft, then Run analysis / Run again with the AI mark, a ⋯ once confirmed), State, Version and Read from as `.ovfacts` (always open), then a fold a section (`.ba-fold`: a hairline over it, the `fsec-h` title over its summary line in 12.5 mute cut to one line, the chevron at the right edge; shut, remembered per client, Brand positioning open on a draft), points as `.ba-list`, sources as `.plink`s and other versions as `.linkbtn`s each in a fold of their own; a line of parts holds each part whole (`.ba-part`) |
 | A client's checklist (`js/checklists.js`) | Read first: `.ovcard.ck-head` (title over version, `.ck-ctl` the state, Write with AI, Preview PDF and Download beside it (no ⋯), then `.ovfacts`), a `.ck-sec` card a section (its `fsec-h`, Edit with the pen at the right, a platform's Not applicable beside it): ticks as `.ck-row.is-tick` pressed in place, answers as `dl.ovfacts`, a table read as `.ck-table.is-read`; Edit is `#ckEditSheet`, never a field open on the pane. A sheet's table stacks a row a `--sunk` card under `data-narrow="560"`, never cells splitting a word |
+- A test client (`clients.is_test`, TEST CLIENT, 2026-12-06; QR): a client
+  kept for trying the portal, marked from the record's ⋯ (Mark as test
+  client / Unmark test client) at Clients Manage through
+  `client_test_set` alone (`clients_test_guard` refuses a page's own write,
+  insert included), filed `client.edited` from and to, Undo on the record;
+  the name carries a grey Test client tag. It stays in every list and
+  picker (work can be tried on it) and leaves every watch and figure
+  (`docs/rules/dashboard.md`). Never found by its name or code.

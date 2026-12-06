@@ -228,7 +228,7 @@
         /* The Dashboard's own columns too, so the Operations and Sales cards
            it draws here read this list, never every client again (audit 2026-11-15). */
         return db.from('clients').select('id, name, slug, client_code, stage, stage_reason, stage_log, stage_since, created_at, source, owner, sales_by, market, industry, bill_sgd, ' +
-          'restricted_platform, restricted_since, restricted_note, stage_next, stage_next_on, stage_next_reason').order('id');
+          'restricted_platform, restricted_since, restricted_note, stage_next, stage_next_on, stage_next_reason').eq('is_test', false).order('id');
       }).then(rows).then(function (l) { return l || []; });
     });
   }
