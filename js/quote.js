@@ -204,7 +204,7 @@
           agree: 'Tick the box to confirm you are authorised to sign.', code: 'Enter the six-digit code.',
           wrong: 'The code is incorrect. {n} attempts remaining.', wrong1: 'The code is incorrect. 1 attempt remaining.',
           locked: 'Too many incorrect attempts. Please send a new code.', expired: 'This code has expired. Please send a new code.',
-          noCode: 'Please send a new code.', tooMany: 'Too many codes have been requested. Please try again in an hour.'
+          noCode: 'Please send a new code.', tooMany: window.ADspaceWords.en.codesMany
         }
       },
       lostT: 'Quotation not found', lostP: 'Please check the link, or request a new quotation.',
@@ -371,7 +371,7 @@
           agree: '请勾选，确认您获授权签署。', code: '请输入六位数验证码。',
           wrong: '验证码不正确，还可尝试{n}次。', wrong1: '验证码不正确，还可尝试1次。',
           locked: '错误次数过多，请重新发送验证码。', expired: '验证码已过期，请重新发送。',
-          noCode: '请重新发送验证码。', tooMany: '请求验证码次数过多，请一小时后再试。'
+          noCode: '请重新发送验证码。', tooMany: window.ADspaceWords.zh.codesMany
         }
       },
       lostT: '找不到报价', lostP: '请检查链接，或申请新的报价。',

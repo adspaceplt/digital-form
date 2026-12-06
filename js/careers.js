@@ -207,10 +207,10 @@
   };
   var DOCSAID = {
     wrong: 'The code is incorrect. Please try again.',
-    locked: 'This code can no longer be used. Please select Send a new code.',
-    'no-code': 'This code can no longer be used. Please select Send a new code.',
-    'code-expired': 'This code has expired. Please select Send a new code.',
-    'too-many': 'Too many codes have been requested. Please try again in an hour.',
+    locked: 'This code can no longer be used. Please request a new code.',
+    'no-code': 'This code can no longer be used. Please request a new code.',
+    'code-expired': 'This code has expired. Please request a new code.',
+    'too-many': window.ADspaceWords.en.codesMany,
     'locked-today': 'Too many incorrect codes have been entered today. Please try again tomorrow.',
     'code-needed': 'Please open the document again with a new code.',
     'bad-name': 'Enter your full name.', 'bad-agree': 'Please tick the confirmation.',
