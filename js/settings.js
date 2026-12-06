@@ -1866,9 +1866,7 @@
       });
     }).catch(function () { rowSay('payno')('Could not load. Refresh the page.', 'err'); });
   }
-  /* Asset numbers (COMPANY ASSETS, 2026-12-05): {prefix}-{n} or, with no
-     separator (`pattern` '', 2026-12-06), {prefix}{n}; a running count, the
-     next number kept above every number in use. */
+  /* Asset numbers: docs/rules/numbering.md. */
   function astSep(f) { return f.pattern === '' ? 'none' : 'hyphen'; }
   function astWord(f, prefix, width, next, sep) {
     var n = String(Math.max(1, Number(next || f.next) || 1)), w = Number(width || f.width) || 4;

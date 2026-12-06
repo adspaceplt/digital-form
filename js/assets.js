@@ -470,12 +470,7 @@
   }
 
   // ---- Match Bukku bills (2026-12-06) ---------------------------------------
-  /* Each asset with no Bukku bill beside the best line held for it
-     (`asset_bill_matches`, Full control): its price and its words, and how
-     sure. Nothing is taken by itself: only the ticked rows fill the purchase
-     date, the bill and the supplier (`asset_bill_take`), with Undo. Read
-     from Bukku reads the bills not yet held (`bukku-sync` `assetbills`),
-     asked again while any are left. */
+  /* docs/rules/assets.md, Match Bukku bills. */
   var bl = { d: null, picked: {}, reading: false };
   var SURE = { high: 'High', medium: 'Medium', low: 'Low' };
   var BILL_SAID = {
@@ -565,8 +560,6 @@
     }
     return el;
   }
-  /* Read from Bukku: every bill not yet held, a call at a time while any
-     are left. */
   function readBills(btn) {
     if (bl.reading) return;
     bl.reading = true; btn.disabled = true;
@@ -610,9 +603,6 @@
       });
     });
   }
-  /* An asset's Read bill: the bill by its number fills the purchase date,
-     the supplier and, where it is empty, the cost (the line sharing most of
-     the name's words, else a bill of one line). */
   function readBillInto(get, say, btn) {
     var num = String(get('bukku_bill').value || '').trim();
     if (!num) { say('Enter the Bukku bill number.', 'err'); return; }
