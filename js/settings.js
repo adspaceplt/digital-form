@@ -204,7 +204,7 @@
       return db.rpc('voice_usage').then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) throw r.error || new Error(d.error);
-        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.plan_min != null ? ['Plan limit ' + d.plan_min + ' minutes'] : []).concat(d.written_min != null ? ['Written answers ' + d.written_min + ' minutes'] : []).concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
+        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.plan_min != null ? ['Plan limit ' + d.plan_min + ' minutes'] : []).concat(d.written_min != null ? ['Written answers limit ' + d.written_min + ' minutes'] : []).concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
       });
     },
     voicesets: function () { return window.ADspaceHiring && window.ADspaceHiring.voiceSetsLine ? window.ADspaceHiring.voiceSetsLine() : Promise.resolve(''); },
@@ -461,7 +461,7 @@
         /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
            minutes against the cap, the switch, the wait, the months a
            transcript is kept and the agent. */
-        biz && { id: 'voice', name: 'Minutes and agent', kind: 'edit', meta: line('voice'), open: function () { openVoice(); } }]]]);
+        biz && { id: 'voice', name: 'Minutes and settings', kind: 'edit', meta: line('voice'), open: function () { openVoice(); } }]]]);
     /* Company (the Settings review, 2026-11-26): the office, its security
        and health, out of Portal, which keeps what changes the portal
        itself; no card holds more than five rows. Its mark is the building
@@ -577,7 +577,7 @@
       may('reports.ai') && { id: 'aiuse', name: 'AI usage and limits', kind: 'open', meta: line('aiuse'),
         open: function (btn) { if (W.ADspaceReports && W.ADspaceReports.aiUsage) W.ADspaceReports.aiUsage(btn); } },
       biz && { id: 'prices', name: 'AI prices', kind: 'edit',
-        meta: pin == null ? '' : parts(['US$ ' + pin + ' per million tokens read', 'US$ ' + pout + ' per million tokens written']) }]]]);
+        meta: pin == null ? '' : parts(['US$ ' + pin + ' per million input tokens', 'US$ ' + pout + ' per million output tokens']) }]]]);
     /* Messages (the overnight review, 2026-11-10): what the portal sends
        and how, by channel, as the Messages section is (Email, WhatsApp). */
     var rep2 = num('wa_repeat_hours'), qwa = num('quote_wa_day');
@@ -689,7 +689,7 @@
         biz && num('voice_complete_days') != null && { id: 'voicetime', name: 'Timings', kind: 'edit',
           meta: parts(['Complete within ' + plural(num('voice_complete_days'), 'day', 'days'),
             'Reminder ' + plural(num('voice_remind_days'), 'day', 'days') + ' before',
-            num('voice_wrap_s') == null ? '' : 'Wrap-up at ' + plural(num('voice_wrap_s'), 'second', 'seconds') + ' left',
+            num('voice_wrap_s') == null ? '' : 'Wrap-up starts at ' + plural(num('voice_wrap_s'), 'second', 'seconds') + ' left',
             num('voice_close_s') == null ? '' : 'Ends at ' + plural(num('voice_close_s'), 'second', 'seconds') + ' left'].filter(Boolean)) },
         may('team.hiring') && { id: 'scorecards', name: 'Interview scorecards', kind: 'open', meta: line('scorecards'),
           open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openScorecards) W.ADspaceHiring.openScorecards(btn); } }]],
@@ -718,8 +718,8 @@
             'Negligence ' + num('asset_pay_negligence') + '%', 'Loss ' + num('asset_pay_loss') + '%', 'capped at the current value'].join(' · ') },
         /* One switch, acting at the press (the Settings train, 2026-12-06,
            item 15: a sheet holding one switch was a press too many). */
-        biz && num('asset_decide_two') != null && { id: 'astdecide', name: 'HR recommends first', kind: 'switch', on: Number(num('asset_decide_two')) === 1,
-          meta: Number(num('asset_decide_two')) ? 'HR recommends · an admin confirms or changes it' : 'An admin decides',
+        biz && num('asset_decide_two') != null && { id: 'astdecide', name: 'HR recommendation first', kind: 'switch', on: Number(num('asset_decide_two')) === 1,
+          meta: Number(num('asset_decide_two')) ? 'HR recommends, then an admin decides' : 'An admin decides',
           open: function (sw) { flipFigure(sw, 'astdecide', 'asset_decide_two'); } },
         biz && { id: 'astdispute', name: 'Dispute window', kind: 'edit',
           meta: num('asset_dispute_days') == null ? '' : plural(Number(num('asset_dispute_days')), 'day', 'days') + ' from the decision' },
@@ -783,7 +783,7 @@
       ['office', 'Office', ['hours', 'holidays', 'leavenotice', 'depts']],
       ['accounting', 'Accounting', ['tax', 'taxcodes', 'bukku', 'posacct', 'leftout']]]],
     ['portal', 'Portal', [['general', 'Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
-      ['access', 'Access, sign-in and data kept', ['teamaccess', 'delreq', 'demo', 'idle', 'abroadays', 'reveal', 'actkeep', 'healthkeep']],
+      ['access', 'Access, sign-in and data retention', ['teamaccess', 'delreq', 'demo', 'idle', 'abroadays', 'reveal', 'actkeep', 'healthkeep']],
       ['pages', 'Pages and notices', ['pages', 'build', 'announce', 'notice']],
       ['usage', 'Usage and plan', ['usage', 'aiuse', 'prices']]]],
     /* Messages (QR's change 1): what is sent and when, then every email's

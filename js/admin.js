@@ -7363,8 +7363,8 @@
       notes: { asset_check_month: '0 turns this off.' } },
     nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
-    prices: { title: 'AI prices', keys: [['ai_price_in', 'Price per million tokens read', 'usd', '', 'Tokens read', function (v) { return 'US$ ' + v + ' per million'; }],
-      ['ai_price_out', 'Price per million tokens written', 'usd', '', 'Tokens written', function (v) { return 'US$ ' + v + ' per million'; }],
+    prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input tokens', function (v) { return 'US$ ' + v + ' per million'; }],
+      ['ai_price_out', 'Output price per million tokens', 'usd', '', 'Output tokens', function (v) { return 'US$ ' + v + ' per million'; }],
       ['ai_price_search', 'Price per 1,000 web searches', 'usd', '', 'Web searches', function (v) { return 'US$ ' + v + ' per 1,000'; }]] },
     reach: { title: 'Reach allowance', keys: [['reach_allowance_pct', 'Allowed difference from Meta\'s reach', 'allow', '', 'Reach within', pctOf]] },
     /* The Meta Malaysia benchmarks the Brand analysis weighs a budget
@@ -7430,8 +7430,8 @@
       ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]] },
     /* Voice screening's timings, on its one card (the Settings train,
        2026-12-06, item 12), out of Hiring's Time limits. */
-    voicetime: { title: 'Voice screening timings', keys: [['voice_complete_days', 'Time to complete voice screening', 'away', '', 'Time to complete', per('day')],
-      ['voice_remind_days', 'Voice screening reminder', 'vrem', '', 'Reminder', function (v) { return setPlural(v, 'day', 'days') + ' before'; }],
+    voicetime: { title: 'Voice screening timings', keys: [['voice_complete_days', 'Complete within', 'away', '', 'Complete within', per('day')],
+      ['voice_remind_days', 'Reminder', 'vrem', '', 'Reminder', function (v) { return setPlural(v, 'day', 'days') + ' before'; }],
       ['voice_wrap_s', 'Call wrap-up starts at', 'vwrap', '', 'Call wrap-up starts at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
       ['voice_close_s', 'Call ends at', 'vclose', '', 'Call ends at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }]],
       /* A call closes after it wraps up (2026-12-01-voice-wrap-up.sql). */
