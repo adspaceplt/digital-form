@@ -30,7 +30,7 @@
     revised: 'This quotation was revised. Use its latest revision.',
     exists: 'This quotation already has a work order.',
     'removed-exists': 'This quotation\'s work order was removed. Restore it from the removed work orders.',
-    'has-amount': 'Leave out amounts. A work order shows no prices.',
+    'has-amount': 'Remove the amounts. A work order does not show prices.',
     'bad-period': 'Choose an end date on or after the start date.',
     'no-lines': 'Keep at least one service.',
     'bad-lead': 'Choose an active colleague.',
@@ -45,7 +45,7 @@
     issued: 'An issued work order is kept and cannot be deleted.',
     mismatch: 'The reference does not match.'
   };
-  var FIELD = { schedule: 'Schedule', delivery: 'Delivery and materials', notes: 'Notes' };
+  var FIELD = { schedule: 'a schedule', delivery: 'delivery and materials details', notes: 'notes' };
   /* A refusal of words too long names its field and its limit. */
   function tooLong(d) { return 'Enter ' + (FIELD[d.field] || 'a note') + ' of up to ' + Number(d.max || 0).toLocaleString('en') + ' characters.'; }
   function said(e) {
@@ -71,7 +71,7 @@
       k.phone ? window.ADspaceAPI.phoneWord(k.phone) : '', k.email].filter(Boolean).join(' · ');
   }
   function fileName(w, ctx) {
-    if (w.preview) return 'Work Order Preview ' + ((ctx.client && ctx.client.name) || '') + '.pdf';
+    if (w.preview) return 'Work Order preview ' + ((ctx.client && ctx.client.name) || '') + '.pdf';
     return String(w.ref).replace(/\//g, '-') + ' Work Order ' + ((ctx.client && ctx.client.name) || '') + '.pdf';
   }
 

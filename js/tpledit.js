@@ -38,11 +38,11 @@
   var SAID = {
     denied: 'You do not have permission to change templates. Please ask an admin.',
     'not-found': 'This template no longer exists.',
-    live: 'A live version cannot be changed. Add a new version instead.',
+    live: 'A version in force cannot be changed. Add a new version instead.',
     past: 'Choose today or a later date.',
     'bad-date': 'Choose a date.',
-    'bad-subject': 'Enter a subject of 200 characters or fewer.',
-    'bad-body': 'Enter a message of 20,000 characters or fewer.'
+    'bad-subject': 'Enter a subject of up to 200 characters.',
+    'bad-body': 'Enter a message of up to 20,000 characters.'
   };
   function said(res) {
     var d = res || {}, L = W().line;
