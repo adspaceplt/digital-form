@@ -7463,6 +7463,7 @@ input[type=radio]:checked ~ .qs-mark::after { transform: scale(1); }
 .scan-camfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .scan-camfoot .msg:empty { display: none; }
 .scan-camfoot .msg, .scan-camfoot .btn { margin-top: 12px; }
+.scan-odd { display: block; margin-top: 4px; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
 .scan-one { display: grid; gap: 16px; margin: 0 0 12px; }
 .scan-onestate { display: grid; gap: 4px; }
 .scan-onestate small { font-size: 13px; color: var(--ink-mute); }

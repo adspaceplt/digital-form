@@ -11,7 +11,9 @@
  *                        into a list (a tick and a buzz, never twice, × for
  *                        a wrong read), then Take out all or Return all, each
  *                        item stamped with the colleague and the time, then
- *                        Undo
+ *                        Undo; any other portal or short-link code opens its
+ *                        page here (asking first over a list in progress),
+ *                        and a code of anyone else's is said, never opened
  *
  * Behind the sign-in gate (js/gate.js): the page reads the console's own
  * session and asks `scan_read`, which answers any active colleague; the
@@ -35,7 +37,7 @@
   var q = new URLSearchParams(location.search);
   var st = {
     code: (q.get('a') || '').trim(), area: (q.get('l') || '').trim(),
-    mode: null, rows: [], picked: {}, me: '', started: false, busy: false
+    mode: null, rows: [], picked: {}, me: '', started: false, busy: false, asking: false
   };
   st.mode = st.code ? 'one' : st.area ? 'area' : 'scan';
 
@@ -268,31 +270,97 @@
   }
 
   // ---- Scan mode: the camera ----------------------------------------------------------
-  /* What a code holds: this page's own address with ?a= or ?l=, or a bare
-     reference. Anything else is no code of ours. */
+  /* The portal's own hosts and its short-link host, from the agency profile
+     (js/config.js), never typed, so a new company's copy reads its own; the
+     page's own host stands beside the portal's. */
+  function hosts() {
+    var A = window.ADspaceAgency || {}, low = function (h) { return String(h || '').toLowerCase(); };
+    return { portal: [A.portal_domain, location.host].filter(Boolean).map(low), link: [A.link_domain].filter(Boolean).map(low) };
+  }
+  /* An address, whole: https (or this page's own origin), no space, quote,
+     angle bracket, backtick or backslash, no name or password before the
+     host. A text that starts with one of our hosts takes https://. */
+  function addressOf(t, h) {
+    var text = t;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) {
+      var bare = h.portal.concat(h.link).some(function (x) { return text.toLowerCase().indexOf(x) === 0 && /^($|[/?#])/.test(text.slice(x.length)); });
+      if (!bare) return null;
+      text = 'https://' + text;
+    }
+    if (/[\s"'<>`\\]/.test(text)) return null;
+    try {
+      var u = new URL(text);
+      if (u.username || u.password) return null;
+      if (u.protocol !== 'https:' && u.origin !== location.origin) return null;
+      return u;
+    } catch (e) { return null; }
+  }
+  /* What a code holds (the user, 2026-12-06: one scanner for every code the
+     portal issues):
+       { code } / { area }  this page's own ?a= or ?l=, or a bare reference:
+                            joins the list
+       { open }             any other address on the portal's host or the
+                            short-link host (a sealed copy's /verify/ with its
+                            Document ID after #d=, a namecard, a quotation, a
+                            short link the Worker sends on): opened in this
+                            tab, the page there keeping its own sign-in
+       { foreign }          anything else: said, never opened. */
   function parse(text) {
     var t = String(text || '').trim();
     if (!t) return null;
-    try {
-      var u = new URL(t, location.origin);
-      if (/\/scan\/?$/.test(u.pathname)) {
-        if (u.searchParams.get('a')) return { code: u.searchParams.get('a').trim() };
-        if (u.searchParams.get('l')) return { area: u.searchParams.get('l').trim() };
-      }
-    } catch (e) { /* not an address */ }
     if (/^[A-Za-z]{1,10}-?[0-9]{1,8}$/.test(t)) return { code: t };
-    return null;
+    var h = hosts(), u = addressOf(t, h);
+    var host = u ? u.host.toLowerCase() : '';
+    if (u && h.portal.indexOf(host) >= 0) {
+      if (/^\/scan\/?$/.test(u.pathname)) {
+        if ((u.searchParams.get('a') || '').trim()) return { code: u.searchParams.get('a').trim() };
+        if ((u.searchParams.get('l') || '').trim()) return { area: u.searchParams.get('l').trim() };
+      }
+      return { open: u.href };
+    }
+    if (u && h.link.indexOf(host) >= 0) return { open: u.href };
+    return { foreign: t };
   }
-  var recent = {};
+  var recent = {}, passed = {};
+  /* A code held still in view is read again every moment: once a while. */
+  function again(key) {
+    var now = Date.now();
+    if (recent[key] && now - recent[key].at < 2500) return true;
+    recent[key] = { at: now, id: null };
+    return false;
+  }
+  /* A code not ours: what it says, and that it is no portal code; no link. */
+  function foreign(text) {
+    var m = $('camMsg');
+    if (!m) return;
+    m.className = 'msg warn';
+    m.innerHTML = '<span>Not a portal code.</span><small class="scan-odd">' + esc(text.length > 300 ? text.slice(0, 300) + '…' : text) + '</small>';
+  }
+  /* Another portal page: opened here. A list in progress is asked about
+     first, so it is never lost unasked; declined, that code is passed over
+     while the list stands. */
+  function leave(href) {
+    var go = function () { camOff(); location.assign(href); };
+    var n = st.rows.length;
+    if (!n || !window.ADspaceConfirm) { go(); return; }
+    st.asking = true;
+    window.ADspaceConfirm.ask({
+      title: 'Open this page?',
+      body: (n === 1 ? 'The scanned item' : 'The ' + n + ' scanned items') + ' will be cleared from this list.',
+      go: 'Open page',
+      no: function () { st.asking = false; passed[href] = true; }
+    }, function () { st.asking = false; go(); });
+  }
   /* One read: the item joins the list once; a code read again within a
      moment is the same code still in view. */
   function read(text) {
+    if (st.asking) return Promise.resolve();
     var p = parse(text);
-    if (!p) { msg('camMsg', 'This code is not recognised. Scan another code.', 'warn'); return Promise.resolve(); }
+    if (!p) return Promise.resolve();
+    if (p.foreign) { if (!again('x:' + p.foreign)) foreign(p.foreign); return Promise.resolve(); }
+    if (p.open) { if (!passed[p.open] && !again('o:' + p.open)) leave(p.open); return Promise.resolve(); }
     var key = p.code ? 'a:' + p.code.toUpperCase() : 'l:' + p.area.toLowerCase();
-    var now = Date.now();
-    if (recent[key] && now - recent[key].at < 2500) return Promise.resolve();
-    recent[key] = { at: now, id: null };
+    if (again(key)) return Promise.resolve();
     return rpc('scan_read', { p_code: p.code || null, p_area: p.area || null }).then(function (d) {
       if (d.error === 'denied') { camOff(); window.ADspaceGate.refuse(TITLE); return; }
       if (d.error) { msg('camMsg', said(d.error), 'warn'); return; }
