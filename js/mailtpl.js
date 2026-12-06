@@ -434,14 +434,16 @@
   /* An email drawn by `mail-preview` through the senders' own renderer
      (ONE EMAIL RENDERER, 2026-12-06), on its own white page in a frame
      sized to it: Settings' preview and every send sheet's alike. A later
-     ask for the same host replaces an earlier one still out. */
+     ask for the same host replaces an earlier one still out. The frame
+     is a picture of the email, sized to it, so it is no keyboard stop:
+     focus moved into it and showed no ring (matrix, 2026-12-06). */
   var PV_FAIL = 'The preview could not be generated. Please try again.', PV_SEEN = {};
   function render(host, req) {
     if (!host) return Promise.resolve();
     var seq = host.mvSeq = (host.mvSeq || 0) + 1;
     var fr = host.querySelector('iframe.mail-frame');
     if (!fr) {
-      host.innerHTML = '<iframe class="mail-frame" sandbox="allow-same-origin" title="Email preview"></iframe><p class="msg mail-frame-msg" role="status"></p>';
+      host.innerHTML = '<iframe class="mail-frame" sandbox="allow-same-origin" tabindex="-1" title="Email preview"></iframe><p class="msg mail-frame-msg" role="status"></p>';
       fr = host.querySelector('iframe.mail-frame');
       fr.addEventListener('load', function () {
         var d = fr.contentDocument;
