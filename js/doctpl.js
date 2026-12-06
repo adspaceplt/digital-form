@@ -221,6 +221,17 @@
     };
   }
 
+  /* A drawing paints into a box of its own: one still painting when a
+     newer one replaces it lands in a box no longer shown, never beside the
+     newer pages (2026-12-06: two drawings stacked in one preview). */
+  function paintInto(host, bytes) {
+    var blob = new Blob([bytes], { type: 'application/pdf' }), box = document.createElement('div');
+    host.innerHTML = '';
+    host.appendChild(box);
+    box.setAttribute('aria-busy', 'true');
+    window.ADspaceDocs.paintPages(box, blob, URL.createObjectURL(blob), 'Preview');
+  }
+
   // ---- Settings › Templates › Documents ---------------------------------------
   var mg = { opener: null, done: null, editing: null, preview: 0, painted: 0, own: [] };
   function shutMenus() {
@@ -423,10 +434,7 @@
       doc.draft = false;
       L.render(doc).then(function (bytes) {
         if (seq !== mg.painted) return;
-        var blob = new Blob([bytes], { type: 'application/pdf' });
-        host.innerHTML = '';
-        host.setAttribute('aria-busy', 'true');
-        D.paintPages(host, blob, URL.createObjectURL(blob), 'Preview');
+        paintInto(host, bytes);
       }).catch(function () { if (seq === mg.painted) host.textContent = W.line.pdfFail; });
     }, 500);
   }
@@ -697,6 +705,9 @@
     $('ndRef').textContent = t.series === 'type' ? typeRef(t, t.family === 'hr' ? mb && mb.staff_code : cl && cl.client_code, $('ndDate').value || today())
       : nx ? nx + ' (next in ' + W.line.docSeries[t.series] + ')' : W.line.docSeries[t.series] || '';
     paintOwnFields(t);
+    $('ndContent').hidden = $('ndSubjectWrap').hidden && $('ndOwnPart').hidden;
+    $('ndSigning').hidden = $('ndSignerWrap').hidden && $('ndSignerFixed').hidden && $('ndClientSigns').hidden;
+    ndPaint();
   }
   function ndNric(mb) {
     var box = $('ndNric'), put = function (h) { box.placeholder = h && h.held ? 'On file, ends ' + h.ends : ''; };
@@ -785,28 +796,41 @@
     }
     return { t: t, v: v };
   }
+  /* The document as it will issue, drawn beside its fields at a desk a
+     moment after the typing stops (a later drawing replaces one still
+     running), PREVIEW in place of its reference; on a phone it is drawn
+     when Preview opens its step (QR, 2026-12-06). */
+  var ND_STEP = window.matchMedia ? window.matchMedia('(max-width: 760px)') : { matches: false };
+  function ndPaint(now) {
+    clearTimeout(nd.paintT);
+    var host = $('ndPaper');
+    if (!host || $('ndSheet').hidden) return;
+    if (ND_STEP.matches && !$('ndBody').classList.contains('nd-previewing')) return;
+    nd.paintT = setTimeout(function () {
+      var g = ndGather(false), L = window.ADspaceLetters, D = window.ADspaceDocs;
+      if (!g || !L || !D || !D.paintPages) return;
+      var vals = {}, k, seq = nd.painted = (nd.painted || 0) + 1;
+      for (k in g.v) if (g.v[k] && k !== 'own') vals[k] = g.v[k];
+      vals.reference = 'PREVIEW';
+      var held = g.v.member && nd.nric[g.v.member.id];
+      if (g.v.member && !vals.nric && held && held.held) vals.nric = '••••' + held.ends;
+      chopRead().then(function () {
+        return L.render(draft(g.t, { subject: g.t.subject, body: g.t.body }, vals, 'PREVIEW'));
+      }).then(function (bytes) {
+        if (seq !== nd.painted) return;
+        paintInto(host, bytes);
+      }).catch(function () { if (seq === nd.painted) host.textContent = W.line.pdfFail; });
+    }, now ? 0 : 500);
+  }
   function ndPreview() {
-    var g = ndGather(false);
-    if (!g) return;
-    msg('ndMsg', '');
-    var vals = {}, k;
-    for (k in g.v) if (g.v[k] && k !== 'own') vals[k] = g.v[k];
-    vals.reference = nextRef(g.t.series) || 'PREVIEW';
-    var held = g.v.member && nd.nric[g.v.member.id];
-    if (g.v.member && !vals.nric && held && held.held) vals.nric = '••••' + held.ends;
-    var btn = $('ndPreview'), tab = window.ADspaceDocs.previewTab();
-    btn.disabled = true;
-    chopRead().then(function () {
-      var doc = draft(g.t, { subject: g.t.subject, body: g.t.body }, vals, vals.reference);
-      return window.ADspaceLetters.render(doc).then(function (bytes) {
-        btn.disabled = false;
-        window.ADspaceDocs.save(new Blob([bytes], { type: 'application/pdf' }), 'Preview ' + window.ADspaceLetters.fileName(doc), tab);
-      });
-    }).catch(function (e) {
-      btn.disabled = false;
-      window.ADspaceDocs.shut && window.ADspaceDocs.shut(tab);
-      msg('ndMsg', (e && e.message) || W.line.pdfFail);
-    });
+    $('ndBody').classList.add('nd-previewing');
+    $('ndBody').scrollTop = 0;
+    ndPaint(true);
+    $('ndPrevBack').focus();
+  }
+  function ndPreviewBack() {
+    $('ndBody').classList.remove('nd-previewing');
+    $('ndPreview').focus();
   }
   function ndIssue() {
     var g = ndGather(true);
@@ -891,9 +915,11 @@
       ['ndTo', 'ndAttn', 'ndAddr', 'ndSubject', 'ndEmail', 'ndNric'].forEach(function (id) { $(id).value = ''; });
       seeded = { to: '', addr: '', attn: '', email: '' };
       nd.ownKey = null; nd.lists = {}; $('ndOwn').innerHTML = '';
+      $('ndBody').classList.remove('nd-previewing'); $('ndPaper').innerHTML = '';
       $('ndDate').value = today(); $('ndDate').max = today();
       ndShape(); ndSeed();
       window.ADspaceSheet.show($('ndSheet'), { opener: o.opener || null });
+      ndPaint(true);
       if (window.ADspaceForm && window.ADspaceForm.scan) window.ADspaceForm.scan($('ndSheet'));
     }).catch(function (e) { if (nd.done) nd.done((e && e.message) || 'The templates could not be loaded.', 'err'); });
   }
@@ -1308,6 +1334,8 @@
     on('ndTpl', 'change', function () { ndShape(); msg('ndMsg', ''); });
     on('ndClient', 'change', ndSeed);
     on('ndPreview', 'click', ndPreview);
+    on('ndPrevBack', 'click', ndPreviewBack);
+    on('ndSheet', 'input', function () { ndPaint(); });
     on('ndGo', 'click', ndIssue);
     on('ndClient', 'change', ndShape);
     on('ndMember', 'change', ndShape);
