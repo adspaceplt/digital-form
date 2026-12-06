@@ -12,7 +12,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     names it any more (the verify line reads digital.adspace.me/verify, the
     Service Terms and ad terms hi.adspace.me links), while its DNS and
     Rebrandly links stay up so every code and PDF already issued keeps
-    working; hi.adspace.me carries the same slugs (`svc-terms`,
+    working (its host is the profile's `link_hosts_more`, Older short link
+    domains, so /scan/ opens its codes); hi.adspace.me carries the same slugs (`svc-terms`,
     `fb-ad-terms`, `verify`, `outstation`). The user removes the DNS when
     they choose.
   - The host is `ADSPACE_CONFIG.linkHost`.

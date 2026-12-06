@@ -1348,7 +1348,7 @@
     'ag-tax': { name: 'Tax name', keys: [['tax_label', 'Tax name']], meta: function () { return pv('tax_label'); } },
     'ag-portal': { name: 'Portal address', system: true, locked: true, keys: [['portal_domain', 'Portal address'], ['verify_url', 'Verify address']],
       meta: function () { return pv('portal_domain'); } },
-    'ag-links': { name: 'Short links', system: true, locked: true, keys: [['link_domain', 'Short links'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address'], ['privacy_url', 'Privacy Policy address']],
+    'ag-links': { name: 'Short links', system: true, locked: true, keys: [['link_domain', 'Short links'], ['link_hosts_more', 'Older short link domains'], ['short_domain', 'File access domain'], ['service_terms_url', 'Service Terms address'], ['privacy_url', 'Privacy Policy address']],
       meta: function () { return pv('link_domain'); } },
     'ag-sending': { name: 'Sending domain', system: true, locked: true, keys: [['sender_domain', 'Sending domain']], meta: function () { return pv('sender_domain'); } },
     'ag-files': { name: 'Files', system: true, locked: true, keys: [['cdn_base', 'Files']], meta: function () { return pv('cdn_base').replace(/^https:\/\//, ''); } },
@@ -1366,6 +1366,7 @@
   var AG_OPTIONAL = /^(reg_no|tax_no|deploy_key_expires|chop_url)$/;
   var AG_NOTE = { phone: 'With the country code.', website: 'Without https://', privacy_url: 'Without https://', country: 'Two letters, for example MY.',
     currency: 'Three letters, for example MYR.', locale: 'For example en-MY.', time_zone: 'For example Asia/Kuala_Lumpur.',
+    link_hosts_more: 'Codes already printed on these still open. A comma between each.',
     sender_domain: 'Every section sends from this domain.', short_domain: 'Shared by the portal and short links.' };
   var AG_SAID = { denied: window.ADspaceWords.line.noSettings, 'system-only': 'You do not have permission to change this. Please ask the System account.',
     stale: 'Not saved. This record was changed by someone else. The latest version is now shown.' };

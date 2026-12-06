@@ -79646,7 +79646,7 @@ returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce((select jsonb_object_agg(a.key, a.value) from public.agency_profile a
      where a.key = any (array['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website',
-       'short_domain', 'facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'portal_domain', 'link_domain', 'sender_domain', 'cdn_base',
+       'short_domain', 'facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'portal_domain', 'link_domain', 'link_hosts_more', 'sender_domain', 'cdn_base',
        'wordmark_url', 'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold',
        'font_medium', 'font_mark', 'verify_url', 'service_terms_url', 'ink_token', 'accent_token', 'ground_token',
        'time_zone', 'country', 'currency', 'currency_sign', 'locale', 'tax_label'])), '{}'::jsonb)
@@ -91756,7 +91756,7 @@ declare
     'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone', 'currency', 'currency_sign',
     'locale', 'tax_label', 'mail_wordmark_url', 'mail_wordmark_light_url', 'facebook_icon_url', 'facebook_icon_light_url',
     'instagram_icon_url', 'instagram_icon_light_url', 'linkedin_icon_url', 'linkedin_icon_light_url', 'chop_url'];
-  v_lock text[] := array['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base',
+  v_lock text[] := array['portal_domain', 'link_domain', 'link_hosts_more', 'short_domain', 'sender_domain', 'cdn_base',
     'verify_url', 'service_terms_url', 'privacy_url'];
   v_system text[] := array['deploy_key_expires'];
   v_label jsonb := jsonb_build_object('trading_name', 'Trading name', 'legal_name', 'Legal name',
@@ -91766,7 +91766,7 @@ declare
     'icon_url', 'Install icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
     'font_mark', 'Agency name font', 'country', 'Country', 'time_zone', 'Time zone', 'currency', 'Currency',
     'currency_sign', 'Currency sign', 'locale', 'Number format', 'tax_label', 'Tax name',
-    'portal_domain', 'Portal address', 'link_domain', 'Short links', 'short_domain', 'File access domain',
+    'portal_domain', 'Portal address', 'link_domain', 'Short links', 'link_hosts_more', 'Older short link domains', 'short_domain', 'File access domain',
     'sender_domain', 'Sending domain', 'cdn_base', 'Files', 'verify_url', 'Verify address',
     'service_terms_url', 'Service Terms address', 'privacy_url', 'Privacy Policy address',
     'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordicon, dark mode',
@@ -91803,12 +91803,17 @@ begin
       v_v := lower(regexp_replace(v_v, '^https?://', '', 'i'));
       v_v := regexp_replace(v_v, '/+$', '');
     end if;
+    -- Older short link domains: a list, a comma between (2026-12-06).
+    if v_k = 'link_hosts_more' then
+      v_v := lower(regexp_replace(regexp_replace(v_v, 'https?://', '', 'gi'), '[\s/]+', '', 'g'));
+    end if;
     v_ok := case
       when v_k in ('trading_name', 'legal_name') then length(v_v) between 1 and 120
       when v_k in ('reg_no', 'tax_no') then length(v_v) <= 40
       when v_k = 'address' then length(v_v) between 1 and 400
       when v_k = 'phone' then v_v ~ '^[0-9]{8,15}$'
       when v_k in ('portal_domain', 'link_domain', 'short_domain', 'sender_domain') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+$'
+      when v_k = 'link_hosts_more' then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+(,[a-z0-9-]+(\.[a-z0-9-]+)+){0,9}$'
       when v_k in ('website', 'verify_url', 'service_terms_url', 'privacy_url') then v_v ~ '^[a-z0-9-]+(\.[a-z0-9-]+)+(/[^\s"''<>`\\]*)?$'
       when v_k in ('facebook_url', 'instagram_url', 'linkedin_url', 'map_url', 'cdn_base', 'wordmark_url') then v_v ~ '^https://[^\s"''<>`\\]+$'
       -- An email's pictures: an address on the web alone, a mail app
@@ -97428,5 +97433,15 @@ $$;
 revoke all on function public.scan_me() from public, anon, authenticated;
 
 -- END OF SCAN PERMISSION ---------------------------------------------------------
+
+-- OLDER SHORT LINK DOMAINS ---------------------------------------------------
+-- WHY (2026-12-06, QR): codes already printed on an earlier short link
+-- domain (go.adspace.me) must open from /scan/, read from the profile and
+-- never typed in code. 2026-12-06-older-short-link-domains.sql.
+
+insert into public.agency_profile (key, value) values ('link_hosts_more', 'go.adspace.me')
+on conflict (key) do nothing;
+
+-- END OF OLDER SHORT LINK DOMAINS --------------------------------------------
 
 select public.functions_tidy();

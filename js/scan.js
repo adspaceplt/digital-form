@@ -270,12 +270,14 @@
   }
 
   // ---- Scan mode: the camera ----------------------------------------------------------
-  /* The portal's own hosts and its short-link host, from the agency profile
+  /* The portal's own hosts and its short-link hosts (today's and the older
+     ones codes were printed on, `link_hosts_more`), from the agency profile
      (js/config.js), never typed, so a new company's copy reads its own; the
      page's own host stands beside the portal's. */
   function hosts() {
-    var A = window.ADspaceAgency || {}, low = function (h) { return String(h || '').toLowerCase(); };
-    return { portal: [A.portal_domain, location.host].filter(Boolean).map(low), link: [A.link_domain].filter(Boolean).map(low) };
+    var A = window.ADspaceAgency || {}, low = function (h) { return String(h || '').trim().toLowerCase(); };
+    return { portal: [A.portal_domain, location.host].map(low).filter(Boolean),
+      link: [A.link_domain].concat(String(A.link_hosts_more || '').split(',')).map(low).filter(Boolean) };
   }
   /* An address, whole: https (or this page's own origin), no space, quote,
      angle bracket, backtick or backslash, no name or password before the
