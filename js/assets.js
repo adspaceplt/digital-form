@@ -977,7 +977,7 @@
       preview: function (get) {
         if (get('outcome').value !== 'pays') return ['', '', ''];
         var amt = amountOf(get), m = Number(get('months').value) || 0;
-        return ['Amount payable', money(amt, true), get('how').value === 'salary' && m > 0 ? money(Math.floor(Math.round(amt * 100) / m) / 100, true) + ' per month. Needs ' + r.name + '’s written consent.' : ''];
+        return ['Amount payable', money(amt, true), get('how').value === 'salary' && m > 0 ? money(Math.floor(Math.round(amt * 100) / m) / 100, true) + ' per month, with ' + r.name + '’s written consent.' : ''];
       },
       change: function (name, get) {
         var pay = get('outcome').value === 'pays';
