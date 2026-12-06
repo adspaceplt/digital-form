@@ -1687,7 +1687,7 @@
     if (k === 'slot-taken') return 'The shared calendar already has a meeting' + (d.start ? ' at ' + CLOCK.clock(d.start) + (d.end ? ' to ' + CLOCK.clock(d.end) : '') : '') + '. Choose another time.';
     if (k === 'meet-not-set-up') return 'Google Meet is not set up yet. Please contact an admin.';
     if (k === 'google-token' || k === 'google-refused') return 'Google Meet is not available at the moment. Please contact an admin.';
-    if (k === 'meet-pending') return 'Google is still creating the link. Open the month and try again in a minute.';
+    if (k === 'meet-pending') return window.ADspaceWords.line.meetPending;
     return 'Google Meet could not be reached. Try again.';
   }
 

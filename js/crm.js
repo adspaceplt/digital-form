@@ -3891,7 +3891,7 @@
     'stale': 'Not saved. This record was changed by someone else. The latest version is now shown.',
     'main': 'The primary billing entity cannot be removed. Make another entity primary first.',
     'needs-update': 'This feature is not available yet. Please contact an admin.',
-    'held': 'This entity\'s details are kept in Bukku and have been read from Bukku. Edit them again to save to Bukku.',
+    'held': 'These details are now managed in Bukku, and the latest are shown. Make your changes again, then save.',
     'brn-taken': 'An entity with this Business Registration No. already exists. Add that entity instead.'
   };
   function entSaid(r) {

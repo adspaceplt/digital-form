@@ -1145,7 +1145,7 @@
         /* Moved away from the office meanwhile: the sheet says so and the
            next press is the ordinary check-out. */
         st.office = { trip: trip.id, at: null }; outSheet.office = null; $('ostOutFacts').hidden = true;
-        outMsg('This device is no longer at the office. Please check out again.', 'warn');
+        outMsg('You are no longer at the office. Please check out again.', 'warn');
         return;
       }
       if (r.error || !r.data || r.data.error) { outMsg(r.data && r.data.error ? said(r.data) : (r.error && r.error.message) || W.notSaved, 'err'); return; }

@@ -66,7 +66,7 @@
     'meet-not-set-up': 'Google Meet is not set up yet. Please contact an admin.',
     'google-token': 'Google Meet is not available at the moment. Please contact an admin.',
     'google-refused': 'Google Meet is not available at the moment. Please try again.',
-    'meet-pending': 'Google is still creating the Google Meet link. Please try again in a minute.',
+    'meet-pending': window.ADspaceWords.line.meetPending,
     'bad-recommend': 'Choose a recommendation.', 'bad-outcome': 'Please refresh the page and try again.',
     'no-email': 'This decision sends no email.', 'bad-criteria': 'Enter 3 to 8 criteria, each 2 to 60 characters, none twice.',
     'bad-position': 'Enter a position of 2 to 80 characters.', 'standard': 'The Standard scorecard cannot be deleted.',

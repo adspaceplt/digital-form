@@ -8559,7 +8559,7 @@
     if (k === 'google-token' || (k === 'google-refused' && /accessNotConfigured|SERVICE_DISABLED|insufficient|PERMISSION_DENIED|forbidden/i.test(String(d.reason || '')))) {
       return 'Google Meet is not available at the moment. Paste a link instead, and contact an admin.';
     }
-    if (k === 'meet-pending') return 'The calendar event is booked and Google is still creating its Meet link. Please try again in a minute.';
+    if (k === 'meet-pending') return 'The calendar event is booked. ' + window.ADspaceWords.line.meetPending;
     if (k === 'unreachable') return 'Google Meet could not be reached. Try again, or paste a link.';
     if (k === 'slot-taken') {
       var span = d.start ? clock(d.start) + (d.end ? ' to ' + clock(d.end) : '') : '';

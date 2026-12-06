@@ -989,7 +989,7 @@
     'no-bukku-account': 'Bukku has no account with the account code chosen for creator bills. Check the account in Bukku, or in Settings, Accounting, Bukku.',
     'no-fx': FX_UNSET,
     creating: 'This bill is already being created. Read the bills from Bukku again in a minute.',
-    'not-confirmed': 'Bukku did not confirm the bill. Read the bills from Bukku in a few minutes before you create it again.' };
+    'not-confirmed': 'Bukku did not confirm the bill. Read the bills from Bukku in a few minutes before creating it again.' };
   var payJobs = null;
   var PAY_SAID = { denied: 'You do not have permission to decide payment details. Please ask an admin.',
     'not-found': 'These details no longer exist.', decided: 'These details were approved or declined by someone else. The latest version is now shown.',
@@ -1434,12 +1434,12 @@
       var sgd = (j1.fee && j1.fee.currency === 'SGD') || ((payJobs && payJobs.jobs) || []).some(function (x) { return x.fee && x.fee.currency === 'SGD'; });
       field = { name: 'fee', label: 'Amount' + (sgd ? ' (S$)' : ' (RM)'), type: 'text',
         value: j1.fee ? Number(j1.fee.amount).toFixed(2) : '', required: true };
-      body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + c.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then read the bills from Bukku.';
+      body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + c.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then read it from Bukku.';
     } else {
       var sums = {};
       list.forEach(function (j) { var k = j.fee.currency || 'MYR'; sums[k] = (sums[k] || 0) + Number(j.fee.amount); });
       var total = Object.keys(sums).map(function (k) { return billMoney(Math.round(sums[k] * 100) / 100, k); }).join(' and ');
-      body = list.length + ' bills totalling ' + total + ' will be created in Bukku as drafts on ' + c.name + '\'s supplier contact, each with its Job reference. Post them in Bukku, then read the bills from Bukku.';
+      body = list.length + ' bills totalling ' + total + ' will be created in Bukku as drafts on ' + c.name + '\'s supplier contact, each with its Job reference. Post them in Bukku, then read them from Bukku.';
     }
     window.ADspaceConfirm.ask({ title: one ? 'Create bill in Bukku?' : 'Create ' + list.length + ' bills in Bukku?', go: one ? 'Create bill' : 'Create ' + list.length + ' bills',
       opener: btn, body: body, field: field, wait: one,
@@ -1798,12 +1798,12 @@
     var one = list.length === 1, j1 = list[0], field, body;
     if (one) {
       field = { name: 'fee', label: 'Amount' + (j1.currency === 'SGD' ? ' (S$)' : ' (RM)'), type: 'text', value: j1.fee ? Number(j1.fee.amount).toFixed(2) : '', required: true };
-      body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + j1.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then read the bills from Bukku.';
+      body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + j1.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then read it from Bukku.';
     } else {
       var sums = {};
       list.forEach(function (j) { var k = j.fee.currency || 'MYR'; sums[k] = (sums[k] || 0) + Number(j.fee.amount); });
       body = list.length + ' bills totalling ' + Object.keys(sums).map(function (k) { return billMoney(Math.round(sums[k] * 100) / 100, k); }).join(' and ') +
-        ' will be created in Bukku as drafts, each on its creator\'s supplier contact with its Job reference. Post them in Bukku, then read the bills from Bukku.';
+        ' will be created in Bukku as drafts, each on its creator\'s supplier contact with its Job reference. Post them in Bukku, then read them from Bukku.';
     }
     window.ADspaceConfirm.ask({ title: one ? 'Create bill in Bukku?' : 'Create ' + list.length + ' bills in Bukku?', go: one ? 'Create bill' : 'Create ' + list.length + ' bills',
       opener: btn, body: body, field: field, wait: one,
