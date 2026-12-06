@@ -76,7 +76,7 @@
 
   // ---- Reading ---------------------------------------------------------------
   function types(then) {
-    db.from('doc_types').select('*').eq('active', true).order('position').order('name')
+    db.from('doc_types').select('*').order('position').order('name')
       .then(function (r) { then(r.data || [], r.error); }).catch(function (e) { then([], e); });
   }
   function list(clientId, then) {

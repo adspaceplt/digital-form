@@ -176,7 +176,11 @@
       state.peopleErr = bad ? (bad.message || 'Colleagues could not be loaded. Refresh the page.') : null;
       state.clients = (r[0] && !r[0].error && r[0].data) || [];
       state.members = (r[1] && !r[1].error && r[1].data) || [];
-      state.types = r[2] || [];
+      /* Every type: Issue offers the active ones; Log document and a
+         reissue also know a type its template now issues (LETTERS ON
+         TEMPLATES, 2026-12-05). */
+      state.allTypes = r[2] || [];
+      state.types = state.allTypes.filter(function (t) { return t.active !== false; });
       state.suppliers = r[3] || [];
       var meMail = String(bridge.actor ? bridge.actor() : '').toLowerCase();
       state.me = state.members.filter(function (m) { return String(m.email || '').toLowerCase() === meMail; })[0] || null;
@@ -686,7 +690,7 @@
   // ---- Issuing ----------------------------------------------------------------
   var issuing = null;   // { client, member, families, idem, onDone, reissue }
 
-  function typeById(id) { return state.types.filter(function (t) { return t.id === id; })[0]; }
+  function typeById(id) { return (state.allTypes || state.types).filter(function (t) { return t.id === id; })[0]; }
   /* FIELDS PER TYPE (the user, 2026-10-06: "go on the Document types page
      with fields per type"). A type's fields are the words its wording holds
      in braces ({intern name}, {from}); each is asked for on Issue as its
@@ -1205,6 +1209,27 @@
     };
     if (state.types.length && state.clients.length && !state.peopleErr) go(); else loadPeople(go);
   }
+  /* Create document from a client's or a colleague's record (LETTERS ON
+     TEMPLATES, 2026-12-05): the one picker, with that record fixed, listing
+     the templates for it (a client's letters, HR's letters) and the
+     standard documents of its family; a standard document opens its own
+     Issue sheet on the same record. */
+  function create(opts) {
+    opts = opts || {};
+    var go = function () {
+      window.ADspaceDocTpl.pick({
+        opener: opts.opener || null, families: opts.families || null,
+        client: opts.client ? opts.client.id : null, member: opts.member ? opts.member.id : null,
+        done: function (line, tone) { msg(opts.msg || 'regMsg', line, tone); if (opts.onDone) opts.onDone(); },
+        issue: function (type) { openIssue({ type: type, client: opts.client, contact: opts.contact, member: opts.member, families: opts.families, msg: opts.msg, onDone: opts.onDone }); },
+        mayType: function (x) { return mayFamily(x.family, 'work'); }
+      });
+    };
+    if (window.ADspaceDocTpl) { go(); return; }
+    if (window.ADspaceChrome && window.ADspaceChrome.need) {
+      window.ADspaceChrome.need(['doctpl']).then(go).catch(function () { msg(opts.msg || 'regMsg', 'Templates could not be loaded. Refresh the page.', 'err'); });
+    }
+  }
   /* The sheet filled from the version being replaced, field for field. */
   function prefill(d) {
     var t = typeById(d.type_id) || { family: d.family, signed: Boolean(d.signed) };
@@ -1430,6 +1455,7 @@
     db.from('doc_types').select('*').order('position').order('name').then(function (r) {
       if (r.error) { then(r.error); return; }
       dt.all = r.data || [];
+      state.allTypes = dt.all;
       state.types = dt.all.filter(function (t) { return t.active !== false; });
       then(null);
     }).catch(function (e) { then(e || new Error('read')); });
@@ -1720,7 +1746,7 @@
       if (!k || seen[k.toLowerCase()]) return;
       seen[k.toLowerCase()] = true; out.push(k);
     };
-    state.types.forEach(function (t) { if (t.family === fam) add(t.name); });
+    (state.allTypes || state.types).forEach(function (t) { if (t.family === fam) add(t.name); });
     (state.docs || []).forEach(function (x) { if (x.family === fam) add(x.kind); });
     return out.sort(function (a, b) { return a.localeCompare(b); });
   }
@@ -1928,7 +1954,7 @@
   }
   wire();
 
-  window.ADspaceRegister = { enter: enter, load: load, openIssue: openIssue,
+  window.ADspaceRegister = { enter: enter, load: load, openIssue: openIssue, create: create,
     openAdd: function (opts) { openAdd(null, null, opts); }, paintFor: paintFor, paintForMember: paintForMember, openTypes: function (opener) { openTypes(opener); },
     /* One document type's own sheet (Settings › Templates › Documents). */
     openType: function (id, opener) { readTypes(function () { var t = typeById(id) || dt.all.filter(function (x) { return x.id === id; })[0]; if (t) openTypeEdit(t, opener); }); } };
