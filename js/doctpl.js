@@ -879,6 +879,21 @@
       nd.members = r[1] || [];
     });
   }
+  /* A select settled by the opener reads as its chosen option's words. */
+  function ndFix(id, on) {
+    var sel = $(id), p = $(id + 'Fixed');
+    if (!p) {
+      var lab = sel.parentNode.querySelector('label');
+      lab.id = id + 'Label';
+      p = document.createElement('p');
+      p.className = 'readfield'; p.id = id + 'Fixed';
+      p.setAttribute('aria-labelledby', lab.id);
+      sel.parentNode.insertBefore(p, sel.nextSibling);
+    }
+    var opt = sel.options[sel.selectedIndex];
+    p.textContent = on && opt ? opt.textContent : '';
+    p.hidden = !on; sel.hidden = !!on;
+  }
   function ndOpen(o) {
     o = o || {};
     nd.done = o.done || null;
@@ -907,6 +922,14 @@
       $('ndShare').checked = true;
       if (o.client) $('ndClient').value = o.client;
       if (o.tpl) $('ndTpl').value = o.tpl;
+      /* What the opener handed in (a template picked, a client's or a
+         colleague's record) is settled, never asked again (#1776 item 8):
+         a template names the sheet, a client or colleague reads as words.
+         The select keeps the value for the sheet to read. */
+      $('ndTplWrap').hidden = !!(o.tpl && $('ndTpl').value === o.tpl);
+      ndFix('ndClient', o.client && $('ndClient').value === o.client);
+      ndFix('ndMember', o.member && $('ndMember').value === o.member);
+      $('ndHead').textContent = $('ndTplWrap').hidden ? byId(o.tpl).name : 'Create document';
       var me = admin().me ? admin().me() : null;
       $('ndSigner').innerHTML = '<option value="">Choose</option>' + nd.members.map(function (m) {
         return '<option value="' + esc(m.id) + '">' + esc(m.name + (m.designation ? ' · ' + m.designation : '')) + '</option>';

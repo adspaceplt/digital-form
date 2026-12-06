@@ -1731,7 +1731,7 @@
         <section class="rec-part">
         <div class="viewhead">
           <span class="headmark"><h2>Documents</h2></span>
-          <button class="btn btn-quiet btn-sm" id="crmIssueDoc" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Issue document</button>
+          <button class="btn btn-quiet btn-sm" id="crmIssueDoc" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Create document</button>
         </div>
         <div class="msg" id="crmDocMsg"></div>
         <div id="crmDocuments"></div>
@@ -4278,9 +4278,9 @@
       <div class="tabline">
         <div class="tabrow" id="teamTabs" role="tablist" hidden>
           <button class="tab is-on" id="teamTabMembers" data-tab="members" type="button" role="tab">Members</button>
+          <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Access</button>
           <button class="tab" id="teamTabHiring" data-tab="hiring" type="button" role="tab" hidden>Hiring</button>
           <button class="tab" id="teamTabAssets" data-tab="assets" type="button" role="tab" hidden>Assets</button>
-          <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Groups</button>
           <button class="tab" id="teamTabPerf" data-module="performance" data-tab="performance" type="button" role="tab">Performance</button>
           <button class="tab tab-health" id="teamTabHealth" data-module="health" data-tab="health" type="button" role="tab" hidden><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
         </div>
@@ -4602,6 +4602,18 @@
           </div>
         </div>
       </div>
+      <!-- ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): a
+           colleague's access is their Department and Level, the cell's
+           twelve jobs each None, View, Edit or Manage. The cell is edited
+           here alone; the groups below are Admin and the fixed sets. -->
+      <section class="rec-part agrid-part" id="accessGridPart" hidden>
+        <div class="viewhead"><h2>Levels by department</h2></div>
+        <div id="agridDeptHost"></div>
+        <div id="agridLvHost" class="agrid-lvhost"></div>
+        <div class="msg" id="agridMsg"></div>
+        <div class="agrid-wrap" id="accessGrid"></div>
+      </section>
+      <div class="viewhead agrid-sets-h" id="groupListHead" hidden><h2>Admin and fixed sets</h2></div>
       <div class="msg" id="groupMsg" style="margin:0 0 10px"></div>
       <div class="team-table softpanel" id="groupList"></div>
       </div>
@@ -6315,7 +6327,7 @@ raya-2026        https://example.com/raya"></textarea>
 <div class="sheet" id="docSheet" hidden>
   <div class="sheet-card sheet-wide" role="dialog" aria-modal="true" aria-labelledby="docTitle">
     <div class="sheet-head">
-      <h3 id="docTitle">Issue document</h3>
+      <h3 id="docTitle">Create document</h3>
       <button class="iconbtn" id="docClose" type="button" aria-label="Close">
         <svg aria-hidden="true" data-ic="x"></svg>
       </button>
@@ -7042,7 +7054,7 @@ raya-2026        https://example.com/raya"></textarea>
 <div class="sheet" id="ndSheet" hidden>
   <div class="sheet-card sheet-wide sheet-xwide" role="dialog" aria-modal="true" aria-labelledby="ndHead">
     <div class="sheet-head">
-      <h3 id="ndHead">New document</h3>
+      <h3 id="ndHead">Create document</h3>
       <button class="iconbtn" id="ndClose" type="button" aria-label="Close">
         <svg aria-hidden="true" data-ic="x"></svg>
       </button>
@@ -7055,7 +7067,7 @@ raya-2026        https://example.com/raya"></textarea>
       <div class="dtpl-form">
         <section class="fsec">
           <div class="row fgrid">
-            <div><label class="field-label" for="ndTpl">Template</label>
+            <div id="ndTplWrap"><label class="field-label" for="ndTpl">Template</label>
               <select class="select" id="ndTpl" aria-required="true"></select></div>
             <div id="ndClientWrap"><label class="field-label" for="ndClient">Client</label>
               <select class="select" id="ndClient"></select></div>
