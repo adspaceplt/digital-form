@@ -681,3 +681,5 @@ begin
 end $$;
 revoke all on function public.quotation_details_ask(uuid, text[], text) from public, anon;
 grant execute on function public.quotation_details_ask(uuid, text[], text) to authenticated;
+
+select public.functions_tidy();
