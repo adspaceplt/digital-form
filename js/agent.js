@@ -2077,7 +2077,7 @@
         if (out.copy) {
           var cp = document.createElement('button');
           cp.type = 'button'; cp.className = 'btn btn-sm ag-copy'; cp.textContent = 'Copy message';
-          cp.addEventListener('click', function () { window.ADspaceAdmin.waCopy(cp, out.copy, out.copyFor); });
+          cp.addEventListener('click', function () { window.ADspaceAdmin.waCopyAsk({ words: out.copy, note: out.copyFor }); });
           line.appendChild(cp);
         }
         if (out.undo) {

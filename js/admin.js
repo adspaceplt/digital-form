@@ -4673,6 +4673,18 @@
     });
   }
 
+  /* A message copied for WhatsApp from a button that does not show its
+     words asks first, showing them exactly as they will be copied
+     (PREVIEW BEFORE SEND, 2026-12-06); Copy copies inside its own press
+     and files the copy (`waCopy`). o = { words, note, title }. */
+  function waCopyAsk(o) {
+    var text = Promise.resolve(o.words);
+    window.ADspaceConfirm.ask({ title: o.title || 'Copy message?', go: 'Copy', wait: true,
+      mail: function (get, host) { text.then(function (t) { window.ADspaceMailView.words(host, t); }); } },
+      function (v, b) {
+        return waCopy(b, text, o.note).then(function (copied) { return copied ? '' : window.ADspaceWords.line.notCopied; });
+      });
+  }
   /* `mail_cancel`: '' once cancelled, else why not. */
   function mailCancel(x) {
     var W = window.ADspaceWords.line;
@@ -7739,6 +7751,7 @@
     mailUndo: mailUndo,
     mailCancel: mailCancel,
     waCopy: waCopy,
+    waCopyAsk: waCopyAsk,
     mailUndoShut: mailUndoShut,
     /* The latest build (2026-11-17): what this page loaded, what Pages
        serves now, and the build required. */
