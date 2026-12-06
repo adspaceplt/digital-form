@@ -74,7 +74,7 @@
     'no-client': 'This client no longer exists. Choose another.',
     'bad-date': W.line.dateFloor,
     'no-signatory': 'Choose who signs the document.',
-    'serial-taken': 'This reference was just used. Press Issue again for the next one.',
+    'serial-taken': 'This reference was just used. Issue it again to use the next reference.',
     'no-serial': 'This number series is not set up yet. Please contact an admin.',
     'no-chop': 'Add the company chop in Settings › Agency › Brand first.',
     'bad-signer': 'Choose who signs the document.',

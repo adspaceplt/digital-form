@@ -215,7 +215,7 @@
       }
       r.input.removeAttribute('aria-invalid');
       if (r.spec.match && v.toLowerCase() !== String(r.spec.match).toLowerCase()) {
-        say(r.spec.mismatch || 'That does not match. Enter it as shown above.');
+        say(r.spec.mismatch || 'That does not match. Enter it exactly as shown.');
         r.input.focus();
         if (r.input.select) r.input.select();
         return;
