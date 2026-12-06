@@ -216,6 +216,7 @@
     bukkuNotSetUp: 'Bukku is not set up yet. Please contact an admin.',
     bukkuNoAnswer: 'Bukku did not respond. Please try again in a few minutes.',
     bukkuRefused: 'Bukku refused the request. Please try again, or contact an admin.',
+    bukkuDown: 'Bukku is not available at the moment. Please contact an admin.',
     noSettings: 'You do not have permission to change business settings. Please ask an admin.',
     addrGone: 'Address deleted',
     addrGoneWhen: 'Deleted after 12 months',
@@ -4452,6 +4453,7 @@
             <span class="cmdbar-acts">
               <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
               <button class="btn btn-sm" id="astSelect" type="button" data-need="team.assets:manage" data-rare data-g="1">Select</button>
+              <button class="btn btn-sm" id="astBills" type="button" data-need="team.assets:manage" data-rare data-g="2" hidden>Match Bukku bills</button>
               <button class="btn btn-sm btn-primary" id="astAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add asset</button>
             </span>
           </span>
@@ -4494,6 +4496,25 @@
           </div>
           <div class="msg" id="astDedMsg"></div>
           <div id="astDedList"></div>
+        </div>
+        <div id="astBillView" hidden>
+          <button class="backlink" type="button" id="astBillBack"><svg aria-hidden="true" data-ic="back"></svg>Back</button>
+          <div class="cmdbar" id="astBillBar">
+            <span class="cmdbar-end">
+              <span class="cmdbar-quiet"><span class="cmdbar-count" id="astBillCount"></span></span>
+              <span class="cmdbar-acts">
+                <button class="btn btn-sm" id="astBillRead" type="button" data-gate="bukku">Read from Bukku</button>
+              </span>
+            </span>
+          </div>
+          <div class="bulkbar" id="astBillBulk" hidden>
+            <label class="tickline bulkbar-all"><input type="checkbox" id="astBillAll"> <span id="astBillN">0 selected</span></label>
+            <span class="bulkbar-acts">
+              <button class="btn btn-sm btn-primary" id="astBillTake" type="button" hidden>Match</button>
+            </span>
+          </div>
+          <div class="msg" id="astBillMsg"></div>
+          <div id="astBillList"></div>
         </div>
         <div id="astChkView" hidden>
           <div class="msg" id="astChkMsg"></div>

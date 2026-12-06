@@ -135,6 +135,8 @@
     assets_mine: '', asset_ack: 'p_assignment', asset_terms_ack: 'p_version', asset_types_list: '', asset_type_save: 'p_id p_name p_grp p_life',
     asset_type_delete: 'p_id', asset_terms_status: '', asset_file_may: 'p_asset', asset_file_add: 'p_asset p_kind p_key p_name p_size',
     asset_file_key: 'p_file', asset_file_remove: 'p_file p_remove',
+
+    asset_bill_matches: '', asset_bill_take: 'p_rows', asset_bill_undo: 'p_rows', asset_bill_find: 'p_number', asset_bill_gate: '',
     asset_loans_list: '', asset_loan_return: 'p_asset', scan_read: 'p_code p_area', scan_take: 'p_ids', scan_return: 'p_ids', scan_undo: 'p_kind p_ids',
 
     asset_report_add: 'p_asset p_member p_kind p_on p_what p_files p_assignment', asset_report_mine: 'p_asset p_kind p_on p_what p_files',
@@ -7243,6 +7245,58 @@ function cardSlugFree(name, self, email) {
     idFormats();
     DB.id_formats.asset.next_no = 9;
   }
+
+  function astRefWord(f, n) {
+    return f.prefix + (f.pattern === '' ? '' : '-') + ('000000' + n).slice(-Math.max(f.width, String(n).length));
+  }
+
+  function astBillDb() {
+    if (DB.asset_bills) return;
+    DB.asset_bills = [
+      { bill_id: 5101, number: 'PI-00412', bill_date: '2024-03-03', contact_id: 77001, contact_name: 'Machines Sdn Bhd', total: 1200, read_at: '2026-12-06T02:00:00Z' },
+      { bill_id: 5102, number: 'PI-00418', bill_date: '2025-01-10', contact_id: 77002, contact_name: 'Camera Lane', total: 4100, read_at: '2026-12-06T02:00:00Z' },
+      { bill_id: 5103, number: 'PI-00433', bill_date: '2025-09-01', contact_id: 77003, contact_name: 'Switch Telco', total: 3999, read_at: '2026-12-06T02:00:00Z' }];
+    DB.asset_bill_lines = [
+      { bill_id: 5101, line_no: 1, description: 'Dell 27" S2722QC monitor', quantity: 1, unit_price: 1200, amount: 1200 },
+      { bill_id: 5102, line_no: 1, description: 'Sony ZV-E10 kit with 16-50mm lens', quantity: 1, unit_price: 2650, amount: 2650 },
+      { bill_id: 5102, line_no: 2, description: 'Godox SL60 LED video light', quantity: 2, unit_price: 725, amount: 1450 },
+      { bill_id: 5103, line_no: 1, description: 'Apple iPhone 15 128GB', quantity: 1, unit_price: 3999, amount: 3999 }];
+  }
+  function astWords(t) {
+    var stop = { gb: 1, tb: 1, inch: 1, 'in': 1, cm: 1, mm: 1, and: 1, the: 1, set: 1, 'with': 1, 'for': 1, of: 1, to: 1, pcs: 1, pc: 1, unit: 1, units: 1, 'new': 1 }, out = [];
+    String(t || '').toLowerCase().split(/[^a-z0-9]+/).forEach(function (w) { if (w.length >= 2 && !stop[w] && out.indexOf(w) < 0) out.push(w); });
+    return out;
+  }
+  function astBillSup(b) {
+    var link = (DB.bukku_links || []).filter(function (k) { return k.kind === 'supplier' && Number(k.contact_id) === Number(b.contact_id); })[0];
+    if (link && (DB.suppliers || []).some(function (x) { return x.id === link.record_id; })) return link.record_id;
+    var same = (DB.suppliers || []).filter(function (x) { return String(x.name || '').trim().toLowerCase() === String(b.contact_name || '').trim().toLowerCase(); });
+    return same.length === 1 ? same[0].id : null;
+  }
+  function astBillJson(id, line) {
+    var b = DB.asset_bills.filter(function (x) { return x.bill_id === id; })[0];
+    if (!b) return null;
+    var l = DB.asset_bill_lines.filter(function (x) { return x.bill_id === id && x.line_no === line; })[0] || {};
+    return { bill_id: b.bill_id, number: b.number, date: b.bill_date, supplier: b.contact_name, supplier_id: astBillSup(b), total: b.total,
+      line: l.line_no == null ? null : l.line_no, description: l.description == null ? null : l.description, quantity: l.quantity == null ? null : l.quantity,
+      unit_price: l.unit_price == null ? null : l.unit_price, amount: l.amount == null ? null : l.amount };
+  }
+  function astBillMatch(a) {
+    var aw = astWords(a.name), best = null;
+    DB.asset_bill_lines.forEach(function (l) {
+      var b = DB.asset_bills.filter(function (x) { return x.bill_id === l.bill_id; })[0];
+      var lw = astWords(l.description), shared = aw.filter(function (w) { return lw.indexOf(w) > -1; }).length;
+      var c = a.cost == null ? null : Number(a.cost);
+      var price = c != null && (Math.abs(c - Number(l.unit_price == null ? -1 : l.unit_price)) <= 0.01 || Math.abs(c - Number(l.amount == null ? -1 : l.amount)) <= 0.01 ||
+        (Number(l.quantity) > 0 && Math.abs(c - Number(l.amount) / Number(l.quantity)) <= 0.01));
+      if (!shared && !price) return;
+      var ratio = shared / Math.max(aw.length, 1), score = (price ? 0.6 : 0) + 0.4 * ratio;
+      if (!best || score > best.score || (score === best.score && b.bill_date > best.date)) {
+        best = { score: score, date: b.bill_date, bill: l.bill_id, line: l.line_no, sure: price && shared >= 1 ? 'high' : price || ratio >= 0.5 ? 'medium' : 'low' };
+      }
+    });
+    return best ? Object.assign(astBillJson(best.bill, best.line), { sure: best.sure }) : null;
+  }
   function astValue(cost, from, life, at) {
     if (cost == null || life == null) return null;
     if (!from || from >= at) return Number(cost);
@@ -7508,6 +7562,60 @@ function cardSlugFree(name, self, email) {
     }
     if (name === 'asset_file_may') return find(a.p_asset) && (may('work') || DB.asset_assignments.some(function (h) { return h.asset_id === a.p_asset && h.member_id === (me || {}).id && !h.returned_on; })) ? a.p_asset : null;
     if (!may('view')) return { error: 'denied' };
+
+    if (name === 'asset_bill_gate') return { work: may('work'), manage: may('manage') };
+    if (name === 'asset_bill_find') {
+      astBillDb();
+      if (!may('work')) return { error: 'denied' };
+      var bfN = String(a.p_number || '').trim().toUpperCase();
+      if (!bfN || bfN.length > 60) return { error: 'bad-request' };
+      var bfB = DB.asset_bills.filter(function (x) { return String(x.number || '').trim().toUpperCase() === bfN; })[0];
+      if (!bfB) return { error: 'not-found' };
+      var bfJ = astBillJson(bfB.bill_id, null);
+      ['line', 'description', 'quantity', 'unit_price', 'amount'].forEach(function (k) { delete bfJ[k]; });
+      bfJ.lines = DB.asset_bill_lines.filter(function (l) { return l.bill_id === bfB.bill_id; }).map(function (l) {
+        return { line: l.line_no, description: l.description, quantity: l.quantity, unit_price: l.unit_price, amount: l.amount }; });
+      return { ok: true, bill: bfJ };
+    }
+    if (name === 'asset_bill_matches' || name === 'asset_bill_take' || name === 'asset_bill_undo') {
+      astBillDb();
+      if (!may('manage')) return { error: 'denied' };
+      if (name === 'asset_bill_matches') {
+        return { ok: true, bills: DB.asset_bills.length, read_at: DB.asset_bills.map(function (b) { return b.read_at; }).sort().pop() || null,
+          rows: DB.assets.filter(function (x) { return !x.bukku_bill; }).map(function (x) {
+            var t = DB.asset_types.filter(function (y) { return y.id === x.type_id; })[0] || {};
+            return { id: x.id, ref: x.ref, name: x.name, cost: x.cost, type: t.name, purchased_on: x.purchased_on, match: astBillMatch(x) };
+          }).sort(function (x, y) { return (!x.match - !y.match) || x.ref.localeCompare(y.ref); }) };
+      }
+      var btRows = Array.isArray(a.p_rows) ? a.p_rows : [];
+      if (name === 'asset_bill_take') {
+        if (!btRows.length) return { error: 'nothing' };
+        for (var bti = 0; bti < btRows.length; bti++) {
+          if (!find(btRows[bti].asset)) return { error: 'not-found' };
+          if (!DB.asset_bills.some(function (b) { return b.bill_id === Number(btRows[bti].bill); })) return { error: 'no-bill' };
+        }
+        var btBefore = btRows.map(function (r) {
+          var x = find(r.asset), b = DB.asset_bills.filter(function (y) { return y.bill_id === Number(r.bill); })[0], sup = astBillSup(b);
+          var was = { asset: x.id, purchased_on: x.purchased_on, supplier_id: x.supplier_id, bukku_bill: x.bukku_bill, taken: String(b.number).slice(0, 40) };
+          x.purchased_on = b.bill_date; x.bukku_bill = String(b.number).slice(0, 40); x.supplier_id = sup || x.supplier_id; x.updated_at = new Date().toISOString();
+          logAct('asset.edited', x.ref, x.name + ': purchase read from Bukku bill ' + b.number);
+          return was;
+        });
+        persist();
+        return { ok: true, taken: btRows.length, before: btBefore };
+      }
+      for (var bui = 0; bui < btRows.length; bui++) {
+        var bux = find(btRows[bui].asset);
+        if (!bux || bux.bukku_bill !== btRows[bui].taken) return { error: 'moved-on', ref: bux ? bux.ref : null };
+      }
+      btRows.forEach(function (r) {
+        var x = find(r.asset);
+        x.purchased_on = r.purchased_on || null; x.bukku_bill = r.bukku_bill || null; x.supplier_id = r.supplier_id || null; x.updated_at = new Date().toISOString();
+        logAct('asset.edited', x.ref, x.name + ': purchase from Bukku undone');
+      });
+      persist();
+      return { ok: true };
+    }
     if (name === 'assets_list') {
       var f = DB.id_formats.asset, tv2 = astTerms();
       return { ok: true, rows: DB.assets.slice().sort(function (x, y) {
@@ -7520,7 +7628,7 @@ function cardSlugFree(name, self, email) {
         terms: { version: tv2 ? tv2.version : null },
         reports: DB.asset_reports.map(function (r) { return astRepJson(r, false); }).filter(function (r) { return r.state !== 'closed'; }).sort(function (x, y) { return String(y.created_at).localeCompare(String(x.created_at)); }),
         decide_two: Number(appSet('asset_decide_two', today)) === 1,
-        next_ref: f.prefix + '-' + ('000000' + f.next_no).slice(-Math.max(f.width, String(f.next_no).length)) };
+        next_ref: astRefWord(f, f.next_no) };
     }
     if (name === 'asset_get') {
       var gj = astJson2(astJson(a.p_id));
@@ -7575,7 +7683,7 @@ function cardSlugFree(name, self, email) {
         cost: cost, warranty_until: wu, bukku_bill: bill, note: note };
       if (!sa) {
         var fm = DB.id_formats.asset, ref;
-        do { ref = fm.prefix + '-' + ('000000' + fm.next_no).slice(-Math.max(fm.width, String(fm.next_no).length)); fm.next_no++; }
+        do { ref = astRefWord(fm, fm.next_no); fm.next_no++; }
         while (DB.assets.some(function (x) { return x.ref.toUpperCase() === ref.toUpperCase(); }));
         sa = Object.assign({ id: nid('ast'), ref: ref, made_by: me.name, made_by_id: me.id, created_at: now, updated_at: now }, vals);
         DB.assets.push(sa);
@@ -7757,7 +7865,7 @@ function cardSlugFree(name, self, email) {
       if (w.length > 2000) return { error: 'too-long', field: 'what', max: 2000 };
       if (kind === 'stolen' && !(files || []).length) return { error: 'police-needed' };
       var f = DB.id_formats.damage, ref;
-      do { ref = f.prefix + '-' + ('000000' + f.next_no).slice(-Math.max(f.width, String(f.next_no).length)); f.next_no++; }
+      do { ref = astRefWord(f, f.next_no); f.next_no++; }
       while (DB.asset_reports.some(function (r) { return r.ref === ref; }));
       var r = { id: nid('asr'), ref: ref, asset_id: ast.id, member_id: t.id, member_name: t.name, kind: kind, happened_on: on, what: w, made_by: me.name, made_by_id: me.id,
         rec: null, final: null, rounds: [], assignment_id: asg || null, created_at: now, updated_at: now };
@@ -14093,7 +14201,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       persist();
       return Promise.resolve({ data: a2Out, error: null });
     }
-    if (/^(assets_(list|mine)|asset_(get|save|delete|assign|return|undo|ack|terms_ack|types_list|type_save|type_delete|terms_status|file_may|file_add|file_key|file_remove|loans_list|loan_return)|scan_(read|take|return|undo))$/.test(name)) {
+    if (/^(assets_(list|mine)|asset_(get|save|delete|assign|return|undo|ack|terms_ack|types_list|type_save|type_delete|terms_status|file_may|file_add|file_key|file_remove|loans_list|loan_return|bill_matches|bill_take|bill_undo|bill_find|bill_gate)|scan_(read|take|return|undo))$/.test(name)) {
       var afr = window.__refuseRpc && window.__refuseRpc[name];
       if (afr) return Promise.resolve({ data: null, error: { message: afr } });
       var aFresh = (session && session.amr || []).some(function (x) {
@@ -14120,7 +14228,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
         var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : k === 'payment' ? posRefNext() : (f.next_no || null);
-        return { kind: k, prefix: f.prefix || null, width: f.width || null, next: dNx, pattern: f.pattern || null }; }) : [];
+        return { kind: k, prefix: f.prefix || null, width: f.width || null, next: dNx, pattern: f.pattern === '' ? '' : f.pattern || null }; }) : [];
       else if (name === 'campaign_job_ref') {
         var dO = (DB.campaign_options || []).filter(function (o) { return o.id === da.p_option; })[0];
         var dC = dO && (DB.creators || []).filter(function (c) { return c.id === dO.creator_id; })[0];
@@ -14142,7 +14250,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (da.p_kind === 'trip' || da.p_kind === 'request' || da.p_kind === 'revision' || DOC_SERIES[da.p_kind] || da.p_kind === 'payment') { dRows = []; dN = dF.next_no; }
           var dTop = dRows.filter(function (c) { return c && new RegExp('^' + dP + '[0-9]+$').test(c); }).map(function (c) { return Number(c.slice(dP.length)); })
             .reduce(function (a, b) { return Math.max(a, b); }, 0);
+          var dAst = da.p_kind === 'asset' || da.p_kind === 'damage';
+          var dSep = dAst ? (da.p_pattern === 'none' ? '' : da.p_pattern === 'hyphen' ? '-' : dF.pattern === '' ? '' : '-') : null;
           if (!/^[A-Z]{1,6}$/.test(dP)) dOut = { error: 'bad-prefix' };
+          else if (dAst && da.p_pattern != null && da.p_pattern !== 'none' && da.p_pattern !== 'hyphen') dOut = { error: 'bad-separator' };
           else if (!(dWd >= (da.p_kind === 'revision' ? 1 : da.p_kind === 'request' || DOC_SERIES[da.p_kind] || da.p_kind === 'payment' ? 3 : 2) && dWd <= (da.p_kind === 'revision' ? 3 : 6))) dOut = { error: 'bad-width' };
           else if (!(dN >= 1)) dOut = { error: 'bad-next' };
           else if (dTop && dN <= dTop) dOut = { error: 'bad-next', top: dTop };
@@ -14154,7 +14265,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (dN !== dF.next_no) dMv.push('next ' + dF.next_no + ' → ' + dN);
             var dRp = da.p_kind === 'creator' ? String(da.p_pattern || '').trim() : '';
             if (dRp && dRp !== dF.pattern) { dMv.push('payment details reference ' + (dF.pattern || 'not set') + ' → ' + dRp); }
-            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] ? 'Document numbers' : da.p_kind === 'payment' ? 'Payment numbers' : da.p_kind === 'asset' ? 'Asset numbers' : da.p_kind === 'damage' ? 'Damage report numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
+            var dWas = dF.pattern === '' ? '' : '-';
+            if (dAst && dSep !== dWas) dMv.push('separator ' + (dWas ? 'hyphen' : 'none') + ' → ' + (dSep ? 'hyphen' : 'none'));
+            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; if (dAst) dF.pattern = dSep === '' ? '' : null; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] ? 'Document numbers' : da.p_kind === 'payment' ? 'Payment numbers' : da.p_kind === 'asset' ? 'Asset numbers' : da.p_kind === 'damage' ? 'Damage report numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
             dOut = { ok: true };
           }
         }
@@ -25109,6 +25222,33 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var bkb = (opts && opts.body) || {};
           var bkR = function (d) { return Promise.resolve({ data: d, error: null }); };
           if (window.__bukkuOff) return bkR({ error: 'bukku-not-set-up' });
+
+          if (bkb.action === 'assetbills') {
+            return rpc('asset_bill_gate', {}).then(function (gr) {
+              if (!gr.data || gr.data.manage !== true) return bkR({ error: 'denied' });
+              astDb(); astBillDb();
+              var more = (window.__bukkuAssetBills || []).filter(function (b) { return !DB.asset_bills.some(function (x) { return x.bill_id === b.id; }); });
+              more.forEach(function (b) {
+                DB.asset_bills.push({ bill_id: b.id, number: b.number, bill_date: b.date, contact_id: b.contact_id, contact_name: b.contact_name, total: b.total, read_at: new Date().toISOString() });
+                (b.lines || []).forEach(function (l, i) { DB.asset_bill_lines.push({ bill_id: b.id, line_no: i + 1, description: l.description, quantity: l.quantity, unit_price: l.unit_price, amount: l.amount }); });
+              });
+              persist();
+              return bkR({ ok: true, kept: more.length, left: 0, bills: DB.asset_bills.length });
+            });
+          }
+          if (bkb.action === 'assetbill') {
+            var abN = String(bkb.number || '').trim();
+            if (!abN || abN.length > 60) return bkR({ error: 'bad-request' });
+            return rpc('asset_bill_find', { p_number: abN }).then(function (fr) {
+              if (!fr.data || fr.data.error !== 'not-found') return bkR(fr.data || { error: 'failed' });
+              var hit = (window.__bukkuAssetBills || []).filter(function (b) { return String(b.number).toUpperCase() === abN.toUpperCase(); })[0];
+              if (!hit) return bkR({ error: 'not-found' });
+              DB.asset_bills.push({ bill_id: hit.id, number: hit.number, bill_date: hit.date, contact_id: hit.contact_id, contact_name: hit.contact_name, total: hit.total, read_at: new Date().toISOString() });
+              (hit.lines || []).forEach(function (l, i) { DB.asset_bill_lines.push({ bill_id: hit.id, line_no: i + 1, description: l.description, quantity: l.quantity, unit_price: l.unit_price, amount: l.amount }); });
+              persist();
+              return rpc('asset_bill_find', { p_number: abN }).then(function (f2) { return bkR(f2.data); });
+            });
+          }
 
           if (bkb.action === 'supplierbills' || bkb.action === 'supplierbilllink') {
             var sbArgs = bkb.action === 'supplierbills' ? { p_supplier: null, p_paid_from: null, p_doc: null } : { p_supplier: null, p_paid_from: null, p_doc: Number(bkb.id) || -1 };
