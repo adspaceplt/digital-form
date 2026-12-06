@@ -413,12 +413,11 @@
       y = pn.ref(y, 'Date', String((doc.recipient || {}).date || '').trim() || DOCS.refDate(doc.issued_at));
       y -= PARA;
       langs.forEach(function (l) {
-        String((doc.body || {})[l] || '').replace(/\r/g, '').split(/\n\s*\n/).forEach(function (para) {
-          para = para.replace(/\s*\n\s*/g, ' ').trim();
-          if (!para) return;
-          var lines = runs(para, BODY, font);
-          if (lines.length <= 3) need(lines.length * LH);
-          lines.forEach(function (ln) { need(LH); put(ln, BODY); y -= LH; });
+        /* The body as typed: its breaks and lists (`ADspaceDocs.bodyBlocks`). */
+        DOCS.bodyBlocks((doc.body || {})[l]).forEach(function (para) {
+          var rows = DOCS.bodyRows(pn, para, BODY, font, cjk, false);
+          if (rows.length <= 3) need(rows.length * LH);
+          rows.forEach(function (r) { need(LH); DOCS.bodyRow(pn, r, y, BODY); y -= LH; });
           y -= PARA;
         });
       });

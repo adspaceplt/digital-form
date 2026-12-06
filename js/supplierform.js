@@ -203,7 +203,7 @@
   var FAULT = {
     brn: ADspaceWords.en.brnBad,
     nric: 'Enter the NRIC as XXXXXX-XX-XXXX.', tin: 'Enter the TIN, 5 to 20 letters or digits.',
-    sst_no: 'Enter the SST Registration No. as AXX-XXXX-XXXXXXXX.', phone: 'Enter a Malaysian or Singaporean number, for example 07-123 4567.',
+    sst_no: 'Enter the SST Registration No. as AXX-XXXX-XXXXXXXX.', phone: W.badPhone,
     mobile: W.badMobile, address: 'Enter the full billing address.',
     contact_name: 'Enter the legal name.', designation: 'Enter the designation.', email: 'Enter a valid email address.',
     finance_email: 'Enter a valid email address.', payment_term: 'Choose a payment term.', payee_name: 'Enter the payee name.',

@@ -389,7 +389,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     open form now, `no-link`, filed, `2026-10-31-client-details-link-closed.sql`)
     to `/details/?k=` with no sign-in, open
     `details_form_days` (14, Settings: Clients, Details form). The client's page (in steps since 2026-11-25: Company, Billing, Billing contact, then Review and submit, and once sent the received page with the client's Sales by as Your representative, `rep` of `client_details_read`, `client_rep(…, 'sales')` as `quote_website_read` reads it, none where unassigned; DESIGN.md §4) reads the
-    brand and closing day alone (`client_details_read`) and sends the
+    brand, the closing day and `prefill` (`client_details_read`; QR, 2026-12-07: every field the record holds filled, the contact the billing contact, else the live primary contact, a field still empty from the latest website quotation, an empty one left empty; `detailsprefillsql`) and sends the
     answers once (`client_details_submit`: registered name in capitals, BRN,
     old BRN, TIN, SST no., billing address, finance email, the billing
     contact's salutation, name, mobile and email; refused by field), telling
