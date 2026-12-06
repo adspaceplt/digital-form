@@ -1141,3 +1141,7 @@ exception when raise_exception then
   if sqlerrm like 'quote:%' then return jsonb_build_object('error', substr(sqlerrm, 7)); end if;
   raise;
 end $$;
+
+-- END OF TONE SWEEP 10 -------------------------------------------------------
+
+select public.functions_tidy();
