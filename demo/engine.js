@@ -137,6 +137,7 @@
     doc_file_may: 'p_doc p_kind', doc_file_key: 'p_doc p_kind', doc_sign_read: 'p_key p_device', doc_sign_finish: 'p_key p_code',
     doc_access_set: 'p_kind p_key p_section p_level',
     doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem p_fields p_email p_drafted_at p_member',
+    doc_member_nric: 'p_member',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
     consent_lines: 'p_keys', health_wording_read: '', health_wording_save: 'p_version p_care p_terms',
@@ -2730,7 +2731,7 @@ function cardSlugFree(name, self, email) {
   }
 
   var DOC_SERIES = { doc_letter: 1, doc_internal: 1, doc_standard: 1 };
-  var DOC_FIELDS = ['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference', 'signer name', 'signer title', 'name', 'first name', 'role'];
+  var DOC_FIELDS = ['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference', 'signer name', 'signer title', 'name', 'first name', 'role', 'greeting', 'nric'];
   var DOC_AGENCY = ['agency', 'agency address', 'agency email', 'agency legal name', 'agency link domain', 'agency phone', 'agency portal',
     'agency registration no', 'agency short domain', 'agency tax no', 'agency website'];
   function docSeriesHead(k, day) {
@@ -2843,7 +2844,7 @@ function cardSlugFree(name, self, email) {
 
     (DB.doc_types || []).filter(function (d) { return d.id === 'dt-letter' || d.id === 'dt-hr'; }).forEach(function (d) {
       var key = 'document.type.' + d.id.replace(/[^a-z0-9]/g, '');
-      var hr = d.family === 'hr', body = [d.salutation, d.body_en || '{letter}'].filter(Boolean).join('\n\n');
+      var hr = d.family === 'hr', body = [hr ? d.salutation : '{greeting}', d.body_en || '{letter}'].filter(Boolean).join('\n\n');
       var own = (body.match(/\{([^{}]+)\}/g) || []).map(function (x) { return x.slice(1, -1).toLowerCase(); })
         .filter(function (n, i, all) { return all.indexOf(n) === i && DOC_FIELDS.concat(DOC_AGENCY).indexOf(n) < 0; })
         .map(function (n) { return { name: n, type: n === 'letter' ? 'paragraph' : /date/.test(n) ? 'date' : 'text', hint: '' }; });
@@ -3093,6 +3094,11 @@ function cardSlugFree(name, self, email) {
       persist();
       return { ok: true };
     }
+    if (name === 'doc_member_nric') {
+      if (!me || !regMay('hr', 'work')) return { error: 'denied' };
+      var nv = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === a.p_member; })[0] || {}).data || {}).nric || '').trim();
+      return { ok: true, held: Boolean(nv), ends: nv.length > 4 ? nv.slice(-4) : '' };
+    }
     if (name === 'doc_template_issue') {
       if (!me) return { error: 'denied' };
       var tt = rows.filter(function (x) { return x.id === a.p_template; })[0];
@@ -3108,6 +3114,15 @@ function cardSlugFree(name, self, email) {
       var fam = useS === 'register.hr' ? 'hr' : a.p_client ? 'client' : 'other';
       var mb0 = a.p_member && fam === 'hr' ? (DB.team_members || []).filter(function (m) { return m.id === a.p_member; })[0] : null;
       if (a.p_member && fam === 'hr' && !mb0) return { error: 'no-member' };
+
+      var nric0 = '';
+      if (ty0 && ty0.family === 'hr') {
+        nric0 = String((a.p_values || {}).nric || '').replace(/\s/g, '').toUpperCase();
+        if (!nric0) nric0 = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === mb0.id; })[0] || {}).data || {}).nric || '').replace(/\s/g, '').toUpperCase();
+        if (!nric0) return { error: 'no-nric' };
+        if (/^\d{6}-?\d{2}-?\d{4}$/.test(nric0)) nric0 = nric0.replace(/^(\d{6})-?(\d{2})-?(\d{4})$/, '$1-$2-$3');
+        else if (!/^[A-Z][A-Z0-9]{5,14}$/.test(nric0)) return { error: 'bad-nric' };
+      }
       if (!regMay(fam, 'view')) return { error: 'denied' };
       var dday = a.p_issued_at ? String(a.p_issued_at).slice(0, 10) : day;
       if (!docDayOk(dday)) return { error: 'bad-date' };
@@ -3164,7 +3179,10 @@ function cardSlugFree(name, self, email) {
       var pv = a.p_values || {};
       ['date', 'recipient name', 'attention', 'company', 'address'].forEach(function (k) { if (pv[k] != null) vals[k] = String(pv[k]).trim().slice(0, 400); });
       if (mb0) { vals.name = mb0.name; vals['first name'] = String(mb0.name || '').trim().split(' ')[0]; vals.role = mb0.designation || ''; }
+      if (nric0) vals.nric = nric0;
       Object.keys(ownV).forEach(function (k) { vals[k] = ownV[k]; });
+      var att0 = vals.attention || '';
+      vals.greeting = tt.language === 'zh' ? (att0 ? '尊敬的' + att0 + '：' : '尊敬的先生/女士：') : 'Dear ' + (att0 || 'Sir/Madam') + ',';
       var out = {}, miss = null, noRc = tt.format === 'letter' && tt.recipient === false;
       [['to', noRc ? '' : tt.to_line], ['attn', noRc ? '' : tt.attention_line], ['address', noRc ? '' : tt.address_line], ['date', tt.date_line], ['title', w.subject], ['body', w.body],
        ['closing', tt.closing_line || '']].some(function (p) {
@@ -3178,7 +3196,7 @@ function cardSlugFree(name, self, email) {
         recipient: tt.recipient !== false, client_signs: Boolean(tt.client_signs), sign_how: tt.sign_how || 'online', client_chop: Boolean(tt.client_chop),
         company_chop: Boolean(tt.company_chop), chop_url: tt.company_chop ? (DB.agency_profile || {}).chop_url || null : null, sealed: Boolean(tt.sealed),
         company: cl ? cl.legal_name || cl.name : out.to || null, fields: ownV };
-      var rc0 = mb0 ? { name: mb0.name, role: mb0.designation || '', staff_code: mb0.staff_code || '', date: out.date }
+      var rc0 = mb0 ? Object.assign({ name: mb0.name, role: mb0.designation || '', staff_code: mb0.staff_code || '', date: out.date }, nric0 ? { ic: nric0 } : {})
         : { name: out.to, attn: out.attn, address: out.address, date: out.date };
       var doc = { id: nid('doc'), type_id: ty0 ? ty0.id : null, family: fam, kind: tt.name, serial: ref, client_id: ty0 && ty0.family === 'hr' ? null : a.p_client || null,
         member_id: mb0 ? mb0.id : null, issued_at: dday, title: out.title, salutation: '', closing: out.closing || '',

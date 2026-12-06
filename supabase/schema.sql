@@ -92955,7 +92955,7 @@ language sql immutable set search_path = public as $$
       'minimum term', 'minimum term in words', 'currency', 'ad budget', 'credit fee', 'company name']
     when 'ai-prompt' then array['brand', 'handle', 'what', 'ai.report-draft.avoid'] || public.agency_field_names()
     when 'document' then array['date', 'recipient name', 'attention', 'company', 'address', 'subject', 'reference',
-      'signer name', 'signer title', 'name', 'first name', 'role'] || public.agency_field_names()
+      'signer name', 'signer title', 'name', 'first name', 'role', 'greeting', 'nric'] || public.agency_field_names()
     when 'docsign' then array['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link']
       || public.agency_field_names()
     when 'pos' then array['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link']
@@ -93384,6 +93384,8 @@ declare
   mb     public.team_members;
   v_ser  jsonb;
   v_rc   jsonb;
+  v_nric text := '';
+  v_att  text := '';
 begin
   if me.id is null then return jsonb_build_object('error', 'denied'); end if;
   select * into t from public.doc_templates x where x.id = p_template;
@@ -93406,6 +93408,23 @@ begin
   if p_member is not null and v_fam = 'hr' then
     select * into mb from public.team_members m where m.id = p_member;
     if mb.id is null then return jsonb_build_object('error', 'no-member'); end if;
+  end if;
+  /* An HR letter carries its colleague's NRIC after the Employee ID: typed
+     at issue, else Personnel's; kept in the document alone. 12 digits are
+     written 900101-01-1234; a passport number stands as typed. */
+  if ty.family = 'hr' then
+    v_nric := upper(regexp_replace(coalesce(case when jsonb_typeof(p_values) = 'object' then p_values ->> 'nric' end, ''), '\s', '', 'g'));
+    if v_nric = '' then
+      select upper(regexp_replace(coalesce(r.data ->> 'nric', ''), '\s', '', 'g')) into v_nric
+        from public.personnel_records r where r.team_member_id = mb.id;
+      v_nric := coalesce(v_nric, '');
+    end if;
+    if v_nric = '' then return jsonb_build_object('error', 'no-nric'); end if;
+    if v_nric ~ '^\d{6}-?\d{2}-?\d{4}$' then
+      v_nric := regexp_replace(v_nric, '^(\d{6})-?(\d{2})-?(\d{4})$', '\1-\2-\3');
+    elsif v_nric !~ '^[A-Z][A-Z0-9]{5,14}$' then
+      return jsonb_build_object('error', 'bad-nric');
+    end if;
   end if;
   if not public.register_may(v_fam, 'view') then return jsonb_build_object('error', 'denied'); end if;
   if not public.doc_day_ok(v_day) then return jsonb_build_object('error', 'bad-date'); end if;
@@ -93491,8 +93510,15 @@ begin
                   where public.template_norm(k) in ('date', 'recipient name', 'attention', 'company', 'address')), '{}'::jsonb)
     || case when mb.id is not null then jsonb_build_object('name', mb.name, 'first name', split_part(btrim(mb.name), ' ', 1),
          'role', coalesce(mb.designation, '')) else '{}'::jsonb end
+    || case when v_nric <> '' then jsonb_build_object('nric', v_nric) else '{}'::jsonb end
     || v_own
     || jsonb_build_object('reference', v_ref, 'subject', v_sub, 'signer name', v_signer, 'signer title', v_desig);
+  /* Dear Ms Aina Rahman, where the letter names whom it is for; else Dear
+     Sir/Madam, as a business letter writes it. */
+  v_att := coalesce(v_vals ->> 'attention', '');
+  v_vals := v_vals || jsonb_build_object('greeting', case
+    when t.language = 'zh' then case when v_att <> '' then '尊敬的' || v_att || '：' else '尊敬的先生/女士：' end
+    else case when v_att <> '' then 'Dear ' || v_att || ',' else 'Dear Sir/Madam,' end end);
   foreach v_part in array array['to', 'attn', 'address', 'date', 'title', 'body', 'closing'] loop
     v_f := public.template_fill(case
       when v_part in ('to', 'attn', 'address') and t.format = 'letter' and not t.recipient then ''
@@ -93508,6 +93534,7 @@ begin
      name, the role and the Employee ID. */
   v_rc := case when mb.id is not null then jsonb_build_object('name', mb.name, 'role', coalesce(mb.designation, ''),
             'staff_code', coalesce(mb.staff_code, ''), 'date', v_out ->> 'date')
+            || case when v_nric <> '' then jsonb_build_object('ic', v_nric) else '{}'::jsonb end
           else jsonb_build_object('name', v_out ->> 'to', 'attn', v_out ->> 'attn', 'address', v_out ->> 'address', 'date', v_out ->> 'date') end;
   insert into public.documents
     (type_id, family, kind, serial, client_id, member_id, issued_at, title, salutation, closing, recipient, body, languages,
@@ -93628,7 +93655,8 @@ begin
               and not exists (select 1 from public.doc_templates t where t.type_id = x.id)
             order by x.family, x.position loop
     v_sub := coalesce(nullif(btrim(d.title), ''), '{subject}');
-    v_body := concat_ws(E'\n\n', nullif(btrim(d.salutation), ''),
+    /* A client letter greets its contact by name where it names one. */
+    v_body := concat_ws(E'\n\n', case when d.family = 'client' then '{greeting}' else nullif(btrim(d.salutation), '') end,
                         coalesce(nullif(btrim(replace(coalesce(d.body_en, ''), E'\r', '')), ''), '{letter}'));
     v_words := concat_ws(E'\n', v_sub, v_body, d.closing);
     select coalesce(array_agg(n order by o), '{}'::text[]) into v_names from (
@@ -93672,6 +93700,24 @@ begin
     update public.doc_types x set active = false where x.id = d.id;
   end loop;
 end $$;
+
+/* Whether Personnel holds a colleague's NRIC, for the HR letter's Issue
+   sheet: its last four characters alone, never the number (Personnel
+   reveals it only through `personnel_revealed`). */
+create or replace function public.doc_member_nric(p_member uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v text;
+begin
+  if (public.ops_me()).id is null or not public.register_may('hr', 'work') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  select btrim(coalesce(r.data ->> 'nric', '')) into v from public.personnel_records r where r.team_member_id = p_member;
+  return jsonb_build_object('ok', true, 'held', coalesce(v, '') <> '',
+    'ends', case when char_length(coalesce(v, '')) > 4 then right(v, 4) else '' end);
+end $$;
+revoke all on function public.doc_member_nric(uuid) from public, anon;
+grant execute on function public.doc_member_nric(uuid) to authenticated;
 
 -- END OF LETTERS ON TEMPLATES ------------------------------------------------
 
