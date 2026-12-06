@@ -175,3 +175,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   same load-time cause as the Analytics entry above. Held here until it
   ships.
 - 2026-12-06 (MYT), on `claude/scan-every-code` (f146eb7, which adds one Agency profile row and touches no template): `settings` timed out waiting for `#setList [data-a="tpl-ai-prompt"]` once, while the agency suites ran beside it, and passed on the next run on this branch and on main 1c8b14c; the same load-time cause as the `demo` entry above. Held here until it ships.
+- 2026-12-06, `contentguard`, `guardself`, `mailfn` (found running the access-by-level release, which touches no edge function): `supabase/functions/mail-preview/index.ts` (#1766) holds an edge-function literal of 12 or more words (contentguard 0 → 1) and takes its CORS outside `_shared/cors.ts` (mailfn, every browser-called function). Held here until the email renderer's next release fixes it.
