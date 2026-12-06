@@ -62001,7 +62001,7 @@ returns text
 language sql immutable set search_path = public as $$
   select string_agg('• ' || x.w, E'\n' order by x.o) from (
     select f.o, case f.k
-      when 'registration' then case when p_zh then '商业注册号码（BRN）及注册名称' else 'Business Registration No. (BRN) and Registered Name' end
+      when 'registration' then case when p_zh then '商业注册号码及公司注册名称' else 'Business Registration No. and Registered Company Name' end
       when 'industry' then case when p_zh then '行业' else 'Industry' end
       when 'online' then case when p_zh then '网站或社交媒体账号' else 'Website or social media account' end
       when 'commence' then case when p_zh then '计划开始时间' else 'Planned commencement' end end as w
