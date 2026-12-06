@@ -251,6 +251,27 @@
     }
   };
   for (var k in C) if (Object.prototype.hasOwnProperty.call(C, k)) L[k] = C[k];
+  W.AUTO = {
+    hiring_screen_reminder: ['Reminder sent automatically: voice screening', '自动发送的提醒：语音筛选'],
+    hiring_screen_expired: ['Notice sent automatically: voice screening expired', '自动发送的通知：语音筛选已过期'],
+    hiring_expired: ['Notice sent automatically: offer or contract expired', '自动发送的通知：录用函或合同已过期'],
+    team_digest: ['Reminder sent automatically: daily reminder', '自动发送的提醒：每日提醒'],
+    team_urgent: ['Reminder sent automatically: urgent reminder', '自动发送的提醒：紧急提醒'],
+    pos_receipt: ['Receipt sent automatically: payment', '自动发送的收据：付款'],
+    creator_received: ['Email sent automatically: details received', '自动发送的邮件：已收到资料'],
+    creator_review: ['Email sent automatically: details to review', '自动发送的邮件：待审核资料'],
+    creator_approved: ['Email sent automatically: details approved', '自动发送的邮件：资料已批准'],
+    creator_changed: ['Email sent automatically: details changed', '自动发送的邮件：资料已更改'],
+    creator_request: ['Email sent automatically: payment request', '自动发送的邮件：付款请求'],
+    creator_posted: ['Email sent automatically: post recorded', '自动发送的邮件：帖子已记录'],
+    creator_paid: ['Email sent automatically: payment sent', '自动发送的邮件：付款已发出'],
+    wa_reminder: ['Reminder sent automatically: team reminder', '自动发送的提醒：团队提醒'],
+    wa_creator: ['Message sent automatically: booking confirmed', '自动发送的消息：预约已确认'],
+    wa_creator_changed: ['Message sent automatically: payment details changed', '自动发送的消息：付款资料已更改'],
+    wa_quote_ready: ['Message sent automatically: quotation ready', '自动发送的消息：报价已备好']
+  };
+  W.autoSent = function (kind, zh) { var a = W.AUTO[kind]; return a ? a[zh ? 1 : 0] : ''; };
+  W.autoWho = function (zh) { return zh ? '自动' : 'Automatic'; };
 })();</script>
 <script src="/js/clock.js?v=dev"></script>
 <script src="/js/copy.js?v=dev"></script>
