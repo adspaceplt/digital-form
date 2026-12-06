@@ -150,7 +150,7 @@
     doc_record: 'p_doc', doc_sign_paper: 'p_doc p_payload', doc_sign_revert: 'p_doc', doc_seal: 'p_doc p_key p_sha',
     doc_file_may: 'p_doc p_kind', doc_file_key: 'p_doc p_kind', doc_sign_read: 'p_key p_device', doc_sign_finish: 'p_key p_code',
     doc_access_set: 'p_kind p_key p_section p_level',
-    doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem p_fields p_email p_drafted_at p_member',
+    doc_template_issue: 'p_template p_client p_values p_subject p_issued_at p_signatory p_idem p_fields p_email p_drafted_at p_member p_share',
     doc_member_nric: 'p_member',
     template_draft_save: 'p_id p_key p_kind p_lang p_subject p_body p_expected', template_publish: 'p_id p_from',
     template_draft_delete: 'p_id', wording_read: 'p_set p_lang',
@@ -3133,7 +3133,7 @@ function cardSlugFree(name, self, email) {
       if (a.p_member && fam === 'hr' && !mb0) return { error: 'no-member' };
 
       var nric0 = '';
-      if (ty0 && ty0.family === 'hr') {
+      if (mb0) {
         nric0 = String((a.p_values || {}).nric || '').replace(/\s/g, '').toUpperCase();
         if (!nric0) nric0 = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === mb0.id; })[0] || {}).data || {}).nric || '').replace(/\s/g, '').toUpperCase();
         if (!nric0) return { error: 'no-nric' };
@@ -3176,7 +3176,7 @@ function cardSlugFree(name, self, email) {
       var idem = String(a.p_idem || '').trim();
       if (idem) {
         var had = (DB.documents || []).filter(function (d) { return d.idem_key === idem; })[0];
-        if (had) return { ok: true, repeat: true, id: had.id, serial: had.serial };
+        if (had) return { ok: true, repeat: true, id: had.id, serial: had.serial, shared: Boolean(had.shared_at) };
       }
       if (ownV.__bad) return { error: 'bad-fields' };
       var w = docTplWords(tt, dday);
@@ -3227,8 +3227,18 @@ function cardSlugFree(name, self, email) {
       tt.last_used_at = new Date().toISOString();
       if (fam === 'hr') logAct('document.issued', 'HR', tt.name);
       else logAct('document.issued', cl ? cl.name : 'Documents', ref + ' · ' + tt.name);
+
+      var shared0 = false;
+      if (mb0 && a.p_share && regMay('hr', 'work')) {
+        doc.shared_at = new Date().toISOString(); doc.shared_by = me.name; shared0 = true;
+        if (!DB.ops_notifications.some(function (n) { return n.dedupe_key === 'hr.letter:' + doc.id; })) {
+          notePush({ id: opsId('nt'), team_member_id: mb0.id, task_id: null, kind: 'hr.letter', title: 'A letter was issued to you', body: tt.name,
+            read_at: null, created_at: new Date().toISOString(), dedupe_key: 'hr.letter:' + doc.id });
+        }
+        logAct('register.edited', 'HR', 'Shared with the colleague: ' + tt.name);
+      }
       persist();
-      return { ok: true, id: doc.id, serial: ref };
+      return { ok: true, id: doc.id, serial: ref, shared: shared0 };
     }
 
     if (name === 'doc_record') { if (!me) return { error: 'denied' }; return docRecord(a.p_doc); }
