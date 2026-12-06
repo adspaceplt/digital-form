@@ -32,7 +32,7 @@
       badAddr: 'Enter the full billing address.', badCode: 'Enter {a} to {b} letters or digits, as registered.',
       doneP: 'Thank you. ' + AGENCY.trading_name + ' will review your details.',
       /* The form in steps (2026-11-25, the approved canvas). */
-      introP: 'Check your company\'s billing details, then submit.', billing: 'Billing',
+      introP: 'Check and complete your company\'s billing details.', billing: 'Billing',
       companyLine: 'Registered Company Name, Business Registration No., Old Registration No., Tax Identification Number (TIN) and SST Registration No.',
       billingLine: 'Billing address and finance email.', contactLine: 'Salutation, name, mobile number and email.',
       reviewLine: 'Confirm that the details are correct, then submit.',
@@ -51,7 +51,7 @@
       badEmail: '请输入有效的邮箱地址。', 
       badAddr: '请填写完整的账单地址。', badCode: '请按注册资料填写{a}至{b}位字母或数字。',
       doneP: '谢谢。' + AGENCY.trading_name + ' 将审阅这些资料。',
-      introP: '请核对贵公司的账单资料后提交。', billing: '账单',
+      introP: '请核对并补全贵公司的账单资料。', billing: '账单',
       companyLine: '公司注册名称、商业注册号码、旧注册号码、税务识别号（TIN）及 SST 注册号码。',
       billingLine: '账单地址及财务邮箱。', contactLine: '称谓、姓名、手机号码及邮箱。',
       reviewLine: '确认资料无误后提交。',
