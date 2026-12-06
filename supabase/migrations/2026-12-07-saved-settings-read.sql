@@ -13,6 +13,10 @@
 --     function decides (it ran 10:00 to 17:59 Malaysian time on weekdays
 --     only, so the 18:00 hour never had a reminder). Weekdays and public
 --     holidays as before.
+--   * `ops_tasks_remind`: the daily reminder (no open tasks) is sent from
+--     the team's working-day start, `work_start`, never at a typed 12:00;
+--     its job, `tasks-reminder`, runs every hour, the day's key sending it
+--     once (QR's choice A11 (b), 7 Dec 2026: no new setting).
 --   * `app_settings_set`: the Activity record's words for the S$ rate and
 --     the salary deduction cap name the profile's currency sign, never a
 --     typed RM (the benchmarks, Meta Malaysia's figures, keep RM).
@@ -31,7 +35,8 @@
 -- ORDER: this file first, then the pages (an open tab reads `bands` absent
 -- and prints the ranges it typed until it reloads). Safe to run twice.
 -- ROLLBACK: restate the three functions from schema.sql as it stood before
--- this file; reschedule tasks-nudge '0 2-9 * * 1-5'; the deleted AI rows
+-- this file; reschedule tasks-nudge '0 2-9 * * 1-5' and tasks-reminder
+-- '0 4 * * 1-5'; the deleted AI rows
 -- are unread (re-insert from the backup only if wanted); `alter table
 -- public.bukku_settings alter column campaign_invoice_model set default
 -- 'AINV2609023'`; `delete from public.app_settings where key =
@@ -182,13 +187,60 @@ begin
 end $$;
 revoke all on function public.ops_tasks_nudge(timestamptz) from public, anon, authenticated;
 
-/* The task reminders' job runs every hour; the function reads the hours. */
+create or replace function public.ops_tasks_remind(p_today date default null)
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  v_today date := coalesce(p_today, (now() at time zone public.agency_tz())::date);
+  m record;
+  v_open boolean;
+  v_made boolean;
+  v_from integer;
+  v_mins integer;
+  n integer := 0;
+begin
+  if extract(isodow from v_today) > 5 or public.public_holiday_on(v_today) is not null then return 0; end if;
+  -- Sent once a day from the team's working-day start (Settings, Working
+  -- hours), never a typed noon; the job runs every hour and the day's key
+  -- sends it once (SAVED SETTINGS READ, 2026-12-07).
+  if p_today is null then
+    v_from := coalesce(public.app_setting('work_start', v_today), 1000)::integer;
+    v_mins := extract(hour from now() at time zone public.agency_tz())::integer * 60
+            + extract(minute from now() at time zone public.agency_tz())::integer;
+    if v_mins < (v_from / 100) * 60 + v_from % 100 then return 0; end if;
+  end if;
+  for m in select t.id from public.team_members t
+            where t.active and not coalesce(t.is_admin, false) and coalesce(t.role, '') <> 'admin'
+              and public.ops_takes_tasks(t.id)
+            order by t.id loop
+    v_open := exists (select 1 from public.ops_task_assignees a
+                        join public.ops_tasks k on k.id = a.task_id
+                       where a.team_member_id = m.id and a.responsibility = 'owner' and a.ended_at is null
+                         and k.completed_at is null and k.cancelled_at is null and k.archived_at is null);
+    v_made := exists (select 1 from public.ops_tasks k where k.created_by = m.id);
+    if v_open and v_made then continue; end if;
+    insert into public.ops_notifications (team_member_id, task_id, kind, title, body, dedupe_key)
+    values (m.id, null, 'tasks.empty',
+            case when not v_open then 'No open tasks are assigned to you. Add the tasks you are working on in My Work.'
+                 else 'Add the tasks you are working on in My Work.' end,
+            null, 'tasks.remind.' || m.id || '.' || v_today)
+    on conflict (dedupe_key) do nothing;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.ops_tasks_remind(date) from public, anon, authenticated;
+
+/* The task reminders' jobs run every hour; the functions read the hours. */
 do $$
 begin
   if not exists (select 1 from pg_extension where extname = 'pg_cron') then
     raise notice 'pg_cron is not enabled: the reminders keep their schedules until it is.';
     return;
   end if;
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'tasks-reminder';
+  perform cron.schedule('tasks-reminder', '0 * * * *',
+    'select public.ops_tasks_remind() where public.public_holiday_on((now() at time zone public.agency_tz())::date) is null');
   perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'tasks-nudge';
   perform cron.schedule('tasks-nudge', '0 * * * *',
     'select public.ops_tasks_nudge() where public.public_holiday_on((now() at time zone public.agency_tz())::date) is null');
