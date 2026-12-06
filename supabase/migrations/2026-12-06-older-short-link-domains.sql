@@ -9,7 +9,7 @@
 -- never typed in code.
 -- LAYERS (DESIGN.md §7): agency (one profile value); no table, no word.
 -- WHAT IT CHANGES
---   * `agency_profile` gains `link_hosts_more`, Older short link domains: a
+--   * `agency_profile` gains `link_hosts_more`, Previous short link domains: a
 --     comma list of hosts, seeded once with go.adspace.me (a key already
 --     set keeps its value).
 --   * `agency_profile_public` answers it (the Pages build writes it into
@@ -69,7 +69,7 @@ declare
     'icon_url', 'Install icon', 'font_text', 'Text font', 'font_bold', 'Heading font', 'font_medium', 'Medium font',
     'font_mark', 'Agency name font', 'country', 'Country', 'time_zone', 'Time zone', 'currency', 'Currency',
     'currency_sign', 'Currency sign', 'locale', 'Number format', 'tax_label', 'Tax name',
-    'portal_domain', 'Portal address', 'link_domain', 'Short links', 'link_hosts_more', 'Older short link domains', 'short_domain', 'File access domain',
+    'portal_domain', 'Portal address', 'link_domain', 'Short links', 'link_hosts_more', 'Previous short link domains', 'short_domain', 'File access domain',
     'sender_domain', 'Sending domain', 'cdn_base', 'Files', 'verify_url', 'Verify address',
     'service_terms_url', 'Service Terms address', 'privacy_url', 'Privacy Policy address',
     'mail_wordmark_url', 'Email wordmark', 'mail_wordmark_light_url', 'Email wordicon, dark mode',
@@ -106,7 +106,7 @@ begin
       v_v := lower(regexp_replace(v_v, '^https?://', '', 'i'));
       v_v := regexp_replace(v_v, '/+$', '');
     end if;
-    -- Older short link domains: a list, a comma between (2026-12-06).
+    -- Previous short link domains: a list, a comma between (2026-12-06).
     if v_k = 'link_hosts_more' then
       v_v := lower(regexp_replace(regexp_replace(v_v, 'https?://', '', 'gi'), '[\s/]+', '', 'g'));
     end if;
