@@ -814,7 +814,7 @@
   /* Settings, Office, with Public holidays' row in focus. */
   $('hbHolEdit').addEventListener('click', function () {
     window.ADspaceSheet.close();
-    history.replaceState(null, '', '/admin/?s=settings&tab=office&open=holidays');
+    history.replaceState(null, '', '/admin/?s=settings&tab=agency&open=holidays');
     if (bridge.show) bridge.show('settings');
   });
 

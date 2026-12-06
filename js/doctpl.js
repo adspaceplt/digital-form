@@ -77,7 +77,7 @@
     'no-signatory': 'Choose who signs the document.',
     'serial-taken': 'This reference was just used. Press Issue again for the next one.',
     'no-serial': 'This number series is not set up yet. Please contact an admin.',
-    'no-chop': 'Add the company chop in Settings › Agency profile first.',
+    'no-chop': 'Add the company chop in Settings › Agency › Brand first.',
     'bad-signer': 'Choose who signs the document.',
     'bad-field-name': 'Enter a field name of 2 to 40 letters or numbers.',
     'field-taken': 'This name is already used by a standard field. Choose another name.',
