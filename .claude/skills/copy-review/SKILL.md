@@ -33,7 +33,9 @@ Every tone sweep, and every reviewer brief below, checks each line for:
   bank's website, never chat; full sentences where a client reads.
 - **The plain act, never the mechanics**: a message says what to do, not
   which button to press or how ("Please request a new code.", never
-  "Please select Send again." or "Please click …"; `tests/words.js`).
+  "Please select Send again." or "Please click …"), nor where it sits on
+  the screen ("the link below", "Open the quotation below."); `tests/words.js`
+  holds both on every release, in every source.
 - **The proper term**: the official or familiar word (Business
   Registration No., Malaysia or Singapore number, Primary), never a
   builder's word, a nationality for a place, or a new word for a thing
