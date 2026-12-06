@@ -103,6 +103,9 @@
        "look like draft works"; this set's drawing is the standard, one
        thing one glyph on every page). Same 24 grid, 1.8 stroke, round
        ends and corners as every glyph above. */
+    /* A document body's lists (the rich text toolbar, js/rich.js). */
+    listbullet: '<circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/><path d="M9 6h11M9 12h11M9 18h11"/>',
+    listnumber: '<path d="M4 4.5 5.5 4v5M4 9h3M4 14.6c.4-.8 3-.9 2.7.6L4 19h3M10 6h10M10 12h10M10 18h10"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     minus: '<path d="M5 12h14"/>',
