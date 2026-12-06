@@ -268,6 +268,10 @@
                 /* A colleague's signed-in devices, each signed out on its
                    own (2026-11-20). */
                 ['sessions', 'Signed-in devices'],
+                /* Taking shared equipment out and back at /scan/
+                   (2026-12-06, QR): granted, an admin's by itself and
+                   every group's standing that day. */
+                ['scan', 'Scan shared equipment'],
                 /* Company assets (2026-12-05): a tab of Team, following
                    it unless set; View reads the register, Edit adds,
                    assigns and receives, Full control deletes. */
@@ -319,7 +323,7 @@
     'ops.numbering': ['work'], 'ops.override': ['work'], 'team.perfadmin': ['work'], 'team.settings': ['work'],
     'team.upgrade': ['work'], 'team.invite': ['work'], 'team.handbook': ['work'], 'reports.transfer': ['work'],
     'reports.ai': ['work'], 'team.announce': ['work'], 'register.types': ['work'],
-    'team.notice': ['work'], 'reports.meta': ['work'], 'campaigns.files_delete': ['work'], 'clients.vic': ['work'], 'team.analytics': ['work'], 'team.personnel': ['work'], 'team.hiring': ['work'], 'team.sessions': ['work'], 'ops.outstation': ['view'],
+    'team.notice': ['work'], 'reports.meta': ['work'], 'campaigns.files_delete': ['work'], 'clients.vic': ['work'], 'team.analytics': ['work'], 'team.personnel': ['work'], 'team.hiring': ['work'], 'team.sessions': ['work'], 'team.scan': ['work'], 'ops.outstation': ['view'],
     /* Leads and Past clients narrow the Clients level and never widen it;
        removing a client stays with Clients Full control. */
     'clients.leads': ['view', 'work'], 'clients.past': ['view', 'work']
@@ -1405,9 +1409,11 @@
                'reports.whitelabel': 'work', 'register.hr': 'none',
                /* No preset below Admin opens Team, HR letters or performance
                   reviews, their history included (S5, 2026-10-24). */
-               'activity.hr': 'none', 'activity.team': 'none' },
+               'activity.hr': 'none', 'activity.team': 'none',
+               /* Scan shared equipment, as every group held it on 2026-12-06. */
+               'team.scan': 'work' },
     staff:   { ops: 'work', clients: 'work', whatsapp: 'work', review: 'work', scripts: 'work', campaigns: 'work', register: 'view', suppliers: 'view', reports: 'work',
-               links: 'work', services: 'view', team: 'none', activity: 'none', 'register.hr': 'none' },
+               links: 'work', services: 'view', team: 'none', activity: 'none', 'register.hr': 'none', 'team.scan': 'work' },
     viewer:  { ops: 'view', clients: 'view', whatsapp: 'view', review: 'view', scripts: 'view', campaigns: 'view', register: 'view', suppliers: 'view', reports: 'view',
                links: 'view', services: 'view', team: 'none', activity: 'view', 'register.hr': 'none',
                'activity.hr': 'none', 'activity.team': 'none' }
@@ -1437,7 +1443,7 @@
     ['Clients', ['clients.vic']],
     ['Creators', ['campaigns.files_delete']],
     ['Documents', ['register.types']],
-    ['Team', ['team.invite', 'team.handbook', 'team.perfadmin', 'team.personnel', 'team.hiring', 'team.sessions']]
+    ['Team', ['team.invite', 'team.handbook', 'team.perfadmin', 'team.personnel', 'team.hiring', 'team.sessions', 'team.scan']]
   ];
   /* The three My Work views follow My Work and are not offered here. */
   var UNDRAWN = { 'ops.list': 1, 'ops.board': 1, 'ops.calendar': 1 };
@@ -1477,6 +1483,7 @@
     'register.hr': 'HR Letters and downloaded performance records.',
     'team.personnel': 'Each colleague\'s employee record, their salary behind the master code, and the AutoCount HRMS download.',
     'team.sessions': 'Each colleague\'s signed-in devices, when each was last active, and signing one device out.',
+    'team.scan': 'Take shared equipment out and return it by scanning its QR code.',
     'ops.all': 'Every colleague\'s tasks, not only their own.',
     'ops.outstation': 'Every colleague\'s outstation trips, their stops and photos, and the export.',
     'ops.time': 'Correct another colleague\'s time records.',

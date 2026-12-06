@@ -7011,7 +7011,7 @@ function cardSlugFree(name, self, email) {
   function sendOk(channel) { var m = opsMe(); return Boolean(m) && manualOn(channel) && swOf(m, channel + '_on'); }
   var GRANTED_KEYS = { 'ops.all': 1, 'ops.reports': 1, 'ops.workflows': 1, 'ops.time': 1, 'ops.numbering': 1, 'ops.override': 1,
     'team.performance': 1, 'team.perfadmin': 1, 'team.settings': 1, 'team.upgrade': 1, 'team.invite': 1, 'team.handbook': 1,
-    'team.announce': 1, 'team.notice': 1, 'team.analytics': 1, 'team.personnel': 1, 'team.hiring': 1, 'team.sessions': 1, 'ops.outstation': 1, 'reports.whitelabel': 1,
+    'team.announce': 1, 'team.notice': 1, 'team.analytics': 1, 'team.personnel': 1, 'team.hiring': 1, 'team.sessions': 1, 'team.scan': 1, 'ops.outstation': 1, 'reports.whitelabel': 1,
     'reports.transfer': 1, 'reports.ai': 1, 'reports.meta': 1, 'register.types': 1, 'campaigns.files_delete': 1, 'clients.vic': 1 };
   var SENSITIVE_KEYS = { 'clients.billing': 1, 'campaigns.pay': 2, 'suppliers.pay': 2 };
   function opsAccess(m) {
@@ -7024,7 +7024,7 @@ function cardSlugFree(name, self, email) {
   var GRANTED_PARTS = ['ops.all', 'ops.reports', 'ops.workflows', 'ops.time', 'ops.numbering', 'ops.override',
     'team.performance', 'team.perfadmin', 'team.settings', 'team.upgrade', 'team.invite', 'team.handbook', 'team.announce',
     'team.notice', 'reports.whitelabel', 'reports.transfer', 'reports.ai', 'reports.meta', 'register.types',
-    'campaigns.files_delete', 'clients.vic', 'suppliers.pay', 'team.analytics', 'campaigns.pay', 'team.personnel', 'team.hiring', 'team.sessions', 'ops.outstation'];
+    'campaigns.files_delete', 'clients.vic', 'suppliers.pay', 'team.analytics', 'campaigns.pay', 'team.personnel', 'team.hiring', 'team.sessions', 'team.scan', 'ops.outstation'];
 
   function notePush(row) {
     if (row && row.kind !== 'jobs.failed' && (DB.team_members || []).some(function (m) { return m.id === row.team_member_id && m.system; })) return;
@@ -7407,7 +7407,7 @@ function cardSlugFree(name, self, email) {
       return fk ? { key: fk.key, asset: fk.asset_id, name: fk.name } : { error: 'not-kept' };
     }
 
-    var scanMe = me && !me.system && !me.removed_at && me.active !== false ? me : null;
+    var scanMe = me && !me.system && !me.removed_at && me.active !== false && opsGranted('team.scan', 'work') ? me : null;
     var scanItem = function (id) {
       var sa = find(id); if (!sa) return null;
       var st2 = DB.asset_types.filter(function (x) { return x.id === sa.type_id; })[0] || {}, sl = astOpenLoan(sa.id);

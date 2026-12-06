@@ -145,7 +145,9 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   2026-10-15) and `team.analytics` (Analytics, 2026-10-25) and
   `team.personnel` (Personnel, 2026-11-16) and `team.sessions` (Signed-in
   devices, 2026-11-20); each offers Manage
-  alone (on or off), but `ops.outstation` (every outstation trip, read only,
+  alone (on or off), but `team.scan` (Scan shared equipment, 2026-12-06:
+  /scan/ and the head's Scan glyph; every group standing that day holds it,
+  and the Manager and Staff presets), which offers Edit alone, and `ops.outstation` (every outstation trip, read only,
   2026-11-23), which offers View alone. Team: Health (every colleague's answers by name) is
   no part: an admin's alone, never offered to a group (2026-10-18, below).
   `suppliers.pay` (Supplier bank details,

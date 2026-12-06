@@ -93,8 +93,36 @@
       '</div></div>';
   }
 
-  /* The console holds ?next before anything reads its address. */
+  /* Who is signed in (2026-12-06, QR): the console's account chip at the
+     end of the page's bar, with no menu, the colleague's initials disc
+     (`ADspaceState.avatar`) before their name, the name giving way to the
+     disc on a phone as the console's does. Drawn from the console's own
+     session (`me()`), so a refused colleague still reads which account the
+     cover is about; a signed-out visitor or a client's login draws none. */
+  function who() {
+    var A = window.ADspaceAPI, db = A && A.client, S = window.ADspaceState;
+    var host = document.getElementById('chromeActions');
+    if (!db || !host || !S || document.getElementById('gateWho')) return;
+    db.auth.getSession().then(function (r) {
+      if (!(r && r.data && r.data.session)) return null;
+      return db.rpc('me');
+    }).then(function (r) {
+      var name = r && !r.error && r.data && r.data.name ? String(r.data.name) : '';
+      if (!name || document.getElementById('gateWho')) return;
+      var box = document.createElement('span');
+      box.className = 'acct';
+      box.id = 'gateWho';
+      box.innerHTML = '<span class="acct-btn is-plain" role="img" aria-label="' + esc(name) + '" title="' + esc(name) + '">' +
+        S.avatar(name) + '<span class="acct-name">' + esc(name) + '</span></span>';
+      host.appendChild(box);
+    }).catch(function () { /* no chip: the page works without it */ });
+  }
+
+  /* The console holds ?next before anything reads its address; every
+     other page that loads the gate is a gated page, and names who is in. */
   if (/^\/admin(\/|$)/.test(location.pathname)) keep();
+  else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', who);
+  else who();
 
   window.ADspaceGate = { safe: safe, keep: keep, take: take, signIn: signIn, refuse: refuse };
 })();
