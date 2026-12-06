@@ -4278,9 +4278,9 @@
       <div class="tabline">
         <div class="tabrow" id="teamTabs" role="tablist" hidden>
           <button class="tab is-on" id="teamTabMembers" data-tab="members" type="button" role="tab">Members</button>
+          <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Access</button>
           <button class="tab" id="teamTabHiring" data-tab="hiring" type="button" role="tab" hidden>Hiring</button>
           <button class="tab" id="teamTabAssets" data-tab="assets" type="button" role="tab" hidden>Assets</button>
-          <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Groups</button>
           <button class="tab" id="teamTabPerf" data-module="performance" data-tab="performance" type="button" role="tab">Performance</button>
           <button class="tab tab-health" id="teamTabHealth" data-module="health" data-tab="health" type="button" role="tab" hidden><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
         </div>
@@ -4602,6 +4602,18 @@
           </div>
         </div>
       </div>
+      <!-- ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): a
+           colleague's access is their Department and Level, the cell's
+           twelve jobs each None, View, Edit or Manage. The cell is edited
+           here alone; the groups below are Admin and the fixed sets. -->
+      <section class="rec-part agrid-part" id="accessGridPart" hidden>
+        <div class="viewhead"><h2>Levels by department</h2></div>
+        <div id="agridDeptHost"></div>
+        <div id="agridLvHost" class="agrid-lvhost"></div>
+        <div class="msg" id="agridMsg"></div>
+        <div class="agrid-wrap" id="accessGrid"></div>
+      </section>
+      <div class="viewhead agrid-sets-h" id="groupListHead" hidden><h2>Admin and fixed sets</h2></div>
       <div class="msg" id="groupMsg" style="margin:0 0 10px"></div>
       <div class="team-table softpanel" id="groupList"></div>
       </div>
