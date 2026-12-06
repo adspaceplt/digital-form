@@ -2754,12 +2754,12 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   .tally:has(> :nth-child(3):last-child),
   .tally:has(> :nth-child(5):last-child),
   .tally:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  /* Five run three over two, the two sharing their row half and half, so
-     the last row is never short (matrix: Assets at 320 and the Duo). A
-     tally with a total keeps its own two across. */
-  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > * { grid-column: span 2; }
-  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 3; }
+  /* Five run the first across the row, then two pairs: three across left
+     the last row short and a third of 320 clipped a label's long word
+     (matrix: Assets at 320 and the Duo). A tally with a total keeps its
+     own two across. */
+  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
   /* Money is too wide for a third of a phone: two across, the total on its
      own full row. A value never wraps. */
   .tally:has(> .tally-cell.is-total) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
