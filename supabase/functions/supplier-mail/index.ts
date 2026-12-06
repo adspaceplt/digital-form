@@ -76,16 +76,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { pdfFrom, namesRef } from '../_shared/pdfref.ts';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
-import { layout, resend, sender, button, verifyUrl, queue } from '../_shared/mail.ts';
+import { resend, sender, queue } from '../_shared/mail.ts';
+import { renderMail } from '../_shared/mailrender.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
-
-/* The heading is the subject as sent, less its closing " · {trading name}"
-   (the wordmark above it says so); the name is the agency profile's. */
-async function headingOf(subject: unknown): Promise<string> {
-  const n = String((await agencyProfile()).trading_name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const s = String(subject || '');
-  return (n ? s.replace(new RegExp('\\s*[·|-]\\s*' + n + '\\s*$', 'i'), '') : s).trim();
-}
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 /* Who each email is from and where its replies go (EVERY EMAIL IN
@@ -197,18 +190,10 @@ Deno.serve(async (req) => {
   if (b.error) return json(b, 200, origin);
 
   const doc = (b.document || null) as Record<string, string> | null;
-  const heading = (await headingOf(b.subject)) ||
-    (purpose === 'approved' ? 'Supplier registration approved' : purpose === 'request' ? 'Supplier details requested' : String((doc && doc.kind) || 'Document'));
   /* A details request carries its form's own link as the one button
      (SUPPLIER DETAILS REQUEST, 2026-11-29), the key the database answered. */
   const formUrl = purpose === 'request' && b.key ? (await PORTAL()) + '/supplier/?k=' + encodeURIComponent(String(b.key)) : '';
-  const html = await layout({
-    heading,
-    body: String(b.body || ''),
-    block: formUrl ? button({ label: 'Provide details', url: formUrl }) : undefined,
-    foot: doc ? 'Verify this document at ' + (await verifyUrl()) + '.' : '',
-    preheader: String(b.subject || '')
-  });
+  const { html } = await renderMail('supplier', purpose, { subject: String(b.subject || ''), body: String(b.body || '') }, { url: formUrl, doc });
   const who = await sender('suppliers');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String((b.to || {}).email || '')], reply_to: who.reply_to,
@@ -264,7 +249,6 @@ async function clientMail(req: Request, body: Record<string, any>, origin: strin
   if (b.error) return json(b, 200, origin);
 
   const doc = (b.document || {}) as Record<string, string>;
-  const heading = (await headingOf(b.subject)) || String(doc.title || 'Document');
   /* A quotation's email opens the quotation's own page, where it is read
      and signed (2026-11-29): its link as the sender's copy would give it,
      asked as the sender; where it cannot be had, the email goes without. */
@@ -277,13 +261,7 @@ async function clientMail(req: Request, body: Record<string, any>, origin: strin
     const key = link.error ? '' : String(((link.data || {}) as Record<string, unknown>).key || '');
     if (key) quoteUrl = (await PORTAL()) + '/quote/?q=' + encodeURIComponent(key);
   }
-  const html = await layout({
-    heading,
-    body: String(b.body || ''),
-    block: quoteUrl ? button({ label: 'View quotation', url: quoteUrl }) : undefined,
-    foot: kind === 'quotation' ? '' : 'Verify this document at ' + (await verifyUrl()) + '.',
-    preheader: String(b.subject || '')
-  });
+  const { html } = await renderMail('client', kind, { subject: String(b.subject || ''), body: String(b.body || '') }, { url: quoteUrl, doc_title: doc.title });
   const who = await sender('clients');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String((b.to || {}).email || '')], reply_to: who.reply_to,
@@ -344,7 +322,7 @@ async function manualMail(req: Request, body: Record<string, any>, origin: strin
   if (begun.error) return json({ error: 'needs-update' }, 200, origin);
   const b = (begun.data || {}) as Record<string, any>;
   if (b.error) return json(b, 200, origin);
-  const html = await layout({ heading: String(b.subject || ''), body: String(b.body || ''), preheader: String(b.subject || '') });
+  const { html } = await renderMail('free', '', { subject: String(b.subject || ''), body: String(b.body || '') });
   const who = await sender(audience === 'supplier' ? 'suppliers' : 'clients');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String(b.to || '')], reply_to: who.reply_to,
@@ -376,9 +354,7 @@ async function feedbackMail(req: Request, body: Record<string, any>, origin: str
   const b = (begun.data || {}) as Record<string, any>;
   if (b.error) return json(b, 200, origin);
   const url = (await PORTAL()) + '/feedback/?k=' + encodeURIComponent(String(b.key || ''));
-  const heading = await headingOf(b.subject);
-  const html = await layout({ heading, body: String(b.body || '') + '\n\n{invoices}', block: button({ label: String(b.button || ''), url }),
-    preheader: String(b.subject || '') });
+  const { html } = await renderMail('feedback', kind, { subject: String(b.subject || ''), body: String(b.body || ''), button: String(b.button || '') }, { url });
   const who = await sender('clients');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String(b.to_email || '')], reply_to: who.reply_to,
@@ -408,9 +384,7 @@ async function quoteAskMail(req: Request, body: Record<string, any>, origin: str
   const b = (begun.data || {}) as Record<string, any>;
   if (b.error) return json(b, 200, origin);
   const url = (await PORTAL()) + '/quote/?q=' + encodeURIComponent(String(b.key || ''));
-  const heading = await headingOf(b.subject);
-  const html = await layout({ heading, body: String(b.body || ''), block: button({ label: String(b.button || ''), url }),
-    preheader: String(b.subject || '') });
+  const { html } = await renderMail('quote', '', { subject: String(b.subject || ''), body: String(b.body || ''), button: String(b.button || '') }, { url });
   const who = await sender('clients');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String(b.to_email || '')], reply_to: who.reply_to,
