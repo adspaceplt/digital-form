@@ -204,7 +204,7 @@
       return db.rpc('voice_usage').then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) throw r.error || new Error(d.error);
-        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.written_min != null ? ['Written answers ' + d.written_min + ' minutes'] : []).concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
+        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.plan_min != null ? ['Plan limit ' + d.plan_min + ' minutes'] : []).concat(d.written_min != null ? ['Written answers limit ' + d.written_min + ' minutes'] : []).concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
       });
     },
     voicesets: function () { return window.ADspaceHiring && window.ADspaceHiring.voiceSetsLine ? window.ADspaceHiring.voiceSetsLine() : Promise.resolve(''); },
@@ -452,8 +452,8 @@
         may('ops.numbering') && { id: 'numbering', name: 'Task numbers', kind: 'edit', meta: line('numbering'),
           open: function () { if (W.ADspaceOps && W.ADspaceOps.openNumbering) W.ADspaceOps.openNumbering(rowSay('numbering')); } },
         biz && { id: 'tripno', name: 'Outstation trip numbers', kind: 'edit', meta: line('tripno'), open: function () { openTripNo(); } },
-        /* Creator and campaign IDs and the Job reference (2026-11-08). */
-        biz && { id: 'ids', name: 'Creator and campaign IDs', kind: 'edit', meta: line('ids'), open: function () { openIds(); } },
+        /* Creator and campaign numbers and the Job reference (2026-11-08). */
+        biz && { id: 'ids', name: 'Creator and campaign numbers', kind: 'edit', meta: line('ids'), open: function () { openIds(); } },
         /* A request's number, every public submission's (ONE REQUEST
            REFERENCE, 2026-11-26), and a revision's suffix (#1504). */
         biz && { id: 'quoteno', name: 'Request and quotation numbers', kind: 'edit', meta: line('quoteno'), open: function () { openQuoteNo(); } },
@@ -469,7 +469,7 @@
         /* Voice screening (VOICE SCREENING, 2026-11-29): the month's
            minutes against the cap, the switch, the wait, the months a
            transcript is kept and the agent. */
-        biz && { id: 'voice', name: 'Voice screening', kind: 'edit', meta: line('voice'), open: function () { openVoice(); } }]]]);
+        biz && { id: 'voice', name: 'Minutes and settings', kind: 'edit', meta: line('voice'), open: function () { openVoice(); } }]]]);
     /* Company (the Settings review, 2026-11-26): the office, its security
        and health, out of Portal, which keeps what changes the portal
        itself; no card holds more than five rows. Its mark is the building
@@ -588,7 +588,7 @@
       may('reports.ai') && { id: 'aiuse', name: 'AI usage and limits', kind: 'open', meta: line('aiuse'),
         open: function (btn) { if (W.ADspaceReports && W.ADspaceReports.aiUsage) W.ADspaceReports.aiUsage(btn); } },
       biz && { id: 'prices', name: 'AI prices', kind: 'edit',
-        meta: pin == null ? '' : parts(['US$ ' + pin + ' in', 'US$ ' + pout + ' out per million tokens']) }]]]);
+        meta: pin == null ? '' : parts(['US$ ' + pin + ' per million input tokens', 'US$ ' + pout + ' per million output tokens']) }]]]);
     /* Messages (the overnight review, 2026-11-10): what the portal sends
        and how, by channel, as the Messages section is (Email, WhatsApp). */
     var rep2 = num('wa_repeat_hours'), qwa = num('quote_wa_day');
@@ -691,14 +691,17 @@
         biz && { id: 'hiring', name: 'Time limits', kind: 'edit',
           meta: num('hiring_invite_days') == null ? '' : parts(['Interview times within ' + plural(num('hiring_invite_days'), 'day', 'days'),
             'Interview reply time ' + plural(num('hiring_reply_days'), 'day', 'days'),
-            num('voice_complete_days') == null ? '' : 'Time to complete voice screening ' + plural(num('voice_complete_days'), 'day', 'days'),
-            num('voice_remind_days') == null ? '' : 'Voice screening reminder ' + plural(num('voice_remind_days'), 'day', 'days') + ' before',
-            num('voice_wrap_s') == null ? '' : 'Call wrap-up starts at ' + plural(num('voice_wrap_s'), 'second', 'seconds') + ' left',
-            num('voice_close_s') == null ? '' : 'Call ends at ' + plural(num('voice_close_s'), 'second', 'seconds') + ' left',
             'Decision time ' + plural(num('hiring_decision_days'), 'working day', 'working days'),
             'Candidate link open ' + plural(num('hiring_link_days'), 'day', 'days'),
             'Talent pool kept ' + plural(num('hiring_pool_months'), 'month', 'months'),
             'Closed candidates kept ' + plural(num('hiring_keep_months'), 'month', 'months')].filter(Boolean)) },
+        /* Voice screening's timings (the Settings train, 2026-12-06, item 12):
+           on the Voice screening card with its minutes and questions. */
+        biz && num('voice_complete_days') != null && { id: 'voicetime', name: 'Timings', kind: 'edit',
+          meta: parts(['Complete within ' + plural(num('voice_complete_days'), 'day', 'days'),
+            'Reminder ' + plural(num('voice_remind_days'), 'day', 'days') + ' before',
+            num('voice_wrap_s') == null ? '' : 'Wrap-up starts at ' + plural(num('voice_wrap_s'), 'second', 'seconds') + ' left',
+            num('voice_close_s') == null ? '' : 'Ends at ' + plural(num('voice_close_s'), 'second', 'seconds') + ' left'].filter(Boolean)) },
         may('team.hiring') && { id: 'scorecards', name: 'Interview scorecards', kind: 'open', meta: line('scorecards'),
           open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openScorecards) W.ADspaceHiring.openScorecards(btn); } }]],
       /* The Welcome Kit (step E1): the words a new colleague reads at first
@@ -724,8 +727,11 @@
       ['Damage and loss', [biz && { id: 'astpay', name: 'Colleague pays, by cause', kind: 'edit',
           meta: num('asset_pay_wear') == null ? '' : ['Fair wear ' + num('asset_pay_wear') + '%', 'Accident ' + num('asset_pay_accident') + '%',
             'Negligence ' + num('asset_pay_negligence') + '%', 'Loss ' + num('asset_pay_loss') + '%', 'capped at the current value'].join(' · ') },
-        biz && { id: 'astdecide', name: 'Who decides', kind: 'edit',
-          meta: num('asset_decide_two') == null ? '' : Number(num('asset_decide_two')) ? 'HR recommends · an admin confirms or changes it' : 'An admin decides' },
+        /* One switch, acting at the press (the Settings train, 2026-12-06,
+           item 15: a sheet holding one switch was a press too many). */
+        biz && num('asset_decide_two') != null && { id: 'astdecide', name: 'HR recommendation first', kind: 'switch', on: Number(num('asset_decide_two')) === 1,
+          meta: Number(num('asset_decide_two')) ? 'HR recommends, then an admin decides' : 'An admin decides',
+          open: function (sw) { flipFigure(sw, 'astdecide', 'asset_decide_two'); } },
         biz && { id: 'astdispute', name: 'Dispute window', kind: 'edit',
           meta: num('asset_dispute_days') == null ? '' : plural(Number(num('asset_dispute_days')), 'day', 'days') + ' from the decision' },
         biz && { id: 'astdeduct', name: 'Salary deduction', kind: 'edit',
@@ -771,59 +777,74 @@
        System account's alone, re-checked by the database. */
     add('systempool', 'System', '', [['', sysRows()]]);
     add('voicepool', 'Templates', '', [['', [may('team.hiring') &&
-      { id: 'voicesets', name: 'Voice screening questions', kind: 'open', meta: line('voicesets'),
+      { id: 'voicesets', name: 'Questions', kind: 'open', meta: line('voicesets'),
         open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openVoiceSets) W.ADspaceHiring.openVoiceSets(btn); } }]]]);
     return out;
   }
 
-  /* Settings' arrangement (the Settings review, approved 2026-11-29: "Settings
-     as recommended"): five headings, each of three to five pages, every page
-     cards of five rows at most. A row keeps the sheet it opened before;
-     only its place is here. */
-  var HEADS = [['agency', 'Agency'], ['portal', 'Portal'], ['work', 'Work'], ['people', 'People'], ['templates', 'Templates'], ['system', 'System']];
+  /* Settings' arrangement (the Settings train, QR, 2026-12-06): seven
+     pages, each a few titled cards, so every setting is Settings › Page ›
+     Row. Each card is a page of the arrangement of 2026-11-29, its rows
+     listed directly. A row keeps the sheet it opened before; only its
+     place is here. */
   var LAYOUT = [
-    ['agency', 'Agency profile', 'agency', [['Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone']],
-      ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web', 'ag-chop']], ['Contact', ['mailboxes', 'ag-map']],
-      ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
-    ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'leavenotice', 'depts']]]],
-    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'leftout']], ['POS', ['posacct', 'posmeth']]]],
-    ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
-      ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
-    ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
-      ['Sent by colleagues', ['clientmailon', 'clientwaon']], ['Sent to colleagues', ['teammail']]]],
-    ['access', 'Access and security', 'portal', [['Access', ['teamaccess', 'delreq', 'demo']],
-      ['Sign-in', ['idle', 'abroadays', 'reveal']], ['Data kept', ['actkeep', 'healthkeep']]]],
-    ['usage', 'Usage and plan', 'portal', [['', ['usage', 'aiuse', 'prices', 'voice']]]],
-    ['work', 'My Work', 'work', [['Deadlines', ['due', 'priority', 'nudge', 'timely']], ['Tasks', ['tasktpl']], ['Outstation', ['outstation']]]],
-    ['reports', 'Reports', 'work', [['', ['meta', 'postlinks', 'reach', 'bench']]]],
-    ['clients', 'Clients', 'work', [['', ['details', 'industries', 'followup', 'feedback', 'analytics']]]],
-    ['creators', 'Creators', 'work', [['', ['creatorpay', 'crsheet', 'billdone']]]],
-    ['numbering', 'Numbering', 'work', [['Work', ['numbering', 'tripno', 'ids', 'astno', 'dmgno']], ['Clients and documents', ['quoteno', 'docno', 'payno']]]],
-    ['hiring', 'Hiring', 'people', [['', ['hiring', 'scorecards']]]],
-    ['performance', 'Performance', 'people', [['', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']]]],
-    ['hr', 'HR and health', 'people', [['', ['autocount', 'healthcheck']]]],
-    ['assets', 'Assets', 'people', [['', ['asttypes', 'astterms']], ['Shared equipment', ['astloans', 'astqr']],
-      ['Damage and loss', ['astpay', 'astdecide', 'astdispute', 'astdeduct', 'astcheck']]]],
-    ['emails', 'Emails', 'templates', [['', ['mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes']], ['Sent to colleagues', ['mail-team']]]],
-    ['whatsapp', 'WhatsApp', 'templates', [['', ['whatsapp', 'meetmsg']]]],
-    ['documents', 'Documents', 'templates', [['Templates and types', ['doctpl', 'types']], ['Wording', ['tpl-letter', 'tpl-quotation-terms', 'wording', 'tpl-hr-document']]]],
-    ['forms', 'Forms and consent', 'templates', [['', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']]]],
-    ['guides', 'Guides and AI', 'templates', [['', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt', 'voicesets']]]],
+    ['agency', 'Agency', [['identity', 'Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone', 'ag-map']],
+      ['brand', 'Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-mail', 'ag-web', 'ag-chop']],
+      ['country', 'Country', ['ag-country', 'ag-money', 'ag-tax']],
+      ['office', 'Office', ['hours', 'holidays', 'leavenotice', 'depts']],
+      ['accounting', 'Accounting', ['tax', 'taxcodes', 'bukku', 'posacct', 'posmeth', 'leftout']]]],
+    ['portal', 'Portal', [['general', 'Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
+      ['access', 'Access, sign-in and data retention', ['teamaccess', 'delreq', 'demo', 'idle', 'abroadays', 'reveal', 'actkeep', 'healthkeep']],
+      ['pages', 'Pages and notices', ['pages', 'build', 'announce', 'notice']],
+      ['usage', 'Usage and plan', ['usage', 'aiuse', 'prices']]]],
+    /* Messages (QR's change 1): what is sent and when, then every email's
+       and WhatsApp's wording, with the mailboxes replies go to. */
+    ['messages', 'Messages', [['auto', 'Sent by the portal', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
+      ['colleagues', 'Sent by and to colleagues', ['clientmailon', 'clientwaon', 'teammail']],
+      ['emails', 'Email', ['mailboxes', 'mail-clients', 'mail-suppliers', 'mail-creators', 'mail-candidates', 'mail-codes', 'mail-team']],
+      ['whatsapp', 'WhatsApp', ['whatsapp', 'meetmsg']]]],
+    /* One Numbering card (QR's change 2): every number the portal gives. */
+    ['work', 'Work', [['mywork', 'My Work', ['due', 'priority', 'nudge', 'timely', 'tasktpl', 'outstation']],
+      ['reports', 'Reports', ['meta', 'postlinks', 'reach', 'bench']],
+      ['clients', 'Clients', ['details', 'industries', 'followup', 'feedback', 'analytics']],
+      ['creators', 'Creators', ['creatorpay', 'crsheet', 'billdone']],
+      ['numbering', 'Numbering', ['numbering', 'tripno', 'ids', 'quoteno', 'docno', 'payno', 'astno', 'dmgno']]]],
+    ['people', 'People', [['hiring', 'Hiring', ['hiring', 'scorecards']],
+      /* Voice screening in one card (item 12): its minutes against the
+         plan's limit, its timings and its questions. */
+      ['voice', 'Voice screening', ['voice', 'voicetime', 'voicesets']],
+      ['performance', 'Performance', ['perf-months', 'perf-quarters', 'perf-company', 'perf-commission']],
+      ['hr', 'HR and health', ['autocount', 'healthcheck']],
+      ['assets', 'Assets', ['asttypes', 'astterms', 'astloans', 'astqr']],
+      ['damage', 'Damage and loss', ['astpay', 'astdecide', 'astdispute', 'astdeduct', 'astcheck']]]],
+    /* Documents keeps no letter, HR document or type of its own: each is
+       a standard document under Document templates (item 10, 2026-12-05). */
+    ['templates', 'Templates', [['documents', 'Documents', ['doctpl', 'tpl-quotation-terms', 'wording']],
+      ['forms', 'Forms and consent', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']],
+      ['guides', 'Guides and AI', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt']]]],
     /* What the System account alone sees and changes (multi-company
-       release 1, 2026-11-30): this install's web addresses and its deploy
-       key; drawn for nobody else, admins included. */
-    ['system', 'Web addresses and deploy key', 'system', [['Web addresses', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files']], ['Deploy key', ['ag-deploykey']]]],
-    ['modules', 'Features', 'system', [['Work', ['mod-ops', 'mod-review', 'mod-scripts', 'mod-reports', 'mod-whatsapp']],
-      ['Partners', ['mod-clients', 'mod-campaigns', 'mod-suppliers', 'mod-bukku']],
-      ['Company', ['mod-register', 'mod-services', 'mod-links', 'mod-handbook', 'mod-outstation']],
-      ['People', ['mod-hiring', 'mod-health', 'mod-personnel', 'mod-performance']], ['Always on', ['mod-core']]]],
-    ['plan', 'Plan limits', 'system', [['', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
+       releases 1 and 2): drawn for nobody else, admins included. Always
+       on folds into the features as a locked row. */
+    ['system', 'System', [['system', 'Web addresses and deploy key', ['ag-unlock', 'ag-portal', 'ag-links', 'ag-sending', 'ag-files', 'ag-deploykey']],
+      ['modules', 'Features', ['mod-ops', 'mod-review', 'mod-scripts', 'mod-reports', 'mod-whatsapp', 'mod-clients', 'mod-campaigns', 'mod-suppliers', 'mod-bukku',
+        'mod-core', 'mod-register', 'mod-services', 'mod-links', 'mod-handbook', 'mod-outstation', 'mod-hiring', 'mod-health', 'mod-personnel', 'mod-performance']],
+      ['plan', 'Plan limits', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Names, brand, contact, country', office: 'Hours, holidays, departments', accounting: 'Tax, tax codes, Bukku', general: 'AI, email, WhatsApp, Morning watch, pages and notices', messages: 'What the portal sends, and when', access: 'User groups, sign-in, data kept', usage: 'Storage, AI usage, AI prices, voice minutes', work: 'Deadlines, task templates, outstation', reports: 'Meta checks, reach, ad benchmarks', clients: 'Details forms, industries, follow-ups', creators: 'Payments and bills', numbering: 'Task, trip, creator, asset, quotation and document numbers', assets: 'Types and useful life, asset terms, shared equipment', hiring: 'Time limits, scorecards', performance: 'Months, quarters, bonus, commission', hr: 'AutoCount HRMS, health check-ins', emails: 'Client, supplier, creator, candidate, sign-in', whatsapp: 'Templates, meeting message', documents: 'Document templates and types, letters, quotations, HR', forms: 'Feedback, checklists, agreements, consent', guides: 'Guides, report wording, AI prompts, voice screening', system: 'Web addresses, deploy key', modules: 'Features turned on', plan: 'Voice minutes, Assistant questions, colleagues' };
-  /* An address from before the arrangement lands on the page that holds
-     what its group did (2026-11-29). */
-  var OLD_TAB = { portal: 'general', ai: 'usage', company: 'office', partners: 'clients', templates: 'documents', money: 'accounting' };
+  var PAGE_SUM = { agency: 'Identity, brand, country, office, accounting', portal: 'Switches, access, pages and notices, usage',
+    messages: 'What is sent, email and WhatsApp wording', work: 'My Work, reports, clients, creators, numbering',
+    people: 'Hiring, voice screening, performance, HR, assets', templates: 'Documents, forms and consent, guides and AI',
+    system: 'Web addresses, features, plan limits' };
+  /* An address from before lands on the page that holds what it did, the
+     card scrolled into view: every page of 2026-11-29 (now a card) and
+     every group before it (2026-12-06). */
+  var OLD_TAB = { office: ['agency', 'office'], accounting: ['agency', 'accounting'], money: ['agency', 'accounting'], company: ['agency', 'office'],
+    general: ['portal', 'general'], access: ['portal', 'access'], usage: ['portal', 'usage'], ai: ['portal', 'usage'],
+    emails: ['messages', 'emails'], whatsapp: ['messages', 'whatsapp'],
+    reports: ['work', 'reports'], clients: ['work', 'clients'], partners: ['work', 'clients'], creators: ['work', 'creators'], numbering: ['work', 'numbering'],
+    hiring: ['people', 'hiring'], performance: ['people', 'performance'], hr: ['people', 'hr'], assets: ['people', 'assets'],
+    documents: ['templates', 'documents'], forms: ['templates', 'forms'], guides: ['templates', 'guides'],
+    modules: ['system', 'modules'], plan: ['system', 'plan'] };
   /* The store's kinds that have no editor of their own (2026-11-29). */
   var STORE_KINDS = [['letter', 'Letter of Offer'], ['quotation-terms', 'Quotation terms'], ['hr-document', 'HR documents'],
     ['consent', 'Consent lines'], ['guide', 'First-visit guides'], ['performance', 'Performance wording'],
@@ -871,7 +892,7 @@
     quoteno: 'services', quotewa: 'services', 'tpl-quotation-terms': 'services',
     'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', posacct: 'bukku', posmeth: 'bukku', payno: 'clients', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
     types: 'register', wording: 'register', doctpl: 'register', docno: 'register',
-    hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring',
+    hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring', voicetime: 'hiring',
     'perf-months': 'performance', 'perf-quarters': 'performance', 'perf-company': 'performance', 'perf-commission': 'performance', 'tpl-performance': 'performance',
     autocount: 'personnel', healthcheck: 'health', healthwd: 'health'
   };
@@ -881,20 +902,19 @@
     pool().forEach(function (g) { g.rows.forEach(function (r) { if (rowOn(r)) by[r.id] = r; }); });
     var out = [];
     LAYOUT.forEach(function (p) {
-      var secs = p[3].map(function (x) {
-        return { name: x[0], rows: x[1].map(function (id) { return by[id]; }).filter(Boolean) };
+      var secs = p[2].map(function (x) {
+        return { key: x[0], name: x[1], rows: x[2].map(function (id) { return by[id]; }).filter(Boolean) };
       }).filter(function (x) { return x.rows.length; });
       if (!secs.length) return;
-      secs.forEach(function (x) { x.rows.forEach(function (r) { r.part = x.name; }); });
-      /* A page a module took rows from is summed up by the rows left, so its
-         line names nothing switched off. */
-      var lost = p[3].some(function (x) { return x[1].some(function (id) { return !rowOn({ id: id }); }); });
-      out.push({ key: p[0], name: p[1], head: p[2], secs: secs, lost: lost,
+      secs.forEach(function (x) { x.rows.forEach(function (r) { r.part = x.name; r.card = x.key; }); });
+      /* A page a module took rows from is summed up by its cards left, so
+         its line names nothing switched off. */
+      var lost = p[2].some(function (x) { return x[2].some(function (id) { return !rowOn({ id: id }); }); });
+      out.push({ key: p[0], name: p[1], secs: secs, lost: lost,
         rows: secs.reduce(function (all, x) { return all.concat(x.rows); }, []) });
     });
     return out;
   }
-  function headName(k) { for (var i = 0; i < HEADS.length; i++) if (HEADS[i][0] === k) return HEADS[i][1]; return ''; }
   /* What each Performance part holds, as its sheet heads them. */
   var PERF_META = { months: 'Grades, issue points, queries, reminders', quarters: 'Prizes, flexible hours',
     company: 'Bonus pool, company trip, shares', commission: 'Score needed' };
@@ -949,7 +969,19 @@
   var phoneMedia = window.matchMedia && window.ADSPACE_TABBAR ? window.matchMedia(window.ADSPACE_TABBAR) : null;
   function phone() { return Boolean(phoneMedia && phoneMedia.matches); }
   var chosen = '';
-  function fromUrl() { chosen = new URLSearchParams(location.search).get('tab') || ''; if (OLD_TAB[chosen]) chosen = OLD_TAB[chosen]; }
+  /* The card an address names (`card=`, a section's ⋯ › Settings; or an
+     old `tab=`) is scrolled into view once its page is drawn. */
+  var wantCard = '';
+  function fromUrl() {
+    var q = new URLSearchParams(location.search);
+    chosen = q.get('tab') || '';
+    wantCard = q.get('card') || '';
+    if (OLD_TAB[chosen]) { wantCard = wantCard || OLD_TAB[chosen][1]; chosen = OLD_TAB[chosen][0]; }
+  }
+  function showCard(key) {
+    var c = key && document.getElementById('stgC-' + key);
+    if (c && c.offsetParent) c.scrollIntoView({ block: 'start' });
+  }
 
   /* The page shown: the one chosen, else the first at a desk; on a phone
      none, the list of pages standing in its place (2026-11-29). */
@@ -962,7 +994,7 @@
       (secBack ? '<button class="btn btn-sm btn-quiet stg-back" type="button" data-back>' + BACK + 'Settings</button>' : '') +
       '<h3 class="stg-title" id="stgT-' + g.key + '">' + esc(g.name) + '</h3>' +
       g.secs.map(function (x) {
-        return '<div class="stg-part">' + (x.name ? '<h4 class="stg-part-h">' + esc(x.name) + '</h4>' : '') +
+        return '<div class="stg-part" id="stgC-' + x.key + '">' + (x.name ? '<h4 class="stg-part-h">' + esc(x.name) + '</h4>' : '') +
           '<div class="stg-card">' + x.rows.map(rowHtml).join('') + '</div></div>';
       }).join('') + '</section>';
   }
@@ -975,7 +1007,7 @@
     var q = norm(query).split(' ').filter(Boolean), out = [];
     list.forEach(function (g) {
       g.rows.forEach(function (r) {
-        var hay = norm([r.name, g.name, headName(g.head), r.part || '', r.meta === ' ' ? '' : r.meta, lines[r.id] || ''].join(' '));
+        var hay = norm([r.name, g.name, r.part || '', r.meta === ' ' ? '' : r.meta, lines[r.id] || ''].join(' '));
         if (q.every(function (w) { return hay.indexOf(w) >= 0; })) out.push({ g: g, r: r });
       });
     });
@@ -987,7 +1019,7 @@
     return '<div class="stg-card stg-found">' + h.map(function (x) {
       return '<button class="stg-hit" type="button" data-hit="' + x.r.id + '" data-hg="' + x.g.key + '">' +
         '<span class="stg-what"><span class="stg-name">' + esc(x.r.name) + '</span><span class="stg-meta">' +
-          esc([headName(x.g.head), x.g.name].concat(x.r.part && x.r.part !== x.g.name ? [x.r.part] : []).join(' · ')) + '</span></span>' +
+          esc([x.g.name].concat(x.r.part && x.r.part !== x.g.name ? [x.r.part] : []).join(' · ')) + '</span></span>' +
         CHEV + '</button>';
     }).join('') + '</div>';
   }
@@ -1014,22 +1046,18 @@
     secBack = phone() && !single;
     var find = '<div class="stg-find"><label class="sr" for="stgFind">Search settings</label>' +
       '<input class="input" type="search" id="stgFind" placeholder="Search" autocomplete="off" value="' + esc(query) + '"></div>';
-    var heads = HEADS.map(function (h) { return { key: h[0], name: h[1], pages: list.filter(function (x) { return x.head === h[0]; }) }; })
-      .filter(function (h) { return h.pages.length; });
-    var html = (desk ? '<nav class="stg-nav" aria-label="Settings">' + find + heads.map(function (h) {
-      return '<p class="stg-nav-h">' + esc(h.name) + '</p>' + h.pages.map(function (x) {
-        return '<button class="stg-go" type="button" data-g="' + x.key + '" aria-controls="stg-' + x.key + '">' + esc(x.name) + '</button>';
-      }).join('');
+    /* Seven pages (the Settings train, 2026-12-06): no headings over
+       them, each page its cards. */
+    var html = (desk ? '<nav class="stg-nav" aria-label="Settings">' + find + list.map(function (x) {
+      return '<button class="stg-go" type="button" data-g="' + x.key + '" aria-controls="stg-' + x.key + '">' + esc(x.name) + '</button>';
     }).join('') + '</nav>' : '') +
       (!desk && (!key || query || single) ? find : '') +
       (query ? '<div class="stg-groups">' + found(list) + '</div>' :
       single ? '<div class="stg-groups">' + list.map(function (g) { return sec(g, true); }).join('') + '</div>' :
-      !desk && !key ? '<div class="stg-groups stg-index">' + heads.map(function (h) {
-        return '<div class="stg-part"><h4 class="stg-part-h">' + esc(h.name) + '</h4><div class="stg-card">' + h.pages.map(function (x) {
-          return '<button class="stg-hit" type="button" data-g="' + x.key + '"><span class="stg-what"><span class="stg-name">' + esc(x.name) +
-            '</span><span class="stg-meta">' + esc(x.lost ? x.rows.slice(0, 4).map(function (r) { return r.name; }).join(', ') : PAGE_SUM[x.key] || '') + '</span></span>' + CHEV + '</button>';
-        }).join('') + '</div></div>';
-      }).join('') + '</div><div class="stg-groups" hidden>' + list.map(function (g) { return sec(g, false); }).join('') + '</div>' :
+      !desk && !key ? '<div class="stg-groups stg-index"><div class="stg-part"><div class="stg-card">' + list.map(function (x) {
+        return '<button class="stg-hit" type="button" data-g="' + x.key + '"><span class="stg-what"><span class="stg-name">' + esc(x.name) +
+          '</span><span class="stg-meta">' + esc(x.lost ? x.secs.slice(0, 5).map(function (c) { return c.name; }).join(', ') : PAGE_SUM[x.key] || '') + '</span></span>' + CHEV + '</button>';
+      }).join('') + '</div></div></div><div class="stg-groups" hidden>' + list.map(function (g) { return sec(g, false); }).join('') + '</div>' :
       '<div class="stg-groups">' + list.map(function (g) { return sec(g, g.key === key); }).join('') + '</div>');
     if (html !== drawn || box.className !== cls || !box.firstChild) {
       var had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.getAttribute('data-a') : '';
@@ -1088,12 +1116,16 @@
   /* Meta checks (2026-10-10): one figure, 0 or 1, from today. Saved at the
      press and put back on a refusal; the page's figures are read again so
      Reports follows at once. */
-  function flipMeta(sw) {
+  function flipMeta(sw) { flipFigure(sw, 'meta', 'meta_checks'); }
+  /* A figure that is 0 or 1, from today, saved at the press (Meta checks;
+     Who decides, the Settings train, 2026-12-06). */
+  function flipFigure(sw, id, key) {
     var to = sw.getAttribute('aria-checked') !== 'true';
-    var day = window.ADspaceClock.today();
+    var day = window.ADspaceClock.today(), vals = {};
+    vals[key] = to ? 1 : 0;
     sw.setAttribute('aria-checked', to ? 'true' : 'false');
     sw.disabled = true;
-    db.rpc('app_settings_set', { p_from: day, p_values: { meta_checks: to ? 1 : 0 } }).then(function (r) {
+    db.rpc('app_settings_set', { p_from: day, p_values: vals }).then(function (r) {
       var d = r.data || {};
       if (r.error || d.error) {
         throw new Error(r.error ? (/function|schema cache/i.test(r.error.message) ? window.ADspaceWords.line.notYet : r.error.message)
@@ -1104,11 +1136,11 @@
       return window.ADspaceMoney.load(true).catch(function () {});
     }).then(function () {
       said = null; paint();
-      undoSwitch('meta', to ? 'Turned on.' : 'Turned off.', to);
+      undoSwitch(id, to ? 'Turned on.' : 'Turned off.', to);
     }).catch(function (e) {
       sw.setAttribute('aria-checked', to ? 'false' : 'true');
       sw.disabled = false;
-      rowSay('meta')(String((e && e.message) || e), 'err');
+      rowSay(id)(String((e && e.message) || e), 'err');
     });
   }
 
@@ -1347,7 +1379,7 @@
     /* An email's own pictures (EMAIL REDESIGN, 2026-11-29): the small
        wordmark and each social page's mark, each with its light copy for a
        mail app's dark mode. */
-    'ag-mail': { name: 'Email images', keys: [['mail_wordmark_url', 'Wordmark'], ['mail_wordmark_light_url', 'Wordicon, dark mode'],
+    'ag-mail': { name: 'Email images', keys: [['mail_wordmark_url', 'Wordmark'], ['mail_wordmark_light_url', 'Wordmark, dark mode'],
       ['facebook_icon_url', 'Facebook icon'], ['facebook_icon_light_url', 'Facebook icon, dark mode'],
       ['instagram_icon_url', 'Instagram icon'], ['instagram_icon_light_url', 'Instagram icon, dark mode'],
       ['linkedin_icon_url', 'LinkedIn icon'], ['linkedin_icon_light_url', 'LinkedIn icon, dark mode']],
@@ -1578,7 +1610,9 @@
         title: 'Voice screening', go: 'Save', wait: true,
         fields: [{ line: used + ' of ' + d.cap_min + ' minutes used this month' + (held ? ', ' + held + ' reserved for calls in progress.' : '.') },
           { name: 'on', label: 'Voice screening', seg: true, value: d.on ? 'on' : 'off', choices: [['on', 'On'], ['off', 'Off']] },
-          { name: 'cap', label: 'Minutes per month', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.cap_min) },
+          { name: 'cap', label: 'Minutes per month', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.cap_min),
+            /* The plan's limit is its ceiling, shown, never enforced yet (item 12). */
+            note: d.plan_min != null ? 'Plan limit: ' + d.plan_min + ' minutes.' : '' },
           { name: 'wait', label: 'Wait for the call result', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.wait_min) },
           { name: 'keep', label: 'Transcripts kept for', inputMode: 'numeric', unit: 'months', half: true, value: String(d.keep_months) },
           d.written_min != null && { name: 'written', label: 'Written answers time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(d.written_min) },
@@ -2065,7 +2099,7 @@
         return idNext({ prefix: /^[A-Z]{1,6}$/.test(p) ? p : f.prefix, width: /^[2-6]$/.test(w) ? w : f.width, next: /^[1-9]\d{0,8}$/.test(n) ? n : f.next });
       };
       window.ADspaceConfirm.ask({
-        title: 'Creator and campaign IDs', go: 'Save', wait: true, fields: fields,
+        title: 'Creator and campaign numbers', go: 'Save', wait: true, fields: fields,
         preview: function (get) {
           var cr = typed(get, 'creator'), job = String(get('job').value || '').trim() || (by.job || {}).pattern || '';
           /* One preview shape, as the trip numbers' (Next: and the token). */
@@ -3420,6 +3454,7 @@
     if (biz()) { readHol(holLine); readProfile(); }
     /* The page's own scroll, within the group shown. */
     if (bridge.restoreScroll) bridge.restoreScroll();
+    if (wantCard && !wantRow) showCard(wantCard);
   }
 
   var wired = false;
@@ -3475,7 +3510,7 @@
      (2026-10-27, SET-9: 26 rows in eight groups, one shown at a time). */
   function rows() {
     var out = [];
-    groups().forEach(function (g) { g.rows.forEach(function (r) { out.push({ id: r.id, name: r.name, group: g.key, groupName: g.name }); }); });
+    groups().forEach(function (g) { g.rows.forEach(function (r) { out.push({ id: r.id, name: r.name, group: g.key, groupName: g.name + ' · ' + r.part }); }); });
     return out;
   }
   /* A row found by search: its group shown and its control focused. */

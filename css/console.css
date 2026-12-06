@@ -6247,7 +6247,7 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
 
 /* Notices (js/notice.js) reuse the list above: the title, the message in
    three lines, whom it went to; how many have read it where the state sits. */
-.ntc-body { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.ntc-body { white-space: pre-line; }
 .ntc-read { font-size: 12.5px; color: var(--ink-mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ---- Pair covers (js/admin.js, 2026-10-03) ---------------------------------
@@ -7060,11 +7060,8 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
    Content Review's set. The console's alone, so in this sheet (2026-10-22,
    SET2-14). */
 .stg.is-desk { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; }
-/* A heading in the list stands apart from the group above it, as the
-   rail's labels do: 20 over it, 4 under it (the nav's 2px gap and its own
-   2), so it reads as a heading, never as a page to press (2026-11-29). */
-.stg-nav-h { margin: 18px 12px 2px; font-size: 12px; font-weight: 600; color: var(--ink-mute); line-height: 16px; }
-.stg-nav > .stg-find + .stg-nav-h { margin-top: 4px; }
+/* The search stands apart from the seven pages under it (2026-12-06). */
+.stg-nav > .stg-find { margin-bottom: 6px; }
 .stg-back { justify-self: start; }
 .stg-back svg, #tsBody0 .ts-back svg { width: 15px; height: 15px; }
 .stg-lock { display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-sm); height: var(--ctl-h-sm); color: var(--ink-mute); }
@@ -9587,8 +9584,8 @@ svg.sec {
 .is-narrow .ovw-watch-next { order: 1; }
 .is-narrow .ovw-watch-msg { order: 2; }
 .is-narrow .ovw-watch-row .ovw-today-acts { order: 3; }
-.ovw-watch-msg { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--sunk); color: var(--ink);
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.ovw-watch-msg { display: grid; justify-items: start; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--sunk); color: var(--ink); }
+.ovw-watch-msg .clamp { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .ovw-days { display: grid; }
 .ovw-day { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
 .ovw-day:first-child { border-top: 0; padding-top: 0; }
@@ -10344,3 +10341,18 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .acct-remind .select { width: 100%; }
 .popcard.is-dock.acct-menu .acct-remind-word { font-size: 15px; gap: 12px; }
 .popcard.is-dock.acct-menu .acct-remind-word svg { width: 17px; height: 17px; }
+
+/* A block of words read in a list, cut on a line with Show more under it
+   (`ADspaceAdmin.clamp`, 2026-12-06). No padding on the words themselves:
+   the clamp cuts at the content box, the overflow at the padding box, so a
+   padding under them would show the next line's top. */
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--clamp, 3); line-clamp: var(--clamp, 3);
+  overflow: hidden; padding-block: 0; }
+/* Folded, a blank line between paragraphs would spend a line of the three
+   on nothing: the paragraphs run on until it opens. */
+.clamp:not(.is-open) { white-space: normal; }
+.clamp.is-open { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.clamp-more.linkbtn { justify-self: start; align-self: flex-start; margin-top: 2px; margin-left: -8px; }
+.clamp-more[hidden] { display: none; }
+.clamp-more-chev { transition: transform var(--t) var(--ease); }
+.clamp-more[aria-expanded="true"] .clamp-more-chev { transform: rotate(180deg); }
