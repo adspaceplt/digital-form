@@ -172,16 +172,25 @@ export async function recordInBukku(svc: SupabaseClient, id: string): Promise<st
 /* A payment's link or receipt, its words the template's (`pos_mail`),
    sent from the finance sender and filed in Messages. `by` is the
    colleague who pressed Email, else none (the receipt goes by itself). */
-export async function sendMail(svc: SupabaseClient, id: string, kind: 'link' | 'receipt', by: string): Promise<string> {
+/* A payment email built as it goes (PREVIEW BEFORE SEND, 2026-12-06): the
+   words `pos_mail` fills and the one renderer; sendMail sends it, and
+   pay-create's preview shows it before the press. */
+export async function mailOf(svc: SupabaseClient, id: string, kind: 'link' | 'receipt', by: string, preview = false): Promise<{ m: Record<string, any>; html: string } | string> {
   const r = await svc.rpc('pos_mail', { p_id: id, p_kind: kind });
   const m = (r.data || {}) as Record<string, any>;
   if (r.error || m.error) return 'not-found';
-  if (!m.to) return 'no-email';
+  if (!m.to && !preview) return 'no-email';
   /* The receipt sent by itself is held by Automatic emails; one a colleague
      sends again is held by the caller's own switch, checked before. */
   if (kind === 'receipt' && !by && !m.auto) return 'auto-off';
   if (kind === 'link' && !m.url) return 'state';
   const { html } = await renderMail('pos', kind, { subject: String(m.subject), body: String(m.body), button: String(m.button || '') }, { url: String(m.url || '') });
+  return { m, html };
+}
+export async function sendMail(svc: SupabaseClient, id: string, kind: 'link' | 'receipt', by: string): Promise<string> {
+  const built = await mailOf(svc, id, kind, by);
+  if (typeof built === 'string') return built;
+  const { m, html } = built;
   const who = await sender('finance');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String(m.to)], reply_to: who.reply_to, subject: String(m.subject), html,

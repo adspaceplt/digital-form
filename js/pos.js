@@ -370,11 +370,16 @@
         return '';
       });
     };
+    /* The email as it will go, before Send (PREVIEW BEFORE SEND,
+       2026-12-06): pay-create's own words and renderer, nothing sent. */
+    var view = function (get, host) {
+      window.ADspaceMailView.render(host, { fn: 'pay-create', body: { action: 'email', id: p.id } }, function (code) { return said(code); });
+    };
     if (p.payer_email) {
-      return window.ADspaceConfirm.ask({ title: 'Email the payment link?', body: 'To ' + p.payer_email + '.', go: 'Send', wait: true }, function () { return go(); });
+      return window.ADspaceConfirm.ask({ title: 'Email the payment link?', body: 'To ' + p.payer_email + '.', go: 'Send', wait: true, mail: view }, function () { return go(); });
     }
     return window.ADspaceConfirm.ask({ title: 'Email the payment link', go: 'Send', wait: true,
-      fields: [{ name: 'to', label: 'Email', value: '', required: true }],
+      fields: [{ name: 'to', label: 'Email', value: '', required: true }], mail: view,
       check: function (v) { return W.emailOk(String(v.to || '').trim()) ? '' : 'Enter a valid email address.'; } },
       function (v) { return go(String(v.to).trim()); });
   }

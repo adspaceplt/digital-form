@@ -2498,6 +2498,20 @@ body.is-plain .topbar { background: var(--chrome); }
 .sheet-card.askcard { width: min(440px, 100%); }
 /* A second answer (`alt`) keeps Cancel, it and the primary on one row. */
 .sheet-card.askcard.has-alt { width: min(480px, 100%); }
+/* A question that sends shows what it sends under its fields
+   (PREVIEW BEFORE SEND, 2026-12-06): the email's own column needs the room. */
+.sheet-card.askcard.askcard-mail { width: min(600px, 100%); }
+.askmail { margin-top: 16px; }
+.askmail:empty { display: none; }
+.askmail > .field-label { display: block; margin: 12px 0 6px; }
+.askmail > .field-label:first-child { margin-top: 0; }
+/* The email as it is sent, in a frame of its own on its own white page
+   (ONE EMAIL RENDERER, PREVIEW BEFORE SEND, 2026-12-06; `js/mailview.js`),
+   sized to its page; light in both themes, as the email is. */
+.mail-view { background: #ffffff; border-radius: var(--radius); outline: 1px solid #e0e0e0; outline-offset: -1px; }
+.mail-frame { display: block; width: 100%; min-height: 320px; border: 0; border-radius: var(--radius); background: #ffffff; }
+.mail-frame-msg:empty { display: none; }
+.mail-frame-msg { margin: 12px; }
 .askline { font-size: 14px; line-height: 1.55; color: var(--ink-soft); margin: 0; white-space: pre-line; }
 .askline:not([hidden]) + .askfields:not([hidden]) { margin-top: 14px; }
 .askentry + .askentry { margin-top: 12px; }
