@@ -112,6 +112,7 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
     does.
   - The levels are drawn on reversibility (add, edit and publish are
     reversible; a permanent delete is not), never on CRUD verbs.
+- A group is a cell of the department grid or a fixed set (`2026-12-06-access-by-level.sql`, release 1 of 5; QR, 2026-12-06): `access_grid` (department from `departments`, the one list Team and Performance read, × Intern, Executive, Lead, Director) sets twelve jobs to none, view, work or manage, and `access_job_keys` holds the keys each job writes at each level; a group with `jobs` takes its access and Sensitive details from `access_roles_build` (`access_compose`), on where Client money or Supplier and creator payments is above none, and a job's none writes its keys none so a part never follows its section open. A fixed set (`level` `set`: Part time: Reports only, Card only) keeps its own map. `allowed()` is unchanged. The Team page's grid, a person's page in sentences, View as, `campaigns.rate` and dropping `can_*` and `clients.reports` are releases 2 to 5.
 - One user group per person (`team_roles` → trigger → `team_members`); no
   per-person switches. A policy on `team_members` never queries itself; it
   takes inserts and updates at Team Full Access (`team_insert`,
