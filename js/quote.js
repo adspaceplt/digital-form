@@ -80,7 +80,7 @@
       koc: 'KOC creators', kocNone: 'None', kocN: '{n} creators', kocCustom: 'Custom list (quoted on request)',
       kol: 'KOL campaign (quoted on request)', verify: 'Choose accounts to verify',
       detailsT: 'Your details', salutation: 'Salutation', name: 'Name', email: 'Work email', wa: 'WhatsApp number',
-      waHint: 'Malaysian or Singaporean number', brand: 'Brand', industry: 'Industry', optional: 'Optional',
+      waHint: window.ADspaceWords.en.waHint, brand: 'Brand', industry: 'Industry', optional: 'Optional',
       commence: 'Planned commencement', choose: 'Select', starts3: [['1_3', 'Within 3 months'], ['3_6', '3 to 6 months'], ['6_plus', 'More than 6 months'], ['date', 'On a specific date']],
       startOn: 'Preferred start date',
       /* The intake (QUOTE INTAKE, 2026-11-27): what the team needs to quote
@@ -103,7 +103,7 @@
       consent: 'I consent to ' + AGENCY.trading_name + ' keeping these details to prepare my quotation and to contact me about it.',
       fullBrand: 'Incomplete requests may not receive a quotation.',
       freeMail: 'A work email address is recommended.',
-      waBad: 'Enter a Malaysian or Singaporean WhatsApp number.',
+      waBad: window.ADspaceWords.en.waBad,
       req: { name: 'Enter your name.', email: 'Enter a valid email address.', brand: 'Enter your brand name.', commence: 'Choose when you plan to commence.', startOn: 'Choose a preferred start date from today onwards.', consent: window.ADspaceWords.en.tickToContinue },
       make: 'View quotation',
       /* What changed since the page read the Rate Card (QUOTATION PREFLIGHT, 2026-11-25). */
@@ -167,7 +167,7 @@
       perMonth: '{a} per month', plusMonth: '+{a} per month', incl: 'Included', each: '{a} each', eachMonth: '{a} each per month',
       err: {
         captcha: window.ADspaceWords.en.captcha, limit: 'You have reached the daily limit of five quotations. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
-        'bad-whatsapp': 'Enter a Malaysian or Singaporean WhatsApp number.', 'bad-email': 'Enter a valid email address.',
+        'bad-whatsapp': window.ADspaceWords.en.waBad, 'bad-email': 'Enter a valid email address.',
         'bad-name': 'Enter your name only, without a web address.', 'bad-brand': 'Enter the brand name only, without a web address.', 'bad-commence': 'Choose when you plan to commence.', 'bad-start-date': 'Choose a preferred start date from today onwards.',
         'bad-industry': 'The industry you selected is no longer offered. Please select your industry again.',
         expired: 'This quotation has expired. Please request a new quotation.', 'not-proceeding': 'This quotation has been cancelled. Please request a new quotation.', 'not-sent': AGENCY.trading_name + ' will review this quotation and send it to you on WhatsApp.', unavailable: 'Online quotations are not available at the moment. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
@@ -251,7 +251,7 @@
       koc: 'KOC 创作者', kocNone: '不需要', kocN: '{n}位创作者', kocCustom: '自定名单（另行报价）',
       kol: 'KOL 合作（另行报价）', verify: '选择需认证的账号',
       detailsT: '您的资料', salutation: '称谓', name: '姓名', email: '工作邮箱', wa: 'WhatsApp 号码',
-      waHint: '马来西亚或新加坡号码', brand: '品牌', industry: '行业', optional: '选填',
+      waHint: window.ADspaceWords.zh.waHint, brand: '品牌', industry: '行业', optional: '选填',
       commence: '计划开始时间', choose: '请选择', starts3: [['1_3', '三个月内'], ['3_6', '三至六个月'], ['6_plus', '六个月以后'], ['date', '指定日期']],
       startOn: '期望开始日期',
       ik: {
@@ -272,7 +272,7 @@
       consent: '本人同意 ' + AGENCY.trading_name + ' 保存以上资料，以便准备报价并就此与本人联系。',
       fullBrand: '资料不完整的申请可能无法获得报价。',
       freeMail: '建议使用工作邮箱。',
-      waBad: '请填写马来西亚或新加坡的 WhatsApp 号码。',
+      waBad: window.ADspaceWords.zh.waBad,
       req: { name: '请填写姓名。', email: '请填写有效的邮箱地址。', brand: '请填写品牌。', commence: '请选择计划开始时间。', startOn: '请选择今天或之后的期望开始日期。', consent: window.ADspaceWords.zh.tickToContinue },
       make: '查看报价',
       pf: {
@@ -335,7 +335,7 @@
       perMonth: '每月 {a}', plusMonth: '每月另加 {a}', incl: '已包含', each: '每项 {a}', eachMonth: '每项每月 {a}',
       err: {
         captcha: window.ADspaceWords.zh.captcha, limit: '此联系方式今日已获取五份报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
-        'bad-whatsapp': '请填写马来西亚或新加坡的 WhatsApp 号码。', 'bad-email': '请填写有效的邮箱地址。',
+        'bad-whatsapp': window.ADspaceWords.zh.waBad, 'bad-email': '请填写有效的邮箱地址。',
         'bad-name': '请只填写姓名，不要包含网址。', 'bad-brand': '请只填写品牌名称，不要包含网址。', 'bad-commence': '请选择计划开始时间。', 'bad-start-date': '请选择今天或之后的期望开始日期。',
         'bad-industry': '您选择的行业已不再提供，请重新选择行业。',
         expired: '本报价已过期，请申请新的报价。', 'not-proceeding': '本报价已取消，请申请新的报价。', 'not-sent': AGENCY.trading_name + ' 将审核本报价，并通过 WhatsApp 发送给您。', unavailable: '目前暂不提供在线报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
