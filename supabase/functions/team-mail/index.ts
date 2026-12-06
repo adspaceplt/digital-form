@@ -24,45 +24,17 @@
  * SUPABASE_SERVICE_ROLE_KEY. Deploy with Verify JWT off.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { layout, button, resend, sender, fileSent, esc, INK, SOFT, FONT, RULE } from '../_shared/mail.ts';
+import { resend, sender, fileSent } from '../_shared/mail.ts';
+import { renderMail, TEAM_GROUPS as GROUPS, teamHref as href } from '../_shared/mailrender.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const ok = (b: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
 
-/* Each group's heading, in the order the email reads them. */
-const GROUPS: [string, string][] = [['ack', 'To acknowledge'], ['approve', 'To approve'], ['task', 'Tasks'],
-  ['client', 'Clients'], ['notice', 'Unread notifications']];
-/* Red words for a late item and blue for Open, the console's own (--err, --action-ink). */
-const LATE = '#b3261e', LINK = '#0066cc', ROW = RULE;
-
 type Item = { key: string; group: string; title: string; note?: string; late?: boolean; url?: string };
 type Row = { id: string; kind: 'digest' | 'urgent'; items: Item[]; to: string; to_name: string;
   subject: string; body: string; button: string; url: string };
-
-/* An address in the console, on the portal's own domain; nothing else. */
-function href(base: string, url: string | undefined): string {
-  const u = String(url || '');
-  return base && /^\/admin\/[^\s"'<>]*$/.test(u) ? base + u : base + '/admin/';
-}
-
-/* The daily email's list: a group's heading, then each item on one line
-   with its note under it and Open at its right. */
-function list(items: Item[], base: string): string {
-  return GROUPS.map(([g, word]) => {
-    const rows = items.filter((i) => i.group === g);
-    if (!rows.length) return '';
-    return '<p class="mu" style="margin:24px 0 4px;font-size:13px;line-height:1.5;font-weight:600;color:' + SOFT + ';">' + esc(word) + '</p>' +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">' +
-      rows.map((i, n) => '<tr><td class="tx" style="padding:9px 12px 9px 0;' + (n < rows.length - 1 ? 'border-bottom:1px solid ' + ROW + ';' : '') +
-        'font-family:' + FONT + ';font-size:15px;line-height:1.45;color:' + INK + ';">' + esc(i.title) +
-        (i.note ? '<br><span style="font-size:13px;color:' + (i.late ? LATE : SOFT) + ';">' + esc(i.note) + '</span>' : '') + '</td>' +
-        '<td align="right" valign="top" style="padding:9px 0;white-space:nowrap;' + (n < rows.length - 1 ? 'border-bottom:1px solid ' + ROW + ';' : '') + '">' +
-        '<a href="' + esc(href(base, i.url)) + '" style="font-family:' + FONT + ';font-size:15px;line-height:1.45;font-weight:600;color:' + LINK + ';text-decoration:none;">Open</a></td></tr>').join('') +
-      '</table>';
-  }).join('');
-}
 
 function listText(items: Item[], base: string): string {
   return GROUPS.map(([g, word]) => {
@@ -76,15 +48,8 @@ async function send(svc: any, r: Row, base: string, who: { from: string; reply_t
   const LIST = /\{\s*list\s*\}/i;
   const items = Array.isArray(r.items) ? r.items : [];
   const go = href(base, r.url);
-  let html: string, text: string;
-  if (r.kind === 'digest') {
-    const block = list(items, base) + button({ label: r.button, url: go, margin: '28px 0 0' });
-    html = await layout({ heading: r.subject, preheader: r.subject, body: r.body.replace(LIST, '{invoices}'), block });
-    text = r.body.replace(LIST, listText(items, base)) + '\n\n' + r.button + ': ' + go;
-  } else {
-    html = await layout({ heading: r.subject, preheader: r.subject, body: r.body, block: button({ label: r.button, url: go, margin: '8px 0 0' }) });
-    text = r.body + '\n\n' + r.button + ': ' + go;
-  }
+  const { html } = await renderMail('team', r.kind, { subject: r.subject, body: r.body, button: r.button }, { items, base, url: r.url });
+  const text = r.kind === 'digest' ? r.body.replace(LIST, listText(items, base)) + '\n\n' + r.button + ': ' + go : r.body + '\n\n' + r.button + ': ' + go;
   const msg = { from: who.from, to: [r.to], reply_to: who.reply_to, subject: r.subject, html, text };
   const { status, provider, error } = await resend(msg, 'team-mail-' + r.id, secret('RESEND_API_KEY'));
   await fileSent({ kind: r.kind === 'digest' ? 'team_digest' : 'team_urgent', to: r.to, to_name: r.to_name,
