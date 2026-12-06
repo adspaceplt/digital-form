@@ -8729,7 +8729,7 @@ body.hb-gate #tabBar { display: none; }
 .hb-onboard.is-tight .wk-foot > .btn { flex: 1 1 100%; }
 .hb-onboard.is-tight .wk-card { padding: 14px; }
 /* Settings: the Welcome Kit's sections, a title over its first line. */
-.ind-row.is-wk { grid-template-columns: minmax(0, 1fr) 80px; }
+.ind-row.is-wk { grid-template-columns: minmax(0, 1fr) var(--ctl-h); }
 .ind-row.is-wk .ind-acts { gap: 4px; justify-content: flex-end; }
 .wk-row-who { display: flex; flex-direction: column; min-width: 0; }
 .wk-row-line { font-size: 12.5px; color: var(--ink-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -10256,6 +10256,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 }
 
 
+/* A row that opens what it names on a press anywhere but its ⋯ (QR,
+   2026-12-06: a pen and a ⋯ on every row): the edit in the ⋯ too, for the
+   keyboard; Document templates, the Welcome Kit, Task templates. */
+:where(.row-go) { cursor: pointer; }
+@media (hover: hover) { :where(.row-go:not(tr)):hover, :where(tr.row-go):hover > td { background: var(--sunk); } }
 /* Document templates (DOCUMENT TEMPLATES, 2026-12-02; js/doctpl.js): the
    template's fields beside its preview, the paper drawn by the PDF's own
    pen; one column on a phone, the preview under the fields. */
@@ -10266,18 +10271,24 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-paper .pdfpage { display: block; background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .dtpl-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .dtpl-fields .btn { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-.dtpl-list { width: 100%; border-collapse: collapse; table-layout: fixed; }
-/* Your templates and Standard documents share one grid. */
-.dtpl-list th:nth-child(1) { width: 26%; } .dtpl-list th:nth-child(2) { width: 16%; }
-.dtpl-list th:nth-child(3) { width: 24%; } .dtpl-list th:nth-child(4) { width: 15%; } .dtpl-list th:nth-child(5) { width: 12%; }
-.dtpl-list th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding: 12px 15px 8px; border-bottom: 1px solid var(--line-soft); }
-.dtpl-list td { padding: 10px 15px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
-.dtpl-list tr:last-child td { border-bottom: 0; }
-.dtpl-list td:first-child { font-weight: 500; }
-.dtpl-list .dtpl-mute { color: var(--ink-mute); font-size: 13px; }
-.dtpl-list .dtpl-act { width: 1%; white-space: nowrap; text-align: right; }
+/* One table for the company's templates and the standard documents (QR,
+   2026-12-06): the facts as wide as their words and never wrapped, the
+   name taking what is left; a group named by a row of its own on the first
+   column's edge, which is the sheet's; every fact in one ink; the ⋯ inside
+   the edge; a row opens its template. */
+.dtpl-list { width: 100%; border-collapse: collapse; }
+.dtpl-list th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding: 12px 12px 8px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.dtpl-list td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; white-space: nowrap; }
+.dtpl-list :is(th, td):first-child { padding-left: 0; }
+.dtpl-list :is(th, td):last-child { padding-right: 0; }
+.dtpl-list td.dtpl-name { width: 100%; white-space: normal; font-weight: 500; }
+.dtpl-list .dtpl-act { width: var(--ctl-h); text-align: right; }
 .dtpl-list .dtpl-sub { display: none; }
-.dtpl-head { margin-top: 24px; }
+.dtpl-part { white-space: nowrap; }
+.dtpl-list tr.dtpl-group th { padding: 24px 0 8px; font-size: 13px; color: var(--ink); }
+.dtpl-list tbody tr.dtpl-group:first-child th { padding-top: 16px; }
+.dtpl-list tr.dtpl-none td { white-space: normal; }
+.dtpl-list tbody tr:last-child > td { border-bottom: 0; }
 /* Create document's picker: one row a template, its name over its format. */
 .cd-group { display: flex; flex-direction: column; margin-bottom: 16px; }
 .cd-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-ctl-sm);
@@ -10294,9 +10305,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-step { justify-content: flex-start; gap: 8px; }
 .dtpl-n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round;
   background: var(--fill); color: var(--on-fill); font-size: 11.5px; font-weight: 600; }
-.dtpl-use { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 132px); gap: 8px; }
 .dtpl-form .fsec > .askentry { margin-top: 12px; }
-.dtpl-form .fsec > .fsec-h + .askentry, .dtpl-form .fsec > [hidden] + .askentry { margin-top: 0; }
+/* Only the step's first option sits tight under its title; an option
+   hidden between two others never takes the space away (Company chop ran
+   into Sealed copy, 2026-12-06). */
+.dtpl-form .fsec > .fsec-h + .askentry, .dtpl-form .fsec > .fsec-h + [hidden] + .askentry { margin-top: 0; }
 .dtpl-dep { margin-top: 12px; display: grid; gap: 8px; }
 .dtpl-dep .field-label { margin: 0; }
 .dtpl-dep .askentry { margin-top: 4px; }
@@ -10330,9 +10343,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
   .dtpl-split { grid-template-columns: minmax(0, 1fr); }
   .dtpl-preview { position: static; }
   .dtpl-list thead { display: none; }
-  .dtpl-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line-soft); padding: 8px 0; }
-  .dtpl-list tr:last-child { border-bottom: 0; }
-  .dtpl-list td { border: 0; padding: 0 4px; }
+  .dtpl-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-bottom: 1px solid var(--line-soft); padding: 10px 0; }
+  .dtpl-list tr.dtpl-group { display: block; padding: 0; }
+  .dtpl-list tr.dtpl-group th { display: block; border: 0; }
+  .dtpl-list td { border: 0; padding: 0; }
+  .dtpl-list tbody tr:last-child { border-bottom: 0; }
   .dtpl-list td:nth-child(n+2):not(.dtpl-act) { display: none; }
   .dtpl-list .dtpl-act { width: auto; }
   .dtpl-list .dtpl-sub { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--ink-mute); }

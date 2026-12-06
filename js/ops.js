@@ -4804,7 +4804,7 @@
         items ? items + (items === 1 ? ' item' : ' items') : '',
         x.active ? '' : 'Inactive'
       ].filter(Boolean).join(' · ');
-      return '<div class="tplrow">' +
+      return '<div class="tplrow row-go">' +
         '<span class="tplrow-name"><b>' + esc(x.name) + '</b>' + (bits ? '<small>' + esc(bits) + '</small>' : '') + '</span>' +
         /* Edit and Delete in one ⋯ (2026-11-23, the user: "things have to
            be able to create, manage or modify and delete"). */
@@ -4824,6 +4824,8 @@
       var shut = function () { m.hidden = true; mb.setAttribute('aria-expanded', 'false'); };
       m.querySelector('[data-t="edit"]').addEventListener('click', function () { shut(); openTplEdit(x); });
       m.querySelector('[data-t="delete"]').addEventListener('click', function () { shut(); deleteTpl(x, mb); });
+      /* The row opens its template, as Edit does (QR, 2026-12-06). */
+      rowEl.addEventListener('click', function (e) { if (!e.target.closest('.team-act')) { shut(); openTplEdit(x); } });
     });
   }
   /* A template nothing was made from is deleted; one a task or a repeat
