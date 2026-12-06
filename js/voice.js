@@ -333,7 +333,7 @@
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'declined') {
-      h = vsHead('shield', 'Consent needed', 'You may return and give your consent by the date below.') +
+      h = vsHead('shield', 'Consent needed', 'You may return and give your consent before the screening closes.') +
         (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '') + '<p class="msg" id="vsMsg"></p>';
       ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsReview">Give consent</button></div>';
     } else if (view === 'mic') {
