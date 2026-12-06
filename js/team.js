@@ -1483,7 +1483,7 @@
     'register.hr': 'HR Letters and downloaded performance records.',
     'team.personnel': 'Each colleague\'s employee record, their salary behind the master code, and the AutoCount HRMS download.',
     'team.sessions': 'Each colleague\'s signed-in devices, when each was last active, and signing one device out.',
-    'team.scan': 'Take shared equipment out and return it at Scan.',
+    'team.scan': 'Take shared equipment out and return it by scanning its QR code.',
     'ops.all': 'Every colleague\'s tasks, not only their own.',
     'ops.outstation': 'Every colleague\'s outstation trips, their stops and photos, and the export.',
     'ops.time': 'Correct another colleague\'s time records.',
