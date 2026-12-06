@@ -256,9 +256,17 @@ select x.k, date '2023-08-14', x.v
  where not exists (select 1 from public.app_settings s where s.key = x.k);
 
 /* Damage report numbers beside the others (Settings › Numbering): DMG-0001. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+/* Restated only while it lacks 'damage': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''damage''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('damage', 'DMG', 4, 1)
 on conflict (kind) do nothing;
 
