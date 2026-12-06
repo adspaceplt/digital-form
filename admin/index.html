@@ -6896,29 +6896,35 @@ raya-2026        https://example.com/raya"></textarea>
         <!-- 1 Format and language -->
         <section class="fsec">
           <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">1</span>Format and language</h4>
-          <div class="row fgrid">
+          <!-- The name across the row, the two choices of two side by side,
+               then who can use it as two fields (QR, 2026-12-06: the level
+               pushed past its column). A template upgrading a document type
+               keeps its format, read as words. -->
+          <div class="row">
             <div><label class="field-label" for="dtplName">Template name</label>
               <input class="input" id="dtplName" aria-required="true" maxlength="80" placeholder="Letter of Appointment"></div>
+          </div>
+          <div class="row fgrid">
             <div><label class="field-label" for="dtplLang">Language</label>
               <select class="select" id="dtplLang" data-seg data-seg-value>
                 <option value="en">English</option>
                 <option value="zh">中文</option>
               </select></div>
-          </div>
-          <div class="row fgrid">
-            <div><label class="field-label" for="dtplFormat">Format</label>
-              <select class="select" id="dtplFormat" data-seg data-seg-value>
+            <div><label class="field-label" for="dtplFormat" id="dtplFormatLabel">Format</label>
+              <div id="dtplFormatWrap"><select class="select" id="dtplFormat" data-seg data-seg-value>
                 <option value="letter">Official letter</option>
                 <option value="standard">Standard</option>
               </select></div>
+              <p class="readfield" id="dtplFormatWord" aria-labelledby="dtplFormatLabel" hidden></p></div>
+          </div>
+          <div class="row fgrid">
             <div><label class="field-label" for="dtplUse">Who can use it</label>
-              <div class="dtpl-use">
-                <select class="select" id="dtplUse" aria-required="true"></select>
-                <select class="select" id="dtplUseLevel" aria-label="Level">
-                  <option value="work">Edit</option>
-                  <option value="manage">Full control</option>
-                </select>
-              </div></div>
+              <select class="select" id="dtplUse" aria-required="true"></select></div>
+            <div><label class="field-label" for="dtplUseLevel">Level</label>
+              <select class="select" id="dtplUseLevel">
+                <option value="work">Edit</option>
+                <option value="manage">Full control</option>
+              </select></div>
           </div>
           <div class="askentry is-switch" id="dtplRcptRow"><span class="askswitch-name">Recipient block</span>
             <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Recipient block" id="dtplRcptOn"></button></div>
@@ -6929,14 +6935,14 @@ raya-2026        https://example.com/raya"></textarea>
         <section class="fsec">
           <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">2</span>Content</h4>
           <div class="row fgrid" id="dtplRcpt">
-            <div><label class="field-label" for="dtplTo">To</label>
+            <div id="dtplToWrap"><label class="field-label" for="dtplTo">To</label>
               <input class="input" id="dtplTo" maxlength="200" data-tplfield></div>
-            <div><label class="field-label" for="dtplAttn">Attention</label>
+            <div id="dtplAttnWrap"><label class="field-label" for="dtplAttn">Attention</label>
               <input class="input" id="dtplAttn" maxlength="200" data-tplfield></div>
-            <div><label class="field-label" for="dtplAddr">Address</label>
+            <div id="dtplAddrWrap"><label class="field-label" for="dtplAddr">Address</label>
               <textarea class="input" id="dtplAddr" rows="2" maxlength="400" data-tplfield></textarea></div>
             <div><label class="field-label" for="dtplDate">Date line</label>
-              <input class="input" id="dtplDate" maxlength="200" data-tplfield></div>
+              <input class="input" id="dtplDate" maxlength="200" data-tplfield placeholder="Date of issue"></div>
           </div>
           <div class="row">
             <div><label class="field-label" for="dtplSubject">Subject</label>
