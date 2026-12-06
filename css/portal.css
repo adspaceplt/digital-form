@@ -5327,8 +5327,8 @@ body.is-canvas { overflow: hidden; }
    WHO IS SIGNED IN (moved from css/console.css, 2026-12-06, QR)
    The console's account control and a colleague's initials disc, one copy:
    the console's head draws the control with its menu, a page behind the
-   sign-in gate (js/gate.js: /pos, /scan) the same chip with no menu
-   (`.acct-btn.is-plain`, a span, the disc before the name).
+   sign-in gate (js/gate.js: /pos, /scan) the colleague's name alone, a
+   link back to the console (`.acct-link`).
    ========================================================================= */
 .acct { position: relative; flex: 0 0 auto; }
 /* No outline. It was the last outlined thing in the console bar, beside an
@@ -5366,9 +5366,18 @@ button.acct-btn:hover .acct-mark { color: var(--ink); }
 @media (min-width: 641px) {.acct-btn:has(.acct-name:not(:empty)) .acct-mark { display: none; }
   .acct-name { display: block; }
 }
-/* No menu, so no press: the disc and the name read, never a fill. */
-.acct-btn.is-plain { cursor: default; }
-@media (min-width: 641px) {.acct-btn.is-plain:has(.acct-name:not(:empty)) { gap: 8px; padding: 0 12px 0 6px; }
+/* A gated page's name: words alone at a control's height, one line, a long
+   name ending in an ellipsis; a fill on hover, the ring on focus. */
+.acct-link {
+  display: block; height: var(--ctl-h); line-height: var(--ctl-h); padding: 0 12px; border-radius: var(--radius-ctl);
+  max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px; font-weight: 600; color: var(--ink-soft); text-decoration: none;
+  transition: background var(--t-fast) var(--ease-out);
+}
+@media (hover: hover) {.acct-link:hover { background: var(--line-soft); color: var(--ink); }
+}
+.acct-link:focus-visible { outline: 2px solid var(--action-ring); outline-offset: 2px; }
+@media (max-width: 640px) {.acct-link { max-width: 40vw; }
 }
 /* A colleague as an initials disc in a tint of their own (v3,
    2026-11-12): the tint is taken from the name (`ADspaceState.avatar`). */
@@ -7463,6 +7472,7 @@ input[type=radio]:checked ~ .qs-mark::after { transform: scale(1); }
 .scan-camfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .scan-camfoot .msg:empty { display: none; }
 .scan-camfoot .msg, .scan-camfoot .btn { margin-top: 12px; }
+.scan-odd { display: block; margin-top: 4px; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
 .scan-one { display: grid; gap: 16px; margin: 0 0 12px; }
 .scan-onestate { display: grid; gap: 4px; }
 .scan-onestate small { font-size: 13px; color: var(--ink-mute); }

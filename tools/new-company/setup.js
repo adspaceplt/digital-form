@@ -78,7 +78,8 @@ function readConfig(file) {
   const d = c.domains || {};
   ['portal', 'link', 'short', 'sender'].forEach((k) => need(DOMAIN.test(String(d[k] || '')), 'domains.' + k + ' is a domain, like portal.example.com.'));
   need(/^https:\/\/[^\s"'<>`\\]+$/.test(String(d.cdn_base || '')), 'domains.cdn_base is an https:// address.');
-  const DOMAIN_KEYS = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url'];
+  need(!d.link_more || String(d.link_more).split(',').every((h) => DOMAIN.test(h.trim())), 'domains.link_more lists domains, a comma between each.');
+  const DOMAIN_KEYS = ['portal_domain', 'link_domain', 'link_hosts_more', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url'];
   DOMAIN_KEYS.forEach((k) => need(!(k in p), 'profile.' + k + ' is set from domains, not profile.'));
   const mb = c.mailboxes || {};
   ['general', 'hr', 'payables', 'finance', 'einvoice', 'legal'].forEach((k) => need(EMAIL.test(String(mb[k] || '')), 'mailboxes.' + k + ' is an email address.'));
@@ -122,7 +123,7 @@ end $z$;`,
 function seed(c) {
   const d = c.domains;
   const values = Object.assign({}, c.profile, {
-    portal_domain: d.portal, link_domain: d.link, short_domain: d.short, sender_domain: d.sender,
+    portal_domain: d.portal, link_domain: d.link, link_hosts_more: d.link_more || d.link, short_domain: d.short, sender_domain: d.sender,
     cdn_base: d.cdn_base.replace(/\/+$/, ''), verify_url: d.portal + '/verify',
   });
   const rows = Object.keys(values).map((k) => `(${lit(k)}, ${lit(String(values[k]).trim())})`).join(',\n  ');

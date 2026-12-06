@@ -26,6 +26,7 @@ window.ADspaceAgency = {
   map_url: 'https://hi.adspace.me/map',
   portal_domain: 'digital.adspace.me',
   link_domain: 'hi.adspace.me',
+  link_hosts_more: 'go.adspace.me',
   sender_domain: 'sc.adspace.me',
   cdn_base: 'https://mycdn.adspace.me',
   wordmark_url: 'https://mycdn.adspace.me/adspace-brandname.png',
