@@ -210,6 +210,9 @@ screenshotted, and the push names any line it could not settle.
    then the one act that resolves it: "The primary billing entity cannot be
    removed. Make another entity primary first." Never a bare "Not allowed."
    where a next step exists, never the database's words, never blame.
+   The next step is the plain act in corporate words, never the control
+   that does it (QR, 2026-12-07): "Please request a new code.", never
+   "Please select Send again." or "Please click …" (`tests/words.js`).
 6. **One word per thing, one thing per word.** Before a new noun or verb,
    grep `js/words.js`, this section's vocabulary and the screen it joins;
    use the word already in use. A new word for an existing thing is
