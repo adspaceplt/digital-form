@@ -8470,12 +8470,6 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .inv-rv-head .inv-rv-subj > span { min-width: 0; }
 .inv-rv-head .inv-rv-subj > .btn { flex: 0 0 auto; margin-block: calc((1.55em - var(--ctl-h-sm)) / 2); }
 .inv-rv-pane .err-ink { color: var(--err); }
-.inv-mail { background: #ffffff; border-radius: var(--radius); outline: 1px solid #e0e0e0; outline-offset: -1px; }
-/* The email as it is sent, in a frame of its own (ONE EMAIL RENDERER,
-   2026-12-06): `mail-preview` draws it, sized to its page. */
-.mail-frame { display: block; width: 100%; min-height: 320px; border: 0; border-radius: var(--radius); background: #ffffff; }
-.mail-frame-msg:empty { display: none; }
-.mail-frame-msg { margin: 12px; }
 .inv-log { display: grid; gap: 8px; }
 .inv-log .fsec-h { margin: 0; }
 .inv-log-t .r { display: grid; grid-template-columns: 136px 84px minmax(0, 1fr) 128px; gap: 12px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }
