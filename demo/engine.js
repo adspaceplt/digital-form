@@ -14423,6 +14423,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
 
     if (['access_grid_read', 'access_cell_set', 'team_member_place', 'team_member_exception_set', 'team_member_reports_set'].indexOf(name) > -1) {
+
+      return (function () {
       var ag0 = window.__refuseRpc && window.__refuseRpc[name];
       if (ag0) return Promise.resolve({ data: null, error: { message: ag0 } });
       var agA = args || {}, agMe = opsMe(), agOut;
@@ -14565,6 +14567,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       persist();
       return Promise.resolve({ data: agOut, error: null });
+      })();
     }
     if (name === 'team_role_delete') {
       var tr0 = window.__refuseRpc && window.__refuseRpc[name];
