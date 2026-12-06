@@ -1293,11 +1293,11 @@
   /* What each job holds, under its name in the grid. */
   var JOB_DESC = {
     clients: 'The client record: contacts, brand, checklists, calls',
-    sales: 'Leads, quotations, service lines, requests, letters, past clients',
+    sales: 'Leads, quotations, service lines, requests, Letters of Offer, past clients',
     content: 'My Work, Content Review, Video Scripts, Short Links',
     reports: 'Monthly and ads reports',
     creators: 'Creator campaigns and bookings',
-    documents: 'The document register',
+    documents: 'Issued documents and their numbers',
     client_money: 'Client billing and the campaign invoice',
     payments: 'Suppliers, their bank details and creator payments',
     people: 'HR letters, hiring, performance, personnel',
@@ -1315,9 +1315,9 @@
     'scope-activity': SCOPE_CLASH,
     'grid-held': 'This group is a level of a department. Change it in Team › Access.',
     'reports-loop': 'A colleague cannot report to themselves or to someone who reports to them.',
-    'no-cell': 'Only a colleague in a department and level takes exceptions.',
+    'no-cell': 'Place this colleague in a department and level first.',
     'not-found': 'This colleague or level no longer exists.',
-    'bad-value': 'That level is not offered for this job.',
+    'bad-value': 'That access is not offered for this job.',
     'bad-key': 'That job is not offered.',
     'bad-level': 'That level is not offered.'
   };
@@ -1390,7 +1390,7 @@
     };
     var head = '<tr><th scope="col">Job</th>' + CELL_LV.map(function (c) {
       var n = cellCount(d, c[0]);
-      return '<th scope="col" data-lv="' + c[0] + '">' + c[1] + '<small>' + (n ? plural(n, 'colleague', 'colleagues') : 'Nobody yet') + '</small></th>';
+      return '<th scope="col" data-lv="' + c[0] + '">' + c[1] + '<small>' + (n ? plural(n, 'colleague', 'colleagues') : 'No colleagues') + '</small></th>';
     }).join('') + '</tr>';
     var rows = JOBS.map(function (j) {
       return '<tr><th scope="row"><b>' + esc(j[1]) + '</b><small>' + esc(JOB_DESC[j[0]]) + '</small></th>' + CELL_LV.map(function (c) {
@@ -1406,7 +1406,7 @@
       }).join('') + '</tr>';
     }).join('') + '<tr><th scope="row"><b>Clients they see</b></th>' + CELL_LV.map(function (c) {
       var cell = cellOf(d, c[0]);
-      return '<td data-lv="' + c[0] + '">' + cellSel(c[0], 'client_scope', (cell && cell.client_scope) || 'all', [['all', 'Every client'], ['own', 'Own clients']], 'Clients they see') + '</td>';
+      return '<td data-lv="' + c[0] + '">' + cellSel(c[0], 'client_scope', (cell && cell.client_scope) || 'all', [['all', SCOPE_WORD.all], ['own', SCOPE_WORD.own]], 'Clients they see') + '</td>';
     }).join('') + '</tr>';
     box.innerHTML = '<table class="agrid"><thead>' + head + '</thead><tbody>' + rows + '</tbody>' +
       '<tbody class="agrid-tools"><tr class="agrid-band"><th scope="rowgroup" colspan="5">Tools</th></tr>' + tools + '</tbody></table>';
@@ -1510,7 +1510,7 @@
         opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></dd></div>';
     };
     var facts = (placeCan && choices.length ? sel('place', 'Department and level', choices, m.role) : fact('Department and level', placeWord)) +
-      fact('Clients', r && r.client_scope === 'own' ? 'Own clients' : 'Every client') +
+      fact('Clients they see', SCOPE_WORD[r && r.client_scope === 'own' ? 'own' : 'all']) +
       (edit && !m.system ? sel('reports', 'Reports to', [['', 'Not set']].concat(mates.map(function (x) { return [x.id, x.name]; })), m.reports_to_id || '')
         : fact('Reports to', to ? to.name : 'Not set'));
     var exKeys = Object.keys(plus);
@@ -1544,7 +1544,7 @@
         window.ADspaceConfirm.ask({
           title: 'Change access?', go: 'Change',
           body: m.name + ' moves from ' + fromWord + ' to ' + word + ' and takes its access.' +
-            (Object.keys(m.access_plus || {}).length ? ' Exceptions the new level already holds are dropped.' : '')
+            (Object.keys(m.access_plus || {}).length ? ' Exceptions the new level already holds will be removed.' : '')
         }, function () {
           call(v).then(function (q) {
             var a = q && q.data;
@@ -1599,16 +1599,15 @@
       var r = roleOf(m);
       window.ADspaceConfirm.ask({
         title: 'Add exception', go: 'Add', wait: true,
-        body: 'Sets one job for ' + m.name + ' alone, above or below ' + r.name + '.',
         fields: [
           { name: 'job', label: 'Job', required: true, choices: [['', 'Choose a job']].concat(JOBS.map(function (j) {
             return [j[0], j[1] + ' (' + JOB_LV_WORD[(r.jobs || {})[j[0]] || 'none'] + ' at this level)'];
           })) },
-          { name: 'level', label: 'Level', required: true, choices: JOB_LV }
+          { name: 'level', label: 'Access', required: true, choices: JOB_LV }
         ]
       }, function (v) {
         if (v.job === 'settings' && ['none', 'manage'].indexOf(v.level) < 0) return AG_SAID['bad-value'];
-        if (((r.jobs || {})[v.job] || 'none') === v.level) return 'This level already holds that. Choose another level.';
+        if (((r.jobs || {})[v.job] || 'none') === v.level) return r.name + ' already has this access. Choose another.';
         return setEx(v.job, v.level, function () { load(); });
       });
     });

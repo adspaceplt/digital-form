@@ -145,7 +145,7 @@ begin
      or coalesce(new.sensitive_on, false) is distinct from
         (coalesce(new.jobs ->> 'client_money', 'none') <> 'none' or coalesce(new.jobs ->> 'payments', 'none') <> 'none') then
     raise exception 'grid-held' using errcode = '42501',
-      hint = 'This group is a cell of the department grid. Change it in Team › Access.';
+      hint = 'This group is a level of a department. Change it in Team › Access.';
   end if;
   return new;
 end $$;
@@ -186,7 +186,7 @@ create or replace function public.access_value_word(p_value text)
 returns text language sql immutable set search_path = public as $$
   select case p_value
     when 'none' then 'None' when 'view' then 'View' when 'work' then 'Edit' when 'manage' then 'Manage'
-    when 'on' then 'On' when 'off' then 'Off' when 'all' then 'Every client' when 'own' then 'Own clients'
+    when 'on' then 'On' when 'off' then 'Off' when 'all' then 'All clients' when 'own' then 'Own clients only'
     else coalesce(p_value, 'None') end
 $$;
 revoke all on function public.access_value_word(text) from public, anon, authenticated;
