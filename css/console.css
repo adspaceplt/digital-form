@@ -10266,6 +10266,10 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-preview { position: sticky; top: 0; }
 .dtpl-paper { margin-top: 8px; min-height: 120px; border-radius: var(--radius-ctl-sm); background: var(--sunk); padding: 8px; }
 .dtpl-paper .pdfpage { display: block; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+/* New document (QR, 2026-12-06): its fields beside the document as it will
+   issue, the drawing kept in view at a desk; on a phone the drawing is a
+   step of its own, reached by Preview and left by Back. */
+.nd-back, .nd-prevbtn { display: none; }
 .dtpl-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .dtpl-fields .btn { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 /* One table for the company's templates and the standard documents (QR,
@@ -10339,6 +10343,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 @media (max-width: 760px) {
   .dtpl-split { grid-template-columns: minmax(0, 1fr); }
   .dtpl-preview { position: static; }
+  .nd-prevbtn { display: inline-flex; }
+  .nd-preview { display: none; }
+  .nd-previewing .dtpl-form { display: none; }
+  .nd-previewing .nd-preview { display: block; }
+  .nd-previewing .nd-back { display: inline-flex; margin-bottom: 12px; }
   .dtpl-list thead { display: none; }
   .dtpl-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-bottom: 1px solid var(--line-soft); padding: 10px 0; }
   .dtpl-list tr.dtpl-group { display: block; padding: 0; }
@@ -10357,6 +10366,48 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .acct-remind .select { width: 100%; }
 .popcard.is-dock.acct-menu .acct-remind-word { font-size: 15px; gap: 12px; }
 .popcard.is-dock.acct-menu .acct-remind-word svg { width: 17px; height: 17px; }
+/* ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): Team › Access.
+   The department grid, a job a row and a level a column, a select a cell
+   for an admin; on a phone one level at a time, chosen by its strip. A
+   colleague's Access group reads their access in sentences, the facts and
+   any exception led by + or −. */
+.agrid-part { margin-bottom: 16px; }
+.agrid-part .viewhead { margin-top: 0; }
+.agrid-lvhost { display: none; }
+.agrid-wrap { margin-top: 12px; }
+.agrid { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
+.agrid th, .agrid td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
+.agrid thead th { border-top: 0; padding: 12px 12px 8px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.agrid thead th:first-child { width: 34%; }
+.agrid th small, .agrid th[scope="row"] small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ink-mute); }
+.agrid th[scope="row"] { font-weight: 400; }
+.agrid th[scope="row"] b { font-weight: 500; color: var(--ink); }
+.agrid .agrid-sel { width: 100%; }
+.agrid-v { display: inline-block; padding-top: 6px; font-weight: 500; }
+.agrid-v.is-none { font-weight: 400; color: var(--ink-mute); }
+.agrid-band th { padding-top: 16px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.agrid-sets-h { margin-top: 24px; }
+.agsays { margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
+.agsays li + li { margin-top: 6px; }
+.agex { margin-top: 12px; }
+.agex-h { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-mute); }
+.agex-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+.agex-row small { display: block; font-size: 12.5px; color: var(--ink-mute); }
+.agex-sign { font-weight: 600; }
+.agex-none { margin: 0; font-size: 13.5px; color: var(--ink-mute); }
+@media (max-width: 640px) {
+  .agrid-lvhost { display: block; margin-top: 8px; }
+  .agrid { table-layout: auto; }
+  .agrid thead th:first-child { width: auto; }
+  .agrid th[scope="row"] { width: 55%; }
+  .agrid th, .agrid td { padding-left: 4px; padding-right: 4px; }
+  .agrid-wrap[data-lv="intern"] [data-lv]:not([data-lv="intern"]),
+  .agrid-wrap[data-lv="executive"] [data-lv]:not([data-lv="executive"]),
+  .agrid-wrap[data-lv="lead"] [data-lv]:not([data-lv="lead"]),
+  .agrid-wrap[data-lv="director"] [data-lv]:not([data-lv="director"]) { display: none; }
+  .agrid-band th { padding-left: 4px; }
+}
+
 
 /* A block of words read in a list, cut on a line with Show more under it
    (`ADspaceAdmin.clamp`, 2026-12-06). No padding on the words themselves:
