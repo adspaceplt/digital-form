@@ -24258,6 +24258,38 @@ function opsCodeRange(cid, period, ty, src, seq) {
       functions: { invoke: function fnInvoke(name, opts) {
         window.__signed = (window.__signed || []).concat([{ name: name, body: opts && opts.body }]);
 
+        if (name === 'mail-preview') {
+          var mp = (opts && opts.body) || {}, mw = mp.words || {}, mpE = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+          var MPS = { 'contact name': 'Aisha Rahman', client: 'Sample Brand Sdn Bhd', 'client name': 'Sample Brand', total: 'RM 4,240.00', 'invoice no': 'INV-00128 and INV-00131', count: '2', 'sign off': 'Yours sincerely', name: 'Aisha Rahman', link: 'the link below' };
+          var AGF = { agency: (window.ADspaceAgency || {}).trading_name || '', 'agency legal name': (window.ADspaceAgency || {}).legal_name || '', 'agency website': (window.ADspaceAgency || {}).website || '' };
+          var known = (mp.fields || []).map(function (f) { return String(f).toLowerCase(); });
+          var mpFill = function (t) {
+            return mpE(t).replace(/\{\s*([^{}]*?)\s*\}/g, function (all, k) {
+              var key = k.toLowerCase().replace(/\s+/g, ' ');
+              if (key === 'invoices' || key === 'list' || key === 'code') return all;
+              if (!mp.sample) return AGF[key] != null ? mpE(AGF[key]) : all;
+              var v = AGF[key] != null ? AGF[key] : known.indexOf(key) > -1 || !known.length ? (MPS[key] || key) : null;
+              return v != null ? '<span class="pv-f">' + mpE(v) + '</span>' : '<span class="pv-f is-bad">' + all + '</span>';
+            });
+          };
+          var lines = (mp.data && mp.data.lines) || (mp.family === 'invoice' ? [{ number: 'INV-00128', amount: 2650, currency: 'MYR' }, { number: 'INV-00131', amount: 1590, currency: 'MYR' }] : []);
+          var btn = mp.family === 'invoice' ? (mp.kind === 'invoice' ? (lines.length === 1 ? 'View PDF' : '') : 'View invoices')
+            : mp.family === 'supplier' ? (mp.kind === 'request' ? 'Provide details' : '') : mp.family === 'client' ? (mp.kind === 'quotation' ? 'View quotation' : '')
+            : mp.family === 'free' || mp.family === 'code' ? '' : mp.family === 'pos' ? (mp.kind === 'link' ? (mw.button || 'Pay now') : '') : (mw.button || '');
+          var block = (mp.family === 'invoice' ? '<table class="pv-t">' + lines.map(function (l) { return '<tr><td>' + mpE(l.number) + '</td><td>' + mpE(String(l.amount)) + '</td></tr>'; }).join('') + '<tr><td>Total due</td><td></td></tr></table>' : '') +
+            (btn ? '<a class="pv-btn" href="#">' + mpFill(btn) + '</a>' : '');
+          var heading = mp.family === 'invoice' ? String(mw.subject || '').split(/\s+·\s+/)[0] : String(mw.subject || '');
+          var paras = String(mw.body || '').split(/\n\s*\n/).filter(function (x) { return x.trim(); });
+          var placed = false;
+          var body = paras.map(function (x) { if (/^\{\s*(invoices|list)\s*\}$/i.test(x.trim())) { placed = true; return block; } return '<p>' + mpFill(x).replace(/\n/g, '<br>') + '</p>'; }).join('') + (placed ? '' : block);
+          var A = window.ADspaceAgency || {};
+          var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + mpE(heading) + '</title></head><body style="margin:0;background:#fff;font-family:sans-serif">' +
+            '<div style="max-width:560px;margin:0 auto;padding:48px 0"><h1>' + mpFill(heading) + '</h1>' + body +
+            (mw.foot ? '<p class="mu">' + mpFill(mw.foot) + '</p>' : '') +
+            '<div class="ft"><p>' + mpE(A.legal_name || '') + '</p><p>' + mpE(A.website || '') + ' · Privacy Policy · Service Terms</p>' +
+            (mw.legal ? '<p class="fn">' + mpFill(mw.legal) + '</p>' : '') + (mw.disclaimer ? '<p class="fn">' + mpFill(mw.disclaimer) + '</p>' : '') + '</div></div></body></html>';
+          return Promise.resolve({ data: { ok: true, heading: heading, html: html }, error: null });
+        }
         if (name === 'doc-sign') {
           var dsB = (opts && opts.body) || {}, dsNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
           docSignSeed();

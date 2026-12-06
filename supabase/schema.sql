@@ -57400,8 +57400,16 @@ revoke all on table public.bukku_send_claims from public, anon, authenticated;
 -- `outstation_ref_take`, ID FORMATS' list and set again.
 -- ===========================================================================
 
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip'));
+/* Restated only while it lacks 'trip': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''trip''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('trip', 'OS', 2, 1) on conflict (kind) do nothing;
 
 
@@ -60739,8 +60747,16 @@ grant select (confirmed_at, confirmed_by, revises, request_ref) on table public.
 
 /* A website request's number and a revision's suffix are Settings'
    numbering, beside the others (`id_formats`). */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision'));
+/* Restated only while it lacks 'revision': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''revision''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision')) not valid;
+  end if;
+end $$;
 alter table public.id_formats drop constraint if exists id_formats_check;
 alter table public.id_formats add constraint id_formats_check check ((kind = 'job' and pattern is not null)
   or (kind <> 'job' and prefix ~ '^[A-Z]{1,6}$' and width between (case when kind = 'revision' then 1 else 2 end) and 6 and next_no >= 1));
@@ -89243,9 +89259,17 @@ select public.functions_tidy();
 -- DOCUMENT TEMPLATES ---------------------------------------------------------
 
 /* Three series beside the others in Settings › Numbering. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard')) not valid;
+/* Restated only while it lacks 'doc_standard': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''doc_standard''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values
   ('doc_letter', 'LTR', 4, 1), ('doc_internal', 'INT', 4, 1), ('doc_standard', 'DOC', 4, 1)
 on conflict (kind) do nothing;
@@ -89684,9 +89708,17 @@ grant execute on function public.passkey_reminder_off() to authenticated;
 
 -- PAYMENTS AT /POS -----------------------------------------------------------
 
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment'));
+/* Restated only while it lacks 'payment': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''payment''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('payment', 'PAY', 4, 1)
 on conflict (kind) do nothing;
 
@@ -92530,9 +92562,17 @@ select x.name, x.grp, x.life, x.sort
  where not exists (select 1 from public.asset_types);
 
 /* Asset numbers beside the others (Settings › Numbering): AST-0001. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+/* Restated only while it lacks 'asset': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''asset''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('asset', 'AST', 4, 1)
 on conflict (kind) do nothing;
 
@@ -93806,9 +93846,17 @@ select x.k, date '2023-08-14', x.v
  where not exists (select 1 from public.app_settings s where s.key = x.k);
 
 /* Damage report numbers beside the others (Settings › Numbering): DMG-0001. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+/* Restated only while it lacks 'damage': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''damage''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('damage', 'DMG', 4, 1)
 on conflict (kind) do nothing;
 
