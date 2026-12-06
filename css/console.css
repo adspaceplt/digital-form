@@ -7060,11 +7060,8 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
    Content Review's set. The console's alone, so in this sheet (2026-10-22,
    SET2-14). */
 .stg.is-desk { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; }
-/* A heading in the list stands apart from the group above it, as the
-   rail's labels do: 20 over it, 4 under it (the nav's 2px gap and its own
-   2), so it reads as a heading, never as a page to press (2026-11-29). */
-.stg-nav-h { margin: 18px 12px 2px; font-size: 12px; font-weight: 600; color: var(--ink-mute); line-height: 16px; }
-.stg-nav > .stg-find + .stg-nav-h { margin-top: 4px; }
+/* The search stands apart from the seven pages under it (2026-12-06). */
+.stg-nav > .stg-find { margin-bottom: 6px; }
 .stg-back { justify-self: start; }
 .stg-back svg, #tsBody0 .ts-back svg { width: 15px; height: 15px; }
 .stg-lock { display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-sm); height: var(--ctl-h-sm); color: var(--ink-mute); }
@@ -8470,12 +8467,6 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .inv-rv-head .inv-rv-subj > span { min-width: 0; }
 .inv-rv-head .inv-rv-subj > .btn { flex: 0 0 auto; margin-block: calc((1.55em - var(--ctl-h-sm)) / 2); }
 .inv-rv-pane .err-ink { color: var(--err); }
-.inv-mail { background: #ffffff; border-radius: var(--radius); outline: 1px solid #e0e0e0; outline-offset: -1px; }
-/* The email as it is sent, in a frame of its own (ONE EMAIL RENDERER,
-   2026-12-06): `mail-preview` draws it, sized to its page. */
-.mail-frame { display: block; width: 100%; min-height: 320px; border: 0; border-radius: var(--radius); background: #ffffff; }
-.mail-frame-msg:empty { display: none; }
-.mail-frame-msg { margin: 12px; }
 .inv-log { display: grid; gap: 8px; }
 .inv-log .fsec-h { margin: 0; }
 .inv-log-t .r { display: grid; grid-template-columns: 136px 84px minmax(0, 1fr) 128px; gap: 12px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13px; }

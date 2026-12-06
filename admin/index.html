@@ -279,6 +279,7 @@
 <script src="/js/announce.js?v=dev"></script>
 <script src="/js/notice.js?v=dev"></script>
 <script src="/js/whatsapp.js?v=dev"></script>
+<script src="/js/mailview.js?v=dev"></script>
 <script src="/js/mailtpl.js?v=dev"></script>
 <script src="/js/docmail.js?v=dev"></script>
 <script src="/js/push.js?v=dev"></script>
@@ -939,6 +940,7 @@
             </span>
             <span class="cmdbar-acts">
               <button class="btn btn-sm" id="crmSelect" type="button" data-need="clients:manage" data-rare data-g="2">Select clients</button>
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="work:clients" data-need="team.settings:work">Settings</button>
               <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
               <button class="btn btn-sm btn-primary" id="crmNew" type="button" data-need="clients.leads:work"><svg aria-hidden="true" data-ic="plus"></svg>Add lead</button>
             </span>
@@ -2645,6 +2647,7 @@
               <span class="cmdbar-count" id="campCount"></span>
             </span>
             <span class="cmdbar-acts">
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="work:creators" data-need="team.settings:work">Settings</button>
               <button class="btn btn-sm btn-primary" id="showAddCamp" data-need="campaigns.campaigns:work" type="button"><svg aria-hidden="true" data-ic="plus"></svg>New campaign</button>
             </span>
           </span>
@@ -4203,6 +4206,7 @@
             <span class="cmdbar-count" id="regCount"></span>
           </span>
           <span class="cmdbar-acts">
+            <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="templates:documents" data-need="team.settings:manage">Settings</button>
             <button class="btn btn-sm" id="regAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Log document</button>
             <button class="btn btn-sm btn-primary" id="regCreate" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Create document</button>
           </span>
@@ -4416,6 +4420,7 @@
           <span class="cmdbar-end">
             <span class="cmdbar-quiet"><span class="cmdbar-count" id="hirCount"></span></span>
             <span class="cmdbar-acts">
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="people:hiring" data-need="team.settings:work">Settings</button>
               <button class="btn btn-sm btn-primary" id="hirAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add candidate</button>
             </span>
           </span>
@@ -4457,6 +4462,7 @@
               <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
               <button class="btn btn-sm" id="astSelect" type="button" data-need="team.assets:manage" data-rare data-g="1">Select</button>
               <button class="btn btn-sm" id="astBills" type="button" data-need="team.assets:manage" data-rare data-g="2" hidden>Match Bukku bills</button>
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="people:assets" data-need="team.settings:work">Settings</button>
               <button class="btn btn-sm btn-primary" id="astAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add asset</button>
             </span>
           </span>
@@ -4651,6 +4657,7 @@
             <span class="cmdbar-end">
               <span class="cmdbar-quiet"><span class="cmdbar-count" id="perfCount"></span></span>
               <span class="cmdbar-acts">
+                <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="people:performance" data-need="team.performance:work">Settings</button>
                 <button class="btn btn-sm" id="perfRosterBtn" type="button" data-need="team.performance:work">Review list</button>
                 <button class="btn btn-sm" id="perfPrintMonth" type="button">Download</button>
               </span>
@@ -5040,6 +5047,7 @@
           <span class="cmdbar-end">
             <span class="cmdbar-quiet"><span class="cmdbar-count" id="waCount"></span></span>
             <span class="cmdbar-acts">
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="messages:whatsapp" data-need="team.settings:work">Settings</button>
               <button class="btn btn-sm btn-primary" id="waNew" type="button" data-gate="whatsapp" data-need="whatsapp:work" hidden><svg aria-hidden="true" data-ic="plus"></svg><span class="btn-word">New message</span></button>
             </span>
           </span>
@@ -5063,6 +5071,7 @@
           <span class="cmdbar-end">
             <span class="cmdbar-quiet"><span class="cmdbar-count" id="emlCount"></span></span>
             <span class="cmdbar-acts">
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="messages:emails" data-need="team.settings:work">Settings</button>
               <button class="btn btn-sm btn-primary" id="emlNew" type="button" data-gate="email" data-need="whatsapp:work" hidden><svg aria-hidden="true" data-ic="plus"></svg><span class="btn-word">New email</span></button>
             </span>
           </span>
@@ -5117,6 +5126,10 @@
                 </span>
                 <input id="nemFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv" hidden data-nodraft>
               </div></div></div>
+          </section>
+          <section class="fsec" id="nemViewSec" hidden>
+            <h4 class="fsec-h">Preview</h4>
+            <div id="nemView"></div>
           </section>
           <div class="msg" id="nemMsg" role="status"></div>
         </div>
@@ -6015,6 +6028,7 @@
                 </button>
                 <div class="kmenu" id="rhMore" hidden role="menu">
                   <button class="kmenu-item" data-g="2" data-a="select" type="button" role="menuitem">Select reports</button>
+                  <button class="kmenu-item" data-g="1" data-set-card="work:reports" data-need="team.settings:work" type="button" role="menuitem">Settings</button>
                 </div>
               </span>
               <button class="btn btn-sm btn-primary" id="rhNew" type="button" data-need="reports:work"><svg aria-hidden="true" data-ic="plus"></svg><span class="btn-word">New report</span></button>
@@ -7320,6 +7334,10 @@ raya-2026        https://example.com/raya"></textarea>
         </div>
         <p class="readfield sup-attach" id="supMailAttach" hidden></p>
       </section>
+      <section class="fsec">
+        <h4 class="fsec-h">Preview</h4>
+        <div id="supMailView"></div>
+      </section>
       <p class="msg warn" id="supMailRecent" hidden></p>
       <div class="msg" id="supMailMsg"></div>
     </div>
@@ -7365,6 +7383,10 @@ raya-2026        https://example.com/raya"></textarea>
           <span class="dm-attach-word"><span class="field-label">Attachment</span><span class="dm-attach-name" id="dmAttachName"></span></span>
           <button class="btn btn-sm" id="dmPreview" type="button">Preview PDF</button>
         </div>
+      </section>
+      <section class="fsec">
+        <h4 class="fsec-h">Preview</h4>
+        <div id="dmMail"></div>
       </section>
       <p class="msg warn" id="dmRecent" hidden></p>
       <div class="msg" id="dmMsg" role="status"></div>

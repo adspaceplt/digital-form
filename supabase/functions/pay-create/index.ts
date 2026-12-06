@@ -24,7 +24,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { callerEmail } from '../_shared/mail.ts';
-import { secret, service, hitpayReady, hitpay, requestLink, recordInBukku, sendMail } from '../_shared/pos.ts';
+import { secret, service, hitpayReady, hitpay, requestLink, recordInBukku, sendMail, mailOf } from '../_shared/pos.ts';
 
 const HOURS = (h: number) => new Date(Date.now() + h * 3600 * 1000).toISOString();
 
@@ -104,6 +104,17 @@ Deno.serve(async (req) => {
 
     const act = ['cancel', 'reopen', 'email', 'receipt', 'retry'].includes(action) ? action : '';
     if (!act || !/^[0-9a-f-]{36}$/.test(id)) return json({ error: 'bad-request' }, 400, origin);
+    /* The email as it will go, before Send (PREVIEW BEFORE SEND,
+       2026-12-06): the payment's own words and link; the address typed is
+       not kept, nothing is sent or filed. */
+    if (act === 'email' && body.preview === true) {
+      const c0 = await db.rpc('pos_check', { p_id: id, p_act: act });
+      if (c0.error) return json({ error: /function|schema cache/i.test(c0.error.message) ? 'needs-update' : 'failed' }, 200, origin);
+      if (c0.data && c0.data.error) return json(c0.data, 200, origin);
+      const built = await mailOf(svc, id, 'link', callerEmail(auth), true);
+      if (typeof built === 'string') return json({ error: built }, 200, origin);
+      return json({ ok: true, preview: { subject: built.m.subject, to: body.to ? String(body.to) : built.m.to || null, html: built.html } }, 200, origin);
+    }
     if (act === 'email' && body.to) {
       const set = await db.rpc('pos_payer_email', { p_id: id, p_email: String(body.to) });
       if (set.error) return json({ error: 'failed' }, 200, origin);

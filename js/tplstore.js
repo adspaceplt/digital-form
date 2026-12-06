@@ -24,16 +24,16 @@
   /* A refusal in the team's words (CLAUDE.md §2). */
   var SAID = {
     denied: window.ADspaceWords.line.noSettings,
-    'bad-body': 'Enter the words, up to 20,000 characters.',
+    'bad-body': 'Enter the wording, up to 20,000 characters.',
     'bad-subject': 'Enter a title of up to 200 characters.',
-    past: 'Choose today or a later day.',
-    'bad-date': 'Choose the day it applies from.',
+    past: 'Choose today or a later date.',
+    'bad-date': 'Choose the date it applies from.',
     live: 'This version is already in use. Refresh the page.'
   };
   function said(d) {
     if (d.error === 'unknown-field') return window.ADspaceWords.line.unknownField(d.field, d.fields);
-    if (d.error === 'before-current') return 'Choose ' + window.ADspaceClock.date(d.from) + ' or a later day: a version is planned from then.';
-    return SAID[d.error] || 'Not saved. Try again.';
+    if (d.error === 'before-current') return 'Choose ' + window.ADspaceClock.date(d.from) + ' or a later date, when the next version starts.';
+    return SAID[d.error] || 'Not saved. Please try again.';
   }
 
   var ts = { kind: '', title: '', rows: null, err: '', key: '', lang: 'en', find: '', done: null };
@@ -121,7 +121,7 @@
     var subj = f.subject ? (edit ? '<div class="field"><label class="field-label" for="tsSubject">Title</label>' +
         '<textarea class="input" id="tsSubject" rows="1" data-oneline>' + esc(f.subject) + '</textarea></div>'
       : '<div class="field"><p class="field-label">Title</p><p class="readfield">' + esc(f.subject) + '</p></div>') : '';
-    var words = edit ? '<div class="field"><label class="field-label" for="tsBody">Words</label>' +
+    var words = edit ? '<div class="field"><label class="field-label" for="tsBody">Wording</label>' +
         '<textarea class="textarea" id="tsBody" rows="6">' + esc(p ? p.body : f.body || '') + '</textarea>' + fields + '</div>'
       : '<div class="field"><p class="field-label">Words</p><p class="readfield">' + esc(f.body || '').replace(/\n/g, '<br>') + '</p>' + fields + '</div>';
     var from = edit ? '<div class="field"><label class="field-label" for="tsFrom">Applies from</label>' +
