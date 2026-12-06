@@ -1694,10 +1694,11 @@
   }
   /* The email as it will go, before Send (PREVIEW BEFORE SEND,
      2026-12-06): supplier-mail's own fields, words and renderer, nothing
-     filed and no key spent; drawn once there is a subject or a message. */
+     filed and no key spent; drawn once the client or supplier is chosen
+     and there is a subject or a message. */
   function nePaint() {
     var aud = $('nemFor').value, party = aud === 'other' ? null : $('nemParty').value;
-    var has = String($('nemSubject').value || '').trim() || String($('nemBody').value || '').trim();
+    var has = (aud === 'other' || party) && (String($('nemSubject').value || '').trim() || String($('nemBody').value || '').trim());
     $('nemViewSec').hidden = !has;
     if (!has) { $('nemView').innerHTML = ''; return; }
     window.ADspaceMailView.soon($('nemView'), function () {
