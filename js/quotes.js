@@ -996,7 +996,7 @@
     'not-sent': 'Not sent. Please try again.', 'not-confirmed': 'Sent, but its delivery could not be confirmed. Check the Email tab before sending again.',
     'needs-update': 'This feature is not available yet. Please contact an admin.'
   };
-  var ASK_FIELDS = [['registration', 'Business Registration No. and Registered Name'], ['industry', 'Industry'],
+  var ASK_FIELDS = [['registration', 'Business Registration No. and Registered Company Name'], ['industry', 'Industry'],
     ['online', 'Website or social media account'], ['commence', 'Planned commencement']];
   function lacks(q) {
     var k = q.contact || {};

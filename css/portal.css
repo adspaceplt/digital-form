@@ -2041,6 +2041,8 @@ dd > .linkbtn::before { inset: 3px 0; }
   display: inline-grid; place-items: center; flex: 0 0 auto; }
 .verify-disc .ic { width: 19px; height: 19px; }
 .verify-head { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+/* No facts under it (the first answer where the name may stand for the ID): no rule. */
+.verify-head:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
 .verify-head-words { display: grid; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .verify-out .verify-head-words b { font-size: 15px; }
 .verify-ref { font-size: 13px; color: var(--ink-mute); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
