@@ -66,7 +66,7 @@
     'meet-not-set-up': 'Google Meet is not set up yet. Please contact an admin.',
     'google-token': 'Google Meet is not available at the moment. Please contact an admin.',
     'google-refused': 'Google Meet is not available at the moment. Please try again.',
-    'meet-pending': 'Google is still creating the Google Meet link. Press Create Google Meet again shortly.',
+    'meet-pending': window.ADspaceWords.line.meetPending,
     'bad-recommend': 'Choose a recommendation.', 'bad-outcome': 'Please refresh the page and try again.',
     'no-email': 'This decision sends no email.', 'bad-criteria': 'Enter 3 to 8 criteria, each 2 to 60 characters, none twice.',
     'bad-position': 'Enter a position of 2 to 80 characters.', 'standard': 'The Standard scorecard cannot be deleted.',
@@ -1057,7 +1057,7 @@
   var EMP_TYPE = { permanent: 'Permanent', contract: 'Contract', intern: 'Internship', part_time: 'Part-time' };
   var DOC_SAID = {
     'not-offer': 'Choose Proceed on the Scores tab first.', 'offer-first': 'Confirm the Employment Offer first.',
-    'exists': 'This candidate already has this document. Open it below.', 'not-draft': 'This document has been sent and can no longer be edited.',
+    'exists': 'This candidate already has this document. Open the existing one.', 'not-draft': 'This document has been sent and can no longer be edited.',
     'no-pay': 'Set the salary first.', 'bad-type': 'Choose the employment type.', 'bad-probation': 'Enter a probation of 0 to 12 months.',
     'bad-reply': 'Enter 1 to 14 days to reply.', 'bad-start': 'Enter the commencement date.', 'bad-end': 'Enter an end date after the commencement date.',
     'bad-scope': 'Enter the scope.', 'bad-duties': 'Enter the nature of works.', 'bad-basic': 'Enter the basic salary.',
