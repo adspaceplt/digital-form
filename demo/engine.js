@@ -7480,7 +7480,8 @@ function cardSlugFree(name, self, email) {
         } else {
           var rl = (DB.asset_loans || []).filter(function (l) { return l.asset_id === ux.id && l.back_at && l.returned_by === me.id && Date.parse(l.back_at) > cut; })
             .sort(function (x, y) { return String(y.back_at).localeCompare(String(x.back_at)); })[0];
-          if (!rl || DB.asset_loans.some(function (l) { return l.asset_id === ux.id && l.out_at > rl.out_at; })) return { error: 'moved-on', ref: ux.ref };
+          if (!rl || DB.asset_loans.some(function (l) { return l.asset_id === ux.id && l.out_at > rl.out_at; }) ||
+              (DB.asset_assignments || []).some(function (h) { return h.asset_id === ux.id && !h.returned_on; }) || astR2State(ux.id, '')) return { error: 'moved-on', ref: ux.ref };
           Object.assign(rl, { back_at: null, returned_by: null, returned_by_name: null, back_how: null });
           logAct('asset.loan_undone', ux.ref, ux.name + ': returned by ' + me.name + ', undone');
         }
@@ -7801,12 +7802,15 @@ function cardSlugFree(name, self, email) {
       if (!a.p_agree) return { error: 'agree-needed' };
       if (String(a.p_name || '').trim().length < 2) return { error: 'name-needed' };
       ra.accepted_at = now; ra.consent_name = String(a.p_name).trim(); ra.updated_at = now;
-      if (ra.final.how === 'salary') {
-        var each = Math.round(ra.final.amount * 100 / ra.final.months) / 100;
-        for (var i = 0; i < ra.final.months; i++) {
+
+      var rsen = Math.round(ra.final.amount * 100) - DB.asset_payments.filter(function (p) { return p.report_id === ra.id && p.kind === 'payment' && p.done_at; })
+        .reduce(function (t, p) { return t + Math.round(p.amount * 100); }, 0);
+      if (ra.final.how === 'salary' && rsen > 0) {
+        var rn = Math.min(ra.final.months, rsen), each = Math.floor(rsen / rn) / 100;
+        for (var i = 0; i < rn; i++) {
           var d = new Date(today + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1 + i);
-          DB.asset_payments.push({ id: nid('asp'), report_id: ra.id, member_id: me.id, kind: 'salary', month: d.toISOString().slice(0, 10), n: i + 1, of_n: ra.final.months,
-            amount: i === ra.final.months - 1 ? Math.round((ra.final.amount - each * (ra.final.months - 1)) * 100) / 100 : each, done_at: null, created_at: now });
+          DB.asset_payments.push({ id: nid('asp'), report_id: ra.id, member_id: me.id, kind: 'salary', month: d.toISOString().slice(0, 10), n: i + 1, of_n: rn,
+            amount: i === rn - 1 ? (rsen - Math.round(each * 100) * (rn - 1)) / 100 : each, done_at: null, created_at: now });
         }
       }
       (DB.ops_notifications || []).forEach(function (n) { if (String(n.dedupe_key).indexOf('asset.decided:' + ra.id) === 0) n.read_at = n.read_at || now; });
@@ -7911,6 +7915,7 @@ function cardSlugFree(name, self, email) {
     if (name === 'asset_report_pay') {
       var owed = astRepJson(r).owed;
       if (!r.final || !r.final.amount) return { error: 'not-decided' };
+      if (!r.accepted_at) return { error: 'not-accepted' };
       if (!(a.p_amount > 0) || a.p_amount > owed) return { error: 'bad-amount', owed: owed };
       var left = a.p_amount, adj = [];
       DB.asset_payments.filter(function (p) { return p.report_id === r.id && p.kind === 'salary' && !p.done_at; }).sort(function (x, y) { return y.month.localeCompare(x.month); }).forEach(function (p) {
@@ -7928,6 +7933,7 @@ function cardSlugFree(name, self, email) {
     if (name === 'asset_report_pay_undo') {
       var up = DB.asset_payments.filter(function (p) { return p.id === a.p_line && p.kind === 'payment'; })[0];
       if (!up) return { error: 'not-found' };
+      if (DB.asset_payments.some(function (p) { return p.report_id === up.report_id && p.kind === 'payment' && p.id !== up.id && p.created_at > up.created_at; })) return { error: 'not-latest' };
       (up.adjusted || []).forEach(function (x) { DB.asset_payments = DB.asset_payments.filter(function (p) { return p.id !== x.id; }); DB.asset_payments.push(x); });
       DB.asset_payments = DB.asset_payments.filter(function (p) { return p.id !== up.id; });
       logAct('asset.paid', (rep(up.report_id) || {}).ref, 'Payment undone');
@@ -8317,8 +8323,8 @@ function cardSlugFree(name, self, email) {
           status: 'live', effective_from: r[1], sample: false });
     });
 
-    [['en', 'Asset terms', 'Every asset handed to you remains the property of {agency}.\n\nUse it for work, keep it secure and take reasonable care of it.\n\nTell HR as soon as an asset is damaged, lost or stolen.\n\nDo not lend, sell or alter an asset, or install unlicensed software on it.\n\nReturn each asset when asked, and on your last working day, in the condition it was handed over, apart from fair wear.\n\nWhere an asset is damaged or lost through negligence, you may be asked to pay towards its repair or its current value, and only with your written consent.'],
-     ['zh', '资产条款', '交予您的每一项资产，始终属于{agency}所有。\n\n请将资产用于工作，妥善保管，并合理爱护。\n\n资产如有损坏、遗失或被盗，请立即告知人事部。\n\n请勿出借、出售或改装资产，亦不得在其中安装未经授权的软件。\n\n在公司要求时及您最后一个工作日，请按交付时的状况归还每一项资产，正常损耗除外。\n\n如资产因疏忽而损坏或遗失，公司可能要求您承担部分维修费用或其现值，惟须事先取得您的书面同意。']].forEach(function (r) {
+    [['en', 'Asset terms', 'Every asset handed to you remains the property of {agency}.\n\nUse it for work, keep it secure and take reasonable care of it.\n\nTell HR as soon as an asset is damaged, lost or stolen.\n\nDo not lend, sell or alter an asset, or install unlicensed software on it.\n\nReturn each asset when asked, and on your last working day, in the condition it was handed over, apart from fair wear.\n\nWhere an asset is damaged or lost through negligence, you may be asked to pay towards its repair or its current value.'],
+     ['zh', '资产条款', '交予您的每一项资产，始终属于{agency}所有。\n\n请将资产用于工作，妥善保管，并合理爱护。\n\n资产如有损坏、遗失或被盗，请立即告知人事部。\n\n请勿出借、出售或改装资产，亦不得在其中安装未经授权的软件。\n\n在公司要求时及您最后一个工作日，请按交付时的状况归还每一项资产，正常损耗除外。\n\n如资产因疏忽而损坏或遗失，公司可能要求您承担部分维修费用或其现值。']].forEach(function (r) {
       if (DB.templates.some(function (x) { return x.key === 'asset.terms' && x.language === r[0]; })) return;
       DB.templates.push({ id: nid('tp'), key: 'asset.terms', kind: 'asset-terms', language: r[0], version: 1, subject: r[1], body: r[2],
         status: 'live', effective_from: '2026-12-05', sample: false });
