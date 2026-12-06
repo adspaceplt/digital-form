@@ -7426,7 +7426,7 @@
       /* A scene picture's price, read by AI usage (Saved settings = every display, 2026-12-07). */
       ['ai_price_image', 'Price per scene picture', 'usd', '', 'Scene pictures', function (v) { return 'US$ ' + v + ' per picture'; }]] },
     /* The database plan Usage measures against (2026-12-07: shown, never editable). */
-    dbplan: { title: 'Database plan', keys: [['plan_db_mb', 'Database plan', 'dbmb', '', 'Database plan', function (v) { return v + ' MB'; }],
+    dbplan: { title: 'Database plan', keys: [['plan_db_mb', 'Size', 'dbmb', '', 'Database plan', function (v) { return v + ' MB'; }],
       ['plan_db_alert_pct', 'Alert at', 'dbal', '', 'Alert at', pctOf]] },
     reach: { title: 'Reach allowance', keys: [['reach_allowance_pct', 'Allowed difference from Meta\'s reach', 'allow', '', 'Reach within', pctOf]] },
     /* The Meta Malaysia benchmarks the Brand analysis weighs a budget
