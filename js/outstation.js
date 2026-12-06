@@ -911,7 +911,7 @@
       bridge.pickable ? bridge.pickable('ops') : null
     ]).then(function (r) {
       var m = me();
-      people = ((r[0] && r[0].data) || []).filter(function (p) { return (!m || p.id !== m.id) && !(bridge.isSystem && bridge.isSystem(p)); }).sort(F.byStaff);
+      people = (bridge.choosable ? bridge.choosable((r[0] && r[0].data) || []) : ((r[0] && r[0].data) || [])).filter(function (p) { return !m || p.id !== m.id; }).sort(F.byStaff);
       if (bridge.pickFrom) people = bridge.pickFrom(people, r[2]);
       clients = ((r[1] && r[1].data) || []).filter(function (c) { return c.stage !== 'past'; }).sort(F.byClient);
     });

@@ -375,6 +375,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     on Issue (`doc_type_set_active`; never removed, an issued document names
     its type), the wording, and Fields. Saved by `doc_type_save`, filed
     `team.changed` under Document types from and to.
+    A type a standing template upgrades (`doc_templates.type_id`) is that
+    template's and is listed, and counted, in Document templates alone
+    (`doc_types_on_template()`, 2026-12-06); its row stays for the
+    documents issued under it.
   - A type's fields are the words its wording holds in braces ({intern
     name}, {from}); {first name}, {role} and {client} fill themselves, and
     on an HR letter {name}, the colleague's full name; a client picked in

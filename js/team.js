@@ -653,7 +653,12 @@
       $('teamPk').hidden = !state.pk;
       if (!state.pk) $('teamPk').value = 'all';
     }
-    var live = all.filter(function (m) { return m.active; });
+    /* One count, one rule (QR, 2026-12-06: the head read 13, the bar 14):
+       the colleagues who may be chosen (`choosable`), never the system
+       account, a colleague set inactive or one removed; the list still draws
+       them. */
+    var A = window.ADspaceAdmin, pick = function (l) { return A && A.choosable ? A.choosable(l) : l.filter(function (m) { return m.active; }); };
+    var live = pick(all), shown = pick(rows);
     var nopk = live.filter(function (m) { return pkOf(m) === 0; }).length;
     if (window.ADspaceAdmin && window.ADspaceAdmin.counts) {
       window.ADspaceAdmin.counts('team', [[live.length, live.length === 1 ? 'member' : 'members'],
@@ -662,8 +667,8 @@
     var count = $('teamCount');
     if (count) {
       count.textContent = !all.length ? ''
-        : rows.length === all.length ? all.length + (all.length === 1 ? ' member' : ' members')
-        : rows.length + ' of ' + all.length;
+        : rows.length === all.length ? live.length + (live.length === 1 ? ' member' : ' members')
+        : shown.length + ' of ' + live.length;
     }
 
     if (!all.length) {
@@ -984,7 +989,8 @@
     }).catch(function () { then(none, {}, true); });
   }
   function takers(m) {
-    return state.rows.filter(function (x) { return x.active && x.id !== m.id && x.name && !x.system; })
+    var A = window.ADspaceAdmin;
+    return (A && A.choosable ? A.choosable(state.rows) : state.rows).filter(function (x) { return x.active && x.id !== m.id && x.name && !x.system; })
       .slice().sort(window.ADspaceForm.byStaff);
   }
   /* A leaver usually hands everything to one person (TEAM-2, 2026-10-14):
