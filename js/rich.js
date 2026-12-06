@@ -1,7 +1,7 @@
 /* Rich text for a document's body (QR, 2026-12-06, item m): one toolbar
  * on every body box the letter pen draws (Bold, Italic, Underline,
  * Bulleted list, Numbered list; Cmd/Ctrl+B, I, U). The body is kept as
- * the text the pen reads (`ADspaceDocs.bodyBlocks`): a line a line, a
+ * the text the letter pen reads (its body parser): a line a line, a
  * blank line between paragraphs, a list item a line opening `1.` or `•`,
  * and inside a line only <b>, <i> and <u>. Nothing else is ever markup:
  * the editor writes those six tags and the pen reads those six alone, so a
@@ -126,10 +126,7 @@
     return m ? (Number(m[1]) + 1) + m[2] + ' ' : '• ';
   }
 
-  var ICON = {
-    ul: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="2.5" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="2.5" cy="12" r="1" fill="currentColor" stroke="none"/><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor"/></svg>',
-    ol: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 2.6 2.8 2v4M1.6 6h2.4M1.5 10.2c.3-.6 2.4-.7 2.1.5L1.5 14h2.6M6.5 4h7.5M6.5 8h7.5M6.5 12h7.5" fill="none" stroke="currentColor"/></svg>'
-  };
+  var ICON = { ul: window.ADspaceIcons.glyph('listbullet'), ol: window.ADspaceIcons.glyph('listnumber') };
   var TOOLS = [
     ['bold', 'Bold', '<b>B</b>', 'B'], ['italic', 'Italic', '<i>I</i>', 'I'], ['underline', 'Underline', '<u>U</u>', 'U'],
     ['ul', 'Bulleted list', ICON.ul], ['ol', 'Numbered list', ICON.ol]
