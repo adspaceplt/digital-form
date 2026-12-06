@@ -693,9 +693,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     `2026-10-29-salutation-said-once.sql`; 2026-10-29: Mrs Ms Agnes Ang).
   - WhatsApp: a username field with `@` prefilled (letters, digits, `.` and `_`;
     a pasted `wa.me/@name` taken whole). `client_contacts.whatsapp` holds
-    `@name` or the number: the field opens on the stored number where it is
-    no username, is sent only where it changed, and digits typed into it
-    are stored as a number (2026-10-19).
+    `@name` or the number: the field shows a username alone, never a number
+    (2026-12-06); left as it was, a username or a WhatsApp number of its own
+    stays and one that was the phone (or none) follows the phone; digits
+    typed into it are stored as a number (2026-10-19). A number reaching a
+    contact from outside the console (the website quotation) is its `phone`
+    and its `whatsapp` alike, as `waStore` keeps it
+    (`2026-12-06-website-contact-phone.sql`).
   - The main contact changes in one transaction
     (`client_contact_make_primary`, Clients: Contacts at Work, in scope), so
     a refused change leaves the old one.
