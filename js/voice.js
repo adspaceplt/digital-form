@@ -275,11 +275,11 @@
     },
     /* Written answers a technical fault gave before release 3. */
     WHY: {
-      'no-mic': 'Your microphone could not be used, so the screening continues in writing.',
-      dropped: 'The call ended early twice, so the screening continues in writing.',
-      cap: 'Voice screening is not available at the moment, so the screening continues in writing.',
-      off: 'Voice screening is not available at the moment, so the screening continues in writing.',
-      timeout: 'Your call could not be completed, so the screening continues in writing.'
+      'no-mic': 'Your microphone could not be used, so the screening will continue in writing.',
+      dropped: 'The call ended early twice, so the screening will continue in writing.',
+      cap: 'Voice screening is not available at the moment, so the screening will continue in writing.',
+      off: 'Voice screening is not available at the moment, so the screening will continue in writing.',
+      timeout: 'Your call could not be completed, so the screening will continue in writing.'
     }
   };
   function vsSay(t, kind) { t = reach(t); var m = $('vsMsg'); if (m) { m.textContent = t || ''; m.className = 'msg' + (t ? ' ' + (kind || 'err') : ''); } }
@@ -312,7 +312,7 @@
     if (VS.view === 'mic' && view !== 'mic' && window.ADspaceVoice) window.ADspaceVoice.stopMeter();
     VS.view = view;
     if (view === 'intro') {
-      h = vsStep(1) + vsTop(VS.title, 'Dear ' + d.name + ', the next step for the position of ' + d.position + ' is a short voice screening in English.') +
+      h = vsStep(1) + vsTop(VS.title, 'Dear ' + d.name + ', the next step for the position of ' + d.position + ' is a short voice screening.') +
         '<dl class="ovfacts cr-facts"><div><dt>Length</dt><dd>Up to ' + esc(s.minutes) + ' minutes</dd></div>' +
         '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div><div><dt>Language</dt><dd>English</dd></div></dl>' +
         (VS.TROUBLE[s.trouble || (VS.dropped ? 'dropped' : '')] ? '<p class="msg warn" id="vsTrouble">' + esc(VS.TROUBLE[s.trouble || 'dropped']) + '</p>'
@@ -333,7 +333,7 @@
         '<p class="msg" id="vsMsg"></p>';
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'declined') {
-      h = vsHead('shield', 'Consent needed', 'You may return and give your consent by the date below.') +
+      h = vsHead('shield', 'Consent needed', 'You may return and give your consent before the screening closes.') +
         (s.due_at ? vsTime('Complete by ' + vsDue(s.due_at)) : '') + '<p class="msg" id="vsMsg"></p>';
       ft = '<div class="qs-foot"><button class="btn btn-primary" type="button" id="vsReview">Give consent</button></div>';
     } else if (view === 'mic') {
@@ -360,7 +360,7 @@
       ft = vsFoot([W.stepBack, 'vsBack'], W.stepNext, 'vsNext');
     } else if (view === 'written' && !s.questions) {
       /* The clock starts at Start: the questions are shown from then. */
-      h = vsHead('pen', 'Written answers', 'Dear ' + d.name + ', you will have ' + s.written_minutes + ' minutes to answer ' + s.of + ' questions in English. The timer will start when you select Start.') +
+      h = vsHead('pen', 'Written answers', 'Dear ' + d.name + ', you will have ' + s.written_minutes + ' minutes to answer ' + s.of + ' questions in English. The timer will start when you begin.') +
         (s.why && VS.WHY[s.why] ? '<p class="msg warn" id="vsWhy">' + esc(VS.WHY[s.why]) + '</p>' : '') +
         '<dl class="ovfacts cr-facts"><div><dt>Time limit</dt><dd>' + esc(s.written_minutes) + ' minutes</dd></div>' +
         '<div><dt>Questions</dt><dd>' + esc(s.of) + '</dd></div></dl>' +

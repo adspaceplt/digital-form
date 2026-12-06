@@ -4672,7 +4672,7 @@ function cardSlugFree(name, self, email) {
   }
   function invSendSeed() {
     return { id: 1, subject_one: 'Invoice {invoice no} · {agency}', subject_many: '{count} invoices · {agency}',
-      body: 'Dear {contact name},\n\nPlease find below invoice {invoice no} for {client}, amounting to {total}.\n\n{invoices}\n\nTo view or download the invoice, please select View PDF above. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\n{agency} Finance',
+      body: 'Dear {contact name},\n\nPlease find below invoice {invoice no} for {client}, amounting to {total}.\n\n{invoices}\n\nThe invoice is available to view and download in this email. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\n{agency} Finance',
       legal: '', disclaimer: invTemplateSeed().disclaimer, updated_at: '2026-11-04T00:00:00Z', updated_by: null };
   }
   function invRecipient(cid) {
@@ -16750,7 +16750,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             ' (' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][wd] + ')';
       };
       var qdLines = function (f, note, zh) {
-        var W = { registration: zh ? '商业注册号码（BRN）及注册名称' : 'Business Registration No. (BRN) and Registered Name', industry: zh ? '行业' : 'Industry',
+        var W = { registration: zh ? '商业注册号码及公司注册名称' : 'Business Registration No. and Registered Company Name', industry: zh ? '行业' : 'Industry',
           online: zh ? '网站或社交媒体账号' : 'Website or social media account', commence: zh ? '计划开始时间' : 'Planned commencement' };
         return f.map(function (k) { return W[k]; }).concat(note ? [note] : []).map(function (x) { return '• ' + x; }).join('\n');
       };
@@ -20249,7 +20249,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'pos_email_templates_get' || name === 'pos_email_template_save') {
         if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
         if (!DB.pos_email_templates) DB.pos_email_templates = [
-          { kind: 'link', lang: 'en', subject: 'Payment of {amount} to {agency}', body: 'Dear {name},\n\nPlease pay {amount} using the button below. Your reference is {reference}.\n\nThis link is valid until {expires}.', button: 'Pay now' },
+          { kind: 'link', lang: 'en', subject: 'Payment of {amount} to {agency}', body: 'Dear {name},\n\nPlease make payment of {amount} through the payment link provided. Your reference is {reference}.\n\nThis link is valid until {expires}.', button: 'Pay now' },
           { kind: 'receipt', lang: 'en', subject: 'Payment received: {reference}', body: 'Dear {name},\n\nThank you. We have received your payment of {amount} by {method} on {paid on}.\n\nYour reference is {reference}.', button: null }];
         if (name === 'pos_email_templates_get') return Promise.resolve({ data: { ok: true, rows: JSON.parse(JSON.stringify(DB.pos_email_templates)) }, error: null });
         var peT = DB.pos_email_templates.filter(function (x) { return x.kind === psA.p_kind; })[0];
@@ -23211,7 +23211,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         DB.supplier_email_templates = DB.supplier_email_templates || [
           { purpose: 'approved', subject: 'Supplier registration approved · {agency}', body: 'Dear {contact name},\n\n{supplier name} ({supplier id}) is approved as a supplier to {agency}, on {payment term} in {currency}.\n\nRegards,\n{sender name}\n{agency legal name}' },
 
-          { purpose: 'request', subject: 'Supplier details requested · {agency}', body: 'Dear {contact name},\n\nTo register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n1. Open the form with the button below.\n2. Enter your company, contact and bank details.\n3. Check the details and submit the form.\n\nPlease provide the details by {reply by}. Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}' },
+          { purpose: 'request', subject: 'Supplier details requested · {agency}', body: 'Dear {contact name},\n\nTo register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n1. Open the form.\n2. Enter your company, contact and bank details.\n3. Check the details and submit the form.\n\nPlease provide the details by {reply by}. Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}' },
           { purpose: 'document', subject: '{document title} {document reference} · {agency}', body: 'Dear {contact name},\n\nPlease find attached {document title} {document reference} dated {document date} for {supplier name} ({supplier id}).\n\nRegards,\n{sender name}\n{agency legal name}' }];
         DB.supplier_emails = DB.supplier_emails || [];
         var emFill = function (t, v) { v = agencyVals(v); return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { k = k.toLowerCase().replace(/\s+/g, ' '); return Object.prototype.hasOwnProperty.call(v, k) ? v[k] : m; }); };
