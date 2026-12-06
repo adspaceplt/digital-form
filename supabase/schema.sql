@@ -97884,8 +97884,8 @@ select public.functions_tidy();
 --     client_scope): RLS on, no policy, no grant. Seeded once, into an empty
 --     table, for the departments that exist.
 --   * team_roles.department, .level, .jobs.
---   * access_compose(jobs) -> the access map; access_role_build(slug) writes
---     a jobs group's access and Sensitive details (on where Client money or
+--   * access_compose(jobs) -> the access map; access_roles_build() writes
+--     each jobs group's access and Sensitive details (on where Client money or
 --     Supplier and creator payments is above none). Helpers, closed to every
 --     caller.
 --   * First run only (no group holds jobs yet): the groups Creative and
@@ -97918,7 +97918,7 @@ select public.functions_tidy();
 --   delete from public.team_roles where slug in ('creative-intern', 'creative-executive', 'creative-lead',
 --     'marketing-intern', 'marketing-executive', 'marketing-lead');
 --   alter table public.team_roles drop column if exists jobs, drop column if exists level, drop column if exists department;
---   drop function if exists public.access_role_build(text);
+--   drop function if exists public.access_roles_build();
 --   drop function if exists public.access_compose(jsonb);
 --   drop table if exists public.access_grid;
 --   drop table if exists public.access_job_keys;
@@ -98051,20 +98051,25 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke all on function public.access_compose(jsonb) from public, anon, authenticated;
 
-/* A jobs group's access and Sensitive details, written from its jobs; the
-   group's colleagues take it through team_role_sync. A fixed set (no jobs)
-   is left as it stands. */
-create or replace function public.access_role_build(p_slug text)
-returns void language plpgsql security definer set search_path = public as $$
+/* Every jobs group's access and Sensitive details, written from its jobs
+   where they differ; the group's colleagues take it through team_role_sync.
+   A fixed set (no jobs) is left as it stands. */
+create or replace function public.access_roles_build()
+returns integer language plpgsql security definer set search_path = public as $$
+declare n integer;
 begin
   update public.team_roles r
-     set access = public.access_compose(r.jobs),
-         sensitive_on = coalesce(r.jobs ->> 'client_money', 'none') <> 'none'
-                     or coalesce(r.jobs ->> 'payments', 'none') <> 'none',
-         updated_at = now()
-   where r.slug = p_slug and r.jobs is not null;
+     set access = x.access, sensitive_on = x.sensitive_on, updated_at = now()
+    from (select g.slug, public.access_compose(g.jobs) as access,
+                 coalesce(g.jobs ->> 'client_money', 'none') <> 'none'
+                   or coalesce(g.jobs ->> 'payments', 'none') <> 'none' as sensitive_on
+            from public.team_roles g where g.jobs is not null) x
+   where r.slug = x.slug
+     and (r.access is distinct from x.access or r.sensitive_on is distinct from x.sensitive_on);
+  get diagnostics n = row_count;
+  return n;
 end $$;
-revoke all on function public.access_role_build(text) from public, anon, authenticated;
+revoke all on function public.access_roles_build() from public, anon, authenticated;
 
 -- First run: the groups for the cells in use, and each colleague moved.
 do $$
@@ -98092,8 +98097,8 @@ begin
           level = excluded.level, jobs = excluded.jobs, ai_on = excluded.ai_on,
           email_on = excluded.email_on, whatsapp_on = excluded.whatsapp_on,
           client_scope = excluded.client_scope;
-    perform public.access_role_build(c.department || '-' || c.level);
   end loop;
+  perform public.access_roles_build();
 
   update public.team_roles set name = 'Part time: Reports only', level = 'set' where slug = 'marketing-ads';
   update public.team_roles set name = 'Card only', level = 'set' where slug = 'namecard';
