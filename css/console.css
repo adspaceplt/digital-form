@@ -303,38 +303,6 @@ button.appver:hover { color: var(--ink-soft); }
 }
 .navitem svg, .railrow svg { width: 17px; height: 17px; flex: 0 0 auto; stroke-width: 1.7; color: var(--ink-mute); }
 .navitem.is-on svg, .railfoot.is-on svg { color: var(--ink); }
-/* No outline. It was the last outlined thing in the console bar, beside an
-   Activity link and a bell that both carry nothing but ink and a fill on
-   hover, so the person's own name read as the one action up there — the same
-   fault the bell's own ring had, corrected the same way. The fill on hover and
-   while the menu is open is what says it is pressable. */
-.acct-btn {
-  display: grid; place-items: center; width: var(--ctl-h); height: var(--ctl-h);
-  border: 0; border-radius: 50%; corner-shape: round; background: none; padding: 0;
-  transition: background var(--t-fast) var(--ease-out);
-}
-.acct-mark { font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: var(--ink-soft); }
-/* The name, where the bar can hold it. The control is then a pill rather than
-   a disc, because a disc is the shape of a picture and there is none: it read
-   as an avatar that had failed to load. A long name truncates rather than
-   pushing the section's name, which never gives way. Below 640 the name goes
-   and the initial comes back, the rule the Activity link already follows. */
-.acct-name {
-  display: none; font-size: 13px; font-weight: 600; color: var(--ink-soft);
-  max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-@media (min-width: 641px) {
-.acct-btn:has(.acct-name:not(:empty)) {
-    width: auto; border-radius: var(--radius-ctl);
-    grid-auto-flow: column; gap: 0; padding: 0 12px;
-  }
-}
-@media (hover: hover) {
-.acct-btn:hover .acct-name { color: var(--ink); }
-.acct-btn:hover { background: var(--line-soft); }
-.acct-btn:hover .acct-mark { color: var(--ink); }
-}
-.acct-btn[aria-expanded="true"] { background: var(--line-soft); }
 /* Compact rows at a desk (the user, 2026-10-10: "is it necessary to be so
    large?"): a control's height and no more; a finger's under the bar. */
 .acct-menu .kmenu-item {
@@ -3300,10 +3268,6 @@ button.appver {
    the sidebar on every screen, under the sections somebody came for, with two
    full width buttons in it. One control at the end of the bar instead, where
    every application this team uses keeps an account. */
-.acct { position: relative; flex: 0 0 auto; }
-@media (min-width: 641px) {.acct-btn:has(.acct-name:not(:empty)) .acct-mark { display: none; }
-  .acct-name { display: block; }
-}
 /* Who you are is read, never chosen, so it is the menu's head and not one of
    its items: the name over the address you sign in with ("Signed in as" said
    what the head already shows). The close mark is drawn only where the menu
@@ -5606,6 +5570,8 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
    the floor, full height, on a phone.
    ========================================================================= */
 .headsearch { text-decoration: none; }
+/* Scan (2026-12-06): a link to /scan/, read as the head's other marks. */
+.headscan { text-decoration: none; }
 /* At a desk the panel hangs under the head, where the eye already is, and
    grows with its answers rather than opening as a tall empty card. */
 .sheet.searchsheet { align-items: flex-start; padding-top: max(64px, 10vh); }
@@ -9254,18 +9220,9 @@ svg.sec {
 /* v3, phase 2 (the user, 2026-11-12, "ok yes all"): My Work's board and
    rows carry what a card in the references carries: the client's logo, the
    priority and format as tags, the brief, the checklist as a bar, the
-   remarks counted, and the colleague as an initials disc. A board's column
-   is a shaded panel holding white cards. */
-.tav { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; corner-shape: round; flex: 0 0 auto;
-  font-size: 9.5px; font-weight: 600; letter-spacing: 0; background: var(--sec-bg, var(--tonal)); color: var(--sec, var(--ink-soft)); }
-.tav::before { content: attr(data-ini); }
-.tav-work { --sec: var(--sec-work); --sec-bg: var(--sec-work-bg); }
-.tav-clients { --sec: var(--sec-clients); --sec-bg: var(--sec-clients-bg); }
-.tav-review { --sec: var(--sec-review); --sec-bg: var(--sec-review-bg); }
-.tav-scripts { --sec: var(--sec-scripts); --sec-bg: var(--sec-scripts-bg); }
-.tav-campaigns { --sec: var(--sec-campaigns); --sec-bg: var(--sec-campaigns-bg); }
-.tav-reports { --sec: var(--sec-reports); --sec-bg: var(--sec-reports-bg); }
-.tav-messages { --sec: var(--sec-messages); --sec-bg: var(--sec-messages-bg); }
+   remarks counted, and the colleague as an initials disc (`.tav`, in
+   css/portal.css since the gated pages' name chip, 2026-12-06). A board's
+   column is a shaded panel holding white cards. */
 .task-owner .tav { margin-right: 8px; vertical-align: middle; }
 /* The person a task is assigned to, as a pill a press changes (the user,
    2026-11-13: "the design is not refine here"): the disc 4px inside the

@@ -94,6 +94,21 @@
     return (words[0].charAt(0) + words[1].charAt(0)).toUpperCase();
   }
 
+  /* A colleague as an initials disc in a tint of their own (v3,
+     2026-11-12; here since the gated pages' name chip, 2026-12-06, so the
+     console and /pos and /scan draw one disc): the tint is taken from the
+     name, so a colleague reads the same colour on every list. The initials
+     are drawn by the stylesheet (`data-ini`), so a cell's words stay the
+     colleague's name alone where a page reads them. */
+  var AV_TINT = ['work', 'clients', 'review', 'scripts', 'campaigns', 'reports', 'messages'];
+  function avatar(name) {
+    name = String(name || '');
+    if (!name) return '';
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 997;
+    return '<span class="tav tav-' + AV_TINT[h % AV_TINT.length] + '" data-ini="' + esc(initials(name)) + '" aria-hidden="true"></span>';
+  }
+
   /* ---- A component's own width, not the window's ----------------------
      The record pane sits inside a 243px sidebar and beside a 380px rail, so at
      a 1280px window it is about 590px wide. Every `@media (max-width: 640px)`
@@ -182,6 +197,6 @@
 
   window.ADspaceState = {
     skeleton: skeleton, failLine: failLine, emptyLine: emptyLine, stillLoading: stillLoading,
-    initials: initials, fit: fit
+    initials: initials, avatar: avatar, fit: fit
   };
 }());

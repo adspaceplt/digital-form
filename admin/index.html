@@ -616,6 +616,12 @@
       <button class="headlink headask" id="agentOpen" type="button" data-gate="ai:agent" hidden aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="Meta+J Control+J" aria-label="Ask the Assistant" title="Ask the Assistant (⌘ J)">
         <svg aria-hidden="true" data-ic="sparkle"></svg><span class="headlink-word">Ask</span>
       </button>
+      <!-- Scan (2026-12-06, QR): /scan/ in Scan mode, from a phone or a
+           tablet alone, for a colleague holding Scan shared equipment
+           (`team.scan`); js/admin.js `paintScan` draws it. -->
+      <a class="headlink headscan" id="scanOpen" href="/scan/" hidden aria-label="Scan" title="Scan">
+        <svg aria-hidden="true" data-ic="qr"></svg><span class="headlink-word">Scan</span>
+      </a>
       <!-- ===== Console search (js/search.js) =====
            One search across the sections this person may read. ⌘ K
            and "/" open it too. Drawn once the team row has answered. -->
