@@ -1322,6 +1322,8 @@
     'bad-level': 'That level is not offered.'
   };
   function agSaid(e) { return AG_SAID[e] || teamSaid({ message: e }); }
+  /* A function's answer: its own refusal, else the call's, in the team's words. */
+  function agFail(q) { var a = q && q.data; return q.error ? (AG_SAID[q.error.message] || teamSaid(q.error)) : agSaid(a ? a.error : ''); }
   function cellLvWord(k) { var x = CELL_LV.filter(function (c) { return c[0] === k; })[0]; return x ? x[1] : k; }
   function cellOf(dept, lv) { return (state.grid || []).filter(function (c) { return c.department === dept && c.level === lv; })[0] || null; }
   function cellGroup(r) { return Boolean(r && r.jobs && !adminGroup(r)); }
@@ -1420,7 +1422,7 @@
           Promise.resolve(db.rpc('access_cell_set', { p_department: d, p_level: lv, p_key: key, p_value: to })).then(function (q) {
             sel.disabled = false;
             var a = q && q.data;
-            if (q.error || !a || a.error) { sel.value = was; msg('agridMsg', q.error ? teamSaid(q.error) : agSaid(a ? a.error : ''), 'err'); return; }
+            if (q.error || !a || a.error) { sel.value = was; msg('agridMsg', agFail(q), 'err'); return; }
             var back = was;
             was = to;
             load(function () {
@@ -1481,19 +1483,18 @@
   function placeChoices(m) {
     var out = [];
     gridDepts().forEach(function (d) {
-      CELL_LV.forEach(function (c) { if (cellOf(d.key, c[0])) out.push(['cell:' + d.key + ':' + c[0], d.name + ' · ' + c[1]]); });
+      CELL_LV.forEach(function (c) {
+        if (!cellOf(d.key, c[0])) return;
+        var g = state.roles.filter(function (r) { return cellGroup(r) && r.department === d.key && r.level === c[0]; })[0];
+        out.push([g ? g.slug : 'cell:' + d.key + ':' + c[0], d.name + ' · ' + c[1]]);
+      });
     });
     state.roles.forEach(function (r) {
-      if (r.slug === m.role && !cellGroup(r) && r.level !== 'set' && !adminGroup(r)) out.push(['set:' + r.slug, r.name]);
-      else if (r.level === 'set') out.push(['set:' + r.slug, r.name]);
-      else if (adminGroup(r) && (amSuper() || r.slug === m.role)) out.push(['set:' + r.slug, r.name]);
+      if (cellGroup(r)) return;
+      if (adminGroup(r) && !amSuper() && r.slug !== m.role) return;
+      out.push([r.slug, r.name]);
     });
     return out;
-  }
-  function placeOf(m) {
-    var r = roleOf(m);
-    if (cellGroup(r)) return 'cell:' + r.department + ':' + r.level;
-    return 'set:' + m.role;
   }
   function accessGroup(m, edit) {
     var r = roleOf(m), cell = cellGroup(r), plus = m.access_plus || {};
@@ -1508,7 +1509,7 @@
       return '<div><dt>' + esc(label) + '</dt><dd class="mfield"><select class="select select-sm tdetail" data-ag="' + k + '" aria-label="' + esc(label) + '">' +
         opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></dd></div>';
     };
-    var facts = (placeCan && choices.length ? sel('place', 'Department and level', choices, placeOf(m)) : fact('Department and level', placeWord)) +
+    var facts = (placeCan && choices.length ? sel('place', 'Department and level', choices, m.role) : fact('Department and level', placeWord)) +
       fact('Clients', r && r.client_scope === 'own' ? 'Own clients' : 'Every client') +
       (edit && !m.system ? sel('reports', 'Reports to', [['', 'Not set']].concat(mates.map(function (x) { return [x.id, x.name]; })), m.reports_to_id || '')
         : fact('Reports to', to ? to.name : 'Not set'));
@@ -1523,8 +1524,8 @@
     }).join('');
     var ex = cell ? '<div class="agex"><h5 class="agex-h">Exceptions' + (exKeys.length ? ' <span class="tab-n">' + exKeys.length + '</span>' : '') + '</h5>' +
       (exRows || '<p class="agex-none">None. ' + esc(m.name || 'This colleague') + ' has the level\'s access.</p>') + '</div>' : '';
-    var act = exAdd ? '<button class="btn btn-sm btn-quiet" type="button" data-agex-add><svg aria-hidden="true" data-ic="plus"></svg>Add exception</button>' : '';
-    return group('Access', '<ul class="agsays">' + says.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+    var act = exAdd ? '<button class="btn btn-sm btn-quiet" type="button" data-agex-add>' + window.ADspaceIcons.glyph('plus') + 'Add exception</button>' : '';
+    return group('What ' + (m.name || 'this colleague') + ' can do', '<ul class="agsays">' + says.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
       '<dl class="ovfacts">' + facts + '</dl>' + ex, act);
   }
   function wireAccess(m, host, repaint) {
@@ -1535,10 +1536,10 @@
         var v = placeSel.value, from = was, word = placeSel.options[placeSel.selectedIndex].text, fromWord = roleName(m.role);
         placeSel.value = was;
         var call = function (val) {
-          var b = val.split(':');
-          return Promise.resolve(db.rpc('team_member_place', b[0] === 'cell'
-            ? { p_member: m.id, p_department: b[1], p_level: b[2], p_set: null }
-            : { p_member: m.id, p_department: null, p_level: null, p_set: b[1] }));
+          var b = val.split(':'), g = state.roles.filter(function (r) { return r.slug === val; })[0];
+          return Promise.resolve(db.rpc('team_member_place', b[0] === 'cell' ? { p_member: m.id, p_department: b[1], p_level: b[2], p_set: null }
+            : cellGroup(g) ? { p_member: m.id, p_department: g.department, p_level: g.level, p_set: null }
+            : { p_member: m.id, p_department: null, p_level: null, p_set: val }));
         };
         window.ADspaceConfirm.ask({
           title: 'Change access?', go: 'Change',
@@ -1547,7 +1548,7 @@
         }, function () {
           call(v).then(function (q) {
             var a = q && q.data;
-            if (q.error || !a || a.error) { msg('mrecMsg', q.error ? teamSaid(q.error) : agSaid(a ? a.error : ''), 'err'); return; }
+            if (q.error || !a || a.error) { msg('mrecMsg', agFail(q), 'err'); return; }
             was = v;
             load(function () {
               undoHere(m.name + ' moved to ' + word + '.', function () { call(from).then(function () { load(); }); }, $('mrecMsg'));
@@ -1563,7 +1564,7 @@
         var to = repSel.value || null, back = rwas || null;
         Promise.resolve(db.rpc('team_member_reports_set', { p_member: m.id, p_to: to })).then(function (q) {
           var a = q && q.data;
-          if (q.error || !a || a.error) { repSel.value = rwas; msg('mrecMsg', q.error ? teamSaid(q.error) : agSaid(a ? a.error : ''), 'err'); return; }
+          if (q.error || !a || a.error) { repSel.value = rwas; msg('mrecMsg', agFail(q), 'err'); return; }
           rwas = repSel.value;
           load(function () {
             undoHere('Reports to changed.', function () {
@@ -1576,7 +1577,7 @@
     var setEx = function (job, level, then) {
       return Promise.resolve(db.rpc('team_member_exception_set', { p_member: m.id, p_job: job, p_level: level })).then(function (q) {
         var a = q && q.data;
-        if (q.error || !a || a.error) return q.error ? teamSaid(q.error) : agSaid(a ? a.error : '');
+        if (q.error || !a || a.error) return agFail(q);
         if (then) then();
         return '';
       }).catch(function () { return 'Not saved. Please try again.'; });

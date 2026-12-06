@@ -98365,7 +98365,8 @@ select public.functions_tidy();
 --     whatsapp_on (on, off) or client_scope (all, own). The cell's group
 --     takes it in the same statement. Filed team.group_changed.
 --   * team_member_place(member, department, level, set): Team Full control,
---     as moving a colleague's group is (denied); the admin and group guards
+--     as moving a colleague's group is (denied): a cell, or a group outside
+--     the grid (a fixed set, Admin) by its slug; the admin and group guards
 --     still hold (an admin's row, an admin group, a new group). A cell
 --     without a group gets one on its first colleague. The colleague's
 --     department follows the cell. Exceptions equal to the new cell drop.
@@ -98584,7 +98585,7 @@ begin
   if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
   select * into was from public.team_roles x where x.slug = m.role;
   if p_set is not null then
-    select * into r from public.team_roles x where x.slug = p_set and (x.level in ('set', 'admin') or x.slug = 'admin');
+    select * into r from public.team_roles x where x.slug = p_set and x.jobs is null;
     if r.slug is null then return jsonb_build_object('error', 'not-found'); end if;
   else
     if p_level is null or p_level not in ('intern', 'executive', 'lead', 'director') then
