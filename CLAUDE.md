@@ -634,6 +634,7 @@ work is shaped to spend it on the fix, not on overhead.
   every new screen is built from the v3 components it needs (facts, a
   timeline, figures, thumbnails, the phone row) in its first release, and
   its screenshots are read for runs of text a component would carry.
+- One template for each kind of thing (the user, 2026-12-06: "I'm trying to make it template based"): a colleague-only page signs in through the console's own login, never a gate page of its own; every code email uses the one code email template; client pages share the client sign-in. A new page or email reuses the template that covers its kind before anything is drawn.
 - The portal suggests and the person decides: a choice a person makes (which set, template, owner, stage, recipient) is preselected from data and always changeable at the act, never fixed silently from a position, role or other field; nothing is hardcoded or assumed (the user, 2026-11-29: "I'm the person who sends them … don't hardcode, die-code and assume this and that").
 - "Do not state the obvious." "Be concise and direct." No explanatory copy.
 - "Every action needs a way back." "Same status throughout." "Prefilled, not
