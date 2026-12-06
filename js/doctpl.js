@@ -45,7 +45,6 @@
   function may(s, l) { var a = admin(); return Boolean(a.may && a.may(s, l)); }
   function today() { return window.ADspaceClock.today(); }
   function day(d) { return d ? window.ADspaceClock.date(String(d).slice(0, 10)) : ''; }
-  var PEN = window.ADspaceIcons.glyph('pen');
   var DOTS = window.ADspaceIcons.glyph('more');
   var LANG = { en: 'English', zh: '中文' };
   /* A template's format, who can use it, and the standard documents'
@@ -234,33 +233,41 @@
     $('dtplNew').hidden = !st.manage || !st.rows;
     if (st.err) { window.ADspaceState.failLine(box, 'The templates', st.err, loadList); return; }
     if (!st.rows) { window.ADspaceState.skeleton(box, 4); return; }
-    /* A row: the name, the format, who can use it and when it was last
-       used; a phone reads the three facts under the name, on one line. */
-    var row = function (attr, name, chip, format, signing, use, used, acts) {
-      used = used ? day(used) : 'Not used';
-      return '<tr ' + attr + '><td>' + esc(name) + chip + '<span class="dtpl-sub">' + esc([format, signing, use, used].join(' · ')) + '</span></td>' +
-        '<td>' + esc(format) + '</td><td class="dtpl-mute">' + esc(signing) + '</td><td class="dtpl-mute">' + esc(use) + '</td><td class="dtpl-mute">' + esc(used) + '</td>' +
-        (st.manage ? '<td class="dtpl-act"><span class="dtpl-acts">' + acts + '</span></td>' : '') + '</tr>';
+    /* One table, one head: the company's templates, then the standard
+       documents, each group named by a row of the table so its name stands
+       on the first column's edge (QR, 2026-12-06: a head over no rows, cut
+       off by the foot). A row opens its template; Edit is the ⋯'s first
+       item. Every fact reads in one ink; a template never used says
+       nothing, the exception being a date. A phone reads the facts under
+       the name, on one line. */
+    var row = function (attr, name, chip, format, signing, use, used, items) {
+      used = used ? day(used) : '';
+      return '<tr class="dtpl-row' + (st.manage ? ' row-go' : '') + '" ' + attr + '><td class="dtpl-name">' + esc(name) + chip +
+        '<span class="dtpl-sub">' + [format, signing === 'None' ? '' : signing, use, used].filter(Boolean).map(function (x) {
+          return '<span class="dtpl-part">' + esc(x) + '</span>'; }).join(' · ') + '</span></td>' +
+        '<td>' + esc(format) + '</td><td>' + esc(signing) + '</td><td>' + esc(use) + '</td><td>' + esc(used) + '</td>' +
+        (st.manage ? '<td class="dtpl-act"><span class="dtpl-acts">' + menu(name, items) + '</span></td>' : '') + '</tr>';
     };
     var menu = function (name, items) {
       return '<button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions for ' + esc(name) + '" aria-expanded="false">' + DOTS + '</button>' +
         '<div class="kmenu" data-menu hidden>' + window.ADspaceMenu.items(items) + '</div>';
     };
-    var pen = function (name) { return '<button class="iconbtn" type="button" data-a="edit" aria-label="Edit ' + esc(name) + '">' + PEN + '</button>'; };
-    var head = '<thead><tr><th>Name</th><th>Format</th><th>Signing</th><th>Who can use it</th><th>Last used</th>' +
-      (st.manage ? '<th><span class="sr">Actions</span></th>' : '') + '</tr></thead>';
+    var cols = st.manage ? 6 : 5;
+    var group = function (name) { return '<tr class="dtpl-group"><th colspan="' + cols + '" scope="colgroup">' + esc(name) + '</th></tr>'; };
+    var head = '<thead><tr><th scope="col">Name</th><th scope="col">Format</th><th scope="col">Signing</th><th scope="col">Who can use it</th><th scope="col">Last used</th>' +
+      (st.manage ? '<th class="dtpl-act"><span class="sr">Actions</span></th>' : '') + '</tr></thead>';
     var own = st.rows.map(function (t) {
       return row('data-id="' + esc(t.id) + '"', t.name, t.language === 'zh' ? ' <span class="chip">中文</span>' : '', docFormat(t.format, t.internal, false), signingWord(t), useWord(t), t.last_used_at,
-        pen(t.name) + menu(t.name, [[{ a: 'dup', label: 'Duplicate' }], [{ a: 'remove', label: 'Remove' }]]));
+        [[], [{ a: 'edit', label: 'Edit' }, { a: 'dup', label: 'Duplicate' }], [], [], [], [{ a: 'remove', label: 'Remove' }]]);
     }).join('');
     var built = st.builtins.map(function (x) {
       return row('data-builtin="' + esc(x.kind + ':' + x.key) + '"', builtinName(x), '', docFormat('letter', false, false),
         (x.kind === 'type' ? x.signed : BUILTIN_SIGNED[x.key]) ? agencyName() + ' signs' : 'None', useWord(x), x.last_used_at,
-        pen(builtinName(x)) + menu(builtinName(x), [[{ a: 'use', label: 'Change who can use it' }]]));
+        [[], [{ a: 'edit', label: 'Edit' }, { a: 'use', label: 'Change who can use it' }]]);
     }).join('');
-    box.innerHTML = '<h4 class="fsec-h">Your templates</h4>' +
-      (own ? '<table class="dtpl-list">' + head + '<tbody>' + own + '</tbody></table>' : '<p class="emptyline">No templates.</p>') +
-      (built ? '<h4 class="fsec-h dtpl-head">Standard documents</h4><table class="dtpl-list">' + head + '<tbody>' + built + '</tbody></table>' : '');
+    box.innerHTML = '<table class="dtpl-list">' + head + '<tbody>' + group('Your templates') +
+      (own || '<tr class="dtpl-none"><td colspan="' + cols + '"><p class="emptyline">No templates.</p></td></tr>') +
+      (built ? group('Standard documents') + built : '') + '</tbody></table>';
   }
   function builtinOf(attr) {
     return (st.builtins || []).filter(function (x) { return x.kind + ':' + x.key === attr; })[0];
@@ -290,7 +297,7 @@
       title: 'Who can use it', body: builtinName(x), go: 'Save', wait: true,
       fields: [
         { name: 'section', label: 'Section', half: true, choices: useChoices(true), value: x.use_section },
-        { name: 'level', label: 'Level', half: true, choices: USE_LEVELS, value: x.use_level || 'work' }]
+        { name: 'level', label: 'Access', half: true, choices: USE_LEVELS, value: x.use_level || 'work' }]
     }, function (v) {
       return db.rpc('doc_access_set', { p_kind: x.kind, p_key: x.key, p_section: v.section, p_level: v.level }).then(function (r) {
         var d = r.data || {};
@@ -358,6 +365,10 @@
     $('dtplRcptRow').hidden = !letter;
     $('dtplInternalRow').hidden = letter;
     $('dtplRcpt').hidden = !letter || !isOn('dtplRcptOn');
+    /* An HR letter is addressed to its colleague by name, role and
+       Employee ID: To, Attention and Address would print nothing. */
+    var hr = isHr({ family: mg.editing && mg.editing.family, use_section: $('dtplUse').value });
+    ['dtplToWrap', 'dtplAttnWrap', 'dtplAddrWrap'].forEach(function (id) { $(id).hidden = hr; });
     $('dtplClientPart').hidden = internal;
     $('dtplSealRow').hidden = internal;
     if (internal) { setOn('dtplClientSigns', false); setOn('dtplSealed', false); }
@@ -392,7 +403,7 @@
       subject: $('dtplSubject').value.trim(), body: $('dtplBody').value.replace(/\r/g, '').trim(),
       closing_line: letter ? $('dtplClosing').value.trim() : '',
       use_section: $('dtplUse').value, use_level: $('dtplUseLevel').value,
-      type_id: mg.editing ? mg.editing.type_id || null : null, family: mg.editing ? mg.editing.family || null : null,
+      type_id: mg.editing ? mg.editing.type_id || null : null, family: (mg.editing && mg.editing.family) || ($('dtplUse').value === 'register.hr' ? 'hr' : null),
       type_code: mg.editing ? mg.editing.type_code || null : null,
       recipient: !letter || isOn('dtplRcptOn'), client_signs: isOn('dtplClientSigns'), sign_how: $('dtplHow').value,
       client_chop: isOn('dtplClientChop'), company_chop: isOn('dtplChop'), sealed: isOn('dtplSealed'),
@@ -505,7 +516,12 @@
     Array.prototype.forEach.call($('dtplUse').options, function (o) {
       o.hidden = Boolean(v.type_id) && (v.family === 'hr') !== (o.value === 'register.hr');
     });
-    $('dtplFormat').disabled = Boolean(v.type_id);
+    /* A template upgrading a document type keeps its format: read as
+       words, never a segment drawn disabled (QR, 2026-12-06). */
+    $('dtplFormat').disabled = false;
+    $('dtplFormatWrap').hidden = Boolean(v.type_id);
+    $('dtplFormatWord').hidden = !v.type_id;
+    $('dtplFormatWord').textContent = docFormat(v.format || 'letter', false, false);
     mg.own = (v.issue_fields || []).map(function (f) { return { name: f.name, type: f.type, hint: f.hint || '' }; });
     paintOwn();
     ['dtplLang', 'dtplFormat', 'dtplHow'].forEach(function (id) { if (window.ADspaceForm && window.ADspaceForm.segment) window.ADspaceForm.segment($(id)); });
@@ -1248,10 +1264,12 @@
     on('dtplEditCancel', 'click', function () { openList({}); });
     on('dtplSave', 'click', save);
     on('dtplFormat', 'change', function () { shape(); preview(); });
+    on('dtplUse', 'change', shape);
     on('dtplList', 'click', function (e) {
+      /* A press anywhere on a row but its ⋯ opens it (QR, 2026-12-06). */
       var row = e.target.closest('tr[data-id], tr[data-builtin]'), a = e.target.closest('[data-a]');
-      if (!row || !a) return;
-      var act = a.getAttribute('data-a'), x = row.hasAttribute('data-builtin') ? builtinOf(row.getAttribute('data-builtin')) : null;
+      if (!row || (!a && (!st.manage || e.target.closest('.dtpl-acts')))) return;
+      var act = a ? a.getAttribute('data-a') : 'edit', x = row.hasAttribute('data-builtin') ? builtinOf(row.getAttribute('data-builtin')) : null;
       var t = x ? null : byId(row.getAttribute('data-id'));
       if (!t && !x) return;
       if (act === 'menu') {
@@ -1263,7 +1281,7 @@
         return;
       }
       shutMenus();
-      if (x) { if (act === 'edit') openBuiltin(x, a); else if (act === 'use') askUse(x); return; }
+      if (x) { if (act === 'edit') openBuiltin(x, row.querySelector('[data-a="menu"]') || row); else if (act === 'use') askUse(x); return; }
       if (act === 'edit') openEditReady(t);
       else if (act === 'dup') openEditReady(t, true);
       else if (act === 'remove') removeOne(t);
