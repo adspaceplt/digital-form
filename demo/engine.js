@@ -18616,7 +18616,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'careers', 'feedback', 'home', 'notfound', 'card', 'pos', 'sign', 'scan'];
       var PG_NAME = { admin: 'Console', client: 'Client portal', review: 'Content Review', script: 'Video Scripts', details: 'Details form',
         creators: 'Creator selection', creator: 'Creator page', quote: 'Quotation portal', supplier: 'Supplier form', verify: 'Verify a document',
-        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'Payments',
+        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'POS',
         sign: 'Document signing', scan: 'Equipment scan' };
       var pgRow = function (k) {
         var rows = DB.app_flags || [];
