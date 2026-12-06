@@ -187,12 +187,19 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Reminders (`2026-10-07-my-hr-reminders.sql`, `my_hr_remind()`, pg_cron
   `my-hr-reminders` 09:05 MYT): one notice a colleague a day at most, naming
   only what is owed: on the 1st and `remind_again_days` (3) on, last month's
-  self-rating (the review list only); `remind_before_days` (3) before each
-  half month ends, the health check-in, only to a colleague whose agreement
-  stands, the days held to the half's own (a February's second half is
-  reminded on its first day at the latest;
-  `2026-10-18-half-month-reminder-always-comes.sql`). Both days are Performance settings (Reminders, 0 to 14, 0 sends
-  none). The bell and a push open the view (`perf.remind`, `health.remind`, tag
+  self-rating (the review list only); `remind_before_days` (3) before a
+  health check-in's period (its week or month) ends, while the check-in is
+  still due, only to a colleague whose agreement stands, never on a public
+  holiday or on the day `health_daily` reminded for the same period, the
+  days held to the period's own (QR's E2, 2026-12-07,
+  `2026-12-07-health-reminder-before-period-ends.sql`). Both days are Performance settings (Reminders, 0 to 14, 0 sends
+  none).
+- The five rates' targets (on-time posting, timeline adherence, client
+  satisfaction, response within SLA: at least; budget pacing variance: at
+  most, amber within twice it) are Performance settings from a quarter
+  (`target_*`, Rate targets, 1 to 100; QR's E4, 2026-12-07), read by
+  `perf_calc` on the month and answered as `result.targets`; the review page
+  labels each rate from it and types none. The bell and a push open the view (`perf.remind`, `health.remind`, tag
   `my-hr`); never a score or a note.
 - An admin deletes a member's month in any state (`perf_delete`: the
   performance part at Manage, a live unlock and admin; never their own), from

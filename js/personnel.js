@@ -880,13 +880,19 @@
     'Emergency Relationship': 50, Education: 150, 'Working Experience': 150, 'User Email': 250, 'Old IC Number': 20 };
   function dmy(s) { return /^\d{4}-\d{2}-\d{2}/.test(s || '') ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; }
   function yes(v) { return v === true ? '1' : v === false ? '0' : ''; }
+  /* The agency's country by name, as the form's list writes it (the
+     profile's country, release 18; QR's G1, 2026-12-07). */
+  function homeCountry() {
+    var c = window.ADspaceAgency.country;
+    try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch (e) { return c; }
+  }
   function rowOf(x, set) {
     var d = x.data || {}, married = d.marital === 'Married';
     var edu = ['university', 'professional', 'college', 'secondary', 'primary'].map(function (k) {
       return [d['edu_' + k + '_qual'], d['edu_' + k + '_school']].filter(Boolean).join(', ');
     }).filter(Boolean)[0] || '';
     var job = [d.job_1_position, d.job_1_company].filter(Boolean).join(', ');
-    var foreign = d.nationality && d.nationality !== 'Malaysia';
+    var foreign = d.nationality && d.nationality !== homeCountry();
     var v = {
       Code: x.code, Name: (d.full_name || x.name || '').toUpperCase(), 'Job Title': x.designation, Gender: d.gender,
       'Marital Status': d.marital, 'IC Number': d.nric, 'Passport Number': d.passport,
@@ -906,11 +912,11 @@
       Education: edu, 'Working Experience': job, 'User Email': x.email, 'EPF Code': set.epf_code,
       'EPF Borne by Employer': set.epf_borne, 'SOCSO Borne by Employer': set.socso_borne, 'SKBBK Exempted': set.skbbk_exempted,
       'EIS Borne by Employer': set.eis_borne, 'Is Tax By Employer': set.tax_by_employer,
-      "Claim Employee's SOCSO & EIS Tax Relief": set.socso_eis_relief, 'Is Company Partner': '0', 'Pay EIS': set.pay_eis,
+      "Claim Employee's SOCSO & EIS Tax Relief": set.socso_eis_relief, 'Is Company Partner': set.company_partner, 'Pay EIS': set.pay_eis,
       'Is Foreigner': foreign ? '1' : '0', 'Entitlement Group': set.entitlement_group, 'Tax Status': set.tax_status,
       'SOCSO Employement Status': set.socso_status, Religion: d.religion, 'Working Permit Expiry Date': dmy(d.permit_expiry),
-      EClaim: set.eclaim, ELeave: set.eleave, 'Leave Requires Replacement': '0', Nationality: d.nationality,
-      'Old IC Number': d.old_ic, 'Time Attendance': '0', 'Face Recognition': '0', 'Is Active': '1',
+      EClaim: set.eclaim, ELeave: set.eleave, 'Leave Requires Replacement': set.leave_replacement, Nationality: d.nationality,
+      'Old IC Number': d.old_ic, 'Time Attendance': set.time_attendance, 'Face Recognition': set.face_recognition, 'Is Active': set.is_active,
       'Employee Status': x.employee_status, 'End Of Contract': dmy(x.contract_end)
     };
     return v;
@@ -926,7 +932,7 @@
     Object.keys(MAX).forEach(function (h) { if (v[h] && String(v[h]).length > MAX[h]) out.push(who + ': shorten ' + h + ' to ' + MAX[h] + ' characters.'); });
     if (v.Nationality && COUNTRIES.indexOf(v.Nationality) < 0) out.push(who + ': choose a nationality from the list.');
     if (v['Residence Country'] && COUNTRIES.indexOf(v['Residence Country']) < 0) out.push(who + ': choose a country from the list.');
-    if (v.PostalCode && !/^\d{5}$/.test(v.PostalCode) && v['Residence Country'] === 'Malaysia') out.push(who + ': enter a 5-digit postal code.');
+    if (v.PostalCode && !/^\d{5}$/.test(v.PostalCode) && v['Residence Country'] === homeCountry()) out.push(who + ': enter a 5-digit postal code.');
     var b = x.data || {};
     if (!b.bank || !b.bank_account || !b.bank_holder) out.push(who + ': complete the bank details.');
     else if (BANKS.indexOf(b.bank) < 0) out.push(who + ': choose a bank from the list.');
@@ -975,10 +981,13 @@
     socso_category: 'SOCSO Category', tax_status: 'Tax Status', socso_status: 'SOCSO Employment Status', entitlement_group: 'Entitlement Group',
     calendar: 'Calendar', branch: 'Branch', eclaim: 'EClaim', eleave: 'ELeave', pay_eis: 'Pay EIS', pay_hrdf: 'Pay HRDF',
     epf_borne: 'EPF borne by employer', socso_borne: 'SOCSO borne by employer', eis_borne: 'EIS borne by employer',
-    tax_by_employer: 'Tax borne by employer', socso_eis_relief: 'Claim SOCSO and EIS tax relief', skbbk_exempted: 'SKBBK exempted' };
+    tax_by_employer: 'Tax borne by employer', socso_eis_relief: 'Claim SOCSO and EIS tax relief', skbbk_exempted: 'SKBBK exempted',
+    company_partner: 'Company partner', leave_replacement: 'Leave requires replacement', time_attendance: 'Time Attendance',
+    face_recognition: 'Face Recognition', is_active: 'Active in AutoCount' };
   var ORDER = ['branch', 'calendar', 'entitlement_group', 'payment_by', 'wages_type', 'pay_frequency', 'epf_code', 'socso_category',
     'socso_status', 'tax_status', 'pay_eis', 'pay_hrdf', 'eclaim', 'eleave', 'epf_borne', 'socso_borne', 'eis_borne',
-    'tax_by_employer', 'socso_eis_relief', 'skbbk_exempted'];
+    'tax_by_employer', 'socso_eis_relief', 'skbbk_exempted',
+    'is_active', 'company_partner', 'leave_replacement', 'time_attendance', 'face_recognition'];
   var SW_NOTE = { eclaim: 'Colleagues submit claims in AutoCount\'s EClaim app.',
     eleave: 'Colleagues apply for leave in AutoCount\'s ELeave app.',
     skbbk_exempted: 'SKBBK (Lindung 24 Jam) is not deducted from salary.' };
@@ -999,7 +1008,7 @@
         title: 'AutoCount HRMS', go: 'Save', wait: true, opener: opener,
         fields: ORDER.map(function (k, i) {
           var list = String(spec[k] || '*');
-          var f = { name: k, label: LABEL[k], value: v[k] || '', head: i === 0 ? 'Company' : i === 3 ? 'Pay' : i === 10 ? 'Contributions and claims' : undefined };
+          var f = { name: k, label: LABEL[k], value: v[k] || '', head: i === 0 ? 'Company' : i === 3 ? 'Pay' : i === 10 ? 'Contributions and claims' : i === 20 ? 'Employee defaults' : undefined };
           /* Each Yes or No is a switch (the Settings review, 2026-11-26),
              the three a newcomer would not read at once with one line. */
           if (list === '0|1') { f.sw = true; f.note = SW_NOTE[k]; }
