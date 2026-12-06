@@ -96,7 +96,7 @@
         var off = Boolean(n.withdrawn_at);
         return '<div class="ann-row ntc-row' + (off ? ' is-off' : '') + '" data-id="' + esc(n.id) + '">' +
           '<div class="ann-what"><p class="ann-text ntc-title">' + esc(n.title) + '</p>' +
-            (n.body ? '<p class="ann-zh ntc-body">' + esc(n.body) + '</p>' : '') +
+            (n.body ? '<p class="ann-zh ntc-body clamp">' + esc(n.body) + '</p>' : '') +
             '<p class="ann-meta">' + esc(['To ' + toWord(n), when(n.created_at), 'By ' + (n.sent_by_name || '')].join(' · ')) + '</p></div>' +
           '<div class="ann-ctl">' + (off ? '<span class="chip is-off">Withdrawn</span>'
             : '<span class="ntc-read">Read by ' + n.read + ' of ' + n.sent + '</span>') + '</div>' +
@@ -110,6 +110,7 @@
                 '</div></span>'
             : '<button class="btn btn-sm btn-warn" type="button" data-a="withdraw">Withdraw</button>') + '</div></div>';
       }).join('') + '</div>';
+      if (window.ADspaceAdmin && window.ADspaceAdmin.clamp) window.ADspaceAdmin.clamp(box);
       Array.prototype.forEach.call(box.querySelectorAll('.ntc-row'), function (rw) {
         var n = byId[rw.getAttribute('data-id')];
         var w = rw.querySelector('[data-a="withdraw"]');
