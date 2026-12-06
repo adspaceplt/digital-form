@@ -12640,3 +12640,6 @@ Built from the approved mockups (4, 5, 7, 8, 10, 14 to 18): `asset_reports` (`DM
 
 ### 2026-12-06 · Sessions with nothing left to do are archived
 QR asked that unused sessions be archived automatically once they need no further action. The starting session archives a child once its release is merged or its work superseded and no question waits on the user; one waiting on the user stays open. Rule in CLAUDE.md §3, Git and delivery.
+
+### 2026-12-06 · One template for each kind of thing; /pos keeps the direct sign-in
+QR asked whether /pos should show its own gate page (like the Christmas host gate) before the console login. Weighed: one tap more and one page more to keep, for context only. QR chose to skip it: the portal is built as templates, so a colleague-only page signs in through the console's own login, a code email through the one code template, client pages through the client sign-in. The gate stays as built on 2026-12-04 (docs/rules/security.md). Rule in CLAUDE.md, Guardrails the user gave.
