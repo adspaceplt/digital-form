@@ -10265,6 +10265,10 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-preview { position: sticky; top: 0; }
 .dtpl-paper { margin-top: 8px; min-height: 120px; border-radius: var(--radius-ctl-sm); background: var(--sunk); padding: 8px; }
 .dtpl-paper .pdfpage { display: block; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+/* New document (QR, 2026-12-06): its fields beside the document as it will
+   issue, the drawing kept in view at a desk; on a phone the drawing is a
+   step of its own, reached by Preview and left by Back. */
+.nd-back, .nd-prevbtn { display: none; }
 .dtpl-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .dtpl-fields .btn { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 /* One table for the company's templates and the standard documents (QR,
@@ -10338,6 +10342,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 @media (max-width: 760px) {
   .dtpl-split { grid-template-columns: minmax(0, 1fr); }
   .dtpl-preview { position: static; }
+  .nd-prevbtn { display: inline-flex; }
+  .nd-preview { display: none; }
+  .nd-previewing .dtpl-form { display: none; }
+  .nd-previewing .nd-preview { display: block; }
+  .nd-previewing .nd-back { display: inline-flex; margin-bottom: 12px; }
   .dtpl-list thead { display: none; }
   .dtpl-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-bottom: 1px solid var(--line-soft); padding: 10px 0; }
   .dtpl-list tr.dtpl-group { display: block; padding: 0; }
