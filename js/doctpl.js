@@ -90,7 +90,7 @@
     'bad-format': 'This template replaces a letter type, so it stays an Official letter. Choose Official letter.',
     'no-member': 'Choose the colleague.',
     'no-nric': 'Enter the colleague\'s NRIC.',
-    'bad-nric': 'Enter the NRIC as 12 digits, or the Passport number.',
+    'bad-nric': 'Enter the NRIC as 12 digits, or the Passport No.',
     'no-staff-code': 'Add this colleague\'s Employee ID in Team first.',
     'no-client-code': 'Add this client\'s Client ID in Clients first.',
     'no-type': 'This template is no longer offered. Choose another.'
