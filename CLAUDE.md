@@ -468,7 +468,10 @@ Verification: the first reply of every session, and of every session restarted o
   minutes while any runs (`list_sessions` children and their status line
   alone, never a transcript; a `send_later` check-in), never waiting for a report: one blocked or idle with its PR
   unmerged is unblocked, or its PR merged by the starting session; a
-  session's own brief says it merges without asking.
+  session's own brief says it merges without asking. A session with
+  nothing left to do (merged, or superseded, and no question waiting on
+  the user) is archived by the session that started it, without asking
+  (the user, 2026-12-06).
 - A release with a migration or a function states its order (pages,
   each migration, each function), what an old open tab meets at every
   intermediate state, what a failed step leaves and which steps reverse.
