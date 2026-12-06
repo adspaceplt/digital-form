@@ -50,16 +50,14 @@
   function pct(n) { return Math.round(n * 100) + '%'; }
   function monthsWord(n) { return n === 1 ? '1 month' : n + ' months'; }
   function daysWord(n) { return n === 1 ? '1 day' : n + ' days'; }
-  function setting(k, d) {
-    var M = window.ADspaceMoney, v = M && M.setting ? M.setting(k) : null;
-    return v == null || isNaN(Number(v)) ? d : Number(v);
-  }
+  /* The figure in force, its default the one list's (js/money.js FIRST). */
+  function setting(k) { return Number(window.ADspaceMoney.setting(k)) || 0; }
   /* Leads are kept in the portal from the Business setting `analytics_from`
      (Sept 2026): before it the team typed in only the clients it won, never
      the leads that came to nothing (2026-10-25). One source for both, never
      a month typed here (2026-10-27, ANL-1). */
   function leadsFrom() {
-    var v = setting('analytics_from', 0);
+    var v = setting('analytics_from');
     return v >= 190001 ? String(Math.floor(v / 100)) + '-' + pad2(v % 100) : '';
   }
   /* A span before that month holds no lost leads, so leads and win rate
@@ -79,7 +77,7 @@
      start, and whether it passes the alert (`analytics_churn_pct`). */
   function churnOf(f, n) {
     if (!f.activeStart || !n || isDays()) return null;
-    var q = f.churned.length / f.activeStart * 3 / n, alert = setting('analytics_churn_pct', 10) / 100;
+    var q = f.churned.length / f.activeStart * 3 / n, alert = setting('analytics_churn_pct') / 100;
     return { rate: q, alert: alert, over: q > alert };
   }
   /* Where the last six full months are heading: the least squares slope
@@ -92,7 +90,7 @@
     var ys = full.map(function (k) { return h.months[k][field] || 0; }), n = ys.length;
     var mx = (n - 1) / 2, my = mean(ys), num = 0, den = 0;
     ys.forEach(function (y, i) { num += (i - mx) * (y - my); den += (i - mx) * (i - mx); });
-    var slope = den ? num / den : 0, thr = setting('analytics_change_pct', 10) / 100;
+    var slope = den ? num / den : 0, thr = setting('analytics_change_pct') / 100;
     var moved = Math.abs(slope * (n - 1)), flat = !slope || moved < 1 || (my && moved / my < thr);
     var ok = good === 'up' ? slope > 0 : slope < 0;
     return { slope: slope, tone: flat ? 'off' : ok ? 'ok' : 'late', word: flat ? 'Steady' : slope > 0 ? 'Rising' : 'Falling',
@@ -872,7 +870,7 @@
     return {
       period: spanWord(r), compared_with: spanWord(pr), leads_complete_from: leadsFrom() ? monthLong(leadsFrom()) : null,
       counted_from: countsFrom(h) ? monthLong(countsFrom(h)) : null, full_months_held: fullKeys(h).length,
-      thresholds: { change_pct: setting('analytics_change_pct', 10), churn_alert_pct_a_quarter: setting('analytics_churn_pct', 10) },
+      thresholds: { change_pct: setting('analytics_change_pct'), churn_alert_pct_a_quarter: setting('analytics_churn_pct') },
       sales: {
         new_leads: { now: f.newLeads.length, before: fp.newLeads.length, change_pct: chg(f.newLeads.length, fp.newLeads.length), a_month_now: r1(f.newLeads.length / n), a_month_before: r1(fp.newLeads.length / np),
           verdict: w(judge(f.newLeads.length, fp.newLeads.length, 'up', 2)) },

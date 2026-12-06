@@ -2366,9 +2366,15 @@
      lists them in Settings, read once a visit for this year and the next
      (one request, never one a month); the calendar names them and a date
      set on one is told so under its field. A read that fails marks nothing. */
-  var HOL = null, holAsked = null;
+  var HOL = null, holAsked = null, holDay = '', holAt = 0;
+  /* Read again after a save in Settings, on a new day (a year's turn) and
+     when five minutes old (2026-12-07: once a visit kept a holiday saved
+     meanwhile off the calendar). */
+  document.addEventListener('adspace-holidays', function () { holAsked = null; });
+  function holFresh() { return Boolean(holAsked && HOL && holDay === CK.today() && Date.now() - holAt < 300000); }
   function holidays() {
-    if (holAsked) return holAsked;
+    if (holAsked && holDay === CK.today() && Date.now() - holAt < 300000) return holAsked;
+    holDay = CK.today(); holAt = Date.now();
     var y = Number(CK.today().slice(0, 4));
     holAsked = db.rpc('public_holidays_between', { p_from: y + '-01-01', p_to: (y + 1) + '-12-31' }).then(function (r) {
       HOL = {};
@@ -2405,10 +2411,10 @@
     var t = e.target;
     if (!t || !t.matches || !t.matches('input[type="date"], input.dmy')) return;
     if (!t.closest('#workSheets, #taskDrawer, #sectionWork')) return;
-    if (HOL) holNote(t); else holidays().then(function () { holNote(t); });
+    if (holFresh()) holNote(t); else holidays().then(function () { holNote(t); });
   }
   document.addEventListener('change', holWatch, true);
-  document.addEventListener('focusin', function (e) { if (!HOL && e.target && e.target.closest && e.target.closest('#workSheets, #taskDrawer')) holidays(); }, true);
+  document.addEventListener('focusin', function (e) { if (!holFresh() && e.target && e.target.closest && e.target.closest('#workSheets, #taskDrawer')) holidays(); }, true);
 
   /* The content months on the calendar (the user, 2026-11-17: "my work
      calendar didnt show the content month schedule"): each month's content
@@ -2453,7 +2459,10 @@
   }
 
   function paintCalendar(rows) {
-    if (!HOL) holidays().then(function () { if ($('workCal') && !$('workCal').closest('[hidden]')) paintCalendar(rows); });
+    if (!holFresh()) {
+      var was = HOL;
+      holidays().then(function (h) { if (h !== was && $('workCal') && !$('workCal').closest('[hidden]')) paintCalendar(rows); });
+    }
     var box = $('workCal');
     if (!/^\d{4}-\d{2}$/.test(state.month || '')) state.month = CK.today().slice(0, 7);
     var m = state.month, today = CK.today();
@@ -2494,7 +2503,7 @@
           var md = CK.day(e.meeting_at);
           (byDay[md] = byDay[md] || []).push(Object.assign({ kind: 'meet', at: e.meeting_at }, m0));
         }
-        var dueDays = Number(MON && MON.setting ? MON.setting('report_due_days', sp[1]) : 7) || 0;
+        var dueDays = Number(MON.setting('report_due_days', sp[1])) || 0;
         var rDay = CK.addDays(sp[1], dueDays);
         (e.reports || []).forEach(function (rk) {
           if (!KIND_WORD[rk]) return;

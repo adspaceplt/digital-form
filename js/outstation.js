@@ -84,10 +84,12 @@
     if (d.error === 'vague') return 'Your location is accurate to ' + d.accuracy + ' m; it must be within ' + d.limit + ' m. ' + PRECISE;
     return SAID[d.error] || W.notSaved;
   }
-  function setting(key, dflt) {
-    var M = window.ADspaceMoney;
-    var v = M && M.setting ? Number(M.setting(key)) : NaN;
-    return isFinite(v) && v > 0 ? v : dflt;
+  /* The figure in force, its default the one list's (js/money.js FIRST);
+     an office's position may be below nought (2026-12-07). */
+  function setting(key) {
+    var M = window.ADspaceMoney, raw = M && M.setting ? M.setting(key) : null;
+    var v = raw == null || raw === '' ? NaN : Number(raw);
+    return isFinite(v) ? v : NaN;
   }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function km(v) { return (Math.round(Number(v) * 10) / 10).toFixed(1) + ' km'; }
@@ -711,8 +713,8 @@
     var mine = st.office;
     quickSpot().then(function (spot) {
       if (st.office !== mine) return;
-      var pin = { lat: Number(setting('outstation_office_lat', NaN)), lng: Number(setting('outstation_office_lng', NaN)) };
-      var limit = Number(setting('outstation_accuracy_m', 50)), radius = Number(setting('outstation_office_radius_m', 100));
+      var pin = { lat: Number(setting('outstation_office_lat')), lng: Number(setting('outstation_office_lng')) };
+      var limit = Number(setting('outstation_accuracy_m')), radius = Number(setting('outstation_office_radius_m'));
       if (!spot || !isFinite(pin.lat) || !isFinite(pin.lng) || spot.acc > limit || metres(spot, pin) > radius) { tell(null); return; }
       mine.at = { lat: spot.lat, lng: spot.lng, acc: spot.acc, read: new Date().toISOString() };
       tell(mine.at);
@@ -772,7 +774,7 @@
   var STALE_MS = 9 * 60 * 1000;
   /* The location block of a sheet: read, refuse, read again. */
   function spotBlock(host) {
-    var limit = setting('outstation_accuracy_m', 50);
+    var limit = setting('outstation_accuracy_m');
     var o = { spot: null };
     host.className = 'ost-loc';
     host.innerHTML = '<div class="ost-loc-mark" aria-hidden="true"></div><div class="ost-loc-words" role="status">' +
@@ -997,7 +999,7 @@
     if (!cv) { stopMsg(SAID['no-place'], 'err'); $('ostClient').focus(); return; }
     var atVenue = cv === 'other' || $('ostWhere').value === 'venue';
     if (atVenue && !venue) { stopMsg('Enter the venue.', 'err'); $('ostVenue').focus(); return; }
-    if (!spot) { stopMsg('The location must be accurate to within ' + setting('outstation_accuracy_m', 50) + ' m. Press Locate again.', 'err'); return; }
+    if (!spot) { stopMsg('The location must be accurate to within ' + setting('outstation_accuracy_m') + ' m. Press Locate again.', 'err'); return; }
     /* A reading is good for ten minutes in the database: one older than
        nine is read again here, never sent to be refused (2026-11-24: a
        reading left open while the driver did something else read "could not

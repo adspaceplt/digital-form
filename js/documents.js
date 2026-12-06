@@ -37,7 +37,7 @@
     /* `validDays` is what a letter issued before 23 Oct 2026 printed, kept
        so it redraws as issued; a letter since carries its validity in its
        own terms, from Tax and terms (`validLine`). */
-    offer: { prefix: 'AQT/INT/', title: 'Letter of Offer', word: 'Reference', per: 'month', validDays: 30 }
+    offer: { title: 'Letter of Offer', word: 'Reference', per: 'month', validDays: 30 }
   };
   KIND.intent = KIND.cover = KIND.offer;   // rows issued before the rename
 

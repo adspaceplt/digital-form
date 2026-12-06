@@ -233,8 +233,7 @@
      else Steady. Nothing to compare reads nothing. */
   function judge(now, before, good, min) {
     if (now == null || before == null || isNaN(now) || isNaN(before)) return null;
-    var M = window.ADspaceMoney, raw = M && M.setting ? M.setting('analytics_change_pct') : null;
-    var pct = raw == null || raw === '' || isNaN(Number(raw)) ? 10 : Number(raw);
+    var pct = Number(window.ADspaceMoney.setting('analytics_change_pct')) || 0;
     var d = now - before, thr = pct / 100;
     var rel = before ? Math.abs(d) / Math.abs(before) : (d ? 1 : 0);
     if (!d || rel < thr || (min && Math.abs(d) < min)) return { tone: 'off', word: 'Steady' };
