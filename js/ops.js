@@ -9475,6 +9475,17 @@
     }
     shutBell();
     markRead([id]);
+    /* An asset notice (COMPANY ASSETS, 2026-12-05) opens the colleague's
+       My records › Assets, where it is acknowledged; its link is the same
+       place, opened here so the view is chosen whatever was open before. */
+    if (!x.task_id && /^asset\./.test(x.kind || '')) {
+      history.replaceState(null, '', '/admin/?s=mine&view=assets');
+      when('mine', function () {
+        if (window.ADspacePerf && window.ADspacePerf.openView) window.ADspacePerf.openView('assets');
+        else if (bridge.show) bridge.show('mine');
+      });
+      return;
+    }
     /* A notice with a link opens it in a tab of its own: the outstation
        record after an on-site meeting (2026-10-09). */
     if (x.link && /^https:\/\//i.test(x.link)) {

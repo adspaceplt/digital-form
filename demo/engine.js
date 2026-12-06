@@ -130,6 +130,20 @@
 
     doc_templates_list: '', doc_template_remove: 'p_id p_removed',
 
+    assets_list: '', asset_get: 'p_id', asset_save: 'p_id p_values p_expected', asset_delete: 'p_id p_ref',
+    asset_assign: 'p_asset p_member p_on p_condition p_due p_files', asset_return: 'p_assignment p_on p_condition p_note p_files', asset_undo: 'p_kind p_id',
+    assets_mine: '', asset_ack: 'p_assignment', asset_terms_ack: 'p_version', asset_types_list: '', asset_type_save: 'p_id p_name p_grp p_life',
+    asset_type_delete: 'p_id', asset_terms_status: '', asset_file_may: 'p_asset', asset_file_add: 'p_asset p_kind p_key p_name p_size',
+    asset_file_key: 'p_file', asset_file_remove: 'p_file p_remove',
+    asset_loans_list: '', asset_loan_return: 'p_asset', scan_read: 'p_code p_area', scan_take: 'p_ids', scan_return: 'p_ids', scan_undo: 'p_kind p_ids',
+
+    asset_report_add: 'p_asset p_member p_kind p_on p_what p_files p_assignment', asset_report_mine: 'p_asset p_kind p_on p_what p_files',
+    asset_report_get: 'p_id', asset_report_edit: 'p_id p_kind p_on p_what p_expected', asset_report_delete: 'p_id p_ref',
+    asset_report_recommend: 'p_id p_values p_expected', asset_report_decide: 'p_id p_values p_expected', asset_report_revert: 'p_id',
+    asset_report_accept: 'p_id p_agree p_name', asset_report_dispute: 'p_id p_reason', asset_report_pay: 'p_id p_amount p_on p_note', asset_report_pay_undo: 'p_line',
+    asset_deductions_list: 'p_month', asset_deduction_done: 'p_ids p_done', asset_repair_save: 'p_id p_asset p_values p_expected', asset_repair_done: 'p_id p_on',
+    asset_repair_delete: 'p_id', asset_dispose: 'p_asset p_values', asset_dispose_revert: 'p_asset', asset_checks_list: '', asset_check_open: '',
+    asset_check_close: 'p_id p_close', asset_check_answer: 'p_check p_kept p_note',
     work_order_prefill: 'p_quotation', work_order_preview: 'p_quotation', work_order_save: 'p_id p_quotation p_payload p_expected', work_order_set: 'p_id p_act p_expected', work_order_delete: 'p_id p_ref',
     doc_template_save: 'p_id p_name p_language p_format p_internal p_signed p_series p_to p_attention p_address p_date_line p_subject p_body p_use_section p_use_level p_expected p_signing p_closing',
 
@@ -723,6 +737,9 @@
     pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name',
     pos_email_templates_get: '', pos_email_template_save: 'p_kind p_subject p_body p_button',
     docsign_email_templates_get: '', docsign_email_template_save: 'p_kind p_subject p_body p_button',
+
+    team_email_templates_get: '', team_email_template_save: 'p_kind p_subject p_body p_button',
+    team_mail_pref: '', team_mail_pref_set: 'p_mode',
     quote_sign_code: 'p_key p_payload',
     quote_sign_finish: 'p_key p_code',
     quote_opened: 'p_key p_device', quote_seal_state: 'p_key', quote_seal_key: 'p_key',
@@ -4480,7 +4497,8 @@ function cardSlugFree(name, self, email) {
     var r = on.length ? on[on.length - 1] : rows[0];
     return r ? Number(r.value) : null;
   }
-  var APP_SEED = { leave_notice_days: 7, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
+  var APP_SEED = { asset_loan_days: 3, asset_pay_wear: 100, asset_pay_accident: 100, asset_pay_negligence: 100, asset_pay_loss: 100, asset_decide_two: 1, asset_dispute_days: 7,
+    asset_deduct_months: 12, asset_deduct_max: 500, asset_check_month: 12, asset_check_days: 30, leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
     term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10, report_due_days: 7, revision_due_days: 1, ai_price_in: 4, ai_price_out: 20, ai_price_search: 10,
 
     meta_checks: 1, reach_allowance_pct: 0.5,
@@ -4535,7 +4553,11 @@ function cardSlugFree(name, self, email) {
     analytics_from: 202308, analytics_change_pct: 10, analytics_churn_pct: 10,
 
     ad_prepay_pct: 80, ad_credit_fee_pct: 20 };
-  var APP_WORD = { lead_followup_hours: ['Lead follow-up limit', ' hours'], proposal_followup_days: ['Proposal follow-up limit', ' days'],
+  var APP_WORD = { asset_loan_days: ['Loans overdue after', ' days'], asset_pay_wear: ['Colleague pays for fair wear', '%'], asset_pay_accident: ['Colleague pays for an accident', '%'],
+    asset_pay_negligence: ['Colleague pays for negligence', '%'], asset_pay_loss: ['Colleague pays for a loss', '%'], asset_decide_two: ['HR recommends before an admin decides', ''],
+    asset_dispute_days: ['Dispute window', ' days'], asset_deduct_months: ['Salary deduction, maximum months', ' months'], asset_deduct_max: ['Salary deduction, maximum per month', ''],
+    asset_check_month: ['Yearly check month', ''], asset_check_days: ['Yearly check, days to answer', ' days'], team_mail_on: ['Team email reminders', ''], team_mail_at: ['Team email reminders time', ''],
+    team_mail_urgent_hours: ['Urgent team email after', ' hours'], team_mail_default: ['Team email reminders default', ''], lead_followup_hours: ['Lead follow-up limit', ' hours'], proposal_followup_days: ['Proposal follow-up limit', ' days'],
     fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'], sst_pct: ['SST', '%'],
     term_1_3: ['Under 3 months', '%'], term_4_5: ['3-month commitment', '%'], term_6_11: ['6-month commitment', '%'], term_12_23: ['12-month commitment', '%'], term_18_23: ['18-month commitment', '%'],
     term_24: ['24-month commitment', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
@@ -5378,7 +5400,13 @@ function cardSlugFree(name, self, email) {
           (k === 'health_keep_months' && (v < 6 || v > 120 || v % 1)) || (k === 'health_cap_default' && (v < 1 || v > 80 || v % 1)) || (k === 'health_near_pct' && (v < 50 || v > 100 || v % 1)) || (k === 'health_task_hours' && (v < 0.5 || v > 40 || (v * 2) % 1)) || (k === 'health_remind_days' && (v < 0 || v > 14 || v % 1)) || (k === 'health_alert' && v !== 0 && v !== 1) || (k === 'health_leaver_months' && (v < 1 || v > 60 || v % 1)) || (k === 'abroad_days' && (v < 1 || v > 30 || v % 1)) || (k === 'abroad_remind_hours' && (v < 0 || v > 24 || v % 1)) || (k === 'session_idle_days' && (v < 0 || v > 365 || v % 1)) || (k === 'reveal_seconds' && (v < 10 || v > 600 || v % 1)) ||
           (k === 'hiring_invite_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_reply_days' && (v < 1 || v > 14 || v % 1)) || (k === 'hiring_decision_days' && (v < 1 || v > 30 || v % 1)) || (k === 'hiring_link_days' && (v < 7 || v > 90 || v % 1)) ||
           (k === 'voice_complete_days' && (v < 1 || v > 30 || v % 1)) ||
-          (k === 'watch_on' && v !== 0 && v !== 1) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
+          (k === 'watch_on' && v !== 0 && v !== 1) ||
+
+          (k === 'team_mail_on' && v !== 0 && v !== 1) || (k === 'asset_loan_days' && (v < 0 || v > 60 || v % 1)) ||
+          (/^asset_pay_/.test(k) && (v < 0 || v > 100 || v % 1)) || (k === 'asset_decide_two' && v !== 0 && v !== 1) || (k === 'asset_dispute_days' && (v < 1 || v > 30 || v % 1)) ||
+          (k === 'asset_deduct_months' && (v < 1 || v > 24 || v % 1)) || (k === 'asset_deduct_max' && (v < 0 || v > 10000)) || (k === 'asset_check_month' && (v < 0 || v > 12 || v % 1)) ||
+          (k === 'asset_check_days' && (v < 7 || v > 90 || v % 1)) || (k === 'team_mail_at' && (v < 600 || v > 1100 || v % 1 || [0, 30].indexOf(v % 100) < 0)) ||
+          (k === 'team_mail_urgent_hours' && (v < 1 || v > 168 || v % 1)) || (k === 'team_mail_default' && [0, 1, 2].indexOf(v) < 0) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
           (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_wrap_s' && (v < 15 || v > 120 || v % 1)) || (k === 'voice_close_s' && (v < 5 || v > 60 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
@@ -5429,6 +5457,20 @@ function cardSlugFree(name, self, email) {
         };
         DB.activity_log.push({ id: nid('log'), actor: m.name, action: 'team.changed', subject: 'Settings',
           detail: APP_WORD[key][0] + ': ' + hw(was) + ' → ' + hw(to) + ' · from ' + dayWord(from), created_at: now });
+        moved.push(key);
+        return;
+      }
+
+      if (/^team_mail_(on|at|default)$/.test(key)) {
+        var tw = function (x) {
+          if (x == null) return 'not set';
+          if (key === 'team_mail_on') return x === 1 ? 'On' : 'Off';
+          if (key === 'team_mail_default') return x === 1 ? 'On' : x === 0 ? 'Off' : 'Only without phone notifications';
+          var h = Math.floor(x / 100);
+          return ((h + 11) % 12 + 1) + ':' + String(x % 100).padStart(2, '0') + (h < 12 ? 'am' : 'pm');
+        };
+        DB.activity_log.push({ id: nid('log'), actor: m.name, action: 'team.changed', subject: 'Settings',
+          detail: APP_WORD[key][0] + ': ' + tw(was) + ' → ' + tw(to) + ' · from ' + dayWord(from), created_at: now });
         moved.push(key);
         return;
       }
@@ -7146,6 +7188,828 @@ function cardSlugFree(name, self, email) {
     var c = (DB.clients || []).filter(function (x) { return x.id === clientId; })[0];
     return !c || scopeRowOk(c.stage, c.owner, c.owner_id, level, c.sales_by);
   }
+
+  function astDb() {
+    if (DB.asset_types) return;
+    var BOSS = ((DB.team_members || []).filter(function (m) { return m.id === 't0'; })[0] || {}).name || '';
+    var T = [['Laptop', 'device', 4], ['Desktop', 'device', 4], ['Monitor', 'device', 5], ['Phone', 'device', 3], ['Tablet', 'device', 3], ['Other device', 'device', 3],
+      ['Camera and gear', 'gear', 5], ['Microphone', 'gear', 5], ['Lighting', 'gear', 5], ['Access card', 'access', null], ['Key', 'access', null], ['Parking bay', 'access', null],
+      ['Namecard', 'other', null], ['Folder', 'other', null], ['Other', 'other', null]];
+    DB.asset_types = T.map(function (t, i) { return { id: 'aty' + (i + 1), name: t[0], grp: t[1], life_years: t[2], sort: i + 1, updated_at: '2026-12-05T00:00:00Z' }; });
+    var ty = function (n) { return DB.asset_types.filter(function (t) { return t.name === n; })[0].id; };
+    var sup = (DB.suppliers || [])[0];
+    var A = function (n, ref, type, o) { return Object.assign({ id: 'ast' + n, ref: ref, type_id: ty(type), name: o.name, serial: o.serial || null, location: o.location || null,
+      condition: o.condition || 'good', supplier_id: o.supplier ? (sup && sup.id) || null : null, purchased_on: o.bought || null, cost: o.cost == null ? null : o.cost,
+      warranty_until: o.warranty || null, bukku_bill: o.bill || null, note: null, made_by: BOSS, made_by_id: 't0',
+      created_at: (o.bought || '2025-06-12') + 'T02:00:00Z', updated_at: (o.bought || '2025-06-12') + 'T02:00:00Z' }); };
+    DB.assets = [
+      A(1, 'AST-0001', 'Laptop', { name: 'MacBook Air M3', serial: 'C02XQ1', location: 'Johor Bahru office', supplier: true, bought: '2025-06-12', cost: 5499, warranty: '2026-06-11', bill: 'PI-00231' }),
+      A(2, 'AST-0002', 'Phone', { name: 'iPhone 15', serial: 'F2LX09', bought: '2025-09-01', cost: 3999 }),
+      A(3, 'AST-0003', 'Monitor', { name: 'Dell 27" monitor', bought: '2024-03-03', cost: 1200 }),
+      A(4, 'AST-0004', 'Camera and gear', { name: 'Sony ZV-E10 kit', location: 'Studio cabinet', bought: '2025-01-10', cost: 2650 }),
+      A(5, 'AST-0005', 'Lighting', { name: 'Godox SL60 light ×2', location: 'Studio cabinet', bought: '2025-02-01', cost: 1450 }),
+      A(6, 'AST-0006', 'Access card', { name: 'Office access card 004417' }),
+      A(7, 'AST-0007', 'Key', { name: 'Main door key 2' }),
+      A(8, 'AST-0008', 'Parking bay', { name: 'Parking bay B2-14' })];
+    var H = function (n, asset, who, name, on, o) { return Object.assign({ id: 'ash' + n, asset_id: asset, member_id: who, member_name: name, handed_on: on, handed_by: BOSS,
+      handed_by_id: 't0', condition: 'good', due_back: null, terms_version: null, acked_at: null, returned_on: null, received_by: null, return_condition: null,
+      return_note: null, created_at: on + 'T03:00:00Z', updated_at: on + 'T03:00:00Z' }, o || {}); };
+    var ack = function (on) { return { terms_version: 1, acked_at: on + 'T04:00:00Z' }; };
+    DB.asset_assignments = [
+      H(1, 'ast3', 't1', 'Qiao Rou', '2025-03-03', { returned_on: '2026-10-30', received_by: BOSS, return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
+      H(2, 'ast1', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02')),
+      H(3, 'ast2', 't1', 'Qiao Rou', '2026-11-02', ack('2026-11-02')),
+      H(4, 'ast6', 't2', 'Aisyah', appToday()),
+      H(5, 'ast8', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02'))];
+    DB.asset_files = [{ id: 'asf1', asset_id: 'ast1', assignment_id: null, kind: 'receipt', key: 'private/assets/ast1/receipt.pdf', name: 'Receipt-PI-00231.pdf', size: 120000,
+      made_by: BOSS, created_at: '2025-06-12T02:00:00Z', removed_at: null }];
+    DB.asset_terms_acks = [{ member_id: 't2', version: 1, acked_at: '2026-11-02T04:00:00Z' }, { member_id: 't1', version: 1, acked_at: '2025-03-03T04:00:00Z' }];
+
+    var ago = function (d, h) { return new Date(Date.now() - d * 864e5 - (h || 0) * 36e5).toISOString(); };
+    DB.asset_loans = [
+      { id: 'asl1', asset_id: 'ast4', out_at: ago(9, 2), out_to: 't1', out_to_name: 'Qiao Rou', back_at: ago(8), returned_by: 't2', returned_by_name: 'Aisyah', back_how: 'scan', created_at: ago(9, 2) },
+      { id: 'asl2', asset_id: 'ast4', out_at: ago(5), out_to: 't1', out_to_name: 'Qiao Rou', back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: ago(5) }];
+    idFormats();
+    DB.id_formats.asset.next_no = 9;
+  }
+  function astValue(cost, from, life, at) {
+    if (cost == null || life == null) return null;
+    if (!from || from >= at) return Number(cost);
+    var a = from.split('-').map(Number), b = at.split('-').map(Number);
+    var m = (b[0] - a[0]) * 12 + (b[1] - a[1]) - (b[2] < a[2] ? 1 : 0);
+    return Math.max(0, Math.round(Number(cost) * (1 - m / (life * 12)) * 100) / 100);
+  }
+  function astTerms() {
+    tplStore();
+    var t = appToday(), pick = function (lang) {
+      return DB.templates.filter(function (x) { return x.key === 'asset.terms' && x.language === lang && x.status === 'live' && x.effective_from <= t; })
+        .sort(function (x, y) { return (y.effective_from + ('0000' + y.version).slice(-4)).localeCompare(x.effective_from + ('0000' + x.version).slice(-4)); })[0];
+    };
+    var e = pick('en'), z = pick('zh');
+    if (!e) return null;
+    return { version: e.version, from: e.effective_from, en: agencyWord(e.body), zh: z ? agencyWord(z.body) : null };
+  }
+
+  function astLate(out) {
+    var n = Number(appSet('asset_loan_days', appToday()) || 0);
+    if (!n) return false;
+    var d = new Date(new Date(out).getTime() + 8 * 36e5).toISOString().slice(0, 10);
+    var due = new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    return due < appToday();
+  }
+  function astLoanJson(l) {
+    var a = DB.assets.filter(function (x) { return x.id === l.asset_id; })[0] || {}, t = DB.asset_types.filter(function (x) { return x.id === a.type_id; })[0] || {};
+    return { id: l.id, asset_id: l.asset_id, ref: a.ref, asset: a.name, type: t.name, location: a.location || null, member_id: l.out_to, name: l.out_to_name,
+      out_at: l.out_at, back_at: l.back_at, returned_by: l.returned_by_name, returned_by_id: l.returned_by, back_how: l.back_how, late: !l.back_at && astLate(l.out_at) };
+  }
+  function astOpenLoan(assetId) { return (DB.asset_loans || []).filter(function (l) { return l.asset_id === assetId && !l.back_at; })[0]; }
+  function astJson(id) {
+    var a = DB.assets.filter(function (x) { return x.id === id; })[0];
+    if (!a) return null;
+    var t = DB.asset_types.filter(function (x) { return x.id === a.type_id; })[0] || {};
+    var h = DB.asset_assignments.filter(function (x) { return x.asset_id === a.id && !x.returned_on; })[0];
+    var lo = astOpenLoan(a.id);
+    var s = (DB.suppliers || []).filter(function (x) { return x.id === a.supplier_id; })[0];
+    return Object.assign(JSON.parse(JSON.stringify(a)), { type: t.name, grp: t.grp, life: t.life_years == null ? null : t.life_years, supplier: s ? s.name : null,
+      value: astValue(a.cost, a.purchased_on, t.life_years, appToday()), state: astR2State(a.id, h ? 'assigned' : lo ? (astLate(lo.out_at) ? 'overdue' : 'on_loan') : 'available'),
+      holder: h ? { id: h.id, member_id: h.member_id, name: h.member_name, since: h.handed_on, due_back: h.due_back, acked_at: h.acked_at, terms_version: h.terms_version } : null,
+      loan: lo ? { id: lo.id, member_id: lo.out_to, name: lo.out_to_name, out_at: lo.out_at } : null,
+      used: DB.asset_assignments.some(function (x) { return x.asset_id === a.id; }) || (DB.asset_loans || []).some(function (x) { return x.asset_id === a.id; }) ||
+        (DB.asset_reports || []).some(function (x) { return x.asset_id === a.id; }) || (DB.asset_repairs || []).some(function (x) { return x.asset_id === a.id; }) ||
+        (DB.asset_disposals || []).some(function (x) { return x.asset_id === a.id; }) });
+  }
+
+  function astJson2(j) {
+    if (!j) return j;
+    var rp = (DB.asset_repairs || []).filter(function (x) { return x.asset_id === j.id && !x.done_on; })[0];
+    var dp = (DB.asset_disposals || []).filter(function (x) { return x.asset_id === j.id && !x.reverted_at; })[0];
+    j.repair = rp ? { id: rp.id, supplier: rp.supplier_name, sent_on: rp.sent_on, back_by: rp.back_by } : null;
+    j.disposal = dp ? { id: dp.id, how: dp.how, on: dp.disposed_on } : null;
+    if (dp) j.value = 0;
+    return j;
+  }
+  function astAsg(h) {
+    var a = DB.assets.filter(function (x) { return x.id === h.asset_id; })[0] || {}, t = DB.asset_types.filter(function (x) { return x.id === a.type_id; })[0] || {};
+    return Object.assign(JSON.parse(JSON.stringify(h)), { ref: a.ref, asset: a.name, type: t.name, name: h.member_name });
+  }
+  function astOnboard(member) {
+    astDb();
+    return DB.asset_assignments.filter(function (h) { return h.member_id === member; })
+      .sort(function (x, y) { return (x.returned_on ? 1 : 0) - (y.returned_on ? 1 : 0) || String(y.handed_on).localeCompare(String(x.handed_on)); })
+      .map(function (h) { var j = astAsg(h); return Object.assign(j, { kind: 'asset', detail: j.asset + ' · ' + j.ref, issued: h.handed_on, returned: h.returned_on, state: astJson(h.asset_id).state }); });
+  }
+  function astHeld(member) { astDb(); return DB.asset_assignments.some(function (h) { return h.member_id === member && !h.returned_on; }) ||
+    (DB.asset_loans || []).some(function (l) { return l.out_to === member && !l.back_at; }); }
+  function astNotify(member, kind, title, body, key) {
+    if (!member) return;
+    DB.ops_notifications = DB.ops_notifications || [];
+    if (DB.ops_notifications.some(function (n) { return n.dedupe_key === key; })) return;
+    DB.ops_notifications.push({ id: nid('n'), team_member_id: member, task_id: null, kind: kind, title: title, body: body,
+      link: location.origin + '/admin/?s=mine&view=assets', dedupe_key: key, read_at: null, created_at: new Date().toISOString() });
+  }
+  function assetRpc(name, a, fresh) {
+    astDb(); astR2Db();
+    var me = opsMe(), now = new Date().toISOString(), today = appToday();
+    var may = function (l) { return !!me && opsAllowed('team.assets', l); };
+    var find = function (id) { return DB.assets.filter(function (x) { return x.id === id; })[0]; };
+    var person = function (id) { return (DB.team_members || []).filter(function (m) { return m.id === id && m.active !== false && !m.removed_at && !m.system; })[0]; };
+    var dayWord = function (d) { var p = String(d).split('-'); return Number(p[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'][Number(p[1]) - 1] + ' ' + p[0]; };
+    var cond = { good: 'Good', fair: 'Fair', damaged: 'Damaged', missing: 'Missing parts' };
+    var mine = /^(assets_mine|asset_ack|asset_terms_ack)$/.test(name);
+    if (mine) {
+      if (!me) return { error: 'not-team' };
+      if (!fresh) return { error: 'code-needed' };
+    }
+    if (name === 'assets_mine') {
+      var tm = astTerms(), tk = tm && DB.asset_terms_acks.filter(function (k) { return k.member_id === me.id && k.version === tm.version; })[0];
+      return { ok: true,
+        held: DB.asset_assignments.filter(function (h) { return h.member_id === me.id && !h.returned_on; }).map(function (h) { return Object.assign(astAsg(h), { state: 'assigned' }); }),
+        returned: DB.asset_assignments.filter(function (h) { return h.member_id === me.id && h.returned_on; }).map(astAsg),
+        loans: (DB.asset_loans || []).filter(function (l) { return l.out_to === me.id && !l.back_at; }).sort(function (x, y) { return String(y.out_at).localeCompare(String(x.out_at)); }).map(astLoanJson),
+        reports: DB.asset_reports.filter(function (r) { return r.member_id === me.id; }).sort(function (x, y) { return String(y.created_at).localeCompare(String(x.created_at)); }).map(function (r) { return astRepJson(r, false); }),
+        check: (function () { var c = DB.asset_checks.filter(function (x) { return !x.closed_at; }).sort(function (x, y) { return y.year - x.year; })[0];
+          var an = c && DB.asset_check_answers.filter(function (x) { return x.check_id === c.id && x.member_id === me.id; })[0];
+          return an ? { id: c.id, year: c.year, due_on: c.due_on, held: an.held, kept: an.kept, note: an.note, answered_at: an.answered_at, state: astCkState(an) } : null; })(),
+        terms: tm ? Object.assign(tm, { acked_at: tk ? tk.acked_at : null }) : null };
+    }
+    if (name === 'asset_ack') {
+      var ah = DB.asset_assignments.filter(function (h) { return h.id === a.p_assignment; })[0];
+      if (!ah || ah.member_id !== me.id) return { error: 'not-found' };
+      if (ah.returned_on) return { error: 'returned' };
+      if (ah.acked_at) return { ok: true, same: true };
+      var av = (astTerms() || {}).version;
+      if (!av) return { error: 'no-terms' };
+      ah.acked_at = now; ah.terms_version = av; ah.updated_at = now;
+      if (!DB.asset_terms_acks.some(function (k) { return k.member_id === me.id && k.version === av; })) DB.asset_terms_acks.push({ member_id: me.id, version: av, acked_at: now });
+      (DB.ops_notifications || []).forEach(function (n) { if (n.dedupe_key === 'asset.issued:' + ah.id && !n.read_at) n.read_at = now; });
+      logAct('asset.acknowledged', find(ah.asset_id).ref, find(ah.asset_id).name + ' acknowledged under asset terms version ' + av);
+      return { ok: true, version: av };
+    }
+    if (name === 'asset_terms_ack') {
+      var tv = (astTerms() || {}).version;
+      if (!tv) return { error: 'no-terms' };
+      if (a.p_version !== tv) return { error: 'stale', version: tv };
+      if (!DB.asset_terms_acks.some(function (k) { return k.member_id === me.id && k.version === tv; })) DB.asset_terms_acks.push({ member_id: me.id, version: tv, acked_at: now });
+      logAct('asset.acknowledged', 'Asset terms', 'Asset terms version ' + tv + ' acknowledged');
+      return { ok: true, version: tv };
+    }
+    if (name === 'asset_types_list') {
+      if (!me || !(opsGranted('team.settings', 'work') || may('view'))) return { error: 'denied' };
+      return { ok: true, rows: DB.asset_types.slice().sort(function (x, y) { return x.sort - y.sort; }).map(function (t) {
+        return { id: t.id, name: t.name, grp: t.grp, life: t.life_years == null ? null : t.life_years, count: DB.assets.filter(function (x) { return x.type_id === t.id; }).length, updated_at: t.updated_at };
+      }) };
+    }
+    if (name === 'asset_type_save') {
+      if (!me || !opsGranted('team.settings', 'work')) return { error: 'denied' };
+      var tn = String(a.p_name || '').trim();
+      if (tn.length < 1 || tn.length > 60) return { error: 'bad-name' };
+      if (['device', 'gear', 'access', 'other'].indexOf(a.p_grp) < 0) return { error: 'bad-group' };
+      if (a.p_life != null && !(a.p_life >= 1 && a.p_life <= 30)) return { error: 'bad-life' };
+      if (DB.asset_types.some(function (t) { return t.name.toLowerCase() === tn.toLowerCase() && t.id !== a.p_id; })) return { error: 'taken' };
+      var tt = a.p_id ? DB.asset_types.filter(function (t) { return t.id === a.p_id; })[0] : null;
+      if (a.p_id && !tt) return { error: 'not-found' };
+      if (!tt) { tt = { id: nid('aty'), sort: DB.asset_types.length + 1 }; DB.asset_types.push(tt); }
+      Object.assign(tt, { name: tn, grp: a.p_grp, life_years: a.p_life == null ? null : a.p_life, updated_at: now });
+      logAct('asset.type', 'Asset types', tn + (a.p_id ? ' changed' : ' added') + (a.p_life ? ', ' + a.p_life + ' years' : ', no value'));
+      return { ok: true, id: tt.id };
+    }
+    if (name === 'asset_type_delete') {
+      if (!me || !opsGranted('team.settings', 'manage')) return { error: 'denied' };
+      var dt = DB.asset_types.filter(function (t) { return t.id === a.p_id; })[0];
+      if (!dt) return { error: 'not-found' };
+      if (DB.assets.some(function (x) { return x.type_id === dt.id; })) return { error: 'in-use' };
+      DB.asset_types = DB.asset_types.filter(function (t) { return t.id !== dt.id; });
+      logAct('asset.type', 'Asset types', dt.name + ' deleted');
+      return { ok: true };
+    }
+    if (name === 'asset_terms_status') {
+      if (!me) return { error: 'denied' };
+      var ts = astTerms();
+      if (!ts) return { ok: true };
+      var holders = {}, acked = {};
+      DB.asset_assignments.forEach(function (h) { if (!h.returned_on && h.member_id) { holders[h.member_id] = 1;
+        if (DB.asset_terms_acks.some(function (k) { return k.member_id === h.member_id && k.version === ts.version; })) acked[h.member_id] = 1; } });
+      return { ok: true, version: ts.version, from: ts.from, zh: !!ts.zh, holders: Object.keys(holders).length, acked: Object.keys(acked).length };
+    }
+    if (name === 'asset_file_key') {
+      if (!may('view')) return { error: 'denied' };
+      var fk = DB.asset_files.filter(function (f) { return f.id === a.p_file; })[0];
+      return fk ? { key: fk.key, asset: fk.asset_id, name: fk.name } : { error: 'not-kept' };
+    }
+
+    var scanMe = me && !me.system && !me.removed_at && me.active !== false ? me : null;
+    var scanItem = function (id) {
+      var sa = find(id); if (!sa) return null;
+      var st2 = DB.asset_types.filter(function (x) { return x.id === sa.type_id; })[0] || {}, sl = astOpenLoan(sa.id);
+      var asg = DB.asset_assignments.some(function (h) { return h.asset_id === sa.id && !h.returned_on; });
+      return { id: sa.id, ref: sa.ref, name: sa.name, type: st2.name, location: sa.location || null, shared: st2.grp === 'gear',
+        state: st2.grp !== 'gear' ? 'not-shared' : asg ? 'assigned' : sl ? 'out' : 'in',
+        loan: sl ? { id: sl.id, name: sl.out_to_name, mine: sl.out_to === me.id, out_at: sl.out_at, late: astLate(sl.out_at) } : null };
+    };
+    var ids = function (l) { return (l || []).filter(function (x, i, all) { return x && all.indexOf(x) === i; }); };
+    var closeLoan = function (l, how) {
+      Object.assign(l, { back_at: now, returned_by: me.id, returned_by_name: me.name, back_how: how });
+      (DB.ops_notifications || []).forEach(function (n) { if (String(n.dedupe_key || '').indexOf('asset.loan_overdue:' + l.id + ':') === 0 && !n.read_at) n.read_at = now; });
+      var ca = find(l.asset_id);
+      logAct('asset.loan_returned', ca.ref, ca.name + ' returned' + (l.out_to !== me.id ? ' for ' + l.out_to_name : ''));
+    };
+    if (name === 'scan_read') {
+      if (!scanMe) return { error: 'denied' };
+      var code = String(a.p_code || '').trim().toUpperCase(), area = String(a.p_area || '').trim().toLowerCase();
+      if (code) {
+        var ca2 = DB.assets.filter(function (x) { return x.ref.toUpperCase() === code; })[0];
+        return ca2 ? { ok: true, me: me.name, rows: [scanItem(ca2.id)] } : { error: 'not-found' };
+      }
+      if (area) {
+        var inArea = DB.assets.filter(function (x) {
+          var xt = DB.asset_types.filter(function (y) { return y.id === x.type_id; })[0] || {};
+          return xt.grp === 'gear' && String(x.location || '').trim().toLowerCase() === area;
+        });
+        if (!inArea.length) return { error: 'not-found' };
+        return { ok: true, me: me.name, area: inArea.slice().sort(function (x, y) { return String(x.created_at).localeCompare(String(y.created_at)); })[0].location,
+          rows: inArea.slice().sort(function (x, y) { return x.name.toLowerCase().localeCompare(y.name.toLowerCase()) || x.ref.localeCompare(y.ref); }).map(function (x) { return scanItem(x.id); }) };
+      }
+      return { ok: true, me: me.name, rows: [] };
+    }
+    if (name === 'scan_take' || name === 'scan_return') {
+      if (!scanMe) return { error: 'denied' };
+      var list = ids(a.p_ids);
+      if (!list.length) return { error: 'nothing' };
+      if (list.length > 100) return { error: 'too-many', max: 100 };
+      var done = [], skipped = [];
+      DB.asset_loans = DB.asset_loans || [];
+      list.forEach(function (id) {
+        var si = scanItem(id); if (!si) return;
+        if (name === 'scan_take') {
+          if (si.state !== 'in') { skipped.push(Object.assign(si, { why: si.state === 'out' && si.loan.mine ? 'yours' : si.state })); return; }
+          DB.asset_loans.push({ id: nid('asl'), asset_id: id, out_at: now, out_to: me.id, out_to_name: me.name, back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: now });
+          logAct('asset.loaned', si.ref, si.name + ' taken out by ' + me.name);
+          done.push(scanItem(id));
+        } else {
+          var ol = astOpenLoan(id);
+          if (!ol) { skipped.push(Object.assign(si, { why: 'in' })); return; }
+          closeLoan(ol, 'scan');
+          done.push(Object.assign(scanItem(id), { loan_id: ol.id }));
+        }
+      });
+      return name === 'scan_take' ? { ok: true, taken: done, skipped: skipped } : { ok: true, returned: done, skipped: skipped };
+    }
+    if (name === 'scan_undo') {
+      if (!scanMe) return { error: 'denied' };
+      if (['take', 'return'].indexOf(a.p_kind) < 0) return { error: 'bad-request' };
+      var ul = ids(a.p_ids);
+      if (!ul.length || ul.length > 100) return { error: 'bad-request' };
+      var cut = Date.now() - 15 * 6e4, n = 0;
+      for (var ui = 0; ui < ul.length; ui++) {
+        var ux = find(ul[ui]); if (!ux) continue;
+        if (a.p_kind === 'take') {
+          var tl = (DB.asset_loans || []).filter(function (l) { return l.asset_id === ux.id && !l.back_at && l.out_to === me.id && Date.parse(l.out_at) > cut; })[0];
+          if (!tl) return { error: 'moved-on', ref: ux.ref };
+          DB.asset_loans = DB.asset_loans.filter(function (l) { return l.id !== tl.id; });
+          logAct('asset.loan_undone', ux.ref, ux.name + ': taken out by ' + me.name + ', undone');
+        } else {
+          var rl = (DB.asset_loans || []).filter(function (l) { return l.asset_id === ux.id && l.back_at && l.returned_by === me.id && Date.parse(l.back_at) > cut; })
+            .sort(function (x, y) { return String(y.back_at).localeCompare(String(x.back_at)); })[0];
+          if (!rl || DB.asset_loans.some(function (l) { return l.asset_id === ux.id && l.out_at > rl.out_at; })) return { error: 'moved-on', ref: ux.ref };
+          Object.assign(rl, { back_at: null, returned_by: null, returned_by_name: null, back_how: null });
+          logAct('asset.loan_undone', ux.ref, ux.name + ': returned by ' + me.name + ', undone');
+        }
+        n++;
+      }
+      return { ok: true, undone: n };
+    }
+    if (name === 'asset_loans_list') {
+      if (!may('view')) return { error: 'denied' };
+      var month = Date.now() - 30 * 864e5;
+      return { ok: true, days: Number(appSet('asset_loan_days', today) || 0),
+        out: (DB.asset_loans || []).filter(function (l) { return !l.back_at; }).sort(function (x, y) { return String(x.out_at).localeCompare(String(y.out_at)); }).map(astLoanJson),
+        back: (DB.asset_loans || []).filter(function (l) { return l.back_at && Date.parse(l.back_at) > month; }).sort(function (x, y) { return String(y.back_at).localeCompare(String(x.back_at)); }).map(astLoanJson),
+        shared: DB.assets.filter(function (x) { return (DB.asset_types.filter(function (y) { return y.id === x.type_id; })[0] || {}).grp === 'gear'; }).length };
+    }
+    if (name === 'asset_loan_return') {
+      if (!may('work')) return { error: 'denied' };
+      if (!find(a.p_asset)) return { error: 'not-found' };
+      var ml = astOpenLoan(a.p_asset);
+      if (!ml) return { error: 'not-out', row: astJson(a.p_asset) };
+      closeLoan(ml, 'console');
+      return { ok: true, loan: ml.id, row: astJson(a.p_asset) };
+    }
+    if (name === 'asset_file_may') return find(a.p_asset) && (may('work') || DB.asset_assignments.some(function (h) { return h.asset_id === a.p_asset && h.member_id === (me || {}).id && !h.returned_on; })) ? a.p_asset : null;
+    if (!may('view')) return { error: 'denied' };
+    if (name === 'assets_list') {
+      var f = DB.id_formats.asset, tv2 = astTerms();
+      return { ok: true, rows: DB.assets.slice().sort(function (x, y) {
+          var sx = (DB.asset_types.filter(function (t) { return t.id === x.type_id; })[0] || {}).sort || 0, sy = (DB.asset_types.filter(function (t) { return t.id === y.type_id; })[0] || {}).sort || 0;
+          return sx - sy || x.name.toLowerCase().localeCompare(y.name.toLowerCase()); }).map(function (x) { return astJson2(astJson(x.id)); }),
+        types: DB.asset_types.slice().sort(function (x, y) { return x.sort - y.sort; }).map(function (t) { return { id: t.id, name: t.name, grp: t.grp, life: t.life_years == null ? null : t.life_years }; }),
+        people: (DB.team_members || []).filter(function (m) { return m.active !== false && !m.removed_at && !m.system; }).map(function (m) { return { id: m.id, name: m.name }; })
+          .sort(function (x, y) { return x.name.toLowerCase().localeCompare(y.name.toLowerCase()); }),
+        suppliers: (DB.suppliers || []).filter(function (s) { return s.status !== 'inactive'; }).map(function (s) { return { id: s.id, name: s.name }; }),
+        terms: { version: tv2 ? tv2.version : null },
+        reports: DB.asset_reports.map(function (r) { return astRepJson(r, false); }).filter(function (r) { return r.state !== 'closed'; }).sort(function (x, y) { return String(y.created_at).localeCompare(String(x.created_at)); }),
+        decide_two: Number(appSet('asset_decide_two', today)) === 1,
+        next_ref: f.prefix + '-' + ('000000' + f.next_no).slice(-Math.max(f.width, String(f.next_no).length)) };
+    }
+    if (name === 'asset_get') {
+      var gj = astJson2(astJson(a.p_id));
+      if (!gj) return { error: 'not-found' };
+      return { ok: true, row: gj,
+        reports: DB.asset_reports.filter(function (r) { return r.asset_id === a.p_id; }).map(function (r) { return astRepJson(r, false); }),
+        repairs: DB.asset_repairs.filter(function (x) { return x.asset_id === a.p_id; }).sort(function (x, y) { return String(y.sent_on).localeCompare(String(x.sent_on)); }).map(function (x) {
+          return Object.assign(JSON.parse(JSON.stringify(x)), { supplier: x.supplier_name, report_ref: (DB.asset_reports.filter(function (r) { return r.id === x.report_id; })[0] || {}).ref || null }); }),
+        spent: DB.asset_repairs.filter(function (x) { return x.asset_id === a.p_id; }).reduce(function (t, x) { return t + Number(x.cost || 0); }, 0),
+        disposals: DB.asset_disposals.filter(function (x) { return x.asset_id === a.p_id; }).map(function (x) { return Object.assign(JSON.parse(JSON.stringify(x)), { on: x.disposed_on }); }),
+        assignments: DB.asset_assignments.filter(function (h) { return h.asset_id === a.p_id; }).sort(function (x, y) { return String(y.handed_on).localeCompare(String(x.handed_on)); }).map(astAsg),
+        loans: (DB.asset_loans || []).filter(function (l) { return l.asset_id === a.p_id; }).sort(function (x, y) { return String(y.out_at).localeCompare(String(x.out_at)); }).map(astLoanJson),
+        files: DB.asset_files.filter(function (x) { return x.asset_id === a.p_id; }).map(function (x) { return JSON.parse(JSON.stringify(x)); }) };
+    }
+    if (name === 'asset_delete') {
+      if (!may('manage')) return { error: 'denied' };
+      var da = find(a.p_id);
+      if (!da) return { error: 'not-found' };
+      if (String(a.p_ref || '').trim().toUpperCase() !== da.ref.toUpperCase()) return { error: 'mismatch' };
+      if (DB.asset_assignments.some(function (h) { return h.asset_id === da.id; }) || (DB.asset_loans || []).some(function (l) { return l.asset_id === da.id; })) return { error: 'in-use' };
+      DB.assets = DB.assets.filter(function (x) { return x.id !== da.id; });
+      DB.asset_files = DB.asset_files.filter(function (x) { return x.asset_id !== da.id; });
+      logAct('asset.deleted', da.ref, da.name + ' deleted');
+      return { ok: true };
+    }
+    if (!may('work')) return { error: 'denied' };
+    if (name === 'asset_save') {
+      var v = a.p_values || {}, sa = null;
+      if (a.p_id) {
+        sa = find(a.p_id);
+        if (!sa) return { error: 'not-found' };
+        if (a.p_expected && sa.updated_at !== a.p_expected) return { error: 'stale', row: astJson(sa.id) };
+      }
+      if (!DB.asset_types.some(function (t) { return t.id === v.type_id; })) return { error: 'bad-type' };
+      var nm = String(v.name || '').trim();
+      if (nm.length < 1 || nm.length > 120) return { error: 'bad-name' };
+      var tx = function (k, max) { var s = String(v[k] == null ? '' : v[k]).trim(); return s.length > max ? false : (s || null); };
+      var serial = tx('serial', 80), loc = tx('location', 120), bill = tx('bukku_bill', 40), note = tx('note', 2000);
+      if (serial === false) return { error: 'too-long', field: 'serial', max: 80 };
+      if (loc === false) return { error: 'too-long', field: 'location', max: 120 };
+      if (bill === false) return { error: 'too-long', field: 'bukku_bill', max: 40 };
+      if (note === false) return { error: 'too-long', field: 'note', max: 2000 };
+      var cd = v.condition || 'good';
+      if (['new', 'good', 'fair', 'damaged'].indexOf(cd) < 0) return { error: 'bad-condition' };
+      if (v.supplier_id && !(DB.suppliers || []).some(function (s) { return s.id === v.supplier_id; })) return { error: 'bad-supplier' };
+      var bought = v.purchased_on || null, wu = v.warranty_until || null;
+      if (bought && (!/^\d{4}-\d{2}-\d{2}$/.test(bought) || bought > today || bought < '1990-01-01')) return { error: 'bad-date', field: 'purchased_on' };
+      if (wu && (!/^\d{4}-\d{2}-\d{2}$/.test(wu) || (bought && wu < bought))) return { error: 'bad-date', field: 'warranty_until' };
+      var cost = v.cost == null || v.cost === '' ? null : v.cost;
+      if (cost != null && (typeof cost !== 'number' || cost < 0 || cost >= 1e7 || Math.round(cost * 100) / 100 !== cost)) return { error: 'bad-cost' };
+      var vals = { type_id: v.type_id, name: nm, serial: serial, location: loc, condition: cd, supplier_id: v.supplier_id || null, purchased_on: bought,
+        cost: cost, warranty_until: wu, bukku_bill: bill, note: note };
+      if (!sa) {
+        var fm = DB.id_formats.asset, ref;
+        do { ref = fm.prefix + '-' + ('000000' + fm.next_no).slice(-Math.max(fm.width, String(fm.next_no).length)); fm.next_no++; }
+        while (DB.assets.some(function (x) { return x.ref.toUpperCase() === ref.toUpperCase(); }));
+        sa = Object.assign({ id: nid('ast'), ref: ref, made_by: me.name, made_by_id: me.id, created_at: now, updated_at: now }, vals);
+        DB.assets.push(sa);
+        logAct('asset.added', sa.ref, sa.name + ' added');
+        return { ok: true, id: sa.id, row: astJson(sa.id) };
+      }
+      var moved = Object.keys(vals).filter(function (k) { return JSON.stringify(vals[k]) !== JSON.stringify(sa[k] == null ? null : sa[k]); });
+      if (!moved.length) return { ok: true, same: true, id: sa.id, row: astJson(sa.id) };
+      Object.assign(sa, vals, { updated_at: now, updated_by: me.name });
+      logAct('asset.edited', sa.ref, sa.name + ': ' + moved.join(', ') + ' changed');
+      return { ok: true, id: sa.id, row: astJson(sa.id) };
+    }
+    if (name === 'asset_assign') {
+      var ga = find(a.p_asset);
+      if (!ga) return { error: 'not-found' };
+      var gp = person(a.p_member);
+      if (!gp) return { error: 'bad-colleague' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.p_on || '')) || a.p_on > today) return { error: 'bad-date' };
+      if (a.p_due && a.p_due < a.p_on) return { error: 'bad-due' };
+      var gc = a.p_condition || 'good';
+      if (['new', 'good', 'fair', 'damaged'].indexOf(gc) < 0) return { error: 'bad-condition' };
+      if (DB.asset_assignments.some(function (h) { return h.asset_id === ga.id && !h.returned_on; })) return { error: 'not-available', row: astJson(ga.id) };
+      if (astOpenLoan(ga.id)) return { error: 'on-loan', row: astJson(ga.id) };
+      var gh = { id: nid('ash'), asset_id: ga.id, member_id: gp.id, member_name: gp.name, handed_on: a.p_on, handed_by: me.name, handed_by_id: me.id, condition: gc,
+        due_back: a.p_due || null, terms_version: null, acked_at: null, returned_on: null, received_by: null, return_condition: null, return_note: null, created_at: now, updated_at: now };
+      DB.asset_assignments.push(gh);
+      astNotify(gp.id, 'asset.issued', 'Acknowledge ' + ga.name, 'Handed over by ' + me.name + ' on ' + dayWord(a.p_on) + '. Read the asset terms and acknowledge.', 'asset.issued:' + gh.id);
+      logAct('asset.assigned', ga.ref, ga.name + ' assigned to ' + gp.name);
+      return { ok: true, id: gh.id, row: astJson(ga.id) };
+    }
+    if (name === 'asset_return') {
+      var rh = DB.asset_assignments.filter(function (h) { return h.id === a.p_assignment; })[0];
+      if (!rh) return { error: 'not-found' };
+      if (rh.returned_on) return { error: 'returned' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.p_on || '')) || a.p_on > today || a.p_on < rh.handed_on) return { error: 'bad-date' };
+      if (!cond[a.p_condition]) return { error: 'bad-condition' };
+      var rn = String(a.p_note || '').trim();
+      if ((a.p_condition === 'damaged' || a.p_condition === 'missing') && !rn) return { error: 'note-needed' };
+      Object.assign(rh, { returned_on: a.p_on, received_by: me.name, received_by_id: me.id, return_condition: a.p_condition, return_note: rn || null, returned_at: now, updated_at: now });
+      var ra = find(rh.asset_id);
+      astNotify(rh.member_id, 'asset.returned', 'Returned: ' + ra.name, 'Received by ' + me.name + ' on ' + dayWord(a.p_on) + ' · ' + cond[a.p_condition], 'asset.returned:' + rh.id);
+      logAct('asset.returned', ra.ref, ra.name + ' returned by ' + rh.member_name + ' · ' + cond[a.p_condition]);
+      return { ok: true, row: astJson(ra.id) };
+    }
+    if (name === 'asset_undo') {
+      if (['assign', 'return'].indexOf(a.p_kind) < 0) return { error: 'bad-request' };
+      var uh = DB.asset_assignments.filter(function (h) { return h.id === a.p_id; })[0];
+      if (!uh) return { error: 'not-found' };
+      var ua = find(uh.asset_id);
+      if (a.p_kind === 'assign') {
+        if (uh.returned_on) return { error: 'returned' };
+        if (uh.acked_at) return { error: 'acknowledged' };
+        DB.asset_assignments = DB.asset_assignments.filter(function (h) { return h.id !== uh.id; });
+        DB.ops_notifications = (DB.ops_notifications || []).filter(function (n) { return n.dedupe_key !== 'asset.issued:' + uh.id; });
+        logAct('asset.undone', ua.ref, ua.name + ': assignment to ' + uh.member_name + ' undone');
+      } else {
+        if (!uh.returned_on) return { error: 'not-returned' };
+        if (DB.asset_assignments.some(function (h) { return h.asset_id === ua.id && h.id !== uh.id && h.created_at > uh.created_at; })) return { error: 'moved-on' };
+        Object.assign(uh, { returned_on: null, received_by: null, received_by_id: null, return_condition: null, return_note: null, returned_at: null, updated_at: now });
+        DB.ops_notifications = (DB.ops_notifications || []).filter(function (n) { return n.dedupe_key !== 'asset.returned:' + uh.id; });
+        logAct('asset.undone', ua.ref, ua.name + ': return by ' + uh.member_name + ' undone');
+      }
+      return { ok: true, row: astJson(ua.id) };
+    }
+    if (name === 'asset_file_add') {
+      var fa = find(a.p_asset);
+      if (!fa) return { error: 'not-found' };
+      if (['receipt', 'photo', 'handover', 'return', 'damage', 'police', 'quote', 'proof'].indexOf(a.p_kind) < 0) return { error: 'bad-kind' };
+      if (!new RegExp('^private/assets/' + fa.id + '/[0-9a-f-]{36}\\.(jpg|png|pdf)$').test(String(a.p_key || ''))) return { error: 'bad-key' };
+      var fr = { id: nid('asf'), asset_id: fa.id, assignment_id: null, kind: a.p_kind, key: a.p_key, name: String(a.p_name || 'File').slice(0, 160), size: a.p_size || null,
+        made_by: me.name, created_at: now, removed_at: null };
+      DB.asset_files.push(fr);
+      logAct('asset.file', fa.ref, fa.name + ': ' + (a.p_kind === 'receipt' ? 'receipt' : 'photo') + ' added');
+      return { ok: true, id: fr.id };
+    }
+    if (name === 'asset_file_remove') {
+      var rf = DB.asset_files.filter(function (x) { return x.id === a.p_file; })[0];
+      if (!rf) return { error: 'not-found' };
+      var rem = a.p_remove !== false;
+      if (!!rf.removed_at === rem) return { ok: true, same: true };
+      rf.removed_at = rem ? now : null;
+      var rfa = find(rf.asset_id);
+      logAct('asset.file', rfa.ref, rfa.name + ': ' + rf.name + (rem ? ' removed' : ' restored'));
+      return { ok: true };
+    }
+    return { error: 'bad-request' };
+  }
+
+  function astR2Db() {
+    if (DB.asset_reports) return;
+    var BOSS = ((DB.team_members || []).filter(function (m) { return m.id === 't0'; })[0] || {}).name || '';
+    var sup = (DB.suppliers || [])[0] || {};
+    var mon = function (k) { var d = new Date(appToday() + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 10); };
+    var ago = function (d) { return new Date(Date.now() - d * 864e5).toISOString(); };
+
+    DB.asset_reports = [
+      { id: 'asr1', ref: 'DMG-0001', asset_id: 'ast1', member_id: 't2', member_name: 'Aisyah', kind: 'damaged', happened_on: '2026-11-17',
+        what: 'Dropped from the table at the client’s shoot. The screen is cracked across the left half; the laptop still starts.',
+        made_by: 'Aisyah', made_by_id: 't2', rec: { outcome: 'pays', cause: 'negligence', cost: 1400, pct: 100, amount: 1400, how: 'salary', months: 4, note: 'Repair quote attached.', by: BOSS, at: ago(15) },
+        final: { outcome: 'pays', cause: 'negligence', cost: 1400, pct: 100, amount: 1400, how: 'salary', months: 4, note: 'Repair quote from the repairer attached.', by: BOSS, at: ago(14) },
+        window_days: 7, accepted_at: ago(11), consent_name: 'Aisyah binti Rahman',
+        consent_words: 'I agree to RM 350.00 being deducted from my salary each month until RM 1,400.00 is paid.', rounds: [], created_at: ago(18), updated_at: ago(11) },
+      { id: 'asr2', ref: 'DMG-0002', asset_id: 'ast2', member_id: 't1', member_name: 'Qiao Rou', kind: 'stopped', happened_on: appToday(),
+        what: 'The phone no longer charges.', made_by: BOSS, made_by_id: 't0', rec: { outcome: 'repair', cause: 'wear', cost: 300, pct: null, amount: 0, how: null, months: null, note: '', by: BOSS, at: ago(0) },
+        final: null, rounds: [], created_at: ago(1), updated_at: ago(0) }];
+    DB.asset_payments = [0, 1, 2, 3].map(function (i) {
+      return { id: 'asp' + (i + 1), report_id: 'asr1', member_id: 't2', kind: 'salary', month: mon(i), n: i + 1, of_n: 4, amount: 350, paid_on: null, note: null,
+        done_at: i === 0 ? ago(2) : null, done_by: i === 0 ? BOSS : null, created_at: ago(11) };
+    });
+    DB.asset_repairs = [
+      { id: 'asp_r1', asset_id: 'ast1', why: 'damage', report_id: 'asr1', supplier_id: sup.id || null, supplier_name: sup.name || 'Machines Sdn Bhd', sent_on: '2026-11-22', back_by: '2026-11-29',
+        cost: 1400, done_on: '2026-11-28', note: null, made_by: BOSS, created_at: ago(1), updated_at: ago(1) },
+      { id: 'asp_r2', asset_id: 'ast1', why: 'warranty', report_id: null, supplier_id: sup.id || null, supplier_name: sup.name || 'Machines Sdn Bhd', sent_on: '2026-03-03', back_by: null,
+        cost: 0, done_on: '2026-03-06', note: null, made_by: BOSS, created_at: '2026-03-03T02:00:00Z', updated_at: '2026-03-06T02:00:00Z' },
+
+      { id: 'asp_r3', asset_id: 'ast3', why: 'wear', report_id: null, supplier_id: sup.id || null, supplier_name: sup.name || 'Machines Sdn Bhd', sent_on: appToday(), back_by: null,
+        cost: 180, done_on: null, note: null, made_by: BOSS, created_at: ago(0), updated_at: ago(0) }];
+    DB.asset_disposals = [];
+    DB.asset_checks = [{ id: 'asc1', year: Number(appToday().slice(0, 4)), opened_on: appToday(), due_on: appToday(), closed_at: null, opened_by: 'Portal' }];
+    DB.asset_check_answers = [
+      { check_id: 'asc1', member_id: 't2', member_name: 'Aisyah', held: [{ id: 'ast1', ref: 'AST-0001', name: 'MacBook Air M3' }, { id: 'ast6', ref: 'AST-0006', name: 'Office access card 004417' },
+        { id: 'ast8', ref: 'AST-0008', name: 'Parking bay B2-14' }], kept: ['ast1', 'ast6'], note: 'I gave the parking bay back to HR in October.', answered_at: ago(0) },
+      { check_id: 'asc1', member_id: 't0', member_name: BOSS, held: [{ id: 'ast7', ref: 'AST-0007', name: 'Main door key 2' }], kept: null, note: null, answered_at: null },
+      { check_id: 'asc1', member_id: 't1', member_name: 'Qiao Rou', held: [{ id: 'ast2', ref: 'AST-0002', name: 'iPhone 15' }], kept: ['ast2'], note: null, answered_at: ago(0) }];
+    idFormats();
+    DB.id_formats.damage.next_no = Math.max(DB.id_formats.damage.next_no, 3);
+  }
+  function astRepJson(r, full) {
+    var a = DB.assets.filter(function (x) { return x.id === r.asset_id; })[0] || {};
+    var paid = DB.asset_payments.filter(function (p) { return p.report_id === r.id && p.done_at; }).reduce(function (t, p) { return t + Number(p.amount); }, 0);
+    var owed = r.final ? Math.max(0, Math.round((Number(r.final.amount || 0) - paid) * 100) / 100) : 0;
+    var state = !r.final ? (r.rec ? 'recommended' : r.rounds.length ? 'disputed' : 'reported') : owed === 0 ? 'closed' : !r.accepted_at && !paid ? 'decided' : 'settling';
+    var until = r.final ? new Date(Date.parse(String(r.final.at).slice(0, 10) + 'T00:00:00Z') + (r.window_days || 7) * 864e5).toISOString().slice(0, 10) : null;
+    var out = { id: r.id, ref: r.ref, asset_id: r.asset_id, asset: a.name, asset_ref: a.ref, member_id: r.member_id, name: r.member_name, kind: r.kind,
+      happened_on: r.happened_on, what: r.what, made_by: r.made_by, made_by_id: r.made_by_id, created_at: r.created_at, updated_at: r.updated_at, state: state,
+      paid: paid, owed: owed, until: until, final: r.final ? JSON.parse(JSON.stringify(r.final)) : null, accepted_at: r.accepted_at || null,
+      consent_name: r.consent_name || null, consent_words: r.consent_words || null,
+      lines: DB.asset_payments.filter(function (p) { return p.report_id === r.id; }).sort(function (x, y) { return String(x.month || '9').localeCompare(String(y.month || '9')) || String(x.created_at).localeCompare(String(y.created_at)); })
+        .map(function (p) { return { id: p.id, kind: p.kind, month: p.month, n: p.n, of_n: p.of_n, amount: p.amount, paid_on: p.paid_on, note: p.note, done_at: p.done_at, done_by: p.done_by }; }) };
+    if (full) {
+      out.rec = r.rec ? JSON.parse(JSON.stringify(r.rec)) : null;
+      out.rounds = JSON.parse(JSON.stringify(r.rounds));
+      out.as_rec = !!(r.rec && r.final) && ['outcome', 'cause', 'cost', 'pct', 'amount', 'how', 'months'].every(function (k) { return JSON.stringify(r.rec[k]) === JSON.stringify(r.final[k]); });
+    }
+    return out;
+  }
+  function astR2State(id, base) {
+    if ((DB.asset_disposals || []).some(function (x) { return x.asset_id === id && !x.reverted_at; })) return 'disposed';
+    if ((DB.asset_repairs || []).some(function (x) { return x.asset_id === id && !x.done_on; })) return 'in_repair';
+    if ((DB.asset_reports || []).some(function (r) { return r.asset_id === id && (r.kind === 'lost' || r.kind === 'stolen') && astRepJson(r).state !== 'closed'; })) return 'lost';
+    return base;
+  }
+  function astR2Rpc(name, a, fresh) {
+    astDb(); astR2Db();
+    var me = opsMe(), now = new Date().toISOString(), today = appToday();
+    var may = function (l) { return !!me && opsAllowed('team.assets', l); };
+    var rep = function (id) { return DB.asset_reports.filter(function (r) { return r.id === id; })[0]; };
+    var find = function (id) { return DB.assets.filter(function (x) { return x.id === id; })[0]; };
+    var setting = function (k) { return Number(appSet(k, today)); };
+    var tell = function (member, kind, title, body, key, link) {
+      if (!member) return;
+      DB.ops_notifications = DB.ops_notifications || [];
+      if (DB.ops_notifications.some(function (n) { return n.dedupe_key === key; })) return;
+      DB.ops_notifications.push({ id: nid('n'), team_member_id: member, task_id: null, kind: kind, title: title, body: body, link: link || (location.origin + '/admin/?s=mine&view=assets'),
+        dedupe_key: key, read_at: null, created_at: now });
+    };
+    var mine = /^(asset_report_(mine|accept|dispute)|asset_check_answer)$/.test(name);
+    if (mine) { if (!me) return { error: 'not-team' }; if (!fresh) return { error: 'code-needed' }; }
+    var make = function (assetId, member, kind, on, what, files, asg) {
+      var ast = find(assetId);
+      if (!ast) return { error: 'not-found' };
+      if (astR2State(ast.id, '') === 'disposed') return { error: 'disposed' };
+      var t = (DB.team_members || []).filter(function (m) { return m.id === member && !m.removed_at && !m.system; })[0];
+      if (!t) return { error: 'bad-colleague' };
+      if (['damaged', 'lost', 'stolen', 'stopped'].indexOf(kind) < 0) return { error: 'bad-kind' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(on || '')) || on > today) return { error: 'bad-date' };
+      var w = String(what || '').trim();
+      if (!w) return { error: 'note-needed' };
+      if (w.length > 2000) return { error: 'too-long', field: 'what', max: 2000 };
+      if (kind === 'stolen' && !(files || []).length) return { error: 'police-needed' };
+      var f = DB.id_formats.damage, ref;
+      do { ref = f.prefix + '-' + ('000000' + f.next_no).slice(-Math.max(f.width, String(f.next_no).length)); f.next_no++; }
+      while (DB.asset_reports.some(function (r) { return r.ref === ref; }));
+      var r = { id: nid('asr'), ref: ref, asset_id: ast.id, member_id: t.id, member_name: t.name, kind: kind, happened_on: on, what: w, made_by: me.name, made_by_id: me.id,
+        rec: null, final: null, rounds: [], assignment_id: asg || null, created_at: now, updated_at: now };
+      DB.asset_reports.push(r);
+      (files || []).forEach(function (fid) { DB.asset_files.forEach(function (x) { if (x.id === fid) { x.report_id = r.id; if (x.kind === 'photo') x.kind = 'damage'; } }); });
+      (DB.team_members || []).forEach(function (m) {
+        if (m.id !== me.id && m.active !== false && !m.removed_at && m.is_admin)
+          tell(m.id, 'asset.reported', 'Damaged: ' + ast.name, r.ref + ' · ' + t.name, 'asset.reported:' + r.id + ':' + m.id, location.origin + '/admin/?s=team&tab=assets&report=' + r.id);
+      });
+      logAct('asset.reported', r.ref, ast.name + ': reported, about ' + t.name);
+      return { ok: true, id: r.id, ref: r.ref };
+    };
+    if (name === 'asset_report_mine') {
+      var holds = DB.asset_assignments.some(function (h) { return h.asset_id === a.p_asset && h.member_id === me.id && !h.returned_on; }) ||
+        (DB.asset_loans || []).some(function (l) { return l.asset_id === a.p_asset && l.out_to === me.id && !l.back_at; });
+      if (!holds) return { error: 'not-held' };
+      return make(a.p_asset, me.id, a.p_kind, a.p_on, a.p_what, a.p_files);
+    }
+    var check = function (r, v) {
+      v = v || {};
+      if (['pays', 'none', 'repair', 'insurance', 'writeoff'].indexOf(v.outcome) < 0) return { error: 'bad-outcome' };
+      var val = astJson(r.asset_id).value;
+      if (v.outcome !== 'pays') return { ok: true, v: { outcome: v.outcome, cause: v.cause || null, cost: v.cost == null ? null : v.cost, pct: null, amount: 0, how: null, months: null, note: v.note || '' } };
+      if (!v.cause) return { error: 'bad-cause' };
+      if (!(v.cost > 0)) return { error: 'bad-cost' };
+      if (val != null && v.cost > val) return { error: 'over-value', value: val };
+      if (typeof v.pct !== 'number' || v.pct < 0 || v.pct > 100) return { error: 'bad-pct' };
+      var amt = v.amount != null ? v.amount : Math.round(v.cost * v.pct) / 100;
+      if (!(amt > 0) || amt > v.cost) return { error: 'bad-amount', cost: v.cost };
+      if (['once', 'salary'].indexOf(v.how) < 0) return { error: 'bad-how' };
+      if (v.how === 'salary') {
+        if (!(v.months >= 1) || v.months % 1) return { error: 'bad-months' };
+        if (v.months > setting('asset_deduct_months')) return { error: 'too-many-months', max: setting('asset_deduct_months') };
+        if (Math.round(amt * 100 / v.months) / 100 > setting('asset_deduct_max')) return { error: 'over-month-cap', max: setting('asset_deduct_max') };
+      }
+      return { ok: true, v: { outcome: 'pays', cause: v.cause, cost: v.cost, pct: v.pct, amount: amt, how: v.how, months: v.how === 'salary' ? v.months : null, note: v.note || '' } };
+    };
+    if (name === 'asset_report_accept') {
+      var ra = rep(a.p_id);
+      if (!ra || ra.member_id !== me.id) return { error: 'not-found' };
+      if (!ra.final || !ra.final.amount) return { error: 'not-decided' };
+      if (ra.accepted_at) return { ok: true, same: true };
+      if (!a.p_agree) return { error: 'agree-needed' };
+      if (String(a.p_name || '').trim().length < 2) return { error: 'name-needed' };
+      ra.accepted_at = now; ra.consent_name = String(a.p_name).trim(); ra.updated_at = now;
+      if (ra.final.how === 'salary') {
+        var each = Math.round(ra.final.amount * 100 / ra.final.months) / 100;
+        for (var i = 0; i < ra.final.months; i++) {
+          var d = new Date(today + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1 + i);
+          DB.asset_payments.push({ id: nid('asp'), report_id: ra.id, member_id: me.id, kind: 'salary', month: d.toISOString().slice(0, 10), n: i + 1, of_n: ra.final.months,
+            amount: i === ra.final.months - 1 ? Math.round((ra.final.amount - each * (ra.final.months - 1)) * 100) / 100 : each, done_at: null, created_at: now });
+        }
+      }
+      (DB.ops_notifications || []).forEach(function (n) { if (String(n.dedupe_key).indexOf('asset.decided:' + ra.id) === 0) n.read_at = n.read_at || now; });
+      logAct('asset.accepted', ra.ref, 'Decision accepted. Signed ' + ra.consent_name);
+      return { ok: true };
+    }
+    if (name === 'asset_report_dispute') {
+      var rd = rep(a.p_id);
+      if (!rd || rd.member_id !== me.id) return { error: 'not-found' };
+      if (!rd.final || !rd.final.amount) return { error: 'not-decided' };
+      if (rd.accepted_at) return { error: 'accepted' };
+      if (astRepJson(rd).until < today) return { error: 'window-closed' };
+      var why = String(a.p_reason || '').trim();
+      if (!why) return { error: 'reason-needed' };
+      rd.rounds.push({ rec: rd.rec, final: rd.final, disputed_at: now, reason: why });
+      rd.rec = null; rd.final = null; rd.updated_at = now;
+      logAct('asset.disputed', rd.ref, 'Decision disputed: ' + why);
+      return { ok: true };
+    }
+    if (name === 'asset_check_answer') {
+      var c = DB.asset_checks.filter(function (x) { return x.id === a.p_check; })[0];
+      if (!c) return { error: 'not-found' };
+      if (c.closed_at) return { error: 'closed' };
+      var an = DB.asset_check_answers.filter(function (x) { return x.check_id === c.id && x.member_id === me.id; })[0];
+      if (!an) return { error: 'not-found' };
+      var kept = an.held.map(function (h) { return h.id; }).filter(function (k) { return (a.p_kept || []).indexOf(k) > -1; });
+      var note = String(a.p_note || '').trim() || null;
+      if (kept.length < an.held.length && !note) return { error: 'note-needed' };
+      Object.assign(an, { kept: kept, note: note, answered_at: now });
+      logAct('asset.check', 'Yearly check ' + c.year, 'Answered');
+      return { ok: true, state: astCkState(an) };
+    }
+    if (!may('view')) return { error: 'denied' };
+    if (name === 'asset_report_get') {
+      var rg = rep(a.p_id);
+      if (!rg) return { error: 'not-found' };
+      return { ok: true, row: astRepJson(rg, true), asset: astJson(rg.asset_id), decide_two: setting('asset_decide_two') === 1,
+        pays: { wear: setting('asset_pay_wear'), accident: setting('asset_pay_accident'), negligence: setting('asset_pay_negligence'), loss: setting('asset_pay_loss') },
+        limits: { months: setting('asset_deduct_months'), max: setting('asset_deduct_max') },
+        repairs: DB.asset_repairs.filter(function (x) { return x.report_id === rg.id; }).map(function (x) { return { id: x.id, supplier: x.supplier_name, cost: x.cost, sent_on: x.sent_on, done_on: x.done_on }; }),
+        files: DB.asset_files.filter(function (f) { return f.report_id === rg.id; }).map(function (f) { return { id: f.id, kind: f.kind, name: f.name, made_by: f.made_by, created_at: f.created_at, removed_at: f.removed_at }; }) };
+    }
+    if (name === 'asset_deductions_list') {
+      var m = String(a.p_month || today).slice(0, 8) + '01';
+      var months = {}; months[today.slice(0, 8) + '01'] = 1;
+      DB.asset_payments.forEach(function (p) { if (p.kind === 'salary') months[p.month] = 1; });
+      return { ok: true, month: m, months: Object.keys(months).sort().reverse(),
+        rows: DB.asset_payments.filter(function (p) { return p.kind === 'salary' && p.month === m; }).map(function (p) {
+          var r = rep(p.report_id), t = (DB.team_members || []).filter(function (x) { return x.id === p.member_id; })[0] || {}, as = find(r.asset_id) || {};
+          return { id: p.id, member_id: p.member_id, name: t.name || r.member_name, code: t.staff_code || null, report_id: r.id, ref: r.ref, asset: as.name, kind: r.kind,
+            n: p.n, of_n: p.of_n, amount: p.amount, done_at: p.done_at, done_by: p.done_by };
+        }) };
+    }
+    if (name === 'asset_checks_list') {
+      var lc = DB.asset_checks.slice().sort(function (x, y) { return y.year - x.year; })[0];
+      return { ok: true, year: Number(today.slice(0, 4)), month: setting('asset_check_month'), days: setting('asset_check_days'),
+        check: lc ? JSON.parse(JSON.stringify(lc)) : null,
+        rows: lc ? DB.asset_check_answers.filter(function (x) { return x.check_id === lc.id; }).map(function (x) { return Object.assign(JSON.parse(JSON.stringify(x)), { name: x.member_name, state: astCkState(x) }); })
+          .sort(function (x, y) { var o = { difference: 0, waiting: 1, confirmed: 2 }; return o[x.state] - o[y.state] || x.name.localeCompare(y.name); }) : [] };
+    }
+    if (name === 'asset_report_delete' || name === 'asset_report_revert' || name === 'asset_report_decide' || name === 'asset_repair_delete') {
+      if (!may('manage')) return { error: 'denied' };
+    }
+    if (!may('work')) return { error: 'denied' };
+    if (name === 'asset_report_add') return make(a.p_asset, a.p_member, a.p_kind, a.p_on, a.p_what, a.p_files, a.p_assignment);
+    var r = rep(a.p_id);
+    if (/^asset_report_/.test(name) && name !== 'asset_report_pay_undo' && !r) return { error: 'not-found' };
+    if (name === 'asset_report_edit') {
+      if (r.final) return { error: 'decided' };
+      Object.assign(r, { kind: a.p_kind, happened_on: a.p_on, what: String(a.p_what || '').trim(), updated_at: now });
+      logAct('asset.report_edited', r.ref, 'What happened changed');
+      return { ok: true };
+    }
+    if (name === 'asset_report_delete') {
+      if (String(a.p_ref || '').trim().toUpperCase() !== r.ref) return { error: 'mismatch' };
+      if (r.rec || r.final || r.rounds.length || DB.asset_repairs.some(function (x) { return x.report_id === r.id; })) return { error: 'in-use' };
+      DB.asset_reports = DB.asset_reports.filter(function (x) { return x.id !== r.id; });
+      logAct('asset.report_deleted', r.ref, 'Damage report deleted');
+      return { ok: true };
+    }
+    if (name === 'asset_report_recommend' || name === 'asset_report_decide') {
+      if (a.p_expected && r.updated_at !== a.p_expected) return { error: 'stale', row: astRepJson(r, true) };
+      if (r.final) return { error: 'decided' };
+      if (name === 'asset_report_decide' && setting('asset_decide_two') === 1 && !r.rec) return { error: 'not-recommended' };
+      var cv = check(r, a.p_values);
+      if (cv.error) return cv;
+      var by = Object.assign(cv.v, { by: me.name, at: now });
+      if (name === 'asset_report_recommend') { r.rec = by; logAct('asset.recommended', r.ref, OUT_WORD(cv.v)); }
+      else { r.final = by; r.window_days = setting('asset_dispute_days'); logAct('asset.decided', r.ref, OUT_WORD(cv.v));
+        tell(r.member_id, 'asset.decided', 'Decision: ' + (find(r.asset_id) || {}).name, cv.v.amount > 0 ? 'Accept or dispute.' : 'No charge.', 'asset.decided:' + r.id + ':' + now); }
+      r.updated_at = now;
+      return { ok: true };
+    }
+    if (name === 'asset_report_revert') {
+      if (!r.final) return { error: 'not-decided' };
+      if (DB.asset_payments.some(function (p) { return p.report_id === r.id && p.done_at; })) return { error: 'paid' };
+      DB.asset_payments = DB.asset_payments.filter(function (p) { return p.report_id !== r.id; });
+      Object.assign(r, { final: null, accepted_at: null, consent_name: null, consent_words: null, updated_at: now });
+      logAct('asset.reverted', r.ref, 'Decision reverted');
+      return { ok: true };
+    }
+    if (name === 'asset_report_pay') {
+      var owed = astRepJson(r).owed;
+      if (!r.final || !r.final.amount) return { error: 'not-decided' };
+      if (!(a.p_amount > 0) || a.p_amount > owed) return { error: 'bad-amount', owed: owed };
+      var left = a.p_amount, adj = [];
+      DB.asset_payments.filter(function (p) { return p.report_id === r.id && p.kind === 'salary' && !p.done_at; }).sort(function (x, y) { return y.month.localeCompare(x.month); }).forEach(function (p) {
+        if (left <= 0) return;
+        adj.push(JSON.parse(JSON.stringify(p)));
+        if (p.amount <= left) { left = Math.round((left - p.amount) * 100) / 100; DB.asset_payments = DB.asset_payments.filter(function (x) { return x.id !== p.id; }); }
+        else { p.amount = Math.round((p.amount - left) * 100) / 100; left = 0; }
+      });
+      var pl = { id: nid('asp'), report_id: r.id, member_id: r.member_id, kind: 'payment', month: null, amount: a.p_amount, paid_on: a.p_on, note: a.p_note || null, adjusted: adj,
+        done_at: now, done_by: me.name, created_at: now };
+      DB.asset_payments.push(pl);
+      logAct('asset.paid', r.ref, 'Payment recorded');
+      return { ok: true, id: pl.id };
+    }
+    if (name === 'asset_report_pay_undo') {
+      var up = DB.asset_payments.filter(function (p) { return p.id === a.p_line && p.kind === 'payment'; })[0];
+      if (!up) return { error: 'not-found' };
+      (up.adjusted || []).forEach(function (x) { DB.asset_payments = DB.asset_payments.filter(function (p) { return p.id !== x.id; }); DB.asset_payments.push(x); });
+      DB.asset_payments = DB.asset_payments.filter(function (p) { return p.id !== up.id; });
+      logAct('asset.paid', (rep(up.report_id) || {}).ref, 'Payment undone');
+      return { ok: true };
+    }
+    if (name === 'asset_deduction_done') {
+      var n = 0;
+      DB.asset_payments.forEach(function (p) { if ((a.p_ids || []).indexOf(p.id) > -1 && p.kind === 'salary' && !!p.done_at !== !!a.p_done) { p.done_at = a.p_done ? now : null; p.done_by = a.p_done ? me.name : null; n++; } });
+      if (n) logAct('asset.deducted', 'Deductions', n + (n === 1 ? ' line' : ' lines') + (a.p_done ? ' marked as deducted' : ' unmarked'));
+      return { ok: true, changed: n };
+    }
+    if (name === 'asset_repair_save') {
+      var v = a.p_values || {}, x = a.p_id ? DB.asset_repairs.filter(function (y) { return y.id === a.p_id; })[0] : null;
+      var aid = x ? x.asset_id : a.p_asset, ast = find(aid);
+      if (!ast) return { error: 'not-found' };
+      if (['warranty', 'wear', 'damage'].indexOf(v.why) < 0) return { error: 'bad-why' };
+      if (v.why === 'damage' && !DB.asset_reports.some(function (q) { return q.id === v.report_id && q.asset_id === aid; })) return { error: 'bad-report' };
+      var sp = (DB.suppliers || []).filter(function (s) { return s.id === v.supplier_id; })[0];
+      if (!sp) return { error: 'bad-supplier' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v.sent_on || '')) || v.sent_on > today) return { error: 'bad-date' };
+      if (v.back_by && v.back_by < v.sent_on) return { error: 'bad-back' };
+      if (!x) {
+        var st0 = astR2State(aid, '');
+        if (st0 === 'disposed') return { error: 'disposed' };
+        if (st0 === 'in_repair') return { error: 'in-repair' };
+        x = { id: nid('asp_r'), asset_id: aid, made_by: me.name, created_at: now };
+        DB.asset_repairs.push(x);
+      }
+      Object.assign(x, { why: v.why, report_id: v.why === 'damage' ? v.report_id : null, supplier_id: sp.id, supplier_name: sp.name, sent_on: v.sent_on, back_by: v.back_by || null,
+        cost: v.cost == null ? null : v.cost, note: v.note || null, done_on: x.done_on || null, updated_at: now });
+      logAct('asset.repair', ast.ref, ast.name + ' sent for repair to ' + sp.name);
+      return { ok: true, id: x.id };
+    }
+    if (name === 'asset_repair_done') {
+      var rx = DB.asset_repairs.filter(function (y) { return y.id === a.p_id; })[0];
+      if (!rx) return { error: 'not-found' };
+      rx.done_on = a.p_on || null; rx.updated_at = now;
+      logAct('asset.repaired', find(rx.asset_id).ref, a.p_on ? 'Repaired' : 'Repair reopened');
+      return { ok: true, row: astJson(rx.asset_id) };
+    }
+    if (name === 'asset_repair_delete') {
+      var dx = DB.asset_repairs.filter(function (y) { return y.id === a.p_id; })[0];
+      if (!dx) return { error: 'not-found' };
+      DB.asset_repairs = DB.asset_repairs.filter(function (y) { return y.id !== dx.id; });
+      logAct('asset.repair', find(dx.asset_id).ref, 'Repair deleted');
+      return { ok: true };
+    }
+    if (name === 'asset_dispose') {
+      var da = find(a.p_asset), dv = a.p_values || {};
+      if (!da) return { error: 'not-found' };
+      var sd = astJson(da.id).state;
+      if (sd === 'disposed') return { error: 'disposed' };
+      if (sd === 'in_repair') return { error: 'in-repair' };
+      if (DB.asset_assignments.some(function (h) { return h.asset_id === da.id && !h.returned_on; })) return { error: 'held' };
+      if (astOpenLoan(da.id)) return { error: 'on-loan' };
+      if (['sold', 'scrapped', 'lost', 'donated'].indexOf(dv.how) < 0) return { error: 'bad-how' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dv.on || '')) || dv.on > today) return { error: 'bad-date' };
+      var t0 = DB.asset_types.filter(function (y) { return y.id === da.type_id; })[0] || {};
+      DB.asset_disposals.push({ id: nid('asd'), asset_id: da.id, how: dv.how, disposed_on: dv.on, received: dv.received == null ? null : dv.received,
+        value_then: astValue(da.cost, da.purchased_on, t0.life_years, dv.on), note: dv.note || null, made_by: me.name, reverted_at: null, created_at: now });
+      logAct('asset.disposed', da.ref, da.name + ': ' + dv.how);
+      return { ok: true, row: astJson(da.id) };
+    }
+    if (name === 'asset_dispose_revert') {
+      var od = DB.asset_disposals.filter(function (y) { return y.asset_id === a.p_asset && !y.reverted_at; })[0];
+      if (!od) return { error: 'not-disposed' };
+      od.reverted_at = now; od.reverted_by = me.name;
+      logAct('asset.disposed', find(a.p_asset).ref, 'Disposal reverted');
+      return { ok: true, row: astJson(a.p_asset) };
+    }
+    if (name === 'asset_check_open') {
+      var yr = Number(today.slice(0, 4));
+      if (DB.asset_checks.some(function (y) { return y.year === yr; })) return { error: 'exists' };
+      var nc = { id: nid('asc'), year: yr, opened_on: today, due_on: new Date(Date.parse(today + 'T00:00:00Z') + setting('asset_check_days') * 864e5).toISOString().slice(0, 10), closed_at: null, opened_by: me.name };
+      DB.asset_checks.push(nc);
+      logAct('asset.check', 'Yearly check ' + yr, 'Yearly check opened');
+      return { ok: true, id: nc.id };
+    }
+    if (name === 'asset_check_close') {
+      var cc = DB.asset_checks.filter(function (y) { return y.id === a.p_id; })[0];
+      if (!cc) return { error: 'not-found' };
+      cc.closed_at = a.p_close ? now : null; cc.closed_by = a.p_close ? me.name : null;
+      logAct('asset.check', 'Yearly check ' + cc.year, a.p_close ? 'Yearly check closed' : 'Yearly check reopened');
+      return { ok: true };
+    }
+    return { error: 'bad-request' };
+  }
+  function astCkState(x) {
+    if (!x.answered_at) return 'waiting';
+    return !x.note && x.held.every(function (h) { return (x.kept || []).indexOf(h.id) > -1; }) ? 'confirmed' : 'difference';
+  }
+  function OUT_WORD(v) { return v.outcome === 'pays' ? 'Colleague pays RM ' + Number(v.amount).toFixed(2) : v.outcome; }
   function workOrderRpc(name, a) {
     var me = opsMe(), now = new Date().toISOString();
     if (!DB.work_orders) DB.work_orders = [];
@@ -7273,12 +8137,16 @@ function cardSlugFree(name, self, email) {
       if (!DB.id_formats.doc_standard) DB.id_formats.doc_standard = { prefix: 'DOC', width: 4, next_no: 1 };
 
       if (!DB.id_formats.payment) DB.id_formats.payment = { prefix: 'PAY', width: 4, next_no: 1 };
+
+      if (!DB.id_formats.asset) DB.id_formats.asset = { prefix: 'AST', width: 4, next_no: 1 };
+
+      if (!DB.id_formats.damage) DB.id_formats.damage = { prefix: 'DMG', width: 4, next_no: 1 };
       return DB.id_formats;
     }
     DB.id_formats = { creator: { prefix: 'ADC', width: 4, next_no: 1, pattern: '{creator}/R{nnn}' }, campaign: { prefix: 'CC', width: 3, next_no: 1 }, job: { pattern: '{creator}/{campaign}' }, trip: { prefix: 'OS', width: 2, next_no: 1 },
       request: { prefix: 'REQ', width: 3, next_no: 1 }, revision: { prefix: 'R', width: 1, next_no: 1 },
       doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 },
-      payment: { prefix: 'PAY', width: 4, next_no: 1 } };
+      payment: { prefix: 'PAY', width: 4, next_no: 1 }, asset: { prefix: 'AST', width: 4, next_no: 1 }, damage: { prefix: 'DMG', width: 4, next_no: 1 } };
     idBackfill();
     return DB.id_formats;
   }
@@ -7337,7 +8205,9 @@ function cardSlugFree(name, self, email) {
     guide: ['verification link'], performance: [], 'ad-report': ['short link address'],
     'ai-prompt': ['brand', 'handle', 'what', 'ai.report-draft.avoid'],
     pos: ['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link', 'agency', 'agency legal name'],
-    docsign: ['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link', 'agency', 'agency legal name']
+    docsign: ['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link', 'agency', 'agency legal name'],
+    team: ['first name', 'name', 'count', 'date', 'list', 'item', 'since', 'agency', 'agency legal name'],
+    'asset-terms': ['agency', 'agency legal name']
   };
 
   var TPL_TERMS = [
@@ -7435,6 +8305,13 @@ function cardSlugFree(name, self, email) {
       if (!DB.templates.some(function (x) { return x.key === r[0] && x.language === 'en' && x.version === 2; }))
         DB.templates.push({ id: nid('tp'), key: r[0], kind: 'quotation-terms', language: 'en', version: 2, subject: '', body: r[2],
           status: 'live', effective_from: r[1], sample: false });
+    });
+
+    [['en', 'Asset terms', 'Every asset handed to you remains the property of {agency}.\n\nUse it for work, keep it secure and take reasonable care of it.\n\nTell HR as soon as an asset is damaged, lost or stolen.\n\nDo not lend, sell or alter an asset, or install unlicensed software on it.\n\nReturn each asset when asked, and on your last working day, in the condition it was handed over, apart from fair wear.\n\nWhere an asset is damaged or lost through negligence, you may be asked to pay towards its repair or its current value, and only with your written consent.'],
+     ['zh', '资产条款', '交予您的每一项资产，始终属于{agency}所有。\n\n请将资产用于工作，妥善保管，并合理爱护。\n\n资产如有损坏、遗失或被盗，请立即告知人事部。\n\n请勿出借、出售或改装资产，亦不得在其中安装未经授权的软件。\n\n在公司要求时及您最后一个工作日，请按交付时的状况归还每一项资产，正常损耗除外。\n\n如资产因疏忽而损坏或遗失，公司可能要求您承担部分维修费用或其现值，惟须事先取得您的书面同意。']].forEach(function (r) {
+      if (DB.templates.some(function (x) { return x.key === 'asset.terms' && x.language === r[0]; })) return;
+      DB.templates.push({ id: nid('tp'), key: 'asset.terms', kind: 'asset-terms', language: r[0], version: 1, subject: r[1], body: r[2],
+        status: 'live', effective_from: '2026-12-05', sample: false });
     });
 
     [['en', 'Annual and unpaid leave must be applied for at least {leave notice days} in advance.'],
@@ -13189,6 +14066,26 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: tList(), error: null });
     }
 
+    if (/^(asset_report_(add|mine|get|edit|delete|recommend|decide|revert|accept|dispute|pay|pay_undo)|asset_(deductions_list|deduction_done|repair_save|repair_done|repair_delete|dispose|dispose_revert|checks_list|check_open|check_close|check_answer))$/.test(name)) {
+      var a2fr = window.__refuseRpc && window.__refuseRpc[name];
+      if (a2fr) return Promise.resolve({ data: null, error: { message: a2fr } });
+      var a2Fresh = (session && session.amr || []).some(function (x) {
+        return ['otp', 'magiclink', 'webauthn', 'passkey'].indexOf(x.method) > -1 && x.timestamp >= Math.floor(Date.now() / 1000) - 900;
+      });
+      var a2Out = astR2Rpc(name, args || {}, a2Fresh);
+      persist();
+      return Promise.resolve({ data: a2Out, error: null });
+    }
+    if (/^(assets_(list|mine)|asset_(get|save|delete|assign|return|undo|ack|terms_ack|types_list|type_save|type_delete|terms_status|file_may|file_add|file_key|file_remove|loans_list|loan_return)|scan_(read|take|return|undo))$/.test(name)) {
+      var afr = window.__refuseRpc && window.__refuseRpc[name];
+      if (afr) return Promise.resolve({ data: null, error: { message: afr } });
+      var aFresh = (session && session.amr || []).some(function (x) {
+        return ['otp', 'magiclink', 'webauthn', 'passkey'].indexOf(x.method) > -1 && x.timestamp >= Math.floor(Date.now() / 1000) - 900;
+      });
+      var aOut = assetRpc(name, args || {}, aFresh);
+      persist();
+      return Promise.resolve({ data: aOut, error: null });
+    }
     if (/^work_order_(prefill|preview|save|set|delete)$/.test(name)) {
       var wfr = window.__refuseRpc && window.__refuseRpc[name];
       if (wfr) return Promise.resolve({ data: null, error: { message: wfr } });
@@ -13202,7 +14099,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (dfr) return Promise.resolve({ data: null, error: { message: dfr } });
       var da = args || {}, dOut;
       idFormats();
-      if (name === 'id_formats_list') dOut = opsMe() ? ['creator', 'campaign', 'job', 'trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'payment'].map(function (k) { var f = DB.id_formats[k];
+      if (name === 'id_formats_list') dOut = opsMe() ? ['creator', 'campaign', 'job', 'trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
         var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : k === 'payment' ? posRefNext() : (f.next_no || null);
@@ -13214,7 +14111,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         dOut = dO && opsMe() ? DB.id_formats.job.pattern.replace('{creator}', (dC && dC.creator_code) || '').replace('{campaign}', (dM && dM.campaign_code) || '') : null;
       } else if (!opsGranted('team.settings', 'work')) dOut = { error: 'denied' };
       else {
-        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference'})[da.p_kind];
+        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference', asset: 'Asset reference', damage: 'Damage report reference'})[da.p_kind];
         if (!dF) dOut = { error: 'not-found' };
         else if (da.p_kind === 'job') {
           var dT = String(da.p_pattern || '').trim();
@@ -13223,6 +14120,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         } else {
           var dP = String(da.p_prefix || '').trim().toUpperCase(), dWd = Number(da.p_width), dN = Number(da.p_next);
           var dRows = da.p_kind === 'creator' ? (DB.creators || []).map(function (c) { return c.creator_code; }) : (DB.campaigns || []).map(function (m) { return m.campaign_code; });
+          if (da.p_kind === 'asset') { astDb(); dRows = DB.assets.map(function (x) { return x.ref.replace('-', ''); }); }
+          if (da.p_kind === 'damage') { astDb(); astR2Db(); dRows = DB.asset_reports.map(function (x) { return x.ref.replace('-', ''); }); }
           if (da.p_kind === 'trip' || da.p_kind === 'request' || da.p_kind === 'revision' || DOC_SERIES[da.p_kind] || da.p_kind === 'payment') { dRows = []; dN = dF.next_no; }
           var dTop = dRows.filter(function (c) { return c && new RegExp('^' + dP + '[0-9]+$').test(c); }).map(function (c) { return Number(c.slice(dP.length)); })
             .reduce(function (a, b) { return Math.max(a, b); }, 0);
@@ -13238,7 +14137,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (dN !== dF.next_no) dMv.push('next ' + dF.next_no + ' → ' + dN);
             var dRp = da.p_kind === 'creator' ? String(da.p_pattern || '').trim() : '';
             if (dRp && dRp !== dF.pattern) { dMv.push('payment details reference ' + (dF.pattern || 'not set') + ' → ' + dRp); }
-            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] ? 'Document numbers' : da.p_kind === 'payment' ? 'Payment numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
+            if (dMv.length) { dF.prefix = dP; dF.width = dWd; dF.next_no = dN; if (dRp) dF.pattern = dRp; logAct('team.changed', da.p_kind === 'trip' ? 'Outstation trip numbers' : da.p_kind === 'request' || da.p_kind === 'revision' ? 'Request and quotation numbers' : DOC_SERIES[da.p_kind] ? 'Document numbers' : da.p_kind === 'payment' ? 'Payment numbers' : da.p_kind === 'asset' ? 'Asset numbers' : da.p_kind === 'damage' ? 'Damage report numbers' : 'Creator and campaign IDs', dW + ': ' + dMv.join(', ')); }
             dOut = { ok: true };
           }
         }
@@ -17698,10 +18597,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var mtNow = Date.now();
 
       var PG_KEYS = ['admin', 'client', 'review', 'script', 'details', 'creators', 'creator', 'quote', 'supplier', 'verify',
-        'careers', 'feedback', 'home', 'notfound', 'card', 'pos'];
+        'careers', 'feedback', 'home', 'notfound', 'card', 'pos', 'sign', 'scan'];
       var PG_NAME = { admin: 'Console', client: 'Client portal', review: 'Content Review', script: 'Video Scripts', details: 'Details form',
         creators: 'Creator selection', creator: 'Creator page', quote: 'Quotation portal', supplier: 'Supplier form', verify: 'Verify a document',
-        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'Payments' };
+        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'Payments',
+        sign: 'Document signing', scan: 'Equipment scan' };
       var pgRow = function (k) {
         var rows = DB.app_flags || [];
         var f = rows.filter(function (x) { return x.key === 'page:' + k; })[0];
@@ -18978,7 +19878,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: JSON.parse(JSON.stringify(heOut)), error: null });
     }
 
-    if (/^pos_|^docsign_email_template/.test(name)) {
+    if (/^pos_|^docsign_email_template|^team_mail_pref|^team_email_template/.test(name)) {
       var psNo = function (e) { return Promise.resolve({ data: { error: e }, error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return psNo(window.__refuseRpc[name]);
       var psA = args || {};
@@ -19017,6 +19917,46 @@ function opsCodeRange(cid, period, ty, src, seq) {
         }
         persist();
         return Promise.resolve({ data: { ok: true }, error: null });
+      }
+
+      if (name === 'team_email_templates_get' || name === 'team_email_template_save') {
+        if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
+        if (!DB.team_email_templates) DB.team_email_templates = [
+          { kind: 'digest', lang: 'en', subject: '{count} waiting for you', body: '{list}', button: 'Open Dashboard' },
+          { kind: 'urgent', lang: 'en', subject: 'To acknowledge: {item}', body: 'Dear {first name},\n\n{item} has been waiting for your acknowledgement since {since}.', button: 'Open' }];
+        if (name === 'team_email_templates_get') return Promise.resolve({ data: { ok: true, rows: JSON.parse(JSON.stringify(DB.team_email_templates)) }, error: null });
+        var teT = DB.team_email_templates.filter(function (x) { return x.kind === psA.p_kind; })[0];
+        if (!teT) return psNo('not-found');
+        var teS = String(psA.p_subject || '').replace(/\s+/g, ' ').trim(), teB = String(psA.p_body || '').replace(/\r/g, '').trim(),
+          teN = String(psA.p_button || '').replace(/\s+/g, ' ').trim();
+        if (teS.length < 2 || teS.length > 200) return psNo('bad-subject');
+        if (teB.length < 2 || teB.length > 5000) return psNo('bad-body');
+        if (teN.length < 2 || teN.length > 40) return psNo('bad-button');
+        if (teT.kind === 'digest' && !/\{\s*list\s*\}/i.test(teB)) return psNo('no-list');
+        var teBad = tplCheck(teS + '\n' + teB + '\n' + teN, 'team');
+        if (teBad) return tplNo(teBad);
+        if (teT.subject !== teS || teT.body !== teB || teT.button !== teN) {
+          logAct('team.changed', 'Email templates', (teT.kind === 'digest' ? 'Daily reminder' : 'Urgent reminder') + ' · ' +
+            [teT.subject !== teS ? 'Subject: ' + teT.subject + ' → ' + teS : '', teT.body !== teB ? 'Message' : '', teT.button !== teN ? 'Button: ' + teT.button + ' → ' + teN : ''].filter(Boolean).join(' · '));
+          teT.subject = teS; teT.body = teB; teT.button = teN;
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
+      if (name === 'team_mail_pref' || name === 'team_mail_pref_set') {
+        var tmMe = opsMe();
+        if (!tmMe) return psNo('denied');
+        if (!DB.team_mail_prefs) DB.team_mail_prefs = [];
+        if (name === 'team_mail_pref_set') {
+          if (psA.p_mode != null && ['on', 'nopush', 'off'].indexOf(psA.p_mode) < 0) return psNo('bad-mode');
+          DB.team_mail_prefs = DB.team_mail_prefs.filter(function (x) { return x.member_id !== tmMe.id; });
+          if (psA.p_mode != null) DB.team_mail_prefs.push({ member_id: tmMe.id, mode: psA.p_mode, set_at: new Date().toISOString() });
+          persist();
+        }
+        var tmOwn = DB.team_mail_prefs.filter(function (x) { return x.member_id === tmMe.id; })[0];
+        var tmDef = appSet('team_mail_default', appToday());
+        return Promise.resolve({ data: { ok: true, mode: tmOwn ? tmOwn.mode : tmDef === 1 ? 'on' : tmDef === 0 ? 'off' : 'nopush',
+          own: Boolean(tmOwn), on: appSet('team_mail_on', appToday()) === 1 }, error: null });
       }
       if (name === 'pos_email_templates_get' || name === 'pos_email_template_save') {
         if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
@@ -19986,6 +20926,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'rpc:announcement_delete': ['team.announce', 'p_id', 'Announcement', 'announcements', 'id', 'body_en'],
         'rpc:campaign_file_delete': ['campaigns.files_delete', 'p_file', 'Approved file'],
         'rpc:department_delete': ['team.settings', 'p_key', 'Department', 'departments', 'key', 'name'],
+        'rpc:asset_delete': ['team.assets', 'p_id', 'Asset', 'assets', 'id', 'ref'],
+        'rpc:asset_type_delete': ['team.settings', 'p_id', 'Asset type', 'asset_types', 'id', 'name'],
         'rpc:industry_delete': ['team.settings', 'p_id', 'Industry', 'industries', 'id', 'name'],
         'rpc:public_holiday_delete': ['team.settings', 'p_day', 'Public holiday', 'public_holidays', 'day', 'name'],
         'rpc:tax_codes_delete': ['team.settings', 'p_codes', 'Tax code'],
@@ -20484,7 +21426,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           handbook_total: hbReq.length,
           handbook_done: hbReq.filter(function (d) { return (DB.handbook_reads || []).some(function (h) { return h.doc_id === d.id && h.member_id === ot.id && h.version_no === d.current_version && h.acked_at; }); }).length };
         Object.keys(known).forEach(function (k) { if (known[k] === undefined) delete known[k]; });
-        return eOk({ ticks: JSON.parse(JSON.stringify(og.ticks || {})), assets: JSON.parse(JSON.stringify(og.assets || [])), updated_at: og.updated_at || null, known: known,
+        return eOk({ ticks: JSON.parse(JSON.stringify(og.ticks || {})), assets: astOnboard(ot.id), assets_held: astHeld(ot.id), assets_may: opsAllowed('team.assets', 'work'),
+          updated_at: og.updated_at || null, known: known,
 
           hired_from: oc ? { id: oc.id, request_ref: oc.request_ref || null } : null });
       }
@@ -20494,6 +21437,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         LBL.exit = LBL.entry;
         var lbl = LBL[args.p_side] && LBL[args.p_side][args.p_key];
         if (!lbl) return eNo('bad-request');
+        if (args.p_side === 'exit' && args.p_on && astHeld(ot.id)) return eNo('assets-held');
         var tr = oRow(true), tk = args.p_side + ':' + args.p_key;
         if (!!args.p_on === (tk in tr.ticks)) return eOk({ same: true, ticks: JSON.parse(JSON.stringify(tr.ticks)), updated_at: tr.updated_at });
         if (args.p_on) tr.ticks[tk] = { at: eNow, by: eMe.name }; else delete tr.ticks[tk];
@@ -20501,6 +21445,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         eLog('team.edited', ot.name, 'Onboarding: ' + lbl + (args.p_side === 'entry' ? ' (entry)' : args.p_side === 'exit' ? ' (exit)' : '') + (args.p_on ? ' ticked' : ' unticked'));
         return eOk({ ticks: JSON.parse(JSON.stringify(tr.ticks)), updated_at: tr.updated_at });
       }
+
+      if (name === 'onboarding_assets_save') return eNo('moved');
       var al = args.p_assets;
       if (!Array.isArray(al) || al.length > 40) return eNo('bad-count');
       var aOut = [];

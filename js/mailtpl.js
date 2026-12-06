@@ -40,7 +40,8 @@
     'foot-long': 'Keep the fine print to 1,000 characters.',
     'no-code': 'Keep {code} in the message, where the code goes.',
     'code-in-subject': 'Remove {code} from the subject. The subject is shown on a phone\'s lock screen.',
-    'bad-button': 'Enter a button label of 2 to 40 characters.'
+    'bad-button': 'Enter a button label of 2 to 40 characters.',
+    'no-list': 'Keep {list} in the message, where the items go.'
   };
   /* The candidate emails (CANDIDATE EMAILS, 2026-11-21): each an automatic
      email with its own switch, hiring-mail's words before they were
@@ -77,8 +78,10 @@
   var L_NOT = { en: 'English not written', zh: '中文 not written' };
   /* Each family's name: its Settings row and the sheet's title, one copy. */
   var REC_WORD = { clients: 'Client email templates', suppliers: 'Supplier email templates', creators: 'Creator email templates',
-    candidates: 'Candidate email templates', codes: 'Sign-in email templates' };
-  var RECS = ['clients', 'suppliers', 'creators', 'candidates', 'codes'];
+    candidates: 'Candidate email templates', codes: 'Sign-in email templates', team: 'Team email templates' };
+  var RECS = ['clients', 'suppliers', 'creators', 'candidates', 'codes', 'team'];
+  /* A colleague's reminders (TEAM EMAIL REMINDERS, 2026-12-05). */
+  var TM_WORD = { digest: 'Daily reminder', urgent: 'Urgent reminder' };
 
   /* One read of a list; a refusal or a missing function is null, so a
      recipient whose part the reader may not open is left out. */
@@ -131,7 +134,8 @@
       on('clients', biz(), 'feedback_email_templates_get'),
       on('clients', biz(), 'quote_email_templates_get'),
       on('clients', biz(), 'pos_email_templates_get'),
-      on('clients', biz(), 'docsign_email_templates_get')
+      on('clients', biz(), 'docsign_email_templates_get'),
+      on('team', biz(), 'team_email_templates_get')
     ];
     var asked = calls.filter(Boolean).length;
     return Promise.all(calls).then(function (a) {
@@ -172,6 +176,11 @@
         out.push({ id: 'docsign:' + t.kind, rec: 'clients', sec: 'Signing', name: t.kind === 'request' ? 'Request to sign' : 'Signed copy', kind: 'docsign',
           btn: true, pvBtn: t.button, subject: t.subject, body: t.body, button: t.button || '',
           save: function (v) { return saveWith('docsign_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: v.button }); } });
+      });
+      ((a[13] && a[13].rows) || []).forEach(function (t) {
+        out.push({ id: 'team:' + t.kind, rec: 'team', sec: 'Reminders', name: TM_WORD[t.kind] || t.kind, kind: 'team',
+          btn: true, pvBtn: t.button, subject: t.subject, body: t.body, button: t.button || '',
+          save: function (v) { return saveWith('team_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: v.button }); } });
       });
       ((a[4] && a[4].rows) || []).forEach(function (t) {
         var to = t.audience === 'supplier' ? 'suppliers' : 'clients';
@@ -460,6 +469,7 @@
       : v.body.length < 2 ? ['body', SAID['bad-body']]
       : it.btn && (v.button.length < 2 || v.button.length > 40) ? ['button', SAID['bad-button']]
       : it.kind === 'invoice' && !/\{\s*invoices\s*\}/i.test(v.body) ? ['body', SAID['no-invoices']]
+      : it.id === 'team:digest' && !/\{\s*list\s*\}/i.test(v.body) ? ['body', SAID['no-list']]
       : it.kind === 'code' && /\{\s*code\s*\}/i.test(v.subject) ? ['subject', SAID['code-in-subject']]
       : it.kind === 'code' && !/\{\s*code\s*\}/i.test(v.body) ? ['body', SAID['no-code']]
       : bad.length ? ['body', L().unknownField(bad[0], list)] : null;

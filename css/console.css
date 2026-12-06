@@ -7791,6 +7791,97 @@ button.hir-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
 .hir-person-who b { font-weight: 500; }
 .hir-person-who small { font-size: 12.5px; color: var(--ink-mute); }
 
+/* Company assets (2026-12-05, js/assets.js): the register's figures over
+   its bar, a row an asset (the name over its reference, who holds it, its
+   value, its state), the phone row (`.prow`) on a phone. */
+#astTallies { margin: 0 0 12px; }
+#astTallies > .tally { margin-top: 0; }
+#astTallies .tally-cell small { display: block; font-size: 12.5px; color: var(--ink-mute); }
+/* The state column holds Waiting for acknowledgement whole. */
+.ast-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 120px 220px 16px; }
+.ast-row.is-picking { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 120px 220px 22px; cursor: pointer; }
+button.ast-row { width: 100%; border: 0; border-bottom: 1px solid var(--line-soft); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.ast-row:last-child { border-bottom: 0; }
+@media (hover: hover) { button.ast-row:hover { background: var(--sunk); } }
+button.ast-row:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -2px; }
+.ast-go { display: flex; justify-content: flex-end; color: var(--ink-mute); }
+.ast-go svg { width: 15px; height: 15px; }
+.ast-row .svc-amt b { font-weight: 500; }
+.ast-row .ast-who { display: none; }
+.is-narrow .ast-row .ast-who { display: block; }
+/* Loans (release 1b): the item, who holds it, when it went out or came
+   back (who returned it under), its state. */
+.ast-lrow { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 150px 220px 16px; }
+.ast-lrow .ast-val { display: flex; flex-direction: column; min-width: 0; }
+.ast-lrow .ast-val small { font-size: 12.5px; color: var(--ink-mute); }
+.ast-lrow .ast-when { font-size: 13.5px; }
+/* The record: its parts, a holder a row, files as quiet buttons. */
+/* A record without tabs: its pane stands level with its rail, an empty
+   status line taking no room. */
+#astRec .rec-panes > .msg:empty { display: none; }
+.ast-facts { margin: 0; padding: 4px 15px 12px; }
+.ast-files { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 15px 14px; }
+.ast-file { display: inline-flex; align-items: center; gap: 2px; }
+.ast-file.is-off > .btn { opacity: .55; }
+.ast-holds { display: flex; flex-direction: column; padding: 0 15px 8px; }
+.ast-hold { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+.ast-hold:first-child { border-top: 0; }
+.ast-hold-who { display: flex; flex-direction: column; min-width: 0; }
+.ast-hold-who b { font-weight: 500; }
+.ast-hold-who small { font-size: 12.5px; color: var(--ink-mute); }
+.ast-hold-end { display: inline-flex; align-items: center; gap: 12px; }
+.ast-log { padding: 0 15px 12px; }
+.ast-next { width: 100%; margin-top: 12px; }
+.railnote { margin: 0; font-size: 14px; color: var(--ink); }
+/* My records: what waits on the colleague first, one shaded line each. */
+.ast-mine { display: flex; flex-direction: column; gap: 12px; }
+.ast-ask { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px 16px; background: var(--sunk); border-radius: var(--radius); }
+.ast-ask-glyph { display: flex; color: var(--ink-mute); }
+.ast-ask-glyph svg { width: 15px; height: 15px; }
+.ast-ask-text { display: flex; flex-direction: column; min-width: 0; }
+.ast-ask-text b { font-weight: 500; }
+.ast-ask-text small { font-size: 12.5px; color: var(--ink-mute); }
+.ast-trow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 110px 76px; }
+/* Release 2 (2026-12-06): a report's row in the record, a repair's cost,
+   a decision's two boxes, the report's steps, the deduction and yearly
+   check tables. */
+button.ast-holdbtn { width: 100%; border: 0; border-top: 1px solid var(--line-soft); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.ast-holdbtn:first-child { border-top: 0; }
+@media (hover: hover) { button.ast-holdbtn:hover { background: var(--sunk); } }
+button.ast-holdbtn:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -2px; }
+.ast-sum { font-size: 13.5px; font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.ast-total .ast-hold-who b { font-weight: 600; }
+.ast-text { margin: 0; padding: 0 15px 12px; font-size: 14px; line-height: 1.55; }
+.ast-decide { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0 15px 12px; }
+.ast-box { background: var(--sunk); border-radius: var(--radius); padding: 14px 16px; }
+.ast-box h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.ast-box p { margin: 0; font-size: 14px; }
+.ast-box p.sub { margin-top: 4px; font-size: 12.5px; color: var(--ink-mute); }
+.ast-trackpart { margin: 16px 0; }
+.ast-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 14px 15px; list-style: none; }
+.ast-track li { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 2px solid var(--line); font-size: 13px; min-width: 0; }
+.ast-track li b { font-weight: 500; }
+.ast-track li small { font-size: 12px; color: var(--ink-mute); }
+.ast-track li.is-done { border-top-color: var(--ok-solid); }
+.ast-track li.is-now { border-top-color: var(--dot-wait); }
+.ast-track li.is-todo b { color: var(--ink-mute); }
+.ast-big { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ast-progress { height: 6px; margin: 0 15px 14px; border-radius: 999px; corner-shape: round; background: var(--line-soft); overflow: hidden; }
+.ast-progress > i { display: block; height: 100%; background: var(--fill); }
+.ast-drow { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 100px 120px 120px; }
+.ast-done .tickline { font-size: 13px; }
+#astDedList > .asknote { margin: 12px 0 0; }
+#astChkList { margin-top: 16px; }
+@media (max-width: 640px) {
+  .ast-track { grid-auto-flow: row; grid-auto-columns: auto; }
+}
+@media (max-width: 640px) {
+  .ast-ask { grid-template-columns: 18px minmax(0, 1fr); }
+  .ast-ask > .btn { grid-column: 2; justify-self: start; }
+  .ast-hold { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ast-hold-end { justify-content: space-between; }
+}
+
 /* A colleague's record (2026-10-18, js/team.js): the list and the Team strip
    step away while it is open. */
 #sectionTeam.is-member .tabline,
@@ -9046,7 +9137,7 @@ svg.sec {
    `--part-edge` and 16px from the next, so the parts read as parts and not
    as one piece of paper. */
 @media (min-width: 861px) {
-  :root:not(.has-tabbar) .console :is(#crmWork, #campWork, #crRec, #supRec, #teamRec)
+  :root:not(.has-tabbar) .console :is(#crmWork, #campWork, #crRec, #supRec, #teamRec, #astRec, #mineAssets)
     :is(.panel, .softpanel, .ovcard, .kcard, .readgroups, .rec-part, .rec-rail > .railblock) { --section-edge: var(--part-edge); }
 }
 .console .rec-part { min-width: 0; padding: 0 5px 2px; }
@@ -9059,7 +9150,7 @@ svg.sec {
 .console .rec-part > .viewhead:not(:has(~ :not(:empty):not([hidden]))) { padding-bottom: 12px; }
 /* Every heading in a record's panes is one size, whether it heads a card or
    the cards under it (a record's pane heads itself one way, 2026-11-03). */
-.console .rec:not(.cportal) .viewhead h2 { font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: -.01em; flex: 0 1 auto; }
+.console :is(.rec:not(.cportal), .ast-mine) .viewhead h2 { font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: -.01em; flex: 0 1 auto; }
 .console .rec-part > .viewhead .headmark { gap: 8px; }
 .console .rec-part .part-n { margin-left: 0; }
 .console .rec-part > .msg:empty { display: none; }
@@ -9298,20 +9389,20 @@ svg.sec {
 .is-narrow .ovw-bar:has(> .figs-eye) > .figs-eye { order: 1; margin-left: 0; }
 .is-narrow .ovw-bar:has(> .figs-eye) > .ovw-when { order: 2; flex: 0 0 100%; margin-left: 0; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
-:root.figs-off :where(#odTallies, #spyTallies) .tally-cell b,
+:root.figs-off :where(#odTallies, #spyTallies, #astTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
   .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
-:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt) { visibility: hidden; }
+:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b) { visibility: hidden; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
-:root.figs-off :where(#odTallies, #spyTallies) .tally-cell b,
+:root.figs-off :where(#odTallies, #spyTallies, #astTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value,
   .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
-:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt) { position: relative; }
+:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b) { position: relative; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot)::after,
-:root.figs-off :where(#odTallies, #spyTallies) .tally-cell b::after,
+:root.figs-off :where(#odTallies, #spyTallies, #astTallies) .tally-cell b::after,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
   .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig)::after,
-:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt)::after {
+:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b)::after {
   content: '\2022\2022\2022\2022'; content: '\2022\2022\2022\2022' / ''; visibility: visible;
   position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--ink-mute); font-weight: 400; }
 :root.figs-off .ovw-kpi > .ovw-kpi-fig::after, :root.figs-off .tl-fig-v::after { color: var(--ink); font-weight: 500; }
@@ -10320,3 +10411,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
   .dtpl-list .dtpl-act { width: auto; }
   .dtpl-list .dtpl-sub { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--ink-mute); }
 }
+/* Email reminders (2026-12-05): its label over a select the menu's width,
+   so its longest choice reads whole. */
+.acct-remind { display: grid; gap: 6px; padding: 8px 10px; }
+.acct-remind-word { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink); cursor: default; }
+.acct-remind-word svg { width: 15px; height: 15px; stroke-width: 1.8; flex: 0 0 auto; color: var(--ink-mute); }
+.acct-remind .select { width: 100%; }
+.popcard.is-dock.acct-menu .acct-remind-word { font-size: 15px; gap: 12px; }
+.popcard.is-dock.acct-menu .acct-remind-word svg { width: 17px; height: 17px; }

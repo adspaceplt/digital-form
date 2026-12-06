@@ -4144,7 +4144,13 @@ language sql immutable parallel safe as $$
     when action in ('service.added', 'service.changed', 'service.deleted',
                     'service.off', 'service.on', 'service.published') then 'services'
     when action in ('team.added', 'team.changed', 'team.edited', 'team.group_added',
-                    'team.group_changed', 'team.group_removed', 'team.invited', 'team.revealed') then 'team'
+                    'team.group_changed', 'team.group_removed', 'team.invited', 'team.revealed',
+                    'asset.acknowledged', 'asset.added', 'asset.assigned', 'asset.deleted', 'asset.edited',
+                    'asset.file', 'asset.returned', 'asset.type', 'asset.undone',
+                    'asset.reported', 'asset.report_edited', 'asset.report_deleted', 'asset.recommended', 'asset.decided',
+                    'asset.reverted', 'asset.accepted', 'asset.disputed', 'asset.paid', 'asset.deducted', 'asset.repair',
+                    'asset.repaired', 'asset.disposed', 'asset.check',
+                    'asset.loaned', 'asset.loan_returned', 'asset.loan_undone') then 'team'
     else 'other'
   end
   from (select p_action as action) t
@@ -8735,19 +8741,7 @@ begin
   perform public.push_queue('team', new.team_member_id,
     jsonb_build_object('en', jsonb_build_object('title', v_title, 'body', v_body),
                        'zh', jsonb_build_object('title', v_title, 'body', v_body)),
-    case when new.link is not null then new.link
-         when new.task_id is not null then '/admin/?s=work&open=' || new.task_id::text
-         when new.report_id is not null then '/admin/?s=reports&report=' || new.report_id::text
-         when new.script_id is not null then '/admin/?s=scripts&script=' || new.script_id::text
-         when new.client_id is not null then '/admin/?s=clients&client=' || new.client_id::text || '&tab=services'
-         when new.kind in ('client_left', 'tasks.empty', 'tasks.nudge') then '/admin/?s=work'
-         when new.kind = 'hr.letter' then '/admin/?s=mine&view=letters'
-         when new.kind = 'perf.disputed' then '/admin/?s=team&tab=performance'
-         when new.kind = 'perf.reflect' then '/admin/?s=mine&view=reflection'
-         when new.kind = 'perf.initiative' then '/admin/?s=mine&view=initiatives'
-         when new.kind like 'health.%' then '/admin/?s=mine&view=health'
-         when new.kind like 'perf.%' then '/admin/?s=mine'
-         else '/admin/' end,
+    public.ops_notification_url(new),
     case when new.task_id is not null then 'task-' || new.task_id::text
          when new.report_id is not null then 'report-' || new.report_id::text
          when new.script_id is not null then 'script-' || new.script_id::text
@@ -47671,86 +47665,8 @@ revoke all on function public.onboarding_may() from public, anon, authenticated;
 
 /* A tick on or off: the manual checklist items (`doc`) and the internal
    entry and exit steps; each keeps who and when. */
-create or replace function public.onboarding_tick(p_member uuid, p_side text, p_key text, p_on boolean)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  t public.team_members;
-  o public.team_onboarding;
-  k text := coalesce(p_side, '') || ':' || coalesce(p_key, '');
-  v_label text;
-begin
-  if me.id is null or not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
-  select * into t from public.team_members where id = p_member;
-  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  v_label := case
-    when p_side = 'doc' then case p_key when 'nda' then 'Non-Disclosure Agreement' when 'tp' then 'TP1 / TP2 / TP3'
-      when 'entryexit' then 'Entry/Exit Form' end
-    when p_side in ('entry', 'exit') then case p_key when 'email' then 'Company email' when 'systems' then 'AutoCount HRMS, Bukku and Digital Portal'
-      when 'files' then 'Work files access' when 'cp22' then 'CP22 / CP22A' when 'tp3' then 'TP3 / PCB release'
-      when 'device' then 'Device setup / cleanup' when 'desk' then 'Desk setup / cleanup' end end;
-  if v_label is null then return jsonb_build_object('error', 'bad-request'); end if;
-  insert into public.team_onboarding (member_id) values (p_member) on conflict (member_id) do nothing;
-  select * into o from public.team_onboarding where member_id = p_member for update;
-  if coalesce(p_on, false) = (o.ticks ? k) then return jsonb_build_object('ok', true, 'same', true, 'ticks', o.ticks, 'updated_at', o.updated_at); end if;
-  update public.team_onboarding
-     set ticks = case when p_on then ticks || jsonb_build_object(k, jsonb_build_object('at', now(), 'by', me.name)) else ticks - k end,
-         updated_at = now()
-   where member_id = p_member returning * into o;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.edited', t.name, 'Onboarding: ' || v_label
-    || case p_side when 'entry' then ' (entry)' when 'exit' then ' (exit)' else '' end || case when p_on then ' ticked' else ' unticked' end);
-  return jsonb_build_object('ok', true, 'ticks', o.ticks, 'updated_at', o.updated_at);
-end $$;
-revoke all on function public.onboarding_tick(uuid, text, text, boolean) from public, anon;
-grant execute on function public.onboarding_tick(uuid, text, text, boolean) to authenticated;
 
 /* The assets issued and returned, written whole over the list as read. */
-create or replace function public.onboarding_assets_save(p_member uuid, p_assets jsonb, p_expected timestamptz)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  t public.team_members;
-  o public.team_onboarding;
-  a jsonb;
-  v_out jsonb := '[]'::jsonb;
-  v_iss date; v_ret date;
-  i int := 0;
-begin
-  if me.id is null or not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
-  select * into t from public.team_members where id = p_member;
-  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if jsonb_typeof(p_assets) <> 'array' or jsonb_array_length(p_assets) > 40 then return jsonb_build_object('error', 'bad-count'); end if;
-  for a in select * from jsonb_array_elements(p_assets) loop
-    i := i + 1;
-    if coalesce(a->>'kind', '') not in ('access_card', 'key', 'device', 'namecard', 'folder', 'other') then
-      return jsonb_build_object('error', 'bad-kind', 'at', i);
-    end if;
-    if char_length(btrim(coalesce(a->>'detail', ''))) not between 1 and 200 then return jsonb_build_object('error', 'bad-detail', 'at', i); end if;
-    begin
-      v_iss := nullif(a->>'issued', '')::date;
-      v_ret := nullif(a->>'returned', '')::date;
-    exception when others then return jsonb_build_object('error', 'bad-date', 'at', i);
-    end;
-    if v_iss is null or v_iss < date '2023-08-14' or v_iss > date '2099-12-31' then return jsonb_build_object('error', 'bad-date', 'at', i); end if;
-    if v_ret is not null and (v_ret < v_iss or v_ret > date '2099-12-31') then return jsonb_build_object('error', 'bad-returned', 'at', i); end if;
-    v_out := v_out || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('kind', a->>'kind', 'detail', btrim(a->>'detail'),
-      'issued', v_iss, 'returned', v_ret)));
-  end loop;
-  insert into public.team_onboarding (member_id) values (p_member) on conflict (member_id) do nothing;
-  select * into o from public.team_onboarding where member_id = p_member for update;
-  if p_expected is not null and o.updated_at <> p_expected then
-    return jsonb_build_object('error', 'stale', 'assets', o.assets, 'ticks', o.ticks, 'updated_at', o.updated_at);
-  end if;
-  if o.assets = v_out then return jsonb_build_object('ok', true, 'same', true, 'assets', o.assets, 'updated_at', o.updated_at); end if;
-  update public.team_onboarding set assets = v_out, updated_at = now() where member_id = p_member returning * into o;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.edited', t.name, 'Onboarding: assets ' || jsonb_array_length(v_out)
-    || ' (' || (select count(*) from jsonb_array_elements(v_out) x where x ? 'returned') || ' returned)');
-  return jsonb_build_object('ok', true, 'assets', o.assets, 'updated_at', o.updated_at);
-end $$;
-revoke all on function public.onboarding_assets_save(uuid, jsonb, timestamptz) from public, anon;
-grant execute on function public.onboarding_assets_save(uuid, jsonb, timestamptz) to authenticated;
 
 -- END OF HIRING ONBOARDING -----------------------------------------------------
 
@@ -81890,42 +81806,6 @@ begin
   end loop;
 end $rr$;
 
-create or replace function public.onboarding_get(p_member uuid)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare
-  t public.team_members;
-  o public.team_onboarding;
-  r public.personnel_records;
-  w public.team_welcome;
-  c public.hiring_candidates;
-begin
-  if not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
-  select * into t from public.team_members where id = p_member;
-  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  select * into o from public.team_onboarding where member_id = p_member;
-  select * into r from public.personnel_records where team_member_id = p_member;
-  select * into w from public.team_welcome where member_id = p_member;
-  select * into c from public.hiring_candidates where member_id = p_member order by hired_at desc limit 1;
-  return jsonb_build_object('ok', true, 'updated_at', o.updated_at,
-    /* The application they were hired from: the candidate's id, its
-       reference for display (2026-11-29). */
-    'hired_from', case when c.id is not null then jsonb_build_object('id', c.id, 'request_ref', c.request_ref) end,
-    'ticks', coalesce(o.ticks, '{}'::jsonb), 'assets', coalesce(o.assets, '[]'::jsonb),
-    'known', jsonb_strip_nulls(jsonb_build_object(
-      'offer', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'offer' and d.state = 'confirmed'),
-      'contract', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'contract' and d.state = 'confirmed'),
-      'record', r.declared_at,
-      'nric', case when r.files ? 'nric_front' and r.files ? 'nric_back'
-                   then greatest((r.files->'nric_front'->>'at')::timestamptz, (r.files->'nric_back'->>'at')::timestamptz) end,
-      'welcome', w.acked_at, 'welcome_due', w.member_id is not null and w.acked_at is null,
-      'handbook_total', (select count(*) from public.handbook_docs d where d.required and d.archived_at is null
-                          and (d.current_version > 0 or d.link_url is not null)),
-      'handbook_done', (select count(*) from public.handbook_docs d join public.handbook_reads h
-                          on h.doc_id = d.id and h.member_id = p_member and h.version_no = d.current_version and h.acked_at is not null
-                         where d.required and d.archived_at is null and (d.current_version > 0 or d.link_url is not null)))));
-end $$;
-revoke all on function public.onboarding_get(uuid) from public, anon;
-grant execute on function public.onboarding_get(uuid) to authenticated;
 
 create or replace function public.hiring_add(p_values jsonb, p_idem text)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
@@ -89186,265 +89066,6 @@ insert into public.app_settings (key, from_date, value)
 select 'voice_close_s', date '2023-08-14', 10
  where not exists (select 1 from public.app_settings s where s.key = 'voice_close_s');
 
-create or replace function public.app_settings_set(p_from date, p_values jsonb)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare
-  v_me public.team_members; v_k text; v_v numeric; v_was numeric; v_name text; v_unit text; v_pre text;
-  v_today date := (now() at time zone public.agency_tz())::date;
-  v_keys constant text[] := array['lead_followup_hours', 'proposal_followup_days', 'sst_pct',
-    'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24', 'report_due_days', 'revision_due_days',
-    'ai_price_in', 'ai_price_out', 'meta_checks', 'approval_reminder_days', 'ai_price_search',
-    'reach_allowance_pct', 'priority_urgent_hours', 'priority_high_hours', 'priority_medium_hours',
-    'task_remind_hours', 'task_start_days', 'quote_valid_days', 'details_form_days', 'wa_repeat_hours',
-    'bench_cpr_low', 'bench_cpr_mid', 'bench_cpr_high', 'bench_cpr_top', 'bench_msg_min', 'bench_msg_target', 'bench_msg_max',
-    'bench_form_min', 'bench_form_target', 'bench_form_max', 'bench_cpm_min', 'bench_cpm_max', 'bench_cpl_rise',
-    'bench_reels_share', 'bench_ad_spend_pct', 'bench_adset_daily', 'vic_lead_followup_hours', 'vic_proposal_followup_days', 'fx_sgd',
-    'health_keep_months', 'health_leaver_months', 'abroad_days', 'abroad_remind_hours', 'analytics_from',
-    'analytics_change_pct', 'analytics_churn_pct', 'quote_reply_days', 'quote_details_days', 'quote_details_close_days', 'quote_wa_day', 'client_email_on', 'ai_price_image', 'report_post_links', 'creator_bill_on_completed',
-    'creator_pay_days_myr', 'creator_pay_days_other', 'task_past_days', 'hiring_invite_days', 'hiring_link_days', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'feedback_reuse_minutes', 'plan_db_mb', 'plan_db_alert_pct',
-    'timely_pct', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'hiring_decision_days', 'verify_code_from',
-    'work_start', 'work_end', 'work_lunch_min', 'work_weekend',
-    'health_cap_default', 'health_near_pct', 'health_task_hours', 'health_remind_days', 'health_alert',
-    'outstation_office_lat', 'outstation_office_lng', 'outstation_accuracy_m', 'outstation_keep_months',
-    'outstation_office_radius_m', 'outstation_remind_hours',
-    'reveal_seconds', 'ad_prepay_pct', 'ad_credit_fee_pct',
-    'activity_routine_months', 'activity_keep_months', 'jobs_keep_days', 'activity_window_days', 'send_undo_seconds',
-    'voice_on', 'voice_month_minutes', 'voice_wait_minutes', 'voice_keep_months', 'voice_written_minutes', 'voice_complete_days', 'voice_remind_days',
-    'voice_wrap_s', 'voice_close_s',
-    'watch_on', 'watch_at', 'watch_quiet_days', 'watch_wait_days', 'watch_refresh_day', 'leave_notice_days'];
-  v_moved text[] := '{}';
-  v_drop boolean; v_fw text; v_fv text;
-begin
-  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  v_me := public.ops_me();
-  if p_from is null or p_from < v_today then return jsonb_build_object('error', 'past', 'today', v_today); end if;
-  if jsonb_typeof(p_values) is distinct from 'object' then return jsonb_build_object('error', 'bad-value'); end if;
-  for v_k in select jsonb_object_keys(p_values) loop
-    if not (v_k = any(v_keys)) or jsonb_typeof(p_values -> v_k) <> 'number' then
-      return jsonb_build_object('error', 'bad-value', 'key', v_k);
-    end if;
-    v_v := (p_values ->> v_k)::numeric;
-    if round(v_v, case when v_k = 'fx_sgd' then 4 when v_k in ('outstation_office_lat', 'outstation_office_lng') then 6 else 2 end) <> v_v
-       or (v_k = 'fx_sgd' and (v_v < 0.5 or v_v > 10))
-       or (v_k in ('lead_followup_hours', 'vic_lead_followup_hours') and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
-       or (v_k in ('proposal_followup_days', 'vic_proposal_followup_days') and (v_v < 1 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'report_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'revision_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'approval_reminder_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'sst_pct' and (v_v < 0 or v_v > 100))
-       or (v_k like 'term_%' and (v_v < -100 or v_v > 100))
-       or (v_k like 'ai_price_%' and (v_v < 0 or v_v > 1000))
-       or (v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') and v_v not in (0, 1))
-       or (v_k = 'reach_allowance_pct' and (v_v < 0 or v_v > 5))
-       or (v_k like 'priority_%_hours' and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
-       or (v_k = 'task_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'task_start_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'task_past_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_invite_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_link_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_pool_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'ad_prepay_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'ad_credit_fee_pct' and (v_v < 0 or v_v > 100))
-       or (v_k = 'feedback_quiet_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'feedback_reuse_minutes' and (v_v < 0 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_keep_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
-       or (v_k = 'plan_db_mb' and (v_v < 100 or v_v > 1000000 or v_v <> trunc(v_v)))
-       or (v_k = 'plan_db_alert_pct' and (v_v < 10 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'timely_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'timely_late_days' and (v_v < 0 or v_v > 30 or round(v_v, 1) <> v_v))
-       or (v_k = 'stage_back_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_reply_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'session_idle_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'reveal_seconds' and (v_v < 10 or v_v > 600 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_decision_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k in ('quote_valid_days', 'details_form_days') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_reply_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_details_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_details_close_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k in ('creator_pay_days_myr', 'creator_pay_days_other') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'wa_repeat_hours' and (v_v < 0 or v_v > 168 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_wa_day' and (v_v < 0 or v_v > 500 or v_v <> trunc(v_v)))
-       or (v_k = 'health_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'health_leaver_months' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_routine_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_keep_months' and (v_v < 12 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'jobs_keep_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_window_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'send_undo_seconds' and (v_v < 10 or v_v > 300 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_month_minutes' and (v_v < 0 or v_v > 600 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_wait_minutes' and (v_v < 15 or v_v > 240 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_keep_months' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_written_minutes' and (v_v < 5 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_complete_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_remind_days' and (v_v < 1 or v_v > 6 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_wrap_s' and (v_v < 15 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_close_s' and (v_v < 5 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_at' and (v_v < 500 or v_v > 1159 or v_v <> trunc(v_v) or mod(v_v, 100) not in (11, 41)))
-       or (v_k = 'watch_quiet_days' and (v_v < 3 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_wait_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_refresh_day' and (v_v < 0 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'leave_notice_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'health_cap_default' and (v_v < 1 or v_v > 80 or v_v <> trunc(v_v)))
-       or (v_k = 'health_near_pct' and (v_v < 50 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'health_task_hours' and (v_v < 0.5 or v_v > 40 or v_v * 2 <> trunc(v_v * 2)))
-       or (v_k = 'health_remind_days' and (v_v < 0 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_office_lat' and (v_v < -90 or v_v > 90))
-       or (v_k = 'outstation_office_lng' and (v_v < -180 or v_v > 180))
-       or (v_k = 'outstation_accuracy_m' and (v_v < 5 or v_v > 500 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_office_radius_m' and (v_v < 20 or v_v > 1000 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_remind_hours' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
-       or (v_k = 'abroad_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'abroad_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'analytics_from' and (v_v < 202308 or v_v > 209912 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 12))
-       or (v_k = 'verify_code_from' and (v_v < 20230814 or v_v > 20991231 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 31 or mod(trunc(v_v / 100), 100) not between 1 and 12))
-       or (v_k in ('work_start', 'work_end') and (v_v < 0 or v_v > 2345 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 15, 30, 45)))
-       or (v_k = 'work_lunch_min' and (v_v < 0 or v_v > 180 or v_v <> trunc(v_v) or mod(v_v, 15) <> 0))
-       or (v_k = 'work_weekend' and v_v not in (0, 1, 2))
-       or (v_k = 'analytics_change_pct' and (v_v < 1 or v_v > 50 or v_v <> trunc(v_v)))
-       or (v_k = 'analytics_churn_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k in ('bench_reels_share') and (v_v < 0 or v_v > 100))
-       or (v_k = 'bench_ad_spend_pct' and (v_v < 1 or v_v > 100))
-       or (v_k = 'bench_cpl_rise' and (v_v < -100 or v_v > 100))
-       or (v_k like 'bench_%' and v_k not in ('bench_reels_share', 'bench_ad_spend_pct', 'bench_cpl_rise') and (v_v < 0 or v_v > 10000)) then
-      return jsonb_build_object('error', 'bad-value', 'key', v_k);
-    end if;
-  end loop;
-  /* A working day ends after it starts, as the two stand on the From day. */
-  if (p_values ? 'work_start' or p_values ? 'work_end')
-     and coalesce((p_values ->> 'work_end')::numeric, public.app_setting('work_end', p_from))
-      <= coalesce((p_values ->> 'work_start')::numeric, public.app_setting('work_start', p_from)) then
-    return jsonb_build_object('error', 'bad-hours');
-  end if;
-  /* A voice call closes after it wraps up: Close at fewer seconds left than
-     Wrap up at, as the two stand on the From day. */
-  if (p_values ? 'voice_wrap_s' or p_values ? 'voice_close_s')
-     and coalesce((p_values ->> 'voice_close_s')::numeric, public.app_setting('voice_close_s', p_from), 10)
-      >= coalesce((p_values ->> 'voice_wrap_s')::numeric, public.app_setting('voice_wrap_s', p_from), 30) then
-    return jsonb_build_object('error', 'bad-value', 'key', case when p_values ? 'voice_close_s' then 'voice_close_s' else 'voice_wrap_s' end);
-  end if;
-  for v_k in select jsonb_object_keys(p_values) loop
-    v_v := (p_values ->> v_k)::numeric;
-    v_was := public.app_setting(v_k, p_from);
-    if v_was is distinct from v_v then
-      /* A planned change saved back to the value in force the day before is
-         withdrawn: its row goes, rather than a second row restating it. */
-      v_drop := p_from > v_today
-        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date = p_from)
-        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date < p_from)
-        and public.app_setting(v_k, p_from - 1) = v_v;
-      if v_drop then
-        delete from public.app_settings s where s.key = v_k and s.from_date = p_from;
-      else
-        insert into public.app_settings (key, from_date, value, set_by, set_at)
-        values (v_k, p_from, v_v, v_me.id, now())
-        on conflict (key, from_date) do update set value = excluded.value, set_by = excluded.set_by, set_at = now();
-      end if;
-      v_name := case v_k when 'lead_followup_hours' then 'Lead follow-up limit' when 'proposal_followup_days' then 'Proposal follow-up limit'
-        when 'vic_lead_followup_hours' then 'VIC lead follow-up limit' when 'vic_proposal_followup_days' then 'VIC proposal follow-up limit'
-        when 'sst_pct' then 'SST' when 'term_1_3' then 'Under 3 months' when 'term_4_5' then '3-month commitment'
-        when 'term_6_11' then '6-month commitment' when 'term_12_23' then '12-month commitment' when 'term_18_23' then '18-month commitment' when 'term_24' then '24-month commitment'
-        when 'revision_due_days' then 'Revision due' when 'ai_price_in' then 'AI input price per million tokens'
-        when 'ai_price_out' then 'AI output price per million tokens' when 'ai_price_search' then 'AI web search price per thousand searches' when 'ai_price_image' then 'AI price per scene picture' when 'meta_checks' then 'Meta checks' when 'client_email_on' then 'Send by email' when 'report_post_links' then 'Posts linked to tasks' when 'creator_bill_on_completed' then 'Bill creators on Completed'
-        when 'approval_reminder_days' then 'Approval reminder' when 'reach_allowance_pct' then 'Reach allowance'
-        when 'priority_urgent_hours' then 'Urgent deadline' when 'priority_high_hours' then 'High deadline'
-        when 'priority_medium_hours' then 'Medium deadline' when 'task_remind_hours' then 'Task reminders'
-        when 'task_start_days' then 'Not started reminder' when 'task_past_days' then 'Past dates on new tasks' when 'hiring_invite_days' then 'Interview times within' when 'hiring_link_days' then 'Candidate link open' when 'hiring_pool_months' then 'Talent pool kept' when 'hiring_keep_months' then 'Closed candidates kept' when 'feedback_quiet_months' then 'Feedback last requested within' when 'feedback_reuse_minutes' then 'Same feedback request by email within' when 'quote_valid_days' then 'Quotation validity' when 'details_form_days' then 'Details form open'
-        when 'quote_reply_days' then 'Contact within'
-        when 'quote_details_days' then 'Details reply within' when 'quote_details_close_days' then 'Close after Reply by'
-        when 'plan_db_mb' then 'Database plan' when 'plan_db_alert_pct' then 'Database alert'
-        when 'timely_pct' then 'On time or early target' when 'timely_late_days' then 'Average lateness target'
-        when 'stage_back_days' then 'Past dates on stage moves'
-        when 'hiring_reply_days' then 'Interview reply time'
-        when 'session_idle_days' then 'Signed-in devices'
-        when 'reveal_seconds' then 'Hidden personal details'
-        when 'hiring_decision_days' then 'Decision time'
-        when 'creator_pay_days_myr' then 'Creator payment in MYR' when 'creator_pay_days_other' then 'Creator payment in other currencies'
-        when 'wa_repeat_hours' then 'WhatsApp sent again'
-        when 'quote_wa_day' then 'Quotation portal on WhatsApp'
-        when 'bench_cpr_low' then 'Property cost per result, tier 1 from' when 'bench_cpr_mid' then 'Property cost per result, tier 2 from'
-        when 'bench_cpr_high' then 'Property cost per result, tier 3 from' when 'bench_cpr_top' then 'Property cost per result, tier 3 up to'
-        when 'bench_msg_min' then 'Messaging cost per result, low' when 'bench_msg_target' then 'Messaging cost per result, target'
-        when 'bench_msg_max' then 'Messaging cost per result, high' when 'bench_form_min' then 'Lead form cost per result, low'
-        when 'bench_form_target' then 'Lead form cost per result, target' when 'bench_form_max' then 'Lead form cost per result, high'
-        when 'bench_cpm_min' then 'Cost per 1,000 impressions, low' when 'bench_cpm_max' then 'Cost per 1,000 impressions, high'
-        when 'bench_cpl_rise' then 'Yearly rise in cost per lead' when 'bench_reels_share' then 'Reels share of impressions'
-        when 'bench_ad_spend_pct' then 'Ad spend share of the budget' when 'bench_adset_daily' then 'Minimum daily budget per ad set'
-        when 'fx_sgd' then 'Singapore dollar rate'
-        when 'activity_routine_months' then 'Routine activity kept' when 'activity_keep_months' then 'Important activity kept'
-        when 'jobs_keep_days' then 'Automatic run history kept' when 'activity_window_days' then 'Activity lists show'
-        when 'send_undo_seconds' then 'Undo before sending'
-        when 'health_keep_months' then 'Health check-ins kept' when 'health_leaver_months' then 'Leavers'' health data kept'
-        when 'health_cap_default' then 'Health default weekly capacity' when 'health_near_pct' then 'Health near capacity'
-        when 'health_task_hours' then 'Health default hours per task' when 'health_remind_days' then 'Health check-in reminder'
-        when 'health_alert' then 'Health heavy workload notice'
-        when 'outstation_office_lat' then 'Office latitude' when 'outstation_office_lng' then 'Office longitude'
-        when 'outstation_accuracy_m' then 'Location accuracy limit' when 'outstation_keep_months' then 'Outstation trips kept'
-        when 'outstation_office_radius_m' then 'Office radius' when 'outstation_remind_hours' then 'Reminder for open trips'
-        when 'abroad_days' then 'Overseas approval' when 'abroad_remind_hours' then 'Overseas reminder'
-        when 'analytics_from' then 'Analytics counts from'
-        when 'verify_code_from' then 'Document IDs printed from'
-        when 'ad_prepay_pct' then 'Next month''s budget requested at' when 'ad_credit_fee_pct' then 'Agency Credit Term Fee'
-        when 'work_start' then 'Working hours start' when 'work_end' then 'Working hours end'
-        when 'work_lunch_min' then 'Lunch' when 'work_weekend' then 'Saturday and Sunday'
-        when 'analytics_change_pct' then 'Analytics change threshold' when 'analytics_churn_pct' then 'Analytics quarterly churn alert'
-        when 'voice_on' then 'Voice screening' when 'voice_month_minutes' then 'Voice minutes per month'
-        when 'voice_wait_minutes' then 'Voice screening wait for result' when 'voice_keep_months' then 'Voice transcripts kept'
-        when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Time to complete voice screening'
-        when 'voice_remind_days' then 'Voice screening reminder'
-        when 'voice_wrap_s' then 'Call wrap-up starts at' when 'voice_close_s' then 'Call ends at'
-        when 'watch_on' then 'Morning watch' when 'watch_at' then 'Morning watch time'
-        when 'watch_quiet_days' then 'Morning watch, client with no contact after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
-        when 'watch_refresh_day' then 'Morning watch refreshes per day'
-        when 'leave_notice_days' then 'Leave notice'
-        else 'Report due' end;
-      v_pre := case when v_k = 'fx_sgd' then 'RM ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then 'RM ' else '' end;
-      v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
-        when v_k in ('proposal_followup_days', 'vic_proposal_followup_days', 'report_due_days', 'revision_due_days', 'approval_reminder_days', 'task_start_days', 'task_past_days', 'quote_valid_days', 'details_form_days', 'quote_details_close_days', 'abroad_days', 'hiring_invite_days', 'hiring_link_days', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'health_remind_days', 'jobs_keep_days', 'activity_window_days', 'voice_complete_days', 'watch_quiet_days', 'watch_wait_days', 'leave_notice_days') then ' days'
-        when v_k = 'voice_remind_days' then ' days before Complete by'
-        when v_k in ('quote_reply_days', 'quote_details_days', 'creator_pay_days_myr', 'creator_pay_days_other', 'hiring_decision_days') then ' working days'
-        when v_k in ('quote_wa_day', 'watch_refresh_day') then ' per day'
-        when v_k = 'plan_db_mb' then ' MB'
-        when v_k in ('work_lunch_min', 'voice_month_minutes', 'voice_wait_minutes', 'voice_written_minutes', 'feedback_reuse_minutes') then ' minutes'
-        when v_k in ('reveal_seconds', 'send_undo_seconds') then ' seconds'
-        when v_k in ('voice_wrap_s', 'voice_close_s') then ' seconds left'
-        when v_k in ('outstation_accuracy_m', 'outstation_office_radius_m') then ' m'
-        when v_k = 'outstation_remind_hours' then ' hours'
-        when v_k in ('outstation_office_lat', 'outstation_office_lng') then ''
-        when v_k in ('health_keep_months', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'health_leaver_months', 'outstation_keep_months', 'activity_routine_months', 'activity_keep_months', 'voice_keep_months') then ' months'
-        when v_pre <> '' then '' else '%' end;
-      v_fw := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then case when v_was = 1 then 'On' else 'Off' end
-              when v_k = 'watch_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
-              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then coalesce(public.work_hours_word(v_k, v_was), 'not set')
-              when v_k = 'analytics_from' then coalesce(substr(public.register_day(to_date(v_was::bigint::text, 'YYYYMM')), 3), 'not set')
-              when v_k = 'verify_code_from' then coalesce(public.register_day(to_date(v_was::bigint::text, 'YYYYMMDD')), 'not set') else coalesce(v_pre ||
-              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') end;
-      v_fv := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then case when v_v = 1 then 'On' else 'Off' end
-              when v_k = 'watch_at' then public.work_hours_word('work_start', v_v)
-              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then public.work_hours_word(v_k, v_v)
-              when v_k = 'analytics_from' then substr(public.register_day(to_date(v_v::bigint::text, 'YYYYMM')), 3)
-              when v_k = 'verify_code_from' then public.register_day(to_date(v_v::bigint::text, 'YYYYMMDD')) else v_pre ||
-              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit end;
-      insert into public.activity_log (actor, action, subject, detail)
-      values (coalesce(v_me.name, 'admin'), 'team.changed', 'Settings',
-              case when v_drop then v_name || ': planned change withdrawn · ' || v_fw || ' from ' || public.register_day(p_from) ||
-                ', stays ' || v_fv else
-              case when v_k in ('analytics_from', 'verify_code_from', 'watch_at') or (v_k like 'work\_%' and v_k <> 'work_lunch_min') then v_name || ': ' || v_fw || ' → ' || v_fv || ' · from ' || public.register_day(p_from) else
-              v_name || ': ' || case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then
-                case when v_was = 1 then 'On' else 'Off' end || ' → ' || case when v_v = 1 then 'On' else 'Off' end ||
-                ' · from ' || public.register_day(p_from) else '' end ||
-              case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on') then '' else coalesce(v_pre ||
-              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') || ' → ' || v_pre ||
-              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit ||
-              ' · from ' || public.register_day(p_from) end end end);
-      v_moved := v_moved || v_k;
-    end if;
-  end loop;
-  return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
-end $$;
-revoke all on function public.app_settings_set(date, jsonb) from public, anon;
-grant execute on function public.app_settings_set(date, jsonb) to authenticated;
 
 /* voice-start: the candidate's choice, by their page's key (VOICE
    SCREENING RELEASE 3), the call's limit now the set's time limit and the
@@ -90007,97 +89628,6 @@ begin
   return v_ref;
 end $$;
 revoke all on function public.doc_series_ref(text, date) from public, anon, authenticated;
-
-create or replace function public.id_format_set(p_kind text, p_prefix text, p_width int, p_next bigint, p_pattern text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me  public.team_members := public.ops_me();
-  f   public.id_formats;
-  v_p text := upper(btrim(coalesce(p_prefix, '')));
-  v_t text := btrim(coalesce(p_pattern, ''));
-  v_top bigint;
-  v_moved text[] := '{}';
-  v_word text;
-  v_monthly boolean := p_kind in ('trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'payment');
-begin
-  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into f from public.id_formats where kind = p_kind for update;
-  if f.kind is null then return jsonb_build_object('error', 'not-found'); end if;
-  v_word := case p_kind when 'creator' then 'Creator ID' when 'campaign' then 'Campaign ID' when 'trip' then 'Outstation trip number'
-    when 'request' then 'Request number' when 'revision' then 'Quotation revision' when 'doc_letter' then 'Letters'
-    when 'doc_internal' then 'Internal forms' when 'doc_standard' then 'Standard documents' when 'payment' then 'Payment reference' else 'Job reference' end;
-  if p_kind = 'job' then
-    if length(v_t) > 40 or position('{creator}' in v_t) = 0 or position('{campaign}' in v_t) = 0 then
-      return jsonb_build_object('error', 'bad-pattern');
-    end if;
-    if v_t is distinct from f.pattern then
-      update public.id_formats set pattern = v_t, updated_at = now(), updated_by = me.id where kind = p_kind;
-      insert into public.activity_log (actor, action, subject, detail)
-      values (me.name, 'team.changed', 'Creator and campaign IDs', v_word || ': ' || f.pattern || ' → ' || v_t);
-    end if;
-    return jsonb_build_object('ok', true);
-  end if;
-  if v_p !~ '^[A-Z]{1,6}$' then return jsonb_build_object('error', 'bad-prefix'); end if;
-  if p_width is null or p_width < (case when p_kind = 'revision' then 1 when p_kind in ('request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment') then 3 else 2 end)
-     or p_width > (case p_kind when 'revision' then 3 else 6 end) then return jsonb_build_object('error', 'bad-width'); end if;
-  if p_next is null or p_next < 1 then return jsonb_build_object('error', 'bad-next'); end if;
-  -- A creator's payment details reference: its Creator ID and a run of n.
-  if p_kind = 'creator' and v_t <> '' and (length(v_t) > 40 or position('{creator}' in v_t) = 0 or v_t !~ '\{n{1,6}\}') then
-    return jsonb_build_object('error', 'bad-request-pattern');
-  end if;
-  -- The next number stays above every number in use under that prefix; a
-  -- trip's and a document series' number counts afresh each month, and a
-  -- request's letters are drawn at random, so none of them keeps a next
-  -- number.
-  if v_monthly then
-    v_top := null;
-  elsif p_kind = 'creator' then
-    select max(substring(c.creator_code from length(v_p) + 1)::bigint) into v_top
-      from public.creators c where c.creator_code ~ ('^' || v_p || '[0-9]+$');
-  else
-    select max(substring(m.campaign_code from length(v_p) + 1)::bigint) into v_top
-      from public.campaigns m where m.campaign_code ~ ('^' || v_p || '[0-9]+$');
-  end if;
-  if v_top is not null and p_next <= v_top then
-    return jsonb_build_object('error', 'bad-next', 'top', v_top);
-  end if;
-  v_moved := array_remove(array[
-    case when v_p <> f.prefix then 'prefix ' || f.prefix || ' → ' || v_p end,
-    case when p_width <> f.width then 'digits ' || f.width || ' → ' || p_width end,
-    case when not v_monthly and p_next <> f.next_no then 'next ' || f.next_no || ' → ' || p_next end,
-    case when p_kind = 'creator' and v_t <> '' and v_t is distinct from f.pattern
-         then 'payment details reference ' || coalesce(f.pattern, 'not set') || ' → ' || v_t end], null);
-  if cardinality(v_moved) = 0 then return jsonb_build_object('ok', true); end if;
-  update public.id_formats set prefix = v_p, width = p_width, next_no = case when v_monthly then f.next_no else p_next end,
-    pattern = case when p_kind = 'creator' and v_t <> '' then v_t else pattern end,
-    updated_at = now(), updated_by = me.id
-   where kind = p_kind;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', case when p_kind = 'trip' then 'Outstation trip numbers' when p_kind in ('request', 'revision') then 'Request and quotation numbers'
-    when p_kind in ('doc_letter', 'doc_internal', 'doc_standard') then 'Document numbers' when p_kind = 'payment' then 'Payment numbers' else 'Creator and campaign IDs' end, v_word || ': ' || array_to_string(v_moved, ', '));
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.id_format_set(text, text, int, bigint, text) from public, anon;
-grant execute on function public.id_format_set(text, text, int, bigint, text) to authenticated;
-
-create or replace function public.id_formats_list()
-returns jsonb language sql stable security definer set search_path = public as $$
-  select case when public.is_team() then coalesce(jsonb_agg(jsonb_build_object(
-           'kind', f.kind, 'prefix', f.prefix, 'width', f.width,
-           'next', case when f.kind = 'trip'
-                        then coalesce((select m.last from public.outstation_ref_months m
-                                        where m.month = to_char(now() at time zone public.agency_tz(), 'YYYYMM')), 0) + 1
-                        when f.kind in ('doc_letter', 'doc_internal', 'doc_standard') then public.doc_series_next(f.kind)
-                        when f.kind = 'payment' then public.pos_ref_next()
-                        else f.next_no end,
-           'pattern', f.pattern)
-           order by array_position(array['creator', 'campaign', 'job', 'trip', 'request', 'revision',
-             'doc_letter', 'doc_internal', 'doc_standard', 'payment'], f.kind)), '[]'::jsonb)
-         else '[]'::jsonb end
-    from public.id_formats f
-$$;
-revoke all on function public.id_formats_list() from public, anon;
-grant execute on function public.id_formats_list() to authenticated;
 
 
 /* A document type's who can use it: its own, else its family's. */
@@ -92678,31 +92208,558 @@ end $$;
 revoke all on function public.verify_find(text) from public, anon, authenticated;
 
 
-create or replace function public.template_fields_all() returns jsonb
+/* The signing page joins Page availability (DOCUMENT TEMPLATE SIGNING). */
+
+
+-- END OF DOCUMENT TEMPLATE SIGNING --------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- TEAM EMAIL REMINDERS (2026-12-05)
+-- ===========================================================================
+-- WHY: the user, 5 Dec 2026, approved the team email reminders mockup
+-- (mockups/team-reminders.html, #1749): a colleague who does not open the
+-- portal, or has no phone notifications on, is told by email what waits on
+-- them.
+--
+-- WHAT IT CHANGES
+--   * Four Business settings (`app_settings`, from a date): Team email
+--     reminders on (`team_mail_on`, 1), the daily email's time in the
+--     agency's zone (`team_mail_at`, HHMM on the half hour, 8:30am), the
+--     urgent email after (`team_mail_urgent_hours`, 24) and each colleague's
+--     default (`team_mail_default`: 2 only without phone notifications, 1
+--     on, 0 off); `app_settings_set` takes and words them.
+--   * `team_mail_prefs`: a colleague's own choice (on, nopush, off), RLS
+--     on, no policy, no grant; `team_mail_pref()` reads it with the
+--     default, `team_mail_pref_set(p_mode)` keeps it (null: the default).
+--   * `team_email_templates`: the two emails' words (digest, urgent),
+--     Settings, Templates, Emails, Team email templates
+--     (`team_email_templates_get`, `team_email_template_save`, template kind
+--     `team`); `template_fields` and `template_fields_all` take it.
+--   * `team_mail_ack_kinds`: the bell's kinds that ask to be acknowledged
+--     (`hr.letter`); a release adding one inserts its kind, no code.
+--   * `team_mail_detect()`: as the colleague calling it, what waits on them,
+--     plain data: to acknowledge (a required Handbook file, a performance
+--     review released to them, an unread notification of a kind in
+--     `team_mail_ack_kinds`), to approve (a due date change asked of
+--     them), Morning watch's items (`morning_watch_detect`: tasks late or
+--     due today, then the clients' items), and their unread notifications.
+--     Each with its words, its day and its address in the console
+--     (`ops_notification_url`, the push's own, one copy).
+--   * `team_mails`: each email to send, once (a daily one a colleague a day,
+--     an urgent one a colleague an item), RLS on, no policy, no grant. Kept
+--     30 days.
+--   * `team_mail_due()` (pg_cron `team-mail`, every ten minutes): on a
+--     working day (`is_working_day`, public holidays skipped) from
+--     `team_mail_at`, once a day (`job_beats`), and the urgent check on
+--     working days within working hours, for every active colleague whose
+--     choice holds (on; nopush where no device of theirs takes the bell's
+--     notifications), while Automatic emails are on (`auto_send_on`); queues
+--     what it found and wakes the edge function `team-mail`.
+--   * `team_mail_claim()` / `team_mail_done(…)`: the edge function's (service
+--     role) claim of the queue, the words filled, and its answer kept; the
+--     email is filed in Messages (`system_emails` kinds `team_digest`,
+--     `team_urgent`, read at Team View in `mail_log`).
+--   * `ops_notifications_push` reads its address from `ops_notification_url`.
+--
+-- ORDER: the pages (Settings reads the new keys as unset and draws no row;
+-- the account menu reads `missing-fn` and hides its row), then this file,
+-- then the edge function `team-mail`. Before the function is deployed the
+-- queue fills and the wake meets nothing; once it is, the next ten-minute
+-- run wakes it again, so nothing waits past the day. Safe to run twice.
+-- ROLLBACK: unschedule `team-mail`; drop the eleven new functions and the
+-- four tables; delete the four settings' rows; run `app_settings_set`,
+-- `template_fields`, `template_fields_all` and `mail_log` from
+-- 2026-12-01-morning-watch.sql and 2026-12-05-document-template-signing.sql
+-- (their last bands) and `ops_notifications_push` from schema.sql before
+-- this band; put `system_emails_kind_check` back as
+-- 2026-12-05-document-template-signing.sql holds
+-- it. The pages read `missing-fn` and draw nothing.
+-- ===========================================================================
+
+-- TEAM EMAIL REMINDERS -------------------------------------------------------
+
+insert into public.app_settings (key, from_date, value)
+select k.key, date '2023-08-14', k.value
+  from (values ('team_mail_on', 1), ('team_mail_at', 830), ('team_mail_urgent_hours', 24), ('team_mail_default', 2)) k(key, value)
+ where not exists (select 1 from public.app_settings s where s.key = k.key);
+
+create table if not exists public.team_mail_prefs (
+  member_id uuid primary key references public.team_members(id) on delete cascade,
+  mode      text not null check (mode in ('on', 'nopush', 'off')),
+  set_at    timestamptz not null default now()
+);
+alter table public.team_mail_prefs enable row level security;
+revoke all on table public.team_mail_prefs from public, anon, authenticated;
+
+/* The bell's kinds that ask the colleague to acknowledge something: an
+   unread one of these is To acknowledge in the daily email, and an urgent
+   email once it waits past the hours set. A release adding such a kind
+   inserts it here; nothing else changes. RLS on, no policy, no grant. */
+create table if not exists public.team_mail_ack_kinds (
+  kind text primary key
+);
+alter table public.team_mail_ack_kinds enable row level security;
+revoke all on table public.team_mail_ack_kinds from public, anon, authenticated;
+insert into public.team_mail_ack_kinds (kind) values ('hr.letter') on conflict do nothing;
+
+create table if not exists public.team_mails (
+  id         uuid primary key default gen_random_uuid(),
+  member_id  uuid not null references public.team_members(id) on delete cascade,
+  kind       text not null check (kind in ('digest', 'urgent')),
+  day        date not null,
+  item_key   text,
+  items      jsonb not null default '[]'::jsonb,
+  state      text not null default 'queued' check (state in ('queued', 'sending', 'sent', 'failed', 'unknown', 'skipped')),
+  claimed_at timestamptz,
+  sent_at    timestamptz,
+  error      text,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists team_mails_digest_once on public.team_mails (member_id, day) where kind = 'digest';
+create unique index if not exists team_mails_urgent_once on public.team_mails (member_id, item_key) where kind = 'urgent';
+create index if not exists team_mails_open_idx on public.team_mails (created_at) where state in ('queued', 'sending');
+alter table public.team_mails enable row level security;
+revoke all on table public.team_mails from public, anon, authenticated;
+
+/* The two emails' words (Settings, Templates, Emails, Team email
+   templates). English alone, as every email. {list} is where the daily
+   email's items stand. */
+create table if not exists public.team_email_templates (
+  kind        text not null check (kind in ('digest', 'urgent')),
+  lang        text not null check (lang in ('en')),
+  subject     text not null,
+  body        text not null,
+  button      text not null,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid references public.team_members(id) on delete set null,
+  primary key (kind, lang)
+);
+alter table public.team_email_templates enable row level security;
+revoke all on table public.team_email_templates from public, anon, authenticated;
+
+insert into public.team_email_templates (kind, lang, subject, body, button)
+select x.kind, x.lang, x.subject, x.body, x.button from (values
+  ('digest', 'en', '{count} waiting for you', '{list}', 'Open Dashboard'),
+  ('urgent', 'en', 'To acknowledge: {item}', E'Dear {first name},\n\n{item} has been waiting for your acknowledgement since {since}.', 'Open')
+) as x (kind, lang, subject, body, button)
+where not exists (select 1 from public.team_email_templates);
+
+/* Where a notification opens in the console: the bell's push and the
+   reminder emails read the one copy. */
+create or replace function public.ops_notification_url(n public.ops_notifications)
+returns text
+language sql stable set search_path = public as $$
+  select case when n.link is not null then n.link
+         when n.task_id is not null then '/admin/?s=work&open=' || n.task_id::text
+         when n.report_id is not null then '/admin/?s=reports&report=' || n.report_id::text
+         when n.script_id is not null then '/admin/?s=scripts&script=' || n.script_id::text
+         when n.client_id is not null then '/admin/?s=clients&client=' || n.client_id::text || '&tab=services'
+         when n.kind in ('client_left', 'tasks.empty', 'tasks.nudge') then '/admin/?s=work'
+         when n.kind = 'hr.letter' then '/admin/?s=mine&view=letters'
+         when n.kind = 'perf.disputed' then '/admin/?s=team&tab=performance'
+         when n.kind = 'perf.reflect' then '/admin/?s=mine&view=reflection'
+         when n.kind = 'perf.initiative' then '/admin/?s=mine&view=initiatives'
+         when n.kind like 'health.%' then '/admin/?s=mine&view=health'
+         when n.kind like 'perf.%' then '/admin/?s=mine'
+         else '/admin/' end
+$$;
+revoke all on function public.ops_notification_url(public.ops_notifications) from public, anon, authenticated;
+
+/* A day as a reminder says it: 4 Dec 2026 (Friday). */
+create or replace function public.team_mail_day(p_day date)
+returns text
+language sql immutable set search_path = public as $$
+  select public.register_day(p_day) || ' (' || to_char(p_day, 'FMDay') || ')'
+$$;
+revoke all on function public.team_mail_day(date) from public, anon, authenticated;
+
+/* The caller's choice as it stands: their own, else the default. */
+create or replace function public.team_mail_mode(p_member uuid)
+returns text
 language sql stable security definer set search_path = public as $$
-  select case when public.is_team() then jsonb_build_object(
-    'supplier', to_jsonb(public.template_fields('supplier')),
-    'client', to_jsonb(public.template_fields('client')),
-    'free', to_jsonb(public.template_fields('free')),
-    'invoice', to_jsonb(public.template_fields('invoice')),
-    'creator-details', to_jsonb(public.template_fields('creator-details')),
-    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
-    'meeting', to_jsonb(public.template_fields('meeting')),
-    'code', to_jsonb(public.template_fields('code')),
-    'candidate', to_jsonb(public.template_fields('candidate')),
-    'feedback', to_jsonb(public.template_fields('feedback')),
-    'quote', to_jsonb(public.template_fields('quote')),
-    'hr-document', to_jsonb(public.template_fields('hr-document')),
-    'consent', to_jsonb(public.template_fields('consent')),
-    'guide', to_jsonb(public.template_fields('guide')),
-    'performance', to_jsonb(public.template_fields('performance')),
-    'ad-report', to_jsonb(public.template_fields('ad-report')),
-    'letter', to_jsonb(public.template_fields('letter')),
-    'quotation-terms', to_jsonb(public.template_fields('quotation-terms')),
-    'ai-prompt', to_jsonb(public.template_fields('ai-prompt')),
-    'pos', to_jsonb(public.template_fields('pos')),
-    'docsign', to_jsonb(public.template_fields('docsign'))) end $$;
-grant execute on function public.template_fields_all() to authenticated;
+  select coalesce((select p.mode from public.team_mail_prefs p where p.member_id = p_member),
+    case coalesce(public.app_setting('team_mail_default', (now() at time zone public.agency_tz())::date), 2)
+      when 1 then 'on' when 0 then 'off' else 'nopush' end)
+$$;
+revoke all on function public.team_mail_mode(uuid) from public, anon, authenticated;
+
+/* Whether a colleague is emailed now: reminders on, the portal's automatic
+   emails on, their choice on, or nopush with no device of theirs taking
+   the bell's notifications. */
+create or replace function public.team_mail_wanted(p_member uuid)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.app_setting('team_mail_on', (now() at time zone public.agency_tz())::date), 1) = 1
+     and public.auto_send_on('email')
+     and case public.team_mail_mode(p_member)
+           when 'on' then true
+           when 'nopush' then not exists (select 1 from public.push_subscriptions s
+                                           where s.audience = 'team' and s.target = p_member)
+           else false end
+$$;
+revoke all on function public.team_mail_wanted(uuid) from public, anon, authenticated;
+
+/* The account menu's Email reminders: the caller's own choice. */
+create or replace function public.team_mail_pref()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('ok', true,
+    'mode', public.team_mail_mode(me.id),
+    'own', exists (select 1 from public.team_mail_prefs p where p.member_id = me.id),
+    'on', coalesce(public.app_setting('team_mail_on', (now() at time zone public.agency_tz())::date), 1) = 1);
+end $$;
+revoke all on function public.team_mail_pref() from public, anon;
+grant execute on function public.team_mail_pref() to authenticated;
+
+create or replace function public.team_mail_pref_set(p_mode text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if p_mode is null then
+    delete from public.team_mail_prefs where member_id = me.id;
+  elsif p_mode not in ('on', 'nopush', 'off') then
+    return jsonb_build_object('error', 'bad-mode');
+  else
+    insert into public.team_mail_prefs (member_id, mode, set_at) values (me.id, p_mode, now())
+    on conflict (member_id) do update set mode = excluded.mode, set_at = now();
+  end if;
+  return public.team_mail_pref();
+end $$;
+revoke all on function public.team_mail_pref_set(text) from public, anon;
+grant execute on function public.team_mail_pref_set(text) to authenticated;
+
+/* What waits on the caller, plain data: each item its group (ack,
+   approve, task, client, notice), its words, its day in words, whether it
+   is late, when it began and its address in the console. */
+create or replace function public.team_mail_detect()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_items jsonb := '[]'::jsonb;
+  v_watch jsonb;
+begin
+  if me.id is null then return '[]'::jsonb; end if;
+  /* To sign or acknowledge: a required Handbook file, as the gate reads it. */
+  if public.module_on('handbook') and not (me.is_admin or me.role = 'admin' or coalesce(me.system, false)) then
+    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'handbook:' || d.id || ':' || d.current_version,
+        'group', 'ack', 'title', d.title, 'opened', r.opened_at is not null,
+        'since', coalesce(v.created_at, d.updated_at),
+        'note', 'Required reading since ' || public.team_mail_day((coalesce(v.created_at, d.updated_at) at time zone public.agency_tz())::date),
+        'url', '/admin/?s=handbook') order by d.title)
+      from public.handbook_docs d
+      left join public.handbook_versions v on v.doc_id = d.id and v.version_no = d.current_version
+      left join public.handbook_reads r on r.member_id = me.id and r.doc_id = d.id and r.version_no = d.current_version
+     where d.required and d.archived_at is null and (d.current_version > 0 or d.link_url is not null)
+       and r.acked_at is null), '[]'::jsonb);
+  end if;
+  /* A performance review released to the caller and not yet acknowledged. */
+  if public.module_on('performance') then
+    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'perf:' || p.id,
+        'group', 'ack', 'title', 'Performance review, ' || to_char(p.period, 'FMMonth YYYY'), 'opened', false,
+        'since', p.released_at,
+        'note', 'Released ' || public.team_mail_day((p.released_at at time zone public.agency_tz())::date),
+        'url', '/admin/?s=mine&view=reviews') order by p.period)
+      from public.perf_reviews p
+     where p.team_member_id = me.id and p.status = 'released' and p.released_at is not null), '[]'::jsonb);
+  end if;
+  /* An unread notification of a kind that asks to be acknowledged (an HR
+     letter, and whatever kind a release adds to `team_mail_ack_kinds`). */
+  v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'ack:' || n.id,
+      'group', 'ack', 'title', left(n.title || coalesce(': ' || nullif(btrim(n.body), ''), ''), 200), 'opened', false,
+      'since', n.created_at,
+      'note', 'Sent ' || public.team_mail_day((n.created_at at time zone public.agency_tz())::date),
+      'url', public.ops_notification_url(n)) order by n.created_at)
+    from public.ops_notifications n
+   where n.team_member_id = me.id and n.read_at is null and n.hidden_at is null
+     and n.kind in (select k.kind from public.team_mail_ack_kinds k)), '[]'::jsonb);
+  /* To approve: a due date change asked of the caller. */
+  if public.morning_watch_kind_ok('task_late') then
+    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'due:' || q.id,
+        'group', 'approve', 'title', 'New due date for ' || left(coalesce(t.code || ' ', '') || t.title, 140) || ' from ' || coalesce(a.name, 'a colleague'),
+        'since', q.asked_at,
+        'note', 'Requested ' || public.team_mail_day((q.asked_at at time zone public.agency_tz())::date),
+        'url', '/admin/?s=work&open=' || t.id) order by q.asked_at)
+      from public.ops_due_requests q
+      join public.ops_tasks t on t.id = q.task_id
+      left join public.team_members a on a.id = q.asked_by
+     where q.state = 'asked' and q.decider_id = me.id), '[]'::jsonb);
+  end if;
+  /* Morning watch's items: tasks late or due today, then the clients'. */
+  v_watch := public.morning_watch_detect();
+  v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', i ->> 'key',
+      'group', case when i ->> 'kind' in ('task_late', 'task_today') then 'task' else 'client' end,
+      'title', case when coalesce(i ->> 'client', '') <> '' and i ->> 'client' is distinct from i ->> 'title'
+                    then (i ->> 'client') || ': ' || (i ->> 'title') else i ->> 'title' end,
+      'late', i ->> 'kind' in ('task_late', 'invoice_overdue', 'report_late') or (i ->> 'kind' in ('next_action', 'lead_followup') and d.n > 0),
+      'note', case i ->> 'kind'
+        when 'task_late' then case when d.n > 0 then 'Late ' || d.w else 'Late' end
+        when 'task_today' then 'Due today'
+        when 'next_action' then case when d.n > 0 then 'Follow-up ' || d.w || ' overdue' else 'Follow-up due today' end
+        when 'lead_followup' then case when d.n > 0 then 'Follow-up ' || d.w || ' overdue' else 'Follow-up due today' end
+        when 'client_quiet' then 'No contact for ' || d.w
+        when 'set_waiting' then 'Waiting on the client ' || d.w
+        when 'invoice_overdue' then d.w || ' overdue'
+        when 'report_late' then case when d.n > 0 then 'Late ' || d.w else 'Late' end
+        else '' end,
+      'url', case o ->> 'kind'
+        when 'task' then '/admin/?s=work&open=' || (o ->> 'id')
+        when 'set' then '/admin/?s=review&client=' || coalesce(o ->> 'client_id', '') || '&set=' || (o ->> 'id')
+        when 'report' then '/admin/?s=reports&report=' || (o ->> 'id')
+        else '/admin/?s=clients&client=' || coalesce(o ->> 'slug', o ->> 'id') || coalesce('&tab=' || (o ->> 'tab'), '') end)
+      order by w.n)
+    from jsonb_array_elements(case when jsonb_typeof(v_watch) = 'array' then v_watch else '[]'::jsonb end) with ordinality as w (i, n)
+    cross join lateral (select w.i -> 'open' as o) x
+    /* A day count as the Dashboard says it: 1 day, 4 days. */
+    cross join lateral (select coalesce((w.i ->> 'days')::integer, 0) as n,
+      coalesce((w.i ->> 'days')::integer, 0) || case when coalesce((w.i ->> 'days')::integer, 0) = 1 then ' day' else ' days' end as w) d), '[]'::jsonb);
+  /* The caller's other unread notifications, newest first, eight at most. */
+  v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'notice:' || n.id,
+      'group', 'notice', 'title', left(n.title || coalesce(': ' || nullif(btrim(n.body), ''), ''), 200),
+      'since', n.created_at, 'url', public.ops_notification_url(n)) order by n.created_at desc)
+    from (select x.* from public.ops_notifications x
+           where x.team_member_id = me.id and x.read_at is null and x.hidden_at is null
+             and x.kind not in (select k.kind from public.team_mail_ack_kinds k)
+           order by x.created_at desc limit 8) n), '[]'::jsonb);
+  return v_items;
+end $$;
+revoke all on function public.team_mail_detect() from public, anon, authenticated;
+
+create or replace function public.team_mail_kick()
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname = 'net' and p.proname = 'http_post') then
+    return;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 150000)'
+    using public.project_url() || '/functions/v1/team-mail', '{"action":"drain"}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'x-adspace-wake',
+            coalesce((select s.value from public.app_secrets s where s.key = 'wake_secret'), ''));
+exception when others then
+  return;
+end $$;
+revoke all on function public.team_mail_kick() from public, anon, authenticated;
+
+/* Every ten minutes: the daily email once a working day from its time, the
+   urgent one on working days within working hours, each as the colleague
+   it is for. What is queued and unanswered wakes the function again. */
+create or replace function public.team_mail_due()
+returns integer
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_now numeric := to_char(now() at time zone public.agency_tz(), 'HH24MI')::numeric;
+  v_at numeric := coalesce(public.app_setting('team_mail_at', v_today), 830);
+  v_hours numeric := greatest(coalesce(public.app_setting('team_mail_urgent_hours', v_today), 24), 1);
+  v_was text := current_setting('request.jwt.claims', true);
+  v_daily boolean;
+  v_urgent boolean;
+  v_items jsonb;
+  m record;
+  u record;
+  n integer := 0;
+begin
+  delete from public.team_mails where created_at < now() - interval '30 days';
+  if coalesce(public.app_setting('team_mail_on', v_today), 1) <> 1 or not public.is_working_day(v_today)
+     or not public.auto_send_on('email') then
+    return 0;
+  end if;
+  v_daily := v_now >= v_at and not exists (select 1 from public.job_beats b where b.job = 'team-mail'
+                                             and (b.ran_at at time zone public.agency_tz())::date = v_today);
+  v_urgent := v_now >= coalesce(public.app_setting('work_start', v_today), 1000)
+          and v_now < coalesce(public.app_setting('work_end', v_today), 1900);
+  if v_daily then perform public.job_beat('team-mail', true, null); end if;
+  if v_daily or v_urgent then
+    for m in select t.id, t.email, t.auth_user_id from public.team_members t
+              where t.active and not coalesce(t.system, false) and t.auth_user_id is not null
+                and coalesce(btrim(t.email), '') <> ''
+              order by t.id loop
+      if not public.team_mail_wanted(m.id) then continue; end if;
+      perform set_config('request.jwt.claims', jsonb_build_object('email', m.email, 'sub', m.auth_user_id, 'role', 'authenticated')::text, true);
+      v_items := public.team_mail_detect();
+      if v_daily and jsonb_array_length(v_items) > 0 then
+        insert into public.team_mails (member_id, kind, day, items) values (m.id, 'digest', v_today, v_items)
+        on conflict do nothing;
+        if found then n := n + 1; end if;
+      end if;
+      if v_urgent then
+        for u in select i from jsonb_array_elements(v_items) i
+                  where i ->> 'group' = 'ack' and not coalesce((i ->> 'opened')::boolean, false)
+                    and (i ->> 'since')::timestamptz <= now() - make_interval(hours => v_hours::integer) loop
+          insert into public.team_mails (member_id, kind, day, item_key, items)
+          values (m.id, 'urgent', v_today, u.i ->> 'key', jsonb_build_array(u.i))
+          on conflict do nothing;
+          if found then n := n + 1; end if;
+        end loop;
+      end if;
+    end loop;
+    perform set_config('request.jwt.claims', coalesce(v_was, ''), true);
+  end if;
+  if v_daily then perform public.job_beat('team-mail', true, n || ' emails'); end if;
+  if n > 0 or exists (select 1 from public.team_mails x where x.state = 'queued'
+                        or (x.state = 'sending' and x.claimed_at < now() - interval '10 minutes')) then
+    perform public.team_mail_kick();
+  end if;
+  return n;
+end $$;
+revoke all on function public.team_mail_due() from public, anon, authenticated;
+
+/* The edge function's claim (service role): ten emails at a time, each
+   with its words filled and where it goes. A colleague who left, or whose
+   choice no longer holds, is skipped. */
+create or replace function public.team_mail_claim()
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  r record;
+  t public.team_email_templates;
+  v jsonb;
+  f text;
+  o text;
+  w text[];
+  out jsonb := '[]'::jsonb;
+  v_n integer;
+begin
+  for r in
+    with c as (
+      select x.id from public.team_mails x
+       where x.state = 'queued' or (x.state = 'sending' and x.claimed_at < now() - interval '10 minutes')
+       order by x.created_at limit 10 for update skip locked)
+    update public.team_mails x set state = 'sending', claimed_at = now() from c where x.id = c.id
+    returning x.*
+  loop
+    if not exists (select 1 from public.team_members m where m.id = r.member_id and m.active)
+       or not public.team_mail_wanted(r.member_id) then
+      update public.team_mails set state = 'skipped' where id = r.id;
+      continue;
+    end if;
+    select * into t from public.team_email_templates where kind = r.kind and lang = 'en';
+    v_n := jsonb_array_length(r.items);
+    v := public.agency_fields() || (select jsonb_build_object(
+        'name', m.name, 'first name', split_part(btrim(m.name), ' ', 1),
+        'count', v_n || case when v_n = 1 then ' item' else ' items' end,
+        'date', public.team_mail_day(r.day),
+        'item', coalesce(r.items -> 0 ->> 'title', ''),
+        'since', case when r.items -> 0 ->> 'since' is not null
+                      then public.team_mail_day(((r.items -> 0 ->> 'since')::timestamptz at time zone public.agency_tz())::date) else '' end,
+        'list', '{list}')
+      from public.team_members m where m.id = r.member_id);
+    w := '{}';
+    foreach f in array array[t.subject, t.body, t.button] loop
+      o := (public.template_fill(f, v)) ->> 'text';
+      w := w || o;
+    end loop;
+    out := out || jsonb_build_object('id', r.id, 'kind', r.kind, 'items', r.items,
+      'to', (select m.email from public.team_members m where m.id = r.member_id),
+      'to_name', (select m.name from public.team_members m where m.id = r.member_id),
+      'subject', w[1], 'body', w[2], 'button', w[3],
+      'url', case when r.kind = 'urgent' then r.items -> 0 ->> 'url' else '/admin/?s=dashboard' end);
+  end loop;
+  return out;
+end $$;
+revoke all on function public.team_mail_claim() from public, anon, authenticated;
+grant execute on function public.team_mail_claim() to service_role;
+
+create or replace function public.team_mail_done(p_id uuid, p_status text, p_error text)
+returns void
+language sql volatile security definer set search_path = public as $$
+  update public.team_mails set
+    state = case when p_status in ('sent', 'failed', 'unknown') then p_status else 'failed' end,
+    sent_at = case when p_status = 'sent' then now() end,
+    error = left(nullif(p_error, ''), 480)
+   where id = p_id and state = 'sending';
+$$;
+revoke all on function public.team_mail_done(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.team_mail_done(uuid, text, text) to service_role;
+
+create or replace function public.team_email_templates_get()
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.ops_me() is null or not public.ops_granted('team.settings', 'work') then jsonb_build_object('error', 'denied')
+    else jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object(
+      'kind', t.kind, 'lang', t.lang, 'subject', t.subject, 'body', t.body, 'button', t.button,
+      'updated_at', t.updated_at, 'updated_by', m.name)
+      order by array_position(array['digest', 'urgent'], t.kind))
+      from public.team_email_templates t left join public.team_members m on m.id = t.updated_by), '[]'::jsonb)) end
+$$;
+revoke all on function public.team_email_templates_get() from public, anon;
+grant execute on function public.team_email_templates_get() to authenticated;
+
+create or replace function public.team_email_template_save(p_kind text, p_subject text, p_body text, p_button text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  t     public.team_email_templates;
+  v_s   text := btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g'));
+  v_b   text := btrim(replace(coalesce(p_body, ''), E'\r', ''));
+  v_btn text := btrim(regexp_replace(coalesce(p_button, ''), '\s+', ' ', 'g'));
+  moved text[] := '{}';
+  v_bad jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into t from public.team_email_templates x where x.kind = p_kind and x.lang = 'en' for update;
+  if t.kind is null then return jsonb_build_object('error', 'not-found'); end if;
+  if length(v_s) < 2 or length(v_s) > 200 then return jsonb_build_object('error', 'bad-subject'); end if;
+  if length(v_b) < 2 or length(v_b) > 5000 then return jsonb_build_object('error', 'bad-body'); end if;
+  if length(v_btn) < 2 or length(v_btn) > 40 then return jsonb_build_object('error', 'bad-button'); end if;
+  if t.kind = 'digest' and v_b !~* '\{\s*list\s*\}' then return jsonb_build_object('error', 'no-list'); end if;
+  v_bad := public.template_check(v_s || E'\n' || v_b || E'\n' || v_btn, 'team');
+  if v_bad is not null then return v_bad; end if;
+  if t.subject is distinct from v_s then moved := moved || ('Subject: ' || t.subject || ' → ' || v_s); end if;
+  if t.body is distinct from v_b then moved := moved || 'Message'::text; end if;
+  if t.button is distinct from v_btn then moved := moved || ('Button: ' || t.button || ' → ' || v_btn); end if;
+  if array_length(moved, 1) is null then return jsonb_build_object('ok', true); end if;
+  update public.team_email_templates x set subject = v_s, body = v_b, button = v_btn, updated_at = now(), updated_by = me.id
+   where x.kind = t.kind and x.lang = t.lang;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Email templates',
+          case t.kind when 'digest' then 'Daily reminder' else 'Urgent reminder' end || ' · ' || array_to_string(moved, ' · '));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.team_email_template_save(text, text, text, text) from public, anon;
+grant execute on function public.team_email_template_save(text, text, text, text) to authenticated;
+
+/* The reminders are filed in Messages' Email log (no ghost sends), read
+   there at Team View. */
+do $$
+begin
+  if to_regclass('public.system_emails') is not null then
+    alter table public.system_emails drop constraint if exists system_emails_kind_check;
+    alter table public.system_emails add constraint system_emails_kind_check
+      check (kind in ('hiring_invite', 'hiring_confirm', 'hiring_pool', 'hiring_not', 'hiring_doc',
+                      'hiring_code', 'invite_team', 'invite_client', 'hiring_held', 'hiring_moved',
+                      'hiring_confirmed', 'hiring_cancelled', 'hiring_expired', 'hiring_rescheduled', 'hiring_missed',
+                      'hiring_screen', 'hiring_screen_reminder', 'hiring_screen_expired', 'auth_code', 'xmas_thanks',
+                      'pos_link', 'pos_receipt', 'doc_sign_request', 'doc_sign_copy', 'team_digest', 'team_urgent'));
+  end if;
+end $$;
+
+do $$
+begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron') then
+    raise notice 'pg_cron is not enabled: Team email reminders run when it is.';
+    return;
+  end if;
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'team-mail';
+  perform cron.schedule('team-mail', '2-59/10 * * * *', 'select public.team_mail_due()');
+end $$;
+
+/* Restated: the four settings, the template kind, the Email log's two kinds
+   and the push's address from its one copy. */
+
 
 create or replace function public.mail_log(p_month date default null)
 returns jsonb
@@ -92810,6 +92867,8 @@ begin
                        -- A payment's link and receipt (PAYMENTS AT /POS, 2026-12-04).
                        when e.kind in ('pos_link', 'pos_receipt') then public.allowed('clients.billing', 'view')
                             and (e.client_id is null or public.client_seen(e.client_id, 'view'))
+                       -- A colleague's reminder (TEAM EMAIL REMINDERS, 2026-12-05).
+                       when e.kind in ('team_digest', 'team_urgent') then v_team
                        -- A document's request to sign and its signed copy (DOCUMENT
                        -- TEMPLATE SIGNING, 2026-12-05): at Documents, a client's in scope.
                        when e.kind in ('doc_sign_request', 'doc_sign_copy') then public.register_may(case when e.client_id is null then 'other' else 'client' end, 'view')
@@ -92855,12 +92914,1245 @@ begin
 end $$;
 
 
-/* The signing page joins Page availability (DOCUMENT TEMPLATE SIGNING). */
+-- END OF TEAM EMAIL REMINDERS -----------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- COMPANY ASSETS, RELEASE 1 (2026-12-05)
+-- ===========================================================================
+-- WHY: the user approved Company assets from the mockups on 2026-12-05
+-- (docs/ASSETS-PLAN.md, release 1): a register of what the company owns,
+-- who holds it, and the colleague's own acknowledgement of the asset
+-- terms. Shared-gear loans by QR sheet are the release straight after (the
+-- user, 2026-12-05); damage, decisions, deductions, repairs, disposal and
+-- the yearly check are release 2.
+-- LAYERS (DESIGN.md §7): an asset links its type and supplier by id, an
+-- assignment its asset and colleague by id, the colleague's name a
+-- snapshot beside it (layer 1); the reference is the agency's numbering
+-- (`id_formats` `asset`, layer 2); the asset terms are a template (kind
+-- `asset-terms`, English and 中文, versioned, layer 3); the register feeds
+-- a colleague's Onboarding and My records (layer 4, docs/MAP.md §B).
+-- WHAT IT CHANGES
+--   * `asset_types` (name, group, useful life in years or none), seeded
+--     once into an empty table; edited in Settings › Assets at Business
+--     settings (`asset_type_save`), deleted at Full control where no asset
+--     names it (`asset_type_delete`, `in-use`). The `gear` group is shared
+--     gear, what the loans release lends.
+--   * `assets`: reference `AST-0001` (`id_formats` `asset`, AST, 4 digits,
+--     a running count; `id_format_set` and `id_formats_list` take it as
+--     Asset numbers), type, name, serial, location, condition, supplier,
+--     purchase date, cost, warranty end, Bukku bill and a note. Status is
+--     derived on every read, never stored: Available, Assigned. Current
+--     value is straight line over the type's useful life from the cost, by
+--     whole months (`asset_value`).
+--   * `asset_assignments`: an asset handed to a colleague (on, by, condition,
+--     optional due back), the terms version they acknowledged and when, and
+--     its return (on, by, condition, what is wrong).
+--   * `asset_files`: a receipt, photos, a handover or return photo, private
+--     under `private/assets/{asset}/` (sign-upload `asset`, sign-download
+--     `asset`); removed softly and brought back, never deleted from S3.
+--   * `asset_terms_acks`: which version of the asset terms each colleague
+--     acknowledged. The terms are `asset.terms` in the template store.
+--   * Every read and write is a function (no table is readable): Team ›
+--     Assets at `team.assets` (a tab part of Team: View reads, Edit adds,
+--     assigns and receives, Full control deletes), a colleague's own behind
+--     My records' proof (`mine_gate('assets')`).
+--   * Bell notices (no email): `asset.issued` and `asset.terms` (each to
+--     acknowledge), `asset.return_due` (the day before a due back day),
+--     `asset.returned`. pg_cron `asset-due`, 09:07 MYT, sends the due ones
+--     and the terms a colleague holding an asset has not acknowledged.
+--   * Onboarding reads the register: `onboarding_get` answers the
+--     colleague's assets from it; the rows of `team_onboarding.assets` are
+--     moved into the register once (the column is kept, read by nothing);
+--     `onboarding_assets_save` refuses `moved`; an Exit tick is refused
+--     `assets-held` while the colleague holds an asset.
+--   * The team reminders' acknowledge items take `asset.issued` and
+--     `asset.terms` (`team_mail_ack_kinds`).
+--   * `activity_section` files `asset.*` under Team; `delete_kinds` takes
+--     `asset_delete` and `asset_type_delete`.
+-- ORDER: this file first (an open tab of the pages before it meets the
+-- Onboarding list read from the register in the old shape's keys, and an
+-- old Save of that list is refused `moved`, said as Not saved), then the
+-- two edge functions (sign-upload, sign-download: a new purpose each, the
+-- old ones unchanged), then the pages. A failed run leaves the database as
+-- it was (one transaction). Safe to run twice.
+-- ROLLBACK (in order): unschedule `asset-due`; drop the functions this
+-- file creates (asset_*, assets_*, onboarding_assets_of); run
+-- `id_format_set`, `id_formats_list`, `onboarding_get`, `onboarding_tick`,
+-- `onboarding_assets_save`, `activity_section`, `template_fields` and
+-- `template_fields_all` from their definitions before this banner; delete
+-- from delete_kinds where kind in ('rpc:asset_delete',
+-- 'rpc:asset_type_delete'); delete from team_mail_ack_kinds where kind in
+-- ('asset.issued', 'asset.terms'); delete from id_formats where kind = 'asset'
+-- and restore `id_formats_kind_check`; drop the five tables (asset_files,
+-- asset_terms_acks, asset_assignments, assets, asset_types). The moved
+-- Onboarding rows are still in `team_onboarding.assets`. The terms' two
+-- template rows are kept by templates_guard.
+-- ===========================================================================
+
+-- COMPANY ASSETS -------------------------------------------------------------
+
+create table if not exists public.asset_types (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (char_length(btrim(name)) between 1 and 60),
+  grp        text not null default 'other' check (grp in ('device', 'gear', 'access', 'other')),
+  life_years int check (life_years between 1 and 30),
+  sort       int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists asset_types_name_idx on public.asset_types (lower(btrim(name)));
+alter table public.asset_types enable row level security;
+revoke all on table public.asset_types from public, anon, authenticated;
+
+create table if not exists public.assets (
+  id             uuid primary key default gen_random_uuid(),
+  ref            text not null unique,
+  type_id        uuid not null references public.asset_types(id) on delete restrict,
+  name           text not null check (char_length(btrim(name)) between 1 and 120),
+  serial         text check (char_length(serial) <= 80),
+  location       text check (char_length(location) <= 120),
+  condition      text not null default 'good' check (condition in ('new', 'good', 'fair', 'damaged')),
+  supplier_id    uuid references public.suppliers(id) on delete set null,
+  purchased_on   date,
+  cost           numeric(12, 2) check (cost >= 0 and cost < 10000000),
+  warranty_until date,
+  bukku_bill     text check (char_length(bukku_bill) <= 40),
+  note           text check (char_length(note) <= 2000),
+  made_by        text,
+  made_by_id     uuid references public.team_members(id) on delete set null,
+  updated_by     text,
+  updated_by_id  uuid references public.team_members(id) on delete set null,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+create index if not exists assets_type_idx on public.assets (type_id);
+alter table public.assets enable row level security;
+revoke all on table public.assets from public, anon, authenticated;
+drop trigger if exists whom_ids on public.assets;
+create trigger whom_ids before insert or update on public.assets
+  for each row execute function public.whom_ids('made_by', 'made_by_id', 'updated_by', 'updated_by_id');
+
+create table if not exists public.asset_assignments (
+  id               uuid primary key default gen_random_uuid(),
+  asset_id         uuid not null references public.assets(id) on delete restrict,
+  member_id        uuid references public.team_members(id) on delete set null,
+  member_name      text not null,
+  handed_on        date not null,
+  handed_by        text,
+  handed_by_id     uuid references public.team_members(id) on delete set null,
+  condition        text not null default 'good' check (condition in ('new', 'good', 'fair', 'damaged')),
+  due_back         date,
+  terms_version    int,
+  acked_at         timestamptz,
+  returned_on      date,
+  received_by      text,
+  received_by_id   uuid references public.team_members(id) on delete set null,
+  return_condition text check (return_condition in ('good', 'fair', 'damaged', 'missing')),
+  return_note      text check (char_length(return_note) <= 2000),
+  returned_at      timestamptz,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
+  constraint asset_assignments_back_check check (returned_on is null or returned_on >= handed_on),
+  constraint asset_assignments_due_check check (due_back is null or due_back >= handed_on)
+);
+create unique index if not exists asset_assignments_open_idx on public.asset_assignments (asset_id) where returned_on is null;
+create index if not exists asset_assignments_member_idx on public.asset_assignments (member_id, handed_on desc);
+alter table public.asset_assignments enable row level security;
+revoke all on table public.asset_assignments from public, anon, authenticated;
+drop trigger if exists whom_ids on public.asset_assignments;
+create trigger whom_ids before insert or update on public.asset_assignments
+  for each row execute function public.whom_ids('handed_by', 'handed_by_id', 'received_by', 'received_by_id');
+
+create table if not exists public.asset_files (
+  id             uuid primary key default gen_random_uuid(),
+  asset_id       uuid not null references public.assets(id) on delete cascade,
+  assignment_id  uuid references public.asset_assignments(id) on delete set null,
+  kind           text not null check (kind in ('receipt', 'photo', 'handover', 'return')),
+  key            text not null unique check (key ~ '^private/assets/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|pdf)$'),
+  name           text not null check (char_length(name) between 1 and 160),
+  size           bigint check (size > 0),
+  made_by        text,
+  made_by_id     uuid references public.team_members(id) on delete set null,
+  removed_at     timestamptz,
+  removed_by     text,
+  removed_by_id  uuid references public.team_members(id) on delete set null,
+  created_at     timestamptz not null default now()
+);
+create index if not exists asset_files_asset_idx on public.asset_files (asset_id, created_at);
+alter table public.asset_files enable row level security;
+revoke all on table public.asset_files from public, anon, authenticated;
+drop trigger if exists whom_ids on public.asset_files;
+create trigger whom_ids before insert or update on public.asset_files
+  for each row execute function public.whom_ids('made_by', 'made_by_id', 'removed_by', 'removed_by_id');
+
+create table if not exists public.asset_terms_acks (
+  member_id uuid not null references public.team_members(id) on delete cascade,
+  version   int not null check (version > 0),
+  acked_at  timestamptz not null default now(),
+  primary key (member_id, version)
+);
+alter table public.asset_terms_acks enable row level security;
+revoke all on table public.asset_terms_acks from public, anon, authenticated;
+
+/* The types the user kept (2026-12-05), seeded once into an empty table. */
+insert into public.asset_types (name, grp, life_years, sort)
+select x.name, x.grp, x.life, x.sort
+  from (values ('Laptop', 'device', 4, 1), ('Desktop', 'device', 4, 2), ('Monitor', 'device', 5, 3),
+               ('Phone', 'device', 3, 4), ('Tablet', 'device', 3, 5), ('Other device', 'device', 3, 6),
+               ('Camera and gear', 'gear', 5, 7), ('Microphone', 'gear', 5, 8), ('Lighting', 'gear', 5, 9),
+               ('Access card', 'access', null, 10), ('Key', 'access', null, 11), ('Parking bay', 'access', null, 12),
+               ('Namecard', 'other', null, 13), ('Folder', 'other', null, 14), ('Other', 'other', null, 15)) x(name, grp, life, sort)
+ where not exists (select 1 from public.asset_types);
+
+/* Asset numbers beside the others (Settings › Numbering): AST-0001. */
+alter table public.id_formats drop constraint if exists id_formats_kind_check;
+alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+insert into public.id_formats (kind, prefix, width, next_no) values ('asset', 'AST', 4, 1)
+on conflict (kind) do nothing;
+
+/* The asset terms, version 1 (English and 中文), live from 5 Dec 2026. */
+insert into public.templates (key, kind, language, version, subject, body, status, effective_from)
+select x.key, 'asset-terms', x.lang, 1, x.subject, x.body, 'live', date '2026-12-05'
+  from (values
+    ('asset.terms', 'en', 'Asset terms', $t$Every asset handed to you remains the property of {agency}.
+
+Use it for work, keep it secure and take reasonable care of it.
+
+Tell HR as soon as an asset is damaged, lost or stolen.
+
+Do not lend, sell or alter an asset, or install unlicensed software on it.
+
+Return each asset when asked, and on your last working day, in the condition it was handed over, apart from fair wear.
+
+Where an asset is damaged or lost through negligence, you may be asked to pay towards its repair or its current value, and only with your written consent.$t$),
+    ('asset.terms', 'zh', '资产条款', $t$交予您的每一项资产，始终属于{agency}所有。
+
+请将资产用于工作，妥善保管，并合理爱护。
+
+资产如有损坏、遗失或被盗，请立即告知人事部。
+
+请勿出借、出售或改装资产，亦不得在其中安装未经授权的软件。
+
+在公司要求时及您最后一个工作日，请按交付时的状况归还每一项资产，正常损耗除外。
+
+如资产因疏忽而损坏或遗失，公司可能要求您承担部分维修费用或其现值，惟须事先取得您的书面同意。$t$)) x(key, lang, subject, body)
+ where not exists (select 1 from public.templates t where t.key = x.key and t.language = x.lang);
+
+/* Who may work the register: Team › Assets at a level. */
+create or replace function public.assets_may(p_level text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.allowed('team.assets', p_level)
+$$;
+revoke all on function public.assets_may(text) from public, anon, authenticated;
+
+/* The next reference, AST-0001, taken under the row's lock; a reference
+   already held is passed over. */
+create or replace function public.asset_ref_take()
+returns text language plpgsql volatile security definer set search_path = public as $$
+declare
+  f public.id_formats;
+  v text;
+begin
+  select * into f from public.id_formats x where x.kind = 'asset' for update;
+  if f.kind is null or f.prefix is null then return null; end if;
+  loop
+    v := f.prefix || '-' || lpad(f.next_no::text, greatest(f.width, length(f.next_no::text)), '0');
+    f.next_no := f.next_no + 1;
+    exit when not exists (select 1 from public.assets a where upper(a.ref) = upper(v));
+  end loop;
+  update public.id_formats set next_no = f.next_no where kind = 'asset';
+  return v;
+end $$;
+revoke all on function public.asset_ref_take() from public, anon, authenticated;
+
+/* Current value: straight line from the cost over the type's useful life,
+   by whole months since the purchase; none where the type has no life. */
+create or replace function public.asset_value(p_cost numeric, p_from date, p_life int, p_at date)
+returns numeric language sql immutable set search_path = public as $$
+  select case
+    when p_cost is null or p_life is null then null
+    when p_from is null or p_from >= p_at then p_cost
+    else round(greatest(0, p_cost * (1 - ((extract(year from age(p_at, p_from)) * 12 + extract(month from age(p_at, p_from)))
+                                           / (p_life * 12.0)))), 2)
+  end
+$$;
+revoke all on function public.asset_value(numeric, date, int, date) from public, anon, authenticated;
+
+/* The asset terms in force today: their version (English's) and words. */
+create or replace function public.asset_terms_now()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  e public.templates;
+  z public.templates;
+begin
+  e := public.template_in_force('asset.terms', 'en', v_today);
+  z := public.template_in_force('asset.terms', 'zh', v_today);
+  if e.id is null then return null; end if;
+  return jsonb_build_object('version', e.version, 'from', e.effective_from,
+    'en', public.agency_fill(e.body), 'zh', case when z.id is not null then public.agency_fill(z.body) end);
+end $$;
+revoke all on function public.asset_terms_now() from public, anon, authenticated;
+
+/* One asset as every list reads it: its type, value today, derived status
+   and who holds it. */
+
+create or replace function public.asset_assignment_json(h public.asset_assignments)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', h.id, 'asset_id', h.asset_id, 'ref', a.ref, 'asset', a.name, 'type', t.name,
+    'member_id', h.member_id, 'name', h.member_name, 'handed_on', h.handed_on, 'handed_by', h.handed_by,
+    'condition', h.condition, 'due_back', h.due_back, 'terms_version', h.terms_version, 'acked_at', h.acked_at,
+    'returned_on', h.returned_on, 'received_by', h.received_by, 'return_condition', h.return_condition,
+    'return_note', h.return_note, 'created_at', h.created_at)
+    from public.assets a join public.asset_types t on t.id = a.type_id where a.id = h.asset_id
+$$;
+revoke all on function public.asset_assignment_json(public.asset_assignments) from public, anon, authenticated;
+
+/* The colleagues an asset may be handed to: active, not removed, not a
+   shared account. */
+create or replace function public.asset_people()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) order by lower(t.name)), '[]'::jsonb)
+    from public.team_members t where t.active and t.removed_at is null and not coalesce(t.system, false)
+$$;
+revoke all on function public.asset_people() from public, anon, authenticated;
+
+/* Team › Assets: the register and what the sheets choose from. */
+
+/* One asset's record: the asset, its holders and files. */
+
+/* Add or edit an asset. Every value is checked before anything is written;
+   an edit is made over the row as read. */
+create or replace function public.asset_save(p_id uuid, p_values jsonb, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  pl  jsonb := coalesce(p_values, '{}'::jsonb);
+  a   public.assets;
+  v_type uuid;
+  v_name text := btrim(coalesce(pl->>'name', ''));
+  v_serial text := nullif(btrim(coalesce(pl->>'serial', '')), '');
+  v_loc text := nullif(btrim(coalesce(pl->>'location', '')), '');
+  v_cond text := coalesce(nullif(pl->>'condition', ''), 'good');
+  v_sup uuid;
+  v_bought date;
+  v_warranty date;
+  v_cost numeric;
+  v_bill text := nullif(btrim(coalesce(pl->>'bukku_bill', '')), '');
+  v_note text := nullif(btrim(coalesce(pl->>'note', '')), '');
+  v_ref text;
+  v_moved text[] := '{}';
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_id is not null then
+    select * into a from public.assets x where x.id = p_id for update;
+    if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
+    if p_expected is not null and a.updated_at is distinct from p_expected then
+      return jsonb_build_object('error', 'stale', 'row', public.asset_json(a.id));
+    end if;
+  end if;
+  if coalesce(pl->>'type_id', '') !~ '^[0-9a-f-]{36}$' then return jsonb_build_object('error', 'bad-type'); end if;
+  select t.id into v_type from public.asset_types t where t.id = (pl->>'type_id')::uuid;
+  if v_type is null then return jsonb_build_object('error', 'bad-type'); end if;
+  if char_length(v_name) not between 1 and 120 then return jsonb_build_object('error', 'bad-name'); end if;
+  if char_length(coalesce(v_serial, '')) > 80 then return jsonb_build_object('error', 'too-long', 'field', 'serial', 'max', 80); end if;
+  if char_length(coalesce(v_loc, '')) > 120 then return jsonb_build_object('error', 'too-long', 'field', 'location', 'max', 120); end if;
+  if char_length(coalesce(v_bill, '')) > 40 then return jsonb_build_object('error', 'too-long', 'field', 'bukku_bill', 'max', 40); end if;
+  if char_length(coalesce(v_note, '')) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'note', 'max', 2000); end if;
+  if v_cond not in ('new', 'good', 'fair', 'damaged') then return jsonb_build_object('error', 'bad-condition'); end if;
+  if coalesce(pl->>'supplier_id', '') <> '' then
+    if pl->>'supplier_id' !~ '^[0-9a-f-]{36}$' then return jsonb_build_object('error', 'bad-supplier'); end if;
+    select s.id into v_sup from public.suppliers s where s.id = (pl->>'supplier_id')::uuid;
+    if v_sup is null then return jsonb_build_object('error', 'bad-supplier'); end if;
+  end if;
+  begin
+    v_bought := nullif(pl->>'purchased_on', '')::date;
+    v_warranty := nullif(pl->>'warranty_until', '')::date;
+  exception when others then return jsonb_build_object('error', 'bad-date');
+  end;
+  if v_bought is not null and (v_bought < date '1990-01-01' or v_bought > (now() at time zone public.agency_tz())::date) then
+    return jsonb_build_object('error', 'bad-date', 'field', 'purchased_on');
+  end if;
+  if v_warranty is not null and (v_warranty > date '2099-12-31' or (v_bought is not null and v_warranty < v_bought)) then
+    return jsonb_build_object('error', 'bad-date', 'field', 'warranty_until');
+  end if;
+  if coalesce(pl->>'cost', '') <> '' then
+    if jsonb_typeof(pl->'cost') <> 'number' or (pl->>'cost')::numeric < 0 or (pl->>'cost')::numeric >= 10000000
+       or round((pl->>'cost')::numeric, 2) <> (pl->>'cost')::numeric then
+      return jsonb_build_object('error', 'bad-cost');
+    end if;
+    v_cost := (pl->>'cost')::numeric;
+  end if;
+  if p_id is null then
+    v_ref := public.asset_ref_take();
+    if v_ref is null then return jsonb_build_object('error', 'no-number'); end if;
+    insert into public.assets (ref, type_id, name, serial, location, condition, supplier_id, purchased_on, cost, warranty_until,
+                               bukku_bill, note, made_by, made_by_id, updated_by, updated_by_id)
+    values (v_ref, v_type, v_name, v_serial, v_loc, v_cond, v_sup, v_bought, v_cost, v_warranty, v_bill, v_note,
+            me.name, me.id, me.name, me.id)
+    returning * into a;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.added', a.ref, a.name || ' added');
+    return jsonb_build_object('ok', true, 'id', a.id, 'row', public.asset_json(a.id));
+  end if;
+  v_moved := array_remove(array[
+    case when v_name is distinct from a.name then 'name' end,
+    case when v_type is distinct from a.type_id then 'type' end,
+    case when v_serial is distinct from a.serial then 'serial' end,
+    case when v_loc is distinct from a.location then 'location' end,
+    case when v_cond is distinct from a.condition then 'condition' end,
+    case when v_sup is distinct from a.supplier_id then 'supplier' end,
+    case when v_bought is distinct from a.purchased_on then 'purchased' end,
+    case when v_cost is distinct from a.cost then 'cost' end,
+    case when v_warranty is distinct from a.warranty_until then 'warranty' end,
+    case when v_bill is distinct from a.bukku_bill then 'Bukku bill' end,
+    case when v_note is distinct from a.note then 'note' end], null);
+  if cardinality(v_moved) = 0 then return jsonb_build_object('ok', true, 'same', true, 'id', a.id, 'row', public.asset_json(a.id)); end if;
+  update public.assets
+     set type_id = v_type, name = v_name, serial = v_serial, location = v_loc, condition = v_cond, supplier_id = v_sup,
+         purchased_on = v_bought, cost = v_cost, warranty_until = v_warranty, bukku_bill = v_bill, note = v_note,
+         updated_by = me.name, updated_by_id = me.id, updated_at = now()
+   where id = a.id returning * into a;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.edited', a.ref, a.name || ': ' || array_to_string(v_moved, ', ') || ' changed');
+  return jsonb_build_object('ok', true, 'id', a.id, 'row', public.asset_json(a.id));
+end $$;
+revoke all on function public.asset_save(uuid, jsonb, timestamptz) from public, anon;
+grant execute on function public.asset_save(uuid, jsonb, timestamptz) to authenticated;
+
+/* Delete: an asset nothing names (never handed over), its
+   reference typed back, at Team › Assets Full control. One with history is
+   kept. Its files' rows go with it; the files stay in S3. */
+
+/* A colleague who may hold an asset. */
+create or replace function public.asset_member_ok(p_member uuid)
+returns public.team_members language sql stable security definer set search_path = public as $$
+  select * from public.team_members t
+   where t.id = p_member and t.active and t.removed_at is null and not coalesce(t.system, false)
+$$;
+revoke all on function public.asset_member_ok(uuid) from public, anon, authenticated;
+
+/* Files added in the same act (a handover or return photo) join it. */
+create or replace function public.asset_files_join(p_asset uuid, p_files uuid[], p_kind text, p_assignment uuid)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare n int;
+begin
+  update public.asset_files f set kind = p_kind, assignment_id = coalesce(p_assignment, f.assignment_id)
+   where f.asset_id = p_asset and f.id = any(coalesce(p_files, '{}'::uuid[])) and f.removed_at is null;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.asset_files_join(uuid, uuid[], text, uuid) from public, anon, authenticated;
+
+/* Hand an asset to a colleague. They are told to read the asset terms and
+   acknowledge it in My records. */
+
+/* Receive an asset back. The colleague is told it was received. */
+create or replace function public.asset_return(p_assignment uuid, p_on date, p_condition text, p_note text, p_files uuid[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  h  public.asset_assignments;
+  a  public.assets;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_word text;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into h from public.asset_assignments x where x.id = p_assignment for update;
+  if h.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if h.returned_on is not null then return jsonb_build_object('error', 'returned'); end if;
+  if p_on is null or p_on > v_today or p_on < h.handed_on then return jsonb_build_object('error', 'bad-date'); end if;
+  if coalesce(p_condition, '') not in ('good', 'fair', 'damaged', 'missing') then return jsonb_build_object('error', 'bad-condition'); end if;
+  if p_condition in ('damaged', 'missing') and v_note is null then return jsonb_build_object('error', 'note-needed'); end if;
+  if char_length(coalesce(v_note, '')) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'note', 'max', 2000); end if;
+  select * into a from public.assets x where x.id = h.asset_id;
+  update public.asset_assignments
+     set returned_on = p_on, received_by = me.name, received_by_id = me.id, return_condition = p_condition,
+         return_note = v_note, returned_at = now(), updated_at = now()
+   where id = h.id returning * into h;
+  perform public.asset_files_join(a.id, p_files, 'return', h.id);
+  v_word := case p_condition when 'good' then 'Good' when 'fair' then 'Fair' when 'damaged' then 'Damaged' else 'Missing parts' end;
+  if h.member_id is not null then
+    insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+    values (h.member_id, 'asset.returned', 'Returned: ' || a.name,
+            'Received by ' || me.name || ' on ' || public.register_day(p_on) || ' · ' || v_word,
+            'https://' || public.agency('portal_domain') || '/admin/?s=mine&view=assets', 'asset.returned:' || h.id::text)
+    on conflict (dedupe_key) do nothing;
+    update public.ops_notifications set read_at = coalesce(read_at, now())
+     where dedupe_key = 'asset.issued:' || h.id::text;
+  end if;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.returned', a.ref, a.name || ' returned by ' || h.member_name || ' · ' || v_word);
+  return jsonb_build_object('ok', true, 'row', public.asset_json(a.id));
+end $$;
+revoke all on function public.asset_return(uuid, date, text, text, uuid[]) from public, anon;
+grant execute on function public.asset_return(uuid, date, text, text, uuid[]) to authenticated;
+
+/* The way back from each act, where it happened: an assignment taken back
+   (never once acknowledged), a return reopened while nothing has
+   happened to the asset since. */
+create or replace function public.asset_undo(p_kind text, p_id uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  h  public.asset_assignments;
+  a  public.assets;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_kind, '') not in ('assign', 'return') then return jsonb_build_object('error', 'bad-request'); end if;
+  select * into h from public.asset_assignments x where x.id = p_id for update;
+  if h.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into a from public.assets x where x.id = h.asset_id for update;
+  if p_kind = 'assign' then
+    if h.returned_on is not null then return jsonb_build_object('error', 'returned'); end if;
+    if h.acked_at is not null then return jsonb_build_object('error', 'acknowledged'); end if;
+    update public.asset_files set assignment_id = null, kind = 'photo' where assignment_id = h.id;
+    delete from public.ops_notifications where dedupe_key = 'asset.issued:' || h.id::text;
+    delete from public.asset_assignments where id = h.id;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.undone', a.ref, a.name || ': assignment to ' || h.member_name || ' undone');
+  else
+    if h.returned_on is null then return jsonb_build_object('error', 'not-returned'); end if;
+    if exists (select 1 from public.asset_assignments x where x.asset_id = a.id and x.id <> h.id and x.created_at > h.created_at) then
+      return jsonb_build_object('error', 'moved-on');
+    end if;
+    update public.asset_assignments
+       set returned_on = null, received_by = null, received_by_id = null, return_condition = null, return_note = null,
+           returned_at = null, updated_at = now()
+     where id = h.id;
+    update public.asset_files set kind = 'photo', assignment_id = null where assignment_id = h.id and kind = 'return';
+    delete from public.ops_notifications where dedupe_key = 'asset.returned:' || h.id::text;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.undone', a.ref, a.name || ': return by ' || h.member_name || ' undone');
+  end if;
+  return jsonb_build_object('ok', true, 'row', public.asset_json(a.id));
+end $$;
+revoke all on function public.asset_undo(text, uuid) from public, anon;
+grant execute on function public.asset_undo(text, uuid) to authenticated;
+
+/* A colleague's own: what they hold, what they returned and
+   the asset terms, behind My records' proof. */
+
+/* Acknowledge an asset handed over: the terms in force are acknowledged
+   with it. */
+create or replace function public.asset_ack(p_assignment uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  g jsonb;
+  me public.team_members;
+  h  public.asset_assignments;
+  a  public.assets;
+  v_ver int;
+begin
+  g := public.mine_gate('assets');
+  if g is not null then return g; end if;
+  me := public.ops_me();
+  select * into h from public.asset_assignments x where x.id = p_assignment for update;
+  if h.id is null or h.member_id is distinct from me.id then return jsonb_build_object('error', 'not-found'); end if;
+  if h.returned_on is not null then return jsonb_build_object('error', 'returned'); end if;
+  if h.acked_at is not null then return jsonb_build_object('ok', true, 'same', true); end if;
+  v_ver := (public.asset_terms_now() ->> 'version')::int;
+  if v_ver is null then return jsonb_build_object('error', 'no-terms'); end if;
+  update public.asset_assignments set acked_at = now(), terms_version = v_ver, updated_at = now() where id = h.id;
+  insert into public.asset_terms_acks (member_id, version) values (me.id, v_ver) on conflict do nothing;
+  update public.ops_notifications set read_at = coalesce(read_at, now())
+   where team_member_id = me.id and (dedupe_key = 'asset.issued:' || h.id::text or dedupe_key = 'asset.terms:' || me.id::text || ':' || v_ver);
+  select * into a from public.assets x where x.id = h.asset_id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.acknowledged', a.ref, a.name || ' acknowledged under asset terms version ' || v_ver);
+  return jsonb_build_object('ok', true, 'version', v_ver);
+end $$;
+revoke all on function public.asset_ack(uuid) from public, anon;
+grant execute on function public.asset_ack(uuid) to authenticated;
+
+/* Acknowledge a new version of the asset terms. */
+create or replace function public.asset_terms_ack(p_version int)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  g jsonb;
+  me public.team_members;
+  v_ver int;
+begin
+  g := public.mine_gate('assets');
+  if g is not null then return g; end if;
+  me := public.ops_me();
+  v_ver := (public.asset_terms_now() ->> 'version')::int;
+  if v_ver is null then return jsonb_build_object('error', 'no-terms'); end if;
+  if p_version is distinct from v_ver then return jsonb_build_object('error', 'stale', 'version', v_ver); end if;
+  insert into public.asset_terms_acks (member_id, version) values (me.id, v_ver) on conflict do nothing;
+  update public.ops_notifications set read_at = coalesce(read_at, now())
+   where team_member_id = me.id and dedupe_key = 'asset.terms:' || me.id::text || ':' || v_ver;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.acknowledged', 'Asset terms', 'Asset terms version ' || v_ver || ' acknowledged');
+  return jsonb_build_object('ok', true, 'version', v_ver);
+end $$;
+revoke all on function public.asset_terms_ack(int) from public, anon;
+grant execute on function public.asset_terms_ack(int) to authenticated;
+
+/* Settings › Assets: the types, each with how many assets name it. */
+create or replace function public.asset_types_list()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not (public.ops_granted('team.settings', 'work') or public.assets_may('view')) then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'grp', t.grp,
+      'life', t.life_years, 'count', (select count(*) from public.assets a where a.type_id = t.id), 'updated_at', t.updated_at)
+      order by t.sort, lower(t.name)) from public.asset_types t), '[]'::jsonb));
+end $$;
+revoke all on function public.asset_types_list() from public, anon;
+grant execute on function public.asset_types_list() to authenticated;
+
+create or replace function public.asset_type_save(p_id uuid, p_name text, p_grp text, p_life int)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  t  public.asset_types;
+  v_name text := btrim(coalesce(p_name, ''));
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if char_length(v_name) not between 1 and 60 then return jsonb_build_object('error', 'bad-name'); end if;
+  if coalesce(p_grp, '') not in ('device', 'gear', 'access', 'other') then return jsonb_build_object('error', 'bad-group'); end if;
+  if p_life is not null and (p_life < 1 or p_life > 30) then return jsonb_build_object('error', 'bad-life'); end if;
+  if exists (select 1 from public.asset_types x where lower(btrim(x.name)) = lower(v_name) and x.id is distinct from p_id) then
+    return jsonb_build_object('error', 'taken');
+  end if;
+  if p_id is null then
+    insert into public.asset_types (name, grp, life_years, sort)
+    values (v_name, p_grp, p_life, coalesce((select max(x.sort) from public.asset_types x), 0) + 1)
+    returning * into t;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.type', 'Asset types', v_name || ' added' || coalesce(', ' || p_life || ' years', ', no value'));
+  else
+    select * into t from public.asset_types x where x.id = p_id for update;
+    if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
+    if (t.name, t.grp, t.life_years) is not distinct from (v_name, p_grp, p_life) then return jsonb_build_object('ok', true, 'same', true); end if;
+    update public.asset_types set name = v_name, grp = p_grp, life_years = p_life, updated_at = now() where id = t.id returning * into t;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.type', 'Asset types', v_name || ' changed' || coalesce(', ' || p_life || ' years', ', no value'));
+  end if;
+  return jsonb_build_object('ok', true, 'id', t.id);
+end $$;
+revoke all on function public.asset_type_save(uuid, text, text, int) from public, anon;
+grant execute on function public.asset_type_save(uuid, text, text, int) to authenticated;
+
+create or replace function public.asset_type_delete(p_id uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  t  public.asset_types;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into t from public.asset_types x where x.id = p_id for update;
+  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if exists (select 1 from public.assets a where a.type_id = t.id) then return jsonb_build_object('error', 'in-use'); end if;
+  delete from public.asset_types where id = t.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.type', 'Asset types', t.name || ' deleted');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_type_delete(uuid) from public, anon;
+grant execute on function public.asset_type_delete(uuid) to authenticated;
+
+/* Settings › Assets: the terms in force and how many holders
+   acknowledged them. */
+create or replace function public.asset_terms_status()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v jsonb := public.asset_terms_now();
+begin
+  if not public.is_team() then return jsonb_build_object('error', 'denied'); end if;
+  if v is null then return jsonb_build_object('ok', true); end if;
+  return jsonb_build_object('ok', true, 'version', v -> 'version', 'from', v -> 'from', 'zh', (v ->> 'zh') is not null,
+    'holders', (select count(distinct h.member_id) from public.asset_assignments h where h.returned_on is null and h.member_id is not null),
+    'acked', (select count(distinct h.member_id) from public.asset_assignments h
+               join public.asset_terms_acks k on k.member_id = h.member_id and k.version = (v ->> 'version')::int
+              where h.returned_on is null));
+end $$;
+revoke all on function public.asset_terms_status() from public, anon;
+grant execute on function public.asset_terms_status() to authenticated;
+
+/* A file of an asset: sign-upload asks whether the caller may add one
+   (the asset's id, else nothing); the page then files it. */
+
+
+/* The key of a file the caller may open (sign-download). */
+
+/* Remove a file (kept, brought back by Undo), or bring it back. */
+create or replace function public.asset_file_remove(p_file uuid, p_remove boolean)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  f  public.asset_files;
+  a  public.assets;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into f from public.asset_files x where x.id = p_file for update;
+  if f.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if (f.removed_at is not null) = coalesce(p_remove, true) then return jsonb_build_object('ok', true, 'same', true); end if;
+  update public.asset_files
+     set removed_at = case when p_remove then now() end, removed_by = case when p_remove then me.name end,
+         removed_by_id = case when p_remove then me.id end
+   where id = f.id;
+  select * into a from public.assets x where x.id = f.asset_id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.file', a.ref, a.name || ': ' || f.name || case when p_remove then ' removed' else ' restored' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_file_remove(uuid, boolean) from public, anon;
+grant execute on function public.asset_file_remove(uuid, boolean) to authenticated;
+
+/* Each morning (pg_cron `asset-due`): an assignment due back tomorrow
+   tells its colleague; a colleague holding an asset who has not
+   acknowledged the terms in force is told once a version. */
+
+/* The Onboarding list's rows move into the register once: a type a kind,
+   an asset and its assignment a row, the reference the next number. */
+do $mv$
+declare
+  r record;
+  v_type uuid;
+  v_asset uuid;
+begin
+  for r in select o.member_id, t.name as member_name, x.a, x.n
+             from public.team_onboarding o
+             join public.team_members t on t.id = o.member_id
+             cross join lateral jsonb_array_elements(case when jsonb_typeof(o.assets) = 'array' then o.assets else '[]'::jsonb end)
+                        with ordinality x(a, n)
+            where jsonb_array_length(case when jsonb_typeof(o.assets) = 'array' then o.assets else '[]'::jsonb end) > 0
+              and not exists (select 1 from public.asset_assignments h where h.member_id = o.member_id)
+            order by o.member_id, x.n loop
+    select y.id into v_type from public.asset_types y
+     where lower(y.name) = case r.a->>'kind' when 'access_card' then 'access card' when 'key' then 'key' when 'device' then 'other device'
+                                             when 'namecard' then 'namecard' when 'folder' then 'folder' else 'other' end;
+    if v_type is null then select y.id into v_type from public.asset_types y order by y.sort desc limit 1; end if;
+    insert into public.assets (ref, type_id, name, made_by)
+    values (public.asset_ref_take(), v_type, left(coalesce(nullif(btrim(r.a->>'detail'), ''), 'Asset'), 120), 'Onboarding Checklist')
+    returning id into v_asset;
+    insert into public.asset_assignments (asset_id, member_id, member_name, handed_on, handed_by, returned_on, received_by, return_condition, returned_at)
+    values (v_asset, r.member_id, r.member_name, coalesce(nullif(r.a->>'issued', '')::date, (now() at time zone public.agency_tz())::date),
+            'Onboarding Checklist', case when nullif(r.a->>'returned', '') is not null
+                                    then greatest(nullif(r.a->>'returned', '')::date, nullif(r.a->>'issued', '')::date) end,
+            case when nullif(r.a->>'returned', '') is not null then 'Onboarding Checklist' end,
+            case when nullif(r.a->>'returned', '') is not null then 'good' end,
+            case when nullif(r.a->>'returned', '') is not null then now() end);
+  end loop;
+end $mv$;
+
+/* A colleague's assets for their Onboarding, in the old list's keys
+   (kind, detail, issued, returned) beside the register's. */
+create or replace function public.onboarding_assets_of(p_member uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x.j order by x.open desc, x.d desc), '[]'::jsonb) from (
+    select public.asset_assignment_json(h) || jsonb_build_object('kind', 'asset', 'detail', a.name || ' · ' || a.ref,
+             'issued', h.handed_on, 'returned', h.returned_on, 'state', public.asset_json(a.id) ->> 'state') as j,
+           h.returned_on is null as open, h.handed_on as d
+      from public.asset_assignments h join public.assets a on a.id = h.asset_id where h.member_id = p_member
+  ) x
+$$;
+revoke all on function public.onboarding_assets_of(uuid) from public, anon, authenticated;
+
+/* Whether a colleague still holds an asset. */
+
+create or replace function public.onboarding_get(p_member uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  t public.team_members;
+  o public.team_onboarding;
+  r public.personnel_records;
+  w public.team_welcome;
+  c public.hiring_candidates;
+begin
+  if not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
+  select * into t from public.team_members where id = p_member;
+  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into o from public.team_onboarding where member_id = p_member;
+  select * into r from public.personnel_records where team_member_id = p_member;
+  select * into w from public.team_welcome where member_id = p_member;
+  select * into c from public.hiring_candidates where member_id = p_member order by hired_at desc limit 1;
+  return jsonb_build_object('ok', true, 'updated_at', o.updated_at,
+    /* The application they were hired from: the candidate's id, its
+       reference for display (2026-11-29). */
+    'hired_from', case when c.id is not null then jsonb_build_object('id', c.id, 'request_ref', c.request_ref) end,
+    /* Their assets, read from the register (COMPANY ASSETS, 2026-12-05);
+       `assets_held` keeps Exit unticked while any is held. */
+    'ticks', coalesce(o.ticks, '{}'::jsonb), 'assets', public.onboarding_assets_of(p_member),
+    'assets_held', public.asset_held_by(p_member), 'assets_may', public.assets_may('work'),
+    'known', jsonb_strip_nulls(jsonb_build_object(
+      'offer', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'offer' and d.state = 'confirmed'),
+      'contract', (select min(d.confirmed_at) from public.hiring_docs d where c.id is not null and d.candidate_id = c.id and d.kind = 'contract' and d.state = 'confirmed'),
+      'record', r.declared_at,
+      'nric', case when r.files ? 'nric_front' and r.files ? 'nric_back'
+                   then greatest((r.files->'nric_front'->>'at')::timestamptz, (r.files->'nric_back'->>'at')::timestamptz) end,
+      'welcome', w.acked_at, 'welcome_due', w.member_id is not null and w.acked_at is null,
+      'handbook_total', (select count(*) from public.handbook_docs d where d.required and d.archived_at is null
+                          and (d.current_version > 0 or d.link_url is not null)),
+      'handbook_done', (select count(*) from public.handbook_docs d join public.handbook_reads h
+                          on h.doc_id = d.id and h.member_id = p_member and h.version_no = d.current_version and h.acked_at is not null
+                         where d.required and d.archived_at is null and (d.current_version > 0 or d.link_url is not null)))));
+end $$;
+revoke all on function public.onboarding_get(uuid) from public, anon;
+grant execute on function public.onboarding_get(uuid) to authenticated;
+
+/* A tick on or off: the manual checklist items (`doc`) and the internal
+   entry and exit steps; each keeps who and when. An Exit step is not
+   ticked while the colleague still holds an asset. */
+create or replace function public.onboarding_tick(p_member uuid, p_side text, p_key text, p_on boolean)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  t public.team_members;
+  o public.team_onboarding;
+  k text := coalesce(p_side, '') || ':' || coalesce(p_key, '');
+  v_label text;
+begin
+  if me.id is null or not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
+  select * into t from public.team_members where id = p_member;
+  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_label := case
+    when p_side = 'doc' then case p_key when 'nda' then 'Non-Disclosure Agreement' when 'tp' then 'TP1 / TP2 / TP3'
+      when 'entryexit' then 'Entry/Exit Form' end
+    when p_side in ('entry', 'exit') then case p_key when 'email' then 'Company email' when 'systems' then 'AutoCount HRMS, Bukku and Digital Portal'
+      when 'files' then 'Work files access' when 'cp22' then 'CP22 / CP22A' when 'tp3' then 'TP3 / PCB release'
+      when 'device' then 'Device setup / cleanup' when 'desk' then 'Desk setup / cleanup' end end;
+  if v_label is null then return jsonb_build_object('error', 'bad-request'); end if;
+  if p_side = 'exit' and coalesce(p_on, false) and public.asset_held_by(p_member) then
+    return jsonb_build_object('error', 'assets-held');
+  end if;
+  insert into public.team_onboarding (member_id) values (p_member) on conflict (member_id) do nothing;
+  select * into o from public.team_onboarding where member_id = p_member for update;
+  if coalesce(p_on, false) = (o.ticks ? k) then return jsonb_build_object('ok', true, 'same', true, 'ticks', o.ticks, 'updated_at', o.updated_at); end if;
+  update public.team_onboarding
+     set ticks = case when p_on then ticks || jsonb_build_object(k, jsonb_build_object('at', now(), 'by', me.name)) else ticks - k end,
+         updated_at = now()
+   where member_id = p_member returning * into o;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.edited', t.name, 'Onboarding: ' || v_label
+    || case p_side when 'entry' then ' (entry)' when 'exit' then ' (exit)' else '' end || case when p_on then ' ticked' else ' unticked' end);
+  return jsonb_build_object('ok', true, 'ticks', o.ticks, 'updated_at', o.updated_at);
+end $$;
+revoke all on function public.onboarding_tick(uuid, text, text, boolean) from public, anon;
+grant execute on function public.onboarding_tick(uuid, text, text, boolean) to authenticated;
+
+/* The Onboarding list is read from the register now: its old save is
+   refused, so an open tab from before writes nothing nobody reads. */
+create or replace function public.onboarding_assets_save(p_member uuid, p_assets jsonb, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+begin
+  if not public.onboarding_may() then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('error', 'moved');
+end $$;
+revoke all on function public.onboarding_assets_save(uuid, jsonb, timestamptz) from public, anon;
+grant execute on function public.onboarding_assets_save(uuid, jsonb, timestamptz) to authenticated;
+
+
+create or replace function public.template_fields_all() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object(
+    'supplier', to_jsonb(public.template_fields('supplier')),
+    'client', to_jsonb(public.template_fields('client')),
+    'free', to_jsonb(public.template_fields('free')),
+    'invoice', to_jsonb(public.template_fields('invoice')),
+    'creator-details', to_jsonb(public.template_fields('creator-details')),
+    'creator-booking', to_jsonb(public.template_fields('creator-booking')),
+    'meeting', to_jsonb(public.template_fields('meeting')),
+    'code', to_jsonb(public.template_fields('code')),
+    'candidate', to_jsonb(public.template_fields('candidate')),
+    'feedback', to_jsonb(public.template_fields('feedback')),
+    'quote', to_jsonb(public.template_fields('quote')),
+    'hr-document', to_jsonb(public.template_fields('hr-document')),
+    'consent', to_jsonb(public.template_fields('consent')),
+    'guide', to_jsonb(public.template_fields('guide')),
+    'performance', to_jsonb(public.template_fields('performance')),
+    'ad-report', to_jsonb(public.template_fields('ad-report')),
+    'letter', to_jsonb(public.template_fields('letter')),
+    'quotation-terms', to_jsonb(public.template_fields('quotation-terms')),
+    'ai-prompt', to_jsonb(public.template_fields('ai-prompt')),
+    'pos', to_jsonb(public.template_fields('pos')),
+    'docsign', to_jsonb(public.template_fields('docsign')),
+    'team', to_jsonb(public.template_fields('team')),
+    'asset-terms', to_jsonb(public.template_fields('asset-terms'))) end $$;
+grant execute on function public.template_fields_all() to authenticated;
+
+grant execute on function public.activity_section(text) to authenticated;
+
+/* The team reminders' acknowledge items (TEAM EMAIL REMINDERS): an asset
+   handed over and a new version of the asset terms, while unread. */
+insert into public.team_mail_ack_kinds (kind) values ('asset.issued'), ('asset.terms') on conflict do nothing;
+
+insert into public.delete_kinds (kind, section, id_arg, word, label_table, label_key, label_col) values
+  ('rpc:asset_delete',      'team.assets',   'p_id', 'Asset',      'assets',      'id', 'ref'),
+  ('rpc:asset_type_delete', 'team.settings', 'p_id', 'Asset type', 'asset_types', 'id', 'name')
+on conflict (kind) do nothing;
+
+do $$
+begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron') then
+    raise notice 'pg_cron is not enabled: due-back reminders are not sent until it is.';
+    return;
+  end if;
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'asset-due';
+  perform cron.schedule('asset-due', '7 1 * * *', 'select public.asset_due_run()');
+end $$;
+
+-- END OF COMPANY ASSETS ------------------------------------------------------
+select public.functions_tidy();
+
+-- ===========================================================================
+-- COMPANY ASSETS, RELEASE 1B: SHARED EQUIPMENT LOANS BY QR SHEET (2026-12-05)
+-- ===========================================================================
+-- WHY: the user approved shared-equipment loans by QR sheet on 2026-12-05
+-- (docs/ASSETS-PLAN.md, release 1b), replacing the loan sheet and its
+-- one-press acknowledge: an A4 sheet a gear area, a colleague scanning a
+-- code at /scan/ to take an item out or return it, anyone may return.
+-- LAYERS (DESIGN.md §7): a loan links its asset and both colleagues by id,
+-- the names snapshots beside them (layer 1); the overdue days are a
+-- Business setting (`app_settings` `asset_loan_days`, layer 2); the loans
+-- feed Team › Assets › Loans, the asset's record, My records and the bell
+-- (layer 4, docs/MAP.md §B).
+-- WHAT IT CHANGES
+--   * `asset_loans`: one row an item taken out (out_at, out_to, back_at,
+--     returned_by, by id with the names as snapshots); one open loan an
+--     asset. Only an asset whose type is in the `gear` group (Shared
+--     equipment) is lent, never one assigned to a colleague, and one on loan
+--     is never assigned (`on-loan`).
+--   * `/scan/` (behind the sign-in gate): `scan_read` reads one code
+--     (`?a=`) or an area's items (`?l=`, the asset's location), at any
+--     active colleague; neither link grants anything. `scan_take` and
+--     `scan_return` act on one or several items, each loan stamped with the
+--     caller and the time; `scan_undo` takes either back for the colleague
+--     who did it, within 15 minutes, while nothing has happened since.
+--   * Team › Assets: `asset_loans_list` (who holds each item and since
+--     when), `asset_loan_return` (Mark returned, from the record);
+--     `asset_get` answers the scan history; `asset_json` derives On loan and
+--     Overdue; an asset with a loan is kept with its history (`in-use`).
+--   * My records › Assets: `assets_mine` answers what the colleague holds on
+--     loan; a colleague holding a loan holds an asset (`asset_held_by`, so
+--     Exit waits for its return).
+--   * Overdue after N days (`asset_loan_days`, 3, 0 for never; Settings ›
+--     Assets through `app_settings_set`): the morning job (`asset_due_run`)
+--     tells the colleague and whoever works Team › Assets once a loan
+--     (`asset.loan_overdue`), read once the item is back; the team email
+--     reminders list it while unread (`team_mail_ack_kinds`).
+--   * `activity_section` files `asset.loaned`, `asset.loan_returned`,
+--     `asset.loan_undone` under Team; Page availability takes `scan`.
+-- ORDER: this file first (an open tab of the pages before it reads an asset
+-- on loan as Available, and its Assign is refused `on-loan`, said as Not
+-- saved), then the pages. No edge function changes. A failed run leaves the
+-- database as it was (one transaction). Safe to run twice.
+-- ROLLBACK (in order): drop the functions this file creates (scan_read,
+-- scan_take, scan_return, scan_undo, scan_item, scan_me, asset_loan_late,
+-- asset_loan_json, asset_loans_list, asset_loan_return); run
+-- `asset_json`, `asset_get`, `asset_delete`, `asset_assign`, `assets_mine`,
+-- `asset_held_by`, `asset_due_run`, `activity_section`, `page_keys`,
+-- `page_name` and `app_settings_set` from 2026-12-05-assets-release-1.sql,
+-- 2026-12-05-document-template-signing.sql and 2026-12-05-team-email-reminders.sql;
+-- delete from team_mail_ack_kinds where kind in ('asset.loan_overdue', 'asset.loan', 'asset.check');
+-- delete from app_settings where key = 'asset_loan_days'; drop table
+-- asset_loans.
+-- ===========================================================================
+
+-- ASSET LOANS ----------------------------------------------------------------
+
+create table if not exists public.asset_loans (
+  id               uuid primary key default gen_random_uuid(),
+  asset_id         uuid not null references public.assets(id) on delete restrict,
+  out_at           timestamptz not null default now(),
+  out_to           uuid references public.team_members(id) on delete set null,
+  out_to_name      text not null,
+  back_at          timestamptz,
+  returned_by      uuid references public.team_members(id) on delete set null,
+  returned_by_name text,
+  back_how         text check (back_how in ('scan', 'console')),
+  created_at       timestamptz not null default now(),
+  constraint asset_loans_back_check check (back_at is null or back_at >= out_at)
+);
+create unique index if not exists asset_loans_open_idx on public.asset_loans (asset_id) where back_at is null;
+create index if not exists asset_loans_asset_idx on public.asset_loans (asset_id, out_at desc);
+create index if not exists asset_loans_member_idx on public.asset_loans (out_to, out_at desc);
+alter table public.asset_loans enable row level security;
+revoke all on table public.asset_loans from public, anon, authenticated;
+drop trigger if exists whom_ids on public.asset_loans;
+create trigger whom_ids before insert or update on public.asset_loans
+  for each row execute function public.whom_ids('out_to_name', 'out_to', 'returned_by_name', 'returned_by');
+
+/* Overdue after N days (the user, 2026-12-05: optional, 3 unless set; 0
+   for never), seeded once. */
+insert into public.app_settings (key, from_date, value)
+select 'asset_loan_days', date '2023-08-14', 3
+ where not exists (select 1 from public.app_settings s where s.key = 'asset_loan_days');
+
+
+/* Whether a loan taken out at `p_out` is overdue today: more than the
+   setting's days since the day it went out; never while the setting is 0. */
+create or replace function public.asset_loan_late(p_out timestamptz)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.app_setting('asset_loan_days', null), 0) > 0
+     and (p_out at time zone public.agency_tz())::date + coalesce(public.app_setting('asset_loan_days', null), 0)::int
+         < (now() at time zone public.agency_tz())::date
+$$;
+revoke all on function public.asset_loan_late(timestamptz) from public, anon, authenticated;
+
+create or replace function public.asset_loan_json(l public.asset_loans)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', l.id, 'asset_id', l.asset_id, 'ref', a.ref, 'asset', a.name, 'type', t.name, 'location', a.location,
+    'member_id', l.out_to, 'name', l.out_to_name, 'out_at', l.out_at, 'back_at', l.back_at,
+    'returned_by', l.returned_by_name, 'returned_by_id', l.returned_by, 'back_how', l.back_how,
+    'late', l.back_at is null and public.asset_loan_late(l.out_at))
+    from public.assets a join public.asset_types t on t.id = a.type_id where a.id = l.asset_id
+$$;
+revoke all on function public.asset_loan_json(public.asset_loans) from public, anon, authenticated;
+
+/* One asset as every list reads it: its type, value today, derived status
+   (Available, Assigned, On loan, Overdue) and who holds it. */
+
+/* One asset's record: the asset, its holders, its scan history and files. */
+
+/* Delete an asset nothing names: never one assigned or lent before. */
+
+/* Hand an asset to a colleague. They are told to read the asset terms and
+   acknowledge it in My records. An item on loan is returned first. */
+
+/* A colleague's own: what they hold, what they have on loan, what they
+   returned and the asset terms, behind My records' proof. */
+
+/* Whether a colleague still holds an asset, an item on loan included. */
+create or replace function public.asset_held_by(p_member uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.asset_assignments h where h.member_id = p_member and h.returned_on is null)
+      or exists (select 1 from public.asset_loans l where l.out_to = p_member and l.back_at is null)
+$$;
+revoke all on function public.asset_held_by(uuid) from public, anon, authenticated;
+
+/* The colleague scanning: any active colleague, never a shared account. */
+create or replace function public.scan_me()
+returns public.team_members language sql stable security definer set search_path = public as $$
+  select t.* from public.team_members t
+   where t.id = (public.ops_me()).id and not coalesce(t.system, false) and t.removed_at is null
+$$;
+revoke all on function public.scan_me() from public, anon, authenticated;
+
+/* An item as /scan/ reads it: whether it is shared equipment, in or out,
+   who has it and since when. Never its cost, value or purchase. */
+
+/* /scan/: one code (`?a=`), an area's shared equipment (`?l=`, the
+   location as the register holds it), or neither (Scan mode, the caller
+   alone). The link grants nothing: the caller is a colleague, asked here. */
+create or replace function public.scan_read(p_code text, p_area text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.scan_me();
+  v_code text := upper(btrim(coalesce(p_code, '')));
+  v_area text := btrim(coalesce(p_area, ''));
+  v_id uuid;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if char_length(v_code) > 40 or char_length(v_area) > 120 then return jsonb_build_object('error', 'not-found'); end if;
+  if v_code <> '' then
+    select a.id into v_id from public.assets a where upper(a.ref) = v_code;
+    if v_id is null then return jsonb_build_object('error', 'not-found'); end if;
+    return jsonb_build_object('ok', true, 'me', me.name, 'rows', jsonb_build_array(public.scan_item(v_id, me.id)));
+  end if;
+  if v_area <> '' then
+    if not exists (select 1 from public.assets a join public.asset_types t on t.id = a.type_id
+                    where t.grp = 'gear' and lower(btrim(a.location)) = lower(v_area)) then
+      return jsonb_build_object('error', 'not-found');
+    end if;
+    return jsonb_build_object('ok', true, 'me', me.name,
+      'area', (select a.location from public.assets a join public.asset_types t on t.id = a.type_id
+                where t.grp = 'gear' and lower(btrim(a.location)) = lower(v_area) order by a.created_at limit 1),
+      'rows', (select jsonb_agg(public.scan_item(a.id, me.id) order by lower(a.name), a.ref)
+                 from public.assets a join public.asset_types t on t.id = a.type_id
+                where t.grp = 'gear' and lower(btrim(a.location)) = lower(v_area)));
+  end if;
+  return jsonb_build_object('ok', true, 'me', me.name, 'rows', '[]'::jsonb);
+end $$;
+revoke all on function public.scan_read(text, text) from public, anon;
+grant execute on function public.scan_read(text, text) to authenticated;
+
+/* Take out one or several items, each loan stamped with the caller and
+   the time. An item that cannot go (not shared equipment, assigned, out
+   already) is named and passed over; the rest go. */
+create or replace function public.scan_take(p_ids uuid[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.scan_me();
+  v_id uuid;
+  v jsonb;
+  l public.asset_loans;
+  a public.assets;
+  v_taken jsonb := '[]'::jsonb;
+  v_skipped jsonb := '[]'::jsonb;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(cardinality(p_ids), 0) = 0 then return jsonb_build_object('error', 'nothing'); end if;
+  if cardinality(p_ids) > 100 then return jsonb_build_object('error', 'too-many', 'max', 100); end if;
+  for v_id in select distinct x from unnest(p_ids) x where x is not null loop
+    select * into a from public.assets x where x.id = v_id for update;
+    if a.id is null then continue; end if;
+    v := public.scan_item(a.id, me.id);
+    if v ->> 'state' <> 'in' then
+      v_skipped := v_skipped || jsonb_build_array(v || jsonb_build_object('why', case when v ->> 'state' = 'out' and (v -> 'loan' ->> 'mine')::boolean then 'yours' else v ->> 'state' end));
+      continue;
+    end if;
+    insert into public.asset_loans (asset_id, out_to, out_to_name) values (a.id, me.id, me.name) returning * into l;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.loaned', a.ref, a.name || ' taken out by ' || me.name);
+    v_taken := v_taken || jsonb_build_array(public.scan_item(a.id, me.id));
+  end loop;
+  return jsonb_build_object('ok', true, 'taken', v_taken, 'skipped', v_skipped);
+end $$;
+revoke all on function public.scan_take(uuid[]) from public, anon;
+grant execute on function public.scan_take(uuid[]) to authenticated;
+
+/* A loan closed: the overdue notices on it read. */
+create or replace function public.asset_loan_close(l public.asset_loans, p_me public.team_members, p_how text)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare
+  a public.assets;
+  v_who text := p_me.name;
+begin
+  update public.asset_loans set back_at = greatest(now(), l.out_at), returned_by = p_me.id, returned_by_name = v_who, back_how = p_how
+   where id = l.id;
+  update public.ops_notifications set read_at = coalesce(read_at, now())
+   where dedupe_key like 'asset.loan_overdue:' || l.id::text || ':%';
+  select * into a from public.assets x where x.id = l.asset_id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (p_me.name, 'asset.loan_returned', a.ref, a.name || ' returned' ||
+          case when l.out_to is distinct from p_me.id then ' for ' || l.out_to_name else '' end);
+end $$;
+revoke all on function public.asset_loan_close(public.asset_loans, public.team_members, text) from public, anon, authenticated;
+
+/* Return one or several items: anyone may; the record names who did. An
+   item that is not out is named and passed over. */
+create or replace function public.scan_return(p_ids uuid[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.scan_me();
+  v_id uuid;
+  l public.asset_loans;
+  v_back jsonb := '[]'::jsonb;
+  v_skipped jsonb := '[]'::jsonb;
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(cardinality(p_ids), 0) = 0 then return jsonb_build_object('error', 'nothing'); end if;
+  if cardinality(p_ids) > 100 then return jsonb_build_object('error', 'too-many', 'max', 100); end if;
+  for v_id in select distinct x from unnest(p_ids) x where x is not null loop
+    if not exists (select 1 from public.assets a where a.id = v_id) then continue; end if;
+    select * into l from public.asset_loans x where x.asset_id = v_id and x.back_at is null for update;
+    if l.id is null then
+      v_skipped := v_skipped || jsonb_build_array(public.scan_item(v_id, me.id) || jsonb_build_object('why', 'in'));
+      continue;
+    end if;
+    perform public.asset_loan_close(l, me, 'scan');
+    v_back := v_back || jsonb_build_array(public.scan_item(v_id, me.id) || jsonb_build_object('loan_id', l.id));
+  end loop;
+  return jsonb_build_object('ok', true, 'returned', v_back, 'skipped', v_skipped);
+end $$;
+revoke all on function public.scan_return(uuid[]) from public, anon;
+grant execute on function public.scan_return(uuid[]) to authenticated;
+
+/* The way back, where it happened, for the colleague who did it, within
+   15 minutes: a take out removed while the item is still out to them; a
+   return reopened while the item has not gone out again since. */
+create or replace function public.scan_undo(p_kind text, p_ids uuid[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.scan_me();
+  v_id uuid;
+  l public.asset_loans;
+  a public.assets;
+  v_loans uuid[] := '{}';
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_kind, '') not in ('take', 'return') then return jsonb_build_object('error', 'bad-request'); end if;
+  if coalesce(cardinality(p_ids), 0) = 0 or cardinality(p_ids) > 100 then return jsonb_build_object('error', 'bad-request'); end if;
+  /* Every item is checked before any is changed: all or none. */
+  for v_id in select distinct x from unnest(p_ids) x where x is not null loop
+    select * into a from public.assets x where x.id = v_id for update;
+    if a.id is null then continue; end if;
+    if p_kind = 'take' then
+      select * into l from public.asset_loans x
+       where x.asset_id = a.id and x.back_at is null and x.out_to = me.id and x.out_at > now() - interval '15 minutes';
+      if l.id is null then return jsonb_build_object('error', 'moved-on', 'ref', a.ref); end if;
+    else
+      select * into l from public.asset_loans x
+       where x.asset_id = a.id and x.back_at is not null and x.returned_by = me.id and x.back_at > now() - interval '15 minutes'
+       order by x.back_at desc limit 1;
+      if l.id is null or exists (select 1 from public.asset_loans x where x.asset_id = a.id and x.out_at > l.out_at) then
+        return jsonb_build_object('error', 'moved-on', 'ref', a.ref);
+      end if;
+    end if;
+    v_loans := v_loans || l.id;
+  end loop;
+  for l in select * from public.asset_loans x where x.id = any(v_loans) loop
+    select * into a from public.assets x where x.id = l.asset_id;
+    if p_kind = 'take' then
+      delete from public.asset_loans where id = l.id;
+      insert into public.activity_log (actor, action, subject, detail)
+      values (me.name, 'asset.loan_undone', a.ref, a.name || ': taken out by ' || me.name || ', undone');
+    else
+      update public.asset_loans set back_at = null, returned_by = null, returned_by_name = null, back_how = null where id = l.id;
+      insert into public.activity_log (actor, action, subject, detail)
+      values (me.name, 'asset.loan_undone', a.ref, a.name || ': returned by ' || me.name || ', undone');
+    end if;
+  end loop;
+  return jsonb_build_object('ok', true, 'undone', cardinality(v_loans));
+end $$;
+revoke all on function public.scan_undo(text, uuid[]) from public, anon;
+grant execute on function public.scan_undo(text, uuid[]) to authenticated;
+
+/* Team › Assets › Loans: who holds each item and since when, then what
+   came back in the last 30 days. */
+create or replace function public.asset_loans_list()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.assets_may('view') then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('ok', true, 'days', coalesce(public.app_setting('asset_loan_days', null), 0),
+    'out', coalesce((select jsonb_agg(public.asset_loan_json(l) order by l.out_at)
+                       from public.asset_loans l where l.back_at is null), '[]'::jsonb),
+    'back', coalesce((select jsonb_agg(public.asset_loan_json(l) order by l.back_at desc)
+                        from (select * from public.asset_loans x where x.back_at > now() - interval '30 days'
+                               order by x.back_at desc limit 200) l), '[]'::jsonb),
+    'shared', (select count(*) from public.assets a join public.asset_types t on t.id = a.type_id where t.grp = 'gear'));
+end $$;
+revoke all on function public.asset_loans_list() from public, anon;
+grant execute on function public.asset_loans_list() to authenticated;
+
+/* Mark returned, from the asset's record, for when the QR sheet is out of
+   reach; undone by `scan_undo` as a scan's return is. */
+create or replace function public.asset_loan_return(p_asset uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  l  public.asset_loans;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if not exists (select 1 from public.assets a where a.id = p_asset) then return jsonb_build_object('error', 'not-found'); end if;
+  perform 1 from public.assets a where a.id = p_asset for update;
+  select * into l from public.asset_loans x where x.asset_id = p_asset and x.back_at is null for update;
+  if l.id is null then return jsonb_build_object('error', 'not-out', 'row', public.asset_json(p_asset)); end if;
+  perform public.asset_loan_close(l, me, 'console');
+  return jsonb_build_object('ok', true, 'loan', l.id, 'row', public.asset_json(p_asset));
+end $$;
+revoke all on function public.asset_loan_return(uuid) from public, anon;
+grant execute on function public.asset_loan_return(uuid) to authenticated;
+
+/* Each morning (pg_cron `asset-due`): an assignment due back tomorrow
+   tells its colleague; a colleague holding an asset who has not
+   acknowledged the terms in force is told once a version; a loan overdue
+   tells its colleague and whoever works Team › Assets. */
+
+grant execute on function public.activity_section(text) to authenticated;
+
+/* The scan page joins Page availability. */
 create or replace function public.page_keys()
 returns text[]
 language sql immutable set search_path = public as $$
   select array['admin', 'client', 'review', 'script', 'details', 'creators', 'creator', 'quote', 'supplier', 'verify',
-               'careers', 'feedback', 'home', 'notfound', 'card', 'pos', 'sign']
+               'careers', 'feedback', 'home', 'notfound', 'card', 'pos', 'sign', 'scan']
 $$;
 revoke all on function public.page_keys() from public, anon, authenticated;
 
@@ -92872,12 +94164,2156 @@ language sql immutable set search_path = public as $$
     when 'creator' then 'Creator page' when 'quote' then 'Quotation portal' when 'supplier' then 'Supplier form'
     when 'verify' then 'Verify a document' when 'careers' then 'Candidate page' when 'feedback' then 'Feedback form'
     when 'home' then 'Front page' when 'notfound' then 'Page not found' when 'card' then 'Namecards'
-    when 'pos' then 'Payments' when 'sign' then 'Document signing' end
+    when 'pos' then 'Payments' when 'sign' then 'Document signing'
+    when 'scan' then 'Equipment scan' end
 $$;
 revoke all on function public.page_name(text) from public, anon, authenticated;
 
--- END OF DOCUMENT TEMPLATE SIGNING --------------------------------------------
+/* Settings › Assets › Loans: overdue after N days, a Business setting. */
 
+/* The team email reminders list an overdue loan while unread, and the
+   loan and yearly check kinds the plan names, beside asset.issued and
+   asset.terms. */
+insert into public.team_mail_ack_kinds (kind) values ('asset.loan_overdue'), ('asset.loan'), ('asset.check') on conflict do nothing;
+
+-- END OF ASSET LOANS ---------------------------------------------------------
+select public.functions_tidy();
+
+-- ===========================================================================
+-- COMPANY ASSETS, RELEASE 2 (2026-12-06)
+-- ===========================================================================
+-- WHY: the user approved release 2 of Company assets on 2026-12-05 from the
+-- mockups (docs/ASSETS-PLAN.md, release 2): damage reports, the decision
+-- (HR recommends, an admin confirms or changes it), the colleague's written
+-- consent or dispute, the monthly deduction lines for payroll, repairs,
+-- disposal, the yearly check and the rest of Settings › Assets.
+-- LAYERS (DESIGN.md §7): a report, a repair, a disposal and a deduction
+-- line link their asset, colleague, supplier and report by id, the names
+-- snapshots beside them (layer 1); a report's reference is the agency's
+-- numbering (`id_formats` `damage`, DMG) and every figure the team may
+-- change is a Business setting (layer 2); the reports feed the deduction
+-- lines payroll reads, My records and the bell (layer 4, docs/MAP.md §B).
+-- WHAT IT CHANGES
+--   * `asset_reports` (DMG-0001): an asset damaged, lost, stolen or stopped
+--     working, by the colleague (behind My records' proof, an asset they
+--     hold) or by Team › Assets at Edit for them; HR's recommendation
+--     (Edit), the final decision (Full control; capped at the current
+--     value, the % by cause a setting, the amount typed or worked out, one
+--     payment or a salary deduction over N months), the colleague's
+--     acceptance (a tick and their typed name, kept as the written consent)
+--     or dispute inside the window (back to HR, the earlier round kept in
+--     `rounds`). State is derived on every read, never stored.
+--   * `asset_payments`: one line a month a salary deduction accepted, and
+--     each one-off payment recorded; a line is ticked once deducted in
+--     AutoCount; a report closes at nothing owed. A salary deduction is
+--     refused where the month's asset deductions would pass half the
+--     colleague's salary in force (`personnel_salaries`, the Employment Act
+--     1955): never answered, never a setting.
+--   * `asset_repairs`: why (Warranty, Wear and tear, a damage report), the
+--     repairer (`suppliers.id`), sent on, back by, cost, done on; one open a
+--     time; the record totals the spend.
+--   * `asset_disposals`: Sold, Scrapped, Lost for good or Donated, its day,
+--     what was received against the value then; Revert keeps the row.
+--   * `asset_checks`, `asset_check_answers`: the yearly check, opened in
+--     the setting's month by the morning job (or by HR), each colleague
+--     ticking what they still hold and saying what differs; Close check.
+--   * `asset_files` takes a report's, a repair's and a disposal's files
+--     (`report_id`, `repair_id`, `disposal_id`; kinds damage, police, quote,
+--     proof); a colleague may file a photo on an asset they hold.
+--   * `asset_json` derives In repair, Lost and Disposed; an asset with any
+--     of these is kept with its history (`in-use`); nothing in repair, lost
+--     or disposed is assigned or taken out (`scan_item` `away`).
+--   * Settings (Business settings): `asset_pay_wear`, `_accident`,
+--     `_negligence`, `_loss` (100), `asset_decide_two` (1),
+--     `asset_dispute_days` (7), `asset_deduct_months` (12),
+--     `asset_deduct_max` (500), `asset_check_month` (12, 0 never),
+--     `asset_check_days` (30). Settings › Numbering takes Damage report
+--     numbers.
+--   * Bell notices (no email): `asset.reported` and `asset.disputed` to
+--     Team › Assets at Edit, `asset.recommended` to Full control,
+--     `asset.decided` to the colleague (open until the window ends),
+--     `asset.check` to each holder, `asset.check_difference` to Edit. The
+--     team reminders list `asset.decided` while unread.
+--   * `activity_section` files the new acts under Team; `delete_kinds`
+--     takes `asset_report_delete`.
+-- ORDER: this file first (an open tab of the pages before it reads an asset
+-- in repair as Assigned and offers none of the new acts), then the pages.
+-- No edge function changes (sign-upload and sign-download ask
+-- `asset_file_may` and `asset_file_key`, which this file widens). A failed
+-- run leaves the database as it was (one transaction). Safe to run twice.
+-- ROLLBACK (in order): unschedule nothing (the `asset-due` job keeps its
+-- name); drop the functions this file creates (asset_report_*,
+-- asset_reports_*, asset_repair_*, asset_dispose*, asset_check*,
+-- asset_deduction*, asset_payments_*, asset_wage, asset_wage_ok,
+-- asset_staff_tell, asset_report_json, asset_report_mine_json,
+-- asset_decision_check, asset_report_ref_take, asset_lines_make); run
+-- `asset_json`, `asset_get`, `asset_delete`, `asset_assign`, `assets_mine`,
+-- `asset_due_run`, `scan_item`, `activity_section` and `app_settings_set`
+-- from 2026-12-05-assets-loans.sql, `assets_list`, `asset_file_may`,
+-- `asset_file_add`, `asset_file_key`, `id_format_set` and `id_formats_list`
+-- from 2026-12-05-assets-release-1.sql; delete from delete_kinds where kind
+-- = 'rpc:asset_report_delete'; delete from team_mail_ack_kinds where kind =
+-- 'asset.decided'; delete from app_settings where key like 'asset\_%' and
+-- key <> 'asset_loan_days'; delete from id_formats where kind = 'damage' and
+-- restore `id_formats_kind_check`; drop the three columns and restore
+-- `asset_files_kind_check`; drop the tables asset_check_answers,
+-- asset_checks, asset_payments, asset_repairs, asset_disposals,
+-- asset_reports.
+-- ===========================================================================
+
+-- ASSET DAMAGE, REPAIRS, DISPOSAL AND CHECKS ----------------------------------
+
+create table if not exists public.asset_reports (
+  id             uuid primary key default gen_random_uuid(),
+  ref            text not null unique,
+  asset_id       uuid not null references public.assets(id) on delete restrict,
+  member_id      uuid references public.team_members(id) on delete set null,
+  member_name    text not null,
+  assignment_id  uuid references public.asset_assignments(id) on delete set null,
+  kind           text not null check (kind in ('damaged', 'lost', 'stolen', 'stopped')),
+  happened_on    date not null,
+  what           text not null check (char_length(what) between 1 and 2000),
+  made_by        text,
+  made_by_id     uuid references public.team_members(id) on delete set null,
+  rec_outcome    text check (rec_outcome in ('pays', 'none', 'repair', 'insurance', 'writeoff')),
+  rec_cause      text check (rec_cause in ('wear', 'accident', 'negligence', 'loss')),
+  rec_cost       numeric(12, 2) check (rec_cost >= 0),
+  rec_pct        numeric(5, 2) check (rec_pct between 0 and 100),
+  rec_amount     numeric(12, 2) check (rec_amount >= 0),
+  rec_how        text check (rec_how in ('once', 'salary')),
+  rec_months     int check (rec_months between 1 and 60),
+  rec_note       text check (char_length(rec_note) <= 1000),
+  rec_by         text,
+  rec_by_id      uuid references public.team_members(id) on delete set null,
+  rec_at         timestamptz,
+  outcome        text check (outcome in ('pays', 'none', 'repair', 'insurance', 'writeoff')),
+  cause          text check (cause in ('wear', 'accident', 'negligence', 'loss')),
+  cost           numeric(12, 2) check (cost >= 0),
+  pct            numeric(5, 2) check (pct between 0 and 100),
+  amount         numeric(12, 2) check (amount >= 0),
+  how            text check (how in ('once', 'salary')),
+  months         int check (months between 1 and 60),
+  note           text check (char_length(note) <= 1000),
+  decided_by     text,
+  decided_by_id  uuid references public.team_members(id) on delete set null,
+  decided_at     timestamptz,
+  window_days    int,
+  accepted_at    timestamptz,
+  consent_name   text check (char_length(consent_name) <= 160),
+  consent_words  text check (char_length(consent_words) <= 1000),
+  rounds         jsonb not null default '[]'::jsonb,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+create index if not exists asset_reports_asset_idx on public.asset_reports (asset_id, created_at desc);
+create index if not exists asset_reports_member_idx on public.asset_reports (member_id, created_at desc);
+alter table public.asset_reports enable row level security;
+revoke all on table public.asset_reports from public, anon, authenticated;
+drop trigger if exists whom_ids on public.asset_reports;
+create trigger whom_ids before insert or update on public.asset_reports
+  for each row execute function public.whom_ids('made_by', 'made_by_id', 'rec_by', 'rec_by_id', 'decided_by', 'decided_by_id');
+
+create table if not exists public.asset_payments (
+  id          uuid primary key default gen_random_uuid(),
+  report_id   uuid not null references public.asset_reports(id) on delete cascade,
+  member_id   uuid references public.team_members(id) on delete set null,
+  kind        text not null check (kind in ('salary', 'payment')),
+  month       date check (month = date_trunc('month', month)::date),
+  n           int,
+  of_n        int,
+  amount      numeric(12, 2) not null check (amount > 0),
+  paid_on     date,
+  note        text check (char_length(note) <= 500),
+  adjusted    jsonb,
+  done_at     timestamptz,
+  done_by     text,
+  done_by_id  uuid references public.team_members(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  constraint asset_payments_kind_month_check check ((kind = 'salary') = (month is not null))
+);
+create index if not exists asset_payments_report_idx on public.asset_payments (report_id, month);
+create index if not exists asset_payments_month_idx on public.asset_payments (month, member_id) where kind = 'salary';
+alter table public.asset_payments enable row level security;
+revoke all on table public.asset_payments from public, anon, authenticated;
+drop trigger if exists whom_ids on public.asset_payments;
+create trigger whom_ids before insert or update on public.asset_payments
+  for each row execute function public.whom_ids('done_by', 'done_by_id');
+
+create table if not exists public.asset_repairs (
+  id             uuid primary key default gen_random_uuid(),
+  asset_id       uuid not null references public.assets(id) on delete restrict,
+  why            text not null check (why in ('warranty', 'wear', 'damage')),
+  report_id      uuid references public.asset_reports(id) on delete set null,
+  supplier_id    uuid references public.suppliers(id) on delete set null,
+  supplier_name  text,
+  sent_on        date not null,
+  back_by        date,
+  cost           numeric(12, 2) check (cost >= 0 and cost < 10000000),
+  done_on        date,
+  note           text check (char_length(note) <= 1000),
+  made_by        text,
+  made_by_id     uuid references public.team_members(id) on delete set null,
+  updated_by     text,
+  updated_by_id  uuid references public.team_members(id) on delete set null,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  constraint asset_repairs_back_check check (back_by is null or back_by >= sent_on),
+  constraint asset_repairs_done_check check (done_on is null or done_on >= sent_on)
+);
+create unique index if not exists asset_repairs_open_idx on public.asset_repairs (asset_id) where done_on is null;
+alter table public.asset_repairs enable row level security;
+revoke all on table public.asset_repairs from public, anon, authenticated;
+drop trigger if exists whom_ids on public.asset_repairs;
+create trigger whom_ids before insert or update on public.asset_repairs
+  for each row execute function public.whom_ids('made_by', 'made_by_id', 'updated_by', 'updated_by_id');
+
+create table if not exists public.asset_disposals (
+  id             uuid primary key default gen_random_uuid(),
+  asset_id       uuid not null references public.assets(id) on delete restrict,
+  how            text not null check (how in ('sold', 'scrapped', 'lost', 'donated')),
+  disposed_on    date not null,
+  received       numeric(12, 2) check (received >= 0 and received < 10000000),
+  value_then     numeric(12, 2),
+  note           text check (char_length(note) <= 1000),
+  made_by        text,
+  made_by_id     uuid references public.team_members(id) on delete set null,
+  reverted_at    timestamptz,
+  reverted_by    text,
+  reverted_by_id uuid references public.team_members(id) on delete set null,
+  created_at     timestamptz not null default now()
+);
+create unique index if not exists asset_disposals_open_idx on public.asset_disposals (asset_id) where reverted_at is null;
+alter table public.asset_disposals enable row level security;
+revoke all on table public.asset_disposals from public, anon, authenticated;
+drop trigger if exists whom_ids on public.asset_disposals;
+create trigger whom_ids before insert or update on public.asset_disposals
+  for each row execute function public.whom_ids('made_by', 'made_by_id', 'reverted_by', 'reverted_by_id');
+
+create table if not exists public.asset_checks (
+  id           uuid primary key default gen_random_uuid(),
+  year         int not null unique check (year between 2023 and 2099),
+  opened_on    date not null,
+  due_on       date not null,
+  opened_by    text,
+  opened_by_id uuid references public.team_members(id) on delete set null,
+  closed_at    timestamptz,
+  closed_by    text,
+  closed_by_id uuid references public.team_members(id) on delete set null,
+  created_at   timestamptz not null default now()
+);
+alter table public.asset_checks enable row level security;
+revoke all on table public.asset_checks from public, anon, authenticated;
+drop trigger if exists whom_ids on public.asset_checks;
+create trigger whom_ids before insert or update on public.asset_checks
+  for each row execute function public.whom_ids('opened_by', 'opened_by_id', 'closed_by', 'closed_by_id');
+
+create table if not exists public.asset_check_answers (
+  check_id    uuid not null references public.asset_checks(id) on delete cascade,
+  member_id   uuid not null references public.team_members(id) on delete cascade,
+  member_name text not null,
+  held        jsonb not null default '[]'::jsonb,
+  kept        jsonb,
+  note        text check (char_length(note) <= 1000),
+  answered_at timestamptz,
+  primary key (check_id, member_id)
+);
+alter table public.asset_check_answers enable row level security;
+revoke all on table public.asset_check_answers from public, anon, authenticated;
+
+/* A report's, a repair's and a disposal's files beside the asset's own. */
+alter table public.asset_files add column if not exists report_id uuid references public.asset_reports(id) on delete set null;
+alter table public.asset_files add column if not exists repair_id uuid references public.asset_repairs(id) on delete set null;
+alter table public.asset_files add column if not exists disposal_id uuid references public.asset_disposals(id) on delete set null;
+alter table public.asset_files drop constraint if exists asset_files_kind_check;
+alter table public.asset_files add constraint asset_files_kind_check
+  check (kind in ('receipt', 'photo', 'handover', 'return', 'damage', 'police', 'quote', 'proof'));
+
+/* The figures the user kept (2026-12-05), seeded once a key. */
+insert into public.app_settings (key, from_date, value)
+select x.k, date '2023-08-14', x.v
+  from (values ('asset_pay_wear', 100), ('asset_pay_accident', 100), ('asset_pay_negligence', 100), ('asset_pay_loss', 100),
+               ('asset_decide_two', 1), ('asset_dispute_days', 7), ('asset_deduct_months', 12), ('asset_deduct_max', 500),
+               ('asset_check_month', 12), ('asset_check_days', 30)) x(k, v)
+ where not exists (select 1 from public.app_settings s where s.key = x.k);
+
+/* Damage report numbers beside the others (Settings › Numbering): DMG-0001. */
+alter table public.id_formats drop constraint if exists id_formats_kind_check;
+alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+insert into public.id_formats (kind, prefix, width, next_no) values ('damage', 'DMG', 4, 1)
+on conflict (kind) do nothing;
+
+/* The next damage report reference, DMG-0001, taken under the row's lock. */
+create or replace function public.asset_report_ref_take()
+returns text language plpgsql volatile security definer set search_path = public as $$
+declare
+  f public.id_formats;
+  v text;
+begin
+  select * into f from public.id_formats x where x.kind = 'damage' for update;
+  if f.kind is null or f.prefix is null then return null; end if;
+  loop
+    v := f.prefix || '-' || lpad(f.next_no::text, greatest(f.width, length(f.next_no::text)), '0');
+    f.next_no := f.next_no + 1;
+    exit when not exists (select 1 from public.asset_reports r where upper(r.ref) = upper(v));
+  end loop;
+  update public.id_formats set next_no = f.next_no where kind = 'damage';
+  return v;
+end $$;
+revoke all on function public.asset_report_ref_take() from public, anon, authenticated;
+
+/* Tell whoever works Team › Assets at a level, once a key, the doer aside. */
+create or replace function public.asset_staff_tell(p_level text, p_kind text, p_title text, p_body text, p_link text, p_key text, p_except uuid)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare n int;
+begin
+  insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+  select x.id, p_kind, p_title, p_body, p_link, p_key || ':' || x.id::text
+    from public.team_members x
+   where x.active and x.removed_at is null and not coalesce(x.system, false)
+     and x.id is distinct from p_except and public.allowed_of(x.id, 'team.assets', p_level)
+  on conflict (dedupe_key) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.asset_staff_tell(text, text, text, text, text, text, uuid) from public, anon, authenticated;
+
+/* The salary in force on a day (confirmed once the Confirm Date has passed),
+   read for the legal limit alone: never answered to a page. */
+create or replace function public.asset_wage(p_member uuid, p_on date)
+returns numeric language sql stable security definer set search_path = public as $$
+  select case when s.confirmed is not null and (public.personnel_confirm_date(r.join_date, r.probation_months) is null
+                   or public.personnel_confirm_date(r.join_date, r.probation_months) <= p_on) then s.confirmed
+              else coalesce(s.probation, s.confirmed) end
+    from public.personnel_salaries s left join public.personnel_records r on r.team_member_id = s.team_member_id
+   where s.team_member_id = p_member
+$$;
+revoke all on function public.asset_wage(uuid, date) from public, anon, authenticated;
+
+/* Whether a salary deduction over months from a month keeps every asset
+   deduction of each month at half the salary in force or under (the
+   Employment Act 1955): null where it does, else why not. */
+create or replace function public.asset_wage_ok(p_member uuid, p_report uuid, p_from date, p_months int, p_amount numeric)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare
+  v_each numeric := round(p_amount / p_months, 2);
+  v_m date;
+  v_w numeric;
+  v_other numeric;
+begin
+  for i in 0 .. p_months - 1 loop
+    v_m := (p_from + make_interval(months => i))::date;
+    v_w := public.asset_wage(p_member, v_m);
+    if v_w is null or v_w <= 0 then return 'no-salary'; end if;
+    select coalesce(sum(p.amount), 0) into v_other from public.asset_payments p
+     where p.member_id = p_member and p.kind = 'salary' and p.month = v_m and p.report_id is distinct from p_report;
+    if (v_other + (case when i = p_months - 1 then p_amount - v_each * (p_months - 1) else v_each end)) > v_w * 0.5 then
+      return 'over-limit';
+    end if;
+  end loop;
+  return null;
+end $$;
+revoke all on function public.asset_wage_ok(uuid, uuid, date, int, numeric) from public, anon, authenticated;
+
+/* One report as every list reads it: its asset, its derived state and what
+   is owed. HR's recommendation and earlier rounds where `p_full`. */
+create or replace function public.asset_report_json(r public.asset_reports, p_full boolean)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  a public.assets;
+  v_paid numeric;
+  v_owed numeric;
+  v_state text;
+  v_until date;
+begin
+  select * into a from public.assets x where x.id = r.asset_id;
+  select coalesce(sum(p.amount), 0) into v_paid from public.asset_payments p where p.report_id = r.id and p.done_at is not null;
+  v_owed := case when r.decided_at is not null then greatest(0, coalesce(r.amount, 0) - v_paid) else 0 end;
+  v_state := case
+    when r.decided_at is null then case when r.rec_at is not null then 'recommended'
+                                        when jsonb_array_length(r.rounds) > 0 then 'disputed' else 'reported' end
+    when v_owed = 0 then 'closed'
+    when r.accepted_at is null and v_paid = 0 then 'decided'
+    else 'settling' end;
+  v_until := case when r.decided_at is not null then (r.decided_at at time zone public.agency_tz())::date + coalesce(r.window_days, 7) end;
+  return jsonb_build_object('id', r.id, 'ref', r.ref, 'asset_id', r.asset_id, 'asset', a.name, 'asset_ref', a.ref,
+    'member_id', r.member_id, 'name', r.member_name, 'kind', r.kind, 'happened_on', r.happened_on, 'what', r.what,
+    'made_by', r.made_by, 'made_by_id', r.made_by_id, 'created_at', r.created_at, 'updated_at', r.updated_at, 'state', v_state,
+    'paid', v_paid, 'owed', v_owed, 'until', v_until,
+    'final', case when r.decided_at is not null then jsonb_build_object('outcome', r.outcome, 'cause', r.cause, 'cost', r.cost,
+      'pct', r.pct, 'amount', r.amount, 'how', r.how, 'months', r.months, 'note', r.note, 'by', r.decided_by,
+      'at', r.decided_at) end,
+    'accepted_at', r.accepted_at, 'consent_name', r.consent_name, 'consent_words', r.consent_words,
+    'lines', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'kind', p.kind, 'month', p.month, 'n', p.n, 'of_n', p.of_n,
+        'amount', p.amount, 'paid_on', p.paid_on, 'note', p.note, 'done_at', p.done_at, 'done_by', p.done_by)
+        order by p.month nulls last, p.created_at) from public.asset_payments p where p.report_id = r.id), '[]'::jsonb))
+    || case when p_full then jsonb_build_object(
+      'rec', case when r.rec_at is not null then jsonb_build_object('outcome', r.rec_outcome, 'cause', r.rec_cause, 'cost', r.rec_cost,
+        'pct', r.rec_pct, 'amount', r.rec_amount, 'how', r.rec_how, 'months', r.rec_months, 'note', r.rec_note, 'by', r.rec_by,
+        'at', r.rec_at) end,
+      'rounds', r.rounds,
+      'as_rec', r.rec_at is not null and r.decided_at is not null
+        and (r.outcome, r.cause, r.cost, r.pct, r.amount, r.how, r.months) is not distinct from
+            (r.rec_outcome, r.rec_cause, r.rec_cost, r.rec_pct, r.rec_amount, r.rec_how, r.rec_months)) else '{}'::jsonb end;
+end $$;
+revoke all on function public.asset_report_json(public.asset_reports, boolean) from public, anon, authenticated;
+
+/* One asset as every list reads it: its type, value today, derived status
+   (Available, Assigned, On loan, Overdue, In repair, Lost, Disposed) and who
+   holds it. */
+create or replace function public.asset_json(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  a public.assets;
+  t public.asset_types;
+  h public.asset_assignments;
+  l public.asset_loans;
+  rp public.asset_repairs;
+  dp public.asset_disposals;
+  v_lost boolean;
+  v_state text;
+begin
+  select * into a from public.assets x where x.id = p_id;
+  if a.id is null then return null; end if;
+  select * into t from public.asset_types x where x.id = a.type_id;
+  select * into h from public.asset_assignments x where x.asset_id = a.id and x.returned_on is null;
+  select * into l from public.asset_loans x where x.asset_id = a.id and x.back_at is null;
+  select * into rp from public.asset_repairs x where x.asset_id = a.id and x.done_on is null;
+  select * into dp from public.asset_disposals x where x.asset_id = a.id and x.reverted_at is null;
+  v_lost := exists (select 1 from public.asset_reports r where r.asset_id = a.id and r.kind in ('lost', 'stolen')
+                       and public.asset_report_json(r, false) ->> 'state' <> 'closed');
+  v_state := case when dp.id is not null then 'disposed'
+                  when rp.id is not null then 'in_repair'
+                  when v_lost then 'lost'
+                  when h.id is not null then 'assigned'
+                  when l.id is not null then case when public.asset_loan_late(l.out_at) then 'overdue' else 'on_loan' end
+                  else 'available' end;
+  return jsonb_build_object('id', a.id, 'ref', a.ref, 'name', a.name, 'serial', a.serial, 'location', a.location,
+    'condition', a.condition, 'type_id', a.type_id, 'type', t.name, 'grp', t.grp, 'life', t.life_years,
+    'supplier_id', a.supplier_id, 'supplier', (select s.name from public.suppliers s where s.id = a.supplier_id),
+    'purchased_on', a.purchased_on, 'cost', a.cost, 'warranty_until', a.warranty_until, 'bukku_bill', a.bukku_bill,
+    'note', a.note, 'value', case when dp.id is not null then 0 else public.asset_value(a.cost, a.purchased_on, t.life_years, v_today) end,
+    'state', v_state,
+    'made_by', a.made_by, 'made_by_id', a.made_by_id, 'created_at', a.created_at, 'updated_at', a.updated_at,
+    'holder', case when h.id is not null then jsonb_build_object('id', h.id, 'member_id', h.member_id, 'name', h.member_name,
+      'since', h.handed_on, 'due_back', h.due_back, 'acked_at', h.acked_at, 'terms_version', h.terms_version) end,
+    'loan', case when l.id is not null then jsonb_build_object('id', l.id, 'member_id', l.out_to, 'name', l.out_to_name,
+      'out_at', l.out_at) end,
+    'repair', case when rp.id is not null then jsonb_build_object('id', rp.id, 'supplier', rp.supplier_name, 'sent_on', rp.sent_on,
+      'back_by', rp.back_by) end,
+    'disposal', case when dp.id is not null then jsonb_build_object('id', dp.id, 'how', dp.how, 'on', dp.disposed_on) end,
+    'used', exists (select 1 from public.asset_assignments x where x.asset_id = a.id)
+         or exists (select 1 from public.asset_loans x where x.asset_id = a.id)
+         or exists (select 1 from public.asset_reports x where x.asset_id = a.id)
+         or exists (select 1 from public.asset_repairs x where x.asset_id = a.id)
+         or exists (select 1 from public.asset_disposals x where x.asset_id = a.id));
+end $$;
+revoke all on function public.asset_json(uuid) from public, anon, authenticated;
+
+/* Team › Assets: the register, the open damage reports, what is owed and
+   what the sheets choose from. */
+create or replace function public.assets_list()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_reports jsonb;
+begin
+  if not public.assets_may('view') then return jsonb_build_object('error', 'denied'); end if;
+  select coalesce(jsonb_agg(x.j order by x.c desc), '[]'::jsonb) into v_reports
+    from (select public.asset_report_json(r, false) as j, r.created_at as c from public.asset_reports r) x
+   where x.j ->> 'state' <> 'closed';
+  return jsonb_build_object('ok', true,
+    'rows', coalesce((select jsonb_agg(public.asset_json(a.id) order by t.sort, lower(a.name), a.ref)
+                        from public.assets a join public.asset_types t on t.id = a.type_id), '[]'::jsonb),
+    'reports', v_reports,
+    'types', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'grp', t.grp, 'life', t.life_years)
+                                order by t.sort, lower(t.name)) from public.asset_types t), '[]'::jsonb),
+    'people', public.asset_people(),
+    'suppliers', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by lower(s.name))
+                             from public.suppliers s where s.status <> 'inactive'), '[]'::jsonb),
+    'terms', (select jsonb_build_object('version', (public.asset_terms_now() ->> 'version')::int)),
+    'decide_two', coalesce(public.app_setting('asset_decide_two', null), 1) = 1,
+    'next_ref', (select f.prefix || '-' || lpad(f.next_no::text, greatest(f.width, length(f.next_no::text)), '0')
+                   from public.id_formats f where f.kind = 'asset'));
+end $$;
+revoke all on function public.assets_list() from public, anon;
+grant execute on function public.assets_list() to authenticated;
+
+/* One asset's record: the asset, its holders, scans, damage reports,
+   repairs, disposals and files. */
+create or replace function public.asset_get(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v jsonb;
+begin
+  if not public.assets_may('view') then return jsonb_build_object('error', 'denied'); end if;
+  v := public.asset_json(p_id);
+  if v is null then return jsonb_build_object('error', 'not-found'); end if;
+  return jsonb_build_object('ok', true, 'row', v,
+    'assignments', coalesce((select jsonb_agg(public.asset_assignment_json(h) order by h.handed_on desc, h.created_at desc)
+                               from public.asset_assignments h where h.asset_id = p_id), '[]'::jsonb),
+    'loans', coalesce((select jsonb_agg(public.asset_loan_json(l) order by l.out_at desc)
+                         from (select * from public.asset_loans x where x.asset_id = p_id order by x.out_at desc limit 200) l), '[]'::jsonb),
+    'reports', coalesce((select jsonb_agg(public.asset_report_json(r, false) order by r.created_at desc)
+                           from public.asset_reports r where r.asset_id = p_id), '[]'::jsonb),
+    'repairs', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'why', x.why, 'report_id', x.report_id,
+                            'report_ref', (select r.ref from public.asset_reports r where r.id = x.report_id),
+                            'supplier_id', x.supplier_id, 'supplier', x.supplier_name, 'sent_on', x.sent_on, 'back_by', x.back_by,
+                            'cost', x.cost, 'done_on', x.done_on, 'note', x.note, 'made_by', x.made_by, 'created_at', x.created_at,
+                            'updated_at', x.updated_at) order by x.sent_on desc, x.created_at desc)
+                           from public.asset_repairs x where x.asset_id = p_id), '[]'::jsonb),
+    'spent', (select coalesce(sum(x.cost), 0) from public.asset_repairs x where x.asset_id = p_id),
+    'disposals', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'how', x.how, 'on', x.disposed_on, 'received', x.received,
+                              'value_then', x.value_then, 'note', x.note, 'made_by', x.made_by, 'created_at', x.created_at,
+                              'reverted_at', x.reverted_at, 'reverted_by', x.reverted_by) order by x.created_at desc)
+                             from public.asset_disposals x where x.asset_id = p_id), '[]'::jsonb),
+    'files', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'kind', f.kind, 'name', f.name, 'size', f.size,
+                                'assignment_id', f.assignment_id, 'report_id', f.report_id, 'repair_id', f.repair_id,
+                                'disposal_id', f.disposal_id, 'made_by', f.made_by,
+                                'created_at', f.created_at, 'removed_at', f.removed_at) order by f.created_at)
+                         from public.asset_files f where f.asset_id = p_id), '[]'::jsonb));
+end $$;
+revoke all on function public.asset_get(uuid) from public, anon;
+grant execute on function public.asset_get(uuid) to authenticated;
+
+/* Delete an asset nothing names: never one assigned, lent, reported,
+   repaired or disposed before. */
+create or replace function public.asset_delete(p_id uuid, p_ref text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  a  public.assets;
+begin
+  if me.id is null or not public.allowed('team.assets', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into a from public.assets x where x.id = p_id for update;
+  if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if upper(btrim(coalesce(p_ref, ''))) <> upper(a.ref) then return jsonb_build_object('error', 'mismatch'); end if;
+  if (public.asset_json(a.id) ->> 'used')::boolean then
+    return jsonb_build_object('error', 'in-use');
+  end if;
+  delete from public.assets where id = a.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.deleted', a.ref, a.name || ' deleted');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_delete(uuid, text) from public, anon;
+grant execute on function public.asset_delete(uuid, text) to authenticated;
+
+/* Hand an asset to a colleague. They are told to read the asset terms and
+   acknowledge it in My records. An item on loan is returned first; one in
+   repair, lost or disposed is not handed out. */
+create or replace function public.asset_assign(p_asset uuid, p_member uuid, p_on date, p_condition text, p_due date, p_files uuid[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  a  public.assets;
+  t  public.team_members;
+  h  public.asset_assignments;
+  v_cond text := coalesce(nullif(p_condition, ''), 'good');
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into a from public.assets x where x.id = p_asset for update;
+  if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  t := public.asset_member_ok(p_member);
+  if t.id is null then return jsonb_build_object('error', 'bad-colleague'); end if;
+  if p_on is null or p_on > v_today or p_on < v_today - 3650 then return jsonb_build_object('error', 'bad-date'); end if;
+  if p_due is not null and p_due < p_on then return jsonb_build_object('error', 'bad-due'); end if;
+  if v_cond not in ('new', 'good', 'fair', 'damaged') then return jsonb_build_object('error', 'bad-condition'); end if;
+  if exists (select 1 from public.asset_assignments x where x.asset_id = a.id and x.returned_on is null)
+     or public.asset_json(a.id) ->> 'state' in ('in_repair', 'lost', 'disposed') then
+    return jsonb_build_object('error', 'not-available', 'row', public.asset_json(a.id));
+  end if;
+  if exists (select 1 from public.asset_loans x where x.asset_id = a.id and x.back_at is null) then
+    return jsonb_build_object('error', 'on-loan', 'row', public.asset_json(a.id));
+  end if;
+  insert into public.asset_assignments (asset_id, member_id, member_name, handed_on, handed_by, handed_by_id, condition, due_back)
+  values (a.id, t.id, t.name, p_on, me.name, me.id, v_cond, p_due)
+  returning * into h;
+  perform public.asset_files_join(a.id, p_files, 'handover', h.id);
+  insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+  values (t.id, 'asset.issued', 'Acknowledge ' || a.name,
+          'Handed over by ' || me.name || ' on ' || public.register_day(p_on) || '. Read the asset terms and acknowledge.',
+          'https://' || public.agency('portal_domain') || '/admin/?s=mine&view=assets', 'asset.issued:' || h.id::text)
+  on conflict (dedupe_key) do nothing;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.assigned', a.ref, a.name || ' assigned to ' || t.name);
+  return jsonb_build_object('ok', true, 'id', h.id, 'row', public.asset_json(a.id));
+end $$;
+revoke all on function public.asset_assign(uuid, uuid, date, text, date, uuid[]) from public, anon;
+grant execute on function public.asset_assign(uuid, uuid, date, text, date, uuid[]) to authenticated;
+
+/* One item as /scan/ reads it: in, out (to whom), assigned, away (in
+   repair, lost or disposed) or not shared equipment. */
+create or replace function public.scan_item(p_id uuid, p_me uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  a public.assets;
+  t public.asset_types;
+  l public.asset_loans;
+  v_assigned boolean;
+  v_away boolean;
+begin
+  select * into a from public.assets x where x.id = p_id;
+  if a.id is null then return null; end if;
+  select * into t from public.asset_types x where x.id = a.type_id;
+  select * into l from public.asset_loans x where x.asset_id = a.id and x.back_at is null;
+  v_assigned := exists (select 1 from public.asset_assignments h where h.asset_id = a.id and h.returned_on is null);
+  v_away := l.id is null and public.asset_json(a.id) ->> 'state' in ('in_repair', 'lost', 'disposed');
+  return jsonb_build_object('id', a.id, 'ref', a.ref, 'name', a.name, 'type', t.name, 'location', a.location,
+    'shared', t.grp = 'gear',
+    'state', case when t.grp <> 'gear' then 'not-shared' when v_assigned then 'assigned' when l.id is not null then 'out'
+                  when v_away then 'away' else 'in' end,
+    'loan', case when l.id is not null then jsonb_build_object('id', l.id, 'name', l.out_to_name, 'mine', l.out_to = p_me,
+      'out_at', l.out_at, 'late', public.asset_loan_late(l.out_at)) end);
+end $$;
+revoke all on function public.scan_item(uuid, uuid) from public, anon, authenticated;
+
+/* Whether the caller may file a photo on an asset: Team › Assets at Edit,
+   or the colleague holding it (to report it damaged or lost). */
+create or replace function public.asset_file_may(p_asset uuid)
+returns uuid language sql stable security definer set search_path = public as $$
+  select a.id from public.assets a
+   where a.id = p_asset
+     and (public.assets_may('work')
+          or exists (select 1 from public.asset_assignments h where h.asset_id = a.id and h.returned_on is null and h.member_id = (public.ops_me()).id)
+          or exists (select 1 from public.asset_loans l where l.asset_id = a.id and l.back_at is null and l.out_to = (public.ops_me()).id))
+$$;
+revoke all on function public.asset_file_may(uuid) from public, anon;
+grant execute on function public.asset_file_may(uuid) to authenticated;
+
+create or replace function public.asset_file_add(p_asset uuid, p_kind text, p_key text, p_name text, p_size bigint)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  a  public.assets;
+  f  public.asset_files;
+  v_name text := btrim(coalesce(p_name, ''));
+  v_work boolean := public.assets_may('work');
+begin
+  if me.id is null or public.asset_file_may(p_asset) is null then return jsonb_build_object('error', 'denied'); end if;
+  select * into a from public.assets x where x.id = p_asset;
+  if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if coalesce(p_kind, '') not in ('receipt', 'photo', 'handover', 'return', 'damage', 'police', 'quote', 'proof')
+     or (not v_work and p_kind not in ('damage', 'police')) then return jsonb_build_object('error', 'bad-kind'); end if;
+  if coalesce(p_key, '') !~ ('^private/assets/' || a.id::text || '/[0-9a-f-]{36}\.(jpg|png|pdf)$') then return jsonb_build_object('error', 'bad-key'); end if;
+  if char_length(v_name) not between 1 and 160 then v_name := left(coalesce(nullif(v_name, ''), 'File'), 160); end if;
+  insert into public.asset_files (asset_id, kind, key, name, size, made_by, made_by_id)
+  values (a.id, p_kind, p_key, v_name, nullif(p_size, 0), me.name, me.id)
+  on conflict (key) do nothing
+  returning * into f;
+  if f.id is null then return jsonb_build_object('error', 'bad-key'); end if;
+  if p_kind in ('receipt', 'photo') then
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.file', a.ref, a.name || ': ' || case p_kind when 'receipt' then 'receipt' else 'photo' end || ' added');
+  end if;
+  return jsonb_build_object('ok', true, 'id', f.id);
+end $$;
+revoke all on function public.asset_file_add(uuid, text, text, text, bigint) from public, anon;
+grant execute on function public.asset_file_add(uuid, text, text, text, bigint) to authenticated;
+
+/* The key of a file the caller may open (sign-download): Team › Assets at
+   View, or the colleague a report's file is about. */
+create or replace function public.asset_file_key(p_file uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare f public.asset_files;
+begin
+  select * into f from public.asset_files x where x.id = p_file;
+  if not public.assets_may('view')
+     and not (f.report_id is not null and exists (select 1 from public.asset_reports r where r.id = f.report_id and r.member_id = (public.ops_me()).id)) then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  if f.id is null then return jsonb_build_object('error', 'not-kept'); end if;
+  return jsonb_build_object('key', f.key, 'asset', f.asset_id, 'name', f.name);
+end $$;
+revoke all on function public.asset_file_key(uuid) from public, anon;
+grant execute on function public.asset_file_key(uuid) to authenticated;
+
+/* Files added in the same act join it: a report's photos, a repair's quote,
+   a disposal's proof. */
+create or replace function public.asset_files_to(p_asset uuid, p_files uuid[], p_report uuid, p_repair uuid, p_disposal uuid)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare n int;
+begin
+  update public.asset_files f
+     set report_id = coalesce(p_report, f.report_id), repair_id = coalesce(p_repair, f.repair_id),
+         disposal_id = coalesce(p_disposal, f.disposal_id),
+         kind = case when p_repair is not null and f.kind in ('photo', 'receipt') then 'quote'
+                     when p_disposal is not null and f.kind in ('photo', 'receipt') then 'proof'
+                     when p_report is not null and f.kind in ('photo', 'receipt') then 'damage' else f.kind end
+   where f.asset_id = p_asset and f.id = any(coalesce(p_files, '{}'::uuid[])) and f.removed_at is null;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public.asset_files_to(uuid, uuid[], uuid, uuid, uuid) from public, anon, authenticated;
+
+/* A report filed: the asset, the colleague it is about, what happened. */
+create or replace function public.asset_report_make(p_me public.team_members, p_asset uuid, p_member uuid, p_kind text,
+                                                    p_on date, p_what text, p_files uuid[], p_assignment uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  a public.assets;
+  t public.team_members;
+  r public.asset_reports;
+  v_what text := btrim(coalesce(p_what, ''));
+  v_ref text;
+  v_word text;
+begin
+  select * into a from public.assets x where x.id = p_asset for update;
+  if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if public.asset_json(a.id) ->> 'state' = 'disposed' then return jsonb_build_object('error', 'disposed'); end if;
+  select * into t from public.team_members x where x.id = p_member and x.removed_at is null and not coalesce(x.system, false);
+  if t.id is null then return jsonb_build_object('error', 'bad-colleague'); end if;
+  if coalesce(p_kind, '') not in ('damaged', 'lost', 'stolen', 'stopped') then return jsonb_build_object('error', 'bad-kind'); end if;
+  if p_on is null or p_on > v_today or p_on < v_today - 365 then return jsonb_build_object('error', 'bad-date'); end if;
+  if char_length(v_what) = 0 then return jsonb_build_object('error', 'note-needed'); end if;
+  if char_length(v_what) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'what', 'max', 2000); end if;
+  if p_kind = 'stolen' and not exists (select 1 from public.asset_files f where f.asset_id = a.id and f.id = any(coalesce(p_files, '{}'::uuid[]))
+                                                                       and f.removed_at is null) then
+    return jsonb_build_object('error', 'police-needed');
+  end if;
+  v_ref := public.asset_report_ref_take();
+  if v_ref is null then return jsonb_build_object('error', 'no-number'); end if;
+  insert into public.asset_reports (ref, asset_id, member_id, member_name, assignment_id, kind, happened_on, what, made_by, made_by_id)
+  values (v_ref, a.id, t.id, t.name, p_assignment, p_kind, p_on, v_what, p_me.name, p_me.id)
+  returning * into r;
+  perform public.asset_files_to(a.id, p_files, r.id, null, null);
+  update public.asset_files set kind = 'police' where report_id = r.id and p_kind = 'stolen' and kind = 'damage' and name ~* '\.pdf$';
+  v_word := case p_kind when 'damaged' then 'Damaged' when 'lost' then 'Lost' when 'stolen' then 'Stolen' else 'Stopped working' end;
+  perform public.asset_staff_tell('work', 'asset.reported', v_word || ': ' || a.name,
+    r.ref || ' · ' || t.name || ' · ' || public.register_day(p_on),
+    'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=assets&report=' || r.id::text, 'asset.reported:' || r.id::text, p_me.id);
+  if t.id is distinct from p_me.id then
+    insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+    values (t.id, 'asset.reported', v_word || ': ' || a.name, r.ref || ' · reported by ' || p_me.name || '. HR will recommend what happens next.',
+            'https://' || public.agency('portal_domain') || '/admin/?s=mine&view=assets', 'asset.reported:' || r.id::text || ':' || t.id::text)
+    on conflict (dedupe_key) do nothing;
+  end if;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (p_me.name, 'asset.reported', r.ref, a.name || ': ' || lower(v_word) || ', about ' || t.name);
+  return jsonb_build_object('ok', true, 'id', r.id, 'ref', r.ref);
+end $$;
+revoke all on function public.asset_report_make(public.team_members, uuid, uuid, text, date, text, uuid[], uuid) from public, anon, authenticated;
+
+/* Team › Assets at Edit: a report for a colleague (a return in poor
+   condition starts one, naming the assignment). */
+create or replace function public.asset_report_add(p_asset uuid, p_member uuid, p_kind text, p_on date, p_what text, p_files uuid[], p_assignment uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_assignment is not null and not exists (select 1 from public.asset_assignments h where h.id = p_assignment and h.asset_id = p_asset) then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  return public.asset_report_make(me, p_asset, p_member, p_kind, p_on, p_what, p_files, p_assignment);
+end $$;
+revoke all on function public.asset_report_add(uuid, uuid, text, date, text, uuid[], uuid) from public, anon;
+grant execute on function public.asset_report_add(uuid, uuid, text, date, text, uuid[], uuid) to authenticated;
+
+/* My records: a colleague reports an asset they hold. */
+create or replace function public.asset_report_mine(p_asset uuid, p_kind text, p_on date, p_what text, p_files uuid[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  g jsonb;
+  me public.team_members;
+  v_hold uuid;
+begin
+  g := public.mine_gate('assets');
+  if g is not null then return g; end if;
+  me := public.ops_me();
+  select h.id into v_hold from public.asset_assignments h where h.asset_id = p_asset and h.member_id = me.id and h.returned_on is null;
+  if v_hold is null and not exists (select 1 from public.asset_loans l where l.asset_id = p_asset and l.out_to = me.id and l.back_at is null) then
+    return jsonb_build_object('error', 'not-held');
+  end if;
+  return public.asset_report_make(me, p_asset, me.id, p_kind, p_on, p_what, p_files, v_hold);
+end $$;
+revoke all on function public.asset_report_mine(uuid, text, date, text, uuid[]) from public, anon;
+grant execute on function public.asset_report_mine(uuid, text, date, text, uuid[]) to authenticated;
+
+/* One report's record: the report, its asset and files. */
+create or replace function public.asset_report_get(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  r public.asset_reports;
+begin
+  if not public.assets_may('view') then return jsonb_build_object('error', 'denied'); end if;
+  select * into r from public.asset_reports x where x.id = p_id;
+  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  return jsonb_build_object('ok', true, 'row', public.asset_report_json(r, true), 'asset', public.asset_json(r.asset_id),
+    'decide_two', coalesce(public.app_setting('asset_decide_two', null), 1) = 1,
+    'pays', jsonb_build_object('wear', public.app_setting('asset_pay_wear', null), 'accident', public.app_setting('asset_pay_accident', null),
+      'negligence', public.app_setting('asset_pay_negligence', null), 'loss', public.app_setting('asset_pay_loss', null)),
+    'limits', jsonb_build_object('months', public.app_setting('asset_deduct_months', null), 'max', public.app_setting('asset_deduct_max', null)),
+    'repairs', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'supplier', x.supplier_name, 'cost', x.cost, 'sent_on', x.sent_on,
+                            'done_on', x.done_on) order by x.sent_on desc) from public.asset_repairs x where x.report_id = r.id), '[]'::jsonb),
+    'files', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'kind', f.kind, 'name', f.name, 'made_by', f.made_by,
+                          'created_at', f.created_at, 'removed_at', f.removed_at) order by f.created_at)
+                         from public.asset_files f where f.report_id = r.id), '[]'::jsonb));
+end $$;
+revoke all on function public.asset_report_get(uuid) from public, anon;
+grant execute on function public.asset_report_get(uuid) to authenticated;
+
+/* Edit what happened, while nothing is decided. */
+create or replace function public.asset_report_edit(p_id uuid, p_kind text, p_on date, p_what text, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  r public.asset_reports;
+  v_what text := btrim(coalesce(p_what, ''));
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into r from public.asset_reports x where x.id = p_id for update;
+  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_expected is not null and r.updated_at is distinct from p_expected then
+    return jsonb_build_object('error', 'stale', 'row', public.asset_report_json(r, true));
+  end if;
+  if r.decided_at is not null then return jsonb_build_object('error', 'decided'); end if;
+  if coalesce(p_kind, '') not in ('damaged', 'lost', 'stolen', 'stopped') then return jsonb_build_object('error', 'bad-kind'); end if;
+  if p_on is null or p_on > v_today or p_on < v_today - 365 then return jsonb_build_object('error', 'bad-date'); end if;
+  if char_length(v_what) = 0 then return jsonb_build_object('error', 'note-needed'); end if;
+  if char_length(v_what) > 2000 then return jsonb_build_object('error', 'too-long', 'field', 'what', 'max', 2000); end if;
+  if (r.kind, r.happened_on, r.what) is not distinct from (p_kind, p_on, v_what) then return jsonb_build_object('ok', true, 'same', true); end if;
+  update public.asset_reports set kind = p_kind, happened_on = p_on, what = v_what, updated_at = now() where id = r.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.report_edited', r.ref, 'Description edited');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_report_edit(uuid, text, date, text, timestamptz) from public, anon;
+grant execute on function public.asset_report_edit(uuid, text, date, text, timestamptz) to authenticated;
+
+/* Delete a report nothing names: no recommendation, no decision, no round
+   and no repair; its files stay with the asset. */
+create or replace function public.asset_report_delete(p_id uuid, p_ref text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  r public.asset_reports;
+begin
+  if me.id is null or not public.allowed('team.assets', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into r from public.asset_reports x where x.id = p_id for update;
+  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if upper(btrim(coalesce(p_ref, ''))) <> upper(r.ref) then return jsonb_build_object('error', 'mismatch'); end if;
+  if r.rec_at is not null or r.decided_at is not null or jsonb_array_length(r.rounds) > 0
+     or exists (select 1 from public.asset_repairs x where x.report_id = r.id) then
+    return jsonb_build_object('error', 'in-use');
+  end if;
+  delete from public.ops_notifications where dedupe_key like 'asset.reported:' || r.id::text || '%';
+  delete from public.asset_reports where id = r.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.report_deleted', r.ref, 'Damage report deleted');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_report_delete(uuid, text) from public, anon;
+grant execute on function public.asset_report_delete(uuid, text) to authenticated;
+
+/* A recommendation or a decision checked whole before anything is written:
+   the outcome; for Colleague pays, the cause, the cost (capped at the
+   current value), the % and the amount, one payment or a salary deduction
+   over months inside the settings and the legal limit. */
+create or replace function public.asset_decision_check(r public.asset_reports, p jsonb)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  pl jsonb := coalesce(p, '{}'::jsonb);
+  v_out text := coalesce(pl->>'outcome', '');
+  v_cause text := nullif(pl->>'cause', '');
+  v_cost numeric;
+  v_pct numeric;
+  v_amount numeric;
+  v_how text := nullif(pl->>'how', '');
+  v_months int;
+  v_note text := nullif(btrim(coalesce(pl->>'note', '')), '');
+  v_value numeric := (public.asset_json(r.asset_id) ->> 'value')::numeric;
+  v_max numeric := public.app_setting('asset_deduct_max', null);
+  v_mmax int := public.app_setting('asset_deduct_months', null)::int;
+  v_why text;
+begin
+  if v_out not in ('pays', 'none', 'repair', 'insurance', 'writeoff') then return jsonb_build_object('error', 'bad-outcome'); end if;
+  if v_cause is not null and v_cause not in ('wear', 'accident', 'negligence', 'loss') then return jsonb_build_object('error', 'bad-cause'); end if;
+  if char_length(coalesce(v_note, '')) > 1000 then return jsonb_build_object('error', 'too-long', 'field', 'note', 'max', 1000); end if;
+  if coalesce(pl->>'cost', '') <> '' then
+    if jsonb_typeof(pl->'cost') <> 'number' or (pl->>'cost')::numeric < 0 or round((pl->>'cost')::numeric, 2) <> (pl->>'cost')::numeric then
+      return jsonb_build_object('error', 'bad-cost');
+    end if;
+    v_cost := (pl->>'cost')::numeric;
+  end if;
+  if v_out <> 'pays' then
+    return jsonb_build_object('ok', true, 'outcome', v_out, 'cause', v_cause, 'cost', v_cost, 'pct', null, 'amount', 0,
+      'how', null, 'months', null, 'note', v_note);
+  end if;
+  if v_cause is null then return jsonb_build_object('error', 'bad-cause'); end if;
+  if v_cost is null or v_cost <= 0 then return jsonb_build_object('error', 'bad-cost'); end if;
+  if v_value is not null and v_cost > v_value then return jsonb_build_object('error', 'over-value', 'value', v_value); end if;
+  if jsonb_typeof(pl->'pct') <> 'number' or (pl->>'pct')::numeric < 0 or (pl->>'pct')::numeric > 100
+     or round((pl->>'pct')::numeric, 2) <> (pl->>'pct')::numeric then
+    return jsonb_build_object('error', 'bad-pct');
+  end if;
+  v_pct := (pl->>'pct')::numeric;
+  if coalesce(pl->>'amount', '') <> '' then
+    if jsonb_typeof(pl->'amount') <> 'number' or round((pl->>'amount')::numeric, 2) <> (pl->>'amount')::numeric then
+      return jsonb_build_object('error', 'bad-amount');
+    end if;
+    v_amount := (pl->>'amount')::numeric;
+  else
+    v_amount := round(v_cost * v_pct / 100, 2);
+  end if;
+  if v_amount <= 0 or v_amount > v_cost then return jsonb_build_object('error', 'bad-amount', 'cost', v_cost); end if;
+  if coalesce(v_how, '') not in ('once', 'salary') then return jsonb_build_object('error', 'bad-how'); end if;
+  if v_how = 'salary' then
+    if jsonb_typeof(pl->'months') <> 'number' or (pl->>'months')::numeric <> trunc((pl->>'months')::numeric) or (pl->>'months')::int < 1 then
+      return jsonb_build_object('error', 'bad-months', 'max', v_mmax);
+    end if;
+    v_months := (pl->>'months')::int;
+    if v_mmax is not null and v_months > v_mmax then return jsonb_build_object('error', 'too-many-months', 'max', v_mmax); end if;
+    if v_max is not null and v_max > 0 and round(v_amount / v_months, 2) > v_max then
+      return jsonb_build_object('error', 'over-month-cap', 'max', v_max);
+    end if;
+    if r.member_id is null then return jsonb_build_object('error', 'bad-colleague'); end if;
+    v_why := public.asset_wage_ok(r.member_id, r.id, (date_trunc('month', v_today) + interval '1 month')::date, v_months, v_amount);
+    if v_why is not null then return jsonb_build_object('error', v_why); end if;
+  end if;
+  return jsonb_build_object('ok', true, 'outcome', v_out, 'cause', v_cause, 'cost', v_cost, 'pct', v_pct, 'amount', v_amount,
+    'how', v_how, 'months', v_months, 'note', v_note);
+end $$;
+revoke all on function public.asset_decision_check(public.asset_reports, jsonb) from public, anon, authenticated;
+
+/* HR recommends (Team › Assets at Edit), while nothing is decided; the
+   admins are told. */
+create or replace function public.asset_report_recommend(p_id uuid, p_values jsonb, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  r public.asset_reports;
+  c jsonb;
+  a public.assets;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into r from public.asset_reports x where x.id = p_id for update;
+  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_expected is not null and r.updated_at is distinct from p_expected then
+    return jsonb_build_object('error', 'stale', 'row', public.asset_report_json(r, true));
+  end if;
+  if r.decided_at is not null then return jsonb_build_object('error', 'decided'); end if;
+  c := public.asset_decision_check(r, p_values);
+  if c ? 'error' then return c; end if;
+  update public.asset_reports
+     set rec_outcome = c->>'outcome', rec_cause = c->>'cause', rec_cost = (c->>'cost')::numeric, rec_pct = (c->>'pct')::numeric,
+         rec_amount = (c->>'amount')::numeric, rec_how = c->>'how', rec_months = (c->>'months')::int, rec_note = c->>'note',
+         rec_by = me.name, rec_by_id = me.id, rec_at = now(), updated_at = now()
+   where id = r.id;
+  select * into a from public.assets x where x.id = r.asset_id;
+  perform public.asset_staff_tell('manage', 'asset.recommended', 'Decide: ' || a.name, r.ref || ' · HR recommends · ' || r.member_name,
+    'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=assets&report=' || r.id::text,
+    'asset.recommended:' || r.id::text || ':' || extract(epoch from now())::bigint::text, me.id);
+  update public.ops_notifications set read_at = coalesce(read_at, now())
+   where dedupe_key like 'asset.reported:' || r.id::text || '%' or dedupe_key like 'asset.disputed:' || r.id::text || '%';
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.recommended', r.ref, public.asset_decision_word(c));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_report_recommend(uuid, jsonb, timestamptz) from public, anon;
+grant execute on function public.asset_report_recommend(uuid, jsonb, timestamptz) to authenticated;
+
+/* A decision in words, for the Activity record. */
+create or replace function public.asset_decision_word(c jsonb)
+returns text language sql immutable set search_path = public as $$
+  select case c->>'outcome' when 'pays' then 'Colleague pays RM ' || to_char((c->>'amount')::numeric, 'FM999,999,990.00') ||
+              case when c->>'how' = 'salary' then ' by salary deduction over ' || (c->>'months') || ' months' else ' in one payment' end
+              when 'none' then 'No charge' when 'repair' then 'Company repairs' when 'insurance' then 'Insurance claim' else 'Write off' end
+$$;
+revoke all on function public.asset_decision_word(jsonb) from public, anon, authenticated;
+
+/* The final decision (Team › Assets at Full control), HR's recommendation
+   first where the setting asks for it; the colleague is told, and accepts
+   or disputes where they pay. */
+create or replace function public.asset_report_decide(p_id uuid, p_values jsonb, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  r public.asset_reports;
+  c jsonb;
+  a public.assets;
+  v_days int := coalesce(public.app_setting('asset_dispute_days', null), 7)::int;
+begin
+  if me.id is null or not public.allowed('team.assets', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into r from public.asset_reports x where x.id = p_id for update;
+  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_expected is not null and r.updated_at is distinct from p_expected then
+    return jsonb_build_object('error', 'stale', 'row', public.asset_report_json(r, true));
+  end if;
+  if r.decided_at is not null then return jsonb_build_object('error', 'decided'); end if;
+  if coalesce(public.app_setting('asset_decide_two', null), 1) = 1 and r.rec_at is null then
+    return jsonb_build_object('error', 'not-recommended');
+  end if;
+  c := public.asset_decision_check(r, p_values);
+  if c ? 'error' then return c; end if;
+  update public.asset_reports
+     set outcome = c->>'outcome', cause = c->>'cause', cost = (c->>'cost')::numeric, pct = (c->>'pct')::numeric,
+         amount = (c->>'amount')::numeric, how = c->>'how', months = (c->>'months')::int, note = c->>'note',
+         decided_by = me.name, decided_by_id = me.id, decided_at = now(), window_days = v_days, updated_at = now()
+   where id = r.id returning * into r;
+  select * into a from public.assets x where x.id = r.asset_id;
+  if r.member_id is not null then
+    insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+    values (r.member_id, 'asset.decided', 'Decision: ' || a.name,
+            case when r.amount > 0 then 'You pay RM ' || to_char(r.amount, 'FM999,999,990.00') || '. Accept or dispute by ' ||
+                   public.register_day(v_today + v_days) || '.'
+                 else public.asset_decision_word(c) || '.' end,
+            'https://' || public.agency('portal_domain') || '/admin/?s=mine&view=assets', 'asset.decided:' || r.id::text || ':' || extract(epoch from r.decided_at)::bigint::text)
+    on conflict (dedupe_key) do nothing;
+  end if;
+  update public.ops_notifications set read_at = coalesce(read_at, now())
+   where dedupe_key like 'asset.recommended:' || r.id::text || '%' or dedupe_key like 'asset.reported:' || r.id::text || '%';
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.decided', r.ref, public.asset_decision_word(c) ||
+          case when r.rec_at is null then '' when (r.outcome, r.cause, r.cost, r.pct, r.amount, r.how, r.months) is not distinct from
+            (r.rec_outcome, r.rec_cause, r.rec_cost, r.rec_pct, r.rec_amount, r.rec_how, r.rec_months) then ', as HR recommended' else ', changed from HR''s recommendation' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_report_decide(uuid, jsonb, timestamptz) from public, anon;
+grant execute on function public.asset_report_decide(uuid, jsonb, timestamptz) to authenticated;
+
+/* Revert a final decision while nothing has been paid or deducted: the
+   acceptance and the lines still to come go with it. */
+create or replace function public.asset_report_revert(p_id uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  r public.asset_reports;
+begin
+  if me.id is null or not public.allowed('team.assets', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into r from public.asset_reports x where x.id = p_id for update;
+  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if r.decided_at is null then return jsonb_build_object('error', 'not-decided'); end if;
+  if exists (select 1 from public.asset_payments p where p.report_id = r.id and p.done_at is not null) then
+    return jsonb_build_object('error', 'paid');
+  end if;
+  delete from public.asset_payments where report_id = r.id;
+  delete from public.ops_notifications where dedupe_key like 'asset.decided:' || r.id::text || '%';
+  update public.asset_reports
+     set outcome = null, cause = null, cost = null, pct = null, amount = null, how = null, months = null, note = null,
+         decided_by = null, decided_by_id = null, decided_at = null, window_days = null, accepted_at = null,
+         consent_name = null, consent_words = null, updated_at = now()
+   where id = r.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.reverted', r.ref, 'Decision reverted');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_report_revert(uuid) from public, anon;
+grant execute on function public.asset_report_revert(uuid) to authenticated;
+
+/* A salary deduction's lines, one a month from the month after it was
+   accepted, the last taking what rounding leaves. */
+create or replace function public.asset_lines_make(r public.asset_reports)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_from date := (date_trunc('month', v_today) + interval '1 month')::date;
+  v_each numeric := round(r.amount / r.months, 2);
+begin
+  for i in 0 .. r.months - 1 loop
+    insert into public.asset_payments (report_id, member_id, kind, month, n, of_n, amount)
+    values (r.id, r.member_id, 'salary', (v_from + make_interval(months => i))::date, i + 1, r.months,
+            case when i = r.months - 1 then r.amount - v_each * (r.months - 1) else v_each end);
+  end loop;
+  return r.months;
+end $$;
+revoke all on function public.asset_lines_make(public.asset_reports) from public, anon, authenticated;
+
+/* The colleague's own reports, as My records reads them. */
+create or replace function public.asset_report_mine_json(r public.asset_reports)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select public.asset_report_json(r, false)
+$$;
+revoke all on function public.asset_report_mine_json(public.asset_reports) from public, anon, authenticated;
+
+/* The colleague accepts the decision: a tick and their typed name, kept as
+   the written consent; a salary deduction's lines are made. */
+create or replace function public.asset_report_accept(p_id uuid, p_agree boolean, p_name text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  g jsonb;
+  me public.team_members;
+  r public.asset_reports;
+  a public.assets;
+  v_name text := btrim(coalesce(p_name, ''));
+  v_words text;
+  v_why text;
+  v_today date := (now() at time zone public.agency_tz())::date;
+begin
+  g := public.mine_gate('assets');
+  if g is not null then return g; end if;
+  me := public.ops_me();
+  select * into r from public.asset_reports x where x.id = p_id for update;
+  if r.id is null or r.member_id is distinct from me.id then return jsonb_build_object('error', 'not-found'); end if;
+  if r.decided_at is null or coalesce(r.amount, 0) = 0 then return jsonb_build_object('error', 'not-decided'); end if;
+  if r.accepted_at is not null then return jsonb_build_object('ok', true, 'same', true); end if;
+  if not coalesce(p_agree, false) then return jsonb_build_object('error', 'agree-needed'); end if;
+  if char_length(v_name) < 2 or char_length(v_name) > 160 then return jsonb_build_object('error', 'name-needed'); end if;
+  if r.how = 'salary' then
+    v_why := public.asset_wage_ok(r.member_id, r.id, (date_trunc('month', v_today) + interval '1 month')::date, r.months, r.amount);
+    if v_why is not null then return jsonb_build_object('error', v_why); end if;
+  end if;
+  v_words := case when r.how = 'salary'
+    then 'I agree to RM ' || to_char(round(r.amount / r.months, 2), 'FM999,999,990.00') || ' being deducted from my salary each month until RM ' ||
+         to_char(r.amount, 'FM999,999,990.00') || ' is paid.'
+    else 'I agree to pay RM ' || to_char(r.amount, 'FM999,999,990.00') || ' in one payment.' end;
+  update public.asset_reports set accepted_at = now(), consent_name = v_name, consent_words = v_words, updated_at = now()
+   where id = r.id returning * into r;
+  if r.how = 'salary' then perform public.asset_lines_make(r); end if;
+  update public.ops_notifications set read_at = coalesce(read_at, now()) where dedupe_key like 'asset.decided:' || r.id::text || '%';
+  select * into a from public.assets x where x.id = r.asset_id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.accepted', r.ref, 'Decision accepted: ' || v_words || ' Signed ' || v_name);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_report_accept(uuid, boolean, text) from public, anon;
+grant execute on function public.asset_report_accept(uuid, boolean, text) to authenticated;
+
+/* The colleague disputes inside the window, with a reason: the decision and
+   HR's recommendation are kept in `rounds`, and the report goes back to HR. */
+create or replace function public.asset_report_dispute(p_id uuid, p_reason text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  g jsonb;
+  me public.team_members;
+  r public.asset_reports;
+  a public.assets;
+  v_why text := btrim(coalesce(p_reason, ''));
+  v_today date := (now() at time zone public.agency_tz())::date;
+begin
+  g := public.mine_gate('assets');
+  if g is not null then return g; end if;
+  me := public.ops_me();
+  select * into r from public.asset_reports x where x.id = p_id for update;
+  if r.id is null or r.member_id is distinct from me.id then return jsonb_build_object('error', 'not-found'); end if;
+  if r.decided_at is null or coalesce(r.amount, 0) = 0 then return jsonb_build_object('error', 'not-decided'); end if;
+  if r.accepted_at is not null then return jsonb_build_object('error', 'accepted'); end if;
+  if v_today > (r.decided_at at time zone public.agency_tz())::date + coalesce(r.window_days, 7) then
+    return jsonb_build_object('error', 'window-closed');
+  end if;
+  if char_length(v_why) = 0 then return jsonb_build_object('error', 'reason-needed'); end if;
+  if char_length(v_why) > 1000 then return jsonb_build_object('error', 'too-long', 'field', 'reason', 'max', 1000); end if;
+  update public.asset_reports
+     set rounds = rounds || jsonb_build_array(jsonb_build_object(
+           'rec', case when rec_at is not null then jsonb_build_object('outcome', rec_outcome, 'cause', rec_cause, 'cost', rec_cost, 'pct', rec_pct,
+                    'amount', rec_amount, 'how', rec_how, 'months', rec_months, 'note', rec_note, 'by', rec_by, 'at', rec_at) end,
+           'final', jsonb_build_object('outcome', outcome, 'cause', cause, 'cost', cost, 'pct', pct, 'amount', amount, 'how', how,
+                    'months', months, 'note', note, 'by', decided_by, 'at', decided_at),
+           'disputed_at', now(), 'reason', v_why)),
+         rec_outcome = null, rec_cause = null, rec_cost = null, rec_pct = null, rec_amount = null, rec_how = null, rec_months = null,
+         rec_note = null, rec_by = null, rec_by_id = null, rec_at = null,
+         outcome = null, cause = null, cost = null, pct = null, amount = null, how = null, months = null, note = null,
+         decided_by = null, decided_by_id = null, decided_at = null, window_days = null, updated_at = now()
+   where id = r.id;
+  update public.ops_notifications set read_at = coalesce(read_at, now()) where dedupe_key like 'asset.decided:' || r.id::text || '%';
+  select * into a from public.assets x where x.id = r.asset_id;
+  perform public.asset_staff_tell('work', 'asset.disputed', 'Disputed: ' || a.name, r.ref || ' · ' || r.member_name || ': ' || left(v_why, 140),
+    'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=assets&report=' || r.id::text,
+    'asset.disputed:' || r.id::text || ':' || extract(epoch from now())::bigint::text, me.id);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.disputed', r.ref, 'Decision disputed: ' || left(v_why, 300));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_report_dispute(uuid, text) from public, anon;
+grant execute on function public.asset_report_dispute(uuid, text) to authenticated;
+
+/* Record a payment the colleague made (Team › Assets at Edit): what is
+   still to be deducted shrinks from the last month back; Undo puts it back. */
+create or replace function public.asset_report_pay(p_id uuid, p_amount numeric, p_on date, p_note text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  r public.asset_reports;
+  v jsonb;
+  p public.asset_payments;
+  v_left numeric;
+  v_adj jsonb := '[]'::jsonb;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  x record;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into r from public.asset_reports y where y.id = p_id for update;
+  if r.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v := public.asset_report_json(r, false);
+  if r.decided_at is null or coalesce(r.amount, 0) = 0 then return jsonb_build_object('error', 'not-decided'); end if;
+  if p_amount is null or p_amount <= 0 or round(p_amount, 2) <> p_amount or p_amount > (v->>'owed')::numeric then
+    return jsonb_build_object('error', 'bad-amount', 'owed', (v->>'owed')::numeric);
+  end if;
+  if p_on is null or p_on > v_today or p_on < (r.decided_at at time zone public.agency_tz())::date - 30 then return jsonb_build_object('error', 'bad-date'); end if;
+  if char_length(coalesce(v_note, '')) > 500 then return jsonb_build_object('error', 'too-long', 'field', 'note', 'max', 500); end if;
+  v_left := p_amount;
+  for x in select * from public.asset_payments y where y.report_id = r.id and y.kind = 'salary' and y.done_at is null
+            order by y.month desc for update loop
+    exit when v_left <= 0;
+    v_adj := v_adj || jsonb_build_array(jsonb_build_object('id', x.id, 'month', x.month, 'n', x.n, 'of_n', x.of_n, 'amount', x.amount));
+    if x.amount <= v_left then
+      delete from public.asset_payments where id = x.id;
+      v_left := v_left - x.amount;
+    else
+      update public.asset_payments set amount = x.amount - v_left where id = x.id;
+      v_left := 0;
+    end if;
+  end loop;
+  insert into public.asset_payments (report_id, member_id, kind, amount, paid_on, note, adjusted, done_at, done_by, done_by_id)
+  values (r.id, r.member_id, 'payment', p_amount, p_on, v_note, v_adj, now(), me.name, me.id)
+  returning * into p;
+  update public.asset_reports set updated_at = now() where id = r.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.paid', r.ref, 'Payment of RM ' || to_char(p_amount, 'FM999,999,990.00') || ' recorded');
+  return jsonb_build_object('ok', true, 'id', p.id);
+end $$;
+revoke all on function public.asset_report_pay(uuid, numeric, date, text) from public, anon;
+grant execute on function public.asset_report_pay(uuid, numeric, date, text) to authenticated;
+
+create or replace function public.asset_report_pay_undo(p_line uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  p public.asset_payments;
+  r public.asset_reports;
+  x jsonb;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into p from public.asset_payments y where y.id = p_line and y.kind = 'payment' for update;
+  if p.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into r from public.asset_reports y where y.id = p.report_id for update;
+  for x in select * from jsonb_array_elements(coalesce(p.adjusted, '[]'::jsonb)) loop
+    if exists (select 1 from public.asset_payments y where y.id = (x->>'id')::uuid and y.done_at is not null) then
+      return jsonb_build_object('error', 'moved-on');
+    end if;
+  end loop;
+  for x in select * from jsonb_array_elements(coalesce(p.adjusted, '[]'::jsonb)) loop
+    insert into public.asset_payments (id, report_id, member_id, kind, month, n, of_n, amount)
+    values ((x->>'id')::uuid, r.id, r.member_id, 'salary', (x->>'month')::date, (x->>'n')::int, (x->>'of_n')::int, (x->>'amount')::numeric)
+    on conflict (id) do update set amount = excluded.amount;
+  end loop;
+  delete from public.asset_payments where id = p.id;
+  update public.asset_reports set updated_at = now() where id = r.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.paid', r.ref, 'Payment of RM ' || to_char(p.amount, 'FM999,999,990.00') || ' undone');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_report_pay_undo(uuid) from public, anon;
+grant execute on function public.asset_report_pay_undo(uuid) to authenticated;
+
+/* Team › Assets › Deductions: a month's salary deduction lines for payroll,
+   the months that hold any, and this month. */
+create or replace function public.asset_deductions_list(p_month date)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_m date := date_trunc('month', coalesce(p_month, (now() at time zone public.agency_tz())::date))::date;
+begin
+  if not public.assets_may('view') then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('ok', true, 'month', v_m,
+    'months', coalesce((select jsonb_agg(m order by m desc) from (
+        select distinct p.month as m from public.asset_payments p where p.kind = 'salary'
+        union select date_trunc('month', v_today)::date) y), '[]'::jsonb),
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'member_id', p.member_id,
+        'name', coalesce(t.name, r.member_name), 'code', t.staff_code, 'report_id', r.id, 'ref', r.ref, 'asset', a.name,
+        'kind', r.kind, 'n', p.n, 'of_n', p.of_n, 'amount', p.amount, 'done_at', p.done_at, 'done_by', p.done_by)
+        order by lower(coalesce(t.name, r.member_name)), r.ref)
+      from public.asset_payments p join public.asset_reports r on r.id = p.report_id join public.assets a on a.id = r.asset_id
+      left join public.team_members t on t.id = p.member_id
+     where p.kind = 'salary' and p.month = v_m), '[]'::jsonb));
+end $$;
+revoke all on function public.asset_deductions_list(date) from public, anon;
+grant execute on function public.asset_deductions_list(date) to authenticated;
+
+/* Tick lines once deducted in AutoCount, or untick them. */
+create or replace function public.asset_deduction_done(p_ids uuid[], p_done boolean)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  n int;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(cardinality(p_ids), 0) = 0 or cardinality(p_ids) > 500 then return jsonb_build_object('error', 'bad-request'); end if;
+  update public.asset_payments
+     set done_at = case when p_done then now() end, done_by = case when p_done then me.name end, done_by_id = case when p_done then me.id end
+   where id = any(p_ids) and kind = 'salary' and (done_at is not null) is distinct from coalesce(p_done, false);
+  get diagnostics n = row_count;
+  if n > 0 then
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.deducted', 'Deductions', n || case when n = 1 then ' line' else ' lines' end ||
+            case when p_done then ' marked as deducted' else ' unmarked' end);
+  end if;
+  return jsonb_build_object('ok', true, 'changed', n);
+end $$;
+revoke all on function public.asset_deduction_done(uuid[], boolean) from public, anon;
+grant execute on function public.asset_deduction_done(uuid[], boolean) to authenticated;
+
+/* Send for repair, or edit a repair (Team › Assets at Edit): why, the
+   report it follows, the repairer from Suppliers, sent on, back by, cost. */
+create or replace function public.asset_repair_save(p_id uuid, p_asset uuid, p_values jsonb, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  pl jsonb := coalesce(p_values, '{}'::jsonb);
+  x public.asset_repairs;
+  a public.assets;
+  v_why text := coalesce(pl->>'why', '');
+  v_rep uuid;
+  v_sup uuid;
+  v_supname text;
+  v_sent date;
+  v_back date;
+  v_cost numeric;
+  v_note text := nullif(btrim(coalesce(pl->>'note', '')), '');
+  v_files uuid[];
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if p_id is not null then
+    select * into x from public.asset_repairs y where y.id = p_id for update;
+    if x.id is null then return jsonb_build_object('error', 'not-found'); end if;
+    if p_expected is not null and x.updated_at is distinct from p_expected then return jsonb_build_object('error', 'stale'); end if;
+    p_asset := x.asset_id;
+  end if;
+  select * into a from public.assets y where y.id = p_asset for update;
+  if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_why not in ('warranty', 'wear', 'damage') then return jsonb_build_object('error', 'bad-why'); end if;
+  if v_why = 'damage' then
+    if coalesce(pl->>'report_id', '') !~ '^[0-9a-f-]{36}$' then return jsonb_build_object('error', 'bad-report'); end if;
+    select r.id into v_rep from public.asset_reports r where r.id = (pl->>'report_id')::uuid and r.asset_id = a.id;
+    if v_rep is null then return jsonb_build_object('error', 'bad-report'); end if;
+  end if;
+  if coalesce(pl->>'supplier_id', '') !~ '^[0-9a-f-]{36}$' then return jsonb_build_object('error', 'bad-supplier'); end if;
+  select s.id, s.name into v_sup, v_supname from public.suppliers s where s.id = (pl->>'supplier_id')::uuid;
+  if v_sup is null then return jsonb_build_object('error', 'bad-supplier'); end if;
+  begin
+    v_sent := nullif(pl->>'sent_on', '')::date;
+    v_back := nullif(pl->>'back_by', '')::date;
+  exception when others then return jsonb_build_object('error', 'bad-date');
+  end;
+  if v_sent is null or v_sent > v_today or v_sent < v_today - 3650 then return jsonb_build_object('error', 'bad-date', 'field', 'sent_on'); end if;
+  if v_back is not null and v_back < v_sent then return jsonb_build_object('error', 'bad-back'); end if;
+  if coalesce(pl->>'cost', '') <> '' then
+    if jsonb_typeof(pl->'cost') <> 'number' or (pl->>'cost')::numeric < 0 or (pl->>'cost')::numeric >= 10000000
+       or round((pl->>'cost')::numeric, 2) <> (pl->>'cost')::numeric then
+      return jsonb_build_object('error', 'bad-cost');
+    end if;
+    v_cost := (pl->>'cost')::numeric;
+  end if;
+  if char_length(coalesce(v_note, '')) > 1000 then return jsonb_build_object('error', 'too-long', 'field', 'note', 'max', 1000); end if;
+  if jsonb_typeof(pl->'files') = 'array' then
+    select coalesce(array_agg(e::uuid), '{}') into v_files from jsonb_array_elements_text(pl->'files') e where e ~ '^[0-9a-f-]{36}$';
+  end if;
+  if p_id is null then
+    if public.asset_json(a.id) ->> 'state' = 'disposed' then return jsonb_build_object('error', 'disposed'); end if;
+    if exists (select 1 from public.asset_repairs y where y.asset_id = a.id and y.done_on is null) then
+      return jsonb_build_object('error', 'in-repair');
+    end if;
+    if exists (select 1 from public.asset_loans l where l.asset_id = a.id and l.back_at is null) then
+      return jsonb_build_object('error', 'on-loan');
+    end if;
+    insert into public.asset_repairs (asset_id, why, report_id, supplier_id, supplier_name, sent_on, back_by, cost, note,
+                                      made_by, made_by_id, updated_by, updated_by_id)
+    values (a.id, v_why, v_rep, v_sup, v_supname, v_sent, v_back, v_cost, v_note, me.name, me.id, me.name, me.id)
+    returning * into x;
+    perform public.asset_files_to(a.id, v_files, null, x.id, null);
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.repair', a.ref, a.name || ' sent for repair to ' || v_supname);
+    return jsonb_build_object('ok', true, 'id', x.id);
+  end if;
+  update public.asset_repairs
+     set why = v_why, report_id = v_rep, supplier_id = v_sup, supplier_name = v_supname, sent_on = v_sent, back_by = v_back,
+         cost = v_cost, note = v_note, updated_by = me.name, updated_by_id = me.id, updated_at = now()
+   where id = x.id;
+  perform public.asset_files_to(a.id, v_files, null, x.id, null);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.repair', a.ref, a.name || ': repair by ' || v_supname || ' changed');
+  return jsonb_build_object('ok', true, 'id', x.id);
+end $$;
+revoke all on function public.asset_repair_save(uuid, uuid, jsonb, timestamptz) from public, anon;
+grant execute on function public.asset_repair_save(uuid, uuid, jsonb, timestamptz) to authenticated;
+
+/* Mark repaired: the asset goes back to whoever holds it. A day of null
+   takes it back while no other repair has started since. */
+create or replace function public.asset_repair_done(p_id uuid, p_on date)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  x public.asset_repairs;
+  a public.assets;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into x from public.asset_repairs y where y.id = p_id for update;
+  if x.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into a from public.assets y where y.id = x.asset_id for update;
+  if p_on is null then
+    if x.done_on is null then return jsonb_build_object('ok', true, 'same', true); end if;
+    if exists (select 1 from public.asset_repairs y where y.asset_id = a.id and y.id <> x.id and y.done_on is null) then
+      return jsonb_build_object('error', 'moved-on');
+    end if;
+    update public.asset_repairs set done_on = null, updated_by = me.name, updated_by_id = me.id, updated_at = now() where id = x.id;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.repaired', a.ref, a.name || ': repair reopened');
+    return jsonb_build_object('ok', true);
+  end if;
+  if x.done_on is not null then return jsonb_build_object('error', 'done'); end if;
+  if p_on > v_today or p_on < x.sent_on then return jsonb_build_object('error', 'bad-date'); end if;
+  update public.asset_repairs set done_on = p_on, updated_by = me.name, updated_by_id = me.id, updated_at = now() where id = x.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.repaired', a.ref, a.name || ' repaired by ' || coalesce(x.supplier_name, 'the repairer'));
+  return jsonb_build_object('ok', true, 'row', public.asset_json(a.id));
+end $$;
+revoke all on function public.asset_repair_done(uuid, date) from public, anon;
+grant execute on function public.asset_repair_done(uuid, date) to authenticated;
+
+/* Delete a repair (Full control); its files stay with the asset. */
+create or replace function public.asset_repair_delete(p_id uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  x public.asset_repairs;
+  a public.assets;
+begin
+  if me.id is null or not public.allowed('team.assets', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into x from public.asset_repairs y where y.id = p_id for update;
+  if x.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into a from public.assets y where y.id = x.asset_id;
+  delete from public.asset_repairs where id = x.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.repair', a.ref, a.name || ': repair by ' || coalesce(x.supplier_name, 'a repairer') || ' deleted');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_repair_delete(uuid) from public, anon;
+grant execute on function public.asset_repair_delete(uuid) to authenticated;
+
+/* Dispose: Sold, Scrapped, Lost for good or Donated, against the value on
+   the day; the asset leaves the register with its history; Revert brings
+   it back. Never one held, on loan or in repair. */
+create or replace function public.asset_dispose(p_asset uuid, p_values jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  pl jsonb := coalesce(p_values, '{}'::jsonb);
+  a public.assets;
+  t public.asset_types;
+  d public.asset_disposals;
+  v_how text := coalesce(pl->>'how', '');
+  v_on date;
+  v_got numeric;
+  v_note text := nullif(btrim(coalesce(pl->>'note', '')), '');
+  v_state text;
+  v_files uuid[];
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into a from public.assets y where y.id = p_asset for update;
+  if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into t from public.asset_types y where y.id = a.type_id;
+  v_state := public.asset_json(a.id) ->> 'state';
+  if v_state = 'disposed' then return jsonb_build_object('error', 'disposed'); end if;
+  if v_state = 'in_repair' then return jsonb_build_object('error', 'in-repair'); end if;
+  if exists (select 1 from public.asset_assignments h where h.asset_id = a.id and h.returned_on is null) then return jsonb_build_object('error', 'held'); end if;
+  if exists (select 1 from public.asset_loans l where l.asset_id = a.id and l.back_at is null) then return jsonb_build_object('error', 'on-loan'); end if;
+  if v_how not in ('sold', 'scrapped', 'lost', 'donated') then return jsonb_build_object('error', 'bad-how'); end if;
+  begin
+    v_on := nullif(pl->>'on', '')::date;
+  exception when others then return jsonb_build_object('error', 'bad-date');
+  end;
+  if v_on is null or v_on > v_today or (a.purchased_on is not null and v_on < a.purchased_on) or v_on < v_today - 3650 then
+    return jsonb_build_object('error', 'bad-date');
+  end if;
+  if coalesce(pl->>'received', '') <> '' then
+    if jsonb_typeof(pl->'received') <> 'number' or (pl->>'received')::numeric < 0 or (pl->>'received')::numeric >= 10000000
+       or round((pl->>'received')::numeric, 2) <> (pl->>'received')::numeric then
+      return jsonb_build_object('error', 'bad-cost');
+    end if;
+    v_got := (pl->>'received')::numeric;
+  end if;
+  if char_length(coalesce(v_note, '')) > 1000 then return jsonb_build_object('error', 'too-long', 'field', 'note', 'max', 1000); end if;
+  if jsonb_typeof(pl->'files') = 'array' then
+    select coalesce(array_agg(e::uuid), '{}') into v_files from jsonb_array_elements_text(pl->'files') e where e ~ '^[0-9a-f-]{36}$';
+  end if;
+  insert into public.asset_disposals (asset_id, how, disposed_on, received, value_then, note, made_by, made_by_id)
+  values (a.id, v_how, v_on, v_got, public.asset_value(a.cost, a.purchased_on, t.life_years, v_on), v_note, me.name, me.id)
+  returning * into d;
+  perform public.asset_files_to(a.id, v_files, null, null, d.id);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.disposed', a.ref, a.name || ': ' || case v_how when 'sold' then 'sold' when 'scrapped' then 'scrapped'
+          when 'lost' then 'lost for good' else 'donated' end || ' on ' || public.register_day(v_on) ||
+          coalesce(' for RM ' || to_char(v_got, 'FM999,999,990.00'), ''));
+  return jsonb_build_object('ok', true, 'id', d.id, 'row', public.asset_json(a.id));
+end $$;
+revoke all on function public.asset_dispose(uuid, jsonb) from public, anon;
+grant execute on function public.asset_dispose(uuid, jsonb) to authenticated;
+
+create or replace function public.asset_dispose_revert(p_asset uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  a public.assets;
+  d public.asset_disposals;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into a from public.assets y where y.id = p_asset for update;
+  if a.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into d from public.asset_disposals y where y.asset_id = a.id and y.reverted_at is null for update;
+  if d.id is null then return jsonb_build_object('error', 'not-disposed'); end if;
+  update public.asset_disposals set reverted_at = now(), reverted_by = me.name, reverted_by_id = me.id where id = d.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.disposed', a.ref, a.name || ': disposal reverted');
+  return jsonb_build_object('ok', true, 'row', public.asset_json(a.id));
+end $$;
+revoke all on function public.asset_dispose_revert(uuid) from public, anon;
+grant execute on function public.asset_dispose_revert(uuid) to authenticated;
+
+/* Open a yearly check: every colleague holding an asset is asked to tick
+   what they still hold, by the setting's days. */
+create or replace function public.asset_check_make(p_year int, p_by text, p_by_id uuid)
+returns uuid language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  c public.asset_checks;
+  r record;
+begin
+  insert into public.asset_checks (year, opened_on, due_on, opened_by, opened_by_id)
+  values (p_year, v_today, v_today + coalesce(public.app_setting('asset_check_days', null), 30)::int, p_by, p_by_id)
+  on conflict (year) do nothing
+  returning * into c;
+  if c.id is null then return null; end if;
+  for r in select h.member_id, max(h.member_name) as member_name,
+                  jsonb_agg(jsonb_build_object('id', a.id, 'ref', a.ref, 'name', a.name) order by lower(a.name)) as held
+             from public.asset_assignments h join public.assets a on a.id = h.asset_id
+             join public.team_members t on t.id = h.member_id
+            where h.returned_on is null and t.active and t.removed_at is null and not coalesce(t.system, false)
+            group by h.member_id loop
+    insert into public.asset_check_answers (check_id, member_id, member_name, held) values (c.id, r.member_id, r.member_name, r.held);
+    insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+    values (r.member_id, 'asset.check', 'Yearly check ' || p_year, 'Confirm the assets you hold by ' || public.register_day(c.due_on) || '.',
+            'https://' || public.agency('portal_domain') || '/admin/?s=mine&view=assets', 'asset.check:' || c.id::text || ':' || r.member_id::text)
+    on conflict (dedupe_key) do nothing;
+  end loop;
+  return c.id;
+end $$;
+revoke all on function public.asset_check_make(int, text, uuid) from public, anon, authenticated;
+
+create or replace function public.asset_check_open()
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_year int := extract(year from (now() at time zone public.agency_tz()))::int;
+  v uuid;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  v := public.asset_check_make(v_year, me.name, me.id);
+  if v is null then return jsonb_build_object('error', 'exists'); end if;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.check', 'Yearly check ' || v_year, 'Yearly check opened');
+  return jsonb_build_object('ok', true, 'id', v);
+end $$;
+revoke all on function public.asset_check_open() from public, anon;
+grant execute on function public.asset_check_open() to authenticated;
+
+/* Close a check (its notices read), or open it again. */
+create or replace function public.asset_check_close(p_id uuid, p_close boolean)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  c public.asset_checks;
+begin
+  if me.id is null or not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into c from public.asset_checks y where y.id = p_id for update;
+  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if (c.closed_at is not null) = coalesce(p_close, true) then return jsonb_build_object('ok', true, 'same', true); end if;
+  update public.asset_checks set closed_at = case when p_close then now() end, closed_by = case when p_close then me.name end,
+         closed_by_id = case when p_close then me.id end where id = c.id;
+  if p_close then
+    update public.ops_notifications set read_at = coalesce(read_at, now()) where dedupe_key like 'asset.check:' || c.id::text || ':%';
+  end if;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.check', 'Yearly check ' || c.year, case when p_close then 'Yearly check closed' else 'Yearly check reopened' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_check_close(uuid, boolean) from public, anon;
+grant execute on function public.asset_check_close(uuid, boolean) to authenticated;
+
+/* An answer's state: Waiting, Confirmed or Difference. */
+create or replace function public.asset_check_state(x public.asset_check_answers)
+returns text language sql immutable set search_path = public as $$
+  select case when x.answered_at is null then 'waiting'
+              when x.note is null and not exists (select 1 from jsonb_array_elements(x.held) h
+                                                   where not coalesce(x.kept, '[]'::jsonb) ? (h->>'id')) then 'confirmed'
+              else 'difference' end
+$$;
+revoke all on function public.asset_check_state(public.asset_check_answers) from public, anon, authenticated;
+
+/* Team › Assets › Yearly check: the latest check and each colleague's answer. */
+create or replace function public.asset_checks_list()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  c public.asset_checks;
+begin
+  if not public.assets_may('view') then return jsonb_build_object('error', 'denied'); end if;
+  select * into c from public.asset_checks y order by y.year desc limit 1;
+  return jsonb_build_object('ok', true, 'year', extract(year from (now() at time zone public.agency_tz()))::int,
+    'month', public.app_setting('asset_check_month', null), 'days', public.app_setting('asset_check_days', null),
+    'check', case when c.id is not null then jsonb_build_object('id', c.id, 'year', c.year, 'opened_on', c.opened_on, 'due_on', c.due_on,
+      'opened_by', c.opened_by, 'closed_at', c.closed_at, 'closed_by', c.closed_by) end,
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('member_id', x.member_id, 'name', x.member_name, 'held', x.held, 'kept', x.kept,
+        'note', x.note, 'answered_at', x.answered_at, 'state', public.asset_check_state(x))
+        order by case public.asset_check_state(x) when 'difference' then 0 when 'waiting' then 1 else 2 end, lower(x.member_name))
+        from public.asset_check_answers x where x.check_id = c.id), '[]'::jsonb));
+end $$;
+revoke all on function public.asset_checks_list() from public, anon;
+grant execute on function public.asset_checks_list() to authenticated;
+
+/* My records: the colleague ticks what they still hold and says what is
+   different; a difference tells Team › Assets. */
+create or replace function public.asset_check_answer(p_check uuid, p_kept uuid[], p_note text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  g jsonb;
+  me public.team_members;
+  c public.asset_checks;
+  x public.asset_check_answers;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_kept jsonb;
+begin
+  g := public.mine_gate('assets');
+  if g is not null then return g; end if;
+  me := public.ops_me();
+  select * into c from public.asset_checks y where y.id = p_check;
+  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if c.closed_at is not null then return jsonb_build_object('error', 'closed'); end if;
+  select * into x from public.asset_check_answers y where y.check_id = c.id and y.member_id = me.id for update;
+  if x.check_id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if char_length(coalesce(v_note, '')) > 1000 then return jsonb_build_object('error', 'too-long', 'field', 'note', 'max', 1000); end if;
+  select coalesce(jsonb_agg(h->>'id'), '[]'::jsonb) into v_kept from jsonb_array_elements(x.held) h
+   where (h->>'id')::uuid = any(coalesce(p_kept, '{}'::uuid[]));
+  if jsonb_array_length(v_kept) < jsonb_array_length(x.held) and v_note is null then return jsonb_build_object('error', 'note-needed'); end if;
+  update public.asset_check_answers set kept = v_kept, note = v_note, answered_at = now()
+   where check_id = c.id and member_id = me.id returning * into x;
+  update public.ops_notifications set read_at = coalesce(read_at, now()) where dedupe_key = 'asset.check:' || c.id::text || ':' || me.id::text;
+  if public.asset_check_state(x) = 'difference' then
+    perform public.asset_staff_tell('work', 'asset.check_difference', 'Yearly check: ' || me.name, coalesce(left(v_note, 140), 'Not every asset ticked'),
+      'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=assets&aview=check',
+      'asset.check_difference:' || c.id::text || ':' || me.id::text || ':' || extract(epoch from now())::bigint::text, me.id);
+  end if;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'asset.check', 'Yearly check ' || c.year,
+          case when public.asset_check_state(x) = 'difference' then 'Answered with a difference' else 'Confirmed every asset held' end);
+  return jsonb_build_object('ok', true, 'state', public.asset_check_state(x));
+end $$;
+revoke all on function public.asset_check_answer(uuid, uuid[], text) from public, anon;
+grant execute on function public.asset_check_answer(uuid, uuid[], text) to authenticated;
+
+/* A colleague's own: what they hold, what they have on loan, what they
+   returned, the asset terms, their damage reports and the yearly check,
+   behind My records' proof. */
+create or replace function public.assets_mine()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  g jsonb;
+  me public.team_members;
+  v_terms jsonb;
+  c public.asset_checks;
+  x public.asset_check_answers;
+begin
+  g := public.mine_gate('assets');
+  if g is not null then return g; end if;
+  me := public.ops_me();
+  v_terms := public.asset_terms_now();
+  select * into c from public.asset_checks y where y.closed_at is null order by y.year desc limit 1;
+  if c.id is not null then
+    select * into x from public.asset_check_answers y where y.check_id = c.id and y.member_id = me.id;
+  end if;
+  return jsonb_build_object('ok', true,
+    'held', coalesce((select jsonb_agg(public.asset_assignment_json(h) || jsonb_build_object('state', public.asset_json(h.asset_id) ->> 'state')
+                                order by h.handed_on desc)
+                        from public.asset_assignments h where h.member_id = me.id and h.returned_on is null), '[]'::jsonb),
+    'returned', coalesce((select jsonb_agg(public.asset_assignment_json(h) order by h.returned_on desc)
+                            from public.asset_assignments h where h.member_id = me.id and h.returned_on is not null), '[]'::jsonb),
+    'loans', coalesce((select jsonb_agg(public.asset_loan_json(l) order by l.out_at desc)
+                         from public.asset_loans l where l.out_to = me.id and l.back_at is null), '[]'::jsonb),
+    'reports', coalesce((select jsonb_agg(public.asset_report_mine_json(r) order by r.created_at desc)
+                           from public.asset_reports r where r.member_id = me.id), '[]'::jsonb),
+    'check', case when x.check_id is not null then jsonb_build_object('id', c.id, 'year', c.year, 'due_on', c.due_on, 'held', x.held,
+      'kept', x.kept, 'note', x.note, 'answered_at', x.answered_at, 'state', public.asset_check_state(x)) end,
+    'terms', v_terms || jsonb_build_object('acked_at',
+               (select k.acked_at from public.asset_terms_acks k where k.member_id = me.id and k.version = (v_terms ->> 'version')::int)));
+end $$;
+revoke all on function public.assets_mine() from public, anon;
+grant execute on function public.assets_mine() to authenticated;
+
+/* Each morning (pg_cron `asset-due`): an assignment due back tomorrow
+   tells its colleague; a colleague holding an asset who has not
+   acknowledged the terms in force is told once a version; a loan overdue
+   tells its colleague and whoever works Team › Assets; a decision past its
+   window leaves the bell; the yearly check opens in its month. */
+create or replace function public.asset_due_run()
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_link text := 'https://' || public.agency('portal_domain') || '/admin/';
+  v_ver int := (public.asset_terms_now() ->> 'version')::int;
+  v_month int := coalesce(public.app_setting('asset_check_month', null), 0)::int;
+  r record;
+  n int := 0;
+  v_late int := 0;
+  v_check uuid;
+begin
+  for r in select h.id, h.member_id, h.due_back, a.name as asset_name
+             from public.asset_assignments h join public.assets a on a.id = h.asset_id
+            where h.returned_on is null and h.due_back = v_today + 1 and h.member_id is not null loop
+    insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+    values (r.member_id, 'asset.return_due', 'Due back tomorrow: ' || r.asset_name, 'Return it by ' || public.team_mail_day(r.due_back) || '.',
+            v_link || '?s=mine&view=assets', 'asset.return_due:' || r.id::text || ':' || r.due_back::text)
+    on conflict (dedupe_key) do nothing;
+    n := n + 1;
+  end loop;
+  if v_ver is not null then
+    for r in select distinct h.member_id from public.asset_assignments h
+              where h.returned_on is null and h.member_id is not null and h.acked_at is not null
+                and not exists (select 1 from public.asset_terms_acks k where k.member_id = h.member_id and k.version = v_ver) loop
+      insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+      values (r.member_id, 'asset.terms', 'Asset terms, version ' || v_ver, 'The asset terms have changed. Read them and acknowledge.',
+              v_link || '?s=mine&view=assets', 'asset.terms:' || r.member_id::text || ':' || v_ver)
+      on conflict (dedupe_key) do nothing;
+    end loop;
+  end if;
+  /* A loan past the setting's days: the colleague holding it and whoever
+     works Team › Assets are told once, read once the item is back. */
+  for r in select l.id, l.out_to, l.out_to_name, l.out_at, a.name as asset_name, a.ref
+             from public.asset_loans l join public.assets a on a.id = l.asset_id
+            where l.back_at is null and public.asset_loan_late(l.out_at) loop
+    insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
+    select x.id, 'asset.loan_overdue', 'Overdue: ' || r.asset_name,
+           case when x.id = r.out_to then 'Taken out on ' || public.team_mail_day((r.out_at at time zone public.agency_tz())::date) || '. Return it to its place.'
+                else r.ref || ' · taken out by ' || r.out_to_name || ' on ' || public.team_mail_day((r.out_at at time zone public.agency_tz())::date) || '.' end,
+           case when x.id = r.out_to then v_link || '?s=mine&view=assets' else v_link || '?s=team&tab=assets&aview=loans' end,
+           'asset.loan_overdue:' || r.id::text || ':' || x.id::text
+      from public.team_members x
+     where x.active and x.removed_at is null and not coalesce(x.system, false)
+       and (x.id = r.out_to or public.allowed_of(x.id, 'team.assets', 'work'))
+    on conflict (dedupe_key) do nothing;
+    v_late := v_late + 1;
+  end loop;
+  /* A decision's notice stays until its dispute window ends. */
+  update public.ops_notifications o set read_at = now()
+    from public.asset_reports ar
+   where o.read_at is null and o.dedupe_key like 'asset.decided:' || ar.id::text || '%'
+     and ar.decided_at is not null and (ar.decided_at at time zone public.agency_tz())::date + coalesce(ar.window_days, 7) < v_today;
+  /* The yearly check opens in its month, once a year. */
+  if v_month between 1 and 12 and extract(month from v_today)::int = v_month then
+    v_check := public.asset_check_make(extract(year from v_today)::int, 'Portal', null);
+    if v_check is not null then
+      insert into public.activity_log (actor, action, subject, detail)
+      values ('Portal', 'asset.check', 'Yearly check ' || extract(year from v_today)::int, 'Yearly check opened');
+    end if;
+  end if;
+  perform public.job_beat('asset-due', true, n || ' due tomorrow, ' || v_late || ' loans overdue');
+  return jsonb_build_object('ok', true, 'due', n, 'late', v_late, 'check', v_check);
+end $$;
+revoke all on function public.asset_due_run() from public, anon, authenticated;
+
+/* The team reminders' acknowledge items: a decision to accept or dispute. */
+insert into public.team_mail_ack_kinds (kind) values ('asset.decided') on conflict do nothing;
+
+insert into public.delete_kinds (kind, section, id_arg, word, label_table, label_key, label_col) values
+  ('rpc:asset_report_delete', 'team.assets', 'p_id', 'Damage report', 'asset_reports', 'id', 'ref')
+on conflict (kind) do nothing;
+
+
+/* Damage report numbers in Settings › Numbering. */
+create or replace function public.id_format_set(p_kind text, p_prefix text, p_width int, p_next bigint, p_pattern text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  f   public.id_formats;
+  v_p text := upper(btrim(coalesce(p_prefix, '')));
+  v_t text := btrim(coalesce(p_pattern, ''));
+  v_top bigint;
+  v_moved text[] := '{}';
+  v_word text;
+  v_monthly boolean := p_kind in ('trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'payment');
+begin
+  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into f from public.id_formats where kind = p_kind for update;
+  if f.kind is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_word := case p_kind when 'creator' then 'Creator ID' when 'campaign' then 'Campaign ID' when 'trip' then 'Outstation trip number'
+    when 'request' then 'Request number' when 'revision' then 'Quotation revision' when 'doc_letter' then 'Letters'
+    when 'doc_internal' then 'Internal forms' when 'doc_standard' then 'Standard documents' when 'payment' then 'Payment reference' when 'asset' then 'Asset reference' when 'damage' then 'Damage report reference' else 'Job reference' end;
+  if p_kind = 'job' then
+    if length(v_t) > 40 or position('{creator}' in v_t) = 0 or position('{campaign}' in v_t) = 0 then
+      return jsonb_build_object('error', 'bad-pattern');
+    end if;
+    if v_t is distinct from f.pattern then
+      update public.id_formats set pattern = v_t, updated_at = now(), updated_by = me.id where kind = p_kind;
+      insert into public.activity_log (actor, action, subject, detail)
+      values (me.name, 'team.changed', 'Creator and campaign IDs', v_word || ': ' || f.pattern || ' → ' || v_t);
+    end if;
+    return jsonb_build_object('ok', true);
+  end if;
+  if v_p !~ '^[A-Z]{1,6}$' then return jsonb_build_object('error', 'bad-prefix'); end if;
+  if p_width is null or p_width < (case when p_kind = 'revision' then 1 when p_kind in ('request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment') then 3 else 2 end)
+     or p_width > (case p_kind when 'revision' then 3 else 6 end) then return jsonb_build_object('error', 'bad-width'); end if;
+  if p_next is null or p_next < 1 then return jsonb_build_object('error', 'bad-next'); end if;
+  -- A creator's payment details reference: its Creator ID and a run of n.
+  if p_kind = 'creator' and v_t <> '' and (length(v_t) > 40 or position('{creator}' in v_t) = 0 or v_t !~ '\{n{1,6}\}') then
+    return jsonb_build_object('error', 'bad-request-pattern');
+  end if;
+  -- The next number stays above every number in use under that prefix; a
+  -- trip's and a document series' number counts afresh each month, and a
+  -- request's letters are drawn at random, so none of them keeps a next
+  -- number.
+  if v_monthly then
+    v_top := null;
+  elsif p_kind = 'asset' then
+    select max(substring(a.ref from length(v_p) + 2)::bigint) into v_top
+      from public.assets a where a.ref ~ ('^' || v_p || '-[0-9]+$');
+  elsif p_kind = 'damage' then
+    select max(substring(r.ref from length(v_p) + 2)::bigint) into v_top
+      from public.asset_reports r where r.ref ~ ('^' || v_p || '-[0-9]+$');
+  elsif p_kind = 'creator' then
+    select max(substring(c.creator_code from length(v_p) + 1)::bigint) into v_top
+      from public.creators c where c.creator_code ~ ('^' || v_p || '[0-9]+$');
+  else
+    select max(substring(m.campaign_code from length(v_p) + 1)::bigint) into v_top
+      from public.campaigns m where m.campaign_code ~ ('^' || v_p || '[0-9]+$');
+  end if;
+  if v_top is not null and p_next <= v_top then
+    return jsonb_build_object('error', 'bad-next', 'top', v_top);
+  end if;
+  v_moved := array_remove(array[
+    case when v_p <> f.prefix then 'prefix ' || f.prefix || ' → ' || v_p end,
+    case when p_width <> f.width then 'digits ' || f.width || ' → ' || p_width end,
+    case when not v_monthly and p_next <> f.next_no then 'next ' || f.next_no || ' → ' || p_next end,
+    case when p_kind = 'creator' and v_t <> '' and v_t is distinct from f.pattern
+         then 'payment details reference ' || coalesce(f.pattern, 'not set') || ' → ' || v_t end], null);
+  if cardinality(v_moved) = 0 then return jsonb_build_object('ok', true); end if;
+  update public.id_formats set prefix = v_p, width = p_width, next_no = case when v_monthly then f.next_no else p_next end,
+    pattern = case when p_kind = 'creator' and v_t <> '' then v_t else pattern end,
+    updated_at = now(), updated_by = me.id
+   where kind = p_kind;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', case when p_kind = 'trip' then 'Outstation trip numbers' when p_kind in ('request', 'revision') then 'Request and quotation numbers'
+    when p_kind in ('doc_letter', 'doc_internal', 'doc_standard') then 'Document numbers' when p_kind = 'payment' then 'Payment numbers' when p_kind = 'asset' then 'Asset numbers' when p_kind = 'damage' then 'Damage report numbers' else 'Creator and campaign IDs' end, v_word || ': ' || array_to_string(v_moved, ', '));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.id_format_set(text, text, int, bigint, text) from public, anon;
+grant execute on function public.id_format_set(text, text, int, bigint, text) to authenticated;
+
+create or replace function public.id_formats_list()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then coalesce(jsonb_agg(jsonb_build_object(
+           'kind', f.kind, 'prefix', f.prefix, 'width', f.width,
+           'next', case when f.kind = 'trip'
+                        then coalesce((select m.last from public.outstation_ref_months m
+                                        where m.month = to_char(now() at time zone public.agency_tz(), 'YYYYMM')), 0) + 1
+                        when f.kind in ('doc_letter', 'doc_internal', 'doc_standard') then public.doc_series_next(f.kind)
+                        when f.kind = 'payment' then public.pos_ref_next()
+                        else f.next_no end,
+           'pattern', f.pattern)
+           order by array_position(array['creator', 'campaign', 'job', 'trip', 'request', 'revision',
+             'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'], f.kind)), '[]'::jsonb)
+         else '[]'::jsonb end
+    from public.id_formats f
+$$;
+revoke all on function public.id_formats_list() from public, anon;
+grant execute on function public.id_formats_list() to authenticated;
+
+grant execute on function public.activity_section(text) to authenticated;
+
+/* Settings › Assets: the rest of its figures, Business settings. */
+create or replace function public.app_settings_set(p_from date, p_values jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.team_members; v_k text; v_v numeric; v_was numeric; v_name text; v_unit text; v_pre text;
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_keys constant text[] := array['lead_followup_hours', 'proposal_followup_days', 'sst_pct',
+    'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24', 'report_due_days', 'revision_due_days',
+    'ai_price_in', 'ai_price_out', 'meta_checks', 'approval_reminder_days', 'ai_price_search',
+    'reach_allowance_pct', 'priority_urgent_hours', 'priority_high_hours', 'priority_medium_hours',
+    'task_remind_hours', 'task_start_days', 'quote_valid_days', 'details_form_days', 'wa_repeat_hours',
+    'bench_cpr_low', 'bench_cpr_mid', 'bench_cpr_high', 'bench_cpr_top', 'bench_msg_min', 'bench_msg_target', 'bench_msg_max',
+    'bench_form_min', 'bench_form_target', 'bench_form_max', 'bench_cpm_min', 'bench_cpm_max', 'bench_cpl_rise',
+    'bench_reels_share', 'bench_ad_spend_pct', 'bench_adset_daily', 'vic_lead_followup_hours', 'vic_proposal_followup_days', 'fx_sgd',
+    'health_keep_months', 'health_leaver_months', 'abroad_days', 'abroad_remind_hours', 'analytics_from',
+    'analytics_change_pct', 'analytics_churn_pct', 'quote_reply_days', 'quote_details_days', 'quote_details_close_days', 'quote_wa_day', 'client_email_on', 'ai_price_image', 'report_post_links', 'creator_bill_on_completed',
+    'creator_pay_days_myr', 'creator_pay_days_other', 'task_past_days', 'hiring_invite_days', 'hiring_link_days', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'feedback_reuse_minutes', 'plan_db_mb', 'plan_db_alert_pct',
+    'timely_pct', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'hiring_decision_days', 'verify_code_from',
+    'work_start', 'work_end', 'work_lunch_min', 'work_weekend',
+    'health_cap_default', 'health_near_pct', 'health_task_hours', 'health_remind_days', 'health_alert',
+    'outstation_office_lat', 'outstation_office_lng', 'outstation_accuracy_m', 'outstation_keep_months',
+    'outstation_office_radius_m', 'outstation_remind_hours',
+    'reveal_seconds', 'ad_prepay_pct', 'ad_credit_fee_pct',
+    'activity_routine_months', 'activity_keep_months', 'jobs_keep_days', 'activity_window_days', 'send_undo_seconds',
+    'voice_on', 'voice_month_minutes', 'voice_wait_minutes', 'voice_keep_months', 'voice_written_minutes', 'voice_complete_days', 'voice_remind_days',
+    'voice_wrap_s', 'voice_close_s',
+    'watch_on', 'watch_at', 'watch_quiet_days', 'watch_wait_days', 'watch_refresh_day', 'leave_notice_days',
+    'team_mail_on', 'team_mail_at', 'team_mail_urgent_hours', 'team_mail_default', 'asset_loan_days',
+    'asset_pay_wear', 'asset_pay_accident', 'asset_pay_negligence', 'asset_pay_loss', 'asset_decide_two', 'asset_dispute_days',
+    'asset_deduct_months', 'asset_deduct_max', 'asset_check_month', 'asset_check_days'];
+  v_moved text[] := '{}';
+  v_drop boolean; v_fw text; v_fv text;
+begin
+  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  v_me := public.ops_me();
+  if p_from is null or p_from < v_today then return jsonb_build_object('error', 'past', 'today', v_today); end if;
+  if jsonb_typeof(p_values) is distinct from 'object' then return jsonb_build_object('error', 'bad-value'); end if;
+  for v_k in select jsonb_object_keys(p_values) loop
+    if not (v_k = any(v_keys)) or jsonb_typeof(p_values -> v_k) <> 'number' then
+      return jsonb_build_object('error', 'bad-value', 'key', v_k);
+    end if;
+    v_v := (p_values ->> v_k)::numeric;
+    if round(v_v, case when v_k = 'fx_sgd' then 4 when v_k in ('outstation_office_lat', 'outstation_office_lng') then 6 else 2 end) <> v_v
+       or (v_k = 'fx_sgd' and (v_v < 0.5 or v_v > 10))
+       or (v_k in ('lead_followup_hours', 'vic_lead_followup_hours') and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
+       or (v_k in ('proposal_followup_days', 'vic_proposal_followup_days') and (v_v < 1 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'report_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'revision_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'approval_reminder_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'sst_pct' and (v_v < 0 or v_v > 100))
+       or (v_k like 'term_%' and (v_v < -100 or v_v > 100))
+       or (v_k like 'ai_price_%' and (v_v < 0 or v_v > 1000))
+       or (v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') and v_v not in (0, 1))
+       or (v_k = 'reach_allowance_pct' and (v_v < 0 or v_v > 5))
+       or (v_k like 'priority_%_hours' and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
+       or (v_k = 'task_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'task_start_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'task_past_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_invite_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_link_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_pool_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'ad_prepay_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'ad_credit_fee_pct' and (v_v < 0 or v_v > 100))
+       or (v_k = 'feedback_quiet_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'feedback_reuse_minutes' and (v_v < 0 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_keep_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
+       or (v_k = 'plan_db_mb' and (v_v < 100 or v_v > 1000000 or v_v <> trunc(v_v)))
+       or (v_k = 'plan_db_alert_pct' and (v_v < 10 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'timely_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'timely_late_days' and (v_v < 0 or v_v > 30 or round(v_v, 1) <> v_v))
+       or (v_k = 'stage_back_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_reply_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'session_idle_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'reveal_seconds' and (v_v < 10 or v_v > 600 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_decision_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k in ('quote_valid_days', 'details_form_days') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_reply_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_details_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_details_close_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k in ('creator_pay_days_myr', 'creator_pay_days_other') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'wa_repeat_hours' and (v_v < 0 or v_v > 168 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_wa_day' and (v_v < 0 or v_v > 500 or v_v <> trunc(v_v)))
+       or (v_k = 'health_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'health_leaver_months' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_routine_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_keep_months' and (v_v < 12 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'jobs_keep_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_window_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'send_undo_seconds' and (v_v < 10 or v_v > 300 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_month_minutes' and (v_v < 0 or v_v > 600 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_wait_minutes' and (v_v < 15 or v_v > 240 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_keep_months' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_written_minutes' and (v_v < 5 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_complete_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_remind_days' and (v_v < 1 or v_v > 6 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_wrap_s' and (v_v < 15 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_close_s' and (v_v < 5 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_at' and (v_v < 500 or v_v > 1159 or v_v <> trunc(v_v) or mod(v_v, 100) not in (11, 41)))
+       or (v_k = 'watch_quiet_days' and (v_v < 3 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_wait_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_refresh_day' and (v_v < 0 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'team_mail_at' and (v_v < 600 or v_v > 1100 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 30)))
+       or (v_k = 'team_mail_urgent_hours' and (v_v < 1 or v_v > 168 or v_v <> trunc(v_v)))
+       or (v_k = 'team_mail_default' and v_v not in (0, 1, 2))
+       or (v_k = 'asset_loan_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k like 'asset\_pay\_%' and (v_v < 0 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'asset_dispute_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'asset_deduct_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'asset_deduct_max' and (v_v < 0 or v_v > 10000))
+       or (v_k = 'asset_check_month' and (v_v < 0 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'asset_check_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'leave_notice_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'health_cap_default' and (v_v < 1 or v_v > 80 or v_v <> trunc(v_v)))
+       or (v_k = 'health_near_pct' and (v_v < 50 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'health_task_hours' and (v_v < 0.5 or v_v > 40 or v_v * 2 <> trunc(v_v * 2)))
+       or (v_k = 'health_remind_days' and (v_v < 0 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_office_lat' and (v_v < -90 or v_v > 90))
+       or (v_k = 'outstation_office_lng' and (v_v < -180 or v_v > 180))
+       or (v_k = 'outstation_accuracy_m' and (v_v < 5 or v_v > 500 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_office_radius_m' and (v_v < 20 or v_v > 1000 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_remind_hours' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'abroad_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'abroad_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'analytics_from' and (v_v < 202308 or v_v > 209912 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 12))
+       or (v_k = 'verify_code_from' and (v_v < 20230814 or v_v > 20991231 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 31 or mod(trunc(v_v / 100), 100) not between 1 and 12))
+       or (v_k in ('work_start', 'work_end') and (v_v < 0 or v_v > 2345 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 15, 30, 45)))
+       or (v_k = 'work_lunch_min' and (v_v < 0 or v_v > 180 or v_v <> trunc(v_v) or mod(v_v, 15) <> 0))
+       or (v_k = 'work_weekend' and v_v not in (0, 1, 2))
+       or (v_k = 'analytics_change_pct' and (v_v < 1 or v_v > 50 or v_v <> trunc(v_v)))
+       or (v_k = 'analytics_churn_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k in ('bench_reels_share') and (v_v < 0 or v_v > 100))
+       or (v_k = 'bench_ad_spend_pct' and (v_v < 1 or v_v > 100))
+       or (v_k = 'bench_cpl_rise' and (v_v < -100 or v_v > 100))
+       or (v_k like 'bench_%' and v_k not in ('bench_reels_share', 'bench_ad_spend_pct', 'bench_cpl_rise') and (v_v < 0 or v_v > 10000)) then
+      return jsonb_build_object('error', 'bad-value', 'key', v_k);
+    end if;
+  end loop;
+  /* A working day ends after it starts, as the two stand on the From day. */
+  if (p_values ? 'work_start' or p_values ? 'work_end')
+     and coalesce((p_values ->> 'work_end')::numeric, public.app_setting('work_end', p_from))
+      <= coalesce((p_values ->> 'work_start')::numeric, public.app_setting('work_start', p_from)) then
+    return jsonb_build_object('error', 'bad-hours');
+  end if;
+  /* A voice call closes after it wraps up: Close at fewer seconds left than
+     Wrap up at, as the two stand on the From day. */
+  if (p_values ? 'voice_wrap_s' or p_values ? 'voice_close_s')
+     and coalesce((p_values ->> 'voice_close_s')::numeric, public.app_setting('voice_close_s', p_from), 10)
+      >= coalesce((p_values ->> 'voice_wrap_s')::numeric, public.app_setting('voice_wrap_s', p_from), 30) then
+    return jsonb_build_object('error', 'bad-value', 'key', case when p_values ? 'voice_close_s' then 'voice_close_s' else 'voice_wrap_s' end);
+  end if;
+  for v_k in select jsonb_object_keys(p_values) loop
+    v_v := (p_values ->> v_k)::numeric;
+    v_was := public.app_setting(v_k, p_from);
+    if v_was is distinct from v_v then
+      /* A planned change saved back to the value in force the day before is
+         withdrawn: its row goes, rather than a second row restating it. */
+      v_drop := p_from > v_today
+        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date = p_from)
+        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date < p_from)
+        and public.app_setting(v_k, p_from - 1) = v_v;
+      if v_drop then
+        delete from public.app_settings s where s.key = v_k and s.from_date = p_from;
+      else
+        insert into public.app_settings (key, from_date, value, set_by, set_at)
+        values (v_k, p_from, v_v, v_me.id, now())
+        on conflict (key, from_date) do update set value = excluded.value, set_by = excluded.set_by, set_at = now();
+      end if;
+      v_name := case v_k when 'lead_followup_hours' then 'Lead follow-up limit' when 'proposal_followup_days' then 'Proposal follow-up limit'
+        when 'vic_lead_followup_hours' then 'VIC lead follow-up limit' when 'vic_proposal_followup_days' then 'VIC proposal follow-up limit'
+        when 'sst_pct' then 'SST' when 'term_1_3' then 'Under 3 months' when 'term_4_5' then '3-month commitment'
+        when 'term_6_11' then '6-month commitment' when 'term_12_23' then '12-month commitment' when 'term_18_23' then '18-month commitment' when 'term_24' then '24-month commitment'
+        when 'revision_due_days' then 'Revision due' when 'ai_price_in' then 'AI input price per million tokens'
+        when 'ai_price_out' then 'AI output price per million tokens' when 'ai_price_search' then 'AI web search price per thousand searches' when 'ai_price_image' then 'AI price per scene picture' when 'meta_checks' then 'Meta checks' when 'client_email_on' then 'Send by email' when 'report_post_links' then 'Posts linked to tasks' when 'creator_bill_on_completed' then 'Bill creators on Completed'
+        when 'approval_reminder_days' then 'Approval reminder' when 'reach_allowance_pct' then 'Reach allowance'
+        when 'priority_urgent_hours' then 'Urgent deadline' when 'priority_high_hours' then 'High deadline'
+        when 'priority_medium_hours' then 'Medium deadline' when 'task_remind_hours' then 'Task reminders'
+        when 'task_start_days' then 'Not started reminder' when 'task_past_days' then 'Past dates on new tasks' when 'hiring_invite_days' then 'Interview times within' when 'hiring_link_days' then 'Candidate link open' when 'hiring_pool_months' then 'Talent pool kept' when 'hiring_keep_months' then 'Closed candidates kept' when 'feedback_quiet_months' then 'Feedback last requested within' when 'feedback_reuse_minutes' then 'Same feedback request by email within' when 'quote_valid_days' then 'Quotation validity' when 'details_form_days' then 'Details form open'
+        when 'quote_reply_days' then 'Contact within'
+        when 'quote_details_days' then 'Details reply within' when 'quote_details_close_days' then 'Close after Reply by'
+        when 'plan_db_mb' then 'Database plan' when 'plan_db_alert_pct' then 'Database alert'
+        when 'timely_pct' then 'On time or early target' when 'timely_late_days' then 'Average lateness target'
+        when 'stage_back_days' then 'Past dates on stage moves'
+        when 'hiring_reply_days' then 'Interview reply time'
+        when 'session_idle_days' then 'Signed-in devices'
+        when 'reveal_seconds' then 'Hidden personal details'
+        when 'hiring_decision_days' then 'Decision time'
+        when 'creator_pay_days_myr' then 'Creator payment in MYR' when 'creator_pay_days_other' then 'Creator payment in other currencies'
+        when 'wa_repeat_hours' then 'WhatsApp sent again'
+        when 'quote_wa_day' then 'Quotation portal on WhatsApp'
+        when 'bench_cpr_low' then 'Property cost per result, tier 1 from' when 'bench_cpr_mid' then 'Property cost per result, tier 2 from'
+        when 'bench_cpr_high' then 'Property cost per result, tier 3 from' when 'bench_cpr_top' then 'Property cost per result, tier 3 up to'
+        when 'bench_msg_min' then 'Messaging cost per result, low' when 'bench_msg_target' then 'Messaging cost per result, target'
+        when 'bench_msg_max' then 'Messaging cost per result, high' when 'bench_form_min' then 'Lead form cost per result, low'
+        when 'bench_form_target' then 'Lead form cost per result, target' when 'bench_form_max' then 'Lead form cost per result, high'
+        when 'bench_cpm_min' then 'Cost per 1,000 impressions, low' when 'bench_cpm_max' then 'Cost per 1,000 impressions, high'
+        when 'bench_cpl_rise' then 'Yearly rise in cost per lead' when 'bench_reels_share' then 'Reels share of impressions'
+        when 'bench_ad_spend_pct' then 'Ad spend share of the budget' when 'bench_adset_daily' then 'Minimum daily budget per ad set'
+        when 'fx_sgd' then 'Singapore dollar rate'
+        when 'activity_routine_months' then 'Routine activity kept' when 'activity_keep_months' then 'Important activity kept'
+        when 'jobs_keep_days' then 'Automatic run history kept' when 'activity_window_days' then 'Activity lists show'
+        when 'send_undo_seconds' then 'Undo before sending'
+        when 'health_keep_months' then 'Health check-ins kept' when 'health_leaver_months' then 'Leavers'' health data kept'
+        when 'health_cap_default' then 'Health default weekly capacity' when 'health_near_pct' then 'Health near capacity'
+        when 'health_task_hours' then 'Health default hours per task' when 'health_remind_days' then 'Health check-in reminder'
+        when 'health_alert' then 'Health heavy workload notice'
+        when 'outstation_office_lat' then 'Office latitude' when 'outstation_office_lng' then 'Office longitude'
+        when 'outstation_accuracy_m' then 'Location accuracy limit' when 'outstation_keep_months' then 'Outstation trips kept'
+        when 'outstation_office_radius_m' then 'Office radius' when 'outstation_remind_hours' then 'Reminder for open trips'
+        when 'abroad_days' then 'Overseas approval' when 'abroad_remind_hours' then 'Overseas reminder'
+        when 'analytics_from' then 'Analytics counts from'
+        when 'verify_code_from' then 'Document IDs printed from'
+        when 'ad_prepay_pct' then 'Next month''s budget requested at' when 'ad_credit_fee_pct' then 'Agency Credit Term Fee'
+        when 'work_start' then 'Working hours start' when 'work_end' then 'Working hours end'
+        when 'work_lunch_min' then 'Lunch' when 'work_weekend' then 'Saturday and Sunday'
+        when 'analytics_change_pct' then 'Analytics change threshold' when 'analytics_churn_pct' then 'Analytics quarterly churn alert'
+        when 'voice_on' then 'Voice screening' when 'voice_month_minutes' then 'Voice minutes per month'
+        when 'voice_wait_minutes' then 'Voice screening wait for result' when 'voice_keep_months' then 'Voice transcripts kept'
+        when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Time to complete voice screening'
+        when 'voice_remind_days' then 'Voice screening reminder'
+        when 'voice_wrap_s' then 'Call wrap-up starts at' when 'voice_close_s' then 'Call ends at'
+        when 'watch_on' then 'Morning watch' when 'watch_at' then 'Morning watch time'
+        when 'watch_quiet_days' then 'Morning watch, client with no contact after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
+        when 'watch_refresh_day' then 'Morning watch refreshes per day'
+        when 'team_mail_on' then 'Team email reminders' when 'team_mail_at' then 'Team email reminders time'
+        when 'team_mail_urgent_hours' then 'Urgent team email after' when 'team_mail_default' then 'Team email reminders default'
+        when 'asset_loan_days' then 'Loans overdue after'
+        when 'asset_pay_wear' then 'Colleague pays for fair wear' when 'asset_pay_accident' then 'Colleague pays for an accident'
+        when 'asset_pay_negligence' then 'Colleague pays for negligence' when 'asset_pay_loss' then 'Colleague pays for a loss'
+        when 'asset_decide_two' then 'HR recommends before an admin decides' when 'asset_dispute_days' then 'Dispute window'
+        when 'asset_deduct_months' then 'Salary deduction, maximum months' when 'asset_deduct_max' then 'Salary deduction, maximum per month'
+        when 'asset_check_month' then 'Yearly check month' when 'asset_check_days' then 'Yearly check, days to answer'
+        when 'leave_notice_days' then 'Leave notice'
+        else 'Report due' end;
+      v_pre := case when v_k in ('fx_sgd', 'asset_deduct_max') then 'RM ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then 'RM ' else '' end;
+      v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'team_mail_urgent_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
+        when v_k in ('proposal_followup_days', 'vic_proposal_followup_days', 'report_due_days', 'revision_due_days', 'approval_reminder_days', 'task_start_days', 'task_past_days', 'quote_valid_days', 'details_form_days', 'quote_details_close_days', 'abroad_days', 'hiring_invite_days', 'hiring_link_days', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'health_remind_days', 'jobs_keep_days', 'activity_window_days', 'voice_complete_days', 'watch_quiet_days', 'watch_wait_days', 'leave_notice_days', 'asset_loan_days', 'asset_dispute_days', 'asset_check_days') then ' days'
+        when v_k = 'voice_remind_days' then ' days before Complete by'
+        when v_k in ('quote_reply_days', 'quote_details_days', 'creator_pay_days_myr', 'creator_pay_days_other', 'hiring_decision_days') then ' working days'
+        when v_k in ('quote_wa_day', 'watch_refresh_day') then ' per day'
+        when v_k = 'plan_db_mb' then ' MB'
+        when v_k in ('work_lunch_min', 'voice_month_minutes', 'voice_wait_minutes', 'voice_written_minutes', 'feedback_reuse_minutes') then ' minutes'
+        when v_k in ('reveal_seconds', 'send_undo_seconds') then ' seconds'
+        when v_k in ('voice_wrap_s', 'voice_close_s') then ' seconds left'
+        when v_k in ('outstation_accuracy_m', 'outstation_office_radius_m') then ' m'
+        when v_k = 'outstation_remind_hours' then ' hours'
+        when v_k in ('outstation_office_lat', 'outstation_office_lng') then ''
+        when v_k = 'asset_deduct_months' then ' months'
+        when v_k = 'asset_check_month' then ''
+        when v_k in ('health_keep_months', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'health_leaver_months', 'outstation_keep_months', 'activity_routine_months', 'activity_keep_months', 'voice_keep_months') then ' months'
+        when v_pre <> '' then '' else '%' end;
+      v_fw := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then case when v_was = 1 then 'On' else 'Off' end
+              when v_k = 'watch_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
+              when v_k = 'team_mail_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
+              when v_k = 'team_mail_default' then case when v_was = 1 then 'On' when v_was = 0 then 'Off' else 'Only without phone notifications' end
+              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then coalesce(public.work_hours_word(v_k, v_was), 'not set')
+              when v_k = 'analytics_from' then coalesce(substr(public.register_day(to_date(v_was::bigint::text, 'YYYYMM')), 3), 'not set')
+              when v_k = 'verify_code_from' then coalesce(public.register_day(to_date(v_was::bigint::text, 'YYYYMMDD')), 'not set') else coalesce(v_pre ||
+              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') end;
+      v_fv := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then case when v_v = 1 then 'On' else 'Off' end
+              when v_k = 'watch_at' then public.work_hours_word('work_start', v_v)
+              when v_k = 'team_mail_at' then public.work_hours_word('work_start', v_v)
+              when v_k = 'team_mail_default' then case when v_v = 1 then 'On' when v_v = 0 then 'Off' else 'Only without phone notifications' end
+              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then public.work_hours_word(v_k, v_v)
+              when v_k = 'analytics_from' then substr(public.register_day(to_date(v_v::bigint::text, 'YYYYMM')), 3)
+              when v_k = 'verify_code_from' then public.register_day(to_date(v_v::bigint::text, 'YYYYMMDD')) else v_pre ||
+              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit end;
+      insert into public.activity_log (actor, action, subject, detail)
+      values (coalesce(v_me.name, 'admin'), 'team.changed', 'Settings',
+              case when v_drop then v_name || ': planned change withdrawn · ' || v_fw || ' from ' || public.register_day(p_from) ||
+                ', stays ' || v_fv else
+              case when v_k in ('analytics_from', 'verify_code_from', 'watch_at', 'team_mail_at', 'team_mail_default') or (v_k like 'work\_%' and v_k <> 'work_lunch_min') then v_name || ': ' || v_fw || ' → ' || v_fv || ' · from ' || public.register_day(p_from) else
+              v_name || ': ' || case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then
+                case when v_was = 1 then 'On' else 'Off' end || ' → ' || case when v_v = 1 then 'On' else 'Off' end ||
+                ' · from ' || public.register_day(p_from) else '' end ||
+              case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then '' else coalesce(v_pre ||
+              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') || ' → ' || v_pre ||
+              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit ||
+              ' · from ' || public.register_day(p_from) end end end);
+      v_moved := v_moved || v_k;
+    end if;
+  end loop;
+  return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
+end $$;
+revoke all on function public.app_settings_set(date, jsonb) from public, anon;
+grant execute on function public.app_settings_set(date, jsonb) to authenticated;
+
+-- END OF ASSET DAMAGE, REPAIRS, DISPOSAL AND CHECKS ---------------------------
 select public.functions_tidy();
 
 -- LETTERS ON TEMPLATES --------------------------------------------------------
@@ -92958,8 +96394,10 @@ language sql immutable set search_path = public as $$
       'signer name', 'signer title', 'name', 'first name', 'role', 'greeting', 'nric'] || public.agency_field_names()
     when 'docsign' then array['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link']
       || public.agency_field_names()
+    when 'asset-terms' then array['agency', 'agency legal name']
     when 'pos' then array['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link']
       || public.agency_field_names()
+    when 'team' then array['first name', 'name', 'count', 'date', 'list', 'item', 'since'] || public.agency_field_names()
   end $$;
 revoke all on function public.template_fields(text) from public, anon, authenticated;
 

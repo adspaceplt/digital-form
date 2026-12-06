@@ -267,7 +267,11 @@
                 ['hiring', 'Hiring'],
                 /* A colleague's signed-in devices, each signed out on its
                    own (2026-11-20). */
-                ['sessions', 'Signed-in devices']],
+                ['sessions', 'Signed-in devices'],
+                /* Company assets (2026-12-05): a tab of Team, following
+                   it unless set; View reads the register, Edit adds,
+                   assigns and receives, Full control deletes. */
+                ['assets', 'Company assets']],
     /* A report carrying a white-label client's logo, and the White label
        tick on a client's Brand (2026-10-07): granted, an admin's by itself
        and any other group's once set. */
@@ -1454,6 +1458,7 @@
   var PART_DESC = {
     'clients.contacts': 'The client\'s people and their portal access.',
     'team.hiring': 'Candidates, their CVs and the colleagues added to each.',
+    'team.assets': 'The asset register: who holds each asset, and adding, assigning and returning them.',
     'clients.quotes': 'Build quote and the client\'s quotations.',
     'clients.services': 'The client\'s service lines and their rates.',
     'clients.documents': 'Letters of Offer and client letters: issue, sign and void.',

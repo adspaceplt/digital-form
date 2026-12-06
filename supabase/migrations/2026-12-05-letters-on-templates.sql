@@ -146,8 +146,10 @@ language sql immutable set search_path = public as $$
       'signer name', 'signer title', 'name', 'first name', 'role', 'greeting', 'nric'] || public.agency_field_names()
     when 'docsign' then array['name', 'company', 'document', 'reference', 'issued by', 'signed by', 'signed on', 'document id', 'link']
       || public.agency_field_names()
+    when 'asset-terms' then array['agency', 'agency legal name']
     when 'pos' then array['name', 'client name', 'amount', 'reference', 'invoice no', 'expires', 'paid on', 'method', 'link']
       || public.agency_field_names()
+    when 'team' then array['first name', 'name', 'count', 'date', 'list', 'item', 'since'] || public.agency_field_names()
   end $$;
 revoke all on function public.template_fields(text) from public, anon, authenticated;
 
