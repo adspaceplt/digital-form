@@ -80,7 +80,7 @@
       koc: 'KOC creators', kocNone: 'None', kocN: '{n} creators', kocCustom: 'Custom list (quoted on request)',
       kol: 'KOL campaign (quoted on request)', verify: 'Choose accounts to verify',
       detailsT: 'Your details', salutation: 'Salutation', name: 'Name', email: 'Work email', wa: 'WhatsApp number',
-      waHint: window.ADspaceWords.en.waHint, brand: 'Brand', industry: 'Industry', optional: 'Optional',
+      waHint: 'Malaysia or Singapore number', brand: 'Brand', industry: 'Industry', optional: 'Optional',
       commence: 'Planned commencement', choose: 'Select', starts3: [['1_3', 'Within 3 months'], ['3_6', '3 to 6 months'], ['6_plus', 'More than 6 months'], ['date', 'On a specific date']],
       startOn: 'Preferred start date',
       /* The intake (QUOTE INTAKE, 2026-11-27): what the team needs to quote
@@ -92,8 +92,8 @@
         plat: 'Platform', plats: [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['xhs', 'rednote']],
         handle: 'Social media account', comments: 'Comments',
         say: { brn: window.ADspaceWords.en.brnBad,
-          toSole: 'This number is registered to a sole proprietorship or partnership. Choose Sole / Partnership above.',
-          toCo: 'This number is registered to a company. Choose Company above.', legal: 'Enter the Registered Company Name.',
+          toSole: 'This number is registered to a sole proprietorship or partnership, not a company.',
+          toCo: 'This number is registered to a company, not a sole proprietorship or partnership.', legal: 'Enter the Registered Company Name.',
           industry: 'Choose your industry.', site: 'Enter your website, or tick No website.', siteBad: 'Enter a web address.',
           handle: 'Enter a social media account.', handleBad: 'Enter the account name only, such as @' + AGENCY.trading_name.toLowerCase() + '.',
           comments: 'Enter no more than 1,000 characters.' },
@@ -103,7 +103,7 @@
       consent: 'I consent to ' + AGENCY.trading_name + ' keeping these details to prepare my quotation and to contact me about it.',
       fullBrand: 'Incomplete requests may not receive a quotation.',
       freeMail: 'A work email address is recommended.',
-      waBad: window.ADspaceWords.en.waBad,
+      waBad: 'Enter a Malaysia or Singapore WhatsApp number.',
       req: { name: 'Enter your name.', email: 'Enter a valid email address.', brand: 'Enter your brand name.', commence: 'Choose when you plan to commence.', startOn: 'Choose a preferred start date from today onwards.', consent: window.ADspaceWords.en.tickToContinue },
       make: 'View quotation',
       /* What changed since the page read the Rate Card (QUOTATION PREFLIGHT, 2026-11-25). */
@@ -130,7 +130,7 @@
       /* How ad spend works (2026-11-27): an explainer, no choice; the
          figures are Settings' (`ad_prepay_pct`, `ad_credit_fee_pct`). */
       ads: {
-        lead: 'Choose one of the two options below to pay the advertising budget.', opt: 'Option {n}', or: 'or',
+        lead: 'Choose how to pay the advertising budget.', opt: 'Option {n}', or: 'or',
         /* The two options side by side (the user, 2026-11-27: either one, never both). */
         cmp: { paid: 'Paid to', paidA: 'Meta, charged to your credit card', paidB: AGENCY.trading_name, when: 'Payment timing', whenA: 'As the ads run', whenB: 'Before each month',
           fee: 'Agency Credit Term Fee', feeA: 'None', feeB: 'None when prepaid; {fee}% if billed with the invoice' },
@@ -167,7 +167,7 @@
       perMonth: '{a} per month', plusMonth: '+{a} per month', incl: 'Included', each: '{a} each', eachMonth: '{a} each per month',
       err: {
         captcha: window.ADspaceWords.en.captcha, limit: 'You have reached the daily limit of five quotations. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
-        'bad-whatsapp': window.ADspaceWords.en.waBad, 'bad-email': 'Enter a valid email address.',
+        'bad-whatsapp': 'Enter a Malaysia or Singapore WhatsApp number.', 'bad-email': 'Enter a valid email address.',
         'bad-name': 'Enter your name only, without a web address.', 'bad-brand': 'Enter the brand name only, without a web address.', 'bad-commence': 'Choose when you plan to commence.', 'bad-start-date': 'Choose a preferred start date from today onwards.',
         'bad-industry': 'The industry you selected is no longer offered. Please select your industry again.',
         expired: 'This quotation has expired. Please request a new quotation.', 'not-proceeding': 'This quotation has been cancelled. Please request a new quotation.', 'not-sent': AGENCY.trading_name + ' will review this quotation and send it to you on WhatsApp.', unavailable: 'Online quotations are not available at the moment. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
@@ -251,7 +251,7 @@
       koc: 'KOC 创作者', kocNone: '不需要', kocN: '{n}位创作者', kocCustom: '自定名单（另行报价）',
       kol: 'KOL 合作（另行报价）', verify: '选择需认证的账号',
       detailsT: '您的资料', salutation: '称谓', name: '姓名', email: '工作邮箱', wa: 'WhatsApp 号码',
-      waHint: window.ADspaceWords.zh.waHint, brand: '品牌', industry: '行业', optional: '选填',
+      waHint: '马来西亚或新加坡号码', brand: '品牌', industry: '行业', optional: '选填',
       commence: '计划开始时间', choose: '请选择', starts3: [['1_3', '三个月内'], ['3_6', '三至六个月'], ['6_plus', '六个月以后'], ['date', '指定日期']],
       startOn: '期望开始日期',
       ik: {
@@ -261,8 +261,8 @@
         plat: '平台', plats: [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['xhs', '小红书']],
         handle: '社交媒体账号', comments: '备注',
         say: { brn: window.ADspaceWords.zh.brnBad,
-          toSole: '此号码属于独资或合伙企业，请在上方选择“独资 / 合伙”。',
-          toCo: '此号码属于公司，请在上方选择“公司”。', legal: '请填写公司注册名称。',
+          toSole: '此号码属于独资或合伙企业，并非公司。',
+          toCo: '此号码属于公司，并非独资或合伙企业。', legal: '请填写公司注册名称。',
           industry: '请选择行业。', site: '请填写网站，或勾选“没有网站”。', siteBad: '请填写有效的网址。',
           handle: '请填写社交媒体账号。', handleBad: '请只填写账号名称，例如 @' + AGENCY.trading_name.toLowerCase() + '。',
           comments: '请勿超过1,000个字符。' },
@@ -272,7 +272,7 @@
       consent: '本人同意 ' + AGENCY.trading_name + ' 保存以上资料，以便准备报价并就此与本人联系。',
       fullBrand: '资料不完整的申请可能无法获得报价。',
       freeMail: '建议使用工作邮箱。',
-      waBad: window.ADspaceWords.zh.waBad,
+      waBad: '请输入马来西亚或新加坡的 WhatsApp 号码。',
       req: { name: '请填写姓名。', email: '请填写有效的邮箱地址。', brand: '请填写品牌。', commence: '请选择计划开始时间。', startOn: '请选择今天或之后的期望开始日期。', consent: window.ADspaceWords.zh.tickToContinue },
       make: '查看报价',
       pf: {
@@ -296,7 +296,7 @@
       download: '下载', pdfFail: 'PDF 未能生成，请重试。', chat: 'WhatsApp 咨询',
       adHow: '广告费用如何支付',
       ads: {
-        lead: '请从以下两种方式中选择一种支付广告预算。', opt: '方式 {n}', or: '或',
+        lead: '请选择广告预算的支付方式。', opt: '方式 {n}', or: '或',
         cmp: { paid: '付款对象', paidA: 'Meta（您的信用卡）', paidB: AGENCY.trading_name, when: '付款时间', whenA: '广告投放时扣款', whenB: '每月投放前',
           fee: '账期服务费', feeA: '无', feeB: '预付则无；随发票结算加收{fee}%' },
         own: '您自己的广告账户',
@@ -335,7 +335,7 @@
       perMonth: '每月 {a}', plusMonth: '每月另加 {a}', incl: '已包含', each: '每项 {a}', eachMonth: '每项每月 {a}',
       err: {
         captcha: window.ADspaceWords.zh.captcha, limit: '此联系方式今日已获取五份报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
-        'bad-whatsapp': window.ADspaceWords.zh.waBad, 'bad-email': '请填写有效的邮箱地址。',
+        'bad-whatsapp': '请输入马来西亚或新加坡的 WhatsApp 号码。', 'bad-email': '请填写有效的邮箱地址。',
         'bad-name': '请只填写姓名，不要包含网址。', 'bad-brand': '请只填写品牌名称，不要包含网址。', 'bad-commence': '请选择计划开始时间。', 'bad-start-date': '请选择今天或之后的期望开始日期。',
         'bad-industry': '您选择的行业已不再提供，请重新选择行业。',
         expired: '本报价已过期，请申请新的报价。', 'not-proceeding': '本报价已取消，请申请新的报价。', 'not-sent': AGENCY.trading_name + ' 将审核本报价，并通过 WhatsApp 发送给您。', unavailable: '目前暂不提供在线报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
