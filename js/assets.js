@@ -115,7 +115,9 @@
     'window-closed': 'The time to dispute has passed. Accept it, or speak to HR.',
     'reason-needed': 'Enter your reason.',
     'agree-needed': 'Tick that you agree.',
-    'name-needed': 'Type your full name.'
+    'name-needed': 'Type your full name.',
+    'not-accepted': 'Record a payment once the colleague has accepted the decision.',
+    'not-latest': 'Undo the latest payment first.'
   };
   function said(r) {
     var m = r && r.error && (r.error.message || '');
@@ -879,17 +881,18 @@
         box('Final decision', r.final, undecided ? 'Not decided' : '', r.final ? (r.as_rec ? 'As HR recommended' : two && r.rec ? 'Changed' : '') : '') + '</div>' +
       answer + (rounds ? '<div class="ast-holds">' + rounds + '</div>' : '') + '</section>';
     var lines = r.lines || [];
+    var lastPay = lines.filter(function (l) { return l.kind === 'payment'; }).pop();
     var pays = lines.length ? '<section class="rec-part ast-part">' + partHead('Payments', lines.filter(function (l) { return l.done_at; }).length + ' of ' + lines.length) +
       '<div class="ast-holds">' + lines.map(function (l) {
         var t = l.kind === 'salary' ? monthWord(l.month) + ' salary' : 'Payment on ' + day(l.paid_on);
         var sub = l.done_at ? (l.kind === 'salary' ? 'Deducted · marked by ' + (l.done_by || '') + ' · ' + day(l.done_at) : 'Recorded by ' + (l.done_by || '') + (l.note ? ' · ' + l.note : '')) : 'Due';
         return '<div class="ast-hold"><span class="ast-hold-who"><b>' + esc(t) + (l.kind === 'salary' ? ' · ' + l.n + ' of ' + l.of_n : '') + '</b><small>' + esc(sub) + '</small></span>' +
           '<span class="ast-hold-end"><span class="ast-sum">' + esc(money(l.amount, true)) + '</span>' +
-          (work && l.kind === 'payment' ? '<button class="btn btn-sm btn-quiet" type="button" data-a="payundo" data-id="' + esc(l.id) + '">Undo</button>' : '') + '</span></div>';
+          (work && lastPay && l.id === lastPay.id ? '<button class="btn btn-sm btn-quiet" type="button" data-a="payundo" data-id="' + esc(l.id) + '">Undo</button>' : '') + '</span></div>';
       }).join('') + '</div></section>' : '';
     var owed = r.final && r.final.amount > 0 ? '<div class="railblock"><h3 class="railtitle">Still owed</h3><p class="ast-big">' + esc(money(r.owed, true)) + '</p>' +
         '<p class="railnote">of ' + esc(money(r.final.amount, true)) + nextDue(lines) + '</p>' +
-        (work && r.owed > 0 ? '<button class="btn btn-primary ast-next" type="button" data-a="pay">Record payment</button>' : '') + '</div>' : '';
+        (work && r.owed > 0 && r.accepted_at ? '<button class="btn btn-primary ast-next" type="button" data-a="pay">Record payment</button>' : '') + '</div>' : '';
     var next = '';
     if (undecided && two && !r.rec && work) next = '<p class="railnote">HR recommends what happens next.</p><button class="btn btn-primary ast-next" type="button" data-a="recommend">Recommend</button>';
     else if (undecided && (r.rec || !two) && boss) next = '<p class="railnote">' + (r.rec ? 'HR has recommended. Confirm or change it.' : 'Decide what happens next.') + '</p><button class="btn btn-primary ast-next" type="button" data-a="decide">Decide</button>';
@@ -974,7 +977,7 @@
       preview: function (get) {
         if (get('outcome').value !== 'pays') return ['', '', ''];
         var amt = amountOf(get), m = Number(get('months').value) || 0;
-        return ['Amount payable', money(amt, true), get('how').value === 'salary' && m > 0 ? money(Math.round(amt * 100 / m) / 100, true) + ' per month. Needs ' + r.name + '’s written consent.' : ''];
+        return ['Amount payable', money(amt, true), get('how').value === 'salary' && m > 0 ? money(Math.floor(Math.round(amt * 100) / m) / 100, true) + ' per month, with ' + r.name + '’s written consent.' : ''];
       },
       change: function (name, get) {
         var pay = get('outcome').value === 'pays';
@@ -1626,10 +1629,13 @@
      or dispute with a reason inside the window. */
   function mineAnswer(r) {
     if (!r) return;
-    var f = r.final, each = f.how === 'salary' ? Math.round(f.amount * 100 / f.months) / 100 : 0;
+    /* What is still owed, split as the database splits it: each month cut
+       to the sen, the last taking what is left (asset_lines_make). */
+    var f = r.final, sen = Math.round(f.amount * 100) - Math.round((r.paid || 0) * 100), owed = sen / 100;
+    var each = f.how === 'salary' ? Math.floor(sen / Math.max(1, Math.min(f.months, sen))) / 100 : 0;
     var consent = f.how === 'salary'
-      ? 'I agree to ' + money(each, true) + ' being deducted from my salary each month until ' + money(f.amount, true) + ' is paid.'
-      : 'I agree to pay ' + money(f.amount, true) + ' in one payment.';
+      ? 'I agree to ' + money(each, true) + ' being deducted from my salary each month until ' + money(owed, true) + ' is paid.'
+      : 'I agree to pay ' + money(owed, true) + ' in one payment.';
     window.ADspaceConfirm.ask({
       title: KINDW[r.kind] + ': decision', go: 'Accept', wait: true,
       body: 'You pay ' + money(f.amount, true) + ': ' + Number(f.pct) + '% of ' + money(f.cost, true) + ' for ' + r.asset + '.\n' +
