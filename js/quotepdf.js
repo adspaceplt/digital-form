@@ -33,6 +33,8 @@
   var KEPT = null;
   function agency() { return (KEPT && KEPT.a) || CFG().agencyName; }
   function issuer() { return window.ADSPACE_ORG.name; }
+  /* The tax as the agency profile names it, read at the draw (2026-12-07, B1). */
+  function TX() { return (window.ADspaceAgency || {}).tax_label; }
   /* The Service Terms' address, none where none is set. */
   function termsUrl() { return KEPT ? KEPT.t : CFG().serviceTermsUrl; }
   /* The template store's wording for this draw (ADspaceTpl.texts). */
@@ -353,7 +355,7 @@
       rule(y);
     };
     var taxed = window.ADspaceMoney.sstOf(q.lines, t.sst_pct);
-    var sstOn = taxed.on, incl = sstOn ? ' incl. SST' : '';
+    var sstOn = taxed.on, incl = sstOn ? ' incl. ' + TX() : '';
     var own = (q.lines || []).some(function (l) { return l.basis === 'month' && l.months && Number(l.months) !== Number(t.term); });
     /* `tail`: the height of the totals under the list. The last line
        carries it, so the totals never stand on a page alone; where both do
@@ -439,13 +441,13 @@
       var pt = MONY.periodTotals(t, q.selection), WD = window.ADspaceWords.line;
       if (t.month) bolds++;
       if (t.once) bolds++;
-      var mWord = own ? 'First month' + incl : sstOn ? 'Monthly incl. SST' : 'Monthly total';
+      var mWord = own ? 'First month' + incl : sstOn ? 'Monthly incl. ' + TX() : 'Monthly total';
       if (t.month && monthly.length) {
         section('Monthly Service Fee', 'month', 'Billed monthly');
         var mTerms = Array.isArray(t.term_rows) ? t.term_rows.filter(function (x) { return Number(x.amount); }).length : (Number(t.term_pct) ? 1 : 0);
         headRow(); drawLines(monthly, true, 14 + (3 + mTerms) * 17 + 12 + 24);
         y -= 6; rule(y); y -= 8;
-        var mr = [[sstOn ? 'Subtotal excl. SST' : 'Subtotal', amt(t.month.subtotal, q)]];
+        var mr = [[sstOn ? 'Subtotal excl. ' + TX() : 'Subtotal', amt(t.month.subtotal, q)]];
         /* A row a term percentage where the lines differ (2026-11-15). */
         var cap = function (x) { return x.replace(/^./, function (c) { return c.toUpperCase(); }); };
         if (Array.isArray(t.term_rows)) t.term_rows.forEach(function (x) { if (Number(x.amount)) mr.push([cap(MONY.termLine(x.months, x.pct)), amt(x.amount, q)]); });
@@ -463,8 +465,8 @@
         section('One-time Items', 'once', 'Billed once');
         headRow(); drawLines(onceL, true, 14 + 3 * 17 + 12 + 24);
         y -= 6; rule(y); y -= 8;
-        var oWord = sstOn ? 'One-time incl. SST' : 'One-time total';
-        sums([[sstOn ? 'One-time excl. SST' : 'Subtotal', amt(t.once.subtotal, q)], [taxed.word, amt(t.once.sst, q)], [oWord, amt(t.once.incl, q), 1]]);
+        var oWord = sstOn ? 'One-time incl. ' + TX() : 'One-time total';
+        sums([[sstOn ? 'One-time excl. ' + TX() : 'Subtotal', amt(t.once.subtotal, q)], [taxed.word, amt(t.once.sst, q)], [oWord, amt(t.once.incl, q), 1]]);
         nearOf(oWord, Number(t.once.incl), bolds > 1);
         agreed.push([oWord, amt(t.once.incl, q)]);
         y -= 20;
@@ -682,8 +684,8 @@
        Letter of Offer names them: where a monthly line runs months of its
        own the month's figures are the first month's, the one-time items in
        it (the user, 2026-10-18). */
-    var WORD = { monthSub: 'Monthly subtotal', onceSub: 'One-time subtotal', firstExcl: 'First month excl. SST', monthExcl: 'Monthly excl. SST',
-      sst: taxed.word, first: 'First month' + incl, monthly: 'Monthly' + incl, oneOff: sstOn ? 'One-time incl. SST' : 'One-time total',
+    var WORD = { monthSub: 'Monthly subtotal', onceSub: 'One-time subtotal', firstExcl: 'First month excl. ' + TX(), monthExcl: 'Monthly excl. ' + TX(),
+      sst: taxed.word, first: 'First month' + incl, monthly: 'Monthly' + incl, oneOff: sstOn ? 'One-time incl. ' + TX() : 'One-time total',
       term: window.ADspaceMoney.termLine(t.term, t.term_pct) };
     var tot = window.ADspaceMoney.quoteRows(t, q.lines, sstOn).map(function (x) { return [x[3] ? x[3].replace(/^./, function (c) { return c.toUpperCase(); }) : WORD[x[0]], amt(x[1], q), x[2]]; });
     var TW = 255, tx = R - TW;
@@ -713,7 +715,7 @@
     var notes = [say('quotation.notes.validity', { 'days in words': inWords(days), days: days, 'valid until': longDay(q.valid_until) })];
     var holds = [];
     if (own && t.once) holds.push(say('quotation.notes.once-items'));
-    if (sstOn) holds.push(/\d/.test(taxed.word) ? taxed.word.replace(/^SST /, 'SST at ') : 'SST');
+    if (sstOn) holds.push(/\d/.test(taxed.word) ? taxed.word.replace(TX() + ' ', TX() + ' at ') : TX());
     if (t.month && holds.length) notes.push(say(own ? 'quotation.notes.includes-own' : 'quotation.notes.includes', { items: holds.join(' and ') }));
     if (Number(t.budget) > 0 || (q.lines || []).some(function (l) { return l.kind === 'ads' || l.kind === 'plan'; })) {
       notes.push(window.ADspaceWords.line.adNotIncluded + ' ' + adWays(q, false));

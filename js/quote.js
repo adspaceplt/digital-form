@@ -31,6 +31,8 @@
 (function () {
   'use strict';
   var AGENCY = window.ADspaceAgency || {};
+  /* The tax as the agency profile names it (SST here), never typed. */
+  var TX = AGENCY.tax_label;
   var API = window.ADspaceAPI, db = API && API.client;
   var cfg = window.ADSPACE_CONFIG || {};
   var KEEP = 'adspace-quote', LANG_KEY = 'adspace.quote.lang';
@@ -156,10 +158,10 @@
       decline: 'Decline', declineT: 'Decline this quotation', declineWhy: 'Reason', declineHint: 'Optional',
       declined: 'Declined', declinedT: 'You have declined this quotation',
       withdrawn: 'Withdrawn', withdrawnP: 'This quotation was withdrawn with effect from {d}.',
-      monthSub: 'Monthly subtotal', monthExcl: 'Monthly excl. SST',
-      sst: 'SST {p}%', sstNone: 'SST not applicable', onceSub: 'One-time subtotal', onceTag: 'One-time', packH: 'Package', aoH: null, aoLead: null, aoTerm: null, aoExtra: null,
+      monthSub: 'Monthly subtotal', monthExcl: 'Monthly excl. ' + TX,
+      sst: TX + ' {p}%', sstNone: TX + ' not applicable', onceSub: 'One-time subtotal', onceTag: 'One-time', packH: 'Package', aoH: null, aoLead: null, aoTerm: null, aoExtra: null,
       monthlyNone: 'Monthly', firstNone: 'First month', oneOffNone: 'One-time total',
-      monthly: 'Monthly incl. SST', firstExcl: 'First month excl. SST', first: 'First month incl. SST', oneOff: 'One-time incl. SST',
+      monthly: 'Monthly incl. ' + TX, firstExcl: 'First month excl. ' + TX, first: 'First month incl. ' + TX, oneOff: 'One-time incl. ' + TX,
       newQuote: 'New quotation',
       chgT: 'Change your selection', chgReq: 'Request these changes', chgCancel: 'Cancel', chgTotal: 'Your quotation with these changes',
       chgNone: 'Change a choice to see the revised price.', chgPendT: 'Changes requested',
@@ -185,8 +187,8 @@
         title: 'Accept this quotation', line: 'Confirm your company details and sign here. No printing or scanning is needed.',
         steps: ['Company details', 'Review and sign', 'Confirm with the code'], go: 'Accept and sign',
         legal: 'Registered Company Name', reg: 'Business Registration No.', regOld: 'Old Registration No.', addr: 'Billing address',
-        addrPh: 'Street, postcode, city, state', sst: 'SST Registration No.', tin: 'Tax Identification Number (TIN)', fin: 'Finance email', contactH: 'Billing contact',
-        mobile: 'Mobile', email: 'Email', minTerm: 'Minimum term', termTotal: 'Total for the term', termTotalIncl: 'Total for the term incl. SST',
+        addrPh: 'Street, postcode, city, state', sst: TX + ' Registration No.', tin: 'Tax Identification Number (TIN)', fin: 'Finance email', contactH: 'Billing contact',
+        mobile: 'Mobile', email: 'Email', minTerm: 'Minimum term', termTotal: 'Total for the term', termTotalIncl: 'Total for the term incl. ' + TX,
         signer: 'Full name', desig: 'Designation', sig: 'Signature', clear: 'Clear', typeIn: 'Type instead', drawIn: 'Draw instead',
         pad: 'Signature area', padHint: 'Sign here', typedPh: 'Type your full name',
         terms: 'Read the Service Terms', sending: 'Sending…',
@@ -195,10 +197,10 @@
         rec: 'The time, IP address and device will be recorded with your signature.',
         waitT: 'Accepted', waitP: 'Signed by {n} on {d} at {t} (' + window.ADspaceClock.GMT + ').',
         confT: 'Confirmed', confP: 'Confirmed by ' + AGENCY.trading_name + ' on {d}.', docId: 'Document ID {id}', sealDl: 'Download signed copy',
-        doneP: AGENCY.trading_name + ' will review your details and confirm your start date within two working days.',
+        doneP: AGENCY.trading_name + ' will review your details and confirm your start date within {n}.',
         say: {
           legal: 'Enter the Registered Company Name.', regOld: 'Enter a valid Old Registration Number.',
-          tin: 'Enter a valid Tax Identification Number (TIN).', sst: 'Enter a valid SST Registration Number.', addr: 'Enter the full billing address.', email: 'Enter a valid email address.',
+          tin: 'Enter a valid Tax Identification Number (TIN).', sst: 'Enter a valid ' + TX + ' Registration Number.', addr: 'Enter the full billing address.', email: 'Enter a valid email address.',
           sal: 'Select a salutation from the list.', name: 'Enter the name of the billing contact.', mobile: 'Enter a valid mobile number.',
           signer: 'Enter your full name.', desig: 'Enter your designation.', sig: 'Draw or type your signature.',
           agree: 'Tick the box to confirm you are authorised to sign.', code: 'Enter the six-digit code.',
@@ -321,13 +323,13 @@
       decline: '拒绝', declineT: '拒绝此报价', declineWhy: '原因', declineHint: '选填',
       declined: '已拒绝', declinedT: '您已拒绝此报价',
       withdrawn: '已撤回', withdrawnP: '此报价已于{d}起撤回。',
-      monthSub: '每月小计', monthExcl: '每月（未含 SST）',
-      sst: 'SST {p}%', sstNone: '不适用 SST', onceSub: '一次性小计', onceTag: '一次性',
-      packH: '套餐', aoH: '附加服务费率', aoLead: '以下服务可于合约期内任何月份另行申请，费率如下。所有费率均未含 SST。',
+      monthSub: '每月小计', monthExcl: '每月（未含 ' + TX + '）',
+      sst: TX + ' {p}%', sstNone: '不适用 ' + TX, onceSub: '一次性小计', onceTag: '一次性',
+      packH: '套餐', aoH: '附加服务费率', aoLead: '以下服务可于合约期内任何月份另行申请，费率如下。所有费率均未含 ' + TX + '。',
       aoTerm: '附加服务不包括在上述费用内。每项附加服务须于开始前以书面确认，并于确认后次月开具发票。', aoExtra: '追加内容', pack: { not: function (list) { return '本套餐不包括' + list.map(function (x) { return String(x || '').trim().replace(/[.;。；]+$/, ''); }).join('、') + '。'; } },
       monthlyNone: '每月', firstNone: '首月', oneOffNone: '一次性合计',
-      monthly: '每月（含 SST）', firstExcl: '首月（未含 SST）', first: '首月（含 SST）', oneOff: '一次性（含 SST）',
-      ptMonths: '{n}个月总额（含 SST）', ptMonthsNone: '{n}个月总额', ptAll: '总额（含 SST）', ptAllNone: '总额', ptNote: '{n}个月月费加一次性费用，不含广告预算。',
+      monthly: '每月（含 ' + TX + '）', firstExcl: '首月（未含 ' + TX + '）', first: '首月（含 ' + TX + '）', oneOff: '一次性（含 ' + TX + '）',
+      ptMonths: '{n}个月总额（含 ' + TX + '）', ptMonthsNone: '{n}个月总额', ptAll: '总额（含 ' + TX + '）', ptAllNone: '总额', ptNote: '{n}个月月费加一次性费用，不含广告预算。',
       newQuote: '申请新报价',
       chgT: '修改您的选择', chgReq: '提交修改请求', chgCancel: '取消', chgTotal: '修改后的报价',
       chgNone: '修改任何选项即可查看调整后的价格。', chgPendT: '已提交修改请求',
@@ -352,8 +354,8 @@
         title: '接受报价', line: '在此确认公司资料并签署，无需打印或扫描。',
         steps: ['公司资料', '审阅并签署', '验证码确认'], go: '接受并签署',
         legal: '公司注册名称', reg: '商业注册号码', regOld: '旧注册号码', addr: '账单地址',
-        addrPh: '街道、邮编、城市、州属', sst: 'SST 注册号码', tin: '税务识别号码（TIN）', fin: '财务邮箱', contactH: '账单联系人',
-        mobile: '手机号码', email: '邮箱', minTerm: '最低合约期', termTotal: '合约期总额', termTotalIncl: '合约期总额（含 SST）',
+        addrPh: '街道、邮编、城市、州属', sst: TX + ' 注册号码', tin: '税务识别号码（TIN）', fin: '财务邮箱', contactH: '账单联系人',
+        mobile: '手机号码', email: '邮箱', minTerm: '最低合约期', termTotal: '合约期总额', termTotalIncl: '合约期总额（含 ' + TX + '）',
         signer: '全名', desig: '职位', sig: '签名', clear: '清除', typeIn: '改为输入', drawIn: '改为手写',
         pad: '签名区', padHint: '请在此签名', typedPh: '请输入您的全名',
         terms: '阅读服务条款', sending: '发送中…',
@@ -362,10 +364,10 @@
         rec: '签署时间、IP 地址及设备将与您的签名一并记录。',
         waitT: '已接受', waitP: '由{n}于{d} {t}（' + window.ADspaceClock.GMT + '）签署。',
         confT: '已确认', confP: AGENCY.trading_name + ' 已于{d}确认。', docId: '文件识别码 {id}', sealDl: '下载已签署副本',
-        doneP: AGENCY.trading_name + ' 将审核您的资料，并于2个工作日内确认开始日期。',
+        doneP: AGENCY.trading_name + ' 将审核您的资料，并于{n}个工作日内确认开始日期。',
         say: {
           legal: '请填写公司注册名称。', regOld: '请填写有效的旧注册号码。',
-          tin: '请填写有效的税务识别号码（TIN）。', sst: '请填写有效的 SST 注册号码。', addr: '请填写完整的账单地址。', email: '请填写有效的邮箱地址。',
+          tin: '请填写有效的税务识别号码（TIN）。', sst: '请填写有效的 ' + TX + ' 注册号码。', addr: '请填写完整的账单地址。', email: '请填写有效的邮箱地址。',
           sal: '请从列表中选择称谓。', name: '请填写账单联系人姓名。', mobile: '请填写有效的手机号码。',
           signer: '请填写您的全名。', desig: '请填写您的职位。', sig: '请手写或输入您的签名。',
           agree: '请勾选，确认您获授权签署。', code: '请输入六位数验证码。',
@@ -1075,7 +1077,7 @@
     /* The rate the lines carry (a revision may hold a line's own code; the
        audit of 2026-10-26, finding 9), else SST where they differ. */
     var rt = /([\d.]+)%/.exec(taxed(tt).word);
-    var sst = on ? (rt ? f(w.sst, { p: rt[1] }) : 'SST') : w.sstNone;
+    var sst = on ? (rt ? f(w.sst, { p: rt[1] }) : TX) : w.sstNone;
     var WORD = { monthSub: w.monthSub, onceSub: w.onceSub, firstExcl: w.firstExcl, monthExcl: w.monthExcl, sst: sst,
       first: word(tt, 'first'), monthly: word(tt, 'monthly'), oneOff: word(tt, 'oneOff') };
     /* A quotation in sections (layout 2, 2026-11-12) never adds the one-time
@@ -1889,13 +1891,19 @@
   /* Signed (SIGNED DOCUMENT SEAL, 2026-11-17): Accepted, awaiting
      the agency's confirmation, who signed and when to the second; then
      Confirmed with the Document ID and the sealed copy to download. */
+  /* Contact within, as Settings holds it on the day the quotation was
+     signed (`quote_reply_days`; 2026-12-07, A2), never a typed two. */
+  function replyIn(q) {
+    var s = q.signed || {}, n = MON.setting('quote_reply_days', s.at ? window.ADspaceClock.day(s.at) : undefined);
+    return f(t().sg.doneP, { n: lang === 'zh' ? n : n + (n === 1 ? ' working day' : ' working days') });
+  }
   function acceptedHtml(q) {
-    if (q.reviewed) return confirmedHtml(q) + '<p>' + esc(t().sg.doneP) + '</p>';
+    if (q.reviewed) return confirmedHtml(q) + '<p>' + esc(replyIn(q)) + '</p>';
     var w = t().sg, s = q.signed || {}, who = s.signer || {}, C = window.ADspaceClock;
     var name = who.name ? who.name + (who.designation ? (lang === 'zh' ? '（' + who.designation + '）' : ', ' + who.designation) : '') : '';
     return '<p class="qs-sstate"><span class="chip-state is-warn">' + esc(w.waitT) + '</span></p>' +
       (name && s.at ? '<p class="qs-sline">' + esc(f(w.waitP, { n: name, d: lang === 'zh' ? day(C.day(s.at)) : day(C.day(s.at), true),
-        t: C.clock(s.at, { sec: true, zh: lang === 'zh' }) })) + '</p>' : '') + '<p>' + esc(w.doneP) + '</p>';
+        t: C.clock(s.at, { sec: true, zh: lang === 'zh' }) })) + '</p>' : '') + '<p>' + esc(replyIn(q)) + '</p>';
   }
   /* Welcome's head already reads Confirmed, so its card says it once
      (`quiet`). */
@@ -2548,7 +2556,10 @@
       if (S.contact.industry && !INDUSTRIES.some(function (i) { return i.name === S.contact.industry; })) S.contact.industry = '';
       if (S.step === 'details' && !Q && $('qsInd')) paint();
     }).catch(function () {});
-    db.rpc('quote_catalogue').then(function (r) {
+    /* The figures a page prints (Contact within) are read before the first
+       paint, so a signed quotation never shows the default first. */
+    var figs = MON.load ? MON.load() : Promise.resolve();
+    db.rpc('quote_catalogue').then(function (r) { return figs.then(function () { return r; }, function () { return r; }); }).then(function (r) {
       var d = r && r.data;
       if (r.error || !d || d.error) { paint.off = true; CAT = null; paint(); return; }
       CAT = d;
