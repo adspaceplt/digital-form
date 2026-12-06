@@ -629,5 +629,6 @@ delete from public.ai_draft_limits
 
 /* A Bukku invoice model is chosen in Settings, never a default. */
 alter table public.bukku_settings alter column campaign_invoice_model drop default;
+-- END OF SAVED SETTINGS READ
 
 select public.functions_tidy();
