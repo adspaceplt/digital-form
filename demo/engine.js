@@ -4186,7 +4186,7 @@ function cardSlugFree(name, self, email) {
   }
   var PERF_WORD = { A: 'Distinction', B: 'Strong', C: 'Baseline', D: 'Needs support', E: 'Improvement plan' };
   function perfBand(v, t) { return v == null ? null : v >= t ? 'green' : v >= t * 0.9 ? 'amber' : 'red'; }
-  function perfPace(v) { return v == null ? null : v <= 10 ? 'green' : v <= 20 ? 'amber' : 'red'; }
+  function perfPace(v, t) { return v == null ? null : v <= t ? 'green' : v <= t * 2 ? 'amber' : 'red'; }
   function perfWorst(a) { var o = { green: 1, amber: 2, red: 3 }, w = null;
     a.forEach(function (b) { if (b && (!w || o[b] > o[w])) w = b; }); return w; }
   function perfLive(member, period) {
@@ -4214,15 +4214,18 @@ function cardSlugFree(name, self, email) {
     var ok = (g === 'A' || g === 'B' || (g === 'C' && pg !== 'C')) && !l3 && !l4;
     var pp = DB.perf_people.filter(function (x) { return x.team_member_id === r.team_member_id; })[0] || {};
     var rt = r.rates || {};
-    var bd = perfWorst([perfBand(rt.posting, 95), perfBand(rt.timeline, 90)]);
-    var bc = perfWorst([perfBand(rt.satisfaction, 90), pp.runs_ads ? perfPace(rt.pacing) : null]);
-    var bm = perfBand(rt.sla, 90);
+    var tg = { posting: rwSet('target_posting', r.period), timeline: rwSet('target_timeline', r.period),
+      satisfaction: rwSet('target_satisfaction', r.period), pacing: rwSet('target_pacing', r.period), sla: rwSet('target_sla', r.period) };
+    var bd = perfWorst([perfBand(rt.posting, tg.posting), perfBand(rt.timeline, tg.timeline)]);
+    var bc = perfWorst([perfBand(rt.satisfaction, tg.satisfaction), pp.runs_ads ? perfPace(rt.pacing, tg.pacing) : null]);
+    var bm = perfBand(rt.sla, tg.sla);
     var pts = function (b, a) { return b === 'green' ? a[0] : b === 'amber' ? a[1] : b === 'red' ? a[2] : null; };
     return { complete: complete, base: base, deduction: ded, deduction_raw: raw, final: fin, cap: cap,
       recognition: rec, recognition_raw: rraw, recognitions: rn, rec_points: rpts, rec_cap: rcap,
       points: { 1: rwSet('ded_l1', r.period), 2: rwSet('ded_l2', r.period), 3: rwSet('ded_l3', r.period), 4: rwSet('ded_l4', r.period),
         repeat: rwSet('ded_repeat', r.period), late: rwSet('ded_late', r.period), vic: rwSet('ded_vic', r.period) }, raw_grade: rawG,
       bands: { A: rwSet('grade_a', r.period), B: rwSet('grade_b', r.period), C: rwSet('grade_c', r.period), D: rwSet('grade_d', r.period) },
+      targets: tg,
       grade: g, grade_word: PERF_WORD[g], capped: rk > R.indexOf(rawG) + 1 ? (l4 ? 'D' : 'B') : null,
       l3: l3, l4: l4, review: l4, eligible: ok, previous_grade: pg,
       path: g === 'E' || l3 || l4 ? 'accountability' : g === 'D' ? 'development' : null,
@@ -4566,6 +4569,7 @@ function cardSlugFree(name, self, email) {
     ded_vic: 2,
 
     remind_before_days: 3, remind_again_days: 3,
+    target_posting: 95, target_timeline: 90, target_satisfaction: 90, target_pacing: 10, target_sla: 90,
 
     rec_points: 1, rec_cap: 3, rec_confirm: 1 };
   function rwDb() {
@@ -6015,7 +6019,8 @@ function cardSlugFree(name, self, email) {
           (k === 'bonus_months_b' && (v > 6 || v !== Math.trunc(v))) || (/^units_/.test(k) && v > 10) ||
           (k === 'dispute_days' && (v < 1 || v > 30 || v !== Math.trunc(v))) ||
           ((k === 'remind_before_days' || k === 'remind_again_days') && (v > 14 || v !== Math.trunc(v))) ||
-          (k === 'ded_vic' && (v < 1 || v > 10)) || (k === 'rec_confirm' && v !== 0 && v !== 1)) return { error: 'bad-value', key: k };
+          (k === 'ded_vic' && (v < 1 || v > 10)) || (k === 'rec_confirm' && v !== 0 && v !== 1) ||
+          (/^target_/.test(k) && (v < 1 || v > 100))) return { error: 'bad-value', key: k };
     }
     var band = function (x) { return x in vals ? vals[x] : rwSet(x, from); };
     if (!(band('grade_a') > band('grade_b') && band('grade_b') > band('grade_c') && band('grade_c') > band('grade_d') && band('grade_d') > 0)) return { error: 'bad-order' };
@@ -6038,7 +6043,8 @@ function cardSlugFree(name, self, email) {
     tax_status: 'Resident|Non-Resident|Return Expert Program|Knowledge Worker (Iskandar)|Position of C Suite',
     socso_status: 'New Employee|Resigned|Pass Away|On SOCSO Medical Leave|On No-paid Leave',
     entitlement_group: '*', calendar: '*', branch: '*', eclaim: '0|1', eleave: '0|1', pay_eis: '0|1', pay_hrdf: '0|1',
-    epf_borne: '0|1', socso_borne: '0|1', eis_borne: '0|1', tax_by_employer: '0|1', socso_eis_relief: '0|1', skbbk_exempted: '0|1' };
+    epf_borne: '0|1', socso_borne: '0|1', eis_borne: '0|1', tax_by_employer: '0|1', socso_eis_relief: '0|1', skbbk_exempted: '0|1',
+    company_partner: '0|1', leave_replacement: '0|1', time_attendance: '0|1', face_recognition: '0|1', is_active: '0|1' };
   function prsFields() {
     var P = window.ADspacePersonnel;
     var o = {};
@@ -6051,7 +6057,8 @@ function cardSlugFree(name, self, email) {
     if (!DB.personnel_settings) DB.personnel_settings = { payment_by: 'Bank Transfer', wages_type: 'Monthly', pay_frequency: 'Monthly',
       epf_code: '11% & 13%', socso_category: 'Employment Injury Scheme and Invalidity (Category 1)', tax_status: 'Resident',
       socso_status: 'New Employee', entitlement_group: 'STANDARD', calendar: 'DEFAULT', branch: 'JHB', eclaim: '1', eleave: '1',
-      pay_eis: '1', pay_hrdf: '0', epf_borne: '0', socso_borne: '0', eis_borne: '0', tax_by_employer: '0', socso_eis_relief: '1', skbbk_exempted: '0' };
+      pay_eis: '1', pay_hrdf: '0', epf_borne: '0', socso_borne: '0', eis_borne: '0', tax_by_employer: '0', socso_eis_relief: '1', skbbk_exempted: '0',
+      company_partner: '0', leave_replacement: '0', time_attendance: '0', face_recognition: '0', is_active: '1' };
   }
   function prsClean(d) {
     var F = prsFields(), out = {};
