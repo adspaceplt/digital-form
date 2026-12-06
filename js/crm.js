@@ -8475,11 +8475,11 @@
     if (!sp || !sp.role) return '';
     var r = sp.role, A = window.ADspaceAgency, amt = function (n) { return A.currency_sign + ' ' + Number(n || 0).toLocaleString(A.locale); };
     if (r === 'plan') return 'Plan ' + sp.plan + ' · ' + sp.platforms + ' platform' + (sp.platforms == 1 ? '' : 's') + ' · ' +
-      sp.contents + ' contents · ' + (sp.ads ? 'with ads to ' + amt(sp.ad_budget) : 'without ads') +
+      sp.contents + ' content pieces · ' + (sp.ads ? 'advertising budget up to ' + amt(sp.ad_budget) : 'no advertising') +
       ' · ' + mixWord(sp.mix);
     if (r === 'platform') return 'Platform: ' + ({ meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' })[sp.platform];
-    if (r === 'ads') return 'Advertising to ' + amt(sp.budget);
-    if (r === 'booster') return 'Ads booster to ' + amt(sp.budget);
+    if (r === 'ads') return 'Advertising budget up to ' + amt(sp.budget);
+    if (r === 'booster') return 'Boosting budget up to ' + amt(sp.budget);
     if (r === 'language') return 'Added language';
     if (r === 'content') return 'Content: ' + sp.kind;
     if (r === 'verify') return 'Verification' + (sp.fee ? ' · ' + sp.fee : '');
