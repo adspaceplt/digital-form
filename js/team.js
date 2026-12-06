@@ -3098,7 +3098,7 @@
     var R = window.ADspaceRegister;
     var work = may('register.hr', 'work') && R;
     var act = work ? '<span class="mrec-acts"><button class="btn btn-sm" type="button" data-r="add">Log document</button>' +
-      '<button class="btn btn-sm" type="button" data-r="issue">Issue document</button></span>' : '';
+      '<button class="btn btn-sm" type="button" data-r="issue">Create document</button></span>' : '';
     host.innerHTML = '<div class="panel mrec-card"><div class="readgroups">' + group('HR Letters', '<div id="mrecDocs"></div>', act) + '</div></div>';
     var box = host.querySelector('#mrecDocs');
     UI().skeleton(box, 2);
