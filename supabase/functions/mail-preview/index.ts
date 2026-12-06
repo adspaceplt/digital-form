@@ -49,7 +49,7 @@ const SAMPLE: Record<string, string> = {
   changes: 'Bank account', 'job reference': 'JOB-0001', campaign: 'Year-end campaign', 'posted date': '4 Dec 2026',
   'pay by': '20 Dec 2026 (Sunday)', amount: 'RM 1,200.00', 'bill number': 'PB-00042', name: 'Aisha Rahman', minutes: '10',
   purpose: 'to sign in', 'candidate name': 'Aisha Rahman', position: 'Content Executive', 'interview length': '45',
-  where: 'on Google Meet', times: '• 8 Dec 2026 (Tuesday), 10:00am (Malaysia time)\n• 8 Dec 2026 (Tuesday), 2:30pm (Malaysia time)', note: 'Please bring your portfolio.',
+  where: 'on Google Meet', times: ['• 8 Dec 2026 (Tuesday), 10:00am (Malaysia time)', '• 8 Dec 2026 (Tuesday), 2:30pm (Malaysia time)'].join('\n'), note: 'Please bring your portfolio.',
   time: '8 Dec 2026 (Tuesday), 10:00am', 'previous time': '8 Dec 2026 (Tuesday), 10:00am', 'new time': '9 Dec 2026 (Wednesday), 3:00pm',
   place: 'Our office', 'google meet notice': 'The meeting link will be sent with the calendar invitation.', 'decision date': '15 Dec 2026 (Tuesday)',
   months: '6', document: 'Employment Offer', 'requested action': 'review and sign', reason: 'The role has been filled.',

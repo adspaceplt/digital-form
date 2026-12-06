@@ -98,19 +98,30 @@ function social(a: Record<string, string>): string {
     cells.join('') + '</tr></table>' : '';
 }
 
+/* Words Gmail would turn into a blue, underlined link of its own (an
+   address, a phone): a zero-width non-joiner inside every run of digits
+   and after every comma breaks its detection, which ignores the
+   format-detection meta and the Apple rule (QR, 2026-12-06: no underline
+   anywhere in the foot). Never a link of ours in their place: every link
+   stays on the sending domain. Given escaped text. */
+export function undetected(t: string): string {
+  return t.replace(/(\d)(?=\d)/g, '$1&#8204;').replace(/,/g, ',&#8204;');
+}
+
 /* The company's lines under the hairline: the legal name, the address
    broken before its postcode, and the phone; then the website (the
    profile's name for it, opening the sending domain's own site), the
-   Privacy Policy and the Service Terms. */
+   Privacy Policy and the Service Terms, in the foot's grey with no
+   underline. */
 function company(a: Record<string, string>): string {
   const ls = addressLines(a), at = ls.findIndex((l) => /^\d{4,6}\s/.test(l));
-  const addr = at > 0 ? esc(ls.slice(0, at).join(', ')) + ',<br>' + esc(ls.slice(at).join(', ')) : esc(ls.join(', '));
+  const addr = at > 0 ? undetected(esc(ls.slice(0, at).join(', ') + ',')) + '<br>' + undetected(esc(ls.slice(at).join(', '))) : undetected(esc(ls.join(', ')));
   const site = mailSite(a), phone = phoneLine(a);
-  const link = (href: string, words: string) => '<a href="https://' + esc(href) + '" style="color:' + FOOT + ';text-decoration:underline;">' + esc(words) + '</a>';
+  const link = (href: string, words: string) => '<a href="https://' + esc(href) + '" style="color:' + FOOT + ';text-decoration:none;">' + esc(words) + '</a>';
   const links = [site ? link(site, a.website || site) : '', a.privacy_url ? link(a.privacy_url, 'Privacy Policy') : '',
     a.service_terms_url ? link(a.service_terms_url, 'Service Terms') : ''].filter(Boolean);
   const p = 'font-size:12px;line-height:1.6;color:' + FOOT + ';';
-  return '<p class="ft" style="margin:0;' + p + '">' + [esc(a.legal_name || ''), addr, phone ? esc(phone) : ''].filter(Boolean).join('<br>') + '</p>' +
+  return '<p class="ft" style="margin:0;' + p + '">' + [esc(a.legal_name || ''), addr, phone ? undetected(esc(phone)) : ''].filter(Boolean).join('<br>') + '</p>' +
     (links.length ? '<p class="ft" style="margin:12px 0 0;' + p + '">' + links.join('&nbsp;&nbsp;·&nbsp;&nbsp;') + '</p>' : '');
 }
 
@@ -149,9 +160,12 @@ export async function layout(o: { heading: string; body: string; foot?: string; 
     /* Two style blocks: Gmail drops a whole block over a selector it does
        not read (the attribute one), so the phone and dark rules stand apart
        from it. */
-    '<style>' + PHONE + '@media (prefers-color-scheme:dark){' + DARK + '}</style>' +
+    /* Gmail's own links in the foot (one it still detects) take the
+       foot's grey with no underline: Gmail sets <u></u> before the body it
+       keeps as .body. Scoped to the foot, so the button keeps its label. */
+    '<style>' + PHONE + '@media (prefers-color-scheme:dark){' + DARK + '}u + .body .ft a{color:inherit !important;text-decoration:none !important;}</style>' +
     '<style>a[x-apple-data-detectors]{color:inherit !important;text-decoration:none !important;font:inherit !important;}</style></head>' +
-    '<body class="pg" style="margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;">' +
+    '<body class="pg body" style="margin:0;padding:0;background:#ffffff;-webkit-text-size-adjust:100%;">' +
     '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' + esc(o.preheader || o.heading) + '</div>' +
     '<table role="presentation" class="pg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;"><tr><td align="center">' +
     '<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->' +
