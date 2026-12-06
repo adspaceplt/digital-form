@@ -5830,6 +5830,7 @@
      no all-digit username, and `@0123…` cannot be messaged); a name is
      `@name`; empty follows the phone. */
   function waIsNumber(u) { return /^\+?[\d\s\-()]+$/.test(u) && /\d/.test(u); }
+  function waDigits(v) { return String(v || '').replace(/\D/g, ''); }
   function waStore(raw, phone) {
     var u = waUser(raw);
     if (!u) return phone || null;
@@ -6046,9 +6047,9 @@
     $('ctName').value = ct ? (ct.name || '') : '';
     $('ctRole').value = ct ? (ct.role || '') : '';
     $('ctPhone').value = ct ? (ct.phone || '') : '';
-    /* The stored number when it is not a username: a lead from the website
-       holds a number alone, and an empty field saved over it erased it. */
-    $('ctWa').value = ct ? (waHandle(ct.whatsapp) || (ct.whatsapp || '')) : '';
+    /* A username alone: a number is the Phone's, never drawn behind the @
+       (2026-12-06). A number kept as the WhatsApp is kept by the save. */
+    $('ctWa').value = ct ? waHandle(ct.whatsapp) : '';
     $('ctWa').dataset.was = $('ctWa').value;
     $('ctEmail').value = ct ? (ct.email || '') : '';
     $('ctLang').value = ct && ct.lang === 'zh' ? 'zh' : 'en';
@@ -6080,7 +6081,12 @@
     };
     /* Sent only where the field changed, so an edit to the name never
        touches how the person is reached. */
-    if (editingContact && val('ctWa') === ($('ctWa').dataset.was || '').trim()) delete row.whatsapp;
+    if (editingContact && val('ctWa') === ($('ctWa').dataset.was || '').trim()) {
+      /* The box left as it was: a username or a WhatsApp number of its own
+         stays; a WhatsApp that was the phone (or none) follows the phone. */
+      var wasWa = String(editingContact.whatsapp || '').trim();
+      if (waHandle(wasWa) || (wasWa && waDigits(wasWa) !== waDigits(editingContact.phone))) delete row.whatsapp;
+    }
     /* A new main contact is the contact saved, then the swap in one
        transaction (`client_contact_make_primary`): a swap that fails leaves
        the old main contact, never a client with none. */
