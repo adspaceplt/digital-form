@@ -136,6 +136,52 @@
     <div class="card"><div class="tw"><table id="gridTable" aria-label="Levels by department"></table></div></div>
   </section>
 
+  <!-- 1b. Standard roles -->
+  <section class="mk-part" id="roles">
+    <h2>Standard roles</h2>
+    <p class="mk-sub">A designation picks its Department and Level. The person's page shows it; an admin can still change either.</p>
+    <div class="card"><div class="tw"><table class="stack" aria-label="Standard roles">
+      <thead><tr><th>Designation</th><th>Department · Level</th><th>Access</th></tr></thead>
+      <tbody>
+        <tr><td class="job">Performance Marketing Executive</td><td>Marketing · Executive</td><td class="chg">The full Executive set: Reports: Manage, the client record, Content, Creators, Documents, payments, Assets at Edit</td></tr>
+        <tr><td class="job">Marketing Executive</td><td>Marketing · Executive</td><td class="chg">As above</td></tr>
+        <tr><td class="job">Production Executive</td><td>Creative · Executive</td><td class="chg">Creative Executive set: Reports: Edit</td></tr>
+        <tr><td class="job">Multimedia Executive</td><td>Creative · Executive</td><td class="chg">As above</td></tr>
+        <tr><td class="job">Marketing Intern</td><td>Marketing · Intern</td><td class="chg">Clients: View, Content: Edit, Assets: Edit</td></tr>
+        <tr><td class="job">Multimedia Intern, Production Intern</td><td>Creative · Intern</td><td class="chg">The same cells as a Marketing Intern</td></tr>
+        <tr><td class="job">Art Director</td><td>Creative · Lead</td><td class="chg"></td></tr>
+        <tr><td class="job">Senior Project Manager</td><td>Marketing · Lead</td><td class="chg"></td></tr>
+        <tr><td class="job">Business Development (Executive)</td><td>Sales · Executive</td><td class="chg">Own clients</td></tr>
+        <tr><td class="job">Executive Director, Creative Director</td><td>Management · Admin</td><td class="chg"></td></tr>
+        <tr><td class="job">Part time: Reports only</td><td>Any department · fixed set</td><td class="chg">My Work: Edit, Reports and ads: Manage, Scan: Edit, AI. Nothing else. A named set, not a level</td></tr>
+        <tr><td class="job">Card only</td><td>Any department · fixed set</td><td class="chg">The namecard and Scan. Nothing else</td></tr>
+      </tbody>
+    </table></div></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Creative: one department or two</h3>
+        <div class="tw"><table class="stack" aria-label="Department options">
+          <thead><tr><th>Option</th><th>Grid</th><th>Access</th></tr></thead>
+          <tbody>
+            <tr><td class="job">A. Creative, with Production and Multimedia as designations</td><td>4 departments</td><td class="chg">As shown</td></tr>
+            <tr><td class="job">B. Production and Multimedia apart</td><td>5 departments</td><td class="chg">Two columns with the same cells to keep in step</td></tr>
+          </tbody>
+        </table></div>
+        <p class="mk-sub" style="margin:8px 0 0">Recommended: A. Access is the same, so the second column only adds upkeep.</p>
+      </div>
+      <div class="card">
+        <h3>An intern in two departments</h3>
+        <dl class="facts">
+          <dt>Department</dt><dd>Marketing</dd>
+          <dt>Also in</dt><dd>Creative</dd>
+          <dt>Level</dt><dd>Intern</dd>
+          <dt>Result</dt><dd>The higher cell of each job across both. Today the two Intern columns match, so nothing opens</dd>
+        </dl>
+        <p class="mk-sub" style="margin:8px 0 0">Recommended: a second department on the person (Also in), not an exception. It also puts the intern in both teams' pickers and shows both Leads under Reports to.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- 2. A person's page -->
   <section class="mk-part" id="person">
     <h2>A person's access</h2>
@@ -221,11 +267,11 @@
         <tr><td class="job">Lim</td><td>Production Lead</td><td>Team</td><td>Creative · Executive</td><td>Pat</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> all of Sales (leads, quotations, service lines, requests, letters, past clients, the rate card); Manage on My Work, Content Review, Video Scripts and Short Links (deletes become requests; task times, workflows and moving anyone's task go); Manage on Reports (Transfer); Manage on Creators and creator payments; Client money (client billing, the campaign invoice); the client's price on creator bookings. <b>Gains</b> Supplier bank details. Keeps editing the client record, Documents, Suppliers, sending email and WhatsApp.</td></tr>
         <tr><td class="job">Jie</td><td>Production Executive</td><td>Team</td><td>Creative · Executive</td><td>Pat</td><td class="chg"><span class="dot d-late"></span>As Lim</td></tr>
         <tr><td class="job">Qiao</td><td>Project Manager</td><td>Team</td><td>Marketing · Executive</td><td>Lee</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> all of Sales (leads, quotations, service lines, requests, letters, past clients, the rate card); Manage on My Work, Content Review, Video Scripts and Short Links (deletes become requests; task times, workflows and moving anyone's task go); Manage on Creators and creator payments; Client money (client billing, the campaign invoice); the client's price on creator bookings. <b>Gains</b> Supplier bank details. Keeps editing the client record, Documents, Suppliers, sending email and WhatsApp. Keeps Reports: Manage.</td></tr>
-        <tr><td class="job">Claire</td><td>Media Ads Specialist</td><td>Ads Specialist</td><td>Marketing · Executive</td><td>Lee</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Edit on the client record (every active client), Content Review, Video Scripts, Short Links, Creators, Documents, Suppliers and Supplier and creator payments; sending email and WhatsApp. No Sales. Loses nothing</td></tr>
+        <tr><td class="job">Claire</td><td>Media Ads Specialist (part time)</td><td>Ads Specialist</td><td>Marketing · Part time: Reports only</td><td>Lee</td><td class="chg"><span class="dot d-ok"></span>No change: My Work, Reports: Manage, Scan, AI. A full-time Performance Marketing Executive takes the full Executive set</td></tr>
         <tr><td class="job">Jay</td><td>Multimedia Intern</td><td>Intern</td><td>Creative · Intern</td><td>Pat</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> editing a client (contacts, brand, checklists, calls) and seeing past clients; Reports' White label. Brand and checklists stay at View. <b>Gains</b> nothing on Sales; Edit on Short Links (Content)</td></tr>
         <tr><td class="job">Terra</td><td>Marketing Intern</td><td>Intern</td><td>Marketing · Intern</td><td>Lee</td><td class="chg"><span class="dot d-late"></span>As Jay</td></tr>
         <tr><td class="job">Ben</td><td>Business Development</td><td>Business Development</td><td>Sales · Executive <span class="chip">Own clients</span></td><td>Not set</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Edit on Brand and Checklists; View on Content Review, Video Scripts, Short Links, the rate card. Keeps leads, quotations and service lines (Sales: Edit, own clients)</td></tr>
-        <tr><td class="job">Kim</td><td>Business Development Executive</td><td>Namecard</td><td>Sales · Executive <span class="chip">− Clients</span> <span class="chip">− Sales</span> <span class="chip">− Content</span></td><td>Not set</td><td class="chg"><span class="dot d-ok"></span>No change: today's card and Scan only, held by three open exceptions. Without them, <b>gains</b> Sales · Executive whole</td></tr>
+        <tr><td class="job">Kim</td><td>Business Development Executive</td><td>Namecard</td><td>Sales · Card only</td><td>Not set</td><td class="chg"><span class="dot d-ok"></span>No change: the namecard and Scan</td></tr>
         <tr><td class="job">Xue</td><td>Marketing Executive</td><td>Intern (inactive)</td><td>Marketing · Executive</td><td>Lee</td><td class="chg"><span class="dot d-off"></span>Inactive: no access today. If set active, <b>gains</b> over the Intern group: Reports: Manage, editing the client record, Creators, Documents, Suppliers, payments, sending email and WhatsApp; <b>loses</b> past clients. No Sales</td></tr>
       </tbody>
     </table></div></div>
@@ -353,7 +399,7 @@
         <li>Activity record: mapping activity.{section} to each job would open it to everyone. Held under Team admin, Director and above.</li>
         <li>can_*, hr, clients.whatsapp and campaigns.whatsapp map to nothing: retired, kept as columns or names.</li>
         <li>Deletes at Edit stay requests to an admin; only Manage deletes. Lim, Jie and Qiao lose direct deletes (already shown).</li>
-        <li>Re-check of the 13: no change beyond the colleague table. Interns' Edit on Short Links stands until decision 4.</li>
+        <li>Re-check of the 13: no change beyond the colleague table; Claire and Kim now sit on fixed sets with no change from today. Interns' Edit on Short Links stands until decision 4.</li>
       </ol>
     </div>
   </section>
@@ -363,7 +409,9 @@
     <h2>For QR to decide</h2>
     <div class="card">
       <ol class="qs">
-        <li>Kim: two exceptions, or a sixth level, Card only?</li>
+        <li>Approve the two fixed sets, Part time: Reports only (Claire) and Card only (Kim), in place of exception lists?</li>
+        <li>Creative stays one department, Production and Multimedia as designations (recommended), or splits in two?</li>
+        <li>An intern in two departments: Also in on the person (recommended), or an exception?</li>
         <li>Add campaigns.rate? Without it an Executive sees both the client's price and the creator's fee, so the margin can be worked out.</li>
         <li>Sales has no Lead: who do Ben and Kim report to?</li>
         <li>Short Links: keep at Content: Edit (interns edit links), or move to Content: Manage, Lead and above?</li>
