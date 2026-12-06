@@ -3184,7 +3184,7 @@ function cardSlugFree(name, self, email) {
       var att0 = vals.attention || '';
       vals.greeting = tt.language === 'zh' ? (att0 ? '尊敬的' + att0 + '：' : '尊敬的先生/女士：') : 'Dear ' + (att0 || 'Sir/Madam') + ',';
       var out = {}, miss = null, noRc = tt.format === 'letter' && tt.recipient === false;
-      [['to', noRc ? '' : tt.to_line], ['attn', noRc ? '' : tt.attention_line], ['address', noRc ? '' : tt.address_line], ['date', tt.date_line], ['title', w.subject], ['body', w.body],
+      [['to', noRc ? '' : tt.to_line], ['attn', noRc || (!att0 && String(tt.attention_line || '').trim() === '{attention}') ? '' : tt.attention_line], ['address', noRc ? '' : tt.address_line], ['date', tt.date_line], ['title', w.subject], ['body', w.body],
        ['closing', tt.closing_line || '']].some(function (p) {
         var fl = docTplFill(p[1], vals);
         if (fl.missing) { miss = fl.missing; return true; }

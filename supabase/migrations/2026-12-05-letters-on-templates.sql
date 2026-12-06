@@ -710,6 +710,8 @@ begin
   foreach v_part in array array['to', 'attn', 'address', 'date', 'title', 'body', 'closing'] loop
     v_f := public.template_fill(case
       when v_part in ('to', 'attn', 'address') and t.format = 'letter' and not t.recipient then ''
+      -- A letter to no one by name leaves its Attn line out (Dear Sir/Madam,).
+      when v_part = 'attn' and v_att = '' and btrim(t.attention_line) = '{attention}' then ''
       when v_part = 'to' then t.to_line when v_part = 'attn' then t.attention_line
       when v_part = 'address' then t.address_line when v_part = 'date' then t.date_line when v_part = 'title' then w.subject
       when v_part = 'closing' then t.closing_line else w.body end, v_vals);

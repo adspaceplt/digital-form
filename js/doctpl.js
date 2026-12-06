@@ -90,7 +90,7 @@
     'bad-format': 'This template replaces a letter type, so it stays an Official letter. Choose Official letter.',
     'no-member': 'Choose the colleague.',
     'no-nric': 'Enter the colleague\'s NRIC.',
-    'bad-nric': 'Enter the NRIC as 12 digits, or a passport number.',
+    'bad-nric': 'Enter the NRIC as 12 digits, or the Passport number.',
     'no-staff-code': 'Add this colleague\'s Employee ID in Team first.',
     'no-client-code': 'Add this client\'s Client ID in Clients first.',
     'no-type': 'This template is no longer offered. Choose another.'
@@ -723,10 +723,17 @@
     var miss = '';
     ['recipient name', 'attention', 'company', 'address', 'subject', 'signer name', 'signer title', 'name', 'first name', 'role']
       .concat((t.issue_fields || []).map(function (f) { return f.name; })).some(function (f) {
+        if (f === 'attention' && attnAlone(t)) return false;
         if (holds(t, f) && !String(v[f] || '').trim()) { miss = f; return true; }
         return false;
       });
     return miss;
+  }
+  /* A letter to no one by name leaves its Attn line out, as the database
+     does: {attention} held by that line alone is never asked. */
+  function attnAlone(t) {
+    return String(t.attention_line || '').trim() === '{attention}' &&
+      !/\{\s*attention\s*\}/i.test([t.to_line, t.address_line, t.date_line, t.subject, t.body, t.closing_line].join('\n'));
   }
   function ownWord(f) { return 'Fill in ' + f.charAt(0).toUpperCase() + f.slice(1) + '.'; }
   function ndGather(forIssue) {
