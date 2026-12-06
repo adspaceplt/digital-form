@@ -147,6 +147,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     or register function.
   - `legalName` is resolved once.
   - Every line wraps.
+  - A body is drawn as typed (QR, 2026-12-06, item n): a blank line parts paragraphs, a single break stays a break, and a line opening `1.`, `2)`, `-` or `•` is a list item, its mark at the margin (a dash a bullet) and its words, wrapped lines too, at an 18pt hanging indent; one copy, `ADspaceDocs.bodyBlocks` / `bodyRows` / `bodyRow`, read by every letter, Standard document, quotation cover and so every preview (`tests/pdfcases.js`, line breaks).
   - The contact is addressed with their salutation (`bill_to.contact_salutation`,
     `2026-10-14-letter-salutation.sql`): Attn: Ms Jane Doe and Dear Ms Jane
     Doe; the Billing pane and its contact select, and a client letter's Attn,
