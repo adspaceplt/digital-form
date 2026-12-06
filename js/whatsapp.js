@@ -379,7 +379,14 @@
     hiring_screen_reminder: 'Voice screening reminder', hiring_screen_expired: 'Voice screening expired',
     hiring_doc: 'Employment document', hiring_code: 'Verification code', invite_team: 'Colleague invitation', invite_client: 'Client Portal invitation',
     auth_code: 'Sign-in code', xmas_thanks: 'Christmas thank-you', pos_link: 'Payment link', pos_receipt: 'Payment receipt',
-    team_digest: 'Daily reminder', team_urgent: 'Urgent reminder' };
+    team_digest: 'Daily reminder', team_urgent: 'Urgent reminder',
+    creator_changed: 'Creator details changed', creator_request: 'Creator payment request', creator_posted: 'Creator post recorded',
+    creator_paid: 'Creator payment sent', doc_sign_request: 'Request to sign', doc_sign_copy: 'Signed copy' };
+  /* What the portal sent by itself names itself (QR, 7 Dec 2026): no
+     sender and no one who asked for it reads the shared label
+     (`ADspaceWords.AUTO`), else its kind; never a bare Email. */
+  function mlAuto(x) { return !x.sent_by && !mlAsker(x) ? window.ADspaceWords.autoSent(x.kind) : ''; }
+  function mlKind(x) { return mlAuto(x) || ML_KIND[x.kind] || 'Email'; }
   var ML_STATE = { queued: ['Queued', 'is-warn'], sending: ['Sending', 'is-warn'], sent: ['Sent', 'is-live'], delivered: ['Delivered', 'is-ok'],
     opened: ['Opened', 'is-ok'], bounced: ['Bounced', 'is-danger'], complained: ['Marked as spam', 'is-danger'],
     failed: ['Not sent', 'is-danger'], unknown: ['Not confirmed', 'is-warn'], cancelled: ['Cancelled', 'is-off'],
@@ -464,7 +471,7 @@
       if (kind && x.kind !== kind) return false;
       if (status && x.status !== status) return false;
       if (!q) return true;
-      return [x.to_name, x.to_email, x.cc_email, x.client, x.supplier, x.supplier_code, x.subject, x.reference, x.sent_by, ML_KIND[x.kind]]
+      return [x.to_name, x.to_email, x.cc_email, x.client, x.supplier, x.supplier_code, x.subject, x.reference, x.sent_by, mlKind(x)]
         .join(' ').toLowerCase().indexOf(q) > -1;
     });
   }
@@ -508,7 +515,7 @@
     row.type = 'button';
     row.className = 'wam-row eml-row prow';
     row.setAttribute('data-id', x.id);
-    row.setAttribute('aria-label', (onRecord ? x.subject : ML_KIND[x.kind] || 'Email') + ' to ' + (x.to_name || x.to_email || 'a deleted address') + ', ' + s[0]);
+    row.setAttribute('aria-label', (onRecord ? x.subject : mlKind(x)) + ' to ' + (x.to_name || x.to_email || 'a deleted address') + ', ' + s[0]);
     var parts = function (list) {
       return list.filter(Boolean).map(function (w, i) {
         return i ? '<wbr><span class="wam-part"><span class="wam-sep"> · </span>' + esc(w) + '</span>' : '<span class="wam-part">' + esc(w) + '</span>';
@@ -519,11 +526,11 @@
         ? '<span class="wam-to pr-main"><b>' + esc(x.subject) + '</b>' +
             '<small class="wam-parts">' + parts([x.to_name || x.to_email || window.ADspaceWords.line.addrGone, x.reference]) + '</small></span>'
         : '<span class="wam-to pr-main"><b>' + esc(x.to_name || x.to_email || window.ADspaceWords.line.addrGone) + '</b>' +
-            '<small class="wam-parts">' + parts([ML_KIND[x.kind] || 'Email', mlWho(x), x.to_name ? x.to_email : '']) + '</small></span>') +
+            '<small class="wam-parts">' + parts([mlKind(x), mlWho(x), x.to_name ? x.to_email : '']) + '</small></span>') +
       /* A New email leads with its subject, its file under it. */
-      '<span class="wam-tpl"><span>' + esc(x.source === 'manual' ? x.subject : ML_KIND[x.kind] || 'Email') + '</span>' +
+      '<span class="wam-tpl"><span>' + esc(x.source === 'manual' ? x.subject : mlKind(x)) + '</span>' +
         '<small class="wam-tplline"><span class="wam-tplname">' + esc(x.source === 'manual' ? x.reference || 'Email' : x.reference || x.subject || '') + '</span></small></span>' +
-      '<span class="wam-by">' + esc(mlAsker(x) || x.sent_by || 'Automatic') + '</span>' +
+      '<span class="wam-by">' + esc(mlAsker(x) || x.sent_by || window.ADspaceWords.autoWho()) + '</span>' +
       '<span class="wam-state pr-state"><span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span></span>' +
       '<small class="wam-when pr-end">' + esc(whenOf(x.sent_at || x.created_at)) + '</small>';
     row.addEventListener('click', function () { mlOpen(x, row); });
@@ -539,16 +546,16 @@
     var rec = x.supplier_id ? '<button class="linkbtn" type="button" data-rec="supplier">' + esc(mlWho(x)) + CHEV + '</button>'
       : x.client_id && may('clients', 'view') ? '<button class="linkbtn" type="button" data-rec="client">' + esc(x.client) + CHEV + '</button>'
       : esc(mlWho(x));
-    $('emlSheetHead').textContent = x.subject || ML_KIND[x.kind] || 'Email';
+    $('emlSheetHead').textContent = x.subject || mlKind(x);
     $('emlSheetBody').innerHTML =
       '<dl class="ovfacts eml-facts">' +
-        fact('Type', ML_KIND[x.kind] || 'Email') +
+        fact('Type', mlKind(x)) +
         fact('From', mlFrom(x)) +
         fact('To', x.to_email ? (x.to_name ? x.to_name + ' · ' : '') + x.to_email : window.ADspaceWords.line.addrGoneWhen) +
         fact('Copy', x.cc_email) +
         fact(x.supplier_id ? 'Supplier' : 'Client', rec, true) +
         fact(x.source === 'manual' ? 'Attachment' : 'Reference', x.reference) +
-        (mlAsker(x) ? fact('Requested by', mlAsker(x)) : fact('Sent by', x.sent_by || 'Automatic')) +
+        (mlAsker(x) ? fact('Requested by', mlAsker(x)) : fact('Sent by', x.sent_by || window.ADspaceWords.autoWho())) +
         fact('Status', '<span class="chip-state ' + s[1] + '">' + esc(s[0]) + '</span>', true) +
         steps.map(function (t) { return fact(t[0], whenOf(t[1])); }).join('') +
         fact('Reason', x.error && /failed|bounced|unknown/.test(x.status) ? String(x.error).replace(/^[a-z ]+:\s*/i, '') : '') +
@@ -740,7 +747,7 @@
       if (status && statusOf(x)[0] !== status) return false;
       if (!q) return true;
       if (/^\d{3,}$/.test(digits) && String(x.to_number || '').indexOf(digits) > -1) return true;
-      return [x.to_name, x.client, x.template, KIND[x.purpose], x.created_by].join(' ').toLowerCase().indexOf(q) > -1;
+      return [x.to_name, x.client, x.template, waKind(x), x.created_by].join(' ').toLowerCase().indexOf(q) > -1;
     });
   }
 
@@ -801,6 +808,9 @@
     box.appendChild(table);
   }
 
+  /* A message the queue sent by itself names itself (QR, 7 Dec 2026). */
+  function waAuto(x) { return !x.created_by || x.created_by === 'system'; }
+  function waKind(x) { return (waAuto(x) && window.ADspaceWords.autoSent('wa_' + x.purpose)) || KIND[x.purpose] || 'Message'; }
   function rowOf(x) {
     if (x.by_hand) return copyRow(x);
     var s = statusOf(x);
@@ -826,12 +836,12 @@
     };
     row.innerHTML =
       '<span class="wam-to"><b>' + esc(x.to_name || phone(x.to_number)) + '</b>' +
-        '<small class="wam-parts">' + parts([KIND[x.purpose] || 'Message', whoOf(x), x.to_name ? phone(x.to_number) : '']) + '</small>' + why + '</span>' +
-      '<span class="wam-tpl"><span>' + esc(KIND[x.purpose] || 'Message') + '</span>' +
+        '<small class="wam-parts">' + parts([waKind(x), whoOf(x), x.to_name ? phone(x.to_number) : '']) + '</small>' + why + '</span>' +
+      '<span class="wam-tpl"><span>' + esc(waKind(x)) + '</span>' +
         /* The template's name gives way; its category reads whole (WA-3). */
         '<small class="wam-tplline' + (CATEGORY[x.category] ? ' is-' + x.category : '') + '">' + (x.template ? '<span class="wam-tplname" title="' + esc(x.template) + '">' + esc(tplName(x.template)) + '</span>' : '') +
           (CATEGORY[x.category] ? '<span class="wam-cat">' + (x.template ? '<span class="wam-sep"> · </span>' : '') + esc(CATEGORY[x.category]) + '</span>' : '') + '</small>' + why + '</span>' +
-      '<span class="wam-by">' + esc(!x.created_by || x.created_by === 'system' ? 'Automatic' : x.created_by) + '</span>' +
+      '<span class="wam-by">' + esc(waAuto(x) ? window.ADspaceWords.autoWho() : x.created_by) + '</span>' +
       '<span class="wam-state"><span class="chip-state ' + s[2] + '">' + esc(s[1]) + '</span>' +
         '<small class="wam-when">' + esc(whenOf(x.sent_at || x.created_at)) + '</small></span>';
     Array.prototype.forEach.call(row.querySelectorAll('[data-open]'), function (b) {
