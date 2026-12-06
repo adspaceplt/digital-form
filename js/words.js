@@ -42,6 +42,9 @@
     noAccess: 'Access denied',
     noAccessText: 'Please contact your ' + AGENCY.trading_name + ' account manager.',
     failTitle: 'Unable to load',
+    /* A Turnstile check that did not complete: /quote/, /sign/ and the
+       console's passkey sign-in say it alike (tone sweep 10). */
+    captcha: 'The security check did not complete. Refresh the page and try again.',
     failText: 'Please refresh the page, or contact your ' + AGENCY.trading_name + ' account manager.',
     // A client's act the database did not take, said without its words.
     notSent: 'Not sent. Please try again, or contact your ' + AGENCY.trading_name + ' account manager.',
@@ -54,7 +57,9 @@
        (2026-11-20, the client pages' tone sweep). */
     linkExpired: 'Link expired', formEnds: 'This form is open until {d}.', formReceived: 'Details received',
     formSubmitted: 'This form has already been submitted.', tickToContinue: 'Tick the box to continue.',
-    badMobile: 'Enter a Malaysian or Singaporean mobile number, for example 012-345 6789.',
+    badMobile: 'Enter a Malaysia or Singapore mobile number, for example 012-345 6789.',
+    badPhone: 'Enter a Malaysia or Singapore number, for example 07-123 4567.',
+    codesMany: 'Too many codes have been requested. Please try again in an hour.',
     brnBad: 'Enter the 12-digit Business Registration Number (BRN).',
     uenBad: 'Enter the 12-digit Business Registration Number (BRN) or the 9- or 10-character Unique Entity Number (UEN).',
     /* A form in steps, the quotation's and the details forms' alike
@@ -190,6 +195,7 @@
     noAccess: '无访问权限',
     noAccessText: '请联系您的 ' + AGENCY.trading_name + ' 客户经理。',
     failTitle: '无法加载',
+    captcha: '安全验证未完成，请刷新页面后重试。',
     failText: '请刷新页面，或联系您的 ' + AGENCY.trading_name + ' 客户经理。',
     notSent: '未能提交，请重试或联系您的 ' + AGENCY.trading_name + ' 客户经理。',
     notSentAdspace: '未能提交，请重试或联系 ' + AGENCY.trading_name + '。',
@@ -201,6 +207,8 @@
     yourDetails: '您的资料', stepEdit: '编辑', stepReview: '检查并提交',
     rcvNow: '进行中', rcvByAdspace: AGENCY.trading_name + ' 审核', rcvByManager: '客户经理审核', accountManager: '您的客户经理', representative: '您的专属顾问', detailsSent: '资料已提交',
     badMobile: '请输入马来西亚或新加坡的手机号码，例如 012-345 6789。',
+    badPhone: '请输入马来西亚或新加坡的电话号码，例如 07-123 4567。',
+    codesMany: '请求验证码次数过多，请一小时后再试。',
     brnBad: '请输入12位商业注册号码（BRN）。',
     uenBad: '请输入12位商业注册号码（BRN）或9或10位唯一实体编号（UEN）。',
     stillLoading: '仍在加载…',

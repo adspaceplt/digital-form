@@ -1172,7 +1172,12 @@
     return { part1: p1, part2: p2, as_at: asAt, notes: $('docScaNotes').value.trim(), accounts: out };
   }
 
+  /* Every body box the pen draws takes the rich text toolbar (item m). */
+  function richBodies(ids) {
+    if (window.ADspaceRich) ids.forEach(function (id) { if ($(id)) window.ADspaceRich.attach($(id)); });
+  }
   function openIssue(opts) {
+    richBodies(['docBodyEn', 'docBodyZh', 'docBodyMs']);
     opts = opts || {};
     var re = opts.reissue && opts.reissue.id ? opts.reissue : null;
     issuing = { client: opts.client || null, contact: opts.contact || null, supplier: opts.supplier || null, member: opts.member || null,
@@ -1618,6 +1623,7 @@
     if (open == null && show) { try { localStorage.setItem('adspace-hint-doctype-fields', String(seen + 1)); } catch (e) {} }
   }
   function openTypeEdit(t, opener) {
+    richBodies(['dtBodyEn', 'dtBodyZh', 'dtBodyMs']);
     if (!may('register.types', 'work')) return;
     dt.editing = t || null;
     dt.kinds = {};
