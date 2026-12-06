@@ -18,7 +18,7 @@
      this browser, the moment the page shows what it is for. */
   var GUIDE = { name: { en: 'Your portal', zh: '客户门户' }, steps: [
     { at: '#cpTabs', text: { en: 'Your content, reports, services and meetings are each on their own tab.', zh: '内容、报告、服务与会议，各在一个分页。' } },
-    { at: '#ovRequest', text: { en: 'Ask your account manager here for an upgrade, a downgrade or a change of details.', zh: '如需升级、降级或更新资料，可在此向客户经理提出申请。' } }] };
+    { at: '#ovRequest', text: { en: 'You may ask your account manager for an upgrade, a downgrade or a change of details.', zh: '如需升级、降级或更新资料，可向客户经理提出申请。' } }] };
   var db  = API && API.client;
   var MON = window.ADspaceMoney;
   /* The shared list and record primitives: the same `initials` both console

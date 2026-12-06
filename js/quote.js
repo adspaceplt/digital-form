@@ -109,7 +109,7 @@
       /* What changed since the page read the Rate Card (QUOTATION PREFLIGHT, 2026-11-25). */
       pf: {
         pfHead: 'Changes to your selection', pfEdit: 'Edit', pfCont: 'Continue', pfThing: 'A selected item',
-        pfWait: 'Please review the changes above to continue.',
+        pfWait: 'Please review the changes to your selection to continue.',
         pageOff: 'The quotation portal is temporarily unavailable. Please try again later.',
         cardMoved: 'The Rate Card was updated while this page was open. Your quotation will be prepared on the current Rate Card.',
         gonePlan: '{x} is no longer offered. Please choose another plan.',
@@ -277,7 +277,7 @@
       make: '查看报价',
       pf: {
         pfHead: '您的选择有变动', pfEdit: '修改', pfCont: '继续', pfThing: '所选项目',
-        pfWait: '请先查看以上变动，再继续。',
+        pfWait: '请先查看您所选内容的变动，再继续。',
         pageOff: '报价门户暂时无法使用，请稍后再试。',
         cardMoved: '本页打开期间，价目表已更新。您的报价将按最新价目表编制。',
         gonePlan: '{x}已不再提供，请选择其他方案。',
