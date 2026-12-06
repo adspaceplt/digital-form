@@ -2114,10 +2114,14 @@
 
     heading('Result', ROW * 4);
     /* The grade scale as one row, the month's grade shaded; nothing black. */
-    var RANGE = { A: '90 to 100', B: '80 to 89', C: '70 to 79', D: '60 to 69', E: 'Under 60' };
+    /* The month's own bands (`perf_calc` `bands`, Settings › People ›
+       Performance), never typed (SAVED SETTINGS READ, 2026-12-07). */
+    var bd = res.bands || {}, top = function (k) { return Math.ceil(Number(bd[k])) - 1; };
+    var RANGE = bd.A == null ? {} : { A: num(bd.A) + ' to 100', B: num(bd.B) + ' to ' + top('A'), C: num(bd.C) + ' to ' + top('B'),
+      D: num(bd.D) + ' to ' + top('C'), E: 'Under ' + num(bd.D) };
     var gw = W / GRADES.length;
     table(GRADES.map(function () { return { w: gw, align: 'center' }; }), null, [
-      GRADES.map(function (gr) { var on = gr[0] === res.grade; return { t: gr[0] + ' · ' + RANGE[gr[0]], f: on ? med : book, fill: on ? MARK : null, color: on ? INK : SOFT }; }),
+      GRADES.map(function (gr) { var on = gr[0] === res.grade; return { t: gr[0] + (RANGE[gr[0]] ? ' · ' + RANGE[gr[0]] : ''), f: on ? med : book, fill: on ? MARK : null, color: on ? INK : SOFT }; }),
       GRADES.map(function (gr) { var on = gr[0] === res.grade; return { t: gr[2], f: on ? med : book, fill: on ? MARK : null, color: on ? INK : SOFT, size: TY.small }; })
     ]);
     y -= SP.line;
