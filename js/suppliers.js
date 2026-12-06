@@ -836,7 +836,7 @@
              document beside Log document; Send email in Emails.
              Only an Active supplier is issued a document (DOC-3). A ⋯ of one
              item is a button (the menu standard, rule 8; SUP-3). */
-          (work ? '<span class="sup-head-acts">' + (s.status === 'active' ? '<button class="btn btn-sm" type="button" data-s="issue">Issue document</button>' : '') +
+          (work ? '<span class="sup-head-acts">' + (s.status === 'active' ? '<button class="btn btn-sm" type="button" data-s="issue">Create document</button>' : '') +
             '<button class="btn btn-sm" type="button" data-s="add">Log document</button></span>' : '') + '</div>' +
           '<div id="supLetterList"><p class="muted">Loading.</p></div></section>',
       emails: '<section class="readgroup" id="supEmails"><div class="readgroup-head"><h4 class="fsec-h">Emails</h4>' +
@@ -1121,7 +1121,9 @@
         /* An entry added by hand has no letter to send. */
         mail.docs = ((!r.error && r.data) || []).filter(function (d) { return d.source !== 'manual'; });
         $('supMailDoc').innerHTML = mail.docs.map(function (d) {
-          return '<option value="' + esc(d.id) + '">' + esc(d.serial + ' · ' + d.kind) + '</option>';
+          /* Named as the Register names it: the document, then its reference. */
+          var F = window.ADspaceForm, kind = F && F.title ? F.title(d.kind) : d.kind;
+          return '<option value="' + esc(d.id) + '">' + esc(kind + ' · ' + d.serial) + '</option>';
         }).join('');
         tpl.querySelector('option[value="document"]').disabled = !mail.docs.length;
         if (docId) $('supMailDoc').value = docId;
