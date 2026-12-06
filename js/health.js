@@ -491,7 +491,7 @@
   function openTalk(opener) {
     var d = st.mine || {}, sel = $('talkWith');
     var F = window.ADspaceForm;
-    var list = (d.colleagues || []).slice().sort(F && F.byStaff ? F.byStaff : function () { return 0; });
+    var A = window.ADspaceAdmin, list = (A && A.choosable ? A.choosable(d.colleagues) : (d.colleagues || [])).slice().sort(F && F.byStaff ? F.byStaff : function () { return 0; });
     sel.innerHTML = '<option value="">Choose a colleague</option>' + list.map(function (c) {
       return '<option value="' + esc(c.id) + '">' + esc(F && F.named ? F.named(c.staff_code, c.name) : c.name) + '</option>';
     }).join('');
@@ -573,7 +573,7 @@
     if (!d || !box) return;
     /* A system account (2026-10-08) is no colleague to check on. */
     var S = window.ADspaceAdmin;
-    var people = (d.people || []).filter(function (p) { return !(S && S.isSystem && S.isSystem(p.team_member_id || p.id)); });
+    var people = S && S.choosable ? S.choosable(d.people) : (d.people || []);
     var standing = people.filter(function (p) { return p.consent && !p.consent.withdrawn_at && p.consent.current !== false; });
     var done = standing.filter(function (p) { return p.period && p.period.current; });
     var weekly = people.filter(function (p) { return p.period && p.period.kind === 'week'; });

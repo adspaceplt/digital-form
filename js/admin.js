@@ -956,7 +956,16 @@
   function isSystem(m) {
     if (!m) return false;
     if (typeof m === 'string') return Boolean(SYSTEM.ids[m] || SYSTEM.names[m]);
-    return Boolean(m.system || SYSTEM.ids[m.id || m.team_member_id] || (m.name && SYSTEM.names[m.name] && !m.id));
+    return Boolean(m.system || SYSTEM.ids[m.id] || SYSTEM.ids[m.team_member_id] || SYSTEM.ids[m.member] ||
+      (m.name && SYSTEM.names[m.name] && !m.id && !m.team_member_id));
+  }
+  /* Who a person may choose (2026-12-06, QR): every list of colleagues a
+     person picks from or reads as the team (a signer, an owner, an
+     assignee, a holder, a recipient, a month's people) passes through this
+     one filter, which leaves out system accounts and anyone inactive or
+     removed. No script filters system accounts by itself (`pickguard`). */
+  function choosable(list) {
+    return (list || []).filter(function (m) { return m && !isSystem(m) && m.active !== false && !m.removed_at; });
   }
   /* Who is offered for My Work (2026-10-15, the user: contract staff on
      sales take no tasks; 2026-10-18: a colleague at View can do nothing
@@ -7772,6 +7781,7 @@
     ICON: ICON,
     glyph: sectionGlyph,
     isSystem: isSystem,
+    choosable: choosable,
     /* MODULES AND PLAN LIMITS: whether a module is on; the System account's
        own read of the modules and limits (null for anyone else); and a
        fresh read after a switch, the rail and every control redrawn. */

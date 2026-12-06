@@ -208,7 +208,7 @@
     'needs-update': window.ADspaceWords.line.notYet,
     'not-found': 'This bill is no longer in Bukku. Press Read from Bukku, then try again.',
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
-    'bukku-token': 'Bukku is not available at the moment. Please contact an admin.',
+    'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
     'bukku-refused': window.ADspaceWords.line.bukkuRefused,
     failed: 'The request failed. Please try again.'

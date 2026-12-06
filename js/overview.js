@@ -2156,8 +2156,8 @@
           var T = tlTarget(d), t = d.team || {};
           if (!Number(t.n) && !Number(t.delivered)) { body.innerHTML = ''; UI.emptyLine(body, 'No work was due ' + periodName(period) + '.'); return; }
           var slow = tlNum(t.turn_p90);
-          var A0 = window.ADspaceAdmin, list = (d.people || []).filter(function (p) {
-            return p.team_member_id && !(A0 && A0.isSystem && A0.isSystem(p.team_member_id)) && (Number(p.n) || Number(p.delivered));
+          var A0 = window.ADspaceAdmin, list = (A0 && A0.choosable ? A0.choosable(d.people) : (d.people || [])).filter(function (p) {
+            return p.team_member_id && (Number(p.n) || Number(p.delivered));
           }).map(function (p) {
             var s = tlState(p, T);
             return { p: p, s: s };

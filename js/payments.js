@@ -33,7 +33,7 @@
     denied: 'You do not have permission to view Payments. Please ask an admin.',
     'needs-update': 'This feature is not available yet. Please contact an admin.',
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
-    'bukku-token': 'Bukku is not available at the moment. Please contact an admin.',
+    'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
     'bukku-refused': window.ADspaceWords.line.bukkuRefused,
     failed: 'The request failed. Please try again.'

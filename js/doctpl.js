@@ -130,7 +130,7 @@
   function membersRead() {
     if (st.members) return Promise.resolve(st.members);
     return Promise.resolve(db.from('team_members').select('id, name, designation, staff_code, active').eq('active', true).order('name')).then(function (r) {
-      st.members = (r && !r.error && r.data) || [];
+      st.members = admin().choosable ? admin().choosable((r && !r.error && r.data) || []) : ((r && !r.error && r.data) || []);
       return st.members;
     }).catch(function () { st.members = []; return st.members; });
   }
@@ -835,7 +835,7 @@
       $('ndClient').innerHTML = '<option value="">No client</option>' + cl.map(function (c) {
         return '<option value="' + esc(c.id) + '">' + esc(F && F.named ? F.named(c.client_code, c.name) : c.name) + '</option>';
       }).join('');
-      var people = nd.members.filter(function (m) { return !(admin().isSystem && admin().isSystem(m)); })
+      var people = nd.members.slice()
         .sort(function (a, b) { return String(a.staff_code || '~').localeCompare(String(b.staff_code || '~')); });
       $('ndMember').innerHTML = '<option value="">Choose a colleague</option>' + people.map(function (m) {
         return '<option value="' + esc(m.id) + '">' + esc(F && F.named ? F.named(m.staff_code, m.name) : m.name) + '</option>';

@@ -39,7 +39,7 @@
   function pickable() {
     var S = window.ADspaceAdmin;
     return (state.members || []).filter(function (m) {
-      return S && S.takesTasks ? S.takesTasks(m) : !(S && S.isSystem && S.isSystem(m));
+      return S && S.takesTasks ? S.takesTasks(m) : false;
     });
   }
   function clientName(c) { return F.named(c.client_code, c.name); }

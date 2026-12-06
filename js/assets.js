@@ -155,10 +155,10 @@
 
   var st = { rows: null, types: [], people: [], suppliers: [], terms: null, find: '', fstate: '', fheld: '',
              open: null, rec: null, picking: false, picked: {}, wired: false, view: 'register', reports: [], report: null, rep: null, decideTwo: true };
-  var VIEWS = ['register', 'loans', 'deductions', 'check'];
+  var VIEWS = ['register', 'loans', 'deductions', 'check', 'bills'];
   function viewOf(v) { return VIEWS.indexOf(v) > -1 ? v : 'register'; }
   function hideViews() {
-    ['astViewsBox', 'astRegView', 'astLoanView', 'astDedView', 'astChkView', 'astList', 'astBar', 'astTallies', 'astBulk'].forEach(function (k) { if ($(k)) $(k).hidden = true; });
+    ['astViewsBox', 'astRegView', 'astLoanView', 'astDedView', 'astChkView', 'astBillView', 'astList', 'astBar', 'astTallies', 'astBulk'].forEach(function (k) { if ($(k)) $(k).hidden = true; });
   }
 
   // ---- Team › Assets ------------------------------------------------------
@@ -188,6 +188,16 @@
     $('astDedMonth').addEventListener('change', function () { de.month = this.value; loadDed(); });
     $('astDedCopy').addEventListener('click', function () { dedCopy(this); });
     $('astDedDown').addEventListener('click', dedDown);
+    $('astBills').addEventListener('click', function () { st.view = 'bills'; setUrl(); showView(); });
+    $('astBillBack').addEventListener('click', function () { st.view = 'register'; setUrl(); showView(); });
+    $('astBillRead').addEventListener('click', function () { readBills(this); });
+    $('astBillTake').addEventListener('click', takeBills);
+    $('astBillAll').addEventListener('change', function () {
+      var on = this.checked;
+      bl.picked = {};
+      if (on) ((bl.d && bl.d.rows) || []).forEach(function (r) { if (r.match) bl.picked[r.id] = r; });
+      paintBills();
+    });
     window.addEventListener('popstate', function () { if ($('teamAssetsPane') && !$('teamAssetsPane').hidden) enter(); });
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#teamAssetsPane .team-act')) shutMenus(); });
     if (window.ADspaceMenu) window.ADspaceMenu.onScroll(shutMenus);
@@ -202,6 +212,7 @@
     st.open = q.get('asset') || null;
     st.report = q.get('report') || null;
     st.view = viewOf(q.get('aview'));
+    if (st.view === 'bills' && !may('manage')) st.view = 'register';
     $('astAdd').hidden = !may('work');
     if (st.view !== 'register' && !st.open && !st.report) { showView(); return; }
     load();
@@ -228,6 +239,7 @@
     if (st.view === 'loans') { $('astLoanView').hidden = false; loadLoans(); return; }
     if (st.view === 'deductions') { $('astDedView').hidden = false; loadDed(); return; }
     if (st.view === 'check') { $('astChkView').hidden = false; loadCheck(); return; }
+    if (st.view === 'bills') { $('astViewsBox').hidden = true; $('astBillView').hidden = false; loadBills(); return; }
     paint();
   }
   function setUrl() { if (bridge.setUrl) bridge.setUrl(); }
@@ -286,7 +298,7 @@
     var box = $('astList');
     if (st.view !== 'register') { showView(); return; }
     $('astViewsBox').hidden = false; strip();
-    $('astLoanView').hidden = true; $('astDedView').hidden = true; $('astChkView').hidden = true; $('astRegView').hidden = false;
+    $('astLoanView').hidden = true; $('astDedView').hidden = true; $('astChkView').hidden = true; $('astBillView').hidden = true; $('astRegView').hidden = false;
     $('astRec').hidden = true; box.hidden = false; $('astBar').hidden = false;
     if (!st.picking) $('astBulk').hidden = true;
     /* A write set the rows aside: read them again before drawing. */
@@ -295,6 +307,7 @@
     var all = st.rows, rows = all.filter(matches);
     $('astCount').textContent = !all.length ? '' : rows.length === all.length ? plural(all.length, 'asset', 'assets') : rows.length + ' of ' + all.length;
     $('astSelect').hidden = st.picking || !all.length || !may('manage');
+    $('astBills').hidden = !may('manage') || !all.some(function (a) { return !a.bukku_bill; });
     paintBulk(rows);
     if (!all.length) { UI.emptyLine(box, 'No assets.', may('work') ? 'Add asset' : '', function () { openEdit(null, $('astAdd')); }); return; }
     if (!rows.length) {
@@ -454,6 +467,175 @@
       '<span class="ast-go">' + CHEV + '</span>';
     el.addEventListener('click', function () { st.open = l.asset_id; pushUrl(); openRec(l.asset_id); });
     return el;
+  }
+
+  // ---- Match Bukku bills (2026-12-06) ---------------------------------------
+  /* docs/rules/assets.md, Match Bukku bills. */
+  var bl = { d: null, picked: {}, reading: false };
+  var SURE = { high: 'High', medium: 'Medium', low: 'Low' };
+  var BILL_SAID = {
+    denied: 'You do not have permission to match Bukku bills. Please ask an admin.',
+    'needs-update': W.line.notYet, 'module-off': W.line.notYet,
+    'bukku-not-set-up': W.line.bukkuNotSetUp,
+    'bukku-token': W.line.bukkuDown,
+    'bukku-unreachable': W.line.bukkuNoAnswer,
+    'bukku-refused': W.line.bukkuRefused,
+    'not-found': 'No Bukku bill has this number. Check the number, then try again.',
+    'no-bill': 'This bill is no longer in Bukku. Press Read from Bukku, then try again.',
+    'moved-on': 'An asset has changed since, so the fill cannot be undone. Edit the asset instead.',
+    nothing: 'Tick the assets to fill.',
+    failed: 'The request failed. Please try again.'
+  };
+  function billSaid(d) {
+    var m = d && d.error && typeof d.error === 'object' ? d.error.message || '' : '';
+    if (m && /could not find|does not exist|schema cache/i.test(m)) return W.line.notYet;
+    return (d && typeof d.error === 'string' && BILL_SAID[d.error]) || BILL_SAID.failed;
+  }
+  /* bukku-sync as the caller: its answer, or its refusal's code. */
+  function bukkuCall(body) {
+    return db.functions.invoke('bukku-sync', { body: body }).then(function (r) {
+      if (r && r.data && r.data.error) return r.data;
+      var API = window.ADspaceAPI;
+      if (r && r.error && API && API.fnRefusal) return API.fnRefusal(r).then(function (code) { return { error: code || 'failed' }; });
+      return (r && r.data) || { error: 'failed' };
+    }).catch(function () { return { error: 'failed' }; });
+  }
+  function loadBills() {
+    var box = $('astBillList');
+    if (!bl.d) UI.skeleton(box, 4);
+    return rpc('asset_bill_matches').then(function (r) {
+      var d = r.data || {};
+      if (st.view !== 'bills' || st.open) return;
+      if (r.error || d.error) { bl.d = null; $('astBillCount').textContent = ''; UI.failLine(box, 'The bills', r.error ? said(r) : billSaid(d), loadBills); return; }
+      bl.d = d;
+      Object.keys(bl.picked).forEach(function (k) { if (!(d.rows || []).some(function (x) { return x.id === k && x.match; })) delete bl.picked[k]; });
+      paintBills();
+    });
+  }
+  function paintBills() {
+    var box = $('astBillList'), d = bl.d;
+    if (!d) return;
+    var rows = d.rows || [], found = rows.filter(function (r) { return r.match; }), none = rows.filter(function (r) { return !r.match; });
+    var n = Object.keys(bl.picked).length;
+    $('astBillCount').textContent = d.bills ? plural(Number(d.bills), 'bill', 'bills') + ' read' : '';
+    $('astBillCount').title = d.read_at ? 'Read from Bukku ' + at(d.read_at) : '';
+    $('astBillBulk').hidden = !found.length;
+    $('astBillN').textContent = n + ' selected';
+    $('astBillAll').checked = n > 0 && n === found.length;
+    $('astBillAll').indeterminate = n > 0 && n < found.length;
+    $('astBillTake').hidden = !n;
+    if (!d.bills) { UI.emptyLine(box, 'No bills.', 'Read from Bukku', function () { readBills($('astBillRead')); }); return; }
+    if (!rows.length) { UI.emptyLine(box, 'Every asset has its Bukku bill.', '', null); return; }
+    box.innerHTML = '';
+    var G = window.ADspaceGroup;
+    [['found', 'Bill found', found], ['none', 'No bill found', none]].forEach(function (g) {
+      if (!g[2].length) return;
+      box.appendChild(G.section({
+        route: 'astbills', key: g[0], name: g[1], count: g[2].length, shut: g[0] === 'none' && G.shut('astbills', 'none', true),
+        table: function () {
+          var t = G.table('svc-row ast-row ast-brow prow', ['Asset', 'Bill', 'Item', 'Amount', 'Confidence', '']);
+          G.more(t, g[2], 50, 'astbills', billRow);
+          return t;
+        }
+      }));
+    });
+  }
+  function billRow(r) {
+    var m = r.match, el = document.createElement(m ? 'label' : 'div');
+    el.className = 'svc-row ast-row ast-brow prow' + (m ? ' is-picking' : '');
+    var line = m ? [m.description || '', m.quantity && Number(m.quantity) !== 1 ? Number(m.quantity) + ' × ' + money(m.unit_price, true) : ''].filter(Boolean).join(' · ') : '';
+    el.innerHTML = '<span class="svc-name pr-main"><b>' + esc(r.name) + '</b><small>' + esc([r.ref, r.cost != null ? money(r.cost, true) : ''].filter(Boolean).join(' · ')) + '</small>' +
+      (m ? '<small class="ast-who">' + esc([m.number, day(m.date), m.supplier].filter(Boolean).join(' · ')) + '</small>' : '') + '</span>' +
+      '<span class="ast-held">' + (m ? esc(m.number || '') + '<small>' + esc([day(m.date), m.supplier].filter(Boolean).join(' · ')) + '</small>' : '<span class="muted">—</span>') + '</span>' +
+      '<span class="ast-line">' + (m ? esc(line) : '') + '</span>' +
+      '<span class="ast-val svc-amt pr-end">' + (m && m.amount != null ? '<b>' + esc(money(m.amount, true)) + '</b>' : '') + '</span>' +
+      '<span class="ast-state pr-state">' + (m ? '<span class="chip">' + esc(SURE[m.sure] || '') + '</span>' : '') + '</span>' +
+      (m ? '<span class="ast-go pr-lead"><input type="checkbox" value="' + esc(r.id) + '"' + (bl.picked[r.id] ? ' checked' : '') +
+        ' aria-label="Use ' + esc(m.number || 'the bill') + ' for ' + esc(r.name) + '"></span>' : '<span class="ast-go"></span>');
+    if (m) {
+      el.querySelector('input').addEventListener('change', function () {
+        if (this.checked) bl.picked[r.id] = r; else delete bl.picked[r.id];
+        paintBills();
+      });
+    }
+    return el;
+  }
+  function readBills(btn) {
+    if (bl.reading) return;
+    bl.reading = true; btn.disabled = true;
+    var got = 0;
+    var step = function () {
+      return bukkuCall({ action: 'assetbills' }).then(function (d) {
+        if (d.error) { bl.reading = false; btn.disabled = false; msg('astBillMsg', billSaid(d), 'err'); return; }
+        got += Number(d.kept || 0);
+        if (Number(d.left) > 0 && st.view === 'bills') {
+          msg('astBillMsg', 'Reading bills from Bukku. ' + plural(got, 'bill', 'bills') + ' read so far.', '');
+          return step();
+        }
+        bl.reading = false; btn.disabled = false;
+        msg('astBillMsg', got ? 'Read ' + plural(got, 'bill', 'bills') + ' from Bukku.' : 'No new bills in Bukku.', 'ok');
+        return loadBills();
+      });
+    };
+    msg('astBillMsg', 'Reading bills from Bukku.', '');
+    step();
+  }
+  function takeBills() {
+    var list = Object.keys(bl.picked).map(function (k) { return bl.picked[k]; });
+    if (!list.length) return;
+    var btn = $('astBillTake');
+    btn.disabled = true;
+    rpc('asset_bill_take', { p_rows: list.map(function (r) { return { asset: r.id, bill: r.match.bill_id, line: r.match.line }; }) }).then(function (r) {
+      btn.disabled = false;
+      var d = r.data || {};
+      if (r.error || d.error) { msg('astBillMsg', r.error ? said(r) : billSaid(d), 'err'); return; }
+      bl.picked = {}; st.rows = null;
+      msg('astBillMsg', '');
+      loadBills().then(function () {
+        if (bridge.undoHere) bridge.undoHere(plural(list.length, 'asset', 'assets') + ' filled from Bukku bills.', function () {
+          rpc('asset_bill_undo', { p_rows: d.before || [] }).then(function (u) {
+            var ud = u.data || {};
+            if (u.error || ud.error) { msg('astBillMsg', u.error ? said(u) : ud.error === 'moved-on' && ud.ref ? ud.ref + ' has changed since, so the fill cannot be undone. Edit the asset instead.' : billSaid(ud), 'err'); return; }
+            st.rows = null;
+            loadBills();
+          });
+        }, $('astBillMsg'));
+      });
+    });
+  }
+  function readBillInto(get, say, btn) {
+    var num = String(get('bukku_bill').value || '').trim();
+    if (!num) { say('Enter the Bukku bill number.', 'err'); return; }
+    if (btn) btn.disabled = true;
+    say('Reading the bill from Bukku.', '');
+    bukkuCall({ action: 'assetbill', number: num }).then(function (d) {
+      if (btn) btn.disabled = false;
+      if (d.error || !d.bill) { say(billSaid(d.error ? d : { error: 'failed' }), 'err'); return; }
+      var b = d.bill, done = [];
+      var set = function (name, v) {
+        var f = get(name);
+        if (!f || v == null || v === '') return false;
+        f.value = v;
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+        f.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      };
+      if (b.date && b.date <= today() && set('purchased_on', b.date)) done.push('purchase date');
+      if (b.supplier_id && st.suppliers.some(function (x) { return x.id === b.supplier_id; }) && set('supplier_id', b.supplier_id)) done.push('supplier');
+      var cost = get('cost');
+      if (cost && !String(cost.value || '').trim()) {
+        var words = String(get('name').value || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 1; });
+        var best = null, score = 0;
+        (b.lines || []).forEach(function (l) {
+          var lw = String(l.description || '').toLowerCase(), k = words.filter(function (w) { return lw.indexOf(w) > -1; }).length;
+          if (k > score) { score = k; best = l; }
+        });
+        if (!best && (b.lines || []).length === 1) best = b.lines[0];
+        var amt = best ? (best.quantity && Number(best.quantity) > 1 && best.unit_price != null ? best.unit_price : best.amount) : null;
+        if (amt != null && set('cost', Number(amt).toFixed(2))) done.push('cost');
+      }
+      say(done.length ? 'Filled the ' + done.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' from ' + (b.number || num) + '.' : (b.number || num) + ' has no details to add.', 'ok');
+    });
   }
 
   // ---- The record -----------------------------------------------------------
@@ -1353,7 +1535,8 @@
         { name: 'purchased_on', label: 'Purchase date', type: 'date', value: v.purchased_on || '', required: false, half: true, max: today() },
         { name: 'cost', label: 'Cost', pre: window.ADspaceMoney.money(0).split(' ')[0], inputMode: 'decimal', check: 'number', value: v.cost != null ? Number(v.cost).toFixed(2) : '', required: false, half: true },
         { name: 'warranty_until', label: 'Warranty until', type: 'date', value: v.warranty_until || '', required: false, half: true },
-        { name: 'bukku_bill', label: 'Bukku bill', value: v.bukku_bill || '', placeholder: 'PI-00231', required: false },
+        { name: 'bukku_bill', label: 'Bukku bill', value: v.bukku_bill || '', placeholder: 'PI-00231', required: false,
+          act: may('work') ? ['Read bill', readBillInto] : null },
         { name: 'note', label: 'Note', rows: 2, value: v.note || '', required: false }
       ],
       check: function (x) { return !x.type_id ? SAID['bad-type'] : ''; }

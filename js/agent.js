@@ -392,7 +392,8 @@
       return Promise.all([team(), db.rpc('team_task_takers')]).then(function (g) {
         var takers = Array.isArray(g[1].data) ? g[1].data : null;
         var q = clean(a.query).toLowerCase();
-        return listed('colleagues', (people || []).filter(function (m) {
+        var A = window.ADspaceAdmin;
+        return listed('colleagues', (A && A.choosable ? A.choosable(people) : (people || [])).filter(function (m) {
           return m.active && (!takers || takers.indexOf(m.id) > -1) &&
             (!q || String(m.name || '').toLowerCase().indexOf(q) > -1 || String(m.staff_code || '').toLowerCase() === q);
         }).map(function (m) { return { person_id: m.id, name: m.name, employee_id: m.staff_code || null }; }), 25);
