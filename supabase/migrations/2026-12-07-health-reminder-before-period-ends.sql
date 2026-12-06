@@ -69,7 +69,7 @@ begin
     if not (v_self or v_health) then continue; end if;
     if v_self and v_health then
       v_title := 'Rate yourself for ' || public.perf_month_word(v_last) || ' and check in on your health by '
-                 || public.register_day(v_end) || '.';
+                 || public.register_day(v_end) || ' (' || trim(to_char(v_end, 'FMDay')) || ').';
     elsif v_self then
       v_title := 'Rate yourself for ' || public.perf_month_word(v_last) || '.';
     else
