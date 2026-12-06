@@ -85,7 +85,15 @@
     'too-many-fields': 'Add up to 10 fields.',
     'bad-fields': 'Fill in every field.',
     'bad-email': 'Enter a valid email address.',
-    'bad-how': 'Choose how the client signs.'
+    'bad-how': 'Choose how the client signs.',
+    /* A template that upgrades a document type (LETTERS ON TEMPLATES, 2026-12-05). */
+    'bad-format': 'This template replaces a letter type, so it stays an Official letter. Choose Official letter.',
+    'no-member': 'Choose the colleague.',
+    'no-nric': 'Enter the colleague\'s NRIC.',
+    'bad-nric': 'Enter the NRIC as 12 digits, or the Passport No.',
+    'no-staff-code': 'Add this colleague\'s Employee ID in Team first.',
+    'no-client-code': 'Add this client\'s Client ID in Clients first.',
+    'no-type': 'This template is no longer offered. Choose another.'
   };
   function said(d, fallback) {
     if (!d) return fallback;
@@ -99,7 +107,8 @@
   var MISSING = { 'recipient name': 'Enter the recipient\'s name.', attention: 'Enter the name under Attention.',
     company: 'Choose a client, or enter the recipient\'s name.', address: 'Enter the address.', subject: 'Enter the subject.',
     date: 'Choose the date.', 'signer name': 'Choose who signs the document.',
-    'signer title': 'Choose who signs the document. Their designation is set in Team.' };
+    name: 'Choose the colleague.', 'first name': 'Choose the colleague.', role: 'Choose the colleague. Add their position in Team first.',
+    'signer title': 'Choose who signs the document. Add their position in Team first.' };
   function missingWord(f) { return MISSING[f] || 'Fill in every field the template holds.'; }
   function rpcFail(r, fallback) {
     return r && r.error && /function|schema cache/i.test(r.error.message || '') ? W.line.notYet : fallback;
@@ -120,7 +129,7 @@
   }
   function membersRead() {
     if (st.members) return Promise.resolve(st.members);
-    return Promise.resolve(db.from('team_members').select('id, name, designation, active').eq('active', true).order('name')).then(function (r) {
+    return Promise.resolve(db.from('team_members').select('id, name, designation, staff_code, active').eq('active', true).order('name')).then(function (r) {
       st.members = (r && !r.error && r.data) || [];
       return st.members;
     }).catch(function () { st.members = []; return st.members; });
@@ -168,6 +177,25 @@
      as the PDF will (js/api.js, the one copy of the list). */
   function agency(s) { return API.agencyFill ? API.agencyFill(String(s == null ? '' : s)) : String(s == null ? '' : s); }
 
+  /* A date picked at issue as the database writes it: 1 December 2026
+     (中文 2026年12月1日). */
+  function longDate(iso, zh) {
+    var C = window.ADspaceClock, p = iso && C && C.parts ? C.parts(String(iso).slice(0, 10)) : null;
+    if (!p) return '';
+    return zh ? p.y + '年' + (p.mo + 1) + '月' + p.d + '日' : p.d + ' ' + C.LONG[p.mo] + ' ' + p.y;
+  }
+  /* An HR letter: a template HR uses, or one upgrading an HR letter type. */
+  function isHr(t) { return Boolean(t) && (t.family === 'hr' || t.use_section === 'register.hr'); }
+  /* A template upgrading a document type keeps the type's reference
+     (LETTERS ON TEMPLATES, 2026-12-05), spelled with what is known: a
+     client letter ACL/{Client ID}/{YYMMDD}{NN}, an HR letter
+     ADHR/{Employee ID}/{code}{YYMM}. */
+  function typeRef(t, code, iso) {
+    var d = String(iso || '').replace(/-/g, '').slice(2);
+    var ymd = d.length === 6 ? d : '{YYMMDD}', ym = d.length === 6 ? d.slice(0, 4) : '{YYMM}';
+    if (t.family === 'hr') return 'ADHR/' + (code || '{Employee ID}') + '/' + (t.type_code || 'GL') + ym;
+    return 'ACL/' + (code || '{Client ID}') + '/' + ymd + '{NN}';
+  }
   /* A template's PDF from words and values: the same snapshot a document
      holds, drawn by js/letters.js. */
   function draft(t, words, values, serial) {
@@ -180,10 +208,15 @@
       company: (values && (values.company || values['recipient name'])) || '{company}' };
     var sig = values && values['signer name'] ? { name: values['signer name'], designation: values['signer title'] || '' }
       : { name: '{signer name}', designation: '{signer title}' };
+    /* An HR letter to a colleague is addressed as every HR letter is: the
+       name, the role and the Employee ID. */
+    var mb = values && values.member, hr = Boolean(mb) || t.family === 'hr';
     return {
-      serial: serial || 'PREVIEW', draft: true, family: 'other', kind: t.name || 'Document', signed: Boolean(t.signed),
-      issued_at: (values && values.iso) || today(), title: f(words.subject), salutation: '', closing: '',
-      recipient: t.format === 'letter' && t.recipient !== false ? { name: f(t.to_line), attn: f(t.attention_line), address: f(t.address_line), date: f(t.date_line) }
+      serial: serial || 'PREVIEW', draft: true, family: hr ? 'hr' : 'other', kind: t.name || 'Document', signed: Boolean(t.signed),
+      issued_at: (values && values.iso) || today(), title: f(words.subject), salutation: '', closing: f(t.closing_line || ''),
+      recipient: hr ? { name: mb ? mb.name : '{name}', role: mb ? mb.designation || '' : '{role}', staff_code: mb ? mb.staff_code || '' : '',
+          ic: (values && values.nric) || '', date: f(t.date_line) }
+        : t.format === 'letter' && t.recipient !== false ? { name: f(t.to_line), attn: f(t.attention_line), address: f(t.address_line), date: f(t.date_line) }
         : { date: f(t.date_line) },
       body: body, languages: [lang], signatory: sig
     };
@@ -340,6 +373,12 @@
     $('dtplChopNote').hidden = st.chop;
     var img = $('dtplChopImg'), u = W.absUrl(st.chopUrl);
     if (u && img.getAttribute('src') !== u) img.setAttribute('src', u);
+    /* A template upgrading a document type keeps its type's reference and
+       stays an Official letter (LETTERS ON TEMPLATES, 2026-12-05). */
+    var ty = mg.editing && mg.editing.type_id ? mg.editing : null;
+    $('dtplSeriesWrap').hidden = Boolean(ty); $('dtplNextWrap').hidden = Boolean(ty); $('dtplSeriesFixed').hidden = !ty;
+    if (ty) $('dtplSeriesWord').textContent = typeRef(ty, '', '');
+    $('dtplClosingRow').hidden = !letter;
     $('dtplNext').textContent = nextRef($('dtplSeries').value) || '—';
     $('dtplPrevNote').hidden = !isOn('dtplSealed') || internal;
   }
@@ -348,10 +387,13 @@
     return {
       name: $('dtplName').value.trim(), language: $('dtplLang').value, format: $('dtplFormat').value,
       internal: !letter && isOn('dtplInternal'), signed: isOn('dtplSigned'),
-      series: $('dtplSeries').value, to_line: $('dtplTo').value.trim(), attention_line: $('dtplAttn').value.trim(),
+      series: mg.editing && mg.editing.type_id ? 'type' : $('dtplSeries').value, to_line: $('dtplTo').value.trim(), attention_line: $('dtplAttn').value.trim(),
       address_line: $('dtplAddr').value.trim(), date_line: $('dtplDate').value.trim(),
       subject: $('dtplSubject').value.trim(), body: $('dtplBody').value.replace(/\r/g, '').trim(),
+      closing_line: letter ? $('dtplClosing').value.trim() : '',
       use_section: $('dtplUse').value, use_level: $('dtplUseLevel').value,
+      type_id: mg.editing ? mg.editing.type_id || null : null, family: mg.editing ? mg.editing.family || null : null,
+      type_code: mg.editing ? mg.editing.type_code || null : null,
       recipient: !letter || isOn('dtplRcptOn'), client_signs: isOn('dtplClientSigns'), sign_how: $('dtplHow').value,
       client_chop: isOn('dtplClientChop'), company_chop: isOn('dtplChop'), sealed: isOn('dtplSealed'),
       signer_id: $('dtplSigner').value || null, issue_fields: mg.own.slice(), chop_url: st.chopUrl
@@ -384,7 +426,7 @@
       return '<button class="btn btn-sm" type="button" data-field="' + esc(f) + '">{' + esc(f) + '}</button>';
     }).join('');
   }
-  var TYPE_WORD = { list: 'List', text: 'Text' };
+  var TYPE_WORD = { list: 'List', text: 'Text', date: 'Date', paragraph: 'Paragraph' };
   function paintOwn() {
     var box = $('dtplOwn');
     box.innerHTML = mg.own.map(function (f, i) {
@@ -405,7 +447,7 @@
       title: f ? 'Edit field' : 'Add field', go: f ? 'Save' : 'Add',
       fields: [
         { name: 'name', label: 'Field name', value: f ? f.name : '', required: true, note: 'Written in the body as {field name}.' },
-        { name: 'type', label: 'Type', choices: [['text', 'Text'], ['list', 'List']], seg: true, value: f ? f.type : 'text' },
+        { name: 'type', label: 'Type', choices: [['text', 'Text'], ['list', 'List'], ['date', 'Date'], ['paragraph', 'Paragraph']], seg: true, value: f ? f.type : 'text' },
         { name: 'hint', label: 'Example', value: f ? f.hint || '' : '', required: false }],
       check: function (v) {
         var n = String(v.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -417,10 +459,10 @@
       }
     }, function (v) {
       var n = String(v.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-      var next = { name: n, type: v.type === 'list' ? 'list' : 'text', hint: String(v.hint || '').trim() };
+      var next = { name: n, type: TYPE_WORD[v.type] ? v.type : 'text', hint: String(v.hint || '').trim() };
       if (f) {
         /* A renamed field is renamed in the words that hold it. */
-        if (f.name !== n) ['dtplBody', 'dtplSubject', 'dtplTo', 'dtplAttn', 'dtplAddr', 'dtplDate'].forEach(function (id) {
+        if (f.name !== n) ['dtplBody', 'dtplSubject', 'dtplTo', 'dtplAttn', 'dtplAddr', 'dtplDate', 'dtplClosing'].forEach(function (id) {
           $(id).value = $(id).value.replace(new RegExp('\\{\\s*' + f.name.replace(/ /g, '\\s+') + '\\s*\\}', 'gi'), '{' + n + '}');
         });
         mg.own[i] = next;
@@ -431,6 +473,9 @@
   }
   function openEdit(t, copy) {
     mg.editing = copy ? null : t;
+    /* A copy is a template of its own: it takes a series, not the type's
+       reference. */
+    if (copy && t && t.type_id) t = Object.assign({}, t, { type_id: null, family: null, type_code: null, series: 'doc_letter' });
     var v = t || { language: 'en', format: 'letter', signed: true, series: 'doc_letter', to_line: '{recipient name}',
       attention_line: '{attention}', address_line: '{company}\n{address}', date_line: '{date}', subject: '', body: '',
       recipient: true, client_signs: false, sign_how: 'online', client_chop: false, company_chop: false, sealed: false, issue_fields: [] };
@@ -455,6 +500,12 @@
     $('dtplTo').value = v.to_line || ''; $('dtplAttn').value = v.attention_line || '';
     $('dtplAddr').value = v.address_line || ''; $('dtplDate').value = v.date_line || '';
     $('dtplSubject').value = v.subject || ''; $('dtplBody').value = v.body || '';
+    $('dtplClosing').value = v.closing_line || '';
+    /* An HR letter type stays HR's; a client letter type is never HR's. */
+    Array.prototype.forEach.call($('dtplUse').options, function (o) {
+      o.hidden = Boolean(v.type_id) && (v.family === 'hr') !== (o.value === 'register.hr');
+    });
+    $('dtplFormat').disabled = Boolean(v.type_id);
     mg.own = (v.issue_fields || []).map(function (f) { return { name: f.name, type: f.type, hint: f.hint || '' }; });
     paintOwn();
     ['dtplLang', 'dtplFormat', 'dtplHow'].forEach(function (id) { if (window.ADspaceForm && window.ADspaceForm.segment) window.ADspaceForm.segment($(id)); });
@@ -491,7 +542,8 @@
       p_date_line: v.date_line, p_subject: v.subject, p_body: v.body, p_use_section: v.use_section, p_use_level: v.use_level,
       p_expected: t ? t.updated_at : null,
       p_signing: { recipient: v.recipient, client_signs: v.client_signs, sign_how: v.sign_how, client_chop: v.client_chop,
-        company_chop: v.company_chop, sealed: v.sealed, signer_id: v.signer_id, fields: v.issue_fields }
+        company_chop: v.company_chop, sealed: v.sealed, signer_id: v.signer_id, fields: v.issue_fields },
+      p_closing: v.closing_line
     }).then(function (r) {
       b.disabled = false;
       var d = r.data || {};
@@ -507,9 +559,9 @@
   }
 
   // ---- Documents › New document -----------------------------------------------
-  var nd = { clients: null, members: [], contact: null, idem: '', done: null, seq: 0, opened: null, lists: {} };
+  var nd = { clients: null, members: [], contact: null, idem: '', done: null, seq: 0, opened: null, lists: {}, nric: {} };
   function ndTpl() { return byId($('ndTpl').value); }
-  function words(t) { return [t.format === 'letter' && t.recipient === false ? '' : [t.to_line, t.attention_line, t.address_line].join('\n'), t.date_line, t.subject, t.body].join('\n'); }
+  function words(t) { return [t.format === 'letter' && t.recipient === false ? '' : [t.to_line, t.attention_line, t.address_line].join('\n'), t.date_line, t.subject, t.body, t.closing_line || ''].join('\n'); }
   function holds(t, f) { return new RegExp('\\{\\s*' + f.replace(/ /g, '\\s+') + '\\s*\\}', 'i').test(words(t)); }
   /* A field filled at issue: a line of text, or a list typed an item at a
      time (Enter or a comma adds it, × takes it off). */
@@ -525,6 +577,14 @@
         return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
           '<div class="dtpl-listbox" data-list="' + esc(f.name) + '"><span class="dtpl-items"></span>' +
           '<input class="dtpl-listin" id="' + ownId(i) + '" maxlength="80" placeholder="' + esc(f.hint || 'Add') + '"></div></div></div>';
+      }
+      if (f.type === 'date') {
+        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
+          '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" type="date"></div></div>';
+      }
+      if (f.type === 'paragraph') {
+        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
+          '<textarea class="textarea" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" rows="5" maxlength="6000" placeholder="' + esc(f.hint || '') + '"></textarea></div></div>';
       }
       return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
         '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" maxlength="400" placeholder="' + esc(f.hint || '') + '"></div></div>';
@@ -556,7 +616,7 @@
         out[f.name] = (nd.lists[f.name] || []).concat(left ? [left] : []);
       } else {
         var el = document.querySelector('#ndOwn [data-own="' + f.name.replace(/"/g, '') + '"]');
-        out[f.name] = el ? el.value.trim() : '';
+        out[f.name] = el ? (f.type === 'paragraph' ? el.value.replace(/\r/g, '').trim() : el.value.trim()) : '';
       }
     });
     return out;
@@ -568,10 +628,21 @@
     return items.slice(0, -1).join(zh ? '、' : ', ') + (zh ? '和' : ' and ') + items[items.length - 1];
   }
   function memberOf(id) { return nd.members.filter(function (m) { return m.id === id; })[0]; }
+  function ndMember() { return isHr(ndTpl()) ? memberOf($('ndMember').value) : null; }
   function ndShape() {
     var t = ndTpl();
     if (!t) return;
-    var letter = t.format === 'letter', rcpt = letter && t.recipient !== false;
+    /* An HR letter names its colleague and is shared with them by default,
+       as every HR letter is; it is addressed by the colleague's record, so
+       it asks no recipient and no client (LETTERS ON TEMPLATES, 2026-12-05). */
+    var hr = isHr(t), mb = ndMember();
+    $('ndMemberWrap').hidden = !hr; $('ndClientWrap').hidden = hr; $('ndShareRow').hidden = !hr;
+    /* An HR letter carries the colleague's NRIC after the Employee ID:
+       Personnel's where it holds one, else typed here. */
+    $('ndNricWrap').hidden = t.family !== 'hr';
+    ndNric(mb);
+    $('ndShareWord').textContent = 'Share with ' + (mb && mb.name ? mb.name.split(' ')[0] : 'the colleague');
+    var letter = t.format === 'letter', rcpt = letter && t.recipient !== false && t.family !== 'hr' && !mb;
     $('ndRcpt').hidden = !rcpt && !t.client_signs;
     ['ndToWrap', 'ndAttnWrap', 'ndAddrWrap'].forEach(function (id) { $(id).hidden = !rcpt; });
     $('ndEmailWrap').hidden = !t.client_signs;
@@ -583,9 +654,25 @@
     $('ndSignerName').textContent = fixed ? fixed.name + (fixed.designation ? ' · ' + fixed.designation : '') : '';
     $('ndClientSigns').hidden = !t.client_signs;
     $('ndClientHow').textContent = t.sign_how === 'paper' ? 'On paper, scan' : 'Online, email code';
-    var nx = nextRef(t.series);
-    $('ndRef').textContent = nx ? nx + ' (next in ' + W.line.docSeries[t.series] + ')' : W.line.docSeries[t.series] || '';
+    var nx = nextRef(t.series), cl = clientOf($('ndClient').value);
+    $('ndRef').textContent = t.series === 'type' ? typeRef(t, t.family === 'hr' ? mb && mb.staff_code : cl && cl.client_code, $('ndDate').value || today())
+      : nx ? nx + ' (next in ' + W.line.docSeries[t.series] + ')' : W.line.docSeries[t.series] || '';
     paintOwnFields(t);
+  }
+  function ndNric(mb) {
+    var box = $('ndNric'), put = function (h) {
+      box.placeholder = h && h.held ? 'On file, ends ' + h.ends : '';
+      box.setAttribute('aria-required', h && h.held ? 'false' : 'true');
+    };
+    if (!mb) { put(null); return; }
+    if (nd.nric[mb.id]) { put(nd.nric[mb.id]); return; }
+    put(null);
+    Promise.resolve(db.rpc('doc_member_nric', { p_member: mb.id })).then(function (r) {
+      var d = r && r.data || {};
+      if (r.error || d.error) return;
+      nd.nric[mb.id] = { held: Boolean(d.held), ends: d.ends || '' };
+      if (ndMember() === mb) put(nd.nric[mb.id]);
+    }).catch(function () {});
   }
   function clientOf(id) { return (nd.clients || []).filter(function (c) { return c.id === id; })[0]; }
   /* The recipient from the client record: its registered name, billing
@@ -619,19 +706,34 @@
       subject: $('ndSubject').value.trim(), 'signer name': sg ? sg.name : '', 'signer title': sg ? sg.designation || '' : '',
       email: $('ndEmail').value.trim(), own: t ? ndOwnValues(t) : {}
     };
-    if (t) Object.keys(v.own).forEach(function (k) { v[k] = Array.isArray(v.own[k]) ? listWords(v.own[k], t.language === 'zh') : v.own[k]; });
+    var mb = ndMember(), zh = t && t.language === 'zh';
+    if (mb) { v.member = mb; v.name = mb.name; v['first name'] = String(mb.name || '').trim().split(' ')[0]; v.role = mb.designation || ''; }
+    if (mb && t && t.family === 'hr') v.nric = $('ndNric').value.replace(/\s/g, '').toUpperCase();
+    /* As the database writes it: Dear Ms Aina Rahman, else Dear Sir/Madam, */
+    v.greeting = zh ? (v.attention ? '尊敬的' + v.attention + '：' : '尊敬的先生/女士：') : 'Dear ' + (v.attention || 'Sir/Madam') + ',';
+    if (t) Object.keys(v.own).forEach(function (k) {
+      var f = (t.issue_fields || []).filter(function (x) { return x.name === k; })[0] || {};
+      v[k] = Array.isArray(v.own[k]) ? listWords(v.own[k], t.language === 'zh') : f.type === 'date' ? longDate(v.own[k], t.language === 'zh') : v.own[k];
+    });
     return v;
   }
   /* A field the words hold and nothing fills is named before anything is
      drawn or spent; the reference is the database's at Issue. */
   function ndMissing(t, v) {
     var miss = '';
-    ['recipient name', 'attention', 'company', 'address', 'subject', 'signer name', 'signer title']
+    ['recipient name', 'attention', 'company', 'address', 'subject', 'signer name', 'signer title', 'name', 'first name', 'role']
       .concat((t.issue_fields || []).map(function (f) { return f.name; })).some(function (f) {
+        if (f === 'attention' && attnAlone(t)) return false;
         if (holds(t, f) && !String(v[f] || '').trim()) { miss = f; return true; }
         return false;
       });
     return miss;
+  }
+  /* A letter to no one by name leaves its Attn line out, as the database
+     does: {attention} held by that line alone is never asked. */
+  function attnAlone(t) {
+    return String(t.attention_line || '').trim() === '{attention}' &&
+      !/\{\s*attention\s*\}/i.test([t.to_line, t.address_line, t.date_line, t.subject, t.body, t.closing_line].join('\n'));
   }
   function ownWord(f) { return 'Fill in ' + f.charAt(0).toUpperCase() + f.slice(1) + '.'; }
   function ndGather(forIssue) {
@@ -639,6 +741,8 @@
     if (!t) { msg('ndMsg', 'Choose a template.'); return null; }
     var v = ndValues();
     if (forIssue) {
+      if (t.family === 'hr' && !v.member) { msg('ndMsg', SAID['no-member']); $('ndMember').focus(); return null; }
+      if (t.family === 'hr' && !v.nric && !(nd.nric[v.member.id] || {}).held) { msg('ndMsg', SAID['no-nric']); $('ndNric').focus(); return null; }
       var miss = ndMissing(t, v);
       if (miss) { msg('ndMsg', MISSING[miss] ? missingWord(miss) : ownWord(miss)); return null; }
       if (t.signed && !v['signer name']) { msg('ndMsg', SAID['no-signatory']); $('ndSigner').focus(); return null; }
@@ -653,6 +757,8 @@
     var vals = {}, k;
     for (k in g.v) if (g.v[k] && k !== 'own') vals[k] = g.v[k];
     vals.reference = nextRef(g.t.series) || 'PREVIEW';
+    var held = g.v.member && nd.nric[g.v.member.id];
+    if (g.t.family === 'hr' && !vals.nric && held && held.held) vals.nric = '••••' + held.ends;
     var btn = $('ndPreview'), tab = window.ADspaceDocs.previewTab();
     btn.disabled = true;
     chopRead().then(function () {
@@ -675,10 +781,24 @@
     go.disabled = true; go.textContent = 'Issuing…';
     db.rpc('doc_template_issue', {
       p_template: g.t.id, p_client: $('ndClient').value || null,
-      p_values: { date: v.date, 'recipient name': v['recipient name'], attention: v.attention, company: v.company, address: v.address },
+      p_values: { date: v.date, 'recipient name': v['recipient name'], attention: v.attention, company: v.company, address: v.address,
+        nric: v.nric || '' },
       p_subject: v.subject, p_issued_at: v.iso,
       p_signatory: v['signer name'] ? { name: v['signer name'], designation: v['signer title'] } : null, p_idem: nd.idem,
-      p_fields: v.own, p_email: g.t.client_signs ? v.email || null : null, p_drafted_at: nd.opened
+      p_fields: v.own, p_email: g.t.client_signs ? v.email || null : null, p_drafted_at: nd.opened,
+      p_member: v.member ? v.member.id : null
+    }).then(function (r) {
+      var d = r.data || {};
+      /* Shared with the colleague it names, as every HR letter is
+         (`document_share`); a refusal says so and leaves the letter issued. */
+      if (!r.error && !d.error && !d.repeat && v.member && $('ndShare').checked) {
+        return Promise.resolve(db.rpc('document_share', { p_id: d.id, p_on: true })).then(function (s2) {
+          var x = s2 && s2.data || {};
+          if (s2.error || x.error) d.shareFail = true;
+          return r;
+        }).catch(function () { d.shareFail = true; return r; });
+      }
+      return r;
     }).then(function (r) {
       go.disabled = false; go.textContent = 'Issue';
       var d = r.data || {};
@@ -690,7 +810,7 @@
       var done = nd.done;
       window.ADspaceSheet.clean();
       window.ADspaceSheet.close();
-      if (done) done(d.serial + (d.repeat ? ' was already issued.' : ' issued.'), 'ok');
+      if (done) done(d.serial + (d.repeat ? ' was already issued.' : ' issued.') + (d.shareFail ? ' Not shared. Share it from its ⋯.' : ''), d.shareFail ? 'warn' : 'ok');
       /* Once issued, the document's record: its next step and its track. */
       record({ id: d.id, done: done });
     }).catch(function () { go.disabled = false; go.textContent = 'Issue'; msg('ndMsg', 'Not issued. Please try again.'); });
@@ -726,6 +846,13 @@
       $('ndClient').innerHTML = '<option value="">No client</option>' + cl.map(function (c) {
         return '<option value="' + esc(c.id) + '">' + esc(F && F.named ? F.named(c.client_code, c.name) : c.name) + '</option>';
       }).join('');
+      var people = nd.members.filter(function (m) { return !(admin().isSystem && admin().isSystem(m)); })
+        .sort(function (a, b) { return String(a.staff_code || '~').localeCompare(String(b.staff_code || '~')); });
+      $('ndMember').innerHTML = '<option value="">Choose a colleague</option>' + people.map(function (m) {
+        return '<option value="' + esc(m.id) + '">' + esc(F && F.named ? F.named(m.staff_code, m.name) : m.name) + '</option>';
+      }).join('');
+      $('ndMember').value = o.member || '';
+      $('ndShare').checked = true;
       if (o.client) $('ndClient').value = o.client;
       if (o.tpl) $('ndTpl').value = o.tpl;
       var me = admin().me ? admin().me() : null;
@@ -733,7 +860,7 @@
         return '<option value="' + esc(m.id) + '">' + esc(m.name + (m.designation ? ' · ' + m.designation : '')) + '</option>';
       }).join('');
       if (me && me.id) $('ndSigner').value = me.id;
-      ['ndTo', 'ndAttn', 'ndAddr', 'ndSubject', 'ndEmail'].forEach(function (id) { $(id).value = ''; });
+      ['ndTo', 'ndAttn', 'ndAddr', 'ndSubject', 'ndEmail', 'ndNric'].forEach(function (id) { $(id).value = ''; });
       seeded = { to: '', addr: '', attn: '', email: '' };
       $('ndDate').value = today(); $('ndDate').max = today();
       ndShape(); ndSeed();
@@ -1059,8 +1186,14 @@
   }
   function paintPick() {
     var box = $('cdList');
-    var own = (st.rows || []).filter(function (t) { return t.may_use; });
-    var built = (st.builtins || []).filter(function (x) { return x.kind === 'type' && x.may_use && (!cd.o.mayType || cd.o.mayType(x)); });
+    /* From a client's record the templates for a client, from a colleague's
+       HR's; from Documents every one the colleague may use. */
+    var fam = cd.o.families || null;
+    var fits = function (hr) { return !fam || (fam.indexOf('hr') > -1 ? hr : fam.indexOf('client') > -1 ? !hr : true); };
+    var own = (st.rows || []).filter(function (t) { return t.may_use && fits(isHr(t)) && (!fam || fam.indexOf('client') < 0 || t.family !== 'hr'); });
+    var built = (st.builtins || []).filter(function (x) {
+      return x.kind === 'type' && x.may_use && (!cd.o.mayType || cd.o.mayType(x)) && (!fam || fam.indexOf(x.family) > -1);
+    });
     if (!own.length && !built.length) { box.innerHTML = '<p class="emptyline">No templates you can use. Please ask an admin.</p>'; return; }
     box.innerHTML = (own.length ? '<h4 class="fsec-h">Your templates</h4><div class="cd-group">' + own.map(function (t) {
       return pickRow('data-tpl="' + esc(t.id) + '"', t.name, formatWord(t));
@@ -1122,7 +1255,7 @@
       if (!b) return;
       var o = cd.o || {};
       window.ADspaceSheet.close();
-      if (b.hasAttribute('data-tpl')) ndOpen({ tpl: b.getAttribute('data-tpl'), opener: o.opener, done: o.done });
+      if (b.hasAttribute('data-tpl')) ndOpen({ tpl: b.getAttribute('data-tpl'), opener: o.opener, done: o.done, client: o.client || null, member: o.member || null });
       else if (o.issue) o.issue(b.getAttribute('data-type'));
     });
     on('ndClose', 'click', function () { window.ADspaceSheet.close(); });
@@ -1132,6 +1265,8 @@
     on('ndPreview', 'click', ndPreview);
     on('ndGo', 'click', ndIssue);
     on('ndClient', 'change', ndShape);
+    on('ndMember', 'change', ndShape);
+    on('ndDate', 'change', ndShape);
     on('ndOwn', 'keydown', function (e) {
       var inp = e.target.closest && e.target.closest('.dtpl-listin');
       if (!inp) return;
