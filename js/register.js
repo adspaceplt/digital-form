@@ -1195,7 +1195,7 @@
          picked, or the one kind this record takes), as New document is by its
          template (#1776 item 9). */
       var only = (opts.type || allowed.length === 1) && $('docKind').selectedIndex > -1 ? $('docKind').options[$('docKind').selectedIndex] : null;
-      $('docTitle').textContent = re ? 'Reissue ' + (only ? only.textContent : 'document') : only ? only.textContent : 'Issue document';
+      $('docTitle').textContent = re ? 'Reissue ' + (only ? only.textContent : 'document') : only ? only.textContent : 'Create document';
       $('docGo').textContent = re ? 'Reissue' : 'Issue';
       /* What a reissue fixes is what the document says; what it is, whose
          it is and its reference are not up for change. */

@@ -866,7 +866,7 @@
       $('ndTplWrap').hidden = !!(o.tpl && $('ndTpl').value === o.tpl);
       ndFix('ndClient', o.client && $('ndClient').value === o.client);
       ndFix('ndMember', o.member && $('ndMember').value === o.member);
-      $('ndHead').textContent = $('ndTplWrap').hidden ? byId(o.tpl).name : 'New document';
+      $('ndHead').textContent = $('ndTplWrap').hidden ? byId(o.tpl).name : 'Create document';
       var me = admin().me ? admin().me() : null;
       $('ndSigner').innerHTML = '<option value="">Choose</option>' + nd.members.map(function (m) {
         return '<option value="' + esc(m.id) + '">' + esc(m.name + (m.designation ? ' · ' + m.designation : '')) + '</option>';
