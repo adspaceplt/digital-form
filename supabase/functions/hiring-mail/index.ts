@@ -18,6 +18,11 @@
  *                                     outcome;
  *   { interviewId, kind: 'moved' }    that date changed, with the team's
  *                                     note to the candidate;
+ *   { …any by hand above, preview: true } the email as it will go,
+ *                                     before the press (PREVIEW BEFORE
+ *                                     SEND, 2026-12-06): nothing filed,
+ *                                     queued or sent;
+ *                                     → { ok, preview: { subject, to, html } }
  *   { candidateId, kind: 'outcome' }  the decision (step C): Keep in talent
  *                                     pool asks the candidate to agree on
  *                                     their page; Not proceed thanks them;
@@ -391,6 +396,13 @@ Deno.serve(async (req) => {
   if (gate.error || g.error || !tpl) return json({ error: gate.error ? 'needs-update' : g.error || 'needs-update' }, 200, origin);
   if (byHand && !g.hand) return json({ error: 'send-off' }, 200, origin);
   const w = words(m, tpl);
+  /* The email as it will go, before the press (PREVIEW BEFORE SEND,
+     2026-12-06): the same prepare, template and renderer; nothing filed,
+     queued or sent. */
+  if (b.preview === true) {
+    const { html } = await renderMail('candidate', String(m.kind), { subject: w.subject, body: w.body }, w.look);
+    return json({ ok: true, preview: { subject: w.subject, to: m.to, to_name: m.name || null, html } }, 200, origin);
+  }
   const off = byHand ? '' : offOf(g, tpl, tk);
   const done = (st: string, err: string | null) => isDoc ? db.rpc('hiring_doc_mail_done', { p_doc: id, p_status: st, p_error: err })
     : isConfirmed ? db.rpc('hiring_confirmed_mail_done', { p_doc: id, p_status: st, p_error: err })

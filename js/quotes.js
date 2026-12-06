@@ -1005,6 +1005,40 @@
   function askVals(v) {
     return { f: ASK_FIELDS.map(function (x) { return x[0]; }).filter(function (k) { return v[k] === 'on'; }), note: (v.note || '').trim() };
   }
+  /* What Ask for details sends, before Send email or Copy (PREVIEW BEFORE
+     SEND, 2026-12-06): the email as supplier-mail will send it and the
+     WhatsApp message as it will be copied, from the fields ticked and the
+     note (`quote_details_words`); nothing is asked or filed until the
+     press. */
+  function askPreview(q, ctx, byMail) {
+    return function (get, host) {
+      var v = {};
+      ASK_FIELDS.forEach(function (x) { var el = get(x[0]); v[x[0]] = el && el.checked ? 'on' : ''; });
+      v.note = (get('note') && get('note').value) || '';
+      var x = askVals(v);
+      if (!host.firstChild) {
+        host.innerHTML = (byMail ? '<p class="field-label">Email</p><div data-pv="mail"></div>' : '') +
+          '<p class="field-label">WhatsApp message</p><div data-pv="wa"></div>';
+      }
+      var none = !x.f.length && !x.note;
+      if (byMail) {
+        var mh = host.querySelector('[data-pv="mail"]');
+        if (none) { mh.innerHTML = ''; mh.classList.remove('mail-view'); }
+        else window.ADspaceMailView.soon(mh, function () { return { fn: 'supplier-mail', body: { quoteAsk: true, quotation: q.id, fields: x.f, note: x.note || null } }; },
+          function (code) { return ASK_SAID[code] || ''; });
+      }
+      var wa = host.querySelector('[data-pv="wa"]'), seq = wa.pvSeq = (wa.pvSeq || 0) + 1;
+      if (none) { window.ADspaceMailView.words(wa, null); return; }
+      clearTimeout(wa.pvT);
+      wa.pvT = setTimeout(function () {
+        ctx.db.rpc('quote_details_words', { p_id: q.id, p_fields: x.f, p_note: x.note || null, p_due: null, p_channel: 'whatsapp' }).then(function (r) {
+          if (seq !== wa.pvSeq) return;
+          var d = r.data || {};
+          window.ADspaceMailView.words(wa, !r.error && !d.error ? d.text : null);
+        }).catch(function () { if (seq === wa.pvSeq) window.ADspaceMailView.words(wa, null); });
+      }, 300);
+    };
+  }
   function askDetails(q, ctx) {
     var miss = q.details_asked_at && q.details_ask ? (q.details_ask.fields || []).reduce(function (o, k) { o[k] = true; return o; }, {}) : lacks(q);
     var note = q.details_asked_at && q.details_ask ? q.details_ask.note || '' : '';
@@ -1039,7 +1073,8 @@
       alt: byMail ? copy : null,
       fields: ASK_FIELDS.map(function (x) { return { name: x[0], label: x[1], tick: true, value: miss[x[0]] ? 'on' : '' }; })
         .concat([{ name: 'note', label: 'Note', rows: 2, required: false, value: note }]),
-      check: function (v) { var x = askVals(v); return !x.f.length && !x.note ? ASK_SAID['bad-fields'] : ''; }
+      check: function (v) { var x = askVals(v); return !x.f.length && !x.note ? ASK_SAID['bad-fields'] : ''; },
+      mail: askPreview(q, ctx, byMail)
     }, function (v, b) {
       if (!byMail) return copy.run(v, b);
       return ask(v).then(function (d) {

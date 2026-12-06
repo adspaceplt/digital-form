@@ -48,6 +48,8 @@
     /* A supplier holds no account manager (2026-10-27, SPF-6). */
     notSentAdspace: 'Not sent. Please try again, or contact ' + AGENCY.trading_name + '.',
     notSaved: 'Not saved. Please try again.',
+    /* A message copied for WhatsApp that did not reach the clipboard. */
+    notCopied: 'Not copied. Please try again.',
     /* A details form's lines, the client's and the supplier's alike
        (2026-11-20, the client pages' tone sweep). */
     linkExpired: 'Link expired', formEnds: 'This form is open until {d}.', formReceived: 'Details received',
@@ -192,6 +194,7 @@
     notSent: '未能提交，请重试或联系您的 ' + AGENCY.trading_name + ' 客户经理。',
     notSentAdspace: '未能提交，请重试或联系 ' + AGENCY.trading_name + '。',
     notSaved: '未能保存，请重试。',
+    notCopied: '未能复制，请重试。',
     linkExpired: '链接已过期', formEnds: '此表格开放至{d}。', formReceived: '资料已收到',
     formSubmitted: '此表格已提交。', tickToContinue: '请勾选后继续。',
     stepOf: '第{n}步，共{m}步', stepStart: '开始', stepBack: '返回', stepNext: '继续', stepExpect: '流程说明',

@@ -17,6 +17,9 @@
  *   copy  { action: 'copy', document }  a colleague's Email signed copy
  *         once sealed (`doc_sign_copy_ok` as the caller): the link, which
  *         then hands over the sealed copy.
+ *   send or copy with preview: true  the email as it will go, before the
+ *         press (`doc_sign_preview`, PREVIEW BEFORE SEND, 2026-12-06):
+ *         nothing filed or sent. → { ok, preview: { subject, to, html } }
  *
  * Cloudflare Turnstile guards `code` as it guards quote-request: with
  * TURNSTILE_SECRET unset every code is refused (`captcha`).
@@ -79,6 +82,17 @@ Deno.serve(async (req) => {
     if (!UUID.test(id)) return json({ error: 'bad-request' }, 400, origin);
     const asMe = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
     const kind = body.action === 'send' ? 'request' : 'copy';
+    /* The email as it will go, before the press (PREVIEW BEFORE SEND,
+       2026-12-06): `doc_sign_preview`'s checks and words, the same
+       renderer; nothing filed, no key made, nothing sent. */
+    if ((body as Record<string, unknown>).preview === true) {
+      const pv = await asMe.rpc('doc_sign_preview', { p_doc: id, p_kind: kind, p_email: body.email ? String(body.email) : null });
+      const m = (pv.data || {}) as Record<string, string>;
+      if (pv.error) return json({ error: /function|schema cache/i.test(pv.error.message) ? 'needs-update' : 'failed' }, 200, origin);
+      if (m.error) return json({ error: m.error }, 200, origin);
+      const { html } = await renderMail('docsign', kind, { subject: m.subject, body: m.body, button: m.button }, { url: m.url });
+      return json({ ok: true, preview: { subject: m.subject, to: m.to, to_name: m.to_name || null, html } }, 200, origin);
+    }
     const ok = kind === 'request'
       ? await asMe.rpc('doc_sign_send', { p_doc: id, p_email: body.email ? String(body.email) : null })
       : await asMe.rpc('doc_sign_copy_ok', { p_doc: id });
