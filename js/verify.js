@@ -140,17 +140,18 @@
        the right (2026-11-25, the approved boards); each label is said to a
        screen reader. The facts under the hairline say the rest once. */
     var sr = function (w) { return '<span class="cx-sr">' + esc(w) + ' </span>'; };
+    var facts = (a.by_code ? row(t().docId, '<span class="verify-code">' + esc(a.serial || '') + '</span>') : '') +
+      (d ? row(t().issued, esc(dayWord(d.issued_on))) : month ? row(t().issued, esc(monthWord(month))) : '') +
+      (d && d.document_id && !a.by_code ? row(t().docId, '<span class="verify-code">' + esc(d.document_id) + '</span>') : '');
     return '<div class="verify-head"><span class="verify-disc">' + ic('doccheck') + '</span>' +
       '<div class="verify-head-words"><b>' + sr(t().doc) + esc(kindWord(a.kind)) + '</b>' +
         /* A report or a script holds no reference: its Document ID is what
            was asked, and stands in the facts in the reference's place (2026-11-24). */
         (a.by_code ? '' : '<span class="verify-ref">' + sr(t().ref) + esc(a.serial || '') + '</span>') + '</div>' +
       '<span class="verify-state">' + sr(t().status) + '<span class="tone ' + stateTone(state) + '">' + esc(t().state[state] || state) + '</span></span></div>' +
-      '<dl class="verify-facts">' +
-      (a.by_code ? row(t().docId, '<span class="verify-code">' + esc(a.serial || '') + '</span>') : '') +
-      (d ? row(t().issued, esc(dayWord(d.issued_on))) : month ? row(t().issued, esc(monthWord(month))) : '') +
-      (d && d.document_id && !a.by_code ? row(t().docId, '<span class="verify-code">' + esc(d.document_id) + '</span>') : '') +
-      '</dl>';
+      /* No facts to say (the first answer where the name may stand for the
+         ID), no list and no hairline (2026-12-07, Issued by removed). */
+      (facts ? '<dl class="verify-facts">' + facts + '</dl>' : '');
   }
 
   /* How many times this document has been checked here, one small line
