@@ -2720,6 +2720,8 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
 }
 
 .iconbtn.is-done { color: var(--ok); background: var(--ok-bg); }
+/* A format applied where the caret stands (the rich text toolbar, js/rich.js). */
+.iconbtn.is-on { color: var(--ink); background: var(--tonal); }
 
 /* =========================================================================
    CREATOR CAMPAIGNS
