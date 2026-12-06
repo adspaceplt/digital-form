@@ -62,6 +62,8 @@
     badMobile: 'Enter a Malaysia or Singapore mobile number, for example 012-345 6789.',
     badPhone: 'Enter a Malaysia or Singapore number, for example 07-123 4567.',
     waBad: 'Enter a Malaysia or Singapore WhatsApp number.', waHint: 'Malaysia or Singapore number',
+    /* Too many codes asked for one address, /quote/, /sign/ and /careers/ alike. */
+    codesMany: 'Too many codes have been requested. Please try again in an hour.',
     brnBad: 'Enter the 12-digit Business Registration Number (BRN).',
     uenBad: 'Enter the 12-digit Business Registration Number (BRN) or the 9- or 10-character Unique Entity Number (UEN).',
     /* A form in steps, the quotation's and the details forms' alike
@@ -210,7 +212,8 @@
     rcvNow: '进行中', rcvByAdspace: AGENCY.trading_name + ' 审核', rcvByManager: '客户经理审核', accountManager: '您的客户经理', representative: '您的专属顾问', detailsSent: '资料已提交',
     badMobile: '请输入马来西亚或新加坡的手机号码，例如 012-345 6789。',
     badPhone: '请输入马来西亚或新加坡的电话号码，例如 07-123 4567。',
-    waBad: '请填写马来西亚或新加坡的 WhatsApp 号码。', waHint: '马来西亚或新加坡号码',
+    waBad: '请输入马来西亚或新加坡的 WhatsApp 号码。', waHint: '马来西亚或新加坡号码',
+    codesMany: '请求验证码次数过多，请一小时后再试。',
     brnBad: '请输入12位商业注册号码（BRN）。',
     uenBad: '请输入12位商业注册号码（BRN）或9或10位唯一实体编号（UEN）。',
     stillLoading: '仍在加载…',
