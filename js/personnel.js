@@ -666,7 +666,7 @@
   // ---- Employment terms --------------------------------------------------------------
   function openTerms(opener) {
     var rec = team.rec, m = team.m;
-    var people = (team.people || []).filter(function (t) { return t.active && t.id !== m.id && !(bridge.isSystem && bridge.isSystem(t.id)); });
+    var people = (bridge.choosable ? bridge.choosable(team.people) : (team.people || [])).filter(function (t) { return t.active && t.id !== m.id; });
     window.ADspaceConfirm.ask({
       title: 'Employment terms', go: 'Save', wait: true, opener: opener,
       fields: [
@@ -937,7 +937,7 @@
       call('personnel_export', { p_token: tok }, function (d) {
         if (relock(d, go)) return;
         if (d.error) { teamSay(said(d)); return; }
-        var set = d.settings || {}, rows = (d.rows || []).filter(function (x) { return !(bridge.isSystem && bridge.isSystem(x.member)); });
+        var set = d.settings || {}, rows = bridge.choosable ? bridge.choosable(d.rows) : (d.rows || []);
         var issues = [], emp = [], bank = [];
         rows.forEach(function (x) {
           var v = rowOf(x, set), p = problems(x, v);

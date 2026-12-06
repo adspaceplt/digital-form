@@ -774,7 +774,7 @@
   }
   function fillMembers() {
     var sel = $('docMember');
-    sel.innerHTML = '<option value="">Choose a colleague</option>' + state.members.filter(function (m) { return m.active !== false && !(window.ADspaceAdmin && window.ADspaceAdmin.isSystem && window.ADspaceAdmin.isSystem(m)); }).sort(F.byStaff).map(function (m) {
+    sel.innerHTML = '<option value="">Choose a colleague</option>' + (window.ADspaceAdmin && window.ADspaceAdmin.choosable ? window.ADspaceAdmin.choosable(state.members) : state.members).sort(F.byStaff).map(function (m) {
       return '<option value="' + esc(m.id) + '">' + esc(F.named(m.staff_code, m.name)) + '</option>';
     }).join('');
   }
@@ -1452,11 +1452,18 @@
   }
   /* Every type, offered or not; Issue keeps the offered ones. */
   function readTypes(then) {
-    db.from('doc_types').select('*').order('position').order('name').then(function (r) {
+    Promise.all([
+      db.from('doc_types').select('*').order('position').order('name'),
+      /* A type a template now issues (LETTERS ON TEMPLATES, 2026-12-05) is
+         that template's, listed in Document templates alone; its row stays
+         for the documents issued under it (QR, 2026-12-06). */
+      db.rpc('doc_types_on_template').then(function (x) { return x && !x.error && Array.isArray(x.data) ? x.data : []; }).catch(function () { return []; })
+    ]).then(function (g) {
+      var r = g[0];
       if (r.error) { then(r.error); return; }
-      dt.all = r.data || [];
-      state.allTypes = dt.all;
-      state.types = dt.all.filter(function (t) { return t.active !== false; });
+      state.allTypes = r.data || [];
+      dt.all = state.allTypes.filter(function (t) { return g[1].indexOf(t.id) < 0; });
+      state.types = state.allTypes.filter(function (t) { return t.active !== false; });
       then(null);
     }).catch(function (e) { then(e || new Error('read')); });
   }
