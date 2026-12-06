@@ -2592,7 +2592,7 @@
         if (!act) return;
         if (nx.act === 'message') { window.ADspaceAdmin.waCopy(b, nx.message, { purpose: 'suggested', client: i.client_id || null }); return; }
         var AG = window.ADspaceAgent;
-        if (!AG || !AG.propose || !AG.propose(act[1], watchInput(i, nx))) { msg.className = 'msg err'; msg.textContent = 'The Assistant is not available. Press Open instead.'; }
+        if (!AG || !AG.propose || !AG.propose(act[1], watchInput(i, nx))) { msg.className = 'msg err'; msg.textContent = 'The Assistant is not available. Open the item instead.'; }
       });
       load();
     }
