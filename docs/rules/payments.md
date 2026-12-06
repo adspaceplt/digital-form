@@ -7,7 +7,7 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
   (`pos_may`); every `pos_*` function re-checks it and the client's scope
   (`client_seen`), never the page alone. `pos_payments` has RLS on, no
   policy, no grant. The page is behind the sign-in gate (`js/gate.js`,
-  `docs/rules/security.md`): signed out, the console's sign-in and back;
+  `docs/rules/security.md`): signed out, the gate's cover with Sign in, to the console's sign-in and back;
   below Finance access, the gate's cover titled POS. The page's own
   markup (the list and its sheets) is drawn by `js/pos.js` only once
   `pos_list` answers, so neither the refused page nor its head names

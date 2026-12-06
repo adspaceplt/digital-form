@@ -4,8 +4,10 @@
  * (js/api.js) and asks the database whether the person may open it;
  * this script does the two things around that answer, the same on every page:
  *
- *   ADspaceGate.signIn()      — signed out: straight to the console's sign-in,
- *                               /admin/?next=<this path>, no page in between
+ *   ADspaceGate.out(title, again) — signed out: the cover with Sign in, to
+ *                               /admin/?next=<this path>; `again` looks once more
+ *                               when the person returns signed in from another tab
+ *   ADspaceGate.signIn()      — to the console's sign-in with this path held
  *   ADspaceGate.refuse(title) — signed in without access: the cover, the page's
  *                               short name over two lines and Back to the portal
  *   ADspaceGate.safe(path)    — the path itself where it is a page on this
@@ -60,18 +62,20 @@
     return safe(v);
   }
 
-  function signIn() {
+  /* The console's sign-in, holding this page's path for the way back. */
+  function signInUrl() {
     var here = safe(location.pathname + location.search + location.hash) || '';
-    location.replace('/admin/' + (here ? '?next=' + encodeURIComponent(here) : ''));
+    return '/admin/' + (here ? '?next=' + encodeURIComponent(here) : '');
   }
+  function signIn() { location.assign(signInUrl()); }
 
   function esc(s) { return window.ADspaceWords ? window.ADspaceWords.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, ''); }
 
   /* The cover, in the page's main column, every other part of it put away
-     and out of the tab order. Its two sentences are one line of text, which
-     the cover family breaks a sentence a line (js/maintenance.js). */
-  function refuse(title) {
-    var I = window.ADspaceIcons;
+     and out of the tab order: the lock, the page's short name, an optional
+     line (two sentences break a sentence a line, js/maintenance.js) and one
+     act. */
+  function draw(title, line, act) {
     var main = document.querySelector('main') || document.body;
     var box = document.getElementById('gateCover');
     [].forEach.call(main.children, function (el) {
@@ -86,15 +90,32 @@
     }
     box.hidden = false;
     box.innerHTML = '<div class="cover-inner"><div class="cover-panel" data-glyph="lock">' +
-      '<h2 id="gateTitle">' + esc(title) + '</h2>' +
-      '<p>' + esc('Your account does not have access. Please ask an admin.') + '</p>' +
-      '<div class="cover-acts"><a class="btn" id="gateBack" href="/admin/">' +
-        (I ? I.glyph('back') : '') + esc('Back to the portal') + '</a></div>' +
-      '</div></div>';
+      '<h2 id="gateTitle">' + esc(title) + '</h2>' + (line ? '<p>' + esc(line) + '</p>' : '') +
+      '<div class="cover-acts">' + act + '</div></div></div>';
+  }
+
+  /* Signed out: the page's own cover with Sign in, never a jump to the
+     console by itself (the user, 2026-12-06). `again` is the page's own
+     look, asked when the person returns signed in from another tab. */
+  var watching = false;
+  function out(title, again) {
+    draw(title, '', '<a class="btn btn-primary" id="gateSignIn" href="' + esc(signInUrl()) + '">' + esc('Sign in') + '</a>');
+    if (watching || typeof again !== 'function') return;
+    watching = true;
+    var look = function () { if (document.visibilityState === 'visible' && document.getElementById('gateSignIn')) again(); };
+    window.addEventListener('focus', look);
+    document.addEventListener('visibilitychange', look);
+  }
+
+  /* Signed in without access. */
+  function refuse(title) {
+    var I = window.ADspaceIcons;
+    draw(title, 'Your account does not have access. Please ask an admin.',
+      '<a class="btn" id="gateBack" href="/admin/">' + (I ? I.glyph('back') : '') + esc('Back to the portal') + '</a>');
   }
 
   /* The console holds ?next before anything reads its address. */
   if (/^\/admin(\/|$)/.test(location.pathname)) keep();
 
-  window.ADspaceGate = { safe: safe, keep: keep, take: take, signIn: signIn, refuse: refuse };
+  window.ADspaceGate = { safe: safe, keep: keep, take: take, signIn: signIn, signInUrl: signInUrl, out: out, refuse: refuse };
 })();
