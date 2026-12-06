@@ -74,6 +74,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   This device
   (Theme, Passkeys, Notifications); Sign out. The Reports bar
   holds no AI usage (`tests/adminparts.js`, `tests/run.js`).
+- Saved settings = every display (QR, 2026-12-06): a value an admin saves is shown and used from its one store wherever it appears (a page, a client page, a PDF, an email, an edge function, a database function, a scheduled job), never a typed copy, a page-local default beside `FIRST`, a value held past its save, or read on a day other than its record's; a setting saved is either read or removed; the sweep of 2026-12-06 and its fixes are in `docs/DECISIONS.md` Part 3.
 - The Agency profile (AGENCY PROFILE EDITOR, 2026-11-29,
   `2026-11-29-agency-profile-editor.sql`): read once a visit through
   `agency_profile_read`, drawn from `ADspaceAgency` until it answers; each
