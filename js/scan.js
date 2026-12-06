@@ -338,18 +338,21 @@
   }
   /* Another portal page: opened here. A list in progress is asked about
      first, so it is never lost unasked; declined, that code is passed over
-     while the list stands. */
+     while the list stands. The question's script is fetched only then
+     (`#lazyScripts`, js/chrome.js): most visits never ask. */
   function leave(href) {
     var go = function () { camOff(); location.assign(href); };
     var n = st.rows.length;
-    if (!n || !window.ADspaceConfirm) { go(); return; }
+    if (!n) { go(); return; }
     st.asking = true;
-    window.ADspaceConfirm.ask({
-      title: 'Open this page?',
-      body: (n === 1 ? 'The scanned item' : 'The ' + n + ' scanned items') + ' will be cleared from this list.',
-      go: 'Open page',
-      no: function () { st.asking = false; passed[href] = true; }
-    }, function () { st.asking = false; go(); });
+    window.ADspaceChrome.need('confirm').then(function () {
+      window.ADspaceConfirm.ask({
+        title: 'Open this page?',
+        body: (n === 1 ? 'The scanned item' : 'The ' + n + ' scanned items') + ' will be removed.',
+        go: 'Open page',
+        no: function () { st.asking = false; passed[href] = true; }
+      }, function () { st.asking = false; go(); });
+    }).catch(function () { st.asking = false; msg('camMsg', 'The page could not be opened. Refresh the page.', 'warn'); });
   }
   /* One read: the item joins the list once; a code read again within a
      moment is the same code still in view. */
