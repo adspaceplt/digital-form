@@ -9409,7 +9409,10 @@
     });
   }
   /* The section a notice opens, as openNotif below decides it. */
+  /* An asset notice is the reader's own unless its link opens Team. */
+  function assetMine(x) { return !/[?&]s=team\b/.test(String(x.link || '')); }
   function notifSection(x) {
+    if (!x.task_id && /^asset\./.test(x.kind || '')) return assetMine(x) ? 'mine' : 'team';
     if (!x.task_id && x.kind === 'notice') return 'team';
     if (!x.task_id && /^abroad\./.test(x.kind || '')) return 'team';
     if (!x.task_id && /^(perf|health)\./.test(x.kind || '')) return x.kind === 'perf.disputed' ? 'team' : 'mine';
@@ -9477,10 +9480,9 @@
     }
     shutBell();
     markRead([id]);
-    /* An asset notice (COMPANY ASSETS, 2026-12-05) opens the colleague's
-       My records › Assets, where it is acknowledged; its link is the same
-       place, opened here so the view is chosen whatever was open before. */
-    if (!x.task_id && /^asset\./.test(x.kind || '')) {
+    /* An asset notice of the reader's own opens My records › Assets; one to
+       HR or an admin follows its link to Team › Assets below. */
+    if (!x.task_id && /^asset\./.test(x.kind || '') && assetMine(x)) {
       history.replaceState(null, '', '/admin/?s=mine&view=assets');
       when('mine', function () {
         if (window.ADspacePerf && window.ADspacePerf.openView) window.ADspacePerf.openView('assets');
