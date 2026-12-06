@@ -486,8 +486,8 @@
     'bukku-unreachable': W.line.bukkuNoAnswer,
     'bukku-refused': W.line.bukkuRefused,
     'not-found': 'No Bukku bill has this number. Check the number, then try again.',
-    'no-bill': 'A bill is no longer held. Press Read from Bukku, then try again.',
-    'moved-on': 'This can no longer be undone.',
+    'no-bill': 'This bill is no longer in Bukku. Press Read from Bukku, then try again.',
+    'moved-on': 'An asset has changed since, so the fill cannot be undone. Edit the asset instead.',
     nothing: 'Tick the assets to fill.',
     failed: 'The request failed. Please try again.'
   };
@@ -523,13 +523,13 @@
     var rows = d.rows || [], found = rows.filter(function (r) { return r.match; }), none = rows.filter(function (r) { return !r.match; });
     var n = Object.keys(bl.picked).length;
     $('astBillCount').textContent = d.bills ? plural(Number(d.bills), 'bill', 'bills') + ' read' : '';
-    $('astBillCount').title = d.read_at ? 'Latest read ' + at(d.read_at) : '';
+    $('astBillCount').title = d.read_at ? 'Read from Bukku ' + at(d.read_at) : '';
     $('astBillBulk').hidden = !found.length;
     $('astBillN').textContent = n + ' selected';
     $('astBillAll').checked = n > 0 && n === found.length;
     $('astBillAll').indeterminate = n > 0 && n < found.length;
     $('astBillTake').hidden = !n;
-    if (!d.bills) { UI.emptyLine(box, 'No Bukku bills read yet.', 'Read from Bukku', function () { readBills($('astBillRead')); }); return; }
+    if (!d.bills) { UI.emptyLine(box, 'No bills.', 'Read from Bukku', function () { readBills($('astBillRead')); }); return; }
     if (!rows.length) { UI.emptyLine(box, 'Every asset has its Bukku bill.', '', null); return; }
     box.innerHTML = '';
     var G = window.ADspaceGroup;
@@ -538,7 +538,7 @@
       box.appendChild(G.section({
         route: 'astbills', key: g[0], name: g[1], count: g[2].length, shut: g[0] === 'none' && G.shut('astbills', 'none', true),
         table: function () {
-          var t = G.table('svc-row ast-row ast-brow prow', ['Asset', 'Bill', 'Line', 'Amount', 'Match', '']);
+          var t = G.table('svc-row ast-row ast-brow prow', ['Asset', 'Bill', 'Item', 'Amount', 'Confidence', '']);
           G.more(t, g[2], 50, 'astbills', billRow);
           return t;
         }
@@ -580,7 +580,7 @@
           return step();
         }
         bl.reading = false; btn.disabled = false;
-        msg('astBillMsg', got ? 'Read ' + plural(got, 'bill', 'bills') + ' from Bukku.' : 'Every bill is read.', 'ok');
+        msg('astBillMsg', got ? 'Read ' + plural(got, 'bill', 'bills') + ' from Bukku.' : 'No new bills in Bukku.', 'ok');
         return loadBills();
       });
     };
@@ -602,7 +602,7 @@
         if (bridge.undoHere) bridge.undoHere(plural(list.length, 'asset', 'assets') + ' filled from Bukku bills.', function () {
           rpc('asset_bill_undo', { p_rows: d.before || [] }).then(function (u) {
             var ud = u.data || {};
-            if (u.error || ud.error) { msg('astBillMsg', u.error ? said(u) : billSaid(ud), 'err'); return; }
+            if (u.error || ud.error) { msg('astBillMsg', u.error ? said(u) : ud.error === 'moved-on' && ud.ref ? ud.ref + ' has changed since, so the fill cannot be undone. Edit the asset instead.' : billSaid(ud), 'err'); return; }
             st.rows = null;
             loadBills();
           });
@@ -644,7 +644,7 @@
         var amt = best ? (best.quantity && Number(best.quantity) > 1 && best.unit_price != null ? best.unit_price : best.amount) : null;
         if (amt != null && set('cost', Number(amt).toFixed(2))) done.push('cost');
       }
-      say(done.length ? 'Filled the ' + done.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' from ' + (b.number || num) + '.' : 'Nothing to fill from ' + (b.number || num) + '.', 'ok');
+      say(done.length ? 'Filled the ' + done.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' from ' + (b.number || num) + '.' : (b.number || num) + ' has no details to add.', 'ok');
     });
   }
 
