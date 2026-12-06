@@ -12,7 +12,7 @@
      this browser, the moment the page shows what it is for. */
   var GUIDE = { name: { en: 'Select your creators', zh: '挑选创作者' }, steps: [
     { at: '.cs-tick', text: { en: 'Select the creators for this campaign. Your selection is saved automatically.', zh: '勾选您希望合作的创作者，每次勾选都会自动保存。' } },
-    { at: '#confirmBtn', text: { en: 'Press Submit selection once your selection is final.', zh: '选定后，请点「提交选择」。' } }] };
+    { at: '#confirmBtn', text: { en: 'Submit your selection once it is final.', zh: '选定后，请提交您的选择。' } }] };
   var db  = API && API.client;
   var $   = function (id) { return document.getElementById(id); };
 

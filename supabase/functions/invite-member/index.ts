@@ -47,10 +47,10 @@ async function invitation(kind: string, greeting: string, link: string, n: strin
   const dear = 'Dear ' + greeting + ',';
   const body = client
     ? [dear, 'Thank you for choosing ' + n + '. Your Client Portal is now ready. It brings together your services and resources with ' + n + ' all in one place.',
-       'Please use the button below to open your Client Portal.', '{invoices}',
+       'Please open your Client Portal below.', '{invoices}',
        'After this first visit, you may sign in at any time with a code sent to this email address. Should you have any questions, please contact your ' + n + ' account manager.',
        'Yours sincerely,\n' + n]
-    : [dear, n + ' has given you access to the ' + n + ' Digital Portal. Please use the button below to sign in.', '{invoices}',
+    : [dear, n + ' has given you access to the ' + n + ' Digital Portal. Please sign in below.', '{invoices}',
        'After this first visit, you may sign in at any time with a code sent to this email address.', 'Yours sincerely,\n' + n];
   const subject = subjectOf(kind, n);
   /* The plain copy beside the HTML (2026-11-18): an email of HTML alone
