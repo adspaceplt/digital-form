@@ -20022,7 +20022,24 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (name === 'client_details_read') {
 
           var drep = clientRep(dcl, 'sales');
-          return dfOk({ brand: dcl.name, expires_at: df.expires_at, market: dcl.market === 'SG' ? 'SG' : 'MY',
+
+          var dn = function (v) { v = v == null ? '' : String(v).trim(); return v || null; };
+          var dks = (DB.client_contacts || []).filter(function (k) { return k.client_id === dcl.id && !k.archived_at; });
+          var dbk = dks.filter(function (k) { return dcl.bill_contact_id && k.id === dcl.bill_contact_id; })[0], dc = {};
+          if (!dbk && dn((dcl.bill_contact || '') + (dcl.bill_contact_phone || '') + (dcl.bill_contact_email || ''))) dc = { name: dcl.bill_contact, phone: dcl.bill_contact_phone, email: dcl.bill_contact_email };
+          else {
+            dbk = dbk || dks.filter(function (k) { return k.is_primary; })[0];
+            if (dbk) dc = { salutation: dbk.salutation, name: dbk.name, email: dbk.email,
+              phone: dn(dbk.phone) || (/^\+?[0-9][0-9 -]{6,}$/.test(String(dbk.whatsapp || '').trim()) ? String(dbk.whatsapp).trim() : null) };
+          }
+          var dq = ((DB.quotations || []).filter(function (q) { return q.client_id === dcl.id && q.source === 'website' && !q.removed_at && q.contact; })
+            .sort(function (x, y) { return String(y.issued_at || '').localeCompare(String(x.issued_at || '')); })[0] || {}).contact || {};
+          var dpre = { legal_name: dn(dcl.legal_name) || dn(dq.legal), company_no: dn(dcl.company_no) || dn(dq.brn), company_no_old: dn(dcl.company_no_old),
+            tin: dn(dcl.tin), sst_no: dn(dcl.sst_no), billing_address: dn(dcl.billing_address), finance_email: dn(dcl.finance_email),
+            contact_salutation: dn(dc.salutation) || dn(dq.salutation), contact_name: dn(dc.name) || dn(dq.name),
+            contact_phone: dn(dc.phone) || dn(dq.whatsapp), contact_email: dn(dc.email) || dn(dq.email) };
+          Object.keys(dpre).forEach(function (k) { if (dpre[k] == null) delete dpre[k]; });
+          return dfOk({ brand: dcl.name, expires_at: df.expires_at, market: dcl.market === 'SG' ? 'SG' : 'MY', prefill: dpre,
             rep: drep ? { name: drep.name, title: drep.designation || null, whatsapp: drep.card_on !== false && drep.card_mobile !== false && drep.mobile ? (function (d) { d = String(d).replace(/[^0-9]/g, ''); return d.length < 8 ? null : d.charAt(0) === '0' ? '60' + d.slice(1) : d.length === 8 ? '65' + d : d; })(drep.mobile) : null } : null });
         }
         var a = args.p_answers || {}, tr = function (v) { return String(v == null ? '' : v).trim(); };
