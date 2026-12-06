@@ -381,7 +381,7 @@
       elGo.textContent = DRq.go();
       elGo.className = 'btn btn-primary';
     }
-    elFields.hidden = !specs.length;
+    elFields.hidden = !specs.length && !o.mail;
     elFields.classList.toggle('has-half', specs.some(function (f) { return f && (f.half || f.third); }));
     elFields.classList.toggle('has-third', specs.some(function (f) { return f && f.third; }));
     specs.forEach(function (f, n) {
