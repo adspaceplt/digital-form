@@ -44,7 +44,7 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     WO-2612-C01; a revision's its own, WO-2611-C02-R1), no sequence of its
     own, so the two always match, one a quotation (`work_order_ref`; the
     user, 2026-12-04: "WO-{quotation serial}");
-  - an asset `AST-0001` (`id_formats` `asset`, 4 digits, 2 to 6, a running count, the next number above every one in use; Settings, Work: Numbering, Asset numbers; `docs/rules/assets.md`; the user's approved mockups, 2026-12-05);
+  - an asset `AST-0001` (`id_formats` `asset`, 4 digits, 2 to 6, a running count, the next number above every one in use, its separator Hyphen or None, `id_ref_next`; Settings, Work: Numbering, Asset numbers; `docs/rules/assets.md`; the user's approved mockups, 2026-12-05);
   - a payment link at /pos `ADP/{prefix}{YYMM}-{n}` (`id_formats` `payment`, PAY, 4 digits, 3 to 6, counted a month, taken at creation; Settings, Work: Numbering, Payment numbers; `docs/rules/payments.md`);
   - A new reference follows the house scheme (the user, 2026-11-26):
     the shortest prefix is the top of the structure and the longer ones

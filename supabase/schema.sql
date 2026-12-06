@@ -76337,256 +76337,6 @@ end $$;
 revoke all on function public.quote_details_submit(text, jsonb) from public;
 grant execute on function public.quote_details_submit(text, jsonb) to anon, authenticated;
 
-create or replace function public.quote_website_create(p_sel jsonb, p_contact jsonb, p_idem text)
-returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare
-  v_name  text := btrim(regexp_replace(coalesce(p_contact->>'name', ''), '\s+', ' ', 'g'));
-  v_email text := lower(btrim(coalesce(p_contact->>'email', '')));
-  v_wa    text := public.quote_website_number(p_contact->>'whatsapp');
-  v_brand text := btrim(regexp_replace(coalesce(p_contact->>'brand', ''), '\s+', ' ', 'g'));
-  v_ind   text;
-  v_lang  text := case when p_contact->>'lang' = 'zh' then 'zh' else 'en' end;
-  v_sal   text := nullif(btrim(coalesce(p_contact->>'salutation', '')), '');
-  v_start text;
-  v_on    date;
-  v_reg   jsonb;
-  v_cm    text := nullif(btrim(replace(coalesce(p_contact->>'comments', ''), E'\r', '')), '');
-  v_key   text;
-  v_match jsonb;
-  v_hold  boolean := false;
-  v_col   text;
-  v_lead  public.clients;
-  v_idem  text := nullif(btrim(coalesce(p_idem, '')), '');
-  v_sel   jsonb;
-  v_q     public.quotations;
-  v_c     public.clients;
-  v_base  text;
-  v_slug  text;
-  v_n     int := 1;
-  v_r     jsonb;
-  v_new   boolean := false;
-  v_known boolean := false;
-  v_hits  int;
-  v_pic   uuid;
-  v_chk   jsonb;
-begin
-  if v_idem is null or length(v_idem) > 80 then return jsonb_build_object('error', 'bad-request'); end if;
-  -- The quotation portal covered (Page availability) makes nothing.
-  if public.page_covered('quote') then return jsonb_build_object('error', 'unavailable'); end if;
-  select * into v_q from public.quotations q
-   where q.idem = v_idem and q.source = 'website' and lower(q.contact->>'email') = v_email;
-  if v_q.id is not null then
-    return jsonb_build_object('ok', true, 'ref', v_q.ref, 'key', v_q.access_key, 'again', true);
-  end if;
-  if length(v_name) < 2 or length(v_name) > 80 then return jsonb_build_object('error', 'bad-name'); end if;
-  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(v_email) > 160 then return jsonb_build_object('error', 'bad-email'); end if;
-  if v_wa !~ '^(60(1[0-9]{8,9}|7[0-9]{7,8})|65[0-9]{8})$' then return jsonb_build_object('error', 'bad-whatsapp'); end if;
-  if length(v_brand) < 2 or length(v_brand) > 120 then return jsonb_build_object('error', 'bad-brand'); end if;
-  -- A name or brand is never a web address: both go into the WhatsApp the
-  -- prospect is sent from the agency's number (2026-10-26, audit).
-  if v_name ~* public.quote_link_like() then return jsonb_build_object('error', 'bad-name'); end if;
-  if v_brand ~* public.quote_link_like() then return jsonb_build_object('error', 'bad-brand'); end if;
-  if v_sal is not null and v_sal not in ('Mr', 'Ms', 'Mrs', 'Mdm', 'Dr', 'Prof', 'Dato''', 'Datin', 'Datuk',
-      'Dato'' Sri', 'Datin Sri', 'Tan Sri', 'Puan Sri', 'Tun', 'Tuan', 'Puan', 'Encik', 'Cik') then
-    return jsonb_build_object('error', 'bad-salutation');
-  end if;
-  -- The intake (QUOTE INTAKE, 2026-11-27): Registering as, the Business
-  -- Registration No. and registered name, the industry, a website or a
-  -- social media account and Planned commencement, each required, checked
-  -- as details sent later are (`quote_intake_check`).
-  v_reg := public.quote_intake_check(p_contact, array['registration', 'industry', 'online', 'commence']);
-  if v_reg ? 'error' then return v_reg; end if;
-  v_ind := v_reg->>'industry';
-  v_start := v_reg->>'commence';
-  v_on := (v_reg->>'commence_on')::date;
-  if v_cm is not null and length(v_cm) > 1000 then return jsonb_build_object('error', 'bad-comments'); end if;
-  if coalesce((p_contact->>'consent')::boolean, false) is not true then return jsonb_build_object('error', 'consent'); end if;
-  -- What changed since the page read the card, as the preflight asks it
-  -- (QUOTATION PREFLIGHT, 2026-11-25): nothing is written while any stands.
-  v_chk := public.quote_web_check(p_sel, case when jsonb_typeof(p_sel) = 'object' then p_sel->>'seen' end);
-  if v_chk->'changes' @> '[{"kind": "off"}]'::jsonb then return jsonb_build_object('error', 'no-card'); end if;
-  if jsonb_array_length(v_chk->'changes') > 0 then
-    return jsonb_build_object('error', 'changed', 'changes', v_chk->'changes');
-  end if;
-  -- What the price reads, and nothing else (QUOTE WEBSITE CHOICES, 2026-11-24).
-  v_sel := public.quote_website_sel(p_sel, coalesce(public.quote_card()->'snapshot', '{}'::jsonb));
-  if v_sel ? 'error' then return v_sel; end if;
-
-  -- Two posts at once are counted one after the other.
-  perform pg_advisory_xact_lock(hashtextextended('quote-web:' || least(v_email, v_wa), 0));
-  perform pg_advisory_xact_lock(hashtextextended('quote-web:' || greatest(v_email, v_wa), 0));
-  if (select count(*) from public.quotations q
-       where q.source = 'website' and q.issued_at > now() - interval '1 day'
-         and (lower(q.contact->>'email') = v_email or q.contact->>'whatsapp' = '+' || v_wa)) >= 5 then
-    return jsonb_build_object('error', 'limit');
-  end if;
-
-  -- Who this is (QUOTE INTAKE, 2026-11-27; never said on the page): the
-  -- Business Registration No. first, then a contact holding both the email
-  -- and the number. The same brand is that record (a lead while Lead,
-  -- Contacted or Proposal sent, else the client served); another brand is
-  -- a new lead the team sees as Matches existing client. The registration
-  -- typed for a record kept is held for Use details, never written over
-  -- Billing. Never the company or brand name alone, and never a guess.
-  v_key := public.quote_brand_key(v_brand);
-  select c.* into v_c from public.clients c
-    join public.client_entities ce on ce.client_id = c.id
-    join public.billing_entities e on e.id = ce.entity_id
-   where regexp_replace(coalesce(e.company_no, ''), '\D', '', 'g') = v_reg->>'brn'
-     and public.quote_brand_key(c.name) = v_key
-   order by (c.stage in ('lead', 'contacted', 'proposal')) desc, c.created_at desc limit 1;
-  if v_c.id is null then
-    select jsonb_build_object('client', c.id, 'name', c.name, 'entity', e.id, 'by', 'brn') into v_match
-      from public.clients c
-      join public.client_entities ce on ce.client_id = c.id
-      join public.billing_entities e on e.id = ce.entity_id
-     where regexp_replace(coalesce(e.company_no, ''), '\D', '', 'g') = v_reg->>'brn'
-     order by (c.stage = 'active') desc, ce.is_main desc, c.created_at desc limit 1;
-  end if;
-  -- A number some entity holds is never written to a new lead's Billing.
-  v_hold := v_c.id is not null or v_match is not null
-    or exists (select 1 from public.billing_entities e where regexp_replace(coalesce(e.company_no, ''), '\D', '', 'g') = v_reg->>'brn');
-  if v_c.id is null and v_match is null then
-    -- A lead this person already is (the same contact holds both).
-    select c.* into v_lead from public.clients c
-      join public.client_contacts k on k.client_id = c.id
-     where c.stage in ('lead', 'contacted', 'proposal')
-       and k.archived_at is null
-       and lower(k.email) = v_email
-       and public.quote_website_number(k.whatsapp) = v_wa
-     order by c.created_at desc limit 1;
-    if v_lead.id is not null then
-      if public.quote_brand_key(v_lead.name) = v_key then v_c := v_lead;
-      else v_match := jsonb_build_object('client', v_lead.id, 'name', v_lead.name, 'by', 'contact');
-      end if;
-    end if;
-  end if;
-  -- Else a client the team already serves, at any other stage (Active,
-  -- Paused, Past; WEBSITE QUOTATION FINDS ITS CLIENT, 2026-11-25): one of
-  -- its contacts holds both; two such clients pick neither.
-  if v_c.id is null and v_match is null then
-    select count(distinct c.id) into v_hits from public.clients c
-      join public.client_contacts k on k.client_id = c.id
-     where c.stage not in ('lead', 'contacted', 'proposal')
-       and k.archived_at is null
-       and lower(k.email) = v_email
-       and public.quote_website_number(k.whatsapp) = v_wa;
-    if v_hits = 1 then
-      select c.* into v_lead from public.clients c
-        join public.client_contacts k on k.client_id = c.id
-       where c.stage not in ('lead', 'contacted', 'proposal')
-         and k.archived_at is null
-         and lower(k.email) = v_email
-         and public.quote_website_number(k.whatsapp) = v_wa
-       limit 1;
-      if public.quote_brand_key(v_lead.name) = v_key then v_c := v_lead;
-      else v_match := jsonb_build_object('client', v_lead.id, 'name', v_lead.name, 'by', 'contact');
-      end if;
-    end if;
-  end if;
-  v_known := v_c.id is not null and v_c.stage not in ('lead', 'contacted', 'proposal');
-  if v_c.id is null then
-    v_base := btrim(regexp_replace(lower(v_brand), '[^a-z0-9]+', '-', 'g'), '-');
-    if v_base = '' then v_base := 'client'; end if;
-    v_slug := v_base;
-    while exists (select 1 from public.clients c where lower(c.slug) = v_slug) loop
-      v_n := v_n + 1; v_slug := v_base || '-' || v_n;
-    end loop;
-    v_col := case v_reg->>'platform' when 'instagram' then 'ig' when 'facebook' then 'fb'
-               when 'tiktok' then 'tiktok' when 'xhs' then 'xhs' end;
-    insert into public.clients (name, access_token, stage, industry, source, market, slug, deal_note, commence,
-                                website, handle_ig, handle_fb, handle_tiktok, handle_xhs)
-    values (v_brand, public.new_link_key(), 'lead', v_ind, 'website',
-            case when v_wa like '65%' then 'SG' else 'MY' end, v_slug,
-            coalesce(v_cm, 'Quotation requested on the website.'), v_start, v_reg->>'website',
-            case when v_col = 'ig' then v_reg->>'handle' end, case when v_col = 'fb' then v_reg->>'handle' end,
-            case when v_col = 'tiktok' then v_reg->>'handle' end, case when v_col = 'xhs' then v_reg->>'handle' end)
-    returning * into v_c;
-    -- A new lead's Billing takes the registration typed, unless some
-    -- entity already holds the number (then held for Use details below).
-    if not v_hold then
-      update public.clients x set legal_name = v_reg->>'legal', company_no = v_reg->>'brn' where x.id = v_c.id;
-    end if;
-    insert into public.client_contacts (client_id, salutation, name, email, whatsapp, lang, is_primary)
-    values (v_c.id, v_sal, v_name, v_email, '+' || v_wa, v_lang, true);
-    insert into public.activity_log (actor, action, subject, detail)
-    values ('Quotation portal', 'client.added', v_c.name, 'Website · ' || coalesce(v_sal || ' ', '') || v_name);
-    v_new := true;
-  end if;
-
-  v_r := public.quotation_make(v_c.id, v_sel, v_idem, 'website', null,
-    jsonb_strip_nulls(jsonb_build_object('salutation', v_sal, 'name', v_name, 'email', v_email,
-      'whatsapp', '+' || v_wa, 'lang', v_lang, 'brand', v_brand) || v_reg ||
-      jsonb_strip_nulls(jsonb_build_object('comments', v_cm))));
-  if v_r ? 'error' then
-    if v_new then raise exception using message = 'quote:' || (v_r->>'error'); end if;
-    return v_r;
-  end if;
-  select * into v_q from public.quotations where id = (v_r->>'id')::uuid;
-  -- The version checked is the version priced: a card published between
-  -- the two undoes the whole request.
-  if v_q.version is distinct from v_chk->>'version' then raise exception using message = 'quote:changed'; end if;
-  -- A lead asking again says when it plans to start now, once its
-  -- quotation is made (a refused one changes nothing). A client already
-  -- served keeps its record as the team keeps it.
-  if not v_new and not v_known and v_start is not null and v_c.commence is distinct from v_start then
-    update public.clients set commence = v_start where id = v_c.id;
-    insert into public.activity_log (actor, action, subject, detail)
-    values ('Quotation portal', 'client.edited', v_c.name, 'Planned commencement: ' ||
-      coalesce(public.quote_commence_word(v_c.commence), 'not set') || ' → ' || public.quote_commence_word(v_start));
-  end if;
-  -- The price waits for the team (the user, 2026-10-29: "the price
-  -- shouldnt send out straight"): the quotation is owed a reply by working
-  -- days, the team is told to review it, and the prospect is sent nothing
-  -- until a colleague sends it (`quotation_send`).
-  update public.quotations set reply_due = public.quote_reply_by(now()), commence_on = v_on, match = v_match where id = v_q.id
-   returning * into v_q;
-  if v_hold then perform public.quote_reg_hold(v_c.id, v_q.id, v_reg); end if;
-  if v_known then
-    -- A client already served: its person in charge is told, else the
-    -- managers who hold leads at Full Access (as `quote_proceed_remind`).
-    select m.id into v_pic from public.team_members m
-     where m.id = v_c.owner_id and m.active and not coalesce(m.system, false) and m.removed_at is null;
-    insert into public.ops_notifications (team_member_id, kind, title, body, client_id, dedupe_key)
-    select m.id, 'quote.website', 'Quotation to review · ' || v_c.name,
-    v_q.ref || ' · ' || coalesce('RM ' ||
-      to_char((v_q.totals->'month'->>'incl')::numeric, 'FM999,999,990.00') || ' per month incl. SST', 'one-time') || ' · ' || v_name
-      || coalesce(' · Preferred start date ' || public.register_day(v_on),
-                  ' · Starts ' || lower(public.quote_commence_word(v_start)), '')
-      || coalesce(' · Matches existing client ' || (v_match->>'name'), '')
-      || ' · Send by ' || public.register_day((v_q.reply_due at time zone public.agency_tz())::date)
-      || ' (' || trim(to_char(v_q.reply_due at time zone public.agency_tz(), 'FMDay')) || '), ' ||
-      lower(to_char(v_q.reply_due at time zone public.agency_tz(), 'FMHH12:MIam')),
-           v_c.id, 'quote.website:' || v_q.id || ':' || m.id
-      from public.team_members m
-     where m.active and not coalesce(m.system, false)
-       and (m.id = v_pic
-            or (v_pic is null and (m.is_admin or m.role = 'admin'
-                or public.level_rank(coalesce(m.access ->> 'clients.leads', m.access ->> 'clients')) >= 3)))
-    on conflict (dedupe_key) do nothing;
-  else
-    perform public.quote_tell(v_c.id, 'quote.website', 'Quotation to review · ' || v_c.name,
-      v_q.ref || ' · ' || coalesce('RM ' ||
-        to_char((v_q.totals->'month'->>'incl')::numeric, 'FM999,999,990.00') || ' per month incl. SST', 'one-time') || ' · ' || v_name
-        || coalesce(' · Preferred start date ' || public.register_day(v_on),
-                    ' · Starts ' || lower(public.quote_commence_word(v_start)), '')
-        || coalesce(' · Matches existing client ' || (v_match->>'name'), '')
-        || ' · Send by ' || public.register_day((v_q.reply_due at time zone public.agency_tz())::date)
-        || ' (' || trim(to_char(v_q.reply_due at time zone public.agency_tz(), 'FMDay')) || '), ' ||
-        lower(to_char(v_q.reply_due at time zone public.agency_tz(), 'FMHH12:MIam')),
-      v_q.id::text);
-  end if;
-  return jsonb_build_object('ok', true, 'ref', v_q.ref, 'key', v_q.access_key);
-exception when raise_exception then
-  if sqlerrm = 'quote:changed' then
-    return jsonb_build_object('error', 'changed', 'changes', jsonb_build_array(jsonb_build_object('kind', 'version')));
-  end if;
-  if sqlerrm like 'quote:%' then return jsonb_build_object('error', substr(sqlerrm, 7)); end if;
-  raise;
-end $$;
-revoke all on function public.quote_website_create(jsonb, jsonb, text) from public, anon, authenticated;
-grant execute on function public.quote_website_create(jsonb, jsonb, text) to service_role;
 
 create or replace function public.app_settings_read()
 returns jsonb
@@ -92627,6 +92377,14 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.assets_may(text) from public, anon, authenticated;
 
+create or replace function public.id_ref_next(p_kind text, p_no bigint default null)
+returns text language sql stable security definer set search_path = public as $$
+  select f.prefix || case when f.pattern = '' then '' else '-' end
+         || lpad(coalesce(p_no, f.next_no)::text, greatest(f.width, length(coalesce(p_no, f.next_no)::text)), '0')
+    from public.id_formats f where f.kind = p_kind
+$$;
+revoke all on function public.id_ref_next(text, bigint) from public, anon, authenticated;
+
 /* The next reference, AST-0001, taken under the row's lock; a reference
    already held is passed over. */
 create or replace function public.asset_ref_take()
@@ -92638,7 +92396,7 @@ begin
   select * into f from public.id_formats x where x.kind = 'asset' for update;
   if f.kind is null or f.prefix is null then return null; end if;
   loop
-    v := f.prefix || '-' || lpad(f.next_no::text, greatest(f.width, length(f.next_no::text)), '0');
+    v := public.id_ref_next('asset', f.next_no);
     f.next_no := f.next_no + 1;
     exit when not exists (select 1 from public.assets a where upper(a.ref) = upper(v));
   end loop;
@@ -93878,7 +93636,7 @@ begin
   select * into f from public.id_formats x where x.kind = 'damage' for update;
   if f.kind is null or f.prefix is null then return null; end if;
   loop
-    v := f.prefix || '-' || lpad(f.next_no::text, greatest(f.width, length(f.next_no::text)), '0');
+    v := public.id_ref_next('damage', f.next_no);
     f.next_no := f.next_no + 1;
     exit when not exists (select 1 from public.asset_reports r where upper(r.ref) = upper(v));
   end loop;
@@ -94037,8 +93795,7 @@ begin
                              from public.suppliers s where s.status <> 'inactive'), '[]'::jsonb),
     'terms', (select jsonb_build_object('version', (public.asset_terms_now() ->> 'version')::int)),
     'decide_two', coalesce(public.app_setting('asset_decide_two', null), 1) = 1,
-    'next_ref', (select f.prefix || '-' || lpad(f.next_no::text, greatest(f.width, length(f.next_no::text)), '0')
-                   from public.id_formats f where f.kind = 'asset'));
+    'next_ref', public.id_ref_next('asset'));
 end $$;
 revoke all on function public.assets_list() from public, anon;
 grant execute on function public.assets_list() to authenticated;
@@ -95210,6 +94967,8 @@ declare
   v_moved text[] := '{}';
   v_word text;
   v_monthly boolean := p_kind in ('trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'payment');
+  -- An asset's or a damage report's separator: 'none' or 'hyphen', else kept.
+  v_sep text;
 begin
   if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
   select * into f from public.id_formats where kind = p_kind for update;
@@ -95229,6 +94988,10 @@ begin
     return jsonb_build_object('ok', true);
   end if;
   if v_p !~ '^[A-Z]{1,6}$' then return jsonb_build_object('error', 'bad-prefix'); end if;
+  if p_kind in ('asset', 'damage') then
+    if p_pattern is not null and p_pattern not in ('none', 'hyphen') then return jsonb_build_object('error', 'bad-separator'); end if;
+    v_sep := case p_pattern when 'none' then '' when 'hyphen' then '-' else case when f.pattern = '' then '' else '-' end end;
+  end if;
   if p_width is null or p_width < (case when p_kind = 'revision' then 1 when p_kind in ('request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment') then 3 else 2 end)
      or p_width > (case p_kind when 'revision' then 3 else 6 end) then return jsonb_build_object('error', 'bad-width'); end if;
   if p_next is null or p_next < 1 then return jsonb_build_object('error', 'bad-next'); end if;
@@ -95243,11 +95006,11 @@ begin
   if v_monthly then
     v_top := null;
   elsif p_kind = 'asset' then
-    select max(substring(a.ref from length(v_p) + 2)::bigint) into v_top
-      from public.assets a where a.ref ~ ('^' || v_p || '-[0-9]+$');
+    select max(substring(a.ref from length(v_p) + length(v_sep) + 1)::bigint) into v_top
+      from public.assets a where a.ref ~ ('^' || v_p || v_sep || '[0-9]+$');
   elsif p_kind = 'damage' then
-    select max(substring(r.ref from length(v_p) + 2)::bigint) into v_top
-      from public.asset_reports r where r.ref ~ ('^' || v_p || '-[0-9]+$');
+    select max(substring(r.ref from length(v_p) + length(v_sep) + 1)::bigint) into v_top
+      from public.asset_reports r where r.ref ~ ('^' || v_p || v_sep || '[0-9]+$');
   elsif p_kind = 'creator' then
     select max(substring(c.creator_code from length(v_p) + 1)::bigint) into v_top
       from public.creators c where c.creator_code ~ ('^' || v_p || '[0-9]+$');
@@ -95263,10 +95026,12 @@ begin
     case when p_width <> f.width then 'digits ' || f.width || ' → ' || p_width end,
     case when not v_monthly and p_next <> f.next_no then 'next ' || f.next_no || ' → ' || p_next end,
     case when p_kind = 'creator' and v_t <> '' and v_t is distinct from f.pattern
-         then 'payment details reference ' || coalesce(f.pattern, 'not set') || ' → ' || v_t end], null);
+         then 'payment details reference ' || coalesce(f.pattern, 'not set') || ' → ' || v_t end,
+    case when p_kind in ('asset', 'damage') and v_sep is distinct from (case when f.pattern = '' then '' else '-' end)
+         then 'separator ' || case when f.pattern = '' then 'none' else 'hyphen' end || ' → ' || case when v_sep = '' then 'none' else 'hyphen' end end], null);
   if cardinality(v_moved) = 0 then return jsonb_build_object('ok', true); end if;
   update public.id_formats set prefix = v_p, width = p_width, next_no = case when v_monthly then f.next_no else p_next end,
-    pattern = case when p_kind = 'creator' and v_t <> '' then v_t else pattern end,
+    pattern = case when p_kind = 'creator' and v_t <> '' then v_t when p_kind in ('asset', 'damage') then nullif(v_sep, '-') else pattern end,
     updated_at = now(), updated_by = me.id
    where kind = p_kind;
   insert into public.activity_log (actor, action, subject, detail)
@@ -97538,5 +97303,554 @@ revoke all on function public.doc_types_on_template() from public, anon;
 grant execute on function public.doc_types_on_template() to authenticated;
 
 -- END OF DOCUMENT TYPES ON TEMPLATES ---------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- WEBSITE CONTACT PHONE — the number a prospect types on /quote/ is the
+-- contact's phone (2026-12-06)
+-- ===========================================================================
+-- WHY (QR, 6 Dec, relayed by the coordinator): a website lead's contact held
+-- its number in `whatsapp` alone, `phone` empty, so the console's contact
+-- sheet showed the number in the WhatsApp username box behind its @.
+-- LAYERS (DESIGN.md §7): identity (a contact's phone and WhatsApp on its
+-- own row); no new table, value or word.
+-- WHAT IT CHANGES
+--   * `quote_website_create` (restated): a new lead's contact takes the
+--     number as `phone` and as `whatsapp` (the number itself, as the
+--     console's `waStore` keeps a WhatsApp with no username). A contact is
+--     found by the number in either column, so one added in the console
+--     with a phone and a username is found as well.
+--   * Backfill: a contact whose `whatsapp` is a number and whose `phone` is
+--     empty takes that number as its phone. Quotations' own copies of the
+--     contact (`quotations.contact`) are left as they were sent.
+-- ORDER: this file, then the pages (an open console tab reads the phone it
+-- now holds; its WhatsApp box still shows the number until it reloads).
+-- ROLLBACK: run `quote_website_create` from COUNTRY PROFILE
+-- (2026-11-28-country-profile.sql). The backfill is kept: a phone a
+-- colleague may since have edited is never cleared.
+-- Safe to run twice.
+-- ===========================================================================
+
+-- WEBSITE CONTACT PHONE --------------------------------------------------------
+
+update public.client_contacts k set phone = btrim(k.whatsapp)
+ where nullif(btrim(k.phone), '') is null
+   and btrim(k.whatsapp) ~ '^\+?[0-9\s()-]+$' and k.whatsapp ~ '[0-9]';
+
+create or replace function public.quote_website_create(p_sel jsonb, p_contact jsonb, p_idem text)
+returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_name  text := btrim(regexp_replace(coalesce(p_contact->>'name', ''), '\s+', ' ', 'g'));
+  v_email text := lower(btrim(coalesce(p_contact->>'email', '')));
+  v_wa    text := public.quote_website_number(p_contact->>'whatsapp');
+  v_brand text := btrim(regexp_replace(coalesce(p_contact->>'brand', ''), '\s+', ' ', 'g'));
+  v_ind   text;
+  v_lang  text := case when p_contact->>'lang' = 'zh' then 'zh' else 'en' end;
+  v_sal   text := nullif(btrim(coalesce(p_contact->>'salutation', '')), '');
+  v_start text;
+  v_on    date;
+  v_reg   jsonb;
+  v_cm    text := nullif(btrim(replace(coalesce(p_contact->>'comments', ''), E'\r', '')), '');
+  v_key   text;
+  v_match jsonb;
+  v_hold  boolean := false;
+  v_col   text;
+  v_lead  public.clients;
+  v_idem  text := nullif(btrim(coalesce(p_idem, '')), '');
+  v_sel   jsonb;
+  v_q     public.quotations;
+  v_c     public.clients;
+  v_base  text;
+  v_slug  text;
+  v_n     int := 1;
+  v_r     jsonb;
+  v_new   boolean := false;
+  v_known boolean := false;
+  v_hits  int;
+  v_pic   uuid;
+  v_chk   jsonb;
+begin
+  if v_idem is null or length(v_idem) > 80 then return jsonb_build_object('error', 'bad-request'); end if;
+  -- The quotation portal covered (Page availability) makes nothing.
+  if public.page_covered('quote') then return jsonb_build_object('error', 'unavailable'); end if;
+  select * into v_q from public.quotations q
+   where q.idem = v_idem and q.source = 'website' and lower(q.contact->>'email') = v_email;
+  if v_q.id is not null then
+    return jsonb_build_object('ok', true, 'ref', v_q.ref, 'key', v_q.access_key, 'again', true);
+  end if;
+  if length(v_name) < 2 or length(v_name) > 80 then return jsonb_build_object('error', 'bad-name'); end if;
+  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(v_email) > 160 then return jsonb_build_object('error', 'bad-email'); end if;
+  if v_wa !~ '^(60(1[0-9]{8,9}|7[0-9]{7,8})|65[0-9]{8})$' then return jsonb_build_object('error', 'bad-whatsapp'); end if;
+  if length(v_brand) < 2 or length(v_brand) > 120 then return jsonb_build_object('error', 'bad-brand'); end if;
+  -- A name or brand is never a web address: both go into the WhatsApp the
+  -- prospect is sent from the agency's number (2026-10-26, audit).
+  if v_name ~* public.quote_link_like() then return jsonb_build_object('error', 'bad-name'); end if;
+  if v_brand ~* public.quote_link_like() then return jsonb_build_object('error', 'bad-brand'); end if;
+  if v_sal is not null and v_sal not in ('Mr', 'Ms', 'Mrs', 'Mdm', 'Dr', 'Prof', 'Dato''', 'Datin', 'Datuk',
+      'Dato'' Sri', 'Datin Sri', 'Tan Sri', 'Puan Sri', 'Tun', 'Tuan', 'Puan', 'Encik', 'Cik') then
+    return jsonb_build_object('error', 'bad-salutation');
+  end if;
+  -- The intake (QUOTE INTAKE, 2026-11-27): Registering as, the Business
+  -- Registration No. and registered name, the industry, a website or a
+  -- social media account and Planned commencement, each required, checked
+  -- as details sent later are (`quote_intake_check`).
+  v_reg := public.quote_intake_check(p_contact, array['registration', 'industry', 'online', 'commence']);
+  if v_reg ? 'error' then return v_reg; end if;
+  v_ind := v_reg->>'industry';
+  v_start := v_reg->>'commence';
+  v_on := (v_reg->>'commence_on')::date;
+  if v_cm is not null and length(v_cm) > 1000 then return jsonb_build_object('error', 'bad-comments'); end if;
+  if coalesce((p_contact->>'consent')::boolean, false) is not true then return jsonb_build_object('error', 'consent'); end if;
+  -- What changed since the page read the card, as the preflight asks it
+  -- (QUOTATION PREFLIGHT, 2026-11-25): nothing is written while any stands.
+  v_chk := public.quote_web_check(p_sel, case when jsonb_typeof(p_sel) = 'object' then p_sel->>'seen' end);
+  if v_chk->'changes' @> '[{"kind": "off"}]'::jsonb then return jsonb_build_object('error', 'no-card'); end if;
+  if jsonb_array_length(v_chk->'changes') > 0 then
+    return jsonb_build_object('error', 'changed', 'changes', v_chk->'changes');
+  end if;
+  -- What the price reads, and nothing else (QUOTE WEBSITE CHOICES, 2026-11-24).
+  v_sel := public.quote_website_sel(p_sel, coalesce(public.quote_card()->'snapshot', '{}'::jsonb));
+  if v_sel ? 'error' then return v_sel; end if;
+
+  -- Two posts at once are counted one after the other.
+  perform pg_advisory_xact_lock(hashtextextended('quote-web:' || least(v_email, v_wa), 0));
+  perform pg_advisory_xact_lock(hashtextextended('quote-web:' || greatest(v_email, v_wa), 0));
+  if (select count(*) from public.quotations q
+       where q.source = 'website' and q.issued_at > now() - interval '1 day'
+         and (lower(q.contact->>'email') = v_email or q.contact->>'whatsapp' = '+' || v_wa)) >= 5 then
+    return jsonb_build_object('error', 'limit');
+  end if;
+
+  -- Who this is (QUOTE INTAKE, 2026-11-27; never said on the page): the
+  -- Business Registration No. first, then a contact holding both the email
+  -- and the number. The same brand is that record (a lead while Lead,
+  -- Contacted or Proposal sent, else the client served); another brand is
+  -- a new lead the team sees as Matches existing client. The registration
+  -- typed for a record kept is held for Use details, never written over
+  -- Billing. Never the company or brand name alone, and never a guess.
+  v_key := public.quote_brand_key(v_brand);
+  select c.* into v_c from public.clients c
+    join public.client_entities ce on ce.client_id = c.id
+    join public.billing_entities e on e.id = ce.entity_id
+   where regexp_replace(coalesce(e.company_no, ''), '\D', '', 'g') = v_reg->>'brn'
+     and public.quote_brand_key(c.name) = v_key
+   order by (c.stage in ('lead', 'contacted', 'proposal')) desc, c.created_at desc limit 1;
+  if v_c.id is null then
+    select jsonb_build_object('client', c.id, 'name', c.name, 'entity', e.id, 'by', 'brn') into v_match
+      from public.clients c
+      join public.client_entities ce on ce.client_id = c.id
+      join public.billing_entities e on e.id = ce.entity_id
+     where regexp_replace(coalesce(e.company_no, ''), '\D', '', 'g') = v_reg->>'brn'
+     order by (c.stage = 'active') desc, ce.is_main desc, c.created_at desc limit 1;
+  end if;
+  -- A number some entity holds is never written to a new lead's Billing.
+  v_hold := v_c.id is not null or v_match is not null
+    or exists (select 1 from public.billing_entities e where regexp_replace(coalesce(e.company_no, ''), '\D', '', 'g') = v_reg->>'brn');
+  if v_c.id is null and v_match is null then
+    -- A lead this person already is (the same contact holds both).
+    select c.* into v_lead from public.clients c
+      join public.client_contacts k on k.client_id = c.id
+     where c.stage in ('lead', 'contacted', 'proposal')
+       and k.archived_at is null
+       and lower(k.email) = v_email
+       and v_wa in (public.quote_website_number(k.whatsapp), public.quote_website_number(k.phone))
+     order by c.created_at desc limit 1;
+    if v_lead.id is not null then
+      if public.quote_brand_key(v_lead.name) = v_key then v_c := v_lead;
+      else v_match := jsonb_build_object('client', v_lead.id, 'name', v_lead.name, 'by', 'contact');
+      end if;
+    end if;
+  end if;
+  -- Else a client the team already serves, at any other stage (Active,
+  -- Paused, Past; WEBSITE QUOTATION FINDS ITS CLIENT, 2026-11-25): one of
+  -- its contacts holds both; two such clients pick neither.
+  if v_c.id is null and v_match is null then
+    select count(distinct c.id) into v_hits from public.clients c
+      join public.client_contacts k on k.client_id = c.id
+     where c.stage not in ('lead', 'contacted', 'proposal')
+       and k.archived_at is null
+       and lower(k.email) = v_email
+       and v_wa in (public.quote_website_number(k.whatsapp), public.quote_website_number(k.phone));
+    if v_hits = 1 then
+      select c.* into v_lead from public.clients c
+        join public.client_contacts k on k.client_id = c.id
+       where c.stage not in ('lead', 'contacted', 'proposal')
+         and k.archived_at is null
+         and lower(k.email) = v_email
+         and v_wa in (public.quote_website_number(k.whatsapp), public.quote_website_number(k.phone))
+       limit 1;
+      if public.quote_brand_key(v_lead.name) = v_key then v_c := v_lead;
+      else v_match := jsonb_build_object('client', v_lead.id, 'name', v_lead.name, 'by', 'contact');
+      end if;
+    end if;
+  end if;
+  v_known := v_c.id is not null and v_c.stage not in ('lead', 'contacted', 'proposal');
+  if v_c.id is null then
+    v_base := btrim(regexp_replace(lower(v_brand), '[^a-z0-9]+', '-', 'g'), '-');
+    if v_base = '' then v_base := 'client'; end if;
+    v_slug := v_base;
+    while exists (select 1 from public.clients c where lower(c.slug) = v_slug) loop
+      v_n := v_n + 1; v_slug := v_base || '-' || v_n;
+    end loop;
+    v_col := case v_reg->>'platform' when 'instagram' then 'ig' when 'facebook' then 'fb'
+               when 'tiktok' then 'tiktok' when 'xhs' then 'xhs' end;
+    insert into public.clients (name, access_token, stage, industry, source, market, slug, deal_note, commence,
+                                website, handle_ig, handle_fb, handle_tiktok, handle_xhs)
+    values (v_brand, public.new_link_key(), 'lead', v_ind, 'website',
+            case when v_wa like '65%' then 'SG' else 'MY' end, v_slug,
+            coalesce(v_cm, 'Quotation requested on the website.'), v_start, v_reg->>'website',
+            case when v_col = 'ig' then v_reg->>'handle' end, case when v_col = 'fb' then v_reg->>'handle' end,
+            case when v_col = 'tiktok' then v_reg->>'handle' end, case when v_col = 'xhs' then v_reg->>'handle' end)
+    returning * into v_c;
+    -- A new lead's Billing takes the registration typed, unless some
+    -- entity already holds the number (then held for Use details below).
+    if not v_hold then
+      update public.clients x set legal_name = v_reg->>'legal', company_no = v_reg->>'brn' where x.id = v_c.id;
+    end if;
+    -- The number typed is the contact's phone, and its WhatsApp as the
+    -- console stores one with no username (`waStore`): the number itself.
+    insert into public.client_contacts (client_id, salutation, name, email, phone, whatsapp, lang, is_primary)
+    values (v_c.id, v_sal, v_name, v_email, '+' || v_wa, '+' || v_wa, v_lang, true);
+    insert into public.activity_log (actor, action, subject, detail)
+    values ('Quotation portal', 'client.added', v_c.name, 'Website · ' || coalesce(v_sal || ' ', '') || v_name);
+    v_new := true;
+  end if;
+
+  v_r := public.quotation_make(v_c.id, v_sel, v_idem, 'website', null,
+    jsonb_strip_nulls(jsonb_build_object('salutation', v_sal, 'name', v_name, 'email', v_email,
+      'whatsapp', '+' || v_wa, 'lang', v_lang, 'brand', v_brand) || v_reg ||
+      jsonb_strip_nulls(jsonb_build_object('comments', v_cm))));
+  if v_r ? 'error' then
+    if v_new then raise exception using message = 'quote:' || (v_r->>'error'); end if;
+    return v_r;
+  end if;
+  select * into v_q from public.quotations where id = (v_r->>'id')::uuid;
+  -- The version checked is the version priced: a card published between
+  -- the two undoes the whole request.
+  if v_q.version is distinct from v_chk->>'version' then raise exception using message = 'quote:changed'; end if;
+  -- A lead asking again says when it plans to start now, once its
+  -- quotation is made (a refused one changes nothing). A client already
+  -- served keeps its record as the team keeps it.
+  if not v_new and not v_known and v_start is not null and v_c.commence is distinct from v_start then
+    update public.clients set commence = v_start where id = v_c.id;
+    insert into public.activity_log (actor, action, subject, detail)
+    values ('Quotation portal', 'client.edited', v_c.name, 'Planned commencement: ' ||
+      coalesce(public.quote_commence_word(v_c.commence), 'not set') || ' → ' || public.quote_commence_word(v_start));
+  end if;
+  -- The price waits for the team (the user, 2026-10-29: "the price
+  -- shouldnt send out straight"): the quotation is owed a reply by working
+  -- days, the team is told to review it, and the prospect is sent nothing
+  -- until a colleague sends it (`quotation_send`).
+  update public.quotations set reply_due = public.quote_reply_by(now()), commence_on = v_on, match = v_match where id = v_q.id
+   returning * into v_q;
+  if v_hold then perform public.quote_reg_hold(v_c.id, v_q.id, v_reg); end if;
+  if v_known then
+    -- A client already served: its person in charge is told, else the
+    -- managers who hold leads at Full Access (as `quote_proceed_remind`).
+    select m.id into v_pic from public.team_members m
+     where m.id = v_c.owner_id and m.active and not coalesce(m.system, false) and m.removed_at is null;
+    insert into public.ops_notifications (team_member_id, kind, title, body, client_id, dedupe_key)
+    select m.id, 'quote.website', 'Quotation to review · ' || v_c.name,
+    v_q.ref || ' · ' || coalesce('RM ' ||
+      to_char((v_q.totals->'month'->>'incl')::numeric, 'FM999,999,990.00') || ' per month incl. SST', 'one-time') || ' · ' || v_name
+      || coalesce(' · Preferred start date ' || public.register_day(v_on),
+                  ' · Starts ' || lower(public.quote_commence_word(v_start)), '')
+      || coalesce(' · Matches existing client ' || (v_match->>'name'), '')
+      || ' · Send by ' || public.register_day((v_q.reply_due at time zone public.agency_tz())::date)
+      || ' (' || trim(to_char(v_q.reply_due at time zone public.agency_tz(), 'FMDay')) || '), ' ||
+      lower(to_char(v_q.reply_due at time zone public.agency_tz(), 'FMHH12:MIam')),
+           v_c.id, 'quote.website:' || v_q.id || ':' || m.id
+      from public.team_members m
+     where m.active and not coalesce(m.system, false)
+       and (m.id = v_pic
+            or (v_pic is null and (m.is_admin or m.role = 'admin'
+                or public.level_rank(coalesce(m.access ->> 'clients.leads', m.access ->> 'clients')) >= 3)))
+    on conflict (dedupe_key) do nothing;
+  else
+    perform public.quote_tell(v_c.id, 'quote.website', 'Quotation to review · ' || v_c.name,
+      v_q.ref || ' · ' || coalesce('RM ' ||
+        to_char((v_q.totals->'month'->>'incl')::numeric, 'FM999,999,990.00') || ' per month incl. SST', 'one-time') || ' · ' || v_name
+        || coalesce(' · Preferred start date ' || public.register_day(v_on),
+                    ' · Starts ' || lower(public.quote_commence_word(v_start)), '')
+        || coalesce(' · Matches existing client ' || (v_match->>'name'), '')
+        || ' · Send by ' || public.register_day((v_q.reply_due at time zone public.agency_tz())::date)
+        || ' (' || trim(to_char(v_q.reply_due at time zone public.agency_tz(), 'FMDay')) || '), ' ||
+        lower(to_char(v_q.reply_due at time zone public.agency_tz(), 'FMHH12:MIam')),
+      v_q.id::text);
+  end if;
+  return jsonb_build_object('ok', true, 'ref', v_q.ref, 'key', v_q.access_key);
+exception when raise_exception then
+  if sqlerrm = 'quote:changed' then
+    return jsonb_build_object('error', 'changed', 'changes', jsonb_build_array(jsonb_build_object('kind', 'version')));
+  end if;
+  if sqlerrm like 'quote:%' then return jsonb_build_object('error', substr(sqlerrm, 7)); end if;
+  raise;
+end $$;
+revoke all on function public.quote_website_create(jsonb, jsonb, text) from public, anon, authenticated;
+grant execute on function public.quote_website_create(jsonb, jsonb, text) to service_role;
+
+-- END OF WEBSITE CONTACT PHONE ------------------------------------------------
+
+-- COMPANY ASSETS: BUKKU BILLS (2026-12-06, 2026-12-06-assets-bukku-bills.sql)
+-- ---- Bukku's purchase bills, kept for matching ----------------------------
+create table if not exists public.asset_bills (
+  bill_id      bigint primary key,
+  number       text,
+  bill_date    date not null,
+  contact_id   bigint,
+  contact_name text,
+  total        numeric(14, 2),
+  read_at      timestamptz not null default now()
+);
+create index if not exists asset_bills_number_idx on public.asset_bills (upper(btrim(number)));
+alter table public.asset_bills enable row level security;
+revoke all on table public.asset_bills from public, anon, authenticated;
+
+create table if not exists public.asset_bill_lines (
+  bill_id     bigint not null references public.asset_bills(bill_id) on delete cascade,
+  line_no     int not null,
+  description text,
+  quantity    numeric(14, 4),
+  unit_price  numeric(14, 2),
+  amount      numeric(14, 2),
+  words       text[] not null default '{}',
+  primary key (bill_id, line_no)
+);
+create index if not exists asset_bill_lines_words_idx on public.asset_bill_lines using gin (words);
+alter table public.asset_bill_lines enable row level security;
+revoke all on table public.asset_bill_lines from public, anon, authenticated;
+
+/* The words a name or a bill line is matched by: lower case, letters and
+   digits, two characters or more, the measures and joining words left out. */
+create or replace function public.asset_words(p_text text)
+returns text[] language sql immutable set search_path = public as $$
+  select coalesce(array_agg(distinct w), '{}')
+    from regexp_split_to_table(lower(coalesce(p_text, '')), '[^a-z0-9]+') w
+   where char_length(w) >= 2
+     and w not in ('gb', 'tb', 'inch', 'in', 'cm', 'mm', 'and', 'the', 'set', 'with', 'for', 'of', 'to', 'pcs', 'pc', 'unit', 'units', 'new')
+$$;
+revoke all on function public.asset_words(text) from public, anon;
+
+/* Which bills are held already: bukku-sync reads the rest. */
+create or replace function public.asset_bills_held()
+returns bigint[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(b.bill_id), '{}') from public.asset_bills b
+$$;
+revoke all on function public.asset_bills_held() from public, anon, authenticated;
+grant execute on function public.asset_bills_held() to service_role;
+
+/* bukku-sync's write: each bill and its lines, every row checked before
+   any is written; a bill read again replaces its lines. */
+create or replace function public.asset_bill_lines_take(p_bills jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  b jsonb;
+  l jsonb;
+  i int;
+  n int := 0;
+begin
+  if jsonb_typeof(p_bills) <> 'array' then return jsonb_build_object('error', 'bad-request'); end if;
+  for b in select * from jsonb_array_elements(p_bills) loop
+    if coalesce(b->>'id', '') !~ '^[0-9]{1,15}$' or coalesce(b->>'date', '') !~ '^\d{4}-\d{2}-\d{2}$'
+       or jsonb_typeof(coalesce(b->'lines', '[]'::jsonb)) <> 'array' then
+      return jsonb_build_object('error', 'bad-request', 'bill', b->>'id');
+    end if;
+  end loop;
+  for b in select * from jsonb_array_elements(p_bills) loop
+    insert into public.asset_bills (bill_id, number, bill_date, contact_id, contact_name, total, read_at)
+    values ((b->>'id')::bigint, left(nullif(btrim(b->>'number'), ''), 60), (b->>'date')::date,
+            nullif(b->>'contact_id', '')::bigint, left(nullif(btrim(b->>'contact_name'), ''), 200),
+            nullif(b->>'total', '')::numeric, now())
+    on conflict (bill_id) do update set number = excluded.number, bill_date = excluded.bill_date, contact_id = excluded.contact_id,
+      contact_name = excluded.contact_name, total = excluded.total, read_at = now();
+    delete from public.asset_bill_lines x where x.bill_id = (b->>'id')::bigint;
+    i := 0;
+    for l in select * from jsonb_array_elements(coalesce(b->'lines', '[]'::jsonb)) loop
+      i := i + 1;
+      insert into public.asset_bill_lines (bill_id, line_no, description, quantity, unit_price, amount, words)
+      values ((b->>'id')::bigint, i, left(nullif(btrim(l->>'description'), ''), 1000),
+              case when coalesce(l->>'quantity', '') ~ '^-?[0-9.]+$' then (l->>'quantity')::numeric end,
+              case when coalesce(l->>'unit_price', '') ~ '^-?[0-9.]+$' then round((l->>'unit_price')::numeric, 2) end,
+              case when coalesce(l->>'amount', '') ~ '^-?[0-9.]+$' then round((l->>'amount')::numeric, 2) end,
+              public.asset_words(l->>'description'));
+    end loop;
+    n := n + 1;
+  end loop;
+  return jsonb_build_object('ok', true, 'kept', n);
+end $$;
+revoke all on function public.asset_bill_lines_take(jsonb) from public, anon, authenticated;
+grant execute on function public.asset_bill_lines_take(jsonb) to service_role;
+
+/* The supplier a bill names: its Bukku link, else the one supplier of its
+   name; none otherwise. */
+create or replace function public.asset_bill_supplier(p_contact bigint, p_name text)
+returns uuid language sql stable security definer set search_path = public as $$
+  select coalesce(
+    (select s.id from public.bukku_links k join public.suppliers s on s.id = k.record_id
+      where k.kind = 'supplier' and k.contact_id = p_contact limit 1),
+    (select min(s.id::text)::uuid from public.suppliers s
+      where lower(btrim(s.name)) = lower(btrim(coalesce(p_name, '')))
+     having count(*) = 1))
+$$;
+revoke all on function public.asset_bill_supplier(bigint, text) from public, anon, authenticated;
+
+/* What the caller may do with bills: bukku-sync asks before it spends the
+   token. */
+create or replace function public.asset_bill_gate()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('work', public.assets_may('work'), 'manage', public.assets_may('manage'))
+$$;
+revoke all on function public.asset_bill_gate() from public, anon;
+grant execute on function public.asset_bill_gate() to authenticated;
+
+/* One bill as the matcher and the sheet show it. */
+create or replace function public.asset_bill_json(p_bill bigint, p_line int)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('bill_id', b.bill_id, 'number', b.number, 'date', b.bill_date, 'supplier', b.contact_name,
+           'supplier_id', public.asset_bill_supplier(b.contact_id, b.contact_name), 'total', b.total,
+           'line', l.line_no, 'description', l.description, 'quantity', l.quantity, 'unit_price', l.unit_price, 'amount', l.amount)
+    from public.asset_bills b left join public.asset_bill_lines l on l.bill_id = b.bill_id and l.line_no = p_line
+   where b.bill_id = p_bill
+$$;
+revoke all on function public.asset_bill_json(bigint, int) from public, anon, authenticated;
+
+/* Match Bukku bills (Full control): each asset with no Bukku bill, its best
+   line held (the price equal to its cost, its words shared) and how sure;
+   none where no line shares a word or the price. */
+create or replace function public.asset_bill_matches()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.assets_may('manage') then return jsonb_build_object('error', 'denied'); end if;
+  return jsonb_build_object('ok', true,
+    'bills', (select count(*) from public.asset_bills),
+    'read_at', (select max(b.read_at) from public.asset_bills b),
+    'rows', coalesce((
+      select jsonb_agg(jsonb_build_object('id', a.id, 'ref', a.ref, 'name', a.name, 'cost', a.cost, 'type', t.name,
+               'purchased_on', a.purchased_on,
+               'match', case when m.bill_id is not null then public.asset_bill_json(m.bill_id, m.line_no) || jsonb_build_object('sure', m.sure) end)
+               order by (m.bill_id is null), m.rank desc nulls last, a.ref)
+        from public.assets a
+        join public.asset_types t on t.id = a.type_id
+        left join lateral (
+          select x.bill_id, x.line_no, x.score as rank,
+                 case when x.price and x.shared >= 1 then 'high' when x.price or x.ratio >= 0.5 then 'medium' else 'low' end as sure
+            from (
+              select l.bill_id, l.line_no, b.bill_date,
+                     (a.cost is not null and (abs(a.cost - coalesce(l.unit_price, -1)) <= 0.01 or abs(a.cost - coalesce(l.amount, -1)) <= 0.01
+                       or (coalesce(l.quantity, 0) > 0 and abs(a.cost - l.amount / l.quantity) <= 0.01))) as price,
+                     cardinality(array(select unnest(aw.w) intersect select unnest(l.words))) as shared,
+                     cardinality(array(select unnest(aw.w) intersect select unnest(l.words)))::numeric / greatest(cardinality(aw.w), 1) as ratio,
+                     0::numeric as score
+                from public.asset_bill_lines l
+                join public.asset_bills b on b.bill_id = l.bill_id
+                cross join (select public.asset_words(a.name) as w) aw
+               where l.words && aw.w
+                  or (a.cost is not null and (abs(a.cost - coalesce(l.unit_price, -1)) <= 0.01 or abs(a.cost - coalesce(l.amount, -1)) <= 0.01))
+            ) y
+            cross join lateral (select y.bill_id, y.line_no, y.price, y.shared, y.ratio,
+                                       (case when y.price then 0.6 else 0 end + 0.4 * y.ratio) as score, y.bill_date) x
+           where x.shared >= 1 or x.price
+           order by x.score desc, x.bill_date desc
+           limit 1) m on true
+       where a.bukku_bill is null), '[]'::jsonb));
+end $$;
+revoke all on function public.asset_bill_matches() from public, anon;
+grant execute on function public.asset_bill_matches() to authenticated;
+
+/* The ticked rows alone (Full control): each fills its purchase date, its
+   Bukku bill and the supplier matched (kept where none is matched); every
+   row checked before any is written. Answers what each held before, for
+   its Undo. */
+create or replace function public.asset_bill_take(p_rows jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  r   jsonb;
+  a   public.assets;
+  b   public.asset_bills;
+  v_sup uuid;
+  v_before jsonb := '[]'::jsonb;
+begin
+  if me.id is null or not public.assets_may('manage') then return jsonb_build_object('error', 'denied'); end if;
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) = 0 then return jsonb_build_object('error', 'nothing'); end if;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    if coalesce(r->>'asset', '') !~ '^[0-9a-f-]{36}$' or coalesce(r->>'bill', '') !~ '^[0-9]{1,15}$' then
+      return jsonb_build_object('error', 'bad-request');
+    end if;
+    if not exists (select 1 from public.assets x where x.id = (r->>'asset')::uuid) then return jsonb_build_object('error', 'not-found'); end if;
+    if not exists (select 1 from public.asset_bills x where x.bill_id = (r->>'bill')::bigint) then return jsonb_build_object('error', 'no-bill'); end if;
+  end loop;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    select * into a from public.assets x where x.id = (r->>'asset')::uuid for update;
+    select * into b from public.asset_bills x where x.bill_id = (r->>'bill')::bigint;
+    v_sup := public.asset_bill_supplier(b.contact_id, b.contact_name);
+    v_before := v_before || jsonb_build_object('asset', a.id, 'purchased_on', a.purchased_on, 'supplier_id', a.supplier_id,
+                                               'bukku_bill', a.bukku_bill, 'taken', left(b.number, 40));
+    update public.assets
+       set purchased_on = least(b.bill_date, (now() at time zone public.agency_tz())::date), bukku_bill = left(b.number, 40),
+           supplier_id = coalesce(v_sup, a.supplier_id), updated_by = me.name, updated_by_id = me.id, updated_at = now()
+     where id = a.id;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.edited', a.ref, a.name || ': purchase read from Bukku bill ' || coalesce(b.number, b.bill_id::text));
+  end loop;
+  return jsonb_build_object('ok', true, 'taken', jsonb_array_length(p_rows), 'before', v_before);
+end $$;
+revoke all on function public.asset_bill_take(jsonb) from public, anon;
+grant execute on function public.asset_bill_take(jsonb) to authenticated;
+
+/* Undo (Full control): each asset back as it was, while it still holds the
+   bill taken; one changed since is named and left. */
+create or replace function public.asset_bill_undo(p_rows jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me  public.team_members := public.ops_me();
+  r   jsonb;
+  a   public.assets;
+begin
+  if me.id is null or not public.assets_may('manage') then return jsonb_build_object('error', 'denied'); end if;
+  if jsonb_typeof(p_rows) <> 'array' then return jsonb_build_object('error', 'bad-request'); end if;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    if coalesce(r->>'asset', '') !~ '^[0-9a-f-]{36}$' then return jsonb_build_object('error', 'bad-request'); end if;
+    select * into a from public.assets x where x.id = (r->>'asset')::uuid;
+    if a.id is null or a.bukku_bill is distinct from r->>'taken' then
+      return jsonb_build_object('error', 'moved-on', 'ref', a.ref);
+    end if;
+  end loop;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    update public.assets
+       set purchased_on = nullif(r->>'purchased_on', '')::date, bukku_bill = nullif(r->>'bukku_bill', ''),
+           supplier_id = nullif(r->>'supplier_id', '')::uuid, updated_by = me.name, updated_by_id = me.id, updated_at = now()
+     where id = (r->>'asset')::uuid
+     returning * into a;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (me.name, 'asset.edited', a.ref, a.name || ': purchase from Bukku undone');
+  end loop;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.asset_bill_undo(jsonb) from public, anon;
+grant execute on function public.asset_bill_undo(jsonb) to authenticated;
+
+/* One bill held, by its number (Edit): the asset sheet's Read bill. */
+create or replace function public.asset_bill_find(p_number text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  v_id bigint;
+begin
+  if not public.assets_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if char_length(btrim(coalesce(p_number, ''))) not between 1 and 60 then return jsonb_build_object('error', 'bad-request'); end if;
+  select b.bill_id into v_id from public.asset_bills b where upper(btrim(b.number)) = upper(btrim(p_number))
+   order by b.bill_date desc limit 1;
+  if v_id is null then return jsonb_build_object('error', 'not-found'); end if;
+  return jsonb_build_object('ok', true, 'bill', public.asset_bill_json(v_id, null) - 'line' - 'description' - 'quantity' - 'unit_price' - 'amount'
+    || jsonb_build_object('lines', coalesce((select jsonb_agg(jsonb_build_object('line', l.line_no, 'description', l.description,
+                                       'quantity', l.quantity, 'unit_price', l.unit_price, 'amount', l.amount) order by l.line_no)
+                                       from public.asset_bill_lines l where l.bill_id = v_id), '[]'::jsonb)));
+end $$;
+revoke all on function public.asset_bill_find(text) from public, anon;
+grant execute on function public.asset_bill_find(text) to authenticated;
+
+-- END OF COMPANY ASSETS: BUKKU BILLS ------------------------------------------
 
 select public.functions_tidy();

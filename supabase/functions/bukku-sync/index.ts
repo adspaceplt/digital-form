@@ -160,11 +160,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
-import { esc, FONT, layout, resend, sender, button, queue } from '../_shared/mail.ts';
-import { agencyProfile, portalUrl } from '../_shared/agency.ts';
-/* Where a reminder's View invoices opens: the client portal's Services tab,
-   which lists the client's invoices. */
-const servicesUrl = async () => portalUrl(await agencyProfile()) + '/client/?tab=services';
+import { resend, sender, queue } from '../_shared/mail.ts';
+import { renderMail, money, day, invoiceTable, partWord } from '../_shared/mailrender.ts';
+/* The invoice table and an instalment's words, read by the suites here. */
+export { invoiceTable, partWord };
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -1288,15 +1287,6 @@ export function overdueOf(inv: any, today: string): any | null | undefined {
   if (open === null) return undefined;
   return overdueFrom(open, cents(inv.balance), today);
 }
-/* The instalments a line covers, first to last: "Instalment 2 of 3", or
-   "Instalments 1 to 2 of 3" where several have passed (review 2026-10-29,
-   4: the last one's number stood beside the first one's date). `n` is the
-   last, as an open page before this read it. */
-export function partWord(p: any): string {
-  if (!p || !p.of) return '';
-  const from = Number(p.from || p.n), to = Number(p.to || p.n);
-  return from === to ? 'Instalment ' + to + ' of ' + p.of : 'Instalments ' + from + ' to ' + to + ' of ' + p.of;
-}
 /* What of an invoice read whole is overdue: `openTerms` read whole. */
 export function overdueWhole(inv: any, today: string): any | null {
   return overdueFrom(openTerms(inv, true) || [], cents(inv.balance), today);
@@ -1621,6 +1611,68 @@ export async function supplierBillsOf(contact: number, until: number): Promise<a
   }
   return { ok: true, kept: rows.length, more: !got.done || !clean.done };
 }
+/* Company assets' purchase bills (2026-12-06, docs/rules/assets.md): a
+   bill as the matcher keeps it, its lines' words, quantity, unit price and
+   amount; payroll lines are dropped first (`withoutLeftOut`), a bill of
+   payroll alone kept with no line so it is not read again. */
+export function assetBillOf(x: any, kept: any | null): any | null {
+  if (!x || !x.id || !/^\d{4}-\d{2}-\d{2}/.test(String(x.date || ''))) return null;
+  const num = (v: unknown) => { const n = Number(v); return v != null && v !== '' && Number.isFinite(n) ? n : null; };
+  return {
+    id: Number(x.id), number: String(x.number || x.number2 || '').slice(0, 60) || null, date: String(x.date).slice(0, 10),
+    contact_id: num(x.contact_id), contact_name: String(x.contact_name || (x.contact && x.contact.name) || '').slice(0, 200) || null,
+    total: num(kept ? kept.amount : x.amount),
+    lines: (kept ? (linesOf(kept) || []) : []).map((l: any) => ({
+      description: String((l && (l.description || l.name)) || '').slice(0, 1000),
+      quantity: num(l && l.quantity), unit_price: num(l && l.unit_price),
+      amount: num(l && (l.amount != null ? l.amount : l.total))
+    }))
+  };
+}
+/* Match Bukku bills' read: every purchase bill not yet held, read whole
+   four at a time while the run has time, a creator's bills passed over
+   (they are fees, never equipment); `left` what waits for the next call. */
+async function assetBills(until: number): Promise<any> {
+  const svc = svcDb();
+  const [held, links] = await Promise.all([svc.rpc('asset_bills_held'), svc.from('bukku_links').select('contact_id').eq('kind', 'creator')]);
+  if (held.error || links.error) return { error: 'needs-update' };
+  const have = new Set<number>(((held.data || []) as any[]).map(Number));
+  const creators = new Set<number>(((links.data || []) as any[]).map((x: any) => Number(x.contact_id)));
+  const left = await leftOutAccounts();
+  const list = await listDocs('bill', `date_from=2015-01-01&date_to=${todayMY()}`, (c) => !creators.has(c), until);
+  const todo = list.rows.filter((x) => !have.has(Number(x.id)));
+  const out: any[] = [];
+  let read = 0;
+  for (let i = 0; i < todo.length; i += 4) {
+    if (Date.now() > until) break;
+    const got = await Promise.all(todo.slice(i, i + 4).map((x) => bukku('GET', DOC_PATH.bill + '/' + Number(x.id))
+      .then((r: any) => (r && r.transaction) || null).catch((e: unknown) => { if (e instanceof BukkuError && e.status === 404) return null; throw e; })));
+    read += got.length;
+    got.forEach((g, k) => { const b = assetBillOf(g || todo[i + k], g ? withoutLeftOut(g, left) : null); if (b) out.push(b); });
+  }
+  for (let i = 0; i < out.length; i += 50) {
+    const t = await svc.rpc('asset_bill_lines_take', { p_bills: out.slice(i, i + 50) });
+    if (t.error) throw new Error('not kept: ' + t.error.message);
+    if (t.data && t.data.error) return { error: t.data.error };
+  }
+  return { ok: true, kept: out.length, left: Math.max(0, todo.length - read) + (list.done ? 0 : 1), bills: have.size + out.length };
+}
+/* One bill by its number (an asset's Read bill), read whole and kept;
+   false where Bukku holds none of that number. */
+async function assetBillByNumber(number: string): Promise<boolean> {
+  const key = number.trim().toUpperCase();
+  const r = await bukku('GET', `${DOC_PATH.bill}?search=${encodeURIComponent(number.trim())}&page=1&page_size=100`);
+  const hit = ((r && r.transactions) || []).filter((x: any) => liveDoc(x) && [x.number, x.number2].some((v) => String(v || '').trim().toUpperCase() === key))[0];
+  if (!hit) return false;
+  const whole = await bukku('GET', DOC_PATH.bill + '/' + Number(hit.id)).then((x: any) => (x && x.transaction) || hit);
+  const b = assetBillOf(whole, withoutLeftOut(whole, await leftOutAccounts()));
+  if (!b) return false;
+  /* Kept under the number asked, so the copy finds it however Bukku numbered it. */
+  if (String(b.number || '').toUpperCase() !== key) b.number = number.trim().slice(0, 60);
+  const t = await svcDb().rpc('asset_bill_lines_take', { p_bills: [b] });
+  if (t.error) throw new Error('not kept: ' + t.error.message);
+  return true;
+}
 export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: number): Promise<any> {
   const svc = svcDb();
   const today = todayMY(), from = monthStart(today, 24);
@@ -1718,41 +1770,6 @@ export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: nu
   }
   return { ok: true, kept, settled: whole.length + gone.length, back_to: back,
     more: !back || back > from || settle.length >= 24 };
-}
-
-const money = (n: number, cur: string) => (cur === 'MYR' ? 'RM ' : cur === 'SGD' ? 'S$ ' : cur + ' ') +
-  cents(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
-const day = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : ''; };
-/* The invoices as the email's table (redrawn 2026-11-29, the user's
-   approved mock-up): hairline rows, Invoice, Due and Amount due, built here
-   from Bukku's figures read at the send, never from a page. A reminder
-   carries one View invoices button to the client portal's Services, where
-   every invoice is; an invoice email one View PDF button for one invoice,
-   else each row its own View PDF. Totals are kept per currency. */
-export function invoiceTable(lines: any[], portal?: string): string {
-  const cell = 'padding:12px 0;border-top:1px solid #e0e0e0;font-size:15px;line-height:1.4;color:#1a1a1a;';
-  const head = 'padding:0 0 10px;font-size:13px;font-weight:600;color:#666666;text-align:left;';
-  const many = lines.length > 1 && !portal;
-  const rows = lines.map((l) => '<tr class="rw"><td style="' + cell + '">' + esc(l.number) +
-      (l.part ? '<br><span style="font-size:13px;color:#666666;">' + esc(partWord(l.part)) + '</span>' : '') + '</td>' +
-    '<td class="hide-sm" style="' + cell + 'white-space:nowrap;">' + esc(day(l.due)) + '</td>' +
-    '<td style="' + cell + 'text-align:right;white-space:nowrap;">' + esc(money(l.amount, l.currency)) + '</td>' +
-    (many ? '<td style="' + cell + 'padding-left:16px;text-align:right;white-space:nowrap;">' +
-      (l.link ? '<a href="' + esc(l.link) + '" style="color:#0066cc;text-decoration:none;font-weight:500;font-size:14px;">View PDF</a>' : '') + '</td>' : '') +
-    '</tr>').join('');
-  const byCur: Record<string, number> = {};
-  for (const l of lines) byCur[l.currency] = cents((byCur[l.currency] || 0) + l.amount);
-  const tot = Object.keys(byCur).sort().map((c) => money(byCur[c], c)).join('<br>');
-  const table = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 24px;font-family:' + FONT + ';">' +
-    '<tr class="rw"><th style="' + head + '">Invoice</th><th class="hide-sm" style="' + head + '">Due</th>' +
-    '<th style="' + head + 'text-align:right;">Amount due</th>' + (many ? '<th style="' + head + '"></th>' : '') + '</tr>' + rows +
-    '<tr class="rw"><td style="' + cell + 'font-weight:700;">Total due</td><td class="hide-sm" style="' + cell + '"></td>' +
-    '<td style="' + cell + 'font-weight:700;text-align:right;white-space:nowrap;">' + tot + '</td>' + (many ? '<td style="' + cell + '"></td>' : '') + '</tr></table>';
-  const one = portal ? button({ label: 'View invoices', url: portal })
-    : !many && lines[0] && lines[0].link ? button({ label: 'View PDF', url: lines[0].link })
-    : '';
-  return table + one;
 }
 
 /* A contact counts for a client where it is the client's own, or its
@@ -1871,9 +1888,8 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
   if (begun.error) return json({ error: 'needs-update' }, 200, origin);
   const b = begun.data || {};
   if (b.error) return json({ ...b, ...left }, 200, origin);
-  const heading = String(b.subject || '').split(/\s+·\s+/)[0].trim() || (deliver ? 'Invoice' : 'Payment reminder');
-  const html = await layout({ heading, body: String(b.body || ''), preheader: String(b.subject || ''), block: invoiceTable(lines, deliver ? undefined : await servicesUrl()),
-    fine: [String(b.legal || ''), String(b.disclaimer || '')] });
+  const { html } = await renderMail('invoice', deliver ? 'invoice' : 'reminder',
+    { subject: String(b.subject || ''), body: String(b.body || ''), legal: String(b.legal || ''), disclaimer: String(b.disclaimer || '') }, { lines });
   const text = String(b.body || '').replace(/\{\s*invoices\s*\}/i, lines.map((l) => l.number + '  ' + money(l.amount, l.currency) +
     '  due ' + day(l.due) + (l.link ? '  ' + l.link : '')).join('\n'));
   const who = await sender('finance');
@@ -2298,6 +2314,28 @@ Deno.serve(async (req) => {
       const bill = await payHistory('bill', Date.now() + 25000);
       if (bill.error) return json({ error: bill.error }, 200, origin);
       return json({ ok: true, kept: bill.kept || 0, more: !!bill.more }, 200, origin);
+    }
+    /* Team › Assets' Match Bukku bills (2026-12-06): asked as the caller
+       (`asset_bill_gate`, Full control), then the bills not yet held read
+       for 40 seconds and kept; the page asks again while any are left. */
+    if (action === 'assetbills') {
+      const g = await db.rpc('asset_bill_gate');
+      if (g.error) return json({ error: 'needs-update' }, 200, origin);
+      if (!g.data || g.data.manage !== true) return json({ error: 'denied' }, 200, origin);
+      return json(await assetBills(Date.now() + 40000), 200, origin);
+    }
+    /* An asset's Read bill (Edit): the bill held by its number, else asked
+       of Bukku, kept, and answered from the copy (`asset_bill_find`). */
+    if (action === 'assetbill') {
+      const num = String(body.number || '').trim();
+      if (!num || num.length > 60) return json({ error: 'bad-request' }, 400, origin);
+      const f = await db.rpc('asset_bill_find', { p_number: num });
+      if (f.error) return json({ error: 'needs-update' }, 200, origin);
+      if (!f.data || f.data.error !== 'not-found') return json(f.data || { error: 'failed' }, 200, origin);
+      if (!(await assetBillByNumber(num))) return json({ error: 'not-found' }, 200, origin);
+      const f2 = await db.rpc('asset_bill_find', { p_number: num });
+      if (f2.error) return json({ error: 'needs-update' }, 200, origin);
+      return json(f2.data || { error: 'failed' }, 200, origin);
     }
     /* A supplier bill's page in Bukku: the bill named only where the caller
        reads it (`supplier_bills` with `p_doc`, Suppliers View). */

@@ -48,7 +48,8 @@
  * SUPABASE_SERVICE_ROLE_KEY. Verify JWT is off: pg_net calls with no session.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { layout, resend, esc, FONT, sender, button } from '../_shared/mail.ts';
+import { resend, sender } from '../_shared/mail.ts';
+import { renderMail, CREATOR_ACTIONS as ACTIONS } from '../_shared/mailrender.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 import { cors, json as cjson } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
@@ -56,7 +57,6 @@ import { moduleOff } from '../_shared/module.ts';
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const PORTAL = async () => (secret('PORTAL_URL') || portalUrl(await agencyProfile())).replace(/\/+$/, '');
 /* The emails that end in a way to the creator's page, and its words. */
-const ACTIONS: Record<string, string> = { posted: 'View booking', paid: 'View payment' };
 const BUDGET = 90000;
 const ROUNDS = 20;
 
@@ -250,8 +250,7 @@ Deno.serve(async (req) => {
       const act = await pageOf(db, r).catch(() => null);
       const out = await resend({
         from: who.from, to: [r.to_email], reply_to: who.reply_to, subject: r.subject,
-        html: act ? await layout({ heading: r.subject, body: r.body + '\n\n{invoices}', block: button(act) })
-                  : await layout({ heading: r.subject, body: r.body }),
+        html: (await renderMail('creator', r.purpose, { subject: r.subject, body: r.body }, act || {})).html,
         text: act ? r.body + '\n\n' + act.label + ': ' + act.url : r.body
       }, 'creator-' + r.id, apiKey);
       await db.rpc('creator_mail_done', { p_id: r.id, p_status: out.status, p_provider: out.provider, p_error: out.error });

@@ -17,7 +17,8 @@
  * fetched back here, reads completed. Nothing here trusts a page.
  */
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { layout, resend, sender, button, fileSent } from './mail.ts';
+import { resend, sender, fileSent } from './mail.ts';
+import { renderMail } from './mailrender.ts';
 
 export function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -164,10 +165,7 @@ export async function sendMail(svc: SupabaseClient, id: string, kind: 'link' | '
      sends again is held by the caller's own switch, checked before. */
   if (kind === 'receipt' && !by && !m.auto) return 'auto-off';
   if (kind === 'link' && !m.url) return 'state';
-  const html = await layout({
-    heading: String(m.subject), body: String(m.body), preheader: String(m.subject),
-    block: kind === 'link' ? button({ label: String(m.button || 'Pay now'), url: String(m.url) }) : undefined
-  });
+  const { html } = await renderMail('pos', kind, { subject: String(m.subject), body: String(m.body), button: String(m.button || '') }, { url: String(m.url || '') });
   const who = await sender('finance');
   const msg: Record<string, unknown> = {
     from: who.from, to: [String(m.to)], reply_to: who.reply_to, subject: String(m.subject), html,

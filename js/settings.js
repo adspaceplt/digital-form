@@ -1630,7 +1630,7 @@
     while (n.length < Number(f.width || 0)) n = '0' + n;
     return f.prefix + n;
   }
-  var IDS_SAID = { denied: window.ADspaceWords.line.noSettings,
+  var IDS_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-separator': 'Choose a separator.',
     'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'bad-width': 'Choose 2 to 6 digits.',
     'bad-next': 'Enter a next number of 1 or more.', 'bad-pattern': 'Enter a job reference of up to 40 characters that includes {creator} and {campaign}.',
     'bad-request-pattern': 'Enter a payment details reference of up to 40 characters that includes {creator} and {nnn}.' };
@@ -1870,12 +1870,12 @@
       });
     }).catch(function () { rowSay('payno')('Could not load. Refresh the page.', 'err'); });
   }
-  /* Asset numbers (COMPANY ASSETS, 2026-12-05): {prefix}-{n}, a running
-     count, the next number kept above every number in use. */
-  function astWord(f, prefix, width, next) {
+  /* Asset numbers: docs/rules/numbering.md. */
+  function astSep(f) { return f.pattern === '' ? 'none' : 'hyphen'; }
+  function astWord(f, prefix, width, next, sep) {
     var n = String(Math.max(1, Number(next || f.next) || 1)), w = Number(width || f.width) || 4;
     while (n.length < w) n = '0' + n;
-    return (prefix || f.prefix) + '-' + n;
+    return (prefix || f.prefix) + ((sep || astSep(f)) === 'none' ? '' : '-') + n;
   }
   /* One sheet for both running counts: Asset numbers and Damage report
      numbers (release 2), each its own row. */
@@ -1899,10 +1899,11 @@
         fields: [
           { name: 'prefix', label: 'Prefix', third: true, value: f.prefix || '', required: true },
           { name: 'width', label: 'Digits', third: true, value: String(f.width || ''), required: true },
-          { name: 'next', label: 'Next number', third: true, value: String(f.next || 1), required: true }],
+          { name: 'next', label: 'Next number', third: true, value: String(f.next || 1), required: true },
+          { name: 'sep', label: 'Separator', choices: [['hyphen', 'Hyphen'], ['none', 'None']], seg: true, value: astSep(f) }],
         preview: function (get) {
           var p = String(get('prefix').value || '').trim().toUpperCase(), w = String(get('width').value || '').trim(), n = String(get('next').value || '').trim();
-          return ['Next:', astWord(f, /^[A-Z]{1,6}$/.test(p) ? p : '', /^[2-6]$/.test(w) ? w : '', /^[1-9]\d{0,8}$/.test(n) ? n : ''), ''];
+          return ['Next:', astWord(f, /^[A-Z]{1,6}$/.test(p) ? p : '', /^[2-6]$/.test(w) ? w : '', /^[1-9]\d{0,8}$/.test(n) ? n : '', get('sep').value), ''];
         },
         check: function (v) {
           if (!/^[A-Za-z]{1,6}$/.test(String(v.prefix || '').trim())) return IDS_SAID['bad-prefix'];
@@ -1911,9 +1912,9 @@
           return '';
         }
       }, function (v) {
-        var p = String(v.prefix).trim().toUpperCase(), w = Number(v.width), n = Number(v.next);
-        if (p === f.prefix && w === Number(f.width) && n === Number(f.next)) { rowSay(row)('No change.', 'ok'); return Promise.resolve(''); }
-        return db.rpc('id_format_set', { p_kind: kind, p_prefix: p, p_width: w, p_next: n, p_pattern: null }).then(function (r2) {
+        var p = String(v.prefix).trim().toUpperCase(), w = Number(v.width), n = Number(v.next), sep = v.sep === 'none' ? 'none' : 'hyphen';
+        if (p === f.prefix && w === Number(f.width) && n === Number(f.next) && sep === astSep(f)) { rowSay(row)('No change.', 'ok'); return Promise.resolve(''); }
+        return db.rpc('id_format_set', { p_kind: kind, p_prefix: p, p_width: w, p_next: n, p_pattern: sep }).then(function (r2) {
           if (r2.error) return /function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.';
           var d = r2.data || {};
           if (d.error === 'bad-next' && d.top != null) return 'Enter a next number above ' + d.top + ', the highest in use.';
