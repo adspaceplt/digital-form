@@ -621,8 +621,9 @@ work is shaped to spend it on the fix, not on overhead.
     (`ADspaceDocMail.showSender`) and the Email log's From through
     `mail_log` `senders`;
   - every link an email carries is on adspace.me (the sending domain,
-    `sc.adspace.me`), the foot's website `adspace.me` in its words too,
-    and the wordmark at the head opens it (Resend's check: a link off the sending domain reads as spam);
+    `sc.adspace.me`), the foot's website words as the profile names it
+    (`website`, adspacestudios.com) opening https://adspace.me (QR,
+    2026-12-06), and the wordmark at the head opens it (Resend's check: a link off the sending domain reads as spam);
   - admin login: adspacestudios@gmail.com.
 - Google Drive import uses the browser key (restricted to
   `digital.adspace.me/*`, Drive API only).

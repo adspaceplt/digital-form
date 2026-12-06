@@ -33,7 +33,7 @@ Moved whole from `CLAUDE.md` §3 Git and delivery, which keeps a one-line pointe
     back the whole run.
 - An edge function (`sign-upload`, `sign-download`, `media-pass`, `invite-member`,
   `portal-login`, `meet-create`, `push-send`, `s3-sweep`, `report-draft`,
-  `meta-import`, `caption-draft`, `script-draft`, `wa-send`, `wa-hook`, `brand-analysis`, `quote-request`, `checklist-draft`, `supplier-mail`, `bukku-sync`, `analytics-read`, `creator-mail`, `portal-agent`, `hiring-mail`, `outstation-geo`, `agency-deploy`, `voice-start`, `voice-tool`, `voice-hook`, `morning-watch`, `team-mail`, `xmas2026`, `pay-create`, `pay-hook`, `doc-sign`) is
+  `meta-import`, `caption-draft`, `script-draft`, `wa-send`, `wa-hook`, `brand-analysis`, `quote-request`, `checklist-draft`, `supplier-mail`, `bukku-sync`, `analytics-read`, `creator-mail`, `portal-agent`, `hiring-mail`, `outstation-geo`, `agency-deploy`, `voice-start`, `voice-tool`, `voice-hook`, `morning-watch`, `team-mail`, `xmas2026`, `pay-create`, `pay-hook`, `doc-sign`, `mail-preview`) is
   deployed by Claude through the
   Supabase connector from the repo copy, keeping its Verify JWT setting, and
   the live source is read back (the user, 2026-09-30) and compared with the
@@ -50,7 +50,7 @@ Moved whole from `CLAUDE.md` §3 Git and delivery, which keeps a one-line pointe
   writes such characters as themselves, keeping the read-back byte for byte.
   A function that imports `../_shared/` is sent with that file in the same
   call (`wa-send`, `supplier-mail`: `_shared/pdfref.ts`; `supplier-mail`,
-  `bukku-sync`, `team-mail`: `_shared/mail.ts`, the one email layout and Resend send (`team-mail` with `_shared/agency.ts`); `pay-create`, `pay-hook`: `_shared/pos.ts` and `_shared/mail.ts`, `agency.ts`; the eight AI
+  `bukku-sync`, `team-mail`: `_shared/mail.ts`, the one email layout and Resend send (`team-mail` with `_shared/agency.ts`); every sender of a template family (`bukku-sync`, `supplier-mail`, `team-mail`, `creator-mail`, `hiring-mail`, `doc-sign`, `pay-create`, `pay-hook`) and `mail-preview`: `_shared/mailrender.ts`, the one renderer of each email, with `mail.ts` and `agency.ts`; `pay-create`, `pay-hook`: `_shared/pos.ts` and `_shared/mail.ts`, `agency.ts`; the eight AI
   functions: `_shared/prompts.ts`, the one read of their prompts; every function a
   browser calls: `_shared/cors.ts`, the one list of origins and the one
   answer's headers, `tests/mailfn.js`; every function acting for one

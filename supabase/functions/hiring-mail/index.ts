@@ -103,7 +103,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
-import { layout, resend, esc, FONT, button as mailButton, codeEmail, sender, fileSent, callerEmail, callerId, queue } from '../_shared/mail.ts';
+import { resend, codeEmail, sender, fileSent, callerEmail, callerId, queue } from '../_shared/mail.ts';
+import { renderMail, candidateLook } from '../_shared/mailrender.ts';
 import { agencyProfile, addressLocal, portalUrl, agencyFields } from '../_shared/agency.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
@@ -117,8 +118,6 @@ const MAP = () => A.map_url || '';
 const NAME = () => A.trading_name || '';
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/* The portal's one email button (`_shared/mail.ts`), 24px under it. */
-const button = (label: string, href: string) => mailButton({ label, url: href, margin: '8px 0 24px' });
 
 /* The close: the colleague who sent it over the agency's name, or, sent by
    a system account (the super admin, named as the agency), the agency's
@@ -203,25 +202,17 @@ export function fill(text: string, v: Record<string, string>): string {
 /* The words, as a formal letter (DESIGN.md §6): the template's subject and
    message (Settings, Messages: Email templates, Candidates), the heading and
    the button the email's own. */
-export function words(m: Record<string, any>, tpl: { subject: string; body: string }): { subject: string; heading: string; body: string; block: string } {
+export function words(m: Record<string, any>, tpl: { subject: string; body: string }): { subject: string; heading: string; body: string; block: string; look: { title: string; doc: string; url: string } } {
   const v = fields(m), title = v.document;
   /* A document template still in the words before `{document reference}`
      (hiring-mail deployed before VOICE REMINDERS' migration) means the
      document's number by `{reference}`. */
   if (/^(doc|doc_again|confirmed|expired)$/.test(templateOf(m)) && !/\{\s*document reference\s*\}|Reference: \{\s*reference\s*\}/i.test(tpl.subject + '\n' + tpl.body)) v.reference = v['document reference'];
   const subject = fill(tpl.subject, v).replace(/\s+/g, ' ').trim(), body = fill(tpl.body, v);
-  const heading = ({
-    doc: 'Your ' + title, expired: title + ' expired', confirmed: title + ' confirmed', cancelled: 'Interview cancelled',
-    held: 'Thank you for your interview', moved: 'Decision date changed', pool: 'Your application', not: 'Your application', missed: 'Interview missed',
-    invite: 'Interview invitation', confirm: 'Interview confirmed', rescheduled: 'Interview time changed',
-    screen: 'Voice screening', screen_reminder: 'Voice screening reminder', screen_expired: 'Voice screening expired'
-  } as Record<string, string>)[String(m.kind)] || 'Your application';
-  const block = m.kind === 'doc' ? button(m.doc === 'contract' ? 'View contract' : 'View offer', PAGE() + m.key)
-    : m.kind === 'invite' ? button('Choose a time', PAGE() + m.key)
-    : m.kind === 'screen' || m.kind === 'screen_reminder' ? button('Start screening', PAGE() + m.key)
-    : m.kind === 'expired' || m.kind === 'screen_expired' || m.kind === 'cancelled' || m.kind === 'not' || m.kind === 'missed' ? ''
-    : button('View your application', PAGE() + m.key);
-  return { subject, heading, body, block };
+  /* The heading and the button are the one renderer's (`_shared/mailrender.ts`). */
+  const look = candidateLook(String(m.kind), title, String(m.doc || ''));
+  const heading = look.heading, url = PAGE() + m.key, block = look.label;
+  return { subject, heading, body, block, look: { title, doc: String(m.doc || ''), url } };
 }
 
 /* The caller's address as Cloudflare saw it: never the first
@@ -320,7 +311,7 @@ async function drain(req: Request, origin: string | null): Promise<Response> {
     }
     const r = await resend({
       from: who.from, reply_to: who.reply_to, to: [m.to], subject: w.subject,
-      html: await layout({ heading: w.heading, body: w.body, block: w.block || undefined, preheader: w.subject }),
+      html: (await renderMail('candidate', String(m.kind), { subject: w.subject, body: w.body }, w.look)).html,
       text: w.body.replace('{invoices}', PAGE() + m.key)
     }, 'hire-' + tk + '-' + m.id, secret('RESEND_API_KEY'));
     await fileSent({ kind: 'hiring_' + tk, ref: m.id, to: m.to, to_name: m.name, subject: w.subject,
@@ -415,7 +406,7 @@ Deno.serve(async (req) => {
   const who = await sender('careers');
   const msg: Record<string, unknown> = {
     from: who.from, reply_to: who.reply_to, to: [m.to], subject: w.subject,
-    html: await layout({ heading: w.heading, body: w.body, block: w.block || undefined, preheader: w.subject }),
+    html: (await renderMail('candidate', String(m.kind), { subject: w.subject, body: w.body }, w.look)).html,
     text: w.body.replace('{invoices}', PAGE() + m.key)
   };
   /* A decision's key carries the decision's kind, so a reopened candidate

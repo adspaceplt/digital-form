@@ -31,7 +31,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
-import { button, callerEmail, codeEmail, fileSent, layout, resend, sender } from '../_shared/mail.ts';
+import { callerEmail, codeEmail, fileSent, resend, sender } from '../_shared/mail.ts';
+import { renderMail } from '../_shared/mailrender.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -87,8 +88,7 @@ Deno.serve(async (req) => {
     const r = await admin.rpc('doc_sign_mail', { p_doc: id, p_kind: kind });
     const m = (r.data || {}) as Record<string, string>;
     if (r.error || m.error) return json({ error: (m && m.error) || 'failed' }, 200, origin);
-    const html = await layout({ heading: m.subject, body: m.body, preheader: m.subject,
-      block: button({ label: m.button, url: m.url }) });
+    const { html } = await renderMail('docsign', kind, { subject: m.subject, body: m.body, button: m.button }, { url: m.url });
     const who = await sender('clients');
     const msg = { from: who.from, reply_to: who.reply_to, to: [m.to], subject: m.subject, html, text: m.body + '\n\n' + m.url };
     const sent = await resend(msg, 'doc-sign-' + kind + '-' + id + '-' + Date.now(), secret('RESEND_API_KEY'));
