@@ -20,7 +20,9 @@
  *   → { ok, heading, html }
  *
  * A colleague's call alone (`template_fields_all` answers only the team);
- * nothing is filed or sent. Deploy with Verify JWT on.
+ * nothing is filed or sent. Deploy with Verify JWT off: the caller is
+ * checked here (`template_fields_all` as the caller), as the other
+ * functions a browser calls are, so the preflight is answered.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
