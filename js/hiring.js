@@ -646,8 +646,9 @@
      sending (`send_undo_seconds`, 60; the user, 2026-11-28: one minute,
      its Undo in sight the whole while). */
   function undoMs() {
-    var M = window.ADspaceMoney, s = M && M.setting ? Number(M.setting('send_undo_seconds')) : NaN;
-    return (s > 0 ? s : 60) * 1000;
+    /* Settings' range, 10 to 300 seconds, as the database holds it. */
+    var s = Number(window.ADspaceMoney.setting('send_undo_seconds')) || 0;
+    return Math.min(300, Math.max(10, s)) * 1000;
   }
   function mailCancelled(q) { return q && bridge.mailCancel ? bridge.mailCancel(q) : Promise.resolve(''); }
   function mailBar(c, secs) { return window.ADspaceWords.line.sendsIn('Outcome email to ' + c.name, secs || undoMs() / 1000); }

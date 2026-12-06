@@ -3051,7 +3051,9 @@
       window.ADspaceSheet.clean();
       msg('rwSMsg', 'Saved. From ' + qWord(rwSet.from) + ' on.', 'ok');
       st.quarter = null; st.periodData = null;
+      /* Every view reads the figures again, the month's too (2026-12-07). */
       if (st.pv === 'quarters') loadQuarter(); else if (st.pv === 'company') loadPeriod();
+      else if (st.pv === 'months') loadMonth();
     });
   });
 

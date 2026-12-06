@@ -4222,6 +4222,7 @@ function cardSlugFree(name, self, email) {
       recognition: rec, recognition_raw: rraw, recognitions: rn, rec_points: rpts, rec_cap: rcap,
       points: { 1: rwSet('ded_l1', r.period), 2: rwSet('ded_l2', r.period), 3: rwSet('ded_l3', r.period), 4: rwSet('ded_l4', r.period),
         repeat: rwSet('ded_repeat', r.period), late: rwSet('ded_late', r.period), vic: rwSet('ded_vic', r.period) }, raw_grade: rawG,
+      bands: { A: rwSet('grade_a', r.period), B: rwSet('grade_b', r.period), C: rwSet('grade_c', r.period), D: rwSet('grade_d', r.period) },
       grade: g, grade_word: PERF_WORD[g], capped: rk > R.indexOf(rawG) + 1 ? (l4 ? 'D' : 'B') : null,
       l3: l3, l4: l4, review: l4, eligible: ok, previous_grade: pg,
       path: g === 'E' || l3 || l4 ? 'accountability' : g === 'D' ? 'development' : null,
@@ -4584,7 +4585,7 @@ function cardSlugFree(name, self, email) {
     var r = on.length ? on[on.length - 1] : rows[0];
     return r ? Number(r.value) : null;
   }
-  var APP_SEED = { asset_loan_days: 3, asset_pay_wear: 100, asset_pay_accident: 100, asset_pay_negligence: 100, asset_pay_loss: 100, asset_decide_two: 1, asset_dispute_days: 7,
+  var APP_SEED = { verify_code_from: 20261120, plan_db_mb: 500, plan_db_alert_pct: 80, asset_loan_days: 3, asset_pay_wear: 100, asset_pay_accident: 100, asset_pay_negligence: 100, asset_pay_loss: 100, asset_decide_two: 1, asset_dispute_days: 7,
     asset_deduct_months: 12, asset_deduct_max: 500, asset_check_month: 12, asset_check_days: 30, leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
     term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10, report_due_days: 7, revision_due_days: 1, ai_price_in: 4, ai_price_out: 20, ai_price_search: 10,
 

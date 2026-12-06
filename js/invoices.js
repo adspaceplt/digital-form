@@ -552,8 +552,7 @@
   function sendAll() {
     var left = rv.groups.filter(function (x) { return !(rv.done[x.contact] && rv.done[x.contact].ok); });
     if (!left.length) { shutReview(); return; }
-    var hours = window.ADspaceMoney && window.ADspaceMoney.setting ? Number(window.ADspaceMoney.setting('wa_repeat_hours')) : 24;
-    if (!(hours >= 0)) hours = 24;
+    var hours = Number(window.ADspaceMoney.setting('wa_repeat_hours')) || 0;
     var since = Date.now() - hours * 3600e3;
     var inv = rv.purpose === 'invoice';
     var recent = left.filter(function (g) { return hours > 0 && sentTo(g.contact, rv.purpose).some(function (e) { return e.status !== 'failed' && Date.parse(e.at) > since; }); });
