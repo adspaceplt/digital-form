@@ -1416,6 +1416,7 @@
     }
     paintRestrict(c);
     paintVic(c);
+    paintTest(c);
     paintPortalKept(c);
     /* There is no Account status block: the stage select in the head says
        where the record stands and the Timeline says for how long, with the
@@ -2120,6 +2121,31 @@
         }
       });
     });
+  }
+  /* TEST CLIENT (2026-12-06, QR): a client kept for trying the portal is
+     marked from the ⋯ at Clients Manage, carries a grey Test client tag, and
+     is left out of the Dashboard, Needs you today, Analytics and the
+     reports' due lists. Every change goes through `client_test_set`, filed
+     from and to there; the way back is Undo where it happened. */
+  var TEST_SAID = { denied: 'You do not have permission to mark test clients. Please ask an admin.', 'not-found': 'Not saved. This client no longer exists.' };
+  function paintTest(c) {
+    var on = Boolean(c && c.is_test), may = mayPart('clients', 'manage');
+    $('crmTestSet').hidden = on || !may;
+    $('crmTestOff').hidden = !on || !may;
+    if ($('crmTestTag')) $('crmTestTag').innerHTML = on ? '<span class="chip">Test client</span>' : '';
+  }
+  function setTest(c, on, undone) {
+    db.rpc('client_test_set', { p_client: c.id, p_on: on }).then(function (r) {
+      if (r.error) { msg('crmWorkMsg', /client_test_set/.test(r.error.message || '') ? 'This feature is not available yet. Please contact an admin.' : r.error.message, 'err'); return; }
+      var d = r.data || {};
+      if (d.error) { msg('crmWorkMsg', TEST_SAID[d.error] || 'Not saved. The database refused the request.', 'err'); return; }
+      c.is_test = Boolean(d.is_test);
+      state.clients.forEach(function (x) { if (x.id === c.id) x.is_test = c.is_test; });
+      if (!state.client || state.client.id !== c.id) return;
+      paintTest(c);
+      msg('crmWorkMsg', '', '');
+      if (!undone) undoBar(on ? 'Marked as a test client.' : 'No longer a test client.', function () { setTest(c, !on, true); });
+    }).catch(function (e) { msg('crmWorkMsg', String((e && e.message) || e), 'err'); });
   }
   /* PAST CLIENTS LEAVE THE CLIENT PORTAL (2026-11-24; the review's finding
      3): a Past client's contacts are refused by the portal unless the team
@@ -2931,6 +2957,8 @@
         if (a === 'restrict') { askRestrict(state.client); return; }
         if (a === 'vic') { askVic(state.client); return; }
         if (a === 'vicoff') { vicOff(state.client); return; }
+        if (a === 'testset') { setTest(state.client, true); return; }
+        if (a === 'testoff') { setTest(state.client, false); return; }
         if (a === 'portalon') { askPortalKept(state.client); return; }
         if (a === 'portaloff') { portalKeptOff(state.client); return; }
         if (a === 'edit') {
@@ -8475,11 +8503,11 @@
     if (!sp || !sp.role) return '';
     var r = sp.role, A = window.ADspaceAgency, amt = function (n) { return A.currency_sign + ' ' + Number(n || 0).toLocaleString(A.locale); };
     if (r === 'plan') return 'Plan ' + sp.plan + ' · ' + sp.platforms + ' platform' + (sp.platforms == 1 ? '' : 's') + ' · ' +
-      sp.contents + ' contents · ' + (sp.ads ? 'with ads to ' + amt(sp.ad_budget) : 'without ads') +
+      sp.contents + ' content pieces · ' + (sp.ads ? 'advertising budget up to ' + amt(sp.ad_budget) : 'no advertising') +
       ' · ' + mixWord(sp.mix);
     if (r === 'platform') return 'Platform: ' + ({ meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' })[sp.platform];
-    if (r === 'ads') return 'Advertising to ' + amt(sp.budget);
-    if (r === 'booster') return 'Ads booster to ' + amt(sp.budget);
+    if (r === 'ads') return 'Advertising budget up to ' + amt(sp.budget);
+    if (r === 'booster') return 'Boosting budget up to ' + amt(sp.budget);
     if (r === 'language') return 'Added language';
     if (r === 'content') return 'Content: ' + sp.kind;
     if (r === 'verify') return 'Verification' + (sp.fee ? ' · ' + sp.fee : '');
