@@ -737,7 +737,7 @@
     quote_email_templates_get: '', quote_email_template_save: 'p_kind p_lang p_subject p_body p_button',
 
     pos_open: 'p', pos_list: 'p_range p_q', pos_get: 'p_id', pos_invoices: 'p_q', pos_clients: '', pos_check: 'p_id p_act',
-    pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name',
+    pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name', pos_methods: '', pos_methods_set: 'p_methods',
     pos_email_templates_get: '', pos_email_template_save: 'p_kind p_subject p_body p_button',
     docsign_email_templates_get: '', docsign_email_template_save: 'p_kind p_subject p_body p_button',
 
@@ -1964,7 +1964,7 @@
           rows = []; api.__err = { code: '42501', message: 'Sales by is set at Clients Full Access.', hint: 'sales-by' }; return api;
         }
         if (inHit.some(function (r) { return ownerChangeRefused(table, r, pending); })) {
-          rows = []; api.__err = { code: '42501', message: 'Only a colleague at Clients Full Access can change the Person in charge. Please ask one.', hint: 'owner-change' }; return api;
+          rows = []; api.__err = { code: '42501', message: 'You do not have permission to change the Person in charge. Please ask an admin.', hint: 'owner-change' }; return api;
         }
         inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); });
         rows = inHit;
@@ -2095,7 +2095,7 @@
           rows = []; api.__err = { code: '42501', message: 'Sales by is set at Clients Full Access.', hint: 'sales-by' }; return api;
         }
         if (eqHit.some(function (r) { return ownerChangeRefused(table, r, pending); })) {
-          rows = []; api.__err = { code: '42501', message: 'Only a colleague at Clients Full Access can change the Person in charge. Please ask one.', hint: 'owner-change' }; return api;
+          rows = []; api.__err = { code: '42501', message: 'You do not have permission to change the Person in charge. Please ask an admin.', hint: 'owner-change' }; return api;
         }
         DB[table].forEach(function (r) {
           if (String(r[f]) !== String(v)) return;
@@ -2787,6 +2787,7 @@ function cardSlugFree(name, self, email) {
   }
 
   function posMay() { return !!opsMe() && opsGranted('clients.billing', 'work'); }
+  function posMethodsOn() { return (DB.pos_methods || ['fpx', 'duitnow', 'card']).slice(); }
   function posYm() { return new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', ''); }
   function posSeed() {
     if (DB.pos_payments) return DB.pos_payments;
@@ -10660,7 +10661,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             x.current_final_due_at = due;
             x.version += 1;
           });
-        } else cancelReports(e.id, [k], 'The month no longer asks for this report.');
+        } else cancelReports(e.id, [k], 'This report is no longer planned for the month.');
       });
       return bad ? 'report-task: ' + bad : null;
     }
@@ -11545,7 +11546,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var m = (DB.team_members || []).filter(function (x) { return x.id === s.team_member_id; })[0];
       var fail = function (why) {
         s.state = 'failed'; s.ran_at = nowIso(); s.result = why;
-        if (m) notePush({ id: nid('n'), team_member_id: m.id, kind: 'assistant.failed', title: 'Not done: ' + s.title, body: why,
+        if (m) notePush({ id: nid('n'), team_member_id: m.id, kind: 'assistant.failed', title: 'Not completed: ' + s.title, body: why,
           created_at: nowIso(), dedupe_key: 'agent.failed.' + s.id });
       };
       if (!holds(s)) { s.state = 'skipped'; s.ran_at = nowIso(); s.result = 'Skipped: the condition no longer holds.'; return Promise.resolve(); }
@@ -17529,7 +17530,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var wbase = wb.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'client', wslug = wbase, wk = 1;
           while (DB.clients.some(function (c) { return String(c.slug || '').toLowerCase() === wslug; })) { wk++; wslug = wbase + '-' + wk; }
           wcl = { id: nid('cl'), name: wb, stage: 'lead', industry: wi, source: 'website', market: /^65/.test(ww) ? 'SG' : 'MY', slug: wslug,
-            deal_note: wcm || 'Quotation requested on the website.', commence: wstart, owner: null, website: wreg.website || null,
+            deal_note: wcm || 'Quotation requested on the Quotation portal.', commence: wstart, owner: null, website: wreg.website || null,
             handle_ig: wreg.platform === 'instagram' ? wreg.handle : null, handle_fb: wreg.platform === 'facebook' ? wreg.handle : null,
             handle_tiktok: wreg.platform === 'tiktok' ? wreg.handle : null, handle_xhs: wreg.platform === 'xhs' ? wreg.handle : null,
             legal_name: whold ? null : wreg.legal, company_no: whold ? null : wreg.brn, access_token: Math.random().toString(36).slice(2, 10),
@@ -18020,7 +18021,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         });
         Object.assign(xq, { withdrawn_at: qtNow.toISOString(), withdrawn_on: args.p_on, withdrawn_reason: xr, withdrawn_by: qtMe.name, withdrawn_lines: moved });
         qtLog(xq.brand, xq.ref + ' withdrawn from ' + (window.ADspaceClock ? ADspaceClock.date(args.p_on) : args.p_on) + ' · ' + xr +
-          (moved.length ? ' · ' + moved.length + (moved.length === 1 ? ' service line' : ' service lines') + ' returned to To quote' : ''));
+          (moved.length ? ' · ' + moved.length + (moved.length === 1 ? ' service line' : ' service lines') + ' reverted to To quote' : ''));
         return qtOk({ ok: true, lines: moved.length });
       }
       if (/^quotation_(link|reviewers|submit|review|paper|resign|lines_start)$/.test(name)) {
@@ -18076,7 +18077,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           sq2.signed = { via: 'paper', company: p1.company, contact: p2.contact, signer: pn, signature: null, scan: scan || null,
             record: { at: sq2.signed_at, by: qtMe.name, entered_at: qtNow.toISOString() } };
           if (!sq2.sent_out_at) proposalSent(sq2.client_id, sq2.ref + ' signed');
-          qtLog(sq2.brand, sq2.ref + ' signed on paper by ' + pn.name + ' for ' + p1.company.legal_name + ' on ' + pp.day + ' · keyed in by ' + qtMe.name);
+          qtLog(sq2.brand, sq2.ref + ' signed on paper by ' + pn.name + ' for ' + p1.company.legal_name + ' on ' + pp.day + ' · entered by ' + qtMe.name);
           return qtOk({ ok: true });
         }
         if (!sq2.signed_at) return qtOk({ error: 'not-signed' });
@@ -18297,7 +18298,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         wq.proceed_at = qtNow.toISOString(); wq.proceed_due = wdue.toISOString(); wq.proceed_start = args.p_start; wq.proceed_decider = args.p_decider;
         var wwho = wq.contact && String(wq.contact.name || '').trim();
         DB.activity_log.unshift({ id: nid('al'), actor: 'Quotation portal', action: 'client.quotation', subject: wq.brand,
-          detail: wq.ref + ' · Ready to proceed on the website' + (wwho ? ' by ' + wwho : '') + ' · ' + wwords, created_at: new Date().toISOString() });
+          detail: wq.ref + ' · Ready to proceed on the Quotation portal' + (wwho ? ' by ' + wwho : '') + ' · ' + wwords, created_at: new Date().toISOString() });
         qtTell(wq.client_id, 'quote.proceed', 'Ready to proceed · ' + wq.brand, wq.ref + (wwho ? ' · ' + wwho : '') + ' · ' + wwords, wq.id);
         return qtOk({ ok: true, at: wq.proceed_at, due: wq.proceed_due });
       }
@@ -18425,7 +18426,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         (DB.quotation_drafts || []).forEach(function (d) { if (d.client_id === qc.id && qtMe && d.member_id === qtMe.id) { d.selection = null; d.card = null; d.saved_at = qtNow.toISOString(); } });
         qtLog(qc.name, qrow.ref + ' drafted · ' + (qpr.totals.month ? 'Monthly incl. SST ' + (qcFx ? 'S$ ' : 'RM ') + qpr.totals.month.incl.toFixed(2) : 'one-time') + ' · rate card v.' + qrow.version +
-          (qpr.adjusted ? ' · ' + qpr.adjusted + (qpr.adjusted === 1 ? ' line changed' : ' lines changed') : ''));
+          (qpr.adjusted ? ' · ' + qpr.adjusted + (qpr.adjusted === 1 ? ' service changed' : ' services changed') : ''));
         return qtOk({ ok: true, id: qrow.id, ref: qrow.ref, key: null });
       }
       var qq = DB.quotations.filter(function (q) { return q.id === (name === 'quotation_replace' ? args.p_new : args.p_id); })[0];
@@ -18478,7 +18479,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         }
         var m2 = function (v) { return v == null ? 'not set' : cur + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
         qtLog(qq.brand, (qeOld !== qq.ref ? qeOld + ' → ' : '') + qq.ref + ' edited · ' + m2(qeWas) + ' → ' + m2(fig(qq.totals)) + ' · rate card v.' + qq.version +
-          (qe.adjusted ? ' · ' + qe.adjusted + (qe.adjusted === 1 ? ' line changed' : ' lines changed') : ''));
+          (qe.adjusted ? ' · ' + qe.adjusted + (qe.adjusted === 1 ? ' service changed' : ' services changed') : ''));
         return qtOk({ ok: true, id: qq.id, ref: qq.ref });
       }
       if (name === 'quotation_confirm') {
@@ -18615,7 +18616,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           DB.client_services.push(row);
           return row.id;
         });
-        qtLog(qq.brand, qq.ref + ' · ' + qids.length + ' lines To quote for the Letter of Offer');
+        qtLog(qq.brand, qq.ref + ' · ' + qids.length + ' services To quote for the Letter of Offer');
         return qtOk({ ok: true, ids: qids });
       }
     }
@@ -18680,7 +18681,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (rcV.length > 4000) return rcOk({ error: 'too-long' });
         if (rcV === rcB.value) return rcOk({ ok: true, same: true });
         rcB.value = rcV; rcB.updated_at = new Date().toISOString(); rcB.updated_by = rcMe.name;
-        DB.activity_log.unshift({ id: nid('al'), actor: rcMe.name, action: 'service.changed', subject: 'Rate card wording', detail: rcB.label + ' changed', created_at: new Date().toISOString() });
+        DB.activity_log.unshift({ id: nid('al'), actor: rcMe.name, action: 'service.changed', subject: 'Rate Card wording', detail: rcB.label + ' changed', created_at: new Date().toISOString() });
         return rcOk({ ok: true });
       }
       if (name === 'rate_card_publish') {
@@ -18693,7 +18694,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var rcId = nid('rcv');
         DB.rate_card_versions.push({ id: rcId, version: rcVer, valid_until: args.p_valid_until || null, note: args.p_note || null,
           snapshot: rcS, published_at: new Date().toISOString(), published_by: rcMe.name });
-        DB.activity_log.unshift({ id: nid('al'), actor: rcMe.name, action: 'service.published', subject: 'Rate card',
+        DB.activity_log.unshift({ id: nid('al'), actor: rcMe.name, action: 'service.published', subject: 'Rate Card',
           detail: 'v.' + rcVer + (args.p_valid_until ? ' · valid until ' + args.p_valid_until : '') + (args.p_note ? ' · ' + args.p_note : ''), created_at: new Date().toISOString() });
         return rcOk({ ok: true, id: rcId, version: rcVer });
       }
@@ -18848,7 +18849,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'careers', 'feedback', 'home', 'notfound', 'card', 'pos', 'sign', 'scan'];
       var PG_NAME = { admin: 'Console', client: 'Client portal', review: 'Content Review', script: 'Video Scripts', details: 'Details form',
         creators: 'Creator selection', creator: 'Creator page', quote: 'Quotation portal', supplier: 'Supplier form', verify: 'Verify a document',
-        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'Payments',
+        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'POS',
         sign: 'Document signing', scan: 'Equipment scan' };
       var pgRow = function (k) {
         var rows = DB.app_flags || [];
@@ -20155,6 +20156,21 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (window.__refuseRpc && window.__refuseRpc[name]) return psNo(window.__refuseRpc[name]);
       var psA = args || {};
       if (name === 'pos_account') return Promise.resolve({ data: opsMe() ? JSON.parse(JSON.stringify(DB.pos_account || { id: null, name: null })) : {}, error: null });
+
+      if (name === 'pos_methods') return Promise.resolve({ data: opsMe() ? { methods: posMethodsOn() } : {}, error: null });
+      if (name === 'pos_methods_set') {
+        if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
+        var pmNew = (psA.p_methods || []).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort();
+        if (!pmNew.length) return psNo('bad-methods');
+        if (pmNew.some(function (m) { return ['fpx', 'duitnow', 'card'].indexOf(m) < 0; })) return psNo('bad-request');
+        var pmW = { fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card' }, pmWas = posMethodsOn().slice().sort();
+        if (pmWas.join() !== pmNew.join()) {
+          DB.pos_methods = pmNew;
+          logAct('team.changed', 'Bukku', 'Payment methods: ' + pmWas.map(function (m) { return pmW[m]; }).join(', ') + ' → ' + pmNew.map(function (m) { return pmW[m]; }).join(', '));
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
       if (name === 'pos_account_set') {
         if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
         if (!(Number(psA.p_id) >= 1)) return psNo('bad-request');
@@ -24657,6 +24673,16 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (pcB.action === 'create') {
             var pcM = (pcB.methods || []).filter(function (m) { return /^(fpx|duitnow|card)$/.test(m); });
             if (!pcM.length) return pcNo('bad-methods');
+            var pcOff = pcM.filter(function (m) { return posMethodsOn().indexOf(m) < 0; }).sort()[0];
+            if (pcOff) return Promise.resolve({ data: { error: 'method-off', method: pcOff }, error: null });
+
+            var pcRef = (window.__hitpayRefuses || []).filter(function (m) { return pcM.indexOf(m) >= 0; })[0];
+            if (pcRef) {
+              DB.pos_methods = posMethodsOn().filter(function (m) { return m !== pcRef; });
+              logAct('team.changed', 'Bukku', 'Payment methods: ' + ({ fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card and Apple Pay' })[pcRef] + ' turned off. HitPay did not accept it.');
+              persist();
+              return Promise.resolve({ data: { error: 'method-off', method: pcRef }, error: null });
+            }
             if ([24, 168, 720].indexOf(Number(pcB.hours)) < 0) return pcNo('bad-expiry');
             if (pcB.email && !window.ADspaceWords.emailOk(pcB.email)) return pcNo('bad-email');
             var pcAmt, pcCli = null, pcCn = null, pcInv = null;

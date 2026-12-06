@@ -61,3 +61,14 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
   digits, counted a month; Settings, Numbering, Payment numbers).
 - Fee and net are HitPay's (`fees` on the succeeded payment); none reported
   leaves the net blank, never guessed.
+- Ways to pay: HitPay's API lists none of a business's methods, so the ones
+  switched on are Settings, Accounting, Payment methods
+  (`bukku_settings.pay_methods`, `pos_methods`, `pos_methods_set`; none set
+  is all three). New payment offers only those, `pos_open` refuses any other
+  (`method-off`), and Undo asks HitPay only for those still on. A 422 on
+  `payment_methods.{n}` switches that method off by the service role
+  (`pos_method_refused`, filed under Bukku) and names it to the colleague;
+  any other refusal is `hitpay-refused` (2026-12-06, card refused live).
+- A refused webhook signature logs its reason alone (salt not set, header
+  missing, header not 64 hex characters, mismatch), never the salt, the
+  header or the body (`signatureOk`; 2026-12-06: three live 401s).
