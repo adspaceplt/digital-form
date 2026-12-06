@@ -147,6 +147,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     or register function.
   - `legalName` is resolved once.
   - Every line wraps.
+  - A body is drawn as typed (QR, 2026-12-06, item n): a blank line parts paragraphs, a single break stays a break, and a line opening `1.`, `2)`, `-` or `•` is a list item, its mark at the margin (a dash a bullet) and its words, wrapped lines too, at an 18pt hanging indent; one copy, `ADspaceDocs.bodyBlocks` / `bodyRows` / `bodyRow`, read by every letter, Standard document, quotation cover and so every preview (`tests/pdfcases.js`, line breaks).
+  - A body carries bold, italic and underline (QR, 2026-12-06, item m): kept in its text as `<b>`, `<i>`, `<u>` inside a line and nothing else (no migration; `template_fill` passes them), written one way (b outside i outside u, a {field} whole inside or outside a format, a list mark outside the tags; `ADspaceRich` `tidy`) and read by the same pen alone: bold the heading face, italic the body face slanted 12° with the next words leaning clear of it, underline a 0.5pt hairline; a line holding no tag draws as before (`tests/pdfcases.js`, rich text). Every body box the pen draws is the one editor, `js/rich.js` (`tests/richtext.js`); a body shown as words anywhere else reads `ADspaceRich.plain`.
   - The contact is addressed with their salutation (`bill_to.contact_salutation`,
     `2026-10-14-letter-salutation.sql`): Attn: Ms Jane Doe and Dear Ms Jane
     Doe; the Billing pane and its contact select, and a client letter's Attn,

@@ -747,12 +747,113 @@
   /* The template's body: the body face 11pt on single lines (12.5pt) with a
      blank line between paragraphs. */
   var LH = G.line, PARA = G.line, BODY = 11, FLOOR = BOT + 4;
-  function paragraphs(s) {
-    return String(s || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (p) {
-      return p.replace(/\s*\n\s*/g, ' ').trim();
-    }).filter(Boolean);
-  }
   var CJK = /[\u3000-\u9fff\uff00-\uffef]/;
+  /* A body as typed (QR, 2026-12-06, item n): a blank line parts two
+     paragraphs and a single break stays a break, so a short line before a
+     list keeps its own line; a line opening `1.`, `2)`, `-` or `•` is a list
+     item, its number as typed (a dash or a dot a bullet). One copy, read by
+     every letter and Standard document and so by every preview. */
+  var ITEM = /^(\d{1,3}[.)]|[-•])\s+(\S.*)$/;
+  /* Inside a line only <b>, <i> and <u> are marks (rich text, QR,
+     2026-12-06, item m; `js/rich.js` writes no other); every other `<` is
+     a word. */
+  var MARKS = /<(\/?)(b|i|u)>/g;
+  function bodyBlocks(s) {
+    return String(s || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (p) {
+      return p.split('\n').map(function (l) {
+        l = l.replace(/\s+/g, ' ').trim().replace(/^((?:<[biu]>)+)(\d{1,3}[.)]|[-•])\s+/, '$2 $1');
+        var m = ITEM.exec(l);
+        return m ? { mark: /^\d/.test(m[1]) ? m[1] : '•', text: m[2] } : { mark: '', text: l };
+      }).filter(function (l) { return l.text.replace(MARKS, '').trim(); });
+    }).filter(function (p) { return p.length; });
+  }
+  /* A line's runs: its words and whether each is bold, italic, underlined. */
+  function runsOf(t) {
+    var out = [], st = { b: 0, i: 0, u: 0 }, last = 0, m;
+    var push = function (x) { if (x) out.push({ t: x, b: st.b > 0, i: st.i > 0, u: st.u > 0 }); };
+    MARKS.lastIndex = 0;
+    while ((m = MARKS.exec(t))) { push(t.slice(last, m.index)); st[m[2]] = Math.max(0, st[m[2]] + (m[1] ? -1 : 1)); last = MARKS.lastIndex; }
+    push(t.slice(last));
+    return out;
+  }
+  /* A paragraph's rows: an item's words hang at the indent, its mark at
+     the margin; Chinese (a zh block, or a line holding it) takes the
+     Chinese face and breaks by glyph. A row is its pieces (`segs`), each
+     in its own face: bold is the heading face, italic the body face
+     slanted, underline a hairline under the words. A line with no mark
+     wraps and draws exactly as a plain body always has. */
+  var HANG = 18;
+  function bodyRows(pn, para, size, f, cjk, zh) {
+    var rows = [], strong = pn.fonts.med || pn.fonts.bold || f;
+    para.forEach(function (ln) {
+      var x = ln.mark ? pn.M + HANG : pn.M, w = pn.R - x;
+      var c = cjk && (zh || CJK.test(ln.text.replace(MARKS, ''))) ? cjk : null;
+      if (!/<\/?[biu]>/.test(ln.text)) {
+        (c ? pn.wrapCjk(ln.text, w, size, c) : pn.wrap(ln.text, w, size, f)).forEach(function (t, i) {
+          rows.push({ segs: [{ s: t, f: c || f, x: x }], x: x, mark: i ? '' : ln.mark, mf: c || f });
+        });
+        return;
+      }
+      var faceOf = function (r) { return c || (r.b ? strong : f); };
+      var wide = function (s, ff) { return ff === c ? ff.widthOfTextAtSize(s, size) : pn.width(s, size, ff); };
+      var gap = c ? 0 : pn.width(' ', size, f);
+      /* A slanted run leans into what follows it: the words after it
+         start a little later (reserved in the wrap). */
+      var lean = size * 0.12;
+      /* Words (a glyph each in Chinese), each its parts in their faces. */
+      var toks = [], space = false;
+      runsOf(ln.text).forEach(function (r) {
+        (c ? r.t.split('') : r.t.split(/(\s+)/)).forEach(function (piece) {
+          if (!piece) return;
+          if (!c && /^\s+$/.test(piece)) { space = true; return; }
+          var part = { s: piece, r: r, f: faceOf(r) };
+          if (!c && !space && toks.length && !toks[toks.length - 1].end) toks[toks.length - 1].parts.push(part);
+          else toks.push({ parts: [part], sp: space && toks.length > 0 });
+          space = false;
+        });
+        if (!c && /\s$/.test(r.t) && toks.length) toks[toks.length - 1].end = true;
+      });
+      var lines = [], cur = [], used = 0;
+      toks.forEach(function (tk) {
+        var tw = tk.parts.reduce(function (a, pt) { return a + wide(pt.s, pt.f); }, 0) + (tk.parts.some(function (pt) { return pt.r.i; }) ? lean : 0);
+        var add = (cur.length && tk.sp ? gap : 0) + tw;
+        if (cur.length && used + add > w) { lines.push(cur); cur = []; used = 0; add = tw; }
+        cur.push(tk); used += add;
+      });
+      if (cur.length) lines.push(cur);
+      lines.forEach(function (lt, li) {
+        var segs = [], at = x;
+        lt.forEach(function (tk, ti) {
+          tk.parts.forEach(function (pt, pi) {
+            var prev = segs[segs.length - 1], lead = ti && !pi && tk.sp;
+            if (prev && prev.i && !pt.r.i) at += lean;
+            var same = prev && prev.f === pt.f && prev.i === pt.r.i && prev.u === pt.r.u;
+            if (same) { prev.s += (lead ? ' ' : '') + pt.s; }
+            else segs.push({ s: pt.s, f: pt.f, x: at + (lead ? gap : 0), i: pt.r.i, u: pt.r.u });
+            at += (lead ? gap : 0) + wide(pt.s, pt.f);
+          });
+        });
+        rows.push({ segs: segs, x: x, mark: li ? '' : ln.mark, mf: c || f });
+      });
+    });
+    return rows;
+  }
+  function bodyRow(pn, r, y, size, color) {
+    var ink = color || pn.ink, cjk = pn.fonts.cjk, lib = window.PDFLib;
+    var put = function (t, x, ff, slant) {
+      var o = { x: x, y: y, size: size, font: ff, color: ink };
+      if (slant && lib && lib.degrees) o.ySkew = lib.degrees(12);
+      pn.page.drawText(ff === cjk ? t : pn.safe(t), o);
+    };
+    if (r.mark) put(r.mark, pn.M, r.mf);
+    r.segs.forEach(function (g) {
+      put(g.s, g.x, g.f, g.i);
+      if (g.u) {
+        var end = g.x + (g.f === cjk ? g.f.widthOfTextAtSize(g.s, size) : pn.width(g.s, size, g.f));
+        pn.page.drawLine({ start: { x: g.x, y: y - 1.6 }, end: { x: end, y: y - 1.6 }, thickness: 0.5, color: ink });
+      }
+    });
+  }
   function letterLangs(doc) {
     return (doc.languages && doc.languages.length ? doc.languages : ['en']).filter(function (l) {
       return l === 'en' || String((doc.body || {})[l] || '').trim();
@@ -778,18 +879,10 @@
     var line = function (s, f, size, color) { need(LH); text(s, M, y, size || BODY, f, color); y -= LH; };
     /* A paragraph of three lines or fewer is never split over a page
        (as hrdocs' para). */
-    var para = function (s, f, size) {
-      var lines = wrap(s, R - M, size || BODY, f);
-      if (lines.length <= 3) need(lines.length * LH);
-      lines.forEach(function (ln) { line(ln, f, size); });
-      y -= PARA;
-    };
-    var paraCjk = function (s) {
-      var lines = pn.wrapCjk(s, R - M, BODY, fonts.cjk);
-      if (lines.length <= 3) need(lines.length * LH);
-      lines.forEach(function (ln) {
-        need(LH); pn.page.drawText(ln, { x: M, y: y, size: BODY, font: fonts.cjk, color: pn.ink }); y -= LH;
-      });
+    var para = function (p, zh) {
+      var rows = bodyRows(pn, p, BODY, font, fonts.cjk, zh);
+      if (rows.length <= 3) need(rows.length * LH);
+      rows.forEach(function (r) { need(LH); bodyRow(pn, r, y, BODY); y -= LH; });
       y -= PARA;
     };
     newPage();
@@ -838,7 +931,7 @@
       /* The rule sits midway between the blocks it divides: after the
          paragraph's blank line y is a line under the last baseline. */
       if (i) { need(38); y += 4; rule(y); y -= 20; }
-      paragraphs(body[l]).forEach(function (p) { l === 'zh' ? paraCjk(p) : para(p); });
+      bodyBlocks(body[l]).forEach(function (p) { para(p, l === 'zh'); });
     });
 
     /* The closing, as the template signs off: Yours sincerely, then
@@ -1742,7 +1835,7 @@
     liveDoc: liveDoc, letterState: letterState, idemKey: idemKey,
     // What js/letters.js draws with, so there is one letterhead.
     pen: pen, chopImage: chopImage, codeOf: codeOf, codeWord: codeWord, withCode: withCode, TEMPLATE: TEMPLATE, templateOf: templateOf, INTERNAL: INTERNAL, verifyLine: verifyLine, PAGE: G, embedFonts: embedFonts, embedLogo: embedLogo, letterDate: letterDate, refDate: refDate, TITLE: TITLE, watermark: watermark,
-    letterPages: letterPages, letterFoot: letterFoot, paintPages: paintPages, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
+    letterPages: letterPages, letterFoot: letterFoot, bodyBlocks: bodyBlocks, bodyRows: bodyRows, bodyRow: bodyRow, paintPages: paintPages, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
     logoWarn: function () { return logoWarn; }
   };
 })();

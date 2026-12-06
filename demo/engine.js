@@ -4684,7 +4684,7 @@ function cardSlugFree(name, self, email) {
   }
   function invSendSeed() {
     return { id: 1, subject_one: 'Invoice {invoice no} · {agency}', subject_many: '{count} invoices · {agency}',
-      body: 'Dear {contact name},\n\nPlease find below invoice {invoice no} for {client}, amounting to {total}.\n\n{invoices}\n\nTo view or download the invoice, please select View PDF above. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\n{agency} Finance',
+      body: 'Dear {contact name},\n\nPlease find below invoice {invoice no} for {client}, amounting to {total}.\n\n{invoices}\n\nThe invoice is available to view and download in this email. Kindly arrange payment by the due date.\n\nShould you have any questions, please reply to this email.\n\nThank you for your continued support.\n\n{sign off},\n{agency} Finance',
       legal: '', disclaimer: invTemplateSeed().disclaimer, updated_at: '2026-11-04T00:00:00Z', updated_by: null };
   }
   function invRecipient(cid) {
@@ -16911,7 +16911,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             ' (' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][wd] + ')';
       };
       var qdLines = function (f, note, zh) {
-        var W = { registration: zh ? '商业注册号码（BRN）及注册名称' : 'Business Registration No. (BRN) and Registered Name', industry: zh ? '行业' : 'Industry',
+        var W = { registration: zh ? '商业注册号码及公司注册名称' : 'Business Registration No. and Registered Company Name', industry: zh ? '行业' : 'Industry',
           online: zh ? '网站或社交媒体账号' : 'Website or social media account', commence: zh ? '计划开始时间' : 'Planned commencement' };
         return f.map(function (k) { return W[k]; }).concat(note ? [note] : []).map(function (x) { return '• ' + x; }).join('\n');
       };
@@ -20023,7 +20023,24 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (name === 'client_details_read') {
 
           var drep = clientRep(dcl, 'sales');
-          return dfOk({ brand: dcl.name, expires_at: df.expires_at, market: dcl.market === 'SG' ? 'SG' : 'MY',
+
+          var dn = function (v) { v = v == null ? '' : String(v).trim(); return v || null; };
+          var dks = (DB.client_contacts || []).filter(function (k) { return k.client_id === dcl.id && !k.archived_at; });
+          var dbk = dks.filter(function (k) { return dcl.bill_contact_id && k.id === dcl.bill_contact_id; })[0], dc = {};
+          if (!dbk && dn((dcl.bill_contact || '') + (dcl.bill_contact_phone || '') + (dcl.bill_contact_email || ''))) dc = { name: dcl.bill_contact, phone: dcl.bill_contact_phone, email: dcl.bill_contact_email };
+          else {
+            dbk = dbk || dks.filter(function (k) { return k.is_primary; })[0];
+            if (dbk) dc = { salutation: dbk.salutation, name: dbk.name, email: dbk.email,
+              phone: dn(dbk.phone) || (/^\+?[0-9][0-9 -]{6,}$/.test(String(dbk.whatsapp || '').trim()) ? String(dbk.whatsapp).trim() : null) };
+          }
+          var dq = ((DB.quotations || []).filter(function (q) { return q.client_id === dcl.id && q.source === 'website' && !q.removed_at && q.contact; })
+            .sort(function (x, y) { return String(y.issued_at || '').localeCompare(String(x.issued_at || '')); })[0] || {}).contact || {};
+          var dpre = { legal_name: dn(dcl.legal_name) || dn(dq.legal), company_no: dn(dcl.company_no) || dn(dq.brn), company_no_old: dn(dcl.company_no_old),
+            tin: dn(dcl.tin), sst_no: dn(dcl.sst_no), billing_address: dn(dcl.billing_address), finance_email: dn(dcl.finance_email),
+            contact_salutation: dn(dc.salutation) || dn(dq.salutation), contact_name: dn(dc.name) || dn(dq.name),
+            contact_phone: dn(dc.phone) || dn(dq.whatsapp), contact_email: dn(dc.email) || dn(dq.email) };
+          Object.keys(dpre).forEach(function (k) { if (dpre[k] == null) delete dpre[k]; });
+          return dfOk({ brand: dcl.name, expires_at: df.expires_at, market: dcl.market === 'SG' ? 'SG' : 'MY', prefill: dpre,
             rep: drep ? { name: drep.name, title: drep.designation || null, whatsapp: drep.card_on !== false && drep.card_mobile !== false && drep.mobile ? (function (d) { d = String(d).replace(/[^0-9]/g, ''); return d.length < 8 ? null : d.charAt(0) === '0' ? '60' + d.slice(1) : d.length === 8 ? '65' + d : d; })(drep.mobile) : null } : null });
         }
         var a = args.p_answers || {}, tr = function (v) { return String(v == null ? '' : v).trim(); };
@@ -20410,7 +20427,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'pos_email_templates_get' || name === 'pos_email_template_save') {
         if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
         if (!DB.pos_email_templates) DB.pos_email_templates = [
-          { kind: 'link', lang: 'en', subject: 'Payment of {amount} to {agency}', body: 'Dear {name},\n\nPlease pay {amount} using the button below. Your reference is {reference}.\n\nThis link is valid until {expires}.', button: 'Pay now' },
+          { kind: 'link', lang: 'en', subject: 'Payment of {amount} to {agency}', body: 'Dear {name},\n\nPlease make payment of {amount} through the payment link provided. Your reference is {reference}.\n\nThis link is valid until {expires}.', button: 'Pay now' },
           { kind: 'receipt', lang: 'en', subject: 'Payment received: {reference}', body: 'Dear {name},\n\nThank you. We have received your payment of {amount} by {method} on {paid on}.\n\nYour reference is {reference}.', button: null }];
         if (name === 'pos_email_templates_get') return Promise.resolve({ data: { ok: true, rows: JSON.parse(JSON.stringify(DB.pos_email_templates)) }, error: null });
         var peT = DB.pos_email_templates.filter(function (x) { return x.kind === psA.p_kind; })[0];
@@ -23372,7 +23389,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         DB.supplier_email_templates = DB.supplier_email_templates || [
           { purpose: 'approved', subject: 'Supplier registration approved · {agency}', body: 'Dear {contact name},\n\n{supplier name} ({supplier id}) is approved as a supplier to {agency}, on {payment term} in {currency}.\n\nRegards,\n{sender name}\n{agency legal name}' },
 
-          { purpose: 'request', subject: 'Supplier details requested · {agency}', body: 'Dear {contact name},\n\nTo register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n1. Open the form with the button below.\n2. Enter your company, contact and bank details.\n3. Check the details and submit the form.\n\nPlease provide the details by {reply by}. Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}' },
+          { purpose: 'request', subject: 'Supplier details requested · {agency}', body: 'Dear {contact name},\n\nTo register {supplier name} as a supplier of {agency legal name}, {agency} requires your company and bank details.\n\n1. Open the form.\n2. Enter your company, contact and bank details.\n3. Check the details and submit the form.\n\nPlease provide the details by {reply by}. Should you have any questions, please reply to this email.\n\nYours sincerely,\n{sender name}\n{agency legal name}' },
           { purpose: 'document', subject: '{document title} {document reference} · {agency}', body: 'Dear {contact name},\n\nPlease find attached {document title} {document reference} dated {document date} for {supplier name} ({supplier id}).\n\nRegards,\n{sender name}\n{agency legal name}' }];
         DB.supplier_emails = DB.supplier_emails || [];
         var emFill = function (t, v) { v = agencyVals(v); return String(t || '').replace(/\{\s*([a-z ]+?)\s*\}/gi, function (m, k) { k = k.toLowerCase().replace(/\s+/g, ' '); return Object.prototype.hasOwnProperty.call(v, k) ? v[k] : m; }); };
