@@ -14433,7 +14433,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var JW = { clients: 'Clients', sales: 'Sales', content: 'Content and review', reports: 'Reports and ads', creators: 'Creators', documents: 'Documents',
         client_money: 'Client money', payments: 'Supplier and creator payments', people: 'People', assets: 'Assets', team_admin: 'Team admin', settings: 'Settings',
         ai_on: 'Use AI', email_on: 'Send email', whatsapp_on: 'Send WhatsApp', client_scope: 'Clients they see' };
-      var VW = { none: 'None', view: 'View', work: 'Edit', manage: 'Manage', on: 'On', off: 'Off', all: 'Every client', own: 'Own clients' };
+      var VW = { none: 'None', view: 'View', work: 'Edit', manage: 'Manage', on: 'On', off: 'Off', all: 'All clients', own: 'Own clients only' };
       var compose = function (jobs) {
         var out = {};
         Object.keys(AG_JOB_KEYS).forEach(function (j) { var k = AG_JOB_KEYS[j][(jobs && jobs[j]) || 'none'] || {}; Object.keys(k).forEach(function (x) { out[x] = k[x]; }); });
