@@ -215,7 +215,7 @@
     'code-needed': 'Please open the document again with a new code.',
     'bad-name': 'Enter your full name.', 'bad-agree': 'Please tick the confirmation.',
     'bad-id': 'Enter your NRIC or Passport Number (for example 900101-01-1234).',
-    'bad-signature': 'Please sign in the box.', expired: 'The time to reply has passed. Please contact ' + AGENCY.trading_name + '.',
+    'bad-signature': 'Please draw your signature in the box.', expired: 'The time to reply has passed. Please contact ' + AGENCY.trading_name + '.',
     answered: 'You have already replied to this document. Refresh the page to see it.', 'too-long': 'Shorten the reason to 500 characters.',
     'mail-not-set-up': 'The code could not be sent. Please contact ' + AGENCY.trading_name + '.', 'not-sent': 'The code could not be sent. Please try again.'
   };

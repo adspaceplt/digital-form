@@ -39,11 +39,11 @@
     doneT: 'Document signed', doneP: 'Signed by {n} on {d} at {t} ({z}).', doneNote: '{a} will email you the sealed copy once it is confirmed.',
     sealedT: 'Document sealed', sealedNote: 'Keep the sealed copy for your records.',
     tIssued: 'Issued', tSigned: 'Signed', tSealed: 'Sealed', tWait: 'Awaiting {a}',
-    voidT: 'Document no longer valid', voidP: 'This document was withdrawn. Please contact {a}.',
-    say: { name: 'Enter your full name.', role: 'Enter your designation.', sig: 'Sign in the box, or type your name.', agree: 'Tick to confirm you have read the document.',
+    voidT: 'Document no longer valid', voidP: 'This document has been withdrawn. Please contact {a}.',
+    say: { name: 'Enter your full name.', role: 'Enter your designation.', sig: 'Draw your signature in the box, or type your name.', agree: 'Tick to confirm you have read the document.',
       code: 'Enter the 6-digit code.', wrong: 'The code is incorrect. {n} attempts remaining.', expired: 'The code has expired. Please request a new code.',
-      locked: 'Too many attempts. Please request a new code.', many: 'Too many codes were sent. Please try again in an hour.', any: 'Something went wrong. Please try again.',
-      captcha: 'The security check did not pass. Refresh the page and try again.' }
+      locked: 'Too many attempts. Please request a new code.', many: 'Too many codes were sent. Please try again in an hour.', any: 'The request could not be completed. Please try again.',
+      captcha: window.ADspaceWords.en.captcha }
   };
   /* A document issued in Chinese is read and signed in Chinese. */
   var ZH = {
@@ -59,10 +59,10 @@
     sealedT: '文件已封存', sealedNote: '请保存封存副本以备查阅。',
     tIssued: '签发', tSigned: '已签署', tSealed: '已封存', tWait: '等待{a}确认',
     voidT: '文件已失效', voidP: '本文件已撤回。请联系{a}。',
-    say: { name: '请输入您的全名。', role: '请输入您的职位。', sig: '请在框内签名，或输入您的姓名。', agree: '请勾选，确认您已阅读本文件。',
+    say: { name: '请输入您的全名。', role: '请输入您的职位。', sig: '请在框内手写签名，或输入您的姓名。', agree: '请勾选，确认您已阅读本文件。',
       code: '请输入6位验证码。', wrong: '验证码不正确，还可尝试{n}次。', expired: '验证码已过期，请重新获取。',
-      locked: '尝试次数过多，请重新获取验证码。', many: '发送次数过多，请一小时后再试。', any: '出现错误，请重试。',
-      captcha: '安全验证未通过，请刷新页面后重试。' }
+      locked: '尝试次数过多，请重新获取验证码。', many: '发送次数过多，请一小时后再试。', any: '请求未能完成，请重试。',
+      captcha: window.ADspaceWords.zh.captcha }
   };
   function f(s, v) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return v[k] == null ? m : v[k]; }); }
   function say(id, text, tone) { var m = $(id); if (m) { m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); } }

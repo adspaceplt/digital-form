@@ -42,6 +42,9 @@
     noAccess: 'Access denied',
     noAccessText: 'Please contact your ' + AGENCY.trading_name + ' account manager.',
     failTitle: 'Unable to load',
+    /* A Turnstile check that did not complete: /quote/, /sign/ and the
+       console's passkey sign-in say it alike (tone sweep 10). */
+    captcha: 'The security check did not complete. Refresh the page and try again.',
     failText: 'Please refresh the page, or contact your ' + AGENCY.trading_name + ' account manager.',
     // A client's act the database did not take, said without its words.
     notSent: 'Not sent. Please try again, or contact your ' + AGENCY.trading_name + ' account manager.',
@@ -190,6 +193,7 @@
     noAccess: '无访问权限',
     noAccessText: '请联系您的 ' + AGENCY.trading_name + ' 客户经理。',
     failTitle: '无法加载',
+    captcha: '安全验证未完成，请刷新页面后重试。',
     failText: '请刷新页面，或联系您的 ' + AGENCY.trading_name + ' 客户经理。',
     notSent: '未能提交，请重试或联系您的 ' + AGENCY.trading_name + ' 客户经理。',
     notSentAdspace: '未能提交，请重试或联系 ' + AGENCY.trading_name + '。',
