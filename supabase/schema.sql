@@ -81738,7 +81738,8 @@ begin
     'keep_months', public.voice_setting('voice_keep_months', 6),
     'written_min', public.voice_setting('voice_written_minutes', 18),
     'on', public.voice_setting('voice_on', 1) = 1,
-    'agent', (select a.agent_id from public.voice_agents a where a.active));
+    'agent', (select a.agent_id from public.voice_agents a where a.active),
+    'plan_min', (select l.value from public.plan_limits l where l.key = 'voice_minutes_month'));
 end $$;
 revoke all on function public.voice_usage() from public, anon;
 grant execute on function public.voice_usage() to authenticated;

@@ -2590,7 +2590,7 @@
        entire portal of these sections"): a tab, a report's step, a sheet.
        Keyed by guideKey(), each met once. */
     settings: { at: [
-      '#setList .stg-nav-h, #setList .stg-index, #setList .stg-title',
+      '#setList .stg-nav, #setList .stg-index, #setList .stg-title',
       '#setList .stg-row .btn',
       '#setList .stg-row .switch'] },
     'whatsapp.templates': { within: '#waTplSheet', at: [
@@ -3118,6 +3118,17 @@
      down after Reports was scrolled), and the list's own restore leaves it
      there. Back from a record still returns to the list's place. */
   var visitAt = 0;
+  /* A section's ⋯ › Settings opens its own card (QR's change 3, the
+     Settings train, 2026-12-06): `data-set-card="page:card"` on the item,
+     drawn by its `data-need` for those who may edit that card. The
+     address is replaced, as every move between sections. */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-set-card]');
+    if (!b || b.disabled || !settingsAllowed()) return;
+    var v = b.getAttribute('data-set-card').split(':');
+    history.replaceState(null, '', '/admin/?s=settings&tab=' + encodeURIComponent(v[0]) + '&card=' + encodeURIComponent(v[1] || ''));
+    visitSection('settings');
+  });
   function visitSection(name) {
     visitAt = Date.now();
     window.ADspaceChrome.scrollTo(0);
@@ -7343,7 +7354,6 @@
       ['asset_pay_negligence', 'Negligence', 'pcti', '', 'Negligence', pctOf],
       ['asset_pay_loss', 'Loss', 'pcti', '', 'Loss', pctOf]],
       notes: { asset_pay_loss: 'Percentage of the cost, up to the current value.' } },
-    astdecide: { title: 'Who decides', keys: [['asset_decide_two', 'HR recommends before an admin decides', 'onoff', '', 'HR recommends first', function (v) { return Number(v) ? 'on' : 'off'; }]] },
     astdispute: { title: 'Dispute window', keys: [['asset_dispute_days', 'From the decision', 'dispw', '', 'Dispute window', per('day')]] },
     astdeduct: { title: 'Salary deduction', keys: [['asset_deduct_months', 'Maximum months', 'dmon', '', 'Maximum months', per('month')],
       ['asset_deduct_max', 'Maximum per month', 'rm', '', 'Maximum per month', function (v) { return 'RM ' + v; }]],
@@ -7353,9 +7363,9 @@
       notes: { asset_check_month: '0 turns this off.' } },
     nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
       ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
-    prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input', function (v) { return 'US$ ' + v; }],
-      ['ai_price_out', 'Output price per million tokens', 'usd', '', 'Output', function (v) { return 'US$ ' + v; }],
-      ['ai_price_search', 'Web search price per thousand searches', 'usd', '', 'Web searches', function (v) { return 'US$ ' + v; }]] },
+    prices: { title: 'AI prices', keys: [['ai_price_in', 'Price per million tokens read', 'usd', '', 'Tokens read', function (v) { return 'US$ ' + v + ' per million'; }],
+      ['ai_price_out', 'Price per million tokens written', 'usd', '', 'Tokens written', function (v) { return 'US$ ' + v + ' per million'; }],
+      ['ai_price_search', 'Price per 1,000 web searches', 'usd', '', 'Web searches', function (v) { return 'US$ ' + v + ' per 1,000'; }]] },
     reach: { title: 'Reach allowance', keys: [['reach_allowance_pct', 'Allowed difference from Meta\'s reach', 'allow', '', 'Reach within', pctOf]] },
     /* The Meta Malaysia benchmarks the Brand analysis weighs a budget
        against (2026-10-15, the client analysis playbook). */
@@ -7414,14 +7424,16 @@
     reveal: { title: 'Hidden personal details', keys: [['reveal_seconds', 'Hidden again after', 'reveal', '', 'Hidden again after', function (v) { return setPlural(v, 'second', 'seconds'); }]] },
     hiring: { title: 'Time limits', keys: [['hiring_invite_days', 'Interview times at most', 'inv', '', 'Interview times within', per('day')],
       ['hiring_reply_days', 'Interview reply time', 'inv', '', 'Interview reply time', per('day')],
-      ['voice_complete_days', 'Time to complete voice screening', 'away', '', 'Time to complete voice screening', per('day')],
-      ['voice_remind_days', 'Voice screening reminder', 'vrem', '', 'Voice screening reminder', function (v) { return setPlural(v, 'day', 'days') + ' before'; }],
-      ['voice_wrap_s', 'Call wrap-up starts at', 'vwrap', '', 'Call wrap-up starts at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
-      ['voice_close_s', 'Call ends at', 'vclose', '', 'Call ends at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
       ['hiring_decision_days', 'Decision due after the interview', 'away', '', 'Decision time', per('working day')],
       ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')],
       ['hiring_pool_months', 'Talent pool kept for', 'months', '', 'Talent pool kept', per('month')],
-      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]],
+      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]] },
+    /* Voice screening's timings, on its one card (the Settings train,
+       2026-12-06, item 12), out of Hiring's Time limits. */
+    voicetime: { title: 'Voice screening timings', keys: [['voice_complete_days', 'Time to complete voice screening', 'away', '', 'Time to complete', per('day')],
+      ['voice_remind_days', 'Voice screening reminder', 'vrem', '', 'Reminder', function (v) { return setPlural(v, 'day', 'days') + ' before'; }],
+      ['voice_wrap_s', 'Call wrap-up starts at', 'vwrap', '', 'Call wrap-up starts at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }],
+      ['voice_close_s', 'Call ends at', 'vclose', '', 'Call ends at', function (v) { return setPlural(v, 'second', 'seconds') + ' left'; }]],
       /* A call closes after it wraps up (2026-12-01-voice-wrap-up.sql). */
       check: function (v) { return Number(v.voice_close_s) < Number(v.voice_wrap_s) ? '' : 'Enter fewer seconds for Call ends at than for Call wrap-up starts at.'; } },
     /* When a colleague is asked to check in (the Health redesign,
