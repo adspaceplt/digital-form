@@ -8307,8 +8307,8 @@ function cardSlugFree(name, self, email) {
           status: 'live', effective_from: r[1], sample: false });
     });
 
-    [['en', 'Asset terms', 'Every asset handed to you remains the property of {agency}.\n\nUse it for work, keep it secure and take reasonable care of it.\n\nTell HR as soon as an asset is damaged, lost or stolen.\n\nDo not lend, sell or alter an asset, or install unlicensed software on it.\n\nReturn each asset when asked, and on your last working day, in the condition it was handed over, apart from fair wear.\n\nWhere an asset is damaged or lost through negligence, you may be asked to pay towards its repair or its current value, and only with your written consent.'],
-     ['zh', '资产条款', '交予您的每一项资产，始终属于{agency}所有。\n\n请将资产用于工作，妥善保管，并合理爱护。\n\n资产如有损坏、遗失或被盗，请立即告知人事部。\n\n请勿出借、出售或改装资产，亦不得在其中安装未经授权的软件。\n\n在公司要求时及您最后一个工作日，请按交付时的状况归还每一项资产，正常损耗除外。\n\n如资产因疏忽而损坏或遗失，公司可能要求您承担部分维修费用或其现值，惟须事先取得您的书面同意。']].forEach(function (r) {
+    [['en', 'Asset terms', 'Every asset handed to you remains the property of {agency}.\n\nUse it for work, keep it secure and take reasonable care of it.\n\nTell HR as soon as an asset is damaged, lost or stolen.\n\nDo not lend, sell or alter an asset, or install unlicensed software on it.\n\nReturn each asset when asked, and on your last working day, in the condition it was handed over, apart from fair wear.\n\nWhere an asset is damaged or lost through negligence, you may be asked to pay towards its repair or its current value.'],
+     ['zh', '资产条款', '交予您的每一项资产，始终属于{agency}所有。\n\n请将资产用于工作，妥善保管，并合理爱护。\n\n资产如有损坏、遗失或被盗，请立即告知人事部。\n\n请勿出借、出售或改装资产，亦不得在其中安装未经授权的软件。\n\n在公司要求时及您最后一个工作日，请按交付时的状况归还每一项资产，正常损耗除外。\n\n如资产因疏忽而损坏或遗失，公司可能要求您承担部分维修费用或其现值。']].forEach(function (r) {
       if (DB.templates.some(function (x) { return x.key === 'asset.terms' && x.language === r[0]; })) return;
       DB.templates.push({ id: nid('tp'), key: 'asset.terms', kind: 'asset-terms', language: r[0], version: 1, subject: r[1], body: r[2],
         status: 'live', effective_from: '2026-12-05', sample: false });
