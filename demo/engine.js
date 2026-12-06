@@ -128,7 +128,7 @@
     signin_note: 'p_method p_device', signin_previous: '',
     template_render: 'p_key p_lang p_record p_values p_at p_strict', templates_list: 'p_key', template_texts: 'p_keys p_lang p_at',
 
-    doc_templates_list: '', doc_template_remove: 'p_id p_removed',
+    doc_templates_list: '', doc_template_remove: 'p_id p_removed', doc_types_on_template: '',
 
     assets_list: '', asset_get: 'p_id', asset_save: 'p_id p_values p_expected', asset_delete: 'p_id p_ref',
     asset_assign: 'p_asset p_member p_on p_condition p_due p_files', asset_return: 'p_assignment p_on p_condition p_note p_files', asset_undo: 'p_kind p_id',
@@ -1977,6 +1977,8 @@
     };
     api.not = function (f, op, v) {
       if (op === 'is' && v === null) rows = rows.filter(function (r) { return r[f] !== null && r[f] !== undefined; });
+
+      if (op === 'is' && v === true) rows = rows.filter(function (r) { return r[f] !== true; });
       return api;
     };
     api.eq = function (f, v) {
@@ -2623,6 +2625,16 @@ function cardSlugFree(name, self, email) {
   var RESERVED = ['superadmin', 'admin', 'administrator', 'team member', 'marketing',
                   'sales', 'account', 'user', 'root', 'owner', 'staff', 'system',
                   'support', 'test'];
+
+  function teamChoosable(id) {
+    return (DB.team_members || []).some(function (t) { return t.id === id && t.active !== false && !t.removed_at && !t.system; });
+  }
+  function issuerOk(nm) {
+    nm = String(nm || '').trim();
+    if (!nm || nm.indexOf('@') >= 0 || RESERVED.indexOf(nm.toLowerCase()) >= 0) return false;
+    var low = nm.toLowerCase(), same = (DB.team_members || []).filter(function (t) { return String(t.name || '').trim().toLowerCase() === low; });
+    return !same.some(function (t) { return t.system; }) || same.some(function (t) { return teamChoosable(t.id); });
+  }
   function logAct(action, subject, detail, clientId) {
     DB.activity_log.push({ id: nid('a'), actor: whoNow(), action: action,
       subject: subject || '', detail: detail || '', created_at: new Date().toISOString(), client_id: clientId || null });
@@ -2980,6 +2992,11 @@ function cardSlugFree(name, self, email) {
   function docTpl(name, a) {
     var me = opsMe(), rows = docTplSeed(), day = kualaDay();
     var manage = opsGranted('team.settings', 'manage');
+
+    if (name === 'doc_types_on_template') {
+      return docTplSeed().filter(function (x) { return x.type_id && !x.removed_at; }).map(function (x) { return x.type_id; })
+        .filter(function (v, i, a) { return a.indexOf(v) === i; }).sort();
+    }
     if (name === 'doc_templates_list') {
       if (!me) return { error: 'denied' };
       var bl = docBuiltins();
@@ -3037,7 +3054,7 @@ function cardSlugFree(name, self, email) {
       opt.client_chop = Boolean(pick('client_chop', false)) && opt.client_signs && opt.sign_how === 'paper';
       if (['online', 'paper'].indexOf(opt.sign_how) < 0) return { error: 'bad-how' };
       if (opt.company_chop && !(DB.agency_profile || {}).chop_url) return { error: 'no-chop' };
-      if (opt.signer_id && !(DB.team_members || []).some(function (m) { return m.id === opt.signer_id && m.active !== false; })) return { error: 'bad-signer' };
+      if (opt.signer_id && !teamChoosable(opt.signer_id)) return { error: 'bad-signer' };
       var flds = 'fields' in sgn ? sgn.fields : old0.issue_fields || [], seen = [], own = [];
       if (!Array.isArray(flds)) return { error: 'bad-fields' };
       if (flds.length > 10) return { error: 'too-many-fields' };
@@ -3153,6 +3170,7 @@ function cardSlugFree(name, self, email) {
         if (!fx) return { error: 'no-signatory' };
         sig = { name: fx.name, designation: fx.designation || '' }; signer = fx.name;
       }
+      if (signer && !issuerOk(signer)) return { error: 'issuer-name', name: signer };
       if (tt.signed && !signer) return { error: 'no-signatory' };
       var em = String(a.p_email || '').trim().toLowerCase();
       if (em && !/^[^@\s<>"']+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(em)) return { error: 'bad-email' };
@@ -3360,7 +3378,7 @@ function cardSlugFree(name, self, email) {
 
     var signed = typeof a.p_signed === 'boolean' ? a.p_signed : Boolean(type.signed);
     var nm = String((sig && sig.name) || '').trim();
-    if (nm && (nm.indexOf('@') >= 0 || RESERVED.indexOf(nm.toLowerCase()) >= 0)) return { error: 'issuer-name' };
+    if (nm && !issuerOk(nm)) return { error: 'issuer-name' };
     if (signed && !nm) return { error: 'no-signatory' };
     if (!nm) sig = null;
     var row = {
@@ -4434,7 +4452,7 @@ function cardSlugFree(name, self, email) {
     }
     if (name === 'health_talk_ask') {
       if (!healthAgreed(m.id)) return { error: 'no-consent' };
-      var w = DB.team_members.filter(function (t) { return t.id === a.p_with && t.active !== false; })[0];
+      var w = DB.team_members.filter(function (t) { return t.id === a.p_with && teamChoosable(t.id); })[0];
       if (!w || w.id === m.id) return { error: 'bad-colleague' };
       if (String(a.p_note || '').length > 1000) return { error: 'too-long' };
       if (DB.health_talks.some(function (k) { return k.team_member_id === m.id && k.with_id === w.id && k.status === 'open'; })) return { error: 'already-asked' };
@@ -5880,7 +5898,7 @@ function cardSlugFree(name, self, email) {
     }
     if (name === 'perf_commission_add') {
       var cp = a.p_payload || {};
-      var mem = DB.team_members.filter(function (t) { return t.id === cp.team_member_id && t.active; })[0];
+      var mem = DB.team_members.filter(function (t) { return t.id === cp.team_member_id && teamChoosable(t.id); })[0];
       if (!mem) return { error: 'bad-member' };
       if (mem.id === m.id) return { error: 'own-review' };
       if (cp.client_id && !(DB.clients || []).some(function (c) { return c.id === cp.client_id; })) return { error: 'bad-client' };
@@ -8927,7 +8945,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
     var noTasks = function (id) {
       if (!id) return false;
       var m = (DB.team_members || []).filter(function (x) { return x.id === id; })[0];
-      if (!m || !m.active) return true;
+      if (!m || !teamChoosable(m.id)) return true;
       if (m.is_admin || m.role === 'admin') return false;
       var lv = (m.access || {}).ops;
 
@@ -14661,7 +14679,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (name === 'campaign_revert_approval') return Promise.resolve({ data: revertApproval(args), error: null });
 
-    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_access_set$|^doc_(record|sign_paper|sign_revert|seal|file_may|file_key|sign_read|sign_finish)$/.test(name)) {
+    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_types_on_template$|^doc_access_set$|^doc_(record|sign_paper|sign_revert|seal|file_may|file_key|sign_read|sign_finish)$/.test(name)) {
       var dtR = window.__refuseRpc && window.__refuseRpc[name];
       if (dtR) return Promise.resolve({ data: null, error: { message: dtR } });
       return Promise.resolve({ data: docTpl(name, args || {}), error: null });
@@ -15897,12 +15915,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
             Date.now() - Date.parse(r.created_at) < Number(fbH) * 3600e3; })
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
         if (fbRec && !args.p_again) return Promise.resolve({ data: { error: 'recent', recent: { at: fbRec.created_at, by: fbRec.sent_by_name, to: fbRec.sent_to_name, channel: fbRec.channel || 'email' } }, error: null });
-        var rm = DB.team_members.filter(function (m) { return m.active && !m.removed_at && rc.owner_id && m.id === rc.owner_id; })[0];
+        var rm = DB.team_members.filter(function (m) { return m.active && !m.removed_at && !m.system && rc.owner_id && m.id === rc.owner_id; })[0];
         DB.feedback_requests.forEach(function (r) { if (r.client_id === rc.id && r.kind === args.p_kind && !r.closed_at) { r.closed_at = fbNow; r.closed_reason = 'replaced'; } });
         var key = ''; while (key.length < 16) key += '23456789abcdefghjkmnpqrstuvwxyz'.charAt(Math.floor(Math.random() * 31));
         var nr = { id: nid('fq'), client_id: rc.id, kind: args.p_kind, access_key: key, sent_by: fme.id, sent_by_name: fme.name, contact_id: rk2.id,
           sent_to_name: rk2.name, sent_to_email: String(rk2.email || '').trim().toLowerCase() || null, channel: fbCh, manager_id: rm ? rm.id : null,
-          manager_name: rm ? rm.name : (String(rc.owner || '').trim() || null), created_at: fbNow, opened_at: null, answered_at: null, closed_at: null, closed_reason: null };
+          manager_name: rm ? rm.name : null, created_at: fbNow, opened_at: null, answered_at: null, closed_at: null, closed_reason: null };
         DB.feedback_requests.push(nr);
         DB.activity_log.unshift({ id: nid('al'), actor: fme.name, action: 'client.edited', subject: rc.name, detail: fbKword(nr.kind) + ' requested from ' + rk2.name + (fbCh === 'whatsapp' ? ', copied for WhatsApp' : ''), created_at: fbNow });
         return fbOk({ id: nr.id, key: nr.access_key, kind: nr.kind, to_name: nr.sent_to_name, to_email: nr.sent_to_email, lang: rk2.lang || 'en',
@@ -23871,7 +23889,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     if (name === 'namecard_get') {
       var nk = String(args && args.p_key || '').trim().toLowerCase();
-      var nm = DB.team_members.filter(function (t) { return t.active && t.card_key && t.card_key === nk && t.card_on !== false; })[0];
+      var nm = DB.team_members.filter(function (t) { return t.active && !t.removed_at && !t.system && t.card_key && t.card_key === nk && t.card_on !== false; })[0];
       if (!nm) return Promise.resolve({ data: { error: 'not-found' }, error: null });
       return Promise.resolve({ data: { name: nm.name, designation: nm.designation || null,
         mobile: nm.card_mobile === false ? null : (nm.mobile || '').trim() || null,
