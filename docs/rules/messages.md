@@ -71,6 +71,17 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
   | Copied for WhatsApp: feedback request, Ask for details, billing details form, a meeting's message (a month, a call or visit, the Assistant), Morning watch's suggestion | Client, prospect | `wa_copies` | WhatsApp (Copied) |
 
+  What the portal sends by itself names itself in every history and log
+  (QR, 7 Dec 2026: never a bare Email by Portal): the Email log's type, its
+  sheet, the WhatsApp log and the candidate's history read the label of
+  `ADspaceWords.AUTO` (Reminder sent automatically: voice screening; the
+  console's own lines, English and 中文) wherever no colleague sent it and
+  nobody asked for it, sent by Automatic; the database's copy is
+  `auto_send_kinds()`, and `tests/autosend.js` holds the two equal, every
+  creator purpose and every `system_emails` kind named. A new automatic
+  send joins both maps in the push that builds it. No message names a
+  control or describes the click (QR, 7 Dec 2026).
+
   Not a send: a wa.me link opens a chat with no words of the portal's; a
   copied link or reference (sendguard's list); a push notification (the
   bell); a client page's WhatsApp button (the client writing to us).

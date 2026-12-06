@@ -313,7 +313,10 @@
     if (!paneOk(state.pane)) state.pane = 'overview';
     var removed = !!c.removed_at;
     var menu = (hr && !removed ? '<button class="kmenu-item" data-g="2" type="button" data-h="edit" role="menuitem">Edit</button>' +
-        '<button class="kmenu-item" data-g="5" type="button" data-h="reset" role="menuitem">Reset link</button>' : '') +
+        '<button class="kmenu-item" data-g="5" type="button" data-h="reset" role="menuitem">Reset link</button>' +
+        /* HR closes a candidate who stopped answering, by hand alone (QR,
+           7 Dec 2026): never closed by itself. */
+        (c.stage !== 'hired' && c.stage !== 'closed' ? '<button class="kmenu-item" data-g="5" type="button" data-h="noreply" role="menuitem">' + REC.noreply + '</button>' : '') : '') +
       (role === 'admin' ? (removed ? '<button class="kmenu-item" data-g="5" type="button" data-h="restore" role="menuitem">Restore</button>' +
           '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="delete" data-need="team.hiring:manage" role="menuitem">Delete</button>'
         : '<button class="kmenu-item is-danger" data-g="6" type="button" data-h="remove" role="menuitem">Remove</button>') : '');
@@ -397,8 +400,8 @@
      Everyone on a candidate scores them against the position's scorecard
      (Standard for any other), 1 to 5 a criterion, with a recommendation; HR
      decides, Reopen the way back; the Owner recommends. */
-  var REC = { proceed: 'Proceed', pool: 'Talent pool', not: 'Do not proceed' };
-  var OUTCOME = { proceed: ['Proceed', 'is-ok'], pool: ['Talent pool', 'is-off'], not: ['Not proceed', 'is-off'] };
+  var REC = { proceed: 'Proceed', pool: 'Talent pool', not: 'Do not proceed', noreply: 'Close: no response' };
+  var OUTCOME = { proceed: ['Proceed', 'is-ok'], pool: ['Talent pool', 'is-off'], not: ['Not proceed', 'is-off'], noreply: ['Closed: no response', 'is-off'] };
   var POOL = { asked: 'Waiting for the candidate to agree', yes: 'Agreed', no: 'Declined' };
   function scoresPane(c, keeps, decides) {
     var o = state.outcome;
@@ -670,13 +673,14 @@
   }
   function outcomeMail(id, hand) { return hMail({ candidateId: id || state.rec.id, kind: 'outcome', byHand: Boolean(hand) }); }
   function decide(o) {
-    var c = state.rec, mails = o !== 'proceed';
+    var c = state.rec, mails = o === 'pool' || o === 'not';
     var body = { proceed: c.name + ' moves to Offer. The offer will be prepared in the next step.',
       pool: c.name + ' will be asked on their page to agree to ' + AGENCY.trading_name + ' keeping their application. If they do not agree, their details will be deleted.',
-      not: c.name + '\'s application will be closed. Their details will be deleted after the period set in Settings (Closed candidates kept).' }[o];
+      not: c.name + '\'s application will be closed. Their details will be deleted after the period set in Settings (Closed candidates kept).',
+      noreply: c.name + '\'s application will be closed, as no response was received. ' + 'No email will be sent. Their details will be deleted after the period set in Settings (Closed candidates kept).' }[o];
     var f = [{ name: 'note', label: 'Note', rows: 2, required: false, placeholder: 'Optional', note: 'Seen by the team only.' }];
     if (mails) f = f.concat(mailFields(o, true));
-    window.ADspaceConfirm.ask({ title: REC[o] + '?', go: REC[o], tone: o === 'not' ? 'warn' : '', wait: true, body: body, fields: f },
+    window.ADspaceConfirm.ask({ title: o === 'noreply' ? 'Close application?' : REC[o] + '?', go: o === 'noreply' ? 'Close application' : REC[o], tone: o === 'not' || o === 'noreply' ? 'warn' : '', wait: true, body: body, fields: f },
     function (v) {
       /* The decision first, then the Google Meets of the interviews it
          cancelled (the review of 2026-11-24: removed first, a refused
@@ -705,7 +709,7 @@
               msg('hirRecMsg', (queued && !mailOff(o) ? 'Decided. The candidate will be emailed.' : 'Decided.') +
                 (kept ? MEET_KEPT : '') + (wait && !handled ? ' The email was not sent. Use Email candidate to send it.' : ''),
                 kept || (wait && !handled) ? 'warn' : 'ok');
-              if (bridge.undoHere) bridge.undoHere(queued ? mailBar(c, queued.seconds) : 'Decided: ' + REC[o] + '.', function () {
+              if (bridge.undoHere) bridge.undoHere(queued ? mailBar(c, queued.seconds) : o === 'noreply' ? OUTCOME.noreply[0] + '.' : 'Decided: ' + REC[o] + '.', function () {
                 return mailCancelled(queued).then(function (why) {
                   if (why) { msg('hirRecMsg', why, 'err'); return; }
                   return rpc('hiring_decide', { p_id: c.id, p_outcome: 'reopen', p_note: null }).then(function (x) {
@@ -1911,8 +1915,11 @@
   function paintLog() {
     var host = $('hirLog');
     if (!host || !window.ADspaceRecords) return;
+    var W = window.ADspaceWords;
     window.ADspaceRecords.paint(host, state.events.map(function (e) {
-      return { at: e.created_at, who: e.actor, what: WORD[e.action] || 'Changed', key: state.rec.id, detail: e.detail || '',
+      /* An email the portal sent by itself names itself (QR, 7 Dec 2026). */
+      var auto = e.mail_kind ? W.autoSent(e.mail_kind) : '';
+      return { at: e.created_at, who: auto ? W.autoWho() : e.actor, what: auto || WORD[e.action] || 'Changed', key: state.rec.id, detail: e.detail || '',
         tone: e.action === 'candidate.removed' ? 'is-danger' : '' };
     }), { empty: 'No entries.' });
   }
@@ -2034,6 +2041,7 @@
     on('score', score);
     on('ivpdf', function (b) { window.ADspaceHrForms.download(b, 'sheet', c.name, function () { return Promise.resolve(sheetForm(c)); }, $('hirRecMsg')); });
     on('decide', function (b) { decide(b.getAttribute('data-o')); });
+    on('noreply', function () { decide('noreply'); });
     on('outmail', function () {
       mailAsk({ candidateId: c.id, kind: 'outcome', byHand: true }, function () { return outcomeMail(null, true).then(function (ok) { openRec(c.id).then(function () { mailSaid(ok, 'Sent.'); }); }); });
     });
