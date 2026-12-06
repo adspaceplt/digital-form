@@ -637,9 +637,9 @@
        it asks no recipient and no client (LETTERS ON TEMPLATES, 2026-12-05). */
     var hr = isHr(t), mb = ndMember();
     $('ndMemberWrap').hidden = !hr; $('ndClientWrap').hidden = hr; $('ndShareRow').hidden = !hr;
-    /* An HR letter carries the colleague's NRIC after the Employee ID:
-       Personnel's where it holds one, else typed here. */
-    $('ndNricWrap').hidden = t.family !== 'hr';
+    /* An HR document naming its colleague carries their NRIC after the
+       Employee ID: Personnel's where it holds one, else typed here. */
+    $('ndNricWrap').hidden = !hr;
     ndNric(mb);
     $('ndShareWord').textContent = 'Share with ' + (mb && mb.name ? mb.name.split(' ')[0] : 'the colleague');
     var letter = t.format === 'letter', rcpt = letter && t.recipient !== false && t.family !== 'hr' && !mb;
@@ -660,10 +660,7 @@
     paintOwnFields(t);
   }
   function ndNric(mb) {
-    var box = $('ndNric'), put = function (h) {
-      box.placeholder = h && h.held ? 'On file, ends ' + h.ends : '';
-      box.setAttribute('aria-required', h && h.held ? 'false' : 'true');
-    };
+    var box = $('ndNric'), put = function (h) { box.placeholder = h && h.held ? 'On file, ends ' + h.ends : ''; };
     if (!mb) { put(null); return; }
     if (nd.nric[mb.id]) { put(nd.nric[mb.id]); return; }
     put(null);
@@ -708,7 +705,7 @@
     };
     var mb = ndMember(), zh = t && t.language === 'zh';
     if (mb) { v.member = mb; v.name = mb.name; v['first name'] = String(mb.name || '').trim().split(' ')[0]; v.role = mb.designation || ''; }
-    if (mb && t && t.family === 'hr') v.nric = $('ndNric').value.replace(/\s/g, '').toUpperCase();
+    if (mb) v.nric = $('ndNric').value.replace(/\s/g, '').toUpperCase();
     /* As the database writes it: Dear Ms Aina Rahman, else Dear Sir/Madam, */
     v.greeting = zh ? (v.attention ? '尊敬的' + v.attention + '：' : '尊敬的先生/女士：') : 'Dear ' + (v.attention || 'Sir/Madam') + ',';
     if (t) Object.keys(v.own).forEach(function (k) {
@@ -742,7 +739,6 @@
     var v = ndValues();
     if (forIssue) {
       if (t.family === 'hr' && !v.member) { msg('ndMsg', SAID['no-member']); $('ndMember').focus(); return null; }
-      if (t.family === 'hr' && !v.nric && !(nd.nric[v.member.id] || {}).held) { msg('ndMsg', SAID['no-nric']); $('ndNric').focus(); return null; }
       var miss = ndMissing(t, v);
       if (miss) { msg('ndMsg', MISSING[miss] ? missingWord(miss) : ownWord(miss)); return null; }
       if (t.signed && !v['signer name']) { msg('ndMsg', SAID['no-signatory']); $('ndSigner').focus(); return null; }
@@ -758,7 +754,7 @@
     for (k in g.v) if (g.v[k] && k !== 'own') vals[k] = g.v[k];
     vals.reference = nextRef(g.t.series) || 'PREVIEW';
     var held = g.v.member && nd.nric[g.v.member.id];
-    if (g.t.family === 'hr' && !vals.nric && held && held.held) vals.nric = '••••' + held.ends;
+    if (g.v.member && !vals.nric && held && held.held) vals.nric = '••••' + held.ends;
     var btn = $('ndPreview'), tab = window.ADspaceDocs.previewTab();
     btn.disabled = true;
     chopRead().then(function () {
@@ -786,26 +782,19 @@
       p_subject: v.subject, p_issued_at: v.iso,
       p_signatory: v['signer name'] ? { name: v['signer name'], designation: v['signer title'] } : null, p_idem: nd.idem,
       p_fields: v.own, p_email: g.t.client_signs ? v.email || null : null, p_drafted_at: nd.opened,
-      p_member: v.member ? v.member.id : null
-    }).then(function (r) {
-      var d = r.data || {};
-      /* Shared with the colleague it names, as every HR letter is
-         (`document_share`); a refusal says so and leaves the letter issued. */
-      if (!r.error && !d.error && !d.repeat && v.member && $('ndShare').checked) {
-        return Promise.resolve(db.rpc('document_share', { p_id: d.id, p_on: true })).then(function (s2) {
-          var x = s2 && s2.data || {};
-          if (s2.error || x.error) d.shareFail = true;
-          return r;
-        }).catch(function () { d.shareFail = true; return r; });
-      }
-      return r;
+      p_member: v.member ? v.member.id : null,
+      /* Shared with the colleague it names in the issue itself, as every
+         HR letter is: a repeat says whether it was. */
+      p_share: Boolean(v.member && $('ndShare').checked)
     }).then(function (r) {
       go.disabled = false; go.textContent = 'Issue';
       var d = r.data || {};
       if (r.error || d.error) {
         msg('ndMsg', d.error === 'denied' ? SAID['use-denied'] : d.error === 'missing-field' && !MISSING[d.field] ? ownWord(d.field) : said(d, rpcFail(r, 'Not issued. Please try again.')));
+        if (d.error === 'no-nric' || d.error === 'bad-nric') $('ndNric').focus();
         return;
       }
+      if (v.member && $('ndShare').checked && !d.shared) d.shareFail = true;
       nd.idem = '';
       var done = nd.done;
       window.ADspaceSheet.clean();
