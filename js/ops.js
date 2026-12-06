@@ -9480,11 +9480,8 @@
     }
     shutBell();
     markRead([id]);
-    /* An asset notice to the colleague (COMPANY ASSETS, 2026-12-05) opens
-       their My records › Assets, where it is acknowledged, opened here so the
-       view is chosen whatever was open before. One to HR or an admin (a
-       loan overdue, a damage report, the yearly check) follows its link to
-       Team › Assets below (#1776 item 6). */
+    /* An asset notice of the reader's own opens My records › Assets; one to
+       HR or an admin follows its link to Team › Assets below. */
     if (!x.task_id && /^asset\./.test(x.kind || '') && assetMine(x)) {
       history.replaceState(null, '', '/admin/?s=mine&view=assets');
       when('mine', function () {
