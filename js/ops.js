@@ -4804,7 +4804,7 @@
         items ? items + (items === 1 ? ' item' : ' items') : '',
         x.active ? '' : 'Inactive'
       ].filter(Boolean).join(' · ');
-      return '<div class="tplrow">' +
+      return '<div class="tplrow row-go">' +
         '<span class="tplrow-name"><b>' + esc(x.name) + '</b>' + (bits ? '<small>' + esc(bits) + '</small>' : '') + '</span>' +
         /* Edit and Delete in one ⋯ (2026-11-23, the user: "things have to
            be able to create, manage or modify and delete"). */
@@ -4824,6 +4824,8 @@
       var shut = function () { m.hidden = true; mb.setAttribute('aria-expanded', 'false'); };
       m.querySelector('[data-t="edit"]').addEventListener('click', function () { shut(); openTplEdit(x); });
       m.querySelector('[data-t="delete"]').addEventListener('click', function () { shut(); deleteTpl(x, mb); });
+      /* The row opens its template, as Edit does (QR, 2026-12-06). */
+      rowEl.addEventListener('click', function (e) { if (!e.target.closest('.team-act')) { shut(); openTplEdit(x); } });
     });
   }
   /* A template nothing was made from is deleted; one a task or a repeat
@@ -9407,7 +9409,10 @@
     });
   }
   /* The section a notice opens, as openNotif below decides it. */
+  /* An asset notice is the reader's own unless its link opens Team. */
+  function assetMine(x) { return !/[?&]s=team\b/.test(String(x.link || '')); }
   function notifSection(x) {
+    if (!x.task_id && /^asset\./.test(x.kind || '')) return assetMine(x) ? 'mine' : 'team';
     if (!x.task_id && x.kind === 'notice') return 'team';
     if (!x.task_id && /^abroad\./.test(x.kind || '')) return 'team';
     if (!x.task_id && /^(perf|health)\./.test(x.kind || '')) return x.kind === 'perf.disputed' ? 'team' : 'mine';
@@ -9475,10 +9480,9 @@
     }
     shutBell();
     markRead([id]);
-    /* An asset notice (COMPANY ASSETS, 2026-12-05) opens the colleague's
-       My records › Assets, where it is acknowledged; its link is the same
-       place, opened here so the view is chosen whatever was open before. */
-    if (!x.task_id && /^asset\./.test(x.kind || '')) {
+    /* An asset notice of the reader's own opens My records › Assets; one to
+       HR or an admin follows its link to Team › Assets below. */
+    if (!x.task_id && /^asset\./.test(x.kind || '') && assetMine(x)) {
       history.replaceState(null, '', '/admin/?s=mine&view=assets');
       when('mine', function () {
         if (window.ADspacePerf && window.ADspacePerf.openView) window.ADspacePerf.openView('assets');

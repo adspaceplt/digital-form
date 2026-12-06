@@ -30,7 +30,6 @@
   var bridge = window.ADspaceAdmin || {};
   function esc(s) { return window.ADspaceWords.esc(s); }
   var UI = window.ADspaceState;
-  var PEN = window.ADspaceIcons.glyph('pen');
   var DOTS = window.ADspaceIcons.glyph('more');
   var DM_ASK = 'Please check with your direct manager.';
 
@@ -151,11 +150,13 @@
     $('wkCount').textContent = wk.rows.length + (wk.rows.length === 1 ? ' section' : ' sections');
     box.innerHTML = wk.rows.map(function (s, i) {
       var line = String(s.body || '').split('\n').filter(function (x) { return x.trim(); })[0] || '';
-      return '<div class="ind-row is-wk" data-i="' + i + '"><span class="wk-row-who"><span class="ind-name">' + esc(s.title) + '</span>' +
+      /* The row opens its section; Edit is the ⋯'s first item (QR,
+         2026-12-06: a pen and a ⋯ on every row). */
+      return '<div class="ind-row is-wk row-go" data-i="' + i + '"><span class="wk-row-who"><span class="ind-name">' + esc(s.title) + '</span>' +
         '<span class="wk-row-line">' + esc(line) + '</span></span>' +
-        '<span class="ind-acts"><button class="iconbtn" type="button" data-k="edit" aria-label="Edit ' + esc(s.title) + '" title="Edit">' + PEN + '</button>' +
-        (wk.rows.length > 1 ? '<span class="team-act"><button class="kmenu-btn" type="button" data-k="menu" aria-label="More actions for ' + esc(s.title) + '" aria-expanded="false">' + DOTS + '</button>' +
-          '<div class="kmenu" hidden role="menu"><button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-k="delete">Delete</button></div></span>' : '') +
+        '<span class="ind-acts"><span class="team-act"><button class="kmenu-btn" type="button" data-k="menu" aria-label="More actions for ' + esc(s.title) + '" aria-expanded="false">' + DOTS + '</button>' +
+          '<div class="kmenu" hidden>' + window.ADspaceMenu.items([[], [{ a: 'edit', label: 'Edit' }], [], [], [],
+            [wk.rows.length > 1 && { a: 'delete', label: 'Delete' }]], 'data-k') + '</div></span>' +
         '</span></div>';
     }).join('');
   }
@@ -204,10 +205,11 @@
         }, $('wkMsg'));
       });
       $('wkList').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-k]'), row = b && b.closest('.ind-row');
-        if (!row) return;
+        var b = e.target.closest('[data-k]'), row = e.target.closest('.ind-row');
+        if (!row || (!b && e.target.closest('.team-act'))) return;
         var i = Number(row.getAttribute('data-i')), s = wk.rows[i];
-        var k = b.getAttribute('data-k');
+        var k = b ? b.getAttribute('data-k') : 'edit';
+        Array.prototype.forEach.call(document.querySelectorAll('#wkList .kmenu'), function (m) { m.hidden = true; });
         if (k === 'menu') {
           e.stopPropagation();
           var mn = row.querySelector('.kmenu'), open = mn.hidden;

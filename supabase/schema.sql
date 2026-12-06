@@ -1003,8 +1003,10 @@ update public.team_members
 -- adjusted per person. Sales sees Clients only. Account sees the work but not
 -- the record and cannot remove. Admin sees and may do everything.
 create or replace function public.team_role_defaults()
-returns trigger language plpgsql as $$
-declare r public.team_roles;
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  r public.team_roles;
+  j jsonb;
 begin
   /* The console's minute stamps when a colleague was last active, and a
      sign-in links its login (ACCESS BY ACCOUNT ID); either alone is no
@@ -1031,6 +1033,16 @@ begin
   new.email_on      := coalesce(r.is_admin, false) or coalesce(r.email_on, false);
   new.whatsapp_on   := coalesce(r.is_admin, false) or coalesce(r.whatsapp_on, false);
   new.sensitive_on  := coalesce(r.is_admin, false) or coalesce(r.sensitive_on, false);
+  /* Read through to_jsonb, so a database without the columns (a partial
+     fixture, a first run) stands. */
+  j := to_jsonb(r) -> 'jobs';
+  if jsonb_typeof(j) = 'object' and not coalesce(r.is_admin, false)
+     and coalesce(to_jsonb(new) -> 'access_plus', '{}'::jsonb) <> '{}'::jsonb then
+    j := j || (to_jsonb(new) -> 'access_plus');
+    new.access := public.access_compose(j);
+    new.sensitive_on := coalesce(j ->> 'client_money', 'none') <> 'none'
+                        or coalesce(j ->> 'payments', 'none') <> 'none';
+  end if;
   new.updated_at    := now();
   return new;
 end $$;
@@ -22188,7 +22200,7 @@ create or replace trigger sm_reports_brand_task
 -- FUNCTION HYGIENE, APPLIED — the file's last statement. Every function above
 -- names its search path, and anon runs only the public pages' functions
 -- (FUNCTION HYGIENE, near the top, says how).
--- ===========================================================================
+-- ====================================================================
 -- ===========================================================================
 -- QUOTATION IN SINGAPORE DOLLARS — a Singapore client's quotation is priced
 -- in S$ at the rate the team sets (2026-10-15)
@@ -51972,23 +51984,6 @@ end $$;
 revoke all on function public.hiring_docs_expire() from public, anon, authenticated;
 
 
-create or replace function public.hiring_expire_mail_done(p_doc uuid, p_status text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare d public.hiring_docs;
-begin
-  if coalesce(p_status, '') not in ('sent', 'failed', 'unknown') then return jsonb_build_object('error', 'bad-request'); end if;
-  update public.hiring_docs set expire_mail = p_status, expire_mail_at = now() where id = p_doc and expire_mail = 'sending' returning * into d;
-  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  insert into public.hiring_events (candidate_id, actor, action, detail)
-  values (d.candidate_id, 'Portal', 'candidate.email', 'Expiry notice for ' || case d.kind when 'offer' then 'Employment Offer ' else 'Employment Contract ' end || d.serial || case p_status when 'sent' then ' emailed to the candidate.'
-    when 'unknown' then ' sent to the candidate, but its delivery could not be verified.'
-    else ' could not be emailed to the candidate.' end);
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.hiring_expire_mail_done(uuid, text) from public, anon, authenticated;
-grant execute on function public.hiring_expire_mail_done(uuid, text) to service_role;
-
-
 -- END OF HIRING AND RECORD LINES WORDED ------------------------------------
 
 -- ===========================================================================
@@ -56292,19 +56287,6 @@ revoke all on public.feedback_hits from anon, authenticated;
 /* May the caller read a colleague's own score as account manager: the
    colleague, a colleague of the group theirs reports to, Clients at Manage,
    an admin. */
-create or replace function public.feedback_sees_manager(p_member uuid)
-returns boolean
-language plpgsql stable security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_role text;
-begin
-  if me.id is null or p_member is null then return false; end if;
-  if me.id = p_member or me.is_admin or public.allowed('clients', 'manage') then return true; end if;
-  select m.role into v_role from public.team_members m where m.id = p_member;
-  return exists (select 1 from public.team_roles r where r.slug = v_role and r.reports_to = me.role);
-end $$;
-revoke all on function public.feedback_sees_manager(uuid) from public, anon, authenticated;
 
 /* A request's questions, the account manager's name put in, theirs left
    out where none was named. */
@@ -57320,8 +57302,16 @@ revoke all on table public.bukku_send_claims from public, anon, authenticated;
 -- `outstation_ref_take`, ID FORMATS' list and set again.
 -- ===========================================================================
 
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip'));
+/* Restated only while it lacks 'trip': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''trip''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('trip', 'OS', 2, 1) on conflict (kind) do nothing;
 
 
@@ -60659,8 +60649,16 @@ grant select (confirmed_at, confirmed_by, revises, request_ref) on table public.
 
 /* A website request's number and a revision's suffix are Settings'
    numbering, beside the others (`id_formats`). */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision'));
+/* Restated only while it lacks 'revision': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''revision''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision')) not valid;
+  end if;
+end $$;
 alter table public.id_formats drop constraint if exists id_formats_check;
 alter table public.id_formats add constraint id_formats_check check ((kind = 'job' and pattern is not null)
   or (kind <> 'job' and prefix ~ '^[A-Z]{1,6}$' and width between (case when kind = 'revision' then 1 else 2 end) and 6 and next_no >= 1));
@@ -80385,56 +80383,6 @@ begin
 end $$;
 grant execute on function public.hiring_link(uuid, boolean) to authenticated;
 
-create or replace function public.hiring_decide(p_id uuid, p_outcome text, p_note text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_role text := public.hiring_role(p_id);
-  c public.hiring_candidates;
-  v_back text;
-  v_meets uuid[];
-begin
-  if v_role is null then return jsonb_build_object('error', 'not-found'); end if;
-  if v_role <> 'admin' then return jsonb_build_object('error', 'denied'); end if;
-  if coalesce(p_outcome, '') not in ('proceed', 'pool', 'not', 'reopen') then return jsonb_build_object('error', 'bad-outcome'); end if;
-  if char_length(coalesce(p_note, '')) > 1000 then return jsonb_build_object('error', 'too-long'); end if;
-  select * into c from public.hiring_candidates where id = p_id for update;
-  if c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
-  if c.stage = 'hired' then return jsonb_build_object('error', 'closed'); end if;
-  if p_outcome = 'reopen' then
-    if c.outcome is null then return jsonb_build_object('ok', true, 'same', true); end if;
-    v_back := public.hiring_interview_stage(c.id, 'new');
-    update public.hiring_candidates set stage = v_back, outcome = null, outcome_note = null, outcome_by = null, outcome_at = null,
-      pool_consent = null, pool_until = null, outcome_mail = null, outcome_mail_at = null, outcome_mail_due = null,
-      decide_by = null, decide_note = null, decide_soon_at = null, decide_due_at = null, decide_moved_at = null, last_step_at = now(), updated_at = now()
-     where id = c.id;
-    update public.hiring_docs set state = 'withdrawn', updated_at = now() where candidate_id = c.id and state = 'sent';
-    perform public.hiring_log(c.id, 'candidate.decided', 'Reopened');
-    return jsonb_build_object('ok', true, 'was', c.outcome, 'note', c.outcome_note);
-  end if;
-  if c.outcome = p_outcome then return jsonb_build_object('ok', true, 'same', true); end if;
-  update public.hiring_candidates set
-    stage = case p_outcome when 'proceed' then 'offer' when 'pool' then 'pool' else 'closed' end,
-    outcome = p_outcome, outcome_note = nullif(btrim(coalesce(p_note, '')), ''), outcome_by = me.id, outcome_at = now(),
-    pool_consent = case when p_outcome = 'pool' then 'asked' end, pool_until = null, outcome_mail = null, outcome_mail_at = null, outcome_mail_due = null,
-    decide_by = null, decide_note = null, decide_soon_at = null, decide_due_at = null, decide_moved_at = null,
-    last_step_at = now(), updated_at = now()
-   where id = c.id;
-  -- The interviews it cancels whose Google Meet the page then removes.
-  with gone as (
-    update public.hiring_interviews set state = 'cancelled', updated_at = now()
-     where candidate_id = c.id
-       and (state in ('invited', 'none')
-            or (p_outcome <> 'proceed' and (state = 'picked' or (state = 'confirmed' and held_at is null))))
-    returning id, meeting_event_id)
-  select coalesce(array_agg(g.id) filter (where g.meeting_event_id is not null), '{}') into v_meets from gone g;
-  update public.hiring_docs set state = 'withdrawn', updated_at = now()
-   where candidate_id = c.id and p_outcome <> 'proceed' and state = 'sent';
-  perform public.hiring_log(c.id, 'candidate.decided',
-    case p_outcome when 'proceed' then 'Proceed' when 'pool' then 'Keep in talent pool' else 'Do not proceed' end);
-  return jsonb_build_object('ok', true, 'was', c.outcome, 'email', p_outcome in ('pool', 'not'), 'meets', to_jsonb(v_meets));
-end $$;
-grant execute on function public.hiring_decide(uuid, text, text) to authenticated;
 
 create or replace function public.hiring_outcome_mail_prepare(p_id uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -80912,39 +80860,6 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke all on function public.hiring_row(public.hiring_candidates, text) from public, anon, authenticated;
 
-create or replace function public.hiring_get(p_id uuid)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare
-  c public.hiring_candidates;
-  v_role text := public.hiring_role(p_id);
-  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
-begin
-  if v_role is null then return jsonb_build_object('error', 'not-found'); end if;
-  select * into c from public.hiring_candidates where id = p_id;
-  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  return jsonb_build_object('ok', true, 'role', v_role,
-    'candidate', public.hiring_row(c, v_role) || jsonb_strip_nulls(jsonb_build_object(
-      'email', case when v_role in ('admin', 'owner') then c.email end,
-      'phone', case when v_role in ('admin', 'owner') then c.phone end, 'cv_url', c.cv_url, 'cv_path', c.cv_path, 'cv_name', c.cv_name,
-      'note', case when v_role in ('admin', 'owner') then c.note end, 'updated_at', c.updated_at,
-      'link_key', case when v_role = 'admin' then c.link_key end,
-      'link_ends', case when v_role = 'admin' then c.last_step_at + make_interval(days => v_days) end)),
-    'people', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'role', p.role,
-                          'designation', t.designation) order by (p.role <> 'owner'), t.name)
-                          from public.hiring_people p join public.team_members t on t.id = p.team_member_id
-                         where p.candidate_id = c.id), '[]'::jsonb),
-    'events', coalesce((select jsonb_agg(jsonb_build_object('actor', e.actor, 'action', e.action, 'detail', e.detail,
-                          'created_at', e.created_at) order by e.created_at desc)
-                          from (select * from public.hiring_events e where e.candidate_id = c.id
-                                   /* The history: HR whole; the Owner without the documents,
-                                      the link and the hire; an Interviewer none (2026-11-29). */
-                                   and (v_role = 'admin' or (v_role = 'owner'
-                                     and e.action not in ('candidate.document', 'candidate.link', 'candidate.hired')
-                                     and not (e.action = 'candidate.email'
-                                              and e.detail ~ '^(Employment (Offer|Contract)|Confirmation of|Expiry notice)')))
-                                 order by e.created_at desc limit 100) e), '[]'::jsonb));
-end $$;
-grant execute on function public.hiring_get(uuid) to authenticated;
 
 create or replace function public.hiring_waiting()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -82446,22 +82361,6 @@ end $$;
 revoke all on function public.voice_remind_claim() from public, anon, authenticated;
 grant execute on function public.voice_remind_claim() to service_role;
 
-create or replace function public.voice_remind_done(p_screen uuid, p_status text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare s public.hiring_screens;
-begin
-  if coalesce(p_status, '') not in ('sent', 'failed', 'unknown') then return jsonb_build_object('error', 'bad-request'); end if;
-  update public.hiring_screens set remind_mail = p_status, remind_mail_at = now()
-   where id = p_screen and remind_mail = 'sending' returning * into s;
-  if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  insert into public.hiring_events (candidate_id, actor, action, detail)
-  values (s.candidate_id, 'Portal', 'candidate.email', 'Voice screening reminder' || case p_status when 'sent' then ' emailed to the candidate.'
-    when 'unknown' then ' sent to the candidate, but its delivery could not be verified.'
-    else ' could not be emailed to the candidate.' end);
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.voice_remind_done(uuid, text) from public, anon, authenticated;
-grant execute on function public.voice_remind_done(uuid, text) to service_role;
 
 /* A screening filed expired wakes hiring-mail's drain. */
 create or replace function public.hiring_screens_expired_kick()
@@ -82505,22 +82404,6 @@ end $$;
 revoke all on function public.voice_expired_mail_claim() from public, anon, authenticated;
 grant execute on function public.voice_expired_mail_claim() to service_role;
 
-create or replace function public.voice_expired_mail_done(p_screen uuid, p_status text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare s public.hiring_screens;
-begin
-  if coalesce(p_status, '') not in ('sent', 'failed', 'unknown') then return jsonb_build_object('error', 'bad-request'); end if;
-  update public.hiring_screens set expired_mail = p_status, expired_mail_at = now()
-   where id = p_screen and expired_mail = 'sending' returning * into s;
-  if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  insert into public.hiring_events (candidate_id, actor, action, detail)
-  values (s.candidate_id, 'Portal', 'candidate.email', 'Voice screening closed notice' || case p_status when 'sent' then ' emailed to the candidate.'
-    when 'unknown' then ' sent to the candidate, but its delivery could not be verified.'
-    else ' could not be emailed to the candidate.' end);
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.voice_expired_mail_done(uuid, text) from public, anon, authenticated;
-grant execute on function public.voice_expired_mail_done(uuid, text) to service_role;
 
 do $$
 begin
@@ -88815,9 +88698,17 @@ select public.functions_tidy();
 -- DOCUMENT TEMPLATES ---------------------------------------------------------
 
 /* Three series beside the others in Settings › Numbering. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard')) not valid;
+/* Restated only while it lacks 'doc_standard': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''doc_standard''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values
   ('doc_letter', 'LTR', 4, 1), ('doc_internal', 'INT', 4, 1), ('doc_standard', 'DOC', 4, 1)
 on conflict (kind) do nothing;
@@ -89256,9 +89147,17 @@ grant execute on function public.passkey_reminder_off() to authenticated;
 
 -- PAYMENTS AT /POS -----------------------------------------------------------
 
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment'));
+/* Restated only while it lacks 'payment': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''payment''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('payment', 'PAY', 4, 1)
 on conflict (kind) do nothing;
 
@@ -89373,80 +89272,6 @@ revoke all on function public.pos_ref_take() from public, anon, authenticated;
    the colleague). The amount is the invoice's balance as Bukku's copy
    holds it, or the custom amount checked here; the page's figure for an
    invoice is never read. */
-create or replace function public.pos_open(p jsonb)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me      public.team_members := public.ops_me();
-  v_mode  text := coalesce(p ->> 'mode', '');
-  v_amt   numeric;
-  v_cli   uuid;
-  v_cname text;
-  v_pname text := nullif(btrim(coalesce(p ->> 'name', '')), '');
-  v_mail  text := nullif(lower(btrim(coalesce(p ->> 'email', ''))), '');
-  v_hours int;
-  v_meth  text[];
-  v_doc   public.bukku_docs;
-  v_ref   text;
-  v_id    uuid;
-begin
-  if me.id is null or not public.pos_may('work') then return jsonb_build_object('error', 'denied'); end if;
-  if v_mode not in ('invoice', 'custom') then return jsonb_build_object('error', 'bad-request'); end if;
-  if v_pname is not null and length(v_pname) > 80 then return jsonb_build_object('error', 'too-long'); end if;
-  if v_mail is not null and (length(v_mail) > 200 or v_mail !~ '^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$') then
-    return jsonb_build_object('error', 'bad-email');
-  end if;
-  begin v_hours := (p ->> 'hours')::int; exception when others then v_hours := null; end;
-  if v_hours is null or v_hours not in (24, 168, 720) then return jsonb_build_object('error', 'bad-expiry'); end if;
-  select coalesce(array_agg(distinct m order by m), '{}') into v_meth
-    from jsonb_array_elements_text(case when jsonb_typeof(p -> 'methods') = 'array' then p -> 'methods' else '[]'::jsonb end) m;
-  if cardinality(v_meth) = 0 or not (v_meth <@ array['fpx', 'duitnow', 'card']) then
-    return jsonb_build_object('error', 'bad-methods');
-  end if;
-
-  if v_mode = 'invoice' then
-    begin
-      select * into v_doc from public.bukku_docs d
-       where d.kind = 'invoice' and d.doc_id = (p ->> 'invoice')::bigint;
-    exception when others then v_doc := null;
-    end;
-    if v_doc.doc_id is null or v_doc.gone or v_doc.balance <= 0 then return jsonb_build_object('error', 'not-open'); end if;
-    if upper(v_doc.currency) <> 'MYR' then return jsonb_build_object('error', 'currency'); end if;
-    select b.record_id into v_cli from public.bukku_links b where b.kind = 'client' and b.contact_id = v_doc.contact_id limit 1;
-    if v_cli is not null and not public.client_seen(v_cli, 'view') then return jsonb_build_object('error', 'denied'); end if;
-    if v_cli is null and not public.client_scope_free('view') then return jsonb_build_object('error', 'denied'); end if;
-    if exists (select 1 from public.pos_payments x where x.invoice_doc_id = v_doc.doc_id
-                 and public.pos_state(x) in ('creating', 'waiting', 'paid')
-                 and not (x.status = 'creating' and x.created_at < now() - interval '10 minutes')) then
-      return jsonb_build_object('error', 'busy');
-    end if;
-    v_amt := v_doc.balance;
-    v_cname := coalesce((select c.name from public.clients c where c.id = v_cli), v_doc.contact_name);
-  else
-    begin v_amt := round((p ->> 'amount')::numeric, 2); exception when others then v_amt := null; end;
-    if v_amt is null or v_amt <> (p ->> 'amount')::numeric or v_amt < 1 or v_amt > 999999.99 then
-      return jsonb_build_object('error', 'bad-amount');
-    end if;
-    if nullif(p ->> 'client', '') is not null then
-      begin v_cli := (p ->> 'client')::uuid; exception when others then return jsonb_build_object('error', 'bad-request'); end;
-      select c.name into v_cname from public.clients c where c.id = v_cli;
-      if v_cname is null then return jsonb_build_object('error', 'not-found'); end if;
-      if not public.client_seen(v_cli, 'view') then return jsonb_build_object('error', 'denied'); end if;
-    end if;
-  end if;
-
-  v_ref := public.pos_ref_take();
-  if v_ref is null then return jsonb_build_object('error', 'not-set-up'); end if;
-  insert into public.pos_payments (ref, amount, currency, methods, client_id, client_name, payer_name, payer_email,
-                                   invoice_doc_id, invoice_no, bukku_contact, hours, created_by, created_by_name)
-  values (v_ref, v_amt, 'MYR', v_meth, v_cli, v_cname, v_pname, v_mail,
-          v_doc.doc_id, v_doc.number, v_doc.contact_id, v_hours, me.id, me.name)
-  returning id into v_id;
-  return jsonb_build_object('ok', true, 'id', v_id, 'ref', v_ref, 'amount', v_amt, 'currency', 'MYR',
-    'methods', to_jsonb(v_meth), 'hours', v_hours, 'name', coalesce(v_pname, v_cname), 'email', v_mail,
-    'invoice_no', v_doc.number, 'by', me.id);
-end $$;
-revoke all on function public.pos_open(jsonb) from public, anon;
-grant execute on function public.pos_open(jsonb) to authenticated;
 
 /* HitPay answered: its id, its link and when it ends (pay-create, the
    service role's). A new link, or a cancelled one opened again (Undo). */
@@ -92160,9 +91985,17 @@ select x.name, x.grp, x.life, x.sort
  where not exists (select 1 from public.asset_types);
 
 /* Asset numbers beside the others (Settings › Numbering): AST-0001. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+/* Restated only while it lacks 'asset': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''asset''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset')) not valid;
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('asset', 'AST', 4, 1)
 on conflict (kind) do nothing;
 
@@ -93163,18 +92996,6 @@ language sql immutable set search_path = public as $$
 $$;
 revoke all on function public.page_keys() from public, anon, authenticated;
 
-create or replace function public.page_name(p text)
-returns text
-language sql immutable set search_path = public as $$
-  select case p when 'admin' then 'Console' when 'client' then 'Client portal' when 'review' then 'Content Review'
-    when 'script' then 'Video Scripts' when 'details' then 'Details form' when 'creators' then 'Creator selection'
-    when 'creator' then 'Creator page' when 'quote' then 'Quotation portal' when 'supplier' then 'Supplier form'
-    when 'verify' then 'Verify a document' when 'careers' then 'Candidate page' when 'feedback' then 'Feedback form'
-    when 'home' then 'Front page' when 'notfound' then 'Page not found' when 'card' then 'Namecards'
-    when 'pos' then 'Payments' when 'sign' then 'Document signing'
-    when 'scan' then 'Equipment scan' end
-$$;
-revoke all on function public.page_name(text) from public, anon, authenticated;
 
 /* Settings › Assets › Loans: overdue after N days, a Business setting. */
 
@@ -93444,9 +93265,17 @@ select x.k, date '2023-08-14', x.v
  where not exists (select 1 from public.app_settings s where s.key = x.k);
 
 /* Damage report numbers beside the others (Settings › Numbering): DMG-0001. */
-alter table public.id_formats drop constraint if exists id_formats_kind_check;
-alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
-  'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+/* Restated only while it lacks 'damage': a re-run never narrows a check a
+   later band widened, and an earlier band adds it not valid. */
+do $$
+begin
+  if not exists (select 1 from pg_constraint c where c.conname = 'id_formats_kind_check'
+      and c.conrelid = 'public.id_formats'::regclass and pg_get_constraintdef(c.oid) like '%''damage''%') then
+    alter table public.id_formats drop constraint if exists id_formats_kind_check;
+    alter table public.id_formats add constraint id_formats_kind_check check (kind in ('creator', 'campaign', 'job', 'trip', 'request', 'revision',
+      'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'));
+  end if;
+end $$;
 insert into public.id_formats (kind, prefix, width, next_no) values ('damage', 'DMG', 4, 1)
 on conflict (kind) do nothing;
 
@@ -97679,6 +97508,214 @@ grant execute on function public.asset_bill_find(text) to authenticated;
 
 select public.functions_tidy();
 
+-- POS PAGE NAME — Page availability names /pos/ POS (2026-12-06)
+-- ===========================================================================
+-- WHY (QR, 6 Dec, relayed by the coordinator): the page reads ADspace POS in
+-- its own title and the gate's cover; Settings › Page availability named it
+-- Payments.
+-- LAYERS (DESIGN.md §7): presentation (one page's name); no table, value or
+-- word elsewhere.
+-- WHAT IT CHANGES
+--   * `page_name('pos')` answers POS. Every other name stays.
+-- ORDER: this file alone; an open Settings tab reads the new name on its
+-- next load.
+-- ROLLBACK: run `page_name` from 2026-12-05-assets-loans.sql.
+-- Safe to run twice.
+-- ===========================================================================
+
+-- POS PAGE NAME ----------------------------------------------------------------
+
+create or replace function public.page_name(p text)
+returns text
+language sql immutable set search_path = public as $$
+  select case p when 'admin' then 'Console' when 'client' then 'Client portal' when 'review' then 'Content Review'
+    when 'script' then 'Video Scripts' when 'details' then 'Details form' when 'creators' then 'Creator selection'
+    when 'creator' then 'Creator page' when 'quote' then 'Quotation portal' when 'supplier' then 'Supplier form'
+    when 'verify' then 'Verify a document' when 'careers' then 'Candidate page' when 'feedback' then 'Feedback form'
+    when 'home' then 'Front page' when 'notfound' then 'Page not found' when 'card' then 'Namecards'
+    when 'pos' then 'POS' when 'sign' then 'Document signing'
+    when 'scan' then 'Equipment scan' end
+$$;
+revoke all on function public.page_name(text) from public, anon, authenticated;
+
+-- END OF POS PAGE NAME ---------------------------------------------------------
+select public.functions_tidy();
+
+
+-- ===========================================================================
+-- POS PAYMENT METHODS — /pos offers only the ways to pay HitPay takes
+-- (2026-12-06)
+-- ===========================================================================
+-- WHY (QR, 6 Dec, a live fault relayed by the coordinator): New payment sent
+-- card to HitPay, which refused the whole link (422, "The selected payment
+-- method (card) is unavailable for your account"), and the colleague read
+-- only "HitPay did not create the link." HitPay's API lists no business's
+-- payment methods, so the ways to pay are a list the admin keeps.
+-- LAYERS (DESIGN.md §7): business chain (one setting beside Payments
+-- deposited to); no new table or word in the database.
+-- WHAT IT CHANGES
+--   * `bukku_settings.pay_methods`: the ways to pay switched on, of fpx,
+--     duitnow and card; none set is all three, as before this file.
+--   * `pos_methods_on()` (a helper), `pos_methods()` for the team (New
+--     payment's ticks, the Settings row), `pos_methods_set(p_methods)` at
+--     Business settings Work, filed `team.changed` under Bukku.
+--   * `pos_method_refused(p_method)`, the service role's: a way to pay
+--     HitPay refused is switched off, filed, so it is never sent again
+--     until an admin switches it back on.
+--   * `pos_open` refuses a way to pay switched off, `method-off` with it.
+-- ORDER: this file, then pay-create, then the pages. A page from before
+--   ticks all three and meets `method-off` naming the one off; pay-create
+--   from before reads the refusal as it did.
+-- ROLLBACK: run `pos_open` from 2026-12-04-pos-payments.sql; drop the four
+--   functions; alter table public.bukku_settings drop column if exists
+--   pay_methods. Safe to run twice.
+-- ===========================================================================
+
+-- POS PAYMENT METHODS ------------------------------------------------------------
+
+alter table public.bukku_settings add column if not exists pay_methods text[];
+alter table public.bukku_settings drop constraint if exists bukku_settings_pay_methods_check;
+alter table public.bukku_settings add constraint bukku_settings_pay_methods_check
+  check (pay_methods is null or pay_methods <@ array['fpx', 'duitnow', 'card']);
+
+/* The ways to pay switched on: Settings' list, all three where none is set. */
+create or replace function public.pos_methods_on()
+returns text[] language sql stable security definer set search_path = public as $$
+  select coalesce((select s.pay_methods from public.bukku_settings s where s.id = 1), array['fpx', 'duitnow', 'card'])
+$$;
+revoke all on function public.pos_methods_on() from public, anon, authenticated;
+grant execute on function public.pos_methods_on() to service_role;
+
+create or replace function public.pos_methods()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_team() then jsonb_build_object('methods', to_jsonb(public.pos_methods_on())) else '{}'::jsonb end
+$$;
+revoke all on function public.pos_methods() from public, anon;
+grant execute on function public.pos_methods() to authenticated;
+
+/* Settings › Accounting › Payment methods: the ways to pay switched on. */
+create or replace function public.pos_methods_set(p_methods text[])
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me    public.team_members := public.ops_me();
+  v_was text[] := public.pos_methods_on();
+  v_new text[];
+  v_w   jsonb := '{"fpx": "FPX", "duitnow": "DuitNow QR", "card": "Card and Apple Pay"}'::jsonb;
+begin
+  if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select coalesce(array_agg(distinct m order by m), '{}') into v_new from unnest(coalesce(p_methods, '{}')) m;
+  if cardinality(v_new) = 0 then return jsonb_build_object('error', 'bad-methods'); end if;
+  if not (v_new <@ array['fpx', 'duitnow', 'card']) then return jsonb_build_object('error', 'bad-request'); end if;
+  if v_new @> v_was and v_was @> v_new then return jsonb_build_object('ok', true); end if;
+  insert into public.bukku_settings (id, pay_methods, set_by, set_at) values (1, v_new, me.id, now())
+  on conflict (id) do update set pay_methods = excluded.pay_methods, set_by = excluded.set_by, set_at = excluded.set_at;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', 'Bukku', 'Payment methods: '
+    || (select string_agg(v_w ->> m, ', ' order by m) from unnest(v_was) m) || ' → '
+    || (select string_agg(v_w ->> m, ', ' order by m) from unnest(v_new) m));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.pos_methods_set(text[]) from public, anon;
+grant execute on function public.pos_methods_set(text[]) to authenticated;
+
+/* HitPay refused a way to pay (pay-create, the service role's): switched
+   off until an admin switches it on again in Settings. */
+create or replace function public.pos_method_refused(p_method text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_was text[] := public.pos_methods_on();
+  v_w   jsonb := '{"fpx": "FPX", "duitnow": "DuitNow QR", "card": "Card and Apple Pay"}'::jsonb;
+begin
+  if not (p_method = any (v_was)) then return jsonb_build_object('ok', true); end if;
+  insert into public.bukku_settings (id, pay_methods, set_at) values (1, array_remove(v_was, p_method), now())
+  on conflict (id) do update set pay_methods = excluded.pay_methods, set_at = excluded.set_at;
+  insert into public.activity_log (actor, action, subject, detail)
+  values ('HitPay', 'team.changed', 'Bukku', 'Payment methods: ' || (v_w ->> p_method) || ' turned off. HitPay did not accept it.');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.pos_method_refused(text) from public, anon, authenticated;
+grant execute on function public.pos_method_refused(text) to service_role;
+
+create or replace function public.pos_open(p jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me      public.team_members := public.ops_me();
+  v_mode  text := coalesce(p ->> 'mode', '');
+  v_amt   numeric;
+  v_cli   uuid;
+  v_cname text;
+  v_pname text := nullif(btrim(coalesce(p ->> 'name', '')), '');
+  v_mail  text := nullif(lower(btrim(coalesce(p ->> 'email', ''))), '');
+  v_hours int;
+  v_meth  text[];
+  v_off   text;
+  v_doc   public.bukku_docs;
+  v_ref   text;
+  v_id    uuid;
+begin
+  if me.id is null or not public.pos_may('work') then return jsonb_build_object('error', 'denied'); end if;
+  if v_mode not in ('invoice', 'custom') then return jsonb_build_object('error', 'bad-request'); end if;
+  if v_pname is not null and length(v_pname) > 80 then return jsonb_build_object('error', 'too-long'); end if;
+  if v_mail is not null and (length(v_mail) > 200 or v_mail !~ '^[^@\s,;<>]+@[^@\s,;<>]+\.[a-z]{2,}$') then
+    return jsonb_build_object('error', 'bad-email');
+  end if;
+  begin v_hours := (p ->> 'hours')::int; exception when others then v_hours := null; end;
+  if v_hours is null or v_hours not in (24, 168, 720) then return jsonb_build_object('error', 'bad-expiry'); end if;
+  select coalesce(array_agg(distinct m order by m), '{}') into v_meth
+    from jsonb_array_elements_text(case when jsonb_typeof(p -> 'methods') = 'array' then p -> 'methods' else '[]'::jsonb end) m;
+  if cardinality(v_meth) = 0 or not (v_meth <@ array['fpx', 'duitnow', 'card']) then
+    return jsonb_build_object('error', 'bad-methods');
+  end if;
+  /* Only a way to pay switched on in Settings (HitPay refused the rest). */
+  select m into v_off from unnest(v_meth) m where not (m = any (public.pos_methods_on())) order by m limit 1;
+  if v_off is not null then return jsonb_build_object('error', 'method-off', 'method', v_off); end if;
+
+  if v_mode = 'invoice' then
+    begin
+      select * into v_doc from public.bukku_docs d
+       where d.kind = 'invoice' and d.doc_id = (p ->> 'invoice')::bigint;
+    exception when others then v_doc := null;
+    end;
+    if v_doc.doc_id is null or v_doc.gone or v_doc.balance <= 0 then return jsonb_build_object('error', 'not-open'); end if;
+    if upper(v_doc.currency) <> 'MYR' then return jsonb_build_object('error', 'currency'); end if;
+    select b.record_id into v_cli from public.bukku_links b where b.kind = 'client' and b.contact_id = v_doc.contact_id limit 1;
+    if v_cli is not null and not public.client_seen(v_cli, 'view') then return jsonb_build_object('error', 'denied'); end if;
+    if v_cli is null and not public.client_scope_free('view') then return jsonb_build_object('error', 'denied'); end if;
+    if exists (select 1 from public.pos_payments x where x.invoice_doc_id = v_doc.doc_id
+                 and public.pos_state(x) in ('creating', 'waiting', 'paid')
+                 and not (x.status = 'creating' and x.created_at < now() - interval '10 minutes')) then
+      return jsonb_build_object('error', 'busy');
+    end if;
+    v_amt := v_doc.balance;
+    v_cname := coalesce((select c.name from public.clients c where c.id = v_cli), v_doc.contact_name);
+  else
+    begin v_amt := round((p ->> 'amount')::numeric, 2); exception when others then v_amt := null; end;
+    if v_amt is null or v_amt <> (p ->> 'amount')::numeric or v_amt < 1 or v_amt > 999999.99 then
+      return jsonb_build_object('error', 'bad-amount');
+    end if;
+    if nullif(p ->> 'client', '') is not null then
+      begin v_cli := (p ->> 'client')::uuid; exception when others then return jsonb_build_object('error', 'bad-request'); end;
+      select c.name into v_cname from public.clients c where c.id = v_cli;
+      if v_cname is null then return jsonb_build_object('error', 'not-found'); end if;
+      if not public.client_seen(v_cli, 'view') then return jsonb_build_object('error', 'denied'); end if;
+    end if;
+  end if;
+
+  v_ref := public.pos_ref_take();
+  if v_ref is null then return jsonb_build_object('error', 'not-set-up'); end if;
+  insert into public.pos_payments (ref, amount, currency, methods, client_id, client_name, payer_name, payer_email,
+                                   invoice_doc_id, invoice_no, bukku_contact, hours, created_by, created_by_name)
+  values (v_ref, v_amt, 'MYR', v_meth, v_cli, v_cname, v_pname, v_mail,
+          v_doc.doc_id, v_doc.number, v_doc.contact_id, v_hours, me.id, me.name)
+  returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id, 'ref', v_ref, 'amount', v_amt, 'currency', 'MYR',
+    'methods', to_jsonb(v_meth), 'hours', v_hours, 'name', coalesce(v_pname, v_cname), 'email', v_mail,
+    'invoice_no', v_doc.number, 'by', me.id);
+end $$;
+revoke all on function public.pos_open(jsonb) from public, anon;
+grant execute on function public.pos_open(jsonb) to authenticated;
+
+-- END OF POS PAYMENT METHODS -----------------------------------------------------
 -- ============================================================================
 -- ACCESS BY DEPARTMENT AND LEVEL, release 1 of 5 (2026-12-06)
 -- ============================================================================
@@ -97954,7 +97991,425 @@ begin
      and exists (select 1 from public.team_roles r where r.slug = v.slug);
 end $$;
 
+
 select public.functions_tidy();
+
+
+-- ============================================================================
+-- ACCESS BY DEPARTMENT AND LEVEL, release 2 of 5: Team › Access (2026-12-06)
+-- ============================================================================
+-- WHY (QR, 2026-12-06; the mockup on PR #1768, release 1 on #1771): release
+-- 1 put every colleague in a cell of the department grid, but the Team page
+-- still edited groups key by key, so an admin editing a cell's group wrote
+-- raw keys and its jobs went stale. This release makes the grid the one
+-- place a cell is edited, and a colleague's own access is their cell, the
+-- fixed set or Admin, plus any exception shown openly on their page.
+--
+-- WHAT
+--   * team_members.reports_to_id (a colleague, on delete set null) and
+--     team_members.access_plus (exceptions: {job: level}, each differing
+--     from the cell). Read through team_rows() alone; no column grant.
+--   * team_role_defaults: a colleague in a jobs group takes access_compose
+--     of the cell's jobs with their exceptions over them, and Sensitive
+--     details from the two money jobs. Security definer now, since
+--     access_compose is closed to a caller.
+--   * team_roles_grid_guard: a jobs group's jobs, switches and scope equal
+--     its cell, and its access and Sensitive details equal what its jobs
+--     write (grid-held). The old group sheet can no longer make them differ.
+--   * access_grid_read(): the grid, Team at View.
+--   * access_cell_set(department, level, key, value): an admin's. A job
+--     (none, view, work, manage; Settings none or manage), ai_on, email_on,
+--     whatsapp_on (on, off) or client_scope (all, own). The cell's group
+--     takes it in the same statement. Filed team.group_changed.
+--   * team_member_place(member, department, level, set): Team Full control,
+--     as moving a colleague's group is (denied): a cell, or a group outside
+--     the grid (a fixed set, Admin) by its slug; the admin and group guards
+--     still hold (an admin's row, an admin group, a new group). A cell
+--     without a group gets one on its first colleague. The colleague's
+--     department follows the cell. Exceptions equal to the new cell drop.
+--     Filed team.changed.
+--   * team_member_exception_set(member, job, level): an admin's; a level
+--     equal to the cell, or null, removes it. Filed team.changed.
+--   * team_member_reports_set(member, to): Team Full control; never oneself or a
+--     loop (reports-loop), only a colleague offered for work. Filed
+--     team.changed.
+--   * feedback_sees_manager: a colleague with Reports to set is seen by
+--     that colleague; else by their group's, as before.
+--   * First run (no colleague holds reports_to_id): each colleague of a
+--     group reporting to a group of one active colleague reports to that
+--     colleague; the two in Sales report to the Creative Director, by id
+--     (handover on #1771).
+--
+-- ORDER: pages first (they read the new functions and fall back to the
+-- groups list where access_grid_read is missing), then this file. An open
+-- tab of the old page meets grid-held only if an admin edits a cell's
+-- group there; every other write is unchanged.
+--
+-- ROLLBACK:
+--   drop trigger if exists team_roles_grid_guard on public.team_roles;
+--   drop function if exists public.team_roles_grid_guard();
+--   drop function if exists public.access_grid_read();
+--   drop function if exists public.access_cell_set(text, text, text, text);
+--   drop function if exists public.team_member_place(uuid, text, text, text);
+--   drop function if exists public.team_member_exception_set(uuid, text, text);
+--   drop function if exists public.team_member_reports_set(uuid, uuid);
+--   then team_role_defaults and feedback_sees_manager restated from
+--   2026-11-28-access-by-account-id.sql's schema forms (before this band),
+--   then: alter table public.team_members drop column if exists access_plus,
+--   drop column if exists reports_to_id;
+-- ============================================================================
+
+alter table public.team_members add column if not exists reports_to_id uuid references public.team_members(id) on delete set null;
+alter table public.team_members add column if not exists access_plus jsonb not null default '{}'::jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'team_members_reports_to_id_fkey') then
+    alter table public.team_members add constraint team_members_reports_to_id_fkey
+      foreign key (reports_to_id) references public.team_members(id) on delete set null;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'team_members_access_plus_check') then
+    alter table public.team_members add constraint team_members_access_plus_check
+      check (jsonb_typeof(access_plus) = 'object');
+  end if;
+end $$;
+
+/* A role sets the colleague's access when it is chosen. A cell's group
+   writes its jobs with the colleague's exceptions over them (ACCESS BY
+   DEPARTMENT AND LEVEL, release 2). */
+revoke all on function public.team_role_defaults() from public, anon, authenticated;
+drop trigger if exists team_role_defaults on public.team_members;
+create trigger team_role_defaults before insert or update on public.team_members
+  for each row execute function public.team_role_defaults();
+
+/* A cell's group is its cell: jobs, switches and scope as the grid holds
+   them, access and Sensitive details as its jobs write them. */
+create or replace function public.team_roles_grid_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare g public.access_grid;
+begin
+  if new.jobs is null or coalesce(new.is_admin, false) then return new; end if;
+  select * into g from public.access_grid x where x.department = new.department and x.level = new.level;
+  if g.department is null
+     or new.jobs is distinct from g.jobs
+     or coalesce(new.ai_on, false) is distinct from g.ai_on
+     or coalesce(new.email_on, false) is distinct from g.email_on
+     or coalesce(new.whatsapp_on, false) is distinct from g.whatsapp_on
+     or coalesce(new.client_scope, 'all') is distinct from g.client_scope
+     or new.access is distinct from public.access_compose(new.jobs)
+     or coalesce(new.sensitive_on, false) is distinct from
+        (coalesce(new.jobs ->> 'client_money', 'none') <> 'none' or coalesce(new.jobs ->> 'payments', 'none') <> 'none') then
+    raise exception 'grid-held' using errcode = '42501',
+      hint = 'This group is a level of a department. Change it in Team › Access.';
+  end if;
+  return new;
+end $$;
+revoke all on function public.team_roles_grid_guard() from public, anon, authenticated;
+drop trigger if exists team_roles_grid_guard on public.team_roles;
+create trigger team_roles_grid_guard before insert or update on public.team_roles
+  for each row execute function public.team_roles_grid_guard();
+
+/* The grid, for Team at View. */
+create or replace function public.access_grid_read()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.allowed('team', 'view') then
+    coalesce((select jsonb_agg(jsonb_build_object('department', g.department, 'level', g.level, 'jobs', g.jobs,
+                                                  'ai_on', g.ai_on, 'email_on', g.email_on, 'whatsapp_on', g.whatsapp_on,
+                                                  'client_scope', g.client_scope)
+                               order by g.department, g.level)
+                from public.access_grid g), '[]'::jsonb)
+  else null end
+$$;
+revoke all on function public.access_grid_read() from public, anon, authenticated;
+grant execute on function public.access_grid_read() to authenticated;
+
+/* A job's words, for the Activity record. */
+create or replace function public.access_job_word(p_job text)
+returns text language sql immutable set search_path = public as $$
+  select case p_job
+    when 'clients' then 'Clients' when 'sales' then 'Sales' when 'content' then 'Content and review'
+    when 'reports' then 'Reports and ads' when 'creators' then 'Creators' when 'documents' then 'Documents'
+    when 'client_money' then 'Client money' when 'payments' then 'Supplier and creator payments'
+    when 'people' then 'People' when 'assets' then 'Assets' when 'team_admin' then 'Team admin'
+    when 'settings' then 'Settings' when 'ai_on' then 'Use AI' when 'email_on' then 'Send email'
+    when 'whatsapp_on' then 'Send WhatsApp' when 'client_scope' then 'Clients they see'
+    else p_job end
+$$;
+revoke all on function public.access_job_word(text) from public, anon, authenticated;
+
+create or replace function public.access_value_word(p_value text)
+returns text language sql immutable set search_path = public as $$
+  select case p_value
+    when 'none' then 'None' when 'view' then 'View' when 'work' then 'Edit' when 'manage' then 'Manage'
+    when 'on' then 'On' when 'off' then 'Off' when 'all' then 'All clients' when 'own' then 'Own clients only'
+    else coalesce(p_value, 'None') end
+$$;
+revoke all on function public.access_value_word(text) from public, anon, authenticated;
+
+/* One cell's job, switch or scope, by an admin. */
+create or replace function public.access_cell_set(p_department text, p_level text, p_key text, p_value text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  g public.access_grid;
+  v_jobs jsonb;
+  v_was text;
+  v_dept text;
+  n int;
+begin
+  if me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  if p_level is null or p_level not in ('intern', 'executive', 'lead', 'director') then
+    return jsonb_build_object('error', 'bad-level');
+  end if;
+  select d.name into v_dept from public.departments d where d.key = p_department;
+  if v_dept is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_key in ('clients', 'sales', 'content', 'reports', 'creators', 'documents', 'client_money',
+               'payments', 'people', 'assets', 'team_admin', 'settings') then
+    if p_value is null or p_value not in ('none', 'view', 'work', 'manage')
+       or (p_key = 'settings' and p_value not in ('none', 'manage')) then
+      return jsonb_build_object('error', 'bad-value');
+    end if;
+  elsif p_key in ('ai_on', 'email_on', 'whatsapp_on') then
+    if p_value is null or p_value not in ('on', 'off') then return jsonb_build_object('error', 'bad-value'); end if;
+  elsif p_key = 'client_scope' then
+    if p_value is null or p_value not in ('all', 'own') then return jsonb_build_object('error', 'bad-value'); end if;
+  else
+    return jsonb_build_object('error', 'bad-key');
+  end if;
+
+  insert into public.access_grid (department, level, jobs)
+  values (p_department, p_level,
+          '{"clients": "none", "sales": "none", "content": "none", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "assets": "none", "team_admin": "none", "settings": "none"}'::jsonb)
+  on conflict (department, level) do nothing;
+  select * into g from public.access_grid x where x.department = p_department and x.level = p_level for update;
+
+  v_was := case p_key
+    when 'ai_on' then case when g.ai_on then 'on' else 'off' end
+    when 'email_on' then case when g.email_on then 'on' else 'off' end
+    when 'whatsapp_on' then case when g.whatsapp_on then 'on' else 'off' end
+    when 'client_scope' then g.client_scope
+    else coalesce(g.jobs ->> p_key, 'none') end;
+  if v_was = p_value then return jsonb_build_object('ok', true, 'same', true); end if;
+
+  v_jobs := case when p_key in ('ai_on', 'email_on', 'whatsapp_on', 'client_scope') then g.jobs
+                 else g.jobs || jsonb_build_object(p_key, p_value) end;
+  begin
+    update public.access_grid x
+       set jobs = v_jobs,
+           ai_on = case when p_key = 'ai_on' then p_value = 'on' else x.ai_on end,
+           email_on = case when p_key = 'email_on' then p_value = 'on' else x.email_on end,
+           whatsapp_on = case when p_key = 'whatsapp_on' then p_value = 'on' else x.whatsapp_on end,
+           client_scope = case when p_key = 'client_scope' then p_value else x.client_scope end
+     where x.department = p_department and x.level = p_level
+    returning * into g;
+    update public.team_roles r
+       set jobs = g.jobs, ai_on = g.ai_on, email_on = g.email_on, whatsapp_on = g.whatsapp_on,
+           client_scope = g.client_scope, access = public.access_compose(g.jobs),
+           sensitive_on = coalesce(g.jobs ->> 'client_money', 'none') <> 'none'
+                          or coalesce(g.jobs ->> 'payments', 'none') <> 'none',
+           updated_at = now()
+     where r.jobs is not null and r.department = p_department and r.level = p_level
+       and not coalesce(r.is_admin, false);
+    get diagnostics n = row_count;
+  exception when others then
+    if sqlerrm = 'scope-activity' then return jsonb_build_object('error', 'scope-activity'); end if;
+    raise;
+  end;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.group_changed', v_dept || ' · ' || initcap(p_level),
+          public.access_job_word(p_key) || ': ' || public.access_value_word(v_was) || ' → ' || public.access_value_word(p_value));
+  return jsonb_build_object('ok', true, 'groups', n,
+    'cell', jsonb_build_object('department', g.department, 'level', g.level, 'jobs', g.jobs, 'ai_on', g.ai_on,
+                               'email_on', g.email_on, 'whatsapp_on', g.whatsapp_on, 'client_scope', g.client_scope));
+end $$;
+revoke all on function public.access_cell_set(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.access_cell_set(text, text, text, text) to authenticated;
+
+/* A colleague placed in a cell, a fixed set or Admin, at Team Full control.
+   A cell without a group gets one now (an admin's, by its guard). */
+create or replace function public.team_member_place(p_member uuid, p_department text, p_level text, p_set text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  m public.team_members;
+  g public.access_grid;
+  r public.team_roles;
+  was public.team_roles;
+  v_dept text;
+  v_slug text;
+  v_plus jsonb;
+begin
+  if me.id is null or not public.allowed('team', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into m from public.team_members x where x.id = p_member and x.removed_at is null for update;
+  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into was from public.team_roles x where x.slug = m.role;
+  if p_set is not null then
+    select * into r from public.team_roles x where x.slug = p_set and x.jobs is null;
+    if r.slug is null then return jsonb_build_object('error', 'not-found'); end if;
+  else
+    if p_level is null or p_level not in ('intern', 'executive', 'lead', 'director') then
+      return jsonb_build_object('error', 'bad-level');
+    end if;
+    select d.name into v_dept from public.departments d where d.key = p_department;
+    if v_dept is null then return jsonb_build_object('error', 'not-found'); end if;
+    select * into g from public.access_grid x where x.department = p_department and x.level = p_level;
+    if g.department is null then return jsonb_build_object('error', 'no-cell'); end if;
+    select * into r from public.team_roles x
+     where x.jobs is not null and x.department = p_department and x.level = p_level
+       and not coalesce(x.is_admin, false)
+     order by x.position, x.slug limit 1;
+    if r.slug is null then
+      v_slug := p_department || '-' || p_level;
+      if exists (select 1 from public.team_roles x where x.slug = v_slug) then
+        v_slug := v_slug || '-' || substr(md5(random()::text), 1, 4);
+      end if;
+      insert into public.team_roles (slug, name, position, department, level, jobs, ai_on, email_on,
+                                     whatsapp_on, client_scope, access, sensitive_on)
+      values (v_slug, v_dept || ' · ' || initcap(p_level),
+              coalesce((select max(x.position) from public.team_roles x), 0) + 1,
+              g.department, g.level, g.jobs, g.ai_on, g.email_on, g.whatsapp_on, g.client_scope,
+              public.access_compose(g.jobs),
+              coalesce(g.jobs ->> 'client_money', 'none') <> 'none' or coalesce(g.jobs ->> 'payments', 'none') <> 'none')
+      returning * into r;
+    end if;
+  end if;
+  if r.slug = m.role then return jsonb_build_object('ok', true, 'same', true, 'role', r.slug); end if;
+  /* An exception equal to the new cell is no exception; a set or Admin
+     holds none. */
+  v_plus := case when r.jobs is null then '{}'::jsonb else
+    coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each_text(m.access_plus) e
+               where e.value is distinct from coalesce(r.jobs ->> e.key, 'none')), '{}'::jsonb) end;
+  if coalesce(r.client_scope, 'all') = 'own' and v_plus <> '{}'::jsonb
+     and exists (select 1 from jsonb_each_text(public.access_compose(r.jobs || v_plus)) e
+                  where (e.key = 'activity' or e.key like 'activity.%') and e.value <> 'none') then
+    return jsonb_build_object('error', 'scope-activity');
+  end if;
+  update public.team_members x
+     set role = r.slug, access_plus = v_plus,
+         department = coalesce(r.department, x.department)
+   where x.id = m.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', m.name, 'Access: ' || coalesce(was.name, 'None') || ' → ' || r.name);
+  return jsonb_build_object('ok', true, 'role', r.slug);
+end $$;
+revoke all on function public.team_member_place(uuid, text, text, text) from public, anon, authenticated;
+grant execute on function public.team_member_place(uuid, text, text, text) to authenticated;
+
+/* An exception on one colleague, over their cell, by an admin. */
+create or replace function public.team_member_exception_set(p_member uuid, p_job text, p_level text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  m public.team_members;
+  r public.team_roles;
+  v_cell text;
+  v_was text;
+  v_plus jsonb;
+begin
+  if me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  if p_job is null or p_job not in ('clients', 'sales', 'content', 'reports', 'creators', 'documents', 'client_money',
+                                    'payments', 'people', 'assets', 'team_admin', 'settings') then
+    return jsonb_build_object('error', 'bad-key');
+  end if;
+  if p_level is not null and (p_level not in ('none', 'view', 'work', 'manage')
+                              or (p_job = 'settings' and p_level not in ('none', 'manage'))) then
+    return jsonb_build_object('error', 'bad-value');
+  end if;
+  select * into m from public.team_members x where x.id = p_member and x.removed_at is null for update;
+  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into r from public.team_roles x where x.slug = m.role;
+  if r.jobs is null or coalesce(r.is_admin, false) then return jsonb_build_object('error', 'no-cell'); end if;
+  v_cell := coalesce(r.jobs ->> p_job, 'none');
+  v_was := m.access_plus ->> p_job;
+  v_plus := case when p_level is null or p_level = v_cell then m.access_plus - p_job
+                 else m.access_plus || jsonb_build_object(p_job, p_level) end;
+  if v_plus = m.access_plus then return jsonb_build_object('ok', true, 'same', true); end if;
+  /* Own clients only is never given with the Activity record, which is not
+     scoped (team_roles_scope_guard holds the group; this the colleague). */
+  if coalesce(r.client_scope, 'all') = 'own'
+     and exists (select 1 from jsonb_each_text(public.access_compose(r.jobs || v_plus)) e
+                  where (e.key = 'activity' or e.key like 'activity.%') and e.value <> 'none') then
+    return jsonb_build_object('error', 'scope-activity');
+  end if;
+  update public.team_members x set access_plus = v_plus where x.id = m.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', m.name,
+          'Exception: ' || public.access_job_word(p_job) || ': '
+            || public.access_value_word(coalesce(v_was, v_cell)) || ' → '
+            || public.access_value_word(coalesce(case when p_level = v_cell then null else p_level end, v_cell))
+            || case when p_level is null or p_level = v_cell then ' (as the cell)' else '' end);
+  return jsonb_build_object('ok', true, 'access_plus', v_plus);
+end $$;
+revoke all on function public.team_member_exception_set(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.team_member_exception_set(uuid, text, text) to authenticated;
+
+/* Who a colleague reports to, at Team Full control: a colleague offered for work,
+   never round to the colleague. */
+create or replace function public.team_member_reports_set(p_member uuid, p_to uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  m public.team_members;
+  v_to text;
+  v_was text;
+  cur uuid;
+  i int := 0;
+begin
+  if me.id is null or not public.allowed('team', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into m from public.team_members x where x.id = p_member and x.removed_at is null for update;
+  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_to is not null then
+    if p_to = m.id then return jsonb_build_object('error', 'reports-loop'); end if;
+    if not public.team_choosable(p_to) then return jsonb_build_object('error', 'not-found'); end if;
+    cur := p_to;
+    while cur is not null and i < 100 loop
+      select x.reports_to_id into cur from public.team_members x where x.id = cur;
+      if cur = m.id then return jsonb_build_object('error', 'reports-loop'); end if;
+      i := i + 1;
+    end loop;
+    select x.name into v_to from public.team_members x where x.id = p_to;
+  end if;
+  if m.reports_to_id is not distinct from p_to then return jsonb_build_object('ok', true, 'same', true); end if;
+  select x.name into v_was from public.team_members x where x.id = m.reports_to_id;
+  update public.team_members x set reports_to_id = p_to where x.id = m.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', m.name, 'Reports to: ' || coalesce(v_was, 'Not set') || ' → ' || coalesce(v_to, 'Not set'));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.team_member_reports_set(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.team_member_reports_set(uuid, uuid) to authenticated;
+
+/* May the caller read a colleague's own score as account manager: the
+   colleague, the colleague they report to (else a colleague of the group
+   theirs reports to), Clients at Manage, an admin. */
+create or replace function public.feedback_sees_manager(p_member uuid)
+returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_role text;
+  v_to uuid;
+begin
+  if me.id is null or p_member is null then return false; end if;
+  if me.id = p_member or me.is_admin or public.allowed('clients', 'manage') then return true; end if;
+  select m.role, m.reports_to_id into v_role, v_to from public.team_members m where m.id = p_member;
+  if v_to is not null then return v_to = me.id; end if;
+  return exists (select 1 from public.team_roles r where r.slug = v_role and r.reports_to = me.role);
+end $$;
+revoke all on function public.feedback_sees_manager(uuid) from public, anon, authenticated;
+
+-- First run: Reports to on each colleague.
+do $$ begin
+  if exists (select 1 from public.team_members where reports_to_id is not null) then return; end if;
+  update public.team_members m set reports_to_id = (
+           select l.id from public.team_members l
+            where l.role = r.reports_to and l.active and l.removed_at is null and not coalesce(l.system, false))
+    from public.team_roles r
+   where r.slug = m.role and r.reports_to is not null and m.removed_at is null
+     and (select count(*) from public.team_members l
+           where l.role = r.reports_to and l.active and l.removed_at is null and not coalesce(l.system, false)) = 1;
+  update public.team_members m set reports_to_id = 'bd05c430-e926-425a-8f4f-4a307d5bc045'::uuid
+   where m.id in ('3d8afb3e-f8c9-4089-bd62-2467c08e9163'::uuid, 'f90adab9-da05-4d2a-9832-9322db0e2496'::uuid)
+     and exists (select 1 from public.team_members x where x.id = 'bd05c430-e926-425a-8f4f-4a307d5bc045'::uuid);
+end $$;
 
 -- ===========================================================================
 -- TEST CLIENT — a client kept for trying the portal is flagged, and leaves
@@ -98491,5 +98946,254 @@ update public.pos_email_templates set
  where kind = 'link' and lang = 'en' and position('Please pay {amount} using the button below.' in body) > 0;
 
 -- END OF PLAIN ACT IN EMAILS ------------------------------------------------
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- AUTOMATIC SENDS NAMED, CLOSE: NO RESPONSE (2026-12-07)
+-- ===========================================================================
+-- WHY: QR approved on 7 Dec 2026 (1) HR closing a candidate who stopped
+-- answering as Close: no response, by hand alone (no automatic close), and
+-- (2) every email the portal sends by itself naming itself in every history
+-- and log ("Reminder sent automatically: voice screening"), never a bare
+-- Email by Portal.
+-- LAYERS (DESIGN.md §7): the kinds are content (layer 3) held once each
+-- side: `auto_send_kinds()` here, `ADspaceWords.AUTO` on the pages
+-- (`tests/autosendsql.js` holds the two equal); a history row names its
+-- kind by key (layer 1), never by its words.
+-- WHAT IT CHANGES
+--   * `auto_send_kinds()`: every automatic send's kind and its English
+--     label (immutable, the database's copy; the pages' is the console's
+--     own lines, `ADspaceWords.AUTO`, so no client page downloads it).
+--   * `hiring_events.mail_kind`: the automatic email a candidate's history
+--     row is about, one of `auto_send_kinds()`; the three automatic hiring
+--     emails (the voice screening's reminder and closed notice, an offer's or
+--     contract's expiry notice) file it, their detail the outcome alone
+--     (`hiring_mail_said`); rows filed before it are given theirs.
+--   * `hiring_get` answers each event's `mail_kind`; the Owner still never
+--     reads an expiry notice.
+--   * `hiring_candidates.outcome` takes `noreply`; `hiring_decide` takes it
+--     (HR alone, as every decision): the candidate Closed, filed Closed: no
+--     response, no email (`email` false; the outcome emails refuse it as
+--     before, `no-email`). The candidate's page reads it as any closed
+--     application, unchanged.
+-- ORDER: this file first, then the pages. An old open tab meets
+-- `mail_kind` unread (its history reads as before) and offers no
+-- Close: no response; the new page before this file would be refused
+-- `bad-outcome` (said in place). A failed run leaves the database as it
+-- was (one transaction). Safe to run twice.
+-- ROLLBACK (in order): run `hiring_decide` and `hiring_get` from
+-- 2026-11-29-hiring-roles.sql or the schema before this banner,
+-- `voice_remind_done` and `voice_expired_mail_done` from
+-- 2026-11-30-voice-reminders.sql, `hiring_expire_mail_done` from the
+-- schema before this banner; then `update public.hiring_candidates set
+-- outcome = 'not' where outcome = 'noreply'` and restore the outcome check
+-- without `noreply`; `alter table public.hiring_events drop column
+-- mail_kind`; drop `hiring_mail_said(text)` and `auto_send_kinds()`.
+-- ===========================================================================
+
+/* Every send the portal makes by itself, its kind (the Email log's, a
+   WhatsApp purpose after `wa_`) and its English label. The pages' copy is
+   `ADspaceWords.AUTO` (admin/index.html #consoleLines); a new automatic
+   send joins both. */
+create or replace function public.auto_send_kinds()
+returns jsonb language sql immutable set search_path = public as $$
+  select jsonb_build_object(
+    'hiring_screen_reminder', 'Reminder sent automatically: voice screening',
+    'hiring_screen_expired', 'Notice sent automatically: voice screening expired',
+    'hiring_expired', 'Notice sent automatically: offer or contract expired',
+    'team_digest', 'Reminder sent automatically: daily reminder',
+    'team_urgent', 'Reminder sent automatically: urgent reminder',
+    'pos_receipt', 'Receipt sent automatically: payment',
+    'creator_received', 'Email sent automatically: details received',
+    'creator_review', 'Email sent automatically: details to review',
+    'creator_approved', 'Email sent automatically: details approved',
+    'creator_changed', 'Email sent automatically: details changed',
+    'creator_request', 'Email sent automatically: payment request',
+    'creator_posted', 'Email sent automatically: post recorded',
+    'creator_paid', 'Email sent automatically: payment sent',
+    'wa_reminder', 'Reminder sent automatically: team reminder',
+    'wa_creator', 'Message sent automatically: booking confirmed',
+    'wa_creator_changed', 'Message sent automatically: payment details changed',
+    'wa_quote_ready', 'Message sent automatically: quotation ready')
+$$;
+revoke all on function public.auto_send_kinds() from public, anon, authenticated;
+
+/* What became of a candidate's email, in the history's words. */
+create or replace function public.hiring_mail_said(p_status text)
+returns text language sql immutable set search_path = public as $$
+  select case p_status when 'sent' then 'Emailed to the candidate.'
+    when 'unknown' then 'Sent to the candidate, but its delivery could not be verified.'
+    else 'Could not be emailed to the candidate.' end
+$$;
+revoke all on function public.hiring_mail_said(text) from public, anon, authenticated;
+
+alter table public.hiring_events add column if not exists mail_kind text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'hiring_events_mail_kind_check') then
+    alter table public.hiring_events add constraint hiring_events_mail_kind_check
+      check (mail_kind is null or public.auto_send_kinds() ? mail_kind);
+  end if;
+end $$;
+
+/* The rows filed before it, given their kind; their detail the outcome. */
+update public.hiring_events set mail_kind = 'hiring_screen_reminder',
+       detail = public.hiring_mail_said(case when detail like '% emailed to the candidate.' then 'sent'
+                                             when detail like '%could not be verified.' then 'unknown' else 'failed' end)
+ where mail_kind is null and action = 'candidate.email' and detail like 'Voice screening reminder %';
+update public.hiring_events set mail_kind = 'hiring_screen_expired',
+       detail = public.hiring_mail_said(case when detail like '% emailed to the candidate.' then 'sent'
+                                             when detail like '%could not be verified.' then 'unknown' else 'failed' end)
+ where mail_kind is null and action = 'candidate.email' and detail like 'Voice screening closed notice %';
+update public.hiring_events set mail_kind = 'hiring_expired',
+       detail = regexp_replace(regexp_replace(detail, '^Expiry notice for ', ''), ' (emailed|sent|could)', ': \1')
+ where mail_kind is null and action = 'candidate.email' and detail like 'Expiry notice for %';
+
+/* Close: no response (QR, 7 Dec 2026). The check is restated only while it
+   lacks `noreply`, so a re-run never narrows it. */
+do $$
+declare v_def text;
+begin
+  select pg_get_constraintdef(k.oid) into v_def from pg_constraint k
+   where k.conrelid = 'public.hiring_candidates'::regclass and k.conname = 'hiring_candidates_outcome_check';
+  if v_def is null or v_def not like '%noreply%' then
+    alter table public.hiring_candidates drop constraint if exists hiring_candidates_outcome_check;
+    alter table public.hiring_candidates add constraint hiring_candidates_outcome_check
+      check (outcome is null or outcome in ('proceed', 'pool', 'not', 'noreply'));
+  end if;
+end $$;
+
+create or replace function public.hiring_decide(p_id uuid, p_outcome text, p_note text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_role text := public.hiring_role(p_id);
+  c public.hiring_candidates;
+  v_back text;
+  v_meets uuid[];
+begin
+  if v_role is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_role <> 'admin' then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_outcome, '') not in ('proceed', 'pool', 'not', 'noreply', 'reopen') then return jsonb_build_object('error', 'bad-outcome'); end if;
+  if char_length(coalesce(p_note, '')) > 1000 then return jsonb_build_object('error', 'too-long'); end if;
+  select * into c from public.hiring_candidates where id = p_id for update;
+  if c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+  if c.stage = 'hired' then return jsonb_build_object('error', 'closed'); end if;
+  if p_outcome = 'reopen' then
+    if c.outcome is null then return jsonb_build_object('ok', true, 'same', true); end if;
+    v_back := public.hiring_interview_stage(c.id, 'new');
+    update public.hiring_candidates set stage = v_back, outcome = null, outcome_note = null, outcome_by = null, outcome_at = null,
+      pool_consent = null, pool_until = null, outcome_mail = null, outcome_mail_at = null, outcome_mail_due = null,
+      decide_by = null, decide_note = null, decide_soon_at = null, decide_due_at = null, decide_moved_at = null, last_step_at = now(), updated_at = now()
+     where id = c.id;
+    update public.hiring_docs set state = 'withdrawn', updated_at = now() where candidate_id = c.id and state = 'sent';
+    perform public.hiring_log(c.id, 'candidate.decided', 'Reopened');
+    return jsonb_build_object('ok', true, 'was', c.outcome, 'note', c.outcome_note);
+  end if;
+  if c.outcome = p_outcome then return jsonb_build_object('ok', true, 'same', true); end if;
+  update public.hiring_candidates set
+    stage = case p_outcome when 'proceed' then 'offer' when 'pool' then 'pool' else 'closed' end,
+    outcome = p_outcome, outcome_note = nullif(btrim(coalesce(p_note, '')), ''), outcome_by = me.id, outcome_at = now(),
+    pool_consent = case when p_outcome = 'pool' then 'asked' end, pool_until = null, outcome_mail = null, outcome_mail_at = null, outcome_mail_due = null,
+    decide_by = null, decide_note = null, decide_soon_at = null, decide_due_at = null, decide_moved_at = null,
+    last_step_at = now(), updated_at = now()
+   where id = c.id;
+  -- The interviews it cancels whose Google Meet the page then removes.
+  with gone as (
+    update public.hiring_interviews set state = 'cancelled', updated_at = now()
+     where candidate_id = c.id
+       and (state in ('invited', 'none')
+            or (p_outcome <> 'proceed' and (state = 'picked' or (state = 'confirmed' and held_at is null))))
+    returning id, meeting_event_id)
+  select coalesce(array_agg(g.id) filter (where g.meeting_event_id is not null), '{}') into v_meets from gone g;
+  update public.hiring_docs set state = 'withdrawn', updated_at = now()
+   where candidate_id = c.id and p_outcome <> 'proceed' and state = 'sent';
+  perform public.hiring_log(c.id, 'candidate.decided',
+    case p_outcome when 'proceed' then 'Proceed' when 'pool' then 'Keep in talent pool' when 'noreply' then 'Closed: no response' else 'Do not proceed' end);
+  return jsonb_build_object('ok', true, 'was', c.outcome, 'email', p_outcome in ('pool', 'not'), 'meets', to_jsonb(v_meets));
+end $$;
+grant execute on function public.hiring_decide(uuid, text, text) to authenticated;
+
+create or replace function public.hiring_get(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  c public.hiring_candidates;
+  v_role text := public.hiring_role(p_id);
+  v_days int := coalesce(public.app_setting('hiring_link_days', (now() at time zone public.agency_tz())::date)::int, 30);
+begin
+  if v_role is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into c from public.hiring_candidates where id = p_id;
+  if c.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  return jsonb_build_object('ok', true, 'role', v_role,
+    'candidate', public.hiring_row(c, v_role) || jsonb_strip_nulls(jsonb_build_object(
+      'email', case when v_role in ('admin', 'owner') then c.email end,
+      'phone', case when v_role in ('admin', 'owner') then c.phone end, 'cv_url', c.cv_url, 'cv_path', c.cv_path, 'cv_name', c.cv_name,
+      'note', case when v_role in ('admin', 'owner') then c.note end, 'updated_at', c.updated_at,
+      'link_key', case when v_role = 'admin' then c.link_key end,
+      'link_ends', case when v_role = 'admin' then c.last_step_at + make_interval(days => v_days) end)),
+    'people', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'role', p.role,
+                          'designation', t.designation) order by (p.role <> 'owner'), t.name)
+                          from public.hiring_people p join public.team_members t on t.id = p.team_member_id
+                         where p.candidate_id = c.id), '[]'::jsonb),
+    'events', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('actor', e.actor, 'action', e.action, 'detail', e.detail,
+                          'created_at', e.created_at, 'mail_kind', e.mail_kind)) order by e.created_at desc)
+                          from (select * from public.hiring_events e where e.candidate_id = c.id
+                                   /* The history: HR whole; the Owner without the documents,
+                                      the link and the hire; an Interviewer none (2026-11-29). */
+                                   and (v_role = 'admin' or (v_role = 'owner'
+                                     and e.action not in ('candidate.document', 'candidate.link', 'candidate.hired')
+                                     and e.mail_kind is distinct from 'hiring_expired'
+                                     and not (e.action = 'candidate.email'
+                                              and e.detail ~ '^(Employment (Offer|Contract)|Confirmation of|Expiry notice)')))
+                                 order by e.created_at desc limit 100) e), '[]'::jsonb));
+end $$;
+grant execute on function public.hiring_get(uuid) to authenticated;
+
+create or replace function public.hiring_expire_mail_done(p_doc uuid, p_status text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare d public.hiring_docs;
+begin
+  if coalesce(p_status, '') not in ('sent', 'failed', 'unknown') then return jsonb_build_object('error', 'bad-request'); end if;
+  update public.hiring_docs set expire_mail = p_status, expire_mail_at = now() where id = p_doc and expire_mail = 'sending' returning * into d;
+  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  insert into public.hiring_events (candidate_id, actor, action, detail, mail_kind)
+  values (d.candidate_id, 'Portal', 'candidate.email',
+    case d.kind when 'offer' then 'Employment Offer ' else 'Employment Contract ' end || d.serial || ': ' || lower(left(public.hiring_mail_said(p_status), 1)) || substr(public.hiring_mail_said(p_status), 2),
+    'hiring_expired');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.hiring_expire_mail_done(uuid, text) from public, anon, authenticated;
+grant execute on function public.hiring_expire_mail_done(uuid, text) to service_role;
+
+create or replace function public.voice_remind_done(p_screen uuid, p_status text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare s public.hiring_screens;
+begin
+  if coalesce(p_status, '') not in ('sent', 'failed', 'unknown') then return jsonb_build_object('error', 'bad-request'); end if;
+  update public.hiring_screens set remind_mail = p_status, remind_mail_at = now()
+   where id = p_screen and remind_mail = 'sending' returning * into s;
+  if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  insert into public.hiring_events (candidate_id, actor, action, detail, mail_kind)
+  values (s.candidate_id, 'Portal', 'candidate.email', public.hiring_mail_said(p_status), 'hiring_screen_reminder');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.voice_remind_done(uuid, text) from public, anon, authenticated;
+grant execute on function public.voice_remind_done(uuid, text) to service_role;
+
+create or replace function public.voice_expired_mail_done(p_screen uuid, p_status text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare s public.hiring_screens;
+begin
+  if coalesce(p_status, '') not in ('sent', 'failed', 'unknown') then return jsonb_build_object('error', 'bad-request'); end if;
+  update public.hiring_screens set expired_mail = p_status, expired_mail_at = now()
+   where id = p_screen and expired_mail = 'sending' returning * into s;
+  if s.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  insert into public.hiring_events (candidate_id, actor, action, detail, mail_kind)
+  values (s.candidate_id, 'Portal', 'candidate.email', public.hiring_mail_said(p_status), 'hiring_screen_expired');
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.voice_expired_mail_done(uuid, text) from public, anon, authenticated;
+grant execute on function public.voice_expired_mail_done(uuid, text) to service_role;
 
 select public.functions_tidy();

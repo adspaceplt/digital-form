@@ -23,7 +23,9 @@
      `req.fn` names the sender and `req.body` its send with `preview: true`,
      answered with the email as it will go (`preview.html`), nothing filed
      or sent; `said(code)` words a refusal. The promise answers the
-     preview (its subject and recipient), or null. */
+     preview (its subject and recipient), or null. The frame is a picture
+     of the email, sized to it, so it is no keyboard stop: focus moved
+     into it and showed no ring (matrix, 2026-12-06). */
   var PV_FAIL = 'The preview could not be generated. Please try again.', PV_SEEN = {};
   function render(host, req, said) {
     if (!host) return Promise.resolve(null);
@@ -31,7 +33,7 @@
     var fr = host.querySelector('iframe.mail-frame');
     host.classList.add('mail-view');
     if (!fr) {
-      host.innerHTML = '<iframe class="mail-frame" sandbox="allow-same-origin" title="Email preview"></iframe><p class="msg mail-frame-msg" role="status"></p>';
+      host.innerHTML = '<iframe class="mail-frame" sandbox="allow-same-origin" tabindex="-1" title="Email preview"></iframe><p class="msg mail-frame-msg" role="status"></p>';
       fr = host.querySelector('iframe.mail-frame');
       fr.addEventListener('load', function () {
         var d = fr.contentDocument;

@@ -1475,7 +1475,7 @@ button.appver:hover { color: var(--ink-soft); }
 .link-row > .link-label:empty { display: none; }
 .crm-head.link-row { display: none; }
 }
-.team-head.team-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 96px 18px; }
+.team-head.team-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) 18px; }
 .team-state { min-width: 0; }
 @media (max-width: 640px) {
 .team-head.team-row { display: none; }
@@ -1950,9 +1950,10 @@ a.ovrow:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -
 }
 .notif-btn[aria-expanded="true"] { color: var(--ink); background: var(--line-soft); }
 /* A count of what is unread is a fact, never the action blue: the ink
-   surface and its own ink (SHELL-4, 2026-10-22). */
+   surface and its own ink (SHELL-4, 2026-10-22), on the glyph's corner. */
 .notif-count {
-  position: absolute; top: 4px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px;
+  position: absolute; left: calc(50% + 3px); bottom: calc(50% + 2px); min-width: 16px; height: 16px; padding: 0 4px;
+  box-shadow: 0 0 0 2px var(--chrome-solid);
   border-radius: 8px; corner-shape: round; background: var(--fill); color: var(--on-fill);
   font-size: 11px; font-weight: 600; line-height: 16px; text-align: center;
 }
@@ -4434,7 +4435,7 @@ button.cr-row:focus-visible { outline: 2px solid var(--action-ring); outline-off
    took the whole width, so a four hundred pixel column held two short lines
    and the ⋯ was marooned at the far edge. It is a column of its own now. */
 .team-row {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 96px 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) 18px;
 }
 /* The row is the colleague, as a client's row is the client (2026-10-18):
    the name first (no disc since 2026-11-04), the chevron last, no ⋯. */
@@ -4459,7 +4460,7 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
    column's width; on a phone it stands under the state, on the address's
    line, the right column of the phone row. */
 .team-row.has-pk, .team-head.team-row.has-pk {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) 96px 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--state-w) var(--state-w) 18px;
 }
 .team-pk { min-width: 0; white-space: nowrap; }
 @media (max-width: 640px) {
@@ -8725,7 +8726,7 @@ body.hb-gate #tabBar { display: none; }
 .hb-onboard.is-tight .wk-foot > .btn { flex: 1 1 100%; }
 .hb-onboard.is-tight .wk-card { padding: 14px; }
 /* Settings: the Welcome Kit's sections, a title over its first line. */
-.ind-row.is-wk { grid-template-columns: minmax(0, 1fr) 80px; }
+.ind-row.is-wk { grid-template-columns: minmax(0, 1fr) var(--ctl-h); }
 .ind-row.is-wk .ind-acts { gap: 4px; justify-content: flex-end; }
 .wk-row-who { display: flex; flex-direction: column; min-width: 0; }
 .wk-row-line { font-size: 12.5px; color: var(--ink-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -10252,6 +10253,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 }
 
 
+/* A row that opens what it names on a press anywhere but its ⋯ (QR,
+   2026-12-06: a pen and a ⋯ on every row): the edit in the ⋯ too, for the
+   keyboard; Document templates, the Welcome Kit, Task templates. */
+:where(.row-go) { cursor: pointer; }
+@media (hover: hover) { :where(.row-go:not(tr)):hover, :where(tr.row-go):hover > td { background: var(--sunk); } }
 /* Document templates (DOCUMENT TEMPLATES, 2026-12-02; js/doctpl.js): the
    template's fields beside its preview, the paper drawn by the PDF's own
    pen; one column on a phone, the preview under the fields. */
@@ -10260,20 +10266,30 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-preview { position: sticky; top: 0; }
 .dtpl-paper { margin-top: 8px; min-height: 120px; border-radius: var(--radius-ctl-sm); background: var(--sunk); padding: 8px; }
 .dtpl-paper .pdfpage { display: block; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+/* New document (QR, 2026-12-06): its fields beside the document as it will
+   issue, the drawing kept in view at a desk; on a phone the drawing is a
+   step of its own, reached by Preview and left by Back. */
+.nd-back, .nd-prevbtn { display: none; }
 .dtpl-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .dtpl-fields .btn { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-.dtpl-list { width: 100%; border-collapse: collapse; table-layout: fixed; }
-/* Your templates and Standard documents share one grid. */
-.dtpl-list th:nth-child(1) { width: 26%; } .dtpl-list th:nth-child(2) { width: 16%; }
-.dtpl-list th:nth-child(3) { width: 24%; } .dtpl-list th:nth-child(4) { width: 15%; } .dtpl-list th:nth-child(5) { width: 12%; }
-.dtpl-list th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding: 12px 15px 8px; border-bottom: 1px solid var(--line-soft); }
-.dtpl-list td { padding: 10px 15px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
-.dtpl-list tr:last-child td { border-bottom: 0; }
-.dtpl-list td:first-child { font-weight: 500; }
-.dtpl-list .dtpl-mute { color: var(--ink-mute); font-size: 13px; }
-.dtpl-list .dtpl-act { width: 1%; white-space: nowrap; text-align: right; }
+/* One table for the company's templates and the standard documents (QR,
+   2026-12-06): the facts as wide as their words and never wrapped, the
+   name taking what is left; a group named by a row of its own on the first
+   column's edge, which is the sheet's; every fact in one ink; the ⋯ inside
+   the edge; a row opens its template. */
+.dtpl-list { width: 100%; border-collapse: collapse; }
+.dtpl-list th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-mute); padding: 12px 12px 8px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.dtpl-list td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; white-space: nowrap; }
+.dtpl-list :is(th, td):first-child { padding-left: 0; }
+.dtpl-list :is(th, td):last-child { padding-right: 0; }
+.dtpl-list td.dtpl-name { width: 100%; white-space: normal; font-weight: 500; }
+.dtpl-list .dtpl-act { width: var(--ctl-h); text-align: right; }
 .dtpl-list .dtpl-sub { display: none; }
-.dtpl-head { margin-top: 24px; }
+.dtpl-part { white-space: nowrap; }
+.dtpl-list tr.dtpl-group th { padding: 24px 0 8px; font-size: 13px; color: var(--ink); }
+.dtpl-list tbody tr.dtpl-group:first-child th { padding-top: 16px; }
+.dtpl-list tr.dtpl-none td { white-space: normal; }
+.dtpl-list tbody tr:last-child > td { border-bottom: 0; }
 /* Create document's picker: one row a template, its name over its format. */
 .cd-group { display: flex; flex-direction: column; margin-bottom: 16px; }
 .cd-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-ctl-sm);
@@ -10290,9 +10306,11 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-step { justify-content: flex-start; gap: 8px; }
 .dtpl-n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round;
   background: var(--fill); color: var(--on-fill); font-size: 11.5px; font-weight: 600; }
-.dtpl-use { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 132px); gap: 8px; }
 .dtpl-form .fsec > .askentry { margin-top: 12px; }
-.dtpl-form .fsec > .fsec-h + .askentry, .dtpl-form .fsec > [hidden] + .askentry { margin-top: 0; }
+/* Only the step's first option sits tight under its title; an option
+   hidden between two others never takes the space away (Company chop ran
+   into Sealed copy, 2026-12-06). */
+.dtpl-form .fsec > .fsec-h + .askentry, .dtpl-form .fsec > .fsec-h + [hidden] + .askentry { margin-top: 0; }
 .dtpl-dep { margin-top: 12px; display: grid; gap: 8px; }
 .dtpl-dep .field-label { margin: 0; }
 .dtpl-dep .askentry { margin-top: 4px; }
@@ -10325,10 +10343,17 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 @media (max-width: 760px) {
   .dtpl-split { grid-template-columns: minmax(0, 1fr); }
   .dtpl-preview { position: static; }
+  .nd-prevbtn { display: inline-flex; }
+  .nd-preview { display: none; }
+  .nd-previewing .dtpl-form { display: none; }
+  .nd-previewing .nd-preview { display: block; }
+  .nd-previewing .nd-back { display: inline-flex; margin-bottom: 12px; }
   .dtpl-list thead { display: none; }
-  .dtpl-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line-soft); padding: 8px 0; }
-  .dtpl-list tr:last-child { border-bottom: 0; }
-  .dtpl-list td { border: 0; padding: 0 4px; }
+  .dtpl-list tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; border-bottom: 1px solid var(--line-soft); padding: 10px 0; }
+  .dtpl-list tr.dtpl-group { display: block; padding: 0; }
+  .dtpl-list tr.dtpl-group th { display: block; border: 0; }
+  .dtpl-list td { border: 0; padding: 0; }
+  .dtpl-list tbody tr:last-child { border-bottom: 0; }
   .dtpl-list td:nth-child(n+2):not(.dtpl-act) { display: none; }
   .dtpl-list .dtpl-act { width: auto; }
   .dtpl-list .dtpl-sub { display: block; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--ink-mute); }
@@ -10341,6 +10366,48 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .acct-remind .select { width: 100%; }
 .popcard.is-dock.acct-menu .acct-remind-word { font-size: 15px; gap: 12px; }
 .popcard.is-dock.acct-menu .acct-remind-word svg { width: 17px; height: 17px; }
+/* ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): Team › Access.
+   The department grid, a job a row and a level a column, a select a cell
+   for an admin; on a phone one level at a time, chosen by its strip. A
+   colleague's Access group reads their access in sentences, the facts and
+   any exception led by + or −. */
+.agrid-part { margin-bottom: 16px; }
+.agrid-part .viewhead { margin-top: 0; }
+.agrid-lvhost { display: none; }
+.agrid-wrap { margin-top: 12px; }
+.agrid { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
+.agrid th, .agrid td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
+.agrid thead th { border-top: 0; padding: 12px 12px 8px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.agrid thead th:first-child { width: 34%; }
+.agrid th small, .agrid th[scope="row"] small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ink-mute); }
+.agrid th[scope="row"] { font-weight: 400; }
+.agrid th[scope="row"] b { font-weight: 500; color: var(--ink); }
+.agrid .agrid-sel { width: 100%; }
+.agrid-v { display: inline-block; padding-top: 6px; font-weight: 500; }
+.agrid-v.is-none { font-weight: 400; color: var(--ink-mute); }
+.agrid-band th { padding-top: 16px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.agrid-sets-h { margin-top: 24px; }
+.agsays { margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
+.agsays li + li { margin-top: 6px; }
+.agex { margin-top: 12px; }
+.agex-h { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-mute); }
+.agex-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+.agex-row small { display: block; font-size: 12.5px; color: var(--ink-mute); }
+.agex-sign { font-weight: 600; }
+.agex-none { margin: 0; font-size: 13.5px; color: var(--ink-mute); }
+@media (max-width: 640px) {
+  .agrid-lvhost { display: block; margin-top: 8px; }
+  .agrid { table-layout: auto; }
+  .agrid thead th:first-child { width: auto; }
+  .agrid th[scope="row"] { width: 55%; }
+  .agrid th, .agrid td { padding-left: 4px; padding-right: 4px; }
+  .agrid-wrap[data-lv="intern"] [data-lv]:not([data-lv="intern"]),
+  .agrid-wrap[data-lv="executive"] [data-lv]:not([data-lv="executive"]),
+  .agrid-wrap[data-lv="lead"] [data-lv]:not([data-lv="lead"]),
+  .agrid-wrap[data-lv="director"] [data-lv]:not([data-lv="director"]) { display: none; }
+  .agrid-band th { padding-left: 4px; }
+}
+
 
 /* A block of words read in a list, cut on a line with Show more under it
    (`ADspaceAdmin.clamp`, 2026-12-06). No padding on the words themselves:

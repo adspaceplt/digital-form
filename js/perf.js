@@ -559,7 +559,6 @@
        whose review of this month has begun whatever the list now says. */
     var onList = function (p) { return p.reviewed || Boolean(p.review); };
     var reviewed = shown.filter(onList);
-    var others = [];
     var all = people.filter(onList).length;
     $('perfCount').textContent = (st.find || st.filter)
       ? reviewed.length + ' of ' + all : all + (all === 1 ? ' person' : ' people');
@@ -577,7 +576,6 @@
     }
     box.innerHTML = '';
     var G = window.ADspaceGroup;
-    var filtered = Boolean(st.find || st.filter);
     var disputed = reviewed.filter(function (p) { return stateOf(p) === 'disputed'; }).length;
     box.appendChild(G.section({
       route: 'team-perf', key: 'reviewed', name: monthWord(st.period), count: reviewed.length,
@@ -585,13 +583,6 @@
       shut: false,
       table: function () { return perfTable(reviewed); }
     }));
-    if (others.length) {
-      box.appendChild(G.section({
-        route: 'team-perf', key: 'not-reviewed', name: 'Not reviewed', count: others.length,
-        shut: filtered ? false : G.shut('team-perf', 'not-reviewed', true),
-        table: function () { return perfTable(others); }
-      }));
-    }
     var fx = flexSection();
     if (fx) box.appendChild(fx);
   }

@@ -6712,7 +6712,6 @@
           var it = e.target.closest('.kmenu-item');
           if (!it) return;
           shutM();
-          if (it.getAttribute('data-a') === 'aiuse') aiUseSheet(mb);
           if (it.getAttribute('data-a') === 'select') setPicking(true);
         });
       }
@@ -6727,15 +6726,10 @@
       $('rhBulkSent').addEventListener('click', bulkSent);
       $('rhBulkPublish').addEventListener('click', bulkPublish);
     }
-    /* The bar's ⋯: AI usage, Reports: AI usage and limits (an admin's by
-       default, 2026-10-07). */
-    var aiMay = Boolean(bridge.may && bridge.may('reports.ai', 'work'));
-    /* Select is everybody's who reads reports: Download asks no more. */
+    /* The bar's ⋯: Select and Settings; AI usage and limits is Settings'
+       (Usage and plan) since 2026-12-06. Select is everybody's who reads
+       reports: Download asks no more. */
     if ($('rhMoreWrap')) $('rhMoreWrap').hidden = false;
-    if ($('rhMore')) {
-      var aiIt = $('rhMore').querySelector('[data-a="aiuse"]');
-      if (aiIt) aiIt.hidden = !aiMay;
-    }
     // One item alone stands as its own button (the user, 2026-11-17).
     if ($('rhMoreWrap') && window.ADspaceMenu && window.ADspaceMenu.solo) window.ADspaceMenu.solo($('rhMoreWrap'));
     $('rhKind').innerHTML = '<option value="">All types</option>' + TYPES.map(function (t) { return '<option value="' + t.key + '">' + esc(t.name) + '</option>'; }).join('');
