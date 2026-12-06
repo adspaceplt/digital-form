@@ -4,7 +4,6 @@
 Moved whole from `CLAUDE.md` §2, which keeps a one-line pointer here; read whole before changing a page's head, bar, foot, cover, favicon or share card, the console's boot, its worker, the build line, or adding a page.
 
 - `js/chrome.js` is the only header and footer.
-- A page's content is the centred `.shell` (1240 at most) under a bar and foot that run on the 24px gutter; a colleague's tool page behind `js/gate.js` (/pos/, /scan/) is `.shell.shell-tool` and runs on the bar's gutters at every width (2026-12-06).
   - The mark comes from `brandLogo`, the kicker from `data-kicker`, the actions
     from `data-actions` (`lang`, `qr`, `push`).
   - Footer: left `© {year} ADSPACE PLT. All Rights Reserved.`; right `Terms of
@@ -19,6 +18,7 @@ Moved whole from `CLAUDE.md` §2, which keeps a one-line pointer here; read whol
     lines, its label over it (`.brand-for-label`); under 400px the label goes
     (kept for a screen reader) and the name stays, ending in an ellipsis
     only where it cannot fit (the user, 2026-11-27, option A).
+- A page's content is the centred `.shell` (1240 at most) under a bar and foot that run on the 24px gutter; a colleague's tool page behind `js/gate.js` (/pos/, /scan/) is `.shell.shell-tool` and runs on the bar's gutters at every width (2026-12-06).
 - Nothing moves after first paint.
   - The mark's ratio is kept in `localStorage` `adspace-logo-ratio` and drawn at
     that ratio (`aspect-ratio: auto R`).
