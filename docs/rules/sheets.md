@@ -134,6 +134,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
     refused so (Enter a number.), never saved as nothing (2026-10-27,
     SVC-10).
   - There is no sheet in it.
+- `js/rich.js` (`ADspaceRich.attach(textarea)`, `insert`, `plain`) is the only rich text box: a toolbar (Bold, Italic, Underline, Bulleted list, Numbered list; Ctrl or ⌘ with B, I, U) over a contenteditable editor, the textarea kept out of view as the value every caller reads and sets (setting it repaints the editor); Enter continues a list and ends it on an empty item, split at once (never a frame later: a second Enter raced it); a paste keeps lines, items, b, i and u alone, never a script's or style's text. Lazy key `rich`, a `first` of the scripts that attach it.
 - `js/grow.js` (`ADspaceGrow.fit(el)`) is the only way a typed box grows
   (the user, 2026-10-07: "Cell not increasing as i typed? Why still these
   issues again"): every textarea on a page that loads it (the console, the
