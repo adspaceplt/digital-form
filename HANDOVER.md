@@ -4,6 +4,18 @@ The single source of truth for work in flight. A fresh session reads this file,
 then CLAUDE.md (§3 **Token economy** is binding), then the PR or branch of the
 item it takes.
 
+
+## Queue after the Settings train (6 Dec 2026, 16:05 UTC)
+
+The Settings train (#1770) is live: build 261206.dbe2, migration `2026-12-06-voice-plan-ceiling.sql` applied and verified. Settings is now seven pages (`js/settings.js` `LAYOUT`, `OLD_TAB` names a page and a card, `card=` scrolls one into view, a section's ⋯ › Settings is `data-set-card`). QR approved every item below on 6 Dec; each is its own release in a fresh session. The detail of each item is the handover comment on this draft PR.
+
+1. **Documents train** (merges once tested, screenshots on an Artifact page): items 8, 9, 18, 19. Item 19 needs no path change now: New document's empty line names Settings › Templates › Documents, which is the Documents card of the Templates page.
+2. **Team/People train** (screenshots at 1280 and 390, both themes): QR's Members faults (a) and (b), items 6, 13, 14, 20.
+3. **Creators train**: item 17.
+4. **Item 7, client-facing**: an Artifact mockup to QR first; build nothing until QR approves.
+
+Known on main: `contentguard`, `guardself` and `mailfn` fail on `mail-preview` (logged-defects.md); every release meets them until the email renderer's next release.
+
 ## Coordinator
 
 `session_01RVzkaQASDHLN7cCsHaDkry` (from 27 Nov 06:40 UTC). It is the user's only chat: every session reports to it, and anything waiting on the user is brought there. It may be compacted. If it is replaced, the new coordinator messages every running session below with its own id. Session cap: the user allowed as many as needed on 27 Nov evening (CLAUDE.md says four). A Supabase connector set to Always allow on 27 Nov applies to sessions started after that.
