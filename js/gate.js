@@ -93,16 +93,16 @@
       '</div></div>';
   }
 
-  /* Who is signed in (2026-12-06, QR): the console's account chip at the
-     end of the page's bar, with no menu, the colleague's initials disc
-     (`ADspaceState.avatar`) before their name, the name giving way to the
-     disc on a phone as the console's does. Drawn from the console's own
-     session (`me()`), so a refused colleague still reads which account the
-     cover is about; a signed-out visitor or a client's login draws none. */
+  /* Who is signed in (2026-12-06, QR): the colleague's name alone at the
+     end of the page's bar, no initials disc, on a desk and a phone alike
+     (a long name ends in an ellipsis, never wraps), a link back to the
+     console. Drawn from the console's own session (`me()`), so a refused
+     colleague still reads which account the cover is about; a signed-out
+     visitor or a client's login draws none. */
   function who() {
-    var A = window.ADspaceAPI, db = A && A.client, S = window.ADspaceState;
+    var A = window.ADspaceAPI, db = A && A.client;
     var host = document.getElementById('chromeActions');
-    if (!db || !host || !S || document.getElementById('gateWho')) return;
+    if (!db || !host || document.getElementById('gateWho')) return;
     db.auth.getSession().then(function (r) {
       if (!(r && r.data && r.data.session)) return null;
       return db.rpc('me');
@@ -112,8 +112,7 @@
       var box = document.createElement('span');
       box.className = 'acct';
       box.id = 'gateWho';
-      box.innerHTML = '<span class="acct-btn is-plain" role="img" aria-label="' + esc(name) + '" title="' + esc(name) + '">' +
-        S.avatar(name) + '<span class="acct-name">' + esc(name) + '</span></span>';
+      box.innerHTML = '<a class="acct-link" href="/admin/" aria-label="' + esc(name + ', back to the portal') + '" title="' + esc(name) + '">' + esc(name) + '</a>';
       host.appendChild(box);
     }).catch(function () { /* no chip: the page works without it */ });
   }

@@ -19118,13 +19118,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var AP_EDIT = ['trading_name', 'legal_name', 'reg_no', 'tax_no', 'address', 'phone', 'website', 'facebook_url', 'map_url', 'wordmark_url',
         'monogram_url', 'favicon_url', 'touch_icon_url', 'icon_url', 'font_text', 'font_bold', 'font_medium', 'font_mark', 'country', 'time_zone',
         'currency', 'currency_sign', 'locale', 'tax_label', 'chop_url'];
-      var AP_LOCK = ['portal_domain', 'link_domain', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
+      var AP_LOCK = ['portal_domain', 'link_domain', 'link_hosts_more', 'short_domain', 'sender_domain', 'cdn_base', 'verify_url', 'service_terms_url'];
       var AP_SYSTEM = ['deploy_key_expires'];
       var AP_LABEL = { trading_name: 'Trading name', legal_name: 'Legal name', reg_no: 'Business Registration Number (BRN)', tax_no: 'Tax Registration Number', address: 'Address',
         phone: 'Phone', website: 'Website', facebook_url: 'Facebook', map_url: 'Map link', wordmark_url: 'Wordmark', monogram_url: 'Monogram',
         favicon_url: 'Browser tab icon', touch_icon_url: 'Home screen icon', icon_url: 'Install icon', font_text: 'Text font', font_bold: 'Heading font',
         font_medium: 'Medium font', font_mark: 'Agency name font', country: 'Country', time_zone: 'Time zone', currency: 'Currency', currency_sign: 'Currency sign',
-        locale: 'Number format', tax_label: 'Tax name', portal_domain: 'Portal address', link_domain: 'Short links', short_domain: 'File access domain',
+        locale: 'Number format', tax_label: 'Tax name', portal_domain: 'Portal address', link_domain: 'Short links', link_hosts_more: 'Previous short link domains', short_domain: 'File access domain',
         sender_domain: 'Sending domain', cdn_base: 'Files', verify_url: 'Verify address', service_terms_url: 'Service Terms address',
         deploy_key_expires: 'Deploy key expires on', chop_url: 'Company chop' };
       var apSafe = '[^\\s"\'<>`\\\\]';
@@ -19134,6 +19134,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (k === 'address') return v.length >= 1 && v.length <= 400;
         if (k === 'phone') return /^[0-9]{8,15}$/.test(v);
         if (/^(portal|link|short|sender)_domain$/.test(k)) return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v);
+        if (k === 'link_hosts_more') return /^[a-z0-9-]+(\.[a-z0-9-]+)+(,[a-z0-9-]+(\.[a-z0-9-]+)+){0,9}$/.test(v);
         if (k === 'website' || k === 'verify_url' || k === 'service_terms_url') return new RegExp('^[a-z0-9-]+(\\.[a-z0-9-]+)+(/' + apSafe + '*)?$').test(v);
         if (/^(facebook_url|map_url|cdn_base|wordmark_url)$/.test(k)) return new RegExp('^https://' + apSafe + '+$').test(v);
         if (/^(monogram_url|favicon_url|touch_icon_url|icon_url|font_text|font_bold|font_medium|font_mark)$/.test(k)) return new RegExp('^(https://|/)' + apSafe + '+$').test(v);
@@ -19156,6 +19157,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if ((AP_LOCK.indexOf(ak) >= 0 || AP_SYSTEM.indexOf(ak) >= 0) && !apMe.system) return apNo('system-only', { key: ak });
         if (ak === 'phone') av = av.replace(/[^0-9]/g, '');
         if (/^(website|portal_domain|link_domain|short_domain|sender_domain|verify_url|service_terms_url)$/.test(ak)) av = av.replace(/^https?:\/\//i, '').toLowerCase().replace(/\/+$/, '');
+        if (ak === 'link_hosts_more') av = av.replace(/https?:\/\//gi, '').replace(/[\s/]+/g, '').toLowerCase();
         if (!apOk(ak, av)) return apNo('bad-value', { key: ak });
         apNew[ak] = av;
       }
