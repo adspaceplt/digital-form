@@ -566,9 +566,19 @@
   /* A field filled at issue: a line of text, or a list typed an item at a
      time (Enter or a comma adds it, × takes it off). */
   function ownId(i) { return 'ndOwn' + i; }
+  /* The fields filled at issue are drawn once a template: a change of
+     date, client or colleague never redraws them, and a change of
+     template carries every value typed into a field of the same name and
+     kind (QR, 2026-12-06: a date changed wiped the letter typed). */
   function paintOwnFields(t) {
     var own = (t.issue_fields || []).filter(function (f) { return holds(t, f.name); });
     $('ndOwnPart').hidden = !own.length;
+    var key = JSON.stringify(own.map(function (f) { return [f.name, f.type, f.hint || '']; }));
+    if (nd.ownKey === key) return;
+    var kept = {}, lists = nd.lists || {};
+    $('ndOwn').querySelectorAll('[data-own]').forEach(function (el) { kept[el.getAttribute('data-own') + '|' + (el.type === 'date' ? 'date' : el.tagName)] = el.value; });
+    $('ndOwn').querySelectorAll('[data-list]').forEach(function (box) { kept[box.getAttribute('data-list') + '|list'] = box.querySelector('.dtpl-listin').value; });
+    nd.ownKey = key;
     nd.lists = {};
     $('ndOwn').innerHTML = own.map(function (f, i) {
       var label = f.name.charAt(0).toUpperCase() + f.name.slice(1);
@@ -589,6 +599,19 @@
       return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
         '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" maxlength="400" placeholder="' + esc(f.hint || '') + '"></div></div>';
     }).join('');
+    own.forEach(function (f) {
+      if (f.type === 'list') {
+        nd.lists[f.name] = (lists[f.name] || []).slice();
+        var box = $('ndOwn').querySelector('[data-list="' + f.name.replace(/"/g, '') + '"]');
+        if (!box) return;
+        box.querySelector('.dtpl-listin').value = kept[f.name + '|list'] || '';
+        paintItems(box);
+        return;
+      }
+      var el = $('ndOwn').querySelector('[data-own="' + f.name.replace(/"/g, '') + '"]');
+      var v = el && kept[f.name + '|' + (f.type === 'date' ? 'date' : el.tagName)];
+      if (v != null) el.value = v;
+    });
   }
   function paintItems(box) {
     var name = box.getAttribute('data-list'), items = nd.lists[name] || [];
@@ -600,7 +623,7 @@
   function listAdd(input) {
     var box = input.closest('[data-list]'), name = box.getAttribute('data-list');
     var v = input.value.replace(/,+$/, '').trim();
-    if (!v) return;
+    if (!v || !nd.lists[name]) return;
     if ((nd.lists[name] || []).length >= 20) { msg('ndMsg', 'Add up to 20 items.'); return; }
     nd.lists[name].push(v.slice(0, 80));
     input.value = '';
@@ -874,6 +897,7 @@
       if (me && me.id) $('ndSigner').value = me.id;
       ['ndTo', 'ndAttn', 'ndAddr', 'ndSubject', 'ndEmail', 'ndNric'].forEach(function (id) { $(id).value = ''; });
       seeded = { to: '', addr: '', attn: '', email: '' };
+      nd.ownKey = null; nd.lists = {}; $('ndOwn').innerHTML = '';
       $('ndDate').value = today(); $('ndDate').max = today();
       ndShape(); ndSeed();
       window.ADspaceSheet.show($('ndSheet'), { opener: o.opener || null });
