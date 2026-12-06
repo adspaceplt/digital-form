@@ -734,7 +734,7 @@
     quote_email_templates_get: '', quote_email_template_save: 'p_kind p_lang p_subject p_body p_button',
 
     pos_open: 'p', pos_list: 'p_range p_q', pos_get: 'p_id', pos_invoices: 'p_q', pos_clients: '', pos_check: 'p_id p_act',
-    pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name',
+    pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name', pos_methods: '', pos_methods_set: 'p_methods',
     pos_email_templates_get: '', pos_email_template_save: 'p_kind p_subject p_body p_button',
     docsign_email_templates_get: '', docsign_email_template_save: 'p_kind p_subject p_body p_button',
 
@@ -2757,6 +2757,7 @@ function cardSlugFree(name, self, email) {
   }
 
   function posMay() { return !!opsMe() && opsGranted('clients.billing', 'work'); }
+  function posMethodsOn() { return (DB.pos_methods || ['fpx', 'duitnow', 'card']).slice(); }
   function posYm() { return new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', ''); }
   function posSeed() {
     if (DB.pos_payments) return DB.pos_payments;
@@ -19901,6 +19902,21 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (window.__refuseRpc && window.__refuseRpc[name]) return psNo(window.__refuseRpc[name]);
       var psA = args || {};
       if (name === 'pos_account') return Promise.resolve({ data: opsMe() ? JSON.parse(JSON.stringify(DB.pos_account || { id: null, name: null })) : {}, error: null });
+
+      if (name === 'pos_methods') return Promise.resolve({ data: opsMe() ? { methods: posMethodsOn() } : {}, error: null });
+      if (name === 'pos_methods_set') {
+        if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
+        var pmNew = (psA.p_methods || []).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort();
+        if (!pmNew.length) return psNo('bad-methods');
+        if (pmNew.some(function (m) { return ['fpx', 'duitnow', 'card'].indexOf(m) < 0; })) return psNo('bad-request');
+        var pmW = { fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card' }, pmWas = posMethodsOn().slice().sort();
+        if (pmWas.join() !== pmNew.join()) {
+          DB.pos_methods = pmNew;
+          logAct('team.changed', 'Bukku', 'Payment methods: ' + pmWas.map(function (m) { return pmW[m]; }).join(', ') + ' → ' + pmNew.map(function (m) { return pmW[m]; }).join(', '));
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
       if (name === 'pos_account_set') {
         if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
         if (!(Number(psA.p_id) >= 1)) return psNo('bad-request');
@@ -24351,6 +24367,16 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (pcB.action === 'create') {
             var pcM = (pcB.methods || []).filter(function (m) { return /^(fpx|duitnow|card)$/.test(m); });
             if (!pcM.length) return pcNo('bad-methods');
+            var pcOff = pcM.filter(function (m) { return posMethodsOn().indexOf(m) < 0; }).sort()[0];
+            if (pcOff) return Promise.resolve({ data: { error: 'method-off', method: pcOff }, error: null });
+
+            var pcRef = (window.__hitpayRefuses || []).filter(function (m) { return pcM.indexOf(m) >= 0; })[0];
+            if (pcRef) {
+              DB.pos_methods = posMethodsOn().filter(function (m) { return m !== pcRef; });
+              logAct('team.changed', 'Bukku', 'Payment methods: ' + ({ fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card' })[pcRef] + ' switched off. HitPay refused it.');
+              persist();
+              return Promise.resolve({ data: { error: 'method-off', method: pcRef }, error: null });
+            }
             if ([24, 168, 720].indexOf(Number(pcB.hours)) < 0) return pcNo('bad-expiry');
             if (pcB.email && !window.ADspaceWords.emailOk(pcB.email)) return pcNo('bad-email');
             var pcAmt, pcCli = null, pcCn = null, pcInv = null;

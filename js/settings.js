@@ -331,6 +331,14 @@
         return (r.data && r.data.name) || 'Not chosen';
       });
     },
+    /* The ways to pay /pos/ offers (POS PAYMENT METHODS, 2026-12-06). */
+    posmeth: function () {
+      return db.rpc('pos_methods').then(function (r) {
+        if (r.error) throw r.error;
+        var on = (r.data && r.data.methods) || [];
+        return POSMETH.filter(function (m) { return on.indexOf(m[0]) >= 0; }).map(function (m) { return m[1]; }).join(', ') || 'None';
+      });
+    },
     /* Document numbers (2026-12-02): each series' next reference. */
     docno: function () {
       return db.rpc('id_formats_list').then(function (r) {
@@ -561,6 +569,9 @@
         open: function (btn) { W.ADspaceBukku.openConfig(btn, rowSay('bukku')); } },
       /* Payments at /pos/ (2026-12-04): where Bukku records a paid invoice. */
       biz && { id: 'posacct', name: 'Payments deposited to', kind: 'edit', meta: line('posacct'), open: function () { openPosAcct(); } },
+      /* The ways to pay New payment offers: HitPay lists none, so the admin
+         keeps them; one HitPay refused is switched off by itself. */
+      biz && { id: 'posmeth', name: 'Payment methods', kind: 'edit', meta: line('posmeth'), open: function () { openPosMeth(); } },
       /* Payroll never enters the portal (2026-12-01): the accounts never
          read from Bukku, at Settings Manage alone. */
       bridge.may && bridge.may('team.settings', 'manage') && W.ADspaceBukku && { id: 'leftout', name: 'Accounts left out of the portal', kind: 'edit', meta: line('leftout'),
@@ -771,7 +782,7 @@
       ['Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-web', 'ag-chop']], ['Contact', ['mailboxes', 'ag-map']],
       ['Country', ['ag-country', 'ag-money', 'ag-tax']]]],
     ['office', 'Office', 'agency', [['', ['hours', 'holidays', 'leavenotice', 'depts']]]],
-    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'posacct', 'leftout']]]],
+    ['accounting', 'Accounting', 'agency', [['', ['tax', 'taxcodes', 'bukku', 'posacct', 'posmeth', 'leftout']]]],
     ['general', 'General', 'portal', [['Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
       ['Pages and notices', ['pages', 'build', 'announce', 'notice']]]],
     ['messages', 'Messages', 'portal', [['', ['automail', 'autowa', 'resend', 'sendundo', 'quotewa']],
@@ -854,7 +865,7 @@
     'mail-clients': 'clients', 'tpl-letter': 'clients',
     creatorpay: 'campaigns', crsheet: 'campaigns', billdone: 'campaigns', ids: 'campaigns', 'mail-creators': 'campaigns',
     quoteno: 'services', quotewa: 'services', 'tpl-quotation-terms': 'services',
-    'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', posacct: 'bukku', payno: 'clients', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
+    'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', posacct: 'bukku', posmeth: 'bukku', payno: 'clients', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
     types: 'register', wording: 'register', doctpl: 'register', docno: 'register',
     hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring',
     'perf-months': 'performance', 'perf-quarters': 'performance', 'perf-company': 'performance', 'perf-commission': 'performance', 'tpl-performance': 'performance',
@@ -1948,6 +1959,28 @@
         }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
       });
     });
+  }
+  /* The ways to pay /pos/ offers: ticked as HitPay has them switched on. */
+  var POSMETH = [['fpx', 'FPX'], ['duitnow', 'DuitNow QR'], ['card', 'Card and Apple Pay']];
+  function openPosMeth() {
+    var say = rowSay('posmeth');
+    db.rpc('pos_methods').then(function (r) {
+      if (r.error) { say(/function|schema cache/i.test(r.error.message) ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err'); return; }
+      var on = (r.data && r.data.methods) || [];
+      window.ADspaceConfirm.ask({
+        title: 'Payment methods', go: 'Save', wait: true,
+        fields: POSMETH.map(function (m) { return { name: m[0], label: m[1], tick: true, value: on.indexOf(m[0]) >= 0 ? 'on' : '' }; }),
+        check: function (v) { return POSMETH.some(function (m) { return v[m[0]]; }) ? '' : 'Choose at least one way to pay.'; }
+      }, function (v) {
+        var pick = POSMETH.filter(function (m) { return v[m[0]]; }).map(function (m) { return m[0]; });
+        return db.rpc('pos_methods_set', { p_methods: pick }).then(function (r2) {
+          var e = r2.error ? (/function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.')
+            : (r2.data || {}).error ? (POSACCT_SAID[r2.data.error] || 'Not saved. Please try again.') : '';
+          if (!e) { readLine('posmeth'); say('Saved.', 'ok'); }
+          return e;
+        }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+      });
+    }).catch(function () { say('Could not load. Refresh the page.', 'err'); });
   }
   /* Document templates: js/doctpl.js, fetched on the first press. */
   function openDocTpl(btn) {

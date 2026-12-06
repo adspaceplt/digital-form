@@ -8,7 +8,11 @@
  *              email?, methods[], hours }   pos_open, HitPay, pos_attach
  *   cancel   { id }   HitPay's request deleted, then pos_cancel
  *   reopen   { id }   a cancelled link opened again (Undo): a new HitPay
- *                     request under the same reference
+ *                     request under the same reference, with the ways to
+ *                     pay still switched on
+ *
+ * A way to pay HitPay refuses (422 on payment_methods.{n}) is switched off
+ * in Settings (pos_method_refused) and the refusal names it (method-off).
  *   email    { id, to? }   the link emailed (the template's words)
  *   receipt  { id }   the receipt sent again
  *   retry    { id }   the Bukku record tried again
@@ -27,6 +31,16 @@ import { callerEmail } from '../_shared/mail.ts';
 import { secret, service, hitpayReady, hitpay, requestLink, recordInBukku, sendMail } from '../_shared/pos.ts';
 
 const HOURS = (h: number) => new Date(Date.now() + h * 3600 * 1000).toISOString();
+
+/* HitPay refused a link. A way to pay it has not switched on is switched
+   off in Settings (filed), so it is never sent again, and the refusal
+   names it; any other refusal is HitPay's own. */
+async function refusal(svc: ReturnType<typeof service>, method: string | null): Promise<Record<string, unknown>> {
+  if (!method) return { error: 'hitpay-refused' };
+  const off = await svc.rpc('pos_method_refused', { p_method: method });
+  if (off.error) console.error('pay-create: way to pay not switched off', off.error.message);
+  return { error: 'method-off', method };
+}
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
@@ -88,9 +102,9 @@ Deno.serve(async (req) => {
       if (d.error) return json(d, 200, origin);
       const made = await requestLink({ ref: d.ref, amount: Number(d.amount), methods: d.methods, hours: Number(d.hours),
         email: d.email, name: d.name, invoice_no: d.invoice_no });
-      if (!made) {
+      if ('refused' in made) {
         await svc.rpc('pos_unmade', { p_id: d.id });
-        return json({ error: 'hitpay-refused' }, 200, origin);
+        return json(await refusal(svc, made.refused), 200, origin);
       }
       const at = await svc.rpc('pos_attach', { p_id: d.id, p_hitpay: made.id, p_url: made.url, p_expires: HOURS(Number(d.hours)), p_by: d.by });
       if (at.error || (at.data && at.data.error)) {
@@ -127,9 +141,14 @@ Deno.serve(async (req) => {
     }
     if (act === 'reopen') {
       const pay = k.payment || {};
-      const made = await requestLink({ ref: pay.ref, amount: Number(pay.amount), methods: k.methods, hours: Number(pay.hours),
+      /* Only the ways to pay still switched on: one HitPay refused since
+         the link was made is never sent again. */
+      const on = await svc.rpc('pos_methods_on');
+      const methods = (Array.isArray(k.methods) ? k.methods : []).filter((m: string) => !Array.isArray(on.data) || on.data.includes(m));
+      if (!methods.length) return json({ error: 'method-off', method: (k.methods || [])[0] || null }, 200, origin);
+      const made = await requestLink({ ref: pay.ref, amount: Number(pay.amount), methods, hours: Number(pay.hours),
         email: k.email, name: pay.client, invoice_no: pay.invoice_no });
-      if (!made) return json({ error: 'hitpay-refused' }, 200, origin);
+      if ('refused' in made) return json(await refusal(svc, made.refused), 200, origin);
       const at = await svc.rpc('pos_attach', { p_id: id, p_hitpay: made.id, p_url: made.url, p_expires: HOURS(Number(pay.hours)), p_by: k.me });
       if (at.error || (at.data && at.data.error)) {
         await hitpay('DELETE', '/v1/payment-requests/' + encodeURIComponent(made.id));

@@ -64,7 +64,7 @@ const AFTER: Record<number, string> = { 24: '24 hours', 168: '7 days', 720: '30 
 /* A payment request for a link the database has filed: its amount, methods
    and reference are the database's answer, never the page's. */
 export async function requestLink(p: { ref: string; amount: number; methods: string[]; hours: number; email?: string | null;
-  name?: string | null; invoice_no?: string | null }): Promise<{ id: string; url: string } | null> {
+  name?: string | null; invoice_no?: string | null }): Promise<{ id: string; url: string } | { refused: string | null }> {
   const form: [string, string][] = [
     ['amount', Number(p.amount).toFixed(2)], ['currency', 'MYR'], ['reference_number', p.ref],
     ['purpose', (p.invoice_no ? 'Invoice ' + p.invoice_no + ' · ' : '') + p.ref],
@@ -78,6 +78,17 @@ export async function requestLink(p: { ref: string; amount: number; methods: str
   const id = r.data && String(r.data.id || ''), url = r.data && String(r.data.url || '');
   if (r.status >= 200 && r.status < 300 && id && /^https:\/\//.test(url)) return { id, url };
   console.error('pos: HitPay refused a link', r.status, JSON.stringify(r.data || {}).slice(0, 300));
+  return { refused: r.status === 422 ? refusedMethod(r.data, p.methods) : null };
+}
+
+/* The way to pay a 422 names (`payment_methods.{n}`, the n-th sent), when
+   that is what HitPay refused: the business has not switched it on. */
+export function refusedMethod(data: any, sent: string[]): string | null {
+  const errs = data && data.errors && typeof data.errors === 'object' ? data.errors : {};
+  for (const k of Object.keys(errs)) {
+    const m = /^payment_methods\.(\d+)$/.exec(k);
+    if (m && sent[Number(m[1])]) return sent[Number(m[1])];
+  }
   return null;
 }
 
