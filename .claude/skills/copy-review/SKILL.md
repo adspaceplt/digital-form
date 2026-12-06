@@ -27,6 +27,22 @@ the day's merges (`node tests/copyscan.js <the day's first commit>`, handed
 out in parts). Where a step below says the standing words are read "just as
 closely", that is the daily sweep's reading, not a release's.
 
+## The tone sweep (QR, 2026-12-07: "corporate professional tone")
+Every tone sweep, and every reviewer brief below, checks each line for:
+- **Corporate, professional register**: a signed business letter or a
+  bank's website, never chat; full sentences where a client reads.
+- **The plain act, never the mechanics**: a message says what to do, not
+  which button to press or how ("Please request a new code.", never
+  "Please select Send again." or "Please click …"; `tests/words.js`).
+- **The proper term**: the official or familiar word (Business
+  Registration No., Malaysia or Singapore number, Primary), never a
+  builder's word, a nationality for a place, or a new word for a thing
+  that has one.
+- **One copy**: a line two screens say lives once in `js/words.js`.
+- **中文** beside every client line, in the same register.
+A word QR rejects joins `tests/words.js` RETIRED and `docs/rules/copy.md`
+in the push that fixes it.
+
 ## Steps
 
 1. Commit the change, then list every word on the screens it touches:
@@ -61,7 +77,14 @@ closely", that is the daily sweep's reading, not a release's.
    > present tense for a step the reader waits on, a long phrase where a
    > familiar app uses one word, a new word for a thing that already has
    > one (grep `js/words.js` and the screen it joins), a line said twice,
-   > an explanatory line, wording a Malaysian business letter would not
+   > an explanatory line, a message that names the control or describes
+   > the clicks ("Please select Send again", "Please click …": say the plain
+   > act, "Please request a new code."), a nationality where a place is
+   > meant ("Malaysian or Singaporean number": "Malaysia or Singapore
+   > number"), an official term reworded (Business Registration No., SST
+   > Registration No., Registered Company Name keep their own words), a
+   > casual or chatty word where a corporate, professional one belongs,
+   > wording a Malaysian business letter would not
    > use where a client reads, a missing 中文 for a client line. Ask one
    > more question of every label, button and menu item: would a colleague
    > or client who has never seen this portal understand it at once, as a
