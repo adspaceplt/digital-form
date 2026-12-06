@@ -62,7 +62,7 @@
 --   drop column if exists reports_to_id;
 -- ============================================================================
 
-alter table public.team_members add column if not exists reports_to_id uuid;
+alter table public.team_members add column if not exists reports_to_id uuid references public.team_members(id) on delete set null;
 alter table public.team_members add column if not exists access_plus jsonb not null default '{}'::jsonb;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'team_members_reports_to_id_fkey') then
