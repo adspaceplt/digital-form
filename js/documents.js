@@ -797,6 +797,9 @@
       var faceOf = function (r) { return c || (r.b ? strong : f); };
       var wide = function (s, ff) { return ff === c ? ff.widthOfTextAtSize(s, size) : pn.width(s, size, ff); };
       var gap = c ? 0 : pn.width(' ', size, f);
+      /* A slanted run leans into what follows it: the words after it
+         start a little later (reserved in the wrap). */
+      var lean = size * 0.12;
       /* Words (a glyph each in Chinese), each its parts in their faces. */
       var toks = [], space = false;
       runsOf(ln.text).forEach(function (r) {
@@ -812,7 +815,7 @@
       });
       var lines = [], cur = [], used = 0;
       toks.forEach(function (tk) {
-        var tw = tk.parts.reduce(function (a, pt) { return a + wide(pt.s, pt.f); }, 0);
+        var tw = tk.parts.reduce(function (a, pt) { return a + wide(pt.s, pt.f); }, 0) + (tk.parts.some(function (pt) { return pt.r.i; }) ? lean : 0);
         var add = (cur.length && tk.sp ? gap : 0) + tw;
         if (cur.length && used + add > w) { lines.push(cur); cur = []; used = 0; add = tw; }
         cur.push(tk); used += add;
@@ -823,6 +826,7 @@
         lt.forEach(function (tk, ti) {
           tk.parts.forEach(function (pt, pi) {
             var prev = segs[segs.length - 1], lead = ti && !pi && tk.sp;
+            if (prev && prev.i && !pt.r.i) at += lean;
             var same = prev && prev.f === pt.f && prev.i === pt.r.i && prev.u === pt.r.u;
             if (same) { prev.s += (lead ? ' ' : '') + pt.s; }
             else segs.push({ s: pt.s, f: pt.f, x: at + (lead ? gap : 0), i: pt.r.i, u: pt.r.u });

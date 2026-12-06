@@ -32,12 +32,13 @@
   /* The editor (or a pasted fragment) back to text: block elements are
      lines, b/strong, i/em and u (and a span styled so) their tags; every
      other element is its words alone. A list pasted keeps its items. */
+  var SKIP = /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|TITLE|META|LINK|HEAD|IFRAME|OBJECT|EMBED|SVG|svg|CANVAS|VIDEO|AUDIO|SELECT|BUTTON|INPUT|TEXTAREA)$/;
   var BLOCK = /^(DIV|P|LI|H[1-6]|BLOCKQUOTE|PRE|TR|SECTION|ARTICLE)$/;
   function inline(node, st) {
     var out = '';
     Array.prototype.forEach.call(node.childNodes, function (n) {
       if (n.nodeType === 3) { out += n.nodeValue.replace(/ /g, ' ').replace(/[\r\n]+/g, ' '); return; }
-      if (n.nodeType !== 1 || n.nodeName === 'BR') return;
+      if (n.nodeType !== 1 || n.nodeName === 'BR' || SKIP.test(n.nodeName)) return;
       var tag = n.nodeName, css = n.style || {}, wrap = [];
       if ((tag === 'B' || tag === 'STRONG' || /^(bold|[6-9]00)$/.test(css.fontWeight)) && !st.b) wrap.push('b');
       if ((tag === 'I' || tag === 'EM' || css.fontStyle === 'italic') && !st.i) wrap.push('i');
@@ -64,6 +65,7 @@
           out.push(t);
           return;
         }
+        if (n.nodeType === 1 && SKIP.test(n.nodeName)) return;
         if (n.nodeType === 1 && n.nodeName === 'BR') { if (cur === null) cur = ''; flush(); return; }
         var frag = document.createElement('span'); frag.appendChild(n.cloneNode(true));
         cur = (cur || '') + inline(frag, {});
@@ -73,14 +75,39 @@
     walk(root, null);
     return out;
   }
-  /* A tidy text: no empty or touching pairs, a list mark outside its
-     tags, nothing inside a {field}, no blank lines at either end. */
+  /* A tidy text: each line's formats written one way (b outside i
+     outside u, no empty or touching pairs), a {field} whole inside or
+     outside a format, the list mark outside the tags, no blank lines at
+     either end. */
+  var FIELD = /\{[^{}]*\}/g;
+  function canon(l) {
+    /* A format opened inside a field opens before it; one closed inside
+       closes after it. */
+    l = l.replace(FIELD, function (f) {
+      var open = '', close = '';
+      var bare = f.replace(TAGS, function (t) { if (t.charAt(1) === '/') close += t; else open += t; return ''; });
+      return open + bare + close;
+    });
+    var out = '', st = { b: false, i: false, u: false }, last = 0, m, depth = { b: 0, i: 0, u: 0 };
+    var ORDER = ['b', 'i', 'u'];
+    var to = function (want) {
+      var k = 0;
+      while (k < 3 && st[ORDER[k]] === want[ORDER[k]]) k++;
+      if (k === 3) return;
+      for (var j = 2; j >= k; j--) if (st[ORDER[j]]) out += '</' + ORDER[j] + '>';
+      for (j = k; j < 3; j++) if (want[ORDER[j]]) out += '<' + ORDER[j] + '>';
+      st = { b: want.b, i: want.i, u: want.u };
+    };
+    var put = function (t) { if (!t) return; to({ b: depth.b > 0, i: depth.i > 0, u: depth.u > 0 }); out += t; };
+    var re = /<(\/?)(b|i|u)>/g;
+    while ((m = re.exec(l))) { put(l.slice(last, m.index)); depth[m[2]] = Math.max(0, depth[m[2]] + (m[1] ? -1 : 1)); last = re.lastIndex; }
+    put(l.slice(last));
+    to({ b: false, i: false, u: false });
+    return out;
+  }
   function tidy(ls) {
     return ls.map(function (l) {
-      var prev;
-      do { prev = l; l = l.replace(/<(b|i|u)><\/\1>/g, '').replace(/<\/(b|i|u)><\1>/g, ''); } while (l !== prev);
-      l = l.replace(/^((?:<[biu]>)+)(\d{1,3}[.)]|[-•])\s+/, '$2 $1');
-      return l.replace(/\{[^{}]*\}/g, function (f) { return f.replace(TAGS, ''); });
+      return canon(l).replace(/^((?:<[biu]>)+)(\d{1,3}[.)]|[-•])\s+/, '$2 $1');
     }).join('\n').replace(/^\n+|\n+$/g, '');
   }
   function textOf(root) { return tidy(lines(root)); }
@@ -217,19 +244,22 @@
       if (!t.replace(ITEM, '').trim()) {
         e.preventDefault(); blk.innerHTML = '<br>'; caretAtEnd(blk); sync(); state(); return;
       }
+      /* Split here and now, never a frame later: a second Enter typed
+         at once meets the new item already marked. */
+      e.preventDefault();
       var mark = nextMark(t);
-      setTimeout(function () {
-        var nb = blockOf(ed, (window.getSelection() || {}).anchorNode);
-        if (!nb || nb === blk || ITEM.test(nb.textContent)) return;
+      document.execCommand('insertParagraph', false, null);
+      var nb = blockOf(ed, (window.getSelection() || {}).anchorNode);
+      if (nb && nb !== blk && !ITEM.test(nb.textContent.replace(/\u00a0/g, ' '))) {
         var first = nb.firstChild;
         while (first && first.nodeType === 1 && first.nodeName !== 'BR' && first.firstChild) first = first.firstChild;
-        if (first && first.nodeType === 3) { first.nodeValue = mark + first.nodeValue; }
-        else nb.insertBefore(document.createTextNode(mark), nb.firstChild);
+        var tn = document.createTextNode(mark);
+        if (first && first.nodeType === 3) first.parentNode.insertBefore(tn, first);
+        else nb.insertBefore(tn, nb.firstChild);
         var r = document.createRange(), s = window.getSelection();
-        var tn = first && first.nodeType === 3 ? first : nb.firstChild;
         r.setStart(tn, mark.length); r.collapse(true); s.removeAllRanges(); s.addRange(r);
-        sync(); state();
-      }, 0);
+      }
+      sync(); state();
     });
     /* A paste keeps its lines, lists, bold, italic and underline alone. */
     ed.addEventListener('paste', function (e) {
@@ -252,8 +282,12 @@
   function insert(el, words) {
     var ed = el && (el.rtEd || (el.rtSrc ? el : null));
     if (!ed) return false;
+    /* A press elsewhere (a field's button) may have taken the focus: the
+       caret the editor last held is put back before the words go in. */
     var s = window.getSelection();
-    if (!s.rangeCount || !ed.contains(s.anchorNode)) { ed.focus(); caretAtEnd(ed); }
+    var r = s.rangeCount && ed.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null;
+    ed.focus();
+    if (r) { s.removeAllRanges(); s.addRange(r); } else caretAtEnd(ed);
     document.execCommand('insertText', false, words);
     return true;
   }
