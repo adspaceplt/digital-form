@@ -47,7 +47,8 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
     another map sets it in its own seed (2026-10-16: `search`).
   - It fills the agency's fields wherever the database calls `agency_fill`, a template's address as much as its words (`agencyWord`; 2026-12-02: creator payment's review email went nowhere).
   - It can refuse or delay on request: `window.__failRead`, `__slowRead`,
-    `__refuseDelete`, `__refuseUpdate`, `__refuseRpc`, `__meet`.
+    `__refuseDelete`, `__refuseUpdate`, `__refuseRpc`, `__meet`, and
+    `__hitpayRefuses` (ways to pay HitPay refuses, as pay-create meets it).
 - Harness facts:
   - `sessionStorage` is per tab, so a second tab starts from the seed.
   - The stand-in's permission map is rebuilt on every page load, so re-read by
