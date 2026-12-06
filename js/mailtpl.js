@@ -435,7 +435,7 @@
      (ONE EMAIL RENDERER, 2026-12-06), on its own white page in a frame
      sized to it: Settings' preview and every send sheet's alike. A later
      ask for the same host replaces an earlier one still out. */
-  var PV_FAIL = 'The preview could not be drawn. Please try again.', PV_SEEN = {};
+  var PV_FAIL = 'The preview could not be generated. Please try again.', PV_SEEN = {};
   function render(host, req) {
     if (!host) return Promise.resolve();
     var seq = host.mvSeq = (host.mvSeq || 0) + 1;
