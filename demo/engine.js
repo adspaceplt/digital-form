@@ -17279,7 +17279,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var wByContact = function (lead) {
           return DB.clients.filter(function (c) {
             return (['lead', 'contacted', 'proposal'].indexOf(c.stage) >= 0) === lead && (DB.client_contacts || []).some(function (k) {
-              return k.client_id === c.id && !k.archived_at && String(k.email || '').toLowerCase() === we && wnum8(k.whatsapp) === ww; });
+              return k.client_id === c.id && !k.archived_at && String(k.email || '').toLowerCase() === we && (wnum8(k.whatsapp) === ww || wnum8(k.phone) === ww); });
           });
         };
         if (!wcl && !wmatch) {
@@ -17303,7 +17303,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             legal_name: whold ? null : wreg.legal, company_no: whold ? null : wreg.brn, access_token: Math.random().toString(36).slice(2, 10),
             created_at: new Date().toISOString(), stage_since: new Date().toISOString(), stage_log: [] };
           DB.clients.unshift(wcl); wnew = true;
-          DB.client_contacts.push({ id: nid('cc'), client_id: wcl.id, salutation: wsal, name: wn, email: we, whatsapp: '+' + ww, lang: wc.lang === 'zh' ? 'zh' : 'en',
+          DB.client_contacts.push({ id: nid('cc'), client_id: wcl.id, salutation: wsal, name: wn, email: we, phone: '+' + ww, whatsapp: '+' + ww, lang: wc.lang === 'zh' ? 'zh' : 'en',
             is_primary: true, created_at: new Date().toISOString(), archived_at: null });
           DB.activity_log.unshift({ id: nid('al'), actor: 'Quotation portal', action: 'client.added', subject: wb, detail: 'Website · ' + (wsal ? wsal + ' ' : '') + wn, created_at: new Date().toISOString() });
         } else if (!wknown && wstart && wcl.commence !== wstart) {
