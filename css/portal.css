@@ -2750,6 +2750,17 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   .tally:has(> :nth-child(6):last-child) {
     grid-template-columns: repeat(auto-fit, minmax(max(140px, min(calc((100% - 23px) / 3), calc((890px - 100%) * 999))), 1fr));
   }
+  /* Five with no total: one row once all fit, else three over two with the
+     two sharing their row, never a short last row (matrix, 2026-12-06:
+     Assets at 768, 1024 and 200%). Thirty tracks hold both: a cell spans
+     six in one row, ten or fifteen in two; the tally is the container its
+     cells ask. */
+  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) { container-type: inline-size; grid-template-columns: repeat(30, minmax(0, 1fr)); }
+  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > * { grid-column: span 6; }
+  @container (max-width: 739px) {
+    .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > * { grid-column: span 10; }
+    .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 15; }
+  }
 }
 /* On a phone the column count follows the cell count so no cell sits alone:
    three, five or six cells run three across; anything else runs two across. */
