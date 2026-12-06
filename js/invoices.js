@@ -33,7 +33,7 @@
     'send-off': window.ADspaceWords.line.emailSendOff,
     denied: 'You do not have permission to change billing details. Please ask an admin.',
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
-    'bukku-token': 'Bukku is not available at the moment. Please contact an admin.',
+    'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
     'bukku-refused': window.ADspaceWords.line.bukkuRefused,
     'mail-not-set-up': window.ADspaceWords.line.mailOff,

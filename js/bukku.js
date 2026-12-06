@@ -51,7 +51,7 @@
     'not-active': 'Approve the supplier before it is sent to Bukku.',
     'no-details': 'Approve the creator\'s payment details before they are sent to Bukku.',
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
-    'bukku-token': 'Bukku is not available at the moment. Please contact an admin.',
+    'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
     'bukku-gone': 'That contact is no longer in Bukku. Choose another.',
     'no-field': 'Choose Bukku\'s Client ID and Supplier ID fields on the Settings page (Accounting, Bukku) first.',

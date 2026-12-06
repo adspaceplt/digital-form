@@ -7781,6 +7781,12 @@ button.ast-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
 .ast-lrow .ast-val { display: flex; flex-direction: column; min-width: 0; }
 .ast-lrow .ast-val small { font-size: 12.5px; color: var(--ink-mute); }
 .ast-lrow .ast-when { font-size: 13.5px; }
+/* Match Bukku bills (2026-12-06): the asset, the bill (its date and
+   supplier under), the line, its amount, how sure, the tick. */
+.ast-brow, .ast-brow.is-picking { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.3fr) 110px 80px 22px; }
+.ast-brow .ast-held, .ast-brow .ast-line { min-width: 0; overflow-wrap: anywhere; }
+.ast-brow .ast-held small { display: block; font-size: 12.5px; color: var(--ink-mute); }
+.ast-brow .ast-line { font-size: 13px; color: var(--ink-soft); }
 /* The record: its parts, a holder a row, files as quiet buttons. */
 /* A record without tabs: its pane stands level with its rail, an empty
    status line taking no room. */
