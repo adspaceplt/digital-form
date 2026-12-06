@@ -289,7 +289,7 @@
         { state: 'done', glyph: 'pen', title: T.tSigned, sub: s.at ? esc(dayOf(C.day(s.at)) + ', ' + C.clock(s.at)) : '' },
         sealed ? { state: 'done', glyph: 'lock', title: T.tSealed, sub: esc(dayOf(C.day(R.sealed_at))) }
           : { state: 'now', glyph: 'lock', title: T.tSealed, now: f(T.tWait, { a: AG.trading_name }) }],
-      foot: '<button class="btn btn-primary" type="button" data-a="' + (sealed ? 'sealed' : 'dl') + '">' + esc(sealed ? T.dlSealed : T.dl) + '</button>' +
+      foot: '<button class="btn btn-primary" type="button" data-a="' + (sealed ? 'sealed' : 'dl') + '">' + I.glyph('download') + esc(sealed ? T.dlSealed : T.dl) + '</button>' +
         '<p class="msg" id="sgDlMsg" role="status"></p>'
     }) + '</div>';
   }

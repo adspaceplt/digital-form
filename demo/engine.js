@@ -737,7 +737,7 @@
     quote_email_templates_get: '', quote_email_template_save: 'p_kind p_lang p_subject p_body p_button',
 
     pos_open: 'p', pos_list: 'p_range p_q', pos_get: 'p_id', pos_invoices: 'p_q', pos_clients: '', pos_check: 'p_id p_act',
-    pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name',
+    pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name', pos_methods: '', pos_methods_set: 'p_methods',
     pos_email_templates_get: '', pos_email_template_save: 'p_kind p_subject p_body p_button',
     docsign_email_templates_get: '', docsign_email_template_save: 'p_kind p_subject p_body p_button',
 
@@ -2787,6 +2787,7 @@ function cardSlugFree(name, self, email) {
   }
 
   function posMay() { return !!opsMe() && opsGranted('clients.billing', 'work'); }
+  function posMethodsOn() { return (DB.pos_methods || ['fpx', 'duitnow', 'card']).slice(); }
   function posYm() { return new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', ''); }
   function posSeed() {
     if (DB.pos_payments) return DB.pos_payments;
@@ -18848,7 +18849,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'careers', 'feedback', 'home', 'notfound', 'card', 'pos', 'sign', 'scan'];
       var PG_NAME = { admin: 'Console', client: 'Client portal', review: 'Content Review', script: 'Video Scripts', details: 'Details form',
         creators: 'Creator selection', creator: 'Creator page', quote: 'Quotation portal', supplier: 'Supplier form', verify: 'Verify a document',
-        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'Payments',
+        careers: 'Candidate page', feedback: 'Feedback form', home: 'Front page', notfound: 'Page not found', card: 'Namecards', pos: 'POS',
         sign: 'Document signing', scan: 'Equipment scan' };
       var pgRow = function (k) {
         var rows = DB.app_flags || [];
@@ -20155,6 +20156,21 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (window.__refuseRpc && window.__refuseRpc[name]) return psNo(window.__refuseRpc[name]);
       var psA = args || {};
       if (name === 'pos_account') return Promise.resolve({ data: opsMe() ? JSON.parse(JSON.stringify(DB.pos_account || { id: null, name: null })) : {}, error: null });
+
+      if (name === 'pos_methods') return Promise.resolve({ data: opsMe() ? { methods: posMethodsOn() } : {}, error: null });
+      if (name === 'pos_methods_set') {
+        if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
+        var pmNew = (psA.p_methods || []).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort();
+        if (!pmNew.length) return psNo('bad-methods');
+        if (pmNew.some(function (m) { return ['fpx', 'duitnow', 'card'].indexOf(m) < 0; })) return psNo('bad-request');
+        var pmW = { fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card' }, pmWas = posMethodsOn().slice().sort();
+        if (pmWas.join() !== pmNew.join()) {
+          DB.pos_methods = pmNew;
+          logAct('team.changed', 'Bukku', 'Payment methods: ' + pmWas.map(function (m) { return pmW[m]; }).join(', ') + ' → ' + pmNew.map(function (m) { return pmW[m]; }).join(', '));
+        }
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
       if (name === 'pos_account_set') {
         if (!opsMe() || !opsGranted('team.settings', 'work')) return psNo('denied');
         if (!(Number(psA.p_id) >= 1)) return psNo('bad-request');
@@ -22843,7 +22859,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!hr || !hc) return hNo('not-found');
         if (hr !== 'admin') return hNo('denied');
         var oc = args.p_outcome;
-        if (['proceed', 'pool', 'not', 'reopen'].indexOf(oc) < 0) return hNo('bad-outcome');
+        if (['proceed', 'pool', 'not', 'noreply', 'reopen'].indexOf(oc) < 0) return hNo('bad-outcome');
         if (hc.stage === 'hired') return hNo('closed');
         var was = hc.outcome || null, wnote = hc.outcome_note || null;
         if (oc === 'reopen') {
@@ -22864,8 +22880,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var hMeets = [];
         DB.hiring_interviews.forEach(function (i) { if (i.candidate_id === hc.id && (['invited', 'none'].indexOf(i.state) > -1 ||
           (oc !== 'proceed' && (i.state === 'picked' || (i.state === 'confirmed' && !i.held_at))))) { i.state = 'cancelled'; if (i.meeting_event_id) hMeets.push(i.id); } });
-        hLog(hc.id, 'candidate.decided', oc === 'proceed' ? 'Proceed' : oc === 'pool' ? 'Keep in talent pool' : 'Do not proceed');
-        return hOk({ was: was, email: oc !== 'proceed', meets: hMeets });
+        hLog(hc.id, 'candidate.decided', oc === 'proceed' ? 'Proceed' : oc === 'pool' ? 'Keep in talent pool' : oc === 'noreply' ? 'Closed: no response' : 'Do not proceed');
+        return hOk({ was: was, email: oc === 'pool' || oc === 'not', meets: hMeets });
       }
 
       if (name === 'hiring_outcome_mail_queue') {
@@ -22967,9 +22983,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }).sort(function (a, b) { return a.role === b.role ? (a.name < b.name ? -1 : 1) : a.role === 'owner' ? -1 : 1; }),
           events: DB.hiring_events.filter(function (e) {
             return e.candidate_id === hc.id && (hr === 'admin' || (hr === 'owner' && ['candidate.document', 'candidate.link', 'candidate.hired'].indexOf(e.action) < 0 &&
+              e.mail_kind !== 'hiring_expired' &&
               !(e.action === 'candidate.email' && /^(Employment (Offer|Contract)|Confirmation of|Expiry notice)/.test(e.detail || ''))));
           }).slice(0, 100)
-            .map(function (e) { return { actor: e.actor, action: e.action, detail: e.detail, created_at: e.created_at }; }) });
+            .map(function (e) { var o = { actor: e.actor, action: e.action, detail: e.detail, created_at: e.created_at }; if (e.mail_kind) o.mail_kind = e.mail_kind; return o; }) });
       }
       if (name === 'hiring_save') {
         if (!hr) return hNo('not-found');
@@ -24657,6 +24674,16 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (pcB.action === 'create') {
             var pcM = (pcB.methods || []).filter(function (m) { return /^(fpx|duitnow|card)$/.test(m); });
             if (!pcM.length) return pcNo('bad-methods');
+            var pcOff = pcM.filter(function (m) { return posMethodsOn().indexOf(m) < 0; }).sort()[0];
+            if (pcOff) return Promise.resolve({ data: { error: 'method-off', method: pcOff }, error: null });
+
+            var pcRef = (window.__hitpayRefuses || []).filter(function (m) { return pcM.indexOf(m) >= 0; })[0];
+            if (pcRef) {
+              DB.pos_methods = posMethodsOn().filter(function (m) { return m !== pcRef; });
+              logAct('team.changed', 'Bukku', 'Payment methods: ' + ({ fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card and Apple Pay' })[pcRef] + ' turned off. HitPay did not accept it.');
+              persist();
+              return Promise.resolve({ data: { error: 'method-off', method: pcRef }, error: null });
+            }
             if ([24, 168, 720].indexOf(Number(pcB.hours)) < 0) return pcNo('bad-expiry');
             if (pcB.email && !window.ADspaceWords.emailOk(pcB.email)) return pcNo('bad-email');
             var pcAmt, pcCli = null, pcCn = null, pcInv = null;
