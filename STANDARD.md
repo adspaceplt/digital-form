@@ -118,6 +118,12 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
 - Document templates, signing (2026-12-05): built. Today's client and HR letter types issue from their templates (LETTERS ON TEMPLATES, 2026-12-05); the Supplier Service Agreement, the Employment Offer and Contract keep their own drawings. Every PDF already draws its head and foot with the one pen. Our own signature is a signing space, not an image a colleague keeps.
 - Company assets (Team › Assets, My records › Assets; the user, 2026-12-05): releases 1, 1b (shared equipment by QR sheet, `/scan/`) and 2 (damage, decisions, deductions, repairs, disposal, yearly check) built (`docs/rules/assets.md`); plan in `docs/ASSETS-PLAN.md`.
 - A payment page, /pos (the user, 2026-12-04): built (`docs/rules/payments.md`). Waiting on the live sandbox check: one link paid with HitPay's test card, read Paid, its Bukku draft and receipt; then live mode and one RM1 FPX payment refunded. Not built: Tap to Pay (HitPay's own app), a number pad of the page's own (a phone's decimal keypad stands in).
+- Access by department and level (QR, 2026-12-06; #1768): releases 1 (the
+  grid's data) and 2 (Team › Access: the grid, a colleague's place,
+  exceptions, Reports to) built; queued, each its own release: 3 View as
+  {name} (read only), 4 `campaigns.rate` (the client's price on a booking
+  at Lead and above), 5 the drops (`can_*`, `clients.reports`,
+  `perf_people.department`), and retiring the empty Intern and Team groups.
 - Overdue reminders on WhatsApp (a template of our own, sent by hand beside
   the email): mocked up and approved, held. The email reminders are built.
 - A supplier's approval email sent by itself on Approve: held until the

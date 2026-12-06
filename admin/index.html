@@ -1752,7 +1752,7 @@
         <section class="rec-part">
         <div class="viewhead">
           <span class="headmark"><h2>Documents</h2></span>
-          <button class="btn btn-quiet btn-sm" id="crmIssueDoc" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Issue document</button>
+          <button class="btn btn-quiet btn-sm" id="crmIssueDoc" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Create document</button>
         </div>
         <div class="msg" id="crmDocMsg"></div>
         <div id="crmDocuments"></div>
@@ -2754,7 +2754,7 @@
             <button class="tab is-on" data-pane="overview" type="button" role="tab" aria-selected="true">Overview</button>
             <button class="tab" data-pane="creators" type="button" role="tab" aria-selected="false">Creators</button>
             <button class="tab" data-pane="schedule" type="button" role="tab" aria-selected="false">Schedule</button>
-            <button class="tab" data-pane="client" type="button" role="tab" aria-selected="false">Selection</button>
+            <button class="tab" data-pane="client" type="button" role="tab" aria-selected="false">Client selection</button>
             <button class="tab" data-pane="finance" data-part="campaigns.finance" type="button" role="tab" aria-selected="false">Finance</button>
             <button class="tab" data-pane="activity" data-needs-activity type="button" role="tab" aria-selected="false">Activity</button>
           </nav>
@@ -4299,9 +4299,9 @@
       <div class="tabline">
         <div class="tabrow" id="teamTabs" role="tablist" hidden>
           <button class="tab is-on" id="teamTabMembers" data-tab="members" type="button" role="tab">Members</button>
+          <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Access</button>
           <button class="tab" id="teamTabHiring" data-tab="hiring" type="button" role="tab" hidden>Hiring</button>
           <button class="tab" id="teamTabAssets" data-tab="assets" type="button" role="tab" hidden>Assets</button>
-          <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Groups</button>
           <button class="tab" id="teamTabPerf" data-module="performance" data-tab="performance" type="button" role="tab">Performance</button>
           <button class="tab tab-health" id="teamTabHealth" data-module="health" data-tab="health" type="button" role="tab" hidden><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
         </div>
@@ -4623,6 +4623,18 @@
           </div>
         </div>
       </div>
+      <!-- ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): a
+           colleague's access is their Department and Level, the cell's
+           twelve jobs each None, View, Edit or Manage. The cell is edited
+           here alone; the groups below are Admin and the fixed sets. -->
+      <section class="rec-part agrid-part" id="accessGridPart" hidden>
+        <div class="viewhead"><h2>Levels by department</h2></div>
+        <div id="agridDeptHost"></div>
+        <div id="agridLvHost" class="agrid-lvhost"></div>
+        <div class="msg" id="agridMsg"></div>
+        <div class="agrid-wrap" id="accessGrid"></div>
+      </section>
+      <div class="viewhead agrid-sets-h" id="groupListHead" hidden><h2>Admin and fixed sets</h2></div>
       <div class="msg" id="groupMsg" style="margin:0 0 10px"></div>
       <div class="team-table softpanel" id="groupList"></div>
       </div>
@@ -6336,7 +6348,7 @@ raya-2026        https://example.com/raya"></textarea>
 <div class="sheet" id="docSheet" hidden>
   <div class="sheet-card sheet-wide" role="dialog" aria-modal="true" aria-labelledby="docTitle">
     <div class="sheet-head">
-      <h3 id="docTitle">Issue document</h3>
+      <h3 id="docTitle">Create document</h3>
       <button class="iconbtn" id="docClose" type="button" aria-label="Close">
         <svg aria-hidden="true" data-ic="x"></svg>
       </button>
@@ -6917,29 +6929,35 @@ raya-2026        https://example.com/raya"></textarea>
         <!-- 1 Format and language -->
         <section class="fsec">
           <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">1</span>Format and language</h4>
-          <div class="row fgrid">
+          <!-- The name across the row, the two choices of two side by side,
+               then who can use it as two fields (QR, 2026-12-06: the level
+               pushed past its column). A template upgrading a document type
+               keeps its format, read as words. -->
+          <div class="row">
             <div><label class="field-label" for="dtplName">Template name</label>
               <input class="input" id="dtplName" aria-required="true" maxlength="80" placeholder="Letter of Appointment"></div>
+          </div>
+          <div class="row fgrid">
             <div><label class="field-label" for="dtplLang">Language</label>
               <select class="select" id="dtplLang" data-seg data-seg-value>
                 <option value="en">English</option>
                 <option value="zh">中文</option>
               </select></div>
-          </div>
-          <div class="row fgrid">
-            <div><label class="field-label" for="dtplFormat">Format</label>
-              <select class="select" id="dtplFormat" data-seg data-seg-value>
+            <div><label class="field-label" for="dtplFormat" id="dtplFormatLabel">Format</label>
+              <div id="dtplFormatWrap"><select class="select" id="dtplFormat" data-seg data-seg-value>
                 <option value="letter">Official letter</option>
                 <option value="standard">Standard</option>
               </select></div>
+              <p class="readfield" id="dtplFormatWord" aria-labelledby="dtplFormatLabel" hidden></p></div>
+          </div>
+          <div class="row fgrid">
             <div><label class="field-label" for="dtplUse">Who can use it</label>
-              <div class="dtpl-use">
-                <select class="select" id="dtplUse" aria-required="true"></select>
-                <select class="select" id="dtplUseLevel" aria-label="Level">
-                  <option value="work">Edit</option>
-                  <option value="manage">Full control</option>
-                </select>
-              </div></div>
+              <select class="select" id="dtplUse" aria-required="true"></select></div>
+            <div><label class="field-label" for="dtplUseLevel">Access</label>
+              <select class="select" id="dtplUseLevel">
+                <option value="work">Edit</option>
+                <option value="manage">Full control</option>
+              </select></div>
           </div>
           <div class="askentry is-switch" id="dtplRcptRow"><span class="askswitch-name">Recipient block</span>
             <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Recipient block" id="dtplRcptOn"></button></div>
@@ -6950,14 +6968,14 @@ raya-2026        https://example.com/raya"></textarea>
         <section class="fsec">
           <h4 class="fsec-h dtpl-step"><span class="dtpl-n" aria-hidden="true">2</span>Content</h4>
           <div class="row fgrid" id="dtplRcpt">
-            <div><label class="field-label" for="dtplTo">To</label>
-              <input class="input" id="dtplTo" maxlength="200" data-tplfield></div>
-            <div><label class="field-label" for="dtplAttn">Attention</label>
-              <input class="input" id="dtplAttn" maxlength="200" data-tplfield></div>
-            <div><label class="field-label" for="dtplAddr">Address</label>
-              <textarea class="input" id="dtplAddr" rows="2" maxlength="400" data-tplfield></textarea></div>
             <div><label class="field-label" for="dtplDate">Date line</label>
-              <input class="input" id="dtplDate" maxlength="200" data-tplfield></div>
+              <input class="input" id="dtplDate" maxlength="200" data-tplfield placeholder="Date of issue"></div>
+            <div id="dtplToWrap"><label class="field-label" for="dtplTo">To</label>
+              <input class="input" id="dtplTo" maxlength="200" data-tplfield></div>
+            <div id="dtplAttnWrap"><label class="field-label" for="dtplAttn">Attention</label>
+              <input class="input" id="dtplAttn" maxlength="200" data-tplfield></div>
+            <div id="dtplAddrWrap"><label class="field-label" for="dtplAddr">Address</label>
+              <textarea class="input" id="dtplAddr" rows="2" maxlength="400" data-tplfield></textarea></div>
           </div>
           <div class="row">
             <div><label class="field-label" for="dtplSubject">Subject</label>
@@ -7055,62 +7073,82 @@ raya-2026        https://example.com/raya"></textarea>
 <!-- Documents › New document (DOCUMENT TEMPLATES, 2026-12-02): a document
      from a template, its reference taken only at Issue. -->
 <div class="sheet" id="ndSheet" hidden>
-  <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="ndHead">
+  <div class="sheet-card sheet-wide sheet-xwide" role="dialog" aria-modal="true" aria-labelledby="ndHead">
     <div class="sheet-head">
-      <h3 id="ndHead">New document</h3>
+      <h3 id="ndHead">Create document</h3>
       <button class="iconbtn" id="ndClose" type="button" aria-label="Close">
         <svg aria-hidden="true" data-ic="x"></svg>
       </button>
     </div>
-    <div class="sheet-body">
-      <section class="fsec">
-        <div class="row fgrid">
-          <div><label class="field-label" for="ndTpl">Template</label>
-            <select class="select" id="ndTpl" aria-required="true"></select></div>
-          <div id="ndClientWrap"><label class="field-label" for="ndClient">Client</label>
-            <select class="select" id="ndClient"></select></div>
-          <div id="ndMemberWrap" hidden><label class="field-label" for="ndMember">Colleague</label>
-            <select class="select" id="ndMember" aria-required="true"></select></div>
-          <div id="ndNricWrap" hidden><label class="field-label" for="ndNric">NRIC</label>
-            <input class="input" id="ndNric" maxlength="20" autocomplete="off" spellcheck="false"></div>
-        </div>
-        <label class="tickline" id="ndShareRow" hidden><input type="checkbox" id="ndShare" checked> <span id="ndShareWord">Share with the colleague</span></label>
-      </section>
-      <section class="fsec" id="ndRcpt">
-        <h4 class="fsec-h">Recipient<small id="ndRcptNote" hidden>From the client record</small></h4>
-        <div class="row fgrid">
-          <div id="ndToWrap"><label class="field-label" for="ndTo">To</label>
-            <input class="input" id="ndTo" maxlength="200"></div>
-          <div id="ndAttnWrap"><label class="field-label" for="ndAttn">Attention</label>
-            <input class="input" id="ndAttn" maxlength="200"></div>
-          <div id="ndEmailWrap"><label class="field-label" for="ndEmail">Email</label>
-            <input class="input" id="ndEmail" type="email" maxlength="254"></div>
-          <div class="span-all" id="ndAddrWrap"><label class="field-label" for="ndAddr">Address</label>
-            <textarea class="input" id="ndAddr" rows="2" maxlength="400"></textarea></div>
-        </div>
-      </section>
-      <section class="fsec" id="ndOwnPart" hidden>
-        <h4 class="fsec-h">Fields</h4>
-        <div id="ndOwn"></div>
-      </section>
-      <section class="fsec">
-        <h4 class="fsec-h">Document</h4>
-        <div class="row fgrid">
-          <div id="ndSubjectWrap"><label class="field-label" for="ndSubject">Subject</label>
-            <input class="input" id="ndSubject" maxlength="200"></div>
-          <div><p class="field-label">Reference</p>
-            <p class="readfield" id="ndRef"></p></div>
-          <div><label class="field-label" for="ndDate">Date</label>
-            <input class="input" id="ndDate" type="date" aria-required="true"></div>
-          <div id="ndSignerWrap"><label class="field-label" for="ndSigner">Signed by</label>
-            <select class="select" id="ndSigner"></select></div>
-          <div id="ndSignerFixed" hidden><p class="field-label">Signed by</p>
-            <p class="readfield" id="ndSignerName"></p></div>
-          <div id="ndClientSigns" hidden><p class="field-label">Client signs</p>
-            <p class="readfield" id="ndClientHow"></p></div>
-        </div>
-        <button class="btn btn-sm" id="ndPreview" type="button">Preview</button>
-      </section>
+    <!-- The fields in the order the document prints them (QR, 2026-12-06:
+         Date, then the recipient, the subject, the body), the document
+         drawn beside them as it will issue, PREVIEW in place of its
+         reference; on a phone the drawing is a step of its own. -->
+    <div class="sheet-body dtpl-split" id="ndBody">
+      <div class="dtpl-form">
+        <section class="fsec">
+          <div class="row fgrid">
+            <div id="ndTplWrap"><label class="field-label" for="ndTpl">Template</label>
+              <select class="select" id="ndTpl" aria-required="true"></select></div>
+            <div id="ndClientWrap"><label class="field-label" for="ndClient">Client</label>
+              <select class="select" id="ndClient"></select></div>
+            <div id="ndMemberWrap" hidden><label class="field-label" for="ndMember">Colleague</label>
+              <select class="select" id="ndMember" aria-required="true"></select></div>
+            <div id="ndNricWrap" hidden><label class="field-label" for="ndNric">NRIC</label>
+              <input class="input" id="ndNric" maxlength="20" autocomplete="off" spellcheck="false"></div>
+          </div>
+          <label class="tickline" id="ndShareRow" hidden><input type="checkbox" id="ndShare" checked> <span id="ndShareWord">Share with the colleague</span></label>
+        </section>
+        <section class="fsec">
+          <h4 class="fsec-h">Document details</h4>
+          <div class="row fgrid">
+            <div><p class="field-label">Reference</p>
+              <p class="readfield" id="ndRef"></p></div>
+            <div><label class="field-label" for="ndDate">Date</label>
+              <input class="input" id="ndDate" type="date" aria-required="true"></div>
+          </div>
+        </section>
+        <section class="fsec" id="ndRcpt">
+          <h4 class="fsec-h">Recipient<small id="ndRcptNote" hidden>From the client record</small></h4>
+          <div class="row fgrid">
+            <div id="ndToWrap"><label class="field-label" for="ndTo">To</label>
+              <input class="input" id="ndTo" maxlength="200"></div>
+            <div id="ndAttnWrap"><label class="field-label" for="ndAttn">Attention</label>
+              <input class="input" id="ndAttn" maxlength="200"></div>
+            <div class="span-all" id="ndAddrWrap"><label class="field-label" for="ndAddr">Address</label>
+              <textarea class="input" id="ndAddr" rows="2" maxlength="400"></textarea></div>
+            <div id="ndEmailWrap"><label class="field-label" for="ndEmail">Email</label>
+              <input class="input" id="ndEmail" type="email" maxlength="254"></div>
+          </div>
+        </section>
+        <section class="fsec" id="ndContent">
+          <h4 class="fsec-h">Content</h4>
+          <div class="row" id="ndSubjectWrap">
+            <div><label class="field-label" for="ndSubject">Subject</label>
+              <input class="input" id="ndSubject" maxlength="200"></div>
+          </div>
+          <div id="ndOwnPart" hidden>
+            <div id="ndOwn"></div>
+          </div>
+        </section>
+        <section class="fsec" id="ndSigning">
+          <h4 class="fsec-h">Signing</h4>
+          <div class="row fgrid">
+            <div id="ndSignerWrap"><label class="field-label" for="ndSigner">Signed by</label>
+              <select class="select" id="ndSigner"></select></div>
+            <div id="ndSignerFixed" hidden><p class="field-label">Signed by</p>
+              <p class="readfield" id="ndSignerName"></p></div>
+            <div id="ndClientSigns" hidden><p class="field-label">Client signs</p>
+              <p class="readfield" id="ndClientHow"></p></div>
+          </div>
+        </section>
+        <button class="btn btn-sm nd-prevbtn" id="ndPreview" type="button">Preview</button>
+      </div>
+      <div class="dtpl-preview nd-preview">
+        <button class="backlink nd-back" id="ndPrevBack" type="button"><svg aria-hidden="true" data-ic="back"></svg>Back</button>
+        <p class="field-label" id="ndPrevLabel">Preview</p>
+        <div class="dtpl-paper" id="ndPaper" aria-labelledby="ndPrevLabel" aria-live="polite"></div>
+      </div>
     </div>
     <div class="sheet-foot">
       <button class="btn btn-primary" id="ndGo" type="button">Issue</button>
