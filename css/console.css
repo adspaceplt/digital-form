@@ -10341,3 +10341,44 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .acct-remind .select { width: 100%; }
 .popcard.is-dock.acct-menu .acct-remind-word { font-size: 15px; gap: 12px; }
 .popcard.is-dock.acct-menu .acct-remind-word svg { width: 17px; height: 17px; }
+/* ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): Team › Access.
+   The department grid, a job a row and a level a column, a select a cell
+   for an admin; on a phone one level at a time, chosen by its strip. A
+   colleague's Access group reads their access in sentences, the facts and
+   any exception led by + or −. */
+.agrid-part { margin-bottom: 16px; }
+.agrid-part .viewhead { margin-top: 0; }
+.agrid-lvhost { display: none; }
+.agrid-wrap { margin-top: 12px; }
+.agrid { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
+.agrid th, .agrid td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
+.agrid thead th { border-top: 0; padding: 12px 12px 8px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.agrid thead th:first-child { width: 34%; }
+.agrid th small, .agrid th[scope="row"] small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ink-mute); }
+.agrid th[scope="row"] { font-weight: 400; }
+.agrid th[scope="row"] b { font-weight: 500; color: var(--ink); }
+.agrid .agrid-sel { width: 100%; }
+.agrid-v { display: inline-block; padding-top: 6px; font-weight: 500; }
+.agrid-v.is-none { font-weight: 400; color: var(--ink-mute); }
+.agrid-band th { padding-top: 16px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.agrid-sets-h { margin-top: 24px; }
+.agsays { margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
+.agsays li + li { margin-top: 6px; }
+.agex { margin-top: 12px; }
+.agex-h { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-mute); }
+.agex-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+.agex-row small { display: block; font-size: 12.5px; color: var(--ink-mute); }
+.agex-sign { font-weight: 600; }
+.agex-none { margin: 0; font-size: 13.5px; color: var(--ink-mute); }
+@media (max-width: 640px) {
+  .agrid-lvhost { display: block; margin-top: 8px; }
+  .agrid { table-layout: auto; }
+  .agrid thead th:first-child { width: auto; }
+  .agrid th[scope="row"] { width: 55%; }
+  .agrid th, .agrid td { padding-left: 4px; padding-right: 4px; }
+  .agrid-wrap[data-lv="intern"] [data-lv]:not([data-lv="intern"]),
+  .agrid-wrap[data-lv="executive"] [data-lv]:not([data-lv="executive"]),
+  .agrid-wrap[data-lv="lead"] [data-lv]:not([data-lv="lead"]),
+  .agrid-wrap[data-lv="director"] [data-lv]:not([data-lv="director"]) { display: none; }
+  .agrid-band th { padding-left: 4px; }
+}
