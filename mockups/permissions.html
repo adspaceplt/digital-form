@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en" data-layout="v3">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Permissions (mockup)</title>
+<link rel="stylesheet" href="../css/portal.css">
+<!--
+  A proposal, not a page of the portal (2026-12-06): a simpler permissions
+  model to replace User groups. A person is a Department and a Level; the
+  pair is a preset over ten jobs, each None, View, Edit or Manage; a rare
+  exception is shown on the person, never hidden in a group. The database
+  keeps allowed(section, level): each job writes today's keys (the last
+  table). Colleagues are named by first name alone; access read from the
+  live database on 6 Dec 2026. Nothing here is built.
+-->
+<style>
+  body { background: var(--frame); color: var(--ink); margin: 0; }
+  .mk { max-width: 1180px; margin: 0 auto; padding: 24px 32px 48px; }
+  .mk-sheet { background: var(--card); border-radius: var(--radius-lg); outline: 1px solid var(--card-edge); outline-offset: -1px; padding: 0 32px 32px; }
+    .mk-head { text-align: left; min-height: var(--head-h); display: flex; flex-direction: column; justify-content: center; padding-top: 12px; }
+  .mk-head h1 { text-align: left; font: 600 22px/1.3 var(--font-head); letter-spacing: -.02em; margin: 0; }
+  .mk-head p { margin: 4px 0 0; font-size: 13.6px; color: var(--ink-soft); }
+  .mk-part { margin-top: 32px; }
+  .mk-part > h2 { font: 600 19px/1.3 var(--font-head); letter-spacing: -.02em; margin: 0 0 4px; }
+  .mk-part > .mk-sub { margin: 0 0 12px; font-size: 13px; color: var(--ink-mute); }
+  .card { border-radius: var(--radius-lg); outline: 1px solid var(--part-edge); outline-offset: -1px; background: var(--card); padding: 18px 20px; }
+  .card + .card { margin-top: 16px; }
+  .card h3 { font: 600 15px/1.3 var(--font-head); letter-spacing: -.01em; margin: 0 0 12px; }
+
+  /* Department strip */
+  .strip { display: flex; gap: 4px; padding: 3px; background: var(--tonal); border-radius: 999px; corner-shape: round; width: max-content; max-width: 100%; overflow-x: auto; margin-bottom: 12px; }
+  .strip button { border: 0; background: transparent; font: 500 13px/1 var(--font); color: var(--ink-soft); height: var(--ctl-h-sm); padding: 0 14px; border-radius: 999px; corner-shape: round; cursor: pointer; white-space: nowrap; }
+  .strip button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  /* Tables */
+  .tw { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th { font: 600 12px/1.3 var(--font); color: var(--ink-mute); text-align: left; padding: 12px 12px 8px; white-space: nowrap; }
+  td { padding: 10px 12px; border-top: 1px solid var(--line-soft); vertical-align: top; }
+  td.job { font-weight: 500; white-space: nowrap; }
+  td.lv { white-space: nowrap; }
+  .lv-none { color: var(--ink-mute); }
+  .lv-m { font-weight: 500; }
+  .opt { display: block; font-size: 12px; color: var(--ink-mute); margin-top: 2px; }
+  th.is-sel, td.is-sel { background: var(--sunk); }
+  .mono { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-soft); }
+  .chip { display: inline-block; font: 600 11.5px/1.5 var(--font); padding: 2px 8px; border-radius: 5px; background: var(--tonal); color: var(--ink-soft); margin: 0 4px 4px 0; white-space: nowrap; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; corner-shape: round; margin-right: 6px; vertical-align: 1px; }
+  .d-ok { background: var(--dot-ok); } .d-wait { background: var(--dot-wait); } .d-late { background: var(--dot-late); } .d-off { background: var(--dot-off); }
+  .chg { font-size: 13px; color: var(--ink-soft); }
+  .chg b { font-weight: 500; color: var(--ink); }
+
+  /* A person's page */
+  .who { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .av { width: 48px; height: 48px; border-radius: 50%; corner-shape: round; background: var(--sec-clients-bg, var(--sunk)); color: var(--sec-clients, var(--ink)); display: grid; place-items: center; font: 600 17px/1 var(--font-head); }
+  .who-name { font: 600 19px/1.3 var(--font-head); letter-spacing: -.02em; margin: 0; }
+  .who-meta { font-size: 13px; color: var(--ink-mute); margin: 2px 0 0; }
+  .who-acts { margin-left: auto; display: flex; gap: 8px; }
+  .btn { height: var(--ctl-h); min-width: 116px; padding: 0 16px; border: 0; border-radius: var(--radius-sm); font: 500 13px/1 var(--font); background: var(--tonal); color: var(--ink-soft); cursor: pointer; }
+  .btn-blue { background: var(--action); color: var(--on-action); }
+  .btn-sm { height: var(--ctl-h-sm); min-width: 0; padding: 0 12px; border-radius: var(--radius-ctl-sm); }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0; font-size: 14px; }
+  .facts dt { color: var(--ink-mute); font-size: 13px; }
+  .facts dd { margin: 0; }
+  .says { margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
+  .says li + li { margin-top: 6px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0,1.618fr) minmax(260px,1fr); gap: 16px; align-items: start; margin-top: 16px; }
+  .grid2 > .card + .card { margin-top: 0; }
+  .exrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+  .exrow:first-of-type { border-top: 0; }
+  .exrow small { display: block; font-size: 12.5px; color: var(--ink-mute); }
+
+  /* View as */
+  .va { border-radius: var(--radius-lg); outline: 1px solid var(--part-edge); outline-offset: -1px; overflow: hidden; background: var(--frame); }
+  .va-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--fill); color: var(--on-fill); font-size: 13.5px; }
+  .va-bar b { font-weight: 600; }
+  .va-bar .btn { margin-left: auto; width: auto; flex: none; background: var(--on-fill); color: var(--fill); min-width: 0; height: var(--ctl-h-sm); }
+  .va-body { display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 12px; }
+  .va-rail { font-size: 13.5px; }
+  .va-rail p { font: 600 12px/16px var(--font); color: var(--ink-mute); margin: 12px 8px 4px; }
+  .va-rail span { display: block; height: 36px; line-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); }
+  .va-rail span.on { background: var(--card); outline: 1px solid var(--card-edge); outline-offset: -1px; }
+  .va-rail span.gone { color: var(--ink-mute); text-decoration: line-through; opacity: .6; }
+  .va-main { background: var(--card); border-radius: var(--radius-lg); outline: 1px solid var(--card-edge); outline-offset: -1px; padding: 16px 20px; min-height: 220px; }
+  .va-main h4 { font: 600 19px/1.3 var(--font-head); margin: 0 0 4px; }
+  .va-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+  .va-lock { font-size: 12.5px; color: var(--ink-mute); }
+
+  .qs { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.55; }
+  .qs li + li { margin-top: 6px; }
+
+  @media (max-width: 760px) {
+    .mk { padding: 12px 0 32px; }
+    .mk-sheet { border-radius: 0; padding: 0 16px 24px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .who-acts { margin-left: 0; width: 100%; }
+    .who-acts .btn { flex: 1; }
+    .va-body { grid-template-columns: 1fr; }
+    .va-rail { display: flex; flex-wrap: wrap; gap: 4px; }
+    .va-rail p { width: 100%; margin: 4px 4px 0; }
+    .va-rail span { height: 32px; line-height: 32px; }
+    .card { padding: 14px; }
+    .facts { grid-template-columns: 1fr; gap: 2px 0; }
+    .facts dd { margin-bottom: 8px; }
+    table.stack thead { display: none; }
+    table.stack tr { display: block; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+    table.stack tr:first-child { border-top: 0; }
+    table.stack td { display: block; border: 0; padding: 2px 0; white-space: normal; }
+    table.stack td.job { font-size: 14.5px; }
+    table.stack td.mono::before { content: attr(data-l); display: block; font: 600 12px/1.5 var(--font); color: var(--ink-mute); margin-top: 6px; }
+    #gridTable td.job, #gridTable th:first-child { position: sticky; left: 0; background: var(--card); }
+  }
+</style>
+</head>
+<body>
+<main class="mk">
+<div class="mk-sheet">
+
+  <header class="mk-head">
+    <h1>Permissions</h1>
+    <p>Mockup · Department and Level replace User groups · 12 jobs · None, View, Edit, Manage</p>
+  </header>
+
+  <!-- 1. The grid -->
+  <section class="mk-part" id="grid">
+    <h2>Levels by department</h2>
+    <p class="mk-sub">A person takes their department's column for their level. Change a cell here and everyone at that level changes with it. Below Lead, the client's price on a creator booking is hidden.</p>
+    <div class="strip" role="group" aria-label="Department" id="deptStrip">
+      <button type="button" data-dept="creative" aria-pressed="true">Creative</button>
+      <button type="button" data-dept="marketing" aria-pressed="false">Marketing</button>
+      <button type="button" data-dept="sales" aria-pressed="false">Sales</button>
+      <button type="button" data-dept="management" aria-pressed="false">Management</button>
+    </div>
+    <div class="card"><div class="tw"><table id="gridTable" aria-label="Levels by department"></table></div></div>
+  </section>
+
+  <!-- 1b. Standard roles -->
+  <section class="mk-part" id="roles">
+    <h2>Standard roles</h2>
+    <p class="mk-sub">A designation picks its Department and Level. The person's page shows it; an admin can still change either.</p>
+    <div class="card"><div class="tw"><table class="stack" aria-label="Standard roles">
+      <thead><tr><th>Designation</th><th>Department · Level</th><th>Access</th></tr></thead>
+      <tbody>
+        <tr><td class="job">Performance Marketing Executive</td><td>Marketing · Executive</td><td class="chg">The full Executive set: Reports: Manage, the client record, Content, Creators, Documents, payments, Assets at Edit</td></tr>
+        <tr><td class="job">Marketing Executive</td><td>Marketing · Executive</td><td class="chg">As above</td></tr>
+        <tr><td class="job">Production Executive</td><td>Creative · Executive</td><td class="chg">Creative Executive set: Reports: Edit</td></tr>
+        <tr><td class="job">Multimedia Executive</td><td>Creative · Executive</td><td class="chg">As above</td></tr>
+        <tr><td class="job">Marketing Intern</td><td>Marketing · Intern</td><td class="chg">Clients: View, Content: Edit, Assets: Edit</td></tr>
+        <tr><td class="job">Multimedia Intern, Production Intern</td><td>Creative · Intern</td><td class="chg">The same cells as a Marketing Intern</td></tr>
+        <tr><td class="job">Art Director</td><td>Creative · Lead</td><td class="chg"></td></tr>
+        <tr><td class="job">Senior Project Manager</td><td>Marketing · Lead</td><td class="chg"></td></tr>
+        <tr><td class="job">Business Development (Executive)</td><td>Sales · Executive</td><td class="chg">Own clients</td></tr>
+        <tr><td class="job">Executive Director, Creative Director</td><td>Management · Admin</td><td class="chg"></td></tr>
+        <tr><td class="job">Part time: Reports only</td><td>Any department · fixed set</td><td class="chg">My Work: Edit, Reports and ads: Manage, Scan: Edit, AI. Nothing else. A named set, not a level</td></tr>
+        <tr><td class="job">Card only</td><td>Any department · fixed set</td><td class="chg">The namecard and Scan. Nothing else</td></tr>
+      </tbody>
+    </table></div></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Creative: one department or two</h3>
+        <div class="tw"><table class="stack" aria-label="Department options">
+          <thead><tr><th>Option</th><th>Grid</th><th>Access</th></tr></thead>
+          <tbody>
+            <tr><td class="job">A. Creative, with Production and Multimedia as designations</td><td>4 departments</td><td class="chg">As shown</td></tr>
+            <tr><td class="job">B. Production and Multimedia apart</td><td>5 departments</td><td class="chg">Two columns with the same cells to keep in step</td></tr>
+          </tbody>
+        </table></div>
+        <p class="mk-sub" style="margin:8px 0 0">Recommended: A. Access is the same, so the second column only adds upkeep.</p>
+      </div>
+      <div class="card">
+        <h3>An intern in two departments</h3>
+        <dl class="facts">
+          <dt>Department</dt><dd>Marketing</dd>
+          <dt>Also in</dt><dd>Creative</dd>
+          <dt>Level</dt><dd>Intern</dd>
+          <dt>Result</dt><dd>The higher cell of each job across both. Today the two Intern columns match, so nothing opens</dd>
+        </dl>
+        <p class="mk-sub" style="margin:8px 0 0">Recommended: a second department on the person (Also in), not an exception. It also puts the intern in both teams' pickers and shows both Leads under Reports to.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. A person's page -->
+  <section class="mk-part" id="person">
+    <h2>A person's access</h2>
+    <p class="mk-sub">Team › Jay › Access</p>
+    <div class="card">
+      <div class="who">
+        <div class="av" aria-hidden="true">J</div>
+        <div>
+          <p class="who-name">Jay</p>
+          <p class="who-meta">Multimedia Intern · Access until a set date</p>
+        </div>
+        <div class="who-acts">
+          <button type="button" class="btn">View as Jay</button>
+          <button type="button" class="btn btn-blue">Edit access</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>What Jay can do</h3>
+        <ul class="says">
+          <li>Jay can <b>view and edit</b> Content and review.</li>
+          <li>Jay can <b>view</b> Clients: the record, its brand, contacts and checklists, for every active client.</li>
+          <li>Jay can <b>view</b> Reports and ads. <span class="chip">+ Exception</span></li>
+          <li>Jay can <b>scan</b> shared equipment out and back.</li>
+          <li>Jay can use AI. Jay cannot send email or WhatsApp.</li>
+          <li>No access to Sales, Creators, Documents, Client money, Supplier and creator payments, People, Team admin or Settings.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Access</h3>
+        <dl class="facts">
+          <dt>Department</dt><dd>Creative</dd>
+          <dt>Level</dt><dd>Intern</dd>
+          <dt>Clients</dt><dd>Every client</dd>
+          <dt>Reports to</dt><dd>Maxwell</dd>
+        </dl>
+        <h3 style="margin-top:16px">Exceptions (1)</h3>
+        <div class="exrow"><div>+ Reports and ads: View<small>Example of an exception, added by an admin</small></div><button type="button" class="btn btn-sm">Remove</button></div>
+        <div class="exrow"><div style="color:var(--ink-mute)">Add exception</div><button type="button" class="btn btn-sm">Add</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. View as -->
+  <section class="mk-part" id="viewas">
+    <h2>View as Jay</h2>
+    <p class="mk-sub">The console as Jay sees it. Read only: nothing can be saved, sent or deleted until Exit.</p>
+    <div class="va">
+      <div class="va-bar" role="status"><span>Viewing as <b>Jay</b> · Creative · Intern · Read only</span><button type="button" class="btn">Exit</button></div>
+      <div class="va-body">
+        <nav class="va-rail" aria-label="Jay's sections">
+          <span>Dashboard</span>
+          <p>Work</p>
+          <span class="on">My Work</span><span>Content Review</span><span>Video Scripts</span><span>Reports</span>
+          <p>Partners</p>
+          <span>Clients</span>
+          <p>Company</p>
+          <span>Short Links</span>
+        </nav>
+        <div class="va-main">
+          <h4>My Work</h4>
+          <p class="va-lock">Every save is off while viewing as Jay.</p>
+          <div class="va-row"><span>Reel · Edit v2</span><span><span class="dot d-wait"></span>In progress</span></div>
+          <div class="va-row"><span>Carousel · Captions</span><span><span class="dot d-late"></span>Late</span></div>
+          <div class="va-row"><span>Launch teaser</span><span><span class="dot d-off"></span>Not started</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. The 13 colleagues -->
+  <section class="mk-part" id="people">
+    <h2>Today's colleagues on the new model</h2>
+    <p class="mk-sub">13 colleagues (the System account is left out). Read from the live database, 6 Dec 2026.</p>
+    <div class="card"><div class="tw"><table class="stack" aria-label="Colleagues mapped">
+      <thead><tr><th>Colleague</th><th>Designation</th><th>Group today</th><th>Proposed</th><th>Reports to</th><th>What changes</th></tr></thead>
+      <tbody>
+        <tr><td class="job">Qirui</td><td>Executive Director</td><td>Admin</td><td>Management · Admin</td><td>—</td><td class="chg"><span class="dot d-ok"></span>No change</td></tr>
+        <tr><td class="job">Raymond</td><td>Creative Director</td><td>Admin</td><td>Management · Admin</td><td>—</td><td class="chg"><span class="dot d-ok"></span>No change</td></tr>
+        <tr><td class="job">Maxwell</td><td>Art Director</td><td>Team</td><td>Creative · Lead</td><td>A Director</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Supplier bank details. Keeps the client record and Sales at Edit, and Client money</td></tr>
+        <tr><td class="job">Kaylyn</td><td>Senior Project Manager</td><td>Team</td><td>Marketing · Lead</td><td>A Director</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Supplier bank details. Keeps the client record and Sales at Edit, and Client money</td></tr>
+        <tr><td class="job">Lim</td><td>Production Lead</td><td>Team</td><td>Creative · Executive</td><td>Maxwell</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> all of Sales (leads, quotations, service lines, requests, letters, past clients, the rate card); Manage on My Work, Content Review, Video Scripts and Short Links (deletes become requests; task times, workflows and moving anyone's task go); Manage on Reports (Transfer); Manage on Creators and creator payments; Client money (client billing, the campaign invoice); the client's price on creator bookings. <b>Gains</b> Supplier bank details. Keeps editing the client record, Documents, Suppliers, sending email and WhatsApp.</td></tr>
+        <tr><td class="job">Jie</td><td>Production Executive</td><td>Team</td><td>Creative · Executive</td><td>Maxwell</td><td class="chg"><span class="dot d-late"></span>As Lim</td></tr>
+        <tr><td class="job">Qiao</td><td>Project Manager</td><td>Team</td><td>Marketing · Executive</td><td>Kaylyn</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> all of Sales (leads, quotations, service lines, requests, letters, past clients, the rate card); Manage on My Work, Content Review, Video Scripts and Short Links (deletes become requests; task times, workflows and moving anyone's task go); Manage on Creators and creator payments; Client money (client billing, the campaign invoice); the client's price on creator bookings. <b>Gains</b> Supplier bank details. Keeps editing the client record, Documents, Suppliers, sending email and WhatsApp. Keeps Reports: Manage.</td></tr>
+        <tr><td class="job">Claire</td><td>Media Ads Specialist (part time)</td><td>Ads Specialist</td><td>Marketing · Part time: Reports only</td><td>Kaylyn</td><td class="chg"><span class="dot d-ok"></span>No change: My Work, Reports: Manage, Scan, AI. A full-time Performance Marketing Executive takes the full Executive set</td></tr>
+        <tr><td class="job">Jay</td><td>Multimedia Intern</td><td>Intern</td><td>Creative · Intern</td><td>Maxwell</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> editing a client (contacts, brand, checklists, calls) and seeing past clients; Reports' White label. Brand and checklists stay at View. <b>Gains</b> nothing on Sales; Edit on Short Links (Content)</td></tr>
+        <tr><td class="job">Terra</td><td>Marketing Intern</td><td>Intern</td><td>Marketing · Intern</td><td>Kaylyn</td><td class="chg"><span class="dot d-late"></span>As Jay</td></tr>
+        <tr><td class="job">Jabez</td><td>Business Development</td><td>Business Development</td><td>Sales · Executive <span class="chip">Own clients</span></td><td>Not set</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Edit on Brand and Checklists; View on Content Review, Video Scripts, Short Links, the rate card. Keeps leads, quotations and service lines (Sales: Edit, own clients)</td></tr>
+        <tr><td class="job">Jasmin</td><td>Business Development Executive</td><td>Namecard</td><td>Sales · Card only</td><td>Not set</td><td class="chg"><span class="dot d-ok"></span>No change: the namecard and Scan</td></tr>
+        <tr><td class="job">Xue</td><td>Marketing Executive</td><td>Intern (inactive)</td><td>Marketing · Executive</td><td>Kaylyn</td><td class="chg"><span class="dot d-off"></span>Inactive: no access today. If set active, <b>gains</b> over the Intern group: Reports: Manage, editing the client record, Creators, Documents, Suppliers, payments, sending email and WhatsApp; <b>loses</b> past clients. No Sales</td></tr>
+      </tbody>
+    </table></div></div>
+  </section>
+
+  <!-- 5. Job to keys -->
+  <section class="mk-part" id="keys">
+    <h2>What each job writes</h2>
+    <p class="mk-sub">The database keeps <span class="mono">allowed(section, level)</span>. Each job at a level writes today's keys; Edit stores <span class="mono">work</span>. A key not listed stays None.</p>
+    <div class="card"><div class="tw"><table class="stack" aria-label="Jobs and keys">
+      <thead><tr><th>Job</th><th>View</th><th>Edit</th><th>Manage</th></tr></thead>
+      <tbody>
+        <tr><td class="job">Clients<span class="opt">The record of an active client. Option: own clients only (<span class="mono">client_scope</span>)</span></td>
+          <td class="mono" data-l="View">clients: view; clients.contacts, .brand, .checklists, .calls follow it (view)</td>
+          <td class="mono" data-l="Edit">clients: work; the same parts follow it (work)</td>
+          <td class="mono" data-l="Manage">clients: manage; whatsapp: manage</td></tr>
+        <tr><td class="job">Sales<span class="opt">Never above Clients. Option: own clients only</span></td>
+          <td class="mono" data-l="View">clients.leads, .past, .quotes, .services, .requests, .documents: view; services: view</td>
+          <td class="mono" data-l="Edit">clients.quotes, .services, .requests, .documents: work; clients.leads, .past: manage (held at Clients' level); services: view</td>
+          <td class="mono" data-l="Manage">clients.leads, .past, .quotes, .services, .requests, .documents: manage; services: manage</td></tr>
+        <tr><td class="job">Sales at None</td>
+          <td class="mono" colspan="3">clients.leads, .past, .quotes, .services, .requests, .documents: none, written out, since a part left unset follows Clients. services: none.</td></tr>
+        <tr><td class="job">Content and review</td>
+          <td class="mono" data-l="View">ops, review, scripts, links: view</td>
+          <td class="mono" data-l="Edit">ops, review, scripts, links: work; ops.all: view</td>
+          <td class="mono" data-l="Manage">ops, review, scripts, links: manage; ops.all, ops.reports: view; ops.time: manage; ops.workflows, ops.override: work</td></tr>
+        <tr><td class="job">Reports and ads</td>
+          <td class="mono" data-l="View">reports: view</td>
+          <td class="mono" data-l="Edit">reports: work; reports.whitelabel: work</td>
+          <td class="mono" data-l="Manage">reports: manage; reports.whitelabel, reports.transfer: work</td></tr>
+        <tr><td class="job">Creators</td>
+          <td class="mono" data-l="View">campaigns: view</td>
+          <td class="mono" data-l="Edit">campaigns: work</td>
+          <td class="mono" data-l="Manage">campaigns: manage</td></tr>
+        <tr><td class="job">Documents</td>
+          <td class="mono" data-l="View">register: view (client letters are Sales)</td>
+          <td class="mono" data-l="Edit">register: work (client letters are Sales)</td>
+          <td class="mono" data-l="Manage">register: manage (client letters are Sales)</td></tr>
+        <tr><td class="job">Client money<span class="opt">Lead and above</span></td>
+          <td class="mono" data-l="View">sensitive_on; clients.billing, campaigns.finance: view</td>
+          <td class="mono" data-l="Edit">sensitive_on; clients.billing, campaigns.finance: work (billing details, invoices, Bukku invoices and payments, POS)</td>
+          <td class="mono" data-l="Manage">sensitive_on; clients.billing, campaigns.finance: manage</td></tr>
+        <tr><td class="job">Supplier and creator payments<span class="opt">Holds Suppliers</span></td>
+          <td class="mono" data-l="View">sensitive_on; suppliers, suppliers.pay, campaigns.pay: view; clients.billing: none</td>
+          <td class="mono" data-l="Edit">sensitive_on; suppliers, suppliers.pay, campaigns.pay: work; clients.billing: none</td>
+          <td class="mono" data-l="Manage">sensitive_on; suppliers, campaigns.pay: manage; suppliers.pay: work</td></tr>
+        <tr><td class="job">Margin<span class="opt">Hidden below Lead</span></td>
+          <td class="mono" colspan="3">campaign_options.rate, creators.client_rate and a creator's Billed totals (the client's price): proposed key campaigns.rate, View at Lead and above. The Margin figure (client price less creator fee) and Performance revenue and profit: team.perfadmin, an admin's, unchanged. Hidden as get_creator hides margin today: the function answers null and the page draws nothing. Quotations and the rate card hold client prices only, no cost or margin field.</td></tr>
+        <tr><td class="job">People</td>
+          <td class="mono" data-l="View">register.hr: view; ops.outstation: view</td>
+          <td class="mono" data-l="Edit">register.hr: work; team.hiring: manage; ops.outstation: view</td>
+          <td class="mono" data-l="Manage">register.hr: manage; team.hiring, team.performance, team.personnel: manage; ops.outstation: view</td></tr>
+        <tr><td class="job">Assets<span class="opt">Holds Scan</span></td>
+          <td class="mono" data-l="View">(own assets, as every colleague today)</td>
+          <td class="mono" data-l="Edit">team.scan: work</td>
+          <td class="mono" data-l="Manage">team.scan: work; Team › Assets register</td></tr>
+        <tr><td class="job">Team admin</td>
+          <td class="mono" data-l="View">team, activity: view; overview (Dashboard Team tabs); analytics</td>
+          <td class="mono" data-l="Edit">team: work; team.announce, team.notice: manage</td>
+          <td class="mono" data-l="Manage">team: manage; team.invite, team.sessions, team.handbook, team.analytics: manage</td></tr>
+        <tr><td class="job">Settings<span class="opt">None or Manage only</span></td>
+          <td class="mono lv-none" data-l="View">Not offered</td>
+          <td class="mono lv-none" data-l="Edit">Not offered</td>
+          <td class="mono" data-l="Manage">team.settings, team.upgrade, team.perfadmin, ops.numbering, register.types, reports.meta, reports.ai, clients.vic, campaigns.files_delete: manage</td></tr>
+        <tr><td class="job">Tools on each level</td>
+          <td class="mono" colspan="3">ai_on, email_on, whatsapp_on: one tick each in the level's cell, as the group switches today. Reports to: stored on the person (today team_roles.reports_to, per group). Retired: <span class="mono">can_*</span> columns, per-member access maps (become exceptions), group slugs.</td></tr>
+      </tbody>
+    </table></div></div>
+  </section>
+
+  <!-- 6. Sweep -->
+  <section class="mk-part" id="sweep">
+    <h2>Sweep: every key and action</h2>
+    <p class="mk-sub">98 in all: 81 access keys (68 sections and parts from access_keys, schema.sql and the pages, plus 13 activity.{section} parts), 8 switches, 9 retired names (8 can_* columns and hr). Each maps to one job or to none.</p>
+    <div class="card"><div class="tw"><table class="stack" aria-label="Every key">
+      <thead><tr><th>Keys</th><th>Job</th><th>Note</th></tr></thead>
+      <tbody>
+<tr><td class="mono" data-l="Keys">clients; clients.contacts, .brand, .checklists, .calls</td><td data-l="Job">Clients</td><td class="chg">Parts follow the section</td></tr>
+<tr><td class="mono" data-l="Keys">clients.leads, .past, .quotes, .services, .requests, .documents; services</td><td data-l="Job">Sales</td><td class="chg">Written none below Sales: View</td></tr>
+<tr><td class="mono" data-l="Keys">whatsapp (Messages)</td><td data-l="Job">Clients · Manage</td><td class="chg">Only Directors and Admin reach Messages, as today</td></tr>
+<tr><td class="mono" data-l="Keys">ops; ops.all, .reports, .workflows, .time, .override; ops.list, .board, .calendar</td><td data-l="Job">Content and review</td><td class="chg">Views follow ops, not offered</td></tr>
+<tr><td class="mono" data-l="Keys">review; review.sets, review.settings; scripts; links</td><td data-l="Job">Content and review</td><td class="chg">Short Links at Edit opens to interns (decision)</td></tr>
+<tr><td class="mono" data-l="Keys">reports; reports.whitelabel, .transfer</td><td data-l="Job">Reports and ads</td><td class="chg"></td></tr>
+<tr><td class="mono" data-l="Keys">clients.reports</td><td data-l="Job">Reports and ads</td><td class="chg">Legacy: an older reading policy on reports; finding</td></tr>
+<tr><td class="mono" data-l="Keys">campaigns; campaigns.campaigns, .creators</td><td data-l="Job">Creators</td><td class="chg">Client price on a booking held by proposed campaigns.rate</td></tr>
+<tr><td class="mono" data-l="Keys">register; register.documents</td><td data-l="Job">Documents</td><td class="chg"></td></tr>
+<tr><td class="mono" data-l="Keys">clients.billing; campaigns.finance; POS (pos_may reads clients.billing)</td><td data-l="Job">Client money</td><td class="chg">Lead and above</td></tr>
+<tr><td class="mono" data-l="Keys">suppliers; suppliers.pay; campaigns.pay</td><td data-l="Job">Supplier and creator payments</td><td class="chg">Writes clients.billing none, so sensitive_on cannot open it</td></tr>
+<tr><td class="mono" data-l="Keys">register.hr; team.hiring, .performance, .personnel; ops.outstation</td><td data-l="Job">People</td><td class="chg">Salary also asks the master-code unlock</td></tr>
+<tr><td class="mono" data-l="Keys">team.scan; Team › Assets</td><td data-l="Job">Assets</td><td class="chg"></td></tr>
+<tr><td class="mono" data-l="Keys">team; team.invite, .sessions, .handbook, .announce, .notice, .analytics; overview; analytics; activity</td><td data-l="Job">Team admin</td><td class="chg">Activity record: Director and above only (decision)</td></tr>
+<tr><td class="mono" data-l="Keys">activity.{section} (13 parts)</td><td data-l="Job">Team admin</td><td class="chg">Held with activity, never per job: own-clients groups may not hold it</td></tr>
+<tr><td class="mono" data-l="Keys">team.settings, .upgrade, .perfadmin; ops.numbering; register.types; reports.meta, .ai; clients.vic; campaigns.files_delete</td><td data-l="Job">Settings</td><td class="chg">Admin tools, Manage only</td></tr>
+<tr><td class="mono" data-l="Keys">Health answers by name</td><td data-l="Job">None</td><td class="chg">An admin's alone, no key; unchanged</td></tr>
+<tr><td class="mono" data-l="Keys">ai_on, email_on, whatsapp_on (group and portal)</td><td data-l="Job">Tools on the level</td><td class="chg">Portal switch still above</td></tr>
+<tr><td class="mono" data-l="Keys">sensitive_on</td><td data-l="Job">Client money and Supplier and creator payments</td><td class="chg">Two jobs: on when either is View or more; finding, resolved by writing parts</td></tr>
+<tr><td class="mono" data-l="Keys">client_scope; reports_to</td><td data-l="Job">The person</td><td class="chg">Own clients covers Clients and Sales together</td></tr>
+<tr><td class="mono" data-l="Keys">is_admin; system</td><td data-l="Job">Admin level; System account</td><td class="chg">Unchanged, super admin rules kept</td></tr>
+<tr><td class="mono" data-l="Keys">can_clients, can_review, can_campaigns, can_links, can_activity, can_billing, can_remove, can_doc_void; hr</td><td data-l="Job">None</td><td class="chg">Retired, refused today; drop in the build (decision)</td></tr>
+<tr><td class="mono" data-l="Keys">clients.whatsapp, campaigns.whatsapp</td><td data-l="Job">None</td><td class="chg">Retired 2026-11-17; nothing reads them</td></tr>
+      </tbody>
+    </table></div></div>
+    <div class="card"><h3>Sensitive fields by level (Creative and Marketing)</h3><div class="tw"><table aria-label="Sensitive fields">
+      <thead><tr><th>Field</th><th>Key</th><th>Intern</th><th>Executive</th><th>Lead</th><th>Director</th><th>Admin</th></tr></thead>
+      <tbody>
+<tr><td class="job">Client billing details</td><td class="mono" data-l="Key">clients.billing</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Manage</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Invoice amounts, Bukku invoices, payments, POS</td><td class="mono" data-l="Key">clients.billing, campaigns.finance</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Manage</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Client price on a creator booking</td><td class="mono" data-l="Key">campaigns.rate (proposed)</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None*</td><td class="lv" data-l="">View</td><td class="lv" data-l="">View</td><td class="lv" data-l="">View</td></tr>
+<tr><td class="job">Margin (client price less creator fee)</td><td class="mono" data-l="Key">team.perfadmin</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Admin</td></tr>
+<tr><td class="job">Supplier bank details</td><td class="mono" data-l="Key">suppliers.pay</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Edit</td></tr>
+<tr><td class="job">Creator bank details and payment schedule</td><td class="mono" data-l="Key">campaigns.pay</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Edit</td><td class="lv" data-l="">Manage</td><td class="lv" data-l="">Manage</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Candidate NRIC and answers</td><td class="mono" data-l="Key">team.hiring</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Colleague NRIC and personal details</td><td class="mono" data-l="Key">team.personnel</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Salary</td><td class="mono" data-l="Key">team.personnel + master-code unlock</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Admin</td></tr>
+<tr><td class="job">Performance scores</td><td class="mono" data-l="Key">team.performance</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Manage</td></tr>
+<tr><td class="job">Revenue and profit</td><td class="mono" data-l="Key">team.perfadmin</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Admin</td></tr>
+<tr><td class="job">Health answers by name</td><td class="mono" data-l="Key">none (admin)</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv lv-none" data-l="">None</td><td class="lv" data-l="">Admin</td></tr>
+      </tbody>
+    </table></div><p class="mk-sub" style="margin:8px 0 0">* Without campaigns.rate an Executive at Creators: Edit sees it. Management Executives hold People: Edit, so they see candidates' details.</p></div>
+    <div class="card"><h3>Findings</h3>
+      <ol class="qs">
+        <li>sensitive_on spans two jobs. Resolved: it turns on with either money job, and the other job's parts are written None. Without that, an Executive with payments would see client billing.</li>
+        <li>Short Links (links) at Content: Edit opens creating and changing links to interns and Executives. Today no intern holds it.</li>
+        <li>clients.reports is an older reading policy on reports beside the reports section: two keys for one thing.</li>
+        <li>Activity record: mapping activity.{section} to each job would open it to everyone. Held under Team admin, Director and above.</li>
+        <li>can_*, hr, clients.whatsapp and campaigns.whatsapp map to nothing: retired, kept as columns or names.</li>
+        <li>Deletes at Edit stay requests to an admin; only Manage deletes. Lim, Jie and Qiao lose direct deletes (already shown).</li>
+        <li>Re-check of the 13: no change beyond the colleague table; Claire and Jasmin now sit on fixed sets with no change from today. Interns' Edit on Short Links stands until decision 4.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 7. Decisions -->
+  <section class="mk-part" id="decide">
+    <h2>For QR to decide</h2>
+    <div class="card">
+      <ol class="qs">
+        <li>Approve the two fixed sets, Part time: Reports only (Claire) and Card only (Jasmin), in place of exception lists?</li>
+        <li>Creative stays one department, Production and Multimedia as designations (recommended), or splits in two?</li>
+        <li>An intern in two departments: Also in on the person (recommended), or an exception?</li>
+        <li>Add campaigns.rate? Without it an Executive sees both the client's price and the creator's fee, so the margin can be worked out.</li>
+        <li>Sales has no Lead: who do Jabez and Jasmin report to?</li>
+        <li>Short Links: keep at Content: Edit (interns edit links), or move to Content: Manage, Lead and above?</li>
+        <li>Activity record: Director and above only, as proposed?</li>
+        <li>In the build, drop the retired can_* columns and clients.reports, or keep them unread?</li>
+      </ol>
+    </div>
+  </section>
+
+</div>
+</main>
+<script>
+(function () {
+  var JOBS = ['Clients', 'Sales', 'Content and review', 'Reports and ads', 'Creators', 'Documents', 'Client money', 'Supplier and creator payments', 'People', 'Assets', 'Team admin', 'Settings'];
+  var LEVELS = ['Intern', 'Executive', 'Lead', 'Director', 'Admin'];
+  var W = { N: 'None', V: 'View', E: 'Edit', M: 'Manage' };
+  var ALL_M = 'MMMMMMMMMMMM';
+  var P = {
+    creative:   { cells: ['VNENNNNNNENN', 'ENEEEENENENN', 'EEMMMEEMNENN', 'MMMMMMMMVMVN', ALL_M], tools: ['AI', 'AI, email, WhatsApp', 'All', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] },
+    marketing:  { cells: ['VNENNNNNNENN', 'ENEMEENENENN', 'EEMMMEEMNENN', 'MMMMMMMMVMVN', ALL_M], tools: ['AI', 'AI, email, WhatsApp', 'All', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] },
+    sales:      { cells: ['ENVNNNNNNENN', 'EEVNNNNNNENN', 'MMVVVEEVNENN', 'MMMVVMMMVMVN', ALL_M], tools: ['None', 'None', 'All', 'All', 'All'], scope: ['Own', 'Own', 'All', 'All', 'All'] },
+    management: { cells: ['VNVNNVNNVENN', 'VNVVVEEEEEVN', 'EVEEEMMMMMEN', 'MMMMMMMMMMMN', ALL_M], tools: ['AI', 'AI, email', 'All', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] }
+  };
+  var t = document.getElementById('gridTable');
+  function cls(c) { return c === 'N' ? 'lv-none' : c === 'M' ? 'lv-m' : ''; }
+  function draw(d) {
+    var p = P[d], h = '<thead><tr><th>Job</th>';
+    LEVELS.forEach(function (l) { h += '<th>' + l + '</th>'; });
+    h += '</tr></thead><tbody>';
+    JOBS.forEach(function (j, i) {
+      h += '<tr><td class="job">' + j + '</td>';
+      LEVELS.forEach(function (l, k) {
+        var c = p.cells[k].charAt(i);
+        var extra = (i < 2 && p.scope[k] === 'Own' && c !== 'N') ? '<span class="opt">Own clients only</span>' : '';
+        h += '<td class="lv ' + cls(c) + '">' + W[c] + extra + '</td>';
+      });
+      h += '</tr>';
+    });
+    h += '<tr><td class="job">Tools</td>';
+    p.tools.forEach(function (x) { h += '<td class="lv' + (x === 'None' ? ' lv-none' : '') + '">' + x + '</td>'; });
+    h += '</tr></tbody>';
+    t.innerHTML = h;
+  }
+  document.getElementById('deptStrip').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-dept]'); if (!b) return;
+    [].forEach.call(this.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    draw(b.getAttribute('data-dept'));
+  });
+  draw('creative');
+})();
+</script>
+</body>
+</html>
