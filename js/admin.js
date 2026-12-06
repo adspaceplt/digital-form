@@ -4670,6 +4670,47 @@
      feedback, to_name }. Answers a promise of whether it was copied; a
      filing the database refused is said on the console, never in the way
      of the copy. */
+  /* A block of words read in a list (a drafted message, a notice) shows
+     its first lines, cut on a line, with Show more under it to read it
+     whole (2026-12-06, QR: a drafted reminder in Needs you today cut mid
+     line with no way to the rest). The words are `.clamp` (`--clamp`
+     lines, 3 unless set), never padded themselves: a padding under them
+     shows the next line's top. `clamp(host)` measures each and adds or
+     hides its toggle; a hidden one is measured again on the next call and
+     on a resize. One copy for every list of this shape. */
+  var CLAMP_MORE = 'Show more', CLAMP_LESS = 'Show less';
+  function clamp(host) {
+    (host || document).querySelectorAll('.clamp').forEach(function (t) {
+      var more = t.nextElementSibling;
+      if (!more || !more.classList.contains('clamp-more')) {
+        more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'linkbtn clamp-more';
+        more.setAttribute('aria-expanded', 'false');
+        more.hidden = true;
+        more.innerHTML = '<span class="clamp-more-word">' + CLAMP_MORE + '</span>' + window.ADspaceIcons.glyph('chevdown', 'ovgo-chev clamp-more-chev');
+        t.parentNode.insertBefore(more, t.nextSibling);
+      }
+      if (t.classList.contains('is-open')) { more.hidden = false; return; }
+      if (!t.clientHeight) return;
+      more.hidden = t.scrollHeight <= t.clientHeight + 1;
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var more = e.target.closest && e.target.closest('.clamp-more');
+    if (!more) return;
+    var t = more.previousElementSibling;
+    if (!t || !t.classList.contains('clamp')) return;
+    e.stopPropagation();
+    var open = t.classList.toggle('is-open');
+    more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    more.querySelector('.clamp-more-word').textContent = open ? CLAMP_LESS : CLAMP_MORE;
+  }, true);
+  var clampWait = 0;
+  window.addEventListener('resize', function () {
+    if (clampWait) return;
+    clampWait = requestAnimationFrame(function () { clampWait = 0; clamp(document); });
+  });
   function waCopy(btn, words, note) {
     var text = Promise.resolve(words);
     return window.ADspaceCopy.later(btn, text).then(function (copied) {
@@ -7764,6 +7805,7 @@
     mailCancel: mailCancel,
     waCopy: waCopy,
     waCopyAsk: waCopyAsk,
+    clamp: clamp,
     mailUndoShut: mailUndoShut,
     /* The latest build (2026-11-17): what this page loaded, what Pages
        serves now, and the build required. */

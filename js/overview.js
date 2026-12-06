@@ -197,6 +197,26 @@
      six months (the on-time line, what was delivered each month): one
      request (`ops_reports`, ops_report's own answer for each span; the third
      audit, item 19), never a call a span. */
+  /* TEST CLIENT (2026-12-06, QR): a client kept for trying the portal is no
+     work to chase. The database's lists leave it out; the work figures
+     (`ops_reports`, `ops_timeliness`) count the team's work, so the late
+     work they name is filtered here by the test clients' tasks, read once
+     a visit and only where a test client stands. A failed read filters
+     nothing, never the list. */
+  function testWork() {
+    return once('testwork', function () {
+      return Promise.resolve().then(function () { return db.from('clients').select('id').eq('is_test', true); }).then(rows).then(function (cs) {
+        var ids = (cs || []).map(function (c) { return c.id; });
+        if (!ids.length) return { clients: {}, tasks: {} };
+        return API.readPages(function () { return db.from('ops_tasks').select('id').in('client_id', ids).order('id'); }).then(rows).then(function (ts) {
+          var o = { clients: {}, tasks: {} };
+          ids.forEach(function (id) { o.clients[id] = 1; });
+          (ts || []).forEach(function (x) { o.tasks[x.id] = 1; });
+          return o;
+        });
+      }).catch(function () { return { clients: {}, tasks: {} }; });
+    });
+  }
   function reports() {
     return once('rep:' + period, function () {
       var want6 = !memo.rep6, ms = CH.months(6);
@@ -205,7 +225,12 @@
         .then(rows).then(function (l) {
           if (!Array.isArray(l)) throw new Error('');
           l.forEach(function (d) { rows({ data: d }); });
-          return l;
+          return testWork().then(function (tw) {
+            l.forEach(function (d) {
+              if (d && Array.isArray(d.late)) d.late = d.late.filter(function (x) { return !tw.clients[x.client_id] && !tw.tasks[x.task_id]; });
+            });
+            return l;
+          });
         });
       if (want6) {
         memo.rep6 = all.then(function (l) { return ms.map(function (m, i) { return { m: m, d: l[i + 2] || {} }; }); });
@@ -224,7 +249,7 @@
       return once('clients', function () {
         return API.readPages(function () {
           return db.from('clients').select('id, name, slug, client_code, stage, stage_reason, stage_log, stage_since, created_at, source, owner, sales_by, market, bill_sgd, ' +
-            'restricted_platform, restricted_since, restricted_note, stage_next, stage_next_on, stage_next_reason').order('id');
+            'restricted_platform, restricted_since, restricted_note, stage_next, stage_next_on, stage_next_reason').eq('is_test', false).order('id');
         }).then(rows).then(function (l) { return l || []; });
       });
     },
@@ -250,9 +275,10 @@
     openTasks: function () {
       return once('open', function () {
         return API.readPages(function () {
-          return db.from('ops_tasks').select('id, task_no, title, stage_key, current_final_due_at, delayed_at, delayed_reason, client_id, clients(name, stage)')
+          return db.from('ops_tasks').select('id, task_no, title, stage_key, current_final_due_at, delayed_at, delayed_reason, client_id, clients(name, stage, is_test)')
             .is('completed_at', null).is('cancelled_at', null).is('archived_at', null).order('id');
-        }).then(rows).then(function (l) { return l || []; });
+        /* A test client's work is no work to chase (TEST CLIENT, 2026-12-06). */
+        }).then(rows).then(function (l) { return (l || []).filter(function (t) { return !(t.clients && t.clients.is_test); }); });
       });
     },
     /* Delivery against the due date (2026-11-18): the period's work early,
@@ -264,7 +290,10 @@
       return once('tl:' + r.from.toISOString() + ':' + r.to.toISOString(), function () {
         return db.rpc('ops_timeliness', { p_from: r.from.toISOString(), p_to: r.to.toISOString() }).then(rows).then(function (d) {
           if (!d || !d.team) throw new Error(window.ADspaceWords.line.notYet);
-          return d;
+          return testWork().then(function (tw) {
+            if (Array.isArray(d.worst)) d.worst = d.worst.filter(function (x) { return !tw.tasks[x.task_id]; });
+            return d;
+          });
         });
       });
     },
@@ -324,7 +353,7 @@
            within the year; quieter than that reads "No set this month" alone. */
         var since = CK.start(CK.addMonths(CK.today(), -12) + '-01');
         return Promise.all([
-          db.from('clients').select('id, name, slug, owner').eq('stage', 'active').eq('review_hidden', false).order('name').then(rows),
+          db.from('clients').select('id, name, slug, owner').eq('stage', 'active').eq('review_hidden', false).eq('is_test', false).order('name').then(rows),
           /* Paged (the audit of 2026-10-26, finding 12): a busy year passed a thousand sets. */
           API.readPages(function () { return db.from('batches').select('id, client_id, created_at').gte('created_at', since.toISOString()).order('created_at', { ascending: false }).order('id'); }).then(rows)
         ]).then(function (r) {
@@ -2235,7 +2264,7 @@
          build is a refusal said on the page, never a thrown page. */
       if (!leadMemo) leadMemo = Promise.resolve().then(function () {
         return db.from('clients').select('id, name, slug, stage, stage_since, logo_url')
-          .eq('sales_by', me.id).in('stage', ['lead', 'contacted', 'proposal', 'active']);
+          .eq('sales_by', me.id).eq('is_test', false).in('stage', ['lead', 'contacted', 'proposal', 'active']);
       }).then(rows);
       return leadMemo;
     }
@@ -2516,8 +2545,9 @@
               '<span class="nb' + (why[1] ? ' is-late' : '') + '">' + esc(why[0]) + '</span></small></button>' +
             '<span class="ovw-today-acts">' + acts + '</span>' +
             (nx.say ? '<p class="ovw-watch-next">' + esc(nx.say) + '</p>' : '') +
-            (nx.act === 'message' && nx.message ? '<p class="ovw-watch-msg">' + esc(nx.message) + '</p>' : '') + '</div>';
+            (nx.act === 'message' && nx.message ? '<div class="ovw-watch-msg"><p class="clamp">' + esc(nx.message) + '</p></div>' : '') + '</div>';
         }).join('');
+        if (window.ADspaceAdmin.clamp) window.ADspaceAdmin.clamp(host);
       };
       var fail = function (e) {
         card.hidden = false;
