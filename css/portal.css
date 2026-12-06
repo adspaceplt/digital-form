@@ -470,6 +470,10 @@ a { color: inherit; }
 
 /* ---------- Shell ---------- */
 .shell { max-width: 1240px; margin: 0 auto; padding: 0 24px 96px; }
+/* A colleague's tool page behind the sign-in gate (/pos/, /scan/) is a
+   list to work through, not a page to read: it runs on the bar's and the
+   foot's gutters at every width (QR, 2026-12-06). */
+.shell.shell-tool { max-width: none; }
 
 .topbar {
   position: sticky; top: 0; z-index: var(--z-bar);
@@ -2760,6 +2764,17 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   .tally:has(> :nth-child(6):last-child) {
     grid-template-columns: repeat(auto-fit, minmax(max(140px, min(calc((100% - 23px) / 3), calc((890px - 100%) * 999))), 1fr));
   }
+  /* Five with no total: one row once all fit, else three over two with the
+     two sharing their row, never a short last row (matrix, 2026-12-06:
+     Assets at 768, 1024 and 200%). Thirty tracks hold both: a cell spans
+     six in one row, ten or fifteen in two; the tally is the container its
+     cells ask. */
+  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) { container-type: inline-size; grid-template-columns: repeat(30, minmax(0, 1fr)); }
+  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > * { grid-column: span 6; }
+  @container (max-width: 739px) {
+    .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > * { grid-column: span 10; }
+    .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 15; }
+  }
 }
 /* On a phone the column count follows the cell count so no cell sits alone:
    three, five or six cells run three across; anything else runs two across. */
@@ -2768,6 +2783,12 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   .tally:has(> :nth-child(3):last-child),
   .tally:has(> :nth-child(5):last-child),
   .tally:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Five run the first across the row, then two pairs: three across left
+     the last row short and a third of 320 clipped a label's long word
+     (matrix: Assets at 320 and the Duo). A tally with a total keeps its
+     own two across. */
+  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tally:not(:has(> .is-total)):has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
   /* Money is too wide for a third of a phone: two across, the total on its
      own full row. A value never wraps. */
   .tally:has(> .tally-cell.is-total) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -7430,12 +7451,21 @@ input[type=radio]:checked ~ .qs-mark::after { transform: scale(1); }
 .crpay-row .crpay-job { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 
 /* Payments (/pos/, docs/rules/payments.md). */
-.pos-figs { margin: 0 0 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* The figures open the list's card, so the card is their edge: no rule
+   over them. On a phone the lead figure takes the row, the other two share
+   the next (three across ran past the card at 390). */
+.pos-figs { margin: 0 0 12px; padding-top: 0; border-top: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) {
+  .pos-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pos-figs > :first-child { grid-column: 1 / -1; }
+}
 .pos-figs dd { white-space: nowrap; }
 .pos-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 24px; margin: 12px 0 0; font-size: 14px; }
 .pos-facts dt { font-size: 13px; color: var(--ink-mute); }
 .pos-facts dd { margin: 0; overflow-wrap: anywhere; }
-.pos-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.pos-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+/* The list's rows sit flush in its card; so does its empty line. */
+:where(.pos-list, .scan-list) .emptyline { padding-inline: 0; }
 .pos-find { flex: 1 1 200px; max-width: 280px; }
 .pos-row { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--state-w) 34px; align-items: center; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
 .pos-row:first-child { border-top: 0; }

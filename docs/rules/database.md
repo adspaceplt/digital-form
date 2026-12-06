@@ -93,9 +93,13 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   second key to a pair names the key in every embed first, and is applied
   after those pages deploy. A refused read of who owns what fails the list;
   it never draws an unowned row.
-- A check a later band widens (`wa_templates_purpose_check`) is added `not
-  valid` in every earlier band, so the schema runs again over rows the later
-  band allows (2026-11-11: `representative` made the re-run fail three times).
+- A check a later band widens (`wa_templates_purpose_check`,
+  `id_formats_kind_check`) is added `not valid` in every earlier band, and
+  each band restates it only while it lacks the band's own value (a `do`
+  block reading `pg_get_constraintdef`), so a re-run of any band never
+  narrows it under rows or kinds a later band allows (2026-11-11:
+  `representative`; 2026-12-06: the /pos file, run twice, failed over the
+  asset and damage numbers).
 - A save of several rows checks every row before it writes any: a function
   returning a refusal commits what it wrote before it, so a loop never both
   writes and refuses (2026-11-24: candidate and creator emails, Reply-to
