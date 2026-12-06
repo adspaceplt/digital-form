@@ -1611,6 +1611,68 @@ export async function supplierBillsOf(contact: number, until: number): Promise<a
   }
   return { ok: true, kept: rows.length, more: !got.done || !clean.done };
 }
+/* Company assets' purchase bills (2026-12-06, docs/rules/assets.md): a
+   bill as the matcher keeps it, its lines' words, quantity, unit price and
+   amount; payroll lines are dropped first (`withoutLeftOut`), a bill of
+   payroll alone kept with no line so it is not read again. */
+export function assetBillOf(x: any, kept: any | null): any | null {
+  if (!x || !x.id || !/^\d{4}-\d{2}-\d{2}/.test(String(x.date || ''))) return null;
+  const num = (v: unknown) => { const n = Number(v); return v != null && v !== '' && Number.isFinite(n) ? n : null; };
+  return {
+    id: Number(x.id), number: String(x.number || x.number2 || '').slice(0, 60) || null, date: String(x.date).slice(0, 10),
+    contact_id: num(x.contact_id), contact_name: String(x.contact_name || (x.contact && x.contact.name) || '').slice(0, 200) || null,
+    total: num(kept ? kept.amount : x.amount),
+    lines: (kept ? (linesOf(kept) || []) : []).map((l: any) => ({
+      description: String((l && (l.description || l.name)) || '').slice(0, 1000),
+      quantity: num(l && l.quantity), unit_price: num(l && l.unit_price),
+      amount: num(l && (l.amount != null ? l.amount : l.total))
+    }))
+  };
+}
+/* Match Bukku bills' read: every purchase bill not yet held, read whole
+   four at a time while the run has time, a creator's bills passed over
+   (they are fees, never equipment); `left` what waits for the next call. */
+async function assetBills(until: number): Promise<any> {
+  const svc = svcDb();
+  const [held, links] = await Promise.all([svc.rpc('asset_bills_held'), svc.from('bukku_links').select('contact_id').eq('kind', 'creator')]);
+  if (held.error || links.error) return { error: 'needs-update' };
+  const have = new Set<number>(((held.data || []) as any[]).map(Number));
+  const creators = new Set<number>(((links.data || []) as any[]).map((x: any) => Number(x.contact_id)));
+  const left = await leftOutAccounts();
+  const list = await listDocs('bill', `date_from=2015-01-01&date_to=${todayMY()}`, (c) => !creators.has(c), until);
+  const todo = list.rows.filter((x) => !have.has(Number(x.id)));
+  const out: any[] = [];
+  let read = 0;
+  for (let i = 0; i < todo.length; i += 4) {
+    if (Date.now() > until) break;
+    const got = await Promise.all(todo.slice(i, i + 4).map((x) => bukku('GET', DOC_PATH.bill + '/' + Number(x.id))
+      .then((r: any) => (r && r.transaction) || null).catch((e: unknown) => { if (e instanceof BukkuError && e.status === 404) return null; throw e; })));
+    read += got.length;
+    got.forEach((g, k) => { const b = assetBillOf(g || todo[i + k], g ? withoutLeftOut(g, left) : null); if (b) out.push(b); });
+  }
+  for (let i = 0; i < out.length; i += 50) {
+    const t = await svc.rpc('asset_bill_lines_take', { p_bills: out.slice(i, i + 50) });
+    if (t.error) throw new Error('not kept: ' + t.error.message);
+    if (t.data && t.data.error) return { error: t.data.error };
+  }
+  return { ok: true, kept: out.length, left: Math.max(0, todo.length - read) + (list.done ? 0 : 1), bills: have.size + out.length };
+}
+/* One bill by its number (an asset's Read bill), read whole and kept;
+   false where Bukku holds none of that number. */
+async function assetBillByNumber(number: string): Promise<boolean> {
+  const key = number.trim().toUpperCase();
+  const r = await bukku('GET', `${DOC_PATH.bill}?search=${encodeURIComponent(number.trim())}&page=1&page_size=100`);
+  const hit = ((r && r.transactions) || []).filter((x: any) => liveDoc(x) && [x.number, x.number2].some((v) => String(v || '').trim().toUpperCase() === key))[0];
+  if (!hit) return false;
+  const whole = await bukku('GET', DOC_PATH.bill + '/' + Number(hit.id)).then((x: any) => (x && x.transaction) || hit);
+  const b = assetBillOf(whole, withoutLeftOut(whole, await leftOutAccounts()));
+  if (!b) return false;
+  /* Kept under the number asked, so the copy finds it however Bukku numbered it. */
+  if (String(b.number || '').toUpperCase() !== key) b.number = number.trim().slice(0, 60);
+  const t = await svcDb().rpc('asset_bill_lines_take', { p_bills: [b] });
+  if (t.error) throw new Error('not kept: ' + t.error.message);
+  return true;
+}
 export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: number): Promise<any> {
   const svc = svcDb();
   const today = todayMY(), from = monthStart(today, 24);
@@ -2252,6 +2314,28 @@ Deno.serve(async (req) => {
       const bill = await payHistory('bill', Date.now() + 25000);
       if (bill.error) return json({ error: bill.error }, 200, origin);
       return json({ ok: true, kept: bill.kept || 0, more: !!bill.more }, 200, origin);
+    }
+    /* Team › Assets' Match Bukku bills (2026-12-06): asked as the caller
+       (`asset_bill_gate`, Full control), then the bills not yet held read
+       for 40 seconds and kept; the page asks again while any are left. */
+    if (action === 'assetbills') {
+      const g = await db.rpc('asset_bill_gate');
+      if (g.error) return json({ error: 'needs-update' }, 200, origin);
+      if (!g.data || g.data.manage !== true) return json({ error: 'denied' }, 200, origin);
+      return json(await assetBills(Date.now() + 40000), 200, origin);
+    }
+    /* An asset's Read bill (Edit): the bill held by its number, else asked
+       of Bukku, kept, and answered from the copy (`asset_bill_find`). */
+    if (action === 'assetbill') {
+      const num = String(body.number || '').trim();
+      if (!num || num.length > 60) return json({ error: 'bad-request' }, 400, origin);
+      const f = await db.rpc('asset_bill_find', { p_number: num });
+      if (f.error) return json({ error: 'needs-update' }, 200, origin);
+      if (!f.data || f.data.error !== 'not-found') return json(f.data || { error: 'failed' }, 200, origin);
+      if (!(await assetBillByNumber(num))) return json({ error: 'not-found' }, 200, origin);
+      const f2 = await db.rpc('asset_bill_find', { p_number: num });
+      if (f2.error) return json({ error: 'needs-update' }, 200, origin);
+      return json(f2.data || { error: 'failed' }, 200, origin);
     }
     /* A supplier bill's page in Bukku: the bill named only where the caller
        reads it (`supplier_bills` with `p_doc`, Suppliers View). */
