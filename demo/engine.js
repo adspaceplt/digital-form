@@ -24678,7 +24678,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var pcRef = (window.__hitpayRefuses || []).filter(function (m) { return pcM.indexOf(m) >= 0; })[0];
             if (pcRef) {
               DB.pos_methods = posMethodsOn().filter(function (m) { return m !== pcRef; });
-              logAct('team.changed', 'Bukku', 'Payment methods: ' + ({ fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card' })[pcRef] + ' disabled. HitPay refused it.');
+              logAct('team.changed', 'Bukku', 'Payment methods: ' + ({ fpx: 'FPX', duitnow: 'DuitNow QR', card: 'Card and Apple Pay' })[pcRef] + ' turned off. HitPay did not accept it.');
               persist();
               return Promise.resolve({ data: { error: 'method-off', method: pcRef }, error: null });
             }

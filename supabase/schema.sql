@@ -98114,7 +98114,7 @@ declare
   me    public.team_members := public.ops_me();
   v_was text[] := public.pos_methods_on();
   v_new text[];
-  v_w   jsonb := '{"fpx": "FPX", "duitnow": "DuitNow QR", "card": "Card"}'::jsonb;
+  v_w   jsonb := '{"fpx": "FPX", "duitnow": "DuitNow QR", "card": "Card and Apple Pay"}'::jsonb;
 begin
   if me.id is null or not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
   select coalesce(array_agg(distinct m order by m), '{}') into v_new from unnest(coalesce(p_methods, '{}')) m;
@@ -98138,13 +98138,13 @@ create or replace function public.pos_method_refused(p_method text)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare
   v_was text[] := public.pos_methods_on();
-  v_w   jsonb := '{"fpx": "FPX", "duitnow": "DuitNow QR", "card": "Card"}'::jsonb;
+  v_w   jsonb := '{"fpx": "FPX", "duitnow": "DuitNow QR", "card": "Card and Apple Pay"}'::jsonb;
 begin
   if not (p_method = any (v_was)) then return jsonb_build_object('ok', true); end if;
   insert into public.bukku_settings (id, pay_methods, set_at) values (1, array_remove(v_was, p_method), now())
   on conflict (id) do update set pay_methods = excluded.pay_methods, set_at = excluded.set_at;
   insert into public.activity_log (actor, action, subject, detail)
-  values ('HitPay', 'team.changed', 'Bukku', 'Payment methods: ' || (v_w ->> p_method) || ' disabled. HitPay refused it.');
+  values ('HitPay', 'team.changed', 'Bukku', 'Payment methods: ' || (v_w ->> p_method) || ' turned off. HitPay did not accept it.');
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.pos_method_refused(text) from public, anon, authenticated;
