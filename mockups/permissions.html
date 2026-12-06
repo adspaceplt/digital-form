@@ -120,13 +120,13 @@
 
   <header class="mk-head">
     <h1>Permissions</h1>
-    <p>Mockup · Department and Level replace User groups · 10 jobs · None, View, Edit, Manage</p>
+    <p>Mockup · Department and Level replace User groups · 11 jobs · None, View, Edit, Manage</p>
   </header>
 
   <!-- 1. The grid -->
   <section class="mk-part" id="grid">
     <h2>Levels by department</h2>
-    <p class="mk-sub">A person takes their department's column for their level. Change a cell here and everyone at that level changes with it.</p>
+    <p class="mk-sub">A person takes their department's column for their level. Change a cell here and everyone at that level changes with it. Below Lead, the client's price on a creator booking is hidden.</p>
     <div class="strip" role="group" aria-label="Department" id="deptStrip">
       <button type="button" data-dept="creative" aria-pressed="true">Creative</button>
       <button type="button" data-dept="marketing" aria-pressed="false">Marketing</button>
@@ -162,7 +162,7 @@
           <li>Jay can <b>view</b> Reports and ads. <span class="chip">+ Exception</span></li>
           <li>Jay can <b>scan</b> shared equipment out and back.</li>
           <li>Jay can use AI. Jay cannot send email or WhatsApp.</li>
-          <li>No access to Creators, Documents, Money, People, Team admin or Settings.</li>
+          <li>No access to Creators, Documents, Client money, Supplier and creator payments, People, Team admin or Settings.</li>
         </ul>
       </div>
       <div class="card">
@@ -171,6 +171,7 @@
           <dt>Department</dt><dd>Creative</dd>
           <dt>Level</dt><dd>Intern</dd>
           <dt>Clients</dt><dd>Every client</dd>
+          <dt>Reports to</dt><dd>Pat</dd>
         </dl>
         <h3 style="margin-top:16px">Exceptions (1)</h3>
         <div class="exrow"><div>+ Reports and ads: View<small>Example of an exception, added by an admin</small></div><button type="button" class="btn btn-sm">Remove</button></div>
@@ -211,21 +212,21 @@
     <h2>Today's colleagues on the new model</h2>
     <p class="mk-sub">13 colleagues (the System account is left out). Read from the live database, 6 Dec 2026.</p>
     <div class="card"><div class="tw"><table class="stack" aria-label="Colleagues mapped">
-      <thead><tr><th>Colleague</th><th>Designation</th><th>Group today</th><th>Proposed</th><th>What changes</th></tr></thead>
+      <thead><tr><th>Colleague</th><th>Designation</th><th>Group today</th><th>Proposed</th><th>Reports to</th><th>What changes</th></tr></thead>
       <tbody>
-        <tr><td class="job">Chris</td><td>Executive Director</td><td>Admin</td><td>Management · Admin</td><td class="chg"><span class="dot d-ok"></span>No change</td></tr>
-        <tr><td class="job">Tom</td><td>Creative Director</td><td>Admin</td><td>Management · Admin</td><td class="chg"><span class="dot d-ok"></span>No change</td></tr>
-        <tr><td class="job">Pat</td><td>Art Director</td><td>Team</td><td>Creative · Lead</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Supplier bank details (Money: Edit)</td></tr>
-        <tr><td class="job">Lim</td><td>Production Lead</td><td>Team</td><td>Creative · Lead</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Supplier bank details (Money: Edit)</td></tr>
-        <tr><td class="job">Jie</td><td>Production Executive</td><td>Team</td><td>Creative · Lead <span class="chip">Decide</span></td><td class="chg"><span class="dot d-late"></span>At Executive, <b>loses</b> Manage on Content, Reports and Creators, Edit on Clients, Documents and Money, and sending email and WhatsApp. Held at Lead until you decide.</td></tr>
-        <tr><td class="job">Lee</td><td>Senior Project Manager</td><td>Team</td><td>Marketing · Lead</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Supplier bank details (Money: Edit)</td></tr>
-        <tr><td class="job">Qiao</td><td>Project Manager</td><td>Team</td><td>Marketing · Lead</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Supplier bank details (Money: Edit)</td></tr>
-        <tr><td class="job">Claire</td><td>Media Ads Specialist</td><td>Ads Specialist</td><td>Marketing · Executive</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Edit on Content Review, Video Scripts, Short Links; View on Clients and sales</td></tr>
-        <tr><td class="job">Jay</td><td>Multimedia Intern</td><td>Intern</td><td>Creative · Intern</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> editing a client (contacts, brand, calls) and Reports' White label. <b>Gains</b> View on leads, quotations, service lines, letters; Edit on Short Links</td></tr>
-        <tr><td class="job">Terra</td><td>Marketing Intern</td><td>Intern</td><td>Marketing · Intern</td><td class="chg"><span class="dot d-late"></span>As Jay</td></tr>
-        <tr><td class="job">Ben</td><td>Business Development</td><td>Business Development</td><td>Sales · Executive <span class="chip">Own clients</span></td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Edit on Brand and Checklists; View on Content Review, Video Scripts, Short Links, the rate card</td></tr>
-        <tr><td class="job">Kim</td><td>Business Development Executive</td><td>Namecard</td><td>Sales · Executive <span class="chip">− Clients and sales</span> <span class="chip">− Content</span></td><td class="chg"><span class="dot d-ok"></span>No change: today's card and Scan only, held by two open exceptions. Without them, <b>gains</b> Sales · Executive whole.</td></tr>
-        <tr><td class="job">Xue</td><td>Marketing Executive</td><td>Intern (inactive)</td><td>Marketing · Executive</td><td class="chg"><span class="dot d-off"></span>Inactive: no access today. If set active, <b>gains</b> Reports: Manage over the Intern group</td></tr>
+        <tr><td class="job">Chris</td><td>Executive Director</td><td>Admin</td><td>Management · Admin</td><td>—</td><td class="chg"><span class="dot d-ok"></span>No change</td></tr>
+        <tr><td class="job">Tom</td><td>Creative Director</td><td>Admin</td><td>Management · Admin</td><td>—</td><td class="chg"><span class="dot d-ok"></span>No change</td></tr>
+        <tr><td class="job">Pat</td><td>Art Director</td><td>Team</td><td>Creative · Lead</td><td>A Director</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Supplier bank details. Keeps Client money</td></tr>
+        <tr><td class="job">Lee</td><td>Senior Project Manager</td><td>Team</td><td>Marketing · Lead</td><td>A Director</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Supplier bank details. Keeps Client money</td></tr>
+        <tr><td class="job">Lim</td><td>Production Lead</td><td>Team</td><td>Creative · Executive</td><td>Pat</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> Manage on My Work, Content Review, Video Scripts and Short Links (deletes become requests; task times, workflows and moving anyone's task go), Manage on Reports (Transfer), Manage on Creators and creator payments, Client money (client billing, the campaign invoice) and the client's price on creator bookings. <b>Gains</b> Supplier bank details. Keeps Clients, Documents, Suppliers, sending email and WhatsApp.</td></tr>
+        <tr><td class="job">Jie</td><td>Production Executive</td><td>Team</td><td>Creative · Executive</td><td>Pat</td><td class="chg"><span class="dot d-late"></span>As Lim</td></tr>
+        <tr><td class="job">Qiao</td><td>Project Manager</td><td>Team</td><td>Marketing · Executive</td><td>Lee</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> Manage on My Work, Content Review, Video Scripts and Short Links (deletes become requests; task times, workflows and moving anyone's task go), Manage on Creators and creator payments, Client money (client billing, the campaign invoice) and the client's price on creator bookings. <b>Gains</b> Supplier bank details. Keeps Clients, Documents, Suppliers, sending email and WhatsApp. Keeps Reports: Manage.</td></tr>
+        <tr><td class="job">Claire</td><td>Media Ads Specialist</td><td>Ads Specialist</td><td>Marketing · Executive</td><td>Lee</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Edit on Clients and sales (every client), Content Review, Video Scripts, Short Links, Creators, Documents, Suppliers and Supplier and creator payments; sending email and WhatsApp. Loses nothing</td></tr>
+        <tr><td class="job">Jay</td><td>Multimedia Intern</td><td>Intern</td><td>Creative · Intern</td><td>Pat</td><td class="chg"><span class="dot d-late"></span><b>Loses</b> editing a client (contacts, brand, calls) and Reports' White label. <b>Gains</b> View on leads, quotations, service lines, letters; Edit on Short Links</td></tr>
+        <tr><td class="job">Terra</td><td>Marketing Intern</td><td>Intern</td><td>Marketing · Intern</td><td>Lee</td><td class="chg"><span class="dot d-late"></span>As Jay</td></tr>
+        <tr><td class="job">Ben</td><td>Business Development</td><td>Business Development</td><td>Sales · Executive <span class="chip">Own clients</span></td><td>Not set</td><td class="chg"><span class="dot d-wait"></span><b>Gains</b> Edit on Brand and Checklists; View on Content Review, Video Scripts, Short Links, the rate card</td></tr>
+        <tr><td class="job">Kim</td><td>Business Development Executive</td><td>Namecard</td><td>Sales · Executive <span class="chip">− Clients and sales</span> <span class="chip">− Content</span></td><td>Not set</td><td class="chg"><span class="dot d-ok"></span>No change: today's card and Scan only, held by two open exceptions. Without them, <b>gains</b> Sales · Executive whole</td></tr>
+        <tr><td class="job">Xue</td><td>Marketing Executive</td><td>Intern (inactive)</td><td>Marketing · Executive</td><td>Lee</td><td class="chg"><span class="dot d-off"></span>Inactive: no access today. If set active, <b>gains</b> over the Intern group: Reports: Manage, every client part, Creators, Documents, Suppliers, payments, sending email and WhatsApp</td></tr>
       </tbody>
     </table></div></div>
   </section>
@@ -253,14 +254,20 @@
           <td class="mono" data-l="View">campaigns: view</td>
           <td class="mono" data-l="Edit">campaigns: work</td>
           <td class="mono" data-l="Manage">campaigns: manage</td></tr>
-        <tr><td class="job">Documents<span class="opt">Holds Suppliers</span></td>
-          <td class="mono" data-l="View">register, suppliers, clients.documents: view</td>
-          <td class="mono" data-l="Edit">register, suppliers, clients.documents: work</td>
-          <td class="mono" data-l="Manage">register, suppliers, clients.documents: manage</td></tr>
-        <tr><td class="job">Money<span class="opt">Replaces Sensitive details</span></td>
-          <td class="mono" data-l="View">sensitive_on; clients.billing, campaigns.pay, suppliers.pay: view</td>
-          <td class="mono" data-l="Edit">sensitive_on; clients.billing, campaigns.pay, suppliers.pay: work</td>
-          <td class="mono" data-l="Manage">sensitive_on; clients.billing, campaigns.pay: manage; suppliers.pay: work</td></tr>
+        <tr><td class="job">Documents</td>
+          <td class="mono" data-l="View">register, clients.documents: view</td>
+          <td class="mono" data-l="Edit">register, clients.documents: work</td>
+          <td class="mono" data-l="Manage">register, clients.documents: manage</td></tr>
+        <tr><td class="job">Client money<span class="opt">Lead and above</span></td>
+          <td class="mono" data-l="View">sensitive_on; clients.billing, campaigns.finance: view</td>
+          <td class="mono" data-l="Edit">sensitive_on; clients.billing, campaigns.finance: work (billing details, invoices, Bukku invoices and payments, POS)</td>
+          <td class="mono" data-l="Manage">sensitive_on; clients.billing, campaigns.finance: manage</td></tr>
+        <tr><td class="job">Supplier and creator payments<span class="opt">Holds Suppliers</span></td>
+          <td class="mono" data-l="View">sensitive_on; suppliers, suppliers.pay, campaigns.pay: view; clients.billing: none</td>
+          <td class="mono" data-l="Edit">sensitive_on; suppliers, suppliers.pay, campaigns.pay: work; clients.billing: none</td>
+          <td class="mono" data-l="Manage">sensitive_on; suppliers, campaigns.pay: manage; suppliers.pay: work</td></tr>
+        <tr><td class="job">Margin<span class="opt">Hidden below Lead</span></td>
+          <td class="mono" colspan="3">campaign_options.rate, creators.client_rate and a creator's Billed totals (the client's price): proposed key campaigns.rate, View at Lead and above. The Margin figure (client price less creator fee) and Performance revenue and profit: team.perfadmin, an admin's, unchanged. Hidden as get_creator hides margin today: the function answers null and the page draws nothing. Quotations and the rate card hold client prices only, no cost or margin field.</td></tr>
         <tr><td class="job">People</td>
           <td class="mono" data-l="View">register.hr: view; ops.outstation: view</td>
           <td class="mono" data-l="Edit">register.hr: work; team.hiring: manage; ops.outstation: view</td>
@@ -278,7 +285,7 @@
           <td class="mono lv-none" data-l="Edit">Not offered</td>
           <td class="mono" data-l="Manage">team.settings, team.upgrade, team.perfadmin, ops.numbering, register.types, reports.meta, reports.ai, clients.vic, campaigns.files_delete: manage</td></tr>
         <tr><td class="job">Tools on each level</td>
-          <td class="mono" colspan="3">ai_on, email_on, whatsapp_on: one tick each in the level's cell, as the group switches today. Retired: <span class="mono">can_*</span> columns, per-member access maps (become exceptions), group slugs.</td></tr>
+          <td class="mono" colspan="3">ai_on, email_on, whatsapp_on: one tick each in the level's cell, as the group switches today. Reports to: stored on the person (today team_roles.reports_to, per group). Retired: <span class="mono">can_*</span> columns, per-member access maps (become exceptions), group slugs.</td></tr>
       </tbody>
     </table></div></div>
   </section>
@@ -288,11 +295,10 @@
     <h2>For QR to decide</h2>
     <div class="card">
       <ol class="qs">
-        <li>Jie: Creative · Lead (today's access) or Executive (as the designation reads)?</li>
         <li>Interns: Clients and sales at View (no client edits, but sees quotations) or Edit?</li>
         <li>Kim: two exceptions, or a sixth level, Card only?</li>
-        <li>Suppliers under Documents, or Creators renamed Creators and suppliers?</li>
-        <li>The four Leads gain Supplier bank details: accept, or Money at View for Lead?</li>
+        <li>Add campaigns.rate? Without it an Executive sees both the client's price and the creator's fee, so the margin can be worked out.</li>
+        <li>Sales has no Lead: who do Ben and Kim report to?</li>
       </ol>
     </div>
   </section>
@@ -301,15 +307,15 @@
 </main>
 <script>
 (function () {
-  var JOBS = ['Clients and sales', 'Content and review', 'Reports and ads', 'Creators', 'Documents', 'Money', 'People', 'Assets', 'Team admin', 'Settings'];
+  var JOBS = ['Clients and sales', 'Content and review', 'Reports and ads', 'Creators', 'Documents', 'Client money', 'Supplier and creator payments', 'People', 'Assets', 'Team admin', 'Settings'];
   var LEVELS = ['Intern', 'Executive', 'Lead', 'Director', 'Admin'];
   var W = { N: 'None', V: 'View', E: 'Edit', M: 'Manage' };
-  var ALL_M = 'MMMMMMMMMM';
+  var ALL_M = 'MMMMMMMMMMM';
   var P = {
-    creative:   { cells: ['VENNNNNENN', 'VEVVVNNENN', 'EMMMEENENN', 'MMMMMMVMVN', ALL_M], tools: ['AI', 'AI', 'AI, email, WhatsApp', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] },
-    marketing:  { cells: ['VENNNNNENN', 'VEMNNNNENN', 'EMMMEENENN', 'MMMMMMVMVN', ALL_M], tools: ['AI', 'AI', 'AI, email, WhatsApp', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] },
-    sales:      { cells: ['EVNNNNNENN', 'EVNNNNNENN', 'MVVNEENENN', 'MMVVMMVMVN', ALL_M], tools: ['None', 'None', 'AI, email, WhatsApp', 'All', 'All'], scope: ['Own', 'Own', 'All', 'All', 'All'] },
-    management: { cells: ['VVNNVNVENN', 'VVVVEEEEVN', 'EEEEMMMMEN', 'MMMMMMMMMN', ALL_M], tools: ['AI', 'AI, email', 'AI, email, WhatsApp', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] }
+    creative:   { cells: ['VENNNNNNENN', 'EEEEENENENN', 'EMMMEEMNENN', 'MMMMMMMVMVN', ALL_M], tools: ['AI', 'AI, email, WhatsApp', 'All', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] },
+    marketing:  { cells: ['VENNNNNNENN', 'EEMEENENENN', 'EMMMEEMNENN', 'MMMMMMMVMVN', ALL_M], tools: ['AI', 'AI, email, WhatsApp', 'All', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] },
+    sales:      { cells: ['EVNNNNNNENN', 'EVNNNNNNENN', 'MVVVEEVNENN', 'MMVVMMMVMVN', ALL_M], tools: ['None', 'None', 'All', 'All', 'All'], scope: ['Own', 'Own', 'All', 'All', 'All'] },
+    management: { cells: ['VVNNVNNVENN', 'VVVVEEEEEVN', 'EEEEMMMMMEN', 'MMMMMMMMMMN', ALL_M], tools: ['AI', 'AI, email', 'All', 'All', 'All'], scope: ['All', 'All', 'All', 'All', 'All'] }
   };
   var t = document.getElementById('gridTable');
   function cls(c) { return c === 'N' ? 'lv-none' : c === 'M' ? 'lv-m' : ''; }
