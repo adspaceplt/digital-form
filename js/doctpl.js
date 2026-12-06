@@ -297,7 +297,7 @@
       title: 'Who can use it', body: builtinName(x), go: 'Save', wait: true,
       fields: [
         { name: 'section', label: 'Section', half: true, choices: useChoices(true), value: x.use_section },
-        { name: 'level', label: 'Level', half: true, choices: USE_LEVELS, value: x.use_level || 'work' }]
+        { name: 'level', label: 'Access', half: true, choices: USE_LEVELS, value: x.use_level || 'work' }]
     }, function (v) {
       return db.rpc('doc_access_set', { p_kind: x.kind, p_key: x.key, p_section: v.section, p_level: v.level }).then(function (r) {
         var d = r.data || {};
