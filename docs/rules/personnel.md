@@ -41,7 +41,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   until none stands; never stored; each read filed by the database (a count).
   The basic rate is the salary in force today (confirmed once the Confirm
   Date has passed). Company defaults are Settings, HR and health: AutoCount HRMS
-  (`personnel_settings_set`, `team.settings`, each from its list); a
+  (`personnel_settings_set`, `team.settings`, each from its list), the
+  employee columns the template once typed among them (Active in AutoCount,
+  Company partner, Leave requires replacement, Time Attendance, Face
+  Recognition; QR's G1, 2026-12-07), a colleague foreign whose nationality
+  is not the profile's country by name; a
   department's AutoCount code is `departments.ac_code`
   (`department_ac_code_set`, `taken`, `bad-code`).
 - On a Confirm Date (join date plus probation months, MYT) every active
