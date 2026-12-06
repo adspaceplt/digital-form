@@ -12,7 +12,8 @@
 -- kind by key (layer 1), never by its words.
 -- WHAT IT CHANGES
 --   * `auto_send_kinds()`: every automatic send's kind and its English
---     label (immutable, the database's copy).
+--     label (immutable, the database's copy; the pages' is the console's
+--     own lines, `ADspaceWords.AUTO`, so no client page downloads it).
 --   * `hiring_events.mail_kind`: the automatic email a candidate's history
 --     row is about, one of `auto_send_kinds()`; the three automatic hiring
 --     emails (the voice screening's reminder and closed notice, an offer's or
@@ -42,15 +43,16 @@
 
 /* Every send the portal makes by itself, its kind (the Email log's, a
    WhatsApp purpose after `wa_`) and its English label. The pages' copy is
-   `ADspaceWords.AUTO` (js/words.js); a new automatic send joins both. */
+   `ADspaceWords.AUTO` (admin/index.html #consoleLines); a new automatic
+   send joins both. */
 create or replace function public.auto_send_kinds()
 returns jsonb language sql immutable set search_path = public as $$
   select jsonb_build_object(
     'hiring_screen_reminder', 'Reminder sent automatically: voice screening',
-    'hiring_screen_expired', 'Notice sent automatically: voice screening closed',
+    'hiring_screen_expired', 'Notice sent automatically: voice screening expired',
     'hiring_expired', 'Notice sent automatically: offer or contract expired',
-    'team_digest', 'Reminder sent automatically: daily summary',
-    'team_urgent', 'Reminder sent automatically: urgent item',
+    'team_digest', 'Reminder sent automatically: daily reminder',
+    'team_urgent', 'Reminder sent automatically: urgent reminder',
     'pos_receipt', 'Receipt sent automatically: payment',
     'creator_received', 'Email sent automatically: details received',
     'creator_review', 'Email sent automatically: details to review',
@@ -59,7 +61,7 @@ returns jsonb language sql immutable set search_path = public as $$
     'creator_request', 'Email sent automatically: payment request',
     'creator_posted', 'Email sent automatically: post recorded',
     'creator_paid', 'Email sent automatically: payment sent',
-    'wa_reminder', 'Reminder sent automatically: colleague',
+    'wa_reminder', 'Reminder sent automatically: team reminder',
     'wa_creator', 'Message sent automatically: booking confirmed',
     'wa_creator_changed', 'Message sent automatically: payment details changed',
     'wa_quote_ready', 'Message sent automatically: quotation ready')
@@ -88,14 +90,14 @@ end $$;
 update public.hiring_events set mail_kind = 'hiring_screen_reminder',
        detail = public.hiring_mail_said(case when detail like '% emailed to the candidate.' then 'sent'
                                              when detail like '%could not be verified.' then 'unknown' else 'failed' end)
- where mail_kind is null and actor = 'Portal' and action = 'candidate.email' and detail like 'Voice screening reminder %';
+ where mail_kind is null and action = 'candidate.email' and detail like 'Voice screening reminder %';
 update public.hiring_events set mail_kind = 'hiring_screen_expired',
        detail = public.hiring_mail_said(case when detail like '% emailed to the candidate.' then 'sent'
                                              when detail like '%could not be verified.' then 'unknown' else 'failed' end)
- where mail_kind is null and actor = 'Portal' and action = 'candidate.email' and detail like 'Voice screening closed notice %';
+ where mail_kind is null and action = 'candidate.email' and detail like 'Voice screening closed notice %';
 update public.hiring_events set mail_kind = 'hiring_expired',
        detail = regexp_replace(regexp_replace(detail, '^Expiry notice for ', ''), ' (emailed|sent|could)', ': \1')
- where mail_kind is null and actor = 'Portal' and action = 'candidate.email' and detail like 'Expiry notice for %';
+ where mail_kind is null and action = 'candidate.email' and detail like 'Expiry notice for %';
 
 /* Close: no response (QR, 7 Dec 2026). The check is restated only while it
    lacks `noreply`, so a re-run never narrows it. */

@@ -22859,7 +22859,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!hr || !hc) return hNo('not-found');
         if (hr !== 'admin') return hNo('denied');
         var oc = args.p_outcome;
-        if (['proceed', 'pool', 'not', 'reopen'].indexOf(oc) < 0) return hNo('bad-outcome');
+        if (['proceed', 'pool', 'not', 'noreply', 'reopen'].indexOf(oc) < 0) return hNo('bad-outcome');
         if (hc.stage === 'hired') return hNo('closed');
         var was = hc.outcome || null, wnote = hc.outcome_note || null;
         if (oc === 'reopen') {
@@ -22880,8 +22880,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var hMeets = [];
         DB.hiring_interviews.forEach(function (i) { if (i.candidate_id === hc.id && (['invited', 'none'].indexOf(i.state) > -1 ||
           (oc !== 'proceed' && (i.state === 'picked' || (i.state === 'confirmed' && !i.held_at))))) { i.state = 'cancelled'; if (i.meeting_event_id) hMeets.push(i.id); } });
-        hLog(hc.id, 'candidate.decided', oc === 'proceed' ? 'Proceed' : oc === 'pool' ? 'Keep in talent pool' : 'Do not proceed');
-        return hOk({ was: was, email: oc !== 'proceed', meets: hMeets });
+        hLog(hc.id, 'candidate.decided', oc === 'proceed' ? 'Proceed' : oc === 'pool' ? 'Keep in talent pool' : oc === 'noreply' ? 'Closed: no response' : 'Do not proceed');
+        return hOk({ was: was, email: oc === 'pool' || oc === 'not', meets: hMeets });
       }
 
       if (name === 'hiring_outcome_mail_queue') {
@@ -22983,9 +22983,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }).sort(function (a, b) { return a.role === b.role ? (a.name < b.name ? -1 : 1) : a.role === 'owner' ? -1 : 1; }),
           events: DB.hiring_events.filter(function (e) {
             return e.candidate_id === hc.id && (hr === 'admin' || (hr === 'owner' && ['candidate.document', 'candidate.link', 'candidate.hired'].indexOf(e.action) < 0 &&
+              e.mail_kind !== 'hiring_expired' &&
               !(e.action === 'candidate.email' && /^(Employment (Offer|Contract)|Confirmation of|Expiry notice)/.test(e.detail || ''))));
           }).slice(0, 100)
-            .map(function (e) { return { actor: e.actor, action: e.action, detail: e.detail, created_at: e.created_at }; }) });
+            .map(function (e) { var o = { actor: e.actor, action: e.action, detail: e.detail, created_at: e.created_at }; if (e.mail_kind) o.mail_kind = e.mail_kind; return o; }) });
       }
       if (name === 'hiring_save') {
         if (!hr) return hNo('not-found');

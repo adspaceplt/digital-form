@@ -677,10 +677,10 @@
     var body = { proceed: c.name + ' moves to Offer. The offer will be prepared in the next step.',
       pool: c.name + ' will be asked on their page to agree to ' + AGENCY.trading_name + ' keeping their application. If they do not agree, their details will be deleted.',
       not: c.name + '\'s application will be closed. Their details will be deleted after the period set in Settings (Closed candidates kept).',
-      noreply: c.name + '\'s application will be closed with no reply received. No email is sent. Their details will be deleted after the period set in Settings (Closed candidates kept).' }[o];
+      noreply: c.name + '\'s application will be closed, as no response was received. ' + 'No email will be sent. Their details will be deleted after the period set in Settings (Closed candidates kept).' }[o];
     var f = [{ name: 'note', label: 'Note', rows: 2, required: false, placeholder: 'Optional', note: 'Seen by the team only.' }];
     if (mails) f = f.concat(mailFields(o, true));
-    window.ADspaceConfirm.ask({ title: REC[o] + '?', go: o === 'noreply' ? 'Close application' : REC[o], tone: o === 'not' || o === 'noreply' ? 'warn' : '', wait: true, body: body, fields: f },
+    window.ADspaceConfirm.ask({ title: o === 'noreply' ? 'Close application?' : REC[o] + '?', go: o === 'noreply' ? 'Close application' : REC[o], tone: o === 'not' || o === 'noreply' ? 'warn' : '', wait: true, body: body, fields: f },
     function (v) {
       /* The decision first, then the Google Meets of the interviews it
          cancelled (the review of 2026-11-24: removed first, a refused

@@ -466,35 +466,6 @@
     serialShape: 'Enter a reference of 3 to 40 characters: letters, digits, slashes, dots, underscores or dashes.',
     issuerName: 'Your name is not set. Set it on the Team page, then issue the letter.',
   };
-  /* What the portal sends by itself names itself in every history and log
-     (QR, 7 Dec 2026: never a bare Email by Portal): the candidate's
-     history, Messages' Email log and WhatsApp. A key is the Email log's
-     kind (`mail_log`, `hiring_events.mail_kind`), a WhatsApp purpose
-     after `wa_`. The database's copy is `auto_send_kinds()`, held equal
-     by `tests/autosendsql.js`; a new automatic send joins both. */
-  W.AUTO = {
-    hiring_screen_reminder: ['Reminder sent automatically: voice screening', '自动发送的提醒：语音筛选'],
-    hiring_screen_expired: ['Notice sent automatically: voice screening closed', '自动发送的通知：语音筛选已关闭'],
-    hiring_expired: ['Notice sent automatically: offer or contract expired', '自动发送的通知：录用函或合同已过期'],
-    team_digest: ['Reminder sent automatically: daily summary', '自动发送的提醒：每日摘要'],
-    team_urgent: ['Reminder sent automatically: urgent item', '自动发送的提醒：紧急事项'],
-    pos_receipt: ['Receipt sent automatically: payment', '自动发送的收据：付款'],
-    creator_received: ['Email sent automatically: details received', '自动发送的邮件：已收到资料'],
-    creator_review: ['Email sent automatically: details to review', '自动发送的邮件：待审核资料'],
-    creator_approved: ['Email sent automatically: details approved', '自动发送的邮件：资料已批准'],
-    creator_changed: ['Email sent automatically: details changed', '自动发送的邮件：资料已更改'],
-    creator_request: ['Email sent automatically: payment request', '自动发送的邮件：付款请求'],
-    creator_posted: ['Email sent automatically: post recorded', '自动发送的邮件：发布已记录'],
-    creator_paid: ['Email sent automatically: payment sent', '自动发送的邮件：付款已发出'],
-    wa_reminder: ['Reminder sent automatically: colleague', '自动发送的提醒：同事'],
-    wa_creator: ['Message sent automatically: booking confirmed', '自动发送的消息：预约已确认'],
-    wa_creator_changed: ['Message sent automatically: payment details changed', '自动发送的消息：付款资料已更改'],
-    wa_quote_ready: ['Message sent automatically: quotation ready', '自动发送的消息：报价已备好']
-  };
-  /* The label of an automatic send, '' for a kind a person sends. */
-  W.autoSent = function (kind, zh) { var a = W.AUTO[kind]; return a ? a[zh ? 1 : 0] : ''; };
-  /* Who sent it, where a history names a sender. */
-  W.autoWho = function (zh) { return zh ? '自动' : 'Automatic'; };
   /* A notice's glyph by its title, English or 中文 (the cover family,
      2026-11-22): js/maintenance.js draws it in the locks' disc wherever a
      cover's title is one of these and the page named none (`data-glyph`). */
