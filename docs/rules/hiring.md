@@ -263,7 +263,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Proceed (stage Offer), Keep in talent pool (the candidate asked on their
   page, `careers_pool`, anon: agreed kept `hiring_pool_months`, 12, from
   then; declined closed) or Not proceed (closed); Reopen is the way back,
-  Undo where it happened. The decision's note stays with the team; Keep in
+  Undo where it happened. Close: no response (QR, 7 Dec 2026), HR's alone
+  in the candidate's ⋯ at any stage short of Hired or Closed, is the outcome
+  `noreply` (`hiring_decide`): Closed, filed Closed: no response, no email,
+  the candidate's page reading it as any closed application; a candidate is
+  never closed for silence by itself. The decision's note stays with the team; Keep in
   talent pool and Not proceed email the candidate (`hiring-mail`
   `outcome`, a tick in the question, Email the candidate where it did not
   go). `hiring_retention` (pg_cron `hiring-retention`, 03:50 MYT) removes a
@@ -559,6 +563,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     Summary row.
 - Voice screening's emails after the invitation (`2026-11-30-voice-reminders.sql`, the user, 29 Nov): a screening still open (sent, or written answers not begun) `voice_remind_days` (2, 1 to 6, Settings › Hiring › Time limits) before its Complete by is emailed one reminder (`screen_reminder`, Start screening; pg_cron `voice-remind` at 08:37 Malaysia time queues it once, `voice_remind_due`, never one sent on or after its reminder day; the drain claims it again only while open, `voice_remind_claim`); a screening `voice_expire` files expired is emailed once that it closed, with the careers reply-to (`screen_expired`, trigger `hiring_screens_expired_kick`, `voice_expired_mail_claim`, filed within the day alone); never for a removed or closed candidate. Both automatic emails with their own switch, sent by hiring-mail's drain from Careers' sender, filed `hiring_screen_reminder` and `hiring_screen_expired`.
 - The call's end (`2026-12-01-voice-wrap-up.sql`, the user, 1 Dec): the interviewer cannot see the clock, so at Call wrap-up starts at (`voice_wrap_s`, 30, 15 to 120 seconds left) and Call ends at (`voice_close_s`, 10, 5 to 60, fewer than Wrap up at; Settings › Hiring › Time limits) the candidate's page sends it one `contextual_update` each (`js/voice.js` `NUDGE`; voice-start answers `wrap_s` and `close_s`); the limit's hard stop stays behind them. From Wrap up at `next_question` answers done with `wrap`, counted from `call_started_at`, and each question not asked is recorded `unreached` (no answer, no rating), HR reading Not completed under it; an answer recorded later takes one back as voice. Cutting questions short is fine.
+- An email the portal sends a candidate by itself (the screening's
+  reminder and closed notice, an offer's or contract's expiry notice) is
+  filed in the history with its kind (`hiring_events.mail_kind`, one of
+  `auto_send_kinds()`), its detail what became of it
+  (`hiring_mail_said`), and drawn as its label by Automatic
+  (`ADspaceWords.autoSent`, AUTOMATIC SENDS NAMED, 2026-12-07).
 - Every candidate email names the candidate's request reference on its own line before the sign-off (`Reference: {reference}`, `request_ref` read through `hiring_mail_ref`; a candidate with none reads no line, `fill` dropping a labelled line of one empty field); an Offer's or Contract's own number is `{document reference}`, never `{reference}` (`voicemailsql`, `hiringmailfn`).
 - The screening is a warm conversation, never an interrogation (the user,
   29 Nov, 8:40pm): the agent welcomes the candidate as the agency's
