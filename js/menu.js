@@ -263,6 +263,10 @@
         if (e.parentNode === menu) return;
         e.className = 'kmenu-item';
         e.setAttribute('role', 'menuitem');
+        /* A menu item is words alone: the button's act glyph and pending
+           ring stay on the row (`js/acts.js` draws them again there). */
+        Array.prototype.forEach.call(e.querySelectorAll('svg[data-act], .btn-spin'), function (x) { x.remove(); });
+        e.style.width = '';
         if (e.hasAttribute('data-lead')) menu.insertBefore(e, menu.firstChild); else menu.appendChild(e);
       };
       /* What an earlier run stood beside the act goes back first. */
