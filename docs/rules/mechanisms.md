@@ -58,7 +58,9 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   function's day and hour read `agency_tz()` (`docs/rules/database.md`),
   `js/clock.js` its offset from `ADspaceAgency.time_zone` (`ADspaceClock.ZONE`,
   `OFFSET`, `SUFFIX`), `js/money.js` the home currency, locale, the tax's
-  name and its zone, and a page never types the zone, `+08:00`,
+  name and its zone (a tax's name in words, `incl. SST`, a template's
+  name, the client record's line, is `tax_label`; an official form field,
+  SST Registration No., keeps its own words; QR's B1, 2026-12-07), and a page never types the zone, `+08:00`,
   `8 * 3600000`, `GMT+8` or `en-MY` (it reads `ADspaceClock.SUFFIX`, `.OFFSET`,
   `.GMT` the label beside a time, `.dayNo(t)` a moment's calendar day as a
   count, `ADspaceAgency.time_zone`, `.locale`; 2026-11-29).

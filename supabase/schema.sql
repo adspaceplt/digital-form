@@ -45197,20 +45197,6 @@ insert into public.personnel_settings (key, value) values
 on conflict (key) do nothing;
 
 /* What each setting may hold. */
-create or replace function public.personnel_setting_spec()
-returns jsonb
-language sql immutable set search_path = public as $$
-  select '{"payment_by":"Bank Transfer|Cash|Cheque","wages_type":"Monthly|Daily|Hourly|Piece Rate",
-    "pay_frequency":"Monthly|Fortnightly",
-    "epf_code":"5.5% & 6.5%|9% & RM5|11% & RM5|9% & 13%|5.5% & RM5|0% & 4%|11% & 13%",
-    "socso_category":"Employment Injury Scheme and Invalidity (Category 1)|Employment Injury Scheme (Category 2)",
-    "tax_status":"Resident|Non-Resident|Return Expert Program|Knowledge Worker (Iskandar)|Position of C Suite",
-    "socso_status":"New Employee|Resigned|Pass Away|On SOCSO Medical Leave|On No-paid Leave",
-    "entitlement_group":"*","calendar":"*","branch":"*","eclaim":"0|1","eleave":"0|1","pay_eis":"0|1","pay_hrdf":"0|1",
-    "epf_borne":"0|1","socso_borne":"0|1","eis_borne":"0|1","tax_by_employer":"0|1","socso_eis_relief":"0|1",
-    "skbbk_exempted":"0|1"}'::jsonb
-$$;
-revoke all on function public.personnel_setting_spec() from public, anon, authenticated;
 
 /* The employee record form's fields, the page's FIELDS (js/personnel.js):
    each key's kind (t:n words of n characters at most, d a date, y a year,
@@ -52306,78 +52292,6 @@ grant execute on function public.perf_recognition_decide(text, uuid, text) to au
 /* The month's score: the issues taken off, then the confirmed recognitions
    counted in the month added, held to the month's limit. */
 
-create or replace function public.perf_settings_set(p_token text, p_from date, p_values jsonb)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare
-  v_err text; v_me public.team_members; v_from date; v_k text; v_v numeric; v_was numeric;
-  v_changed jsonb := '[]'::jsonb;
-  v_keys constant text[] := array['prize_individual', 'prize_department', 'prize_department_min_total',
-    'flex_team_share', 'flex_member_min', 'bonus_pool_revenue',
-    'bonus_pool_profit_pct', 'trip_revenue', 'bonus_months_b', 'units_a', 'units_b', 'units_c', 'commission_min',
-    'grade_a', 'grade_b', 'grade_c', 'grade_d', 'ded_l1', 'ded_l2', 'ded_l3', 'ded_l4', 'ded_repeat', 'ded_late',
-    'ded_cap', 'dispute_days', 'remind_before_days', 'remind_again_days', 'ded_vic',
-    'rec_points', 'rec_cap', 'rec_confirm'];
-  v_a numeric; v_b numeric; v_c numeric; v_d numeric;
-begin
-  v_err := public.perf_check(p_token, 'work');
-  if v_err is not null then return jsonb_build_object('error', v_err); end if;
-  if not public.perf_is_admin() then return jsonb_build_object('error', 'admin-only'); end if;
-  v_me := public.ops_me();
-  v_from := date_trunc('quarter', p_from)::date;
-  if v_from is null or v_from < date '2026-07-01' then return jsonb_build_object('error', 'before-first'); end if;
-  if jsonb_typeof(p_values) is distinct from 'object' then return jsonb_build_object('error', 'bad-value'); end if;
-  if exists (select 1 from public.perf_rewards r
-              where (r.kind = 'quarter' and r.period >= v_from)
-                 or (r.kind = 'period' and (r.period + interval '6 months')::date > v_from)) then
-    return jsonb_build_object('error', 'confirmed');
-  end if;
-  for v_k in select jsonb_object_keys(p_values) loop
-    if not (v_k = any(v_keys)) or jsonb_typeof(p_values -> v_k) <> 'number' then
-      return jsonb_build_object('error', 'bad-value', 'key', v_k);
-    end if;
-    v_v := (p_values ->> v_k)::numeric;
-    if v_v < 0 or round(v_v, 2) <> v_v
-       or (v_k in ('prize_individual', 'prize_department', 'bonus_pool_revenue', 'trip_revenue') and v_v >= 1e9)
-       or (v_k in ('prize_department_min_total', 'flex_team_share', 'flex_member_min',
-                   'bonus_pool_profit_pct', 'commission_min', 'grade_a', 'grade_b', 'grade_c', 'grade_d',
-                   'ded_l1', 'ded_l2', 'ded_l3', 'ded_l4', 'ded_repeat', 'ded_late', 'ded_cap',
-                   'rec_points', 'rec_cap') and v_v > 100)
-       or (v_k = 'rec_confirm' and v_v not in (0, 1))
-       or (v_k = 'dispute_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k in ('remind_before_days', 'remind_again_days') and (v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'bonus_months_b' and (v_v > 6 or v_v <> trunc(v_v)))
-       or (v_k = 'ded_vic' and (v_v < 1 or v_v > 10))
-       or (v_k in ('units_a', 'units_b', 'units_c') and v_v > 10) then
-      return jsonb_build_object('error', 'bad-value', 'key', v_k);
-    end if;
-  end loop;
-  -- The grade bands stay in order from the quarter on: A above B above C above D.
-  v_a := coalesce((p_values ->> 'grade_a')::numeric, public.perf_setting('grade_a', v_from));
-  v_b := coalesce((p_values ->> 'grade_b')::numeric, public.perf_setting('grade_b', v_from));
-  v_c := coalesce((p_values ->> 'grade_c')::numeric, public.perf_setting('grade_c', v_from));
-  v_d := coalesce((p_values ->> 'grade_d')::numeric, public.perf_setting('grade_d', v_from));
-  if not (v_a > v_b and v_b > v_c and v_c > v_d and v_d > 0) then
-    return jsonb_build_object('error', 'bad-order');
-  end if;
-  for v_k in select jsonb_object_keys(p_values) loop
-    v_v := (p_values ->> v_k)::numeric;
-    v_was := public.perf_setting(v_k, v_from);
-    if v_was is distinct from v_v then
-      insert into public.perf_settings (key, from_period, value, set_by, set_at)
-      values (v_k, v_from, v_v, v_me.id, now())
-      on conflict (key, from_period) do update set value = excluded.value, set_by = excluded.set_by, set_at = now();
-      v_changed := v_changed || jsonb_build_array(jsonb_build_object('key', v_k, 'from', v_was, 'to', v_v));
-    end if;
-  end loop;
-  if jsonb_array_length(v_changed) > 0 then
-    perform public.perf_log(null, null, 'settings_set', jsonb_build_object('from_period', v_from,
-      'word', public.perf_quarter_word(v_from), 'changed', v_changed));
-  end if;
-  return public.perf_settings_read(p_token);
-end $$;
-revoke all on function public.perf_settings_set(text, date, jsonb) from public, anon, authenticated;
-grant execute on function public.perf_settings_set(text, date, jsonb) to authenticated;
 
 create or replace function public.perf_activity(p_limit integer default 200)
 returns jsonb
@@ -52981,37 +52895,6 @@ begin
   perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'health-daily';
   perform cron.schedule('health-daily', '10 0 * * *', 'select public.health_daily()');
 end $$;
-
-create or replace function public.my_hr_remind(p_today date default null)
-returns integer
-language plpgsql security definer set search_path = public as $$
-declare
-  v_today    date := coalesce(p_today, public.health_today());
-  v_again    integer := coalesce(public.perf_setting('remind_again_days', coalesce(p_today, public.health_today())), 3)::integer;
-  v_month    date := date_trunc('month', coalesce(p_today, public.health_today()))::date;
-  v_last     date;
-  m          record;
-  n          integer := 0;
-begin
-  /* Rate yourself alone: the health check-in reminds by itself
-     (`health_daily`, HEALTH CHECK-INS BY WORKLOAD, 2026-11-22). */
-  v_last := (v_month - interval '1 month')::date;
-  if not (extract(day from v_today) = 1 or (v_again > 0 and extract(day from v_today) = 1 + v_again)) then return 0; end if;
-  for m in select t.id from public.team_members t where t.active order by t.id loop
-    if not public.perf_reviewed(m.id) then continue; end if;
-    if public.perf_self_open(m.id, v_last) is not null
-       or exists (select 1 from public.perf_self_ratings s where s.team_member_id = m.id and s.period = v_last) then
-      continue;
-    end if;
-    insert into public.ops_notifications (team_member_id, task_id, kind, title, body, dedupe_key)
-    values (m.id, null, 'perf.remind', 'Rate yourself for ' || public.perf_month_word(v_last) || '.', null,
-            'myhr.remind.' || m.id || '.' || v_today)
-    on conflict (dedupe_key) do nothing;
-    n := n + 1;
-  end loop;
-  return n;
-end $$;
-revoke all on function public.my_hr_remind(date) from public, anon, authenticated;
 
 
 -- END OF HEALTH CHECK-INS BY WORKLOAD ---------------------------------------
@@ -99254,6 +99137,287 @@ end $$;
 revoke all on function public.app_settings_set(date, jsonb) from public, anon;
 grant execute on function public.app_settings_set(date, jsonb) to authenticated;
 
+
+/* Client feedback's interval, seeded where it never was (every reader fell
+   back to 6). */
+insert into public.app_settings (key, from_date, value)
+select 'feedback_quiet_months', date '2023-08-14', 6
+ where not exists (select 1 from public.app_settings s where s.key = 'feedback_quiet_months');
+
+/* AI limits no function reads (ai_cap reads a use, or a colleague's use). */
+delete from public.ai_draft_limits
+ where scope in ('person', 'admin', 'report', 'check', 'report_admin', 'check_admin', 'analysis_admin', 'checklist_admin', 'analytics_admin');
+
+/* A Bukku invoice model is chosen in Settings, never a default. */
+alter table public.bukku_settings alter column campaign_invoice_model drop default;
+-- END OF SAVED SETTINGS READ
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- REMINDERS IN WORKING HOURS (2026-12-07)
+-- ===========================================================================
+-- WHY: QR's sweep, Saved settings = every display (6 Dec 2026), A12, QR's
+-- choice (a): the Health, Asset, Outstation and Overseas access reminders
+-- keep to the team's working days and hours (Settings, Working hours), as
+-- the task reminders do since release 2; they ran on weekends, at night or
+-- at fixed UTC hours.
+-- LAYERS (DESIGN.md §7): business figures (app_settings `work_start`,
+-- `work_end`), read by the database's scheduled jobs.
+-- WHAT IT CHANGES
+--   * `in_work_hours(p_at)`: a new helper (no page calls it): the moment is
+--     on a working day (`is_working_day`: weekdays, no public holiday) and
+--     within `work_start` to `work_end` on that day, in the agency's zone.
+--   * The jobs `health-daily`, `asset-due`, `outstation-reminder`,
+--     `outstation-remind` and `abroad-remind` run their function only while
+--     `in_work_hours()`; health-daily and asset-due run every hour (each
+--     function's notices are deduped by key, so a day's notice is sent
+--     once), the others every 15 minutes at every hour. The functions are
+--     unchanged: what was due outside the hours is sent at the next
+--     working hour.
+-- ORDER: this file alone; no page reads it.
+-- SAFE TO RUN TWICE: create or replace; each job unscheduled by name first.
+-- ROLLBACK: drop function public.in_work_hours(timestamptz) after
+--   rescheduling the jobs as they stood: health-daily '10 0 * * *',
+--   asset-due '7 1 * * *', outstation-reminder and outstation-remind
+--   '*/15 * * * *', abroad-remind '*/15 0-14 * * *', each its plain
+--   `select public.<function>()`.
+-- ===========================================================================
+
+create or replace function public.in_work_hours(p_at timestamptz default null)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_working_day((coalesce(p_at, now()) at time zone public.agency_tz())::date)
+     and (extract(hour from coalesce(p_at, now()) at time zone public.agency_tz()) * 60
+          + extract(minute from coalesce(p_at, now()) at time zone public.agency_tz()))
+         between (s.v_from / 100) * 60 + s.v_from % 100 and (s.v_to / 100) * 60 + s.v_to % 100 - 1
+    from (select coalesce(public.app_setting('work_start', (coalesce(p_at, now()) at time zone public.agency_tz())::date), 1000)::integer as v_from,
+                 coalesce(public.app_setting('work_end', (coalesce(p_at, now()) at time zone public.agency_tz())::date), 1900)::integer as v_to) s;
+$$;
+revoke all on function public.in_work_hours(timestamptz) from public, anon, authenticated;
+
+/* The five reminders' jobs ask the hours; the functions are unchanged. */
+do $$
+begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron') then
+    raise notice 'pg_cron is not enabled: the reminders keep their schedules until it is.';
+    return;
+  end if;
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'health-daily';
+  perform cron.schedule('health-daily', '10 * * * *', 'select public.health_daily() where public.in_work_hours()');
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'asset-due';
+  perform cron.schedule('asset-due', '7 * * * *', 'select public.asset_due_run() where public.in_work_hours()');
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'outstation-reminder';
+  perform cron.schedule('outstation-reminder', '*/15 * * * *', 'select public.ops_outstation_remind() where public.in_work_hours()');
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'outstation-remind';
+  perform cron.schedule('outstation-remind', '*/15 * * * *', 'select public.outstation_remind() where public.in_work_hours()');
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'abroad-remind';
+  perform cron.schedule('abroad-remind', '*/15 * * * *', 'select public.abroad_remind() where public.in_work_hours()');
+end $$;
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- HEALTH REMINDER BEFORE A PERIOD ENDS (2026-12-07)
+-- ===========================================================================
+-- WHY: QR's sweep, Saved settings = every display (6 Dec 2026), E2, QR's
+-- choice (b): Performance settings' `remind_before_days` was saved and read
+-- by nobody since the half-month health reminder left `my_hr_remind`
+-- (HEALTH CHECK-INS BY WORKLOAD, 2026-11-22). It is read again: a colleague
+-- whose check-in is still due is reminded that many days before the
+-- check-in's period (the week or the month, `health_period`) ends, the days
+-- held to the period's own length, as the half month's were.
+-- LAYERS (DESIGN.md §7): business figures (`perf_settings`
+-- `remind_before_days`), read by the morning job `my-hr-reminders`.
+-- WHAT IT CHANGES
+--   * `my_hr_remind`: the self-rating reminder as before; beside it the
+--     health check-in's last reminder, on a working day's run only while the
+--     colleague agreed and the period's check-in is still due, never on the
+--     day `health_daily` reminds for the same period (its
+--     `health_remind_days` after the period opens). One notice a
+--     colleague a day, as before. System accounts are left out.
+-- ORDER: this file alone; no page reads it.
+-- SAFE TO RUN TWICE: create or replace.
+-- ROLLBACK: run `my_hr_remind` as RECOGNITION (2026-11-22-recognition.sql)
+--   states it.
+-- ===========================================================================
+
+create or replace function public.my_hr_remind(p_today date default null)
+returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  v_today    date := coalesce(p_today, public.health_today());
+  v_before   integer := coalesce(public.perf_setting('remind_before_days', coalesce(p_today, public.health_today())), 3)::integer;
+  v_again    integer := coalesce(public.perf_setting('remind_again_days', coalesce(p_today, public.health_today())), 3)::integer;
+  v_month    date := date_trunc('month', coalesce(p_today, public.health_today()))::date;
+  v_hol      boolean := public.public_holiday_on(coalesce(p_today, public.health_today())) is not null;
+  v_hdays    integer := coalesce(public.app_setting('health_remind_days', coalesce(p_today, public.health_today())), 2)::integer;
+  v_last     date;
+  v_after    boolean;
+  v_p        jsonb;
+  v_start    date;
+  v_end      date;
+  v_self     boolean;
+  v_health   boolean;
+  v_title    text;
+  m          record;
+  n          integer := 0;
+begin
+  v_last := (v_month - interval '1 month')::date;
+  v_after := extract(day from v_today) = 1 or (v_again > 0 and extract(day from v_today) = 1 + v_again);
+  if not v_after and v_before <= 0 then return 0; end if;
+  for m in select t.id from public.team_members t
+            where t.active and not coalesce(t.system, false) order by t.id loop
+    v_self := false; v_health := false;
+    if v_after and public.perf_reviewed(m.id) then
+      v_self := public.perf_self_open(m.id, v_last) is null
+                and not exists (select 1 from public.perf_self_ratings s
+                                 where s.team_member_id = m.id and s.period = v_last);
+    end if;
+    /* The check-in's last reminder: the days before its period ends, never
+       more than the period has, so a short period is reminded on its first
+       day at the latest. */
+    if v_before > 0 and not v_hol and public.health_agreed(m.id) then
+      v_p := public.health_period(m.id, v_today);
+      v_start := (v_p ->> 'start')::date;
+      v_end := (v_p ->> 'end')::date;
+      v_health := coalesce((v_p ->> 'due')::boolean, false)
+                  and v_today = v_end - least(v_before, v_end - v_start)
+                  and v_today <> v_start + v_hdays;
+    end if;
+    if not (v_self or v_health) then continue; end if;
+    if v_self and v_health then
+      v_title := 'Rate yourself for ' || public.perf_month_word(v_last) || ' and check in on your health by '
+                 || public.register_day(v_end) || ' (' || trim(to_char(v_end, 'FMDay')) || ').';
+    elsif v_self then
+      v_title := 'Rate yourself for ' || public.perf_month_word(v_last) || '.';
+    else
+      v_title := 'Check in on your health by ' || public.register_day(v_end) || ' (' || trim(to_char(v_end, 'FMDay')) || ').';
+    end if;
+    insert into public.ops_notifications (team_member_id, task_id, kind, title, body, dedupe_key)
+    values (m.id, null, case when v_self then 'perf.remind' else 'health.remind' end,
+            v_title, null, 'myhr.remind.' || m.id || '.' || v_today)
+    on conflict (dedupe_key) do nothing;
+    if found then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.my_hr_remind(date) from public, anon, authenticated;
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- RATE TARGETS IN PERFORMANCE SETTINGS (2026-12-07)
+-- ===========================================================================
+-- WHY: QR's sweep, Saved settings = every display (6 Dec 2026), E4, QR's
+-- choice (yes): the five rates' targets behind a month's suggested scores
+-- (on-time posting 95%, timeline adherence 90%, client satisfaction 90%,
+-- budget pacing variance 10% or under, response within SLA 90%) were typed
+-- in `perf_calc` and the review page. They become Performance settings,
+-- effective from a quarter as every other figure there, seeded with
+-- today's values so no month's suggestion moves.
+-- LAYERS (DESIGN.md §7): business figures (`perf_settings`), read by
+-- `perf_calc` and drawn by the review page from its answer (`targets`).
+-- WHAT IT CHANGES
+--   * `perf_settings`: `target_posting` 95, `target_timeline` 90,
+--     `target_satisfaction` 90, `target_pacing` 10, `target_sla` 90, from
+--     2026-07-01, seeded once a key.
+--   * `perf_settings_set`: takes the five, each 1 to 100.
+--   * `perf_calc`: bands each rate on the month's target; budget pacing is
+--     amber within twice its target (20 today, as before); the answer
+--     carries `targets`. A final month keeps the result it was given.
+-- ORDER: this file, then the pages (an older page ignores `targets` and
+--   never sends the new keys).
+-- SAFE TO RUN TWICE: seeds guarded by `not exists`; create or replace.
+-- ROLLBACK: run `perf_settings_set` and `perf_calc` as schema.sql stood
+--   before this file (perf_settings_set: RECOGNITION,
+--   2026-11-22-recognition.sql; perf_calc: SAVED SETTINGS READ,
+--   2026-12-07-saved-settings-read.sql), then
+--   delete from public.perf_settings where key like 'target\_%';
+-- ===========================================================================
+
+insert into public.perf_settings (key, from_period, value)
+select k.key, date '2026-07-01', k.value
+  from (values ('target_posting', 95), ('target_timeline', 90), ('target_satisfaction', 90),
+               ('target_pacing', 10), ('target_sla', 90)) k(key, value)
+ where not exists (select 1 from public.perf_settings s where s.key = k.key);
+
+create or replace function public.perf_settings_set(p_token text, p_from date, p_values jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_err text; v_me public.team_members; v_from date; v_k text; v_v numeric; v_was numeric;
+  v_changed jsonb := '[]'::jsonb;
+  v_keys constant text[] := array['prize_individual', 'prize_department', 'prize_department_min_total',
+    'flex_team_share', 'flex_member_min', 'bonus_pool_revenue',
+    'bonus_pool_profit_pct', 'trip_revenue', 'bonus_months_b', 'units_a', 'units_b', 'units_c', 'commission_min',
+    'grade_a', 'grade_b', 'grade_c', 'grade_d', 'ded_l1', 'ded_l2', 'ded_l3', 'ded_l4', 'ded_repeat', 'ded_late',
+    'ded_cap', 'dispute_days', 'remind_before_days', 'remind_again_days', 'ded_vic',
+    'rec_points', 'rec_cap', 'rec_confirm',
+    'target_posting', 'target_timeline', 'target_satisfaction', 'target_pacing', 'target_sla'];
+  v_a numeric; v_b numeric; v_c numeric; v_d numeric;
+begin
+  v_err := public.perf_check(p_token, 'work');
+  if v_err is not null then return jsonb_build_object('error', v_err); end if;
+  if not public.perf_is_admin() then return jsonb_build_object('error', 'admin-only'); end if;
+  v_me := public.ops_me();
+  v_from := date_trunc('quarter', p_from)::date;
+  if v_from is null or v_from < date '2026-07-01' then return jsonb_build_object('error', 'before-first'); end if;
+  if jsonb_typeof(p_values) is distinct from 'object' then return jsonb_build_object('error', 'bad-value'); end if;
+  if exists (select 1 from public.perf_rewards r
+              where (r.kind = 'quarter' and r.period >= v_from)
+                 or (r.kind = 'period' and (r.period + interval '6 months')::date > v_from)) then
+    return jsonb_build_object('error', 'confirmed');
+  end if;
+  for v_k in select jsonb_object_keys(p_values) loop
+    if not (v_k = any(v_keys)) or jsonb_typeof(p_values -> v_k) <> 'number' then
+      return jsonb_build_object('error', 'bad-value', 'key', v_k);
+    end if;
+    v_v := (p_values ->> v_k)::numeric;
+    if v_v < 0 or round(v_v, 2) <> v_v
+       or (v_k in ('prize_individual', 'prize_department', 'bonus_pool_revenue', 'trip_revenue') and v_v >= 1e9)
+       or (v_k in ('prize_department_min_total', 'flex_team_share', 'flex_member_min',
+                   'bonus_pool_profit_pct', 'commission_min', 'grade_a', 'grade_b', 'grade_c', 'grade_d',
+                   'ded_l1', 'ded_l2', 'ded_l3', 'ded_l4', 'ded_repeat', 'ded_late', 'ded_cap',
+                   'rec_points', 'rec_cap') and v_v > 100)
+       or (v_k = 'rec_confirm' and v_v not in (0, 1))
+       or (v_k in ('target_posting', 'target_timeline', 'target_satisfaction', 'target_pacing', 'target_sla')
+           and (v_v < 1 or v_v > 100))
+       or (v_k = 'dispute_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k in ('remind_before_days', 'remind_again_days') and (v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'bonus_months_b' and (v_v > 6 or v_v <> trunc(v_v)))
+       or (v_k = 'ded_vic' and (v_v < 1 or v_v > 10))
+       or (v_k in ('units_a', 'units_b', 'units_c') and v_v > 10) then
+      return jsonb_build_object('error', 'bad-value', 'key', v_k);
+    end if;
+  end loop;
+  -- The grade bands stay in order from the quarter on: A above B above C above D.
+  v_a := coalesce((p_values ->> 'grade_a')::numeric, public.perf_setting('grade_a', v_from));
+  v_b := coalesce((p_values ->> 'grade_b')::numeric, public.perf_setting('grade_b', v_from));
+  v_c := coalesce((p_values ->> 'grade_c')::numeric, public.perf_setting('grade_c', v_from));
+  v_d := coalesce((p_values ->> 'grade_d')::numeric, public.perf_setting('grade_d', v_from));
+  if not (v_a > v_b and v_b > v_c and v_c > v_d and v_d > 0) then
+    return jsonb_build_object('error', 'bad-order');
+  end if;
+  for v_k in select jsonb_object_keys(p_values) loop
+    v_v := (p_values ->> v_k)::numeric;
+    v_was := public.perf_setting(v_k, v_from);
+    if v_was is distinct from v_v then
+      insert into public.perf_settings (key, from_period, value, set_by, set_at)
+      values (v_k, v_from, v_v, v_me.id, now())
+      on conflict (key, from_period) do update set value = excluded.value, set_by = excluded.set_by, set_at = now();
+      v_changed := v_changed || jsonb_build_array(jsonb_build_object('key', v_k, 'from', v_was, 'to', v_v));
+    end if;
+  end loop;
+  if jsonb_array_length(v_changed) > 0 then
+    perform public.perf_log(null, null, 'settings_set', jsonb_build_object('from_period', v_from,
+      'word', public.perf_quarter_word(v_from), 'changed', v_changed));
+  end if;
+  return public.perf_settings_read(p_token);
+end $$;
+revoke all on function public.perf_settings_set(text, date, jsonb) from public, anon, authenticated;
+grant execute on function public.perf_settings_set(text, date, jsonb) to authenticated;
+
 create or replace function public.perf_calc(r public.perf_reviews)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -99264,6 +99428,7 @@ declare
   rank_of constant text := 'ABCDE';
   v_cap numeric;
   v_rpts numeric; v_rcap numeric; v_rn integer; raw_rec numeric; rec numeric;
+  v_tg jsonb;
 begin
   if r.status = 'final' and r.result is not null then return r.result; end if;
   complete := r.s_output is not null and r.s_accuracy is not null and r.s_delivery is not null
@@ -99304,12 +99469,23 @@ begin
   path := case when g = 'E' or l3 or l4 then 'accountability' when g = 'D' then 'development' end;
 
   ads := coalesce((select runs_ads from public.perf_people where team_member_id = r.team_member_id), false);
-  bd := (select b from unnest(array[public.perf_band(r.r_posting, 95), public.perf_band(r.r_timeline, 90)]) b
+  /* The rates' targets are the month's Performance settings (2026-12-07,
+     QR's E4): budget pacing is a variance, lower is better, amber within
+     twice its target. */
+  v_tg := jsonb_build_object('posting', public.perf_setting('target_posting', r.period),
+                             'timeline', public.perf_setting('target_timeline', r.period),
+                             'satisfaction', public.perf_setting('target_satisfaction', r.period),
+                             'pacing', public.perf_setting('target_pacing', r.period),
+                             'sla', public.perf_setting('target_sla', r.period));
+  bd := (select b from unnest(array[public.perf_band(r.r_posting, (v_tg ->> 'posting')::numeric),
+                                    public.perf_band(r.r_timeline, (v_tg ->> 'timeline')::numeric)]) b
           where b is not null order by position(b in 'green amber red') desc limit 1);
-  bc := (select b from unnest(array[public.perf_band(r.r_satisfaction, 90),
-                                    case when ads then public.perf_pacing_band(r.r_pacing) end]) b
+  bc := (select b from unnest(array[public.perf_band(r.r_satisfaction, (v_tg ->> 'satisfaction')::numeric),
+                                    case when ads and r.r_pacing is not null then
+                                      case when r.r_pacing <= (v_tg ->> 'pacing')::numeric then 'green'
+                                           when r.r_pacing <= (v_tg ->> 'pacing')::numeric * 2 then 'amber' else 'red' end end]) b
           where b is not null order by position(b in 'green amber red') desc limit 1);
-  bm := public.perf_band(r.r_sla, 90);
+  bm := public.perf_band(r.r_sla, (v_tg ->> 'sla')::numeric);
 
   return jsonb_build_object(
     'complete', complete, 'base', base, 'deduction', ded, 'deduction_raw', raw_ded,
@@ -99323,6 +99499,7 @@ begin
     'raw_grade', public.perf_grade_at(fin, r.period), 'grade', g,
     'bands', jsonb_build_object('A', public.perf_setting('grade_a', r.period), 'B', public.perf_setting('grade_b', r.period),
                                 'C', public.perf_setting('grade_c', r.period), 'D', public.perf_setting('grade_d', r.period)),
+    'targets', v_tg,
     'grade_word', public.perf_grade_word(g),
     'capped', case when rk > position(public.perf_grade_at(fin, r.period) in rank_of) then (case when l4 then 'D' else 'B' end) end,
     'l3', l3, 'l4', l4, 'review', l4,
@@ -99338,19 +99515,51 @@ begin
 end $$;
 revoke all on function public.perf_calc(public.perf_reviews) from public, anon, authenticated;
 
-/* Client feedback's interval, seeded where it never was (every reader fell
-   back to 6). */
-insert into public.app_settings (key, from_date, value)
-select 'feedback_quiet_months', date '2023-08-14', 6
- where not exists (select 1 from public.app_settings s where s.key = 'feedback_quiet_months');
+select public.functions_tidy();
 
-/* AI limits no function reads (ai_cap reads a use, or a colleague's use). */
-delete from public.ai_draft_limits
- where scope in ('person', 'admin', 'report', 'check', 'report_admin', 'check_admin', 'analysis_admin', 'checklist_admin', 'analytics_admin');
+-- ===========================================================================
+-- PERSONNEL EXPORT OPTIONS (2026-12-07)
+-- ===========================================================================
+-- WHY: QR's sweep, Saved settings = every display (6 Dec 2026), G1, QR's
+-- choice (yes): five columns of the AutoCount HRMS download were typed in
+-- the page (Is Company Partner 0, Leave Requires Replacement 0, Time
+-- Attendance 0, Face Recognition 0, Is Active 1). HR chooses them in
+-- Settings, AutoCount HRMS, with today's values preselected.
+-- LAYERS (DESIGN.md §7): business figures (`personnel_settings`), read by
+-- the download (`js/personnel.js`).
+-- WHAT IT CHANGES
+--   * `personnel_settings`: `company_partner` 0, `leave_replacement` 0,
+--     `time_attendance` 0, `face_recognition` 0, `is_active` 1, seeded once
+--     a key.
+--   * `personnel_setting_spec`: the five, each 0 or 1.
+-- ORDER: this file, then the pages (an older page never sends the keys).
+-- SAFE TO RUN TWICE: on conflict do nothing; create or replace.
+-- ROLLBACK: run `personnel_setting_spec` as PERSONNEL RECORDS
+--   (2026-11-16-personnel-records.sql) states it, then
+--   delete from public.personnel_settings where key in ('company_partner',
+--   'leave_replacement', 'time_attendance', 'face_recognition', 'is_active');
+-- ===========================================================================
 
-/* A Bukku invoice model is chosen in Settings, never a default. */
-alter table public.bukku_settings alter column campaign_invoice_model drop default;
--- END OF SAVED SETTINGS READ
+insert into public.personnel_settings (key, value) values
+  ('company_partner', '0'), ('leave_replacement', '0'), ('time_attendance', '0'),
+  ('face_recognition', '0'), ('is_active', '1')
+on conflict (key) do nothing;
+
+create or replace function public.personnel_setting_spec()
+returns jsonb
+language sql immutable set search_path = public as $$
+  select '{"payment_by":"Bank Transfer|Cash|Cheque","wages_type":"Monthly|Daily|Hourly|Piece Rate",
+    "pay_frequency":"Monthly|Fortnightly",
+    "epf_code":"5.5% & 6.5%|9% & RM5|11% & RM5|9% & 13%|5.5% & RM5|0% & 4%|11% & 13%",
+    "socso_category":"Employment Injury Scheme and Invalidity (Category 1)|Employment Injury Scheme (Category 2)",
+    "tax_status":"Resident|Non-Resident|Return Expert Program|Knowledge Worker (Iskandar)|Position of C Suite",
+    "socso_status":"New Employee|Resigned|Pass Away|On SOCSO Medical Leave|On No-paid Leave",
+    "entitlement_group":"*","calendar":"*","branch":"*","eclaim":"0|1","eleave":"0|1","pay_eis":"0|1","pay_hrdf":"0|1",
+    "epf_borne":"0|1","socso_borne":"0|1","eis_borne":"0|1","tax_by_employer":"0|1","socso_eis_relief":"0|1",
+    "skbbk_exempted":"0|1","company_partner":"0|1","leave_replacement":"0|1","time_attendance":"0|1",
+    "face_recognition":"0|1","is_active":"0|1"}'::jsonb
+$$;
+revoke all on function public.personnel_setting_spec() from public, anon, authenticated;
 
 select public.functions_tidy();
 

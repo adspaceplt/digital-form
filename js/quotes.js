@@ -16,6 +16,8 @@
 (function () {
   'use strict';
   var MON = window.ADspaceMoney;
+  /* The tax's own name, the agency profile's (QR's B1, 2026-12-07). */
+  var TAXN = window.ADspaceAgency.tax_label;
   var $ = function (id) { return document.getElementById(id); };
   function WA() { return window.ADspaceWhatsApp; }
   var esc = window.ADspaceWords.esc;
@@ -1592,7 +1594,7 @@
     'not-reviewed': 'Approve the signed quotation first.', 'no-start': 'Set the start date first.',
     'not-linked': 'Link this client to Bukku in Billing first.', invoiced: 'This invoice has already been created in Bukku.',
     creating: 'Bukku will finish creating this invoice shortly. Refresh the page in a few minutes.', 'no-budget-account': 'Set the advertising budget account in Settings, Accounting, Bukku.',
-    nothing: 'Nothing is billed in this cycle.', 'no-tax-code': 'An item\'s SST has no Bukku tax code. Read the tax codes from Bukku in Settings, Accounting, Tax codes.',
+    nothing: 'Nothing is billed in this cycle.', 'no-tax-code': 'An item has no Bukku tax code for ' + TAXN + '. Choose the tax codes from Bukku in Settings, Accounting, Tax codes.',
     'no-fx': window.ADspaceWords.line.fxUnset, 'no-sku': 'An item has no SKU on the Rate Card. Add its SKU in Services.',
     'no-product': 'Bukku has no product with that SKU. Add it in Bukku first.', 'no-bukku-account': 'Bukku has no account with that code. Check the code in Settings, Accounting, Bukku.',
     'not-confirmed': 'Bukku did not answer. Check Bukku before creating it again.', removed: 'This quotation has been removed. Restore it first.',
@@ -2146,8 +2148,8 @@
     if (B.sent) { var k = B.sent.indexOf(i); f = k > -1 && d.brands ? d.brands[k] : null; }
     else if (i === B.bi || B.brands.length === 1) f = d.totals;
     var on = MON.sstOf(d.lines, d.totals.sst_pct).on;
-    return f && f.month ? [CUR + ' ' + acct(f.month.incl), on ? 'Monthly incl. SST' : 'Monthly']
-      : f && f.once ? [CUR + ' ' + acct(f.once.incl), on ? 'One-time incl. SST' : 'One-time total'] : ['—', ''];
+    return f && f.month ? [CUR + ' ' + acct(f.month.incl), on ? 'Monthly incl. ' + TAXN : 'Monthly']
+      : f && f.once ? [CUR + ' ' + acct(f.once.incl), on ? 'One-time incl. ' + TAXN : 'One-time total'] : ['—', ''];
   }
   function cardHead(b, i) {
     var I = window.ADspaceIcons, open = B.open && i === B.bi, fig = brandFig(i), meta = brandMeta(b);
@@ -3067,9 +3069,9 @@
   }
   function totRows(d) {
     var t = d.totals || {}, rows = d.lines || [];
-    var taxed = MON.sstOf(rows, t.sst_pct), sstOn = taxed.on, incl = sstOn ? ' incl. SST' : '';
-    var WORD = { monthSub: 'Monthly subtotal', onceSub: 'One-time subtotal', firstExcl: 'First month excl. SST', monthExcl: 'Monthly excl. SST',
-      sst: taxed.word, first: 'First month' + incl, monthly: 'Monthly' + incl, oneOff: sstOn ? 'One-time incl. SST' : 'One-time total',
+    var taxed = MON.sstOf(rows, t.sst_pct), sstOn = taxed.on, incl = sstOn ? ' incl. ' + TAXN : '';
+    var WORD = { monthSub: 'Monthly subtotal', onceSub: 'One-time subtotal', firstExcl: 'First month excl. ' + TAXN, monthExcl: 'Monthly excl. ' + TAXN,
+      sst: taxed.word, first: 'First month' + incl, monthly: 'Monthly' + incl, oneOff: sstOn ? 'One-time incl. ' + TAXN : 'One-time total',
       term: MON.termLine(t.term, t.term_pct) };
     /* Monthly excl. SST is left out where it equals the subtotal (2026-11-26). */
     var all = MON.quoteRows(t, rows, sstOn), sub = all.filter(function (x) { return x[0] === 'monthSub'; })[0];
