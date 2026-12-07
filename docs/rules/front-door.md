@@ -48,5 +48,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   - the head: the title and descriptions name ADspace as adspacestudios.com
     does (Digital Marketing Agency in Johor Bahru & Singapore), Open Graph
     and a large-image card, and one JSON-LD graph (the Organization, the
-    ProfessionalService office with its hours and address, the WebSite);
+    ProfessionalService office with its hours and address, the WebSite),
+    the address's country the profile's (`%agency.country%`; QR's B4,
+    2026-12-07);
   - white to the edge (`--card`, `theme-color #ffffff`, `color-scheme: light`).
