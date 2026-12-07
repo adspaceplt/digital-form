@@ -1464,9 +1464,12 @@
       /* A type a template now issues (LETTERS ON TEMPLATES, 2026-12-05) is
          that template's, listed in Document templates alone; its row stays
          for the documents issued under it (QR, 2026-12-06). */
-      db.rpc('doc_types_on_template').then(function (x) { return x && !x.error && Array.isArray(x.data) ? x.data : []; }).catch(function () { return []; })
+      db.rpc('doc_types_on_template').then(function (x) { return x && !x.error && Array.isArray(x.data) ? x.data : []; }).catch(function () { return []; }),
+      /* The HR head a type's reference starts with (Settings, Reference prefixes). */
+      db.rpc('id_formats_list').then(function (x) { return x && !x.error ? x.data : []; }).catch(function () { return []; })
     ]).then(function (g) {
       var r = g[0];
+      state.hrHead = window.ADspaceAdmin.refHeads(g[2]).hr;
       if (r.error) { then(r.error); return; }
       state.allTypes = r.data || [];
       dt.all = state.allTypes.filter(function (t) { return g[1].indexOf(t.id) < 0; });
@@ -1476,7 +1479,7 @@
   }
   /* The whole reference a type's code makes, never the code alone (the
      user, 2026-10-08: "give the full syntax not shortcuts"). */
-  function hrRef(code) { return 'ADHR/{Employee ID}/' + code + '{YYMM}'; }
+  function hrRef(code) { return (state.hrHead || '') + '/{Employee ID}/' + code + '{YYMM}'; }
   function showRef() {
     var out = $('dtCodeRef'), v = ($('dtCode').value || '').trim().toUpperCase();
     if (out) out.textContent = 'Reference: ' + hrRef(v || '{code}');
