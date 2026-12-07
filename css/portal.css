@@ -2661,11 +2661,14 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
    scrolls inside it rather than the card growing and shrinking. */
 #activitySheet .sheet-card { height: min(82vh, 720px); }
 /* A view strip standing on its own row (My records, Performance): one
-   tonal track, one raised surface sliding to the chosen view, scrolling
-   sideways with the far edge faded rather than wrapping, at every width. */
+   tonal track as wide as its views, never the row's (2026-12-07: Team ›
+   Access drew a grey track the card's width with four tabs at its left),
+   one raised surface sliding to the chosen view, scrolling sideways with
+   the far edge faded rather than wrapping when it cannot fit. A phone runs
+   it the column's width (css/console.css, the client face's below). */
 .actstrip { flex: 0 0 auto; min-width: 0; padding: 4px 0 12px; }
 .cmdbar-views.actviews {
-  display: flex; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  display: inline-flex; vertical-align: top; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
   scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 .cmdbar-views.actviews::-webkit-scrollbar { display: none; }
@@ -2856,7 +2859,6 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
 .cs-body[hidden] { display: none; }
 .cs-main { min-width: 0; }
 .cs-main > .actstrip { padding-top: 0; }
-.cs-main .cmdbar-views.actviews { display: inline-flex; vertical-align: top; }
 /* On a phone a client page's view strip runs the column's width, as the
    portal's tabs and every console strip do (css/console.css, the same rule
    for the console's sheet; the user, 2026-11-26): each view grows, two are
@@ -2955,7 +2957,6 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
   .cs-facts dt { font-size: 14px; font-weight: 400; color: var(--ink-soft); }
   .cs-body { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
   .cs-grid { grid-template-columns: minmax(0, 1fr); }
-  .cs-main .cmdbar-views.actviews { display: flex; }
   .cs-body > .cs-cart { display: none; }
   .cs-bar:not([hidden]) {
     display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-bar);
