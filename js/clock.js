@@ -57,6 +57,22 @@
   /* GMT+8; dayNo: a moment's calendar day as a count. */
   var GMT = 'GMT' + SUFFIX.replace(/^(.)0?/, '$1').replace(/:00$/, '');
   function dayNo(t) { return Math.floor((+t + OFF) / DAY); }
+  /* The zone in words (release 4, B3): PLACE and PLACE_ZH the profile's
+     country by name (Malaysia, 马来西亚), as in "Malaysia time"; ABBR the
+     zone's short name in the profile's locale (MYT), else GMT+8. */
+  var AG = window.ADspaceAgency || {};
+  function place(lang) {
+    try { return new Intl.DisplayNames([lang], { type: 'region' }).of(AG.country) || AG.country || ''; }
+    catch (e) { return AG.country || ''; }
+  }
+  var PLACE = place('en'), PLACE_ZH = place('zh');
+  var ABBR = (function () {
+    try {
+      var z = new Intl.DateTimeFormat(AG.locale || 'en', { timeZone: ZONE, timeZoneName: 'short' }).formatToParts(new Date())
+        .filter(function (x) { return x.type === 'timeZoneName'; })[0];
+      return z && !/^(GMT|UTC)[+-]/.test(z.value) ? z.value : GMT;
+    } catch (e) { return GMT; }
+  })();
   var DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
   var NO_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
 
@@ -172,7 +188,7 @@
   function weekday(d) { var k = split(d); return k ? new Date(Date.UTC(k.y, k.mo, k.d)).getUTCDay() : null; }
 
   window.ADspaceClock = {
-    ZONE: ZONE, OFFSET: OFF, SUFFIX: SUFFIX, GMT: GMT, dayNo: dayNo, moment: moment, parts: parts, day: day, today: today, start: start,
+    ZONE: ZONE, OFFSET: OFF, SUFFIX: SUFFIX, GMT: GMT, PLACE: PLACE, PLACE_ZH: PLACE_ZH, ABBR: ABBR, dayNo: dayNo, moment: moment, parts: parts, day: day, today: today, start: start,
     at: at, time: time, addDays: addDays, addMonths: addMonths, periodEnd: periodEnd, between: between, weekday: weekday,
     date: date, due: due, clock: clock, month: month, MON: MON, LONG: LONG, WDAY: WDAY
   };

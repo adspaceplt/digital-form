@@ -28,7 +28,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { codeEmail } from '../_shared/mail.ts';
 import { renderMail, CREATOR_ACTIONS } from '../_shared/mailrender.ts';
-import { agencyProfile, agencyFields, portalUrl, homeCode, homeSign } from '../_shared/agency.ts';
+import { agencyProfile, agencyFields, portalUrl, homeCode, homeSign, placeName } from '../_shared/agency.ts';
 
 /* A filled sample's marks, kept through the layout's escaping and turned
    into tinted words after it (the console's `.mt-f`, `.mt-f.is-bad`). */
@@ -49,7 +49,7 @@ const SAMPLE: Record<string, string> = {
   changes: 'Bank account', 'job reference': 'JOB-0001', campaign: 'Year-end campaign', 'posted date': '4 Dec 2026',
   'pay by': '20 Dec 2026 (Sunday)', 'bill number': 'PB-00042', name: 'Aisha Rahman', minutes: '10',
   purpose: 'to sign in', 'candidate name': 'Aisha Rahman', position: 'Content Executive', 'interview length': '45',
-  where: 'on Google Meet', times: ['• 8 Dec 2026 (Tuesday), 10:00am (Malaysia time)', '• 8 Dec 2026 (Tuesday), 2:30pm (Malaysia time)'].join('\n'), note: 'Please bring your portfolio.',
+  where: 'on Google Meet', note: 'Please bring your portfolio.',
   time: '8 Dec 2026 (Tuesday), 10:00am', 'previous time': '8 Dec 2026 (Tuesday), 10:00am', 'new time': '9 Dec 2026 (Wednesday), 3:00pm',
   place: 'Our office', 'google meet notice': 'The meeting link will be sent with the calendar invitation.', 'decision date': '15 Dec 2026 (Tuesday)',
   months: '6', document: 'Employment Offer', 'requested action': 'review and sign', reason: 'The role has been filled.',
@@ -62,6 +62,7 @@ function sampleMoney(): void {
   SAMPLE.currency = homeCode();
   SAMPLE.total = homeSign() + ' 4,240.00';
   SAMPLE.amount = homeSign() + ' 1,200.00';
+  SAMPLE.times = ['• 8 Dec 2026 (Tuesday), 10:00am (' + placeName() + ' time)', '• 8 Dec 2026 (Tuesday), 2:30pm (' + placeName() + ' time)'].join('\n');
 }
 /* Fields the layout itself places: left for it. */
 const PLACED = new Set(['invoices', 'list', 'code']);

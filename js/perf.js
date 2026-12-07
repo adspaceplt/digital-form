@@ -1991,14 +1991,14 @@
     }
   }
   /* A stamp's time, as a record states it: the day, the time to the second
-     and the zone, in Malaysia's time whatever the reader's clock says. */
+     and the zone, in the agency's time whatever the reader's clock says. */
   function stampTime(s) {
     var d = new Date(s);
     if (isNaN(d)) return '';
     var o = { timeZone: window.ADspaceAgency.time_zone };
     var day = d.toLocaleDateString('en-GB', { timeZone: o.timeZone, day: 'numeric', month: 'short', year: 'numeric' }).replace(/\bSep\b/, 'Sept');
     var at = d.toLocaleTimeString('en-GB', { timeZone: o.timeZone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-    return day + ', ' + at + ' MYT';
+    return day + ', ' + at + ' ' + window.ADspaceClock.ABBR;
   }
 
   /* The Monthly Performance Record (2026-10-05, the user: "not very golden
@@ -2227,12 +2227,12 @@
     /* The record is one block: its table and its download reference line together. */
     heading('Record of This Document', ROW * (rows.length + 1) + SP.line + LH * 2);
     var stW = p.width('Acknowledged', TY.cell, book) + PADX * 2 + 2;
-    var tmW = p.width('30 Sept 2026, 23:59:59 MYT', TY.cell, book) + PADX * 2 + 2;
+    var tmW = p.width('30 Sept 2026, 23:59:59 ' + window.ADspaceClock.ABBR, TY.cell, book) + PADX * 2 + 2;
     var rest = W - stW - tmW;
     table([{ w: stW }, { w: rest / (1 + RPHI) }, { w: rest - rest / (1 + RPHI) }, { w: tmW }],
       ['Step', 'Name', 'Email', 'Date and time'], rows);
     y -= SP.line;
-    para('Download reference ' + stamp.id + '. All times are in Malaysia time (' + window.ADspaceClock.GMT + '). ' +
+    para('Download reference ' + stamp.id + '. All times are in ' + window.ADspaceClock.PLACE + ' time (' + window.ADspaceClock.GMT + '). ' +
       (r.serial ? 'Verify the reference ' + r.serial + ' at ' + window.ADspaceAgency.verify_url + '.' : ''), TY.small, book, SOFT);
   }
 

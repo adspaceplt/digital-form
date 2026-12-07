@@ -1160,7 +1160,7 @@
   function buildWord(m) {
     if (!m || !m.commit || !m.built) return '';
     var t = Date.parse(m.built);
-    return isNaN(t) ? '' : new Date(t + 8 * 36e5).toISOString().slice(2, 10).replace(/-/g, '') + '.' + String(m.commit).slice(0, 7);
+    return isNaN(t) ? '' : new Date(t + window.ADspaceClock.OFFSET).toISOString().slice(2, 10).replace(/-/g, '') + '.' + String(m.commit).slice(0, 7);
   }
   function buildLine(m) { return buildWord(m) || 'Off'; }
   function requireBuild(btn) {
@@ -1222,7 +1222,7 @@
       .concat(d.limits.map(function (l) {
         var u = LIM_UNIT[l.key] || ['', ''];
         return { id: 'lim-' + l.key, name: l.label, kind: 'edit',
-          meta: l.value == null ? 'No limit' : plural(Number(l.value).toLocaleString('en-MY'), u[0], u[1]).replace(/^1 (\S+)s$/, '1 $1'),
+          meta: l.value == null ? 'No limit' : plural(Number(l.value).toLocaleString(AGENCY.locale), u[0], u[1]).replace(/^1 (\S+)s$/, '1 $1'),
           open: function () { editLimit(l); } };
       }));
   }

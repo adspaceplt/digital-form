@@ -47,14 +47,14 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
-import { agency } from '../_shared/agency.ts';
+import { agency, agencyProfile, zoneDay } from '../_shared/agency.ts';
 
 /* A Business setting as app_setting(key, at) answers it: the newest row
    from on or before the day (app_settings_read lists them by key and day).
    app_setting itself is closed to a caller's session. */
 function settingsAt(data: unknown, test: RegExp): Record<string, number> {
   const d = (data || {}) as Record<string, unknown>;
-  const day = String(d.today || new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10));
+  const day = String(d.today || zoneDay());
   const out: Record<string, number> = {};
   for (const r of (Array.isArray(d.settings) ? d.settings : []) as { key: string; from: string; value: number }[]) {
     if (test.test(r.key) && String(r.from).slice(0, 10) <= day) out[r.key] = Number(r.value);
@@ -549,6 +549,7 @@ Deno.serve(async (req) => {
     /* The Meta Malaysia benchmarks are Business settings (AD BENCHMARKS),
        read as the caller and taken as they stand today. */
     const st = await db.rpc('app_settings_read');
+    await agencyProfile();
     const benchmarks = st.error ? {} : settingsAt(st.data, /^bench_/);
     const B = (k: string) => (benchmarks[k] == null ? null : benchmarks[k]);
     const bench = Object.keys(benchmarks).length ? {
@@ -591,8 +592,8 @@ Deno.serve(async (req) => {
     const client = new Anthropic({ apiKey: secret('ANTHROPIC_API_KEY'), maxRetries: 0 });
     const tools = [
       { type: 'web_search_20260209', name: 'web_search', max_uses: 8,
-        user_location: { type: 'approximate', country: market === 'Singapore' ? 'SG' : 'MY',
-          timezone: market === 'Singapore' ? 'Asia/Singapore' : 'Asia/Kuala_Lumpur' } },
+        user_location: { type: 'approximate', country: market === 'Singapore' ? 'SG' : await agency('country'),
+          timezone: market === 'Singapore' ? 'Asia/Singapore' : await agency('time_zone') } },
       submitFor(await agency('trading_name'))
     ];
     // deno-lint-ignore no-explicit-any

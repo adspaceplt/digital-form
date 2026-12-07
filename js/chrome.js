@@ -204,8 +204,8 @@
   function tzWords(zh, gmt, zone) {
     var my = window.ADspaceClock.GMT;
     return zh
-      ? '检测到时区差异：此设备使用 ' + gmt + (zone ? '（' + zone + '）' : '') + '。本门户以马来西亚时间（' + my + '）为准。'
-      : 'Time zone difference detected: this device is on ' + gmt + (zone ? ' (' + zone + ')' : '') + '. The portal follows Malaysia time (' + my + ').';
+      ? '检测到时区差异：此设备使用 ' + gmt + (zone ? '（' + zone + '）' : '') + '。本门户以' + window.ADspaceClock.PLACE_ZH + '时间（' + my + '）为准。'
+      : 'Time zone difference detected: this device is on ' + gmt + (zone ? ' (' + zone + ')' : '') + '. The portal follows ' + window.ADspaceClock.PLACE + ' time (' + my + ').';
   }
   function tzBar() {
     var off = -new Date().getTimezoneOffset();

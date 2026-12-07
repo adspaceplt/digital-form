@@ -19,17 +19,20 @@
  * imports it in index.ts.
  */
 
-const TZ_MY = 8 * 3600; // Malaysia keeps UTC+8 all year.
+/* The agency's zone as its offset from UTC in seconds (the profile's
+   `time_zone`, release 4, B3): set by index.ts at each request. */
+let TZ_MY = 0;
+export function setZone(offsetSeconds) { TZ_MY = Number(offsetSeconds) || 0; }
 
-/* The report's period as Meta's since and until: Malaysian midnight on the
-   first day to Malaysian midnight after the last, in Unix seconds. */
+/* The report's period as Meta's since and until: the agency's midnight on
+   the first day to its midnight after the last, in Unix seconds. */
 export function periodWindow(start, end) {
   const s = Date.parse(String(start).slice(0, 10) + 'T00:00:00Z') / 1000 - TZ_MY;
   const e = Date.parse(String(end).slice(0, 10) + 'T00:00:00Z') / 1000 - TZ_MY + 86400;
   return { since: s, until: e };
 }
 
-/* A moment as Malaysia reads it: YYYY-MM-DD HH:MM (the importer reads the
+/* A moment as the agency's clock reads it: YYYY-MM-DD HH:MM (the importer reads the
    day off the front). */
 export function myTime(iso) {
   const t = Date.parse(String(iso || '').replace(/\+0000$/, 'Z'));
