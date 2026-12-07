@@ -22060,8 +22060,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       var hTell = function (c, kind, title, body, key) {
         var toHr = ['hiring.signed', 'hiring.declined', 'hiring.doc_expired', 'hiring.pool'].indexOf(kind) >= 0, both = /^hiring\.decide_/.test(kind);
-        /* An offer's or contract's answer and its expiry: Hiring at Manage
-           (`hiring_offer_is`, 2026-12-07); the rest Hiring at Edit. */
+
         var offerKind = ['hiring.signed', 'hiring.declined', 'hiring.doc_expired'].indexOf(kind) >= 0;
         var hrs = (DB.team_members || []).filter(function (m) {
           return m.active !== false && !m.removed_at && !m.system && (m.is_admin || m.role === 'admin' || (offerKind ? ['manage'] : ['work', 'manage']).indexOf((m.access || {})['team.hiring']) >= 0);
@@ -22234,8 +22233,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var hMe = opsMe();
       if (!hMe) return hNo('denied');
       var hAdmin = opsGranted('team.hiring', 'work');
-      /* HR: Hiring at Manage (HIRING AT EDIT AND AT MANAGE, 2026-12-07):
-         every offer, contract, salary and hire; Edit the candidates. */
+
       var hHr = opsGranted('team.hiring', 'manage');
       var hRole = function (id) {
         if (hAdmin) return 'admin';
@@ -24711,8 +24709,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var me = opsMe(); if (!me) return false;
       var id = String(path || '').split('/')[0];
       var c = (DB.hiring_candidates || []).filter(function (x) { return x.id === id; })[0];
-      /* HR every file; Hiring at Edit every file but an offer's or a
-         contract's (2026-12-07). */
+
       if (opsGranted('team.hiring', 'manage')) return true;
       if (opsGranted('team.hiring', 'work')) return String(path || '').indexOf(id + '/sealed-') !== 0 &&
         !(DB.hiring_docs || []).some(function (x) { return x.candidate_id === id && [x.seal_path, x.stamp_path, x.signed && x.signed.path].indexOf(path) >= 0; });
