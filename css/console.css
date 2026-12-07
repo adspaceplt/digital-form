@@ -7326,10 +7326,14 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
 .qb-incl .qb-moves { display: inline-flex; gap: 2px; margin-left: auto; }
 .qb-incl .qb-moves .iconbtn[disabled] { opacity: .35; }
 .qb-name .qb-name-in { width: 100%; }
-.qb-name .qb-desc-acts { display: flex; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+.qb-name .qb-desc-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-top: 4px; }
 .qb-incl .qb-desc { width: 100%; margin-top: 4px; }
 .qb-row > .qb-name { grid-area: name; }
 .qb-row > .qb-taxc { grid-area: tax; }
+/* A name typed in place takes the empty Tax cell beside it, so its Cancel
+   and Done stand whole (2026-12-07: Cancel was cut at the name's edge). */
+.qb-row:has(.qb-name-in):has(> .qb-taxc:empty) > .qb-name { grid-column: name-start / tax-end; }
+.qb-row:has(.qb-name-in) > .qb-taxc:empty { display: none; }
 .qb-row > .qb-qty { grid-area: qty; }
 .qb-row > .qb-rate { grid-area: rate; }
 .qb-row > .qb-mo { grid-area: mo; }
