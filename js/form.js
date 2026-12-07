@@ -1231,6 +1231,35 @@
     if (el.getAttribute('inputmode') === 'url') return 'url';
     return '';
   }
+  /* A paste into a box of a kind (an email, a phone, a web address, a
+     number) is kept clean as typed and in the check (2026-12-07): the
+     hidden marks of a Contacts or WhatsApp copy out, odd spaces, dashes
+     and full-width forms plain. Words, dates and selects are untouched. */
+  function plain(v) {
+    return String(v == null ? '' : v)
+      .replace(/[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/g, '')
+      .replace(/[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/g, ' ')
+      .replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, '-')
+      .replace(/[\uff01-\uff5e]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); });
+  }
+  var PLAIN_KINDS = { email: 1, phone: 1, url: 1, number: 1, amount: 1, whole: 1 };
+  function plainKind(el, kind) {
+    if (!el || el.tagName !== 'INPUT' || el.type === 'number' || el.__dmy) return false;
+    if (PLAIN_KINDS[kind || kindToCheck(el)]) return true;
+    return /^(email|tel|url)$/.test(el.type) || /^(email|tel|url|numeric|decimal)$/.test(el.getAttribute('inputmode') || '') ||
+      /^(email|tel|url)/.test(el.getAttribute('autocomplete') || '');
+  }
+  function keepPlain(e) {
+    var el = e.target;
+    if (e.isComposing || !plainKind(el)) return;
+    var v = el.value, next = plain(v);
+    if (next === v) return;
+    var at = el.selectionStart == null ? v.length : el.selectionStart, keep = plain(v.slice(0, at)).length;
+    el.value = next;
+    try { if (document.activeElement === el) el.setSelectionRange(keep, keep); } catch (x) {}
+  }
+  document.addEventListener('input', keepPlain, true);
+  document.addEventListener('change', keepPlain, true);
   function isRequired(el) {
     return el.getAttribute('aria-required') === 'true' || el.required === true;
   }
@@ -1261,6 +1290,7 @@
     }
     if (el.validity && el.validity.badInput) return sayWord(kind === 'amount' ? 'checkAmount' : 'checkNumber');
     raw = el.value == null ? '' : String(el.value);
+    if (plainKind(el, kind) && plain(raw) !== raw) { raw = plain(raw); el.value = raw; }
     var v = el.tagName === 'SELECT' ? raw : raw.trim();
     if (!v) {
       if (!req) return '';
@@ -1550,6 +1580,7 @@
     /* §10: the one save check. */
     check: check,
     problem: problem,
+    plain: plain,
     nameOf: plainName,
     firstWrong: firstWrong,
     say: sayAt,

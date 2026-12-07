@@ -5606,7 +5606,6 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
    table states its own tracks, each measured against its widest value
    ("E · Performance Review" 172px, "RM 12,345.67" at 13.5px). ---- */
 .perf-views { padding: 0 0 12px; }
-.perf-views > .cmdbar-views.actviews { display: inline-flex; vertical-align: top; }
 /* On a phone a view strip standing on its own row (My records,
    Performance) is the column's width with its views sharing what is
    spare, as every strip is (2026-09-28): it kept its desk width and stopped
@@ -8255,7 +8254,6 @@ span.inv-amt { font-weight: 500; }
    its foot of acts; a trip row is the phone row (`.prow`). */
 .ost-strip { margin-bottom: 12px; }
 .ost-strip .actstrip { padding: 0; }
-.ost-strip .actstrip > .cmdbar-views.actviews { display: inline-flex; vertical-align: top; }
 /* A part's body keeps the part head's inset (15px, the record parts'). */
 .ost-part > :not(.viewhead) { margin-left: 15px; margin-right: 15px; }
 .ost-part > :last-child, .ost-part > .ost-acts { margin-bottom: 15px; }
@@ -8632,12 +8630,10 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .stg-hit .stg-name, .stg-hit .stg-meta { display: block; }
 @media (hover: hover) { .stg-hit:hover { background: var(--sunk); } }
 /* A sheet's view strip (`select[data-strip]`, js/form.js): what the sheet
-   shows, its own width at a desk and the column's on a phone, the strip's
-   12px to what it switches (2026-11-22: Recipient, Year, Section,
-   Department were segments). */
+   shows, its own width at a desk and the column's on a phone (the one
+   phone rule above), the strip's 12px to what it switches (2026-11-22:
+   Recipient, Year, Section, Department were segments). */
 .sheet-body > .actstrip.seg-strip:first-child, .sheet-body > :first-child > .actstrip.seg-strip { padding-top: 0; }
-.sheet-body .actstrip.seg-strip > .actviews { width: 100%; }
-.sheet-body .actstrip.seg-strip > .actviews > .acttab { flex: 1 0 auto; }
 /* Words kept in Settings (`#wdSheet`, unslop 2026-11-29): boxes in a grid
    whose columns are headed once (English and 中文, Item and Detail), a
    row's name before it where it has one; one column on a phone, the heads
@@ -9100,6 +9096,9 @@ svg.sec {
 .console .rec-part .part-n { margin-left: 0; }
 .console .rec-part > .msg:empty { display: none; }
 .console .rec-part > .msg { margin: 0; padding: 0 15px 8px; }
+/* A view strip in a part stands at the part's inset, in line with its
+   head and its rows (2026-12-07, Team › Access). */
+.console .rec-part .actstrip { padding-left: 15px; padding-right: 15px; }
 .console .rec-part .crm-table { background: none; border: 0; border-radius: 0; box-shadow: none; outline: 0; margin: 0; }
 /* A part's last row meets the card's rounded foot 5px in: its corners are
    concentric (the card's less the inset), so a shaded ground (a row just
@@ -10391,7 +10390,9 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .agrid-part { margin-bottom: 16px; }
 .agrid-part .viewhead { margin-top: 0; }
 .agrid-lvhost { display: none; }
-.agrid-wrap { margin-top: 12px; }
+/* The strips' own 12px under them is the step to what follows, so the
+   blocks under the head sit one distance apart (uxaudit `stack`). */
+.agrid-wrap { margin-top: 0; }
 .agrid { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
 .agrid th, .agrid td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
 .agrid thead th { border-top: 0; padding: 12px 12px 8px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
@@ -10403,6 +10404,10 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .agrid-v { display: inline-block; padding-top: 6px; font-weight: 500; }
 .agrid-v.is-none { font-weight: 400; color: var(--ink-mute); }
 .agrid-band th { padding-top: 16px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+/* The first and last cells at the part's inset, in line with its head
+   and its strip, at every width. */
+.agrid tr > :first-child { padding-left: 15px; }
+.agrid tr > :last-child { padding-right: 15px; }
 .agrid-sets-h { margin-top: 24px; }
 .agsays { margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
 .agsays li + li { margin-top: 6px; }
@@ -10413,7 +10418,7 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .agex-sign { font-weight: 600; }
 .agex-none { margin: 0; font-size: 13.5px; color: var(--ink-mute); }
 @media (max-width: 640px) {
-  .agrid-lvhost { display: block; margin-top: 8px; }
+  .agrid-lvhost { display: block; }
   .agrid { table-layout: auto; }
   .agrid thead th:first-child { width: auto; }
   .agrid th[scope="row"] { width: 55%; }
