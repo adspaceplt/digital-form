@@ -104,7 +104,7 @@
           if (maySet && w.status !== 'completed') items.push('<button class="kmenu-item" data-g="2" data-a="edit" type="button" role="menuitem">Edit</button>');
           /* One act on the row, the step the work order waits on (Issue on
              a draft, else Preview PDF), the rest in its ⋯ (the quotation
-             rows' `ADspaceMenu.oneAct`, 2026-12-07). */
+             rows' `ADspaceQuotes.oneAct`, 2026-12-07). */
           if (maySet && w.status === 'draft') acts.push('<button class="btn btn-sm" data-a="issue" data-pri="0" data-g="2" type="button">Issue</button>');
           if (maySet && w.status === 'issued') items.push('<button class="kmenu-item" data-g="4" data-a="complete" type="button" role="menuitem">Mark completed</button>');
           if (maySet && w.status === 'completed') items.push('<button class="kmenu-item" data-g="5" data-a="reopen" type="button" role="menuitem">Reopen</button>');
@@ -141,8 +141,8 @@
     if (g) g.addEventListener('click', function () { showRemoved = !showRemoved; paint(host, ctx, rows); });
     Array.prototype.forEach.call(host.querySelectorAll('.qt-row[data-id], .qt-gonerow[data-id]'), function (row) {
       var w = rows.filter(function (x) { return x.id === row.getAttribute('data-id'); })[0];
-      if (row.classList.contains('qt-row')) window.ADspaceMenu.oneAct(row, 10);
-      window.ADspaceMenu.wireRow(row, function (a, it, anchor) { act(a, w, ctx, anchor); });
+      if (row.classList.contains('qt-row')) window.ADspaceQuotes.oneAct(row, 10);
+      window.ADspaceQuotes.wireRow(row, function (a, it, anchor) { act(a, w, ctx, anchor); });
     });
   }
 

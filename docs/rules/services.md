@@ -154,7 +154,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   2026-10-26), one act on the row, the step it waits on (Confirm
   quotation, Review, Submit, Adjust and send on a change asked, Send
   quotation, Publish, Send link on WhatsApp or Resend on WhatsApp,
-  Invoices), else Preview PDF (`ADspaceMenu.oneAct`, the user,
+  Invoices), else Preview PDF (`ADspaceQuotes.oneAct`, the user,
   2026-12-07), at a desk under the figure with the ⋯ on the title line at
   the card's edge, the reference kept whole, under the meta on a phone;
   the ⋯ ten at most: Preview PDF where the row holds the step, Download,

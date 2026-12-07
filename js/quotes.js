@@ -185,7 +185,7 @@
   }
   function monthly(q) { var m = q.totals && q.totals.month; return m ? m.incl : null; }
   /* A row's acts, each drawn once with its rank as the step the quotation
-     waits on and its group in the ⋯ (`ADspaceMenu.oneAct`): the first shown
+     waits on and its group in the ⋯ (`oneAct`): the first shown
      stands on the row, the rest are in the ⋯ (the user, 2026-12-07). Preview
      PDF is the row's act where nothing waits, and the first to stand beside
      it where the ⋯ would pass its cap. */
@@ -364,7 +364,7 @@
              2026-11-08, so the ⋯ keeps to seven). */
           /* Edit goes into the ⋯ with Download (the user, 2026-11-13, C);
              past the ⋯'s cap it stands beside the row's act, after Preview
-             PDF and Preview work order (`ADspaceMenu.oneAct`). */
+             PDF and Preview work order (`oneAct`). */
           var edit = (maySet && !q.removed_at && q.source !== 'website' && editable(q)) || (maySet && awaiting(q) && editable(q));
           if (maySet && !q.removed_at && q.change_requested_at && !q._revised && !q.signed_at && q.status !== 'not_proceeding') {
             /* The prospect's changes open in Build quote, made the next
@@ -550,20 +550,84 @@
     fitMenus(host);
     Array.prototype.forEach.call(host.querySelectorAll('.qt-row[data-id], .qt-gonerow[data-id]'), function (row) {
       var q = rows.filter(function (x) { return x.id === row.getAttribute('data-id'); })[0];
-      window.ADspaceMenu.wireRow(row, function (a, it, btn) {
+      wireRow(row, function (a, it, btn) {
         if (a === 'linkcard') { linkCard(q, ctx, it, btn); return; }
         act(a, q, ctx, host, btn);
       });
     });
   }
 
+  /* A document's row (a quotation, a work order) holds one act, the step
+     it waits on, the rest in its ⋯ (the user, 2026-12-07). Each act is drawn
+     once with `data-pri` (rank), `data-g` (group) and `data-cls`; past `cap`
+     a `data-spill` item (lowest first) stands beside it, and a ⋯ left with
+     one item short of group 5 gives it to the row (§5 Menus 8). Run again
+     whenever an act shows or hides. */
+  function oneAct(row, cap) {
+    var dl = row.querySelector('[data-acts]'), menu = row.querySelector('[data-menu]');
+    if (!dl) return;
+    var rank = function (e, k) { return +(e.getAttribute(k) || 0); };
+    var on = function (e) { return !e.hidden; };
+    var toRow = function (e) {
+      if (e.parentNode === dl) return;
+      e.className = e.getAttribute('data-cls') || 'btn btn-sm';
+      e.removeAttribute('role');
+      dl.appendChild(e);
+    };
+    var toMenu = function (e) {
+      if (e.parentNode === menu) return;
+      e.className = 'kmenu-item';
+      e.setAttribute('role', 'menuitem');
+      // An item is words alone: js/acts.js draws the glyph again on the row.
+      Array.prototype.forEach.call(e.querySelectorAll('svg[data-act], .btn-spin'), function (x) { x.remove(); });
+      e.style.width = '';
+      if (e.hasAttribute('data-lead')) menu.insertBefore(e, menu.firstChild); else menu.appendChild(e);
+    };
+    if (menu) Array.prototype.forEach.call(dl.querySelectorAll('[data-spill]:not([data-pri]), [data-solo]'), function (e) {
+      e.removeAttribute('data-solo'); toMenu(e);
+    });
+    var acts = Array.prototype.slice.call(row.querySelectorAll('[data-pri]'));
+    var keep = acts.filter(on).sort(function (x, y) { return rank(x, 'data-pri') - rank(y, 'data-pri'); })[0];
+    acts.forEach(function (e) { if (e === keep || !menu) toRow(e); else toMenu(e); });
+    if (keep) dl.insertBefore(keep, dl.firstChild);
+    if (!menu) return;
+    var items = function () { return Array.prototype.filter.call(menu.querySelectorAll('.kmenu-item'), on); };
+    var spill = items().filter(function (e) { return e.hasAttribute('data-spill'); })
+      .sort(function (x, y) { return rank(x, 'data-spill') - rank(y, 'data-spill'); });
+    while (items().length > (cap || 7) && spill.length) toRow(spill.shift());
+    var left = items();
+    if (left.length === 1 && rank(left[0], 'data-g') < 5 && dl.querySelector('button:not([hidden])')) { left[0].setAttribute('data-solo', ''); toRow(left[0]); }
+    var btn = row.querySelector('.kmenu-btn');
+    if (btn) btn.hidden = !items().length;
+    window.ADspaceMenu.tidy(menu);
+  }
+  /* One press for such a row, wherever each act stands: the ⋯ opens its
+     menu; an item shuts it and runs anchored on the ⋯; a row act runs from
+     itself. `run(a, item, anchor)`. */
+  function wireRow(row, run) {
+    var menu = row.querySelector('[data-menu]'), btn = row.querySelector('.kmenu-btn');
+    row.addEventListener('click', function (e) {
+      var it = e.target.closest ? e.target.closest('[data-a]') : null;
+      if (!it || !row.contains(it)) return;
+      if (it === btn) {
+        var open = menu.hidden;
+        Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (m) { m.hidden = true; });
+        menu.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+        if (open) window.ADspaceMenu.place(btn, menu);
+        return;
+      }
+      if (menu && menu.contains(it)) { menu.hidden = true; run(it.getAttribute('data-a'), it, btn); return; }
+      if (it.closest('[data-acts], .qt-goneacts')) run(it.getAttribute('data-a'), it, it);
+    });
+  }
   /* Each quotation's row holds one act and its ⋯ the rest (the user,
      2026-12-07: "fix quote rows"; DESIGN.md §5 Menus), run again once the
      WhatsApp acts are revealed. */
   var MENU_CAP = 10;
   function fitMenus(host) {
     Array.prototype.forEach.call(host.querySelectorAll('.qt-row[data-id]'), function (row) {
-      window.ADspaceMenu.oneAct(row, MENU_CAP);
+      oneAct(row, MENU_CAP);
     });
   }
 
@@ -4042,5 +4106,5 @@
   /* The open card's board shown, a type chosen where asked (the suites
      reach a type's own controls this way). */
   function show(kind) { if (!B) return; if (!B.open) boardTo(B.bi); if (kind && kind !== B.kind) kindPick(kind); }
-  window.ADspaceQuotes = { show: show, load: load, paint: paint, overview: overview, build: build, stateOf: stateOf, headline: headline, offerable: offerable, sealedCopy: sealedCopy };
+  window.ADspaceQuotes = { oneAct: oneAct, wireRow: wireRow, show: show, load: load, paint: paint, overview: overview, build: build, stateOf: stateOf, headline: headline, offerable: offerable, sealedCopy: sealedCopy };
 })();
