@@ -7192,6 +7192,10 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
    spanning the auto track alone had widened it, opening a gap before the
    ⋯ and pulling the figure and state off their headings (2026-10-27). */
 .rec-pane:not(.is-narrow) .qt-row.has-acts > .qt-dl { grid-row: 2; grid-column: 1 / -1; justify-self: end; margin-top: 8px; }
+/* The ⋯ keeps the last track, the card's content edge, on the title line:
+   placed by itself it took the held nought track and hung 46px short of
+   the act under it (the user, 2026-12-07: "fix quote rows"). */
+.rec-pane:not(.is-narrow) .qt-row.has-acts > .team-act { grid-column: -2 / -1; }
 /* A quotation's and a service line's figure, state and ⋯ stand on the
    name's first line, line for line, never centred over a name of three
    lines (the user, 2026-11-21: "quotations layout is slanted"). */
