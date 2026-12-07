@@ -4655,7 +4655,7 @@ function cardSlugFree(name, self, email) {
     fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'], sst_pct: ['SST', '%'],
     term_1_3: ['Under 3 months', '%'], term_4_5: ['3-month commitment', '%'], term_6_11: ['6-month commitment', '%'], term_12_23: ['12-month commitment', '%'], term_18_23: ['18-month commitment', '%'],
     term_24: ['24-month commitment', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
-    ai_price_in: ['AI input price per million tokens', ''], ai_price_out: ['AI output price per million tokens', ''], ai_price_search: ['AI web search price per thousand searches', ''], meta_checks: ['Meta checks', ''], client_email_on: ['Send by email', ''], reach_allowance_pct: ['Reach allowance', '%'],
+    ai_price_in: ['AI input price per million tokens', ''], ai_price_out: ['AI output price per million tokens', ''], ai_price_search: ['AI web search price per thousand searches', ''], ai_price_image: ['AI price per scene picture', ''], meta_checks: ['Meta checks', ''], client_email_on: ['Send by email', ''], reach_allowance_pct: ['Reach allowance', '%'],
     approval_reminder_days: ['Approval reminder', ' days'],
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
     task_remind_hours: ['Task reminders', ' hours'], task_start_days: ['Not started reminder', ' days'], task_past_days: ['Past dates on new tasks', ' days'], stage_back_days: ['Past dates on stage moves', ' days'], quote_valid_days: ['Quotation validity', ' days'], details_form_days: ['Details form open', ' days'],
@@ -7071,6 +7071,12 @@ function cardSlugFree(name, self, email) {
       });
     }, secs * 1000);
     return { source: src, id: logId, seconds: secs, send_at: q.send_at };
+  }
+
+  function sourceName(area, key) {
+    if (!key) return null;
+    var hit = (DB.sources || []).filter(function (x) { return x.area === area && x.key === key; })[0];
+    return hit ? hit.name : key.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
   }
   function opsMe() {
     var e = String((session && session.user && session.user.email) || '').toLowerCase();
@@ -22306,7 +22312,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var nc = Object.assign({ id: nid('hc'), stage: 'new', link_key: hKey(), request_ref: publicReqRef(), last_step_at: hNowIso, idem: args.p_idem, created_by: hMe.id, created_at: hNowIso, updated_at: hNowIso, phone: null, cv_url: null, note: null }, av);
         DB.hiring_candidates.unshift(nc);
         if (aOwn) DB.hiring_people.push({ candidate_id: nc.id, team_member_id: aOwn, role: 'owner', added_by: hMe.id, added_at: hNowIso });
-        hLog(nc.id, 'candidate.added', nc.position + ' · ' + nc.source.charAt(0).toUpperCase() + nc.source.slice(1).replace('_', '-') + ' · ' + nc.request_ref);
+        hLog(nc.id, 'candidate.added', nc.position + ' · ' + sourceName('hiring', nc.source) + ' · ' + nc.request_ref);
         return hOk({ id: nc.id });
       }
 
@@ -23261,7 +23267,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (sv.email && sv.email !== hc.email && DB.hiring_candidates.some(function (x) { return x.id !== hc.id && x.email === sv.email && !x.removed_at; })) return hNo('taken');
         var said = [], LBL = { name: 'Name', email: 'Email', phone: 'Phone', position: 'Position', source: 'Source', cv_url: 'CV link', note: 'Note' };
         Object.keys(LBL).forEach(function (k) {
-          if (k in sv && (sv[k] || null) !== (hc[k] || null)) said.push(LBL[k] + (['note', 'cv_url', 'email', 'phone'].indexOf(k) > -1 ? ' changed' : ': ' + (hc[k] || 'not set') + ' → ' + (sv[k] || 'not set')));
+          if (k in sv && (sv[k] || null) !== (hc[k] || null)) said.push(LBL[k] + (['note', 'cv_url', 'email', 'phone'].indexOf(k) > -1 ? ' changed' : ': ' + (k === 'source' ? (sourceName('hiring', hc[k]) || 'not set') + ' → ' + (sourceName('hiring', sv[k]) || 'not set') : (hc[k] || 'not set') + ' → ' + (sv[k] || 'not set'))));
         });
         if (hasPath && path !== (hc.cv_path || null)) said.push(path ? 'CV file added' : 'CV file removed');
         if (!said.length) return hOk({ same: true, updated_at: hc.updated_at });
