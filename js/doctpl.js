@@ -252,9 +252,9 @@
        item. Every fact reads in one ink; a template never used says
        nothing, the exception being a date. A phone reads the facts under
        the name, on one line. */
-    var row = function (attr, name, chip, format, signing, use, used, items) {
+    var row = function (attr, name, chip, format, signing, use, used, items, off) {
       used = used ? day(used) : '';
-      return '<tr class="dtpl-row' + (st.manage ? ' row-go' : '') + '" ' + attr + '><td class="dtpl-name">' + esc(name) + chip +
+      return '<tr class="dtpl-row' + (st.manage ? ' row-go' : '') + (off ? ' is-off' : '') + '" ' + attr + '><td class="dtpl-name">' + esc(name) + chip +
         '<span class="dtpl-sub">' + [format, signing === 'None' ? '' : signing, use, used].filter(Boolean).map(function (x) {
           return '<span class="dtpl-part">' + esc(x) + '</span>'; }).join(' · ') + '</span></td>' +
         '<td>' + esc(format) + '</td><td>' + esc(signing) + '</td><td>' + esc(use) + '</td><td>' + esc(used) + '</td>' +
@@ -272,10 +272,15 @@
       return row('data-id="' + esc(t.id) + '"', t.name, t.language === 'zh' ? ' <span class="chip">中文</span>' : '', docFormat(t.format, t.internal, false), signingWord(t), useWord(t), t.last_used_at,
         [[], [{ a: 'edit', label: 'Edit' }, { a: 'dup', label: 'Duplicate' }], [], [], [], [{ a: 'remove', label: 'Remove' }]]);
     }).join('');
+    /* A document type set inactive stays here, faded with its Inactive
+       mark, and its ⋯ turns it back on (#1809: unticked, it once left
+       every page). */
     var built = st.builtins.map(function (x) {
-      return row('data-builtin="' + esc(x.kind + ':' + x.key) + '"', builtinName(x), '', docFormat('letter', false, false),
-        (x.kind === 'type' ? x.signed : BUILTIN_SIGNED[x.key]) ? agencyName() + ' signs' : 'None', useWord(x), x.last_used_at,
-        [[], [{ a: 'edit', label: 'Edit' }, { a: 'use', label: 'Change who can use it' }]]);
+      var type = x.kind === 'type', off = type && x.active === false;
+      return row('data-builtin="' + esc(x.kind + ':' + x.key) + '"', builtinName(x), off ? ' <span class="tone is-off">Inactive</span>' : '', docFormat('letter', false, false),
+        (type ? x.signed : BUILTIN_SIGNED[x.key]) ? agencyName() + ' signs' : 'None', useWord(x), x.last_used_at,
+        [[], [{ a: 'edit', label: 'Edit' }, { a: 'use', label: 'Change who can use it' }], [], [],
+          type ? [{ a: 'active', label: off ? 'Set active' : 'Set inactive' }] : []], off);
     }).join('');
     box.innerHTML = '<table class="dtpl-list">' + head + '<tbody>' + group('Your templates') +
       (own || '<tr class="dtpl-none"><td colspan="' + cols + '"><p class="emptyline">No templates.</p></td></tr>') +
@@ -321,6 +326,19 @@
         return '';
       }).catch(function () { return 'Not saved. Please try again.'; });
     });
+  }
+  /* A document type turned off or back on from its ⋯: issued documents
+     keep their type either way. */
+  var TYPE_SAID = { denied: 'You do not have permission to change document types. Please ask an admin.',
+    'code-taken': 'Another HR letter already uses this reference code.', 'not-found': 'This document type no longer exists.' };
+  function setActive(x) {
+    var on = x.active === false;
+    db.rpc('doc_type_set_active', { p_id: x.key, p_on: on }).then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) { msg('dtplMsg', TYPE_SAID[d.error] || rpcFail(r, 'Not saved. Please try again.')); return; }
+      loadList();
+      msg('dtplMsg', builtinName(x) + (on ? ' set active.' : ' set inactive.'), 'ok');
+    }).catch(function () { msg('dtplMsg', 'Not saved. Please try again.'); });
   }
   function loadList() {
     st.err = ''; st.rows = null; paintList();
@@ -1291,7 +1309,7 @@
     var fits = function (hr) { return !fam || (fam.indexOf('hr') > -1 ? hr : fam.indexOf('client') > -1 ? !hr : true); };
     var own = (st.rows || []).filter(function (t) { return t.may_use && fits(isHr(t)) && (!fam || fam.indexOf('client') < 0 || t.family !== 'hr'); });
     var built = (st.builtins || []).filter(function (x) {
-      return x.kind === 'type' && x.may_use && (!cd.o.mayType || cd.o.mayType(x)) && (!fam || fam.indexOf(x.family) > -1);
+      return x.kind === 'type' && x.may_use && x.active !== false && (!cd.o.mayType || cd.o.mayType(x)) && (!fam || fam.indexOf(x.family) > -1);
     });
     if (!own.length && !built.length) { box.innerHTML = '<p class="emptyline">No templates you can use. Please ask an admin.</p>'; return; }
     box.innerHTML = (own.length ? '<h4 class="fsec-h">Your templates</h4><div class="cd-group">' + own.map(function (t) {
@@ -1337,7 +1355,7 @@
         return;
       }
       shutMenus();
-      if (x) { if (act === 'edit') openBuiltin(x, row.querySelector('[data-a="menu"]') || row); else if (act === 'use') askUse(x); return; }
+      if (x) { if (act === 'edit') openBuiltin(x, row.querySelector('[data-a="menu"]') || row); else if (act === 'use') askUse(x); else if (act === 'active') setActive(x); return; }
       if (act === 'edit') openEditReady(t);
       else if (act === 'dup') openEditReady(t, true);
       else if (act === 'remove') removeOne(t);

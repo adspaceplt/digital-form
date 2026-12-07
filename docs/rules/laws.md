@@ -249,7 +249,7 @@ Moved whole from `DESIGN.md` §5, which keeps a one-line pointer here; read whol
   submit, a sheet's foot, a confirm) is words; a Preview in a sheet's foot
   is a way out, never its commit, and keeps its leaving mark. The act table is
   `js/acts.js` (Publish the plane, Unpublish the struck eye, Edit the pen,
-  Download the file, Copy, Preview after the words, Add and New the plus, Invite, an email sent and Send code the envelope, Use passkey the key, Open in Bukku the leaving mark after, Open {a console page} and View the chevron after; a quiet button as a filled one):
+  Download the file, Copy, Preview after the words, Add and New the plus, Invite, an email sent and Send code the envelope, Use passkey the key, Open in Bukku the leaving mark after, Open {a console page}, View and a section's Settings the chevron after; a quiet button as a filled one):
   a button drawn as words alone takes its act's mark, so a new screen
   follows it untold. `uxaudit` `glyph` fails a label drawn both ways.
 - A press is answered on the button (Doherty): while its write is out the
