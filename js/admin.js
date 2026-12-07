@@ -1024,6 +1024,31 @@
     var d = depts().filter(function (x) { return x.key === key; })[0];
     return d ? d.name : (window.ADspaceWords.dept || {})[key] || key;
   }
+  /* SOURCES (2026-12-07): the list each area keeps in Settings, read once
+     beside me() (`docs/rules/settings.md`). */
+  var SOURCES = null;
+  function loadSources() {
+    return db.rpc('sources_list', { p_area: null }).then(function (r) {
+      if (r && !r.error && Array.isArray(r.data)) SOURCES = r.data;
+    }, function () {});
+  }
+  function sources(area) {
+    return (SOURCES || []).filter(function (x) { return x.area === area; });
+  }
+  function sourceName(area, key) {
+    if (!key) return '';
+    var s = sources(area).filter(function (x) { return x.key === key; })[0];
+    if (s) return s.name;
+    var w = String(key).replace(/_/g, ' ');
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }
+  function sourceOptions(area, keep, first) {
+    var on = sources(area).filter(function (x) { return x.active || x.key === keep; });
+    if (keep && !on.some(function (x) { return x.key === keep; })) on.push({ key: keep, name: sourceName(area, keep) });
+    return (first ? '<option value="">' + esc(first) + '</option>' : '') + on.map(function (x) {
+      return '<option value="' + esc(x.key) + '">' + esc(x.name) + '</option>';
+    }).join('');
+  }
   /* A client named alone (My Work's late list names its client), by name. */
   function vicByName(name) {
     var n = String(name || '').trim().toLowerCase();
@@ -1352,12 +1377,12 @@
     }, function () {});
     /* Asked beside me(), never after it (2026-10-26): neither needs its
        answer, and waiting for it cost the phone one more round trip. */
-    var vic = loadVic(), dep = loadDepts(), due = loadDue(), hir = loadHiring(), mods = loadModules(), again = false;
+    var vic = loadVic(), dep = loadDepts(), src = loadSources(), due = loadDue(), hir = loadHiring(), mods = loadModules(), again = false;
     var go = function () {
       /* me() needed a fresh session: these are asked again under it. */
-      if (again) { vic = loadVic(); dep = loadDepts(); due = loadDue(); hir = loadHiring(); mods = loadModules();
+      if (again) { vic = loadVic(); dep = loadDepts(); src = loadSources(); due = loadDue(); hir = loadHiring(); mods = loadModules();
         if (MON && MON.load) rates = MON.load(true); }
-      Promise.all([rates.then(null, function () {}), sys, vic, dep, due, hir, mods]).then(then, then);
+      Promise.all([rates.then(null, function () {}), sys, vic, dep, src, due, hir, mods]).then(then, then);
     };
     var ask = function () { return db.rpc('me'); };
     ask().then(function (r) {
@@ -7883,6 +7908,10 @@
     depts: depts,
     deptName: deptName,
     deptsReload: loadDepts,
+    sources: sources,
+    sourceName: sourceName,
+    sourceOptions: sourceOptions,
+    sourcesReload: loadSources,
     hold: hold,
     /* The one list of what each logged action is called. The client record's
        Activity pane reads it rather than keeping a second copy that would

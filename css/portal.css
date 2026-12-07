@@ -2470,7 +2470,7 @@ body.is-plain .topbar { background: var(--chrome); }
    inside a row, and a row that opens the sheet, take no step. */
 .sheet-body :where(.row) { margin-top: 16px; row-gap: 16px; }
 .sheet-body :where(.row .row), .sheet-body > :where(.row:first-child) { margin-top: 0; }
-.sheet-body :where(.row) + :where(.btn) { margin-top: 16px; }
+.sheet-body :where(.row, .fsec) + :where(.btn) { margin-top: 16px; }
 
 /* ---------- The question every act asks (js/confirm.js) ----------
    Narrower than a sheet that carries a form: this one holds a sentence and
