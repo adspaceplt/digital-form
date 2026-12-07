@@ -2470,9 +2470,6 @@ body.is-plain .topbar { background: var(--chrome); }
    inside a row, and a row that opens the sheet, take no step. */
 .sheet-body :where(.row) { margin-top: 16px; row-gap: 16px; }
 .sheet-body :where(.row .row), .sheet-body > :where(.row:first-child) { margin-top: 0; }
-/* A button standing after the fields keeps the field gap, whether a row or
-   a section (its last field a rich text box or a select) stands before it:
-   New document's Preview touched the box on a phone (QR, 2026-12-07). */
 .sheet-body :where(.row, .fsec) + :where(.btn) { margin-top: 16px; }
 
 /* ---------- The question every act asks (js/confirm.js) ----------
