@@ -1125,8 +1125,7 @@
   var cashCur = null;
   function cashMoney(n, cur, dp) {
     var M = window.ADspaceMoney, d = dp == null ? 2 : dp;
-    if ((cur === 'MYR' || cur === 'SGD' || !cur) && M) return d === 0 ? M.money2(Math.round(n || 0), cur === 'SGD' ? 'SG' : 'MY').replace(/\.00$/, '') : M.money2(n || 0, cur === 'SGD' ? 'SG' : 'MY');
-    return cur + ' ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    return M.byCode(d === 0 ? Math.round(n || 0) : n || 0, cur, d);
   }
   function cashRead(cur) {
     var k = 'cash:' + (cur || '');

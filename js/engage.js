@@ -324,8 +324,7 @@
   }
   function invMoney(n, cur) {
     var M = window.ADspaceMoney;
-    return cur === 'MYR' || cur === 'SGD' ? M.money2(n, cur === 'SGD' ? 'SG' : 'MY')
-      : (cur || '') + ' ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return M.byCode(n, cur, 2);
   }
   /* The month's invoice (2026-11-22): a row an invoice dated in the
      content month, its number and amount, Paid or Unpaid; else Not

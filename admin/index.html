@@ -1032,7 +1032,7 @@
                        spellcheck="false" placeholder="AC001" data-none="No Client ID" data-some="Client ID set"></div>
               <div class="span-all"><label class="field-label" for="crmMarket">Market</label>
                 <select class="select" id="crmMarket" data-seg data-seg-value>
-                  <option value="MY">Malaysia · RM</option>
+                  <option value="MY">Malaysia · %agency.currency_sign%</option>
                   <option value="SG">Singapore · S$</option>
                 </select></div>
             </div>
@@ -1114,7 +1114,7 @@
             <option value="days">Slowest to pay</option>
             <option value="name">Name</option>
           </select>
-          <select class="select select-sm" id="pynCur" aria-label="Currency" data-default="MYR" hidden><option value="MYR">MYR</option></select>
+          <select class="select select-sm" id="pynCur" aria-label="Currency" data-default="%agency.currency%" hidden><option value="%agency.currency%">%agency.currency%</option></select>
           <span class="cmdbar-end">
             <span class="cmdbar-quiet"><span class="cmdbar-count" id="pynCount"></span></span>
             <span class="cmdbar-acts">
@@ -1418,7 +1418,7 @@
                 <div id="crmBillInRow" hidden>
                   <label class="field-label" for="crmBillIn">Bill in</label>
                   <select class="select" id="crmBillIn" data-seg data-seg-value>
-                    <option value="MY">RM</option>
+                    <option value="MY">%agency.currency_sign%</option>
                     <option value="SG">S$</option>
                   </select>
                 </div>
@@ -2834,7 +2834,7 @@
                 <div class="row fgrid">
                   <div><label class="field-label" for="ncName">Name</label>
                     <input class="input" id="ncName" aria-required="true" placeholder="Jane Doe"></div>
-                  <div><label class="field-label" for="ncRate">Client rate (RM)</label>
+                  <div><label class="field-label" for="ncRate">Client rate (%agency.currency_sign%)</label>
                     <input inputmode="decimal" class="input" id="ncRate" type="number" min="0" step="10" aria-required="true" placeholder="360"></div>
                 </div>
                 <label class="field-label" style="margin-top:16px">Profile links</label>
@@ -2976,7 +2976,7 @@
           <select class="select select-sm" id="cpqCampaign" aria-label="Filter by campaign" data-default="all"><option value="all">All campaigns</option></select>
           <select class="select select-sm" id="cpqCur" aria-label="Filter by currency" data-default="all">
             <option value="all">All currencies</option>
-            <option value="MYR">MYR</option>
+            <option value="%agency.currency%">%agency.currency%</option>
             <option value="SGD">SGD</option>
           </select>
           <span class="cmdbar-end">
@@ -3040,7 +3040,7 @@
             <div class="row fgrid">
               <div><label class="field-label" for="crName">Name</label>
                 <input class="input" id="crName" aria-required="true" placeholder="Jane Doe"></div>
-              <div><label class="field-label" for="crRate">Client rate (RM), optional</label>
+              <div><label class="field-label" for="crRate">Client rate (%agency.currency_sign%), optional</label>
                 <input inputmode="decimal" class="input" id="crRate" type="number" min="0" step="10" placeholder="360"></div>
             </div>
             <div class="row"><div><label class="field-label" for="crWhatsapp">WhatsApp number, optional</label>
@@ -4841,12 +4841,12 @@
         </div>
         <div class="sheet-body">
           <div class="row fgrid">
-            <div><label class="field-label" for="rwFRev">Revenue (RM)</label><input class="input" id="rwFRev" type="text" inputmode="decimal" data-check="amount" autocomplete="off" aria-required="true"></div>
-            <div><label class="field-label" for="rwFPro">Profit (RM)</label><input class="input" id="rwFPro" type="text" inputmode="decimal" autocomplete="off" aria-required="true"></div>
+            <div><label class="field-label" for="rwFRev">Revenue (%agency.currency_sign%)</label><input class="input" id="rwFRev" type="text" inputmode="decimal" data-check="amount" autocomplete="off" aria-required="true"></div>
+            <div><label class="field-label" for="rwFPro">Profit (%agency.currency_sign%)</label><input class="input" id="rwFPro" type="text" inputmode="decimal" autocomplete="off" aria-required="true"></div>
           </div>
           <div class="row fgrid">
-            <div><label class="field-label" for="rwFPool">Bonus pool (RM)</label><input class="input" id="rwFPool" type="text" inputmode="decimal" autocomplete="off"><small class="rw-hint" id="rwFMax"></small></div>
-            <div><label class="field-label" for="rwFTrip">Trip budget (RM)</label><input class="input" id="rwFTrip" type="text" inputmode="decimal" autocomplete="off"></div>
+            <div><label class="field-label" for="rwFPool">Bonus pool (%agency.currency_sign%)</label><input class="input" id="rwFPool" type="text" inputmode="decimal" autocomplete="off"><small class="rw-hint" id="rwFMax"></small></div>
+            <div><label class="field-label" for="rwFTrip">Trip budget (%agency.currency_sign%)</label><input class="input" id="rwFTrip" type="text" inputmode="decimal" autocomplete="off"></div>
           </div>
           <div class="msg" id="rwFMsg"></div>
         </div>
@@ -4907,7 +4907,7 @@
           </div>
           <div class="row fgrid-3">
             <div><label class="field-label" for="rwMMonth">Month invoiced</label><select class="select" id="rwMMonth" aria-required="true"></select></div>
-            <div><label class="field-label" for="rwMNet">Net profit (RM)</label><input class="input" id="rwMNet" type="text" inputmode="decimal" autocomplete="off" aria-required="true"></div>
+            <div><label class="field-label" for="rwMNet">Net profit (%agency.currency_sign%)</label><input class="input" id="rwMNet" type="text" inputmode="decimal" autocomplete="off" aria-required="true"></div>
             <div><label class="field-label" for="rwMPct">Commission (%)</label><input class="input" id="rwMPct" type="text" inputmode="decimal" autocomplete="off" aria-required="true"></div>
           </div>
           <p class="rw-total" id="rwMAmount"></p>
@@ -5931,7 +5931,7 @@
         <section class="fsec">
           <h4 class="fsec-h">Price</h4>
           <div class="row fgrid-3">
-            <div><label class="field-label" for="svcRate">Rate (RM)</label>
+            <div><label class="field-label" for="svcRate">Rate (%agency.currency_sign%)</label>
               <input inputmode="decimal" class="input" id="svcRate" type="number" min="0" step="10" placeholder="0"></div>
             <div><label class="field-label" for="svcUnit">Unit</label>
               <input class="input" id="svcUnit" placeholder="Per post"></div>
@@ -5986,7 +5986,7 @@
                 <option value="Production">Production</option>
                 <option value="File Release">File Release</option>
               </select></div>
-            <div class="span-2" data-role="ads booster"><label class="field-label" for="svcBudget">Ad budget covered (RM)</label>
+            <div class="span-2" data-role="ads booster"><label class="field-label" for="svcBudget">Ad budget covered (%agency.currency_sign%)</label>
               <input inputmode="numeric" class="input" id="svcBudget" type="number" min="1" step="100" placeholder="2000"></div>
           </div>
           <div class="row fgrid-3" data-role="plan">
@@ -6000,7 +6000,7 @@
           <div class="row fgrid-3" data-role="plan">
             <div><label class="field-label" for="svcAds">Advertising</label>
               <select class="select" id="svcAds" data-seg data-seg-value><option value="no">Without ads</option><option value="yes">With ads</option></select></div>
-            <div class="span-2" id="svcPlanBudgetWrap"><label class="field-label" for="svcPlanBudget">Ad budget covered (RM)</label>
+            <div class="span-2" id="svcPlanBudgetWrap"><label class="field-label" for="svcPlanBudget">Ad budget covered (%agency.currency_sign%)</label>
               <input inputmode="numeric" class="input" id="svcPlanBudget" type="number" min="1" step="100" placeholder="2000"></div>
           </div>
           <div class="row" data-role="plan">
@@ -6012,7 +6012,7 @@
               <textarea class="input" id="svcBest" rows="1" data-oneline placeholder="Optional"></textarea></div>
           </div>
           <div class="row" data-role="kol">
-            <div><label class="field-label" for="svcTiers">Fee tiers: talent fee up to (RM) | fee (%) | minimum (RM), one per line</label>
+            <div><label class="field-label" for="svcTiers">Fee tiers: talent fee up to (%agency.currency_sign%) | fee (%) | minimum (%agency.currency_sign%), one per line</label>
               <textarea class="input textarea" id="svcTiers" rows="4" placeholder="3000 | 18 | 500&#10;Above | 12 | 4000"></textarea></div>
           </div>
         </section>
@@ -6435,7 +6435,7 @@ raya-2026        https://example.com/raya"></textarea>
         <div><label class="field-label" for="docScaPlat">Platforms</label>
           <textarea class="input" id="docScaPlat" rows="1" data-oneline placeholder="Meta"></textarea></div>
         <div><label class="field-label" for="docScaFee">Fee</label>
-          <textarea class="input" id="docScaFee" rows="1" data-oneline aria-required="true" placeholder="RM 2,000 per 30/31 calendar days"></textarea></div>
+          <textarea class="input" id="docScaFee" rows="1" data-oneline aria-required="true" placeholder="%agency.currency_sign% 2,000 per 30/31 calendar days"></textarea></div>
       </div>
       <div class="row">
         <div><label class="field-label" for="docScaTasks">Tasks</label>
@@ -7332,7 +7332,7 @@ raya-2026        https://example.com/raya"></textarea>
           <div id="supEdTermWrap"><label class="field-label" for="supEdTerm">Payment term</label>
             <select class="select" id="supEdTerm" aria-required="true"></select></div>
           <div id="supEdCurWrap"><label class="field-label" for="supEdCur">Currency</label>
-            <select class="select" id="supEdCur" data-seg data-seg-value><option value="MYR">MYR / RM</option><option value="SGD">SGD / S$</option></select></div>
+            <select class="select" id="supEdCur" data-seg data-seg-value><option value="%agency.currency%">%agency.currency% / %agency.currency_sign%</option><option value="SGD">SGD / S$</option></select></div>
           <div class="span-all" id="supEdFinWrap"><label class="field-label" for="supEdFin">Finance email</label>
             <input class="input" id="supEdFin" type="email" aria-required="true" maxlength="160"></div>
         </div>

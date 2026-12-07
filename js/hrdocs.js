@@ -57,9 +57,9 @@
   }
   function rm(n) {
     var MON = window.ADspaceMoney;
-    return MON && MON.money2 ? MON.money2(n, 'MY') : 'RM ' + Number(n || 0).toFixed(2);
+    return MON && MON.money2 ? MON.money2(n) : AGENCY.currency_sign + ' ' + Number(n || 0).toFixed(2);
   }
-  function plain(n) { return rm(n).replace(/^RM\s*/, ''); }
+  function plain(n) { return MON && MON.unsign ? MON.unsign(rm(n)) : rm(n).replace(/^\D+/, ''); }
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var NUM = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'];
   function monthOf(day, add) {
@@ -183,7 +183,7 @@
           if (months) facts.push(['Probation', months + ' month' + (months === 1 ? '' : 's') + ' (' + monthOf(t.start, 0) + ' to ' + monthOf(t.start, months - 1) + ')']);
           facts.push(['Commencement', t.start ? D.letterDate(t.start) : '']);
           if (t.end) facts.push(['End of contract', D.letterDate(t.end)]);
-          facts.push(['Basic Salary (RM)', pay && pay.basic ? plain(pay.basic) + '/month' + (months && pay.probation ? '\n' + plain(pay.probation) + '/month during probationary period' : '') : '']);
+          facts.push(['Basic Salary (' + AGENCY.currency_sign + ')', pay && pay.basic ? plain(pay.basic) + '/month' + (months && pay.probation ? '\n' + plain(pay.probation) + '/month during probationary period' : '') : '']);
           var LX = M + 150;
           facts.forEach(function (f) {
             var lines = [];

@@ -102,6 +102,14 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   run the line until the page reloads.
 - `js/money.js` is the only money formatter and the only place a price is
   adjusted.
+  - The home currency is the profile's, never typed (release 4, B2a,
+    2026-12-07; `tests/curguard.js`): its code `homeCode()`, its sign
+    `homeSign()`, a field's unit `unit()` (` (RM)`), a figure in a currency
+    named by its code as it came with the data `byCode(n, code, d)` (S$ for
+    SGD, the home sign for the home code or none, else the code), a typed
+    figure read back `unsign(s, sgd)` and its pattern `signRe(sgd)`; a page
+    with the profile at hand joins `AGENCY.currency` / `.currency_sign`, and
+    static markup names `%agency.currency%` / `%agency.currency_sign%`.
   - RM, or S$ for a Singapore client billed in S$ (`curOf(c)`: a payload's
     `bill_market`, else `market` SG with `bill_sgd`; the market alone never
     picks the currency); a Singapore client billed in RM reads its total's

@@ -22,6 +22,8 @@
  */
 (function () {
   'use strict';
+  /* The agency's profile: its home currency's code and sign (release 4, B2a). */
+  var AGENCY = window.ADspaceAgency || {};
   var API = window.ADspaceAPI;
   var db = API && API.client;
   if (!API || !API.configured || !db) return;
@@ -205,7 +207,7 @@
     'bad-status': 'Choose an employee status.', 'bad-type': 'Choose an employee type.',
     'bad-probation': 'Enter a probation of 0 to 12 months.', 'bad-date': 'Choose a join date from 14 Aug 2023.',
     'bad-end': 'The end of contract must be after the join date.', 'bad-superior': 'A colleague cannot report to themselves. Choose another colleague.',
-    'bad-amount': 'Enter an amount of RM 0 or more.',
+    'bad-amount': 'Enter an amount of ' + AGENCY.currency_sign + ' 0 or more.',
     'bad-kind': 'Choose a file to add.', 'bad-key': 'The file could not be saved. Try again.', 'not-kept': 'No file has been added.',
     'code-needed': 'Enter the master code.', 'no-code': 'The master code is not set. Please contact an admin.',
     'wrong-code': 'The master code is incorrect. Enter it again.', locked: 'Too many attempts. Try again in 15 minutes.',
@@ -727,11 +729,11 @@
         window.ADspaceConfirm.ask({
           title: 'Salary', body: m.name, go: 'Save', wait: true, trace: true,
           fields: [
-            { name: 'probation', label: 'Salary during probation (RM)', type: 'number', min: '0', value: money(d.probation).replace(/,/g, ''), required: false },
-            { name: 'confirmed', label: 'Salary after probation (RM)', type: 'number', min: '0', value: money(d.confirmed).replace(/,/g, ''), required: false }],
+            { name: 'probation', label: 'Salary during probation (' + AGENCY.currency_sign + ')', type: 'number', min: '0', value: money(d.probation).replace(/,/g, ''), required: false },
+            { name: 'confirmed', label: 'Salary after probation (' + AGENCY.currency_sign + ')', type: 'number', min: '0', value: money(d.confirmed).replace(/,/g, ''), required: false }],
           check: function (v) {
             var bad = ['probation', 'confirmed'].filter(function (k) { return v[k] !== '' && !/^\d{1,7}(\.\d{1,2})?$/.test(String(v[k]).trim()); });
-            return bad.length ? 'Enter an amount in RM, to the cent.' : '';
+            return bad.length ? 'Enter an amount in ' + AGENCY.currency_sign + ', to the cent.' : '';
           }
         }, function (v) {
           return new Promise(function (ok) {

@@ -183,6 +183,32 @@
       { minimumFractionDigits: d, maximumFractionDigits: d });
   }
   function money2(n, m) { return money(n, m, 2); }
+  /* The home currency, the profile's (release 4, B2a, 2026-12-07): its code
+     (MYR), its sign (RM), and a figure written in a currency named by its
+     code as it came with the data (Bukku, a creator's fee): S$ for SGD, the
+     home sign for the home code or none, else the code itself. No page
+     types RM or MYR. */
+  function homeCode() { return market().code; }
+  function homeSign() { return market().sign; }
+  function marketOfCode(cur) { return String(cur || '').toUpperCase() === 'SGD' ? 'SG' : home(); }
+  function signFor(cur) {
+    var c = String(cur || '').toUpperCase();
+    return !c || c === homeCode() || c === 'SGD' ? market(marketOfCode(c)).sign : c;
+  }
+  function byCode(n, cur, decimals) {
+    var c = String(cur || '').toUpperCase(), d = decimals === undefined ? 2 : decimals;
+    if (!c || c === homeCode() || c === 'SGD') return money(n, marketOfCode(c), d);
+    return c + ' ' + Number(n || 0).toLocaleString(market().locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  /* The home sign (and S$ where asked) as a pattern, for words read back:
+     a figure typed with its sign, a drafted line's amounts. */
+  function signRe(sgd) {
+    var h = String(homeSign()).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return sgd ? 'S\\$|' + h : h;
+  }
+  function unsign(s, sgd) { return String(s == null ? '' : s).replace(new RegExp('^\\s*(?:' + signRe(sgd) + ')\\s*', 'i'), ''); }
+  /* A field's unit in brackets after its name: Amount (RM). */
+  function unit(cur) { return ' (' + signFor(cur) + ')'; }
 
   // Rounded to the cent at the point it is charged, not at the point it is
   // displayed, so a total and the sum of its lines cannot disagree.
@@ -538,6 +564,14 @@
     quoteRows: quoteRows,
     money: money,
     money2: money2,
+    homeCode: homeCode,
+    homeSign: homeSign,
+    marketOfCode: marketOfCode,
+    signFor: signFor,
+    byCode: byCode,
+    unit: unit,
+    signRe: signRe,
+    unsign: unsign,
     taxOf: taxOf,
     taxLabel: taxLabel,
     taxCodes: taxCodes,

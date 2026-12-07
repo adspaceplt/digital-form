@@ -1312,8 +1312,8 @@
     unlocked().then(function (tok) {
       return payOf(d, tok).then(function (p) {
         var prob = Number((d.terms || {}).probation_months) || 0;
-        var f = [{ name: 'basic', label: 'Basic salary per month (RM)', type: 'number', value: p.basic == null ? '' : p.basic, required: true }];
-        if (prob) f.push({ name: 'probation', label: 'During probation per month (RM)', type: 'number', value: p.probation == null ? '' : p.probation, required: false, note: 'Leave empty if it is the same as the basic salary.' });
+        var f = [{ name: 'basic', label: 'Basic salary per month (' + AGENCY.currency_sign + ')', type: 'number', value: p.basic == null ? '' : p.basic, required: true }];
+        if (prob) f.push({ name: 'probation', label: 'During probation per month (' + AGENCY.currency_sign + ')', type: 'number', value: p.probation == null ? '' : p.probation, required: false, note: 'Leave empty if it is the same as the basic salary.' });
         window.ADspaceConfirm.ask({ title: 'Salary', go: 'Save', wait: true, fields: f,
           check: function (v) { return Number(v.basic) > 0 ? '' : DOC_SAID['bad-basic']; } },
         function (v) {

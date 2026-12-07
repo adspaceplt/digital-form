@@ -1071,7 +1071,7 @@
           '<div><label class="field-label" for="' + k + 'a">Ad account</label><input class="input" id="' + k + 'a" data-f="account" list="docScaAccts" aria-required="true" placeholder="Account name or ID"></div>' +
         '</div>' +
         '<div class="row fgrid-3">' +
-          '<div><label class="field-label" for="' + k + 's">Ad spend per month (' + (marketOf(r.client_id) === 'SG' ? 'S$' : 'RM') + ')</label><input class="input" id="' + k + 's" data-f="spend" inputmode="decimal" data-check="amount" aria-required="true" placeholder="2,500.00"></div>' +
+          '<div><label class="field-label" for="' + k + 's">Ad spend per month (' + (marketOf(r.client_id) === 'SG' ? 'S$' : AGENCY.currency_sign) + ')</label><input class="input" id="' + k + 's" data-f="spend" inputmode="decimal" data-check="amount" aria-required="true" placeholder="2,500.00"></div>' +
           '<div><label class="field-label" for="' + k + 'b">Start date</label><input class="input" id="' + k + 'b" data-f="start" type="date"></div>' +
           '<div><label class="field-label" for="' + k + 'e">End date</label><input class="input" id="' + k + 'e" data-f="end" type="date"></div>' +
         '</div></div>';
@@ -1166,7 +1166,7 @@
       if (r.start && r.end && r.end < r.start) return need(k + 'e', 'Choose an end date after the start date.');
       var c = clientOf(r.client_id);
       out.push({ client_id: r.client_id || null, client: c ? c.name : '', account: r.account || '',
-        spend: spend > 0 ? Math.round(spend * 100) / 100 : null, currency: marketOf(r.client_id) === 'SG' ? 'SGD' : 'MYR',
+        spend: spend > 0 ? Math.round(spend * 100) / 100 : null, currency: marketOf(r.client_id) === 'SG' ? 'SGD' : AGENCY.currency,
         start: r.start || '', end: r.end || '' });
     }
     return { part1: p1, part2: p2, as_at: asAt, notes: $('docScaNotes').value.trim(), accounts: out };

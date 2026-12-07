@@ -93,14 +93,13 @@
   /* ---- Words ------------------------------------------------------------ */
   function money(n, cur) {
     var v = Math.round((Number(n) || 0) * 100) / 100;
-    return (cur === 'SGD' ? 'S$ ' : cur === 'MYR' || !cur ? 'RM ' : cur + ' ') +
-      v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return window.ADspaceMoney.byCode(v, cur, 2);
   }
   /* Totals are kept per currency, never added across (RM, then S$). */
   function totals(rows) {
     var by = {};
     rows.forEach(function (l) { by[l.currency] = Math.round(((by[l.currency] || 0) + l.amount) * 100) / 100; });
-    return Object.keys(by).sort(function (a, b) { return a === 'MYR' ? -1 : b === 'MYR' ? 1 : a < b ? -1 : 1; })
+    return Object.keys(by).sort(function (a, b) { return a === AGENCY.currency ? -1 : b === AGENCY.currency ? 1 : a < b ? -1 : 1; })
       .map(function (c) { return money(by[c], c); });
   }
   function day(d) { return d && C ? C.date(d) : ''; }

@@ -1106,7 +1106,7 @@
     salesBySelect($('crmSalesBy'), state.team, c ? (c.sales_by || '') : ((self && self.id) || ''));
     $('crmSalesBy').disabled = !mayPart('clients', 'manage');
     if (!c) $('crmSource').value = 'referral';
-    $('crmMarket').value = c ? (c.market || 'MY') : 'MY';
+    $('crmMarket').value = c ? (c.market || AGENCY.country) : AGENCY.country;
     // The person who asked, and what for. Only a new lead needs this here.
     $('crmLeadOnly').hidden = Boolean(c);
     /* The salutations are the contact sheet's own list, one copy. */
@@ -3627,7 +3627,7 @@
         ['TIN', t('tin')],
         ['SST Registration No.', t('sst_no')],
         [window.ADspaceAgency.tax_label + ' on quotations', c.sst_applies === false ? 'Not charged' : 'Charged, ' + esc(MON.taxLabel())]
-      ].concat(String(c.market || '').toUpperCase() === 'SG' ? [['Bill in', c.bill_sgd ? 'S$' : 'RM']] : [])) +
+      ].concat(String(c.market || '').toUpperCase() === 'SG' ? [['Bill in', c.bill_sgd ? 'S$' : AGENCY.currency_sign]] : [])) +
       readGroup('Billing contact and address', [
         ['Billing contact', contactLine(mainEnt, pick ? esc(ADspaceWords.person(pick.salutation, pick.name)) + (pick.is_primary ? ' <span class="muted">· Primary contact</span>' : '') : ''), true],
         ['Finance email', t('finance_email')],
@@ -4991,7 +4991,7 @@
     if (!i) return '';
     var d = i.derived || [];
     var from = function (k, w) { return d.indexOf(k) > -1 ? ' (' + w + ')' : ''; };
-    return [i.budget ? MON.money(Number(i.budget), 'MY') + ' per month' + from('budget', 'from the quotation') : '',
+    return [i.budget ? MON.money(Number(i.budget)) + ' per month' + from('budget', 'from the quotation') : '',
       BA_OBJ[i.objective] ? BA_OBJ[i.objective] + from('objective', 'from the ad accounts') : '',
       i.account ? (i.account === 'mature' ? 'Mature ad account' : 'New ad account') + from('account', 'from the ad accounts') : '']
       .filter(Boolean).map(function (x) { return '<span class="ba-part">' + esc(x) + '</span>'; }).join(' · ');
@@ -5161,7 +5161,7 @@
           left.left + (left.left === 1 ? ' analysis' : ' analyses') + ' left today.',
         go: 'Run',
         fields: [
-          { name: 'budget', label: 'Monthly ad budget (RM)', type: 'number', required: false, placeholder: 'Optional', value: was.budget || '', note: said.budget || '' },
+          { name: 'budget', label: 'Monthly ad budget (' + AGENCY.currency_sign + ')', type: 'number', required: false, placeholder: 'Optional', value: was.budget || '', note: said.budget || '' },
           { name: 'objective', label: 'Objective', required: false, value: was.objective || '', note: said.objective || '',
             choices: [['', 'Not decided'], ['enquiries', 'Enquiries (lead form)'], ['messages', 'Messages (WhatsApp)'], ['traffic', 'Website visits or sales'], ['awareness', 'Awareness']] },
           { name: 'account', label: 'Ad account', required: false, value: was.account || '', seg: true,
@@ -5576,14 +5576,14 @@
         .concat([['sst_applies', 'SST applies']]), { names: true });
       /* The currency is no secret: it is filed from and to. */
       if ('bill_sgd' in patch && patch.bill_sgd !== was.bill_sgd) {
-        what = [what, 'Bill in: ' + (was.bill_sgd ? 'S$' : 'RM') + ' → ' + (patch.bill_sgd ? 'S$' : 'RM')].filter(Boolean).join(' · ');
+        what = [what, 'Bill in: ' + (was.bill_sgd ? 'S$' : AGENCY.currency_sign) + ' → ' + (patch.bill_sgd ? 'S$' : AGENCY.currency_sign)].filter(Boolean).join(' · ');
       }
       /* A save to Bukku is filed by Bukku's own take; SST on quotes and Bill in by the page. */
       if (!toBukku) log('client.billing', state.client, [what, still.length ? still.length + ' fields still needed' : 'complete']
         .filter(Boolean).join(' · '));
       else if ('sst_applies' in patch && patch.sst_applies !== was.sst_applies || 'bill_sgd' in patch && patch.bill_sgd !== was.bill_sgd) {
         log('client.billing', state.client, [changed(was, patch, [['sst_applies', 'SST applies']], { names: true }),
-          'bill_sgd' in patch && patch.bill_sgd !== was.bill_sgd ? 'Bill in: ' + (was.bill_sgd ? 'S$' : 'RM') + ' → ' + (patch.bill_sgd ? 'S$' : 'RM') : '']
+          'bill_sgd' in patch && patch.bill_sgd !== was.bill_sgd ? 'Bill in: ' + (was.bill_sgd ? 'S$' : AGENCY.currency_sign) + ' → ' + (patch.bill_sgd ? 'S$' : AGENCY.currency_sign) : '']
           .filter(Boolean).join(' · '));
       }
       if (gate && still.length) { paintBilling(state.client); held(still); return; }
@@ -7163,7 +7163,7 @@
       return '<optgroup label="' + esc(k) + '">' + groups[k].map(function (s) {
         var r = svRateOf(s.rate);
         return '<option value="' + esc(s.slug) + '">' + esc(s.name) +
-          (r != null ? ' · ' + MON.money(r, svFx() === null ? 'MY' : 'SG') : '') + '</option>';
+          (r != null ? ' · ' + MON.money(r, svFx() === null ? null : 'SG') : '') + '</option>';
       }).join('') + '</optgroup>';
     }).join('') + '<option value="custom">Custom</option>';
     /* A service is chosen, never preselected (2026-10-22, SL-5). */
@@ -7244,7 +7244,7 @@
       $('crmServiceTitle').textContent = l ? 'Edit service line' : 'New service line';
       $('svPick').value = l ? (l.service_slug && pickById(l.service_slug) ? l.service_slug : 'custom') : '';
       /* The rate in the currency the client is billed in (SL-1). */
-      document.querySelector('label[for="svRate"]').textContent = 'Rate (' + (svFx() === null ? 'RM' : 'S$') + ')';
+      document.querySelector('label[for="svRate"]').textContent = 'Rate (' + (svFx() === null ? AGENCY.currency_sign : 'S$') + ')';
       $('svLabel').value = l ? (l.label || '') : '';
       $('svQty').value = l ? Number(l.qty || 1) : 1;
       $('svRate').value = l ? Number(l.rate || 0) : '';
@@ -8184,7 +8184,7 @@
   var SVC_LIST = 5;
   function svcMoved(was, now, ordered) {
     var view = function (x) {
-      return { name: x.name, category: x.category, rate: x.rate == null ? 'On quote' : MON.money2(x.rate, 'MY'),
+      return { name: x.name, category: x.category, rate: x.rate == null ? 'On quote' : MON.money2(x.rate),
         unit: x.unit, min_months: x.min_months, active: x.active === false ? 'Inactive' : 'Active', detail: x.detail, note: x.note };
     };
     var said = window.ADspaceRecords.changes(view(was), view(now), [['name', 'Name'], ['category', 'Category'], ['rate', 'Rate'],
@@ -8549,7 +8549,7 @@
     var out = [], bad = false;
     String(text || '').split('\n').forEach(function (line) {
       if (!line.trim()) return;
-      var p = line.split('|').map(function (x) { return x.trim().replace(/[RM,%\s]/gi, ''); });
+      var p = line.split('|').map(function (x) { return x.trim().replace(new RegExp(MON.signRe(), 'gi'), '').replace(/[,%\s]/g, ''); });
       var up = /^above$/i.test(p[0]) ? null : Number(p[0]);
       if (p.length !== 3 || (up !== null && !(up > 0)) || !(Number(p[1]) >= 0) || !(Number(p[2]) >= 0)) { bad = true; return; }
       out.push({ upto: up, pct: Number(p[1]), min: Number(p[2]) });
@@ -8847,7 +8847,7 @@
     return row;
   }
   function rateWord(s) {
-    return s.rate != null ? esc(MON.money2(s.rate, 'MY')) : '<span class="muted">On quote</span>';
+    return s.rate != null ? esc(MON.money2(s.rate)) : '<span class="muted">On quote</span>';
   }
   /* The figure becomes its field where it stands and a tick beside it saves
      it (js/ask.js); empty is On quote. The draft takes it, so the line reads
@@ -8867,7 +8867,7 @@
       /* A rate refused stays open with what was typed and the reason under
          it; a database refusal is said on its row, in sight (2026-10-27,
          SVC-10). */
-      check: function (v) { return v === '' || (isFinite(Number(v)) && Number(v) >= 0) ? '' : 'Enter the rate as an amount in RM.'; },
+      check: function (v) { return v === '' || (isFinite(Number(v)) && Number(v) >= 0) ? '' : 'Enter the rate as an amount in ' + AGENCY.currency_sign + '.'; },
       save: function (v) {
         var rate = v === '' ? null : Number(v);
         if (rate === (s.rate == null ? null : Number(s.rate))) return;
