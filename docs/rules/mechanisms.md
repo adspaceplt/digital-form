@@ -53,9 +53,9 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   `codeEmail` are async; read again once a minute old, a failed read
   keeping the last; `homeCode`, `homeSign`, `zoneOffset`, `zoneDay`,
   `placeName` from the profile as last read, the request reading the
-  profile first; release 4, B2c, B3, B6), and the links Worker its own settings
-  (`PORTAL_URL`, `HOME_URL`, `AGENCY_NAME`, `WORDMARK_URL`), set equal to
-  the profile because the public key it reads with is not answered it.
+  profile first; release 4, B2c, B3, B6), and the links Worker `agency_profile_public` (its four public keys, kept a
+  minute at the edge; release 4, B5), its own settings (`PORTAL_URL`,
+  `HOME_URL`, `AGENCY_NAME`, `WORDMARK_URL`) standing in while the read fails.
   The country is the profile's too (release 18, 2026-11-28): `time_zone`,
   `country`, `currency`, `currency_sign`, `locale`, `tax_label`. A
   function's day and hour read `agency_tz()` (`docs/rules/database.md`),
