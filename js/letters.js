@@ -591,7 +591,7 @@
       y -= 6;
       table([0.07, 0.25, 0.22, 0.18, 0.14, 0.14], ['No.', 'Client', 'Ad Account', 'Ad Spend per Month', 'Start Date', 'End Date'],
         (a.accounts || []).map(function (r, i) {
-          var spend = r.spend == null || r.spend === '' ? '' : MON ? MON.money2(r.spend, r.currency === 'SGD' ? 'SG' : 'MY') : String(r.spend);
+          var spend = r.spend == null || r.spend === '' ? '' : MON ? MON.byCode(r.spend, r.currency) : String(r.spend);
           return [String(i + 1), r.client || '', r.account || '', spend, r.start ? DOCS.letterDate(r.start) : '', r.end ? DOCS.letterDate(r.end) : ''];
         }));
 

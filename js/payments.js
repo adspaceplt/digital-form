@@ -45,8 +45,7 @@
      currency by its code. */
   function money(n, cur, dp) {
     var M = window.ADspaceMoney;
-    var s = M.money(n, cur === 'SGD' ? 'SG' : 'MY', dp == null ? 2 : dp);
-    return cur && cur !== 'MYR' && cur !== 'SGD' ? s.replace(/^RM/, cur) : s;
+    return M.byCode(n, cur, dp == null ? 2 : dp);
   }
   function days(n) { return n == null ? '—' : (Math.round(Number(n) * 10) / 10) + (Number(n) === 1 ? ' day' : ' days'); }
   function pct(n) { return n == null ? '—' : Math.round(Number(n)) + '%'; }

@@ -835,8 +835,7 @@
   }
   function curMoney(n, cur) {
     var M = window.ADspaceMoney;
-    return cur === 'MYR' || cur === 'SGD' || !cur ? M.money2(n || 0, cur === 'SGD' ? 'SG' : 'MY')
-      : cur + ' ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return M.byCode(n || 0, cur, 2);
   }
   var CASH = ['/admin/?s=analytics&tab=cash', 'analytics', 'Analytics, Cash flow'];
   var PAY = [
@@ -1162,7 +1161,7 @@
         all: ['Clients', '/admin/?s=clients', 'clients'], load: function () {
         return R.lines().then(function (lines) { return figuresFor('now', lines); }).then(function (f) {
           var by = (f.money && f.money.byClient) || {}, M = window.ADspaceMoney;
-          var cur = function (c) { return M ? M.curOf(c) : String(c.market || 'MY').toUpperCase(); };
+          var cur = function (c) { return M ? M.curOf(c) : String(c.market || window.ADspaceAgency.country).toUpperCase(); };
           var list = f.activeNow.filter(function (c) { return by[c.id] > 0; }).sort(function (a, b) {
             return cur(a).localeCompare(cur(b)) || by[b.id] - by[a.id] || String(a.name).localeCompare(String(b.name));
           });

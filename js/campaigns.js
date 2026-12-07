@@ -8,6 +8,8 @@
  * Package I never appears here. It is a fixed set with nothing to choose.
  */
 (function () {
+  /* The agency's profile: its home currency's code and sign (release 4, B2a). */
+  var AGENCY = window.ADspaceAgency || {};
   var API = window.ADspaceAPI;
   var db  = API && API.client;
   if (!db) return;
@@ -337,10 +339,10 @@
      every creator is in exactly one, and because a flat four hundred rows with one
      heading at the top tells you nothing about where you are. */
   var BANDS = [
-    ['Up to RM 300',    function (r) { return r > 0 && r <= 300; }, 'rm300'],
-    ['RM 301 to 500',   function (r) { return r > 300 && r <= 500; }, 'rm500'],
-    ['RM 501 to 800',   function (r) { return r > 500 && r <= 800; }, 'rm800'],
-    ['Above RM 800',    function (r) { return r > 800; }, 'rm800plus'],
+    ['Up to ' + AGENCY.currency_sign + ' 300',    function (r) { return r > 0 && r <= 300; }, 'rm300'],
+    [AGENCY.currency_sign + ' 301 to 500',   function (r) { return r > 300 && r <= 500; }, 'rm500'],
+    [AGENCY.currency_sign + ' 501 to 800',   function (r) { return r > 500 && r <= 800; }, 'rm800'],
+    ['Above ' + AGENCY.currency_sign + ' 800',    function (r) { return r > 800; }, 'rm800plus'],
     ['On quote',        function (r) { return !r; }, 'quote']
   ];
 
@@ -504,14 +506,14 @@
       var sum = function (list, fig) {
         var t = {};
         list.forEach(function (j) { var v = fig(j); if (v) t[v.cur] = (t[v.cur] || 0) + Number(v.amt || 0); });
-        var k = Object.keys(t).sort(function (a, b) { return (a !== 'MYR') - (b !== 'MYR') || a.localeCompare(b); })[0] || 'MYR';
+        var k = Object.keys(t).sort(function (a, b) { return (a !== AGENCY.currency) - (b !== AGENCY.currency) || a.localeCompare(b); })[0] || AGENCY.currency;
         return { cur: k, amt: t[k] || 0 };
       };
-      var fees = sum(g.ready, function (j) { return j.fee && { cur: j.fee.currency || 'MYR', amt: j.fee.amount }; });
+      var fees = sum(g.ready, function (j) { return j.fee && { cur: j.fee.currency || AGENCY.currency, amt: j.fee.amount }; });
       var unset = g.ready.filter(function (j) { return !(j.fee && Number(j.fee.amount) > 0); }).length;
       tiles.push(tile('Ready to bill', g.ready.length, g.ready.length ? billMoney(fees.amt, fees.cur) + ' in fees' : 'None ready',
         unset ? [plural(unset, 'fee not set', 'fees not set'), false] : null));
-      var owed = sum(g.waiting, function (j) { return j.bill && { cur: j.bill.currency || 'MYR', amt: j.bill.amount }; });
+      var owed = sum(g.waiting, function (j) { return j.bill && { cur: j.bill.currency || AGENCY.currency, amt: j.bill.amount }; });
       var late = g.waiting.filter(function (j) { return j._late; }).length;
       tiles.push(tile('Awaiting payment', billMoney(owed.amt, owed.cur), g.waiting.length ? plural(g.waiting.length, 'bill', 'bills') : 'No bills',
         late ? [plural(late, 'bill late', 'bills late'), true] : null, true));
@@ -862,8 +864,8 @@
     function lines(list, label) {
       if (!list) return '';
       var dd = list.length ? list.map(function (x) {
-        return '<span class="crtot-amt">' + esc(MON.money2(Number(x.amount) || 0, x.currency === 'SGD' ? 'SG' : 'MY')) + '</span>';
-      }).join('') : '<span class="muted">' + esc(MON.money2(0, 'MY')) + '</span>';
+        return '<span class="crtot-amt">' + esc(MON.byCode(Number(x.amount) || 0, x.currency)) + '</span>';
+      }).join('') : '<span class="muted">' + esc(MON.money2(0)) + '</span>';
       return '<div><dt>' + label + '</dt><dd class="crtot">' + dd + '</dd></div>';
     }
     /* Creator fees (2026-11-13): agreed, outstanding and margin, at
@@ -1168,7 +1170,7 @@
      campaign's, which a second declaration of the same name replaced). */
   function billMoney(n, cur) {
     if (n == null) return '';
-    return (cur === 'SGD' ? 'S$ ' : cur && cur !== 'MYR' ? cur + ' ' : 'RM ') + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return window.ADspaceMoney.byCode(n, cur, 2);
   }
   function paintJobs() {
     var host = $('cpayJobs'), d = payJobs;
@@ -1346,7 +1348,7 @@
     if (!j) return;
     var pay = payJobs.pay, fixed = !!j.bill;
     var fields = [];
-    if (pay && !fixed) fields.push({ name: 'fee', label: 'Creator fee' + (j.fee && j.fee.currency === 'SGD' ? ' (S$)' : ' (RM)'), type: 'text',
+    if (pay && !fixed) fields.push({ name: 'fee', label: 'Creator fee' + (j.fee && j.fee.currency === 'SGD' ? ' (S$)' : ' (' + AGENCY.currency_sign + ')'), type: 'text',
       value: j.fee ? Number(j.fee.amount).toFixed(2) : '', required: false, note: 'The amount agreed with the creator for this booking.' });
     fields.push({ name: 'ref', label: 'Earlier job ID', value: j.earlier_job || '', required: false, maxlength: 40 });
     window.ADspaceConfirm.ask({ title: j.job || 'Booking', go: 'Save', wait: true, opener: btn, fields: fields,
@@ -1432,12 +1434,12 @@
     var body, field;
     if (one) {
       var sgd = (j1.fee && j1.fee.currency === 'SGD') || ((payJobs && payJobs.jobs) || []).some(function (x) { return x.fee && x.fee.currency === 'SGD'; });
-      field = { name: 'fee', label: 'Amount' + (sgd ? ' (S$)' : ' (RM)'), type: 'text',
+      field = { name: 'fee', label: 'Amount' + (sgd ? ' (S$)' : ' (' + AGENCY.currency_sign + ')'), type: 'text',
         value: j1.fee ? Number(j1.fee.amount).toFixed(2) : '', required: true };
       body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + c.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then read it from Bukku.';
     } else {
       var sums = {};
-      list.forEach(function (j) { var k = j.fee.currency || 'MYR'; sums[k] = (sums[k] || 0) + Number(j.fee.amount); });
+      list.forEach(function (j) { var k = j.fee.currency || AGENCY.currency; sums[k] = (sums[k] || 0) + Number(j.fee.amount); });
       var total = Object.keys(sums).map(function (k) { return billMoney(Math.round(sums[k] * 100) / 100, k); }).join(' and ');
       body = list.length + ' bills totalling ' + total + ' will be created in Bukku as drafts on ' + c.name + '\'s supplier contact, each with its Job reference. Post them in Bukku, then read them from Bukku.';
     }
@@ -1797,11 +1799,11 @@
     if (!list.length) return;
     var one = list.length === 1, j1 = list[0], field, body;
     if (one) {
-      field = { name: 'fee', label: 'Amount' + (j1.currency === 'SGD' ? ' (S$)' : ' (RM)'), type: 'text', value: j1.fee ? Number(j1.fee.amount).toFixed(2) : '', required: true };
+      field = { name: 'fee', label: 'Amount' + (j1.currency === 'SGD' ? ' (S$)' : ' (' + AGENCY.currency_sign + ')'), type: 'text', value: j1.fee ? Number(j1.fee.amount).toFixed(2) : '', required: true };
       body = 'The bill for ' + j1.job + ' will be created in Bukku as a draft on ' + j1.name + '\'s supplier contact, with its Job reference. Post it in Bukku, then read it from Bukku.';
     } else {
       var sums = {};
-      list.forEach(function (j) { var k = j.fee.currency || 'MYR'; sums[k] = (sums[k] || 0) + Number(j.fee.amount); });
+      list.forEach(function (j) { var k = j.fee.currency || AGENCY.currency; sums[k] = (sums[k] || 0) + Number(j.fee.amount); });
       body = list.length + ' bills totalling ' + Object.keys(sums).map(function (k) { return billMoney(Math.round(sums[k] * 100) / 100, k); }).join(' and ') +
         ' will be created in Bukku as drafts, each on its creator\'s supplier contact with its Job reference. Post them in Bukku, then read them from Bukku.';
     }
@@ -4703,7 +4705,7 @@
       '<span class="ac-who"><span class="ac-name">' + esc(c.name) + '</span>' +
         (meta.length ? '<span class="ac-meta">' + esc(meta.join(' · ')) + '</span>' : '') + '</span>' +
       '<span class="ac-rate">' + (c.client_rate ? esc(rateFromList(c.client_rate) != null ? money(rateFromList(c.client_rate))
-                                                                              : MON.money(c.client_rate, 'MY'))
+                                                                              : MON.money(c.client_rate))
                                                : '<span class="muted">On quote</span>') + '</span>' +
       '</label>';
     if (p) row.appendChild(pickMore(c, p));

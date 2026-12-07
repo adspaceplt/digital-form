@@ -22,6 +22,8 @@
  * emoji is one paragraph and not three.
  */
 (function () {
+  /* The agency's profile: its home currency's code and sign (release 4, B2a). */
+  var AGENCY = window.ADspaceAgency || {};
   var CFG = window.ADSPACE_CONFIG || {};
 
   // ---- Page geometry ----------------------------------------------------------
@@ -1803,7 +1805,7 @@
       var mk = String(rep.market || '').toUpperCase();
       /* The currency billed (bill_market); a version published before it was
          sent reads its market, as it was drawn then. */
-      var CUR = String(rep.bill_market || mk).toUpperCase() === 'SG' ? 'S$' : 'RM';
+      var CUR = String(rep.bill_market || mk).toUpperCase() === 'SG' ? 'S$' : AGENCY.currency_sign;
       var money = function (v) {
         v = num(v);
         return v === null ? 'Not available' : CUR + ' ' + v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

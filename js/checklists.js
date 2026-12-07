@@ -475,7 +475,7 @@
           l.left + (l.left === 1 ? ' checklist draft' : ' checklist drafts') + (needBa ? ' and ' + al.left + (al.left === 1 ? ' analysis' : ' analyses') : '') + ' left today.',
         go: needBa ? 'Run' : 'Write',
         fields: [
-          { name: 'budget', label: 'Monthly ad budget (RM)', type: 'number', required: false, placeholder: 'Optional', value: was.budget || '' },
+          { name: 'budget', label: 'Monthly ad budget' + window.ADspaceMoney.unit(), type: 'number', required: false, placeholder: 'Optional', value: was.budget || '' },
           { name: 'objective', label: 'Objective', required: false, value: was.objective || '',
             choices: [['', 'Not decided'], ['Leads', 'Leads'], ['Sales', 'Sales'], ['Traffic', 'Traffic'], ['Awareness', 'Awareness']] },
           { name: 'destination', label: 'Destination', required: false, value: was.destination || '',

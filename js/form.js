@@ -1199,7 +1199,8 @@
   var NAMELESS = { to: 'recipient', cc: 'copy' };
   function plainName(t, keep) {
     /* A unit in brackets after the name (Revenue (RM)) is no part of it. */
-    t = String(t || '').replace(/\s*\((rm|s\$|%|myr|sgd)\)\s*$/i, '').replace(/\s+/g, ' ').replace(/[\s*:：?？]+$/, '').replace(/\s*\((optional|可选)\)$/i, '').trim();
+    var ag = window.ADspaceAgency || {}, units = ['s$', '%', 'sgd', String(ag.currency_sign || '').toLowerCase(), String(ag.currency || '').toLowerCase()];
+    t = String(t || '').replace(/\s*\(([^()]*)\)\s*$/, function (all, u) { return units.indexOf(u.toLowerCase()) > -1 ? '' : all; }).replace(/\s+/g, ' ').replace(/[\s*:：?？]+$/, '').replace(/\s*\((optional|可选)\)$/i, '').trim();
     if (zhPage() || keep) return t;
     /* To is asked as the recipient. */
     if (NAMELESS[t.toLowerCase()]) return NAMELESS[t.toLowerCase()];

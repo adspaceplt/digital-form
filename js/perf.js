@@ -16,6 +16,8 @@
  */
 (function () {
   'use strict';
+  /* The agency's profile: its home currency's code and sign (release 4, B2a). */
+  var AGENCY = window.ADspaceAgency || {};
   var FILE_GLYPH = window.ADspaceIcons.glyph('file');
   var API = window.ADspaceAPI;
   var db = API && API.client;
@@ -2243,7 +2245,7 @@
      confirmed snapshot cannot disagree. Revenue and profit arrive only for an
      admin; the caller's own row arrives with its name alone. */
   var MONEY = window.ADspaceMoney;
-  function rm(n) { return MONEY ? MONEY.money2(n, 'MY') : 'RM ' + Number(n || 0).toFixed(2); }
+  function rm(n) { return MONEY ? MONEY.money2(n) : AGENCY.currency_sign + ' ' + Number(n || 0).toFixed(2); }
   var FIRST_QUARTER = '2026-07-01';
   /* A department's five criteria, each with its maximum: the names the
      quarter carries (`names`, kept in a confirmed snapshot), else the list
@@ -2297,7 +2299,7 @@
     'not-confirmed': 'Not confirmed.',
     'admin-only': 'Only an admin can do this. Please ask an admin.',
 
-    'bad-amount': 'Enter each amount in RM, to the cent.',
+    'bad-amount': 'Enter each amount in ' + AGENCY.currency_sign + ', to the cent.',
     'bad-pct': 'Enter a rate above 0 and up to 100, to two decimals.',
     'bad-month': 'Choose a month from June 2026 to this month.',
     'bad-member': 'Choose a team member.',
@@ -2891,13 +2893,13 @@
       ['target_sla', 'Response within SLA', 'target', 'Response within SLA target']], 'fgrid-3', 'months'],
     ['Reminders (0 turns this off)', [['remind_before_days', 'Days before a health check-in closes', 'remind', 'Health check-in reminder, days before it closes'],
       ['remind_again_days', 'Days after the 1st of the month to remind again', 'remind', 'Second self-rating reminder, days after the 1st of the month']], 'fgrid', 'months'],
-    ['Quarterly prizes', [['prize_individual', 'Top scorer of the quarter (RM)', 'money', 'Top scorer prize'],
-      ['prize_department', 'Top department (RM)', 'money', 'Top department prize'],
+    ['Quarterly prizes', [['prize_individual', 'Top scorer of the quarter (' + AGENCY.currency_sign + ')', 'money', 'Top scorer prize'],
+      ['prize_department', 'Top department (' + AGENCY.currency_sign + ')', 'money', 'Top department prize'],
       ['prize_department_min_total', 'Department score needed to win (out of 100)', 'score', 'Department score needed']], 'fgrid', 'quarters'],
     ['Flexible hours next month', [['flex_member_min', 'Score each person needs (out of 100)', 'score', 'Flexible hours, score needed'],
       ['flex_team_share', 'Share of the team that must reach it (%)', 'pct', 'Flexible hours, share of the team']], 'fgrid', 'quarters'],
-    ['Bonus pool and company trip, each half year', [['bonus_pool_revenue', 'Bonus opens at revenue of (RM)', 'money', 'Bonus opens at revenue'],
-      ['trip_revenue', 'Trip opens at revenue of (RM)', 'money', 'Trip opens at revenue'],
+    ['Bonus pool and company trip, each half year', [['bonus_pool_revenue', 'Bonus opens at revenue of (' + AGENCY.currency_sign + ')', 'money', 'Bonus opens at revenue'],
+      ['trip_revenue', 'Trip opens at revenue of (' + AGENCY.currency_sign + ')', 'money', 'Trip opens at revenue'],
       ['bonus_pool_profit_pct', 'Bonus pool at most (% of profit)', 'pct', 'Bonus pool at most'],
       ['bonus_months_b', 'Months at B or better to qualify (of 6)', 'count', 'Months at B or better to qualify']], 'fgrid', 'company'],
     ['Shares of the pool by average grade', [['units_a', 'A', 'units', 'Shares for an A'], ['units_b', 'B', 'units', 'Shares for a B'],
@@ -2920,7 +2922,7 @@
     return String(Number(v));
   }
   /* A label read back without its unit, which the value then carries. */
-  function bare(label) { return String(label).replace(/ \((RM|%|out of 100|of 6|% of profit)\)$/, ''); }
+  function bare(label) { return String(label).replace(new RegExp(' \\((' + MONEY.signRe() + '|%|out of 100|of 6|% of profit)\\)$'), ''); }
   function setAt(key, from) {
     var rows = ((rwSet.data && rwSet.data.settings) || []).filter(function (r) { return r.key === key; });
     var on = rows.filter(function (r) { return r.from <= from; });
@@ -3030,7 +3032,7 @@
     Array.prototype.forEach.call($('rwSFields').querySelectorAll('[data-key]'), function (el) {
       if (bad) return;
       var k = el.getAttribute('data-key'), kind = RW_LABEL[k][2];
-      var raw = String(el.value || '').replace(/[,\s]/g, '').replace(/^RM/i, '').replace(/%$/, '');
+      var raw = MONEY.unsign(String(el.value || '').replace(/[,\s]/g, '')).replace(/%$/, '');
       var v = /^\d+(\.\d{1,2})?$/.test(raw) ? Number(raw) : NaN;
       if (isNaN(v) || (kind === 'count' && (v > 6 || v % 1)) || ((kind === 'score' || kind === 'pct' || kind === 'points') && v > 100) ||
           (kind === 'units' && v > 10) || (kind === 'days' && (v < 1 || v > 30 || v % 1)) ||
@@ -3041,7 +3043,7 @@
     if (bad) {
       var f = RW_LABEL[bad.getAttribute('data-key')];
       showSetView(RW_VIEW_OF[f[0]]);
-      msg('rwSMsg', setName(f[0]) + ': enter ' + ({ money: 'an amount in RM, to the cent.', score: 'a score from 0 to 100.',
+      msg('rwSMsg', setName(f[0]) + ': enter ' + ({ money: 'an amount in ' + AGENCY.currency_sign + ', to the cent.', score: 'a score from 0 to 100.',
         pct: 'a percentage from 0 to 100.', target: 'a percentage from 1 to 100.', count: 'a whole number from 0 to 6.', units: 'a number from 0 to 10.',
         points: 'points from 0 to 100.', days: 'a whole number of days from 1 to 30.',
         remind: 'a whole number of days from 0 to 14.' }[f[2]]), 'err');
@@ -3071,7 +3073,7 @@
   /* Amounts are typed as RM with or without separators, and read back to
      the cent; anything else is not a number. */
   function amountIn(el) {
-    var v = String(el.value || '').replace(/[,\s]/g, '').replace(/^RM/i, '');
+    var v = MONEY.unsign(String(el.value || '').replace(/[,\s]/g, ''));
     if (v === '') return null;
     return /^-?\d+(\.\d{1,2})?$/.test(v) ? Number(v) : NaN;
   }
@@ -3114,8 +3116,8 @@
     });
   });
   function i18nNeed(id) {
-    return { rwFRev: 'Enter the revenue in RM.', rwFPro: 'Enter the profit in RM.', rwFPool: 'Enter the bonus pool in RM.',
-             rwFTrip: 'Enter the trip budget in RM.', rwMNet: 'Enter the net profit in RM.' }[id] || RW_SAID['bad-amount'];
+    return { rwFRev: 'Enter the revenue in ' + AGENCY.currency_sign + '.', rwFPro: 'Enter the profit in ' + AGENCY.currency_sign + '.', rwFPool: 'Enter the bonus pool in ' + AGENCY.currency_sign + '.',
+             rwFTrip: 'Enter the trip budget in ' + AGENCY.currency_sign + '.', rwMNet: 'Enter the net profit in ' + AGENCY.currency_sign + '.' }[id] || RW_SAID['bad-amount'];
   }
 
   // Growth commission ------------------------------------------------------------------------

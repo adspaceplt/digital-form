@@ -12,6 +12,8 @@
  */
 (function () {
   'use strict';
+  /* The agency's profile: its home currency's code and sign (release 4, B2a). */
+  var AGENCY = window.ADspaceAgency || {};
   var A = window.ADspaceAPI, W = window.ADspaceWords, C = window.ADspaceClock;
   var db = A && A.client;
   var $ = function (id) { return document.getElementById(id); };
@@ -72,7 +74,7 @@
     '      </div>',
     '      <div id="customPart" hidden>',
     '        <div class="row">',
-    '          <div><label class="field-label" for="newAmount">Amount (RM)</label>',
+    '          <div><label class="field-label" for="newAmount">Amount (' + esc(AGENCY.currency_sign) + ')</label>',
     '            <input class="input pos-amount" id="newAmount" inputmode="decimal" autocomplete="off" placeholder="0.00" data-nodraft></div>',
     '        </div>',
     '        <div class="row">',
@@ -165,7 +167,7 @@
   /* The database's and pay-create's refusals in the team's words. */
   var SAID = {
     denied: 'You do not have permission to take payments. Please ask an admin.',
-    'bad-amount': 'Enter an amount from RM 1.00 to RM 999,999.99.',
+    'bad-amount': 'Enter an amount from ' + AGENCY.currency_sign + ' 1.00 to ' + AGENCY.currency_sign + ' 999,999.99.',
     'bad-methods': 'Choose at least one payment method.',
     'bad-expiry': 'Choose how long the link stays open.',
     'bad-email': 'Enter a valid email address.',
@@ -482,7 +484,7 @@
       if (!$('newInvoice').value) { msg('newMsg', 'Choose an invoice.'); $('newInvoice').focus(); return; }
       body.invoice = $('newInvoice').value;
     } else {
-      var raw = $('newAmount').value.replace(/[,\s]/g, '').replace(/^RM/i, '');
+      var raw = window.ADspaceMoney.unsign($('newAmount').value.replace(/[,\s]/g, ''));
       if (!/^\d{1,6}(\.\d{1,2})?$/.test(raw) || Number(raw) < 1) { msg('newMsg', said('bad-amount')); $('newAmount').focus(); return; }
       body.amount = Number(raw);
       if ($('newWho').value === 'client') {

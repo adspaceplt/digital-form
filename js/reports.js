@@ -847,7 +847,7 @@
     /* The period before, as its own report said it. */
     if (!(st.prevText && st.prevText.id === r.id)) return null;
     var prev = st.prevText.text;
-    String(prev).replace(/(?:S\$|RM)\s?(\d[\d,]*\.\d{2})(?!\d)/g, function (all, n2) { add(Number(n2.replace(/,/g, ''))); return all; });
+    String(prev).replace(new RegExp('(?:' + window.ADspaceMoney.signRe(true) + ')\\s?(\\d[\\d,]*\\.\\d{2})(?!\\d)', 'g'), function (all, n2) { add(Number(n2.replace(/,/g, ''))); return all; });
     var ins = r.insights || {}, slips = [];
     var fields = [['intro', 'Summary', r.intro || ins.executive_summary]].concat(TEXT.ads.slice(1).concat(TEXT_MORE).map(function (f) { return [f[0], f[1], ins[f[0]]]; }));
     /* The Next Batch page prints what each suggestion added will do and
@@ -857,7 +857,7 @@
       fields.push(['next', 'Next Batch', [i.plan, i.why].concat(i.points || []).join('\n')]);
     });
     fields.forEach(function (f) {
-      String(f[2] || '').replace(/(S\$|RM)\s?(\d[\d,]*\.\d{2})(?!\d)/g, function (all, cur, n) {
+      String(f[2] || '').replace(new RegExp('(' + window.ADspaceMoney.signRe(true) + ')\\s?(\\d[\\d,]*\\.\\d{2})(?!\\d)', 'g'), function (all, cur, n) {
         var v = Number(n.replace(/,/g, ''));
         /* Meta rounds each ad to the sen, so a sum may sit a few sen off. */
         var known = ok.some(function (k) { return Math.abs(k - v) <= Math.max(0.011, v * 0.0005); });
@@ -1676,11 +1676,11 @@
   /* How far Meta's figure is from the report's, in the figure's own terms
      (a count, money, a percentage); nothing where either is not a figure. */
   function gapOf(a, b) {
-    var num = function (t) { var m = String(t || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m && !/[A-Za-z]{3,}/.test(String(t).replace(/^(RM|S\$)\s*/, '').replace(/%$/, '')) ? Number(m[0]) : null; };
+    var num = function (t) { var m = String(t || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m && !/[A-Za-z]{3,}/.test(String(t).replace(new RegExp('^(' + window.ADspaceMoney.signRe(true) + ')\\s*'), '').replace(/%$/, '')) ? Number(m[0]) : null; };
     var x = num(a), y = num(b);
     if (x === null || y === null || x === y) return '';
     var d = y - x, sign = d > 0 ? '+' : '\u2212', abs = Math.abs(d);
-    var cur = (String(b).match(/^(RM|S\$)\s*/) || [])[1];
+    var cur = (String(b).match(new RegExp('^(' + window.ADspaceMoney.signRe(true) + ')\\s*')) || [])[1];
     if (cur) return sign + cur + ' ' + abs.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     if (/%$/.test(String(b))) return sign + (Math.round(abs * 100) / 100) + ' pts';
     /* A play time keeps its unit (2026-10-12: "+0.2" read as a count). */
@@ -4906,9 +4906,9 @@
                       'Engagement', 'ThruPlays', 'Ad recall lift', 'Reach', 'Impressions', 'App installs'];
   var AGE_BANDS = ['18-24', '25-34', '35-44', '45-54', '55-64', '65+'];
   var RET = [['p25', '25%'], ['p50', '50%'], ['p75', '75%'], ['p95', '95%'], ['p100', '100%']];
-  function money2(v) { return v == null || v === '' || isNaN(Number(v)) ? '—' : (window.ADspaceMoney.curOf(st.client) === 'SG' ? 'S$ ' : 'RM ') + Number(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function money2(v) { return v == null || v === '' || isNaN(Number(v)) ? '—' : (window.ADspaceMoney.curOf(st.client) === 'SG' ? 'S$ ' : AGENCY.currency_sign + ' ') + Number(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function numIn(v) {
-    var x = String(v == null ? '' : v).replace(/RM|MYR|SGD|S\$|%|,|\s/gi, '');
+    var x = String(v == null ? '' : v).replace(new RegExp(window.ADspaceMoney.signRe(true) + '|' + window.ADspaceMoney.homeCode() + '|SGD|%|,|\\s', 'gi'), '');
     return x === '' || x === '-' || isNaN(Number(x)) ? null : Number(x);
   }
   function playIn(v) {
