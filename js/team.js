@@ -1301,7 +1301,7 @@
     client_money: 'Client billing and the campaign invoice',
     payments: 'Suppliers, their bank details and creator payments',
     people: 'HR letters, Performance, Personnel',
-    hiring: 'Candidates and interviews; at Manage, offers, contracts and salary',
+    hiring: 'Candidates and interviews; at Manage, offers, contracts, salary and onboarding',
     assets: 'Taking shared equipment out and back',
     team_admin: 'Team, the Activity record, the Dashboard\'s Team tabs',
     settings: 'Every admin tool and setting'
@@ -1821,7 +1821,7 @@
      name alone left a group unsure that Service lines held no quotations. */
   var PART_DESC = {
     'clients.contacts': 'The client\'s people and their portal access.',
-    'team.hiring': 'Candidates, their CVs and the colleagues added to each; at Full control, offers, contracts and salary.',
+    'team.hiring': 'Candidates, their CVs, interviews and interviewers; at Full control, offers, contracts, salary and onboarding.',
     'team.assets': 'The asset register: who holds each asset, and adding, assigning and returning them.',
     'clients.quotes': 'Build quote and the client\'s quotations.',
     'clients.services': 'The client\'s service lines and their rates.',
