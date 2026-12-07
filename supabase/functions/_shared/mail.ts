@@ -30,7 +30,7 @@
  *     confirmed, never sent again by itself). A request that never left
  *     (DNS, connect, TLS) is failed with `not sent:`.
  */
-import { agencyProfile, addressLines, phoneLine, mailSite } from './agency.ts';
+import { agencyProfile, addressLines, phoneLine, mailSite, homeSign } from './agency.ts';
 
 export const esc = (s: unknown) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
@@ -43,12 +43,17 @@ export const INK = '#1a1a1a', SOFT = '#515151', FOOT = '#666666', FINE = '#8a8a8
 /* A line of words in the message, its class the dark mode's hook. */
 export const TX = 'margin:0 0 20px;font-size:16px;line-height:1.6;color:' + INK + ';';
 
-/* A currency and its figure never part at a line's end: RM and S$ are
-   joined to the figure by a no-break space, made from its code so the
-   deployed copy reads as the repo's (an escape is rewritten by the
-   connector, the character itself looks like a space). */
+/* A currency and its figure never part at a line's end: the home sign
+   (the profile's, as last read) and S$ are joined to the figure by a
+   no-break space, made from its code so the deployed copy reads as the
+   repo's (an escape is rewritten by the connector, the character itself
+   looks like a space). */
 const NBSP = String.fromCharCode(160);
-export const joinMoney = (t: string) => String(t).replace(/\b(RM|S\$) +(?=[-\d])/g, '$1' + NBSP);
+const reEsc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const joinMoney = (t: string) => {
+  const signs = [homeSign(), 'S$'].filter(Boolean).map(reEsc).join('|');
+  return String(t).replace(new RegExp('(^|[^A-Za-z0-9_])(' + signs + ') +(?=[-\\d])', 'g'), '$1$2' + NBSP);
+};
 function paras(body: string): string[] {
   return String(body || '').replace(/\r/g, '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 }

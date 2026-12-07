@@ -28,7 +28,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { codeEmail } from '../_shared/mail.ts';
 import { renderMail, CREATOR_ACTIONS } from '../_shared/mailrender.ts';
-import { agencyProfile, agencyFields, portalUrl } from '../_shared/agency.ts';
+import { agencyProfile, agencyFields, portalUrl, homeCode, homeSign } from '../_shared/agency.ts';
 
 /* A filled sample's marks, kept through the layout's escaping and turned
    into tinted words after it (the console's `.mt-f`, `.mt-f.is-bad`). */
@@ -41,13 +41,13 @@ const TINT = '<span style="background:#e8effc;border-radius:3px;">', RED = '<spa
 const SAMPLE: Record<string, string> = {
   'contact name': 'Aisha Rahman', 'client name': 'Sample Brand', client: 'Sample Brand Sdn Bhd', 'company name': 'Sample Brand Sdn Bhd',
   company: 'Sample Brand Sdn Bhd', brand: 'Sample Brand', 'supplier name': 'Sample Studio', 'supplier id': 'SUP-0001',
-  'payment term': '30 days', currency: 'MYR', 'document title': 'Letter of Offer', 'document reference': 'REF-0001',
+  'payment term': '30 days', 'document title': 'Letter of Offer', 'document reference': 'REF-0001',
   'document date': '6 Dec 2026', 'valid until': '20 Dec 2026 (Sunday)', 'reply by': '13 Dec 2026 (Sunday)', 'sender name': 'Daniel Lee',
-  'invoice no': 'INV-00128 and INV-00131', count: '2', total: 'RM 4,240.00', 'sign off': 'Yours sincerely',
+  'invoice no': 'INV-00128 and INV-00131', count: '2', 'sign off': 'Yours sincerely',
   'creator name': 'Mei Ling', 'creator id': 'CR-0001', reference: 'REF-0001', payee: 'Mei Ling', method: 'Bank transfer',
   'account ending': '4821', 'review link': 'the review page', date: '6 Dec 2026', 'chinese date': '2026年12月6日',
   changes: 'Bank account', 'job reference': 'JOB-0001', campaign: 'Year-end campaign', 'posted date': '4 Dec 2026',
-  'pay by': '20 Dec 2026 (Sunday)', amount: 'RM 1,200.00', 'bill number': 'PB-00042', name: 'Aisha Rahman', minutes: '10',
+  'pay by': '20 Dec 2026 (Sunday)', 'bill number': 'PB-00042', name: 'Aisha Rahman', minutes: '10',
   purpose: 'to sign in', 'candidate name': 'Aisha Rahman', position: 'Content Executive', 'interview length': '45',
   where: 'on Google Meet', times: ['• 8 Dec 2026 (Tuesday), 10:00am (Malaysia time)', '• 8 Dec 2026 (Tuesday), 2:30pm (Malaysia time)'].join('\n'), note: 'Please bring your portfolio.',
   time: '8 Dec 2026 (Tuesday), 10:00am', 'previous time': '8 Dec 2026 (Tuesday), 10:00am', 'new time': '9 Dec 2026 (Wednesday), 3:00pm',
@@ -57,6 +57,12 @@ const SAMPLE: Record<string, string> = {
   'issued by': 'Daniel Lee', 'signed by': 'Aisha Rahman', 'signed on': '6 Dec 2026', 'document id': 'VBV6QDRH',
   expires: '13 Dec 2026 (Sunday)', 'paid on': '6 Dec 2026', 'first name': 'Daniel', item: 'Review the year-end campaign', since: '2 Dec 2026'
 };
+/* The sample figures in the home currency, the profile's (release 4, B2c). */
+function sampleMoney(): void {
+  SAMPLE.currency = homeCode();
+  SAMPLE.total = homeSign() + ' 4,240.00';
+  SAMPLE.amount = homeSign() + ' 1,200.00';
+}
 /* Fields the layout itself places: left for it. */
 const PLACED = new Set(['invoices', 'list', 'code']);
 
@@ -64,8 +70,8 @@ const PLACED = new Set(['invoices', 'list', 'code']);
 function sampleData(family: string, kind: string, base: string): Record<string, unknown> {
   if (family === 'invoice') {
     return { lines: [
-      { number: 'INV-00128', due: '2026-11-20', amount: 2650, currency: 'MYR', link: base + '/client/' },
-      { number: 'INV-00131', due: '2026-11-27', amount: 1590, currency: 'MYR', link: base + '/client/', part: { n: 2, of: 3 } }] };
+      { number: 'INV-00128', due: '2026-11-20', amount: 2650, currency: homeCode(), link: base + '/client/' },
+      { number: 'INV-00131', due: '2026-11-27', amount: 1590, currency: homeCode(), link: base + '/client/', part: { n: 2, of: 3 } }] };
   }
   if (family === 'team') {
     return { base, url: '/admin/', items: [
@@ -96,6 +102,7 @@ Deno.serve(async (req) => {
   const w = (body.words && typeof body.words === 'object' ? body.words : {}) as Record<string, string>;
   const sample = body.sample === true;
   const a = await agencyProfile(), base = portalUrl(a);
+  sampleMoney();
   const known = new Set((Array.isArray(body.fields) ? body.fields : []).map((f: unknown) => String(f).toLowerCase().replace(/\s+/g, ' ')));
   const ag = agencyFields(a);
   /* Each field as the email fills it: the agency's from the profile, the
