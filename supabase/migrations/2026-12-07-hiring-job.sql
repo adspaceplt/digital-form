@@ -181,7 +181,7 @@ begin
           'Exception: ' || public.access_job_word(p_job) || ': '
             || public.access_value_word(coalesce(v_was, v_cell)) || ' → '
             || public.access_value_word(coalesce(case when p_level = v_cell then null else p_level end, v_cell))
-            || case when p_level is null or p_level = v_cell then ' (as the cell)' else '' end);
+            || case when p_level is null or p_level = v_cell then ' (as their level)' else '' end);
   return jsonb_build_object('ok', true, 'access_plus', v_plus);
 end $$;
 revoke all on function public.team_member_exception_set(uuid, text, text) from public, anon, authenticated;

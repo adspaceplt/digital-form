@@ -1300,7 +1300,7 @@
     documents: 'Issued documents and their numbers',
     client_money: 'Client billing and the campaign invoice',
     payments: 'Suppliers, their bank details and creator payments',
-    people: 'HR letters, performance, personnel',
+    people: 'HR letters, Performance, Personnel',
     hiring: 'Candidates and their interviews',
     assets: 'Taking shared equipment out and back',
     team_admin: 'Team, the Activity record, the Dashboard\'s Team tabs',
