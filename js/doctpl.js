@@ -327,17 +327,20 @@
       }).catch(function () { return 'Not saved. Please try again.'; });
     });
   }
-  /* A document type turned off or back on from its ⋯: issued documents
-     keep their type either way. */
-  var TYPE_SAID = { denied: W.line.typeDenied, 'code-taken': W.line.typeCodeTaken, 'not-found': W.line.typeGone };
+  /* A document type turned off or back on from its ⋯ (js/register.js
+     asks it, in the type sheet's words): issued documents keep their type
+     either way. */
   function setActive(x) {
     var on = x.active === false;
-    db.rpc('doc_type_set_active', { p_id: x.key, p_on: on }).then(function (r) {
-      var d = r.data || {};
-      if (r.error || d.error) { msg('dtplMsg', TYPE_SAID[d.error] || rpcFail(r, 'Not saved. Please try again.')); return; }
-      loadList();
-      msg('dtplMsg', builtinName(x) + (on ? ' set active.' : ' set inactive.'), 'ok');
-    }).catch(function () { msg('dtplMsg', 'Not saved. Please try again.'); });
+    var go = function () {
+      window.ADspaceRegister.setTypeActive(x.key, on).then(function (bad) {
+        if (bad) { msg('dtplMsg', bad); return; }
+        loadList();
+        msg('dtplMsg', builtinName(x) + (on ? ' set active.' : ' set inactive.'), 'ok');
+      });
+    };
+    if (window.ADspaceRegister && window.ADspaceRegister.setTypeActive) go();
+    else window.ADspaceChrome.need(['register']).then(go).catch(function () { msg('dtplMsg', 'Not saved. Please try again.'); });
   }
   function loadList() {
     st.err = ''; st.rows = null; paintList();
