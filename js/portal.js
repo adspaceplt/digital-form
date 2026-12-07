@@ -1176,7 +1176,7 @@
     box.innerHTML = '<div class="cx-meet">' +
         '<div class="cx-leaf" aria-hidden="true"><span>' + esc(lang === 'zh' ? (a.getUTCMonth() + 1) + '月' : MON_EN[a.getUTCMonth()]) + '</span>' +
           '<b>' + a.getUTCDate() + '</b><span>' + esc((lang === 'zh' ? DAY_ZH : DAY_EN)[a.getUTCDay()]) + '</span></div>' +
-        '<div class="cx-meet-who"><p class="cp-line"><b>' + esc(meetSpan(v)) + ' MYT</b></p>' +
+        '<div class="cx-meet-who"><p class="cp-line"><b>' + esc(meetSpan(v) + ' ' + window.ADspaceClock.GMT) + '</b></p>' +
           '<p class="cp-sub cx-sr">' + esc(meetWhen(v)) + '</p>' +
           '<p class="cp-sub">' + esc(agenda) + '</p>' +
           '<p class="cp-sub cx-chan">' + ic('video') + esc(w.channel[v.channel] || w.channel.other) + '</p></div>' +
