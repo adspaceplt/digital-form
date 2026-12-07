@@ -10141,6 +10141,10 @@ button.ovw-tr:focus-visible { outline: 2px solid var(--action-ring); outline-off
 .qb-sidebn { font-size: 13.5px; font-weight: 600; color: var(--ink); margin: 8px 0 0; overflow-wrap: anywhere; }
 .qb-sidebf { font-size: 12.5px; color: var(--ink-mute); margin: 0 0 4px; font-variant-numeric: tabular-nums; }
 .qb-billrow { margin-top: 16px; }
+/* The services' table takes the sheet's 16 step after the row of fields
+   over it (`.sheet-body :where(.row)`): it sat flush under Billing
+   (2026-12-07). */
+.sheet-body :where(.row) + .qb-pkgtable:not(:empty) { margin-top: 16px; }
 .qb-pkgrow { display: grid; grid-template-columns: minmax(0, 1fr) 128px 90px 100px var(--ctl-h); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 13.5px; }
 .qb-pkghd { padding-top: 0; border-top: 0; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
 .qb-pkgrow .qb-step { margin: 0; }
