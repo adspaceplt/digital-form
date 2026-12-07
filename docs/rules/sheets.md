@@ -4,7 +4,7 @@
 Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is the one copy of its mechanism: no page keeps its own.
 
 - `js/menu.js` (`place`, `pop`, `onScroll`, `items`, `item`, `groupOf`,
-  `tidy`) is the only copy of where a ⋯ or a popover card opens, and of
+  `tidy`, `oneAct`, `wireRow`) is the only copy of where a ⋯ or a popover card opens, and of
   what a ⋯ holds and in what order (DESIGN.md §5 Menus and action groups):
   every item carries its group (`data-g` 1 to 6; `groupOf(label)` is the
   one table of the standard's words, `item(a, label, need)` one item

@@ -236,6 +236,75 @@
        anything precedes it, and between every other change of group once
        four items or more show. Run by itself whenever a menu is shown. */
     tidy: tidy,
+    /* A document's row (a quotation, a work order) holds one act, the step
+       it waits on, and every other act is in its ⋯ (the user, 2026-12-07:
+       "fix quote rows"). Each act is drawn once, on the row or in the ⋯,
+       carrying `data-pri` (its rank as the next step, lowest first),
+       `data-g` (its group in the ⋯) and `data-cls` (its button's classes):
+       the first shown by rank stands in the row's `[data-acts]`, the rest
+       are items. Past `cap` items shown, an item carrying `data-spill`
+       (lowest first) stands beside it instead, and a ⋯ left with one item
+       that is no lifecycle or destroy act gives it to the row (§5 Menus,
+       8). Run again whenever an act shows or hides: each act stays the one
+       element, so a press bound on the row reaches it wherever it stands. */
+    oneAct: function (row, cap) {
+      var dl = row && row.querySelector('[data-acts]'), menu = row && row.querySelector('[data-menu]');
+      if (!dl) return;
+      var max = cap || 7;
+      var rank = function (e, k) { return +(e.getAttribute(k) || 0); };
+      var on = function (e) { return !e.hidden; };
+      var toRow = function (e) {
+        if (e.parentNode === dl) return;
+        e.className = e.getAttribute('data-cls') || 'btn btn-sm';
+        e.removeAttribute('role');
+        dl.appendChild(e);
+      };
+      var toMenu = function (e) {
+        if (e.parentNode === menu) return;
+        e.className = 'kmenu-item';
+        e.setAttribute('role', 'menuitem');
+        if (e.hasAttribute('data-lead')) menu.insertBefore(e, menu.firstChild); else menu.appendChild(e);
+      };
+      /* What an earlier run stood beside the act goes back first. */
+      if (menu) Array.prototype.forEach.call(dl.querySelectorAll('[data-spill]:not([data-pri]), [data-solo]'), function (e) {
+        e.removeAttribute('data-solo'); toMenu(e);
+      });
+      var acts = Array.prototype.slice.call(row.querySelectorAll('[data-pri]'));
+      var keep = acts.filter(on).sort(function (x, y) { return rank(x, 'data-pri') - rank(y, 'data-pri'); })[0];
+      acts.forEach(function (e) { if (e === keep || !menu) toRow(e); else toMenu(e); });
+      if (keep) dl.insertBefore(keep, dl.firstChild);
+      if (!menu) return;
+      var items = function () { return Array.prototype.filter.call(menu.querySelectorAll('.kmenu-item'), on); };
+      var spill = items().filter(function (e) { return e.hasAttribute('data-spill'); })
+        .sort(function (x, y) { return rank(x, 'data-spill') - rank(y, 'data-spill'); });
+      while (items().length > max && spill.length) toRow(spill.shift());
+      var left = items();
+      if (left.length === 1 && rank(left[0], 'data-g') < 5 && dl.querySelector('button:not([hidden])')) { left[0].setAttribute('data-solo', ''); toRow(left[0]); }
+      var btn = row.querySelector('.kmenu-btn');
+      if (btn) btn.hidden = !items().length;
+      tidy(menu);
+    },
+    /* One press for a row whose acts `oneAct` moves between the row and its
+       ⋯: the ⋯ opens its menu; an item shuts it and runs anchored on the ⋯;
+       an act on the row runs from itself. `run(a, item, anchor)`. */
+    wireRow: function (row, run) {
+      var menu = row.querySelector('[data-menu]'), btn = row.querySelector('.kmenu-btn');
+      var self = this;
+      row.addEventListener('click', function (e) {
+        var it = e.target.closest ? e.target.closest('[data-a]') : null;
+        if (!it || !row.contains(it)) return;
+        if (it === btn) {
+          var open = menu.hidden;
+          Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (m) { m.hidden = true; });
+          menu.hidden = !open;
+          btn.setAttribute('aria-expanded', String(open));
+          if (open) self.place(btn, menu);
+          return;
+        }
+        if (menu && menu.contains(it)) { menu.hidden = true; run(it.getAttribute('data-a'), it, btn); return; }
+        if (it.closest('[data-acts], .qt-goneacts')) run(it.getAttribute('data-a'), it, it);
+      });
+    },
     GROUPS: GROUPS,
     /* The group a label belongs to (DESIGN.md §5 Menus and action groups),
        for a page that writes its items one at a time: `item(a, label,
@@ -250,10 +319,10 @@
   };
 
   var WORDS = [
-    /^(Open|Open .+|Show versions|Show document record|Show quotation link|Show who acknowledged|Show access code|Download|Download PDF|Download for AutoCount|Preview|Preview PDF|Copy link|Link|Link history|Payment details|Compare groups)$/,
-    /^(Edit|Edit .+|Rename|Duplicate|New version|Take|Take lead|Offer to team|Withdraw offer|Reassign|Change interview time|Change reviewer|Change who can use it|Assign reviewer|Transfer client|White label|Change month|Pair with video|Select|Select .+|Arrange posts|Make primary|Move to objective|Rename brand|Use .+ logo|Set access code|Use billing details|Issue document|Create document|Log document|Hand over work|Confirm without letter|Repeat|Reissue|Replace|Add tasks|Import from .+|Add pictures from Meta|Move to .+|Review profile|Bulk import|Link task)$/,
-    /^(Send on WhatsApp|Resend on WhatsApp|Send link on WhatsApp|Request feedback|Reply|Introduce representative|Resend booking|Send invitation|Share with .+|Stop sharing|Request re-approval|Send email|Send by email)$/,
-    /^(Mark (?!withdrawn$).+|Do not contact|Allow contact|Remove VIC|Verify signed letter|Confirm internally|Add changes|Confirm for client|Revert confirmation|Clear ad error)$/,
+    /^(Open|Open .+|Show versions|Show document record|Show quotation link|Show who acknowledged|Show access code|Download|Download PDF|Download for AutoCount|Preview|Preview PDF|Copy link|Link|Link history|Payment details|Compare groups|Preview work order|Invoices)$/,
+    /^(Edit|Edit .+|Rename|Duplicate|New version|Take|Take lead|Offer to team|Withdraw offer|Reassign|Change interview time|Change reviewer|Change who can use it|Assign reviewer|Transfer client|White label|Change month|Pair with video|Select|Select .+|Arrange posts|Make primary|Move to objective|Rename brand|Use .+ logo|Set access code|Use billing details|Issue document|Create document|Log document|Hand over work|Confirm without letter|Repeat|Reissue|Replace|Add tasks|Import from .+|Add pictures from Meta|Move to .+|Review profile|Bulk import|Link task|Create work order|Adjust and send|Issue|Review)$/,
+    /^(Send on WhatsApp|Resend on WhatsApp|Send link on WhatsApp|Request feedback|Reply|Introduce representative|Resend booking|Send invitation|Share with .+|Stop sharing|Request re-approval|Send email|Send by email|Send quotation|Publish|Submit)$/,
+    /^(Mark (?!withdrawn$).+|Do not contact|Allow contact|Remove VIC|Verify signed letter|Confirm internally|Add changes|Confirm for client|Revert confirmation|Clear ad error|Confirm quotation)$/,
     /^(Set inactive|Set active|Archive|Restore|Pause|Resume|Resume .+|Cancel|Unpublish|Withdraw|Revert (?!confirmation).+|Reopen|Reopen .+|Stop|Cancel month|Reset link|Close link|Request again|Mark withdrawn|Revoke access|Enable access|Allow portal sign-in|Stop portal sign-in|Extend access|End access|Set access expiry|Withdraw confirmation|Unlink|Unlink task)$/,
     /^(Remove|Remove from .+|Void|Delete|Request delete)$/
   ];

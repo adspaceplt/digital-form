@@ -102,9 +102,12 @@
           var st = STATE[w.status] || STATE.draft, q = quoteOf(ctx, w), items = [], acts = [];
           items.push('<button class="kmenu-item" data-g="1" data-a="pdf" type="button" role="menuitem">Download PDF</button>');
           if (maySet && w.status !== 'completed') items.push('<button class="kmenu-item" data-g="2" data-a="edit" type="button" role="menuitem">Edit</button>');
-          if (maySet && w.status === 'draft') acts.push('<button class="btn btn-sm" data-a="issue" type="button">Issue</button>');
-          if (maySet && w.status === 'issued') items.push('<button class="kmenu-item" data-g="3" data-a="complete" type="button" role="menuitem">Mark completed</button>');
-          if (maySet && w.status === 'completed') items.push('<button class="kmenu-item" data-g="3" data-a="reopen" type="button" role="menuitem">Reopen</button>');
+          /* One act on the row, the step the work order waits on (Issue on
+             a draft, else Preview PDF), the rest in its ⋯ (the quotation
+             rows' `ADspaceMenu.oneAct`, 2026-12-07). */
+          if (maySet && w.status === 'draft') acts.push('<button class="btn btn-sm" data-a="issue" data-pri="0" data-g="2" type="button">Issue</button>');
+          if (maySet && w.status === 'issued') items.push('<button class="kmenu-item" data-g="4" data-a="complete" type="button" role="menuitem">Mark completed</button>');
+          if (maySet && w.status === 'completed') items.push('<button class="kmenu-item" data-g="5" data-a="reopen" type="button" role="menuitem">Reopen</button>');
           if (maySet) items.push('<button class="kmenu-item is-danger" data-g="6" data-a="remove" data-soft type="button" role="menuitem">Remove</button>');
           var by = w.status === 'completed' && w.completed_at ? 'Completed ' + day(w.completed_at)
             : w.status === 'issued' && w.issued_at ? 'Issued ' + day(w.issued_at) : '';
@@ -114,7 +117,7 @@
             '<span class="svc-rate svc-amt qt-amt wo-period"><b>' + esc(day(w.period_start)) + '</b>' +
               (w.period_end && w.period_end !== w.period_start ? '<small>' + esc('to ' + day(w.period_end)) + '</small>' : '') + '</span>' +
             '<span class="qt-state"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' + (by ? '<small>' + esc(by) + '</small>' : '') + '</span>' +
-            '<span class="qt-dl"><button class="btn btn-sm" data-a="view" type="button">Preview PDF</button>' + acts.join('') + '</span>' +
+            '<span class="qt-dl" data-acts><button class="btn btn-sm" data-a="view" data-pri="9" data-g="1" data-lead type="button">Preview PDF</button>' + acts.join('') + '</span>' +
             '<span class="team-act"><button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions" aria-expanded="false">' +
               DOTS + '</button><div class="kmenu" data-menu hidden>' + items.join('') + '</div></span></div>';
         }).join('') + '</div>';
@@ -138,21 +141,8 @@
     if (g) g.addEventListener('click', function () { showRemoved = !showRemoved; paint(host, ctx, rows); });
     Array.prototype.forEach.call(host.querySelectorAll('.qt-row[data-id], .qt-gonerow[data-id]'), function (row) {
       var w = rows.filter(function (x) { return x.id === row.getAttribute('data-id'); })[0];
-      var menu = row.querySelector('[data-menu]'), btn = row.querySelector('[data-a="menu"]');
-      Array.prototype.forEach.call(row.querySelectorAll('.qt-dl [data-a], .qt-goneacts > [data-a="restore"]'), function (b2) {
-        b2.addEventListener('click', function () { act(b2.getAttribute('data-a'), w, ctx, b2); });
-      });
-      if (!btn) return;
-      btn.addEventListener('click', function () {
-        var open = menu.hidden;
-        Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (m) { m.hidden = true; });
-        menu.hidden = !open;
-        btn.setAttribute('aria-expanded', String(open));
-        if (open) window.ADspaceMenu.place(btn, menu);
-      });
-      Array.prototype.forEach.call(menu.querySelectorAll('[data-a]'), function (it) {
-        it.addEventListener('click', function () { menu.hidden = true; act(it.getAttribute('data-a'), w, ctx, btn); });
-      });
+      if (row.classList.contains('qt-row')) window.ADspaceMenu.oneAct(row, 10);
+      window.ADspaceMenu.wireRow(row, function (a, it, anchor) { act(a, w, ctx, anchor); });
     });
   }
 

@@ -317,7 +317,11 @@ The user, 2026-10-22: "MENU standard: approve". Every ⋯ and every bulk bar
    back are drawn on screen (a restricted account's rail block and Clear),
    the ⋯ offers only the way in.
 8. At most seven items; more are split by moving the commonest act onto the
-   screen, never by nesting. Never a ⋯ of one item beside another act (the
+   screen, never by nesting. A document's row (a quotation, a work order)
+   holds one act, the step it waits on, and its ⋯ up to ten in separated
+   groups (`ADspaceMenu.oneAct`; the user, 2026-12-07: "fix quote rows");
+   past ten, Preview PDF, then Preview work order, then Edit stand beside
+   the act. Never a ⋯ of one item beside another act (the
    user, 2026-11-17: "menu only sit one option, edit stays outside?"): an
    act standing beside a ⋯ that would hold one item joins it (a group's
    Edit beside its Delete, a request's Reply). A bar's ⋯ that would hold
