@@ -99285,7 +99285,7 @@ select public.functions_tidy();
 --     requests, quotations, documents, payments), `hr` ADHR (offers,
 --     contracts, HR letters, payslips) and `quote` QT (a quotation's
 --     prefix after the head). Their width and next number are unused (the
---     row's check asks for them). Settings › Work › Numbering, Reference
+--     row's check asks for them). Settings › Agency › Identity, Reference
 --     prefixes, edits them (`id_format_set`, Business settings Work, filed
 --     `team.changed` under Reference prefixes); `id_formats_list` lists them
 --     first.
