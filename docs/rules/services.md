@@ -151,12 +151,16 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   worked out on read (Valid until, Expired, Ready to proceed, Revised, Letter of Offer requested, Not
   proceeding, Letter of Offer issued once a live letter holds its lines),
   the row two short lines (the plan and term, then who made it and when;
-  2026-10-26), Preview PDF on the row with the step it waits on (Send
-  link on WhatsApp, Resend on WhatsApp, Submit, Review), at a desk
-  under the figure, the reference kept whole, equal halves under the meta
-  on a phone; the ⋯ seven at most: Download, Link (a card hung from the ⋯,
+  2026-10-26), one act on the row, the step it waits on (Confirm
+  quotation, Review, Submit, Adjust and send on a change asked, Send
+  quotation, Publish, Send link on WhatsApp or Resend on WhatsApp,
+  Invoices), else Preview PDF (`ADspaceQuotes.oneAct`, the user,
+  2026-12-07), at a desk under the figure with the ⋯ on the title line at
+  the card's edge, the reference kept whole, under the meta on a phone;
+  the ⋯ ten at most: Preview PDF where the row holds the step, Download,
+  Link (a card hung from the ⋯,
   `#qtLinkPop`: the address, Preview and Copy link; 2026-11-08), Edit
-  while it may be edited (on the row only where the ⋯ would pass seven),
+  while it may be edited (beside the act only past ten),
   no Duplicate (the user, 2026-11-13: Build quote makes a new one),
   Send on WhatsApp, Send by email, Mark signed, Cancel / Restore
   (Cancelled), Remove with Undo
@@ -907,8 +911,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   alone (the user, 2026-12-04: "before quotation confirmation / sealed,
   then work order only in preview"): the quotation's ⋯ offers Preview work
   order (`work_order_preview`, at View: the PDF under PREVIEW, no
-  reference, nothing saved; moved onto the row where the ⋯ would pass
-  seven). Once signed and approved by its reviewer the ⋯ offers Create
+  reference, nothing saved; beside the row's act only where the ⋯ would
+  pass ten). Once signed and approved by its reviewer the ⋯ offers Create
   work order (`work_order_ready`: `not-confirmed` before; cancelled,
   withdrawn or revised refused; Clients: Quotations at Work, in scope),
   one a quotation (`exists`; a removed one is brought back by Restore,
@@ -927,7 +931,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   a revision ADP/QT2611-C02-R1 WO-2611-C02-R1; the user, 2026-12-04:
   "WO-{quotation serial}"), taken at Create. Listed under Quotations
   in the Services pane (`#crmWorkOrders`, the quotation rows' shape:
-  reference over From {quotation}, the period, the state, Preview PDF);
+  reference over From {quotation}, the period, the state, one act: Issue
+  on a draft, else Preview PDF; Mark completed and Reopen in its ⋯);
   its PDF the internal template (ALP), DRAFT over a draft
   (`tests/workorders.js`, `workordersql.js`, `pdfreal`).
 

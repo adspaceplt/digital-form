@@ -184,8 +184,24 @@
     return st[1] === 'is-live' || st[0] === 'Letter of Offer requested' || st[0] === 'Ready to proceed';
   }
   function monthly(q) { var m = q.totals && q.totals.month; return m ? m.incl : null; }
-  /* A draft's row: Preview PDF and Confirm quotation on it, Edit and Remove
-     in its ⋯ (2026-11-26). */
+  /* A row's acts, each drawn once with its rank as the step the quotation
+     waits on and its group in the ⋯ (`oneAct`): the first shown
+     stands on the row, the rest are in the ⋯ (the user, 2026-12-07). Preview
+     PDF is the row's act where nothing waits, and the first to stand beside
+     it where the ⋯ would pass its cap. */
+  var PRI = { confirm: [0, 4], review: [1, 2], check: [2, 3], change: [3, 2], send: [4, 3], publish: [5, 3], resend: [6, 3], adjust: [7, 2], invoices: [8, 1], view: [9, 1] };
+  function rowAct(a, label, extra, key) {
+    var p = PRI[key || a];
+    return '<button class="btn btn-sm' + (a === 'confirm' ? ' btn-primary' : '') + '" data-a="' + a + '" data-pri="' + p[0] + '" data-g="' + p[1] + '"' +
+      (a === 'confirm' ? ' data-cls="btn btn-sm btn-primary"' : '') + (a === 'view' ? ' data-lead data-spill="1"' : '') + (extra ? ' ' + extra : '') + ' type="button">' + label + '</button>';
+  }
+  /* The ⋯ of a quotation's row: one act on the row, the rest here. */
+  function rowMenu(items) {
+    return '<span class="team-act"><button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions" aria-expanded="false">' +
+      DOTS + '</button><div class="kmenu" data-menu hidden>' + items.join('') + '</div></span>';
+  }
+  /* A draft's row: Confirm quotation on it, Preview PDF, Edit and Remove in
+     its ⋯ (2026-11-26; one act on the row, 2026-12-07). */
   function draftRow(q, st, h, maySet) {
     var items = maySet ? ['<button class="kmenu-item" data-g="2" data-a="edit" type="button" role="menuitem">Edit</button>',
       '<button class="kmenu-item is-danger" data-g="6" data-a="remove" data-soft type="button" role="menuitem">Remove</button>'] : [];
@@ -194,10 +210,8 @@
         '<small>' + wholeDays(esc(metaOf(q))) + '</small><small>' + wholeDays(esc(fromOf(q))) + '</small></span>' +
       '<span class="svc-rate svc-amt qt-amt"><b>' + esc(h[0]) + '</b>' + (h[1] ? '<small>' + esc(h[1]) + '</small>' : '') + '</span>' +
       '<span class="qt-state"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span></span>' +
-      '<span class="qt-dl"><button class="btn btn-sm" data-a="view" type="button">Preview PDF</button>' +
-        (maySet ? '<button class="btn btn-sm btn-primary" data-a="confirm" type="button">Confirm quotation</button>' : '') + '</span>' +
-      '<span class="team-act">' + (items.length ? '<button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions" aria-expanded="false">' +
-        DOTS + '</button><div class="kmenu" data-menu hidden>' + items.join('') + '</div>' : '') + '</span></div>';
+      '<span class="qt-dl" data-acts>' + rowAct('view', 'Preview PDF') + (maySet ? rowAct('confirm', 'Confirm quotation') : '') + '</span>' +
+      rowMenu(items) + '</div>';
   }
   /* A monthly line running months of its own makes the month's figures the
      first month's, named so (the user, 2026-10-18), as the Letter of Offer
@@ -340,36 +354,37 @@
              (`data-wa-ready`) and never for a prospect marked Do not contact,
              which quotation_send refuses (audit 2026-10-30). */
           if (maySet && askable(q)) {
-            if (!q.no_contact_at) acts.push('<button class="btn btn-sm" data-a="send" data-wa-ready data-gate="whatsapp quotewa" hidden type="button">Send quotation</button>');
-            acts.push('<button class="btn btn-sm" data-a="publish" type="button">Publish</button>');
+            if (!q.no_contact_at) acts.push(rowAct('send', 'Send quotation', 'data-wa-ready data-gate="whatsapp quotewa" hidden'));
+            acts.push(rowAct('publish', 'Publish'));
           }
           /* A signed quotation is the contract: asked again, never revised
              over (audit 2026-11-04). */
           /* A team's quotation is edited from its row too: in place until
              sent out, else its revision (2026-11-06; on the row since
              2026-11-08, so the ⋯ keeps to seven). */
-          /* Edit goes into the ⋯ with Download (the user, 2026-11-13, C),
-             unless the ⋯ would pass seven: then it is the commonest act and
-             stays on the row (DESIGN.md §5 Menus 8). */
+          /* Edit goes into the ⋯ with Download (the user, 2026-11-13, C);
+             past the ⋯'s cap it stands beside the row's act, after Preview
+             PDF and Preview work order (`oneAct`). */
           var edit = (maySet && !q.removed_at && q.source !== 'website' && editable(q)) || (maySet && awaiting(q) && editable(q));
           if (maySet && !q.removed_at && q.change_requested_at && !q._revised && !q.signed_at && q.status !== 'not_proceeding') {
-            /* The prospect's changes open in Build quote, made the next revision. */
-            acts.push('<button class="btn btn-sm" data-a="adjust" type="button">Adjust and send</button>');
+            /* The prospect's changes open in Build quote, made the next
+               revision: what the quotation waits on, ahead of a resend. */
+            acts.push(rowAct('adjust', 'Adjust and send', '', 'change'));
           } else if (maySet && awaiting(q) && editable(q)) {
             /* Its Edit is below. */
           } else if (maySet && !q.removed_at && q.source === 'website' && !q._revised && !q.signed_at && st[1] !== 'is-off' && q.status !== 'not_proceeding') {
-            acts.push('<button class="btn btn-sm" data-a="adjust" type="button">Adjust and send</button>');
+            acts.push(rowAct('adjust', 'Adjust and send'));
           }
           /* Signed: the colleague checks the entries and submits them to a
              reviewer; the reviewer (or an admin) reviews (2026-10-31). The
              act stands on the row: it is what the quotation waits on. */
           if (maySet && !q.removed_at && q.signed_at && !q.reviewed_at && (!q.submitted_at || q.returned_at)) {
-            acts.push('<button class="btn btn-sm" data-a="check" type="button">Submit</button>');
+            acts.push(rowAct('check', 'Submit'));
           }
-          if (maySet && !q.removed_at && mayReview(q)) acts.push('<button class="btn btn-sm" data-a="review" type="button">Review</button>');
+          if (maySet && !q.removed_at && mayReview(q)) acts.push(rowAct('review', 'Review'));
           /* An approved quotation's invoices, made in Bukku as drafts a
              billing cycle (QUOTATION INVOICES, 2026-11-17). */
-          if (!q.removed_at && q.reviewed_at && (ctx.may('clients.billing', 'view') || ctx.may('clients.quotes', 'view'))) acts.push('<button class="btn btn-sm" data-a="invoices" data-module="bukku" type="button">Invoices</button>');
+          if (!q.removed_at && q.reviewed_at && (ctx.may('clients.billing', 'view') || ctx.may('clients.quotes', 'view'))) acts.push(rowAct('invoices', 'Invoices', 'data-module="bukku"'));
           /* No Letter of Offer is issued from a quotation (2026-10-31): the
              client signs the quotation itself, which is the contract. */
           if (maySet && !q.removed_at) {
@@ -396,10 +411,9 @@
             if (!awaiting(q) && !q._revised && !q.no_contact_at && q.status !== 'not_proceeding' &&
                 !(q.valid_until && q.valid_until < window.ADspaceClock.today()) &&
                 (q.source === 'website' ? !!q.access_key : !q.signed_at)) {
-              /* The step an unsigned quotation waits on stands on the row
-                 (2026-11-07: the ⋯ held ten). */
-              acts.push('<button class="btn btn-sm" data-a="resend" data-wa-ready data-gate="whatsapp" hidden type="button">' +
-                (q.source === 'website' ? 'Resend on WhatsApp' : 'Send link on WhatsApp') + '</button>');
+              /* The step an unsigned quotation waits on: the row's act
+                 (2026-11-07: the ⋯ held ten; 2026-12-07). */
+              acts.push(rowAct('resend', q.source === 'website' ? 'Resend on WhatsApp' : 'Send link on WhatsApp', 'data-wa-ready data-gate="whatsapp" hidden'));
             }
             /* A signing on paper, keyed in by the team (2026-10-31). */
             if (!q.signed_at && offerable(q, live)) items.push('<button class="kmenu-item" data-g="4" data-a="paper" type="button" role="menuitem">Mark signed</button>');
@@ -459,10 +473,10 @@
           } else if (ctx.workOrderPreview && !q.removed_at && !q.reviewed_at && q.status !== 'not_proceeding' && !q._revised && !awaiting(q)) {
             /* Before it is signed and approved, a preview alone (the user,
                2026-12-04). */
-            items.push('<button class="kmenu-item" data-g="2" data-a="wopreview" type="button" role="menuitem">Preview work order</button>');
+            items.push('<button class="kmenu-item" data-g="1" data-a="wopreview" data-spill="2" type="button" role="menuitem">Preview work order</button>');
           }
           if (!q.removed_at) items.unshift('<button class="kmenu-item" data-g="1" data-a="pdf" type="button" role="menuitem">Download PDF</button>');
-          if (edit) items.splice(2, 0, '<button class="kmenu-item" data-g="2" data-a="edit" type="button" role="menuitem">Edit</button>');
+          if (edit) items.splice(2, 0, '<button class="kmenu-item" data-g="2" data-a="edit" data-spill="3" type="button" role="menuitem">Edit</button>');
           return '<div class="svc-row qt-row' + (q.removed_at || st[1] === 'is-off' ? ' is-off' : '') + (acts.length || !q.removed_at ? ' has-acts' : '') + '" data-id="' + esc(q.id) + '">' +
             /* A date holds together on a phone (2026-10-20, CLI-10). */
             '<span class="svc-name qt-name"><b class="qt-ref">' + window.ADspaceCopy.ref(refOf(q)) + '</b>' +
@@ -473,9 +487,8 @@
             '<span class="svc-rate svc-amt qt-amt"><b>' + esc(h[0]) + '</b>' + (h[1] ? '<small>' + esc(h[1]) + '</small>' : '') + '</span>' +
             '<span class="qt-state"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span>' +
               (st[2] ? '<small>' + wholeDays(esc(st[2])) + '</small>' : '') + '</span>' +
-            '<span class="qt-dl">' + (q.removed_at ? '' : '<button class="btn btn-sm" data-a="view" type="button">Preview PDF</button>') + acts.join('') + '</span>' +
-            '<span class="team-act">' + (items.length ? '<button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions" aria-expanded="false">' +
-              DOTS + '</button><div class="kmenu" data-menu hidden>' + items.join('') + '</div>' : '') + '</span></div>';
+            '<span class="qt-dl" data-acts>' + (q.removed_at ? '' : rowAct('view', 'Preview PDF')) + acts.join('') + '</span>' +
+            rowMenu(items) + '</div>';
         }).join('') + '</div>';
     }
     if (gone.length) {
@@ -509,6 +522,7 @@
         var A = window.ADspaceAdmin;
         if (!yes || !(A && A.may && A.may('send.whatsapp', 'work'))) return;
         Array.prototype.forEach.call(host.querySelectorAll('[data-wa-ready]'), function (it) { it.hidden = false; });
+        fitMenus(host);
         if (ctx.painted) ctx.painted();
       });
     }
@@ -536,43 +550,84 @@
     fitMenus(host);
     Array.prototype.forEach.call(host.querySelectorAll('.qt-row[data-id], .qt-gonerow[data-id]'), function (row) {
       var q = rows.filter(function (x) { return x.id === row.getAttribute('data-id'); })[0];
-      var menu = row.querySelector('[data-menu]'), btn = row.querySelector('[data-a="menu"]');
-      Array.prototype.forEach.call(row.querySelectorAll('.qt-dl [data-a], .qt-goneacts > [data-a="restore"]'), function (b2) {
-        b2.addEventListener('click', function () { act(b2.getAttribute('data-a'), q, ctx, host, b2); });
+      wireRow(row, function (a, it, btn) {
+        if (a === 'linkcard') { linkCard(q, ctx, it, btn); return; }
+        act(a, q, ctx, host, btn);
       });
-      if (!btn) return;
-      btn.addEventListener('click', function () {
+    });
+  }
+
+  /* A document's row (a quotation, a work order) holds one act, the step
+     it waits on, the rest in its ⋯ (the user, 2026-12-07). Each act is drawn
+     once with `data-pri` (rank), `data-g` (group) and `data-cls`; past `cap`
+     a `data-spill` item (lowest first) stands beside it, and a ⋯ left with
+     one item short of group 5 gives it to the row (§5 Menus 8). Run again
+     whenever an act shows or hides. */
+  function oneAct(row, cap) {
+    var dl = row.querySelector('[data-acts]'), menu = row.querySelector('[data-menu]');
+    if (!dl) return;
+    var rank = function (e, k) { return +(e.getAttribute(k) || 0); };
+    var on = function (e) { return !e.hidden; };
+    var toRow = function (e) {
+      if (e.parentNode === dl) return;
+      e.className = e.getAttribute('data-cls') || 'btn btn-sm';
+      e.removeAttribute('role');
+      dl.appendChild(e);
+    };
+    var toMenu = function (e) {
+      if (e.parentNode === menu) return;
+      e.className = 'kmenu-item';
+      e.setAttribute('role', 'menuitem');
+      // An item is words alone: js/acts.js draws the glyph again on the row.
+      Array.prototype.forEach.call(e.querySelectorAll('svg[data-act], .btn-spin'), function (x) { x.remove(); });
+      e.style.width = '';
+      if (e.hasAttribute('data-lead')) menu.insertBefore(e, menu.firstChild); else menu.appendChild(e);
+    };
+    if (menu) Array.prototype.forEach.call(dl.querySelectorAll('[data-spill]:not([data-pri]), [data-solo]'), function (e) {
+      e.removeAttribute('data-solo'); toMenu(e);
+    });
+    var acts = Array.prototype.slice.call(row.querySelectorAll('[data-pri]'));
+    var keep = acts.filter(on).sort(function (x, y) { return rank(x, 'data-pri') - rank(y, 'data-pri'); })[0];
+    acts.forEach(function (e) { if (e === keep || !menu) toRow(e); else toMenu(e); });
+    if (keep) dl.insertBefore(keep, dl.firstChild);
+    if (!menu) return;
+    var items = function () { return Array.prototype.filter.call(menu.querySelectorAll('.kmenu-item'), on); };
+    var spill = items().filter(function (e) { return e.hasAttribute('data-spill'); })
+      .sort(function (x, y) { return rank(x, 'data-spill') - rank(y, 'data-spill'); });
+    while (items().length > (cap || 7) && spill.length) toRow(spill.shift());
+    var left = items();
+    if (left.length === 1 && rank(left[0], 'data-g') < 5 && dl.querySelector('button:not([hidden])')) { left[0].setAttribute('data-solo', ''); toRow(left[0]); }
+    var btn = row.querySelector('.kmenu-btn');
+    if (btn) btn.hidden = !items().length;
+    window.ADspaceMenu.tidy(menu);
+  }
+  /* One press for such a row, wherever each act stands: the ⋯ opens its
+     menu; an item shuts it and runs anchored on the ⋯; a row act runs from
+     itself. `run(a, item, anchor)`. */
+  function wireRow(row, run) {
+    var menu = row.querySelector('[data-menu]'), btn = row.querySelector('.kmenu-btn');
+    row.addEventListener('click', function (e) {
+      var it = e.target.closest ? e.target.closest('[data-a]') : null;
+      if (!it || !row.contains(it)) return;
+      if (it === btn) {
         var open = menu.hidden;
         Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (m) { m.hidden = true; });
         menu.hidden = !open;
         btn.setAttribute('aria-expanded', String(open));
         if (open) window.ADspaceMenu.place(btn, menu);
-      });
-      Array.prototype.forEach.call(menu.querySelectorAll('[data-a]'), function (it) {
-        it.addEventListener('click', function () {
-          menu.hidden = true;
-          if (it.getAttribute('data-a') === 'linkcard') { linkCard(q, ctx, it, btn); return; }
-          act(it.getAttribute('data-a'), q, ctx, host, btn);
-        });
-      });
+        return;
+      }
+      if (menu && menu.contains(it)) { menu.hidden = true; run(it.getAttribute('data-a'), it, btn); return; }
+      if (it.closest('[data-acts], .qt-goneacts')) run(it.getAttribute('data-a'), it, it);
     });
   }
-
-  /* A ⋯ keeps to seven items shown (DESIGN.md §5 Menus 8): where the sends
-     make it eight, Edit, the commonest act, stands on the row instead. The
-     item itself moves, so it keeps its press (2026-11-13). */
-  /* Preview work order goes first, so the ⋯ keeps the quotation's own acts
-     (WORK ORDERS, 2026-12-04). */
+  /* Each quotation's row holds one act and its ⋯ the rest (the user,
+     2026-12-07: "fix quote rows"; DESIGN.md §5 Menus), run again once the
+     WhatsApp acts are revealed. */
+  var MENU_CAP = 10;
   function fitMenus(host) {
     Array.prototype.forEach.call(host.querySelectorAll('.qt-row[data-id]'), function (row) {
-      var menu = row.querySelector('[data-menu]'), dl = row.querySelector('.qt-dl');
-      ['wopreview', 'edit'].forEach(function (k) {
-        var ed = menu && menu.querySelector('[data-a="' + k + '"]');
-        if (!ed || !dl || menu.querySelectorAll('.kmenu-item:not([hidden])').length <= 7) return;
-        ed.className = 'btn btn-sm'; ed.removeAttribute('role'); ed.removeAttribute('data-g');
-        var view = dl.querySelector('[data-a="view"]');
-        dl.insertBefore(ed, view ? view.nextSibling : dl.firstChild);
-      });
+      oneAct(row, MENU_CAP);
     });
   }
 
@@ -3243,7 +3298,7 @@
     return out;
   }
 
-  /* The quotation just made is marked where it lands and its Preview PDF
+  /* The quotation just made is marked where it lands and its row's act
      takes focus (its Download is in the ⋯ since 2026-11-13), the mark leaving after the Undo bar's time (2026-10-22,
      QT-2). */
   var NEW_MS = 8000;
@@ -3253,7 +3308,7 @@
     })[0];
     if (!row) return;
     row.classList.add('is-new');
-    var dl = row.querySelector('.qt-dl [data-a="view"]');
+    var dl = row.querySelector('[data-acts] button:not([hidden])');
     if (dl) dl.focus({ preventScroll: false });
     setTimeout(function () { row.classList.remove('is-new'); }, NEW_MS);
   }
@@ -4051,5 +4106,5 @@
   /* The open card's board shown, a type chosen where asked (the suites
      reach a type's own controls this way). */
   function show(kind) { if (!B) return; if (!B.open) boardTo(B.bi); if (kind && kind !== B.kind) kindPick(kind); }
-  window.ADspaceQuotes = { show: show, load: load, paint: paint, overview: overview, build: build, stateOf: stateOf, headline: headline, offerable: offerable, sealedCopy: sealedCopy };
+  window.ADspaceQuotes = { oneAct: oneAct, wireRow: wireRow, show: show, load: load, paint: paint, overview: overview, build: build, stateOf: stateOf, headline: headline, offerable: offerable, sealedCopy: sealedCopy };
 })();
