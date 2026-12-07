@@ -1772,9 +1772,9 @@
     return '#' + (f.prefix || '') + String(t).slice(2, 4) + String(t).slice(5, 7) + num;
   }
   /* The heads every reference starts with, as the last read of
-     `id_formats_list` gave them (ADspaceAPI.refHeads). */
+     `id_formats_list` gave them (ADspaceAdmin.refHeads). */
   var HEADS = { portal: '', hr: '', quote: '' };
-  function seeHeads(rows) { HEADS = window.ADspaceAPI.refHeads(rows); return HEADS; }
+  function seeHeads(rows) { HEADS = window.ADspaceAdmin.refHeads(rows); return HEADS; }
   /* A request's number, every public submission's ({portal}/{prefix}{YYMM}-{letters}, the letters
      random, never a count) and a revision's suffix under its family
      ({quotation}-{prefix}{n}); neither holds a next number of its own. */

@@ -1469,7 +1469,7 @@
       db.rpc('id_formats_list').then(function (x) { return x && !x.error ? x.data : []; }).catch(function () { return []; })
     ]).then(function (g) {
       var r = g[0];
-      state.hrHead = API.refHeads(g[2]).hr;
+      state.hrHead = window.ADspaceAdmin.refHeads(g[2]).hr;
       if (r.error) { then(r.error); return; }
       state.allTypes = r.data || [];
       dt.all = state.allTypes.filter(function (t) { return g[1].indexOf(t.id) < 0; });

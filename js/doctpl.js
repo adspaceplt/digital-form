@@ -144,7 +144,7 @@
       st.chop = Boolean(d.chop);
       st.fields = (d.fields || []).filter(function (f) { return !/^agency\b/.test(f); });
       st.series = {};
-      st.heads = API.refHeads((r[1] && r[1].data) || []);
+      st.heads = window.ADspaceAdmin.refHeads((r[1] && r[1].data) || []);
       ((r[1] && r[1].data) || []).forEach(function (f) { if (W.line.docSeries[f.kind]) st.series[f.kind] = f; });
       return st.rows;
     });
