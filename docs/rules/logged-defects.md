@@ -83,7 +83,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   a report opened from its address under load) is to be found; held here
   until it ships.
 - 2026-11-29, `brandguard` on `claude/settings-gate-fixes` with main a4fbe3c merged in (the release touches no email, doc or migration): Domain (`docs/SIGN-IN-EMAILS.md` 11 → 35, `2026-11-29-email-redesign.sql` 0 → 9, `schema.sql` 30 → 39) and Social or map (the migration 0 → 2, `schema.sql` 9 → 11) are new hits from the email redesign (#1639), and its baseline still holds `docs/SIGN-IN-EMAILS.md`'s Registration and Logo files hits that are gone (`--write`); `guardself` fails with it. Held here until it ships.
-- 2026-11-29, the full gate on `claude/schema-compact` (main 11ef506 merged in; the release changes no page): `words` (js/settings.js:1062 reads 'Registration number' and 'Tax registration number', not the official terms), `cmdbar` ("Settings' groups start at 390 where every section starts": top null) and `billdone` ("Settings › Accounting holds Bill creators on Completed": the click times out) fail the same on main 11ef506 with its suites (8171017), all from Settings in five headings (#1634); `uxaudit` timed out in the same run. Held here until each ships.
 - 2026-11-29, `affected.js --run` on `claude/last-signin` (each also failing on main bb9439a, which the release does not touch): `brandguard` and `guardself` (docs/VOICE-SETUP.md adds one agency name and one cloud id hit); `iprelay` (supplier-mail asks `quotation_link` on a client carrying no `x-adspace-ip`). Held here until each ships.
 - 2026-11-29, `affected.js --run` on `claude/voice-screen-r2b`: `weight` fails on main 937b4f9 itself ("console within its budget of 1351.0 KB: 1351.0 KB, 0.0 KB over"); release 2b's `js/hiring.js` (the set picker and the sets sheet) adds about 0.8 KB compressed to it. The budget is not raised: the console's first load is to shed a file it does not use (as /quote/ shed `js/state.js`), its own release. Held here until it ships.
 - 2026-11-29, `weight` (voice screening release 2's affected run): the
@@ -92,7 +91,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   and Email candidate, the template row, the Email log name, after one
   mail helper took back about 220), so the branch reads 0.2 KB over. The
   budget is not raised by the release; the user decides (PR #1646).
-- 2026-11-29, `affected.js --run` on `claude/hiring-roles` (485f58b): `settings` read `.stg-row[data-row="ag-deploykey"] .stg-meta` once after `go('settings&tab=agency')` without waiting for the row, and met null while a screenshot walk loaded the same machine; it passed alone (147 checks) and in the run before. The suite is to wait for the row before reading it. Held here until it ships.
 - 2026-12-01 (MYT), `smsql` (found by `affected.js --run` on `claude/agency-wording`): a seeded report breaks `sm_reports_period` once the month turns; the database's clock is Postgres's, out of reach of `tests/walkclock.js`, which fixed the four browser suites logged with it. Its seed is to be dated from the database's today. Held here until it ships.
 - 2026-12-01 (MYT), `affected.js --run` on `claude/morning-watch` (1e2aeb8; each also failing on main 54e1e01, which the release does not touch, all on the month's turn): `smsql` (as above, `sm_reports_period`); `outstationsql` ("the month turns at Malaysia's midnight, each month counting from 01": #OS261204|#OS270101|#OS270102, the database's clock again); `reports` ("Published shows only the last three months … only the newest open": 25 rows, open 0); `work` (on the branch "Show completed lists the finished work": 0; on main the meeting's next free half hour and the quarter-hour select). Held here until each ships.
 - 2026-12-01, `smsql` (FEEDBACK IN THE EMAIL LOG, which touches no
@@ -101,19 +99,12 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   `sm_reports_period`: a period built from today that ends the day before
   it starts on a month's first day. A date fault in the suite or its
   fixture, to be fixed at its cause; held here until it ships.
-- 2026-12-01, `phonerow` (found running Payments by client, then the tab
-  bar hotfix): its first crash, `window.__signIn is not a function`, was the
-  walk's WhatsApp seed (`uxaudit.js` `WHATSAPP`, the feedback email's body)
-  writing `\n` in a template literal, a line break inside a quoted string
-  that stopped the stand-in parsing; fixed (`\\n`) with the tab bar
-  hotfix. Left: Messages' Email rows (`wam-row.eml-row`) are neither the
-  phone row nor on `phonerow-baseline.json`. Held here until it ships.
 - 2026-12-01, found by the Cash flow release's affected run and failing the
   same on `main` (3bf3704), in code it did not touch: `supbills` (Paid this
   month reads RM 0.00 on the 1st), `reports` (Published shows 25 rows, none
   open, for the last three months), `creator` (the emails are queued:
-  received to the creator, to review to finance), `smsql` (`sm_reports_period`
-  refuses a row the suite seeds) and `phonerow` (the Email rows above).
+  received to the creator, to review to finance) and `smsql` (`sm_reports_period`
+  refuses a row the suite seeds).
   Held here until each ships.
 - 2026-12-01, `glyphs` (the Christmas board's music hotfix, which does not
   touch the page): `xmas26/index.html` (#1692) draws its undo, clear and
@@ -127,11 +118,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   `outstationsql` (the month turns at Malaysia's midnight: `#OS261204`,
   `#OS270101`, `#OS270102`, a date fault on the month's turn). Held here
   until each ships.
-- 2026-12-02 (MYT), `segkind` (found by `affected.js --run` on
-  `claude/xmas-unslop`, which touches only `xmas26/`; failing the same on
-  `main` e3400f0): it crashes at its console walk with `window.__signIn is
-  not a function` after its file checks pass, so the stand-in's sign-in
-  hook is not reaching the page. Held here until it ships.
 - 2026-12-01, `reports` (the PDF head and foot release, which does not
   touch it): on main `35db941` Reports' Published shows 25 rows where the
   walk wants the last three months (the seeds are November's; the month
@@ -149,8 +135,7 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   release touches neither): `outstationsql` "the month turns at Malaysia's
   midnight" reads `#OS261204` where it wants `#OS261201` (trips the suite
   made earlier this month took 01 to 03 now the calendar reads December);
-  `phonerow` "messages: every list row is the phone row" names
-  `wam-row.eml-row` (Messages' Email log). Held here until each ships.
+  Held here until it ships.
 - 2026-12-02, `affected.js --run` on `claude/document-templates`, after main
   `abd126b` merged in (the release touches no edge function or supplier
   bill): `mailfn` "every browser-called function takes its CORS from
@@ -166,8 +151,8 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   received to the creator, to review to finance" fails on portal main
   16fe792 with the tests repository's main exactly as on the branch. Held
   here until it ships.
-- 2026-12-02 (MYT), `affected.js --run` on `claude/team-passkeys` (4c0b1ce), each also failing on main fb0820a1, which the release does not touch: `phonerow` ("messages: every list row is the phone row, or a kind on the baseline": `wam-row.eml-row`, the Email log's row); `outstationsql` (as logged 2026-12-01). Held here until each ships.
-- 2026-12-02 (MYT), `affected.js --run` on `claude/app-shell` (5d92988), each failing the same alone on main 7a6313e, which the release does not touch: `phonerow` (as logged above); `reports` ("Published shows only the last three months": the suite seeds months up to August 2026, so on 2 December none of the last three has a report, 0 open); `demo` ("demo/engine.js is the stand-in of today", as logged 2026-11-27 and 2026-11-28). Held here until each ships.
+- 2026-12-02 (MYT), `affected.js --run` on `claude/team-passkeys` (4c0b1ce), each also failing on main fb0820a1, which the release does not touch: `outstationsql` (as logged 2026-12-01). Held here until each ships.
+- 2026-12-02 (MYT), `affected.js --run` on `claude/app-shell` (5d92988), each failing the same alone on main 7a6313e, which the release does not touch: `reports` ("Published shows only the last three months": the suite seeds months up to August 2026, so on 2 December none of the last three has a report, 0 open); `demo` ("demo/engine.js is the stand-in of today", as logged 2026-11-27 and 2026-11-28). Held here until each ships.
 - 2026-12-05 (MYT), `affected.js --run` on `claude/document-templates-signing` (08b876bc), in code the release does not touch: `xmashost` ("1280: the grid reads 60, then the rest near the end") failed under the full run's load and passes alone; `quoteconfirmsql` (`id_formats_list` and `id_format_set` read against DOCUMENT TEMPLATES when PAYMENTS AT /POS restated them after; the suite now reads the later band, mended in this release). `xmashost` held here until its timing is fixed. It failed again on 595ba33a under the full run's load, on another check ("1280: Find #0012 reads on until it is loaded, then shows it"), every other of the run's 180 suites passing.
 - 2026-12-05, `demo` (Company assets 1b, which adds two Settings rows and
   no load path): at 390 `s=settings` read Settings could not be loaded
@@ -186,4 +171,3 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
 - 2026-12-07 (MYT), `affected.js --run` on `claude/tone-sweep-10-client` (main 4576e5d merged in): `countrysql` ("no zone on the profile refuses, never a silent UTC day") failed once inside the full run and passes alone, on this branch and on main 4576e5d: a check that depends on the load, its cause to be found, never re-run until it passes. Held here until each ships.
 - 2026-12-07 (MYT), the affected run on `claude/auto-sends-noreply` after main ffab502 merged in, in code the release does not touch: `idguard` (".slug = p_…: schema.sql team_member_place(uuid, text, text, text) 0 → 1", #1781's `2026-12-06-access-grid-edit.sql`). Held here until it ships.
 - 2026-12-07 (MYT), `work` run by hand at 23:30 MYT on `claude/console-plain-act`: "a new meeting opens on the next free half hour…" and "the time is a select of quarter hours from 8:00am to 10:00pm…" fail after the day's last slot (10:00pm) and pass earlier the same day (the affected run at 20:50). The suite reads the real clock; its cause is in the suite, not the page.
-- 2026-12-07 (MYT), uxaudit run whole on main c88641b (tests 6e2824e) once the 7 Dec fixes let it pass Settings and /details/, in code that release did not touch: `glyph` "Settings" (its mark on the Settings pages at 390, none on campaigns, documents and create document at 1280). matrix passed both halves. Held here until it ships.
