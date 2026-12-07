@@ -101,12 +101,7 @@
       return Array.prototype.some.call(seg.children, function (b) {
         if (b.scrollWidth > b.clientWidth + 1) return true;
         var cs = getComputedStyle(b), px = function (k) { return parseFloat(cs[k]) || 0; };
-        /* An option sized to its words cuts them only once its track has
-           met its row and shrunk it: it never shrinks (the small segment),
-           or it is as wide with shrinking held off as with it. Asked of the
-           box, never of the words, which stand at the option's whole room
-           and would read as cut by the slack below (2026-12-07: every
-           segment is as wide as its words at a desk). */
+        /* Sized to its words: cut only if its track shrank it (2026-12-07). */
         if (/flex/.test(getComputedStyle(seg).display) && cs.flexGrow === '0' && cs.flexBasis === 'auto') {
           if (cs.flexShrink === '0') return false;
           var w0 = b.getBoundingClientRect().width;
