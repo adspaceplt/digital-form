@@ -8,8 +8,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   2026-11-16: "one section for people"): `?s=team&tab=hiring`, a candidate
   opened in place (`candidate=`, its pane `ctab=`, Team's strip stepping
   away) with Back to the list, an older `?s=hiring` address opening it.
-  The tab and Team are drawn at the granted part `team.hiring` (an admin
-  tool, an admin's by itself, held by `team_roles_admin_guard` with
+  The tab and Team are drawn at the granted part `team.hiring` (the
+  grid's Hiring job at Edit, an admin's by itself, held by `team_roles_admin_guard` with
   `team.personnel`) or for a colleague holding a place on a live candidate
   (`hiring_mine()`, read beside `me()`). Search lists Candidates after Team.
 - A candidate (`hiring_candidates`, `hiring_people`, `hiring_events`; RLS on,

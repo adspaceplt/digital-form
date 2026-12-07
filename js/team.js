@@ -1278,7 +1278,7 @@
   // ---- Access by department and level (release 2, 2026-12-06) -------------
   /* QR, 2026-12-06: "User Groups is simply too complex to understand". A
      colleague's access is their Department and Level, a cell of the grid
-     setting twelve plain jobs to None, View, Edit or Manage; a fixed set
+     setting thirteen plain jobs to None, View, Edit or Manage; a fixed set
      (Part time: Reports only, Card only) and Admin keep a map of their own.
      The cell is changed here alone (`access_cell_set`, an admin's), and its
      group takes it in the same write: the old group sheet no longer opens a
@@ -1288,7 +1288,7 @@
   var JOBS = [
     ['clients', 'Clients'], ['sales', 'Sales'], ['content', 'Content and review'], ['reports', 'Reports and ads'],
     ['creators', 'Creators'], ['documents', 'Documents'], ['client_money', 'Client money'],
-    ['payments', 'Supplier and creator payments'], ['people', 'People'], ['assets', 'Assets'],
+    ['payments', 'Supplier and creator payments'], ['people', 'People'], ['hiring', 'Hiring'], ['assets', 'Assets'],
     ['team_admin', 'Team admin'], ['settings', 'Settings']];
   /* What each job holds, under its name in the grid. */
   var JOB_DESC = {
@@ -1300,13 +1300,20 @@
     documents: 'Issued documents and their numbers',
     client_money: 'Client billing and the campaign invoice',
     payments: 'Suppliers, their bank details and creator payments',
-    people: 'HR letters, hiring, performance, personnel',
+    people: 'HR letters, performance, personnel',
+    hiring: 'Candidates and their interviews',
     assets: 'Taking shared equipment out and back',
     team_admin: 'Team, the Activity record, the Dashboard\'s Team tabs',
     settings: 'Every admin tool and setting'
   };
   var JOB_LV = [['none', 'None'], ['view', 'View'], ['work', 'Edit'], ['manage', 'Manage']];
   var JOB_LV_WORD = { none: 'None', view: 'View', work: 'Edit', manage: 'Manage' };
+  /* The levels a job is offered: Settings None or Manage; Hiring None or
+     Edit, `team.hiring` being asked at Edit alone (HIRING, A JOB OF ITS
+     OWN, 2026-12-07). */
+  function jobLevels(job) {
+    return job === 'settings' ? [['none', 'None'], ['manage', 'Manage']] : job === 'hiring' ? [['none', 'None'], ['work', 'Edit']] : JOB_LV;
+  }
   var CELL_LV = [['intern', 'Intern'], ['executive', 'Executive'], ['lead', 'Lead'], ['director', 'Director']];
   var CELL_TOOLS = [['ai_on', 'Use AI'], ['email_on', 'Send email'], ['whatsapp_on', 'Send WhatsApp']];
   var AG_SAID = {
@@ -1395,7 +1402,7 @@
     var rows = JOBS.map(function (j) {
       return '<tr><th scope="row"><b>' + esc(j[1]) + '</b><small>' + esc(JOB_DESC[j[0]]) + '</small></th>' + CELL_LV.map(function (c) {
         var cell = cellOf(d, c[0]), v = (cell && cell.jobs && cell.jobs[j[0]]) || 'none';
-        var opts = j[0] === 'settings' ? [['none', 'None'], ['manage', 'Manage']] : JOB_LV;
+        var opts = jobLevels(j[0]);
         return '<td data-lv="' + c[0] + '">' + cellSel(c[0], j[0], v, opts, j[1]) + '</td>';
       }).join('') + '</tr>';
     }).join('');
@@ -1606,7 +1613,7 @@
           { name: 'level', label: 'Access', required: true, choices: JOB_LV }
         ]
       }, function (v) {
-        if (v.job === 'settings' && ['none', 'manage'].indexOf(v.level) < 0) return AG_SAID['bad-value'];
+        if (!jobLevels(v.job).some(function (o) { return o[0] === v.level; })) return AG_SAID['bad-value'];
         if (((r.jobs || {})[v.job] || 'none') === v.level) return r.name + ' already has this access, so no exception is needed.';
         return setEx(v.job, v.level, function () { load(); });
       });
