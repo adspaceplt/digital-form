@@ -1594,12 +1594,7 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
 .fsec > .tickline, .fsec > .tickstack { margin-top: 16px; }
 .fsec > .fsec-h + .tickline, .fsec > .fsec-h + .tickstack { margin-top: 0; }
 .sheet-body > .tickline:first-child + .fsec { margin-top: 20px; }
-/* A segment in a form: a field of its own, the track the height of a field.
-   At a desk it is as wide as its words, left under its label, never the
-   column's width (QR, 2026-12-07: Billing's Monthly | One-time spanned the
-   column); an option gives way only once the track meets its row, and
-   js/form.js then measures the cut and wraps it. At 640 and under it takes
-   the column, each option a finger's share. */
+/* A form's choice: as wide as its words at a desk, the column's at 640 and under. */
 .seg { display: flex; width: fit-content; max-width: 100%; gap: 0; min-height: var(--ctl-h); border-radius: var(--radius-sm); background: var(--tonal); }
 .seg-opt {
   flex: 0 1 auto; min-width: 0; min-height: var(--ctl-h); padding: 0 8px;
