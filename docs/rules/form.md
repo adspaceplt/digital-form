@@ -37,11 +37,11 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
     function's lengths and shapes beyond it.
   - A box of a kind (an email, a phone, a web address, a number, an amount;
     a `type`, `inputmode` or `autocomplete` of email, tel or url) holds what
-    `ADspaceWords.plain` leaves of a paste (`keepPlain`, as it is typed or
+    `ADspaceForm.plain` leaves of a paste (`keepPlain`, as it is typed or
     pasted, and again in the check): direction marks and zero widths from a
     Contacts or WhatsApp copy dropped, a no-break space read as a space, a
     dash of another shape as -, a full-width digit as plain. Words, dates
-    and selects are never touched; `emailOk` stays strict, so a box the
+    and selects are never touched; `emailOk` and `absUrl` stay strict, so a box the
     cleaning missed is refused, never stored dirty (`tests/pasteclean.js`).
   - `ADspaceForm.title` sets formal names in title case.
   - `ADspaceForm.named` / `sequence`: every client or colleague offered in a
