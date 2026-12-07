@@ -144,17 +144,18 @@
       st.chop = Boolean(d.chop);
       st.fields = (d.fields || []).filter(function (f) { return !/^agency\b/.test(f); });
       st.series = {};
+      st.heads = API.refHeads((r[1] && r[1].data) || []);
       ((r[1] && r[1].data) || []).forEach(function (f) { if (W.line.docSeries[f.kind]) st.series[f.kind] = f; });
       return st.rows;
     });
   }
-  /* A series' next reference as the database writes it: ADP/{prefix}{YYMM}-{n}. */
+  /* A series' next reference as the database writes it: {portal head}/{prefix}{YYMM}-{n}. */
   function nextRef(kind) {
     var f = st.series[kind];
     if (!f) return '';
     var t = today(), n = String(Math.max(1, Number(f.next) || 1));
     while (n.length < (Number(f.width) || 4)) n = '0' + n;
-    return 'ADP/' + f.prefix + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
+    return (st.heads || {}).portal + '/' + f.prefix + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
   }
   function formatWord(t) { return docFormat(t.format, t.internal, t.signed); }
   /* How a template is signed, as its row says it: who signs, the chops,
@@ -188,11 +189,11 @@
   /* A template upgrading a document type keeps the type's reference
      (LETTERS ON TEMPLATES, 2026-12-05), spelled with what is known: a
      client letter ACL/{Client ID}/{YYMMDD}{NN}, an HR letter
-     ADHR/{Employee ID}/{code}{YYMM}. */
+     {HR head}/{Employee ID}/{code}{YYMM} (ADHR/…). */
   function typeRef(t, code, iso) {
     var d = String(iso || '').replace(/-/g, '').slice(2);
     var ymd = d.length === 6 ? d : '{YYMMDD}', ym = d.length === 6 ? d.slice(0, 4) : '{YYMM}';
-    if (t.family === 'hr') return 'ADHR/' + (code || '{Employee ID}') + '/' + (t.type_code || 'GL') + ym;
+    if (t.family === 'hr') return (st.heads || {}).hr + '/' + (code || '{Employee ID}') + '/' + (t.type_code || 'GL') + ym;
     return 'ACL/' + (code || '{Client ID}') + '/' + ymd + '{NN}';
   }
   /* A template's PDF from words and values: the same snapshot a document

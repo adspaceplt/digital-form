@@ -117,6 +117,14 @@
       return v == null ? all : json ? JSON.stringify(v).slice(1, -1) : v;
     });
   }
+  /* A reference's house heads as Settings › Work › Numbering holds them
+     (Reference prefixes: `id_formats` `portal` ADP, `hr` ADHR, `quote`
+     QT), from `id_formats_list`'s rows; a head not read is ''. */
+  function refHeads(rows) {
+    const o = { portal: '', hr: '', quote: '' };
+    (Array.isArray(rows) ? rows : []).forEach((f) => { if (f && o[f.kind] === '' && f.prefix) o[f.kind] = String(f.prefix); });
+    return o;
+  }
   function agencyFillAll(v) {
     if (typeof v === 'string') return agencyFill(v);
     if (Array.isArray(v)) return v.map(agencyFillAll);
@@ -531,6 +539,7 @@
     steadyFetch,
     agencyFill,
     agencyFillAll,
+    refHeads,
     agencyRaw: (url) => RAW_READ.test(String(url || '')),
     loading: { begin: loadBegin, end: loadEnd, get slowAfter() { return LOADING().slowAfter; }, get busy() { return busyN; } },
     accessToken,

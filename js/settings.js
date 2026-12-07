@@ -180,11 +180,20 @@
         return f ? 'Next ' + tripWord(f, f.next) : '';
       });
     },
+    /* Reference prefixes: each head as Settings holds it. */
+    prefixes: function () {
+      return db.rpc('id_formats_list').then(function (r) {
+        if (r.error || !Array.isArray(r.data)) throw r.error || new Error('prefixes');
+        var h = seeHeads(r.data);
+        return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote]) : '';
+      });
+    },
     /* Request and quotation numbers: the next request's shape and a revision's
        suffix, as the database gives them. */
     quoteno: function () {
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('quoteno');
+        seeHeads(r.data);
         var by = {};
         r.data.forEach(function (f) { by[f.kind] = f; });
         return by.request && by.revision ? parts(['Next request ' + reqWord(by.request), 'Revision ' + revWord(by.revision)]) : '';
@@ -314,6 +323,7 @@
     payno: function () {
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('payno');
+        seeHeads(r.data);
         var f = r.data.filter(function (x) { return x.kind === 'payment'; })[0];
         return f ? 'Next ' + payWord(f) : '';
       });
@@ -343,6 +353,7 @@
     docno: function () {
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('docno');
+        seeHeads(r.data);
         return parts(r.data.filter(function (f) { return window.ADspaceWords.line.docSeries[f.kind]; }).map(function (f) { return docWord(f); }));
       });
     },
@@ -449,6 +460,10 @@
          portal gives, one part, each sheet Prefix · Digits · Next number
          under one Next: preview (`id_formats`; the task number its own). */
       ['Numbering', [
+        /* The heads every reference starts with (D1, QR 2026-12-07):
+           ADP/, ADHR/ and a quotation's QT, the agency's own marks, so
+           Agency › Identity holds the row (Numbering's card holds eight). */
+        biz && { id: 'prefixes', name: 'Reference prefixes', kind: 'edit', meta: line('prefixes'), open: function () { openPrefixes(); } },
         may('ops.numbering') && { id: 'numbering', name: 'Task numbers', kind: 'edit', meta: line('numbering'),
           open: function () { if (W.ADspaceOps && W.ADspaceOps.openNumbering) W.ADspaceOps.openNumbering(rowSay('numbering')); } },
         biz && { id: 'tripno', name: 'Outstation trip numbers', kind: 'edit', meta: line('tripno'), open: function () { openTripNo(); } },
@@ -791,7 +806,7 @@
      listed directly. A row keeps the sheet it opened before; only its
      place is here. */
   var LAYOUT = [
-    ['agency', 'Agency', [['identity', 'Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone', 'ag-map']],
+    ['agency', 'Agency', [['identity', 'Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone', 'ag-map', 'prefixes']],
       ['brand', 'Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-mail', 'ag-web', 'ag-chop']],
       ['country', 'Country', ['ag-country', 'ag-money', 'ag-tax']],
       ['office', 'Office', ['hours', 'holidays', 'leavenotice', 'depts']],
@@ -1756,13 +1771,17 @@
     var t = window.ADspaceClock.today();
     return '#' + (f.prefix || '') + String(t).slice(2, 4) + String(t).slice(5, 7) + num;
   }
-  /* A request's number, every public submission's (ADP/{prefix}{YYMM}-{letters}, the letters
+  /* The heads every reference starts with, as the last read of
+     `id_formats_list` gave them (ADspaceAPI.refHeads). */
+  var HEADS = { portal: '', hr: '', quote: '' };
+  function seeHeads(rows) { HEADS = window.ADspaceAPI.refHeads(rows); return HEADS; }
+  /* A request's number, every public submission's ({portal}/{prefix}{YYMM}-{letters}, the letters
      random, never a count) and a revision's suffix under its family
      ({quotation}-{prefix}{n}); neither holds a next number of its own. */
   var REQ_EG = 'BCDFGH';
   function reqWord(f) {
     var t = window.ADspaceClock.today(), w = Math.max(3, Math.min(6, Number(f.width) || 3));
-    return 'ADP/' + (f.prefix || '') + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + REQ_EG.slice(0, w);
+    return HEADS.portal + '/' + (f.prefix || '') + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + REQ_EG.slice(0, w);
   }
   function revWord(f) {
     var w = Math.max(1, Math.min(3, Number(f.width) || 1)), n = '1';
@@ -1773,6 +1792,7 @@
   function openQuoteNo() {
     db.rpc('id_formats_list').then(function (r) {
       var by = {};
+      seeHeads((r && r.data) || []);
       ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
       if (r.error || !by.request || !by.revision) {
         rowSay('quoteno')(r.error && /function|schema cache/i.test(r.error.message) || !by.request ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
@@ -1821,17 +1841,73 @@
       });
     }).catch(function () { rowSay('quoteno')('Could not load. Refresh the page.', 'err'); });
   }
+  /* Reference prefixes (D1, QR 2026-12-07): the portal's head (ADP/), HR's
+     (ADHR/) and a quotation's prefix (QT), each its `id_formats` row; a
+     reference already issued keeps its own. */
+  var HEAD_KINDS = ['portal', 'hr', 'quote'];
+  var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references' };
+  function headsWord(h) {
+    var t = window.ADspaceClock.today(), ym = String(t).slice(2, 4) + String(t).slice(5, 7);
+    return [h.portal + '/' + h.quote + ym + '-A01', h.portal + '/REQ' + ym + '-BCD · ' + h.hr + '/OFR' + ym + '001'];
+  }
+  function openPrefixes() {
+    db.rpc('id_formats_list').then(function (r) {
+      var by = {};
+      ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
+      if (r.error || !by.portal || !by.hr || !by.quote) {
+        rowSay('prefixes')(r.error && /function|schema cache/i.test(r.error.message) || !by.portal ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
+        return;
+      }
+      seeHeads(r.data);
+      window.ADspaceConfirm.ask({
+        title: 'Reference prefixes', go: 'Save', wait: true,
+        fields: HEAD_KINDS.map(function (k) {
+          return { name: k, label: HEAD_LABEL[k], third: true, value: by[k].prefix || '', required: true };
+        }),
+        /* One Next: preview, as every numbering sheet's. */
+        preview: function (get) {
+          var h = {};
+          HEAD_KINDS.forEach(function (k) {
+            var p = String(get(k).value || '').trim().toUpperCase();
+            h[k] = /^[A-Z]{1,6}$/.test(p) ? p : by[k].prefix;
+          });
+          return ['Next:'].concat(headsWord(h));
+        },
+        check: function (v) {
+          return HEAD_KINDS.some(function (k) { return !/^[A-Za-z]{1,6}$/.test(String(v[k] || '').trim()); }) ? IDS_SAID['bad-prefix'] : '';
+        }
+      }, function (v) {
+        var steps = HEAD_KINDS.filter(function (k) { return String(v[k]).trim().toUpperCase() !== by[k].prefix; });
+        function one(i) {
+          if (i >= steps.length) return Promise.resolve('');
+          var k = steps[i];
+          return db.rpc('id_format_set', { p_kind: k, p_prefix: String(v[k]).trim().toUpperCase(), p_width: Number(by[k].width) || 2,
+            p_next: Number(by[k].next) || 1, p_pattern: null }).then(function (r2) {
+            if (r2.error) return /function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.';
+            var d = r2.data || {};
+            if (d.error) return IDS_SAID[d.error] || 'Not saved. Please try again.';
+            return one(i + 1);
+          });
+        }
+        return one(0).then(function (err) {
+          if (!err) { ['prefixes', 'quoteno', 'docno', 'payno'].forEach(readLine); rowSay('prefixes')(steps.length ? 'Saved.' : 'No change.', 'ok'); }
+          return err;
+        }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+      });
+    }).catch(function () { rowSay('prefixes')('Could not load. Refresh the page.', 'err'); });
+  }
   /* A document series' next reference as the database writes it
-     (`doc_series_ref`): ADP/{prefix}{YYMM}-{n}, counted a month. */
+     (`doc_series_ref`): {portal}/{prefix}{YYMM}-{n}, counted a month. */
   function docWord(f, prefix, width) {
     var t = window.ADspaceClock.today(), n = String(Math.max(1, Number(f.next) || 1)), w = Number(width || f.width) || 4;
     while (n.length < w) n = '0' + n;
-    return window.ADspaceWords.line.docSeries[f.kind] + ' ' + 'ADP/' + (prefix || f.prefix) + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
+    return window.ADspaceWords.line.docSeries[f.kind] + ' ' + HEADS.portal + '/' + (prefix || f.prefix) + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
   }
   var DOC_KINDS = ['doc_letter', 'doc_internal', 'doc_standard'];
   function openDocNo() {
     db.rpc('id_formats_list').then(function (r) {
       var by = {};
+      seeHeads((r && r.data) || []);
       ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
       if (r.error || !by.doc_letter) {
         rowSay('docno')(r.error && /function|schema cache/i.test(r.error.message) || !by.doc_letter ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
@@ -1886,14 +1962,15 @@
   }
   var DOCNO_WIDTH = 'Enter a number of digits from 3 to 6.';
   /* A payment's next reference as the database writes it (`pos_ref_take`):
-     ADP/{prefix}{YYMM}-{n}, counted a month. */
+     {portal}/{prefix}{YYMM}-{n}, counted a month. */
   function payWord(f, prefix, width) {
     var t = window.ADspaceClock.today(), n = String(Math.max(1, Number(f.next) || 1)), w = Number(width || f.width) || 4;
     while (n.length < w) n = '0' + n;
-    return 'ADP/' + (prefix || f.prefix) + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
+    return HEADS.portal + '/' + (prefix || f.prefix) + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + n;
   }
   function openPayNo() {
     db.rpc('id_formats_list').then(function (r) {
+      seeHeads((r && r.data) || []);
       var f = ((r && r.data) || []).filter(function (x) { return x.kind === 'payment'; })[0];
       if (r.error || !f) {
         rowSay('payno')(r.error && /function|schema cache/i.test(r.error.message) || !f ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
