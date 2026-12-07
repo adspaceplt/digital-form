@@ -3033,11 +3033,15 @@ function cardSlugFree(name, self, email) {
       if (!me) return { error: 'denied' };
       var bl = docBuiltins();
       return { ok: true, manage: manage, fields: DOC_FIELDS.concat(DOC_AGENCY), chop: Boolean((DB.agency_profile || {}).chop_url),
-        builtins: (DB.doc_types || []).filter(function (d) { return d.active !== false && d.family !== 'quote_cover'; }).map(function (d) {
+
+        builtins: (DB.doc_types || []).filter(function (d) {
+          if (d.family === 'quote_cover') return false;
+          return d.active !== false || (manage && !docTplSeed().some(function (x) { return x.type_id === d.id && !x.removed_at; }));
+        }).map(function (d) {
           var use = docTypeUse(d), may = opsAllowed(use, d.use_level || 'work') && regMay(d.family, 'work');
           var last = (DB.documents || []).filter(function (x) { return x.type_id === d.id; }).map(function (x) { return x.created_at; }).sort().pop() || null;
-          return { kind: 'type', key: d.id, name: d.name, family: d.family, signed: d.signed !== false, use_section: use, use_level: d.use_level || 'work',
-            may_use: may, last_used_at: last, _show: manage || may };
+          return { kind: 'type', key: d.id, name: d.name, family: d.family, signed: d.signed !== false, active: d.active !== false, use_section: use, use_level: d.use_level || 'work',
+            may_use: may, last_used_at: last, _show: manage || (may && d.active !== false) };
         }).concat(manage ? Object.keys(bl).map(function (k) {
           return { kind: 'builtin', key: k, use_section: bl[k].use_section, use_level: bl[k].use_level, may_use: opsAllowed(bl[k].use_section, bl[k].use_level),
             last_used_at: null, _show: true };

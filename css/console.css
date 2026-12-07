@@ -10310,6 +10310,8 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .dtpl-list tbody tr.dtpl-group:first-child th { padding-top: 16px; }
 .dtpl-list tr.dtpl-none td { white-space: normal; }
 .dtpl-list tbody tr:last-child > td { border-bottom: 0; }
+/* An inactive document type fades its facts, never its ⋯. */
+.dtpl-list tr.is-off > td:not(.dtpl-act) { opacity: .55; }
 /* Create document's picker: one row a template, its name over its format. */
 .cd-group { display: flex; flex-direction: column; margin-bottom: 16px; }
 .cd-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius-ctl-sm);

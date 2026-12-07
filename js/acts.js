@@ -35,6 +35,10 @@
        (DESIGN.md §5; 2026-11-19). */
     [/^Open in Bukku$/, 'out', true],
     [/^Open (Work|Months|Handbook|reviews)$/, 'go', true],
+    /* A section's Settings opens its own Settings page (uxaudit glyph,
+       7 Dec: drawn as words in a section's bar, beside the phone's ‹
+       Settings back, which keeps its own mark). */
+    [/^Settings$/, 'go', true],
     /* View opens what it names (a report's step, a colleague's salary), as
        Reports draws it (2026-11-19). */
     [/^View$/, 'go', true]
