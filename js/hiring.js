@@ -117,11 +117,15 @@
   var OUT = window.ADspaceIcons.glyph('out');
   var FILE = window.ADspaceIcons.glyph('doc');
 
-  var state = { rows: null, admin: false, find: '', open: null, rec: null, pane: 'overview', wired: false, editing: null, deleting: false, team: null };
+  var state = { rows: null, admin: false, hr: false, find: '', open: null, rec: null, pane: 'overview', wired: false, editing: null, deleting: false, team: null };
   var PANES = [['overview', 'Overview'], ['interview', 'Interview'], ['scores', 'Scores'], ['offer', 'Offer'], ['people', 'People'], ['activity', 'Activity']];
-  /* HIRING ROLES (docs/rules/hiring.md). */
+  /* HIRING ROLES (docs/rules/hiring.md). The Offer tab is Hiring at
+     Manage's alone (`hiring_get` `hr`; HIRING AT EDIT AND AT MANAGE,
+     2026-12-07): at Edit the candidate reads its stage, nothing of the
+     offer, contract or salary. */
+  function hrFull() { return state.role === 'admin' && state.hr === true; }
   function panesFor(role) {
-    return PANES.filter(function (x) { return (x[0] !== 'offer' || role === 'admin') && (x[0] !== 'activity' || role !== 'interviews'); });
+    return PANES.filter(function (x) { return (x[0] !== 'offer' || (role === 'admin' && hrFull())) && (x[0] !== 'activity' || role !== 'interviews'); });
   }
   function paneOk(k) { return panesFor(state.role).some(function (x) { return x[0] === k; }); }
   /* Team's tab (`tab=hiring`): a candidate rides as `candidate=`, its pane as
@@ -272,7 +276,7 @@
         UI.failLine(rec, 'The candidate', said(r), function () { openRec(id); });
         return;
       }
-      state.rec = d.candidate; state.role = d.role; state.people = d.people || []; state.events = d.events || [];
+      state.rec = d.candidate; state.role = d.role; state.hr = d.hr === true; state.people = d.people || []; state.events = d.events || [];
       readGate();
       /* The candidate's interviews, read beside the record; a refused read is
          said in its pane alone. */
@@ -287,7 +291,7 @@
           /* The interview sheets; a read that fails is said in its pane and
              the sheet stays shut, since its save replaces the whole row. */
           state.sheets = pair[1].error || sd.error ? null : (sd.sheets || []);
-          if (state.role !== 'admin') { state.docs = []; state.hire = null; paintRec(); return; }
+          if (!hrFull()) { state.docs = []; state.hire = null; paintRec(); return; }
           return rpc('hiring_docs_of', { p_id: id }).then(function (x) {
             if (state.open !== id) return;
             var xd = x.data || {};
@@ -342,7 +346,7 @@
             '</div></div>' : '') + '</section>' : ''),
       interview: '<div id="hirVoice">' + voicePart(c) + '</div>' + interviewPane(c, keeps && !removed && c.stage !== 'hired' && c.stage !== 'closed'),
       scores: scoresPane(c, keeps && !removed, hr && !removed) + '<div id="hirVoiceRes">' + voiceResults() + '</div>',
-      offer: hr ? hireCard() + docsPane(c, !removed) : '',
+      offer: hrFull() ? hireCard() + docsPane(c, !removed) : '',
       people: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">People</h4>' +
           (keeps && !removed ? '<button class="btn btn-sm" type="button" data-h="addperson">' + (hr ? 'Add colleague' : 'Add interviewer') + '</button>' : '') + '</div>' +
           (state.people.length ? '<div class="hir-people">' + state.people.map(personRow).join('') + '</div>' : '<p class="emptyline">No colleagues.</p>') + '</section>',

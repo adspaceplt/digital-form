@@ -7103,7 +7103,7 @@ function cardSlugFree(name, self, email) {
   }
   function sendOk(channel) { var m = opsMe(); return Boolean(m) && manualOn(channel) && swOf(m, channel + '_on'); }
 
-  var AG_JOB_KEYS = {"clients":{"none":{"clients":"none","whatsapp":"none"},"view":{"clients":"view","whatsapp":"none"},"work":{"clients":"work","whatsapp":"none"},"manage":{"clients":"manage","whatsapp":"manage"}},"sales":{"none":{"clients.leads":"none","clients.past":"none","clients.quotes":"none","clients.services":"none","clients.requests":"none","clients.documents":"none","services":"none"},"view":{"clients.leads":"view","clients.past":"view","clients.quotes":"view","clients.services":"view","clients.requests":"view","clients.documents":"view","services":"view"},"work":{"clients.leads":"work","clients.past":"work","clients.quotes":"work","clients.services":"work","clients.requests":"work","clients.documents":"work","services":"view"},"manage":{"clients.leads":"work","clients.past":"work","clients.quotes":"manage","clients.services":"manage","clients.requests":"manage","clients.documents":"manage","services":"manage"}},"content":{"none":{"ops":"none","review":"none","scripts":"none","links":"none"},"view":{"ops":"view","review":"view","scripts":"view","links":"view"},"work":{"ops":"work","review":"work","scripts":"work","links":"work","ops.all":"view"},"manage":{"ops":"manage","review":"manage","scripts":"manage","links":"manage","ops.all":"view","ops.reports":"view","ops.time":"manage","ops.workflows":"work","ops.override":"work"}},"reports":{"none":{"reports":"none"},"view":{"reports":"view"},"work":{"reports":"work","reports.whitelabel":"work"},"manage":{"reports":"manage","reports.whitelabel":"work","reports.transfer":"work"}},"creators":{"none":{"campaigns":"none"},"view":{"campaigns":"view"},"work":{"campaigns":"work"},"manage":{"campaigns":"manage"}},"documents":{"none":{"register":"none"},"view":{"register":"view"},"work":{"register":"work"},"manage":{"register":"manage"}},"client_money":{"none":{"clients.billing":"none","campaigns.finance":"none"},"view":{"clients.billing":"view","campaigns.finance":"view"},"work":{"clients.billing":"work","campaigns.finance":"work"},"manage":{"clients.billing":"manage","campaigns.finance":"manage"}},"payments":{"none":{"suppliers":"none"},"view":{"suppliers":"view"},"work":{"suppliers":"work"},"manage":{"suppliers":"manage"}},"people":{"none":{"register.hr":"none","team.performance":"none","team.personnel":"none","ops.outstation":"none"},"view":{"register.hr":"view","ops.outstation":"view"},"work":{"register.hr":"work","ops.outstation":"view"},"manage":{"register.hr":"manage","team.performance":"manage","team.personnel":"work","ops.outstation":"view"}},"hiring":{"none":{"team.hiring":"none"},"view":{"team.hiring":"none"},"work":{"team.hiring":"work"},"manage":{"team.hiring":"work"}},"assets":{"none":{"team.scan":"none"},"view":{"team.scan":"none"},"work":{"team.scan":"work"},"manage":{"team.scan":"work"}},"team_admin":{"none":{"team":"none","activity":"none","overview":"none","analytics":"none"},"view":{"team":"view","activity":"view"},"work":{"team":"work","activity":"view","team.announce":"work","team.notice":"work"},"manage":{"team":"manage","activity":"view","team.announce":"work","team.notice":"work","team.invite":"work","team.sessions":"work","team.handbook":"work","team.analytics":"work"}},"settings":{"none":{},"view":{},"work":{},"manage":{"team.settings":"work","team.upgrade":"work","team.perfadmin":"work","ops.numbering":"work","register.types":"work","reports.meta":"work","reports.ai":"work","clients.vic":"work","campaigns.files_delete":"work"}}};
+  var AG_JOB_KEYS = {"clients":{"none":{"clients":"none","whatsapp":"none"},"view":{"clients":"view","whatsapp":"none"},"work":{"clients":"work","whatsapp":"none"},"manage":{"clients":"manage","whatsapp":"manage"}},"sales":{"none":{"clients.leads":"none","clients.past":"none","clients.quotes":"none","clients.services":"none","clients.requests":"none","clients.documents":"none","services":"none"},"view":{"clients.leads":"view","clients.past":"view","clients.quotes":"view","clients.services":"view","clients.requests":"view","clients.documents":"view","services":"view"},"work":{"clients.leads":"work","clients.past":"work","clients.quotes":"work","clients.services":"work","clients.requests":"work","clients.documents":"work","services":"view"},"manage":{"clients.leads":"work","clients.past":"work","clients.quotes":"manage","clients.services":"manage","clients.requests":"manage","clients.documents":"manage","services":"manage"}},"content":{"none":{"ops":"none","review":"none","scripts":"none","links":"none"},"view":{"ops":"view","review":"view","scripts":"view","links":"view"},"work":{"ops":"work","review":"work","scripts":"work","links":"work","ops.all":"view"},"manage":{"ops":"manage","review":"manage","scripts":"manage","links":"manage","ops.all":"view","ops.reports":"view","ops.time":"manage","ops.workflows":"work","ops.override":"work"}},"reports":{"none":{"reports":"none"},"view":{"reports":"view"},"work":{"reports":"work","reports.whitelabel":"work"},"manage":{"reports":"manage","reports.whitelabel":"work","reports.transfer":"work"}},"creators":{"none":{"campaigns":"none"},"view":{"campaigns":"view"},"work":{"campaigns":"work"},"manage":{"campaigns":"manage"}},"documents":{"none":{"register":"none"},"view":{"register":"view"},"work":{"register":"work"},"manage":{"register":"manage"}},"client_money":{"none":{"clients.billing":"none","campaigns.finance":"none"},"view":{"clients.billing":"view","campaigns.finance":"view"},"work":{"clients.billing":"work","campaigns.finance":"work"},"manage":{"clients.billing":"manage","campaigns.finance":"manage"}},"payments":{"none":{"suppliers":"none"},"view":{"suppliers":"view"},"work":{"suppliers":"work"},"manage":{"suppliers":"manage"}},"people":{"none":{"register.hr":"none","team.performance":"none","team.personnel":"none","ops.outstation":"none"},"view":{"register.hr":"view","ops.outstation":"view"},"work":{"register.hr":"work","ops.outstation":"view"},"manage":{"register.hr":"manage","team.performance":"manage","team.personnel":"work","ops.outstation":"view"}},"hiring":{"none":{"team.hiring":"none"},"view":{"team.hiring":"none"},"work":{"team.hiring":"work"},"manage":{"team.hiring":"manage"}},"assets":{"none":{"team.scan":"none"},"view":{"team.scan":"none"},"work":{"team.scan":"work"},"manage":{"team.scan":"work"}},"team_admin":{"none":{"team":"none","activity":"none","overview":"none","analytics":"none"},"view":{"team":"view","activity":"view"},"work":{"team":"work","activity":"view","team.announce":"work","team.notice":"work"},"manage":{"team":"manage","activity":"view","team.announce":"work","team.notice":"work","team.invite":"work","team.sessions":"work","team.handbook":"work","team.analytics":"work"}},"settings":{"none":{},"view":{},"work":{},"manage":{"team.settings":"work","team.upgrade":"work","team.perfadmin":"work","ops.numbering":"work","register.types":"work","reports.meta":"work","reports.ai":"work","clients.vic":"work","campaigns.files_delete":"work"}}};
   var GRANTED_KEYS = { 'ops.all': 1, 'ops.reports': 1, 'ops.workflows': 1, 'ops.time': 1, 'ops.numbering': 1, 'ops.override': 1,
     'team.performance': 1, 'team.perfadmin': 1, 'team.settings': 1, 'team.upgrade': 1, 'team.invite': 1, 'team.handbook': 1,
     'team.announce': 1, 'team.notice': 1, 'team.analytics': 1, 'team.personnel': 1, 'team.hiring': 1, 'team.sessions': 1, 'team.scan': 1, 'ops.outstation': 1, 'reports.whitelabel': 1,
@@ -14494,7 +14494,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var k = agA.p_key, v = agA.p_value, d = dept(agA.p_department);
         if (LVS.indexOf(agA.p_level) < 0) agOut = { error: 'bad-level' };
         else if (!d) agOut = { error: 'not-found' };
-        else if (JOBS.indexOf(k) > -1 ? (['none', 'view', 'work', 'manage'].indexOf(v) < 0 || (k === 'settings' && ['none', 'manage'].indexOf(v) < 0) || (k === 'hiring' && ['none', 'work'].indexOf(v) < 0))
+        else if (JOBS.indexOf(k) > -1 ? (['none', 'view', 'work', 'manage'].indexOf(v) < 0 || (k === 'settings' && ['none', 'manage'].indexOf(v) < 0) || (k === 'hiring' && ['none', 'work', 'manage'].indexOf(v) < 0))
           : ['ai_on', 'email_on', 'whatsapp_on'].indexOf(k) > -1 ? ['on', 'off'].indexOf(v) < 0
           : k === 'client_scope' ? ['all', 'own'].indexOf(v) < 0 : true) agOut = { error: JOBS.concat(['ai_on', 'email_on', 'whatsapp_on', 'client_scope']).indexOf(k) < 0 ? 'bad-key' : 'bad-value' };
         else {
@@ -14564,7 +14564,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         } else if (name === 'team_member_exception_set') {
           var j = agA.p_job, l = agA.p_level;
           if (JOBS.indexOf(j) < 0) agOut = { error: 'bad-key' };
-          else if (l != null && (['none', 'view', 'work', 'manage'].indexOf(l) < 0 || (j === 'settings' && ['none', 'manage'].indexOf(l) < 0) || (j === 'hiring' && ['none', 'work'].indexOf(l) < 0))) agOut = { error: 'bad-value' };
+          else if (l != null && (['none', 'view', 'work', 'manage'].indexOf(l) < 0 || (j === 'settings' && ['none', 'manage'].indexOf(l) < 0) || (j === 'hiring' && ['none', 'work', 'manage'].indexOf(l) < 0))) agOut = { error: 'bad-value' };
           else if (!g0 || !g0.jobs || g0.is_admin) agOut = { error: 'no-cell' };
           else {
             var cl = g0.jobs[j] || 'none', p2 = Object.assign({}, m.access_plus || {});
@@ -21863,7 +21863,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var eDocs = function (cid, kind) { return (DB.hiring_docs || []).filter(function (d) { return d.candidate_id === cid && d.kind === kind && d.state === 'confirmed'; }); };
       if (name === 'hiring_hire_state' || name === 'hiring_make_colleague') {
         var ec = (DB.hiring_candidates || []).filter(function (x) { return x.id === args.p_id; })[0];
-        var eRole = opsGranted('team.hiring', 'work') ? 'admin'
+        var eRole = opsGranted('team.hiring', 'manage') ? 'admin'
           : ec && !ec.removed_at && (DB.hiring_people || []).some(function (x) { return x.candidate_id === ec.id && x.team_member_id === eMe.id; }) ? 'person' : null;
         if (name === 'hiring_hire_state') {
           if (!eRole || !ec) return eNo('not-found');
@@ -21875,10 +21875,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
               first_day: ew.first_day, hired_at: ec.hired_at, welcomed_at: ew.acked_at || undefined } });
           }
           var ectr = eDocs(ec.id, 'contract')[0];
-          return eOk({ made: false, ready: !!ectr && eDocs(ec.id, 'offer').length > 0 && !ec.removed_at, may: opsGranted('team.hiring', 'work') && opsAllowed('team', 'manage'),
+          return eOk({ made: false, ready: !!ectr && eDocs(ec.id, 'offer').length > 0 && !ec.removed_at, may: opsGranted('team.hiring', 'manage') && opsAllowed('team', 'manage'),
             terms: ectr ? { position: ectr.terms.position, start: ectr.terms.start, type: ectr.terms.type } : null });
         }
-        if (!opsGranted('team.hiring', 'work')) return eNo('denied');
+        if (!opsGranted('team.hiring', 'manage')) return eNo('denied');
         if (!opsAllowed('team', 'manage')) return eNo('team-access');
         if (!ec || ec.removed_at) return eNo('not-found');
         if (ec.member_id) return eOk({ id: ec.member_id, again: true });
@@ -21957,7 +21957,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (aw) { aw.acked_at = eNow; eLog('team.edited', eMe.name, 'Welcome Kit acknowledged'); }
         return eOk({});
       }
-      if (!(opsGranted('team.personnel', 'work') || opsGranted('team.hiring', 'work'))) return eNo('denied');
+      if (!(opsGranted('team.personnel', 'work') || opsGranted('team.hiring', 'manage'))) return eNo('denied');
       var ot = eTm(args.p_member);
       if (!ot) return eNo('not-found');
       var oRow = function (make) {
@@ -22060,8 +22060,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       var hTell = function (c, kind, title, body, key) {
         var toHr = ['hiring.signed', 'hiring.declined', 'hiring.doc_expired', 'hiring.pool'].indexOf(kind) >= 0, both = /^hiring\.decide_/.test(kind);
+
+        var offerKind = ['hiring.signed', 'hiring.declined', 'hiring.doc_expired'].indexOf(kind) >= 0;
         var hrs = (DB.team_members || []).filter(function (m) {
-          return m.active !== false && !m.removed_at && !m.system && (m.is_admin || m.role === 'admin' || ['work', 'manage'].indexOf((m.access || {})['team.hiring']) >= 0);
+          return m.active !== false && !m.removed_at && !m.system && (m.is_admin || m.role === 'admin' || (offerKind ? ['manage'] : ['work', 'manage']).indexOf((m.access || {})['team.hiring']) >= 0);
         }).map(function (m) { return { team_member_id: m.id }; });
         var owns = DB.hiring_people.filter(function (p) { return p.candidate_id === c.id && p.role === 'owner'; });
 
@@ -22231,6 +22233,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var hMe = opsMe();
       if (!hMe) return hNo('denied');
       var hAdmin = opsGranted('team.hiring', 'work');
+
+      var hHr = opsGranted('team.hiring', 'manage');
       var hRole = function (id) {
         if (hAdmin) return 'admin';
         var c = hFind(id); if (!c || c.removed_at) return null;
@@ -22248,7 +22252,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       var hSeenStep = function (c, role) {
         var st = hStep(c) || {};
-        return role === 'admin' || (role === 'owner' && ['picked', 'none'].indexOf(st.step) >= 0) ? st : {};
+        return (role === 'admin' && hHr) || ((role === 'admin' || role === 'owner') && ['picked', 'none'].indexOf(st.step) >= 0) ? st : {};
       };
 
       var hStep = function (c) {
@@ -22285,14 +22289,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return hOk({ rows: DB.hiring_candidates.filter(function (c) {
           var st = hStep(c);
           if (!st) return false;
-          if (hAdmin) return true;
-          return ['picked', 'none'].indexOf(st.step) >= 0 &&
-            DB.hiring_people.some(function (p) { return p.candidate_id === c.id && p.team_member_id === hMe.id && p.role === 'owner'; });
+          if (hHr) return true;
+          return ['picked', 'none'].indexOf(st.step) >= 0 && (hAdmin ||
+            DB.hiring_people.some(function (p) { return p.candidate_id === c.id && p.team_member_id === hMe.id && p.role === 'owner'; }));
         }).map(function (c) { var st = hStep(c); return { id: c.id, name: c.name, position: c.position, step: st.step, at: st.at }; })
           .sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }) });
       }
       if (name === 'hiring_list') {
-        return hOk({ admin: hAdmin, rows: DB.hiring_candidates.slice().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })
+        return hOk({ admin: hAdmin, hr: hHr, rows: DB.hiring_candidates.slice().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })
           .filter(function (c) { return hAdmin || (!c.removed_at && hRole(c.id)); })
           .map(function (c) { return hRow(c, hAdmin ? 'admin' : hRole(c.id)); }) });
       }
@@ -22804,13 +22808,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
       if (/^hiring_(unlock|docs_of|doc_|confirmed_mail_)/.test(name)) {
 
-        if (name !== 'hiring_unlock' && !hAdmin) {
+        if (name !== 'hiring_unlock' && !hHr) {
           var dCand = args.p_id || args.p_candidate || ((DB.hiring_docs || []).filter(function (d) { return d.id === args.p_doc; })[0] || {}).candidate_id;
           return hNo(dCand && hRole(dCand) ? 'denied' : 'not-found');
         }
         var dWord = function (k) { return k === 'offer' ? 'Employment Offer' : 'Employment Contract'; };
         var dTok = function (t) {
-          if (!hAdmin) return 'denied';
+          if (!hHr) return 'denied';
           var u = (DB.perf_unlocks || []).filter(function (x) { return x.token === t && x.team_member_id === hMe.id && x.expires > Date.now(); })[0];
           if (!u) return 'code-needed';
           u.expires = Date.now() + 15 * 60000; return null;
@@ -22826,7 +22830,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           return o;
         };
         if (name === 'hiring_unlock') {
-          if (!hAdmin) return hNo('denied');
+          if (!hHr) return hNo('denied');
           if (args.p_code !== DB.perf_code) return hNo('wrong-code', { left: 4 });
           var tk = 'tok' + Math.random().toString(36).slice(2) + Date.now().toString(36);
           DB.perf_unlocks = DB.perf_unlocks || [];
@@ -23241,13 +23245,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
           link_key: hr === 'admin' ? hc.link_key : undefined,
           link_ends: hr === 'admin' ? new Date(Date.parse(hc.last_step_at) + hDays * 864e5).toISOString() : undefined });
         Object.keys(gc).forEach(function (k) { if (gc[k] === undefined) delete gc[k]; });
-        return hOk({ role: hr, candidate: gc,
+        return hOk({ role: hr, hr: hr === 'admin' && hHr, candidate: gc,
           people: DB.hiring_people.filter(function (p) { return p.candidate_id === hc.id; }).map(function (p) {
             var t = (DB.team_members || []).filter(function (m) { return m.id === p.team_member_id; })[0] || {};
             return { id: p.team_member_id, name: t.name, role: p.role, designation: t.designation || null };
           }).sort(function (a, b) { return a.role === b.role ? (a.name < b.name ? -1 : 1) : a.role === 'owner' ? -1 : 1; }),
           events: DB.hiring_events.filter(function (e) {
-            return e.candidate_id === hc.id && (hr === 'admin' || (hr === 'owner' && ['candidate.document', 'candidate.link', 'candidate.hired'].indexOf(e.action) < 0 &&
+            return e.candidate_id === hc.id && ((hr === 'admin' && hHr) || ((hr === 'admin' || hr === 'owner') && ['candidate.document', 'candidate.hired'].indexOf(e.action) < 0 &&
+              (hr === 'admin' || e.action !== 'candidate.link') &&
               e.mail_kind !== 'hiring_expired' &&
               !(e.action === 'candidate.email' && /^(Employment (Offer|Contract)|Confirmation of|Expiry notice)/.test(e.detail || ''))));
           }).slice(0, 100)
@@ -24704,7 +24709,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var me = opsMe(); if (!me) return false;
       var id = String(path || '').split('/')[0];
       var c = (DB.hiring_candidates || []).filter(function (x) { return x.id === id; })[0];
-      if (opsGranted('team.hiring', 'work')) return true;
+
+      if (opsGranted('team.hiring', 'manage')) return true;
+      if (opsGranted('team.hiring', 'work')) return String(path || '').indexOf(id + '/sealed-') !== 0 &&
+        !(DB.hiring_docs || []).some(function (x) { return x.candidate_id === id && [x.seal_path, x.stamp_path, x.signed && x.signed.path].indexOf(path) >= 0; });
       if (!c || c.removed_at) return false;
       var p = (DB.hiring_people || []).filter(function (x) { return x.candidate_id === id && x.team_member_id === me.id; })[0];
       if (!p && !write && opsAllowed('register.hr', 'view')) {
