@@ -1652,8 +1652,14 @@
     dtHint();
     window.ADspaceSheet.show($('dtEditSheet'), { opener: opener || null });
   }
+  /* A type opened on its own (a standard document in Settings › Templates
+     › Documents) goes back to where it was opened, never to the list of
+     types, which nothing else opens since Settings in seven pages (#1770). */
   function shutTypeEdit(said) {
     dt.editing = null;
+    var back = dt.back;
+    dt.back = null;
+    if (back) { window.ADspaceSheet.close(); back(said); return; }
     openTypes(dt.opener, said);
   }
   function saveType() {
@@ -1975,5 +1981,5 @@
   window.ADspaceRegister = { enter: enter, load: load, openIssue: openIssue, create: create,
     openAdd: function (opts) { openAdd(null, null, opts); }, paintFor: paintFor, paintForMember: paintForMember, openTypes: function (opener) { openTypes(opener); },
     /* One document type's own sheet (Settings › Templates › Documents). */
-    openType: function (id, opener) { readTypes(function () { var t = typeById(id) || dt.all.filter(function (x) { return x.id === id; })[0]; if (t) openTypeEdit(t, opener); }); } };
+    openType: function (id, opener, back) { readTypes(function () { var t = typeById(id) || dt.all.filter(function (x) { return x.id === id; })[0]; if (t) { dt.back = back || null; openTypeEdit(t, opener); } }); } };
 })();
