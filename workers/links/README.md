@@ -23,11 +23,11 @@ with, and that is `hi.adspace.me`.
 ## The variables
 
 Plain text vars on the Worker, not secrets, because none of them is one.
-The agency's four are set equal to the agency profile (Settings › Business;
-`agency_profile`, restructure release 8, 2026-11-28): the Worker reads the
-database with the public key alone, which the profile does not answer, and
-types none of them. Set all four before a deploy of the 2026-11-28 code:
-an unset one is read as nothing.
+The agency's four are read from the agency profile itself since release 4,
+B5 (2026-12-07): `agency_profile_public` with the public key, kept a minute
+at the edge, so a save in Settings reaches the Worker within a minute and
+needs no deploy. The four settings below stand in only while that read
+fails; keep them equal to the profile.
 
 - `SUPABASE_URL` — the project URL
 - `SUPABASE_ANON_KEY` — the public key, the same one `js/config.js` carries

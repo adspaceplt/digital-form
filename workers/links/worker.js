@@ -27,11 +27,12 @@
  * as long as those slides are in use. This host is what new links are built
  * with.
  *
- * The agency's values are the Worker's own settings, set equal to the
- * agency profile (restructure release 8, 2026-11-28; the Worker reads the
- * database with the public key alone, which the profile does not answer):
- * PORTAL_URL, HOME_URL, AGENCY_NAME (its trading name) and WORDMARK_URL.
- * None is typed here.
+ * The agency's values are the profile's public keys (release 4, B5,
+ * 2026-12-07): `agency_profile_public`, read with the public key and kept a
+ * minute at this edge, so a save in Settings reaches the Worker within a
+ * minute with no deploy. The Worker's own settings (PORTAL_URL, HOME_URL,
+ * AGENCY_NAME, WORDMARK_URL) stand in only while that read fails. None is
+ * typed here.
  *
  * Deploy: see README.md in this folder.
  */
@@ -362,6 +363,47 @@ async function hit(env, slug, code) {
   }
 }
 
+/* The agency profile's public keys, kept a minute at this edge (release 4,
+   B5). A failed or empty read leaves the Worker's own settings in place. */
+const PROFILE_TTL = 60;
+async function withProfile(env) {
+  const store = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  const slot = 'https://links.cache/agency-profile';
+  let p = null;
+  if (store) {
+    try {
+      const hit = await store.match(slot);
+      if (hit) p = await hit.json();
+    } catch (e) { console.error('profile cache read failed: ' + e.message); }
+  }
+  if (!p) {
+    try {
+      const r = await fetch(env.SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/rpc/agency_profile_public', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', apikey: env.SUPABASE_ANON_KEY, authorization: 'Bearer ' + env.SUPABASE_ANON_KEY },
+        body: '{}'
+      });
+      const d = r.ok ? await r.json() : null;
+      if (d && typeof d === 'object' && !Array.isArray(d) && d.trading_name) {
+        p = d;
+        if (store) {
+          try {
+            await store.put(slot, new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + PROFILE_TTL } }));
+          } catch (e) { console.error('profile cache write failed: ' + e.message); }
+        }
+      }
+    } catch (e) { console.error('agency_profile_public failed: ' + e.message); }
+  }
+  if (!p) return env;
+  const site = String(p.website || '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  return Object.assign({}, env, {
+    HOME_URL: site ? 'https://' + site : env.HOME_URL,
+    PORTAL_URL: p.portal_domain ? 'https://' + p.portal_domain : env.PORTAL_URL,
+    AGENCY_NAME: p.trading_name || env.AGENCY_NAME,
+    WORDMARK_URL: p.wordmark_url || env.WORDMARK_URL
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -370,6 +412,8 @@ export default {
 
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/+|\/+$/g, '');
+    /* The agency's values as the profile holds them now. */
+    env = await withProfile(env);
 
     /* The bare host is not a link. Somebody who types it has half a URL, so
        they go to the website rather than to a refusal. */
