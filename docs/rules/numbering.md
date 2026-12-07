@@ -46,6 +46,7 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     user, 2026-12-04: "WO-{quotation serial}");
   - an asset `AST-0001` (`id_formats` `asset`, 4 digits, 2 to 6, a running count, the next number above every one in use, its separator Hyphen or None, `id_ref_next`; Settings, Work: Numbering, Asset numbers; `docs/rules/assets.md`; the user's approved mockups, 2026-12-05);
   - a payment link at /pos `ADP/{prefix}{YYMM}-{n}` (`id_formats` `payment`, PAY, 4 digits, 3 to 6, counted a month, taken at creation; Settings, Work: Numbering, Payment numbers; `docs/rules/payments.md`);
+  - the house heads are settings (D1, QR 2026-12-07): `ADP` (`id_formats` `portal`), `ADHR` (`hr`) and a quotation's `QT` (`quote`), Settings, Agency: Identity, Reference prefixes (Numbering's card holds eight rows), read where a reference is made by `ref_head(kind)` and on a page by `ADspaceAPI.refHeads(rows)` from `id_formats_list`, never typed; what reads or checks a reference reads any head of 1 to 6 capitals, so one already issued keeps its form (`2026-12-07-reference-prefixes.sql`, `reqrefsql`);
   - A new reference follows the house scheme (the user, 2026-11-26):
     the shortest prefix is the top of the structure and the longer ones
     hang under it. `ADP` names what the ADspace Digital Portal issued;
