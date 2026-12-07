@@ -1016,13 +1016,8 @@
     var d = depts().filter(function (x) { return x.key === key; })[0];
     return d ? d.name : (window.ADspaceWords.dept || {})[key] || key;
   }
-  /* SOURCES (2026-12-07, QR: "build sources"): where a candidate or a lead
-     came from, a list an area kept in Settings (`sources_list`), read once
-     beside me() for both areas, so Hiring, Clients, Analytics and the
-     Dashboard name a source from this one read by its key. A source no
-     longer offered still names its old records; a picker offers the
-     active ones and the one the record holds. Settings reads it again on a
-     change (`sourcesReload`). */
+  /* SOURCES (2026-12-07): the list each area keeps in Settings, read once
+     beside me() (`docs/rules/settings.md`). */
   var SOURCES = null;
   function loadSources() {
     return db.rpc('sources_list', { p_area: null }).then(function (r) {
@@ -1032,8 +1027,6 @@
   function sources(area) {
     return (SOURCES || []).filter(function (x) { return x.area === area; });
   }
-  /* Its name, else the key as words (walk_in: Walk in) while the list is
-     unread or the database has none. */
   function sourceName(area, key) {
     if (!key) return '';
     var s = sources(area).filter(function (x) { return x.key === key; })[0];
@@ -1041,8 +1034,6 @@
     var w = String(key).replace(/_/g, ' ');
     return w.charAt(0).toUpperCase() + w.slice(1);
   }
-  /* A picker's options: the active ones in their order, then the one the
-     record holds where it is no longer offered. */
   function sourceOptions(area, keep, first) {
     var on = sources(area).filter(function (x) { return x.active || x.key === keep; });
     if (keep && !on.some(function (x) { return x.key === keep; })) on.push({ key: keep, name: sourceName(area, keep) });

@@ -2499,7 +2499,7 @@
     var d = r && r.data, e = r && (r.error || (d && d.error));
     if (!e) return '';
     if (e.message) return /function|schema cache/i.test(e.message) ? window.ADspaceWords.line.notYet : e.message;
-    if (e === 'in-use') { var u = SRC_AREA[src.area].unit; return plural(d.used || 0, u[0], u[1]) + ' came from this source, so it was not deleted.'; }
+    if (e === 'in-use') { var u = SRC_AREA[src.area].unit; return plural(d.used || 0, u[0], u[1]) + ' came from this source, so it cannot be deleted. Set it inactive instead.'; }
     return SRC_SAID[e] || 'Not saved.';
   }
   function srcMsg(text, tone) { var m = $('srcMsg'); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
