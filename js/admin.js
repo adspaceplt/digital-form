@@ -7252,7 +7252,7 @@
     ['term_12_23', '12 to 17 months', 'adj', 'Terms of a year or more'], ['term_18_23', '18 to 23 months', 'adj', 'Terms of a year or more'],
     ['term_24', '24 months', 'adj', 'Terms of a year or more'],
     /* A Singapore client's quotation is priced in S$ at this rate (2026-10-15). */
-    ['fx_sgd', 'RM per S$1', 'fx', 'Singapore'],
+    ['fx_sgd', AGENCY.currency_sign + ' per S$1', 'fx', 'Singapore'],
     /* A website prospect ready to proceed is contacted within these working
        days (2026-10-26). */
     ['quote_reply_days', 'Contact a prospect ready to proceed within', 'reply', 'Quotation portal'],
@@ -7280,7 +7280,7 @@
     quote_details_days: ['Details reply within', per('working day')], quote_details_close_days: ['Close after Reply by', per('day')],
     term_1_3: ['Under 3 months', setSigned], term_4_5: ['3 to 5 months', setSigned], term_6_11: ['6 to 11 months', setSigned],
     term_12_23: ['12 to 17 months', setSigned], term_18_23: ['18 to 23 months', setSigned], term_24: ['24 months', setSigned],
-    fx_sgd: ['S$1', function (v) { return 'RM ' + v; }],
+    fx_sgd: ['S$1', function (v) { return AGENCY.currency_sign + ' ' + v; }],
     ad_prepay_pct: ['Next month\'s budget requested at', function (v) { return v + '% spent'; }], ad_credit_fee_pct: ['Agency Credit Term Fee', pctOf] };
   /* A figure's field as the sheet asks it (2026-11-25, the user: units and
      ranges in the labels wrapped and broke the columns): the label a noun
@@ -7315,12 +7315,12 @@
     /* The home currency, the profile's (2026-12-07). */
     asset_deduct_max: [null, AGENCY.currency_sign],
     reach_allowance_pct: [null, '', '%'],
-    bench_cpr_low: [null, 'RM'], bench_cpr_mid: [null, 'RM'], bench_cpr_high: [null, 'RM'], bench_cpr_top: [null, 'RM'],
-    bench_msg_min: [null, 'RM'], bench_msg_target: [null, 'RM'], bench_msg_max: [null, 'RM'],
-    bench_form_min: [null, 'RM'], bench_form_target: [null, 'RM'], bench_form_max: [null, 'RM'],
-    bench_cpm_min: [null, 'RM'], bench_cpm_max: [null, 'RM'],
+    bench_cpr_low: [null, AGENCY.currency_sign], bench_cpr_mid: [null, AGENCY.currency_sign], bench_cpr_high: [null, AGENCY.currency_sign], bench_cpr_top: [null, AGENCY.currency_sign],
+    bench_msg_min: [null, AGENCY.currency_sign], bench_msg_target: [null, AGENCY.currency_sign], bench_msg_max: [null, AGENCY.currency_sign],
+    bench_form_min: [null, AGENCY.currency_sign], bench_form_target: [null, AGENCY.currency_sign], bench_form_max: [null, AGENCY.currency_sign],
+    bench_cpm_min: [null, AGENCY.currency_sign], bench_cpm_max: [null, AGENCY.currency_sign],
     bench_cpl_rise: [null, '', '%'], bench_reels_share: [null, '', '%'],
-    bench_ad_spend_pct: [null, '', '%'], bench_adset_daily: [null, 'RM'],
+    bench_ad_spend_pct: [null, '', '%'], bench_adset_daily: [null, AGENCY.currency_sign],
     abroad_days: [null, '', 'days'], abroad_remind_hours: [null, '', 'hours', '0 turns this off.'],
     outstation_office_lat: [null, '', '', '', 'decimal'], outstation_office_lng: [null, '', '', '', 'decimal'],
     outstation_office_radius_m: [null, '', 'm'],
@@ -7432,22 +7432,22 @@
     /* The Meta Malaysia benchmarks the Brand analysis weighs a budget
        against (2026-10-15, the client analysis playbook). */
     bench: { title: 'Ad benchmarks', keys: [
-      ['bench_cpr_low', 'Tier 1 from', 'rm', 'Property cost per result', 'Tier 1 from RM', String],
-      ['bench_cpr_mid', 'Tier 2 from', 'rm', 'Property cost per result', 'Tier 2 from RM', String],
-      ['bench_cpr_high', 'Tier 3 from', 'rm', 'Property cost per result', 'Tier 3 from RM', String],
-      ['bench_cpr_top', 'Tier 3 up to', 'rm', 'Property cost per result', 'Tier 3 up to RM', String],
-      ['bench_msg_min', 'Low', 'rm', 'Messaging cost per result', 'Messaging low RM', String],
-      ['bench_msg_target', 'Target', 'rm', 'Messaging cost per result', 'Messaging target RM', String],
-      ['bench_msg_max', 'High', 'rm', 'Messaging cost per result', 'Messaging high RM', String],
-      ['bench_form_min', 'Low', 'rm', 'Lead form cost per result', 'Lead form low RM', String],
-      ['bench_form_target', 'Target', 'rm', 'Lead form cost per result', 'Lead form target RM', String],
-      ['bench_form_max', 'High', 'rm', 'Lead form cost per result', 'Lead form high RM', String],
-      ['bench_cpm_min', 'Cost per 1,000 impressions, low', 'rm', 'Market', 'Impressions low RM', String],
-      ['bench_cpm_max', 'Cost per 1,000 impressions, high', 'rm', 'Market', 'Impressions high RM', String],
+      ['bench_cpr_low', 'Tier 1 from', 'rm', 'Property cost per result', 'Tier 1 from ' + AGENCY.currency_sign, String],
+      ['bench_cpr_mid', 'Tier 2 from', 'rm', 'Property cost per result', 'Tier 2 from ' + AGENCY.currency_sign, String],
+      ['bench_cpr_high', 'Tier 3 from', 'rm', 'Property cost per result', 'Tier 3 from ' + AGENCY.currency_sign, String],
+      ['bench_cpr_top', 'Tier 3 up to', 'rm', 'Property cost per result', 'Tier 3 up to ' + AGENCY.currency_sign, String],
+      ['bench_msg_min', 'Low', 'rm', 'Messaging cost per result', 'Messaging low ' + AGENCY.currency_sign, String],
+      ['bench_msg_target', 'Target', 'rm', 'Messaging cost per result', 'Messaging target ' + AGENCY.currency_sign, String],
+      ['bench_msg_max', 'High', 'rm', 'Messaging cost per result', 'Messaging high ' + AGENCY.currency_sign, String],
+      ['bench_form_min', 'Low', 'rm', 'Lead form cost per result', 'Lead form low ' + AGENCY.currency_sign, String],
+      ['bench_form_target', 'Target', 'rm', 'Lead form cost per result', 'Lead form target ' + AGENCY.currency_sign, String],
+      ['bench_form_max', 'High', 'rm', 'Lead form cost per result', 'Lead form high ' + AGENCY.currency_sign, String],
+      ['bench_cpm_min', 'Cost per 1,000 impressions, low', 'rm', 'Market', 'Impressions low ' + AGENCY.currency_sign, String],
+      ['bench_cpm_max', 'Cost per 1,000 impressions, high', 'rm', 'Market', 'Impressions high ' + AGENCY.currency_sign, String],
       ['bench_cpl_rise', 'Yearly rise in cost per lead', 'adj', 'Market', 'Cost per lead rise', pctOf],
       ['bench_reels_share', 'Reels share of impressions', 'share0', 'Market', 'Reels share', pctOf],
       ['bench_ad_spend_pct', 'Ad spend share of the budget', 'share', 'Budget rules', 'Ad spend', pctOf],
-      ['bench_adset_daily', 'Minimum daily budget per ad set', 'rm', 'Budget rules', 'Ad set daily RM', String]] },
+      ['bench_adset_daily', 'Minimum daily budget per ad set', 'rm', 'Budget rules', 'Ad set daily ' + AGENCY.currency_sign, String]] },
     /* How long health data is kept (2026-10-18, Team audit 12): PDPA 2010. */
     /* The longest an overseas approval runs, and how often a waiting request
        reminds the admins (2026-10-24). */
@@ -7521,7 +7521,7 @@
        (2026-11-28; a decision's email to a candidate first). */
     sendundo: { title: 'Undo before sending', keys: [['send_undo_seconds', 'Undo before sending', 'undos', '', 'Undo', per('second')]] },
     /* When a creator is paid after their post (2026-11-09, Creator R3). */
-    creatorpay: { title: 'Creator payments', keys: [['creator_pay_days_myr', 'Payment time in MYR', 'pay', '', 'MYR', per('working day')],
+    creatorpay: { title: 'Creator payments', keys: [['creator_pay_days_myr', 'Payment time in ' + AGENCY.currency, 'pay', '', AGENCY.currency, per('working day')],
       ['creator_pay_days_other', 'Payment time in other currencies', 'pay', '', 'Other currencies', per('working day')]] },
     /* Delivery against the due date (2026-11-18): the Dashboard's and
        Analytics' targets for work on time or early and its lateness. */
@@ -7554,9 +7554,9 @@
   function setWord(k, v) {
     if (v == null || v === '') return 'not set';
     if (k[5]) return (k[4] ? k[4] + ' ' : '') + k[5](v);
-    var name = String(k[1]).replace(/\s*\((%|RM|US\$|days|hours)\)\s*$/, '');
+    var name = String(k[1]).replace(/\s*\(([^()]*)\)\s*$/, function (all, u) { return ['%', AGENCY.currency_sign, 'US$', 'days', 'hours'].indexOf(u) > -1 ? '' : all; });
     var u = SET_UNIT[k[2]] || '';
-    if (k[2] === 'rm') return name + ' RM ' + v;
+    if (k[2] === 'rm') return name + ' ' + AGENCY.currency_sign + ' ' + v;
     if (k[2] === 'usd') return name + ' US$' + v;
     return name + ' ' + v + (/^ /.test(u) && name.indexOf(u.trim()) >= 0 ? '' : u);
   }

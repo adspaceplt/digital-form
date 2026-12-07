@@ -8226,8 +8226,7 @@
     });
   }
   function invMoney(n, cur) {
-    return cur === 'MYR' || cur === 'SGD' ? window.ADspaceMoney.money2(n, cur === 'SGD' ? 'SG' : 'MY')
-      : (cur || '') + ' ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return window.ADspaceMoney.byCode(n, cur, 2);
   }
   /* The Invoice row of a month from its 1st (invoiced in advance; the
      user, 2026-11-10): each invoice dated in the content month (its

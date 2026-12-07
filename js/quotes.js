@@ -85,14 +85,14 @@
     if (/could not find|does not exist|schema cache/i.test(m)) return 'This feature is not available yet. Please contact an admin.';
     return SAID[m] || m;
   }
-  function rm(n) { return MON.money2(n, 'MY').replace(/^RM /, ''); }
+  function rm(n) { return MON.unsign(MON.money2(n)); }
   /* A Singapore client's quotation is in S$ (2026-10-15): the database
      prices it at the Tax and terms rate (`fx_sgd`, the ringgit to S$1) and
      marks its totals SGD. The card is in RM, so what Build quote shows from
      the card itself (a plan's fee, a step's rate, the budgets) is shown at
      the same rate: a rate to the cent, a budget in whole dollars. */
-  var CUR = 'RM', FX = null;
-  function curOf(q) { return q && q.totals && q.totals.currency === 'SGD' ? 'S$' : 'RM'; }
+  var CUR = window.ADspaceMoney.homeSign(), FX = null;
+  function curOf(q) { return q && q.totals && q.totals.currency === 'SGD' ? 'S$' : window.ADspaceMoney.homeSign(); }
   /* To the cent as quote_fx_snap rounds (a half away from nought; the audit
      of 2026-10-26, finding 13). */
   function cv(n) { return FX ? MON.cents(Number(n) / FX) : Number(n); }
@@ -1657,7 +1657,7 @@
     /* The amounts answer at Clients: Billing View alone (2026-11-22): a
        reader at Quotations View meets the cycles and how each stands. */
     var amounts = d.billing !== false;
-    var money = function (n) { return d.currency === 'SGD' ? 'S$ ' + rm(n) : 'RM ' + rm(n); };
+    var money = function (n) { return d.currency === 'SGD' ? 'S$ ' + rm(n) : MON.homeSign() + ' ' + rm(n); };
     var rows = d.rows || [];
     var budget = rows.some(function (x) { return x.kind === 'budget'; });
     var h = '<dl class="ovfacts">' +
@@ -1947,7 +1947,7 @@
     validOptions(sel.valid);
     advLoad(sel);
     FX = MON.curOf(ctx.client) === 'SG' ? Number(MON.setting('fx_sgd', qbDay())) || 0 : null;
-    CUR = FX == null ? 'RM' : 'S$';
+    CUR = FX == null ? MON.homeSign() : 'S$';
     if (FX === 0) { ctx.msg('qtMsg', SAID['no-fx'], 'err'); B = null; return; }
     /* A build started again, or cancelled, meanwhile: this answer is not
        its (audit 2026-11-24). */
@@ -3336,7 +3336,7 @@
     });
     svcs(B.card, 'addon').forEach(function (s) {
       if (s.rate == null) return;
-      put((s.spec && s.spec.group) || W.addons, s.slug, s.name, MON.addonRate({ rate: cv(s.rate), unit: s.unit }, CUR === 'S$' ? 'SGD' : 'MYR'));
+      put((s.spec && s.spec.group) || W.addons, s.slug, s.name, MON.addonRate({ rate: cv(s.rate), unit: s.unit }, CUR === 'S$' ? 'SGD' : MON.homeCode()));
     });
     $('qbAddonBox').hidden = !rows.length;
     box.innerHTML = rows.map(function (r) {
@@ -3812,7 +3812,7 @@
       var i = e.target.closest('.qb-val');
       if (!i || !B) return;
       var bk = brandOf(i), k = i.getAttribute('data-key'), what = i.getAttribute('data-what');
-      var raw = String(i.value).replace(/[,\s]/g, '').replace(/^(RM|S\$)/i, '');
+      var raw = MON.unsign(String(i.value).replace(/[,\s]/g, ''), true);
       var ok = what === 'rate' ? /^[0-9]{1,7}(\.[0-9]{1,2})?$/.test(raw) :
         what === 'qty' ? /^[0-9]{1,4}$/.test(raw) && Number(raw) >= 1 : /^[0-9]{1,2}$/.test(raw) && Number(raw) >= 1 && Number(raw) <= 36;
       /* A quantity a stepper above holds (an additional content piece, a

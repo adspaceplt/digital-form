@@ -17,6 +17,8 @@
  * names it, a supplier reads as its Supplier ID.
  */
 (function () {
+  /* The agency's profile: its home currency's code and sign (release 4, B2a). */
+  var AGENCY = window.ADspaceAgency || {};
   var API = window.ADspaceAPI;
   var db = API && API.client;
   var UI = window.ADspaceState;
@@ -221,8 +223,7 @@
   var OUT = window.ADspaceIcons.glyph('out', '', 'data-act="out"');
   /* Money through js/money.js alone: RM and S$, any other currency by its code. */
   function money(n, cur) {
-    var t = window.ADspaceMoney.money2(Number(n) || 0, cur === 'SGD' ? 'SG' : 'MY');
-    return cur && cur !== 'MYR' && cur !== 'SGD' ? t.replace(/^RM/, cur) : t;
+    return window.ADspaceMoney.byCode(Number(n) || 0, cur, 2);
   }
   function billDay(d) { return d ? window.ADspaceClock.date(d) : ''; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
@@ -241,8 +242,8 @@
   /* Totals a currency, never added across, MYR first. */
   function byCur(list, fig) {
     var t = {};
-    list.forEach(function (b) { var c = b.currency || 'MYR'; t[c] = (t[c] || 0) + Number(fig(b) || 0); });
-    return Object.keys(t).sort(function (a, b) { return (a !== 'MYR') - (b !== 'MYR') || a.localeCompare(b); })
+    list.forEach(function (b) { var c = b.currency || AGENCY.currency; t[c] = (t[c] || 0) + Number(fig(b) || 0); });
+    return Object.keys(t).sort(function (a, b) { return (a !== AGENCY.currency) - (b !== AGENCY.currency) || a.localeCompare(b); })
       .map(function (c) { return { cur: c, amt: Math.round(t[c] * 100) / 100 }; });
   }
   var PERIODS = [['3d', 'Last 3 days'], ['7d', 'Last 7 days'], ['mm', 'This month and last month'],
@@ -327,9 +328,9 @@
       var owe = (d.bills || []).filter(function (b) { return billState(b, d.today) !== 'paid'; });
       var late = owe.filter(function (b) { return billState(b, d.today) === 'overdue'; });
       var head = function (list, label, foot) {
-        var t = byCur(list, function (b) { return b.balance; }), main = t[0] || { cur: 'MYR', amt: 0 }, rest = t.slice(1);
-        var n = list.filter(function (b) { return (b.currency || 'MYR') === main.cur; }).length;
-        var more = rest.map(function (x) { return money(x.amt, x.cur) + ' · ' + plural(list.filter(function (b) { return (b.currency || 'MYR') === x.cur; }).length, 'bill', 'bills'); }).join(' · ');
+        var t = byCur(list, function (b) { return b.balance; }), main = t[0] || { cur: AGENCY.currency, amt: 0 }, rest = t.slice(1);
+        var n = list.filter(function (b) { return (b.currency || AGENCY.currency) === main.cur; }).length;
+        var more = rest.map(function (x) { return money(x.amt, x.cur) + ' · ' + plural(list.filter(function (b) { return (b.currency || AGENCY.currency) === x.cur; }).length, 'bill', 'bills'); }).join(' · ');
         return tile(label, money(main.amt, main.cur), list.length ? plural(n, 'bill', 'bills') : 'No bills', foot || (more ? [more, false] : null), true);
       };
       tiles.push(head(owe, 'Awaiting payment'));
@@ -364,7 +365,7 @@
     all.forEach(function (b) {
       sups[b.supplier] = b.name;
       if (b.client) cls[b.client_code || b.client] = window.ADspaceForm.named(b.client_code, b.client);
-      curs[b.currency || 'MYR'] = true;
+      curs[b.currency || AGENCY.currency] = true;
     });
     fillSelect('spySup', 'All suppliers', Object.keys(sups).sort(function (a, b) { return sups[a].localeCompare(sups[b]); }).map(function (k) { return [k, sups[k]]; }));
     fillSelect('spyClient', 'All clients', Object.keys(cls).sort(function (a, b) { return cls[a].localeCompare(cls[b], 'en', { numeric: true }); }).map(function (k) { return [k, cls[k]]; }));
@@ -378,7 +379,7 @@
     var match = function (b) {
       if (fs !== 'all' && b.supplier !== fs) return false;
       if (fc !== 'all' && (b.client_code || b.client) !== fc) return false;
-      if (fu !== 'all' && (b.currency || 'MYR') !== fu) return false;
+      if (fu !== 'all' && (b.currency || AGENCY.currency) !== fu) return false;
       if (!q) return true;
       var hay = [b.name, b.code, b.number, b.ref_no, b.client, b.client_code].join(' ').toLowerCase();
       return q.split(/\s+/).every(function (w) { return hay.indexOf(w) > -1; });
@@ -399,7 +400,7 @@
     var cell = function (label, list, fig, total) {
       var t = byCur(list, fig);
       return '<div class="tally-cell' + (total ? ' is-total' : '') + '"><span>' + esc(label) + '</span>' +
-        (t.length ? t.map(function (x) { return '<b>' + esc(money(x.amt, x.cur)) + '</b>'; }).join('') : '<b>' + esc(money(0, fu !== 'all' ? fu : 'MYR')) + '</b>') + '</div>';
+        (t.length ? t.map(function (x) { return '<b>' + esc(money(x.amt, x.cur)) + '</b>'; }).join('') : '<b>' + esc(money(0, fu !== 'all' ? fu : AGENCY.currency)) + '</b>') + '</div>';
     };
     var tal = $('spyTallies');
     tal.innerHTML = '<div class="tally inv-tally">' + cell('Awaiting payment', owing, function (b) { return b.balance; }, true) +
@@ -647,7 +648,7 @@
   function valueOf(s, k) {
     var v = s[k];
     if (k === 'kind') return v === 'individual' ? 'Individual' : v === 'company' ? 'Company' : '';
-    if (k === 'currency') return v === 'SGD' ? 'SGD / S$' : v === 'MYR' ? 'MYR / RM' : '';
+    if (k === 'currency') return v === 'SGD' ? 'SGD / S$' : v === AGENCY.currency ? AGENCY.currency + ' / ' + AGENCY.currency_sign : '';
     if (k === 'bank_name') return window.ADspaceWords.bank(v);
     if (k === 'phone' || k === 'mobile') return window.ADspaceAPI.phoneWord(v);
     return v == null ? '' : String(v);
@@ -1272,7 +1273,7 @@
       var v = x[0] in a ? a[x[0]] : s[x[0]];
       if (x[0] === 'code') v = s.code;
       if (x[0] === 'kind') v = v || 'company';
-      if (x[0] === 'currency') v = v || 'MYR';
+      if (x[0] === 'currency') v = v || AGENCY.currency;
       $(x[1]).value = v == null ? '' : v;
     });
     $('supPaySec').hidden = !payWork();

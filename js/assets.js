@@ -33,6 +33,8 @@
  */
 (function () {
   'use strict';
+  /* The agency's profile: its home currency's code and sign (release 4, B2a). */
+  var AGENCY = window.ADspaceAgency || {};
   var API = window.ADspaceAPI;
   var db = API && API.client;
   if (!API || !API.configured || !db) return;
@@ -1145,11 +1147,11 @@
         final && r.rec ? { line: 'HR recommends: ' + decisionWords(r.rec) + (decisionLine(r.rec) ? ' · ' + decisionLine(r.rec) : '') } : null,
         { name: 'outcome', label: 'Outcome', choices: OUT_CHOICES, value: base.outcome || 'pays' },
         { name: 'cause', label: 'Cause', choices: CAUSE_CHOICES, seg: true, value: cause0, required: false },
-        { name: 'cost', label: 'Cost', pre: 'RM', inputMode: 'decimal', check: 'number', required: false, half: true,
+        { name: 'cost', label: 'Cost', pre: AGENCY.currency_sign, inputMode: 'decimal', check: 'number', required: false, half: true,
           value: base.cost != null ? Number(base.cost).toFixed(2) : '', note: val != null ? 'At most the current value, ' + money(val, true) + '.' : '' },
         { name: 'pct', label: 'Colleague pays', unit: '%', inputMode: 'decimal', check: 'number', required: false, half: true,
           value: String(base.pct != null ? Number(base.pct) : pays[cause0] != null ? Number(pays[cause0]) : 100) },
-        { name: 'amount', label: 'Amount', pre: 'RM', inputMode: 'decimal', check: 'number', required: false,
+        { name: 'amount', label: 'Amount', pre: AGENCY.currency_sign, inputMode: 'decimal', check: 'number', required: false,
           value: base.amount != null && base.outcome === 'pays' ? Number(base.amount).toFixed(2) : '', note: 'Leave empty to work it out from the cost and the %.' },
         { name: 'how', label: 'Paid by', choices: [['salary', 'Salary deduction'], ['once', 'One payment']], seg: true, value: base.how || 'salary', required: false, half: true },
         { name: 'months', label: 'Months', inputMode: 'numeric', check: 'whole', required: false, half: true,
@@ -1202,7 +1204,7 @@
   function openPay(r) {
     window.ADspaceConfirm.ask({ title: 'Record payment', go: 'Record payment', wait: true, body: r.ref + ' · ' + money(r.owed, true) + ' still owed',
       fields: [
-        { name: 'amount', label: 'Amount', pre: 'RM', inputMode: 'decimal', check: 'number', value: Number(r.owed).toFixed(2), half: true },
+        { name: 'amount', label: 'Amount', pre: AGENCY.currency_sign, inputMode: 'decimal', check: 'number', value: Number(r.owed).toFixed(2), half: true },
         { name: 'on', label: 'Paid on', type: 'date', value: today(), max: today(), half: true },
         { name: 'note', label: 'Note', required: false, placeholder: 'Cash, bank transfer' }]
     }, function (x) {
@@ -1267,7 +1269,7 @@
           choices: [['', 'Choose a supplier']].concat(st.suppliers.map(function (s) { return [s.id, s.name]; })) },
         { name: 'sent', label: 'Sent on', type: 'date', value: v.sent_on || today(), max: today(), half: true },
         { name: 'back', label: 'Back by', type: 'date', value: v.back_by || '', required: false, half: true },
-        { name: 'cost', label: 'Cost', pre: 'RM', inputMode: 'decimal', check: 'number', required: false, value: v.cost != null ? Number(v.cost).toFixed(2) : '' },
+        { name: 'cost', label: 'Cost', pre: AGENCY.currency_sign, inputMode: 'decimal', check: 'number', required: false, value: v.cost != null ? Number(v.cost).toFixed(2) : '' },
         fileField('Quote or invoice', 'Add file', ids, function () { return a.id; }, 'quote'),
         { name: 'note', label: 'Note', rows: 2, required: false, value: v.note || '' }],
       change: function (name, get) { var w = get('report').closest('.askentry'); if (w) w.hidden = get('why').value !== 'damage'; },
@@ -1325,7 +1327,7 @@
       fields: [
         { name: 'how', label: 'Reason', choices: DISP_CHOICES, seg: true, value: 'sold' },
         { name: 'on', label: 'On', type: 'date', value: today(), max: today(), half: true },
-        { name: 'received', label: 'Received', pre: 'RM', inputMode: 'decimal', check: 'number', required: false, half: true },
+        { name: 'received', label: 'Received', pre: AGENCY.currency_sign, inputMode: 'decimal', check: 'number', required: false, half: true },
         { name: 'note', label: 'Note', rows: 2, required: false },
         fileField('Proof', 'Add receipt or letter', ids, function () { return a.id; }, 'proof'),
         { line: 'The asset\u2019s history is kept. Revert disposal brings it back.' }],
@@ -1417,7 +1419,7 @@
   function dedRows() {
     return (de.d && de.d.rows || []).map(function (x) { return [x.code || '', x.name, x.ref, x.n + ' of ' + x.of_n, Number(x.amount).toFixed(2)]; });
   }
-  var DED_HEAD = ['Employee ID', 'Name', 'Reference', 'Instalment', 'Amount (RM)'];
+  var DED_HEAD = ['Employee ID', 'Name', 'Reference', 'Instalment', 'Amount (' + AGENCY.currency_sign + ')'];
   function dedCopy(btn) {
     var payroll = [DED_HEAD].concat(dedRows()).map(function (r) { return r.join('\t'); }).join('\n');
     window.ADspaceCopy.to(btn, payroll);

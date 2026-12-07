@@ -410,8 +410,7 @@
      who already reads it there. ------------------------------------------- */
   function amt(n, cur) {
     var M = window.ADspaceMoney;
-    var mk = cur === 'SGD' || cur === 'SG' ? 'SG' : 'MY';
-    return M && M.money2 ? M.money2(Number(n) || 0, mk) : (mk === 'SG' ? 'S$ ' : 'RM ') + (Number(n) || 0).toFixed(2);
+    return M.byCode(Number(n) || 0, cur === 'SG' ? 'SGD' : cur);
   }
   function has(v, q) { return !q || String(v || '').toLowerCase().indexOf(String(q).toLowerCase()) > -1; }
   /* A function's own refusal: denied is the colleague's access, said as
@@ -467,7 +466,7 @@
             due: l.due ? dayWord(l.due) : null, days_overdue: Number(l.days) > 0 ? Number(l.days) : 0 };
         });
         var by = {};
-        (d.rows || []).forEach(function (l) { if (Number(l.days) > 0) by[l.currency || 'MYR'] = (by[l.currency || 'MYR'] || 0) + (Number(l.amount) || 0); });
+        (d.rows || []).forEach(function (l) { if (Number(l.days) > 0) by[l.currency || window.ADspaceMoney.homeCode()] = (by[l.currency || window.ADspaceMoney.homeCode()] || 0) + (Number(l.amount) || 0); });
         return { invoices: list.slice(0, 40), shown: Math.min(list.length, 40), found: list.length,
           overdue_total: Object.keys(by).map(function (k) { return amt(by[k], k); }), read_from: 'Bukku' };
       });
@@ -486,7 +485,7 @@
         var b = ((g[1] && g[1].data) || []).filter(function (x) { return x.id === c.id; })[0] || {};
         var missing = (Array.isArray(b.missing) ? b.missing : Array.isArray(b.billing_missing) ? b.billing_missing : []).map(words2);
         return { client: c.name, stage: STAGE[c.stage] || c.stage, registered_company_name: b.legal_name || null,
-          billed_in: c.market === 'SG' && c.bill_sgd ? 'S$' : 'RM', sst_applies: c.sst_applies !== false,
+          billed_in: c.market === 'SG' && c.bill_sgd ? 'S$' : window.ADspaceMoney.homeSign(), sst_applies: c.sst_applies !== false,
           billing: g[1].error ? 'Unable to load' : missing.length ? 'Incomplete' : 'Complete', missing: missing };
       });
     },
@@ -605,7 +604,7 @@
         return { suppliers: list.slice(0, 20).map(function (s) {
           return { supplier_id: s.id, supplier_id_code: s.code, name: s.name || null, kind: s.kind === 'individual' ? 'Individual' : s.kind === 'company' ? 'Company' : null,
             status: { pending: 'Pending', active: 'Active', inactive: 'Inactive' }[s.status] || s.status, contact_person: s.contact_name || null,
-            designation: s.designation || null, payment_term: s.payment_term || null, currency: s.currency === 'SGD' ? 'S$' : 'RM',
+            designation: s.designation || null, payment_term: s.payment_term || null, currency: window.ADspaceMoney.signFor(s.currency),
             details_waiting: !!s.waiting, approved: s.approved_at ? dayWord(s.approved_at) : null };
         }), shown: Math.min(list.length, 20), found: list.length };
       });

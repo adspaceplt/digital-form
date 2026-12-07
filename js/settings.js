@@ -564,7 +564,7 @@
       biz && { id: 'reach', name: 'Reach allowance', kind: 'edit',
         meta: num('reach_allowance_pct') == null ? '' : 'Within ' + num('reach_allowance_pct') + '% of Meta' },
       biz && { id: 'bench', name: 'Ad benchmarks', kind: 'edit',
-        meta: num('bench_msg_target') == null ? '' : parts(['Messaging RM ' + num('bench_msg_target'), 'Lead form RM ' + num('bench_form_target')]) }]]]);
+        meta: num('bench_msg_target') == null ? '' : parts(['Messaging ' + AGENCY.currency_sign + ' ' + num('bench_msg_target'), 'Lead form ' + AGENCY.currency_sign + ' ' + num('bench_form_target')]) }]]]);
     var pin = num('ai_price_in'), pout = num('ai_price_out');
     add('accounting', 'Accounting', 'services', [['', [
       biz && { id: 'tax', name: 'Tax and terms', kind: 'edit',
@@ -678,7 +678,7 @@
       ['Creators', [
         /* When a creator is paid after their post (2026-11-09). */
         biz && { id: 'creatorpay', name: 'Creator payments', kind: 'edit',
-          meta: num('creator_pay_days_myr') == null ? '' : parts(['MYR ' + plural(num('creator_pay_days_myr'), 'working day', 'working days'),
+          meta: num('creator_pay_days_myr') == null ? '' : parts([AGENCY.currency + ' ' + plural(num('creator_pay_days_myr'), 'working day', 'working days'),
             'Other currencies ' + plural(num('creator_pay_days_other'), 'working day', 'working days')]) },
         biz && { id: 'crsheet', name: 'Creator payments sheet', kind: 'edit', meta: line('crsheet'), open: function () { openCrSheet(); } }]]]);
     /* Performance (the user, 2026-10-29: "approve all"): one row a view,
