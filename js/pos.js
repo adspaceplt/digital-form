@@ -196,7 +196,7 @@
   /* A way to pay HitPay refused names itself (pay-create switched it off
      in Settings). */
   var said = function (code, d) {
-    if (code === 'method-off') return ((d && d.method === 'card' ? 'Card and Apple Pay' : METHOD[d && d.method]) || 'This payment method') + ' is not enabled in HitPay. Choose another payment method, or ask an admin to turn it on in HitPay and in Settings.';
+    if (code === 'method-off') return ((d && d.method === 'card' ? 'Card and Apple Pay' : METHOD[d && d.method]) || 'This payment method') + ' is off in HitPay. Choose another method, or ask an admin to turn it on in HitPay and Settings.';
     return SAID[code] || 'The request failed. Please try again.';
   };
 

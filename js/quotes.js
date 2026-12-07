@@ -2306,6 +2306,42 @@
   }
   function setOrder(k, keys) { var b = brandAt(k); if (b) b.order = keys; else B.order = keys; }
   function lineId(k, key) { return (k == null ? '' : k) + '#' + key; }
+  /* Where a line of the team's own is kept (2026-12-07, the user: "no where
+     to edit name and edit description"): a package on its brand (the
+     board's in its builder), a custom line in its row in More details, or
+     on its brand while another is open. One copy, so the builder, the
+     lines and the quotation read the same words. */
+  function ownSource(k, l) {
+    var i = Number(String(l.key || '').split('|')[1]) - 1, b = brandAt(k);
+    if (!(i >= 0)) return null;
+    if (l.kind === 'package') { var p = b ? (b.packages || [])[i] : (i === 0 ? B.pkg : null); return p ? { p: p } : null; }
+    if (l.kind !== 'custom') return null;
+    if (!b) { var box = document.querySelectorAll('#qbCusRows [data-cus]')[i]; return box ? { box: box } : null; }
+    return (b.custom || [])[i] ? { c: b.custom[i] } : null;
+  }
+  /* The points a line's description may hold: a Rate Card or custom
+     line's 12; a package's inclusions 20 in all, its unticked kept. */
+  function ownCap(k, l) {
+    if (l.kind !== 'package') return 12;
+    var s = ownSource(k, l);
+    return 20 - (s ? (s.p.incl || []).filter(function (x) { return !x.on && String(x.text || '').trim(); }).length : 0);
+  }
+  function ownSet(k, l, what, v) {
+    var s = ownSource(k, l);
+    if (!s) return;
+    if (what === 'name') {
+      if (s.p) s.p.name = v; else if (s.box) s.box.querySelector('.qb-cusname').value = v; else s.c.label = v;
+      /* The line's key carries its name: its place in the order follows. */
+      var parts = String(l.key).split('|'), b = brandAt(k), ord = b ? b.order : B.order, at = ord ? ord.indexOf(l.key) : -1;
+      if (at > -1) ord[at] = parts[0] + '|' + parts[1] + '|' + v;
+    } else if (s.p) {
+      s.p.incl = v.map(function (x) { return { text: x, on: true }; })
+        .concat((s.p.incl || []).filter(function (x) { return !x.on && String(x.text || '').trim(); }));
+    } else if (s.box) s.box.querySelector('.qb-cusdesc').value = v.join('\n');
+    else if (v.length) s.c.detail = v; else delete s.c.detail;
+    if (s.p && s.p === B.pkg) pkgPaint();
+    preview();
+  }
   function brandOf(el) {
     var r = el.closest('[data-brand]'), v = r ? r.getAttribute('data-brand') : '';
     return v === '' || v == null ? null : Number(v);
@@ -3035,7 +3071,9 @@
   var DOWN = window.ADspaceIcons.glyph('chevdown');
   /* The lines and the totals as the quotation will keep them. */
   /* A line written in the sheet itself (a custom line in More details, a
-     package in its builder) is changed there, never in the lines. */
+     package in its builder) takes its figures there, never in the lines;
+     its name and description are changed in the lines too, written back
+     to the line itself (2026-12-07, ownSet). */
   function ownLine(l) { return l.kind === 'custom' || l.kind === 'package'; }
   /* The tax codes a line may take, the client's own first (its value
      empty), or null where none is offered or the line is the team's own
@@ -3150,24 +3188,27 @@
         var move = B ? '<button type="button" class="iconbtn qb-move" data-move="-1" data-key="' + esc(l.key || '') + '" aria-label="' + esc('Move up, ' + l.label) + '"' + (at === 0 ? ' disabled' : '') + '>' + UP + '</button>' +
           '<button type="button" class="iconbtn qb-move" data-move="1" data-key="' + esc(l.key || '') + '" aria-label="' + esc('Move down, ' + l.label) + '"' + (at === grp.length - 1 ? ' disabled' : '') + '>' + DOWN + '</button>' : '';
         var desc = '';
-        if (!ownLine(l) && B) {
+        /* A package's contents are its services, set in its builder; its
+           inclusions are the points typed here (ownSet). */
+        var fixed = l.kind === 'package' ? incl.slice(0, (l.contents || []).length) : [];
+        var typed = l.kind === 'package' ? (l.detail || []).slice(fixed.length).map(function (x) { return String(x == null ? '' : x).trim(); }).filter(Boolean) : incl;
+        if (B) {
           desc = '<div class="qb-incl" data-key="' + esc(l.key || '') + '">' +
             (B.descKey === id ?
-              '<textarea class="textarea qb-desc" rows="' + Math.max(2, incl.length) + '" data-nodraft aria-label="' + esc('Description, ' + l.label) + '" placeholder="One point per line">' + esc(incl.join('\n')) + '</textarea>' +
+              (fixed.length ? '<ul class="incl">' + fixed.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+              '<textarea class="textarea qb-desc" rows="' + Math.max(2, typed.length) + '" data-nodraft aria-label="' + esc('Description, ' + l.label) + '" placeholder="One point per line">' + esc(typed.join('\n')) + '</textarea>' +
               '<div class="qb-desc-acts"><button type="button" class="btn btn-quiet btn-sm qb-desc-cancel">Cancel</button><button type="button" class="btn btn-sm qb-desc-done">Done</button></div>' :
               (incl.length ? '<ul class="incl">' + incl.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
               '<div class="qb-desc-acts">' + (edited ? '<span class="qb-desc-own">Changed</span>' : '') +
                 '<button type="button" class="btn btn-sm qb-name-edit">' + (window.ADspaceActs ? window.ADspaceActs.glyph('pen') : '') + 'Rename</button>' +
-                '<button type="button" class="btn btn-sm qb-desc-edit">' + (window.ADspaceActs ? window.ADspaceActs.glyph(incl.length ? 'pen' : 'plus') : '') + (incl.length ? 'Edit description' : 'Add description') + '</button>' +
-                (own ? '<button type="button" class="btn btn-sm qb-desc-card">Use Rate Card</button>' : '') + '<span class="qb-moves">' + move + '</span></div>') +
+                '<button type="button" class="btn btn-sm qb-desc-edit">' + (window.ADspaceActs ? window.ADspaceActs.glyph(typed.length ? 'pen' : 'plus') : '') + (typed.length ? 'Edit description' : 'Add description') + '</button>' +
+                (own && !ownLine(l) ? '<button type="button" class="btn btn-sm qb-desc-card">Use Rate Card</button>' : '') + '<span class="qb-moves">' + move + '</span></div>') +
             '</div>';
-        } else {
-          desc = '<div class="qb-incl" data-key="' + esc(l.key || '') + '">' +
-            (incl.length ? '<ul class="incl">' + incl.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-            (B ? '<div class="qb-desc-acts"><span class="qb-moves">' + move + '</span></div>' : '') + '</div>';
+        } else if (incl.length) {
+          desc = '<div class="qb-incl" data-key="' + esc(l.key || '') + '"><ul class="incl">' + incl.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
         }
         /* The line's name, changed for this quotation where it is read. */
-        var naming = B && B.nameKey === id && !ownLine(l);
+        var naming = B && B.nameKey === id;
         var nameCell = naming ?
           '<input class="input input-sm qb-name-in" type="text" maxlength="120" data-noenter data-nodraft data-key="' + esc(l.key || '') + '" value="' + esc(l.label) + '" aria-label="Name">' +
           '<span class="qb-desc-acts"><button type="button" class="btn btn-quiet btn-sm qb-name-cancel" data-key="' + esc(l.key || '') + '">Cancel</button><button type="button" class="btn btn-sm qb-name-done" data-key="' + esc(l.key || '') + '">Done</button></span>' :
@@ -3747,6 +3788,7 @@
       if (!inp) return;
       var v = inp.value.replace(/\s+/g, ' ').trim();
       var line = linesAt(bk).filter(function (l) { return l.key === k; })[0] || {};
+      if (ownLine(line)) { B.nameKey = null; if (v && v !== line.label) ownSet(bk, line, 'name', v); else $('qbLines').innerHTML = table(B.priced); return; }
       var card = line.list_label != null ? line.list_label : line.label;
       var e4 = editsAt(bk)[k] || {};
       /* Empty, or the Rate Card's own name, puts back the card's. */
@@ -3774,10 +3816,12 @@
       } else if (e.target.closest('.qb-desc-done')) {
         var pts = String(w.querySelector('.qb-desc').value).split(/\r?\n/)
           .map(function (x) { return x.replace(/^\s*[-•·]\s*/, '').trim(); }).filter(Boolean);
-        if (pts.length > 12 || pts.some(function (x) { return x.length > 300; })) {
-          $('qbMsg').textContent = 'Enter up to 12 points, each up to 300 characters.'; $('qbMsg').className = 'msg err';
+        var dl = linesAt(wb).filter(function (l) { return l.key === k; })[0] || {}, cap = ownCap(wb, dl);
+        if (pts.length > cap || pts.some(function (x) { return x.length > 300; })) {
+          $('qbMsg').textContent = 'Enter up to ' + cap + ' points, each up to 300 characters.'; $('qbMsg').className = 'msg err';
           return;
         }
+        if (ownLine(dl)) { B.descKey = null; $('qbMsg').textContent = ''; $('qbMsg').className = 'msg'; ownSet(wb, dl, 'detail', pts); return; }
         var e3 = editsAt(wb)[k] || {};
         if (pts.length) e3.detail = pts; else delete e3.detail;
         putEdit(wb, k, e3);
