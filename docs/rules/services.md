@@ -384,8 +384,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   entities or more), Add-on rates, then More details (Title, Rate Card
   version, Terms). One card named as the client (or not named) is priced
   and kept as a quotation without brands, as before brands existed; two or
-  more, or one named otherwise, as `brands`. A package's line is changed in
-  its builder alone, never in the lines (`ownLine`, as a custom line). At a
+  more, or one named otherwise, as `brands`. A package's figures are changed in
+  its builder alone, never in the lines (`ownLine`, as a custom line's in
+  Advanced); every line's name and description are changed in the lines
+  (Rename, Edit description), a package's or custom line's written back to
+  the line itself (`ownSet`: the package's name and its ticked inclusions,
+  its contents listed fixed over them; a custom line's name and points), its
+  place in the order following its new key. At a
   desk the Summary stands beside the sheet (`#qbSide`); on a phone it gives
   way. The priced lines (`#qbLinesBox`) are every brand's under its name,
   every brand's typed at once, each line's quantity, rate, months, tax,
