@@ -444,8 +444,8 @@
     addonTerm: 'Add-ons are not included in the fees above. Each is confirmed in writing before it begins and invoiced in the month following its confirmation.',
     /* A quotation's whole-period totals (2026-11-27): the PDF, the
        quotation link and Build quote alike. */
-    periodTotal: function (n, incl) { return 'Total for ' + n + ' months' + (incl ? ' incl. SST' : ''); },
-    periodAll: function (incl) { return incl ? 'Total incl. SST' : 'Total'; },
+    periodTotal: function (n, incl) { return 'Total for ' + n + ' months' + (incl ? ' incl. ' + AGENCY.tax_label : ''); },
+    periodAll: function (incl) { return incl ? 'Total incl. ' + AGENCY.tax_label : 'Total'; },
     periodNote: function (n) { return n + ' months of the monthly fee, plus one-time fees. Advertising budget not included.'; },
     checked: function (n, zh) { n = Math.floor(Number(n)); return zh ? '已核验' + n + '次' : n === 1 ? 'Checked once' : 'Checked ' + n + ' times'; },
     /* A sign-in's code step, the console's and the client portal's alike
