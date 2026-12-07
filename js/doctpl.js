@@ -329,8 +329,7 @@
   }
   /* A document type turned off or back on from its ⋯: issued documents
      keep their type either way. */
-  var TYPE_SAID = { denied: 'You do not have permission to change document types. Please ask an admin.',
-    'code-taken': 'Another HR letter already uses this reference code.', 'not-found': 'This document type no longer exists.' };
+  var TYPE_SAID = { denied: W.line.typeDenied, 'code-taken': W.line.typeCodeTaken, 'not-found': W.line.typeGone };
   function setActive(x) {
     var on = x.active === false;
     db.rpc('doc_type_set_active', { p_id: x.key, p_on: on }).then(function (r) {

@@ -452,6 +452,10 @@
        (the cover family, 2026-11-22). */
     codeSent: 'If {email} is registered, a sign-in code and link have been sent to it.',
     dateFloor: 'Choose a date from 14 Aug 2023.',
+    /* A document type's refusals, in Settings' list and its own sheet. */
+    typeDenied: 'You do not have permission to change document types. Please ask an admin.',
+    typeCodeTaken: 'Another HR Letter already uses this reference code. Choose another code.',
+    typeGone: 'This document type no longer exists. Refresh the page.',
     /* A notice's or a page's window (Page availability, Upgrade,
        Announcements). */
     badWindow: 'Choose an end date later than the start date and the current time.',

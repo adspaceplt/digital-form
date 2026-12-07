@@ -1440,16 +1440,16 @@
   var PEN = window.ADspaceIcons.glyph('pen');
   var dt = { all: [], editing: null, kinds: {} };
   var DT_SAID = {
-    'denied':       'You do not have permission to change document types. Please ask an admin.',
+    'denied':       window.ADspaceWords.line.typeDenied,
     'bad-name':     'Enter a name of 2 to 80 characters.',
     'taken':        'A document type with this name already exists.',
     'bad-family':   'Choose a group.',
     'family-fixed': 'The group cannot be changed once the type is created.',
     'bad-code':     'Enter a reference code of 1 to 4 capital letters or digits, such as IC.',
-    'code-taken':   'Another HR Letter already uses this reference code.',
+    'code-taken':   window.ADspaceWords.line.typeCodeTaken,
     'bad-fields':   'Enter field names of up to 40 characters.',
     'too-long':     'The wording is too long. Shorten it, then save again.',
-    'not-found':    'This document type no longer exists.'
+    'not-found':    window.ADspaceWords.line.typeGone
   };
   function dtSaid(r) {
     var m = r && r.error && (r.error.message || '');
