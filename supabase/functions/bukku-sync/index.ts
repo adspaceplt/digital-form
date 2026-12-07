@@ -162,6 +162,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { resend, sender, queue } from '../_shared/mail.ts';
 import { renderMail, money, day, invoiceTable, partWord } from '../_shared/mailrender.ts';
+import { agencyProfile, homeCode } from '../_shared/agency.ts';
 /* The invoice table and an instalment's words, read by the suites here. */
 export { invoiceTable, partWord };
 
@@ -814,7 +815,7 @@ export function billOf(x: any) {
     .map((v) => String(v).trim()).join(' ').slice(0, 200);
   return { id: Number(x.id), number: String(x.number || ''), ref, ref_no: refNo(x), date: /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')) ? String(x.date) : null,
     amount: cents(x.amount), balance: x.balance == null || x.balance === '' ? null : cents(x.balance),
-    currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
+    currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : homeCode(),
     draft: String(x.status || '') === 'draft' };
 }
 /* The latest date among the payments, credits and refunds Bukku applied
@@ -910,7 +911,7 @@ export function billBody(p: any, item: any): Record<string, unknown> {
   if (item.product_unit_id) line.product_unit_id = Number(item.product_unit_id);
   const out: Record<string, unknown> = {
     payment_mode: 'credit', contact_id: Number(p.contact_id), number2: String(p.ref).slice(0, 50), date: String(p.date),
-    currency_code: p.currency === 'SGD' ? 'SGD' : 'MYR', exchange_rate: p.currency === 'SGD' ? Number(p.fx) : 1,
+    currency_code: p.currency === 'SGD' ? 'SGD' : homeCode(), exchange_rate: p.currency === 'SGD' ? Number(p.fx) : 1,
     tax_mode: 'exclusive', description: String(p.description || '').slice(0, 200),
     /* A draft for the team to check and post in Bukku, its e-Invoice action
        NORMAL (2026-11-13, the user: "Keep it normal and draft at bukku"). */
@@ -1046,7 +1047,7 @@ export function invoiceBody(p: any, items: any[] | null, budgetAccount: number |
   });
   return {
     contact_id: Number(p.contact_id), number2: String(p.ref).slice(0, 50), date: String(p.date),
-    currency_code: p.currency === 'SGD' ? 'SGD' : 'MYR', exchange_rate: p.currency === 'SGD' ? Number(p.fx) : 1,
+    currency_code: p.currency === 'SGD' ? 'SGD' : homeCode(), exchange_rate: p.currency === 'SGD' ? Number(p.fx) : 1,
     tax_mode: 'exclusive', description: String(p.description || '').slice(0, 200),
     status: 'draft', myinvois_action: 'NORMAL', form_items: form
   };
@@ -1082,7 +1083,7 @@ export function campaignInvoiceBody(p: any, model: any): Record<string, unknown>
   });
   return {
     contact_id: Number(p.contact_id), number2: String(p.ref).slice(0, 50), date: String(p.date),
-    currency_code: p.currency === 'SGD' ? 'SGD' : 'MYR', exchange_rate: p.currency === 'SGD' ? Number(p.fx) : 1,
+    currency_code: p.currency === 'SGD' ? 'SGD' : homeCode(), exchange_rate: p.currency === 'SGD' ? Number(p.fx) : 1,
     tax_mode: 'exclusive', description: String(p.description || '').slice(0, 200),
     status: 'draft', myinvois_action: 'NORMAL', form_items: form
   };
@@ -1101,7 +1102,7 @@ export function campaignInvoiceOf(x: any, today: string, sub: string): Record<st
   const s = String(sub || '').replace(/\.bukku\.my$/i, '');
   const link = String(x.short_link || '');
   return { number: String(x.number || ''), bukku: Number(x.id || 0), state, amount: x.amount == null ? null : cents(x.amount), balance: bal,
-    currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
+    currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : homeCode(),
     pdf: LINK.test(link) ? link : null,
     web: /^[a-z0-9-]+$/i.test(s) && Number(x.id) > 0 ? `https://${s}.bukku.my/sales/invoices/${Number(x.id)}` : null };
 }
@@ -1307,7 +1308,7 @@ function lineOf(inv: any, od: any, today: string) {
   const link = String(inv.short_link || '');
   return { id: Number(inv.id), number: String(inv.number || ''), ref_no: refNo(inv), date: String(inv.date || ''), due: od.due, days,
     amount: od.amount, balance: cents(inv.balance), total: cents(inv.amount),
-    currency: /^[A-Z]{3}$/.test(String(inv.currency_code || '')) ? String(inv.currency_code) : 'MYR',
+    currency: /^[A-Z]{3}$/.test(String(inv.currency_code || '')) ? String(inv.currency_code) : homeCode(),
     link: LINK.test(link) ? link : null, part: od.part,
     contact: Number(inv.contact_id), contact_name: String(inv.contact_name || ''), contact_email: String(inv.contact_email || '') };
 }
@@ -1346,7 +1347,7 @@ export async function monthInvoices(contacts: number[], from: string, to: string
         if (!x || !want.has(Number(x.contact_id)) || d < from || d > to || out.some((o) => o.id === Number(x.id))) continue;
         const link = String(x.short_link || '');
         out.push({ id: Number(x.id), number: String(x.number || '').slice(0, 60), date: d, amount: cents(x.amount),
-          currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
+          currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : homeCode(),
           paid: x.balance == null || x.balance === '' ? null : cents(x.balance) <= 0, link: LINK.test(link) ? link : null });
       }
       const per = Number(r && r.paging && r.paging.per_page) || rows.length || 100;
@@ -1385,7 +1386,7 @@ export async function portalInvoices(contacts: number[], today: string): Promise
         const bal = x.balance == null || x.balance === '' ? 0 : cents(x.balance);
         const link = String(x.short_link || '');
         out.push({ id: Number(x.id), number: String(x.number || '').slice(0, 60), date: d, due, amount: cents(x.amount), balance: bal,
-          currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
+          currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : homeCode(),
           state: bal <= 0 ? 'paid' : due < today ? 'overdue' : 'outstanding', link: LINK.test(link) ? link : null });
       }
       const per = Number(r && r.paging && r.paging.per_page) || rows.length || 100;
@@ -1454,14 +1455,14 @@ export function docOf(x: any, whole = false, kind = '', names?: Map<number, stri
     /* Bukku's money out: paid on its date, nothing owed. */
     return { id: Number(x.id), contact: Number(x.contact_id) || 0, name: String(x.contact_name || '').slice(0, 200),
       number: String(x.number || '').slice(0, 60), ref_no: refNo(x), date, due: date, amount: cents(x.amount), balance: 0,
-      currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
+      currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : homeCode(),
       paid_on: date, gone: false, terms: null, category: categoryOf(x, names), accounts: x._accounts || null };
   }
   const open = bal == null ? null : openTerms(x, whole);
   return { id: Number(x.id), contact: Number(x.contact_id), name: String(x.contact_name || '').slice(0, 200),
     number: String(x.number || '').slice(0, 60), ref_no: refNo(x), date,
     due: terms.length ? terms[terms.length - 1] : bukkuDue(x) || (whole ? date : null),
-    amount: cents(x.amount), balance: bal, currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : 'MYR',
+    amount: cents(x.amount), balance: bal, currency: /^[A-Z]{3}$/.test(String(x.currency_code || '')) ? String(x.currency_code) : homeCode(),
     paid_on: whole && bal != null && bal <= 0 ? paidOn(x, /invoice|bill|quot|order|deliver/) : null, gone: false,
     terms: open ? open.map((t: any) => ({ due: t.due, open: t.open })) : null, category: categoryOf(x, names), accounts: x._accounts || null };
 }
@@ -1964,6 +1965,9 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
   /* Bukku switched off: no read, no send, no nightly pass. */
   if (await moduleOff('bukku')) return json({ error: 'module-off' }, 200, origin);
+  /* The home currency is the profile's (release 4, B2c): read before any
+     step names it. */
+  await agencyProfile();
   if (!secret('BUKKU_TOKEN') || !secret('BUKKU_SUBDOMAIN')) return json({ error: 'bukku-not-set-up' }, 200, origin);
   let body: Record<string, any> = {};
   try { body = await req.json(); } catch { return json({ error: 'bad-request' }, 400, origin); }
