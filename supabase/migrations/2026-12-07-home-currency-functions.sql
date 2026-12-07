@@ -2613,6 +2613,6 @@ begin
   return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
 end $$;
 
-select public.functions_tidy();
-
 -- END OF HOME CURRENCY IN THE DATABASE ------------------------------------
+
+select public.functions_tidy();

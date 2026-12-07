@@ -99659,6 +99659,6 @@ end $$;
 revoke all on function public.app_settings_set(date, jsonb) from public, anon;
 grant execute on function public.app_settings_set(date, jsonb) to authenticated;
 
-select public.functions_tidy();
-
 -- END OF HOME CURRENCY IN THE DATABASE ------------------------------------
+
+select public.functions_tidy();
