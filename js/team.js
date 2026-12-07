@@ -323,7 +323,7 @@
     'ops.numbering': ['work'], 'ops.override': ['work'], 'team.perfadmin': ['work'], 'team.settings': ['work'],
     'team.upgrade': ['work'], 'team.invite': ['work'], 'team.handbook': ['work'], 'reports.transfer': ['work'],
     'reports.ai': ['work'], 'team.announce': ['work'], 'register.types': ['work'],
-    'team.notice': ['work'], 'reports.meta': ['work'], 'campaigns.files_delete': ['work'], 'clients.vic': ['work'], 'team.analytics': ['work'], 'team.personnel': ['work'], 'team.hiring': ['work'], 'team.sessions': ['work'], 'team.scan': ['work'], 'ops.outstation': ['view'],
+    'team.notice': ['work'], 'reports.meta': ['work'], 'campaigns.files_delete': ['work'], 'clients.vic': ['work'], 'team.analytics': ['work'], 'team.personnel': ['work'], 'team.hiring': ['work', 'manage'], 'team.sessions': ['work'], 'team.scan': ['work'], 'ops.outstation': ['view'],
     /* Leads and Past clients narrow the Clients level and never widen it;
        removing a client stays with Clients Full control. */
     'clients.leads': ['view', 'work'], 'clients.past': ['view', 'work']
@@ -1301,18 +1301,19 @@
     client_money: 'Client billing and the campaign invoice',
     payments: 'Suppliers, their bank details and creator payments',
     people: 'HR letters, Performance, Personnel',
-    hiring: 'Candidates and their interviews',
+    hiring: 'Candidates and interviews; at Manage, offers, contracts, salary and onboarding',
     assets: 'Taking shared equipment out and back',
     team_admin: 'Team, the Activity record, the Dashboard\'s Team tabs',
     settings: 'Every admin tool and setting'
   };
   var JOB_LV = [['none', 'None'], ['view', 'View'], ['work', 'Edit'], ['manage', 'Manage']];
   var JOB_LV_WORD = { none: 'None', view: 'View', work: 'Edit', manage: 'Manage' };
-  /* The levels a job is offered: Settings None or Manage; Hiring None or
-     Edit, `team.hiring` being asked at Edit alone (HIRING, A JOB OF ITS
-     OWN, 2026-12-07). */
+  /* The levels a job is offered: Settings None or Manage; Hiring None,
+     Edit (candidates and interviews) or Manage (offers, contracts, salary
+     and onboarding too), `team.hiring` never asked at View (HIRING AT EDIT
+     AND AT MANAGE, 2026-12-07). */
   function jobLevels(job) {
-    return job === 'settings' ? [['none', 'None'], ['manage', 'Manage']] : job === 'hiring' ? [['none', 'None'], ['work', 'Edit']] : JOB_LV;
+    return job === 'settings' ? [['none', 'None'], ['manage', 'Manage']] : job === 'hiring' ? [['none', 'None'], ['work', 'Edit'], ['manage', 'Manage']] : JOB_LV;
   }
   var CELL_LV = [['intern', 'Intern'], ['executive', 'Executive'], ['lead', 'Lead'], ['director', 'Director']];
   var CELL_TOOLS = [['ai_on', 'Use AI'], ['email_on', 'Send email'], ['whatsapp_on', 'Send WhatsApp']];
@@ -1820,7 +1821,7 @@
      name alone left a group unsure that Service lines held no quotations. */
   var PART_DESC = {
     'clients.contacts': 'The client\'s people and their portal access.',
-    'team.hiring': 'Candidates, their CVs and the colleagues added to each.',
+    'team.hiring': 'Candidates, their CVs, interviews and interviewers; at Full control, offers, contracts, salary and onboarding.',
     'team.assets': 'The asset register: who holds each asset, and adding, assigning and returning them.',
     'clients.quotes': 'Build quote and the client\'s quotations.',
     'clients.services': 'The client\'s service lines and their rates.',
@@ -2757,8 +2758,9 @@
     if (k === 'documents') return may('register.hr', 'view');
     /* The employee record (2026-11-16): the granted part alone. */
     if (k === 'personnel') return may('team.personnel', 'work') && Boolean(window.ADspacePersonnel);
-    /* Onboarding (2026-11-17, release H2 step E1): the Hiring or Personnel part. */
-    if (k === 'onboarding') return (may('team.personnel', 'work') || may('team.hiring', 'work')) && Boolean(window.ADspaceOnboard);
+    /* Onboarding (2026-11-17, release H2 step E1): Personnel, or Hiring at
+       Manage (2026-12-07). */
+    if (k === 'onboarding') return (may('team.personnel', 'work') || may('team.hiring', 'manage')) && Boolean(window.ADspaceOnboard);
     if (k === 'health') return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()) && modOn('health');
     return true;
   }

@@ -9,7 +9,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   opened in place (`candidate=`, its pane `ctab=`, Team's strip stepping
   away) with Back to the list, an older `?s=hiring` address opening it.
   The tab and Team are drawn at the granted part `team.hiring` (the
-  grid's Hiring job at Edit, an admin's by itself, held by `team_roles_admin_guard` with
+  grid's Hiring job at Edit or Manage, an admin's by itself, held by `team_roles_admin_guard` with
   `team.personnel`) or for a colleague holding a place on a live candidate
   (`hiring_mine()`, read beside `me()`). Search lists Candidates after Team.
 - A candidate (`hiring_candidates`, `hiring_people`, `hiring_events`; RLS on,
@@ -28,12 +28,23 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     "all admins should also have full HR rights in Team > Hiring"): the one
     predicate is `ops_granted`'s (the admin mark or the admin group), read
     by `hiring_role` and `hiring_hr_is` alike (`hiringrolesql`).
-  - HR (the part `team.hiring`, `hiring_role` `admin`) does everything, and
-    alone: Edit (`hiring_save`, over the row as read, `stale`), the link and
+  - Hiring at Edit (the part `team.hiring` at Work, `hiring_role` `admin`):
+    Edit (`hiring_save`, over the row as read, `stale`), the link and
     Reset link (`hiring_link`; `hiring_get` `link_key`, `link_ends`), the
-    decision and its email (`hiring_decide`), Close application, every
-    offer, contract, salary and onboarding step, the hire, Remove, any file
-    but the CV, and adding or removing an Owner.
+    decision and its email (`hiring_decide`), Close application, Remove,
+    any file but the CV, and adding or removing an Owner; never an offer,
+    contract, salary, the hire or onboarding.
+  - HR is Hiring at Manage (`hiring_hr()`, `team.hiring` at Manage;
+    `2026-12-07-hiring-full-control.sql`; QR, 2026-12-07: "leads no
+    salary"): everything Edit does, and alone every offer, contract,
+    salary and onboarding step and the hire. Each such function asks it
+    (`hiring_role_hr` reads Edit `edit`, refused `denied`; `hiring_pay_check`,
+    `onboarding_may`), `hiring_get` and `hiring_list` answer `hr`, and at
+    Edit the history holds no document or hire line, the list and Waiting
+    for you no offer's answer, the files no signed scan, stamp or sealed
+    copy, and the bell no offer's answer or expiry (`hiring_offer_is`); the
+    page draws the Offer tab, Make colleague and Onboarding at Manage alone
+    (`hiringhrsql`).
   - The Owner (`owner`, the manager judging team fit): arranges the
     interviews (invite, approve, change the time, cancel, Interview
     completed, Did not attend with Offer a new time, the decision date),
