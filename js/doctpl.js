@@ -290,7 +290,9 @@
   function openBuiltin(x, btn) {
     if (x.kind === 'type') {
       var R = window.ADspaceRegister;
-      var go = function () { window.ADspaceRegister.openType(x.key, btn); };
+      var go = function () {
+        window.ADspaceRegister.openType(x.key, btn, function (said) { openList(); if (said) msg('dtplMsg', said, 'ok'); });
+      };
       if (R && R.openType) go(); else window.ADspaceChrome.need(['register']).then(go).catch(function () { msg('dtplMsg', 'The template could not be opened. Refresh the page.'); });
       return;
     }
