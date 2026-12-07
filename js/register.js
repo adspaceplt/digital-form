@@ -1446,10 +1446,10 @@
     'bad-family':   'Choose a group.',
     'family-fixed': 'The group cannot be changed once the type is created.',
     'bad-code':     'Enter a reference code of 1 to 4 capital letters or digits, such as IC.',
-    'code-taken':   'Another HR Letter already uses this reference code.',
+    'code-taken':   'Another HR Letter already uses this reference code. Choose another code.',
     'bad-fields':   'Enter field names of up to 40 characters.',
     'too-long':     'The wording is too long. Shorten it, then save again.',
-    'not-found':    'This document type no longer exists.'
+    'not-found':    'This document type no longer exists. Refresh the page.'
   };
   function dtSaid(r) {
     var m = r && r.error && (r.error.message || '');
@@ -1981,5 +1981,12 @@
   window.ADspaceRegister = { enter: enter, load: load, openIssue: openIssue, create: create,
     openAdd: function (opts) { openAdd(null, null, opts); }, paintFor: paintFor, paintForMember: paintForMember, openTypes: function (opener) { openTypes(opener); },
     /* One document type's own sheet (Settings › Templates › Documents). */
+    /* A type turned off or back on from Settings' list, said in the type
+       sheet's own words: resolves to a refusal's words, or '' once done. */
+    setTypeActive: function (id, on) {
+      return Promise.resolve(db.rpc('doc_type_set_active', { p_id: id, p_on: on })).then(function (r) {
+        return r.error || (r.data && r.data.error) ? dtSaid(r) : '';
+      }).catch(function () { return 'Not saved. Please try again.'; });
+    },
     openType: function (id, opener, back) { readTypes(function () { var t = typeById(id) || dt.all.filter(function (x) { return x.id === id; })[0]; if (t) { dt.back = back || null; openTypeEdit(t, opener); } }); } };
 })();
