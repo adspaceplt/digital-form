@@ -59,7 +59,7 @@
     var MON = window.ADspaceMoney;
     return MON && MON.money2 ? MON.money2(n) : AGENCY.currency_sign + ' ' + Number(n || 0).toFixed(2);
   }
-  function plain(n) { return MON && MON.unsign ? MON.unsign(rm(n)) : rm(n).replace(/^\D+/, ''); }
+  function plain(n) { var MON = window.ADspaceMoney; return MON && MON.unsign ? MON.unsign(rm(n)) : rm(n).replace(/^\D+/, ''); }
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var NUM = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'];
   function monthOf(day, add) {
