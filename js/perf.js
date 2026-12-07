@@ -164,12 +164,14 @@
     });
     el.textContent = 'Total ' + num(sum) + ' of 100' + (all ? '' : ' so far');
   }
+  /* Each rate's target is the month's Performance setting, answered with
+     the review (`result.targets`, 2026-12-07); never typed here. */
   var RATES = [
-    ['posting',      'On-time posting',        95, 'delivery'],
-    ['timeline',     'Timeline adherence',     90, 'delivery'],
-    ['satisfaction', 'Client satisfaction',    90, 'client'],
-    ['pacing',       'Budget pacing variance', 10, 'client'],
-    ['sla',          'Response within SLA',    90, 'comms']
+    ['posting',      'On-time posting',        'delivery'],
+    ['timeline',     'Timeline adherence',     'delivery'],
+    ['satisfaction', 'Client satisfaction',    'client'],
+    ['pacing',       'Budget pacing variance', 'client'],
+    ['sla',          'Response within SLA',    'comms']
   ];
   /* A department's name, from the list kept in Settings (2026-10-23). */
   function deptWord(k) {
@@ -1119,8 +1121,10 @@
     return card('Scores', selfSum(r) + '<div class="perf-cats">' + rows + '</div>' +
       '<p class="perf-quiet perf-lad-total" id="pvTotal" role="status"></p>');
   }
-  function rateLabel(x, ads) {
-    return x[0] === 'pacing' ? x[1] + ', target ' + x[2] + '% or under' : x[1] + ', target ' + x[2] + '%';
+  function rateLabel(x, r) {
+    var t = ((r && r.result) || {}).targets || {}, v = t[x[0]];
+    if (v == null) return x[1];
+    return x[0] === 'pacing' ? x[1] + ', target ' + num(v) + '% or under' : x[1] + ', target ' + num(v) + '%';
   }
   /* What My Work already knows beside the two delivery rates (2026-10-11):
      posts live by their post date, and tasks at their review by their
@@ -1154,7 +1158,7 @@
     var ads = r.member && r.member.runs_ads;
     var rows = RATES.filter(function (x) { return x[0] !== 'pacing' || ads; }).map(function (x) {
       var v = (r.rates || {})[x[0]];
-      return '<div class="perf-rate"><label class="field-label" for="pvR_' + x[0] + '">' + esc(rateLabel(x)) + '</label>' +
+      return '<div class="perf-rate"><label class="field-label" for="pvR_' + x[0] + '">' + esc(rateLabel(x, r)) + '</label>' +
         '<span class="perf-pct"><input class="input input-sm perf-num" id="pvR_' + x[0] + '" type="number" inputmode="decimal" min="0" max="' + (x[0] === 'pacing' ? 1000 : 100) + '" step="0.1" value="' + (v == null ? '' : esc(v)) + '"><small>%</small></span>' +
         opsHint(x[0], r.ops) +
         '</div>';
@@ -2879,8 +2883,14 @@
       ['rec_cap', 'Most points per person per month', 'points', 'Most recognition points per month'],
       ['rec_confirm', 'Management confirmation', 'onoff', 'Management confirmation']], 'fgrid-3', 'months'],
     ['Queries', [['dispute_days', 'Days to raise a query after the month is shared', 'days', 'Days to raise a query']], '', 'months'],
-    ['Reminders (0 turns this off)', [['remind_before_days', 'Days before a month or half month ends', 'remind', 'Reminder, days before the end'],
-      ['remind_again_days', 'Days after the 1st to remind again', 'remind', 'Second reminder, days after the 1st']], 'fgrid', 'months'],
+    /* The target behind each rate's suggested score (2026-12-07). */
+    ['Rate targets (%)', [['target_posting', 'On-time posting', 'target', 'On-time posting target'],
+      ['target_timeline', 'Timeline adherence', 'target', 'Timeline adherence target'],
+      ['target_satisfaction', 'Client satisfaction', 'target', 'Client satisfaction target'],
+      ['target_pacing', 'Budget pacing variance', 'target', 'Budget pacing variance target'],
+      ['target_sla', 'Response within SLA', 'target', 'Response within SLA target']], 'fgrid-3', 'months'],
+    ['Reminders (0 turns this off)', [['remind_before_days', 'Days before a health check-in closes', 'remind', 'Health check-in reminder, days before it closes'],
+      ['remind_again_days', 'Days after the 1st of the month to remind again', 'remind', 'Second self-rating reminder, days after the 1st of the month']], 'fgrid', 'months'],
     ['Quarterly prizes', [['prize_individual', 'Top scorer of the quarter (RM)', 'money', 'Top scorer prize'],
       ['prize_department', 'Top department (RM)', 'money', 'Top department prize'],
       ['prize_department_min_total', 'Department score needed to win (out of 100)', 'score', 'Department score needed']], 'fgrid', 'quarters'],
@@ -2901,7 +2911,7 @@
   function setValue(key, kind, v) {
     if (v == null) return '—';
     if (kind === 'money') return rm(v);
-    if (kind === 'pct') return Number(v) + '%';
+    if (kind === 'pct' || kind === 'target') return Number(v) + '%';
     if (kind === 'days') return Number(v) + (Number(v) === 1 ? ' day' : ' days');
     if (kind === 'remind') return Number(v) === 0 ? 'None' : Number(v) + (Number(v) === 1 ? ' day' : ' days');
     if (kind === 'points') return Number(v) + (Number(v) === 1 ? ' point' : ' points');
@@ -3024,14 +3034,15 @@
       var v = /^\d+(\.\d{1,2})?$/.test(raw) ? Number(raw) : NaN;
       if (isNaN(v) || (kind === 'count' && (v > 6 || v % 1)) || ((kind === 'score' || kind === 'pct' || kind === 'points') && v > 100) ||
           (kind === 'units' && v > 10) || (kind === 'days' && (v < 1 || v > 30 || v % 1)) ||
-          (kind === 'remind' && (v > 14 || v % 1)) || (kind === 'times' && (v < 1 || v > 10)) || (kind === 'onoff' && v > 1)) { bad = el; return; }
+          (kind === 'remind' && (v > 14 || v % 1)) || (kind === 'times' && (v < 1 || v > 10)) || (kind === 'onoff' && v > 1) ||
+          (kind === 'target' && (v < 1 || v > 100))) { bad = el; return; }
       if (String(v) !== String(Number(el.getAttribute('data-was')))) vals[k] = v;
     });
     if (bad) {
       var f = RW_LABEL[bad.getAttribute('data-key')];
       showSetView(RW_VIEW_OF[f[0]]);
       msg('rwSMsg', setName(f[0]) + ': enter ' + ({ money: 'an amount in RM, to the cent.', score: 'a score from 0 to 100.',
-        pct: 'a percentage from 0 to 100.', count: 'a whole number from 0 to 6.', units: 'a number from 0 to 10.',
+        pct: 'a percentage from 0 to 100.', target: 'a percentage from 1 to 100.', count: 'a whole number from 0 to 6.', units: 'a number from 0 to 10.',
         points: 'points from 0 to 100.', days: 'a whole number of days from 1 to 30.',
         remind: 'a whole number of days from 0 to 14.' }[f[2]]), 'err');
       bad.focus(); return;
