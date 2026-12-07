@@ -1042,15 +1042,22 @@
     return m ? m[1] : '';
   }
 
-  var SOURCES = [
-    ['referral', 'Referral'], ['website', 'Website'], ['instagram', 'Instagram'],
-    ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['rednote', 'rednote'],
-    ['whatsapp', 'WhatsApp'], ['walk_in', 'Walk-in'], ['event', 'Event'],
-    ['outreach', 'Outreach'], ['other', 'Other']
-  ];
-  function sourceWord(v) {
-    for (var i = 0; i < SOURCES.length; i++) if (SOURCES[i][0] === v) return SOURCES[i][1];
-    return v || '';
+  /* A lead's Source, from the list kept in Settings (SOURCES, 2026-12-07):
+     its name by key, the picker the active ones and the one held. */
+  function sourceWord(v) { return window.ADspaceAdmin.sourceName('clients', v); }
+  function fillSource(keep) {
+    var A = window.ADspaceAdmin, el = $('crmSource'), fill = function () {
+      var now = el.value || keep || '';
+      el.innerHTML = A.sourceOptions('clients', keep);
+      if (now) el.value = now;
+    };
+    fill();
+    if (!A.sources('clients').length) A.sourcesReload().then(fill);
+  }
+  /* A new lead's Source: the first offered (Settings sets the order). */
+  function firstSource() {
+    var on = window.ADspaceAdmin.sources('clients').filter(function (x) { return x.active; })[0];
+    return on ? on.key : '';
   }
   /* To quote, not Quoted: the flag is set while choosing what goes into the
      Letter of Offer, before any letter exists. Past tense would claim the
@@ -1067,6 +1074,7 @@
     $('crmFormTitle').textContent = c ? 'Edit client' : 'Add lead';  // the bar's words (2026-11-03)
     $('crmSave').textContent = c ? 'Save' : 'Add lead';
     fillIndustry(c && c.industry_id, c && c.industry);
+    fillSource(c && c.source);
     FORM.forEach(function (f) { $(f[0]).value = c ? (c[f[1]] || '') : ''; });
     industryFailed(false);
     if (!industries.rows) {
@@ -1105,7 +1113,7 @@
        Access names anyone else or changes it (`clients_sales_by_guard`). */
     salesBySelect($('crmSalesBy'), state.team, c ? (c.sales_by || '') : ((self && self.id) || ''));
     $('crmSalesBy').disabled = !mayPart('clients', 'manage');
-    if (!c) $('crmSource').value = 'referral';
+    if (!c) $('crmSource').value = firstSource();
     $('crmMarket').value = c ? (c.market || AGENCY.country) : AGENCY.country;
     // The person who asked, and what for. Only a new lead needs this here.
     $('crmLeadOnly').hidden = Boolean(c);
@@ -9092,7 +9100,6 @@
      saves as null: the filter idiom's `all` here showed a blank select on a
      new lead and saved "all" as the industry when Not set was picked. */
   fillIndustry('');
-  fillSelect($('crmSource'), SOURCES);
   /* Not fillSelect's "all" option: that is the filter idiom, and here the empty
      choice is a value that gets stored, so it is an empty string and saves as
      null like every other unset field. */

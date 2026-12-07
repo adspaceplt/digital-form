@@ -190,6 +190,10 @@
         return by.request && by.revision ? parts(['Next request ' + reqWord(by.request), 'Revision ' + revWord(by.revision)]) : '';
       });
     },
+    /* What each Sources row holds (2026-12-07): how many are offered, and
+       how many are set inactive. */
+    hirsources: function () { return srcLine('hiring'); },
+    clisources: function () { return srcLine('clients'); },
     industries: function () {
       return db.rpc('industries_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('industries');
@@ -664,6 +668,7 @@
           meta: num('details_form_days') == null ? '' : 'Client and supplier links open for ' + plural(num('details_form_days'), 'day', 'days').replace(' ', ' ') }]],
       ['Clients', [
         biz && { id: 'industries', name: 'Industries', kind: 'open', meta: line('industries'), open: openInd },
+        biz && { id: 'clisources', name: 'Lead sources', kind: 'open', meta: line('clisources'), open: function (btn) { openSrc('clients', btn); } },
         /* Client feedback (2026-11-24): the Dashboard counts active clients not asked within it. */
         biz && { id: 'feedback', name: 'Client feedback', kind: 'edit',
           meta: num('feedback_quiet_months') == null ? '' : parts(['Not asked within ' + plural(num('feedback_quiet_months'), 'month', 'months')]
@@ -705,6 +710,7 @@
             'Reminder ' + plural(num('voice_remind_days'), 'day', 'days') + ' before',
             num('voice_wrap_s') == null ? '' : 'Wrap-up starts at ' + plural(num('voice_wrap_s'), 'second', 'seconds') + ' left',
             num('voice_close_s') == null ? '' : 'Ends at ' + plural(num('voice_close_s'), 'second', 'seconds') + ' left'].filter(Boolean)) },
+        biz && { id: 'hirsources', name: 'Candidate sources', kind: 'open', meta: line('hirsources'), open: function (btn) { openSrc('hiring', btn); } },
         may('team.hiring') && { id: 'scorecards', name: 'Interview scorecards', kind: 'open', meta: line('scorecards'),
           open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openScorecards) W.ADspaceHiring.openScorecards(btn); } }]],
       /* The Welcome Kit (step E1): the words a new colleague reads at first
@@ -809,10 +815,10 @@
     /* One Numbering card (QR's change 2): every number the portal gives. */
     ['work', 'Work', [['mywork', 'My Work', ['due', 'priority', 'nudge', 'timely', 'tasktpl', 'outstation']],
       ['reports', 'Reports', ['meta', 'postlinks', 'reach', 'bench']],
-      ['clients', 'Clients', ['details', 'industries', 'followup', 'feedback', 'analytics']],
+      ['clients', 'Clients', ['details', 'industries', 'clisources', 'followup', 'feedback', 'analytics']],
       ['creators', 'Creators', ['creatorpay', 'crsheet', 'billdone']],
       ['numbering', 'Numbering', ['numbering', 'tripno', 'ids', 'quoteno', 'docno', 'payno', 'astno', 'dmgno']]]],
-    ['people', 'People', [['hiring', 'Hiring', ['hiring', 'scorecards']],
+    ['people', 'People', [['hiring', 'Hiring', ['hiring', 'hirsources', 'scorecards']],
       /* Voice screening in one card (item 12): its minutes against the
          plan's limit, its timings and its questions. */
       ['voice', 'Voice screening', ['voice', 'voicetime', 'voicesets']],
@@ -889,13 +895,13 @@
     due: 'ops', priority: 'ops', nudge: 'ops', timely: 'ops', tasktpl: 'ops', numbering: 'ops', meetmsg: 'ops',
     outstation: 'outstation', tripno: 'outstation',
     meta: 'reports', postlinks: 'reports', reach: 'reports', bench: 'reports', 'tpl-ad-report': 'reports',
-    details: 'clients', industries: 'clients', followup: 'clients', feedback: 'clients', fbq: 'clients', cklist: 'clients',
+    details: 'clients', industries: 'clients', clisources: 'clients', followup: 'clients', feedback: 'clients', fbq: 'clients', cklist: 'clients',
     'mail-clients': 'clients', 'tpl-letter': 'clients',
     creatorpay: 'campaigns', crsheet: 'campaigns', billdone: 'campaigns', ids: 'campaigns', 'mail-creators': 'campaigns',
     quoteno: 'services', quotewa: 'services', 'tpl-quotation-terms': 'services',
     'mail-suppliers': 'suppliers', bukku: 'bukku', leftout: 'bukku', posacct: 'bukku', posmeth: 'bukku', payno: 'clients', autowa: 'whatsapp', portalwa: 'whatsapp', whatsapp: 'whatsapp',
     types: 'register', wording: 'register', doctpl: 'register', docno: 'register',
-    hiring: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring', voicetime: 'hiring',
+    hiring: 'hiring', hirsources: 'hiring', scorecards: 'hiring', 'mail-candidates': 'hiring', voicesets: 'hiring', voice: 'hiring', voicetime: 'hiring',
     'perf-months': 'performance', 'perf-quarters': 'performance', 'perf-company': 'performance', 'perf-commission': 'performance', 'tpl-performance': 'performance',
     autocount: 'personnel', healthcheck: 'health', healthwd: 'health'
   };
@@ -2466,6 +2472,152 @@
     });
   }
 
+  /* ---- Sources (2026-12-07) ---------------------------------------------
+     Where a candidate or a lead came from (QR: "build sources"): a list an
+     area keeps (Hiring, Clients), each a key the records hold and a name;
+     added, renamed, moved up or down, set inactive (offered to nobody, still
+     naming its old records) and, once no record holds it, deleted. One
+     sheet serves both areas. */
+  var SRC_AREA = {
+    hiring: { title: 'Candidate sources', unit: ['candidate', 'candidates'], col: 'Candidates', hint: 'Facebook' },
+    clients: { title: 'Lead sources', unit: ['client', 'clients'], col: 'Clients', hint: 'Google' }
+  };
+  var src = { area: 'hiring', rows: null, err: null };
+  function srcLine(area) {
+    return db.rpc('sources_list', { p_area: area }).then(function (r) {
+      if (r.error || !Array.isArray(r.data)) throw r.error || new Error('sources');
+      var on = r.data.filter(function (x) { return x.active; }).length, off = r.data.length - on;
+      return parts([plural(on, 'source', 'sources')].concat(off ? [off + ' inactive'] : []));
+    });
+  }
+  var SRC_SAID = {
+    denied: window.ADspaceWords.line.noSettings, 'bad-name': 'Enter a name of 2 to 40 characters.',
+    taken: 'A source with this name already exists.', 'not-found': 'This source no longer exists. The latest list is now shown.',
+    'bad-area': 'Not saved.'
+  };
+  function srcSaid(r) {
+    var d = r && r.data, e = r && (r.error || (d && d.error));
+    if (!e) return '';
+    if (e.message) return /function|schema cache/i.test(e.message) ? window.ADspaceWords.line.notYet : e.message;
+    if (e === 'in-use') { var u = SRC_AREA[src.area].unit; return plural(d.used || 0, u[0], u[1]) + ' came from this source, so it was not deleted.'; }
+    return SRC_SAID[e] || 'Not saved.';
+  }
+  function srcMsg(text, tone) { var m = $('srcMsg'); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
+  function readSrc(done) {
+    db.rpc('sources_list', { p_area: src.area }).then(function (r) {
+      if (r.error || (r.data && r.data.error)) throw r.error || new Error(r.data.error);
+      src.rows = r.data || []; src.err = null;
+    }).catch(function (e) { src.rows = null; src.err = e; }).then(function () { if (done) done(); });
+  }
+  /* After a change: the sheet, its Settings row and the console's own copy
+     (every picker and every name) read it again. */
+  function srcChanged(text) {
+    return new Promise(function (ok) {
+      readSrc(function () {
+        paintSrc(); readLine(src.area === 'hiring' ? 'hirsources' : 'clisources'); srcMsg(text, 'ok');
+        var A = window.ADspaceAdmin;
+        if (A && A.sourcesReload) A.sourcesReload();
+        ok('');
+      });
+    });
+  }
+  function paintSrc() {
+    var box = $('srcList');
+    if (!box) return;
+    var ar = SRC_AREA[src.area];
+    if (src.err) {
+      window.ADspaceState.failLine(box, ar.title, (src.err && src.err.message) || '', function () { readSrc(paintSrc); });
+      return;
+    }
+    if (!src.rows) { window.ADspaceState.skeleton(box, 4); return; }
+    $('srcCount').textContent = plural(src.rows.length, 'source', 'sources');
+    if (!src.rows.length) { box.innerHTML = ''; window.ADspaceState.emptyLine(box, 'No sources.'); return; }
+    var last = src.rows.length - 1;
+    box.innerHTML = '<div class="ind-row ind-head is-src" aria-hidden="true"><span>Source</span><span>' + esc(ar.col) + '</span><span>Status</span><span></span></div>' +
+      src.rows.map(function (x, i) {
+        var n = x.used || 0;
+        return '<div class="ind-row is-src src-row' + (x.active ? '' : ' is-past') + '" data-key="' + esc(x.key) + '">' +
+          '<span class="ind-name src-name">' + esc(x.name) + '</span>' +
+          '<span class="ind-n src-n">' + n + '<span class="ind-unit"> ' + (n === 1 ? ar.unit[0] : ar.unit[1]) + '</span></span>' +
+          /* The exception alone, as Departments: an active source says nothing. */
+          '<span class="src-on">' + (x.active ? '' : '<span class="chip-state is-off">Inactive</span>') + '</span>' +
+          '<span class="ind-acts"><button class="iconbtn" type="button" data-r="edit" aria-label="Edit ' + esc(x.name) + '" title="Edit">' + PEN + '</button>' +
+          '<span class="team-act"><button class="kmenu-btn" type="button" data-r="menu" aria-label="More actions for ' + esc(x.name) + '" aria-expanded="false">' +
+            window.ADspaceIcons.glyph('more') + '</button>' +
+          '<div class="kmenu" data-menu hidden role="menu">' +
+            (i > 0 ? '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-r="up">Move up</button>' : '') +
+            (i < last ? '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-r="down">Move down</button>' : '') +
+            '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-r="active">' + (x.active ? 'Set inactive' : 'Set active') + '</button>' +
+            /* Offered only where it would go through: no record holds it. */
+            (n ? '' : '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-r="delete" data-need="team.settings:manage">Delete</button>') +
+          '</div></span></span></div>';
+      }).join('');
+  }
+  function srcShut() { shutMenus('#srcList', 'r'); }
+  function srcAsk(x) {
+    window.ADspaceConfirm.ask({
+      title: x ? 'Edit source' : 'Add source', go: 'Save', wait: true,
+      fields: [{ name: 'name', label: 'Name', value: x ? x.name : '', placeholder: SRC_AREA[src.area].hint, required: true }]
+    }, function (v) {
+      return db.rpc('source_save', { p_area: src.area, p_key: x ? x.key : null, p_name: v.name }).then(function (r) {
+        return srcSaid(r) || srcChanged(x ? 'Saved.' : 'Added.');
+      }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+    });
+  }
+  function srcDo(fn, args, said) {
+    db.rpc(fn, Object.assign({ p_area: src.area }, args)).then(function (r) {
+      var bad = srcSaid(r);
+      if (bad) { srcMsg(bad); if (r.data && r.data.error === 'not-found') readSrc(paintSrc); return; }
+      srcChanged(said);
+    }).catch(function (e) { srcMsg((e && e.message) || 'Not saved.'); });
+  }
+  function srcDelete(x) {
+    window.ADspaceConfirm.ask({ title: 'Delete', body: x.name + ' will be deleted. This cannot be undone.', go: 'Delete', tone: 'danger', wait: true },
+      function () {
+        return db.rpc('source_delete', { p_area: src.area, p_key: x.key }).then(function (r) {
+          return srcSaid(r) || srcChanged('Deleted.');
+        }).catch(function (e) { return (e && e.message) || 'Not deleted. Please try again.'; });
+      });
+  }
+  function openSrc(area, opener) {
+    if (!biz() || !SRC_AREA[area]) return;
+    if (src.area !== area) { src.area = area; src.rows = null; src.err = null; }
+    $('srcHead').textContent = SRC_AREA[area].title;
+    srcMsg('');
+    paintSrc();
+    window.ADspaceSheet.show($('srcSheet'), { opener: opener });
+    readSrc(paintSrc);
+  }
+  var srcWired = false;
+  function wireSrc() {
+    if (srcWired || !$('srcSheet')) return;
+    srcWired = true;
+    $('srcCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
+    $('srcClose').addEventListener('click', function () { $('srcCancel').click(); });
+    $('srcAdd').addEventListener('click', function () { srcMsg(''); srcAsk(null); });
+    $('srcList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-r]');
+      if (!b) return;
+      var row = b.closest('.src-row'), key = row && row.getAttribute('data-key');
+      var x = (src.rows || []).filter(function (y) { return y.key === key; })[0];
+      if (!x) return;
+      var k = b.getAttribute('data-r');
+      if (k === 'menu') {
+        e.stopPropagation();
+        var mn = row.querySelector('[data-menu]'), open = mn.hidden;
+        srcShut();
+        mn.hidden = !open; b.setAttribute('aria-expanded', String(open));
+        if (open) window.ADspaceMenu.place(b, mn);
+        return;
+      }
+      srcShut(); srcMsg('');
+      if (k === 'edit') srcAsk(x);
+      if (k === 'up' || k === 'down') srcDo('source_move', { p_key: x.key, p_step: k === 'up' ? -1 : 1 }, 'Moved.');
+      if (k === 'active') srcDo('source_set_active', { p_key: x.key, p_on: !x.active }, x.active ? 'Source set inactive.' : 'Source set active.');
+      if (k === 'delete') srcDelete(x);
+    });
+  }
+
   /* ---- Industries (2026-11-04) ------------------------------------------
      The industries a client is put in (the user, 2026-11-04: "can do a
      setting for industry?"): the console's pickers and the quotation
@@ -3435,6 +3587,7 @@
   }
   wireHol();
   wireDeps();
+  wireSrc();
   wireInd();
   wireWd();
   wirePg();
