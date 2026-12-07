@@ -99886,9 +99886,6 @@ begin
     select * into v_old from public.sources s where s.area = p_area and s.key = p_key for update;
     if v_old.key is null then return jsonb_build_object('error', 'not-found'); end if;
   end if;
-  if exists (select 1 from public.sources s where s.area = p_area and lower(s.name) = lower(v_name) and s.key is distinct from p_key) then
-    return jsonb_build_object('error', 'taken');
-  end if;
   if v_old.key is null then
     v_base := left(btrim(regexp_replace(lower(v_name), '[^a-z0-9]+', '_', 'g'), '_'), 30);
     if v_base !~ '^[a-z]' then v_base := left('src_' || v_base, 30); end if;
@@ -99897,18 +99894,25 @@ begin
     while exists (select 1 from public.sources s where s.area = p_area and s.key = v_key) loop
       v_n := v_n + 1; v_key := v_base || v_n;
     end loop;
-    insert into public.sources (area, key, name, active, position, updated_at, updated_by)
-    values (p_area, v_key, v_name, true,
-            coalesce((select max(s.position) from public.sources s where s.area = p_area and s.position < 900), 0) + 1, now(),
-            (select m.id from public.team_members m where m.id = v_me.id));
+    -- A name the area holds already is refused by its unique index.
+    begin
+      insert into public.sources (area, key, name, active, position, updated_at, updated_by)
+      values (p_area, v_key, v_name, true,
+              coalesce((select max(s.position) from public.sources s where s.area = p_area and s.position < 900), 0) + 1, now(),
+              (select m.id from public.team_members m where m.id = v_me.id));
+    exception when unique_violation then return jsonb_build_object('error', 'taken');
+    end;
     insert into public.activity_log (actor, action, subject, detail)
     values (coalesce(v_me.name, 'admin'), 'team.changed', public.source_area_word(p_area), 'Added: ' || v_name);
     return jsonb_build_object('ok', true, 'key', v_key);
   end if;
   if v_old.name = v_name then return jsonb_build_object('ok', true, 'key', v_old.key); end if;
-  update public.sources s set name = v_name, updated_at = now(),
-         updated_by = (select m.id from public.team_members m where m.id = v_me.id)
-   where s.area = p_area and s.key = v_old.key;
+  begin
+    update public.sources s set name = v_name, updated_at = now(),
+           updated_by = (select m.id from public.team_members m where m.id = v_me.id)
+     where s.area = p_area and s.key = v_old.key;
+  exception when unique_violation then return jsonb_build_object('error', 'taken');
+  end;
   insert into public.activity_log (actor, action, subject, detail)
   values (coalesce(v_me.name, 'admin'), 'team.changed', public.source_area_word(p_area), 'Name: ' || v_old.name || ' → ' || v_name);
   return jsonb_build_object('ok', true, 'key', v_old.key);
@@ -100043,5 +100047,5 @@ begin
 end $$;
 revoke all on function public.hiring_values(jsonb) from public, anon, authenticated;
 
-select public.functions_tidy();
 -- END OF SOURCES -------------------------------------------------------------
+select public.functions_tidy();
