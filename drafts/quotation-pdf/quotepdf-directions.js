@@ -249,149 +249,128 @@
     var BUYER = buyer.toUpperCase();
     var MONY = window.ADspaceMoney, WD = window.ADspaceWords.line;
 
-    /* ---- The title page, before the letter. */
-    var tp = pdf.insertPage(0, [W, H]);
-    pages.unshift(tp); pn.page = tp; pn.head();
-    var facts = [['Prepared for', buyer], ['Reference', q.ref], ['Date', longDay(dayOf(q.issued_at))], ['Valid until', longDay(q.valid_until)]];
+    /* Apple-like, minimal and premium (QR, 7 Dec). One family (Slate):
+       Book for display, totals and detail, Regular for names, Medium only
+       for the wordmark row's neighbours (none here). How far each goes:
+       A refines today's layout, B adds a cover and airy tables, C is the
+       most minimal. */
+    var CFGS = {
+      A: { cover: false, title: 26, sect: 13, row: 10, det: 8.5, total: 18, gapRow: 12, sectGap: 34, rules: 'some', colHead: true },
+      B: { cover: 'B', title: 30, sect: 14, row: 10.5, det: 9, total: 22, gapRow: 16, sectGap: 44, rules: 'few', colHead: true },
+      C: { cover: 'C', title: 34, sect: 15, row: 10.5, det: 9, total: 26, gapRow: 20, sectGap: 56, rules: 'none', colHead: false }
+    };
+    var K = CFGS[S] || CFGS.A;
+    var LBL = 8;   // every label
     var title = t.title ? String(t.title) : '';
-    if (S === 'A') {
-      var yT = H * 0.60;
-      text('Quotation', M - 2, yT, 54, OPT, strong);
-      if (title) wrap(title, FULL * 0.8, 17, BOOK_).forEach(function (ln, i) { text(ln, M, yT - 40 - i * 23, 17, BOOK_, ink); });
-      var yF = H * 0.25;
-      rule(yF + 26, M, R, 0.5, strong);
-      var cw4 = FULL / 4;
-      facts.forEach(function (f, i) {
-        var x = M + i * cw4;
-        text(f[0], x, yF, 8, BOOK_, ink);
-        wrap(f[1], cw4 - 14, 10, REG).forEach(function (ln, j) { text(ln, x, yF - 16 - j * 13, 10, REG, strong); });
-      });
-      if (prep.name) {
-        text('Prepared by', M, yF - 66, 8, BOOK_, ink);
-        text(prep.name + (prep.designation ? ', ' + prep.designation : ''), M, yF - 82, 10, REG, strong);
+
+    /* ---- A cover page, before the letter (B, C). */
+    if (K.cover) {
+      var tp = pdf.insertPage(0, [W, H]);
+      pages.unshift(tp); pn.page = tp; pn.head();
+      if (K.cover === 'B') {
+        var yT = H * 0.58;
+        text('Quotation', M - 2.5, yT, 52, BOOK_, strong);
+        if (title) wrap(title, FULL * 0.75, 18, BOOK_).forEach(function (ln, i) { text(ln, M, yT - 42 - i * 24, 18, BOOK_, ink); });
+        var facts = [['Prepared for', buyer], ['Reference', q.ref], ['Date', longDay(dayOf(q.issued_at))], ['Valid until', longDay(q.valid_until)]];
+        var yF = FLOOR + 96, cw2 = FULL / 4;
+        facts.forEach(function (f, i) {
+          var x = M + i * cw2;
+          text(f[0], x, yF, LBL, BOOK_, ink);
+          wrap(f[1], cw2 - 16, 10, REG).forEach(function (ln, j) { text(ln, x, yF - 17 - j * 13, 10, REG, strong); });
+        });
+      } else {
+        var yC = H * 0.52;
+        text('Quotation', M - 2, yC, 40, BOOK_, strong);
+        text('Prepared for ' + buyer, M, yC - 32, 12, BOOK_, ink);
+        text(longDay(dayOf(q.issued_at)), M, yC - 50, 12, BOOK_, ink);
       }
-    } else if (S === 'B') {
-      var y0 = H - pn.TOP - 70, col = M + 150;
-      text('Quotation', M - 1.5, y0, 40, MED, strong);
-      if (title) wrap(title, FULL - 30, 16, BOOK_).forEach(function (ln, i) { text(ln, M, y0 - 34 - i * 21, 16, BOOK_, ink); });
-      var yB = H * 0.34;
-      var rowsB = facts.concat(prep.name ? [['Prepared by', prep.name + (prep.designation ? ', ' + prep.designation : '')]] : []);
-      rowsB.forEach(function (f, i) {
-        var yy = yB - i * 26;
-        rule(yy + 16, M, R, 0.5, i ? hair : strong);
-        text(f[0], M, yy, 9, BOOK_, ink);
-        text(f[1], col, yy, 10, REG, strong);
-      });
-      rule(yB - rowsB.length * 26 + 16, M, R, 0.5, hair);
-    } else {
-      var yC = H * 0.66;
-      text('Quotation', M - 2, yC, 48, OPT, strong);
-      if (title) wrap(title, FULL * 0.8, 16, BOOK_).forEach(function (ln, i) { text(ln, M, yC - 36 - i * 21, 16, BOOK_, ink); });
-      var ch = 150, cy = FLOOR + 30;
-      card(M, cy, FULL, ch, 10);
-      var pad = 20, cw3 = (FULL - pad * 2) / 3;
-      var cf = facts.concat(prep.name ? [['Prepared by', prep.name], [prep.designation ? 'Designation' : '', prep.designation || '']] : []);
-      cf.forEach(function (f, i) {
-        var x = M + pad + (i % 3) * cw3, yy = cy + ch - pad - 8 - Math.floor(i / 3) * 56;
-        text(f[0], x, yy, 8, BOOK_, ink);
-        wrap(f[1], cw3 - 14, 10, REG).forEach(function (ln, j) { text(ln, x, yy - 16 - j * 13, 10, REG, strong); });
-      });
     }
 
     /* ---- The fees. */
     newPage();
-    var CX = S === 'B' ? M + 150 : M;            // content's left edge
-    var CW = R - CX;
-    var xA = R, xR = R - 104;                     // amount, rate right edges
-    var wD = xR - 84 - CX;
-    var pageTitle = function (s) {
-      y -= 30;
-      if (S === 'B') { text(s, M - 1, y, 26, MED, strong); y -= 30; }
-      else { text(s, M - 1, y, 30, OPT, strong); y -= 30; }
-    };
-    pageTitle('Proposed Fees');
-    var meta = [['Payment term', 'NET ' + (Number(t.pay_days) || 7)]];
+    var CX = M, xA = R, xR = R - 112, wD = xR - 96 - CX;
+    var pageTitle = function (s) { y -= 30; text(s, M - 1, y, K.title, BOOK_, strong); y -= 22; };
+    pageTitle('Quotation');
+    if (title && !K.cover) { text(title, M, y, 13, BOOK_, ink); y -= 30; } else y -= 8;
+    var meta = K.cover ? [['Payment term', 'NET ' + (Number(t.pay_days) || 7)]]
+      : [['Reference', q.ref], ['Date', longDay(dayOf(q.issued_at))], ['Prepared for', buyer], ['Payment term', 'NET ' + (Number(t.pay_days) || 7)]];
     if (t.month) meta.push(['Minimum term', t.term + (Number(t.term) === 1 ? ' month' : ' months')]);
+    if (K.cover) meta.push(['Valid until', longDay(q.valid_until)]);
     if (Array.isArray(t.brands) && t.brands.length) meta.push([t.brands.length > 1 ? 'Brands' : 'Brand', t.brands.map(function (b) { return String((b && b.name) || '').trim(); }).join(', ')]);
-    var mx = M;
-    meta.forEach(function (f) { var s = f[0] + '  ' + f[1]; text(f[0], mx, y, 9, BOOK_, ink); text(f[1], mx + width(f[0] + '  ', 9), y, 9, REG, strong); mx += width(s, 9) + 28; });
-    y -= 30;
+    var perRow = K.cover ? 3 : 3, mw = FULL / perRow;
+    for (var mi = 0; mi < meta.length; mi += perRow) {
+      var mh = 0;
+      meta.slice(mi, mi + perRow).forEach(function (f, k) {
+        var x = M + k * mw;
+        text(f[0], x, y, LBL, BOOK_, ink);
+        var vl = wrap(f[1], mw - 16, 10, REG);
+        vl.forEach(function (v, j) { text(v, x, y - 15 - j * 13, 10, REG, strong); });
+        mh = Math.max(mh, 15 + (vl.length - 1) * 13);
+      });
+      y -= mh + 22;
+    }
+    y -= K.sectGap - 22;
 
     var taxed = MONY.sstOf(q.lines, t.sst_pct), sstOn = taxed.on, incl = sstOn ? ' incl. ' + TX() : '';
     var own = (q.lines || []).some(function (l) { return l.basis === 'month' && l.months && Number(l.months) !== Number(t.term); });
     var agreed = [];
     var section = function (name, billed) {
-      room(110);
-      if (S === 'B') {
-        rule(y + 14, M, R, 0.75, strong);
-        text(name, M, y, 10.5, MED, strong);
-        if (billed) text(billed, M, y - 14, 8.5, BOOK_, ink);
-        text('Rate', xR - width('Rate', 8.5), y, 8.5, BOOK_, ink); text('Amount', xA - width('Amount', 8.5), y, 8.5, BOOK_, ink);
-        text('Description', CX, y, 8.5, BOOK_, ink);
-        y -= 8;
-      } else {
-        text(name, M, y, 13, MED, strong);
-        if (billed) right(billed, R, y, 8.5, BOOK_, ink);
-        y -= 9; rule(y, M, R, 0.75, strong); y -= 16;
-        text('Description', M, y, 8, BOOK_, ink);
-        right('Rate', xR, y, 8, BOOK_, ink); right('Amount', xA, y, 8, BOOK_, ink);
-        y -= 2;
+      room(120);
+      text(name, M, y, K.sect, REG, strong);
+      if (billed) right(billed, R, y, LBL, BOOK_, ink);
+      y -= K.colHead ? 22 : 10;
+      if (K.colHead) {
+        text('Description', M, y, LBL, BOOK_, ink); right('Rate', xR, y, LBL, BOOK_, ink); right('Amount', xA, y, LBL, BOOK_, ink);
+        y -= 7;
+        if (K.rules !== 'none') rule(y, M, R, 0.5, hair);
       }
+      y -= 4;
     };
     var drawLines = function (list) {
-      list.forEach(function (l, li) {
-        var name = wrap(l.label, wD, 10, REG);
+      list.forEach(function (l) {
+        var name = wrap(l.label, wD, K.row, REG);
         var sub = [];
-        if (l.start) wrap(l.basis === 'month' && Number(l.months) > 1 ? longDay(l.start) + ' to ' + longDay(endOf(l.start, Number(l.months))) : 'From ' + longDay(l.start), wD, 8.5, BOOK_).forEach(function (s) { sub.push({ s: s }); });
+        if (l.start) wrap(l.basis === 'month' && Number(l.months) > 1 ? longDay(l.start) + ' to ' + longDay(endOf(l.start, Number(l.months))) : 'From ' + longDay(l.start), wD, K.det, BOOK_).forEach(function (s) { sub.push({ s: s }); });
         (l.detail || []).forEach(function (d) {
           d = String(d == null ? '' : d).replace(/^\s*[-•·]\s*/, '').trim(); if (!d) return;
-          wrap(d, wD - 10, 8.5, BOOK_).forEach(function (s, k) { sub.push({ s: s, dot: !k }); });
+          wrap(d, wD - 10, K.det, BOOK_).forEach(function (s, k) { sub.push({ s: s, dot: !k }); });
         });
         var under = [];
         if (l.basis === 'month' && l.months && Number(l.months) !== Number(t.term)) under.push(l.months + ' months');
         var tag = taxed.tag(l); if (tag) under.push(tag);
-        var h = 14 + name.length * 13 + sub.length * 12 + 4;
+        var DL = K.det + 4.5;
+        var h = K.gapRow + K.row + 4 + name.length * (K.row + 4) - (K.row + 4) + sub.length * DL;
         room(h + 10);
-        var top = y - 14;
-        if (S === 'B' && li) rule(y - 2, CX, R, 0.5, hair);
-        name.forEach(function (s, k) { text(s, CX, top - k * 13 - 2, 10, REG, strong); });
+        var top = y - K.gapRow - K.row + 2;
+        name.forEach(function (s, k) { text(s, CX, top - k * (K.row + 4), K.row, REG, strong); });
         sub.forEach(function (s, k) {
-          var yy = top - name.length * 13 - k * 12 - 3;
-          if (s.dot) text('•', CX + 1, yy, 8.5, BOOK_, ink);
-          text(s.s, CX + 10, yy, 8.5, BOOK_, ink);
+          var yy = top - name.length * (K.row + 4) - k * DL - 1;
+          if (s.dot) text('•', CX + 1, yy, K.det, BOOK_, ink);
+          text(s.s, CX + 11, yy, K.det, BOOK_, ink);
         });
         var rate = Number(l.qty) > 1 ? l.qty + ' × ' + amt(l.rate, q) : amt(l.rate, q);
-        right(rate, xR, top - 2, 10, BOOK_, ink);
-        right(amt(l.amount, q), xA, top - 2, 10, REG, strong);
-        under.forEach(function (s, k) { right(s, xA, top - 15 - k * 11, 8, BOOK_, ink); });
+        right(rate, xR, top, K.row, BOOK_, ink);
+        right(amt(l.amount, q), xA, top, K.row, BOOK_, strong);
+        under.forEach(function (s, k) { right(s, xA, top - 14 - k * 11, LBL, BOOK_, ink); });
         y -= h;
       });
     };
-    /* A section's sums; the last row the ceremonial total. */
+    /* A section's sums at the right, the last its total, set large and light. */
     var sums = function (rows) {
-      var TW = S === 'B' ? CW : 250, tx = R - TW;
-      room(rows.length * 18 + 50);
-      y -= 6;
-      rule(y, S === 'B' ? CX : M, R, 0.5, hair);
-      y -= 4;
+      var TW = 250, tx = R - TW;
+      room(rows.length * 18 + K.total + 40);
+      y -= K.gapRow;
+      if (K.rules === 'some') { rule(y, tx, R, 0.5, hair); y -= 4; }
       rows.forEach(function (r, i) {
         var last = i === rows.length - 1;
-        if (!last) { y -= 16; text(r[0], tx, y, 9.5, BOOK_, ink); right(r[1], R, y, 9.5, BOOK_, ink); return; }
-        if (S === 'C') {
-          y -= 14;
-          var bh = 38;
-          card(S === 'C' ? M : tx, y - bh + 10, FULL, bh, 7);
-          text(r[0], M + 16, y - 11, 10.5, MED, strong);
-          right(r[1], R - 16, y - 13, 17, MED, strong);
-          y -= bh - 6;
-        } else {
-          y -= 12; rule(y, tx, R, 0.75, strong); y -= 24;
-          text(r[0], tx, y + 2, 10.5, MED, strong);
-          right(r[1], R, y, 17, MED, strong);
-          y -= 4;
-        }
+        if (!last) { y -= 17; text(r[0], tx, y, 9.5, BOOK_, ink); right(r[1], R, y, 9.5, BOOK_, ink); return; }
+        y -= 12;
+        rule(y, tx, R, 0.5, hair);
+        y -= K.total + 10;
+        text(r[0], tx, y + 2, 10, REG, strong);
+        right(r[1], R, y, K.total, BOOK_, strong);
       });
-      y -= 30;
+      y -= K.sectGap;
     };
     var folded = MONY.planFold(q.lines, t.currency);
     var monthly = folded.filter(function (l) { return l.basis !== 'once'; });
@@ -418,29 +397,25 @@
       agreed.push([oWord, amt(t.once.incl, q)]);
     }
     var ads = Array.isArray(t.ads) ? t.ads : [];
-    /* Add-on Rates: two columns, dotted leaders, under its own head. */
+    /* Add-on Rates: two columns, no leaders; the rate at each column's right. */
     var addons = Array.isArray(t.addons) ? t.addons.filter(function (r) { return r && r.name; }) : [];
     if (addons.length) {
-      var AS = 8.5, gap = 24, colW = S === 'B' ? CW : (FULL - gap) / 2, half = S === 'B' ? addons.length : Math.ceil(addons.length / 2);
-      var lead = wrap(WD.addonLead, S === 'B' ? CW : FULL, AS, BOOK_);
-      room(40 + lead.length * 12 + half * 15);
-      if (S === 'B') { rule(y + 14, M, R, 0.75, strong); text(WD.addonRates, M, y, 10.5, MED, strong); }
-      else { text(WD.addonRates, M, y, 13, MED, strong); y -= 9; rule(y, M, R, 0.75, strong); y -= 16; }
-      lead.forEach(function (ln) { text(ln, CX, y, AS, BOOK_, ink); y -= 12; });
-      y -= 6;
+      var AS = K.det, gap = 32, colW = (FULL - gap) / 2, half = Math.ceil(addons.length / 2), AL = AS + 9;
+      var lead = wrap(WD.addonLead, FULL, AS, BOOK_);
+      room(K.sect + 30 + lead.length * 13 + half * AL);
+      text(WD.addonRates, M, y, K.sect, REG, strong); y -= 20;
+      lead.forEach(function (ln) { text(ln, M, y, AS, BOOK_, ink); y -= 13; });
+      y -= 10;
       var top0 = y;
       addons.forEach(function (r, i) {
-        var c = i < half ? 0 : 1, x0 = CX + c * (colW + gap), x1 = x0 + colW, yy = top0 - (i % half) * 15;
+        var c = i < half ? 0 : 1, x0 = M + c * (colW + gap), x1 = x0 + colW, yy = top0 - (i % half) * AL;
         var p = MONY.addonParts(r, t.currency), fig = (p.from ? 'from ' : '') + p.fig + (p.unit ? ' ' + p.unit.charAt(0).toLowerCase() + p.unit.slice(1) : '');
         text(r.name, x0, yy, AS, BOOK_, strong);
         right(fig, x1, yy, AS, BOOK_, ink);
-        var from = x0 + width(r.name, AS) + 6, xr = x1 - width(fig, AS) - 6, dots = '';
-        while (from + width(dots + ' .', AS) < xr) dots += ' .';
-        text(dots, xr - width(dots, AS), yy, AS, BOOK_, hair);
       });
-      y = top0 - half * 15 - 24;
+      y = top0 - half * AL - K.sectGap + 10;
     }
-    /* TERMS, as today (the store's words), drawn in this direction's register. */
+    /* TERMS: the store's words, unchanged. */
     var groups = [];
     var grp = function (h, list) { list = list.filter(Boolean); if (list.length) groups.push({ h: h, list: list }); };
     var fee = t.month ? Math.round((Number(t.commitment || 0) - Number((t.once || {}).incl || 0)) * 100) / 100 : 0;
@@ -454,81 +429,64 @@
     grp('Agreement', [termsUrl() ? say('quotation.terms.agreement-terms', { 'service terms link': termsUrl() }) : say('quotation.terms.agreement'),
       say('quotation.terms.basis', { 'Rate Card version': q.version })]);
     var all = []; groups.forEach(function (g) { all = all.concat(g.list); });
-    var TS = 8.5, TL = 12.5, tw = (S === 'B' ? CW : FULL) - 20;
+    var TS = S === 'A' ? 8.5 : 9, TL = TS + 5, tw = FULL - 22;
     var termsL = all.map(function (n) { return wrap(n, tw, TS, BOOK_); });
-    var termsH = 40 + termsL.reduce(function (n, ls) { return n + ls.length * TL + 5; }, 0);
+    var termsH = K.sect + 26 + termsL.reduce(function (n, ls) { return n + ls.length * TL + 6; }, 0);
     var drawTerms = function () {
-    if (S === 'B') { rule(y + 14, M, R, 0.75, strong); text('Terms', M, y, 10.5, MED, strong); }
-    else { text('Terms', M, y, 13, MED, strong); y -= 9; rule(y, M, R, 0.75, strong); y -= 18; }
-    termsL.forEach(function (ls, i) {
-      text(String(i + 1), CX, y, TS, MED, strong);
-      ls.forEach(function (s, k) { text(s, CX + 20, y - k * TL, TS, BOOK_, ink); });
-      y -= ls.length * TL + 5;
-    });
+      text('Terms', M, y, K.sect, REG, strong); y -= 24;
+      termsL.forEach(function (ls, i) {
+        text(String(i + 1), M, y, TS, BOOK_, ink);
+        ls.forEach(function (s, k) { text(s, M + 22, y - k * TL, TS, BOOK_, ink); });
+        y -= ls.length * TL + 6;
+      });
     };
     var termsLater = y - termsH < FLOOR;
     if (!termsLater) drawTerms();
 
     /* ---- Acceptance. */
+    var accH = 52 + 60 + 40 + agreed.length * 24 + 40 + 230;
     newPage();
-    if (termsLater) { drawTerms(); var accH = 30 + 30 + 60 + 40 + agreed.length * 20 + 30 + (S === 'C' ? 232 : 200); if (y - accH < FLOOR) newPage(); else y -= 4; }
+    if (termsLater) { drawTerms(); if (y - accH < FLOOR) newPage(); else y -= 18; }
     pageTitle('Acceptance');
-    var acc = wrap(say('quotation.acceptance', { 'document reference': q.ref, 'document date': longDay(dayOf(q.issued_at)) }), S === 'B' ? CW : FULL * 0.86, 11, BOOK_);
-    acc.forEach(function (ln, i) { text(ln, CX, y - i * 16, 11, BOOK_, ink); });
-    y -= acc.length * 16 + 20;
-    if (S === 'B') { rule(y + 14, M, R, 0.75, strong); text('Agreed figures', M, y, 10.5, MED, strong); }
-    else { text('Agreed figures', M, y, 8.5, BOOK_, ink); y -= 8; rule(y, M, R, 0.75, strong); y -= 4; }
-    agreed.forEach(function (r, i) {
-      y -= 20;
-      text(r[0], CX, y + 6, 10, BOOK_, ink); right(r[1], R, y + 4, 12, MED, strong);
-      if (i < agreed.length - 1) rule(y - 2, CX, R, 0.5, hair);
+    var acc = wrap(say('quotation.acceptance', { 'document reference': q.ref, 'document date': longDay(dayOf(q.issued_at)) }), FULL * 0.85, 11, BOOK_);
+    acc.forEach(function (ln, i) { text(ln, M, y - i * 17, 11, BOOK_, ink); });
+    y -= acc.length * 17 + 26;
+    text('Agreed figures', M, y, LBL, BOOK_, ink); y -= 6;
+    if (K.rules !== 'none') rule(y, M, R, 0.5, hair);
+    agreed.forEach(function (r) {
+      y -= 24;
+      text(r[0], M, y + 4, 10.5, BOOK_, ink); right(r[1], R, y + 3, 13, BOOK_, strong);
     });
-    y -= 10; rule(y, S === 'B' ? CX : M, R, 0.5, hair);
-    y -= 30;
+    y -= 14; if (K.rules !== 'none') rule(y, M, R, 0.5, hair);
+    y -= 40;
     var signer = opts.signed || null, rev = opts.reviewedBy || {}, boxes = [];
-    var colGap = 28, half2 = (FULL - colGap) / 2, xL = M, xRc = M + half2 + colGap;
-    var blockTop = y;
-    var lineField = function (x, w, yy, label, value) {
-      rule(yy, x, x + w, 0.5, hair);
-      text(label, x, yy - 11, 7.5, BOOK_, ink);
-      if (value) text(value, x, yy + 5, 10, REG, strong);
-    };
-    if (S === 'C') {
-      var chh = 250;
-      card(xL, y - chh, half2, chh, 10); card(xRc, y - chh, half2, chh, 10);
-      xL += 18; xRc += 18; half2 -= 36; y -= 22;
-    }
-    /* Ours. */
+    var colGap = 40, half2 = (FULL - colGap) / 2, xL = M, xRc = M + half2 + colGap;
     var yy = y;
-    var who = function (x, s) { wrap(s, half2, 10.5, MED).forEach(function (ln, i) { text(ln, x, yy - i * 14, 10.5, MED, strong); }); return wrap(s, half2, 10.5, MED).length; };
-    var n1 = who(xL, 'For and on behalf of ' + issuer()), n2 = who(xRc, 'For and on behalf of ' + buyer);
-    yy -= Math.max(n1, n2) * 14 + 22;
+    var who = function (x, s) { var ls = wrap(s, half2, 11, REG); ls.forEach(function (ln, i) { text(ln, x, yy - i * 15, 11, REG, strong); }); return ls.length; };
+    var n1 = who(xL, issuer()), n2 = who(xRc, buyer);
+    yy -= Math.max(n1, n2) * 15 + 26;
     var yL = yy;
-    text('Prepared by', xL, yL, 7.5, BOOK_, ink);
-    if (prep.name) { text(prep.name, xL, yL - 16, 10, REG, strong); text([prep.designation, longDay(prep.day || dayOf(q.issued_at))].filter(Boolean).join(' · '), xL, yL - 29, 8.5, BOOK_, ink); }
-    yL -= 56;
-    text('Reviewed by', xL, yL, 7.5, BOOK_, ink);
-    if (rev.name) { text(rev.name, xL, yL - 16, 10, REG, strong); text([rev.designation, longDay(rev.day)].filter(Boolean).join(' · '), xL, yL - 29, 8.5, BOOK_, ink); }
-    else rule(yL - 30, xL, xL + half2, 0.5, hair);
-    /* Theirs: the signature and stamp, then Name, Designation, Date. */
-    var sigH = 58, ySig = yy - sigH;
-    if (S === 'C') pn.page.drawRectangle({ x: xRc, y: ySig, width: half2, height: sigH, color: PDF.rgb(1, 1, 1) });
-    rule(ySig, xRc, xRc + half2, 0.75, S === 'C' ? hair : strong);
-    text(signer ? 'Authorised signatory' : 'Authorised signatory and company stamp', xRc, ySig - 11, 7.5, BOOK_, ink);
+    text('Prepared by', xL, yL, LBL, BOOK_, ink);
+    if (prep.name) { text(prep.name, xL, yL - 17, 10.5, REG, strong); text([prep.designation, longDay(prep.day || dayOf(q.issued_at))].filter(Boolean).join(' · '), xL, yL - 31, 9, BOOK_, ink); }
+    yL -= 62;
+    text('Reviewed by', xL, yL, LBL, BOOK_, ink);
+    if (rev.name) { text(rev.name, xL, yL - 17, 10.5, REG, strong); text([rev.designation, longDay(rev.day)].filter(Boolean).join(' · '), xL, yL - 31, 9, BOOK_, ink); }
+    var sigH = 56, ySig = yy - sigH + 8;
+    rule(ySig, xRc, xRc + half2, 0.5, strong);
+    text(signer ? 'Authorised signatory' : 'Authorised signatory and company stamp', xRc, ySig - 12, LBL, BOOK_, ink);
     var sig = signer && signer.signature;
     if (sig && sig.type === 'typed' && sig.text) text(sig.text, xRc + 8, ySig + 20, 18, REG, strong);
     if (!signer && !opts.draft) boxes.push(['acceptance_authorised_signatory', xRc, ySig, half2, sigH, 'sig']);
-    var fy = ySig - 38;
+    var fy = ySig - 42;
     [['Name', signer && signer.name, 'acceptance_name'], ['Designation', signer && signer.designation, 'acceptance_designation'], ['Date', signer && longDay(signer.day), 'acceptance_date']].forEach(function (r) {
-      lineField(xRc, half2, fy, r[0], r[1]);
+      rule(fy, xRc, xRc + half2, 0.5, hair);
+      text(r[0], xRc, fy - 12, LBL, BOOK_, ink);
+      if (r[1]) text(r[1], xRc, fy + 5, 10.5, REG, strong);
       if (!signer && !opts.draft) boxes.push([r[2], xRc, fy + 1, half2, 18, false]);
-      fy -= 32;
+      fy -= 34;
     });
     var formPage = pn.page;
-    if (signer && signer.via === 'paper') {
-      var ln2 = 'Signed on paper on ' + longDay(signer.day) + '; the signed copy is kept by ' + agency() + '.';
-      text(ln2, M, (S === 'C' ? blockTop - 250 : fy) - 14, 8, BOOK_, ink);
-    }
+    if (signer && signer.via === 'paper') text('Signed on paper on ' + longDay(signer.day) + '; the signed copy is kept by ' + agency() + '.', M, fy - 6, 8, BOOK_, ink);
     docs.letterFoot(pn, pages, q.ref, '', opts.extraPages ? pages.length + opts.extraPages : 0);
     if (opts.draft) pages.forEach(function (pg) { docs.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', fonts.font); });
     return { page: formPage, boxes: boxes };
