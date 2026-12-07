@@ -2,15 +2,24 @@
  * The agency profile, the edge functions' one read of it (restructure
  * release 6, 2026-11-28): every value that names the agency (its names,
  * registration, address, domains, files) comes from the database's
- * `agency_profile_read()`, read with the platform's service role key, once
- * an instance. Never typed in a function.
+ * `agency_profile_read()`, read with the platform's service role key, and
+ * read again once it is a minute old, so a save in Settings reaches a
+ * running instance within a minute (release 4, B6, 2026-12-07). Never typed
+ * in a function.
  *
  *   agencyProfile()  the whole profile ({} where the database did not
- *                    answer, refused, or held no trading name; asked again
- *                    on the next call)
+ *                    answer, refused, or held no trading name and no read
+ *                    answered before; asked again on the next call)
  *   agency(key)      one value, '' where the profile holds none
+ *   profileNow()     the profile as last read, for a step that cannot wait
+ *                    ({} before the first read answers)
+ *   homeCode()       the home currency's code (MYR), from profileNow()
+ *   homeSign()       its sign (RM), from profileNow()
  */
+const TTL = 60_000;
 let held: Promise<Record<string, string>> | null = null;
+let heldAt = 0;
+let last: Record<string, string> = {};
 
 async function read(): Promise<Record<string, string>> {
   const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -27,9 +36,22 @@ async function read(): Promise<Record<string, string>> {
 }
 
 export function agencyProfile(): Promise<Record<string, string>> {
-  if (!held) held = read().then((d) => { if (!Object.keys(d).length) held = null; return d; });
+  if (!held || Date.now() - heldAt > TTL) {
+    heldAt = Date.now();
+    /* A failed read keeps the profile last read and is asked again next
+       time; it never blanks a running instance. */
+    held = read().then((d) => {
+      if (Object.keys(d).length) { last = d; return d; }
+      held = null;
+      return last;
+    });
+  }
   return held;
 }
+
+export const profileNow = (): Record<string, string> => last;
+export const homeCode = (): string => String(last.currency || '');
+export const homeSign = (): string => String(last.currency_sign || '');
 
 export async function agency(key: string): Promise<string> {
   const v = (await agencyProfile())[key];

@@ -53,6 +53,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
+import { agencyProfile, homeCode, homeSign } from '../_shared/agency.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -118,9 +119,12 @@ const ZH = 'ai.report-draft.zh';
 const ZH_ASK = 'ai.report-draft.zh-ask';
 /* Enough Chinese to read as a Chinese draft: more Han characters than
    Latin letters, figures, names and codes left aside. */
+/* The currency signs a draft may carry: the home sign (the profile's,
+   release 4, B2c) and S$, as a pattern's alternatives. */
+const signs = () => [homeSign(), 'S$'].filter(Boolean).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 function readsChinese(t: string): boolean {
   const han = (t.match(/[一-鿿]/g) || []).length;
-  const latin = (t.replace(/"[a-z_]+"\s*:/g, '').replace(/\{brand\}|[A-Za-z0-9_]*\d[A-Za-z0-9_]*|CTR|RM|S\$|Facebook|Instagram|TikTok|Meta/g, '').match(/[A-Za-z]/g) || []).length;
+  const latin = (t.replace(/"[a-z_]+"\s*:/g, '').replace(new RegExp('\\{brand\\}|[A-Za-z0-9_]*\\d[A-Za-z0-9_]*|CTR|' + signs() + '|Facebook|Instagram|TikTok|Meta', 'g'), '').match(/[A-Za-z]/g) || []).length;
   return han > 0 && han * 2 >= latin;
 }
 
@@ -266,7 +270,7 @@ async function askCheck(client: Anthropic, data: Record<string, unknown>, parts:
 function plainFigures(t: string): string {
   return t
     .replace(/(?<!不)(仅仅|仅有|仅|只有|只)(?=(?:以|有|获得|取得|录得|收获|带来|吸引|达到|达|为)?\s*[0-9０-９一二两三四五六七八九十])/g, '')
-    .replace(/(?<!\b(?:not|the)\s)\b(only|just|merely|a mere|a whopping|as few as|barely)\s+(?=(?:RM|S\$)?\s?[0-9]|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a single|a handful)\b)/gi, '');
+    .replace(new RegExp('(?<!\\b(?:not|the)\\s)\\b(only|just|merely|a mere|a whopping|as few as|barely)\\s+(?=(?:' + signs() + ')?\\s?[0-9]|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a single|a handful)\\b)', 'gi'), '');
 }
 
 // deno-lint-ignore no-explicit-any
@@ -501,7 +505,8 @@ Deno.serve(async (req) => {
   /* The currency follows the client's market, as the page's money does. */
   const cl = await db.from('clients').select('market, name').eq('id', r.client_id as string).maybeSingle();
   const crow = (cl.data || {}) as Record<string, unknown>;
-  const currency = String(crow.market || '').toUpperCase() === 'SG' ? 'SGD' : 'MYR';
+  await agencyProfile();
+  const currency = String(crow.market || '').toUpperCase() === 'SG' ? 'SGD' : homeCode();
   /* The client's name never leaves: wherever the team's words carry it (or
      a white-label report's brand), it reads as {brand}, and the answer's
      {brand} is filled with the name the report is for once it is back. */

@@ -19,6 +19,7 @@
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { resend, sender, fileSent } from './mail.ts';
 import { renderMail } from './mailrender.ts';
+import { agency } from './agency.ts';
 
 export function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -66,7 +67,7 @@ const AFTER: Record<number, string> = { 24: '24 hours', 168: '7 days', 720: '30 
 export async function requestLink(p: { ref: string; amount: number; methods: string[]; hours: number; email?: string | null;
   name?: string | null; invoice_no?: string | null }): Promise<{ id: string; url: string } | { refused: string | null }> {
   const form: [string, string][] = [
-    ['amount', Number(p.amount).toFixed(2)], ['currency', 'MYR'], ['reference_number', p.ref],
+    ['amount', Number(p.amount).toFixed(2)], ['currency', await agency('currency')], ['reference_number', p.ref],
     ['purpose', (p.invoice_no ? 'Invoice ' + p.invoice_no + ' · ' : '') + p.ref],
     ['allow_repeated_payments', 'false'], ['send_email', 'false'], ['send_sms', 'false'],
     ['expires_after', AFTER[p.hours] || '24 hours']
@@ -141,7 +142,7 @@ export async function recordInBukku(svc: SupabaseClient, id: string): Promise<st
     return 'bukku-not-set-up';
   }
   const body = {
-    contact_id: Number(d.contact_id), date: String(d.date), currency_code: 'MYR', exchange_rate: 1, amount: Number(d.amount),
+    contact_id: Number(d.contact_id), date: String(d.date), currency_code: await agency('currency'), exchange_rate: 1, amount: Number(d.amount),
     description: 'HitPay ' + String(d.ref), remarks: String(d.ref),
     link_items: [{ target_transaction_id: Number(d.invoice), apply_amount: Number(d.amount) }],
     deposit_items: [{ account_id: Number(d.account), amount: Number(d.amount), number: String(d.ref) }],

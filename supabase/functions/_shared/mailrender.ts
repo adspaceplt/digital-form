@@ -19,7 +19,7 @@
  *   headingOf(subject)              the subject without "· {agency}"
  */
 import { layout, button, esc, FONT, INK, SOFT, RULE, verifyUrl } from './mail.ts';
-import { agencyProfile, portalUrl } from './agency.ts';
+import { agencyProfile, portalUrl, homeCode, homeSign } from './agency.ts';
 
 export type Words = { subject?: string; body?: string; foot?: string; button?: string; legal?: string; disclaimer?: string };
 // deno-lint-ignore no-explicit-any
@@ -34,7 +34,9 @@ export async function headingOf(subject: unknown): Promise<string> {
 
 // ---- Invoices -------------------------------------------------------------
 const cents = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
-export const money = (n: number, cur: string) => (cur === 'MYR' ? 'RM ' : cur === 'SGD' ? 'S$ ' : cur + ' ') +
+/* The home currency reads its sign, the profile's (release 4, B2c); SGD
+   reads S$, a market; any other its code. */
+export const money = (n: number, cur: string) => (cur && cur === homeCode() && homeSign() ? homeSign() + ' ' : cur === 'SGD' ? 'S$ ' : cur + ' ') +
   cents(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
 export const day = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : ''; };
