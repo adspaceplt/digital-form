@@ -140,7 +140,7 @@ npm ci --prefix /home/user/digital-form-tests/pdfx
 | A shared script: `js/api.js`, `js/admin.js`, `js/sheet.js`, `js/form.js`, `js/menu.js`, `js/state.js`, `js/group.js`, `js/cmdbar.js`, `js/words.js`, `js/chrome.js`, `js/confirm.js`, `js/ask.js`, `js/guide.js`, `tests/stub2.js` | The suites that call what changed (`grep -l`), plus screenshots where what it draws changed; `all` (with `ui`) once a day after the merges |
 | `supabase/schema.sql` or a migration | `sql` and `policies`, plus the area's Postgres suite (`ops`, `perf`, `smsql`, `levels`, `trail`, `s3sql`, `confirmonce`, `meetmsgsql`). These run the file twice against a throwaway Postgres 16 and hold each migration's functions to their one definition in the schema, byte for byte |
 | A PDF (`documents.js`, `letters.js`, `smreport.js`, a perf print) | The area's suite, plus `pdfreal` and `pdfcases` (need `npm i pdfjs-dist@3.11.174 --prefix tests/pdfx`) |
-| Once the day's requests are merged | `all` on main, `ui` included; its findings are the next batch |
+| Once the day's requests are merged | `suites` then `ui` on main, two runs (`all` in one overruns two hours); its findings are the next batch |
 
 **Which suites a change reaches** is data in the tests repository
 (`tests/affected.json`: a row's path triggers, word triggers and schema

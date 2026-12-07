@@ -200,6 +200,7 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
   200% zoom), each its own browser and output, the halves on the walks'
   second server; whole, matrix took 3,549 of a 6,933-second gate against
   the two-hour limit (2026-11-25; split, the gate ran 5,503 s).
+- The day's full gate is two runs, `snap.sh suites` (every suite but the walks) then `snap.sh ui`, each inside two hours: `all` in one ran the suites (~80 min) and walks (~48 min) past them (2026-12-07).
 - The slowest suites wait for what the page shows, never for time
   (`tests/settle.js`: `settle(p)` after an act, `ready(p)` after a load or a
   sign-in, ten seconds at most; `settle` lets two frames render first, so a
