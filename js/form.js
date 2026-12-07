@@ -1231,6 +1231,31 @@
     if (el.getAttribute('inputmode') === 'url') return 'url';
     return '';
   }
+  /* A typed box of a kind (an email, a phone, a web address, a number, an
+     amount) holds what `ADspaceWords.plain` leaves of a paste: the marks a
+     copy from Contacts or WhatsApp carries are taken out as it is typed or
+     pasted, so the check reads and the page saves the clean value. A date,
+     a select and words are never touched. */
+  var PLAIN_KINDS = { email: 1, phone: 1, url: 1, number: 1, amount: 1, whole: 1 };
+  function plainKind(el, kind) {
+    if (!el || el.tagName !== 'INPUT' || el.type === 'number' || el.__dmy) return false;
+    if (PLAIN_KINDS[kind || kindToCheck(el)]) return true;
+    /* A box laid out for one (a tel box, its keyboard, its autofill) is one. */
+    return /^(email|tel|url)$/.test(el.type) || /^(email|tel|url|numeric|decimal)$/.test(el.getAttribute('inputmode') || '') ||
+      /^(email|tel|url)/.test(el.getAttribute('autocomplete') || '');
+  }
+  function keepPlain(e) {
+    var el = e.target, P = W2().plain;
+    if (!P || e.isComposing || !plainKind(el)) return;
+    var v = el.value, next = P(v);
+    if (next === v) return;
+    var at = el.selectionStart == null ? v.length : el.selectionStart;
+    var keep = P(v.slice(0, at)).length;
+    el.value = next;
+    try { if (document.activeElement === el) el.setSelectionRange(keep, keep); } catch (x) {}
+  }
+  document.addEventListener('input', keepPlain, true);
+  document.addEventListener('change', keepPlain, true);
   function isRequired(el) {
     return el.getAttribute('aria-required') === 'true' || el.required === true;
   }
@@ -1261,6 +1286,8 @@
     }
     if (el.validity && el.validity.badInput) return sayWord(kind === 'amount' ? 'checkAmount' : 'checkNumber');
     raw = el.value == null ? '' : String(el.value);
+    /* A box of a kind is read, and kept, clean (`plainKind`). */
+    if (plainKind(el, kind) && W2().plain && W2().plain(raw) !== raw) { raw = W2().plain(raw); el.value = raw; }
     var v = el.tagName === 'SELECT' ? raw : raw.trim();
     if (!v) {
       if (!req) return '';

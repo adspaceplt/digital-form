@@ -390,7 +390,7 @@
      <, >, a backtick or a backslash the column's check refuses (audit M1,
      2026-10-17; one copy, 2026-10-26). */
   W.absUrl = function (u) {
-    u = String(u || '').trim();
+    u = W.plain(u || '').trim();
     if (!u) return '';
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) { if (!/^https?:\/\//i.test(u)) return ''; }
     else u = 'https://' + u.replace(/^\/+/, '');
@@ -411,6 +411,19 @@
      two letters or more, with no space, comma, quote, bracket or second @. */
   W.emailOk = function (v) {
     return /^[^\s@,;:<>"'()\[\]\\]+@[^\s@,;:<>"'()\[\]\\]+\.[a-z]{2,}$/i.test(String(v == null ? '' : v).trim());
+  };
+  /* The one cleaning of a value pasted into a box of a kind (an email, a
+     phone, a web address, a number; 2026-12-07, QR: "+6588139911" refused).
+     A copy from Contacts or WhatsApp carries characters no one sees: the
+     direction marks and zero widths (Unicode's format class) are dropped;
+     a no-break or wide space reads as a space, a dash or minus of another
+     shape as -, and a full-width letter or digit as its plain one. */
+  W.plain = function (v) {
+    return String(v == null ? '' : v)
+      .replace(/[\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb]/g, '')
+      .replace(/[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/g, ' ')
+      .replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, '-')
+      .replace(/[\uff01-\uff5e]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); });
   };
   /* One BRN rule, `brn_check`'s twin: '', 'bad' or 'kind'. */
   W.brnDigits = function (v) { return String(v == null ? '' : v).replace(/[\s-]+/g, '').toUpperCase(); };
