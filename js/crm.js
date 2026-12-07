@@ -3626,7 +3626,7 @@
         ['Old Registration No.', t('company_no_old')],
         ['TIN', t('tin')],
         ['SST Registration No.', t('sst_no')],
-        ['SST on quotations', c.sst_applies === false ? 'Not charged' : 'Charged, ' + esc(MON.taxLabel())]
+        [window.ADspaceAgency.tax_label + ' on quotations', c.sst_applies === false ? 'Not charged' : 'Charged, ' + esc(MON.taxLabel())]
       ].concat(String(c.market || '').toUpperCase() === 'SG' ? [['Bill in', c.bill_sgd ? 'S$' : 'RM']] : [])) +
       readGroup('Billing contact and address', [
         ['Billing contact', contactLine(mainEnt, pick ? esc(ADspaceWords.person(pick.salutation, pick.name)) + (pick.is_primary ? ' <span class="muted">· Primary contact</span>' : '') : ''), true],
