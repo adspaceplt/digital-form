@@ -1995,7 +1995,7 @@
           (al.may_override && metaOpen(r) && may('work') ? ', or continue without Meta with a reason.' : '.'));
         if (al.may_override && metaOpen(r) && may('work')) acts = '<button class="btn btn-sm" type="button" data-a="metaskip">Continue without Meta</button>';
       }
-      if (a.tzOff && a.tzOff.length && !a.busy) notes.push('This ad account counts its days in ' + a.tzOff.join(', ') + ' time, not Malaysia time (' + window.ADspaceClock.GMT + ').');
+      if (a.tzOff && a.tzOff.length && !a.busy) notes.push('This ad account counts its days in ' + a.tzOff.join(', ') + ' time, not ' + window.ADspaceClock.PLACE + ' time (' + window.ADspaceClock.GMT + ').');
       var showRows = !a.busy && (runs ? !!a.rows : lst && lst.outcome === 'mismatch');
       if (!a.busy && a.rows && (showRows || absent.length)) {
         var fixable = fixes.concat(absentFixes).filter(function (f) { return f && f.t !== 'ad-remove' && f.t !== 'post-remove'; }).length;

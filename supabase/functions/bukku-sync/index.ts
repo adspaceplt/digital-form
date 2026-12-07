@@ -162,7 +162,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { resend, sender, queue } from '../_shared/mail.ts';
 import { renderMail, money, day, invoiceTable, partWord } from '../_shared/mailrender.ts';
-import { agencyProfile, homeCode } from '../_shared/agency.ts';
+import { agencyProfile, homeCode, zoneDay } from '../_shared/agency.ts';
 /* The invoice table and an instalment's words, read by the suites here. */
 export { invoiceTable, partWord };
 
@@ -1172,7 +1172,8 @@ async function contactsAction(action: string, body: Record<string, any>, db: any
 
 // ---- Overdue invoices (2026-10-28) -------------------------------------------
 /* Malaysia's day: the one a due date is counted against. */
-export function todayMY(now = Date.now()): string { return new Date(now + 8 * 3600e3).toISOString().slice(0, 10); }
+/* The agency's today, in the profile's zone (release 4, B3). */
+export function todayMY(now = Date.now()): string { return zoneDay(now); }
 const cents = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 /* The total Bukku answers for an invoice, null where it names none: a
    quotation's invoice is filed at what Bukku holds, never the portal's

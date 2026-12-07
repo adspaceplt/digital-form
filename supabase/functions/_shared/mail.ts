@@ -30,7 +30,7 @@
  *     confirmed, never sent again by itself). A request that never left
  *     (DNS, connect, TLS) is failed with `not sent:`.
  */
-import { agencyProfile, addressLines, phoneLine, mailSite, homeSign } from './agency.ts';
+import { agencyProfile, addressLines, phoneLine, mailSite, homeSign, zoneOffset } from './agency.ts';
 
 export const esc = (s: unknown) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]);
@@ -188,7 +188,7 @@ export async function layout(o: { heading: string; body: string; foot?: string; 
     /* The portal's own line (the user, 2026-11-18): the year is the
        agency's at the send. */
     '<p class="fn" style="margin:16px 0 0;font-size:11px;line-height:1.5;color:' + FINE + ';">&copy; ' +
-      new Date(Date.now() + 8 * 3600e3).getUTCFullYear() + ' ' + esc(a.legal_name || '') + '. All Rights Reserved.</p>' +
+      new Date(Date.now() + zoneOffset()).getUTCFullYear() + ' ' + esc(a.legal_name || '') + '. All Rights Reserved.</p>' +
     '</div></td></tr></table></div><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>';
 }
 

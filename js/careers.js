@@ -97,7 +97,7 @@
     if (i.state === 'invited') {
       return '<section class="qs-sec cr-iv" id="crIv"><h2 class="qs-sec-h">Choose an interview time</h2>' +
         '<dl class="ovfacts cr-facts">' + place(i, false) + '</dl>' +
-        '<p class="cr-next">' + (i.reply_by ? 'Please reply by ' + esc(when(i.reply_by)) + '. ' : '') + 'All times are Malaysia time.</p>' +
+        '<p class="cr-next">' + (i.reply_by ? 'Please reply by ' + esc(when(i.reply_by)) + '. ' : '') + 'All times are ' + window.ADspaceClock.PLACE + ' time.</p>' +
         (i.note ? '<p class="cr-note">' + esc(i.note) + '</p>' : '') +
         '<fieldset class="cr-picks" aria-label="Interview time">' + (i.slots || []).map(function (t, n) {
           return '<label class="qs-pick"><input type="radio" name="crTime" value="' + (n + 1) + '"><span class="qs-text"><b>' + esc(when(t)) + '</b></span>' + MARK + '</label>';
@@ -131,7 +131,7 @@
        inform the candidate of the outcome, in place of the way to join. */
     if (i.state === 'confirmed' && i.held) {
       return '<section class="qs-sec cr-iv">' + head + '<dl class="ovfacts cr-facts"><div><dt>Date and time</dt><dd>' + esc(when(i.at, true)) + '</dd></div></dl>' +
-        (i.decide_by ? '<p class="cr-next">' + AGENCY.trading_name + ' will inform you of the outcome by ' + esc(when(i.decide_by)) + ' (Malaysia time).</p>' : '') +
+        (i.decide_by ? '<p class="cr-next">' + AGENCY.trading_name + ' will inform you of the outcome by ' + esc(when(i.decide_by)) + ' (' + window.ADspaceClock.PLACE + ' time).</p>' : '') +
         /* Past the date with no decision, the careers mailbox to write to (the
            user, 2026-11-20); the address is the database's, never typed. */
         (i.contact ? '<p class="cr-next">If you have not heard from ' + AGENCY.trading_name + ' by then, please email ' + esc(i.contact) + '.</p>' : '') + '</section>';

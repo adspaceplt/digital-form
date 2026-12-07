@@ -110,7 +110,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { resend, codeEmail, sender, fileSent, callerEmail, callerId, queue } from '../_shared/mail.ts';
 import { renderMail, candidateLook } from '../_shared/mailrender.ts';
-import { agencyProfile, addressLocal, portalUrl, agencyFields } from '../_shared/agency.ts';
+import { agencyProfile, addressLocal, portalUrl, agencyFields, placeName } from '../_shared/agency.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 /* The agency profile (`_shared/agency.ts`), read at each request before any
@@ -157,7 +157,7 @@ export function fields(m: Record<string, any>): Record<string, string> {
     position: String(m.position || ''),
     'interview length': m.minutes == null ? '' : String(m.minutes),
     where: m.mode === 'online' ? 'on Google Meet' : 'at the ' + NAME() + ' office',
-    times: (m.times || []).map((t: string) => '• ' + t + ' (Malaysia time)').join('\n'),
+    times: (m.times || []).map((t: string) => '• ' + t + ' (' + placeName() + ' time)').join('\n'),
     'reply by': String(m.reply_by || ''),
     note: String((m.kind === 'moved' ? m.decide_note : m.kind === 'invite' || m.kind === 'confirm' ? m.note : '') || ''),
     time: String(m.when || ''),
@@ -198,7 +198,7 @@ export function fill(text: string, v: Record<string, string>): string {
   t = t.replace(/\n\n\{\s*([^{}]*?)\s*\}(?=\n\n|$)/g, (all, k) => v[key(k)] === '' ? '' : all);
   /* A labelled line of one field (Reference: {reference}) leaves with it too. */
   t = t.replace(/\n\n[A-Z][A-Za-z ]{0,30}: \{\s*([^{}]*?)\s*\}(?=\n\n|$)/g, (all, k) => v[key(k)] === '' ? '' : all);
-  if (!v['reply by']) t = t.replace(/ by \{\s*reply by\s*\}( \(Malaysia time\))?/gi, '');
+  if (!v['reply by']) t = t.replace(/ by \{\s*reply by\s*\}( \([A-Za-z ]+ time\))?/gi, '');
   if (!v.position) t = t.replace(/ for the position of \{\s*position\s*\}/gi, '');
   t = t.replace(/\{\s*([^{}]*?)\s*\}/g, (all, k) => { const x = v[key(k)]; return x == null ? all : x; });
   return t.replace(/[ \t]+\n/g, '\n');

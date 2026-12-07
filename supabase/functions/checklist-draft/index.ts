@@ -36,6 +36,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
+import { agencyProfile, zoneDay } from '../_shared/agency.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 
 /* A Business setting as app_setting(key, at) answers it: the newest row
@@ -43,7 +44,7 @@ import { prompts, promptRefusal } from '../_shared/prompts.ts';
    app_setting itself is closed to a caller's session. */
 function settingsAt(data: unknown, test: RegExp): Record<string, number> {
   const d = (data || {}) as Record<string, unknown>;
-  const day = String(d.today || new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10));
+  const day = String(d.today || zoneDay());
   const out: Record<string, number> = {};
   for (const r of (Array.isArray(d.settings) ? d.settings : []) as { key: string; from: string; value: number }[]) {
     if (test.test(r.key) && String(r.from).slice(0, 10) <= day) out[r.key] = Number(r.value);
@@ -190,6 +191,7 @@ Deno.serve(async (req) => {
       : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, clean(x)])) : v;
 
     const st = await db.rpc('app_settings_read');
+    await agencyProfile();
     const benchmarks = st.error ? {} : settingsAt(st.data, /^bench_/);
     const lk = await db.rpc('meta_links_list', { p_client: clientId });
     const link = lk && !lk.error && lk.data && !(lk.data as Record<string, unknown>).error

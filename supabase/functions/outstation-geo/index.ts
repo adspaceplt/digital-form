@@ -37,6 +37,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
+import { agencyProfile, zoneDay } from '../_shared/agency.ts';
 
 /* openrouteservice's one address (HeiGIT moved it off
    api.openrouteservice.org on 2026-11-24, which answers 410 since): the
@@ -51,7 +52,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
    app_setting itself is closed to a caller's session. */
 function settingsAt(data: unknown, test: RegExp): Record<string, number> {
   const d = (data || {}) as Record<string, unknown>;
-  const day = String(d.today || new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10));
+  const day = String(d.today || zoneDay());
   const out: Record<string, number> = {};
   for (const r of (Array.isArray(d.settings) ? d.settings : []) as { key: string; from: string; value: number }[]) {
     if (test.test(r.key) && String(r.from).slice(0, 10) <= day) out[r.key] = Number(r.value);
@@ -143,6 +144,7 @@ Deno.serve(async (req) => {
   const { data: stops } = await admin.from('outstation_stops').select('seq, lat, lng').eq('trip_id', tripId).order('seq');
   if (!t || !stops || !stops.length) return json({ error: 'not_found' }, 404, origin);
   const { data: setRead } = await supa.rpc('app_settings_read');
+  await agencyProfile();
   const set = settingsAt(setRead, /^outstation_office_/);
   const office = [Number(set.outstation_office_lng), Number(set.outstation_office_lat)];
   if (!isFinite(office[0]) || !isFinite(office[1])) return json({ error: 'no_office' }, 500, origin);
