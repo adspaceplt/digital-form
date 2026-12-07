@@ -941,7 +941,7 @@
                 return [x.id, x.name + (x.id === sug ? ' (suggested)' : '')];
               }) },
               { name: 'due', label: 'Complete by', type: 'date', value: v0.due_default || today, min: today, max: v0.due_max || '', required: true,
-                note: 'Ends at 11:59pm, Malaysia time.' }],
+                note: 'Ends at 11:59pm, ' + window.ADspaceClock.PLACE + ' time.' }],
             check: function (v) { return !v.due || v.due < today || (v0.due_max && v.due > v0.due_max) ? SAID['bad-due'] : ''; } }, function (v) {
             return rpc('voice_screen_send', { p_candidate: c.id, p_set: v.set || null, p_due: v.due }).then(function (r) {
               if (r.error || (r.data || {}).error) return said(r);

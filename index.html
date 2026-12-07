@@ -237,8 +237,8 @@
   var work = function (x) { return x >= 1 && x <= 5; };
   var HOL = {}, upTo = '';
   var esc = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  // Malaysia keeps UTC+8 all year.
-  var myt = function (plusDays) { return new Date(Date.now() + 8 * 3600e3 + (plusDays || 0) * 864e5); };
+  // The agency's clock (the profile's zone, js/clock.js).
+  var myt = function (plusDays) { return new Date(Date.now() + window.ADspaceClock.OFFSET + (plusDays || 0) * 864e5); };
   var iso = function (t) { return t.toISOString().slice(0, 10); };
   function readHolidays() {
     var cfg = window.ADSPACE_CONFIG || {};

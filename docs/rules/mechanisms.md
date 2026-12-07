@@ -50,7 +50,10 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   database function reads `agency(key)`, an edge function
   `_shared/agency.ts` (the email layout's wordmark and company line, the
   sender's fallback, every link and name it sends; `layout` and
-  `codeEmail` are async), and the links Worker its own settings
+  `codeEmail` are async; read again once a minute old, a failed read
+  keeping the last; `homeCode`, `homeSign`, `zoneOffset`, `zoneDay`,
+  `placeName` from the profile as last read, the request reading the
+  profile first; release 4, B2c, B3, B6), and the links Worker its own settings
   (`PORTAL_URL`, `HOME_URL`, `AGENCY_NAME`, `WORDMARK_URL`), set equal to
   the profile because the public key it reads with is not answered it.
   The country is the profile's too (release 18, 2026-11-28): `time_zone`,
@@ -62,7 +65,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   name, the client record's line, is `tax_label`; an official form field,
   SST Registration No., keeps its own words; QR's B1, 2026-12-07), and a page never types the zone, `+08:00`,
   `8 * 3600000`, `GMT+8` or `en-MY` (it reads `ADspaceClock.SUFFIX`, `.OFFSET`,
-  `.GMT` the label beside a time, `.dayNo(t)` a moment's calendar day as a
+  `.GMT` the label beside a time, `.PLACE` / `.PLACE_ZH` the country in "Malaysia time", `.ABBR` the zone's short name (MYT), `.dayNo(t)` a moment's calendar day as a
   count, `ADspaceAgency.time_zone`, `.locale`; 2026-11-29).
   A static file (a page's head and static markup, a manifest, robots.txt,
   the sitemap, `js/push-sw.js`) cannot read either (release 9,

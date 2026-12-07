@@ -80,6 +80,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   public.agency_tz()) - interval '3 months') at time zone public.agency_tz()`):
   `at time zone` binds before `-`, so the other order counts on UTC's
   calendar (2026-10-17, `portal_meetings`).
+- A scheduled job runs every hour at its minute and acts at the agency's hour, `where public.agency_hour_is(h[, day])`, never a fixed UTC hour chosen for one zone (release 4, B3, 2026-12-07); a reminder to colleagues asks `in_work_hours()` instead.
 - A day a function writes in words is `register_day` of its Malaysian day
   (`5 Sept 2026`), never `to_char(…, 'Mon')` (`Sep`, and the UTC day;
   2026-10-19, a moved date's notice).

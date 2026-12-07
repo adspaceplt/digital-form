@@ -53,6 +53,29 @@ export const profileNow = (): Record<string, string> => last;
 export const homeCode = (): string => String(last.currency || '');
 export const homeSign = (): string => String(last.currency_sign || '');
 
+/*
+ * The agency's clock (release 4, B3): the profile's `time_zone`, as last
+ * read (profileNow()).
+ *   zoneOffset(at)   its offset from UTC at that moment, in milliseconds
+ *   zoneDay(at)      that moment's day there, YYYY-MM-DD
+ *   placeName(lang)  the profile's country by name ('Malaysia'), as in
+ *                    "(Malaysia time)"
+ */
+export function zoneOffset(at: number = Date.now()): number {
+  const tz = String(last.time_zone || '');
+  if (!tz) return 0;
+  const p: Record<string, number> = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(Math.floor(at / 6e4) * 6e4))
+    .forEach((x) => { if (x.type !== 'literal') p[x.type] = Number(x.value); });
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(at / 6e4) * 6e4;
+}
+export const zoneDay = (at: number = Date.now()): string => new Date(at + zoneOffset(at)).toISOString().slice(0, 10);
+export function placeName(lang = 'en'): string {
+  const c = String(last.country || '');
+  try { return (c && new Intl.DisplayNames([lang], { type: 'region' }).of(c)) || c; } catch (_e) { return c; }
+}
+
 export async function agency(key: string): Promise<string> {
   const v = (await agencyProfile())[key];
   return v == null ? '' : String(v);
