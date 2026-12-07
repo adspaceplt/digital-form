@@ -10390,7 +10390,9 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .agrid-part { margin-bottom: 16px; }
 .agrid-part .viewhead { margin-top: 0; }
 .agrid-lvhost { display: none; }
-.agrid-wrap { margin-top: 12px; }
+/* The strips' own 12px under them is the step to what follows, so the
+   blocks under the head sit one distance apart (uxaudit `stack`). */
+.agrid-wrap { margin-top: 0; }
 .agrid { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
 .agrid th, .agrid td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
 .agrid thead th { border-top: 0; padding: 12px 12px 8px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
@@ -10416,7 +10418,7 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .agex-sign { font-weight: 600; }
 .agex-none { margin: 0; font-size: 13.5px; color: var(--ink-mute); }
 @media (max-width: 640px) {
-  .agrid-lvhost { display: block; margin-top: 8px; }
+  .agrid-lvhost { display: block; }
   .agrid { table-layout: auto; }
   .agrid thead th:first-child { width: auto; }
   .agrid th[scope="row"] { width: 55%; }
