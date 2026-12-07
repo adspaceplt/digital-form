@@ -41,7 +41,9 @@
   }
 
   var BUCKET = 'hiring', SIGN_SECS = 60, MAX_MB = 20;
-  var SOURCE = { jobstreet: 'JobStreet', linkedin: 'LinkedIn', indeed: 'Indeed', referral: 'Referral', website: 'Website', walk_in: 'Walk-in', other: 'Other' };
+  /* A candidate's Source names its key from the list kept in Settings
+     (`ADspaceAdmin.sourceName`, SOURCES 2026-12-07). */
+  function srcName(k) { var A = window.ADspaceAdmin; return A && A.sourceName ? A.sourceName('hiring', k) : (k || ''); }
   /* Where a candidate stands; the steps after New arrive with the later
      releases (invitations, scorecards, offer, Make colleague). */
   var STAGE = { new: ['New', 'is-off'], invited: ['Invited', 'is-warn'], interview: ['Interview', 'is-warn'], offer: ['Offer', 'is-warn'],
@@ -186,7 +188,7 @@
   function uniq(a) { var o = []; a.forEach(function (x) { if (x && o.indexOf(x) < 0) o.push(x); }); return o.sort(); }
   function matches(c) {
     if (!state.find) return true;
-    return [c.name, c.position, SOURCE[c.source] || ''].join(' ').toLowerCase().indexOf(state.find) > -1;
+    return [c.name, c.position, srcName(c.source)].join(' ').toLowerCase().indexOf(state.find) > -1;
   }
   /* The candidate's latest step on their page while it waits on the team
      (`hiring_step`, 2026-11-21): the list reads it in place of the stage,
@@ -241,12 +243,12 @@
     b.className = 'svc-row hir-row' + (c.removed_at ? ' is-off' : '') + (one ? ' is-upd' : '');
     var owners = (c.owners || []).join(', ');
     b.innerHTML = '<span class="svc-name"><b>' + esc(c.name) + '</b><small>' + esc([c.position, c.request_ref].filter(Boolean).join(' · ')) + '</small></span>' +
-      '<span class="hir-src">' + esc(SOURCE[c.source] || '') + '</span>' +
+      '<span class="hir-src">' + esc(srcName(c.source)) + '</span>' +
       '<span class="hir-own' + (owners ? '' : ' is-none') + '">' + (owners ? esc(owners) : '<span class="muted">—</span>') + '</span>' +
       '<span class="hir-day">' + esc(day(c.created_at)) + '</span>' +
       '<span class="hir-state">' + (one ? window.ADspaceGroup.upd(c.removed_at || c.last_step_at || c.created_at) : chip(c, true)) + '</span>' +
       /* A phone's second line: the position, then the source, each kept whole. */
-      '<span class="hir-line">' + [c.position, SOURCE[c.source], c.request_ref].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</span>' +
+      '<span class="hir-line">' + [c.position, srcName(c.source), c.request_ref].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</span>' +
       '<span class="hir-go">' + CHEV + '</span>';
     b.addEventListener('click', function () { state.open = c.id; state.pane = 'overview'; setUrl(); openRec(c.id); });
     return b;
@@ -327,7 +329,7 @@
     var panes = {
       overview: '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">Details</h4></div><dl class="ovfacts">' +
           (keeps ? fact('Email', esc(c.email)) + fact('Phone', c.phone ? esc(window.ADspaceAPI.phoneWord(c.phone)) : '') : '') + fact('Position', esc(c.position)) +
-          fact('Source', esc(SOURCE[c.source] || '')) + fact('Added', esc(day(c.created_at))) +
+          fact('Source', esc(srcName(c.source))) + fact('Added', esc(day(c.created_at))) +
           /* The application's reference (ONE REQUEST REFERENCE, 2026-11-26). */
           (c.request_ref ? fact('Reference', esc(c.request_ref)) : '') + fact('CV', cv) +
           (keeps ? fact('Note', c.note ? esc(c.note) : '', 'is-pre') : '') + '</dl></section>' +
@@ -351,7 +353,7 @@
       '<div class="panel hir-headcard">' +
         '<div class="rec-id is-nomark hir-head">' +
           '<div class="rec-who"><div class="rec-name"><h2>' + esc(c.name) + '</h2></div><p class="rec-id-meta">' +
-            [c.request_ref, c.position, SOURCE[c.source]].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') +
+            [c.request_ref, c.position, srcName(c.source)].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') +
             (role !== 'admin' ? ' · <span class="nb">' + esc(ROLE[role] || '') + '</span>' : '') + '</p></div>' +
           '<div class="rec-ctl">' + chip(c) +
             (menu ? '<span class="team-act"><button class="kmenu-btn" type="button" data-h="menu" aria-label="More actions" aria-expanded="false">' + DOTS + '</button>' +
@@ -2149,6 +2151,14 @@
     ['source', 'hirSource'], ['cv_url', 'hirCvUrl'], ['note', 'hirNote']];
   function openSheet(c) {
     state.editing = c ? { id: c.id, updated_at: c.updated_at } : { idem: newKey() };
+    /* The sources offered: the active ones, and the one the candidate holds. */
+    var A = window.ADspaceAdmin, fillSrc = function () {
+      var now = $('hirSource').value || (c && c.source) || '';
+      $('hirSource').innerHTML = A.sourceOptions('hiring', c && c.source, 'Choose a source');
+      $('hirSource').value = now;
+    };
+    fillSrc();
+    if (!A.sources('hiring').length) A.sourcesReload().then(fillSrc);
     FIELDS.forEach(function (x) { $(x[1]).value = c && c[x[0]] != null ? c[x[0]] : ''; });
     $('hirCvFile').value = '';
     $('hirCvHeld').hidden = !(c && c.cv_path);

@@ -520,8 +520,8 @@
 
   /* Clients lost, judged on the period before and on the churn alert: churn
      above it reads Above alert whatever the count did. */
-  /* A source reads as Clients names it (Referral, Walk-in), never its key. */
-  function srcWord(k) { var C = window.ADspaceCRM; return C && C.sourceWord ? C.sourceWord(k) : k; }
+  /* A source reads as Settings names it (Referral, Walk-in), never its key. */
+  function srcWord(k) { return window.ADspaceAdmin.sourceName('clients', k); }
 
   /* A move set ahead (CLIENT STAGE AHEAD, 2026-11-24) counts in the month
      it takes effect, once the database has made it; until then the tile
