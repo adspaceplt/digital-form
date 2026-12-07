@@ -503,7 +503,7 @@
         /* Read aloud as its words (metres, per cent), drawn short. */
         var said = { m: 'metres', '%': 'per cent', 'US$': 'US dollars' }, ag = window.ADspaceAgency || {};
         /* The home sign read as its currency's name (the profile's). */
-        try { if (ag.currency_sign && ag.currency) said[ag.currency_sign] = new Intl.DisplayNames(['en'], { type: 'currency' }).of(ag.currency).toLowerCase(); } catch (e) {}
+        try { if (ag.currency_sign && ag.currency) said[ag.currency_sign] = new Intl.DisplayNames(['en'], { type: 'currency' }).of(ag.currency); } catch (e) {}
         input.setAttribute('aria-label', (f.label || '') + (f.pre ? ', ' + (said[f.pre] || f.pre) : '') + (f.unit ? ', ' + (said[f.unit] || f.unit) : ''));
         wrap.appendChild(ub);
       } else {

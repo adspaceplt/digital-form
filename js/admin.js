@@ -7432,22 +7432,22 @@
     /* The Meta Malaysia benchmarks the Brand analysis weighs a budget
        against (2026-10-15, the client analysis playbook). */
     bench: { title: 'Ad benchmarks', keys: [
-      ['bench_cpr_low', 'Tier 1 from', 'rm', 'Property cost per result', 'Tier 1 from' + AGENCY.currency_sign, String],
-      ['bench_cpr_mid', 'Tier 2 from', 'rm', 'Property cost per result', 'Tier 2 from' + AGENCY.currency_sign, String],
-      ['bench_cpr_high', 'Tier 3 from', 'rm', 'Property cost per result', 'Tier 3 from' + AGENCY.currency_sign, String],
-      ['bench_cpr_top', 'Tier 3 up to', 'rm', 'Property cost per result', 'Tier 3 up to' + AGENCY.currency_sign, String],
-      ['bench_msg_min', 'Low', 'rm', 'Messaging cost per result', 'Messaging low' + AGENCY.currency_sign, String],
-      ['bench_msg_target', 'Target', 'rm', 'Messaging cost per result', 'Messaging target' + AGENCY.currency_sign, String],
-      ['bench_msg_max', 'High', 'rm', 'Messaging cost per result', 'Messaging high' + AGENCY.currency_sign, String],
-      ['bench_form_min', 'Low', 'rm', 'Lead form cost per result', 'Lead form low' + AGENCY.currency_sign, String],
-      ['bench_form_target', 'Target', 'rm', 'Lead form cost per result', 'Lead form target' + AGENCY.currency_sign, String],
-      ['bench_form_max', 'High', 'rm', 'Lead form cost per result', 'Lead form high' + AGENCY.currency_sign, String],
-      ['bench_cpm_min', 'Cost per 1,000 impressions, low', 'rm', 'Market', 'Impressions low' + AGENCY.currency_sign, String],
-      ['bench_cpm_max', 'Cost per 1,000 impressions, high', 'rm', 'Market', 'Impressions high' + AGENCY.currency_sign, String],
+      ['bench_cpr_low', 'Tier 1 from', 'rm', 'Property cost per result', 'Tier 1 from ' + AGENCY.currency_sign, String],
+      ['bench_cpr_mid', 'Tier 2 from', 'rm', 'Property cost per result', 'Tier 2 from ' + AGENCY.currency_sign, String],
+      ['bench_cpr_high', 'Tier 3 from', 'rm', 'Property cost per result', 'Tier 3 from ' + AGENCY.currency_sign, String],
+      ['bench_cpr_top', 'Tier 3 up to', 'rm', 'Property cost per result', 'Tier 3 up to ' + AGENCY.currency_sign, String],
+      ['bench_msg_min', 'Low', 'rm', 'Messaging cost per result', 'Messaging low ' + AGENCY.currency_sign, String],
+      ['bench_msg_target', 'Target', 'rm', 'Messaging cost per result', 'Messaging target ' + AGENCY.currency_sign, String],
+      ['bench_msg_max', 'High', 'rm', 'Messaging cost per result', 'Messaging high ' + AGENCY.currency_sign, String],
+      ['bench_form_min', 'Low', 'rm', 'Lead form cost per result', 'Lead form low ' + AGENCY.currency_sign, String],
+      ['bench_form_target', 'Target', 'rm', 'Lead form cost per result', 'Lead form target ' + AGENCY.currency_sign, String],
+      ['bench_form_max', 'High', 'rm', 'Lead form cost per result', 'Lead form high ' + AGENCY.currency_sign, String],
+      ['bench_cpm_min', 'Cost per 1,000 impressions, low', 'rm', 'Market', 'Impressions low ' + AGENCY.currency_sign, String],
+      ['bench_cpm_max', 'Cost per 1,000 impressions, high', 'rm', 'Market', 'Impressions high ' + AGENCY.currency_sign, String],
       ['bench_cpl_rise', 'Yearly rise in cost per lead', 'adj', 'Market', 'Cost per lead rise', pctOf],
       ['bench_reels_share', 'Reels share of impressions', 'share0', 'Market', 'Reels share', pctOf],
       ['bench_ad_spend_pct', 'Ad spend share of the budget', 'share', 'Budget rules', 'Ad spend', pctOf],
-      ['bench_adset_daily', 'Minimum daily budget per ad set', 'rm', 'Budget rules', 'Ad set daily' + AGENCY.currency_sign, String]] },
+      ['bench_adset_daily', 'Minimum daily budget per ad set', 'rm', 'Budget rules', 'Ad set daily ' + AGENCY.currency_sign, String]] },
     /* How long health data is kept (2026-10-18, Team audit 12): PDPA 2010. */
     /* The longest an overseas approval runs, and how often a waiting request
        reminds the admins (2026-10-24). */
