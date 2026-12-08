@@ -101715,9 +101715,9 @@ begin
   /* To approve: a supplier waiting for approval, at Suppliers Work. */
   if public.module_on('suppliers') and public.allowed('suppliers', 'work') then
     v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'supplier:' || x.id,
-        'group', 'approve', 'title', 'Supplier ' || x.name,
+        'group', 'approve', 'title', 'Supplier: ' || x.name,
         'since', x.updated_at,
-        'note', 'Waiting for approval since ' || public.team_mail_day((x.updated_at at time zone public.agency_tz())::date),
+        'note', 'Pending approval since ' || public.team_mail_day((x.updated_at at time zone public.agency_tz())::date),
         'url', '/admin/?s=suppliers&supplier=' || x.id) order by x.updated_at)
       from public.suppliers x where x.status = 'pending'), '[]'::jsonb);
   end if;
