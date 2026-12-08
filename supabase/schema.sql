@@ -100305,7 +100305,7 @@ select public.functions_tidy();
 --     delete restrict). A required file with an audience asks only that
 --     department's colleagues (`handbook_due`, `handbook_acks`);
 --     `handbook_audience_set(p_id, p_department)`, at `team.handbook` Work,
---     filed `handbook.edited` Audience: Everyone → {department}.
+--     filed `handbook.edited` Department: All departments → {department}.
 --   * Every function naming a department takes and answers its id:
 --     `departments_list` (`id` beside the key), `department_save`,
 --     `department_delete`, `department_set_active`,
@@ -101450,7 +101450,7 @@ begin
   update public.handbook_docs h set department_id = p_department, updated_at = now() where h.id = d.id;
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'handbook.edited', d.title,
-          'Audience: ' || coalesce(v_from, 'Everyone') || ' → ' || coalesce(v_to, 'Everyone'));
+          'Department: ' || coalesce(v_from, 'All departments') || ' → ' || coalesce(v_to, 'All departments'));
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.handbook_audience_set(uuid, uuid) from public, anon;

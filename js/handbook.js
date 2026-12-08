@@ -84,7 +84,7 @@
     mismatch: 'That does not match. Type the title exactly as shown.',
     'bad-department': 'Choose a department from the list.'
   };
-  /* A file's audience (DEPARTMENTS BY ID, 2026-12-08): everyone, or one
+  /* A file's department (DEPARTMENTS BY ID, 2026-12-08): all, or one
      department from the one list kept in Settings, by its id. A required
      file for one department asks its colleagues alone. */
   function deptName(id) { var A = window.ADspaceAdmin; return id && A && A.deptName ? A.deptName(id) : ''; }
@@ -94,7 +94,7 @@
     if (!sel) return;
     var list = (A && A.depts ? A.depts() : []).filter(function (x) { return x.active || x.id === current; });
     sel.innerHTML = '';
-    sel.add(new Option('Everyone', ''));
+    sel.add(new Option('All departments', ''));
     list.forEach(function (x) { sel.add(new Option(x.name, x.id)); });
     sel.value = current || '';
   }

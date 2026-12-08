@@ -2397,7 +2397,7 @@
     taken: 'A department with this name already exists.', 'criteria-needed': 'Enter all five criteria to include this department in the prize.',
     'bad-criteria': 'Enter all five criteria, each of 2 to 60 characters.', 'not-found': 'This department no longer exists.',
     'in-use': 'This department is still in use and cannot be deleted.',
-    'admin-only': 'Only an admin can delete a department with levels in Team › Access. Please ask an admin.'
+    'admin-only': 'This department has levels in Team › Access. Please ask an admin to delete it.'
   };
   function depSaid(r) {
     var d = r && r.data, e = r && (r.error || (d && d.error));
