@@ -613,9 +613,9 @@ only after a profile link had been typed, so the commonest way to key somebody
 in twice, their name and nothing else yet, was the one path that said nothing.
 
 **A code leads its line, and a picker reads the way its directory does.** A
-client select printed `Brew Garten · AC104`, so the IDs started wherever each
+client select printed `Example Brewhouse · AC104`, so the IDs started wherever each
 name happened to end and somebody looking for one read every line from the
-left. A fixed-width code first (`AC104 · Brew Garten`) stands in one column,
+left. A fixed-width code first (`AC104 · Example Brewhouse`) stands in one column,
 which is the only way a list of IDs can be scanned. The same select listed
 every record alphabetically in one run; it now takes the Clients directory's
 own bands and order (Leads, Clients, Past clients, newest ID first), because a
@@ -1420,7 +1420,7 @@ in front of their name.** The creators list gave every row a neutral monogram
 disc, on the reasoning that a contacts list has always used one. It does not
 work here and the reason was already written two paragraphs up: most of this
 roster is Chinese names, so a first character index puts nearly everything in
-one bucket, and 是yy呀 and 是甜甜啊 draw the same grey circle. Five identical
+one bucket, and 是ab呀 and 是示例啊 draw the same grey circle. Five identical
 discs over five identical `rednote` chips over five identical `RM 360` is
 decoration standing exactly where information should be. The disc is gone and
 the row carries the **record** instead: where they post, how many campaigns
@@ -1616,7 +1616,7 @@ moment instead.
 **A state hangs off the end of the line, never off the end of the name.** A
 chip written straight after a title starts at a different x on every card,
 because titles are different lengths: 恩比 put `Pending draft` at 205px and
-Vini168小队长 put it at 325px, so a column of cards could not be read down for
+Demo168示例名 put it at 325px, so a column of cards could not be read down for
 where each one had got to, which is the one thing the chip is there for. Every
 card head pins it instead: `.booking-head` right-aligns it with `margin-left:
 auto`, and `.kcard-head` puts it **second from the end, beside the ⋯**, which
@@ -1923,9 +1923,9 @@ row says nothing while it holds and names the exception **beside the name**, not
 in a column of its own. Drop the column; keep the chip.
 
 **A number is not a link until it carries the country.** A Malaysian mobile is
-keyed `0143132195`, and stripping the punctuation gave `wa.me/0143132195`, which
+keyed `0120000004`, and stripping the punctuation gave `wa.me/0120000004`, which
 is not a number anywhere: the country code is missing and the leading zero is a
-national prefix. Prefixing `6` keeps the zero and gives `60143132195`, the same
+national prefix. Prefixing `6` keeps the zero and gives `60120000004`, the same
 thing as 60 plus the number without it. A number already carrying its code is
 left alone, and one with no leading zero takes its client's market, because a
 Singapore mobile has eight digits and no prefix to replace. One builder, so the
@@ -2311,9 +2311,7 @@ still sits on top of the shared one.
   not the invoice number. rednote (lower case, the brand sets it that way), never Xiaohongshu and never RedNote; Post, never Note.
 - Placeholders: the field's name or John Doe, john@adspacestudios.com,
   COMPANY NAME SDN BHD; never a real client or creator.
-- Brand names exactly: ADspace, S P Setia, CraftStone, Home Leader, The
-  Mill International, EV SUN, Foodince, Furiku Matcha, HKL Lim, HKL Lim
-  Motorsport, Star Living, Niro Granite, Dale & Cecil, Dale.
+- Brand names exactly as the client's record holds them: ADspace, never Adspace.
 - Chinese is localised, not translated; same tokens, font stack swapped.
 - No dashes in copy where avoidable. Dates `12 Sept 2026`, months
   `Oct 2026`, money `RM 8,490.00`.
@@ -2376,7 +2374,7 @@ still sits on top of the shared one.
   links (a manager forwards a link); the portal opens them by the same
   links. Pages: `/admin/`, `/client/`, `/creators/`, `/review/`.
 - **A readable address never carries access.** A client's `slug`
-  (`hkl-lim-team`, set once from the name, never following a rename)
+  (`xyz-example-team`, set once from the name, never following a rename)
   travels in the console address only: `/admin/?s=clients&client=<slug>`,
   behind Supabase Auth and RLS, where guessing a name reaches a sign-in
   page and nothing else. `/creators/` and `/review/` are opened by the

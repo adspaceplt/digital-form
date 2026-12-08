@@ -118,7 +118,7 @@ mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
   Requested, Answered, Service rating, NPS and Account manager score (the
   manager's own score, a dash where `feedback_sees_manager` withholds it);
   on a narrow pane the two counts give way.
-- `tests/feedbacksql.js` holds the database, `tests/feedbackui.js` the record's tab, Request feedback and the figures; the walk seeds Laman Citra's
+- `tests/feedbacksql.js` holds the database, `tests/feedbackui.js` the record's tab, Request feedback and the figures; the walk seeds Example Gardens's
   Service rating open (`fbwalkopen234567`), its Performance review answered
   and an earlier low Service rating.
 

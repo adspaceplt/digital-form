@@ -617,7 +617,7 @@ Deno.serve(async (req) => {
        never against its best ad (the user, 2026-10-16). */
     /* Every ad that spent counts, a result left empty as none: an ad that
        spent and brought nothing is part of what the objective cost
-       (2026-11-13: CraftStone's Leads read S$11.62 a lead, not S$12.19,
+       (2026-11-13: Example Stone's Leads read S$11.62 a lead, not S$12.19,
        with two ads that brought no lead left out). */
     const groupAvg = (a: Record<string, unknown>) => {
       const g = adRows.filter((b) => !marked(b) && groupOf(b) === groupOf(a) && num(b.spend) !== null);

@@ -165,9 +165,7 @@ Moved whole from `DESIGN.md` §6, which keeps a one-line pointer here; read whol
   user, 2026-10-31), and its wording states a fact about the client's own
   record, never asks them to buy or sign, or Meta files it as Marketing.
 - ADspace alone, never "ADspace Studio" (a strict rule).
-- Brand names exactly: ADspace, S P Setia, CraftStone, Home Leader, The Mill
-  International, EV SUN, Foodince, Furiku Matcha, HKL Lim, HKL Lim Motorsport,
-  Star Living, Niro Granite, Dale & Cecil, Dale, Gadang Holdings Berhad.
+- Brand names exactly as the client's record holds them: ADspace, never Adspace.
 - Chinese is localised, not translated: 下午2:00, never pm; a figure and its unit with no space (42分钟); the full-width comma (2026-10-20, POR-3, VER-1).
 - No dashes in copy where avoidable. Dates `12 Sept 2026`, months `Oct 2026`,
   money `RM 8,490.00`, agreement prose `16 September 2026`.

@@ -10,7 +10,7 @@
 --   name with no space and edited per person, in Team and by the colleague
 --   in My namecard.
 --   1. `team_members.card_slug`: made from the name as the colleague is
---      added (Xue Yi reads `xueyi`), numbered where taken (`-2`), and never
+--      added (Sam Doe reads `samdoe`), numbered where taken (`-2`), and never
 --      following a rename. Team edits it; an empty value is made again from
 --      the name. One slug is never both a card's and a short link's, whichever
 --      came first (`slug-taken`).
@@ -45,7 +45,7 @@ begin
 end $$;
 
 /* A name as a slug: lower case letters and digits, no space (the user,
-   2026-10-03: Xue Yi reads xueyi). */
+   2026-10-03: Sam Doe reads samdoe). */
 create or replace function public.card_slug_base(p_name text)
 returns text language sql immutable as $$
   select coalesce(nullif(left(regexp_replace(lower(coalesce(p_name, '')), '[^a-z0-9]+', '', 'g'), 70), ''),

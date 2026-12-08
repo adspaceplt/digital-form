@@ -26,7 +26,7 @@
  *
  *   ADspaceConfirm.ask({ title, body, go, tone }, onYes)
  *   ADspaceConfirm.ask({ …, field: { label, placeholder, rows, required } }, onYes)
- *   ADspaceConfirm.ask({ …, field: { …, match: 'HKL LIM' } }, onYes)
+ *   ADspaceConfirm.ask({ …, field: { …, match: 'XYZ EXAMPLE' } }, onYes)
  *   ADspaceConfirm.ask({ …, field: { …, choices: [['a','A'], …] } }, onYes)
  *   ADspaceConfirm.ask({ …, fields: […], check: function (values) { return 'Why not' or '' } }, onYes)
  *   ADspaceConfirm.ask({ …, wait: true }, function (v) { return promiseOf('' or 'Why not') })

@@ -4,14 +4,14 @@
 -- ===========================================================================
 -- WHY (the user, 2026-10-29: "salutation is Mrs but why would it show Mrs
 -- Ms xxx", then "check for other salutation as well"): Send to Bukku put
--- the contact's salutation before the name Bukku held, Ms Agnes Ang, and
--- read Mrs Ms Agnes Ang. Every place a name follows its salutation is held
+-- the contact's salutation before the name Bukku held, Ms Jane Roe, and
+-- read Mrs Ms Jane Roe. Every place a name follows its salutation is held
 -- to one rule.
 --
 -- WHAT CHANGED
 --   * `contact_named(p_salutation, p_name)` (internal): the salutation,
 --     then the name with any salutation it opens on taken off (Mrs and
---     Ms Agnes Ang read Mrs Agnes Ang; two-word titles whole, never Tan);
+--     Ms Jane Roe read Mrs Jane Roe; two-word titles whole, never Tan);
 --     no salutation, the name as it stands. `ADspaceWords.person` reads it
 --     alike on the pages.
 --   * `contact_greeting` greets through it where a salutation is set (it

@@ -3,7 +3,7 @@
 -- approved supplier is sent an update link, a bank change is approved again
 -- (2026-10-20)
 -- ===========================================================================
--- WHY (the user, 2026-10-20, on BRIQ PACKAGING's record: an Active supplier
+-- WHY (the user, 2026-10-20, on EXAMPLE PACKAGING's record: an Active supplier
 -- whose details form stood open until 2 Nov, and "if one supplier that has
 -- been registered and approved by our company would like to change record,
 -- how could this be done from supplier side?"): a form link outlived the

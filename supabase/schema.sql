@@ -69,8 +69,8 @@ alter table public.clients add column if not exists updated_at timestamptz not n
 
 -- What an e-invoice needs. Every one of these is mandatory before a client can
 -- become active, because a client we cannot invoice is not a client. The legal
--- name is kept apart from the display name: "Laman Citra" is what the team
--- says, "S P SETIA BERHAD" is what goes on the invoice, in capitals.
+-- name is kept apart from the display name: "Example Gardens" is what the team
+-- says, "EXAMPLE PROPERTY BERHAD" is what goes on the invoice, in capitals.
 alter table public.clients add column if not exists legal_name        text;
 alter table public.clients add column if not exists company_no_old    text;   -- the pre-2019 format
 alter table public.clients add column if not exists tin               text;
@@ -1734,7 +1734,7 @@ update public.services set min_months = 6
 -- The console carried the record in the address as a UUID
 -- (/admin/?s=clients&client=8f3a1b2c-...), which nobody can read, recognise
 -- or paste into a message and have a colleague know where it goes. A slug
--- taken from the name does all three: /admin/?s=clients&client=hkl-lim-team.
+-- taken from the name does all three: /admin/?s=clients&client=xyz-example-team.
 --
 -- It is set once, from the name, and does not follow a rename: an address
 -- that changes under the people who have it is worse than one that reads a
@@ -11125,7 +11125,7 @@ alter table public.team_members add column if not exists card_on boolean not nul
 --   name with no space and edited per person, in Team and by the colleague
 --   in My namecard.
 --   1. `team_members.card_slug`: made from the name as the colleague is
---      added (Xue Yi reads `xueyi`), numbered where taken (`-2`), and never
+--      added (Sam Doe reads `samdoe`), numbered where taken (`-2`), and never
 --      following a rename. Team edits it; an empty value is made again from
 --      the name. One slug is never both a card's and a short link's, whichever
 --      came first (`slug-taken`).
@@ -11160,7 +11160,7 @@ begin
 end $$;
 
 /* A name as a slug: lower case letters and digits, no space (the user,
-   2026-10-03: Xue Yi reads xueyi). */
+   2026-10-03: Sam Doe reads samdoe). */
 create or replace function public.card_slug_base(p_name text)
 returns text language sql immutable as $$
   select coalesce(nullif(left(regexp_replace(lower(coalesce(p_name, '')), '[^a-z0-9]+', '', 'g'), 70), ''),
@@ -14040,9 +14040,9 @@ end $$;
 -- two. Runs after REPORT PARTNERS (report_partners, sm_report_snapshot).
 --
 -- WHAT CHANGED (the user, 2026-10-06)
---   The partner is the client: The Peakle Creative is billed and has its
---   portal, and ADspace services Peakle's own clients (SKS City Mall JBCC)
---   under Peakle's name. So the report is made under Peakle and set, report
+--   The partner is the client: Example Partner Creative is billed and has its
+--   portal, and ADspace services Example Partner's own clients (Example City Mall)
+--   under Example Partner's name. So the report is made under Example Partner and set, report
 --   by report, to the partner's logo and the brand it covers.
 --   1. `sm_reports.partner_id` (the partner whose logo the PDF carries) and
 --      `sm_reports.brand_name` (the brand the report covers), both empty
@@ -14264,8 +14264,8 @@ update public.team_roles set access = access || '{"reports.whitelabel": "work"}'
 -- two. Runs after WHITE LABEL ON THE CLIENT.
 --
 -- WHAT CHANGED (the user, 2026-10-07)
---   The partner is the client (Peakle), and Peakle's own clients (A, B, C)
---   are its brands. A report for Client A must not take Peakle's own month,
+--   The partner is the client (Example Partner), and Example Partner's own clients (A, B, C)
+--   are its brands. A report for Client A must not take Example Partner's own month,
 --   nor share its AI quota with Client B.
 --   1. `client_brands` (RLS on, no policy, no grant): a client's saved
 --      brands, a name each (unique within the client, any case), stood down
@@ -15612,11 +15612,11 @@ end $$;
 --      (`/card/?k=`), which never changes, so a printed code survives an
 --      edited slug.
 --   2. `card_slug_from(name, email)`: the name's letters and digits run
---      together (Xue Yi reads `xueyi`); a name with none, written in Chinese,
+--      together (Sam Doe reads `samdoe`); a name with none, written in Chinese,
 --      takes the sign-in email's name (`qiaorou@…` reads `qiaorou`).
 --      `team_card_slug` makes an empty slug from it.
---   3. `card_slug_free` numbers a taken slug without a dash (`xueyi2`, never
---      `xueyi-2`). Live on 2026-10-07 every card's slug was its name with no
+--   3. `card_slug_free` numbers a taken slug without a dash (`samdoe2`, never
+--      `samdoe-2`). Live on 2026-10-07 every card's slug was its name with no
 --      dash, so no slug moves.
 --   Short Links reads the cards' slugs from `team_members` (every colleague
 --   reads it, `team_read`), so it needs no function.
@@ -28023,7 +28023,7 @@ grant execute on function public.client_contact_make_primary(uuid) to authentica
 -- the two.
 --
 -- WHAT CHANGED (the user, 2026-10-19, of Needs attention listing Brew
--- Garten's and Star Living's checklists at 1,092 days: "These shouldnt be
+-- Garten's and Example Living's checklists at 1,092 days: "These shouldnt be
 -- inside … since we previously did manually")
 --   `client_checklists_due()` lists an Active client's checklist not signed
 --   only where the checklist was started in the portal, or the client first
@@ -28156,7 +28156,7 @@ select public.functions_tidy();
 -- approved supplier is sent an update link, a bank change is approved again
 -- (2026-10-20)
 -- ===========================================================================
--- WHY (the user, 2026-10-20, on BRIQ PACKAGING's record: an Active supplier
+-- WHY (the user, 2026-10-20, on EXAMPLE PACKAGING's record: an Active supplier
 -- whose details form stood open until 2 Nov, and "if one supplier that has
 -- been registered and approved by our company would like to change record,
 -- how could this be done from supplier side?"): a form link outlived the
@@ -30492,7 +30492,7 @@ end $$;
 -- Safe to run twice. Rollback at the foot. Mirrored byte for byte in
 -- supabase/schema.sql under the same banner; tests/smsql.js compares the two.
 --
--- WHY (the user, 2026-10-25, of Roro's September report: "does it show and
+-- WHY (the user, 2026-10-25, of Example Shop's September report: "does it show and
 -- include the roas data and commentary?"): a Sales ad held its purchases and
 -- its cost per purchase, never what the purchases were worth, so no return
 -- could be read.
@@ -31874,9 +31874,9 @@ grant execute on function public.invoice_email_template_get() to authenticated;
 -- name, so its record shows it (2026-10-29)
 -- ===========================================================================
 -- WHY (the code review of 2026-10-29, finding 2): `invoice_email_done`
--- filed the reminder under the registered name (LAMAN CITRA SDN BHD), but
+-- filed the reminder under the registered name (EXAMPLE GARDENS SDN BHD), but
 -- a client's Record of changes and Recent activity read the rows filed
--- under its name (Laman Citra), so no reminder ever showed there.
+-- under its name (Example Gardens), so no reminder ever showed there.
 --
 -- WHAT IT CHANGES
 --   `invoice_email_done` (restated whole from OVERDUE INVOICE REMINDERS)
@@ -32092,14 +32092,14 @@ where not exists (select 1 from public.meeting_message_template);
 -- ===========================================================================
 -- WHY (the user, 2026-10-29: "salutation is Mrs but why would it show Mrs
 -- Ms xxx", then "check for other salutation as well"): Send to Bukku put
--- the contact's salutation before the name Bukku held, Ms Agnes Ang, and
--- read Mrs Ms Agnes Ang. Every place a name follows its salutation is held
+-- the contact's salutation before the name Bukku held, Ms Jane Roe, and
+-- read Mrs Ms Jane Roe. Every place a name follows its salutation is held
 -- to one rule.
 --
 -- WHAT CHANGED
 --   * `contact_named(p_salutation, p_name)` (internal): the salutation,
 --     then the name with any salutation it opens on taken off (Mrs and
---     Ms Agnes Ang read Mrs Agnes Ang; two-word titles whole, never Tan);
+--     Ms Jane Roe read Mrs Jane Roe; two-word titles whole, never Tan);
 --     no salutation, the name as it stands. `ADspaceWords.person` reads it
 --     alike on the pages.
 --   * `contact_greeting` greets through it where a salutation is set (it
@@ -32846,14 +32846,14 @@ grant execute on function public.maintenance_set(boolean, text, timestamptz, tim
 -- an entity by the brands it bills, word by word (2026-10-29)
 -- ===========================================================================
 -- WHY (the user, 2026-10-29: "Cant even find or lookup"): Add entity found
--- an entity by its registered name alone, as one phrase. S P Setia (Johor)
--- is billed as KESAS KENANGAN SDN. BHD., so "Setia" found nothing.
+-- an entity by its registered name alone, as one phrase. Example Property (Johor)
+-- is billed as EXAMPLE HOLDINGS SDN. BHD., so "Example" found nothing.
 --
 -- WHAT CHANGED
 --   * `billing_entities_find(p_q)` reads what is typed word by word: every
 --     word is found in the registered name, or in the name or Client ID of
---     a brand it bills that the reader sees ("setia" finds KESAS KENANGAN
---     SDN. BHD.; "kesas sdn" too). BRN digits, the ten, the scope and the
+--     a brand it bills that the reader sees ("example" finds EXAMPLE HOLDINGS
+--     SDN. BHD.; "example sdn" too). BRN digits, the ten, the scope and the
 --     refusals are as before.
 --
 -- ORDER: this file (connector), then the pages. Either order is safe: the
@@ -33278,7 +33278,7 @@ end $$;
 
 -- BUKKU PERSON BY ITS WORDS — Bukku's billing person is the contact whose
 -- every word Bukku's name holds, where it is the only one (2026-10-30; the
--- user: "my contact added as Ms Angel, but the Bukku record is Ms Angel
+-- user: "my contact added as Ms Amy, but the Bukku record is Ms Amy
 -- Lim. it says not same person"). The same words still come first; two
 -- contacts each inside Bukku's name are nobody. Send to Bukku already kept
 -- a name Bukku holds in full; the read now agrees with it. Safe to run
@@ -39813,7 +39813,7 @@ select 'task_past_days', date '2023-08-14', 30
 --   * `creator_mask_words`, `creator_mask_email`, `creator_mask_phone`,
 --     `creator_mask_text` and `creator_pay_masked(jsonb)` (internal): a name
 --     a letter a word (T** S*** Y***), an email its first two letters and
---     last before the @ (ha*******3@gmail.com), a number its first two and
+--     last before the @ (ja*******e@example.com), a number its first two and
 --     last four digits (60*****1234), an address its last part after a
 --     comma, a TIN its last four.
 --   * `creator_pay_form` answers `last` and `paid` masked (`masked` true) and
@@ -40985,8 +40985,8 @@ grant execute on function public.creator_earlier_job_add(uuid, text) to authenti
 -- GREETING BY WHOLE NAME — every WhatsApp greeting says the person's whole
 -- name, never its first word (2026-11-11)
 -- ===========================================================================
--- WHY (the user, 2026-11-11: "the name kept being cut short. Kai Sin but
--- Kai only"): a contact with no salutation, a creator and a colleague were
+-- WHY (the user, 2026-11-11: "the name kept being cut short. Mei Ling but
+-- Mei only"): a contact with no salutation, a creator and a colleague were
 -- greeted by the first word of their name, which cuts a Chinese name.
 --
 -- WHAT CHANGED
@@ -41010,7 +41010,7 @@ create or replace function public.contact_greeting(p_salutation text, p_name tex
 returns text
 language sql immutable set search_path = public as $$
   -- A salutation is said once, however the name was keyed (one set replaces
-  -- the one the name opens on); with none, the whole name (Kai Sin, never Kai).
+  -- the one the name opens on); with none, the whole name (Mei Ling, never Mei).
   select case when x.s <> '' then public.contact_named(x.s, x.n) else x.n end
     from (select btrim(coalesce(p_salutation, '')) as s,
                  btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')) as n) x
@@ -41152,8 +41152,8 @@ grant execute on function public.handbook_acks(uuid) to authenticated;
 -- is linked to the Bukku contact whose bill holds their earlier job ID
 -- (2026-11-12)
 -- ===========================================================================
--- WHY (the user, 2026-11-12: KJ3105 added to Gaby Low read Not billed; her
--- Bukku contact is Low Chee Guan, bill AB2608035): bills are read only for
+-- WHY (the user, 2026-11-12: KJ3105 added to Jane Doe read Not billed; her
+-- Bukku contact is John Doe, bill AB2608035): bills are read only for
 -- a creator linked to Bukku, and the link asked for approved payment
 -- details and matched by name, so a creator known by another name, with no
 -- details in the portal yet, could not be linked.
@@ -42555,7 +42555,7 @@ revoke all on function public.quote_price(jsonb, jsonb) from public, anon, authe
 -- name, and every word of it opens on a capital (2026-11-13)
 -- ===========================================================================
 -- WHY (the user, 2026-11-13: "force the creator payment Legal name to be
--- first letter always capital … Lim Raymond not Lim raymond"; "the account
+-- first letter always capital … Lee John not Lee john"; "the account
 -- holder, make it read only copy the Legal name, as we only can issue bill
 -- and transfer to this person with the same bank account name as legal
 -- name"): a set read "Wong chun seng", and the account holder could be
@@ -42564,8 +42564,8 @@ revoke all on function public.quote_price(jsonb, jsonb) from public, anon, authe
 -- WHAT CHANGED
 --   * `creator_pay_check` (the one check of every set: the creator's page,
 --     the team's Add details) opens every word of the legal name on a
---     capital, the rest as typed (LIM RAYMOND stays, lim raymond reads Lim
---     Raymond), and sets the account holder to the legal name whatever was
+--     capital, the rest as typed (LEE JOHN stays, lee john reads Lim
+--     Tom), and sets the account holder to the legal name whatever was
 --     sent.
 --
 -- ORDER: this file (connector), then the pages (the field read only). A page
@@ -48144,7 +48144,7 @@ create trigger sm_reports_lang_default before insert on public.sm_reports
 -- END OF REPORT LANGUAGE FROM THE MAIN CONTACT --------------------------------
 
 -- AN ADVERTISING REPORT COMPARES WITH A PUBLISHED ONE -------------------------
--- 2026-11-17, the user: Huna's 16 Oct to 15 Nov Advertising Report could
+-- 2026-11-17, the user: Example Employment's 16 Oct to 15 Nov Advertising Report could
 -- take a report asked for in between as its previous period. A new
 -- Advertising Report now compares with the latest published one of the
 -- client (and brand) that was not asked for and ends before it starts, its
@@ -48200,7 +48200,7 @@ begin
       /* It compares with the latest published Advertising Report that was
          not asked for and ends before this one starts, read from what the
          client was shown (its newest version not withdrawn); never a report
-         asked for in between (2026-11-17, Huna). */
+         asked for in between (2026-11-17, Example Employment). */
       if not coalesce(p_on_request, false) then
         select v.report_id, v.snapshot into pa, snap
           from public.sm_reports x
@@ -62250,7 +62250,7 @@ revoke all on function public.quote_extras(jsonb) from public, anon, authenticat
 -- ===========================================================================
 -- WHY: `activity_log` held no client id, and a client's Record of changes
 -- read its lines by subject, the name the line was written with; a rename
--- left the earlier lines behind (Bizgrowth Business Management, renamed
+-- left the earlier lines behind (Example Growth Business Management, renamed
 -- twice on 2026-11-27, showed 1 of its 24 lines). A record is traced by its
 -- id, never by its name.
 -- WHAT IT CHANGES
@@ -62493,7 +62493,7 @@ grant execute on function public.quotation_invoice_unlink(uuid, integer, text) t
 -- ===========================================================================
 -- QUOTATION BRAND AND COMPANY PICK (2026-11-27)
 -- ===========================================================================
--- WHY: ADP/QT2611-B02 kept the prospect's typed brand ("BIZGROWTH") after
+-- WHY: ADP/QT2611-B02 kept the prospect's typed brand ("EXAMPLE GROWTH") after
 -- a colleague saved it for one brand, "Lemmermeyer Malaysia", so its
 -- notifications, lists, PDF and link read the stale word; and a signed
 -- company that differed from the client record was left unflagged.

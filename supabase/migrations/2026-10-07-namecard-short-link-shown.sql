@@ -13,11 +13,11 @@
 --      (`/card/?k=`), which never changes, so a printed code survives an
 --      edited slug.
 --   2. `card_slug_from(name, email)`: the name's letters and digits run
---      together (Xue Yi reads `xueyi`); a name with none, written in Chinese,
+--      together (Sam Doe reads `samdoe`); a name with none, written in Chinese,
 --      takes the sign-in email's name (`qiaorou@…` reads `qiaorou`).
 --      `team_card_slug` makes an empty slug from it.
---   3. `card_slug_free` numbers a taken slug without a dash (`xueyi2`, never
---      `xueyi-2`). Live on 2026-10-07 every card's slug was its name with no
+--   3. `card_slug_free` numbers a taken slug without a dash (`samdoe2`, never
+--      `samdoe-2`). Live on 2026-10-07 every card's slug was its name with no
 --      dash, so no slug moves.
 --   Short Links reads the cards' slugs from `team_members` (every colleague
 --   reads it, `team_read`), so it needs no function.

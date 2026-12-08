@@ -3,8 +3,8 @@
 -- is linked to the Bukku contact whose bill holds their earlier job ID
 -- (2026-11-12)
 -- ===========================================================================
--- WHY (the user, 2026-11-12: KJ3105 added to Gaby Low read Not billed; her
--- Bukku contact is Low Chee Guan, bill AB2608035): bills are read only for
+-- WHY (the user, 2026-11-12: KJ3105 added to Jane Doe read Not billed; her
+-- Bukku contact is John Doe, bill AB2608035): bills are read only for
 -- a creator linked to Bukku, and the link asked for approved payment
 -- details and matched by name, so a creator known by another name, with no
 -- details in the portal yet, could not be linked.

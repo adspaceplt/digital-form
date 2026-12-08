@@ -2,7 +2,7 @@
 -- Safe to run twice. Rollback: run sm_report_create_for as the REPORTS ON
 -- REQUEST section of supabase/schema.sql defines it.
 -- AN ADVERTISING REPORT COMPARES WITH A PUBLISHED ONE -------------------------
--- 2026-11-17, the user: Huna's 16 Oct to 15 Nov Advertising Report could
+-- 2026-11-17, the user: Example Employment's 16 Oct to 15 Nov Advertising Report could
 -- take a report asked for in between as its previous period. A new
 -- Advertising Report now compares with the latest published one of the
 -- client (and brand) that was not asked for and ends before it starts, its
@@ -58,7 +58,7 @@ begin
       /* It compares with the latest published Advertising Report that was
          not asked for and ends before this one starts, read from what the
          client was shown (its newest version not withdrawn); never a report
-         asked for in between (2026-11-17, Huna). */
+         asked for in between (2026-11-17, Example Employment). */
       if not coalesce(p_on_request, false) then
         select v.report_id, v.snapshot into pa, snap
           from public.sm_reports x
