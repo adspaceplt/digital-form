@@ -293,8 +293,6 @@
   var TOKEN_KEY = 'adspace-perf-token';
   var UNLOCK_MS = 15 * 60 * 1000;
   var token = null;
-  /* When the database last extended the unlock: every call that carries the
-     token and is answered extends it to 15 minutes from then. */
   var lastUse = 0;
   function readToken() {
     try {
@@ -486,15 +484,7 @@
     }
   }
 
-  /* ---- Work in a review outlives the lock (QR, 2026-12-08) ----------------
-     The unlock ends 15 minutes after the database last served it, and typing
-     in a review asks nothing of the database, so a long review locked under
-     the person and the Save that followed closed the sheet with every score
-     typed. Now a person's own typing, pressing or scrolling in Performance
-     extends the unlock (never more than once in four minutes); two minutes
-     before it would end unused, the open review says so; and if it ends all
-     the same, what was typed and not saved is kept for this tab and put back
-     in the same review once the master code is entered again. */
+  /* Typing in a review outlives the lock (QR, 2026-12-08; docs/rules/performance.md). */
   var DRAFT_KEY = 'adspace-perf-draft';
   var TOUCH_MS = 4 * 60 * 1000, WARN_MS = 2 * 60 * 1000, DRAFT_MS = 60 * 60 * 1000;
   var sheetEdited = false, touching = false, warned = false;
@@ -503,7 +493,6 @@
   var keepOnClose = false;
   function draftFields() {
     return Array.prototype.filter.call($('pvBody').querySelectorAll('input[id], textarea[id], select[id]'), function (el) {
-      /* A ladder's letter and step follow its score; the score alone is kept. */
       return !/^pvS_.*[LP]$/.test(el.id) && !el.hasAttribute('data-nodraft') && (el.type || '') !== 'file';
     });
   }
@@ -512,7 +501,6 @@
     draftFields().forEach(function (el) { vals[el.id] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; });
     return vals;
   }
-  /* Puts typed values back into the review as drawn; answers how many. */
   function putVals(vals) {
     var back = 0;
     Object.keys(vals).forEach(function (id) {
@@ -543,7 +531,6 @@
     return null;
   }
   function dropDraft() { try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {} }
-  /* After the unlock: the review the draft came from, opened with it. */
   function restoreDraft() {
     var d = readDraft();
     if (!d) return false;
@@ -563,11 +550,9 @@
   function inPerf(el) {
     return !!(el && el.closest && (el.closest('#perfSheet') || el.closest('#teamPerfPane')));
   }
-  /* A person's own act in Performance: the review is marked edited, and the
-     unlock is extended where it has gone four minutes unused. */
+  /* A person's own act extends an unlock four minutes unused. */
   function onUse(e) {
     if (!e.isTrusted || !inPerf(e.target)) return;
-    /* Kept as it is typed, so a reload or a lock loses none of it. */
     if ((e.type === 'input' || e.type === 'change') && e.target.closest('#perfSheet') && st.mode === 'manage') { sheetEdited = true; keepDraft(); }
     if (!token || touching || Date.now() - lastUse < TOUCH_MS) return;
     touching = true;
@@ -576,9 +561,7 @@
   ['input', 'change', 'keydown', 'pointerdown', 'wheel'].forEach(function (k) {
     document.addEventListener(k, onUse, { capture: true, passive: true });
   });
-  /* Two minutes before an unused unlock ends, the open review says so; at the
-     end, the database is asked, so the lock comes while the person is here
-     and their typing is kept, never at the next Save. */
+  /* Warned before the end; at the end the lock comes on screen, never at Save. */
   setInterval(function () {
     if (!token) return;
     var idle = Date.now() - lastUse;
@@ -947,7 +930,6 @@
       opener: opener,
       onClose: function () {
         var dirty = sheetDirty;
-        /* Closed by the person: what they left unsaved is theirs to leave. */
         if (!keepOnClose) dropDraft();
         st.rec = null; st.editing = null;
         if (dirty && st.mode === 'manage' && token) loadMonth();
@@ -1014,14 +996,11 @@
     }
   }
 
-  /* The review last drawn, by its record and version. */
   var painted = '';
   function paintSheet() {
     var r = st.rec;
     if (!r) return;
-    /* The same draft drawn again (an issue's form opened, an issue logged or
-       voided) keeps what was typed in it and not yet saved (QR, 2026-12-08);
-       a save, or somebody else's version, draws what is stored. */
+    /* The same draft drawn again keeps its unsaved typing. */
     var key = [r.team_member_id, r.period, r.id ? r.rev : 0].join('|');
     var typed = manage() && sheetEdited && painted === key && r.status === 'draft' && $('pvBody') ? fieldVals() : null;
     painted = key;
@@ -1583,9 +1562,7 @@
   function save(then) {
     var r = st.rec;
     call('perf_save', { p_token: token, p_member: r.team_member_id, p_period: r.period,
-                        /* A review not yet begun is sent as version 0, so a
-                           colleague who began it meanwhile is never
-                           overwritten: the save is refused as stale. */
+                        /* Version 0: one begun meanwhile is refused as stale. */
                         p_payload: gather(), p_rev: r.id ? r.rev : 0 }, function (d) {
       if (then) { if (d.error) after(d); else { st.rec = d; then(d); } return; }
       after(d, 'Saved.');
