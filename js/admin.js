@@ -3713,9 +3713,9 @@
     'team.edited':           ['Team member edited', '', 'team'],
     'team.invited':          ['Invitation sent', '', 'team'],
     'team.revealed':         ['Personal detail shown', '', 'team'],
-    'team.group_added':      ['User group added', 'is-ok', 'team'],
-    'team.group_changed':    ['User group changed', 'is-warn', 'team'],
-    'team.group_removed':    ['User group removed', 'is-danger', 'team'],
+    'team.group_added':      ['Role added', 'is-ok', 'team'],
+    'team.group_changed':    ['Role changed', 'is-warn', 'team'],
+    'team.group_removed':    ['Role removed', 'is-danger', 'team'],
     /* Company assets (2026-12-05): each act on the register, under Team. */
     'asset.added':           ['Asset added', 'is-ok', 'team'],
     'asset.edited':          ['Asset edited', '', 'team'],
