@@ -14,7 +14,7 @@
 --      edited slug.
 --   2. `card_slug_from(name, email)`: the name's letters and digits run
 --      together (Sam Doe reads `samdoe`); a name with none, written in Chinese,
---      takes the sign-in email's name (`qiaorou@…` reads `qiaorou`).
+--      takes the sign-in email's name (`alexdoe@…` reads `alexdoe`).
 --      `team_card_slug` makes an empty slug from it.
 --   3. `card_slug_free` numbers a taken slug without a dash (`samdoe2`, never
 --      `samdoe-2`). Live on 2026-10-07 every card's slug was its name with no
