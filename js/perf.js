@@ -1278,7 +1278,7 @@
   var OPS_N = { posting: ['due', 'on_time'], timeline: ['reached', 'met'], sla: ['visits', 'met'] };
   var OPS_WORDS = { posting: [' post went live by its post date', ' posts went live by their post date'],
                     timeline: [' deadline met', ' deadlines met'],
-                    sla: [' review step ended within its limit', ' review steps ended within their limit'] };
+                    sla: [' review or revision done within its limit', ' reviews and revisions done within their limit'] };
   function opsHint(k, ops) {
     var f = ops && ops[k], n, ok, words;
     if (HINT_MOD[k] && !modOn(HINT_MOD[k])) return '';
@@ -1294,11 +1294,16 @@
     if (!f || !OPS_N[k]) return '';
     n = Number(f[OPS_N[k][0]]) || 0;
     ok = Number(f[OPS_N[k][1]]) || 0;
-    if (!n) return '<p class="perf-quiet">My Work: No data</p>';
+    /* Deadlines that fell before the task was entered count for nobody;
+       their number is said, never hidden (QR, 2026-12-09). */
+    var out = k === 'timeline' ? Number(f.left_out) || 0 : 0;
+    var outLine = out ? '<p class="perf-quiet">' + out + (out === 1 ? ' deadline not counted: the task was entered after it.'
+      : ' deadlines not counted: each task was entered after its deadline.') + '</p>' : '';
+    if (!n) return '<p class="perf-quiet">My Work: No data</p>' + outLine;
     /* One line in a half-width column; the whole sentence is its name. */
     words = OPS_WORDS[k][n === 1 ? 0 : 1];
     return '<button class="linkbtn perf-use" type="button" data-rate="' + k + '" data-v="' + Math.round(ok / n * 1000) / 10 + '"' +
-      ' aria-label="' + esc('My Work: ' + ok + ' of ' + n + ' on time. ' + ok + ' of ' + n + words + '. Use as the rate.') + '">My Work: ' + ok + ' of ' + n + ' on time</button>';
+      ' aria-label="' + esc('My Work: ' + ok + ' of ' + n + words + '. Use as the rate.') + '">My Work: ' + ok + ' of ' + n + ' on time</button>' + outLine;
   }
   function rateForm(r) {
     var ads = r.member && r.member.runs_ads;

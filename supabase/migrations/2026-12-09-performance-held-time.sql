@@ -17,7 +17,10 @@
 --     (`timeline` reached, met) and a new `sla` (visits, met): every visit
 --     to an internal review or revision step that ended in the month,
 --     charged to the owner holding it when it began, met within the step's
---     limit. Client satisfaction is unchanged.
+--     limit. A deadline nobody held on its day (a task entered after it) is
+--     nobody's, answered as `timeline.left_out` for its first holder; a
+--     colleague given a task past a deadline by its holder is measured on
+--     passing it on within the step's limit. Client satisfaction is unchanged.
 -- ORDER: this file, then the pages (an older page ignores `sla` and never
 --   sends the two keys).
 -- SAFE TO RUN TWICE: seeds guarded by `not exists`; create or replace.
@@ -123,7 +126,7 @@ declare
   today  date := (now() at time zone public.agency_tz())::date;
   h_ir   numeric := coalesce(public.perf_setting('sla_internal_review_hours', p_period), 72);
   h_rv   numeric := coalesce(public.perf_setting('sla_revision_hours', p_period), 48);
-  p_due integer; p_ok integer; t_reached integer; t_met integer; v_n integer; v_met integer;
+  p_due integer; p_ok integer; t_reached integer; t_met integer; t_out integer; v_n integer; v_met integer;
   s_n integer := 0; s_rate numeric;
 begin
   if to_regclass('public.ops_tasks') is null then return null; end if;
@@ -138,8 +141,8 @@ begin
      beyond, the final and a priority at the first move to client review or
      beyond; a date strictly by its day, a priority by its hour. It is
      charged to the owner holding the task when it was met, if on time, else
-     when its day ended; a deadline nobody held then (a task made after
-     its day) is not counted. */
+     when its day ended; a deadline nobody held then (a task entered after
+     its day) is nobody's, counted as left out for its first holder. */
   with tk as (
     select t.id, t.workflow_id, t.current_first_draft_due_at, t.current_final_due_at,
            public.ops_priority_by(coalesce(t.priority_at, t.created_at), t.priority_level) as prio_by
@@ -155,24 +158,24 @@ begin
       join public.ops_workflow_stages w on w.workflow_id = tk.workflow_id and w.key = e.to_value ->> 'stage_key'
   ),
   dl as (
-    select tk.id, tk.current_first_draft_due_at as due, false as prio,
+    select tk.id, 'first_draft'::text as kind, tk.current_first_draft_due_at as due, false as prio,
            (select min(mv.at) from mv where mv.id = tk.id
                and mv.g in ('internal_review', 'revision', 'client_review', 'approved', 'scheduled',
                             'live', 'performance', 'done', 'delivered')) as met_at
       from tk where tk.current_first_draft_due_at is not null
     union all
-    select tk.id, tk.current_final_due_at, false,
+    select tk.id, 'final', tk.current_final_due_at, false,
            (select min(mv.at) from mv where mv.id = tk.id
                and mv.g in ('client_review', 'approved', 'scheduled', 'live', 'performance', 'done', 'delivered'))
       from tk where tk.current_final_due_at is not null
     union all
-    select tk.id, tk.prio_by, true,
+    select tk.id, 'priority', tk.prio_by, true,
            (select min(mv.at) from mv where mv.id = tk.id
                and mv.g in ('client_review', 'approved', 'scheduled', 'live', 'performance', 'done', 'delivered'))
       from tk where tk.prio_by is not null
   ),
   judged as (
-    select dl.id, dl.met_at, (dl.due at time zone tz)::date as due_day,
+    select dl.id, dl.kind, dl.met_at, (dl.due at time zone tz)::date as due_day,
            case when dl.prio then dl.met_at is not null and dl.met_at <= dl.due
                 else dl.met_at is not null and (dl.met_at at time zone tz)::date <= (dl.due at time zone tz)::date end as ok,
            case when dl.prio then dl.due
@@ -182,13 +185,29 @@ begin
        and (dl.due at time zone tz)::date >= m_day and (dl.due at time zone tz)::date < m_end
   ),
   charged as (
-    select j.id, j.ok,
+    select j.*,
            (select a.team_member_id from public.ops_task_assignees a
              where a.task_id = j.id and a.responsibility = 'owner'
                and a.assigned_at <= case when j.ok then j.met_at else j.fell end
                and (a.ended_at is null or a.ended_at > case when j.ok then j.met_at else j.fell end)
              order by a.assigned_at desc limit 1) as member
       from judged j
+  ),
+  /* Inherited: a colleague handed a task already past a deadline's day by
+     the colleague who held it then is measured on passing it on within the
+     step's limit (a final the internal review's, a first draft or a
+     priority the revision's), once passed on or out of time. */
+  inherited as (
+    select a.team_member_id as member,
+           least(a.ended_at, c.met_at) is not null
+             and least(a.ended_at, c.met_at) - a.assigned_at
+                 <= make_interval(hours => (case when c.kind = 'final' then h_ir else h_rv end)::integer) as ok
+      from charged c
+      join public.ops_task_assignees a on a.task_id = c.id and a.responsibility = 'owner'
+       and a.assigned_at > c.fell and (c.met_at is null or a.assigned_at < c.met_at)
+     where not c.ok and c.member is not null and a.team_member_id <> c.member
+       and (least(a.ended_at, c.met_at) is not null
+            or now() - a.assigned_at > make_interval(hours => (case when c.kind = 'final' then h_ir else h_rv end)::integer))
   ),
   /* On-time posting: posts whose post day falls in the month and has
      passed, on a workflow with a Live step, not cancelled, that the
@@ -219,14 +238,22 @@ begin
      where a.assigned_at <= coalesce(p.live_at, ((p.pd + 1)::timestamp at time zone tz))
      group by p.id, p.pd, p.ld
   )
-  select (select count(*) from charged c where c.member = p_member),
-         (select count(*) from charged c where c.member = p_member and c.ok),
+  select (select count(*) from charged c where c.member = p_member)
+           + (select count(*) from inherited i where i.member = p_member),
+         (select count(*) from charged c where c.member = p_member and c.ok)
+           + (select count(*) from inherited i where i.member = p_member and i.ok),
+         /* Deadlines that fell before the task was entered: nobody's, and
+            named on the review beside the first person given the task. */
+         (select count(*) from charged c where c.member is null
+             and (select a.team_member_id from public.ops_task_assignees a
+                   where a.task_id = c.id and a.responsibility = 'owner'
+                   order by a.assigned_at limit 1) = p_member),
          (select count(*) from h),
          (select count(*) from h
            where (h.ld is not null and h.ld <= h.pd)
               or (not h.still and (h.last_end at time zone tz)::date < h.pd
                   and not exists (select 1 from charged c where c.id = h.id and c.member = p_member and not c.ok)))
-    into t_reached, t_met, p_due, p_ok;
+    into t_reached, t_met, t_out, p_due, p_ok;
 
   /* Response within SLA: every visit to an internal review or revision step
      that ended in the month, charged to the owner holding the task when it
@@ -266,7 +293,7 @@ begin
 
   return jsonb_build_object(
     'posting',  jsonb_build_object('due', p_due, 'on_time', p_ok),
-    'timeline', jsonb_build_object('reached', t_reached, 'met', t_met),
+    'timeline', jsonb_build_object('reached', t_reached, 'met', t_met, 'left_out', t_out),
     'sla',      jsonb_build_object('visits', v_n, 'met', v_met))
     || case when s_n > 0 then jsonb_build_object('satisfaction', jsonb_build_object('answers', s_n, 'rate', s_rate)) else '{}'::jsonb end;
 end $$;

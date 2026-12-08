@@ -4512,8 +4512,8 @@
     return (e && e.manager_id) || t.manager_id || t.created_by || '';
   }
   /* Assign to's first choice (QR, 2026-12-09): a hand-off opens on the
-     person in charge, never blank, and keeps the work where that is its
-     holder; any other step keeps it. Always changeable. */
+     person in charge, else the creator where that is the holder, never
+     blank; any other step keeps it. Always changeable. */
   /* The first of the choices the picker offers: the person in charge may
      take no tasks, so the creator, then keeping it, stand behind them. */
   function firstOffered(sel, ids) {
@@ -4524,8 +4524,8 @@
   }
   function handOffTo(key, t, cur) {
     if (!handsToColleague(key, t)) return cur ? '__keep' : '';
-    var who = inCharge(t);
-    return who && who !== cur ? who : cur ? '__keep' : '';
+    var who = [inCharge(t), t.created_by].filter(function (x) { return x && x !== cur; })[0];
+    return who || (cur ? '__keep' : '');
   }
   function handsOff(key, t) {
     var s = state.stages[t.workflow_id + '|' + key];
