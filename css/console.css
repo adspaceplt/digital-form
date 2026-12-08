@@ -7136,8 +7136,8 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
 }
 .stg-row:last-child { border-bottom: 0; }
 /* A switch's Undo is a shaded line of its card, under the row it changed. */
-.stg-card > .undobar-here { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--line-soft); padding: 8px 15px; }
-.stg-card > .undobar-here:last-child { border-bottom: 0; }
+:is(.stg-card, .stg-advin) > .undobar-here { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--line-soft); padding: 8px 15px; }
+:is(.stg-card, .stg-advin) > .undobar-here:last-child { border-bottom: 0; }
 .stg-what { display: grid; gap: 2px; min-width: 0; }
 .stg-name { margin: 0; font-weight: 500; color: var(--ink); }
 .stg-meta { margin: 0; font-size: 12.5px; color: var(--ink-mute); overflow-wrap: anywhere; }
@@ -8672,6 +8672,26 @@ button.pyn-row { font: inherit; color: inherit; cursor: pointer; }
 .stg-hit > svg { width: 15px; height: 15px; color: var(--ink-mute); }
 .stg-hit .stg-name, .stg-hit .stg-meta { display: block; }
 @media (hover: hover) { .stg-hit:hover { background: var(--sunk); } }
+/* Advanced (the Settings review R1, QR 2026-12-09): a card's rows set once
+   and rarely changed, folded under a line at its foot naming them, as a
+   row that opens something; the fold runs its rows' height. */
+.stg-advbtn {
+  display: grid; grid-template-columns: minmax(0, 1fr) 15px; align-items: center; gap: 12px; width: 100%;
+  padding: 10px 15px; min-height: 56px; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.stg-advbtn .stg-name, .stg-advbtn .stg-meta { display: block; }
+.stg-advbtn > svg { width: 15px; height: 15px; color: var(--ink-mute); transition: transform var(--t) var(--ease); }
+.stg-adv.is-open .stg-advbtn > svg { transform: rotate(90deg); }
+.stg-adv.is-open .stg-advbtn .stg-meta { display: none; }
+.stg-advbody { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+  transition: grid-template-rows var(--t-slow) var(--ease), opacity var(--t) var(--ease), visibility var(--t-slow); }
+.stg-adv.is-open .stg-advbody { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.stg-advin { overflow: hidden; min-height: 0; }
+.stg-adv.is-open .stg-advin { border-top: 1px solid var(--line-soft); }
+@media (hover: hover) { .stg-advbtn:hover { background: var(--sunk); } }
+/* The database plan's Edit, under the facts it changes. */
+.use-plan { margin-top: 12px; }
 /* A sheet's view strip (`select[data-strip]`, js/form.js): what the sheet
    shows, its own width at a desk and the column's on a phone (the one
    phone rule above), the strip's 12px to what it switches (2026-11-22:
