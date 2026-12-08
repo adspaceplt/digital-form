@@ -182,9 +182,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   11-argument invoice begin wrappers nothing calls since bukku-sync v26.
 - Email templates (`js/mailtpl.js`; the user, 2026-11-25: "Sorry
   inside Messages"): every email's wording has one place, Settings,
-  Messages, Email templates, a row a family (`mail-{rec}`, its line counting its templates and
-  how many are on, `ADspaceMailTpl.count`), each opening that family's
-  alone; no section's bar or ⋯ offers them (#1419's Edit email templates
+  Messages, Email templates, one row (`mail`, its line naming the families
+  its reader may open; the Settings review R1, 2026-12-09) opening the
+  sheet on the first, a view strip (`#mtRec`) naming each family, a tab
+  showing that family's alone; no section's bar or ⋯ offers them (#1419's Edit email templates
   removed): Client email templates
   (Quotation, Letter of Offer, Client letter; Overdue reminder, Invoice
   email; Feedback: Service rating and Performance review,
