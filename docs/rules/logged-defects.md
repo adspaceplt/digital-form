@@ -176,8 +176,3 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   loaded while the release's affected suites ran, twice, and passed alone
   at once; the same load-time cause as the Analytics and Settings entries
   above. Held here until it ships.
-- 2026-12-09, `depts` (found by release 10, one copy per setting, which
-  does not touch Settings › Office › Departments): through `gate.sh` it
-  fails on main 760c3e3 as on the branch (1280: a department added outside
-  the prize is not read back; a click times out at 30 s), and passes run
-  alone with `node tests/depts.js`. Held here until it ships.
