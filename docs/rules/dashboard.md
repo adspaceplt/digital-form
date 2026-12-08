@@ -53,8 +53,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   follow-ups due, clients they are in charge of with no call, visit or
   message for `watch_quiet_days`, their clients' sets waiting on the
   client past `watch_wait_days`, invoices overdue on their clients
-  (Billing at Manage, Bukku on) and last month's reports late on their
-  clients (Reports at Manage); seven at most, late first. Each kind asks
+  (Billing at Manage, Bukku on) and last month's reports late on the
+  clients they are person in charge of (Reports at Work; late past the due
+  day while not started, a draft, or published and not sent, said Not
+  sent; never in review or confirmed; `sm_reports_owed_items`, QR,
+  2026-12-09), each first and never cut; then seven at most, late first. Each kind asks
   its module and section as it is found and again as the card reads it
   (`morning_watch_kind_ok`), so a module off or access taken away hides it.
   Stored once a working morning from `watch_at` (pg_cron `morning-watch`,
@@ -276,7 +279,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   under that part's own policy; anyone else reads Active clients in that
   tile, and the lines are not read. No other value, revenue or fee.
 - Reports for last month (`sm_reports_owed(p_period)`,
-  `2026-10-07-reports-owed.sql`, Reports Full Access, client scope): the
+  `2026-10-07-reports-owed.sql`, Reports Full Access, client scope; its
+  rows `sm_reports_owed_items`, `late` and `unsent` as Morning watch reads
+  them, a published report not sent listed in Needs attention once late): the
   reports the months of that period ask for (their Reports ticks), found or
   not started, and every report made for the period no tick asked for (a
   report is the month's whose span holds its last day, else its calendar
