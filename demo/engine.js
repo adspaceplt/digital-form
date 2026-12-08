@@ -4712,6 +4712,8 @@ function cardSlugFree(name, self, email) {
 
     analytics_from: 202308, analytics_change_pct: 10, analytics_churn_pct: 10,
 
+    cash_recurring_months: 3, cash_risk_days: 30, cash_risk_late_pct: 50, cash_risk_top: 5,
+
     ad_prepay_pct: 80, ad_credit_fee_pct: 20 };
   var APP_WORD = { asset_loan_days: ['Loans overdue after', ' days'], asset_pay_wear: ['Colleague pays for fair wear', '%'], asset_pay_accident: ['Colleague pays for an accident', '%'],
     asset_pay_negligence: ['Colleague pays for negligence', '%'], asset_pay_loss: ['Colleague pays for a loss', '%'], asset_decide_two: ['HR recommends before an admin decides', ''],
@@ -4730,6 +4732,8 @@ function cardSlugFree(name, self, email) {
     work_start: ['Working hours start', ''], work_end: ['Working hours end', ''], work_lunch_min: ['Lunch', ' minutes'], work_weekend: ['Saturday and Sunday', ''],
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
+    cash_recurring_months: ['Cash flow: recurring after', ' months in a row'], cash_risk_days: ['Cash flow: high risk from average days late', ' days'],
+    cash_risk_late_pct: ['Cash flow: high risk from share paid late', '%'], cash_risk_top: ['Cash flow: high-risk payers highlighted', ' payers'],
     bench_cpr_low: ['Property cost per result, tier 1 from', ''], bench_cpr_mid: ['Property cost per result, tier 2 from', ''],
     bench_cpr_high: ['Property cost per result, tier 3 from', ''], bench_cpr_top: ['Property cost per result, tier 3 up to', ''],
     bench_msg_min: ['Messaging cost per result, low', ''], bench_msg_target: ['Messaging cost per result, target', ''], bench_msg_max: ['Messaging cost per result, high', ''],
@@ -5141,7 +5145,8 @@ function cardSlugFree(name, self, email) {
       var od = payDue(bal, d.open_terms, d.due_date || d.doc_date, today);
       out.push({ source: src, kind: d.kind, doc_id: Number(d.doc_id), amount: Number(d.amount), balance: bal, currency: d.currency || 'MYR',
         paid_on: d.kind === 'expense' ? d.paid_on || d.doc_date : d.paid_on || null, doc_date: d.doc_date, category: d.category || null,
-        client_id: client, terms: od.terms, overdue: od.overdue, overdue_from: od.overdue_from });
+        client_id: client, terms: od.terms, overdue: od.overdue, overdue_from: od.overdue_from,
+        contact_id: d.contact_id != null ? Number(d.contact_id) : null, due: d.due_date || d.doc_date });
     });
     (D.creator_bills || []).forEach(function (b) {
       if (b.gone || !b.bill_date || held[Number(b.bill_id)]) return;
@@ -5160,47 +5165,152 @@ function cardSlugFree(name, self, email) {
     var today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), DAY = 864e5;
     var ms = function (d) { return Date.parse(d + 'T00:00:00Z'); };
     var addD = function (d, k) { return new Date(ms(d) + k * DAY).toISOString().slice(0, 10); };
+    var diff = function (a, b) { return Math.round((ms(a) - ms(b)) / DAY); };
     var cents = function (v) { return Math.round(v * 100) / 100; };
-    var wd = new Date(ms(today)).getUTCDay(), wk0 = addD(today, -((wd + 6) % 7));
-    var m0 = (function () { var y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7)) - 1 - 11; return new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10); })();
+    var monAdd = function (m, k) { var y = Number(m.slice(0, 4)), mo = Number(m.slice(5, 7)) - 1 + k; return new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10); };
+    var medianOf = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); if (!a.length) return null; var h = Math.floor(a.length / 2); return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; };
+    var avg = function (a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; };
+    var wd = new Date(ms(today)).getUTCDay(), wk0 = addD(today, -((wd + 6) % 7)), end = addD(wk0, 91);
+    var m1 = today.slice(0, 8) + '01', m0 = monAdd(m1, -11);
     var y1 = (function () { var y = Number(today.slice(0, 4)) - 1; return y + today.slice(4); })();
+    var rec = Math.max(1, Number(appSet('cash_recurring_months', today)) || 3);
+    var rdays = Number(appSet('cash_risk_days', today)) || 30, rpct = Number(appSet('cash_risk_late_pct', today)) || 50;
     var all = sc.all === true;
     var seen = function (cid) { var c = DB.clients.filter(function (y) { return y.id === cid; })[0]; return !!c && scopeRowOk(c.stage, c.owner, c.owner_id, 'view', c.sales_by); };
     var docs = payAnalysis(sc, null, true);
-    var ins = [];
-    docs.forEach(function (x) { if (x.balance > 0) x.terms.forEach(function (t) { ins.push({ due: t.due, amt: Number(t.open), late: t.due < today, currency: x.currency }); }); });
+    docs.forEach(function (x) { x.key = x.client || 'c' + x.contact; });
     var book = payBook(today).filter(function (b) {
-      return (b.balance > 0 || String(b.paid_on || b.doc_date) >= m0) && (all || ((b.source === 'creator' || b.source === 'supplier') && b.client_id && seen(b.client_id)));
+      return b.source !== 'client' && (b.balance > 0 || String(b.paid_on || b.doc_date) >= (m0 < addD(today, -120) ? m0 : addD(today, -120))) &&
+        (all || ((b.source === 'creator' || b.source === 'supplier') && b.client_id && seen(b.client_id)));
     });
     var outs = [];
     book.forEach(function (b) {
-      if (b.balance > 0 && b.terms.length) b.terms.forEach(function (t) { outs.push({ src: b.source, due: t.due, amt: Number(t.open), late: t.due < today, currency: b.currency, balance: b.balance, paid_on: b.paid_on, amount: b.amount, category: b.category }); });
-      else outs.push({ src: b.source, due: b.doc_date, amt: 0, late: false, currency: b.currency, balance: b.balance, paid_on: b.paid_on, amount: b.amount, category: b.category });
+      var key = b.source + ':' + (b.contact_id != null ? String(b.contact_id) : b.category || '');
+      var base = { src: b.source, key: key, doc_date: b.doc_date, currency: b.currency, balance: b.balance, paid_on: b.paid_on, amount: b.amount, category: b.category };
+      if (b.balance > 0 && b.terms.length) b.terms.forEach(function (t) { outs.push(Object.assign({}, base, { due: t.due, amt: Number(t.open), late: t.due < today })); });
+      else outs.push(Object.assign({}, base, { due: b.due || b.doc_date, amt: 0, late: false }));
     });
     var cs = {};
     docs.forEach(function (x) { cs[x.currency] = 1; }); outs.forEach(function (x) { cs[x.currency] = 1; });
     var curs = Object.keys(cs).sort(function (a, b) { return (a !== 'MYR') - (b !== 'MYR') || (a < b ? -1 : 1); });
     var cur = want && curs.indexOf(want) > -1 ? want : curs.indexOf('MYR') > -1 || !curs.length ? 'MYR' : curs[0];
-    var I = ins.filter(function (x) { return x.currency === cur; }), O = outs.filter(function (x) { return x.currency === cur; });
-    var at = function (x) { return x.late ? wk0 : x.due; };
+    var inv = docs.filter(function (x) { return x.currency === cur; }), O = outs.filter(function (x) { return x.currency === cur; });
     var add = function (xs, f) { return cents(xs.reduce(function (t, x) { return t + (f ? f(x) : x.amt); }, 0)); };
-    var weeks = [];
+
+    var how = {};
+    inv.filter(function (x) { return x.balance <= 0 && x.paid_on && x.paid_on > y1; }).forEach(function (x) {
+      var h = how[x.key] = how[x.key] || { late: [], days: [], term: [], paid: 0, paid_late: 0 };
+      h.late.push(Math.max(0, diff(x.paid_on, x.due))); h.days.push(Math.max(0, diff(x.paid_on, x.date))); h.term.push(diff(x.due, x.date));
+      h.paid++; if (x.paid_on > x.due) h.paid_late++;
+    });
+    Object.keys(how).forEach(function (k) { var h = how[k]; h.late = Math.round(avg(h.late) * 10) / 10; h.days = Math.round(avg(h.days) * 10) / 10; h.term = Math.round(avg(h.term)); });
+    var at0 = function (d) { return d < wk0 ? wk0 : d; };
+    var I = [];
+    inv.forEach(function (x) {
+      if (!(x.balance > 0)) return;
+      x.terms.forEach(function (t) { if (Number(t.open) > 0) I.push({ at: at0(addD(t.due, how[x.key] ? Math.round(how[x.key].late) : 0)), amt: Number(t.open), late: t.due < today, kind: 'due' }); });
+    });
+
+    var recurring = function (rows, keyOf, dateOf) {
+      var lo = monAdd(m1, -rec), by = {};
+      rows.forEach(function (r) {
+        var d = dateOf(r); if (!d || d < lo || d >= m1) return;
+        var k = keyOf(r), m = d.slice(0, 8) + '01';
+        by[k] = by[k] || {}; by[k][m] = by[k][m] || { amt: 0, day: 31 };
+        by[k][m].amt += Number(r.amount) || 0; by[k][m].day = Math.min(by[k][m].day, Number(d.slice(8, 10)));
+      });
+      return Object.keys(by).filter(function (k) { return Object.keys(by[k]).length >= rec; }).map(function (k) {
+        var ms0 = Object.keys(by[k]).map(function (m) { return by[k][m]; });
+        return { key: k, amt: medianOf(ms0.map(function (x) { return x.amt; })), day: Math.round(medianOf(ms0.map(function (x) { return x.day; }))),
+          billed: rows.some(function (r) { return keyOf(r) === k && (dateOf(r) || '') >= m1; }) };
+      });
+    };
+    var ahead = function (r) {
+      var out = [];
+      for (var g = 0; g < 5; g++) {
+        var m = monAdd(m1, g);
+        if (g === 0 && r.billed) continue;
+        var last = addD(monAdd(m1, g + 1), -1), dd = addD(m, r.day - 1);
+        if (dd > last) dd = last;
+        out.push(dd < today ? today : dd);
+      }
+      return out;
+    };
+    recurring(inv, function (x) { return x.key; }, function (x) { return x.date; }).forEach(function (r) {
+      var h = how[r.key], lag = h ? Math.round(h.days) : 0;
+      ahead(r).forEach(function (d) { I.push({ at: at0(addD(d, lag)), amt: cents(r.amt), late: false, kind: 'expected' }); });
+    });
+    var X = [];
+    O.filter(function (x) { return x.amt > 0; }).forEach(function (x) { X.push({ src: x.src, at: x.late ? wk0 : x.due, amt: x.amt, late: x.late, kind: 'due' }); });
+    if (all) {
+      var once = {};
+      var docRows = O.filter(function (x) { var k = x.key + '|' + x.doc_date + '|' + x.amount; if (once[k]) return false; once[k] = 1; return true; });
+      var lagOf = {};
+      docRows.filter(function (x) { return x.paid_on; }).forEach(function (x) { (lagOf[x.key] = lagOf[x.key] || []).push(Math.max(0, diff(x.paid_on, x.doc_date))); });
+      recurring(docRows, function (x) { return x.key; }, function (x) { return x.doc_date; }).forEach(function (r) {
+        var src = r.key.split(':')[0], lag = lagOf[r.key] ? Math.round(avg(lagOf[r.key])) : 0;
+        ahead(r).forEach(function (d) { X.push({ src: src, at: at0(addD(d, lag)), amt: cents(r.amt), late: false, kind: 'expected' }); });
+      });
+    }
+    (DB.campaign_options || []).forEach(function (o) {
+      if (['posted', 'completed'].indexOf(o.state) < 0 || !o.posted_on) return;
+      var f = (DB.creator_fees || []).filter(function (y) { return y.option_id === o.id; })[0];
+      if (!f || f.currency !== cur || !(Number(f.amount) > 0)) return;
+      if ((DB.creator_bills || []).some(function (y) { return y.option_id === o.id && !y.gone; })) return;
+      var m = (DB.campaigns || []).filter(function (y) { return y.id === o.campaign_id; })[0];
+      if (!all && !(m && seen(m.client_id))) return;
+      X.push({ src: 'creator', at: at0(o.pay_by || o.posted_on), amt: Number(f.amount), late: false, kind: 'booked' });
+    });
+    var weeks = [], close = 0;
     for (var g = 0; g < 13; g++) {
       var a = addD(wk0, g * 7), b = addD(wk0, g * 7 + 7);
-      var wi = I.filter(function (x) { return at(x) >= a && at(x) < b; }), wo = O.filter(function (x) { return x.amt > 0 && at(x) >= a && at(x) < b; });
-      weeks.push({ start: a, in: add(wi), in_overdue: add(wi.filter(function (x) { return x.late; })), out: add(wo), out_overdue: add(wo.filter(function (x) { return x.late; })),
-        suppliers: add(wo.filter(function (x) { return x.src === 'supplier'; })), creators: add(wo.filter(function (x) { return x.src === 'creator'; })),
-        other: add(wo.filter(function (x) { return x.src === 'other'; })) });
+      var wi = I.filter(function (x) { return x.at >= a && x.at < b; }), wo = X.filter(function (x) { return x.at >= a && x.at < b; });
+      var src = function (s) { return add(wo.filter(function (x) { return x.src === s; })); };
+      var win = add(wi), wout = add(wo);
+      close = cents(close + win - wout);
+      weeks.push({ start: a, in: win, in_expected: add(wi.filter(function (x) { return x.kind === 'expected'; })), in_overdue: add(wi.filter(function (x) { return x.late; })),
+        out: wout, out_expected: add(wo.filter(function (x) { return x.kind === 'expected'; })), out_overdue: add(wo.filter(function (x) { return x.late; })),
+        suppliers: src('supplier'), creators: src('creator'), other: src('other'), expenses: src('expense'), closing: close });
     }
-    var end = addD(wk0, 91);
-    var totals = { receivable: add(I), receivable_overdue: add(I.filter(function (x) { return x.late; })), payable: add(O), payable_overdue: add(O.filter(function (x) { return x.late; })),
-      suppliers: add(O.filter(function (x) { return x.src === 'supplier'; })), creators: add(O.filter(function (x) { return x.src === 'creator'; })), other: add(O.filter(function (x) { return x.src === 'other'; })) };
-    var inv = docs.filter(function (x) { return x.currency === cur; }), paid = O.filter(function (x) { return !(x.balance > 0) && x.paid_on; });
-    var months = [];
+    var opens = []; inv.forEach(function (x) { if (x.balance > 0) x.terms.forEach(function (t) { if (Number(t.open) > 0) opens.push({ doc: x.doc_id, key: x.key, client: x.client, name: x.client_name || x.payer, slug: x.slug, due: t.due, amt: Number(t.open) }); }); });
+    var OP = O.filter(function (x) { return x.amt > 0; });
+    var totals = { receivable: add(opens), receivable_overdue: add(inv.filter(function (x) { return x.balance > 0; }), function (x) { return x.overdue; }),
+      payable: add(OP), payable_overdue: add(OP.filter(function (x) { return x.late; })),
+      suppliers: add(OP.filter(function (x) { return x.src === 'supplier'; })), creators: add(OP.filter(function (x) { return x.src === 'creator'; })), other: add(OP.filter(function (x) { return x.src === 'other'; })) };
+    var pastIn = add(inv.filter(function (x) { return x.balance <= 0 && x.paid_on && x.paid_on >= addD(wk0, -91) && x.paid_on < wk0; }), function (x) { return x.amount; });
+    var pastOut = add(O.filter(function (x) { return !(x.balance > 0) && x.paid_on && x.paid_on >= addD(wk0, -91) && x.paid_on < wk0; }), function (x) { return x.amount; });
+    var bucket = function (n) { return n <= 0 ? 0 : n <= 30 ? 1 : n <= 60 ? 2 : n <= 90 ? 3 : 4; };
+    var ageing = [0, 1, 2, 3, 4].map(function (k) {
+      var xs = opens.filter(function (o) { return bucket(diff(today, o.due)) === k; });
+      var ids = {}; xs.forEach(function (o) { ids[o.doc] = 1; });
+      return { amount: add(xs), count: Object.keys(ids).length };
+    });
+    var was = addD(today, -30);
+    var ageing_prev = [0, 1, 2, 3, 4].map(function (k) {
+      return add(inv.filter(function (x) { return x.date <= was && (x.balance > 0 || (x.paid_on && x.paid_on > was)) && bucket(diff(was, x.due)) === k; }),
+        function (x) { return x.balance > 0 ? x.balance : x.amount; });
+    });
+    var byP = {};
+    opens.forEach(function (o) {
+      var c = byP[o.key] = byP[o.key] || { client: o.client, name: o.name, slug: o.slug, total: 0, docs: {}, oldest: null, ages: [0, 0, 0, 0, 0] };
+      var k = bucket(diff(today, o.due));
+      c.total = cents(c.total + o.amt); c.docs[o.doc] = 1; c.ages[k] = cents(c.ages[k] + o.amt);
+      if (k > 0 && (!c.oldest || o.due < c.oldest)) c.oldest = o.due;
+    });
+    var ageing_by = Object.keys(byP).map(function (k) { var c = byP[k]; return { client: c.client, name: c.name, slug: c.slug, total: c.total, count: Object.keys(c.docs).length, oldest: c.oldest, ages: c.ages }; })
+      .sort(function (a, b) { var oa = a.total - a.ages[0], ob = b.total - b.ages[0]; return ob - oa || b.total - a.total; });
+    var pts = [];
+    for (var q = 10; q >= 0; q--) pts.push(addD(monAdd(m1, -q), -1));
+    pts.push(today);
+    var dso = pts.map(function (p) {
+      var owed = add(inv.filter(function (x) { return x.date <= p && (x.balance > 0 || (x.paid_on && x.paid_on > p)); }), function (x) { return x.balance > 0 ? x.balance : x.amount; });
+      var billed = add(inv.filter(function (x) { return x.date > addD(p, -90) && x.date <= p; }), function (x) { return x.amount; });
+      return { at: p, owed: owed, billed: billed, dso: billed > 0 ? Math.round(owed / billed * 900) / 10 : null };
+    });
+    var months = [], paid = O.filter(function (x) { return !(x.balance > 0) && x.paid_on; });
     for (var k = 0; k < 12; k++) {
-      var y = Number(m0.slice(0, 4)), mo = Number(m0.slice(5, 7)) - 1 + k;
-      var s0 = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10), e0 = new Date(Date.UTC(y, mo + 1, 1)).toISOString().slice(0, 10);
-      var pin = function (src) { return add(paid.filter(function (x) { return x.src === src && x.paid_on >= s0 && x.paid_on < e0; }), function (x) { return x.amount; }); };
+      var s0 = monAdd(m0, k), e0 = monAdd(m0, k + 1);
+      var pin = function (s) { return add(paid.filter(function (x) { return x.src === s && x.paid_on >= s0 && x.paid_on < e0; }), function (x) { return x.amount; }); };
       months.push({ month: s0, invoiced: add(inv.filter(function (x) { return x.date >= s0 && x.date < e0; }), function (x) { return x.amount; }),
         in: add(inv.filter(function (x) { return x.balance <= 0 && x.paid_on && x.paid_on >= s0 && x.paid_on < e0; }), function (x) { return x.amount; }),
         suppliers: pin('supplier'), creators: pin('creator'), other: pin('other'), expenses: pin('expense') });
@@ -5210,21 +5320,29 @@ function cardSlugFree(name, self, email) {
       var c = x.category || ''; cat[c] = cat[c] || { category: c, amount: 0, count: 0 }; cat[c].amount = cents(cat[c].amount + x.amount); cat[c].count++;
     });
     var categories = Object.keys(cat).map(function (c) { return cat[c]; }).sort(function (a, b) { return b.amount - a.amount || (a.category < b.category ? -1 : 1); });
-    var byCl = {};
+    var lateMed = medianOf(Object.keys(how).map(function (k) { return how[k].late; }));
+    var P = {};
     inv.forEach(function (x) {
-      if (!x.client || !(x.balance <= 0 && x.paid_on && x.paid_on > y1)) return;
-      byCl[x.client] = byCl[x.client] || { client: x.client, name: x.client_name, slug: x.slug, ds: [], paid: 0 };
-      byCl[x.client].ds.push(Math.max(0, Math.round((ms(x.paid_on) - ms(x.due)) / DAY))); byCl[x.client].paid++;
+      var p = P[x.key] = P[x.key] || { key: x.key, client: x.client, name: x.client_name || x.payer, slug: x.slug, overdue: 0, oldest: null, open: 0 };
+      if (x.balance > 0) { p.overdue = cents(p.overdue + Number(x.overdue || 0)); p.open = cents(p.open + x.balance); if (x.overdue > 0 && (!p.oldest || x.overdue_from < p.oldest)) p.oldest = x.overdue_from; }
     });
-    var late = Object.keys(byCl).map(function (k) {
-      var c = byCl[k], dl = c.ds.reduce(function (a, b) { return a + b; }, 0) / c.ds.length;
-      return { client: c.client, name: c.name, slug: c.slug, days_late: Math.round(dl * 10) / 10, paid: c.paid,
-        open: add(inv.filter(function (x) { return x.client === c.client && x.balance > 0; }), function (x) { return x.balance; }) };
-    }).filter(function (c) { return c.days_late > 0; }).sort(function (a, b) { return b.days_late - a.days_late || (a.name < b.name ? -1 : 1); }).slice(0, 10);
+    var late = Object.keys(P).map(function (k) {
+      var p = P[k], h = how[k];
+      p.late = h ? h.late : null; p.paid = h ? h.paid : 0; p.late_pct = h && h.paid ? Math.round(h.paid_late * 100 / h.paid) : null;
+      p.pts = (p.late != null && p.late >= rdays ? 1 : 0) + (p.late_pct != null && p.late_pct >= rpct ? 1 : 0) + (p.oldest && diff(today, p.oldest) > rdays ? 1 : 0);
+      p.hi = p.pts >= 2 && p.open > 0;
+      return p;
+    }).filter(function (p) { return (p.late || 0) > 0 || p.overdue > 0; }).sort(function (a, b) {
+      return (b.hi - a.hi) || b.pts - a.pts || b.overdue - a.overdue || ((b.late == null ? -1 : b.late) - (a.late == null ? -1 : a.late)) || (a.name < b.name ? -1 : 1);
+    }).slice(0, 12).map(function (p) {
+      return { client: p.client, name: p.name, slug: p.slug, days_late: p.late, paid: p.paid, late_pct: p.late_pct, overdue: p.overdue, oldest: p.oldest, open: p.open,
+        risk: p.hi ? 'high' : p.pts >= 1 ? 'watch' : null };
+    });
     var ra = (DB.bukku_doc_marks || []).map(function (x) { return x.read_at; }).filter(Boolean).sort().pop() || null;
     return JSON.parse(JSON.stringify({ ok: true, today: today, currency: cur, currencies: curs, all: all, totals: totals, weeks: weeks,
-      later: { in: add(I.filter(function (x) { return at(x) >= end; })), out: add(O.filter(function (x) { return x.amt > 0 && at(x) >= end; })) },
-      months: months, categories: categories, late: late, read_at: ra }));
+      later: { in: add(I.filter(function (x) { return x.at >= end && x.kind === 'due'; })), out: add(X.filter(function (x) { return x.at >= end && x.kind !== 'expected'; })) },
+      past: { in: pastIn, out: pastOut }, months: months, categories: categories, late: late, late_median: lateMed,
+      ageing: ageing, ageing_prev: ageing_prev, ageing_by: ageing_by, dso: dso, opening: null, bank: false, recurring_months: rec, read_at: ra }));
   }
 
   function invScopeAll() {
@@ -5575,6 +5693,8 @@ function cardSlugFree(name, self, email) {
           (k === 'work_lunch_min' && (v < 0 || v > 180 || v % 15)) || (k === 'work_weekend' && [0, 1, 2].indexOf(v) < 0) ||
           (k === 'timely_pct' && (v < 1 || v > 100 || v % 1)) || (k === 'stage_back_days' && (v < 0 || v > 30 || v % 1)) || (k === 'timely_late_days' && (v < 0 || v > 30 || Math.round(v * 10) / 10 !== v)) ||
           (/^creator_pay_days_/.test(k) && (v < 1 || v > 90 || v % 1)) || (k === 'analytics_churn_pct' && (v < 1 || v > 100 || v % 1)) ||
+          (k === 'cash_recurring_months' && (v < 1 || v > 12 || v % 1)) || (k === 'cash_risk_days' && (v < 1 || v > 365 || v % 1)) ||
+          (k === 'cash_risk_late_pct' && (v < 1 || v > 100 || v % 1)) || (k === 'cash_risk_top' && (v < 1 || v > 10 || v % 1)) ||
           (k === 'ad_prepay_pct' && (v < 1 || v > 100 || v % 1)) || (k === 'ad_credit_fee_pct' && (v < 0 || v > 100)) ||
           (k === 'bench_reels_share' && (v < 0 || v > 100)) || (k === 'bench_ad_spend_pct' && (v < 1 || v > 100)) ||
           (k === 'bench_cpl_rise' && (v < -100 || v > 100)) ||
