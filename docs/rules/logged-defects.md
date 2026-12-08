@@ -171,13 +171,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
 - 2026-12-07 (MYT), `affected.js --run` on `claude/tone-sweep-10-client` (main 4576e5d merged in): `countrysql` ("no zone on the profile refuses, never a silent UTC day") failed once inside the full run and passes alone, on this branch and on main 4576e5d: a check that depends on the load, its cause to be found, never re-run until it passes. Held here until each ships.
 - 2026-12-07 (MYT), the affected run on `claude/auto-sends-noreply` after main ffab502 merged in, in code the release does not touch: `idguard` (".slug = p_…: schema.sql team_member_place(uuid, text, text, text) 0 → 1", #1781's `2026-12-06-access-grid-edit.sql`). Held here until it ships.
 - 2026-12-07 (MYT), `work` run by hand at 23:30 MYT on `claude/console-plain-act`: "a new meeting opens on the next free half hour…" and "the time is a select of quarter hours from 8:00am to 10:00pm…" fail after the day's last slot (10:00pm) and pass earlier the same day (the affected run at 20:50). The suite reads the real clock; its cause is in the suite, not the page.- 2026-12-07 (MYT), `savename` (the console fix train, `affected.js --run` on `claude/console-fixes-1207`, which touches neither /sign/ nor `js/otp.js`): `#signCode` read as not visible for 30s under the run's load ("page.fill: Timeout") after the iPhone share checks; it passed alone twice on the same code. A wait the code boxes outrun under load, its cause to be found; held here until it ships.
-- 2026-12-08, `perfui` (the Performance figures eye, which touches neither
-  the lock nor the draft): on main as it stood (eb66c89) the lock section
-  fails, "typing in a review extends the unlock to 15 minutes from the
-  typing" (596s left), "a save the lock refused stores nothing" and "the
-  master code again reopens the same review", then a click times out and
-  the suite stops before its rewards checks. Same on main without this
-  change. Held here until the live sync release in `js/perf.js` ships.
 - 2026-12-08, `demo` (the Performance figures eye, which touches neither
   the stand-in nor `demo/`): "demo/engine.js is the stand-in of today"
   fails; `node tests/demo-build.js` is to be run in its own release. Held
