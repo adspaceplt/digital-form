@@ -127,7 +127,7 @@
     sm_report_posts: 'id report_id platform_id posted_on title caption content_type url thumb_data views reach impressions interactions engagements likes comments shares saves notable observation position created_at',
     sm_report_versions: 'id report_id version_no snapshot published_by published_at withdrawn_at withdrawn_by withdraw_reason file_key file_at file_by doc_code file_by_id published_by_id withdrawn_by_id',
     sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id engagement_id',
-    team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
+    team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at left_on last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
     access_grid: 'id department_id level jobs ai_on email_on whatsapp_on client_scope',
     team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to level jobs grid_cell'
   };
@@ -827,6 +827,8 @@
     team_sessions_idle_end: 'p_now',
     team_hand_over: 'p_member p_to',
     team_member_remove: 'p_erase p_member p_name',
+    team_member_set_former: 'p_left p_member',
+    team_member_reinstate: 'p_member',
     team_member_purge: 'p_member p_name',
     team_member_remove_check: 'p_member',
     verify_letter: 'p_doc',
@@ -2262,6 +2264,9 @@
             var untilT = 'access_until_time' in pending ? pending.access_until_time : r.access_until_time;
             if (pending.active === true && !r.active && until && !accessAhead(until, untilT)) blocked = 'expired-date';
             if (pending.active === true && !r.active && r.removed_at) blocked = 'removed';
+
+            if (pending.active === true && r.left_on && !('left_on' in pending && !pending.left_on)) blocked = 'former';
+            if (meEm && 'left_on' in pending && (pending.left_on || null) !== (r.left_on || null)) blocked = 'former';
 
             if (meEm && ((r.removed_at && 'removed_at' in pending && pending.removed_at !== r.removed_at) ||
                          (r.erased_at && 'erased_at' in pending && pending.erased_at !== r.erased_at))) blocked = 'removed';
@@ -24782,6 +24787,43 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       return Promise.resolve({ data: pgOut, error: null });
     }
+
+    if (name === 'team_member_set_former' || name === 'team_member_reinstate') {
+      var fmOut = (function () {
+        var fmRef = window.__refuseRpc && window.__refuseRpc[name];
+        if (fmRef) return { error: fmRef };
+        var fmMe = opsMe();
+        if (!fmMe || !opsAllowed('team', 'manage')) return { error: 'denied' };
+        var fm = DB.team_members.filter(function (x) { return x.id === args.p_member; })[0];
+        if (!fm) return { error: 'not-found' };
+        if (fm.system) return { error: 'system-account' };
+        var stamp = function () { fm.updated_at = new Date(Math.max(Date.now(), Date.parse(fm.updated_at || 0) + 1)).toISOString(); };
+        if (name === 'team_member_set_former') {
+          if (fm.id === fmMe.id) return { error: 'own' };
+          var left = args.p_left || myDayNow();
+          if (left > myDayNow()) return { error: 'future-date' };
+          if ((fm.left_on || null) === left) return { ok: true, left_on: left };
+          if ((fm.is_admin || fm.role === 'admin') && fm.active && !DB.team_members.some(function (x) { return x.id !== fm.id && x.active && (x.is_admin || x.role === 'admin'); })) return { error: 'last-admin' };
+          var was = fm.left_on;
+          fm.active = false; fm.left_on = left; stamp();
+          logAct('team.changed', fm.name, was ? 'Leaving date: ' + was + ' → ' + left : 'Set as Former · left ' + left);
+          return { ok: true, left_on: left };
+        }
+        if (!fm.left_on && !fm.removed_at) return { error: 'not-former' };
+        if (fm.erased_at) return { error: 'erased' };
+        if (fm.removed_at) {
+          var live = DB.team_members.filter(function (x) { return x.id !== fm.id && !x.removed_at; });
+          if (live.some(function (x) { return String(x.name).toLowerCase() === String(fm.name).toLowerCase(); })) return { error: 'taken', field: 'name' };
+          if (fm.email && live.some(function (x) { return String(x.email || '').toLowerCase() === String(fm.email).toLowerCase(); })) return { error: 'taken', field: 'email' };
+          if (fm.staff_code && live.some(function (x) { return x.staff_code === fm.staff_code; })) return { error: 'taken', field: 'staff_code' };
+        }
+        var on = Boolean(fm.email) && (!fm.access_until || accessAhead(fm.access_until, fm.access_until_time));
+        fm.left_on = null; fm.removed_at = null; fm.active = on; stamp();
+        logAct('team.changed', fm.name, 'Reinstated · ' + (on ? 'Active' : 'No access'));
+        return { ok: true, active: on };
+      })();
+      return Promise.resolve({ data: fmOut, error: null });
+    }
     if (name === 'team_work_held' || name === 'team_hand_over' || name === 'team_member_remove') {
       stampHandOwners();
       var hoOut = (function () {
@@ -24863,7 +24905,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (hoM.id === me0.id) return { error: 'own' };
         if (hoM.system) return { error: 'system-account' };
         if (String(args.p_name || '').trim().toLowerCase() !== String(hoM.name).trim().toLowerCase()) return { error: 'bad-name' };
-        hoM.active = false; hoM.removed_at = hoM.removed_at || new Date().toISOString(); hoM.card_on = false;
+        hoM.active = false; hoM.removed_at = hoM.removed_at || new Date().toISOString(); hoM.card_on = false; hoM.left_on = hoM.left_on || myDayNow();
         if (args.p_erase) {
           hoM.mobile = null; hoM.card_mobile = false; hoM.card_email = null; hoM.card_slug = null; hoM.email = null;
           hoM.erased_at = new Date().toISOString();
@@ -25072,6 +25114,15 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (name === 'namecard_get') {
       var nk = String(args && args.p_key || '').trim().toLowerCase();
       var nm = DB.team_members.filter(function (t) { return t.active && !t.removed_at && !t.system && t.card_key && t.card_key === nk && t.card_on !== false; })[0];
+
+      var nf = !nm && DB.team_members.filter(function (t) { return t.left_on && !t.erased_at && !t.system && t.card_key && t.card_key === nk; })[0];
+      if (nf) {
+        var ap = {}; (DB.agency_profile || []).forEach(function (x) { ap[x.key] = x.value; });
+        var gb = (DB.mail_boxes || []).filter(function (b) { return b.key === 'general'; })[0];
+        var AG = window.ADspaceAgency || {};
+        return Promise.resolve({ data: { former: true, name: nf.name, agency: { name: ap.trading_name || AG.trading_name || null,
+          email: (gb && gb.address) || AG.email || null, phone: ap.phone || AG.phone || null, website: ap.website || AG.website || null } }, error: null });
+      }
       if (!nm) return Promise.resolve({ data: { error: 'not-found' }, error: null });
       return Promise.resolve({ data: { name: nm.name, designation: nm.designation || null,
         mobile: nm.card_mobile === false ? null : (nm.mobile || '').trim() || null,
