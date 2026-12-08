@@ -34,9 +34,8 @@
   function day(iso) { return iso ? window.ADspaceClock.date(iso) : ''; }
   function msg(id, text, kind) { var m = $(id); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (kind && text ? ' ' + kind : ''); }
 
-  var BANKS = ['Maybank', 'CIMB', 'Hong Leong Bank', 'RHB', 'BSN', 'UOB', 'OCBC', 'AmBank', 'Bank Islam', 'Public Bank',
-    'Alliance Bank', 'Standard Chartered Bank', 'Touch N Go Digital', '[SG] DBS/POSB', '[SG] OCBC', '[SG] UOB', '[SG] CIMB',
-    '[SG] Maybank', '[SG] Bank of China'];
+  /* The payout banks, from the one list (`ADspaceAPI.lists`), read with a record. */
+  var BANKS = [];
   var TERMS = ['NET 7', 'NET 14', 'NET 30', 'NET 45', 'NET 60'];
   var STATE = { pending: ['Pending', 'is-warn'], active: ['Active', 'is-ok'], inactive: ['Inactive', 'is-off'] };
   var SAID = {
@@ -622,11 +621,14 @@
     $('supList').hidden = true; $('supBar').hidden = true; rec.hidden = false;
     $('supTiles').hidden = true; $('spyView').hidden = true; $('supViewsBox').hidden = true;
     if (!state.rec || state.rec.id !== id) UI.skeleton(rec, 4);
-    return rpc('supplier_get', { p_id: id }).then(function (r) {
+    var banks = API.lists().then(function (L) { BANKS = L.payout; return true; }).catch(function () { return false; });
+    return Promise.all([rpc('supplier_get', { p_id: id }), banks]).then(function (both) {
+      var r = both[0];
       /* An answer for a record already left never paints over the one open
          now (SUP-1, 2026-10-22; as tests/crswitch.js holds for sets). */
       if (state.open !== id) return;
       var d = r.data || {};
+      if (!both[1] && !r.error && !d.error) { UI.failLine(rec, 'the supplier', '', function () { openRec(id); }); return; }
       if (r.error || d.error) {
         if (d.error === 'not-found') { state.open = null; setUrl(); msg('supMsg', 'This supplier no longer exists.', 'err'); paint(); return; }
         UI.failLine(rec, 'the supplier', said(r), function () { openRec(id); });

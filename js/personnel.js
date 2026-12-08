@@ -47,7 +47,7 @@
     ["a","other_name","Other name or Chinese name","t:60",0],
     ["a","gender","Gender","e:Male|Female",1],
     ["a","birth_date","Date of birth","d",1],
-    ["a","nationality","Nationality","t:60",1],
+    ["a","nationality","Nationality","l:country",1],
     ["a","nric","NRIC Number","t:20",0],
     ["a","old_ic","Old IC Number","t:15",0],
     ["a","passport","Passport Number","t:20",0],
@@ -62,7 +62,7 @@
     ["a","postcode","Postal code","t:10",1],
     ["a","city","City","t:50",1],
     ["a","state","State","e:Johor|Kedah|Kelantan|Malacca|Negeri Sembilan|Others|Pahang|Penang|Perak|Perlis|Sabah|Sarawak|Selangor|Terengganu|Wilayah Persekutuan Kuala Lumpur|Wilayah Persekutuan Labuan|Wilayah Persekutuan Putrajaya",1],
-    ["a","country","Country","t:60",1],
+    ["a","country","Country","l:country",1],
     ["a","email","Email","t:120",1],
     ["a","mobile","Mobile or WhatsApp","t:25",1],
     ["a","marital","Marital status","e:Single|Married|Divorced|Widowed",1],
@@ -81,8 +81,8 @@
     ["b","kin_postcode","Postal code","t:10",0],
     ["b","kin_city","City","t:50",0],
     ["b","kin_state","State","t:50",0],
-    ["b","kin_country","Country","t:60",0],
-    ["c","bank","Bank","t:150",1],
+    ["b","kin_country","Country","l:country",0],
+    ["c","bank","Bank","l:bank",1],
     ["c","bank_account","Account number","t:30",1],
     ["c","bank_holder","Account holder name","t:60",1],
     ["c","epf_no","EPF Number","t:20",0],
@@ -183,12 +183,22 @@
   var SECTIONS = [['a', 'Personal information'], ['b', 'Next of kin'], ['c', 'Payroll information'],
     ['d', 'Education'], ['e', 'Skills'], ['f', 'Previous employment'], ['g', 'General information'], ['h', 'References']];
   /* AutoCount's own lists (the template's Data sheet). */
-  var COUNTRIES = ["Afghanistan", "Aland Islands", "Albania", "Algeria", "American Samoa", "Andorra", "Angola", "Anguilla", "Antarctica", "Antigua And Barbuda", "Argentina", "Armenia", "Aruba", "Australia", "Austria", "Azerbaijan", "Bahamas The", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bermuda", "Bhutan", "Bolivia", "Bonaire, Sint Eustatius and Saba", "Bosnia and Herzegovina", "Botswana", "Bouvet Island", "Brazil", "British Indian Ocean Territory", "Brunei", "Bulgaria", "Burkina Faso", "Burundi", "Cambodia", "Cameroon", "Canada", "Cape Verde", "Cayman Islands", "Central African Republic", "Chad", "Chile", "China", "Christmas Island", "Cocos (Keeling) Islands", "Colombia", "Comoros", "Congo", "Congo The Democratic Republic Of The", "Cook Islands", "Costa Rica", "Cote D'Ivoire (Ivory Coast)", "Croatia (Hrvatska)", "Cuba", "Cura\u00e7ao", "Cyprus", "Czech Republic", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "East Timor", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Ethiopia", "Falkland Islands", "Faroe Islands", "Fiji Islands", "Finland", "France", "French Guiana", "French Polynesia", "French Southern Territories", "Gabon", "Gambia The", "Georgia", "Germany", "Ghana", "Gibraltar", "Greece", "Greenland", "Grenada", "Guadeloupe", "Guam", "Guatemala", "Guernsey and Alderney", "Guinea", "Guinea-Bissau", "Guyana", "Haiti", "Heard Island and McDonald Islands", "Honduras", "Hong Kong S.A.R.", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Israel", "Italy", "Jamaica", "Japan", "Jersey", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Korea North", "Korea South", "Kosovo", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Macau S.A.R.", "Macedonia", "Madagascar", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Man (Isle of)", "Marshall Islands", "Martinique", "Mauritania", "Mauritius", "Mayotte", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Montserrat", "Morocco", "Mozambique", "Myanmar", "Namibia", "Nauru", "Nepal", "Netherlands The", "New Caledonia", "New Zealand", "Nicaragua", "Niger", "Nigeria", "Niue", "Norfolk Island", "Northern Mariana Islands", "Norway", "Oman", "Pakistan", "Palau", "Palestinian Territory Occupied", "Panama", "Papua new Guinea", "Paraguay", "Peru", "Philippines", "Pitcairn Island", "Poland", "Portugal", "Puerto Rico", "Qatar", "Reunion", "Romania", "Russia", "Rwanda", "Saint Helena", "Saint Kitts And Nevis", "Saint Lucia", "Saint Pierre and Miquelon", "Saint Vincent And The Grenadines", "Saint-Barthelemy", "Saint-Martin (French part)", "Samoa", "San Marino", "Sao Tome and Principe", "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Sint Maarten (Dutch part)", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", "South Georgia", "South Sudan", "Spain", "Sri Lanka", "Sudan", "Suriname", "Svalbard And Jan Mayen Islands", "Swaziland", "Sweden", "Switzerland", "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Togo", "Tokelau", "Tonga", "Trinidad And Tobago", "Tunisia", "Turkey", "Turkmenistan", "Turks And Caicos Islands", "Tuvalu", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "United States Minor Outlying Islands", "Uruguay", "Uzbekistan", "Vanuatu", "Vatican City State (Holy See)", "Venezuela", "Vietnam", "Virgin Islands (British)", "Virgin Islands (US)", "Wallis And Futuna Islands", "Western Sahara", "Yemen", "Zambia", "Zimbabwe"];
-  var BANKS = ["Arab-Malaysian Bank Berhad", "Alliance Bank Berhad", "Al-Rajhi Banking and Investment Corporation (M) Bhd", "Affin Bank Berhad", "Agro Bank", "Bank Muamalat Malaysia Berhad", "Bank Islam Malaysia Berhad", "Bank Kerjasama Rakyat Berhad", "Bank Simpanan Nasional Berhad", "Bank of America Malaysia Berhad", "Bank of Tokyo-Mitsubishi UFJ (Malaysia) Berhad", "BNP Paribas (M) Bhd / BNP Paribas (M) Bhd (Islamic)", "CIMB Bank Berhad", "Citibank", "Deutsche Bank (M) Bhd", "Eon Bank Berhad/ Eon Finance Berhad", "Hong Leong Bank Bhd", "HSBC Bank Berhad", "Indust & Comm Bank of China (M) Berhad", "JP Morgan Chase Bank Berhad", "Kuwait Finance House Malaysia Berhad", "Malayan Banking Berhad", "Mizuho Bank (M) Berhad", "OCBC Bank Berhad", "Public Bank Bhd / Public Finance", "RHB Bank Berhad", "Standard Chartered Bank Bhd", "Sumitomo Mitsui Banking Corporation (M) Bhd", "The Royal Bank of Scotland Bhd", "United Overseas Bank (M) Bhd", "Affin Islamic Bank Berhad", "Alliance Islamic Bank Berhad", "CIMB Islamic Bank", "Hong Leong Islamic Bank Bhd", "MayBank Islamic Berhad", "OCBC AL-AMIN Bank Berhad", "RHB Islamic Bank Berhad", "Public Islamic Bank Bhd", "Bank Of China (M) Bhd", "AmBank Islamic Berhad", "HSBC Amanah Malaysia Berhad", "Standard Chartered SAADIQ Berhad", "Merchantrade Asia Sdn Bhd", "GX Bank Berhad", "Touch 'n Go", "MBSB Bank Berhad", "BigPay", "Boost", "Aeon Bank", "Boost Bank", "RYT BANK BHD", "China Construction Bank (Malaysia) Berhad"];
-  var STATUSES = ['Management of the organization', 'Permanent', 'Contract', 'Part time', 'Interns', 'Others'];
+  /* The lists the record reads (banks, countries, employment types): the
+     one copy (`ADspaceAPI.lists`, `reference_lists`), held once read. A
+     country is kept by its ISO code, a bank by its id. */
+  var REF = null;
+  function refs() { return API.lists().then(function (L) { REF = L; return true; }).catch(function () { return false; }); }
+  function listOf(kind) {
+    if (kind === 'l:country') return REF.countries.map(function (c) { return [c.code, c.name]; });
+    return REF.banks.filter(function (b) { return b.payroll_name; }).sort(function (a, b) { return a.payroll_sort - b.payroll_sort; })
+      .map(function (b) { return [b.id, b.payroll_name]; });
+  }
+  function listWord(kind, v) { var o = REF ? listOf(kind).filter(function (x) { return x[0] === v; })[0] : null; return o ? o[1] : ''; }
+  /* AutoCount's employee statuses, each its employment type's. */
+  function statuses() { return REF.employment_types.map(function (e) { return e.ac_status; }); }
   var TYPES = [['FT', 'Full time (FT)'], ['PT', 'Part time (PT)'], ['CT', 'Contract (CT)']];
-  /* An employee status's usual type, offered while the type is unset. */
-  var TYPE_OF = { 'Management of the organization': 'FT', Permanent: 'FT', Contract: 'CT', 'Part time': 'PT', Interns: 'CT', Others: 'CT' };
+  /* An employee status's usual type, offered while the type is unset: its employment type's. */
+  function typeOf(status) { var e = REF.employment_types.filter(function (x) { return x.ac_status === status; })[0]; return e ? e.ac_type : ''; }
   var FILES = [['nric_front', 'NRIC (front)'], ['nric_back', 'NRIC (back)'], ['photo', 'Photograph']];
 
   var SAID = {
@@ -264,6 +274,7 @@
     if (kind === 'd') return dateWord(v);
     if (kind === 'mo') return monthWord(v);
     if (kind.indexOf('m:') === 0) return (v || []).join(', ');
+    if (kind.indexOf('l:') === 0) return listWord(kind, v);
     return String(v);
   }
 
@@ -410,15 +421,17 @@
     if (!team.rec || team.rec.member !== m.id) team.rec = null;
     host.innerHTML = '<div class="panel mrec-card prs-card" data-trace><div class="msg" id="prsMsg"></div><div id="prsBox"></div></div>';
     if (!team.rec) UI.skeleton($('prsBox'), 4);
-    call('personnel_get', { p_member: m.id }, function (d) {
+    var lists = refs();
+    call('personnel_get', { p_member: m.id }, function (d) { lists.then(function (ok) {
       if (!live()) return;
       if (d.error) { UI.failLine($('prsBox'), 'The employee record', said(d), function () { paneTeam(m, host, live, people); }); return; }
+      if (!ok) { UI.failLine($('prsBox'), 'The employee record', '', function () { paneTeam(m, host, live, people); }); return; }
       team.rec = d;
       paintTeam();
       /* The bell's probation notice opens here behind the caution and the
          unlock (decision 11). */
       if (team.probation === m.id) { team.probation = null; salaryOpen(null); }
-    });
+    }); });
   }
   function paintTeam() {
     var box = $('prsBox'), rec = team.rec, m = team.m;
@@ -530,13 +543,13 @@
           return '<option value="' + o[0] + '"' + (on ? ' selected' : '') + '>' + o[1] + '</option>';
         }).join('') + '</select></div>';
     }
-    if (kind.indexOf('e:') === 0 || k === 'nationality' || k === 'country' || k === 'bank') {
-      var list = k === 'bank' ? BANKS : (k === 'nationality' || k === 'country') ? COUNTRIES : kind.slice(2).split('|');
+    if (kind.indexOf('e:') === 0 || kind.indexOf('l:') === 0) {
+      var list = kind.indexOf('l:') === 0 ? listOf(kind) : kind.slice(2).split('|').map(function (o) { return [o, o]; });
       /* Every list opens on Choose: a segment always holds an answer, and
          an answer nobody gave is never saved. */
       return '<div>' + lab + '<select class="select" id="' + id + '" data-k="' + k + '"' + ar + '>' +
         '<option value="">Choose</option>' +
-        list.map(function (o) { return '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></div>';
+        list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>';
     }
     if (kind.indexOf('m:') === 0) {
       return '<div class="span-all"><span class="field-label">' + esc(f[2]) + '</span><div class="prs-ticks">' + kind.slice(2).split('|').map(function (o) {
@@ -674,13 +687,13 @@
       fields: [
         { name: 'join', label: 'Join date', type: 'date', value: rec.join_date || '', required: false, half: true },
         { name: 'probation', label: 'Probation (months)', type: 'number', min: '0', max: '12', value: rec.probation_months == null ? '' : String(rec.probation_months), required: false, half: true },
-        { name: 'status', label: 'Employee status', choices: [['', 'Not set']].concat(STATUSES.map(function (s) { return [s, s]; })), value: rec.employee_status || '' },
+        { name: 'status', label: 'Employee status', choices: [['', 'Not set']].concat(statuses().map(function (s) { return [s, s]; })), value: rec.employee_status || '' },
         { name: 'type', label: 'Employee type', choices: [['', 'Not set']].concat(TYPES), value: rec.employee_type || '', seg: true },
         { name: 'end', label: 'End of contract', type: 'date', value: rec.contract_end || '', required: false, note: 'For a contract or an internship.' },
         { name: 'superior', label: 'Reports to', choices: [['', 'Not set']].concat(people.map(function (t) { return [t.id, (t.staff_code ? t.staff_code + ' · ' : '') + t.name]; })), value: rec.superior_id || '' }]
     }, function (v) {
       return new Promise(function (ok) {
-        var type = v.type || (v.status ? TYPE_OF[v.status] : '') || null;
+        var type = v.type || (v.status ? typeOf(v.status) : '') || null;
         call('personnel_terms_set', { p_member: m.id, p_join: v.join || null, p_status: v.status || null, p_type: type,
           p_probation: v.probation === '' || v.probation == null ? null : Number(v.probation), p_contract_end: v.end || null,
           p_superior: v.superior || null }, function (d) {
@@ -845,7 +858,8 @@
     var box = $('minePrsBox');
     if (!box) return;
     if (!mine.rec) UI.skeleton(box, 4);
-    var held = window.ADspaceTpl.lines(['consent.personnel']).then(function () { return true; }, function () { return false; });
+    var held = Promise.all([window.ADspaceTpl.lines(['consent.personnel']), API.lists().then(function (L) { REF = L; })])
+      .then(function () { return true; }).catch(function () { return false; });
     mineCall('personnel_mine', {}, function (d) {
       if (d.error) { if (d.error !== 'code-needed') UI.failLine(box, 'Your employee record', said(d), enterMine); return; }
       held.then(function (ok) {
@@ -882,12 +896,9 @@
     'Emergency Relationship': 50, Education: 150, 'Working Experience': 150, 'User Email': 250, 'Old IC Number': 20 };
   function dmy(s) { return /^\d{4}-\d{2}-\d{2}/.test(s || '') ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; }
   function yes(v) { return v === true ? '1' : v === false ? '0' : ''; }
-  /* The agency's country by name, as the form's list writes it (the
-     profile's country, release 18; QR's G1, 2026-12-07). */
-  function homeCountry() {
-    var c = window.ADspaceAgency.country;
-    try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch (e) { return c; }
-  }
+  /* The agency's country: the profile's ISO code, as the record keeps a
+     country (release 18; QR's G1, 2026-12-07; audit release 6). */
+  function homeCountry() { return window.ADspaceAgency.country; }
   function rowOf(x, set) {
     var d = x.data || {}, married = d.marital === 'Married';
     var edu = ['university', 'professional', 'college', 'secondary', 'primary'].map(function (k) {
@@ -900,7 +911,7 @@
       'Marital Status': d.marital, 'IC Number': d.nric, 'Passport Number': d.passport,
       'Passport Expiry Date': dmy(d.passport_expiry), 'Immigration Number': d.immigration_no, 'Is Disable': yes(d.disabled) || '0',
       Address: [d.address1, d.address2].filter(Boolean).join(', '), PostalCode: d.postcode, City: d.city, State: d.state,
-      'Residence Country': d.country, 'Mobile Number': d.mobile, 'Email Address': d.email,
+      'Residence Country': listWord('l:country', d.country), 'Mobile Number': d.mobile, 'Email Address': d.email,
       'Join Date': dmy(x.join_date), 'Confirm Date': dmy(x.confirm_date), 'Payment By': set.payment_by, 'Birth Date': dmy(d.birth_date),
       'Tax Number': d.tax_no, 'SOCSO Number': d.socso_no, 'SOCSO Category': set.socso_category, 'EPF Number': d.epf_no,
       'Spouse Name': married ? d.spouse_name : '', 'Is Spouse Working': married ? yes(d.spouse_working) : '',
@@ -917,7 +928,7 @@
       "Claim Employee's SOCSO & EIS Tax Relief": set.socso_eis_relief, 'Is Company Partner': set.company_partner, 'Pay EIS': set.pay_eis,
       'Is Foreigner': foreign ? '1' : '0', 'Entitlement Group': set.entitlement_group, 'Tax Status': set.tax_status,
       'SOCSO Employement Status': set.socso_status, Religion: d.religion, 'Working Permit Expiry Date': dmy(d.permit_expiry),
-      EClaim: set.eclaim, ELeave: set.eleave, 'Leave Requires Replacement': set.leave_replacement, Nationality: d.nationality,
+      EClaim: set.eclaim, ELeave: set.eleave, 'Leave Requires Replacement': set.leave_replacement, Nationality: listWord('l:country', d.nationality),
       'Old IC Number': d.old_ic, 'Time Attendance': set.time_attendance, 'Face Recognition': set.face_recognition, 'Is Active': set.is_active,
       'Employee Status': x.employee_status, 'End Of Contract': dmy(x.contract_end)
     };
@@ -932,16 +943,17 @@
     Object.keys(need).forEach(function (h) { if (!v[h]) out.push(who + ': ' + need[h] + ' is not set.'); });
     if (!v['IC Number'] && !v['Passport Number']) out.push(who + ': NRIC Number or Passport Number is not set.');
     Object.keys(MAX).forEach(function (h) { if (v[h] && String(v[h]).length > MAX[h]) out.push(who + ': shorten ' + h + ' to ' + MAX[h] + ' characters.'); });
-    if (v.Nationality && COUNTRIES.indexOf(v.Nationality) < 0) out.push(who + ': choose a nationality from the list.');
-    if (v['Residence Country'] && COUNTRIES.indexOf(v['Residence Country']) < 0) out.push(who + ': choose a country from the list.');
-    if (v.PostalCode && !/^\d{5}$/.test(v.PostalCode) && v['Residence Country'] === homeCountry()) out.push(who + ': enter a 5-digit postal code.');
     var b = x.data || {};
+    if (b.nationality && !v.Nationality) out.push(who + ': choose a nationality from the list.');
+    if (b.country && !v['Residence Country']) out.push(who + ': choose a country from the list.');
+    if (v.PostalCode && !/^\d{5}$/.test(v.PostalCode) && b.country === homeCountry()) out.push(who + ': enter a 5-digit postal code.');
     if (!b.bank || !b.bank_account || !b.bank_holder) out.push(who + ': complete the bank details.');
-    else if (BANKS.indexOf(b.bank) < 0) out.push(who + ': choose a bank from the list.');
+    else if (!listWord('l:bank', b.bank)) out.push(who + ': choose a bank from the list.');
     return out;
   }
   function exportAC(opener) {
-    unlocked(function go(tok) {
+    unlocked(function go(tok) { refs().then(function (ok) {
+      if (!ok) { teamSay('The employee records could not be loaded.'); return; }
       call('personnel_export', { p_token: tok }, function (d) {
         if (relock(d, go)) return;
         if (d.error) { teamSay(said(d)); return; }
@@ -952,7 +964,7 @@
           issues = issues.concat(p);
           emp.push(HEAD.map(function (h) { return v[h] == null ? '' : String(v[h]); }));
           var b = x.data || {};
-          bank.push([x.code, b.bank, b.bank_account, (b.bank_holder || '').toUpperCase(), b.state, '100', '1', b.nric || b.passport]);
+          bank.push([x.code, listWord('l:bank', b.bank), b.bank_account, (b.bank_holder || '').toUpperCase(), b.state, '100', '1', b.nric || b.passport]);
         });
         if (!rows.length) issues.push('No active colleague to download.');
         if (issues.length) {
@@ -974,7 +986,7 @@
           teamSay('Downloaded.', 'ok');
         }).catch(function () { teamSay('The file could not be made. Refresh the page and try again.'); });
       });
-    }, opener);
+    }); }, opener);
   }
   function teamSay(text, kind) { msg('teamMsg', text, kind); }
 

@@ -524,7 +524,30 @@
     }).catch(() => null);
   }
 
+  /* The database's reference lists (`reference_lists`, audit release 6,
+     2026-12-08): banks, countries and employment types, read once a page
+     and the one copy every script reads instead of typing a list. Answers
+     a promise of { banks, countries, employment_types, payout } (`payout`:
+     the payout banks' words in the list's order); refused on a failed read,
+     which is tried again at the next ask. */
+  let listsRead = null;
+  function lists() {
+    if (!listsRead) {
+      listsRead = Promise.resolve().then(() => {
+        if (!client) throw new Error('unread');
+        return client.rpc('reference_lists');
+      }).then((r) => {
+        if (!r || r.error || !r.data || !Array.isArray(r.data.banks)) throw (r && r.error) || new Error('unread');
+        const d = r.data;
+        d.payout = d.banks.filter((b) => b.word).map((b) => b.word);
+        return d;
+      }).catch((e) => { listsRead = null; throw e; });
+    }
+    return listsRead;
+  }
+
   window.ADspaceAPI = {
+    lists,
     readPages,
     openStored,
     fileOf,
