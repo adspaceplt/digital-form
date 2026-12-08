@@ -102,7 +102,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     the figures decide (the result, the suggestions, the history, the ⋯).
   - A field the reader is in, or has not saved, is never drawn over: it
     reads Changed by {name} and the newer value (a note's words in quotes,
-    a score's step), with Use theirs and Keep mine (Keep mine saves theirs
+    a score's step), with Use latest and Keep mine (Keep mine saves the latest
     as the value it is typed over). Two people on one note: the second is
     refused and keeps their words in the box and the draft.
   - Presence (never stored): the head names who else has the review open,

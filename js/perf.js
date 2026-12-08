@@ -293,8 +293,6 @@
   var TOKEN_KEY = 'adspace-perf-token';
   var UNLOCK_MS = 15 * 60 * 1000;
   var token = null;
-  /* When the database last extended the unlock: every call that carries the
-     token and is answered extends it to 15 minutes from then. */
   var lastUse = 0;
   function readToken() {
     try {
@@ -486,15 +484,7 @@
     }
   }
 
-  /* ---- Work in a review outlives the lock (QR, 2026-12-08) ----------------
-     The unlock ends 15 minutes after the database last served it, and typing
-     in a review asks nothing of the database, so a long review locked under
-     the person and the Save that followed closed the sheet with every score
-     typed. Now a person's own typing, pressing or scrolling in Performance
-     extends the unlock (never more than once in four minutes); two minutes
-     before it would end unused, the open review says so; and if it ends all
-     the same, what was typed and not saved is kept for this tab and put back
-     in the same review once the master code is entered again. */
+  /* Typing in a review outlives the lock (QR, 2026-12-08; docs/rules/performance.md). */
   var DRAFT_KEY = 'adspace-perf-draft';
   var TOUCH_MS = 4 * 60 * 1000, WARN_MS = 2 * 60 * 1000, DRAFT_MS = 60 * 60 * 1000;
   var sheetEdited = false, touching = false, warned = false;
@@ -503,7 +493,6 @@
   var keepOnClose = false;
   function draftFields() {
     return Array.prototype.filter.call($('pvBody').querySelectorAll('input[id], textarea[id], select[id]'), function (el) {
-      /* A ladder's letter and step follow its score; the score alone is kept. */
       return !/^pvS_.*[LP]$/.test(el.id) && !el.hasAttribute('data-nodraft') && (el.type || '') !== 'file';
     });
   }
@@ -512,8 +501,6 @@
     draftFields().forEach(function (el) { vals[el.id] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; });
     return vals;
   }
-  /* Puts typed values back into the review as drawn; answers how many. Never
-     a change of the person's own, so nothing is saved for it. */
   function putVals(vals) {
     var back = 0;
     restoring = true;
@@ -528,9 +515,6 @@
     restoring = false;
     return back;
   }
-  /* What is not saved: each review field still waiting, refused or changed
-     by somebody else, with the value it was typed over (PERFORMANCE LIVE
-     REVIEW), and what else the sheet holds typed (an issue's form). */
   function keepDraft() {
     if (!st.rec || st.mode !== 'manage') return false;
     var fields = {}, any = false;
@@ -561,7 +545,6 @@
     return null;
   }
   function dropDraft() { try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {} }
-  /* After the unlock: the review the draft came from, opened with it. */
   function restoreDraft() {
     var d = readDraft();
     if (!d) return false;
@@ -571,9 +554,6 @@
       dropDraft();
       var back = putVals(d.vals || {});
       if (back) sheetEdited = true;
-      /* Each field saved again over the value it was typed over: one saved by
-         somebody else meanwhile is refused and shown as theirs, never
-         overwritten (PERFORMANCE LIVE REVIEW). */
       var fields = d.fields || {};
       Object.keys(fields).forEach(function (f) {
         var el = fieldEl(f);
@@ -591,11 +571,9 @@
   function inPerf(el) {
     return !!(el && el.closest && (el.closest('#perfSheet') || el.closest('#teamPerfPane')));
   }
-  /* A person's own act in Performance: the review is marked edited, and the
-     unlock is extended where it has gone four minutes unused. */
+  /* A person's own act extends an unlock four minutes unused. */
   function onUse(e) {
     if (!e.isTrusted || !inPerf(e.target)) return;
-    /* Kept as it is typed, so a reload or a lock loses none of it. */
     if ((e.type === 'input' || e.type === 'change') && e.target.closest('#perfSheet') && st.mode === 'manage') { sheetEdited = true; keepDraft(); }
     if (!token || touching || Date.now() - lastUse < TOUCH_MS) return;
     touching = true;
@@ -604,9 +582,7 @@
   ['input', 'change', 'keydown', 'pointerdown', 'wheel'].forEach(function (k) {
     document.addEventListener(k, onUse, { capture: true, passive: true });
   });
-  /* Two minutes before an unused unlock ends, the open review says so; at the
-     end, the database is asked, so the lock comes while the person is here
-     and their typing is kept, never at the next Save. */
+  /* Warned before the end; at the end the lock comes on screen, never at Save. */
   setInterval(function () {
     if (!token) return;
     var idle = Date.now() - lastUse;
@@ -977,7 +953,6 @@
       opener: opener,
       onClose: function () {
         var dirty = sheetDirty;
-        /* Closed by the person: what they left unsaved is theirs to leave. */
         if (!keepOnClose) dropDraft();
         closeLive();
         st.rec = null; st.editing = null;
@@ -1045,7 +1020,6 @@
     }
   }
 
-  /* The review last drawn, by its record and version. */
   var painted = '';
   function paintMenu(r, inCard) {
     var items = {
@@ -1064,9 +1038,7 @@
   function paintSheet() {
     var r = st.rec;
     if (!r) return;
-    /* The same draft drawn again (an issue's form opened, an issue logged or
-       voided) keeps what was typed in it and not yet saved (QR, 2026-12-08);
-       a save, or somebody else's version, draws what is stored. */
+    /* The same draft drawn again keeps its unsaved typing. */
     var key = [r.team_member_id, r.period, r.id ? r.rev : 0].join('|');
     var typed = manage() && sheetEdited && painted === key && r.status === 'draft' && $('pvBody') ? fieldVals() : null;
     painted = key;
@@ -1152,7 +1124,6 @@
              first, as every action row reads from the right. */
           /* Share is not drawn while it would be refused for the Employee
              ID (2026-10-27, TEAM-5). */
-          /* No Save: each field saves itself (PERFORMANCE LIVE REVIEW). */
           st.foot = (noId ? '' : '<button class="btn btn-sm btn-go" id="pvRelease" type="button">Share with ' + esc(name) + '</button>') +
                     tick + '<div class="msg" id="pvMsg"></div>';
           tick = '';
@@ -1569,19 +1540,8 @@
     return card('History', '<div class="perf-hist" id="pvHist"></div>');
   }
 
-  // ---- Reviewing together (PERFORMANCE LIVE REVIEW, QR 2026-12-08) ---------------
-  /* Several reviewers score one colleague's month at once, each on their own
-     device. Each field saves itself about a second after the person stops
-     (`perf_save_field`), written only where it still holds what this page
-     last read, so two people on different fields both keep their work and
-     the second on the same field is refused and keeps what they typed. A
-     field not yet saved, or refused, stays marked and is never shown as
-     saved. The review's private channel (`ADspaceAPI.live`) pings every
-     change; the page reads the review again with its own unlock and draws
-     it, never under the reader's cursor: a field they are in says Changed by
-     {name}, the newer value one press away. Who has the review open sits at
-     the sheet's head, who types in a field beside it (presence, never
-     stored). */
+  /* Reviewing together (QR, 2026-12-08; docs/rules/performance.md): a field saves itself,
+     the review's channel follows the others, never under the reader's cursor. */
   var SAVE_MS = 1000, PING_MS = 250, TYPING_MS = 4000;
   var fstate = {}, restoring = false, chan = null, chanKey = '', people = {};
   var pingFields = {}, pingTimer = null, pingBy = '', pingStatus = '';
@@ -1619,14 +1579,11 @@
     if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b);
     return String(a).trim() === String(b).trim();
   }
-  /* The draft month a reviewer may change: its figures and notes; the plan
-     until the month is final. */
   function editable(f) {
     var r = st.rec;
     if (!r || !canWork()) return false;
     return /^plan\./.test(f) ? r.status !== 'final' : r.status === 'draft';
   }
-  /* The person changed a field: it waits a second, then saves. */
   function touched(f) {
     if (restoring || !editable(f)) return;
     var s = fstate[f] || (fstate[f] = { prior: storedOf(st.rec, f) });
@@ -1668,9 +1625,6 @@
         s2.timer = setTimeout(function () { saveField(f); }, SAVE_MS);
       } else delete fstate[f];
       sheetDirty = true;
-      /* One's own save redraws only what the figures decide (the result,
-         the suggestions, the history, the ⋯ once the month is begun), so no
-         control moves under the pointer. */
       refreshDerived(d);
       paintLive(f);
       keepDraft(); settle();
@@ -1699,9 +1653,6 @@
     if ($('pvHist') && window.ADspaceRecords) window.ADspaceRecords.paint($('pvHist'), historyItems(d));
     paintMenu(d, manage() ? d.status === 'final' : d.status !== 'draft');
   }
-  /* A newer copy of the review, drawn without losing what the reader is
-     doing: the field they are in, every field not yet saved, the caret and
-     the scroll. */
   var held = false, heldThen = null;
   document.addEventListener('pointerdown', function (e) { held = !!(e.target.closest && e.target.closest('#perfSheet')); }, true);
   document.addEventListener('pointerup', function () {
@@ -1711,7 +1662,6 @@
   function adopt(d) {
     var body = $('pvBody');
     if (!body || !d) return;
-    /* Never under a press: a redraw waits for the pointer to lift. */
     if (held) { heldThen = function () { adopt(st.rec && st.rec.rev > d.rev ? st.rec : d); }; return; }
     var a = document.activeElement, aid = a && body.contains(a) ? a.id : null, sel = null;
     try { if (aid && typeof a.selectionStart === 'number') sel = [a.selectionStart, a.selectionEnd]; } catch (e) { sel = null; }
@@ -1720,8 +1670,6 @@
     var af = fieldOfId(aid);
     if (af && !(af in keep) && fieldEl(af)) keep[af] = fieldEl(af).value;
     st.rec = d;
-    /* What is kept is chosen above; the sheet's own same-version keep would
-       put every older box back over the newer record. */
     painted = '';
     paintSheet();
     restoring = true;
@@ -1737,7 +1685,6 @@
     }
     body.scrollTop = top;
   }
-  /* Waiters for every field to settle (Share). */
   var waiters = [];
   function busyFields() { return Object.keys(fstate).filter(function (f) { return fstate[f].at === 'pending' || fstate[f].at === 'saving'; }); }
   function settle() {
@@ -1752,11 +1699,9 @@
     settle();
   }
 
-  /* Each field's line: who else types in it, then its state. */
   function liveLine(f) { return '<span class="perf-flive" data-flive="' + f + '" role="status" hidden></span>'; }
   function theirsWord(f, v) {
     var p = f.split('.');
-    if (v == null || v === '') return ', now empty';
     if (p[0] === 'score') return ' to ' + rungWord(v, PERF_MAX_OF(p[1]));
     if (p[0] === 'rate') return ' to ' + num(v) + '%';
     if (p[1] === 'review_by' || p[1] === 'evaluated_on') return ' to ' + dateWord(v);
@@ -1774,8 +1719,9 @@
     if (s && (s.at === 'pending' || s.at === 'saving')) html += '<span class="perf-fstate">Saving…</span>';
     else if (s && s.at === 'error') html += '<span class="perf-fstate is-err">' + esc(/^Not saved/.test(s.why || '') ? s.why : 'Not saved. ' + (s.why || '')) + '</span>';
     else if (s && s.at === 'conflict') {
-      html += '<span class="perf-fstate is-warn">' + esc('Changed by ' + (s.by || 'another reviewer') + theirsWord(f, s.theirs)) + '</span>' +
-        '<span class="perf-facts"><button class="linkbtn" type="button" data-take="' + f + '">Use theirs</button>' +
+      var gone = s.theirs == null || s.theirs === '';
+      html += '<span class="perf-fstate is-warn">' + esc((gone ? 'Removed by ' : 'Changed by ') + (s.by || 'another reviewer') + (gone ? '.' : theirsWord(f, s.theirs))) + '</span>' +
+        '<span class="perf-facts"><button class="linkbtn" type="button" data-take="' + f + '">Use latest</button>' +
         '<button class="linkbtn" type="button" data-mine="' + f + '">Keep mine</button></span>';
     }
     el.innerHTML = html;
@@ -1806,7 +1752,6 @@
     saveField(f);
   }
 
-  /* ---- The review's channel ---- */
   function avatarOf(name) { return window.ADspaceState && window.ADspaceState.avatar ? window.ADspaceState.avatar(name) : ''; }
   function openLive(r) {
     var A = window.ADspaceAPI, m = me();
@@ -1827,7 +1772,6 @@
     var hp = $('pvPeople');
     if (hp) { hp.innerHTML = ''; hp.hidden = true; }
   }
-  /* Who else has the review open: one disc each, the same colleague once. */
   function others() {
     var m = me() || {}, seen = {}, out = [];
     Object.keys(people).forEach(function (k) {
@@ -1847,11 +1791,10 @@
     if (!hp) return;
     var o = others();
     hp.innerHTML = o.map(function (p) { return avatarOf(p.name); }).join('') +
-      (o.length ? '<span class="sr">' + esc('Also open by ' + o.map(function (p) { return p.name; }).join(', ')) + '</span>' : '');
-    hp.title = o.length ? 'Also open by ' + o.map(function (p) { return p.name; }).join(', ') : '';
+      (o.length ? '<span class="sr">' + esc('Also viewing: ' + o.map(function (p) { return p.name; }).join(', ')) + '</span>' : '');
+    hp.title = o.length ? 'Also viewing: ' + o.map(function (p) { return p.name; }).join(', ') : '';
     hp.hidden = !o.length;
   }
-  /* Typing in a field is said to the others while it lasts. */
   function typing(f) {
     var m = me() || {};
     clearTimeout(typingTimer);
@@ -1860,8 +1803,6 @@
     typingIn = f;
     chan.track({ id: m.id, name: m.name || '', field: f });
   }
-  /* Somebody else changed the review: read it again with this page's own
-     unlock, then draw what moved, never over what the reader is doing. */
   function onPing(p) {
     var m = me() || {};
     if (!st.rec || st.mode !== 'manage' || (p.by_id && p.by_id === m.id)) return;
@@ -1888,7 +1829,6 @@
       var a = document.activeElement, af = a && $('pvBody').contains(a) ? fieldOfId(a.id) : null;
       Object.keys(fields).forEach(function (f) {
         var s = fstate[f];
-        /* A field the reader is in, or has not saved: theirs is offered, never drawn over it. */
         if ((s && s.at !== 'saving') || (!s && f === af)) {
           if (!s) s = fstate[f] = { prior: storedOf(st.rec, f) };
           if (same(storedOf(d, f), typedOf(f)) && s.at !== 'error') { delete fstate[f]; return; }
@@ -1901,8 +1841,6 @@
       keepDraft(); settle();
     });
   }
-  /* The sheet's fields, heard once: a change saves, focus and leaving say
-     where the person types, a conflict's two acts. */
   (function () {
     var body = $('pvBody');
     var hear = function (e) {
@@ -1910,9 +1848,6 @@
       var f = fieldOfId(e.target && e.target.id);
       if (!f) return;
       var date = /^plan\.(review_by|evaluated_on)$/.test(f);
-      /* A date's box answers change, once its day is whole; every other box
-         answers as it is typed. A day half typed or refused where it was
-         typed (its words still in the box) is never saved as no day. */
       if (date && e.type !== 'change') return;
       if (e.type === 'change' && !date && !/^score\./.test(f)) return;
       if (date && !e.target.value) {
@@ -1927,7 +1862,6 @@
     body.addEventListener('focusout', function (e) {
       var f = fieldOfId(e.target && e.target.id);
       if (f && typingIn === f) typing(null);
-      /* Leaving a field saves it at once. */
       if (f && fstate[f] && fstate[f].at === 'pending') saveField(f);
     });
     body.addEventListener('click', function (e) {
@@ -1968,9 +1902,6 @@
     if (okText) msg('pvMsg', okText, 'ok');
     return true;
   }
-  /* A month nobody has begun is begun before an issue is logged in it: an
-     empty save, version 0, so one a colleague began meanwhile is never
-     written over. Every figure saves itself, a field at a time. */
   function startReview(then) {
     var r = st.rec;
     call('perf_save', { p_token: token, p_member: r.team_member_id, p_period: r.period,
@@ -1981,7 +1912,6 @@
     });
   }
 
-  /* A suggestion pressed becomes the score or the rate it names. */
   function wireUse(b) {
     b.addEventListener('click', function () {
       var k = b.getAttribute('data-use'), rk = b.getAttribute('data-rate');
@@ -2006,11 +1936,9 @@
     on('pvRelease', function (b) {
       var tell = !$('pvNotify') || $('pvNotify').checked;   // read before the save repaints anything
       busy(b, true);
-      /* Every field is saved first; one refused or changed by somebody else
-         holds the share until it is settled (PERFORMANCE LIVE REVIEW). */
       whenSaved(function (ok) {
         var d = st.rec;
-        if (!ok) { busy(b, false); msg('pvMsg', 'Not shared. Some changes are not saved yet. See the fields marked above.', 'err'); return; }
+        if (!ok) { busy(b, false); msg('pvMsg', 'Not shared. Some changes are not saved. Resolve them, then share again.', 'err'); return; }
         if (!d || !d.id || !d.result || !d.result.complete) { busy(b, false); msg('pvMsg', said({ error: 'incomplete' }), 'err'); return; }
         call('perf_release', { p_token: token, p_review: d.id, p_rev: d.rev, p_notify: tell }, function (x) {
           var who = (x.member && x.member.name) || 'The colleague';

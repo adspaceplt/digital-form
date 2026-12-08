@@ -524,13 +524,7 @@
     }).catch(() => null);
   }
 
-  /* A record's live channel (PERFORMANCE LIVE REVIEW, 2026-12-08): the one
-     way a page listens to Supabase Realtime. Private, so the database's
-     policy on `realtime.messages` decides who joins; a ping (`changed`)
-     carries what moved and who, never a value, and the page reads the
-     record again through its own function. Presence (who has it open, who
-     types where) lives only while the channel is open. Answers
-     { track(meta), close() }, or null with no database. */
+  /* A record's live channel: private, a ping and presence, never a value (docs/rules/mechanisms.md). */
   function live(topic, o) {
     if (!client || typeof client.channel !== 'function') return null;
     o = o || {};
