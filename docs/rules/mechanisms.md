@@ -86,6 +86,16 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   the seed lives in the private tests repository (`prompts/`), never in
   this public one (`tests/promptstore.js`). Tool and schema descriptions
   stay with the code that reads their answers.
+- A bank, a country and an employment type are the database's lists
+  (`banks`, `countries` by ISO code, `employment_types`; RLS on, no grant),
+  read by every page through `ADspaceAPI.lists()` (`reference_lists()`,
+  open to anon, read once a page; `payout` the payout banks' words), never
+  typed in a script, a function or a check: a record links by the row's id
+  (`suppliers.bank_id`, `creator_pay_requests.bank_id`,
+  `personnel_records.employment_type_id`, an employee record's country
+  code and bank id), a hiring document keeps its type's words in its terms
+  as made, and a failed read is the page's failure, never an empty list
+  (audit release 6, 2026-12-08).
 - `js/api.js` is the only Supabase client. Demo content is only for a copy
   with no database configured: a configured page whose database library
   failed to load reads Unable to load and records nothing, and a review

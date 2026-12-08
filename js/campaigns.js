@@ -1001,11 +1001,13 @@
     var c = payFor;
     Promise.all([db.rpc('creator_pay_list', { p_creator: c.id }),
       /* The payments sheet's row for each set (2026-11-09); a refusal leaves the line out. */
-      db.rpc('creator_sheet_state', { p_creator: c.id }).then(function (x) { return x; }, function () { return {}; })]).then(function (both) {
+      db.rpc('creator_sheet_state', { p_creator: c.id }).then(function (x) { return x; }, function () { return {}; }),
+      API.lists().then(function (L) { PAY_BANKS = L.payout; return true; }).catch(function () { return false; })]).then(function (both) {
       var r = both[0], sh = both[1] || {};
       var d = r.data || {};
       if (!r.error && !d.error) d.sheet = (sh.data && !sh.data.error && sh.data.rows) || [];
       if (payFor !== c || !$('cpayBody')) return;
+      if (!r.error && !d.error && !both[2]) { UI.failLine($('cpayBody'), 'The payment details', '', readPayDetails); return; }
       if (r.error || d.error) {
         UI.failLine($('cpayBody'), 'The payment details', (r.error && r.error.message) || PAY_SAID[d.error] || d.error, readPayDetails);
         return;
@@ -1018,9 +1020,8 @@
      our team member could add it. and straight approval"): the fields the
      creator's page asks, checked by the same function, approved as saved
      and read as Added by {name}. A number left blank keeps the one held. */
-  var PAY_BANKS = ['Maybank', 'CIMB', 'Hong Leong Bank', 'RHB', 'BSN', 'UOB', 'OCBC', 'AmBank', 'Bank Islam', 'Public Bank',
-    'Alliance Bank', 'Standard Chartered Bank', 'Touch N Go Digital', '[SG] DBS/POSB', '[SG] OCBC', '[SG] UOB', '[SG] CIMB',
-    '[SG] Maybank', '[SG] Bank of China'];
+  /* The payout banks of the one list (`ADspaceAPI.lists`), read with the details. */
+  var PAY_BANKS = [];
   var PAY_HOW = [['MYR|bank', 'Bank transfer (MYR)'], ['MYR|duitnow', 'DuitNow (MYR)'], ['MYR|tng', 'Touch \u2019n Go eWallet (MYR)'],
     ['SGD|bank', 'Bank transfer (SGD)'], ['SGD|paynow', 'PayNow (SGD)']];
   var PAY_FIELD = { bill_kind: 'Choose how the creator is billed.', id_no: 'Enter a valid NRIC, Passport or Business Registration No.', legal_name: 'Enter the legal name.',
