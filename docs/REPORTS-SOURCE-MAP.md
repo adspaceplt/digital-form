@@ -1,6 +1,6 @@
 # Social media report generator — the source, mapped
 
-The reference is `SKS City Mall JBCC - Social Media Accounts Report (Aug
+The reference is `Example City Mall - Social Media Accounts Report (Aug
 2026).pdf`, seven A4 pages, attached by the user on 2026-09-23. Every piece
 of information on it is listed here with the database column it is kept in,
 the editor field it is typed in, and where the redesigned PDF prints it.
@@ -11,7 +11,7 @@ this table is what that claim is checked against.
 
 | Page | What is on it |
 |---|---|
-| 1 | Cover: the previous vendor's mark, `SOCIAL MEDIA ACCOUNTS REPORT`, `SKS City Mall JBCC`, `Aug 2026`, `Private & Confidential`, `Page 1`. |
+| 1 | Cover: the previous vendor's mark, `SOCIAL MEDIA ACCOUNTS REPORT`, `Example City Mall`, `Aug 2026`, `Private & Confidential`, `Page 1`. |
 | 2 | `Dear valued client,` and one paragraph introducing the report. A Meta band: `/ Facebook + Instagram`, `Followers Growth for the month: Facebook 81, Instagram 110`. A table headed Post · Posting Date · Impressions/Views · Interactions, five rows. |
 | 3 | Eight more rows of the same table. |
 | 4 | Four more rows (seventeen in all), then `Remarks/Suggestions/Improvements` with three numbered points, the first carrying three lettered sub-points. |
@@ -104,7 +104,7 @@ page 2, not the cover. Slate Book Italic is not among the portal's font
 files, so the reference line is Slate Book slanted; adding
 `css/SlateBookItalic.TTF` would make it the real italic.
 
-Three layout faults the SKS render showed were fixed at the same time:
+Three layout faults the Example City Mall render showed were fixed at the same time:
 - the executive summary's lists ran into the foot;
 - appendix thumbnails ran into the foot;
 - a platform page's last two notes spilled onto a page of their own. They now sit side by side where they fit.

@@ -1,6 +1,6 @@
 -- BUKKU PERSON BY ITS WORDS — Bukku's billing person is the contact whose
 -- every word Bukku's name holds, where it is the only one (2026-10-30; the
--- user: "my contact added as Ms Angel, but the Bukku record is Ms Angel
+-- user: "my contact added as Ms Amy, but the Bukku record is Ms Amy
 -- Lim. it says not same person"). The same words still come first; two
 -- contacts each inside Bukku's name are nobody. Send to Bukku already kept
 -- a name Bukku holds in full; the read now agrees with it. Safe to run

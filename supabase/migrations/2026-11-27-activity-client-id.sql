@@ -3,7 +3,7 @@
 -- ===========================================================================
 -- WHY: `activity_log` held no client id, and a client's Record of changes
 -- read its lines by subject, the name the line was written with; a rename
--- left the earlier lines behind (Bizgrowth Business Management, renamed
+-- left the earlier lines behind (Example Growth Business Management, renamed
 -- twice on 2026-11-27, showed 1 of its 24 lines). A record is traced by its
 -- id, never by its name.
 -- WHAT IT CHANGES
