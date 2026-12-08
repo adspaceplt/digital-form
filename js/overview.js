@@ -470,10 +470,11 @@
     { key: 'owed', word: 'Reports owed', title: function () { return 'Reports for ' + lastMonth().word; }, can: canReports, load: function () {
       var SM = window.ADspaceSmReport;
       return R.owed().then(function (items) {
-        return items.filter(function (x) { return x.status !== 'published' && x.status !== 'review'; }).map(function (x) {
+        /* Published and not sent counts once it is late (QR, 2026-12-09). */
+        return items.filter(function (x) { return x.status !== 'review' && (x.status !== 'published' || (x.unsent && x.late)); }).map(function (x) {
           var c = { slug: x.slug, id: x.client_id };
           return { name: (SM && SM.titleOf ? SM.titleOf({ kind: x.kind }) : x.kind) + ', ' + lastMonth().short,
-                   meta: [x.brand || x.client, STAGE_WORD[x.status] || x.status].filter(Boolean).join(' · '), tag: 'Report', client: x.client_id,
+                   meta: [x.brand || x.client, x.status === 'published' ? 'Not sent' : STAGE_WORD[x.status] || x.status].filter(Boolean).join(' · '), tag: 'Report', client: x.client_id,
                    who: x.assignee || '', late: Boolean(x.late), days: x.late ? reportLateDays(x) : 0,
                    since: x.late ? daysWord(reportLateDays(x)) + ' late' : 'Due ' + dateWord(x.due), tone: x.late ? '' : 'off',
                    taskId: x.task_id || null, src: 'owed',
@@ -2496,7 +2497,7 @@
         case 'client_quiet': return ['No contact for ' + daysWord(d), false];
         case 'set_waiting': return ['Waiting on the client ' + daysWord(d) + (i.posts ? ' · ' + (i.decided || 0) + ' of ' + i.posts + ' decided' : ''), false];
         case 'invoice_overdue': return [daysWord(d) + ' overdue', true];
-        case 'report_late': return [d ? 'Late ' + daysWord(d) : 'Late', true];
+        case 'report_late': return [(i.unsent ? 'Not sent · ' : '') + (d ? 'Late ' + daysWord(d) : 'Late'), true];
       }
       return ['', false];
     }
