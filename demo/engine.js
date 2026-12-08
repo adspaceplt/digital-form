@@ -35,6 +35,8 @@
     sources: 'area key name active position updated_at updated_by',
     positions: 'id name active sort updated_at updated_by',
     levels: 'id key name active sort updated_at updated_by',
+    platforms: 'key name name_zh glyph aliases social ads active position updated_at updated_by',
+    campaign_option_platforms: 'option_id platform position',
     industries: 'id name name_zh updated_at updated_by',
     banks: 'id word country payroll_name sort payroll_sort active',
     countries: 'code name sort',
@@ -716,6 +718,7 @@
     quote_catalogue: '', quote_preflight: 'p_sel p_seen p_key', quote_website_preview: 'p_key p_sel', quote_change_request: 'p_key p_sel',
     public_holidays_between: 'p_from p_to',
     departments_list: '',
+    platforms_list: '', platform_save: 'p_key p_name p_name_zh p_kind', platform_set_active: 'p_key p_on', platform_move: 'p_key p_step', platform_delete: 'p_key',
     sources_list: 'p_area', source_save: 'p_area p_key p_name', source_set_active: 'p_area p_key p_on', source_move: 'p_area p_key p_step', source_delete: 'p_area p_key',
     positions_list: '', position_save: 'p_id p_name', position_set_active: 'p_id p_on', position_move: 'p_id p_step', position_delete: 'p_id',
     levels_list: '', level_save: 'p_id p_name', level_set_active: 'p_id p_on', level_move: 'p_id p_step', level_delete: 'p_id',
@@ -1243,6 +1246,44 @@
         clientLeftNotice(c, to);
       });
   }
+
+  var PLAT_COL = { creator_profiles: 'platform', option_posts: 'platform', posts: 'platform', post_versions: 'platform',
+    sm_report_ads: 'platform', sm_report_platforms: 'platform', clients: 'restricted_platform' };
+  function platKeyStub(v) {
+    var w = String(v == null ? '' : v).trim().toLowerCase();
+    if (!w) return null;
+    var hit = (DB.platforms || []).filter(function (p) { return p.key === w; })[0] || (DB.platforms || []).filter(function (p) {
+      return p.name.toLowerCase() === w || (p.aliases || []).some(function (a) { return String(a).toLowerCase() === w; });
+    })[0];
+    return hit ? hit.key : null;
+  }
+  function platformHeld(table, patch) {
+    if (!patch) return '';
+    var col = PLAT_COL[table];
+    if (col && patch[col] != null && !(patch[col] === 'cover' && (table === 'posts' || table === 'post_versions'))) {
+      var k = platKeyStub(patch[col]);
+      if (!k) return 'bad-platform';
+      patch[col] = k;
+    }
+    if (table === 'campaign_options' && 'platforms' in patch) {
+      var keys = [];
+      var bad = String(patch.platforms || '').split(',').some(function (x) {
+        if (!x.trim()) return false;
+        var k2 = platKeyStub(x);
+        if (!k2) return true;
+        if (keys.indexOf(k2) < 0) keys.push(k2);
+        return false;
+      });
+      if (bad) return 'bad-platform';
+      patch.platforms = keys.join(', ');
+    }
+    return '';
+  }
+  function optionPlatsSync(o) {
+    DB.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id !== o.id; })
+      .concat(String(o.platforms || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+        .map(function (k, i) { return { option_id: o.id, platform: k, position: i + 1 }; }));
+  }
   function stageClock(table, row, patch) {
 
     if (table === 'campaigns' && patch && 'state' in patch && patch.state !== row.state && !('state_log' in patch)) {
@@ -1636,6 +1677,7 @@
     campaign_options: { r: 'campaigns.campaigns:view', i: 'campaigns.campaigns:work', u: 'campaigns.campaigns:work', d: 'campaigns.campaigns:manage' },
     option_posts: { r: 'campaigns.campaigns:view', i: 'campaigns.campaigns:work', u: 'campaigns.campaigns:work', d: 'campaigns.campaigns:manage' },
     option_reviews: { r: 'campaigns.campaigns:view' },
+    campaign_option_platforms: { r: 'campaigns.campaigns:view' },
     campaign_deliverables: { r: 'campaigns.campaigns:view', i: 'campaigns.campaigns:work', u: 'campaigns.campaigns:work', d: '+campaigns.files_delete:work' },
     campaign_confirmations: { r: 'campaigns.campaigns:view' },
     creators: { r: 'campaigns.creators:view', i: 'campaigns.creators:work', u: 'campaigns.creators:work', d: 'campaigns.creators:manage' },
@@ -1986,7 +2028,8 @@
         if (inHit.some(function (r) { return ownerChangeRefused(table, r, pending); })) {
           rows = []; api.__err = { code: '42501', message: 'You do not have permission to change the Person in charge. Please ask an admin.', hint: 'owner-change' }; return api;
         }
-        inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); });
+        if (platformHeld(table, pending)) { rows = []; api.__err = { code: '23514', message: 'bad-platform' }; return api; }
+        inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); if (table === 'campaign_options' && 'platforms' in pending) optionPlatsSync(r); });
         rows = inHit;
         return api;
       }
@@ -2384,7 +2427,7 @@
     api.single = function () { single = 'one'; return api; };
     api.maybeSingle = function () { single = 'maybe'; return api; };
 
-    var FN_ONLY = { campaign_confirmations: 1, reviews: 1, option_reviews: 1, creator_profiles: 1 };
+    var FN_ONLY = { campaign_confirmations: 1, reviews: 1, option_reviews: 1, creator_profiles: 1, campaign_option_platforms: 1, platforms: 1 };
     api.insert = function (row) { api.__wrote = true;
       if (FN_ONLY[table]) { rows = []; api.__err = { code: '42501', message: 'new row violates row-level security policy for table "' + table + '"' }; return api; }
 
@@ -2393,6 +2436,7 @@
       var arr = Array.isArray(row) ? row : [row];
       var err = null;
       for (var si = 0; si < arr.length && !err; si++) err = schemaRefusal(table, arr[si]);
+      for (var sp = 0; sp < arr.length && !err; sp++) if (platformHeld(table, arr[sp])) err = { code: '23514', message: 'bad-platform' };
       if (err) { rows = []; api.__err = err; return api; }
       arr.forEach(function (x, si2) {
         x.id = x.id || nid(table[0]);
@@ -14978,6 +15022,81 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       return Promise.resolve({ data: jOut, error: null });
     }
+    if (name === 'platforms_list' || name === 'platform_save' || name === 'platform_set_active' || name === 'platform_move' || name === 'platform_delete') {
+      var pr = window.__refuseRpc && window.__refuseRpc[name];
+      if (pr) return Promise.resolve({ data: null, error: { message: pr } });
+      var pa = args || {}, pOut, pMe = opsMe();
+      DB.platforms = DB.platforms || [];
+      var pUsed = function (k) {
+        var n = 0;
+        Object.keys(PLAT_COL).forEach(function (t) { n += (DB[t] || []).filter(function (r) { return r[PLAT_COL[t]] === k; }).length; });
+        return n + (DB.campaign_option_platforms || []).filter(function (r) { return r.platform === k; }).length;
+      };
+      var pOf = function () { return DB.platforms.slice().sort(function (x, y) { return (x.position - y.position) || (x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1); }); };
+      var pGet = function () { return DB.platforms.filter(function (x) { return x.key === pa.p_key; })[0]; };
+      var pKind = function (x) { return x.social && x.ads ? 'Accounts and ads' : x.ads ? 'Ads' : 'Accounts'; };
+      if (name === 'platforms_list') {
+        pOut = !pMe ? { error: 'denied' } : pOf().map(function (x) {
+          return { key: x.key, name: x.name, name_zh: x.name_zh || null, glyph: x.glyph || null, aliases: (x.aliases || []).slice(),
+                   social: x.social, ads: x.ads, active: x.active, used: pUsed(x.key) };
+        });
+      } else if (!opsGranted('team.settings', 'work')) pOut = { error: 'denied' };
+      else if (name === 'platform_save') {
+        var pn = String(pa.p_name || '').replace(/\s+/g, ' ').trim(), pz = String(pa.p_name_zh || '').replace(/\s+/g, ' ').trim() || null;
+        var pold = pa.p_key ? pGet() : null, pk = pa.p_kind;
+        if (['social', 'ads', 'both'].indexOf(pk) < 0) pOut = { error: 'bad-kind' };
+        else if (pn.length < 1 || pn.length > 40) pOut = { error: 'bad-name' };
+        else if (pz && pz.length > 40) pOut = { error: 'bad-name-zh' };
+        else if (pa.p_key && !pold) pOut = { error: 'not-found' };
+        else if (pold && pold.key === 'other' && pn !== pold.name) pOut = { error: 'fixed' };
+        else if (DB.platforms.some(function (x) { return x !== pold && (x.name.toLowerCase() === pn.toLowerCase() || (x.aliases || []).some(function (a) { return String(a).toLowerCase() === pn.toLowerCase(); })); })) pOut = { error: 'taken' };
+        else if (pold) {
+          var moved = [];
+          if (pold.name !== pn) moved.push('Name: ' + pold.name + ' → ' + pn);
+          if ((pold.name_zh || null) !== pz) moved.push('Chinese name: ' + (pold.name_zh || 'not set') + ' → ' + (pz || 'not set'));
+          var ns = pk !== 'ads', na = pk !== 'social';
+          if (pold.social !== ns || pold.ads !== na) moved.push('Used for: ' + pKind(pold) + ' → ' + pKind({ social: ns, ads: na }));
+          if (moved.length) { pold.name = pn; pold.name_zh = pz; pold.social = ns; pold.ads = na; logAct('team.changed', 'Platforms', pn + ' · ' + moved.join(' · ')); }
+          pOut = { ok: true, key: pold.key };
+        } else {
+          var pb = pn.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20), pkey = pb, pc = 1;
+          if (!/^[a-z]/.test(pb)) pkey = pb = ('p_' + pb).slice(0, 20);
+          while (DB.platforms.some(function (x) { return x.key === pkey; })) { pc++; pkey = pb + pc; }
+          DB.platforms.push({ key: pkey, name: pn, name_zh: pz, glyph: null, aliases: [], social: pk !== 'ads', ads: pk !== 'social', active: true,
+            position: DB.platforms.filter(function (x) { return x.key !== 'other'; }).reduce(function (m, x) { return Math.max(m, x.position); }, 0) + 1 });
+          logAct('team.changed', 'Platforms', 'Added: ' + pn);
+          pOut = { ok: true, key: pkey };
+        }
+      } else if (name === 'platform_set_active') {
+        var px = pGet();
+        if (!px) pOut = { error: 'not-found' };
+        else {
+          if (px.active !== Boolean(pa.p_on)) { px.active = Boolean(pa.p_on); logAct('team.changed', 'Platforms', px.name + ' · ' + (pa.p_on ? 'Inactive → Active' : 'Active → Inactive')); }
+          pOut = { ok: true };
+        }
+      } else if (name === 'platform_move') {
+        var pl = pOf(), pi = pl.map(function (x) { return x.key; }).indexOf(pa.p_key), pj = pi + Number(pa.p_step);
+        if (Math.abs(Number(pa.p_step)) !== 1) pOut = { error: 'bad-step' };
+        else if (pi < 0) pOut = { error: 'not-found' };
+        else {
+          if (pj >= 0 && pj < pl.length) {
+            var pt = pl[pi]; pl[pi] = pl[pj]; pl[pj] = pt;
+            pl.forEach(function (x, i) { x.position = i + 1; });
+            logAct('team.changed', 'Platforms', pl[pj].name + ' · moved ' + (pa.p_step < 0 ? 'up' : 'down'));
+          }
+          pOut = { ok: true };
+        }
+      } else if (!opsGranted('team.settings', 'manage')) pOut = { error: 'denied' };
+      else {
+        var pd = pGet(), pu = pd ? pUsed(pa.p_key) : 0;
+        if (!pd) pOut = { error: 'not-found' };
+        else if (pd.key === 'other') pOut = { error: 'fixed' };
+        else if (pu) pOut = { error: 'in-use', used: pu };
+        else { DB.platforms = DB.platforms.filter(function (x) { return x !== pd; }); logAct('team.changed', 'Platforms', 'Deleted: ' + pd.name); pOut = { ok: true }; }
+      }
+      return Promise.resolve({ data: pOut, error: null });
+    }
+
     if (name === 'sources_list' || name === 'source_save' || name === 'source_set_active' || name === 'source_move' || name === 'source_delete') {
       var sr = window.__refuseRpc && window.__refuseRpc[name];
       if (sr) return Promise.resolve({ data: null, error: { message: sr } });

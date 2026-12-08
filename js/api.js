@@ -524,6 +524,48 @@
     }).catch(() => null);
   }
 
+  /* The platforms (PLATFORMS, 2026-12-08): Settings' one list, read once a
+     visit through `platforms_list`, the one copy every page reads.
+     `platforms()` answers a promise of the rows (`true` reads again, after
+     Settings changed it); `platformKey`, `platformWord` and `platformList`
+     read what was last fetched. A value the list does not hold (an older
+     row, a typed name) reads as it was written. */
+  let platRows = null, platAsk = null;
+  function platforms(again) {
+    if (platRows && !again) return Promise.resolve(platRows);
+    if (platAsk && !again) return platAsk;
+    platAsk = Promise.resolve().then(() => {
+      if (!client) return { data: [] };
+      return client.rpc('platforms_list');
+    }).then((r) => {
+      if (r.error || !Array.isArray(r.data)) throw r.error || new Error('platforms');
+      platRows = r.data;
+      platAsk = null;
+      return platRows;
+    }).catch((e) => { platAsk = null; throw e; });
+    return platAsk;
+  }
+  function platformRow(v) {
+    const s = String(v == null ? '' : v).trim().toLowerCase();
+    if (!s || !platRows) return null;
+    return platRows.filter((p) => p.key === s)[0] ||
+      platRows.filter((p) => String(p.name).toLowerCase() === s ||
+        (p.aliases || []).some((a) => String(a).toLowerCase() === s))[0] || null;
+  }
+  function platformKey(v) { const p = platformRow(v); return p ? p.key : String(v == null ? '' : v).trim(); }
+  function platformWord(v, lang) {
+    const p = platformRow(v);
+    if (!p) return String(v == null ? '' : v);
+    return (lang === 'zh' && p.name_zh) || p.name;
+  }
+  /* The platforms offered: active, of a kind (`social`, `ads`) where one
+     is named, in Settings' order; `held` keys stay offered on the record
+     that holds them while set inactive. */
+  function platformList(kind, held) {
+    const keep = [].concat(held || []);
+    return (platRows || []).filter((p) => (!kind || p[kind]) && (p.active || keep.indexOf(p.key) > -1));
+  }
+
   /* The reference lists, read once a page (docs/rules/mechanisms.md). */
   let listsRead = null;
   function lists() {
@@ -543,6 +585,10 @@
 
   window.ADspaceAPI = {
     lists,
+    platforms,
+    platformKey,
+    platformWord,
+    platformList,
     readPages,
     openStored,
     fileOf,
