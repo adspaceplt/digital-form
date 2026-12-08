@@ -101842,6 +101842,7 @@ grant execute on function public.payments_cash_flow(text) to authenticated;
 
 select public.functions_tidy();
 
+-- ===========================================================================
 -- DEPARTMENTS BY ID (2026-12-09)
 -- ===========================================================================
 -- WHY: QR, 8 Dec 2026 (the departments audit, release 2, approved): the
@@ -102966,7 +102967,85 @@ revoke all on function public.creator_pay_requests_notice() from public, anon, a
 -- 13. The Handbook's audience: a required file for one department asks
 --     that department's colleagues alone.
 create or replace function public.handbook_due()
-=======
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+begin
+  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
+  if not public.module_on('handbook') then return jsonb_build_object('ok', true, 'due', '[]'::jsonb); end if;
+  if me.is_admin or me.role = 'admin' or coalesce(me.system, false) then
+    return jsonb_build_object('ok', true, 'due', '[]'::jsonb);
+  end if;
+  return jsonb_build_object('ok', true, 'due', coalesce((
+    select jsonb_agg(jsonb_build_object('id', d.id, 'version', d.current_version,
+             'opened', r.opened_at is not null) order by d.title)
+      from public.handbook_docs d
+      left join public.handbook_reads r
+        on r.member_id = me.id and r.doc_id = d.id and r.version_no = d.current_version
+     where d.required and d.archived_at is null
+       and (d.department_id is null or d.department_id = me.department_id)
+       and (d.current_version > 0 or d.link_url is not null)
+       and r.acked_at is null), '[]'::jsonb));
+end $$;
+revoke all on function public.handbook_due() from public, anon;
+grant execute on function public.handbook_due() to authenticated;
+
+create or replace function public.handbook_acks(p_doc uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  d public.handbook_docs;
+begin
+  if (public.ops_me()).id is null or not public.ops_granted('team.handbook', 'work') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  select * into d from public.handbook_docs h where h.id = p_doc;
+  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  return jsonb_build_object('ok', true, 'version', d.current_version, 'people', coalesce((
+    select jsonb_agg(jsonb_build_object('name', m.name, 'opened_at', r.opened_at, 'acked_at', r.acked_at)
+             order by (r.acked_at is null) desc, m.name)
+      from public.team_members m
+      left join public.handbook_reads r
+        on r.member_id = m.id and r.doc_id = d.id and r.version_no = d.current_version
+     where m.active and m.removed_at is null and not m.is_admin
+       and coalesce(m.role, '') <> 'admin' and not coalesce(m.system, false)
+       and (d.department_id is null or m.department_id = d.department_id)), '[]'::jsonb));
+end $$;
+revoke all on function public.handbook_acks(uuid) from public, anon;
+grant execute on function public.handbook_acks(uuid) to authenticated;
+
+create or replace function public.handbook_audience_set(p_id uuid, p_department uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  d  public.handbook_docs;
+  v_from text;
+  v_to text;
+begin
+  if me.id is null or not public.ops_granted('team.handbook', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select * into d from public.handbook_docs h where h.id = p_id for update;
+  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_department is not null and not exists (select 1 from public.departments x where x.id = p_department and x.active) then
+    return jsonb_build_object('error', 'bad-department');
+  end if;
+  if d.department_id is not distinct from p_department then return jsonb_build_object('ok', true, 'changed', false); end if;
+  select x.name into v_from from public.departments x where x.id = d.department_id;
+  select x.name into v_to from public.departments x where x.id = p_department;
+  update public.handbook_docs h set department_id = p_department, updated_at = now() where h.id = d.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'handbook.edited', d.title,
+          'Department: ' || coalesce(v_from, 'All departments') || ' → ' || coalesce(v_to, 'All departments'));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.handbook_audience_set(uuid, uuid) from public, anon;
+grant execute on function public.handbook_audience_set(uuid, uuid) to authenticated;
+
+-- END OF DEPARTMENTS BY ID
+
+select public.functions_tidy();
+
 -- REPORTS SENT BY THEIR DUE DAY ----------------------------------------------
 
 /* Every report a month of the period asks for, and each made for it no
@@ -103227,7 +103306,7 @@ end $$;
 revoke all on function public.morning_watch_detect() from public, anon, authenticated;
 
 create or replace function public.team_mail_detect()
--- ====================================================================returns jsonb
+returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
   me public.team_members := public.ops_me();
@@ -103378,77 +103457,5 @@ end $$;
 revoke all on function public.team_mail_detect() from public, anon, authenticated;
 
 -- END OF REPORTS SENT BY THEIR DUE DAY ---------------------------------------
-begin
-  if me.id is null then return jsonb_build_object('error', 'denied'); end if;
-  if not public.module_on('handbook') then return jsonb_build_object('ok', true, 'due', '[]'::jsonb); end if;
-  if me.is_admin or me.role = 'admin' or coalesce(me.system, false) then
-    return jsonb_build_object('ok', true, 'due', '[]'::jsonb);
-  end if;
-  return jsonb_build_object('ok', true, 'due', coalesce((
-    select jsonb_agg(jsonb_build_object('id', d.id, 'version', d.current_version,
-             'opened', r.opened_at is not null) order by d.title)
-      from public.handbook_docs d
-      left join public.handbook_reads r
-        on r.member_id = me.id and r.doc_id = d.id and r.version_no = d.current_version
-     where d.required and d.archived_at is null
-       and (d.department_id is null or d.department_id = me.department_id)
-       and (d.current_version > 0 or d.link_url is not null)
-       and r.acked_at is null), '[]'::jsonb));
-end $$;
-revoke all on function public.handbook_due() from public, anon;
-grant execute on function public.handbook_due() to authenticated;
-
-create or replace function public.handbook_acks(p_doc uuid)
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  d public.handbook_docs;
-begin
-  if (public.ops_me()).id is null or not public.ops_granted('team.handbook', 'work') then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  select * into d from public.handbook_docs h where h.id = p_doc;
-  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  return jsonb_build_object('ok', true, 'version', d.current_version, 'people', coalesce((
-    select jsonb_agg(jsonb_build_object('name', m.name, 'opened_at', r.opened_at, 'acked_at', r.acked_at)
-             order by (r.acked_at is null) desc, m.name)
-      from public.team_members m
-      left join public.handbook_reads r
-        on r.member_id = m.id and r.doc_id = d.id and r.version_no = d.current_version
-     where m.active and m.removed_at is null and not m.is_admin
-       and coalesce(m.role, '') <> 'admin' and not coalesce(m.system, false)
-       and (d.department_id is null or m.department_id = d.department_id)), '[]'::jsonb));
-end $$;
-revoke all on function public.handbook_acks(uuid) from public, anon;
-grant execute on function public.handbook_acks(uuid) to authenticated;
-
-create or replace function public.handbook_audience_set(p_id uuid, p_department uuid)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  d  public.handbook_docs;
-  v_from text;
-  v_to text;
-begin
-  if me.id is null or not public.ops_granted('team.handbook', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  select * into d from public.handbook_docs h where h.id = p_id for update;
-  if d.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if p_department is not null and not exists (select 1 from public.departments x where x.id = p_department and x.active) then
-    return jsonb_build_object('error', 'bad-department');
-  end if;
-  if d.department_id is not distinct from p_department then return jsonb_build_object('ok', true, 'changed', false); end if;
-  select x.name into v_from from public.departments x where x.id = d.department_id;
-  select x.name into v_to from public.departments x where x.id = p_department;
-  update public.handbook_docs h set department_id = p_department, updated_at = now() where h.id = d.id;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'handbook.edited', d.title,
-          'Department: ' || coalesce(v_from, 'All departments') || ' → ' || coalesce(v_to, 'All departments'));
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.handbook_audience_set(uuid, uuid) from public, anon;
-grant execute on function public.handbook_audience_set(uuid, uuid) to authenticated;
-
--- END OF DEPARTMENTS BY ID
 
 select public.functions_tidy();
