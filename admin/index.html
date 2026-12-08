@@ -4297,7 +4297,6 @@
       <div class="tabline">
         <div class="tabrow" id="teamTabs" role="tablist" hidden>
           <button class="tab is-on" id="teamTabMembers" data-tab="members" type="button" role="tab">Members</button>
-          <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Access</button>
           <button class="tab" id="teamTabHiring" data-tab="hiring" type="button" role="tab" hidden>Hiring</button>
           <button class="tab" id="teamTabAssets" data-tab="assets" type="button" role="tab" hidden>Assets</button>
           <button class="tab" id="teamTabPerf" data-module="performance" data-tab="performance" type="button" role="tab">Performance</button>
@@ -4562,21 +4561,10 @@
         </div>
         <div id="astRec" hidden></div>
       </div>
+      <!-- ROLES AND ACCESS (2026-12-09): Team's Access tab moved to Settings ›
+           People › Roles and access; a role's sheet and a fixed set's sheet
+           open from there (js/team.js). -->
       <div id="teamGroupsPane" hidden>
-      <!-- The tab names the list, so the pane opens on its bar as Members
-           does: the count and the one action, no heading saying Groups twice. -->
-      <div class="cmdbar">
-        <span class="cmdbar-end">
-          <span class="cmdbar-quiet">
-            <span class="cmdbar-count" id="groupCount"></span>
-          </span>
-          <span class="cmdbar-acts">
-            <!-- The primary at the bar's right edge (2026-10-20, TEAM-10). -->
-            <button class="btn btn-sm" id="groupCompare" type="button" data-rare data-g="1">Compare groups</button>
-            <button class="btn btn-sm btn-primary" id="groupAdd" data-need="team:manage" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Add group</button>
-          </span>
-        </span>
-      </div>
       <div class="sheet" id="groupAddBox" hidden>
         <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="grTitle">
           <div class="sheet-head">
@@ -4633,20 +4621,23 @@
           </div>
         </div>
       </div>
-      <!-- ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): a
-           colleague's access is their Department and Level, the cell's
-           thirteen jobs each None, View, Edit or Manage. The cell is edited
-           here alone; the groups below are Admin and the fixed sets. -->
-      <section class="rec-part agrid-part" id="accessGridPart" hidden>
-        <div class="viewhead"><h2>Levels by department</h2></div>
-        <div id="agridDeptHost"></div>
-        <div id="agridLvHost" class="agrid-lvhost"></div>
-        <div class="msg" id="agridMsg"></div>
-        <div class="agrid-wrap" id="accessGrid"></div>
-      </section>
-      <div class="viewhead agrid-sets-h" id="groupListHead" hidden><h2>Admin and fixed sets</h2></div>
-      <div class="msg" id="groupMsg" style="margin:0 0 10px"></div>
-      <div class="team-table softpanel" id="groupList"></div>
+      <div class="sheet" id="roleSheet" hidden>
+        <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="roleTitle">
+          <div class="sheet-head">
+            <h3 id="roleTitle">Role</h3>
+            <button class="iconbtn" id="roleClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>
+          </div>
+          <div class="sheet-body" data-narrow="540">
+            <div class="msg" id="roleMsg" role="status"></div>
+            <div class="rolesh" id="roleBody"></div>
+          </div>
+          <div class="sheet-foot">
+            <button class="btn btn-sm" id="roleFixedEdit" type="button" hidden>Edit access</button>
+            <button class="btn btn-sm" id="roleRename" type="button" hidden>Rename</button>
+            <button class="btn btn-sm btn-danger" id="roleDelete" type="button" data-g="6" hidden>Delete</button>
+          </div>
+        </div>
+      </div>
       </div>
 
       <!-- ---- Performance reviews: everybody's month, behind the master code.
@@ -7697,7 +7688,7 @@ raya-2026        https://example.com/raya"></textarea>
   "personnel": {"src": "/js/personnel.js?v=dev", "first": ["tpl"], "uses": ["documents", "hrforms", "perf", "xlsx", "tpl", "settings"]},
   "analytics": {"src": "/js/analytics.js?v=dev", "uses": ["documents", "sales"]},
   "outstation": {"src": "/js/outstation.js?v=dev"},
-  "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl", "assets"]},
+  "settings": {"src": "/js/settings.js?v=dev", "uses": ["team", "reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl", "assets"]},
   "tplstore": {"src": "/js/tplstore.js?v=dev"},
   "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl", "rich"], "uses": ["documents", "letters", "tpl", "register", "seal", "tplstore", "rich"]},
   "screencheck": {"src": "/js/screencheck.js?v=dev"}

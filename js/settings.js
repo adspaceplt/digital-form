@@ -97,12 +97,6 @@
   }
   var READ = {
     /* Delete requests (2026-11-17): how many wait for an admin. */
-    teamaccess: function () {
-      return db.from('team_roles').select('slug').then(function (r) {
-        if (r.error) throw r.error;
-        return plural((r.data || []).length, 'user group', 'user groups');
-      });
-    },
     delreq: function () { return window.ADspaceDelReq ? window.ADspaceDelReq.waiting() : Promise.resolve(''); },
     /* Usage and limits (2026-11-18): the database against its plan and
        this month's AI cost, from one read. */
@@ -444,12 +438,7 @@
           meta: num('team_mail_on') == null ? '' : num('team_mail_on') !== 1 ? 'Off'
             : parts(['Working days at ' + (bridge.clockWord ? bridge.clockWord(num('team_mail_at')) : num('team_mail_at')),
               'Urgent email after ' + plural(num('team_mail_urgent_hours'), 'hour', 'hours'), 'Default: ' + remindWord(num('team_mail_default'))]) },
-        /* Each group's own switches and sections are Team's Groups tab. */
-        W.ADspaceAdmin && W.ADspaceAdmin.isAdmin && W.ADspaceAdmin.isAdmin() &&
-          { id: 'teamaccess', name: 'User groups', kind: 'open', meta: line('teamaccess'), open: function () {
-            history.pushState(null, '', '/admin/?s=team&tab=groups');
-            W.ADspaceAdmin.show('team');
-          } }]],
+        false]],
       ['Pages and notices', [
         /* Page availability (2026-10-29): Upgrade mode a page at a time. */
         may('team.upgrade') && { id: 'pages', name: 'Page availability', kind: 'open', meta: line('pages'), open: openPages },
@@ -722,6 +711,12 @@
     }) : []]]);
     /* Hiring (2026-11-17, the user: its own group): the candidates'
        figures and the scorecards, then what a new colleague reads. */
+    /* Roles and access: an admin's alone. */
+    add('roles', 'Roles and access', 'team', [['Roles and access', (admin() && roleList ? roleList.map(function (r) {
+      return { id: 'role-' + r.slug, name: r.name, kind: 'open', meta: r.meta,
+        open: function (btn) { if (W.ADspaceTeam) W.ADspaceTeam.openRole(r.slug, btn); } };
+    }) : []).concat([admin() && W.ADspaceTeam && { id: 'roleadd', name: 'Add role', kind: 'act', act: 'Add role', meta: 'Start from another role, or from no access',
+      open: function (btn) { W.ADspaceTeam.addRole(btn); } }])]]);
     add('hiring', 'Hiring', 'team', [
       ['Candidates', [
         biz && { id: 'hiring', name: 'Time limits', kind: 'edit',
@@ -829,6 +824,20 @@
      Row. Each card is a page of the arrangement of 2026-11-29, its rows
      listed directly. A row keeps the sheet it opened before; only its
      place is here. */
+  /* The role rows' ids, filled as the roles are read (`rolesChanged`). */
+  var ROLE_IDS = ['roleadd'];
+  var roleList = null;
+  function rolesChanged() {
+    var T = window.ADspaceTeam;
+    if (!admin() || !T || !T.roleRows) return;
+    T.roleRows().then(function (rows) {
+      roleList = rows;
+      ROLE_IDS.length = 0;
+      rows.forEach(function (r) { ROLE_IDS.push('role-' + r.slug); });
+      ROLE_IDS.push('roleadd');
+      paint();
+    }).catch(function () {});
+  }
   var LAYOUT = [
     ['agency', 'Agency', [['identity', 'Identity', ['ag-names', 'ag-reg', 'ag-address', 'ag-phone', 'ag-map', 'prefixes']],
       ['brand', 'Brand', ['ag-wordmark', 'ag-icons', 'ag-fonts', 'ag-mail', 'ag-web', 'ag-chop']],
@@ -836,7 +845,7 @@
       ['office', 'Office', ['hours', 'holidays', 'leavenotice', 'depts']],
       ['accounting', 'Accounting', ['tax', 'taxcodes', 'bukku', 'posacct', 'posmeth', 'leftout']]]],
     ['portal', 'Portal', [['general', 'Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
-      ['access', 'Access, sign-in and data retention', ['teamaccess', 'delreq', 'demo', 'idle', 'abroadays', 'reveal', 'actkeep', 'healthkeep']],
+      ['access', 'Access, sign-in and data retention', ['delreq', 'demo', 'idle', 'abroadays', 'reveal', 'actkeep', 'healthkeep']],
       ['pages', 'Pages and notices', ['pages', 'build', 'announce', 'notice']],
       ['usage', 'Usage and plan', ['usage', 'dbplan', 'aiuse', 'prices']]]],
     /* Messages (QR's change 1): what is sent and when, then every email's
@@ -852,7 +861,10 @@
       ['clients', 'Clients', ['details', 'industries', 'clisources', 'followup', 'feedback', 'analytics']],
       ['creators', 'Creators', ['creatorpay', 'crsheet', 'billdone']],
       ['numbering', 'Numbering', ['numbering', 'tripno', 'ids', 'quoteno', 'docno', 'payno', 'astno', 'dmgno']]]],
-    ['people', 'People', [['jobs', 'Positions and levels', ['positions', 'levels']],
+    /* Roles and access (ROLES AND ACCESS, 2026-12-09): one row a role,
+       read from Team's script, then Add role; first on the page. */
+    ['people', 'People', [['roles', 'Roles and access', ROLE_IDS],
+      ['jobs', 'Positions and levels', ['positions', 'levels']],
       ['hiring', 'Hiring', ['hiring', 'hirsources', 'scorecards']],
       /* Voice screening in one card (item 12): its minutes against the
          plan's limit, its timings and its questions. */
@@ -877,7 +889,7 @@
   /* What each page holds, under its name in a phone's list of pages. */
   var PAGE_SUM = { agency: 'Identity, brand, country, office, accounting', portal: 'Switches, access, pages and notices, usage',
     messages: 'What is sent, email and WhatsApp wording', work: 'My Work, reports, clients, creators, numbering',
-    people: 'Positions and levels, hiring, voice screening, performance, HR, assets', templates: 'Documents, forms and consent, guides and AI',
+    people: 'Roles and access, positions and levels, hiring, voice screening, performance, HR, assets', templates: 'Documents, forms and consent, guides and AI',
     system: 'Web addresses, features, plan limits' };
   /* An address from before lands on the page that holds what it did, the
      card scrolled into view: every page of 2026-11-29 (now a card) and
@@ -3888,6 +3900,7 @@
        after it arrived lost the place a refresh or an address had scrolled
        to, and the guide's ring. */
     if (biz()) { readHol(holLine); readProfile(); }
+    rolesChanged();
     /* The page's own scroll, within the group shown. */
     if (bridge.restoreScroll) bridge.restoreScroll();
     if (wantCard && !wantRow) showCard(wantCard);
@@ -3959,6 +3972,6 @@
     openUsage: openUsage,
     pagesChanged: function (rows) { if (rows) pg.rows = rows; paintPg(); if (READ.pages) READ.pages().then(function (t) { fillLine('pages', t); }).catch(function () {}); }, urlState: urlState, allowed: allowed, say: say, rows: rows, focusRow: focusRow,
     /* A row's line read again after its sheet saved (AutoCount HRMS, 2026-11-16). */
-    refresh: function (id) { readLine(id); } };
+    refresh: function (id) { readLine(id); }, rolesChanged: rolesChanged };
   if (bridge.settingsReady) bridge.settingsReady();
 })();

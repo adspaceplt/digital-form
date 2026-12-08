@@ -1526,7 +1526,7 @@
     if (key === 'team.analytics' && !analyticsOn()) return 0;
     var acc = me.access || {};
     /* Client billing, creator payments and supplier bank details answer
-       only where Sensitive details is on; the two payment parts follow
+       only where Billing and bank details is on; the two payment parts follow
        their section. */
     if (SENSITIVE[key] && !me.sensitive_on) return 0;
     var lv = acc[key];
