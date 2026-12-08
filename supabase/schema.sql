@@ -100345,17 +100345,17 @@ do $$ begin
 end $$;
 
 -- 2. Each reference by id, filled from the key it held.
-alter table public.team_members add column if not exists department_id uuid;
-alter table public.perf_dept_scores add column if not exists department_id uuid;
-alter table public.access_grid add column if not exists department_id uuid;
+alter table public.team_members add column if not exists department_id uuid references public.departments(id) on delete restrict;
+alter table public.perf_dept_scores add column if not exists department_id uuid references public.departments(id) on delete restrict;
+alter table public.access_grid add column if not exists department_id uuid references public.departments(id) on delete restrict;
 alter table public.access_grid add column if not exists id uuid not null default gen_random_uuid();
-alter table public.team_roles add column if not exists grid_cell uuid;
-alter table public.handbook_docs add column if not exists department_id uuid;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'access_grid_id_key' and conrelid = 'public.access_grid'::regclass) then
     alter table public.access_grid add constraint access_grid_id_key unique (id);
   end if;
 end $$;
+alter table public.team_roles add column if not exists grid_cell uuid references public.access_grid(id) on delete set null;
+alter table public.handbook_docs add column if not exists department_id uuid references public.departments(id) on delete restrict;
 
 do $$ begin
   if exists (select 1 from information_schema.columns
@@ -100541,9 +100541,6 @@ begin
     select * into v_old from public.departments d where d.id = p_id for update;
     if v_old.id is null then return jsonb_build_object('error', 'not-found'); end if;
   end if;
-  if exists (select 1 from public.departments d where lower(d.name) = lower(v_name) and d.id is distinct from p_id) then
-    return jsonb_build_object('error', 'taken');
-  end if;
   if p_criteria is not null and jsonb_typeof(p_criteria) = 'array' and jsonb_array_length(p_criteria) > 0 then
     v_crit := public.department_criteria_ok(p_criteria);
     if v_crit is null then return jsonb_build_object('error', 'bad-criteria'); end if;
@@ -100558,11 +100555,17 @@ begin
     while exists (select 1 from public.departments d where d.key = v_key) loop
       v_n := v_n + 1; v_key := v_base || v_n;
     end loop;
-    insert into public.departments (key, name, active, in_prize, criteria, position, updated_at, updated_by)
-    values (v_key, v_name, true, coalesce(p_in_prize, false), v_crit,
-            coalesce((select max(d.position) from public.departments d), 0) + 1, now(),
-            (select m.id from public.team_members m where m.id = v_me.id))
-    returning id into v_new;
+    /* A name already held, in any case, is the unique index's to refuse
+       (`departments_name_idx`). */
+    begin
+      insert into public.departments (key, name, active, in_prize, criteria, position, updated_at, updated_by)
+      values (v_key, v_name, true, coalesce(p_in_prize, false), v_crit,
+              coalesce((select max(d.position) from public.departments d), 0) + 1, now(),
+              (select m.id from public.team_members m where m.id = v_me.id))
+      returning id into v_new;
+    exception when unique_violation then
+      return jsonb_build_object('error', 'taken');
+    end;
     insert into public.activity_log (actor, action, subject, detail)
     values (coalesce(v_me.name, 'admin'), 'team.changed', 'Departments',
       'Added: ' || v_name || case when coalesce(p_in_prize, false) then ' · in the department prize' else '' end);
@@ -100575,9 +100578,13 @@ begin
   end if;
   if v_old.criteria is distinct from v_crit then v_moves := v_moves || 'Criteria changed'::text; end if;
   if cardinality(v_moves) = 0 then return jsonb_build_object('ok', true, 'id', v_old.id, 'key', v_old.key); end if;
-  update public.departments d set name = v_name, in_prize = coalesce(p_in_prize, false), criteria = v_crit,
-         updated_at = now(), updated_by = (select m.id from public.team_members m where m.id = v_me.id)
-   where d.id = v_old.id;
+  begin
+    update public.departments d set name = v_name, in_prize = coalesce(p_in_prize, false), criteria = v_crit,
+           updated_at = now(), updated_by = (select m.id from public.team_members m where m.id = v_me.id)
+     where d.id = v_old.id;
+  exception when unique_violation then
+    return jsonb_build_object('error', 'taken');
+  end;
   insert into public.activity_log (actor, action, subject, detail)
   values (coalesce(v_me.name, 'admin'), 'team.changed', 'Departments', v_old.name || ' · ' || array_to_string(v_moves, ' · '));
   return jsonb_build_object('ok', true, 'id', v_old.id, 'key', v_old.key);
