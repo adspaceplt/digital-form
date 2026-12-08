@@ -65,3 +65,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the days observed counted, then the note `hr.holidays.note` (Settings ›
   Templates, hr-document) with Leave notice (`leave_notice_days`, Settings ›
   Office). It replaced the old typed document (2026-12-01).
+- A current PDF's or text file's words are kept for the Assistant
+  (`handbook_texts`, read at `is_team()` as `handbook_versions`, written by
+  `handbook_text_set` at `team.handbook` Work alone; QR, 2026-12-08): read in
+  an admin's browser after each load (`fillTexts`: a new version as it is
+  added, every earlier file on the first visit; once a visit, one file at a
+  time, a failure silent and left to the title and summary), a PDF through
+  `ADspaceDocs.pdfText`, the viewer's own pinned pdf.js.

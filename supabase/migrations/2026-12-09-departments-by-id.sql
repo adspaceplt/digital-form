@@ -1,5 +1,5 @@
 -- ===========================================================================
--- DEPARTMENTS BY ID (2026-12-08)
+-- DEPARTMENTS BY ID (2026-12-09)
 -- ===========================================================================
 -- WHY: QR, 8 Dec 2026 (the departments audit, release 2, approved): the
 -- departments are ONE list (Settings › Portal › Departments, `departments`)
