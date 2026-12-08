@@ -3581,10 +3581,9 @@
       { name: 'to', label: 'To', required: true, choices: [['', 'Choose a colleague']].concat(mates.map(function (x) { return [x.id, x.name]; })) },
       { name: 'from', label: 'From', type: 'date', value: today, min: today, required: true, half: true },
       { name: 'until', label: 'Until', type: 'date', min: today, required: false, half: true },
-      { name: 'open', tick: true, label: 'Until I end it' },
-      { head: 'Duties' }
-    ].concat(duties.map(function (j) {
-      return { name: 'd_' + j[0], tick: true, value: !SENSITIVE[j[0]],
+      { name: 'open', tick: true, label: 'Until I end it' }
+    ].concat(duties.map(function (j, n) {
+      return { name: 'd_' + j[0], tick: true, value: !SENSITIVE[j[0]], head: n ? '' : 'Duties',
         label: j[1] + ' (' + JOB_LV_WORD[mine[j[0]]] + ')' + (SENSITIVE[j[0]] ? ': ' + SENSITIVE[j[0]] : '') };
     }));
     window.ADspaceConfirm.ask({ title: 'Hand over duties', go: 'Hand over', wait: true, fields: fields, opener: opener }, function (v) {
