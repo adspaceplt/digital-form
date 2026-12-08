@@ -255,7 +255,8 @@
 
   /* THE LAST DAYS FIRST (ACTIVITY KEPT BY KIND, 2026-11-28). Every list
      of `activity_log` rows opens on its last days (Settings, Activity
-     history, `activity_window_days`, 7 before it is read), newest first;
+     history, `activity_window_days`; its latest page alone while the
+     setting is not read), newest first;
      Show more reads older entries a page at a time.
        var pg = ADspaceRecords.pager(function () { return db.from(…).select(…).eq(…); }, 50);
        pg.first() / pg.next()  → the read's answer; pg.more, pg.floor, pg.days
@@ -264,9 +265,9 @@
      whole (null once every row is read). */
   function days() {
     var M = window.ADspaceMoney, n = M && M.setting ? Number(M.setting('activity_window_days')) : NaN;
-    return n > 0 ? n : 7;
+    return n > 0 ? n : null;
   }
-  function since(n) { return new Date(Date.now() - (n || days()) * 864e5).toISOString(); }
+  function since(n) { var d = n || days(); return d ? new Date(Date.now() - d * 864e5).toISOString() : null; }
   function pager(query, page) {
     page = page || 50;
     var oldest = null;
@@ -275,11 +276,12 @@
     function took(rows) { if (rows.length) oldest = rows[rows.length - 1].created_at; }
     self.first = function () {
       self.days = days(); self.floor = since(self.days); oldest = null; self.more = false;
-      return newest(query().gte('created_at', self.floor)).limit(page).then(function (r) {
+      var q = query();
+      return newest(self.floor ? q.gte('created_at', self.floor) : q).limit(page).then(function (r) {
         if (r.error) return r;
         var rows = r.data || [];
         took(rows);
-        if (rows.length >= page) { self.more = true; return r; }
+        if (rows.length >= page || !self.floor) { self.more = rows.length >= page; if (!self.more) self.floor = null; return r; }
         /* A short window: one row older says whether Show earlier has
            anything to read. */
         return newest(query().lt('created_at', self.floor)).limit(1).then(function (o) {
