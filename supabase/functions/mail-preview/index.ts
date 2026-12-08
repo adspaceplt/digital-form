@@ -76,6 +76,7 @@ function sampleData(family: string, kind: string, base: string): Record<string, 
   }
   if (family === 'team') {
     return { base, url: '/admin/', items: [
+      { key: 'u', group: 'urgent', title: 'Example Client Sdn Bhd: Accounts Report', note: 'Not sent · Late 1 day', late: true, url: '/admin/' },
       { key: 'a', group: 'approve', title: 'Year-end campaign: 3 posts', note: 'Due today', url: '/admin/' },
       { key: 'b', group: 'task', title: 'Draft the January report', note: 'Late by 1 day', late: true, url: '/admin/' }] };
   }
