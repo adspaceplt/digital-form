@@ -1263,7 +1263,7 @@
     var last = (state.docs || []).filter(function (x) { return x.kind === 'offer' && x.terms; })[0];
     if (!d && k === 'contract' && last) t = Object.assign({}, last.terms, { reply_days: 7 });
     var f = [
-      { name: 'position', label: 'Position', choices: posChoices(positions, t.position_id || c.position_id), value: t.position_id || (t.position ? '' : c.position_id) || '' },
+      { name: 'position', label: 'Position', choices: posChoices(positions, t.position_id || c.position_id), value: t.position_id || c.position_id || '' },
       { name: 'type', label: 'Employment', choices: types.map(function (e) { return [e.key, e.name]; }), value: t.type || (types[0] && types[0].key) },
       { name: 'start', label: 'Commencement', type: 'date', value: t.start || '', half: true, required: true },
       { name: 'end', label: 'End of contract', type: 'date', value: t.end || '', required: false, note: 'Contract and internship only.' },
