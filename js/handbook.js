@@ -141,9 +141,47 @@
       (res[1].data || []).forEach(function (v) { (st.vers[v.doc_id] = st.vers[v.doc_id] || []).push(v); });
       st.loaded = true;
       paint();
+      fillTexts();
     }).catch(function (e) {
       if (window.ADspaceState) window.ADspaceState.failLine(box, 'The Handbook', said(e), load);
     });
+  }
+  /* The words of each current file, kept for the Assistant to answer from
+     (`handbook_texts`; QR, 2026-12-08): read in an admin's browser, one
+     file at a time and out of the way, for every current PDF or text file
+     whose words are not yet kept, a new version as it is added and every
+     file added before on the first visit. Tried once a visit; a file that
+     cannot be read is left to its title and summary, and nothing is said. */
+  var TEXT_MIME = /^(application\/pdf|text\/plain|text\/markdown)$/;
+  function fillTexts() {
+    if (!isAdmin() || st.filling) return;
+    st.tried = st.tried || {};
+    var cur = st.docs.filter(function (d) { return !d.archived_at && !d.link_url; }).map(function (d) {
+      return (st.vers[d.id] || []).filter(function (v) { return v.version_no === d.current_version; })[0];
+    }).filter(function (v) { return v && TEXT_MIME.test(v.mime || '') && !st.tried[v.id]; });
+    if (!cur.length) return;
+    st.filling = true;
+    db.from('handbook_texts').select('version_id').in('version_id', cur.map(function (v) { return v.id; })).then(function (r) {
+      if (r.error) throw r.error;
+      var have = {};
+      (r.data || []).forEach(function (t) { have[t.version_id] = true; });
+      var todo = cur.filter(function (v) { st.tried[v.id] = true; return !have[v.id]; });
+      var next = function () {
+        var v = todo.shift();
+        if (!v) return null;
+        return db.storage.from(BUCKET).download(v.file_path).then(function (f) {
+          if (f.error) throw f.error;
+          return f.data.arrayBuffer().then(function (buf) {
+            if (!/pdf/.test(v.mime)) return { text: new TextDecoder().decode(buf), pages: null };
+            return (bridge.need ? bridge.need(['documents']) : Promise.resolve()).then(function () { return window.ADspaceDocs.pdfText(buf); });
+          });
+        }).then(function (t) {
+          if (!t || !String(t.text || '').trim()) return null;
+          return rpc('handbook_text_set', { p_version: v.id, p_body: t.text, p_pages: t.pages || null });
+        }).catch(function () { return null; }).then(next);
+      };
+      return next();
+    }).catch(function () {}).then(function () { st.filling = false; });
   }
 
   function shown() {

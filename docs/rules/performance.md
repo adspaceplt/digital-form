@@ -135,7 +135,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   once from the name for display alone, name, active, in_prize, five
   `criteria`; RLS on, no policy, no grant), seeded with Creative and
   Marketing in the prize. Every reference is its id, a foreign key on
-  delete restrict (DEPARTMENTS BY ID, `2026-12-08-departments-by-id.sql`;
+  delete restrict (DEPARTMENTS BY ID, `2026-12-09-departments-by-id.sql`;
   QR, 2026-12-08: one list, linked by id): a colleague's
   (`team_members.department_id`, their one department), a prize score's
   (`perf_dept_scores.department_id`), a grid cell's and a Handbook file's;

@@ -1049,6 +1049,32 @@
       return '<option value="' + esc(x.key) + '">' + esc(x.name) + '</option>';
     }).join('');
   }
+  /* POSITIONS AND LEVELS (audit release 3, 2026-12-08): the two lists of
+     Settings › People, read on first need (`jobLists()`, never at boot) and
+     again after a change. A position is chosen by its id; a record whose
+     words no position holds keeps them, shown as typed. */
+  var JOBS = null;
+  function jobLists(again) {
+    if (!JOBS || again) {
+      JOBS = Promise.all([db.rpc('positions_list'), db.rpc('levels_list')]).then(function (r) {
+        var bad = r.filter(function (x) { return x.error || !Array.isArray(x.data); })[0];
+        if (bad) throw bad.error || new Error('lists');
+        return { positions: r[0].data, levels: r[1].data };
+      });
+      JOBS.catch(function () { JOBS = null; });
+    }
+    return JOBS;
+  }
+  function jobListsReload() { return jobLists(true).then(null, function () {}); }
+  /* A select's options: every active position, the one a record holds even
+     when inactive, and words held with no position as they were typed. */
+  function positionOptions(list, keepId, keepText, first) {
+    var on = (list || []).filter(function (x) { return x.active || x.id === keepId; });
+    var typed = !keepId && keepText ? '<option value="" selected>' + esc(keepText) + '</option>' : '';
+    return (first && !typed ? '<option value="">' + esc(first) + '</option>' : '') + typed + on.map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.id === keepId ? ' selected' : '') + '>' + esc(x.name) + '</option>';
+    }).join('');
+  }
   /* A client named alone (My Work's late list names its client), by name. */
   function vicByName(name) {
     var n = String(name || '').trim().toLowerCase();
@@ -3672,6 +3698,7 @@
     'assistant.taken':       ['Task taken through the Assistant', '', 'ops'],
     'assistant.checklist':   ['Checklist item ticked through the Assistant', '', 'ops'],
     'assistant.followup':    ['Follow-up done through the Assistant', '', 'clients'],
+    'assistant.client':      ['Client stage changed through the Assistant', '', 'clients'],
     /* A run a colleague scheduled through the Assistant, or cancelled. */
     'assistant.schedule':    ['Scheduled through the Assistant', '', 'ops'],
     'client.added':          ['Client added', 'is-ok', 'clients'],
@@ -3920,7 +3947,7 @@
      booking; never money, a document, a delete, access, Settings, a
      client's or a creator's decision. */
   var ACTION_ROUTINE = [
-    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.followup', 'assistant.meeting',
+    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.client', 'assistant.followup', 'assistant.meeting',
     'assistant.report', 'assistant.schedule', 'assistant.set', 'assistant.stage', 'assistant.taken',
     'assistant.task', 'assistant.whatsapp',
     'campaign.bulk', 'campaign.closed', 'campaign.dates', 'campaign.file_added', 'campaign.file_hidden',
@@ -7949,6 +7976,9 @@
     sourceName: sourceName,
     sourceOptions: sourceOptions,
     sourcesReload: loadSources,
+    jobLists: jobLists,
+    jobListsReload: jobListsReload,
+    positionOptions: positionOptions,
     hold: hold,
     /* The one list of what each logged action is called. The client record's
        Activity pane reads it rather than keeping a second copy that would
