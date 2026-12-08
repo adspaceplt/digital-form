@@ -715,10 +715,10 @@
       '<button class="perf-open" type="button"><b>' + esc(p.name) + '</b>' +
         (meta.length ? '<small>' + esc(meta.join(' · ')) + '</small>' : '') + '</button>' +
       '<span class="perf-state">' + statusChip(stateOf(p)) + '</span>' +
-      '<span class="perf-score">' + (res && res.complete ? esc(num(res.final)) : '<span class="perf-dash">—</span>') + '</span>' +
-      '<span class="perf-grade">' + gradeChip(res) + '</span>' +
-      '<span class="perf-reward">' + esc(rewardWord(res)) + '</span>' +
-      '<span class="perf-sum">' + esc(sum) + '</span>' +
+      '<span class="perf-score perf-fig">' + (res && res.complete ? esc(num(res.final)) : '<span class="perf-dash">—</span>') + '</span>' +
+      '<span class="perf-grade perf-fig">' + gradeChip(res) + '</span>' +
+      '<span class="perf-reward perf-fig">' + esc(rewardWord(res)) + '</span>' +
+      '<span class="perf-sum perf-fig">' + esc(sum) + '</span>' +
       '<span class="team-act">' +
         '<button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions" aria-expanded="false">' +
           window.ADspaceIcons.glyph('more') + '</button>' +
@@ -1891,10 +1891,10 @@
     b.innerHTML = '<span class="mine-month"><b>' + esc(r.month) + '</b>' +
         (r.dispute_open ? '<small>Queries until ' + esc(dateWord(r.dispute_until)) + '</small>' : '') + '</span>' +
       '<span class="perf-state">' + statusChip(r.status) + '</span>' +
-      '<span class="perf-score">' + esc(res.complete ? num(res.final) : '—') + '</span>' +
-      '<span class="perf-grade">' + gradeChip(res) + '</span>' +
-      '<span class="perf-reward">' + esc(rewardWord(res)) + '</span>' +
-      '<span class="perf-sum">' + esc(res.complete ? [num(res.final), res.grade_word, rewardWord(res)].filter(Boolean).join(' · ') : '') + '</span>' +
+      '<span class="perf-score perf-fig">' + esc(res.complete ? num(res.final) : '—') + '</span>' +
+      '<span class="perf-grade perf-fig">' + gradeChip(res) + '</span>' +
+      '<span class="perf-reward perf-fig">' + esc(rewardWord(res)) + '</span>' +
+      '<span class="perf-sum perf-fig">' + esc(res.complete ? [num(res.final), res.grade_word, rewardWord(res)].filter(Boolean).join(' · ') : '') + '</span>' +
       '<span class="perf-chev" aria-hidden="true">' + window.ADspaceIcons.glyph('chevron') + '</span>';
     b.addEventListener('click', function () {
       st.mode = 'mine'; st.editing = null; st.rec = r;
@@ -1946,7 +1946,7 @@
         var g = m.rating, lead = m.period === due;
         return '<div class="self-row" data-period="' + esc(m.period) + '">' +
           '<span class="self-month">' + esc(m.month) + (lead ? ' <span class="chip">Due</span>' : '') + '</span>' +
-          (g ? '<span class="self-total">Total <b>' + esc(num(g.total)) + '</b><small> / 100</small></span>' : '') +
+          (g ? '<span class="self-total perf-fig">Total <b>' + esc(num(g.total)) + '</b><small> / 100</small></span>' : '') +
           (g ? '<button class="btn btn-sm" data-a="self" type="button" aria-label="Edit ' + esc(m.month) + '">' + PEN_MARK + 'Edit</button>'
              : '<button class="btn btn-sm' + (lead ? ' btn-primary' : '') + '" data-a="self" type="button" aria-label="Rate yourself, ' + esc(m.month) + '">Rate yourself</button>') +
         '</div>';
@@ -2503,14 +2503,18 @@
     last.innerHTML = chip('You');
     return el;
   }
-  function row(cls, cells, sum) {
+  /* A row's phone line carries its figures (`perf-fig`, hidden with the
+     eye, js/admin.js), unless it reads words alone (`bare`). */
+  function row(cls, cells, sum, bare) {
     var el = document.createElement('div');
     el.className = 'crm-row rw-row ' + cls;
     /* A line of parts wraps between its parts, never inside one. */
-    el.innerHTML = cells.join('') + '<span class="rw-sum">' + esc((sum || []).filter(Boolean).map(function (x) { return String(x).replace(/ /g, '\u00a0'); }).join(' · ')) + '</span>';
+    el.innerHTML = cells.join('') + '<span class="rw-sum' + (bare ? '' : ' perf-fig') + '">' + esc((sum || []).filter(Boolean).map(function (x) { return String(x).replace(/ /g, '\u00a0'); }).join(' · ')) + '</span>';
     return el;
   }
   function cell(html, key) { return '<span class="rw-c' + (key ? ' rw-key' : '') + '">' + html + '</span>'; }
+  /* A cell holding a figure, a grade or a reward: hidden with the eye. */
+  function figCell(html, key) { return '<span class="rw-c perf-fig' + (key ? ' rw-key' : '') + '">' + html + '</span>'; }
   function money0(n) { return Number(n) > 0 ? esc(rm(n)) : dash(); }
 
   /* The history of a quarter, a period or the commissions. */
@@ -2622,9 +2626,9 @@
           var has = p.final != null;
           var el = row('rwf-row', [
             whoCell(p, p.breach ? 'Level 3 or 4 issue' : ''),
-            cell(has ? esc(num(p.final)) : dash()),
-            cell(gradeCell(p.grade)),
-            cell(has ? chip(p.eligible ? 'Eligible' : 'Not eligible', p.eligible ? 'is-ok' : 'is-off') : dash(), true)
+            figCell(has ? esc(num(p.final)) : dash()),
+            figCell(gradeCell(p.grade)),
+            figCell(has ? chip(p.eligible ? 'Eligible' : 'Not eligible', p.eligible ? 'is-ok' : 'is-off') : dash(), true)
           ], [has ? num(p.final) : 'Not final', p.grade ? gradeWord(p.grade) : '']);
           return el;
         });
@@ -2692,7 +2696,7 @@
        its team leader deciding the split (the user, 2026-10-01). */
     box.appendChild(G.section({
       route: 'team-rw', key: 'individual', name: 'Ranking and rewards', count: ppl.length,
-      marks: confirmedChip(d) + waits + chip('Individual prize · ' + won),
+      marks: confirmedChip(d) + waits + chip('Individual prize · ' + won, 'perf-fig'),
       shut: false,
       table: function () {
         var t = G.table('rw-row rwq-row', ['Rank', 'Person', 'Average', 'Grade', 'Eligibility', 'Prize']);
@@ -2708,12 +2712,12 @@
           var short = p.average != null ? [months < 3 ? months + ' of 3' : '', finals < months ? (finals ? finals + ' final' : 'Not final') : '']
             .filter(Boolean).join(' · ') : '';
           return row('rwq-row', [
-            cell(p.rank == null ? dash() : esc(String(p.rank))),
+            figCell(p.rank == null ? dash() : esc(String(p.rank))),
             whoCell(p, sub),
-            cell(p.average == null ? dash() : esc(num(p.average)) + (short ? '<small class="rw-why">' + esc(short) + '</small>' : '')),
-            cell(gradeCell(p.grade)),
-            cell(esc(elig)),
-            cell(money0(p.prize) + (live && Number(p.prize) > 0 ? '<small class="rw-why">Leading</small>' : ''), true)
+            figCell(p.average == null ? dash() : esc(num(p.average)) + (short ? '<small class="rw-why">' + esc(short) + '</small>' : '')),
+            figCell(gradeCell(p.grade)),
+            figCell(esc(elig)),
+            figCell(money0(p.prize) + (live && Number(p.prize) > 0 ? '<small class="rw-why">Leading</small>' : ''), true)
           ], [p.rank == null ? '' : 'Rank ' + p.rank, p.average == null ? '' : num(p.average) + (months < 3 ? ' over ' + months + ' of 3 months' : '') +
               (finals < months ? ', ' + (finals ? finals + ' final' : 'not final') : ''),
               open ? open + ' not final' : '', p.grade ? gradeWord(p.grade) : '', elig]);
@@ -2729,7 +2733,7 @@
     var edit = may('team.performance', 'work') && may('team.perfadmin', 'work') && !d.confirmed;
     box.appendChild(G.section({
       route: 'team-rw', key: 'department', name: 'Department prize', count: (d.departments || []).length,
-      marks: chip(dmark), shut: false,
+      marks: chip(dmark, 'perf-fig'), shut: false,
       table: function () {
         var t = G.table('rw-row rwd-row', ['Department', 'Total', 'Grade', 'Critical issue', 'Prize']);
         (d.departments || []).forEach(function (x) {
@@ -2739,10 +2743,10 @@
             : whoCell({ name: x.name || deptWord(x.department) }, sub);
           var el = row('rwd-row', [
             name,
-            cell(x.entered ? esc(num(x.total)) : dash()),
-            cell(gradeCell(x.grade)),
+            figCell(x.entered ? esc(num(x.total)) : dash()),
+            figCell(gradeCell(x.grade)),
             cell(x.entered ? esc(x.critical ? 'Yes' : 'No') : dash()),
-            cell(money0(x.share), true)
+            figCell(money0(x.share), true)
           ], [x.entered ? num(x.total) + ' of 100' : '', x.grade ? gradeWord(x.grade) : '', x.critical ? 'Critical issue' : '']);
           var ob = el.querySelector('.rw-open');
           if (ob) ob.addEventListener('click', function () { openDept(x.department, ob); });
@@ -2923,7 +2927,7 @@
       facts.push(['Bonus pool', outcome(bo, bo.pool, bo.open)]);
       facts.push(['Trip budget', outcome(tr, tr.budget, tr.open)]);
       t.innerHTML = '<dl class="facts rw-dl">' + facts.map(function (f) {
-        return '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>';
+        return '<div><dt>' + esc(f[0]) + '</dt><dd class="perf-fig">' + esc(f[1]) + '</dd></div>';
       }).join('') + '</dl>' +
         (d.admin && !d.confirmed ? '<div class="rw-facts-acts"><button class="btn btn-sm" id="rwFEdit" type="button">' + PEN_MARK + 'Edit</button></div>' : '');
       var eb = t.querySelector('#rwFEdit');
@@ -2942,12 +2946,12 @@
           var elig = p.eligible ? '' : ruled(WHY[(p.reasons || [])[0]], d.rules) || 'Not eligible';
           return row('rwp-row', [
             whoCell(p, elig),
-            cell(esc(String(p.months_b || 0)) + '<small> of ' + esc(String(p.months || 0)) + '</small>'),
-            cell(p.average == null ? dash() : esc(num(p.average))),
-            cell(gradeCell(p.grade)),
-            cell(p.units ? esc(num(p.units)) : dash()),
-            cell(money0(p.bonus), true),
-            cell(money0(p.trip))
+            figCell(esc(String(p.months_b || 0)) + '<small> of ' + esc(String(p.months || 0)) + '</small>'),
+            figCell(p.average == null ? dash() : esc(num(p.average))),
+            figCell(gradeCell(p.grade)),
+            figCell(p.units ? esc(num(p.units)) : dash()),
+            figCell(money0(p.bonus), true),
+            figCell(money0(p.trip))
           ], [p.average == null ? '' : num(p.average), p.grade ? gradeWord(p.grade) : '', p.units ? num(p.units) + (Number(p.units) === 1 ? ' share' : ' shares') : '', Number(p.trip) > 0 ? 'Trip ' + rm(p.trip) : '']);
         });
         return t;
@@ -3273,7 +3277,7 @@
       var payable = shown.filter(function (c) { return c.state === 'payable'; }).reduce(function (a, c) { return a + Number(c.amount); }, 0);
       box.appendChild(G.section({
         route: 'team-rw', key: 'commission', name: 'Growth commission', count: shown.length,
-        marks: chip('Payable ' + rm(Math.round(payable * 100) / 100)), shut: false,
+        marks: chip('Payable ' + rm(Math.round(payable * 100) / 100), 'perf-fig'), shut: false,
         table: function () {
           var t = G.table('rw-row rwc-row', ['Deal', 'Month', 'Net profit', 'Rate', 'Commission', 'State', '']);
           G.more(t, shown, 30, '', comRow);
@@ -3290,9 +3294,9 @@
     var el = row('rwc-row has-act', [
       whoCell(c, sub),
       cell(esc(dateWord(c.month).replace(/^\d+ /, ''))),
-      cell(esc(rm(c.net_profit))),
-      cell(esc(num(c.pct)) + '%'),
-      cell(esc(rm(c.amount))),
+      figCell(esc(rm(c.net_profit))),
+      figCell(esc(num(c.pct)) + '%'),
+      figCell(esc(rm(c.amount))),
       cell(chip(s[0], s[1]) + (c.reason ? '<small class="rw-why">' + esc(ruled(COM_WHY[c.reason], c)) + '</small>' : ''), true)
     ], [dateWord(c.month).replace(/^\d+ /, ''), rm(c.amount)]);
     if (may('team.performance', 'work')) {
@@ -3454,10 +3458,10 @@
       var dep = dp ? (dp.won ? (deptWord(dp.department) || '') + ' won' + (Number(dshare) > 0 ? ' · ' + rm(dshare) : '') : (deptWord(dp.department) || '') + ' did not win') : '—';
       return row('rwmq-row', [
         whoCell({ name: x.word }, me.months ? me.months + (me.months === 1 ? ' final month' : ' final months') : ''),
-        cell(me.average == null ? dash() : esc(num(me.average))),
-        cell(gradeCell(me.grade)),
-        cell(esc(ind), true),
-        cell(esc(dep))
+        figCell(me.average == null ? dash() : esc(num(me.average))),
+        figCell(gradeCell(me.grade)),
+        figCell(esc(ind), true),
+        figCell(esc(dep))
       ], [me.average == null ? '' : num(me.average), me.grade ? gradeWord(me.grade) : '', dp && dp.won ? dep : '']);
     });
     add('periods', 'Bonus and trip', d.periods, ['Period', 'Months at B', 'Shares', 'Bonus', 'Trip'], 'rwmp-row', function (x) {
@@ -3465,27 +3469,27 @@
       var elig = me.eligible ? '' : ruled(WHY[(me.reasons || [])[0]], x.rules) || 'Not eligible';
       return row('rwmp-row', [
         whoCell({ name: x.word }, elig),
-        cell(esc(String(me.months_b || 0)) + '<small> of ' + esc(String(me.months || 0)) + '</small>'),
-        cell(me.units ? esc(num(me.units)) : dash()),
-        cell(money0(me.bonus), true),
-        cell(x.trip_open ? money0(me.trip) : esc('Not open'))
+        figCell(esc(String(me.months_b || 0)) + '<small> of ' + esc(String(me.months || 0)) + '</small>'),
+        figCell(me.units ? esc(num(me.units)) : dash()),
+        figCell(money0(me.bonus), true),
+        figCell(x.trip_open ? money0(me.trip) : esc('Not open'))
       ], [me.units ? num(me.units) + (Number(me.units) === 1 ? ' share' : ' shares') : '', x.trip_open && Number(me.trip) > 0 ? 'Trip ' + rm(me.trip) : '']);
     });
     add('flex', 'Flexible hours', d.flex, ['Month', 'Team', 'You'], 'rwmf-row', function (x) {
       return row('rwmf-row', [
         whoCell({ name: x.next_month }, 'From ' + x.month),
         cell(chip(x.unlocked ? 'Unlocked' : 'Not unlocked', x.unlocked ? 'is-ok' : 'is-off')),
-        cell(x.unlocked ? chip(x.eligible ? 'Eligible' : 'Not eligible', x.eligible ? 'is-ok' : 'is-off') : dash(), true)
-      ], [x.unlocked ? 'Unlocked' : 'Not unlocked']);
+        figCell(x.unlocked ? chip(x.eligible ? 'Eligible' : 'Not eligible', x.eligible ? 'is-ok' : 'is-off') : dash(), true)
+      ], [x.unlocked ? 'Unlocked' : 'Not unlocked'], true);
     });
     add('commission', 'Growth commission', d.commissions, ['Deal', 'Net profit', 'Rate', 'Commission', 'State'], 'rwmc-row', function (c) {
       var s = COM_STATE[c.state] || COM_STATE.pending;
       var sub = [dateWord(c.month).replace(/^\d+ /, ''), c.client].filter(Boolean).join(' · ');
       return row('rwmc-row', [
         whoCell({ name: c.description }, sub),
-        cell(esc(rm(c.net_profit))),
-        cell(esc(num(c.pct)) + '%'),
-        cell(esc(rm(c.amount))),
+        figCell(esc(rm(c.net_profit))),
+        figCell(esc(num(c.pct)) + '%'),
+        figCell(esc(rm(c.amount))),
         cell(chip(s[0], s[1]) + (c.reason ? '<small class="rw-why">' + esc(ruled(COM_WHY[c.reason], c)) + '</small>' : ''), true)
       ], [rm(c.amount)]);
     });
@@ -3574,6 +3578,8 @@
       b.setAttribute('aria-pressed', String(on));
     });
     Object.keys(MV).forEach(function (k) { $(MV[k]).hidden = k !== v; });
+    /* The eye stands over Reviews alone: Health's figures stay. */
+    if ($('mineFigs')) $('mineFigs').hidden = v !== 'reviews';
     if (window.ADspaceCmdbar) window.ADspaceCmdbar.refresh();
     if (!quiet && bridge.setUrl) bridge.setUrl();
   }
