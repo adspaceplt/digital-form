@@ -545,7 +545,7 @@ declare
     'profile_of', 'push_public_key', 'push_status', 'push_subscribe', 'push_unsubscribe',
     'quote_catalogue', 'quote_preflight', 'quote_website_preview', 'quote_change_request', 'quote_website_read', 'quote_proceed', 'quote_details_submit', 'quote_sign_finish', 'doc_sign_read', 'doc_sign_finish', 'public_holidays_between', 'industries_list',
     'client_details_read', 'client_details_submit', 'supplier_form_read', 'supplier_form_submit',
-    'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit', 'consent_lines', 'template_texts', 'agency_profile_public'];
+    'review_draft', 'review_link_preview', 'demo_pin_ok', 'creator_pay_form', 'creator_pay_submit', 'creator_pay_address', 'save_selection', 'share_link_preview', 'submit_review_seen', 'verify_serial', 'careers_read', 'careers_pick', 'careers_none', 'careers_pool', 'careers_doc_open', 'careers_doc_read', 'careers_doc_answer', 'quote_opened', 'quote_seal_state', 'verify_file', 'quote_decline', 'verify_details', 'doc_code_of', 'verify_details_name', 'doc_code_of_key', 'feedback_read', 'feedback_submit', 'link_hit', 'consent_lines', 'template_texts', 'agency_profile_public', 'reference_lists'];
   has_server constant boolean := exists (select 1 from pg_roles r where r.rolname = 'service_role');
   f record;
   sig text;
@@ -8462,20 +8462,9 @@ alter table public.option_posts add column if not exists entered_at timestamptz;
 
 /* A placement's printed name ("rednote", "Instagram") or an older key, as
    one key. */
-create or replace function public.post_platform_key(p text)
-returns text
-language sql immutable set search_path = public as $$
-  select case lower(btrim(coalesce(p, '')))
-           when 'rednote' then 'xhs' when 'xiaohongshu' then 'xhs' when 'xhs' then 'xhs'
-           when 'instagram' then 'instagram' when 'tiktok' then 'tiktok'
-           when 'facebook' then 'facebook'
-           else lower(btrim(coalesce(p, ''))) end
-$$;
 
 /* The link is the platform's own post, on its own host, and nothing else:
    the client's page opens it as "View post on {platform}". */
-
-grant execute on function public.post_platform_key(text) to anon, authenticated;
 
 
 -- END OF THE CREATOR REPORTS THE RESULTS ------------------------------------
@@ -44972,67 +44961,6 @@ on conflict (key) do nothing;
 
 /* A form's answers held to their fields: the cleaned answers, else the
    first field refused. An empty answer is left out. */
-create or replace function public.personnel_clean(p_data jsonb)
-returns jsonb
-language plpgsql immutable set search_path = public as $$
-declare
-  f jsonb := public.personnel_fields();
-  k text; v jsonb; spec jsonb; kind text; s text; parts text[]; out jsonb := '{}'::jsonb; x jsonb; n numeric;
-begin
-  if p_data is null or jsonb_typeof(p_data) <> 'object' then return jsonb_build_object('error', 'bad-field', 'field', null); end if;
-  for k, v in select key, value from jsonb_each(p_data) loop
-    spec := f -> k;
-    if spec is null then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-    if v is null or v = 'null'::jsonb or v = '""'::jsonb or v = '[]'::jsonb then continue; end if;
-    kind := spec ->> 0;
-    parts := string_to_array(kind, ':');
-    if parts[1] = 'b' then
-      if jsonb_typeof(v) <> 'boolean' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-      out := out || jsonb_build_object(k, v);
-      continue;
-    end if;
-    if parts[1] = 'i' then
-      if jsonb_typeof(v) <> 'number' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-      n := v::text::numeric;
-      if n <> trunc(n) or n < parts[2]::numeric or n > parts[3]::numeric then
-        return jsonb_build_object('error', 'bad-field', 'field', k);
-      end if;
-      out := out || jsonb_build_object(k, n::int);
-      continue;
-    end if;
-    if parts[1] = 'm' then
-      if jsonb_typeof(v) <> 'array' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-      for x in select value from jsonb_array_elements(v) loop
-        if jsonb_typeof(x) <> 'string' or not (x #>> '{}' = any (string_to_array(substr(kind, 3), '|'))) then
-          return jsonb_build_object('error', 'bad-field', 'field', k);
-        end if;
-      end loop;
-      out := out || jsonb_build_object(k, (select jsonb_agg(distinct e) from jsonb_array_elements_text(v) e));
-      continue;
-    end if;
-    if jsonb_typeof(v) <> 'string' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-    s := btrim(regexp_replace(v #>> '{}', '[\r\n\t]+', ' ', 'g'));
-    if s = '' then continue; end if;
-    if parts[1] = 't' then
-      if char_length(s) > parts[2]::int or s ~ '[<>]' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-    elsif parts[1] = 'e' then
-      if not (s = any (string_to_array(substr(kind, 3), '|'))) then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-    elsif parts[1] = 'd' then
-      if s !~ '^(19|20)[0-9]{2}-[0-9]{2}-[0-9]{2}$' or to_char(to_date(s, 'YYYY-MM-DD'), 'YYYY-MM-DD') <> s then
-        return jsonb_build_object('error', 'bad-field', 'field', k);
-      end if;
-    elsif parts[1] = 'y' then
-      if s !~ '^(19|20)[0-9]{2}$' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-    elsif parts[1] = 'mo' then
-      if s !~ '^(19|20)[0-9]{2}-(0[1-9]|1[0-2])$' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
-    else
-      return jsonb_build_object('error', 'bad-field', 'field', k);
-    end if;
-    out := out || jsonb_build_object(k, s);
-  end loop;
-  return jsonb_build_object('ok', true, 'data', out);
-end $$;
-revoke all on function public.personnel_clean(jsonb) from public, anon, authenticated;
 
 /* What the declaration still needs: the required fields, an NRIC or a
    passport, the spouse's name once married. */
@@ -45137,47 +45065,6 @@ grant execute on function public.personnel_get(uuid) to authenticated;
 
 /* The employment terms the team keys in. A new join date or probation
    tells the admins again on the new Confirm Date. */
-create or replace function public.personnel_terms_set(p_member uuid, p_join date, p_status text, p_type text,
-  p_probation integer, p_contract_end date, p_superior uuid)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare me public.team_members; t public.team_members; r public.personnel_records; moves text[] := '{}';
-begin
-  if not public.ops_granted('team.personnel', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  me := public.ops_me();
-  select * into t from public.team_members where id = p_member;
-  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  if p_status is not null and p_status not in ('Management of the organization', 'Permanent', 'Contract', 'Part time', 'Interns', 'Others') then
-    return jsonb_build_object('error', 'bad-status');
-  end if;
-  if p_type is not null and p_type not in ('FT', 'PT', 'CT') then return jsonb_build_object('error', 'bad-type'); end if;
-  if p_probation is not null and (p_probation < 0 or p_probation > 12) then return jsonb_build_object('error', 'bad-probation'); end if;
-  if p_join is not null and (p_join < date '2023-08-14' or p_join > date '2099-12-31') then return jsonb_build_object('error', 'bad-date'); end if;
-  if p_contract_end is not null and p_join is not null and p_contract_end <= p_join then return jsonb_build_object('error', 'bad-end'); end if;
-  if p_superior is not null and (p_superior = p_member or not exists (select 1 from public.team_members s where s.id = p_superior and s.active)) then
-    return jsonb_build_object('error', 'bad-superior');
-  end if;
-  insert into public.personnel_records (team_member_id) values (p_member) on conflict (team_member_id) do nothing;
-  select * into r from public.personnel_records where team_member_id = p_member for update;
-  if r.join_date is distinct from p_join then moves := moves || 'Join date'::text; end if;
-  if r.employee_status is distinct from p_status then moves := moves || 'Employee status'::text; end if;
-  if r.employee_type is distinct from p_type then moves := moves || 'Employee type'::text; end if;
-  if r.probation_months is distinct from p_probation then moves := moves || 'Probation'::text; end if;
-  if r.contract_end is distinct from p_contract_end then moves := moves || 'End of contract'::text; end if;
-  if r.superior_id is distinct from p_superior then moves := moves || 'Reports to'::text; end if;
-  if cardinality(moves) = 0 then return public.personnel_json(p_member, true); end if;
-  update public.personnel_records set join_date = p_join, employee_status = p_status, employee_type = p_type,
-         probation_months = p_probation, contract_end = p_contract_end, superior_id = p_superior,
-         probation_told_at = case when r.join_date is distinct from p_join or r.probation_months is distinct from p_probation
-                                  then null else r.probation_told_at end,
-         updated_at = now(), updated_by = me.id
-   where team_member_id = p_member;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (coalesce(me.name, 'admin'), 'team.edited', t.name, 'Employment terms: ' || array_to_string(moves, ', '));
-  return public.personnel_json(p_member, true);
-end $$;
-revoke all on function public.personnel_terms_set(uuid, date, text, text, integer, date, uuid) from public, anon;
-grant execute on function public.personnel_terms_set(uuid, date, text, text, integer, date, uuid) to authenticated;
 
 /* Request employee record: the colleague is told, once a day at most. */
 create or replace function public.personnel_request(p_member uuid)
@@ -46343,42 +46230,6 @@ revoke all on table public.hiring_doc_codes from public, anon, authenticated;
 
 /* The terms a document holds, checked: never a salary (that is
    `hiring_doc_pay`'s). */
-create or replace function public.hiring_doc_terms(p_kind text, p jsonb)
-returns jsonb language plpgsql immutable set search_path = public as $$
-declare
-  t jsonb := coalesce(p, '{}'::jsonb);
-  v_type text := coalesce(t->>'type', '');
-  v_prob int; v_reply int; v_start date; v_end date;
-  v_txt text;
-begin
-  if char_length(btrim(coalesce(t->>'position', ''))) not between 2 and 80 then return jsonb_build_object('error', 'bad-position'); end if;
-  if v_type not in ('permanent', 'contract', 'intern', 'part_time') then return jsonb_build_object('error', 'bad-type'); end if;
-  begin
-    v_prob := coalesce(nullif(t->>'probation_months', ''), '0')::int;
-    v_reply := coalesce(nullif(t->>'reply_days', ''), case when p_kind = 'offer' then '3' else '7' end)::int;
-    v_start := nullif(t->>'start', '')::date;
-    v_end := nullif(t->>'end', '')::date;
-  exception when others then return jsonb_build_object('error', 'bad-request');
-  end;
-  if v_prob < 0 or v_prob > 12 then return jsonb_build_object('error', 'bad-probation'); end if;
-  if v_reply < 1 or v_reply > 14 then return jsonb_build_object('error', 'bad-reply'); end if;
-  if v_start is null or v_start < date '2023-08-14' or v_start > date '2099-12-31' then return jsonb_build_object('error', 'bad-start'); end if;
-  if v_type in ('contract', 'intern') and (v_end is null or v_end <= v_start) then return jsonb_build_object('error', 'bad-end'); end if;
-  if v_type not in ('contract', 'intern') then v_end := null; end if;
-  foreach v_txt in array array['scope', 'duties', 'place'] loop
-    if char_length(coalesce(t->>v_txt, '')) > (case v_txt when 'duties' then 2000 else 300 end) then
-      return jsonb_build_object('error', 'too-long', 'field', v_txt);
-    end if;
-  end loop;
-  if p_kind = 'offer' and char_length(btrim(coalesce(t->>'scope', ''))) < 2 then return jsonb_build_object('error', 'bad-scope'); end if;
-  if p_kind = 'contract' and char_length(btrim(coalesce(t->>'duties', ''))) < 2 then return jsonb_build_object('error', 'bad-duties'); end if;
-  return jsonb_build_object('ok', true, 'terms', jsonb_strip_nulls(jsonb_build_object(
-    'position', btrim(t->>'position'), 'type', v_type, 'probation_months', v_prob, 'reply_days', v_reply,
-    'start', v_start, 'end', v_end,
-    'scope', nullif(btrim(coalesce(t->>'scope', '')), ''), 'duties', nullif(btrim(coalesce(t->>'duties', '')), ''),
-    'place', nullif(btrim(coalesce(t->>'place', '')), ''))));
-end $$;
-revoke all on function public.hiring_doc_terms(text, jsonb) from public, anon, authenticated;
 
 /* A document as the console reads it: never the salary, only whether one
    is set. */
@@ -66789,62 +66640,6 @@ end $$;
 revoke all on function public.quote_sign_company(jsonb) from public, anon, authenticated;
 
 
-create or replace function public.creator_pay_check(p jsonb)
-returns jsonb language plpgsql stable set search_path = public as $$
-declare
-  v_kind text := btrim(coalesce(p->>'bill_kind', ''));
-  v_id   text := upper(regexp_replace(coalesce(p->>'id_no', ''), '[\s-]', '', 'g'));
-  v_name text := btrim(regexp_replace(coalesce(p->>'legal_name', ''), '\s+', ' ', 'g'));
-  v_tin  text := upper(regexp_replace(coalesce(p->>'tin', ''), '\s', '', 'g'));
-  v_addr text := btrim(coalesce(p->>'address', ''));
-  v_cur  text := upper(btrim(coalesce(p->>'currency', '')));
-  v_meth text := btrim(coalesce(p->>'method', ''));
-  v_bank text := btrim(coalesce(p->>'bank', ''));
-  v_acct text := upper(regexp_replace(coalesce(p->>'account', ''), '[\s-]', '', 'g'));
-  v_pay  text := btrim(regexp_replace(coalesce(p->>'payee', ''), '\s+', ' ', 'g'));
-  v_mail text := lower(btrim(coalesce(p->>'email', '')));
-  v_wa   text := regexp_replace(coalesce(p->>'whatsapp', ''), '\D', '', 'g');
-  v_w    text;
-  v_banks constant text[] := array['Maybank', 'CIMB', 'Hong Leong Bank', 'RHB', 'BSN', 'UOB', 'OCBC', 'AmBank', 'Bank Islam',
-    'Public Bank', 'Alliance Bank', 'Standard Chartered Bank', 'Touch N Go Digital', '[SG] DBS/POSB', '[SG] OCBC', '[SG] UOB',
-    '[SG] CIMB', '[SG] Maybank', '[SG] Bank of China'];
-begin
-  if v_kind not in ('nric', 'passport', 'brn') then return jsonb_build_object('field', 'bill_kind'); end if;
-  if v_kind = 'nric' and v_id !~ '^\d{12}$' then return jsonb_build_object('field', 'id_no'); end if;
-  if v_kind = 'brn' and public.brn_check(v_id, 'MY', null) is not null then return jsonb_build_object('field', 'id_no'); end if;
-  if v_kind = 'passport' and v_id !~ '^[A-Z0-9]{5,20}$' then return jsonb_build_object('field', 'id_no'); end if;
-  if v_kind = 'nric' then v_id := substr(v_id, 1, 6) || '-' || substr(v_id, 7, 2) || '-' || substr(v_id, 9, 4); end if;
-  if length(v_name) < 2 or length(v_name) > 120 then return jsonb_build_object('field', 'legal_name'); end if;
-  -- every word of the name opens on a capital, the rest as typed
-  select string_agg(upper(left(w, 1)) || substr(w, 2), ' ' order by n) into v_w
-    from regexp_split_to_table(v_name, ' ') with ordinality as t(w, n);
-  v_name := v_w;
-  -- the bill is issued and paid to the legal name, so the account holder is it
-  v_pay := v_name;
-  if v_tin <> '' and v_tin !~ '^[A-Z0-9]{5,20}$' then return jsonb_build_object('field', 'tin'); end if;
-  if length(v_addr) < 5 or length(v_addr) > 300 then return jsonb_build_object('field', 'address'); end if;
-  if v_cur not in ('MYR', 'SGD') then return jsonb_build_object('field', 'currency'); end if;
-  if not ((v_cur = 'MYR' and v_meth in ('bank', 'duitnow', 'tng')) or (v_cur = 'SGD' and v_meth in ('bank', 'paynow'))) then
-    return jsonb_build_object('field', 'method');
-  end if;
-  if v_meth = 'bank' then
-    if not (v_bank = any (v_banks)) or ((v_cur = 'SGD') <> (v_bank like '[SG]%')) then
-      return jsonb_build_object('field', 'bank');
-    end if;
-  else
-    v_bank := '';
-  end if;
-  if v_acct !~ '^[A-Z0-9]{6,34}$' then return jsonb_build_object('field', 'account'); end if;
-  if length(v_pay) < 2 or length(v_pay) > 120 then return jsonb_build_object('field', 'payee'); end if;
-  if v_mail !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(v_mail) > 160 then return jsonb_build_object('field', 'email'); end if;
-  if length(v_wa) < 8 or length(v_wa) > 15 then return jsonb_build_object('field', 'whatsapp'); end if;
-  if coalesce(p->>'confirm', '') not in ('true', 'on', '1') then return jsonb_build_object('field', 'confirm'); end if;
-  return jsonb_build_object('values', jsonb_build_object('bill_kind', v_kind, 'id_no', v_id, 'legal_name', v_name,
-    'tin', nullif(v_tin, ''), 'address', v_addr, 'currency', v_cur, 'method', v_meth, 'bank', nullif(v_bank, ''),
-    'account', v_acct, 'payee', v_pay, 'email', v_mail, 'whatsapp', v_wa));
-end $$;
-revoke all on function public.creator_pay_check(jsonb) from public, anon, authenticated;
-
 -- END OF ONE BRN RULE -------------------------------------------------------
 
 select public.functions_tidy();
@@ -81659,12 +81454,6 @@ revoke all on function public.checklist_template(text) from public, anon, authen
 
 revoke all on function public.quotation_words_at_signing() from public, anon, authenticated;
 
-create or replace function public.personnel_fields()
-returns jsonb
-language sql immutable set search_path = public as $$
-  select '{"full_name":["t:100","Full Name as per NRIC",1],"other_name":["t:60","Other name or Chinese name",0],"gender":["e:Male|Female","Gender",1],"birth_date":["d","Date of birth",1],"nationality":["t:60","Nationality",1],"nric":["t:20","NRIC Number",0],"old_ic":["t:15","Old IC Number",0],"passport":["t:20","Passport Number",0],"passport_expiry":["d","Passport expiry date",0],"immigration_no":["t:25","Immigration Number",0],"permit_expiry":["d","Working Permit expiry date",0],"race":["e:Malay|Chinese|Indian","Race",0],"religion":["e:Islam|Buddhist|Hindu|Christian","Religion",0],"disabled":["b","Person with disability",0],"address1":["t:120","Address line 1",1],"address2":["t:120","Address line 2",0],"postcode":["t:10","Postal code",1],"city":["t:50","City",1],"state":["e:Johor|Kedah|Kelantan|Malacca|Negeri Sembilan|Others|Pahang|Penang|Perak|Perlis|Sabah|Sarawak|Selangor|Terengganu|Wilayah Persekutuan Kuala Lumpur|Wilayah Persekutuan Labuan|Wilayah Persekutuan Putrajaya","State",1],"country":["t:60","Country",1],"email":["t:120","Email",1],"mobile":["t:25","Mobile or WhatsApp",1],"marital":["e:Single|Married|Divorced|Widowed","Marital status",1],"spouse_name":["t:60","Spouse name",0],"spouse_working":["b","Spouse working",0],"spouse_ic":["t:20","Spouse NRIC Number",0],"spouse_tax":["t:20","Spouse Income Tax Number",0],"spouse_phone":["t:25","Spouse mobile",0],"spouse_disabled":["b","Spouse with disability",0],"children_relief":["i:0:30","Children claimed for tax relief",0],"kin_name":["t:60","Name as per NRIC",1],"kin_relation":["e:Spouse|Child|Parent|Sibling","Relationship",1],"kin_mobile":["t:25","Mobile or WhatsApp",1],"kin_address1":["t:120","Address line 1",0],"kin_address2":["t:120","Address line 2",0],"kin_postcode":["t:10","Postal code",0],"kin_city":["t:50","City",0],"kin_state":["t:50","State",0],"kin_country":["t:60","Country",0],"bank":["t:150","Bank",1],"bank_account":["t:30","Account number",1],"bank_holder":["t:60","Account holder name",1],"epf_no":["t:20","EPF Number",0],"socso_no":["t:12","SOCSO Number",0],"tax_no":["t:20","Income Tax Number",0],"edu_primary_school":["t:100","Primary: school",0],"edu_primary_from":["y","Primary: from",0],"edu_primary_to":["y","Primary: to",0],"edu_primary_qual":["t:100","Primary: highest qualification",0],"edu_primary_results":["t:60","Primary: results",0],"edu_secondary_school":["t:100","Secondary: school",0],"edu_secondary_from":["y","Secondary: from",0],"edu_secondary_to":["y","Secondary: to",0],"edu_secondary_qual":["t:100","Secondary: highest qualification",0],"edu_secondary_results":["t:60","Secondary: results",0],"edu_college_school":["t:100","College or Pre-U: school",0],"edu_college_from":["y","College or Pre-U: from",0],"edu_college_to":["y","College or Pre-U: to",0],"edu_college_qual":["t:100","College or Pre-U: highest qualification",0],"edu_college_results":["t:60","College or Pre-U: results",0],"edu_university_school":["t:100","University: school",0],"edu_university_from":["y","University: from",0],"edu_university_to":["y","University: to",0],"edu_university_qual":["t:100","University: highest qualification",0],"edu_university_results":["t:60","University: results",0],"edu_professional_school":["t:100","Professional: school",0],"edu_professional_from":["y","Professional: from",0],"edu_professional_to":["y","Professional: to",0],"edu_professional_qual":["t:100","Professional: highest qualification",0],"edu_professional_results":["t:60","Professional: results",0],"training_1_course":["t:100","Training 1: type of course",0],"training_1_institution":["t:100","Training 1: institution",0],"training_1_qual":["t:100","Training 1: qualification",0],"training_1_year":["y","Training 1: year",0],"training_2_course":["t:100","Training 2: type of course",0],"training_2_institution":["t:100","Training 2: institution",0],"training_2_qual":["t:100","Training 2: qualification",0],"training_2_year":["y","Training 2: year",0],"training_3_course":["t:100","Training 3: type of course",0],"training_3_institution":["t:100","Training 3: institution",0],"training_3_qual":["t:100","Training 3: qualification",0],"training_3_year":["y","Training 3: year",0],"lang_en_spoken":["e:Excellent|Good|Fair|Poor","English: spoken",0],"lang_en_written":["e:Excellent|Good|Fair|Poor","English: written",0],"lang_zh_spoken":["e:Excellent|Good|Fair|Poor","Chinese: spoken",0],"lang_zh_written":["e:Excellent|Good|Fair|Poor","Chinese: written",0],"lang_ms_spoken":["e:Excellent|Good|Fair|Poor","Malay: spoken",0],"lang_ms_written":["e:Excellent|Good|Fair|Poor","Malay: written",0],"lang_other":["t:30","Other language",0],"lang_other_spoken":["e:Excellent|Good|Fair|Poor","Other language: spoken",0],"lang_other_written":["e:Excellent|Good|Fair|Poor","Other language: written",0],"typing":["e:Fast|Normal|Slow","Typing",0],"software":["m:Word|Excel|PowerPoint|Outlook","Software",0],"other_skills":["t:300","Other skills",0],"job_1_company":["t:100","Employment 1: company",0],"job_1_nature":["t:100","Employment 1: nature of business",0],"job_1_location":["t:60","Employment 1: location",0],"job_1_position":["t:60","Employment 1: position",0],"job_1_from":["mo","Employment 1: from",0],"job_1_to":["mo","Employment 1: to",0],"job_1_notes":["t:500","Employment 1: notes and reason for leaving",0],"job_2_company":["t:100","Employment 2: company",0],"job_2_nature":["t:100","Employment 2: nature of business",0],"job_2_location":["t:60","Employment 2: location",0],"job_2_position":["t:60","Employment 2: position",0],"job_2_from":["mo","Employment 2: from",0],"job_2_to":["mo","Employment 2: to",0],"job_2_notes":["t:500","Employment 2: notes and reason for leaving",0],"job_3_company":["t:100","Employment 3: company",0],"job_3_nature":["t:100","Employment 3: nature of business",0],"job_3_location":["t:60","Employment 3: location",0],"job_3_position":["t:60","Employment 3: position",0],"job_3_from":["mo","Employment 3: from",0],"job_3_to":["mo","Employment 3: to",0],"job_3_notes":["t:500","Employment 3: notes and reason for leaving",0],"heard":["e:Newspaper ads|Friends or relatives|Websites|Career fair","How they learned about {agency}",0],"applied_before":["b","Applied to {agency} before",0],"relative":["b","Relative or friend at {agency}",0],"relative_name":["t:100","Relative or friend: name and relationship",0],"convicted":["b","Convicted of a criminal offence",0],"conviction_note":["t:500","Conviction details",0],"licence":["b","Driving licence",0],"transport":["t:60","Transport to work",0],"ref_1_name":["t:60","Reference 1: name",0],"ref_1_title":["t:60","Reference 1: title",0],"ref_1_company":["t:100","Reference 1: company",0],"ref_1_address":["t:150","Reference 1: short address",0],"ref_1_phone":["t:25","Reference 1: contact number",0],"ref_2_name":["t:60","Reference 2: name",0],"ref_2_title":["t:60","Reference 2: title",0],"ref_2_company":["t:100","Reference 2: company",0],"ref_2_address":["t:150","Reference 2: short address",0],"ref_2_phone":["t:25","Reference 2: contact number",0]}'::jsonb
-$$;
-revoke all on function public.personnel_fields() from public, anon, authenticated;
 
 create or replace function public.personnel_changed(p_old jsonb, p_new jsonb)
 returns text
@@ -95754,82 +95543,6 @@ end $$;
 revoke all on function public.quotation_invoice_link(uuid, integer, text, bigint, text, numeric) from public, anon;
 grant execute on function public.quotation_invoice_link(uuid, integer, text, bigint, text, numeric) to authenticated;
 
-create or replace function public.supplier_values_check(p jsonb, p_pay boolean)
-returns jsonb
-language plpgsql stable set search_path = public as $$
-declare
-  o jsonb := '{}'::jsonb;
-  v text;
-  k text;
-  kind text := nullif(btrim(coalesce(p->>'kind', '')), '');
-  banks constant text[] := array['Maybank', 'CIMB', 'Hong Leong Bank', 'RHB', 'BSN', 'UOB', 'OCBC', 'AmBank',
-    'Bank Islam', 'Public Bank', 'Alliance Bank', 'Standard Chartered Bank', 'Touch N Go Digital',
-    '[SG] DBS/POSB', '[SG] OCBC', '[SG] UOB', '[SG] CIMB', '[SG] Maybank', '[SG] Bank of China'];
-  mail constant text := '^[^@\s]+@[^@\s]+\.[^@\s]+$';
-begin
-  if kind is null or kind not in ('company', 'individual') then return jsonb_build_object('error', 'bad-kind'); end if;
-  o := o || jsonb_build_object('kind', kind);
-  v := btrim(regexp_replace(coalesce(p->>'name', ''), '\s+', ' ', 'g'));
-  if length(v) < 2 or length(v) > 160 then return jsonb_build_object('error', 'bad-name'); end if;
-  o := o || jsonb_build_object('name', v);
-  v := regexp_replace(coalesce(p->>'brn', ''), '[^0-9]', '', 'g');
-  if (kind = 'company' or v <> '') and public.brn_check(v, 'MY', null) is not null then return jsonb_build_object('error', 'bad-brn'); end if;
-  o := o || jsonb_build_object('brn', nullif(v, ''));
-  v := upper(regexp_replace(coalesce(p->>'tin', ''), '\s+', '', 'g'));
-  if v !~ '^[A-Z0-9]{5,20}$' then return jsonb_build_object('error', 'bad-tin'); end if;
-  o := o || jsonb_build_object('tin', v);
-  v := upper(regexp_replace(coalesce(p->>'sst_no', ''), '\s+', '', 'g'));
-  if v <> '' and v !~ '^[A-Z][0-9]{2}-[0-9]{4}-[0-9]{8}$' then return jsonb_build_object('error', 'bad-sst_no'); end if;
-  o := o || jsonb_build_object('sst_no', nullif(v, ''));
-  foreach k in array array['phone', 'mobile'] loop
-    if not public.supplier_number_ok(p->>k, k = 'mobile') then return jsonb_build_object('error', 'bad-' || k); end if;
-    o := o || jsonb_build_object(k, btrim(p->>k));
-  end loop;
-  v := btrim(coalesce(p->>'address', ''));
-  if length(v) < 10 or length(v) > 400 then return jsonb_build_object('error', 'bad-address'); end if;
-  o := o || jsonb_build_object('address', v);
-  foreach k in array array['contact_name', 'designation'] loop
-    v := btrim(regexp_replace(coalesce(p->>k, ''), '\s+', ' ', 'g'));
-    if length(v) < 2 or length(v) > 80 then return jsonb_build_object('error', 'bad-' || k); end if;
-    o := o || jsonb_build_object(k, v);
-  end loop;
-  foreach k in array array['email', 'finance_email'] loop
-    v := lower(btrim(coalesce(p->>k, '')));
-    if v !~ mail or length(v) > 160 then return jsonb_build_object('error', 'bad-' || k); end if;
-    o := o || jsonb_build_object(k, v);
-  end loop;
-  v := coalesce(p->>'payment_term', '');
-  if v not in ('NET 7', 'NET 14', 'NET 30', 'NET 45', 'NET 60') then return jsonb_build_object('error', 'bad-payment_term'); end if;
-  o := o || jsonb_build_object('payment_term', v);
-  v := coalesce(nullif(p->>'currency', ''), public.agency('currency'));
-  if v not in (public.agency('currency'), 'SGD') then return jsonb_build_object('error', 'bad-currency'); end if;
-  o := o || jsonb_build_object('currency', v);
-  if not p_pay then return o; end if;
-  v := regexp_replace(coalesce(p->>'nric', ''), '[^0-9]', '', 'g');
-  if kind = 'individual' then
-    if v !~ '^[0-9]{12}$' then return jsonb_build_object('error', 'bad-nric'); end if;
-    o := o || jsonb_build_object('nric', substr(v, 1, 6) || '-' || substr(v, 7, 2) || '-' || substr(v, 9, 4));
-  else
-    o := o || jsonb_build_object('nric', null);
-  end if;
-  v := btrim(regexp_replace(coalesce(p->>'payee_name', ''), '\s+', ' ', 'g'));
-  if length(v) < 2 or length(v) > 120 then return jsonb_build_object('error', 'bad-payee_name'); end if;
-  o := o || jsonb_build_object('payee_name', v);
-  v := coalesce(p->>'bank_name', '');
-  if not (v = any (banks)) then return jsonb_build_object('error', 'bad-bank_name'); end if;
-  o := o || jsonb_build_object('bank_name', v);
-  v := regexp_replace(coalesce(p->>'bank_account', ''), '[\s-]', '', 'g');
-  if v !~ '^[0-9]{6,20}$' then return jsonb_build_object('error', 'bad-bank_account'); end if;
-  o := o || jsonb_build_object('bank_account', v);
-  v := upper(regexp_replace(coalesce(p->>'swift', ''), '\s+', '', 'g'));
-  if v <> '' and v !~ '^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$' then return jsonb_build_object('error', 'bad-swift'); end if;
-  o := o || jsonb_build_object('swift', nullif(v, ''));
-  v := btrim(coalesce(p->>'bank_address', ''));
-  if length(v) > 300 then return jsonb_build_object('error', 'bad-bank_address'); end if;
-  o := o || jsonb_build_object('bank_address', nullif(v, ''));
-  return o;
-end $$;
-revoke all on function public.supplier_values_check(jsonb, boolean) from public, anon, authenticated;
 
 create or replace function public.creator_mail_job(p_purpose text, p_option uuid)
 returns void
@@ -99649,89 +99362,6 @@ end $$;
 revoke all on function public.hiring_pay_check(text) from public, anon, authenticated;
 
 
-create or replace function public.hiring_make_colleague(p_id uuid, p_values jsonb)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  c public.hiring_candidates;
-  ctr public.hiring_docs;
-  v jsonb := coalesce(p_values, '{}'::jsonb);
-  v_email text := lower(btrim(coalesce(v->>'email', '')));
-  v_role text := btrim(coalesce(v->>'role', ''));
-  v_staff text := upper(btrim(coalesce(v->>'staff_code', '')));
-  v_dept text := btrim(coalesce(v->>'department', ''));
-  v_pos text := btrim(coalesce(v->>'designation', ''));
-  v_day date;
-  v_dm uuid;
-  v_mobile text;
-  v_type text;
-  v_id uuid;
-begin
-  if me.id is null or not public.ops_granted('team.hiring', 'manage') then return jsonb_build_object('error', 'denied'); end if;
-  /* A sign-in is made as Add member makes one: Team Full Access too. */
-  if not public.allowed('team', 'manage') then return jsonb_build_object('error', 'team-access'); end if;
-  select * into c from public.hiring_candidates where id = p_id for update;
-  if c.id is null or c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
-  if c.member_id is not null then return jsonb_build_object('ok', true, 'id', c.member_id, 'again', true); end if;
-  select * into ctr from public.hiring_docs where candidate_id = c.id and kind = 'contract' and state = 'confirmed'
-   order by confirmed_at desc limit 1;
-  if ctr.id is null or not exists (select 1 from public.hiring_docs d where d.candidate_id = c.id and d.kind = 'offer' and d.state = 'confirmed') then
-    return jsonb_build_object('error', 'not-ready');
-  end if;
-  begin
-    v_day := nullif(v->>'first_day', '')::date;
-    v_dm := nullif(v->>'dm', '')::uuid;
-  exception when others then return jsonb_build_object('error', 'bad-request');
-  end;
-  if char_length(v_email) not between 5 and 160 or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return jsonb_build_object('error', 'bad-email'); end if;
-  if not exists (select 1 from public.team_roles r where r.slug = v_role) then return jsonb_build_object('error', 'bad-role'); end if;
-  if v_staff !~ '^[A-Z0-9]{3,8}$' then return jsonb_build_object('error', 'bad-staff'); end if;
-  if not exists (select 1 from public.departments d where d.key = v_dept and d.active) then return jsonb_build_object('error', 'bad-department'); end if;
-  if char_length(v_pos) not between 2 and 80 then return jsonb_build_object('error', 'bad-position'); end if;
-  if v_day is null or v_day < date '2023-08-14' or v_day > date '2099-12-31' then return jsonb_build_object('error', 'bad-day'); end if;
-  if v_dm is null or not exists (select 1 from public.team_members t where t.id = v_dm and t.active) then return jsonb_build_object('error', 'bad-dm'); end if;
-  if exists (select 1 from public.team_members t where lower(t.email) = v_email and t.removed_at is null) then
-    return jsonb_build_object('error', 'taken', 'field', 'email');
-  end if;
-  if exists (select 1 from public.team_members t where t.staff_code = v_staff and t.removed_at is null) then
-    return jsonb_build_object('error', 'taken', 'field', 'staff_code');
-  end if;
-  if exists (select 1 from public.team_members t where lower(t.name) = lower(c.name) and t.removed_at is null) then
-    return jsonb_build_object('error', 'taken', 'field', 'name');
-  end if;
-  v_mobile := case when char_length(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g')) between 8 and 15 then btrim(c.phone) end;
-  begin
-    insert into public.team_members (name, email, role, staff_code, designation, department, mobile, active)
-    values (c.name, v_email, v_role, v_staff, v_pos, v_dept, v_mobile, true)
-    returning id into v_id;
-  exception
-    when unique_violation then return jsonb_build_object('error', 'taken');
-    when raise_exception or insufficient_privilege then return jsonb_build_object('error', 'refused', 'reason', sqlerrm);
-  end;
-  v_type := ctr.terms->>'type';
-  insert into public.personnel_records (team_member_id, join_date, employee_status, employee_type, probation_months,
-                                        contract_end, superior_id, updated_by)
-  values (v_id, v_day,
-    case v_type when 'permanent' then 'Permanent' when 'contract' then 'Contract' when 'intern' then 'Interns' when 'part_time' then 'Part time' end,
-    case v_type when 'permanent' then 'FT' when 'part_time' then 'PT' else 'CT' end,
-    coalesce(nullif(ctr.terms->>'probation_months', '')::int, 0),
-    nullif(ctr.terms->>'end', '')::date, v_dm, me.id)
-  on conflict (team_member_id) do nothing;
-  insert into public.team_welcome (member_id, first_day, dm_id, made_by) values (v_id, v_day, v_dm, me.id)
-  on conflict (member_id) do nothing;
-  insert into public.team_onboarding (member_id) values (v_id) on conflict (member_id) do nothing;
-  update public.hiring_candidates set stage = 'hired', member_id = v_id, hired_at = now(), last_step_at = now(), updated_at = now()
-   where id = c.id;
-  perform public.hiring_log(c.id, 'candidate.hired', v_staff || ' · first day ' || public.register_day(v_day));
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.added', c.name, v_email || ' · ' || coalesce((select r.name from public.team_roles r where r.slug = v_role), v_role)
-    || ' · made from a candidate');
-  return jsonb_build_object('ok', true, 'id', v_id);
-end $$;
-revoke all on function public.hiring_make_colleague(uuid, jsonb) from public, anon;
-grant execute on function public.hiring_make_colleague(uuid, jsonb) to authenticated;
-
-
 create or replace function public.onboarding_may()
 returns boolean language sql stable security definer set search_path = public as $$
   select public.ops_granted('team.personnel', 'work') or public.ops_granted('team.hiring', 'manage')
@@ -100903,6 +100533,1360 @@ begin
 end $$;
 
 -- END OF PERFORMANCE LIVE REVIEW
+
+select public.functions_tidy();
+
+-- ===========================================================================
+-- REFERENCE LISTS: BANKS, COUNTRIES, EMPLOYMENT TYPES (2026-12-08)
+-- ===========================================================================
+-- WHY: audit release 6 (QR, 8 Dec 2026, the audit's release order): one
+-- 19-bank list was typed four times in the pages and twice in functions, a
+-- different 52-bank payroll list was typed in personnel.js and kept as free
+-- text, a 250-country list was typed in personnel.js, and an employment type
+-- had three vocabularies (hiring's permanent/contract/intern/part_time,
+-- AutoCount's six employee statuses, and the mapping typed in
+-- `hiring_make_colleague`). One list each, in the database, linked by id.
+-- LAYERS (DESIGN.md §7): identity (a bank and an employment type by uuid, a
+-- country by its ISO 3166-1 alpha-2 code) and content (the words each list
+-- holds; the pages read them, never type them).
+-- WHAT IT CHANGES
+--   * `countries` (code, AutoCount's name, sort): the 250 rows personnel.js
+--     typed, keyed by ISO code.
+--   * `banks` (id, word, country, payroll_name, sort, payroll_sort, active):
+--     `word` is the payout word a supplier or a creator's set keeps, exactly
+--     as stored before ('Maybank', '[SG] OCBC'); `payroll_name` AutoCount's
+--     payroll word; the 13 Malaysian payout banks are paired with theirs,
+--     the 6 Singapore banks are payouts alone, 39 rows are payroll alone.
+--   * `employment_types` (id, key, name, candidate_word, doc_word,
+--     doc_mark, ac_status, ac_type, offered, needs_end, statutory, sort,
+--     active): the four offered at hiring and AutoCount's Management and
+--     Others; `ac_status` is AutoCount's employee status, `ac_type` the
+--     employee type it usually takes (FT, PT, CT stay AutoCount's own codes).
+--   * Each table: RLS on, no policy, no grant; read by `reference_lists()`
+--     (every page, the supplier form, a creator's page and /careers/
+--     included: the lists hold nothing personal), joins `open_to_anon`.
+--   * `suppliers.bank_id`, `creator_pay_requests.bank_id` (on delete
+--     restrict), stamped from the bank's word by `bank_id_stamp` on every
+--     write, so an open tab sending the word keeps working; backfilled.
+--     The bank stays as sensitive as before: both tables keep no grant.
+--   * `personnel_records.employment_type_id` (on delete restrict), stamped
+--     from `employee_status` by `personnel_employment_stamp`; the typed
+--     check on `employee_status` is dropped for the list's.
+--   * `personnel_fields`: Nationality, Country and the next of kin's
+--     Country are `l:country` (kept as the ISO code), Bank `l:bank` (kept
+--     as the bank's id); `personnel_clean` (now stable) takes a list's key
+--     or, from an older tab, its name, and keeps the key.
+--   * `creator_pay_check`, `supplier_values_check`, `personnel_terms_set`,
+--     `hiring_doc_terms` (now stable: the type's words are kept with the
+--     document's terms as `type_name`, `type_word`, `type_doc`,
+--     `type_mark`, `statutory`) and `hiring_make_colleague` read the lists.
+-- LIVE DATA (8 Dec): every stored bank word is in the list (suppliers CIMB,
+-- OCBC; creators' sets CIMB, Maybank, Public Bank, UOB); no personnel bank,
+-- nationality or country filled; no hiring document.
+-- ORDER: 2026-10-07-function-hygiene.sql (`reference_lists` joins
+-- `open_to_anon`), this file, then the pages. An open tab keeps its typed
+-- lists until it reloads; every word it sends is still taken. Safe to run
+-- twice: tables and columns if not exists, seeds only into an empty table.
+-- ROLLBACK: restate the seven functions from schema.sql as it stood before
+-- this file; drop trigger suppliers_bank_id, creator_pay_requests_bank_id,
+-- personnel_records_employment; drop function bank_id_stamp(),
+-- personnel_employment_stamp(), reference_lists(); alter table suppliers,
+-- creator_pay_requests drop column bank_id; personnel_records drop column
+-- employment_type_id; re-add personnel_records_employee_status_check; drop
+-- table employment_types, banks, countries. A personnel record saved
+-- meanwhile keeps an ISO code or a bank id in its answers: map them back
+-- with the two tables before dropping them.
+
+create table if not exists public.countries (
+  code  text primary key check (code ~ '^[A-Z]{2}$'),
+  name  text not null unique,
+  sort  integer not null default 0
+);
+alter table public.countries enable row level security;
+revoke all on table public.countries from public, anon, authenticated;
+
+create table if not exists public.banks (
+  id            uuid primary key default gen_random_uuid(),
+  word          text unique,
+  country       text not null references public.countries(code) on delete restrict,
+  payroll_name  text unique,
+  sort          integer not null default 0,
+  payroll_sort  integer,
+  active        boolean not null default true,
+  check (word is not null or payroll_name is not null)
+);
+alter table public.banks enable row level security;
+revoke all on table public.banks from public, anon, authenticated;
+
+create table if not exists public.employment_types (
+  id              uuid primary key default gen_random_uuid(),
+  key             text not null unique check (key ~ '^[a-z_]{2,30}$'),
+  name            text not null,
+  candidate_word  text,
+  doc_word        text,
+  doc_mark        text,
+  ac_status       text not null unique,
+  ac_type         text not null check (ac_type in ('FT', 'PT', 'CT')),
+  offered         boolean not null default false,
+  needs_end       boolean not null default false,
+  statutory       boolean not null default true,
+  sort            integer not null default 0,
+  active          boolean not null default true
+);
+alter table public.employment_types enable row level security;
+revoke all on table public.employment_types from public, anon, authenticated;
+
+-- Seeds: a first run only, into an empty table.
+insert into public.countries (code, name, sort)
+select * from (values
+  ('AF', 'Afghanistan', 1),
+  ('AX', 'Aland Islands', 2),
+  ('AL', 'Albania', 3),
+  ('DZ', 'Algeria', 4),
+  ('AS', 'American Samoa', 5),
+  ('AD', 'Andorra', 6),
+  ('AO', 'Angola', 7),
+  ('AI', 'Anguilla', 8),
+  ('AQ', 'Antarctica', 9),
+  ('AG', 'Antigua And Barbuda', 10),
+  ('AR', 'Argentina', 11),
+  ('AM', 'Armenia', 12),
+  ('AW', 'Aruba', 13),
+  ('AU', 'Australia', 14),
+  ('AT', 'Austria', 15),
+  ('AZ', 'Azerbaijan', 16),
+  ('BS', 'Bahamas The', 17),
+  ('BH', 'Bahrain', 18),
+  ('BD', 'Bangladesh', 19),
+  ('BB', 'Barbados', 20),
+  ('BY', 'Belarus', 21),
+  ('BE', 'Belgium', 22),
+  ('BZ', 'Belize', 23),
+  ('DY', 'Benin', 24),
+  ('BM', 'Bermuda', 25),
+  ('BT', 'Bhutan', 26),
+  ('BO', 'Bolivia', 27),
+  ('BQ', 'Bonaire, Sint Eustatius and Saba', 28),
+  ('BA', 'Bosnia and Herzegovina', 29),
+  ('BW', 'Botswana', 30),
+  ('BV', 'Bouvet Island', 31),
+  ('BR', 'Brazil', 32),
+  ('IO', 'British Indian Ocean Territory', 33),
+  ('BN', 'Brunei', 34),
+  ('BG', 'Bulgaria', 35),
+  ('HV', 'Burkina Faso', 36),
+  ('BI', 'Burundi', 37),
+  ('KH', 'Cambodia', 38),
+  ('CM', 'Cameroon', 39),
+  ('CA', 'Canada', 40),
+  ('CV', 'Cape Verde', 41),
+  ('KY', 'Cayman Islands', 42),
+  ('CF', 'Central African Republic', 43),
+  ('TD', 'Chad', 44),
+  ('CL', 'Chile', 45),
+  ('CN', 'China', 46),
+  ('CX', 'Christmas Island', 47),
+  ('CC', 'Cocos (Keeling) Islands', 48),
+  ('CO', 'Colombia', 49),
+  ('KM', 'Comoros', 50),
+  ('CG', 'Congo', 51),
+  ('CD', 'Congo The Democratic Republic Of The', 52),
+  ('CK', 'Cook Islands', 53),
+  ('CR', 'Costa Rica', 54),
+  ('CI', 'Cote D''Ivoire (Ivory Coast)', 55),
+  ('HR', 'Croatia (Hrvatska)', 56),
+  ('CU', 'Cuba', 57),
+  ('CW', 'Curaçao', 58),
+  ('CY', 'Cyprus', 59),
+  ('CZ', 'Czech Republic', 60),
+  ('DK', 'Denmark', 61),
+  ('DJ', 'Djibouti', 62),
+  ('DM', 'Dominica', 63),
+  ('DO', 'Dominican Republic', 64),
+  ('TL', 'East Timor', 65),
+  ('EC', 'Ecuador', 66),
+  ('EG', 'Egypt', 67),
+  ('SV', 'El Salvador', 68),
+  ('GQ', 'Equatorial Guinea', 69),
+  ('ER', 'Eritrea', 70),
+  ('EE', 'Estonia', 71),
+  ('ET', 'Ethiopia', 72),
+  ('FK', 'Falkland Islands', 73),
+  ('FO', 'Faroe Islands', 74),
+  ('FJ', 'Fiji Islands', 75),
+  ('FI', 'Finland', 76),
+  ('FX', 'France', 77),
+  ('GF', 'French Guiana', 78),
+  ('PF', 'French Polynesia', 79),
+  ('TF', 'French Southern Territories', 80),
+  ('GA', 'Gabon', 81),
+  ('GM', 'Gambia The', 82),
+  ('GE', 'Georgia', 83),
+  ('DE', 'Germany', 84),
+  ('GH', 'Ghana', 85),
+  ('GI', 'Gibraltar', 86),
+  ('GR', 'Greece', 87),
+  ('GL', 'Greenland', 88),
+  ('GD', 'Grenada', 89),
+  ('GP', 'Guadeloupe', 90),
+  ('GU', 'Guam', 91),
+  ('GT', 'Guatemala', 92),
+  ('GG', 'Guernsey and Alderney', 93),
+  ('GN', 'Guinea', 94),
+  ('GW', 'Guinea-Bissau', 95),
+  ('GY', 'Guyana', 96),
+  ('HT', 'Haiti', 97),
+  ('HM', 'Heard Island and McDonald Islands', 98),
+  ('HN', 'Honduras', 99),
+  ('HK', 'Hong Kong S.A.R.', 100),
+  ('HU', 'Hungary', 101),
+  ('IS', 'Iceland', 102),
+  ('IN', 'India', 103),
+  ('ID', 'Indonesia', 104),
+  ('IR', 'Iran', 105),
+  ('IQ', 'Iraq', 106),
+  ('IE', 'Ireland', 107),
+  ('IL', 'Israel', 108),
+  ('IT', 'Italy', 109),
+  ('JM', 'Jamaica', 110),
+  ('JP', 'Japan', 111),
+  ('JE', 'Jersey', 112),
+  ('JO', 'Jordan', 113),
+  ('KZ', 'Kazakhstan', 114),
+  ('KE', 'Kenya', 115),
+  ('KI', 'Kiribati', 116),
+  ('KP', 'Korea North', 117),
+  ('KR', 'Korea South', 118),
+  ('XK', 'Kosovo', 119),
+  ('KW', 'Kuwait', 120),
+  ('KG', 'Kyrgyzstan', 121),
+  ('LA', 'Laos', 122),
+  ('LV', 'Latvia', 123),
+  ('LB', 'Lebanon', 124),
+  ('LS', 'Lesotho', 125),
+  ('LR', 'Liberia', 126),
+  ('LY', 'Libya', 127),
+  ('LI', 'Liechtenstein', 128),
+  ('LT', 'Lithuania', 129),
+  ('LU', 'Luxembourg', 130),
+  ('MO', 'Macau S.A.R.', 131),
+  ('MK', 'Macedonia', 132),
+  ('MG', 'Madagascar', 133),
+  ('MW', 'Malawi', 134),
+  ('MY', 'Malaysia', 135),
+  ('MV', 'Maldives', 136),
+  ('ML', 'Mali', 137),
+  ('MT', 'Malta', 138),
+  ('IM', 'Man (Isle of)', 139),
+  ('MH', 'Marshall Islands', 140),
+  ('MQ', 'Martinique', 141),
+  ('MR', 'Mauritania', 142),
+  ('MU', 'Mauritius', 143),
+  ('YT', 'Mayotte', 144),
+  ('MX', 'Mexico', 145),
+  ('FM', 'Micronesia', 146),
+  ('MD', 'Moldova', 147),
+  ('MC', 'Monaco', 148),
+  ('MN', 'Mongolia', 149),
+  ('ME', 'Montenegro', 150),
+  ('MS', 'Montserrat', 151),
+  ('MA', 'Morocco', 152),
+  ('MZ', 'Mozambique', 153),
+  ('MM', 'Myanmar', 154),
+  ('NA', 'Namibia', 155),
+  ('NR', 'Nauru', 156),
+  ('NP', 'Nepal', 157),
+  ('NL', 'Netherlands The', 158),
+  ('NC', 'New Caledonia', 159),
+  ('NZ', 'New Zealand', 160),
+  ('NI', 'Nicaragua', 161),
+  ('NE', 'Niger', 162),
+  ('NG', 'Nigeria', 163),
+  ('NU', 'Niue', 164),
+  ('NF', 'Norfolk Island', 165),
+  ('MP', 'Northern Mariana Islands', 166),
+  ('NO', 'Norway', 167),
+  ('OM', 'Oman', 168),
+  ('PK', 'Pakistan', 169),
+  ('PW', 'Palau', 170),
+  ('PS', 'Palestinian Territory Occupied', 171),
+  ('PA', 'Panama', 172),
+  ('PG', 'Papua new Guinea', 173),
+  ('PY', 'Paraguay', 174),
+  ('PE', 'Peru', 175),
+  ('PH', 'Philippines', 176),
+  ('PN', 'Pitcairn Island', 177),
+  ('PL', 'Poland', 178),
+  ('PT', 'Portugal', 179),
+  ('PR', 'Puerto Rico', 180),
+  ('QA', 'Qatar', 181),
+  ('RE', 'Reunion', 182),
+  ('RO', 'Romania', 183),
+  ('SU', 'Russia', 184),
+  ('RW', 'Rwanda', 185),
+  ('SH', 'Saint Helena', 186),
+  ('KN', 'Saint Kitts And Nevis', 187),
+  ('LC', 'Saint Lucia', 188),
+  ('PM', 'Saint Pierre and Miquelon', 189),
+  ('VC', 'Saint Vincent And The Grenadines', 190),
+  ('BL', 'Saint-Barthelemy', 191),
+  ('MF', 'Saint-Martin (French part)', 192),
+  ('WS', 'Samoa', 193),
+  ('SM', 'San Marino', 194),
+  ('ST', 'Sao Tome and Principe', 195),
+  ('SA', 'Saudi Arabia', 196),
+  ('SN', 'Senegal', 197),
+  ('YU', 'Serbia', 198),
+  ('SC', 'Seychelles', 199),
+  ('SL', 'Sierra Leone', 200),
+  ('SG', 'Singapore', 201),
+  ('SX', 'Sint Maarten (Dutch part)', 202),
+  ('SK', 'Slovakia', 203),
+  ('SI', 'Slovenia', 204),
+  ('SB', 'Solomon Islands', 205),
+  ('SO', 'Somalia', 206),
+  ('ZA', 'South Africa', 207),
+  ('GS', 'South Georgia', 208),
+  ('SS', 'South Sudan', 209),
+  ('ES', 'Spain', 210),
+  ('LK', 'Sri Lanka', 211),
+  ('SD', 'Sudan', 212),
+  ('SR', 'Suriname', 213),
+  ('SJ', 'Svalbard And Jan Mayen Islands', 214),
+  ('SZ', 'Swaziland', 215),
+  ('SE', 'Sweden', 216),
+  ('CH', 'Switzerland', 217),
+  ('SY', 'Syria', 218),
+  ('TW', 'Taiwan', 219),
+  ('TJ', 'Tajikistan', 220),
+  ('TZ', 'Tanzania', 221),
+  ('TH', 'Thailand', 222),
+  ('TG', 'Togo', 223),
+  ('TK', 'Tokelau', 224),
+  ('TO', 'Tonga', 225),
+  ('TT', 'Trinidad And Tobago', 226),
+  ('TN', 'Tunisia', 227),
+  ('TR', 'Turkey', 228),
+  ('TM', 'Turkmenistan', 229),
+  ('TC', 'Turks And Caicos Islands', 230),
+  ('TV', 'Tuvalu', 231),
+  ('UG', 'Uganda', 232),
+  ('UA', 'Ukraine', 233),
+  ('AE', 'United Arab Emirates', 234),
+  ('UK', 'United Kingdom', 235),
+  ('US', 'United States', 236),
+  ('UM', 'United States Minor Outlying Islands', 237),
+  ('UY', 'Uruguay', 238),
+  ('UZ', 'Uzbekistan', 239),
+  ('VU', 'Vanuatu', 240),
+  ('VA', 'Vatican City State (Holy See)', 241),
+  ('VE', 'Venezuela', 242),
+  ('VN', 'Vietnam', 243),
+  ('VG', 'Virgin Islands (British)', 244),
+  ('VI', 'Virgin Islands (US)', 245),
+  ('WF', 'Wallis And Futuna Islands', 246),
+  ('EH', 'Western Sahara', 247),
+  ('YE', 'Yemen', 248),
+  ('ZM', 'Zambia', 249),
+  ('ZW', 'Zimbabwe', 250)
+) v(code, name, sort)
+where not exists (select 1 from public.countries);
+
+insert into public.banks (word, country, payroll_name, sort, payroll_sort)
+select * from (values
+  ('Maybank', 'MY', 'Malayan Banking Berhad', 1, 22),
+  ('CIMB', 'MY', 'CIMB Bank Berhad', 2, 13),
+  ('Hong Leong Bank', 'MY', 'Hong Leong Bank Bhd', 3, 17),
+  ('RHB', 'MY', 'RHB Bank Berhad', 4, 26),
+  ('BSN', 'MY', 'Bank Simpanan Nasional Berhad', 5, 9),
+  ('UOB', 'MY', 'United Overseas Bank (M) Bhd', 6, 30),
+  ('OCBC', 'MY', 'OCBC Bank Berhad', 7, 24),
+  ('AmBank', 'MY', 'Arab-Malaysian Bank Berhad', 8, 1),
+  ('Bank Islam', 'MY', 'Bank Islam Malaysia Berhad', 9, 7),
+  ('Public Bank', 'MY', 'Public Bank Bhd / Public Finance', 10, 25),
+  ('Alliance Bank', 'MY', 'Alliance Bank Berhad', 11, 2),
+  ('Standard Chartered Bank', 'MY', 'Standard Chartered Bank Bhd', 12, 27),
+  ('Touch N Go Digital', 'MY', 'Touch ''n Go', 13, 45),
+  ('[SG] DBS/POSB', 'SG', null, 14, null),
+  ('[SG] OCBC', 'SG', null, 15, null),
+  ('[SG] UOB', 'SG', null, 16, null),
+  ('[SG] CIMB', 'SG', null, 17, null),
+  ('[SG] Maybank', 'SG', null, 18, null),
+  ('[SG] Bank of China', 'SG', null, 19, null),
+  (null, 'MY', 'Al-Rajhi Banking and Investment Corporation (M) Bhd', 20, 3),
+  (null, 'MY', 'Affin Bank Berhad', 21, 4),
+  (null, 'MY', 'Agro Bank', 22, 5),
+  (null, 'MY', 'Bank Muamalat Malaysia Berhad', 23, 6),
+  (null, 'MY', 'Bank Kerjasama Rakyat Berhad', 24, 8),
+  (null, 'MY', 'Bank of America Malaysia Berhad', 25, 10),
+  (null, 'MY', 'Bank of Tokyo-Mitsubishi UFJ (Malaysia) Berhad', 26, 11),
+  (null, 'MY', 'BNP Paribas (M) Bhd / BNP Paribas (M) Bhd (Islamic)', 27, 12),
+  (null, 'MY', 'Citibank', 28, 14),
+  (null, 'MY', 'Deutsche Bank (M) Bhd', 29, 15),
+  (null, 'MY', 'Eon Bank Berhad/ Eon Finance Berhad', 30, 16),
+  (null, 'MY', 'HSBC Bank Berhad', 31, 18),
+  (null, 'MY', 'Indust & Comm Bank of China (M) Berhad', 32, 19),
+  (null, 'MY', 'JP Morgan Chase Bank Berhad', 33, 20),
+  (null, 'MY', 'Kuwait Finance House Malaysia Berhad', 34, 21),
+  (null, 'MY', 'Mizuho Bank (M) Berhad', 35, 23),
+  (null, 'MY', 'Sumitomo Mitsui Banking Corporation (M) Bhd', 36, 28),
+  (null, 'MY', 'The Royal Bank of Scotland Bhd', 37, 29),
+  (null, 'MY', 'Affin Islamic Bank Berhad', 38, 31),
+  (null, 'MY', 'Alliance Islamic Bank Berhad', 39, 32),
+  (null, 'MY', 'CIMB Islamic Bank', 40, 33),
+  (null, 'MY', 'Hong Leong Islamic Bank Bhd', 41, 34),
+  (null, 'MY', 'MayBank Islamic Berhad', 42, 35),
+  (null, 'MY', 'OCBC AL-AMIN Bank Berhad', 43, 36),
+  (null, 'MY', 'RHB Islamic Bank Berhad', 44, 37),
+  (null, 'MY', 'Public Islamic Bank Bhd', 45, 38),
+  (null, 'MY', 'Bank Of China (M) Bhd', 46, 39),
+  (null, 'MY', 'AmBank Islamic Berhad', 47, 40),
+  (null, 'MY', 'HSBC Amanah Malaysia Berhad', 48, 41),
+  (null, 'MY', 'Standard Chartered SAADIQ Berhad', 49, 42),
+  (null, 'MY', 'Merchantrade Asia Sdn Bhd', 50, 43),
+  (null, 'MY', 'GX Bank Berhad', 51, 44),
+  (null, 'MY', 'MBSB Bank Berhad', 52, 46),
+  (null, 'MY', 'BigPay', 53, 47),
+  (null, 'MY', 'Boost', 54, 48),
+  (null, 'MY', 'Aeon Bank', 55, 49),
+  (null, 'MY', 'Boost Bank', 56, 50),
+  (null, 'MY', 'RYT BANK BHD', 57, 51),
+  (null, 'MY', 'China Construction Bank (Malaysia) Berhad', 58, 52)
+) v(word, country, payroll_name, sort, payroll_sort)
+where not exists (select 1 from public.banks);
+
+insert into public.employment_types (key, name, candidate_word, doc_word, doc_mark, ac_status, ac_type, offered, needs_end, statutory, sort)
+select * from (values
+  ('permanent', 'Permanent', 'Permanent, full-time', 'Permanent | Regular | Full-Time', 'FULL-TIME', 'Permanent', 'FT', true, false, true, 1),
+  ('contract', 'Contract', 'Contract, full-time', 'Contract | Full-Time', 'CONTRACT', 'Contract', 'CT', true, true, true, 2),
+  ('intern', 'Internship', 'Internship', 'Internship', 'INTERNSHIP', 'Interns', 'CT', true, true, false, 3),
+  ('part_time', 'Part-time', 'Part-time', 'Part-Time', 'PART-TIME', 'Part time', 'PT', true, false, false, 4),
+  ('management', 'Management', null, null, null, 'Management of the organization', 'FT', false, false, true, 5),
+  ('other', 'Others', null, null, null, 'Others', 'CT', false, false, true, 6)
+) v(key, name, candidate_word, doc_word, doc_mark, ac_status, ac_type, offered, needs_end, statutory, sort)
+where not exists (select 1 from public.employment_types);
+
+/* The three lists as every page reads them: nothing personal, so the
+   signed-out pages (the supplier form, a creator's page, /careers/) read
+   them too. A bank's payout word only where it has one. */
+create or replace function public.reference_lists()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'banks', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'word', b.word, 'country', b.country,
+                         'payroll_name', b.payroll_name, 'payroll_sort', b.payroll_sort) order by b.sort)
+                         from public.banks b where b.active), '[]'::jsonb),
+    'countries', coalesce((select jsonb_agg(jsonb_build_object('code', c.code, 'name', c.name) order by c.sort)
+                             from public.countries c), '[]'::jsonb),
+    'employment_types', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'key', e.key, 'name', e.name,
+                                    'candidate_word', e.candidate_word, 'ac_status', e.ac_status, 'ac_type', e.ac_type,
+                                    'offered', e.offered, 'needs_end', e.needs_end) order by e.sort)
+                                    from public.employment_types e where e.active), '[]'::jsonb))
+$$;
+revoke all on function public.reference_lists() from public;
+grant execute on function public.reference_lists() to anon, authenticated;
+
+-- A bank kept by its word links to its row on every write.
+alter table public.suppliers add column if not exists bank_id uuid references public.banks(id) on delete restrict;
+alter table public.creator_pay_requests add column if not exists bank_id uuid references public.banks(id) on delete restrict;
+
+create or replace function public.bank_id_stamp()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_table_name = 'suppliers' then
+    new.bank_id := (select b.id from public.banks b where b.word = new.bank_name);
+  else
+    new.bank_id := (select b.id from public.banks b where b.word = new.bank);
+  end if;
+  return new;
+end $$;
+revoke all on function public.bank_id_stamp() from public, anon, authenticated;
+
+drop trigger if exists suppliers_bank_id on public.suppliers;
+create trigger suppliers_bank_id before insert or update on public.suppliers
+  for each row execute function public.bank_id_stamp();
+drop trigger if exists creator_pay_requests_bank_id on public.creator_pay_requests;
+create trigger creator_pay_requests_bank_id before insert or update on public.creator_pay_requests
+  for each row execute function public.bank_id_stamp();
+
+update public.suppliers s set bank_id = b.id from public.banks b
+ where b.word = s.bank_name and s.bank_id is distinct from b.id;
+update public.creator_pay_requests r set bank_id = b.id from public.banks b
+ where b.word = r.bank and r.bank_id is distinct from b.id;
+
+-- An employee status links to its employment type.
+alter table public.personnel_records add column if not exists employment_type_id uuid
+  references public.employment_types(id) on delete restrict;
+alter table public.personnel_records drop constraint if exists personnel_records_employee_status_check;
+
+create or replace function public.personnel_employment_stamp()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.employment_type_id := (select e.id from public.employment_types e where e.ac_status = new.employee_status);
+  if new.employee_status is not null and new.employment_type_id is null then
+    raise exception 'bad-status' using errcode = 'check_violation';
+  end if;
+  return new;
+end $$;
+revoke all on function public.personnel_employment_stamp() from public, anon, authenticated;
+
+drop trigger if exists personnel_records_employment on public.personnel_records;
+create trigger personnel_records_employment before insert or update on public.personnel_records
+  for each row execute function public.personnel_employment_stamp();
+
+update public.personnel_records p set employment_type_id = e.id from public.employment_types e
+ where e.ac_status = p.employee_status and p.employment_type_id is distinct from e.id;
+
+create or replace function public.personnel_fields()
+returns jsonb
+language sql immutable set search_path = public as $$
+  select '{"full_name":["t:100","Full Name as per NRIC",1],"other_name":["t:60","Other name or Chinese name",0],"gender":["e:Male|Female","Gender",1],"birth_date":["d","Date of birth",1],"nationality":["l:country","Nationality",1],"nric":["t:20","NRIC Number",0],"old_ic":["t:15","Old IC Number",0],"passport":["t:20","Passport Number",0],"passport_expiry":["d","Passport expiry date",0],"immigration_no":["t:25","Immigration Number",0],"permit_expiry":["d","Working Permit expiry date",0],"race":["e:Malay|Chinese|Indian","Race",0],"religion":["e:Islam|Buddhist|Hindu|Christian","Religion",0],"disabled":["b","Person with disability",0],"address1":["t:120","Address line 1",1],"address2":["t:120","Address line 2",0],"postcode":["t:10","Postal code",1],"city":["t:50","City",1],"state":["e:Johor|Kedah|Kelantan|Malacca|Negeri Sembilan|Others|Pahang|Penang|Perak|Perlis|Sabah|Sarawak|Selangor|Terengganu|Wilayah Persekutuan Kuala Lumpur|Wilayah Persekutuan Labuan|Wilayah Persekutuan Putrajaya","State",1],"country":["l:country","Country",1],"email":["t:120","Email",1],"mobile":["t:25","Mobile or WhatsApp",1],"marital":["e:Single|Married|Divorced|Widowed","Marital status",1],"spouse_name":["t:60","Spouse name",0],"spouse_working":["b","Spouse working",0],"spouse_ic":["t:20","Spouse NRIC Number",0],"spouse_tax":["t:20","Spouse Income Tax Number",0],"spouse_phone":["t:25","Spouse mobile",0],"spouse_disabled":["b","Spouse with disability",0],"children_relief":["i:0:30","Children claimed for tax relief",0],"kin_name":["t:60","Name as per NRIC",1],"kin_relation":["e:Spouse|Child|Parent|Sibling","Relationship",1],"kin_mobile":["t:25","Mobile or WhatsApp",1],"kin_address1":["t:120","Address line 1",0],"kin_address2":["t:120","Address line 2",0],"kin_postcode":["t:10","Postal code",0],"kin_city":["t:50","City",0],"kin_state":["t:50","State",0],"kin_country":["l:country","Country",0],"bank":["l:bank","Bank",1],"bank_account":["t:30","Account number",1],"bank_holder":["t:60","Account holder name",1],"epf_no":["t:20","EPF Number",0],"socso_no":["t:12","SOCSO Number",0],"tax_no":["t:20","Income Tax Number",0],"edu_primary_school":["t:100","Primary: school",0],"edu_primary_from":["y","Primary: from",0],"edu_primary_to":["y","Primary: to",0],"edu_primary_qual":["t:100","Primary: highest qualification",0],"edu_primary_results":["t:60","Primary: results",0],"edu_secondary_school":["t:100","Secondary: school",0],"edu_secondary_from":["y","Secondary: from",0],"edu_secondary_to":["y","Secondary: to",0],"edu_secondary_qual":["t:100","Secondary: highest qualification",0],"edu_secondary_results":["t:60","Secondary: results",0],"edu_college_school":["t:100","College or Pre-U: school",0],"edu_college_from":["y","College or Pre-U: from",0],"edu_college_to":["y","College or Pre-U: to",0],"edu_college_qual":["t:100","College or Pre-U: highest qualification",0],"edu_college_results":["t:60","College or Pre-U: results",0],"edu_university_school":["t:100","University: school",0],"edu_university_from":["y","University: from",0],"edu_university_to":["y","University: to",0],"edu_university_qual":["t:100","University: highest qualification",0],"edu_university_results":["t:60","University: results",0],"edu_professional_school":["t:100","Professional: school",0],"edu_professional_from":["y","Professional: from",0],"edu_professional_to":["y","Professional: to",0],"edu_professional_qual":["t:100","Professional: highest qualification",0],"edu_professional_results":["t:60","Professional: results",0],"training_1_course":["t:100","Training 1: type of course",0],"training_1_institution":["t:100","Training 1: institution",0],"training_1_qual":["t:100","Training 1: qualification",0],"training_1_year":["y","Training 1: year",0],"training_2_course":["t:100","Training 2: type of course",0],"training_2_institution":["t:100","Training 2: institution",0],"training_2_qual":["t:100","Training 2: qualification",0],"training_2_year":["y","Training 2: year",0],"training_3_course":["t:100","Training 3: type of course",0],"training_3_institution":["t:100","Training 3: institution",0],"training_3_qual":["t:100","Training 3: qualification",0],"training_3_year":["y","Training 3: year",0],"lang_en_spoken":["e:Excellent|Good|Fair|Poor","English: spoken",0],"lang_en_written":["e:Excellent|Good|Fair|Poor","English: written",0],"lang_zh_spoken":["e:Excellent|Good|Fair|Poor","Chinese: spoken",0],"lang_zh_written":["e:Excellent|Good|Fair|Poor","Chinese: written",0],"lang_ms_spoken":["e:Excellent|Good|Fair|Poor","Malay: spoken",0],"lang_ms_written":["e:Excellent|Good|Fair|Poor","Malay: written",0],"lang_other":["t:30","Other language",0],"lang_other_spoken":["e:Excellent|Good|Fair|Poor","Other language: spoken",0],"lang_other_written":["e:Excellent|Good|Fair|Poor","Other language: written",0],"typing":["e:Fast|Normal|Slow","Typing",0],"software":["m:Word|Excel|PowerPoint|Outlook","Software",0],"other_skills":["t:300","Other skills",0],"job_1_company":["t:100","Employment 1: company",0],"job_1_nature":["t:100","Employment 1: nature of business",0],"job_1_location":["t:60","Employment 1: location",0],"job_1_position":["t:60","Employment 1: position",0],"job_1_from":["mo","Employment 1: from",0],"job_1_to":["mo","Employment 1: to",0],"job_1_notes":["t:500","Employment 1: notes and reason for leaving",0],"job_2_company":["t:100","Employment 2: company",0],"job_2_nature":["t:100","Employment 2: nature of business",0],"job_2_location":["t:60","Employment 2: location",0],"job_2_position":["t:60","Employment 2: position",0],"job_2_from":["mo","Employment 2: from",0],"job_2_to":["mo","Employment 2: to",0],"job_2_notes":["t:500","Employment 2: notes and reason for leaving",0],"job_3_company":["t:100","Employment 3: company",0],"job_3_nature":["t:100","Employment 3: nature of business",0],"job_3_location":["t:60","Employment 3: location",0],"job_3_position":["t:60","Employment 3: position",0],"job_3_from":["mo","Employment 3: from",0],"job_3_to":["mo","Employment 3: to",0],"job_3_notes":["t:500","Employment 3: notes and reason for leaving",0],"heard":["e:Newspaper ads|Friends or relatives|Websites|Career fair","How they learned about {agency}",0],"applied_before":["b","Applied to {agency} before",0],"relative":["b","Relative or friend at {agency}",0],"relative_name":["t:100","Relative or friend: name and relationship",0],"convicted":["b","Convicted of a criminal offence",0],"conviction_note":["t:500","Conviction details",0],"licence":["b","Driving licence",0],"transport":["t:60","Transport to work",0],"ref_1_name":["t:60","Reference 1: name",0],"ref_1_title":["t:60","Reference 1: title",0],"ref_1_company":["t:100","Reference 1: company",0],"ref_1_address":["t:150","Reference 1: short address",0],"ref_1_phone":["t:25","Reference 1: contact number",0],"ref_2_name":["t:60","Reference 2: name",0],"ref_2_title":["t:60","Reference 2: title",0],"ref_2_company":["t:100","Reference 2: company",0],"ref_2_address":["t:150","Reference 2: short address",0],"ref_2_phone":["t:25","Reference 2: contact number",0]}'::jsonb
+$$;
+revoke all on function public.personnel_fields() from public, anon, authenticated;
+
+create or replace function public.personnel_clean(p_data jsonb)
+returns jsonb
+language plpgsql stable set search_path = public as $$
+declare
+  f jsonb := public.personnel_fields();
+  k text; v jsonb; spec jsonb; kind text; s text; parts text[]; out jsonb := '{}'::jsonb; x jsonb; n numeric; l text;
+begin
+  if p_data is null or jsonb_typeof(p_data) <> 'object' then return jsonb_build_object('error', 'bad-field', 'field', null); end if;
+  for k, v in select key, value from jsonb_each(p_data) loop
+    spec := f -> k;
+    if spec is null then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+    if v is null or v = 'null'::jsonb or v = '""'::jsonb or v = '[]'::jsonb then continue; end if;
+    kind := spec ->> 0;
+    parts := string_to_array(kind, ':');
+    if parts[1] = 'b' then
+      if jsonb_typeof(v) <> 'boolean' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+      out := out || jsonb_build_object(k, v);
+      continue;
+    end if;
+    if parts[1] = 'i' then
+      if jsonb_typeof(v) <> 'number' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+      n := v::text::numeric;
+      if n <> trunc(n) or n < parts[2]::numeric or n > parts[3]::numeric then
+        return jsonb_build_object('error', 'bad-field', 'field', k);
+      end if;
+      out := out || jsonb_build_object(k, n::int);
+      continue;
+    end if;
+    if parts[1] = 'm' then
+      if jsonb_typeof(v) <> 'array' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+      for x in select value from jsonb_array_elements(v) loop
+        if jsonb_typeof(x) <> 'string' or not (x #>> '{}' = any (string_to_array(substr(kind, 3), '|'))) then
+          return jsonb_build_object('error', 'bad-field', 'field', k);
+        end if;
+      end loop;
+      out := out || jsonb_build_object(k, (select jsonb_agg(distinct e) from jsonb_array_elements_text(v) e));
+      continue;
+    end if;
+    if jsonb_typeof(v) <> 'string' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+    s := btrim(regexp_replace(v #>> '{}', '[\r\n\t]+', ' ', 'g'));
+    if s = '' then continue; end if;
+    if parts[1] = 't' then
+      if char_length(s) > parts[2]::int or s ~ '[<>]' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+    elsif parts[1] = 'l' then
+      -- an answer of a reference list, kept by its key: a country by its
+      -- ISO code, a bank by its id; its name (an older tab's) is taken too
+      l := null;
+      if parts[2] = 'country' then
+        select c.code into l from public.countries c where c.code = upper(s) or c.name = s;
+      elsif parts[2] = 'bank' then
+        select b.id::text into l from public.banks b
+         where b.payroll_name is not null and b.active and (b.id::text = lower(s) or b.payroll_name = s);
+      end if;
+      if l is null then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+      s := l;
+    elsif parts[1] = 'e' then
+      if not (s = any (string_to_array(substr(kind, 3), '|'))) then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+    elsif parts[1] = 'd' then
+      if s !~ '^(19|20)[0-9]{2}-[0-9]{2}-[0-9]{2}$' or to_char(to_date(s, 'YYYY-MM-DD'), 'YYYY-MM-DD') <> s then
+        return jsonb_build_object('error', 'bad-field', 'field', k);
+      end if;
+    elsif parts[1] = 'y' then
+      if s !~ '^(19|20)[0-9]{2}$' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+    elsif parts[1] = 'mo' then
+      if s !~ '^(19|20)[0-9]{2}-(0[1-9]|1[0-2])$' then return jsonb_build_object('error', 'bad-field', 'field', k); end if;
+    else
+      return jsonb_build_object('error', 'bad-field', 'field', k);
+    end if;
+    out := out || jsonb_build_object(k, s);
+  end loop;
+  return jsonb_build_object('ok', true, 'data', out);
+end $$;
+revoke all on function public.personnel_clean(jsonb) from public, anon, authenticated;
+
+create or replace function public.personnel_terms_set(p_member uuid, p_join date, p_status text, p_type text,
+  p_probation integer, p_contract_end date, p_superior uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me public.team_members; t public.team_members; r public.personnel_records; moves text[] := '{}';
+begin
+  if not public.ops_granted('team.personnel', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  me := public.ops_me();
+  select * into t from public.team_members where id = p_member;
+  if t.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_status is not null and not exists (select 1 from public.employment_types e where e.ac_status = p_status and e.active) then
+    return jsonb_build_object('error', 'bad-status');
+  end if;
+  if p_type is not null and p_type not in ('FT', 'PT', 'CT') then return jsonb_build_object('error', 'bad-type'); end if;
+  if p_probation is not null and (p_probation < 0 or p_probation > 12) then return jsonb_build_object('error', 'bad-probation'); end if;
+  if p_join is not null and (p_join < date '2023-08-14' or p_join > date '2099-12-31') then return jsonb_build_object('error', 'bad-date'); end if;
+  if p_contract_end is not null and p_join is not null and p_contract_end <= p_join then return jsonb_build_object('error', 'bad-end'); end if;
+  if p_superior is not null and (p_superior = p_member or not exists (select 1 from public.team_members s where s.id = p_superior and s.active)) then
+    return jsonb_build_object('error', 'bad-superior');
+  end if;
+  insert into public.personnel_records (team_member_id) values (p_member) on conflict (team_member_id) do nothing;
+  select * into r from public.personnel_records where team_member_id = p_member for update;
+  if r.join_date is distinct from p_join then moves := moves || 'Join date'::text; end if;
+  if r.employee_status is distinct from p_status then moves := moves || 'Employee status'::text; end if;
+  if r.employee_type is distinct from p_type then moves := moves || 'Employee type'::text; end if;
+  if r.probation_months is distinct from p_probation then moves := moves || 'Probation'::text; end if;
+  if r.contract_end is distinct from p_contract_end then moves := moves || 'End of contract'::text; end if;
+  if r.superior_id is distinct from p_superior then moves := moves || 'Reports to'::text; end if;
+  if cardinality(moves) = 0 then return public.personnel_json(p_member, true); end if;
+  update public.personnel_records set join_date = p_join, employee_status = p_status, employee_type = p_type,
+         probation_months = p_probation, contract_end = p_contract_end, superior_id = p_superior,
+         probation_told_at = case when r.join_date is distinct from p_join or r.probation_months is distinct from p_probation
+                                  then null else r.probation_told_at end,
+         updated_at = now(), updated_by = me.id
+   where team_member_id = p_member;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (coalesce(me.name, 'admin'), 'team.edited', t.name, 'Employment terms: ' || array_to_string(moves, ', '));
+  return public.personnel_json(p_member, true);
+end $$;
+revoke all on function public.personnel_terms_set(uuid, date, text, text, integer, date, uuid) from public, anon;
+grant execute on function public.personnel_terms_set(uuid, date, text, text, integer, date, uuid) to authenticated;
+
+create or replace function public.supplier_values_check(p jsonb, p_pay boolean)
+returns jsonb
+language plpgsql stable set search_path = public as $$
+declare
+  o jsonb := '{}'::jsonb;
+  v text;
+  k text;
+  kind text := nullif(btrim(coalesce(p->>'kind', '')), '');
+  mail constant text := '^[^@\s]+@[^@\s]+\.[^@\s]+$';
+begin
+  if kind is null or kind not in ('company', 'individual') then return jsonb_build_object('error', 'bad-kind'); end if;
+  o := o || jsonb_build_object('kind', kind);
+  v := btrim(regexp_replace(coalesce(p->>'name', ''), '\s+', ' ', 'g'));
+  if length(v) < 2 or length(v) > 160 then return jsonb_build_object('error', 'bad-name'); end if;
+  o := o || jsonb_build_object('name', v);
+  v := regexp_replace(coalesce(p->>'brn', ''), '[^0-9]', '', 'g');
+  if (kind = 'company' or v <> '') and public.brn_check(v, 'MY', null) is not null then return jsonb_build_object('error', 'bad-brn'); end if;
+  o := o || jsonb_build_object('brn', nullif(v, ''));
+  v := upper(regexp_replace(coalesce(p->>'tin', ''), '\s+', '', 'g'));
+  if v !~ '^[A-Z0-9]{5,20}$' then return jsonb_build_object('error', 'bad-tin'); end if;
+  o := o || jsonb_build_object('tin', v);
+  v := upper(regexp_replace(coalesce(p->>'sst_no', ''), '\s+', '', 'g'));
+  if v <> '' and v !~ '^[A-Z][0-9]{2}-[0-9]{4}-[0-9]{8}$' then return jsonb_build_object('error', 'bad-sst_no'); end if;
+  o := o || jsonb_build_object('sst_no', nullif(v, ''));
+  foreach k in array array['phone', 'mobile'] loop
+    if not public.supplier_number_ok(p->>k, k = 'mobile') then return jsonb_build_object('error', 'bad-' || k); end if;
+    o := o || jsonb_build_object(k, btrim(p->>k));
+  end loop;
+  v := btrim(coalesce(p->>'address', ''));
+  if length(v) < 10 or length(v) > 400 then return jsonb_build_object('error', 'bad-address'); end if;
+  o := o || jsonb_build_object('address', v);
+  foreach k in array array['contact_name', 'designation'] loop
+    v := btrim(regexp_replace(coalesce(p->>k, ''), '\s+', ' ', 'g'));
+    if length(v) < 2 or length(v) > 80 then return jsonb_build_object('error', 'bad-' || k); end if;
+    o := o || jsonb_build_object(k, v);
+  end loop;
+  foreach k in array array['email', 'finance_email'] loop
+    v := lower(btrim(coalesce(p->>k, '')));
+    if v !~ mail or length(v) > 160 then return jsonb_build_object('error', 'bad-' || k); end if;
+    o := o || jsonb_build_object(k, v);
+  end loop;
+  v := coalesce(p->>'payment_term', '');
+  if v not in ('NET 7', 'NET 14', 'NET 30', 'NET 45', 'NET 60') then return jsonb_build_object('error', 'bad-payment_term'); end if;
+  o := o || jsonb_build_object('payment_term', v);
+  v := coalesce(nullif(p->>'currency', ''), public.agency('currency'));
+  if v not in (public.agency('currency'), 'SGD') then return jsonb_build_object('error', 'bad-currency'); end if;
+  o := o || jsonb_build_object('currency', v);
+  if not p_pay then return o; end if;
+  v := regexp_replace(coalesce(p->>'nric', ''), '[^0-9]', '', 'g');
+  if kind = 'individual' then
+    if v !~ '^[0-9]{12}$' then return jsonb_build_object('error', 'bad-nric'); end if;
+    o := o || jsonb_build_object('nric', substr(v, 1, 6) || '-' || substr(v, 7, 2) || '-' || substr(v, 9, 4));
+  else
+    o := o || jsonb_build_object('nric', null);
+  end if;
+  v := btrim(regexp_replace(coalesce(p->>'payee_name', ''), '\s+', ' ', 'g'));
+  if length(v) < 2 or length(v) > 120 then return jsonb_build_object('error', 'bad-payee_name'); end if;
+  o := o || jsonb_build_object('payee_name', v);
+  v := coalesce(p->>'bank_name', '');
+  if not exists (select 1 from public.banks b where b.word = v and b.active) then return jsonb_build_object('error', 'bad-bank_name'); end if;
+  o := o || jsonb_build_object('bank_name', v);
+  v := regexp_replace(coalesce(p->>'bank_account', ''), '[\s-]', '', 'g');
+  if v !~ '^[0-9]{6,20}$' then return jsonb_build_object('error', 'bad-bank_account'); end if;
+  o := o || jsonb_build_object('bank_account', v);
+  v := upper(regexp_replace(coalesce(p->>'swift', ''), '\s+', '', 'g'));
+  if v <> '' and v !~ '^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$' then return jsonb_build_object('error', 'bad-swift'); end if;
+  o := o || jsonb_build_object('swift', nullif(v, ''));
+  v := btrim(coalesce(p->>'bank_address', ''));
+  if length(v) > 300 then return jsonb_build_object('error', 'bad-bank_address'); end if;
+  o := o || jsonb_build_object('bank_address', nullif(v, ''));
+  return o;
+end $$;
+revoke all on function public.supplier_values_check(jsonb, boolean) from public, anon, authenticated;
+
+create or replace function public.creator_pay_check(p jsonb)
+returns jsonb language plpgsql stable set search_path = public as $$
+declare
+  v_kind text := btrim(coalesce(p->>'bill_kind', ''));
+  v_id   text := upper(regexp_replace(coalesce(p->>'id_no', ''), '[\s-]', '', 'g'));
+  v_name text := btrim(regexp_replace(coalesce(p->>'legal_name', ''), '\s+', ' ', 'g'));
+  v_tin  text := upper(regexp_replace(coalesce(p->>'tin', ''), '\s', '', 'g'));
+  v_addr text := btrim(coalesce(p->>'address', ''));
+  v_cur  text := upper(btrim(coalesce(p->>'currency', '')));
+  v_meth text := btrim(coalesce(p->>'method', ''));
+  v_bank text := btrim(coalesce(p->>'bank', ''));
+  v_acct text := upper(regexp_replace(coalesce(p->>'account', ''), '[\s-]', '', 'g'));
+  v_pay  text := btrim(regexp_replace(coalesce(p->>'payee', ''), '\s+', ' ', 'g'));
+  v_mail text := lower(btrim(coalesce(p->>'email', '')));
+  v_wa   text := regexp_replace(coalesce(p->>'whatsapp', ''), '\D', '', 'g');
+  v_w    text;
+  v_bank_cc text;
+begin
+  if v_kind not in ('nric', 'passport', 'brn') then return jsonb_build_object('field', 'bill_kind'); end if;
+  if v_kind = 'nric' and v_id !~ '^\d{12}$' then return jsonb_build_object('field', 'id_no'); end if;
+  if v_kind = 'brn' and public.brn_check(v_id, 'MY', null) is not null then return jsonb_build_object('field', 'id_no'); end if;
+  if v_kind = 'passport' and v_id !~ '^[A-Z0-9]{5,20}$' then return jsonb_build_object('field', 'id_no'); end if;
+  if v_kind = 'nric' then v_id := substr(v_id, 1, 6) || '-' || substr(v_id, 7, 2) || '-' || substr(v_id, 9, 4); end if;
+  if length(v_name) < 2 or length(v_name) > 120 then return jsonb_build_object('field', 'legal_name'); end if;
+  -- every word of the name opens on a capital, the rest as typed
+  select string_agg(upper(left(w, 1)) || substr(w, 2), ' ' order by n) into v_w
+    from regexp_split_to_table(v_name, ' ') with ordinality as t(w, n);
+  v_name := v_w;
+  -- the bill is issued and paid to the legal name, so the account holder is it
+  v_pay := v_name;
+  if v_tin <> '' and v_tin !~ '^[A-Z0-9]{5,20}$' then return jsonb_build_object('field', 'tin'); end if;
+  if length(v_addr) < 5 or length(v_addr) > 300 then return jsonb_build_object('field', 'address'); end if;
+  if v_cur not in ('MYR', 'SGD') then return jsonb_build_object('field', 'currency'); end if;
+  if not ((v_cur = 'MYR' and v_meth in ('bank', 'duitnow', 'tng')) or (v_cur = 'SGD' and v_meth in ('bank', 'paynow'))) then
+    return jsonb_build_object('field', 'method');
+  end if;
+  if v_meth = 'bank' then
+    -- a bank of the one list (`banks`), in the currency's country
+    select b.country into v_bank_cc from public.banks b where b.word = v_bank and b.active;
+    if v_bank_cc is null or ((v_cur = 'SGD') <> (v_bank_cc = 'SG')) then
+      return jsonb_build_object('field', 'bank');
+    end if;
+  else
+    v_bank := '';
+  end if;
+  if v_acct !~ '^[A-Z0-9]{6,34}$' then return jsonb_build_object('field', 'account'); end if;
+  if length(v_pay) < 2 or length(v_pay) > 120 then return jsonb_build_object('field', 'payee'); end if;
+  if v_mail !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(v_mail) > 160 then return jsonb_build_object('field', 'email'); end if;
+  if length(v_wa) < 8 or length(v_wa) > 15 then return jsonb_build_object('field', 'whatsapp'); end if;
+  if coalesce(p->>'confirm', '') not in ('true', 'on', '1') then return jsonb_build_object('field', 'confirm'); end if;
+  return jsonb_build_object('values', jsonb_build_object('bill_kind', v_kind, 'id_no', v_id, 'legal_name', v_name,
+    'tin', nullif(v_tin, ''), 'address', v_addr, 'currency', v_cur, 'method', v_meth, 'bank', nullif(v_bank, ''),
+    'account', v_acct, 'payee', v_pay, 'email', v_mail, 'whatsapp', v_wa));
+end $$;
+revoke all on function public.creator_pay_check(jsonb) from public, anon, authenticated;
+
+create or replace function public.hiring_doc_terms(p_kind text, p jsonb)
+returns jsonb language plpgsql stable set search_path = public as $$
+declare
+  t jsonb := coalesce(p, '{}'::jsonb);
+  v_type text := coalesce(t->>'type', '');
+  v_prob int; v_reply int; v_start date; v_end date;
+  v_txt text;
+  e public.employment_types;
+begin
+  if char_length(btrim(coalesce(t->>'position', ''))) not between 2 and 80 then return jsonb_build_object('error', 'bad-position'); end if;
+  select * into e from public.employment_types x where x.key = v_type and x.offered and x.active;
+  if e.id is null then return jsonb_build_object('error', 'bad-type'); end if;
+  begin
+    v_prob := coalesce(nullif(t->>'probation_months', ''), '0')::int;
+    v_reply := coalesce(nullif(t->>'reply_days', ''), case when p_kind = 'offer' then '3' else '7' end)::int;
+    v_start := nullif(t->>'start', '')::date;
+    v_end := nullif(t->>'end', '')::date;
+  exception when others then return jsonb_build_object('error', 'bad-request');
+  end;
+  if v_prob < 0 or v_prob > 12 then return jsonb_build_object('error', 'bad-probation'); end if;
+  if v_reply < 1 or v_reply > 14 then return jsonb_build_object('error', 'bad-reply'); end if;
+  if v_start is null or v_start < date '2023-08-14' or v_start > date '2099-12-31' then return jsonb_build_object('error', 'bad-start'); end if;
+  if e.needs_end and (v_end is null or v_end <= v_start) then return jsonb_build_object('error', 'bad-end'); end if;
+  if not e.needs_end then v_end := null; end if;
+  foreach v_txt in array array['scope', 'duties', 'place'] loop
+    if char_length(coalesce(t->>v_txt, '')) > (case v_txt when 'duties' then 2000 else 300 end) then
+      return jsonb_build_object('error', 'too-long', 'field', v_txt);
+    end if;
+  end loop;
+  if p_kind = 'offer' and char_length(btrim(coalesce(t->>'scope', ''))) < 2 then return jsonb_build_object('error', 'bad-scope'); end if;
+  if p_kind = 'contract' and char_length(btrim(coalesce(t->>'duties', ''))) < 2 then return jsonb_build_object('error', 'bad-duties'); end if;
+  return jsonb_build_object('ok', true, 'terms', jsonb_strip_nulls(jsonb_build_object(
+    'position', btrim(t->>'position'), 'type', v_type, 'probation_months', v_prob, 'reply_days', v_reply,
+    -- the type's words as the document is made, kept with it
+    'type_name', e.name, 'type_word', e.candidate_word, 'type_doc', e.doc_word, 'type_mark', e.doc_mark,
+    'statutory', e.statutory,
+    'start', v_start, 'end', v_end,
+    'scope', nullif(btrim(coalesce(t->>'scope', '')), ''), 'duties', nullif(btrim(coalesce(t->>'duties', '')), ''),
+    'place', nullif(btrim(coalesce(t->>'place', '')), ''))));
+end $$;
+revoke all on function public.hiring_doc_terms(text, jsonb) from public, anon, authenticated;
+
+create or replace function public.hiring_make_colleague(p_id uuid, p_values jsonb)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  c public.hiring_candidates;
+  ctr public.hiring_docs;
+  v jsonb := coalesce(p_values, '{}'::jsonb);
+  v_email text := lower(btrim(coalesce(v->>'email', '')));
+  v_role text := btrim(coalesce(v->>'role', ''));
+  v_staff text := upper(btrim(coalesce(v->>'staff_code', '')));
+  v_dept text := btrim(coalesce(v->>'department', ''));
+  v_pos text := btrim(coalesce(v->>'designation', ''));
+  v_day date;
+  v_dm uuid;
+  v_mobile text;
+  v_type text;
+  v_et public.employment_types;
+  v_id uuid;
+begin
+  if me.id is null or not public.ops_granted('team.hiring', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  /* A sign-in is made as Add member makes one: Team Full Access too. */
+  if not public.allowed('team', 'manage') then return jsonb_build_object('error', 'team-access'); end if;
+  select * into c from public.hiring_candidates where id = p_id for update;
+  if c.id is null or c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+  if c.member_id is not null then return jsonb_build_object('ok', true, 'id', c.member_id, 'again', true); end if;
+  select * into ctr from public.hiring_docs where candidate_id = c.id and kind = 'contract' and state = 'confirmed'
+   order by confirmed_at desc limit 1;
+  if ctr.id is null or not exists (select 1 from public.hiring_docs d where d.candidate_id = c.id and d.kind = 'offer' and d.state = 'confirmed') then
+    return jsonb_build_object('error', 'not-ready');
+  end if;
+  begin
+    v_day := nullif(v->>'first_day', '')::date;
+    v_dm := nullif(v->>'dm', '')::uuid;
+  exception when others then return jsonb_build_object('error', 'bad-request');
+  end;
+  if char_length(v_email) not between 5 and 160 or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then return jsonb_build_object('error', 'bad-email'); end if;
+  if not exists (select 1 from public.team_roles r where r.slug = v_role) then return jsonb_build_object('error', 'bad-role'); end if;
+  if v_staff !~ '^[A-Z0-9]{3,8}$' then return jsonb_build_object('error', 'bad-staff'); end if;
+  if not exists (select 1 from public.departments d where d.key = v_dept and d.active) then return jsonb_build_object('error', 'bad-department'); end if;
+  if char_length(v_pos) not between 2 and 80 then return jsonb_build_object('error', 'bad-position'); end if;
+  if v_day is null or v_day < date '2023-08-14' or v_day > date '2099-12-31' then return jsonb_build_object('error', 'bad-day'); end if;
+  if v_dm is null or not exists (select 1 from public.team_members t where t.id = v_dm and t.active) then return jsonb_build_object('error', 'bad-dm'); end if;
+  if exists (select 1 from public.team_members t where lower(t.email) = v_email and t.removed_at is null) then
+    return jsonb_build_object('error', 'taken', 'field', 'email');
+  end if;
+  if exists (select 1 from public.team_members t where t.staff_code = v_staff and t.removed_at is null) then
+    return jsonb_build_object('error', 'taken', 'field', 'staff_code');
+  end if;
+  if exists (select 1 from public.team_members t where lower(t.name) = lower(c.name) and t.removed_at is null) then
+    return jsonb_build_object('error', 'taken', 'field', 'name');
+  end if;
+  v_mobile := case when char_length(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g')) between 8 and 15 then btrim(c.phone) end;
+  begin
+    insert into public.team_members (name, email, role, staff_code, designation, department, mobile, active)
+    values (c.name, v_email, v_role, v_staff, v_pos, v_dept, v_mobile, true)
+    returning id into v_id;
+  exception
+    when unique_violation then return jsonb_build_object('error', 'taken');
+    when raise_exception or insufficient_privilege then return jsonb_build_object('error', 'refused', 'reason', sqlerrm);
+  end;
+  v_type := ctr.terms->>'type';
+  select * into v_et from public.employment_types e where e.key = v_type;
+  insert into public.personnel_records (team_member_id, join_date, employment_type_id, employee_status, employee_type, probation_months,
+                                        contract_end, superior_id, updated_by)
+  values (v_id, v_day, v_et.id, v_et.ac_status, v_et.ac_type,
+    coalesce(nullif(ctr.terms->>'probation_months', '')::int, 0),
+    nullif(ctr.terms->>'end', '')::date, v_dm, me.id)
+  on conflict (team_member_id) do nothing;
+  insert into public.team_welcome (member_id, first_day, dm_id, made_by) values (v_id, v_day, v_dm, me.id)
+  on conflict (member_id) do nothing;
+  insert into public.team_onboarding (member_id) values (v_id) on conflict (member_id) do nothing;
+  update public.hiring_candidates set stage = 'hired', member_id = v_id, hired_at = now(), last_step_at = now(), updated_at = now()
+   where id = c.id;
+  perform public.hiring_log(c.id, 'candidate.hired', v_staff || ' · first day ' || public.register_day(v_day));
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.added', c.name, v_email || ' · ' || coalesce((select r.name from public.team_roles r where r.slug = v_role), v_role)
+    || ' · made from a candidate');
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+revoke all on function public.hiring_make_colleague(uuid, jsonb) from public, anon;
+grant execute on function public.hiring_make_colleague(uuid, jsonb) to authenticated;
+
+-- END OF REFERENCE LISTS
+
+
+-- PLATFORMS (2026-12-08): one list of the platforms, kept in Settings
+--
+-- WHY (audit release 5, QR's one-source-per-list audit, 8 Dec): a platform
+-- had no table. Nine text columns held it in four spellings (xhs, rednote,
+-- RedNote and a comma list in `campaign_options.platforms`), and nine copies
+-- in the code each typed the names.
+--
+-- WHAT:
+--   * `platforms` (key, name, name_zh, glyph, aliases, social, ads, active,
+--     position): the key is what a record holds and never changes; the name
+--     is what every page shows (中文 where it differs); the glyph names the
+--     icon (`ADspaceIcons`); aliases are other spellings a typed value or an
+--     older row may hold. `social` is a platform an account, a post or a
+--     creator is on; `ads` one an advertising budget is paid to. RLS on, no
+--     policy, no grant. Seeded once, into an empty table, with the
+--     platforms in use: rednote is `xhs`, as every placement already reads.
+--   * `platform_key(text)`: a key, a name or an alias (any case) as its key,
+--     else null. `post_platform_key` reads it (stable, no longer immutable).
+--   * `platform_held` (trigger): a platform written is a key of the list,
+--     a name or alias written as its key, else `bad-platform`; a post may
+--     also be a `cover`. On `creator_profiles`, `option_posts`, `posts`,
+--     `post_versions`, `sm_report_ads`, `sm_report_platforms` and
+--     `clients.restricted_platform`. `video_scripts.platform` is held for
+--     the client pages' release: /script/ and its PDF print it as stored.
+--   * Each column but the posts' (`cover` is a post, not a platform) links
+--     by a foreign key to `platforms(key)`, on delete restrict.
+--     `sm_platforms_platform`'s typed list goes; `clients_restricted_shape`
+--     keeps its shape without one.
+--   * `campaign_option_platforms` (option, platform, position): a booking's
+--     platforms, one row each, written by `campaign_options_platforms`
+--     from the booking's `platforms` words (kept as keys, comma joined,
+--     for the pages and functions reading it until they read the rows).
+--   * The live values as keys: RedNote, rednote → xhs; Instagram →
+--     instagram (bookings, their posts, report accounts). An `other` report
+--     account keeps its typed name.
+--   * `platforms_list()` (the team): each in its order with how many
+--     records hold it. `platform_save` adds or renames, `platform_set_active`,
+--     `platform_move` (one place) at Business settings Work;
+--     `platform_delete` at Manage, refused `in-use` and for Other. Each
+--     filed `team.changed` under Platforms.
+--
+-- ORDER: this file, then the pages. An old tab writes a name ("Instagram",
+-- "RedNote") or a key, each taken as its key by the trigger; it reads keys
+-- in `platforms`, each already read as its word by every page.
+-- Safe to run twice.
+--
+-- ROLLBACK:
+--   drop trigger if exists campaign_options_platforms on public.campaign_options;
+--   drop trigger if exists campaign_options_platforms_sync on public.campaign_options;
+--   drop table if exists public.campaign_option_platforms;
+--   alter table public.creator_profiles drop constraint if exists creator_profiles_platform_fkey;
+--   alter table public.option_posts drop constraint if exists option_posts_platform_fkey;
+--   alter table public.sm_report_ads drop constraint if exists sm_report_ads_platform_fkey;
+--   alter table public.sm_report_platforms drop constraint if exists sm_report_platforms_platform_fkey;
+--   alter table public.clients drop constraint if exists clients_restricted_platform_fkey;
+--   drop trigger if exists {table}_platform_held on each of the seven tables;
+--   update public.sm_report_platforms set platform = 'rednote' where platform = 'xhs';
+--     (with `adspace.sm_fn` on), then restore `sm_platforms_platform` and
+--     `clients_restricted_shape` from 2026-10-06 and 2026-11-12;
+--   restore `post_platform_key` from 2026-11-03-creator-posts.sql;
+--   drop function if exists public.platforms_list(), public.platform_save(text, text, text, text),
+--     public.platform_set_active(text, boolean), public.platform_move(text, int),
+--     public.platform_delete(text), public.platform_held(), public.platforms_guard(),
+--     public.platform_used(text), public.platform_key(text),
+--     public.campaign_options_platforms(), public.campaign_options_platforms_sync();
+--   drop table if exists public.platforms;
+-- The words a booking held before ("RedNote", "Instagram") are not put back:
+-- every page reads the key as the same word.
+
+create table if not exists public.platforms (
+  key        text primary key check (key ~ '^[a-z][a-z0-9_]{0,23}$'),
+  name       text not null check (char_length(name) between 1 and 40),
+  name_zh    text check (name_zh is null or char_length(name_zh) between 1 and 40),
+  glyph      text check (glyph is null or glyph ~ '^[a-z][a-z0-9_]{0,23}$'),
+  aliases    text[] not null default '{}',
+  social     boolean not null default true,
+  ads        boolean not null default false,
+  active     boolean not null default true,
+  position   int not null default 100,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.team_members(id) on delete set null
+);
+alter table public.platforms enable row level security;
+revoke all on table public.platforms from public, anon, authenticated;
+create unique index if not exists platforms_name_idx on public.platforms (lower(name));
+
+do $$
+begin
+  if not exists (select 1 from public.platforms) then
+    insert into public.platforms (key, name, name_zh, glyph, aliases, social, ads, position) values
+      ('instagram', 'Instagram', null, 'instagram', '{ig}', true, false, 1),
+      ('facebook', 'Facebook', null, 'facebook', '{fb}', true, false, 2),
+      ('tiktok', 'TikTok', null, 'tiktok', '{tt,tik tok}', true, true, 3),
+      ('xhs', 'rednote', '小红书', 'rednote', '{rednote,red note,red,xiaohongshu,小红书}', true, true, 4),
+      ('youtube', 'YouTube', null, null, '{yt}', true, true, 5),
+      ('linkedin', 'LinkedIn', null, null, '{}', true, true, 6),
+      ('x', 'X', null, null, '{twitter}', true, false, 7),
+      ('threads', 'Threads', null, null, '{}', true, false, 8),
+      ('meta', 'Meta', null, null, '{}', false, true, 9),
+      ('google', 'Google', null, null, '{}', false, true, 10),
+      ('other', 'Other', '其他', null, '{}', true, false, 99);
+  end if;
+end $$;
+
+/* A key, a name or an alias, in any case, as its key; else null. */
+create or replace function public.platform_key(p text)
+returns text
+language sql stable security definer set search_path = public as $$
+  select p2.key from public.platforms p2
+   where lower(btrim(coalesce(p, ''))) <> ''
+     and (p2.key = lower(btrim(p)) or lower(p2.name) = lower(btrim(p))
+          or lower(btrim(p)) = any (select lower(a) from unnest(p2.aliases) a))
+   order by (p2.key = lower(btrim(p))) desc, p2.position
+   limit 1;
+$$;
+revoke all on function public.platform_key(text) from public, anon, authenticated;
+
+/* A placement's printed name ("rednote", "Instagram") or an older key, as
+   one key: the list's, else the words as written. */
+create or replace function public.post_platform_key(p text)
+returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.platform_key(p), lower(btrim(coalesce(p, ''))))
+$$;
+grant execute on function public.post_platform_key(text) to anon, authenticated;
+
+/* A platform written is a key of the list (tg_argv[0] the column; a post's
+   may also be `cover`, tg_argv[1]); a name or an alias is written as its
+   key. A record whose platform did not change is not asked. */
+create or replace function public.platform_held()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_col text := tg_argv[0];
+  v     text := to_jsonb(new) ->> tg_argv[0];
+  v_key text;
+begin
+  if v is null then return new; end if;
+  if tg_op = 'UPDATE' and v is not distinct from (to_jsonb(old) ->> v_col) then return new; end if;
+  if v = 'cover' and tg_argv[1] = 'cover' then return new; end if;
+  v_key := public.platform_key(v);
+  if v_key is null then raise exception 'bad-platform' using errcode = '23514'; end if;
+  if v_key <> v then new := jsonb_populate_record(new, jsonb_build_object(v_col, v_key)); end if;
+  return new;
+end $$;
+revoke all on function public.platform_held() from public, anon, authenticated;
+
+/* The live values as keys, before any check: written with the tables' own
+   triggers off (no activity line, no stamp, no guard for a published
+   report), since no person changed anything. */
+alter table public.option_posts disable trigger user;
+update public.option_posts set platform = public.platform_key(platform)
+ where public.platform_key(platform) is not null and platform <> public.platform_key(platform);
+alter table public.option_posts enable trigger user;
+alter table public.sm_report_platforms drop constraint if exists sm_platforms_platform;
+alter table public.sm_report_platforms disable trigger user;
+update public.sm_report_platforms set platform = public.platform_key(platform)
+ where public.platform_key(platform) is not null and platform <> public.platform_key(platform);
+alter table public.sm_report_platforms enable trigger user;
+alter table public.campaign_options disable trigger user;
+update public.campaign_options o set platforms = x.keys
+  from (select o2.id, string_agg(k.key, ', ' order by k.n) keys
+          from public.campaign_options o2,
+               lateral (select distinct on (coalesce(public.platform_key(btrim(s)), btrim(s)))
+                               coalesce(public.platform_key(btrim(s)), btrim(s)) key, n
+                          from unnest(string_to_array(coalesce(o2.platforms, ''), ',')) with ordinality u(s, n)
+                         where btrim(s) <> ''
+                         order by coalesce(public.platform_key(btrim(s)), btrim(s)), n) k
+         group by o2.id) x
+ where x.id = o.id and o.platforms is distinct from x.keys;
+alter table public.campaign_options enable trigger user;
+
+drop trigger if exists creator_profiles_platform_held on public.creator_profiles;
+create trigger creator_profiles_platform_held before insert or update on public.creator_profiles
+  for each row execute function public.platform_held('platform');
+drop trigger if exists option_posts_platform_held on public.option_posts;
+create trigger option_posts_platform_held before insert or update on public.option_posts
+  for each row execute function public.platform_held('platform');
+drop trigger if exists posts_platform_held on public.posts;
+create trigger posts_platform_held before insert or update on public.posts
+  for each row execute function public.platform_held('platform', 'cover');
+drop trigger if exists post_versions_platform_held on public.post_versions;
+create trigger post_versions_platform_held before insert or update on public.post_versions
+  for each row execute function public.platform_held('platform', 'cover');
+drop trigger if exists sm_report_ads_platform_held on public.sm_report_ads;
+create trigger sm_report_ads_platform_held before insert or update on public.sm_report_ads
+  for each row execute function public.platform_held('platform');
+drop trigger if exists sm_report_platforms_platform_held on public.sm_report_platforms;
+create trigger sm_report_platforms_platform_held before insert or update on public.sm_report_platforms
+  for each row execute function public.platform_held('platform');
+drop trigger if exists clients_platform_held on public.clients;
+create trigger clients_platform_held before insert or update on public.clients
+  for each row execute function public.platform_held('restricted_platform');
+
+/* The typed lists give way to the one list. */
+alter table public.clients drop constraint if exists clients_restricted_shape;
+alter table public.clients add constraint clients_restricted_shape check (
+  ((restricted_platform is null) = (restricted_since is null))
+  and ((restricted_note is null) or ((restricted_platform is not null) and (char_length(restricted_note) <= 500)))) not valid;
+alter table public.clients validate constraint clients_restricted_shape;
+
+do $$
+declare t record;
+begin
+  for t in select * from (values
+      ('creator_profiles', 'platform', 'creator_profiles_platform_fkey'),
+      ('option_posts', 'platform', 'option_posts_platform_fkey'),
+      ('sm_report_ads', 'platform', 'sm_report_ads_platform_fkey'),
+      ('sm_report_platforms', 'platform', 'sm_report_platforms_platform_fkey'),
+      ('clients', 'restricted_platform', 'clients_restricted_platform_fkey')) v(tbl, col, con) loop
+    if not exists (select 1 from pg_constraint where conname = t.con and conrelid = ('public.' || t.tbl)::regclass) then
+      execute format('alter table public.%I add constraint %I foreign key (%I) references public.platforms(key) on delete restrict not valid',
+                     t.tbl, t.con, t.col);
+    end if;
+    execute format('alter table public.%I validate constraint %I', t.tbl, t.con);
+  end loop;
+end $$;
+
+/* A booking's platforms, one row each, in the order they were given. */
+create table if not exists public.campaign_option_platforms (
+  option_id uuid not null references public.campaign_options(id) on delete cascade,
+  platform  text not null references public.platforms(key) on delete restrict,
+  position  int not null default 1,
+  primary key (option_id, platform)
+);
+create index if not exists campaign_option_platforms_platform_idx on public.campaign_option_platforms (platform);
+alter table public.campaign_option_platforms enable row level security;
+revoke all on table public.campaign_option_platforms from public, anon, authenticated;
+grant select on table public.campaign_option_platforms to authenticated;
+drop policy if exists campaign_option_platforms_read on public.campaign_option_platforms;
+create policy campaign_option_platforms_read on public.campaign_option_platforms for select to authenticated
+  using (public.allowed('campaigns.campaigns', 'view'));
+
+/* A booking's platforms as keys, each once, in the order given; a word the
+   list does not hold is refused. */
+create or replace function public.campaign_options_platforms()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_keys text[] := '{}';
+  v_s text; v_k text;
+begin
+  if tg_op = 'UPDATE' and new.platforms is not distinct from old.platforms then return new; end if;
+  foreach v_s in array string_to_array(coalesce(new.platforms, ''), ',') loop
+    if btrim(v_s) = '' then continue; end if;
+    v_k := public.platform_key(v_s);
+    if v_k is null then raise exception 'bad-platform' using errcode = '23514'; end if;
+    if not v_k = any (v_keys) then v_keys := v_keys || v_k; end if;
+  end loop;
+  new.platforms := array_to_string(v_keys, ', ');
+  return new;
+end $$;
+revoke all on function public.campaign_options_platforms() from public, anon, authenticated;
+
+create or replace function public.campaign_options_platforms_sync()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' and new.platforms is not distinct from old.platforms then return null; end if;
+  delete from public.campaign_option_platforms c where c.option_id = new.id;
+  insert into public.campaign_option_platforms (option_id, platform, position)
+  select new.id, btrim(s), n from unnest(string_to_array(coalesce(new.platforms, ''), ',')) with ordinality u(s, n)
+   where btrim(s) <> ''
+  on conflict do nothing;
+  return null;
+end $$;
+revoke all on function public.campaign_options_platforms_sync() from public, anon, authenticated;
+
+drop trigger if exists campaign_options_platforms on public.campaign_options;
+create trigger campaign_options_platforms before insert or update on public.campaign_options
+  for each row execute function public.campaign_options_platforms();
+drop trigger if exists campaign_options_platforms_sync on public.campaign_options;
+create trigger campaign_options_platforms_sync after insert or update on public.campaign_options
+  for each row execute function public.campaign_options_platforms_sync();
+
+insert into public.campaign_option_platforms (option_id, platform, position)
+select o.id, btrim(s), n
+  from public.campaign_options o, unnest(string_to_array(coalesce(o.platforms, ''), ',')) with ordinality u(s, n)
+ where btrim(s) <> '' and exists (select 1 from public.platforms p where p.key = btrim(s))
+on conflict do nothing;
+
+/* How many records hold a platform. */
+create or replace function public.platform_used(p_key text)
+returns int
+language sql stable security definer set search_path = public as $$
+  select (select count(*)::int from public.creator_profiles x where x.platform = p_key)
+       + (select count(*)::int from public.campaign_option_platforms x where x.platform = p_key)
+       + (select count(*)::int from public.option_posts x where x.platform = p_key)
+       + (select count(*)::int from public.posts x where x.platform = p_key)
+       + (select count(*)::int from public.post_versions x where x.platform = p_key)
+       + (select count(*)::int from public.sm_report_ads x where x.platform = p_key)
+       + (select count(*)::int from public.sm_report_platforms x where x.platform = p_key)
+       + (select count(*)::int from public.clients x where x.restricted_platform = p_key);
+$$;
+revoke all on function public.platform_used(text) from public, anon, authenticated;
+
+/* A platform a record holds is never deleted, whoever asks (the posts hold
+   no key to it). */
+create or replace function public.platforms_guard()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.platform_used(old.key) > 0 then
+    raise exception 'in-use' using errcode = '23503';
+  end if;
+  return old;
+end $$;
+revoke all on function public.platforms_guard() from public, anon, authenticated;
+drop trigger if exists platforms_guard on public.platforms;
+create trigger platforms_guard before delete on public.platforms
+  for each row execute function public.platforms_guard();
+
+/* Every platform in its order, with how many records hold it. */
+create or replace function public.platforms_list()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_team() then return jsonb_build_object('error', 'denied'); end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'key', p.key, 'name', p.name, 'name_zh', p.name_zh, 'glyph', p.glyph, 'aliases', to_jsonb(p.aliases),
+      'social', p.social, 'ads', p.ads, 'active', p.active, 'used', public.platform_used(p.key))
+      order by p.position, lower(p.name))
+    from public.platforms p), '[]'::jsonb);
+end $$;
+revoke all on function public.platforms_list() from public, anon;
+grant execute on function public.platforms_list() to authenticated;
+
+/* Adds a platform (p_key null), last before Other, or renames one. Other
+   keeps its name. */
+create or replace function public.platform_save(p_key text, p_name text, p_name_zh text, p_kind text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me   public.team_members;
+  v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  v_zh   text := nullif(btrim(regexp_replace(coalesce(p_name_zh, ''), '\s+', ' ', 'g')), '');
+  v_old  public.platforms;
+  v_key  text; v_base text; v_n int := 1;
+  v_moved text[];
+begin
+  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_kind, '') not in ('social', 'ads', 'both') then return jsonb_build_object('error', 'bad-kind'); end if;
+  v_me := public.ops_me();
+  if char_length(v_name) < 1 or char_length(v_name) > 40 then return jsonb_build_object('error', 'bad-name'); end if;
+  if v_zh is not null and char_length(v_zh) > 40 then return jsonb_build_object('error', 'bad-name-zh'); end if;
+  perform pg_advisory_xact_lock(hashtextextended('platforms', 0));
+  if p_key is not null then
+    select * into v_old from public.platforms p where p.key = p_key for update;
+    if v_old.key is null then return jsonb_build_object('error', 'not-found'); end if;
+    if v_old.key = 'other' and v_name <> v_old.name then return jsonb_build_object('error', 'fixed'); end if;
+  end if;
+  -- A name another platform answers to is taken; one it holds, by the
+  -- unique index.
+  if exists (select 1 from public.platforms p, unnest(p.aliases) a
+              where p.key is distinct from v_old.key and lower(a) = lower(v_name)) then
+    return jsonb_build_object('error', 'taken');
+  end if;
+  if v_old.key is null then
+    v_base := left(btrim(regexp_replace(lower(v_name), '[^a-z0-9]+', '_', 'g'), '_'), 20);
+    if v_base !~ '^[a-z]' then v_base := left('p_' || v_base, 20); end if;
+    v_key := v_base;
+    while exists (select 1 from public.platforms p where p.key = v_key) loop
+      v_n := v_n + 1; v_key := v_base || v_n;
+    end loop;
+    begin
+      insert into public.platforms (key, name, name_zh, social, ads, active, position, updated_at, updated_by)
+      values (v_key, v_name, v_zh, p_kind in ('social', 'both'), p_kind in ('ads', 'both'), true,
+              coalesce((select max(p.position) from public.platforms p where p.key <> 'other'), 0) + 1, now(),
+              (select m.id from public.team_members m where m.id = v_me.id));
+    exception when unique_violation then return jsonb_build_object('error', 'taken');
+    end;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (coalesce(v_me.name, 'admin'), 'team.changed', 'Platforms', 'Added: ' || v_name);
+    return jsonb_build_object('ok', true, 'key', v_key);
+  end if;
+  v_moved := array_remove(array[
+    case when v_old.name <> v_name then 'Name: ' || v_old.name || ' → ' || v_name end,
+    case when v_old.name_zh is distinct from v_zh then 'Chinese name: ' || coalesce(v_old.name_zh, 'not set') || ' → ' || coalesce(v_zh, 'not set') end,
+    case when (v_old.social, v_old.ads) is distinct from (p_kind in ('social', 'both'), p_kind in ('ads', 'both'))
+         then 'Used for: ' || case when v_old.social and v_old.ads then 'Both' when v_old.ads then 'Advertising' else 'Accounts and posts' end
+              || ' → ' || case p_kind when 'both' then 'Both' when 'ads' then 'Advertising' else 'Accounts and posts' end end], null);
+  if cardinality(v_moved) = 0 then return jsonb_build_object('ok', true, 'key', v_old.key); end if;
+  begin
+    update public.platforms p set name = v_name, name_zh = v_zh,
+           social = p_kind in ('social', 'both'), ads = p_kind in ('ads', 'both'), updated_at = now(),
+           updated_by = (select m.id from public.team_members m where m.id = v_me.id)
+     where p.key = v_old.key;
+  exception when unique_violation then return jsonb_build_object('error', 'taken');
+  end;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (coalesce(v_me.name, 'admin'), 'team.changed', 'Platforms', v_name || ' · ' || array_to_string(v_moved, ' · '));
+  return jsonb_build_object('ok', true, 'key', v_old.key);
+end $$;
+revoke all on function public.platform_save(text, text, text, text) from public, anon;
+grant execute on function public.platform_save(text, text, text, text) to authenticated;
+
+/* Offer a platform, or stop offering it: an inactive one still names the
+   records that hold it. */
+create or replace function public.platform_set_active(p_key text, p_on boolean)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_me public.team_members; v_old public.platforms;
+begin
+  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  v_me := public.ops_me();
+  select * into v_old from public.platforms p where p.key = p_key for update;
+  if v_old.key is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_old.active = coalesce(p_on, false) then return jsonb_build_object('ok', true); end if;
+  update public.platforms p set active = coalesce(p_on, false), updated_at = now(),
+         updated_by = (select m.id from public.team_members m where m.id = v_me.id)
+   where p.key = p_key;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (coalesce(v_me.name, 'admin'), 'team.changed', 'Platforms',
+    v_old.name || ' · ' || case when p_on then 'Inactive → Active' else 'Active → Inactive' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.platform_set_active(text, boolean) from public, anon;
+grant execute on function public.platform_set_active(text, boolean) to authenticated;
+
+/* Moves a platform one place up (p_step -1) or down (1). */
+create or replace function public.platform_move(p_key text, p_step int)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.team_members;
+  v_keys text[];
+  v_i int; v_j int; v_t text;
+begin
+  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_step, 0) not in (-1, 1) then return jsonb_build_object('error', 'bad-step'); end if;
+  v_me := public.ops_me();
+  perform 1 from public.platforms p for update;
+  select array_agg(p.key order by p.position, lower(p.name)) into v_keys from public.platforms p;
+  v_i := array_position(v_keys, p_key);
+  if v_i is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_j := v_i + p_step;
+  if v_j < 1 or v_j > cardinality(v_keys) then return jsonb_build_object('ok', true); end if;
+  v_t := v_keys[v_i]; v_keys[v_i] := v_keys[v_j]; v_keys[v_j] := v_t;
+  update public.platforms p set position = array_position(v_keys, p.key)
+   where p.position is distinct from array_position(v_keys, p.key);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (coalesce(v_me.name, 'admin'), 'team.changed', 'Platforms',
+    (select p.name from public.platforms p where p.key = p_key) || ' · moved '
+      || case when p_step < 0 then 'up' else 'down' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.platform_move(text, int) from public, anon;
+grant execute on function public.platform_move(text, int) to authenticated;
+
+/* Deletes a platform no record holds; Other stays. */
+create or replace function public.platform_delete(p_key text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_me public.team_members; v_old public.platforms; v_n int;
+begin
+  if not public.ops_granted('team.settings', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  v_me := public.ops_me();
+  select * into v_old from public.platforms p where p.key = p_key for update;
+  if v_old.key is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_old.key = 'other' then return jsonb_build_object('error', 'fixed'); end if;
+  v_n := public.platform_used(p_key);
+  if v_n > 0 then return jsonb_build_object('error', 'in-use', 'used', v_n); end if;
+  delete from public.platforms p where p.key = p_key;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (coalesce(v_me.name, 'admin'), 'team.changed', 'Platforms', 'Deleted: ' || v_old.name);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.platform_delete(text) from public, anon;
+grant execute on function public.platform_delete(text) to authenticated;
+
+-- END OF PLATFORMS -----------------------------------------------------------
 
 select public.functions_tidy();
 

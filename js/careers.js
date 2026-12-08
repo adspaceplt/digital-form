@@ -263,12 +263,11 @@
     Array.prototype.forEach.call(box.querySelectorAll('[data-docx]'), function (b) { b.addEventListener('click', function () { docAct(b.getAttribute('data-docx'), b); }); });
   }
   function notOpened() { return 'The document could not be opened. Please try again, or contact ' + AGENCY.trading_name + '.'; }
-  var TYPEWORD = { permanent: 'Permanent, full-time', contract: 'Contract, full-time', intern: 'Internship', part_time: 'Part-time' };
   function money(n) { return window.ADspaceMoney && window.ADspaceMoney.money2 ? window.ADspaceMoney.money2(n, 'MY') : 'RM ' + Number(n || 0).toFixed(2); }
   function docView(d) {
     var t = d.terms || {}, p = d.pay || {}, months = Number(t.probation_months) || 0;
     var facts = '<dl class="ovfacts cr-facts">' +
-      '<div><dt>Employment</dt><dd>' + esc(TYPEWORD[t.type] || '') + '</dd></div>' +
+      '<div><dt>Employment</dt><dd>' + esc(t.type_word || '') + '</dd></div>' +
       '<div><dt>Position</dt><dd>' + esc(t.position || '') + '</dd></div>' +
       (t.scope ? '<div><dt>Job scope</dt><dd>' + esc(t.scope) + '</dd></div>' : '') +
       '<div><dt>Commencement</dt><dd>' + esc(day(t.start)) + '</dd></div>' +

@@ -1032,6 +1032,9 @@
       if (r && !r.error && Array.isArray(r.data)) SOURCES = r.data;
     }, function () {});
   }
+  /* PLATFORMS (2026-12-08): Settings' one list, read beside me() so every
+     section names a platform from it (ADspaceAPI.platformWord). */
+  function loadPlats() { return window.ADspaceAPI.platforms(true).then(function () {}, function () {}); }
   function sources(area) {
     return (SOURCES || []).filter(function (x) { return x.area === area; });
   }
@@ -1377,12 +1380,12 @@
     }, function () {});
     /* Asked beside me(), never after it (2026-10-26): neither needs its
        answer, and waiting for it cost the phone one more round trip. */
-    var vic = loadVic(), dep = loadDepts(), src = loadSources(), due = loadDue(), hir = loadHiring(), mods = loadModules(), again = false;
+    var vic = loadVic(), dep = loadDepts(), src = loadSources(), plt = loadPlats(), due = loadDue(), hir = loadHiring(), mods = loadModules(), again = false;
     var go = function () {
       /* me() needed a fresh session: these are asked again under it. */
-      if (again) { vic = loadVic(); dep = loadDepts(); src = loadSources(); due = loadDue(); hir = loadHiring(); mods = loadModules();
+      if (again) { vic = loadVic(); dep = loadDepts(); src = loadSources(); plt = loadPlats(); due = loadDue(); hir = loadHiring(); mods = loadModules();
         if (MON && MON.load) rates = MON.load(true); }
-      Promise.all([rates.then(null, function () {}), sys, vic, dep, src, due, hir, mods]).then(then, then);
+      Promise.all([rates.then(null, function () {}), sys, vic, dep, src, plt, due, hir, mods]).then(then, then);
     };
     var ask = function () { return db.rpc('me'); };
     ask().then(function (r) {
