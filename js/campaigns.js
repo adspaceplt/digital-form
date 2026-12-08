@@ -137,17 +137,42 @@
        and rednote.com, which is the one the app hands out now. The profile id
        in the path is identical, so both resolve to the same creator and a
        link copied from either is accepted. */
-    { id: 'xhs',       label: 'rednote',   re: /(?:xiaohongshu\.com|rednote\.com)\/user\/profile\/([0-9a-zA-Z]{8,40})/i },
-    { id: 'xhs',       label: 'rednote',   re: /xhslink\.(?:com|cn)\/\S+/i, anonymous: true },
+    { id: 'xhs',       re: /(?:xiaohongshu\.com|rednote\.com)\/user\/profile\/([0-9a-zA-Z]{8,40})/i },
+    { id: 'xhs',       re: /xhslink\.(?:com|cn)\/\S+/i, anonymous: true },
     /* A rednote search for a creator's ID or name (2026-11-10), kept as a
        short link is: it finds them, and names nobody. */
-    { id: 'xhs',       label: 'rednote',   re: /(?:xiaohongshu\.com|rednote\.com)\/search_result\?(?:[^#]*&)?keyword=[A-Za-z0-9%._~+-]+/i, anonymous: true },
-    { id: 'instagram', label: 'Instagram', re: /instagram\.com\/([A-Za-z0-9._]{1,40})/i },
-    { id: 'tiktok',    label: 'TikTok',    re: /tiktok\.com\/@([A-Za-z0-9._]{1,40})/i },
-    { id: 'facebook',  label: 'Facebook',  re: /facebook\.com\/([A-Za-z0-9.]{2,60})/i }
+    { id: 'xhs',       re: /(?:xiaohongshu\.com|rednote\.com)\/search_result\?(?:[^#]*&)?keyword=[A-Za-z0-9%._~+-]+/i, anonymous: true },
+    { id: 'instagram', re: /instagram\.com\/([A-Za-z0-9._]{1,40})/i },
+    { id: 'tiktok',    re: /tiktok\.com\/@([A-Za-z0-9._]{1,40})/i },
+    { id: 'facebook',  re: /facebook\.com\/([A-Za-z0-9.]{2,60})/i }
   ];
-  var PLATFORM_LABEL = { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
-  var PLATFORM_NAMES = ['rednote', 'Instagram', 'TikTok', 'Facebook'];
+  /* Each platform's word, the boxes and the filters: Settings' one list
+     (PLATFORMS, 2026-12-08), through ADspaceAPI, read before a list is
+     drawn. A booking, a post and a profile hold the key. */
+  var API = window.ADspaceAPI;
+  function platWord(p) { return API.platformWord(p); }
+  function boxPlats(held) { return API.platformList('social', held).filter(function (p) { return p.key !== 'other'; }); }
+  function plats() {
+    return API.platforms().catch(function () { return []; }).then(fillPlatSelects);
+  }
+  function fillPlatSelects() {
+    ['rosterPlatform', 'optionPlatform'].forEach(function (id) {
+      var sel = $(id);
+      if (!sel) return;
+      var was = sel.value || 'all', list = boxPlats();
+      sel.innerHTML = '<option value="all">All platforms</option>' + list.map(function (p) {
+        return '<option value="' + esc(p.key) + '">' + esc(p.name) + '</option>';
+      }).join('');
+      sel.value = list.some(function (p) { return p.key === was; }) ? was : 'all';
+    });
+  }
+  function withPlats(fn) {
+    return function () { var a = arguments, self = this; return plats().then(function () { return fn.apply(self, a); }); };
+  }
+  /* Every list naming a platform reads the list first. */
+  loadRoster = withPlats(loadRoster);
+  loadCampaigns = withPlats(loadCampaigns);
+  loadOptions = withPlats(loadOptions);
 
   /* Where she posts for THIS campaign is proposed by us, one tick per
      platform. Her profile links only decide which boxes start ticked; a
@@ -157,11 +182,13 @@
      the Add button put what you type downstream of the button that sends it,
      and reflowed the row every time a tick moved. */
   function platformBoxes(ticked, links) {
-    return '<span class="pboxes">' + PLATFORM_NAMES.map(function (name) {
+    var keys = (ticked || []).map(API.platformKey);
+    return '<span class="pboxes">' + boxPlats(keys).map(function (p) {
+      var name = esc(p.name);
       return '<span class="pbox">' +
-        '<label class="pbox-tick"><input type="checkbox" value="' + name + '"' +
-        (ticked.indexOf(name) > -1 ? ' checked' : '') + '><span>' + name + '</span></label>' +
-        (links ? '<input class="input input-sm pbox-link" data-p="' + name + '" disabled' +
+        '<label class="pbox-tick"><input type="checkbox" value="' + esc(p.key) + '"' +
+        (keys.indexOf(p.key) > -1 ? ' checked' : '') + '><span>' + name + '</span></label>' +
+        (links ? '<input class="input input-sm pbox-link" data-p="' + esc(p.key) + '" disabled' +
           ' aria-label="' + name + ' profile URL" placeholder="' + window.ADSPACE_CONFIG.examples.instagram + '">' : '') +
         '</span>';
     }).join('') + '</span>';
@@ -435,7 +462,7 @@
   function platsOf(c) {
     var out = [];
     (c.creator_profiles || []).forEach(function (p) {
-      var w = PLATFORM_LABEL[p.platform] || p.platform;
+      var w = platWord(p.platform);
       if (w && out.indexOf(w) < 0) out.push(w);
     });
     return out;
@@ -660,7 +687,7 @@
     var profs = (c.creator_profiles || []).map(function (p) {
       var h = String(p.handle || '');
       return '<a class="plink" href="' + esc(absUrl(p.url)) + '" target="_blank" rel="noopener">' +
-        esc(PLATFORM_LABEL[p.platform] || p.platform) + (h && h.length <= 24 ? ' ' + esc(h) : '') + EXT + '</a>';
+        esc(platWord(p.platform)) + (h && h.length <= 24 ? ' ' + esc(h) : '') + EXT + '</a>';
     }).join('');
     var link = c.access_code ? creatorLink(c.access_code) : '';
     host.innerHTML = '<div class="panel crr-card"><div class="readgroups">' +
@@ -929,7 +956,7 @@
               '<button class="btn btn-sm" type="button" data-restore="' + esc(h.id) + '">Restore</button></div>' +
             '<ul class="lhist-diff">' + d.map(function (x) {
               return '<li><span class="tone ' + x.tone + '">' + x.word + '</span> ' +
-                esc(PLATFORM_LABEL[x.p.platform] || x.p.platform) + ' <a class="plink" href="' + esc(absUrl(x.p.url)) + '" target="_blank" rel="noopener">' + esc(x.p.url.replace(/^https?:\/\/(www\.)?/i, '')) + '</a></li>';
+                esc(platWord(x.p.platform)) + ' <a class="plink" href="' + esc(absUrl(x.p.url)) + '" target="_blank" rel="noopener">' + esc(x.p.url.replace(/^https?:\/\/(www\.)?/i, '')) + '</a></li>';
             }).join('') + '</ul>' +
           '</div>';
         }).join('');
@@ -1956,8 +1983,8 @@
       var got = readProfile(input.value);
       if (!input.value.trim()) { read.textContent = ''; read.className = 'prof-read muted'; }
       else if (!got) { read.textContent = 'Not a recognised profile link'; read.className = 'prof-read err'; }
-      else if (!got.handle) { read.textContent = PLATFORM_LABEL[got.platform] + ' · short link'; read.className = 'prof-read muted'; }
-      else { read.textContent = PLATFORM_LABEL[got.platform] + ' · ' + got.handle; read.className = 'prof-read ok'; }
+      else if (!got.handle) { read.textContent = platWord(got.platform) + ' · short link'; read.className = 'prof-read muted'; }
+      else { read.textContent = platWord(got.platform) + ' · ' + got.handle; read.className = 'prof-read ok'; }
       warnDupes(ctx);
       if (ctx === NC_CTX) tickFromLinks();
     }
@@ -4459,9 +4486,8 @@
     if (body.querySelector('.rate-edit')) return;
     var ed = document.createElement('div');
     ed.className = 'rate-edit';
-    var current = String(o.platforms || '').split(',').map(function (x) { return x.trim(); });
     ed.innerHTML =
-      platformBoxes(current) +
+      platformBoxes(platformsOf(o)) +
       '<span class="slugfield"><span class="slugfield-pre">' + esc(MON.sign(mkt())) + '</span>' +
       '<input class="input is-pre" type="number" inputmode="decimal" min="0" step="10" value="' + esc(o.rate) + '"></span>' +
       '<button class="btn btn-sm btn-quiet" type="button">Cancel</button>' +
@@ -4553,7 +4579,7 @@
     return (o.state === 'withdrawn' || o.state === 'replaced') && !o.goodwill;
   }
   function platsOfCreator(c) {
-    var plats = (c.creator_profiles || []).map(function (p) { return PLATFORM_LABEL[p.platform] || p.platform; });
+    var plats = (c.creator_profiles || []).map(function (p) { return API.platformKey(p.platform); });
     return plats.filter(function (v, i) { return plats.indexOf(v) === i; });
   }
   function acTab(which) {
@@ -4677,7 +4703,7 @@
     var bits = (c.creator_profiles || []).map(function (p) {
       var h = String(p.handle || '');
       var same = h.toLowerCase() === String(c.name || '').trim().toLowerCase();
-      return (PLATFORM_LABEL[p.platform] || p.platform) + (h && h.length <= 18 && !same ? ' ' + h : '');
+      return (platWord(p.platform)) + (h && h.length <= 18 && !same ? ' ' + h : '');
     });
     var rec = state.record && state.record[c.id];
     if (rec && rec.on.length) bits.push(rec.on.length + (rec.on.length === 1 ? ' campaign' : ' campaigns'));
@@ -4736,7 +4762,7 @@
         'aria-label="Client rate for ' + esc(c.name) + ' on this campaign" placeholder="360" value="' + esc(p.rate) + '"></span></div>' +
       '<div class="ac-platfield"><span class="field-label">Platforms</span>' + platformBoxes(p.plats, true) + '</div>';
     var have = {};
-    (c.creator_profiles || []).forEach(function (pr) { have[PLATFORM_LABEL[pr.platform] || pr.platform] = true; });
+    (c.creator_profiles || []).forEach(function (pr) { have[API.platformKey(pr.platform)] = true; });
     var askLinks = function () {
       Array.prototype.forEach.call(more.querySelectorAll('.pbox'), function (box) {
         var tick = box.querySelector('.pbox-tick input');
@@ -4928,8 +4954,7 @@
     var box = $('ncPlatforms');
     if (!box) return;
     profValues(NC_CTX).forEach(function (p) {
-      var name = PLATFORM_LABEL[p.platform];
-      var input = box.querySelector('.pbox input[value="' + name + '"]');
+      var input = box.querySelector('.pbox input[value="' + CSS.escape(API.platformKey(p.platform)) + '"]');
       if (input && !input.dataset.cleared) input.checked = true;
     });
   }
@@ -6399,14 +6424,10 @@
     unsure: 'Bukku did not confirm the bill. Read the creator\u2019s bills from Bukku before you create it again.'
   };
 
-  /* A placement as the page names it. Older rows hold what somebody typed
-     ("RedNote", "xhs"); the stored value is left alone and only the word
-     shown is the portal's own. */
-  var PLAT_WORD = { rednote: 'rednote', xhs: 'rednote', xiaohongshu: 'rednote', '小红书': 'rednote',
-    instagram: 'Instagram', ig: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', fb: 'Facebook' };
-  function platWord(p) { return PLAT_WORD[String(p || '').toLowerCase()] || p; }
+  /* A booking's platforms as keys (the database keeps them so; a word an
+     older tab wrote reads as its key). */
   function platformsOf(o) {
-    return String(o.platforms || '').split(',').map(function (s) { return s.trim(); })
+    return String(o.platforms || '').split(',').map(function (s) { return API.platformKey(s.trim()); })
       .filter(Boolean);
   }
 
@@ -6481,7 +6502,7 @@
             if (p[k] != null) facts.push([k.charAt(0).toUpperCase() + k.slice(1), Number(p[k]).toLocaleString()]);
           });
           w.innerHTML =
-            '<div class="postrow-head"><b>' + esc(p.platform) + '</b>' +
+            '<div class="postrow-head"><b>' + esc(platWord(p.platform)) + '</b>' +
               ((byWho || stamp) ? '<span>' + esc([byWho, stamp].filter(Boolean).join(' · ')) + '</span>' : '') + '</div>' +
             (absUrl(p.post_url) ? '<div class="kfields"><div class="kfield kfield-wide"><span>Post link</span>' +
               '<a class="plink kread-link" href="' + esc(absUrl(p.post_url)) + '" target="_blank" rel="noopener">' + esc(p.post_url) + '</a></div></div>' : '') +
@@ -6492,7 +6513,7 @@
           return;
         }
         w.innerHTML =
-          '<div class="postrow-head"><b>' + esc(p.platform) + '</b>' +
+          '<div class="postrow-head"><b>' + esc(platWord(p.platform)) + '</b>' +
             ((byWho || stamp) ? '<span>' + esc([byWho, stamp].filter(Boolean).join(' · ')) + '</span>' : '') + '</div>' +
           '<div class="kfields">' +
             '<label class="kfield kfield-wide"><span>Post link</span>' +

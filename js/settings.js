@@ -205,6 +205,14 @@
     clisources: function () { return srcLine('clients'); },
     positions: function () { return srcLine('positions'); },
     levels: function () { return srcLine('levels'); },
+    /* What the Platforms row holds (2026-12-08). */
+    platforms: function () {
+      return db.rpc('platforms_list').then(function (r) {
+        if (r.error || !Array.isArray(r.data)) throw r.error || new Error('platforms');
+        var on = r.data.filter(function (x) { return x.active; }).length, off = r.data.length - on;
+        return parts([plural(on, 'platform', 'platforms')].concat(off ? [off + ' inactive'] : []));
+      });
+    },
     industries: function () {
       return db.rpc('industries_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('industries');
@@ -576,6 +584,9 @@
           'Reminder for open trips every ' + plural(num('outstation_remind_hours'), 'hour', 'hours')]) }]]]);
     var meta = num('meta_checks') === 1;
     add('reports', 'Reports', 'reports', [['', [
+      /* PLATFORMS (2026-12-08): the one list every section names a
+         platform from. */
+      biz && { id: 'platforms', name: 'Platforms', kind: 'open', meta: line('platforms'), open: openPlat },
       biz && { id: 'meta', name: 'Meta checks', kind: 'switch', on: meta,
         meta: meta ? 'On · Import from Meta, Report audit' : 'Off', open: flipMeta },
       /* Report posts linked to their My Work tasks (2026-11-06). */
@@ -836,6 +847,7 @@
       ['whatsapp', 'WhatsApp', ['whatsapp', 'meetmsg']]]],
     /* One Numbering card (QR's change 2): every number the portal gives. */
     ['work', 'Work', [['mywork', 'My Work', ['due', 'priority', 'nudge', 'timely', 'tasktpl', 'outstation']],
+      ['platforms', 'Platforms', ['platforms']],
       ['reports', 'Reports', ['meta', 'postlinks', 'reach', 'bench']],
       ['clients', 'Clients', ['details', 'industries', 'clisources', 'followup', 'feedback', 'analytics']],
       ['creators', 'Creators', ['creatorpay', 'crsheet', 'billdone']],
@@ -2735,6 +2747,142 @@
     });
   }
 
+  /* ---- Platforms (2026-12-08) -------------------------------------------
+     The one list of platforms (audit release 5): an account, a post, a
+     creator's booking and an advertising budget name a platform from it.
+     Each a key the records hold, a name (中文 where it differs) and what
+     it is used for; added, renamed, moved up or down, set inactive
+     (offered to nobody, still naming its old records) and, once no record
+     holds it, deleted. As Sources. */
+  var plat = { rows: null, err: null };
+  var PLAT_KIND = [['social', 'Accounts and posts'], ['ads', 'Advertising'], ['both', 'Both']];
+  var PLAT_SAID = {
+    denied: window.ADspaceWords.line.noSettings, 'bad-name': 'Enter a name of 40 characters at most.',
+    'bad-name-zh': 'Enter a Chinese name of 40 characters at most.', 'bad-kind': 'Choose what the platform is used for.',
+    taken: 'A platform with this name already exists.', 'not-found': 'This platform no longer exists. The latest list is now shown.',
+    fixed: 'Other cannot be renamed or deleted. Only its Chinese name can be changed.'
+  };
+  function platSaid(r) {
+    var d = r && r.data, e = r && (r.error || (d && d.error));
+    if (!e) return '';
+    if (e.message) return /function|schema cache/i.test(e.message) ? window.ADspaceWords.line.notYet : e.message;
+    if (e === 'in-use') return 'Used in ' + plural(d.used || 0, 'place', 'places') + ', so it cannot be deleted. Set it inactive instead.';
+    return PLAT_SAID[e] || 'Not saved.';
+  }
+  function platMsg(text, tone) { var m = $('platMsg'); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
+  function readPlat(done) {
+    db.rpc('platforms_list').then(function (r) {
+      if (r.error || !Array.isArray(r.data)) throw r.error || new Error((r.data && r.data.error) || 'platforms');
+      plat.rows = r.data; plat.err = null;
+    }).catch(function (e) { plat.rows = null; plat.err = e; }).then(function () { if (done) done(); });
+  }
+  /* After a change: the sheet, its Settings row and the page's one copy. */
+  function platChanged(text) {
+    return new Promise(function (ok) {
+      readPlat(function () {
+        paintPlat(); readLine('platforms'); platMsg(text, 'ok');
+        window.ADspaceAPI.platforms(true).catch(function () {});
+        ok('');
+      });
+    });
+  }
+  function platKindWord(x) { return x.social && x.ads ? 'Both' : x.ads ? 'Advertising' : 'Accounts and posts'; }
+  function paintPlat() {
+    var box = $('platList');
+    if (!box) return;
+    if (plat.err) {
+      window.ADspaceState.failLine(box, 'Platforms', (plat.err && plat.err.message) || '', function () { readPlat(paintPlat); });
+      return;
+    }
+    if (!plat.rows) { window.ADspaceState.skeleton(box, 4); return; }
+    $('platCount').textContent = plural(plat.rows.length, 'platform', 'platforms');
+    if (!plat.rows.length) { box.innerHTML = ''; window.ADspaceState.emptyLine(box, 'No platforms.'); return; }
+    var last = plat.rows.length - 1;
+    box.innerHTML = '<div class="ind-row ind-head is-plat" aria-hidden="true"><span>Platform</span><span>中文</span><span>Used for</span><span>Status</span><span></span></div>' +
+      plat.rows.map(function (x, i) {
+        return '<div class="ind-row is-plat plat-row' + (x.active ? '' : ' is-past') + '" data-key="' + esc(x.key) + '">' +
+          '<span class="ind-name">' + esc(x.name) + '</span>' +
+          '<span class="ind-zh">' + (x.name_zh ? esc(x.name_zh) : '<span class="ind-none">—</span>') + '</span>' +
+          '<span class="plat-kind">' + esc(platKindWord(x)) + '</span>' +
+          '<span class="src-on">' + (x.active ? '' : '<span class="chip-state is-off">Inactive</span>') + '</span>' +
+          '<span class="ind-acts"><button class="iconbtn" type="button" data-r="edit" aria-label="Edit ' + esc(x.name) + '" title="Edit">' + PEN + '</button>' +
+          '<span class="team-act"><button class="kmenu-btn" type="button" data-r="menu" aria-label="More actions for ' + esc(x.name) + '" aria-expanded="false">' +
+            window.ADspaceIcons.glyph('more') + '</button>' +
+          '<div class="kmenu" data-menu hidden role="menu">' +
+            (i > 0 ? '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-r="up">Move up</button>' : '') +
+            (i < last ? '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-r="down">Move down</button>' : '') +
+            (x.key === 'other' ? '' : '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-r="active">' + (x.active ? 'Set inactive' : 'Set active') + '</button>') +
+            /* Offered only where it would go through: no record holds it. */
+            (x.used || x.key === 'other' ? '' : '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-r="delete" data-need="team.settings:manage">Delete</button>') +
+          '</div></span></span></div>';
+      }).join('');
+  }
+  function platShut() { shutMenus('#platList', 'r'); }
+  function platAsk(x) {
+    var kind = x ? (x.social && x.ads ? 'both' : x.ads ? 'ads' : 'social') : 'social';
+    window.ADspaceConfirm.ask({
+      title: x ? 'Edit platform' : 'Add platform', go: 'Save', wait: true,
+      fields: [{ name: 'name', label: 'Name', value: x ? x.name : '', placeholder: 'Pinterest', required: true, half: true },
+               { name: 'zh', label: 'Chinese name', value: x ? x.name_zh || '' : '', placeholder: 'Optional', required: false, half: true },
+               { name: 'kind', label: 'Used for', choices: PLAT_KIND, value: kind }]
+    }, function (v) {
+      return db.rpc('platform_save', { p_key: x ? x.key : null, p_name: v.name, p_name_zh: v.zh || null, p_kind: v.kind }).then(function (r) {
+        return platSaid(r) || platChanged(x ? 'Saved.' : 'Added.');
+      }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+    });
+  }
+  function platDo(fn, args, said) {
+    db.rpc(fn, args).then(function (r) {
+      var bad = platSaid(r);
+      if (bad) { platMsg(bad); if (r.data && r.data.error === 'not-found') readPlat(paintPlat); return; }
+      platChanged(said);
+    }).catch(function (e) { platMsg((e && e.message) || 'Not saved.'); });
+  }
+  function platDelete(x) {
+    window.ADspaceConfirm.ask({ title: 'Delete', body: x.name + ' will be deleted. This cannot be undone.', go: 'Delete', tone: 'danger', wait: true },
+      function () {
+        return db.rpc('platform_delete', { p_key: x.key }).then(function (r) {
+          return platSaid(r) || platChanged('Deleted.');
+        }).catch(function (e) { return (e && e.message) || 'Not deleted. Please try again.'; });
+      });
+  }
+  function openPlat(opener) {
+    if (!biz()) return;
+    platMsg('');
+    paintPlat();
+    window.ADspaceSheet.show($('platSheet'), { opener: opener });
+    readPlat(paintPlat);
+  }
+  var platWired = false;
+  function wirePlat() {
+    if (platWired || !$('platSheet')) return;
+    platWired = true;
+    $('platCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
+    $('platClose').addEventListener('click', function () { $('platCancel').click(); });
+    $('platAdd').addEventListener('click', function () { platMsg(''); platAsk(null); });
+    $('platList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-r]');
+      if (!b) return;
+      var row = b.closest('.plat-row'), key = row && row.getAttribute('data-key');
+      var x = (plat.rows || []).filter(function (y) { return y.key === key; })[0];
+      if (!x) return;
+      var k = b.getAttribute('data-r');
+      if (k === 'menu') {
+        e.stopPropagation();
+        var mn = row.querySelector('[data-menu]'), open = mn.hidden;
+        platShut();
+        mn.hidden = !open; b.setAttribute('aria-expanded', String(open));
+        if (open) window.ADspaceMenu.place(b, mn);
+        return;
+      }
+      platShut(); platMsg('');
+      if (k === 'edit') platAsk(x);
+      if (k === 'up' || k === 'down') platDo('platform_move', { p_key: x.key, p_step: k === 'up' ? -1 : 1 }, 'Moved.');
+      if (k === 'active') platDo('platform_set_active', { p_key: x.key, p_on: !x.active }, x.active ? 'Platform set inactive.' : 'Platform set active.');
+      if (k === 'delete') platDelete(x);
+    });
+  }
+
   /* ---- Industries (2026-11-04) ------------------------------------------
      The industries a client is put in (the user, 2026-11-04: "can do a
      setting for industry?"): the console's pickers and the quotation
@@ -3706,6 +3854,7 @@
   wireHol();
   wireDeps();
   wireSrc();
+  wirePlat();
   wireInd();
   wireWd();
   wirePg();
