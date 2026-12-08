@@ -19935,7 +19935,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (window.__refuseRpc && window.__refuseRpc[name]) return waNo(window.__refuseRpc[name]);
       var waMe = opsMe();
       if (!waMe) return waNo('denied');
-      if (!DB.wa_templates) DB.wa_templates = ['report', 'feedback', 'reminder', 'creator', 'approval', 'quotation', 'offer', 'quote_ready', 'representative'].map(function (pp) {
+      if (!DB.wa_templates) DB.wa_templates = ['report', 'feedback', 'reminder', 'creator', 'approval', 'quotation', 'offer', 'quote_ready', 'representative', 'overdue'].map(function (pp) {
         return Object.assign({ purpose: pp, name: '', lang: 'en', params: 0, category: '', active: false, set_by: null, set_at: null },
           (window.__waTemplates || {})[pp] || {});
       });
@@ -19971,11 +19971,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (purpose === 'quotation') return kind === 'contact' && opsAllowed('clients.quotes', 'view');
         if (purpose === 'offer') return kind === 'contact' && opsAllowed('clients.documents', 'view');
         if (purpose === 'representative') return kind === 'contact' && opsAllowed('clients.leads', 'view');
+
+        if (purpose === 'overdue') return kind === 'contact' && opsAllowed('clients.billing', 'work');
         if (purpose === 'message') return kind === 'contact' ? opsAllowed('clients.contacts', 'view') : kind === 'creator' ? opsAllowed('campaigns.creators', 'view') : false;
         return false;
       };
       var waWord = { report: 'Report to client', feedback: 'Feedback request', reminder: 'Team reminders', creator: 'Creator updates', approval: 'Approval reminder',
-        quotation: 'Quotation to client', offer: 'Letter of Offer to client', quote_ready: 'Quotation ready', representative: 'Representative to lead' };
+        quotation: 'Quotation to client', offer: 'Letter of Offer to client', quote_ready: 'Quotation ready', representative: 'Representative to lead',
+        overdue: 'Overdue invoice reminder' };
       var waNow = new Date().toISOString();
       if (name === 'wa_templates_read') return Promise.resolve({ data: JSON.parse(JSON.stringify({ templates: DB.wa_templates })), error: null });
 
@@ -20074,8 +20077,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'wa_compose_prepare') {
         var wpKind = args.p_to_kind, wpPur = args.p_purpose;
         var wpOut = (function () {
-          if (['message', 'report', 'feedback', 'creator', 'approval', 'quotation', 'offer', 'representative'].indexOf(wpPur) < 0 || ['contact', 'creator'].indexOf(wpKind) < 0 ||
-              (['report', 'feedback', 'approval', 'quotation', 'offer', 'representative'].indexOf(wpPur) > -1 && wpKind !== 'contact') || (wpPur === 'creator' && wpKind !== 'creator')) return { error: 'bad-request' };
+          if (['message', 'report', 'feedback', 'creator', 'approval', 'quotation', 'offer', 'representative', 'overdue'].indexOf(wpPur) < 0 || ['contact', 'creator'].indexOf(wpKind) < 0 ||
+              (['report', 'feedback', 'approval', 'quotation', 'offer', 'representative', 'overdue'].indexOf(wpPur) > -1 && wpKind !== 'contact') || (wpPur === 'creator' && wpKind !== 'creator')) return { error: 'bad-request' };
           if (!waMay(wpPur, wpKind)) return { error: 'denied' };
           if (wpKind === 'contact') {
             var k = (DB.client_contacts || []).filter(function (x) { return x.id === args.p_to && !x.archived_at; })[0];
@@ -20091,6 +20094,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (!rpT) return { error: 'no-sales-by' };
               if (!rpT.card_on || !String(rpT.card_slug || '').trim()) return { error: 'no-card', rep: rpT.name };
             }
+
+            if (wpPur === 'overdue' && (!args.p_ref || c.id !== args.p_ref || !scopeSeen(c.id, 'work'))) return { error: 'not-found' };
             var r = null;
             if (wpPur === 'report') {
               r = (DB.sm_reports || []).filter(function (x) { return x.id === args.p_ref; })[0];
@@ -20132,7 +20137,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var n = waNum(k.whatsapp && !/^@/.test(k.whatsapp) ? k.whatsapp : k.phone, c.market);
             if (!n) return { error: /^@/.test(k.whatsapp || '') ? 'username' : 'no-number' };
             var wpRet = { ok: true, number: n, name: k.name, greeting: waGreet(k), client_id: c.id,
-                     client: r && r.brand_name ? r.brand_name : c.name, subject: c.name, ref_kind: apKind, link: apLink };
+                     client: r && r.brand_name ? r.brand_name : c.name, subject: c.name, ref_kind: wpPur === 'overdue' ? 'client' : apKind, link: apLink };
             if (rpT) { wpRet.rep = rpT.name; wpRet.code = rpT.card_slug; }
             return wpRet;
           }
@@ -20205,7 +20210,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             DB.activity_log.push({ id: nid('a'), actor: waMe.name, action: 'wa.sent', subject: dpd.subject || wd.to_name,
               detail: wd.purpose === 'creator' ? wd.to_name + ' · Booking sent on WhatsApp'
                 : ({ report: 'Report', feedback: 'Feedback request', approval: 'Approval reminder', quotation: 'Quotation', offer: 'Letter of Offer',
-                     representative: 'Representative introduction' }[wd.purpose] || 'Message') +
+                     representative: 'Representative introduction', overdue: 'Overdue reminder' }[wd.purpose] || 'Message') +
                   ' sent on WhatsApp to ' + (wd.to_name || 'the contact'), created_at: waNow });
             persist();
             return { data: { ok: true }, error: null };
@@ -20228,8 +20233,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
               var bid = nid('wa');
               DB.wa_outbox.push({ id: bid, purpose: bPur, to_number: bpd.number, to_name: bpd.name, template: bTpl,
                 lang: args.p_lang || 'en', params: Array.isArray(args.p_params) ? args.p_params : [],
-                ref_kind: bPur === 'report' ? 'report' : bPur === 'creator' ? 'option' : bPur === 'feedback' || bPur === 'representative' ? 'client' : ['approval', 'quotation', 'offer'].indexOf(bPur) > -1 ? bpd.ref_kind : null,
-                ref_id: ['report', 'creator', 'approval', 'quotation', 'offer'].indexOf(bPur) > -1 ? args.p_ref : bPur === 'feedback' || bPur === 'representative' ? bpd.client_id : null,
+                ref_kind: bPur === 'report' ? 'report' : bPur === 'creator' ? 'option' : bPur === 'feedback' || bPur === 'representative' || bPur === 'overdue' ? 'client' : ['approval', 'quotation', 'offer'].indexOf(bPur) > -1 ? bpd.ref_kind : null,
+                ref_id: ['report', 'creator', 'approval', 'quotation', 'offer', 'overdue'].indexOf(bPur) > -1 ? args.p_ref : bPur === 'feedback' || bPur === 'representative' ? bpd.client_id : null,
                 client_id: bpd.client_id, state: 'sending', wa_id: null, error: null, created_by: waMe.name, created_at: new Date().toISOString(),
                 claimed_at: new Date().toISOString(), sent_at: null, tries: 1, to_kind: args.p_to_kind, to_id: args.p_to,
                 category: String(args.p_category || '').toLowerCase() || null });
@@ -26410,7 +26415,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             }).sort(function (a, b) { return b.date.localeCompare(a.date) || b.number.localeCompare(a.number); });
             return bkR({ ok: true, invoices: piOut });
           }
-          if (bkb.action === 'invoices' || bkb.action === 'remind' || bkb.action === 'deliver') {
+          if (bkb.action === 'invoices' || bkb.action === 'remind' || bkb.action === 'deliver' || bkb.action === 'overdue') {
             var ivT = appToday();
             var ivAdd = function (n) { var d = new Date(Date.parse(ivT + 'T00:00:00Z') + n * 864e5); return d.toISOString().slice(0, 10); };
             var ivAll = window.__bukkuInvoices = window.__bukkuInvoices || ivSeed(ivAdd);
@@ -26466,9 +26471,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
                   return { data: { ok: true, today: ivT, send: sc.send === true, all: sc.all === true, rows: out, reminders: (rr.data && rr.data.rows) || [] }, error: null };
                 });
               }
-              window.__invAsked = JSON.parse(JSON.stringify(bkb));
+              if (bkb.action === 'overdue') window.__invOverdueAsked = JSON.parse(JSON.stringify(bkb));
+              else window.__invAsked = JSON.parse(JSON.stringify(bkb));
               if (sc.send !== true) return bkR({ error: 'denied' });
-              if (window.__mailOff) return bkR({ error: 'mail-not-set-up' });
+              if (window.__mailOff && bkb.action !== 'overdue') return bkR({ error: 'mail-not-set-up' });
               var contact = Number(bkb.contact), ids = (bkb.invoices || []).map(Number);
               if (!(contact > 0) || !ids.length || ids.length > 50) return bkR({ error: 'bad-request' });
               if (!mayC(contact)) return bkR({ error: 'denied' });
@@ -26489,6 +26495,15 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (!lines.length) return bkR({ error: ivSend ? 'nothing-unpaid' : 'nothing-overdue', paid: paid });
               lines.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
               var lc = links[contact];
+
+              if (bkb.action === 'overdue') {
+                if (!lc || !(lc.client === bkb.client || (lc.clients || []).indexOf(bkb.client) > -1)) return bkR({ error: 'denied' });
+                var odBy = {};
+                lines.forEach(function (l) { odBy[l.currency] = Math.round(((odBy[l.currency] || 0) + l.amount) * 100) / 100; });
+                return bkR({ ok: true, invoices: lines.map(function (l) { return l.number; }).join(', '),
+                  amount: Object.keys(odBy).sort().map(function (cur) { return (cur === 'MYR' ? 'RM ' : cur + ' ') + odBy[cur].toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }).join(' and '),
+                  numbers: lines.map(function (l) { return l.number; }), paid: paid, voided: [], not_due: [] });
+              }
               var from = lc && bkb.client && (lc.client === bkb.client || (lc.clients || []).indexOf(bkb.client) > -1) ? bkb.client : null;
               var b = invBegin(sc.me && sc.me.id, from || (lc ? lc.client : null), contact, lines[0].contact_name, lines[0].contact_email,
                 lines.map(function (l) { return { id: l.id, number: l.number, date: l.date, due: l.due, amount: l.amount, currency: l.currency, link: l.link, part: l.part }; }),
@@ -26798,6 +26813,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
               { name: 'offer_letter_send', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: 'DOCUMENT', header_text: '', header_var: '', body: 'Dear {{1}},\n\nPlease find attached the Letter of Offer for {{2}}, reference {{3}}.', body_vars: ['1', '2', '3'],
                 footer: window.ADspaceAgency.trading_name, buttons: [], button_var: null, supported: true },
+
+              { name: 'invoice_payment_overdue', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
+                header: '', header_text: '', header_var: '', body: 'Dear {{1}},\n\nThis is a reminder that the following invoices issued to {{2}} are past their due date.\n\nInvoices: {{3}}\nAmount overdue: {{4}}\n\nIf payment has already been made, please disregard this message. Thank you.', body_vars: ['1', '2', '3', '4'],
+                footer: 'Overdue Reminder - ' + window.ADspaceAgency.trading_name + ' Digital', buttons: [], button_var: null, supported: true },
               { name: 'enquiry_representative_assigned', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: '', header_text: '', header_var: '', body: 'Dear {{1}},\n\nThis is an update on your enquiry for {{2}}.\n\nRepresentative:\n{{3}}', body_vars: ['1', '2', '3'],
                 footer: 'Enquiry Update - ' + window.ADspaceAgency.trading_name + ' Digital', buttons: [{ type: 'URL', text: 'View representative', url: 'https://' + window.ADspaceAgency.link_domain + '/{{1}}' }],
@@ -26825,6 +26844,25 @@ function opsCodeRange(cid, period, ty, src, seq) {
               var vals = t.body_vars.map(function (v) { return String((wb.values || {})[v] == null ? '' : wb.values[v]).trim(); });
               if (vals.some(function (v) { return !v; }) || (t.header_var && !String(wb.header_value || '').trim())) return { data: { error: 'wa-params-missing' }, error: null };
 
+              var odLeft = {};
+              var odRead = wb.purpose !== 'overdue' ? Promise.resolve(null) : (function () {
+                var named = t.body_vars.some(function (v) { return !/^\d+$/.test(v); });
+                var at = named ? { invoices: t.body_vars.findIndex(function (v) { return /invoice/i.test(v); }),
+                  amount: t.body_vars.findIndex(function (v) { return /amount|total|balance|outstanding/i.test(v); }) }
+                  : { invoices: t.body_vars.indexOf('3'), amount: t.body_vars.indexOf('4') };
+                if (at.invoices < 0 || at.amount < 0) return Promise.resolve({ error: 'wa-overdue-template' });
+                var od = wb.overdue || {};
+                return fnInvoke('bukku-sync', { body: { action: 'overdue', contact: od.contact, invoices: od.invoices || [], client: wb.ref } }).then(function (x) {
+                  var d = (x && x.data) || {};
+                  if (!d.ok) return { error: d.error || 'bukku-failed', paid: d.paid, voided: d.voided, not_due: d.not_due };
+                  vals[at.invoices] = d.invoices; vals[at.amount] = d.amount;
+                  odLeft = { paid: d.paid || [], voided: d.voided || [], not_due: d.not_due || [] };
+                  return null;
+                });
+              })();
+              return odRead.then(function (odErr) {
+              if (odErr) return { data: odErr, error: null };
+
               var wbBase = t.button_var ? String(t.button_var.url || '').split('{{')[0] : '';
               var wbFull = pd.link ? location.origin + '/' + pd.link : '';
               var wbBtn = !t.button_var ? '' : pd.code ? String(pd.code)
@@ -26841,8 +26879,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (brd.error) return { data: brd.error === 'recent' ? { error: 'recent', recent: brd.recent } : { error: brd.error }, error: null };
               var ok = !window.__wa.error;
               return window.__rpc('wa_send_done', { p_id: brd.id, p_ok: ok, p_wa_id: ok ? 'wamid.' + nid('m') : null, p_error: ok ? null : '400 131026 Message undeliverable' })
-                .then(function () { return ok ? { data: { ok: true, to: pd.name }, error: null } : { data: { error: window.__wa.error }, error: null }; });
+                .then(function () { return ok ? { data: Object.assign({ ok: true, to: pd.name }, odLeft), error: null } : { data: { error: window.__wa.error }, error: null }; });
                 });
+              });
             });
           }
 

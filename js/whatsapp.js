@@ -41,7 +41,7 @@
     offer: ['Letter of Offer to client', 'Sent from a Letter of Offer\'s ⋯ on the client\'s Documents, its PDF as the header document. Details: the greeting (salutation and name), the client, the letter\'s reference.'],
     representative: ['Representative to lead', 'Sent from a lead\'s ⋯ (Introduce representative), or chosen in New message, to a lead whose Sales by is set. Details: the greeting (salutation and name), the brand, the Sales by colleague\'s name. Its link button (https://' + AGENCY.link_domain + '/{{1}}) opens their namecard.'],
     creator_changed: ['Payment details changed', 'Sent by the portal when a creator\'s payment details are changed on the creator page, to the creator\'s previous WhatsApp number. Details: the creator\'s name, the date of the change.'],
-    overdue: ['Overdue invoice reminder', 'Sent from Review and send on Overdue invoices, beside the email. Details: the greeting (salutation and name), the client, the invoice numbers, the amount overdue. The invoices and the amount are read from Bukku again at Send.'],
+    overdue: ['Overdue invoice reminder', 'Sent by hand from Overdue invoices. Details: greeting, client, invoices, amount overdue, each checked in Bukku when sent.'],
     quote_ready: ['Quotation ready', 'Sent by the portal when a colleague sends a quotation from the Quotation portal (Send quotation), to the prospect\'s WhatsApp. Details: the greeting (salutation and name), the brand, the quotation\'s reference. Its link button (https://' + AGENCY.portal_domain + '/quote/?q={{1}}) opens the quotation.']
   };
   /* A purpose whose message carries a record's PDF as its Document header. */
@@ -108,7 +108,7 @@
     'bad-file': 'The PDF could not be attached. Please try again.',
     'needs-update': window.ADspaceWords.line.notYet,
     'nothing-overdue': 'These invoices are no longer overdue in Bukku. Nothing was sent.',
-    'wa-overdue-template': 'This template has no place for the invoices and the amount. Choose another template in Settings, WhatsApp templates.',
+    'wa-overdue-template': 'This template does not include the invoices and the amount. Choose another template in Settings, WhatsApp templates.',
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
     'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
