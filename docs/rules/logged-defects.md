@@ -178,3 +178,7 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   master code again reopens the same review", then a click times out and
   the suite stops before its rewards checks. Same on main without this
   change. Held here until the live sync release in `js/perf.js` ships.
+- 2026-12-08, `demo` (the Performance figures eye, which touches neither
+  the stand-in nor `demo/`): "demo/engine.js is the stand-in of today"
+  fails; `node tests/demo-build.js` is to be run in its own release. Held
+  here until it ships.
