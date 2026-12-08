@@ -242,6 +242,11 @@ is empty and only shrinks (`--write` refuses to add).
   Supabase's codes filed by `auth_users_mail_note`; a new send joins
   `docs/rules/messages.md`'s table in the push that builds it
   (`tests/sendguard.js`).
+- The repository is public: a real client's, contact's, creator's or
+  colleague's name, number or address never enters it, in code, a comment,
+  a doc or a migration; an example is a dummy (Example Client Sdn Bhd,
+  60120000000, name@example.com), and a suite's real-looking data stays in
+  the tests repository.
 - An agency value, agency wording or a lookup by name is never added in
   code: `brandguard`, `contentguard` and `idguard` hold their baselines,
   which only shrink (`docs/MAP.md` §F).

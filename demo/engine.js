@@ -7409,10 +7409,12 @@ function cardSlugFree(name, self, email) {
       handed_by_id: 't0', condition: 'good', due_back: null, terms_version: null, acked_at: null, returned_on: null, received_by: null, return_condition: null,
       return_note: null, created_at: on + 'T03:00:00Z', updated_at: on + 'T03:00:00Z' }, o || {}); };
     var ack = function (on) { return { terms_version: 1, acked_at: on + 'T04:00:00Z' }; };
+
+    var t1n = (DB.team_members.filter(function (m) { return m.id === 't1'; })[0] || {}).name || 'Jane Doe';
     DB.asset_assignments = [
-      H(1, 'ast3', 't1', 'Alex Doe', '2025-03-03', { returned_on: '2026-10-30', received_by: BOSS, return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
+      H(1, 'ast3', 't1', t1n, '2025-03-03', { returned_on: '2026-10-30', received_by: BOSS, return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
       H(2, 'ast1', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02')),
-      H(3, 'ast2', 't1', 'Alex Doe', '2026-11-02', ack('2026-11-02')),
+      H(3, 'ast2', 't1', t1n, '2026-11-02', ack('2026-11-02')),
       H(4, 'ast6', 't2', 'Aisyah', appToday()),
       H(5, 'ast8', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02'))];
     DB.asset_files = [{ id: 'asf1', asset_id: 'ast1', assignment_id: null, kind: 'receipt', key: 'private/assets/ast1/receipt.pdf', name: 'Receipt-PI-00231.pdf', size: 120000,
@@ -7421,8 +7423,8 @@ function cardSlugFree(name, self, email) {
 
     var ago = function (d, h) { return new Date(Date.now() - d * 864e5 - (h || 0) * 36e5).toISOString(); };
     DB.asset_loans = [
-      { id: 'asl1', asset_id: 'ast4', out_at: ago(9, 2), out_to: 't1', out_to_name: 'Alex Doe', back_at: ago(8), returned_by: 't2', returned_by_name: 'Aisyah', back_how: 'scan', created_at: ago(9, 2) },
-      { id: 'asl2', asset_id: 'ast4', out_at: ago(5), out_to: 't1', out_to_name: 'Alex Doe', back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: ago(5) }];
+      { id: 'asl1', asset_id: 'ast4', out_at: ago(9, 2), out_to: 't1', out_to_name: t1n, back_at: ago(8), returned_by: 't2', returned_by_name: 'Aisyah', back_how: 'scan', created_at: ago(9, 2) },
+      { id: 'asl2', asset_id: 'ast4', out_at: ago(5), out_to: 't1', out_to_name: t1n, back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: ago(5) }];
     idFormats();
     DB.id_formats.asset.next_no = 9;
   }
@@ -7956,6 +7958,7 @@ function cardSlugFree(name, self, email) {
   function astR2Db() {
     if (DB.asset_reports) return;
     var BOSS = ((DB.team_members || []).filter(function (m) { return m.id === 't0'; })[0] || {}).name || '';
+    var t1n = ((DB.team_members || []).filter(function (m) { return m.id === 't1'; })[0] || {}).name || 'Jane Doe';
     var sup = (DB.suppliers || [])[0] || {};
     var mon = function (k) { var d = new Date(appToday() + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 10); };
     var ago = function (d) { return new Date(Date.now() - d * 864e5).toISOString(); };
@@ -7967,7 +7970,7 @@ function cardSlugFree(name, self, email) {
         final: { outcome: 'pays', cause: 'negligence', cost: 1400, pct: 100, amount: 1400, how: 'salary', months: 4, note: 'Repair quote from the repairer attached.', by: BOSS, at: ago(14) },
         window_days: 7, accepted_at: ago(11), consent_name: 'Aisyah binti Rahman',
         consent_words: 'I agree to RM 350.00 being deducted from my salary each month until RM 1,400.00 is paid.', rounds: [], created_at: ago(18), updated_at: ago(11) },
-      { id: 'asr2', ref: 'DMG-0002', asset_id: 'ast2', member_id: 't1', member_name: 'Alex Doe', kind: 'stopped', happened_on: appToday(),
+      { id: 'asr2', ref: 'DMG-0002', asset_id: 'ast2', member_id: 't1', member_name: t1n, kind: 'stopped', happened_on: appToday(),
         what: 'The phone no longer charges.', made_by: BOSS, made_by_id: 't0', rec: { outcome: 'repair', cause: 'wear', cost: 300, pct: null, amount: 0, how: null, months: null, note: '', by: BOSS, at: ago(0) },
         final: null, rounds: [], created_at: ago(1), updated_at: ago(0) }];
     DB.asset_payments = [0, 1, 2, 3].map(function (i) {
@@ -7988,7 +7991,7 @@ function cardSlugFree(name, self, email) {
       { check_id: 'asc1', member_id: 't2', member_name: 'Aisyah', held: [{ id: 'ast1', ref: 'AST-0001', name: 'MacBook Air M3' }, { id: 'ast6', ref: 'AST-0006', name: 'Office access card 004417' },
         { id: 'ast8', ref: 'AST-0008', name: 'Parking bay B2-14' }], kept: ['ast1', 'ast6'], note: 'I gave the parking bay back to HR in October.', answered_at: ago(0) },
       { check_id: 'asc1', member_id: 't0', member_name: BOSS, held: [{ id: 'ast7', ref: 'AST-0007', name: 'Main door key 2' }], kept: null, note: null, answered_at: null },
-      { check_id: 'asc1', member_id: 't1', member_name: 'Alex Doe', held: [{ id: 'ast2', ref: 'AST-0002', name: 'iPhone 15' }], kept: ['ast2'], note: null, answered_at: ago(0) }];
+      { check_id: 'asc1', member_id: 't1', member_name: t1n, held: [{ id: 'ast2', ref: 'AST-0002', name: 'iPhone 15' }], kept: ['ast2'], note: null, answered_at: ago(0) }];
     idFormats();
     DB.id_formats.damage.next_no = Math.max(DB.id_formats.damage.next_no, 3);
   }
