@@ -3672,6 +3672,7 @@
     'assistant.taken':       ['Task taken through the Assistant', '', 'ops'],
     'assistant.checklist':   ['Checklist item ticked through the Assistant', '', 'ops'],
     'assistant.followup':    ['Follow-up done through the Assistant', '', 'clients'],
+    'assistant.client':      ['Client stage moved through the Assistant', '', 'clients'],
     /* A run a colleague scheduled through the Assistant, or cancelled. */
     'assistant.schedule':    ['Scheduled through the Assistant', '', 'ops'],
     'client.added':          ['Client added', 'is-ok', 'clients'],
@@ -3920,7 +3921,7 @@
      booking; never money, a document, a delete, access, Settings, a
      client's or a creator's decision. */
   var ACTION_ROUTINE = [
-    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.followup', 'assistant.meeting',
+    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.client', 'assistant.followup', 'assistant.meeting',
     'assistant.report', 'assistant.schedule', 'assistant.set', 'assistant.stage', 'assistant.taken',
     'assistant.task', 'assistant.whatsapp',
     'campaign.bulk', 'campaign.closed', 'campaign.dates', 'campaign.file_added', 'campaign.file_hidden',

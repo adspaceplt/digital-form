@@ -430,6 +430,52 @@
     });
   }
   function words2(k) { return String(k || '').replace(/[_-]+/g, ' ').replace(/^\w/, function (c) { return c.toUpperCase(); }); }
+  /* The Handbook's answer: one document's words whole (doc_id), else each
+     document whose title, summary or words hold the question's words, the
+     best first, with up to three passages of its text around them. */
+  var HB_SKIP = { the: 1, and: 1, for: 1, what: 1, how: 1, our: 1, does: 1, about: 1, with: 1, can: 1, are: 1, who: 1, when: 1, where: 1, which: 1, this: 1, that: 1, from: 1, have: 1, has: 1 };
+  function hbAnswer(docs, by, a) {
+    var head = function (d) {
+      return { doc_id: d.id, title: d.title, category: HB_CAT[d.category] || words2(d.category), summary: mask(d.summary) || null,
+        must_read: !!d.required, updated: d.updated_at ? dayWord(d.updated_at) : null,
+        words_stored: Object.prototype.hasOwnProperty.call(by, d.id), link: !!d.link_url };
+    };
+    if (a.doc_id) {
+      if (!docs.length) return { error: 'not-found' };
+      var t = by[docs[0].id] || '', o = head(docs[0]);
+      o.text = mask(t.slice(0, 20000)) || null;
+      if (t.length > 20000) o.cut = true;
+      return o;
+    }
+    var ws = clean(a.query || '').toLowerCase().split(' ').filter(function (w) { return w.length > 2 && !HB_SKIP[w]; });
+    if (!ws.length) return listed('documents', docs.map(head), 30);
+    var hit = [];
+    docs.forEach(function (d) {
+      var body = by[d.id] || '', low = body.toLowerCase(), meta = (d.title + ' ' + (d.summary || '')).toLowerCase();
+      var score = 0, at = [];
+      ws.forEach(function (w) {
+        if (meta.indexOf(w) > -1) score += 5;
+        var n = 0, x = low.indexOf(w);
+        while (x > -1 && n < 50) { at.push(x); n++; x = low.indexOf(w, x + w.length); }
+        if (n) score += 2 + Math.min(n, 10);
+      });
+      if (!score) return;
+      /* The passages: the 800 characters round the places most words meet. */
+      var spots = at.map(function (x) {
+        var from = Math.max(0, x - 300), part = low.slice(from, from + 800);
+        return { from: from, n: ws.filter(function (w) { return part.indexOf(w) > -1; }).length };
+      }).sort(function (p, q) { return q.n - p.n || p.from - q.from; });
+      var keep = [];
+      spots.forEach(function (sp) {
+        if (keep.length < 3 && !keep.some(function (k) { return Math.abs(k - sp.from) < 800; })) keep.push(sp.from);
+      });
+      var o = head(d);
+      o.passages = keep.sort(function (p, q) { return p - q; }).map(function (f) { return mask(body.slice(f, f + 800).replace(/\s+/g, ' ').trim()); });
+      hit.push({ o: o, score: score });
+    });
+    hit.sort(function (p, q) { return q.score - p.score; });
+    return listed('documents', hit.map(function (h) { return h.o; }), 8);
+  }
   var CREATOR_STATE = { confirmed: 'Confirmed', pending_visit: 'Pending visit', pending_delivery: 'Pending visit', pending_draft: 'Pending draft',
     submitted: 'Submitted', reviewing: 'Reviewing', changes: 'Changes requested', scheduled: 'Scheduled', posted: 'Posted', completed: 'Completed',
     withdrawn: 'Withdrawn', replaced: 'Withdrawn' };
@@ -768,17 +814,28 @@
         return { channel: email ? 'Email' : 'WhatsApp', month: monthName(month), messages: list.slice(0, 40), shown: Math.min(list.length, 40), found: list.length };
       });
     },
-    /* The Handbook: every colleague reads it. */
+    /* The Handbook: every colleague reads it. A question's words are
+       matched in each current version's text as well as its title and
+       summary (`handbook_texts`, stored as the file is added; QR,
+       2026-12-08), and the passages that hold them are what Claude
+       answers from; doc_id reads one document's words whole. */
     handbook: function (a) {
-      var q = db.from('handbook_docs').select('id, title, category, summary, required, updated_at').is('archived_at', null);
-      var v = clean(a.query || '').replace(/_/g, '\\\\_');
-      if (v.length >= 2) q = q.or('title.ilike."%' + v + '%",summary.ilike."%' + v + '%"');
-      return q.order('title').limit(30).then(rows).then(function (l) {
-        return { documents: l.map(function (x) {
-          return { title: x.title, category: HB_CAT[x.category] || words2(x.category), summary: mask(x.summary) || null,
-            must_read: !!x.required, updated: x.updated_at ? dayWord(x.updated_at) : null };
-        }) };
-      });
+      return db.from('handbook_docs').select('id, title, category, summary, required, updated_at, current_version, link_url')
+        .is('archived_at', null).order('title').limit(READ_CAP).then(rows).then(function (docs) {
+          if (a.doc_id) docs = docs.filter(function (d) { return d.id === a.doc_id; });
+          var ids = docs.map(function (d) { return d.id; });
+          var texts = ids.length ? db.from('handbook_versions').select('id, doc_id, version_no').in('doc_id', ids).then(rows).then(function (vs) {
+            var cur = vs.filter(function (v) { var d = docs.filter(function (x) { return x.id === v.doc_id; })[0]; return d && d.current_version === v.version_no; });
+            if (!cur.length) return {};
+            return db.from('handbook_texts').select('version_id, doc_id, body').in('version_id', cur.map(function (v) { return v.id; })).then(rows).then(function (ts) {
+              var by = {};
+              ts.forEach(function (t) { by[t.doc_id] = String(t.body || ''); });
+              return by;
+            });
+          }) : Promise.resolve({});
+          /* A text not read (a policy, a fault) leaves the titles to answer. */
+          return texts.catch(function () { return {}; }).then(function (by) { return hbAnswer(docs, by, a); });
+        });
     },
     /* Every section at once, as console search finds a record: the
        fallback for a question no other read answers. A result opens with
@@ -1106,6 +1163,8 @@
     var ws = q.split(/\s+/);
     return list.filter(function (x) { var w = String(words(x) || '').toLowerCase(); return ws.every(function (y) { return w.indexOf(y) > -1; }); });
   }
+  var LEAD_STAGES = ['lead', 'contacted', 'proposal'];
+  var STAGE_WORD = W.en.stage;
   var EDIT_TITLE = { title: 'Change title', brief: 'Change brief', priority: 'Change priority' };
   var EDIT_WORD = { title: 'title', brief: 'brief', priority: 'priority' };
 
@@ -1465,6 +1524,46 @@
           file('assistant.followup', c.name, 'Follow-up done: ' + tc.next_action);
           return { said: 'Marked done.', open: { kind: 'client', id: c.slug || c.id, pane: 'calls', label: 'Open Calls and visits' },
             undo: function () { return mark(false); } };
+        });
+      }
+    },
+    /* A lead's stage, suggested and moved only at the colleague's press (QR,
+       2026-12-08: the portal suggests, the person decides): Lead,
+       Contacted and Proposal sent alone, as the record's own select moves
+       them; Active, Paused and Past stay on the record, which asks for
+       billing, a Client ID or a reason. */
+    propose_client_stage: {
+      title: 'Move stage', go: 'Move',
+      card: function (a) {
+        if (!may('clients', 'work') || !may('clients.leads', 'work')) return Promise.reject(new Error('You do not have permission to move a lead\'s stage. Please ask an admin.'));
+        if (LEAD_STAGES.indexOf(a.stage) < 0) return Promise.reject(new Error('Only Lead, Contacted or Proposal sent can be set here. Change any other stage on the client\'s record.'));
+        return db.from('clients').select('id, name, slug, stage, stage_since').eq('id', a.client_id).maybeSingle().then(function (r) {
+          if (r.error) throw r.error;
+          if (!r.data) throw new Error('That client could not be found.');
+          var c = r.data, was = c.stage || 'lead';
+          if (LEAD_STAGES.indexOf(was) < 0) throw new Error(c.name + ' is ' + STAGE_WORD[was] + '. Change its stage on the client\'s record.');
+          if (was === a.stage) throw new Error(c.name + ' is already ' + STAGE_WORD[was] + '.');
+          a._client = c; a._was = was;
+          return [['Client', c.name], ['Stage', STAGE_WORD[was] + ' → ' + STAGE_WORD[a.stage]]];
+        });
+      },
+      run: function (a) {
+        var c = a._client;
+        var move = function (from, to) {
+          return db.from('clients').update({ stage: to }).eq('id', c.id).eq('stage', from).select('id').then(function (r) {
+            if (r.error) throw new Error(r.error.message);
+            if (!(r.data || []).length) throw new Error('Not saved. The database refused the request.');
+            return fetched(['crm']).then(function () {
+              var CRM = window.ADspaceCRM;
+              if (bridge.log) bridge.log('client.stage', c, CRM && CRM.movedWord ? CRM.movedWord(c, to) : STAGE_WORD[to]);
+              c.stage = to; c.stage_since = new Date().toISOString();
+            });
+          });
+        };
+        return move(a._was, a.stage).then(function () {
+          file('assistant.client', c.name, STAGE_WORD[a._was] + ' → ' + STAGE_WORD[a.stage]);
+          return { said: 'Moved to ' + STAGE_WORD[a.stage] + '.', open: { kind: 'client', id: c.slug || c.id, pane: 'overview', label: 'Open client' },
+            undo: function () { return move(a.stage, a._was); } };
         });
       }
     },
