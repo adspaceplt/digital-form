@@ -81,8 +81,23 @@
     'no-file': 'Choose a file.',
     'not-found': 'This file is no longer in the Handbook.',
     'not-opened': 'Open the file before acknowledging it.',
-    mismatch: 'That does not match. Type the title exactly as shown.'
+    mismatch: 'That does not match. Type the title exactly as shown.',
+    'bad-department': 'Choose a department from the list.'
   };
+  /* A file's department (DEPARTMENTS BY ID, 2026-12-08): all, or one
+     department from the one list kept in Settings, by its id. A required
+     file for one department asks its colleagues alone. */
+  function deptName(id) { var A = window.ADspaceAdmin; return id && A && A.deptName ? A.deptName(id) : ''; }
+  function audWord(id) { var n = deptName(id); return n ? 'For ' + n : ''; }
+  function fillAud(current) {
+    var sel = $('hbAudPick'), A = window.ADspaceAdmin;
+    if (!sel) return;
+    var list = (A && A.depts ? A.depts() : []).filter(function (x) { return x.active || x.id === current; });
+    sel.innerHTML = '';
+    sel.add(new Option('All departments', ''));
+    list.forEach(function (x) { sel.add(new Option(x.name, x.id)); });
+    sel.value = current || '';
+  }
   function said(e) {
     var m = String((e && (e.message || e.error)) || e || '');
     if (SAID[m]) return SAID[m];
@@ -116,7 +131,7 @@
     var box = $('hbList');
     if (!st.loaded && window.ADspaceState) window.ADspaceState.skeleton(box, 4);
     return Promise.all([
-      db.from('handbook_docs').select('id, title, category, summary, link_url, current_version, archived_at, created_at, updated_at, required').order('title'),
+      db.from('handbook_docs').select('id, title, category, summary, link_url, current_version, archived_at, created_at, updated_at, required, department_id').order('title'),
       db.from('handbook_versions').select('id, doc_id, version_no, file_path, file_name, file_size, mime, note, created_at, created_by, created_by_id').order('version_no', { ascending: false })
     ]).then(function (res) {
       if (res[0].error) throw res[0].error;
@@ -245,7 +260,7 @@
     var canOpen = Boolean(d.link_url || v);
     row.innerHTML =
       '<span class="hb-name"><b>' + esc(d.title) + '</b>' +
-        ((d.summary || meta || d.required) ? '<small>' + esc([d.required && !d.archived_at ? 'Required reading' : '', d.summary ? d.summary : meta].filter(Boolean).join(' · ')) + '</small>' : '') + '</span>' +
+        ((d.summary || meta || d.required || d.department_id) ? '<small>' + esc([d.required && !d.archived_at ? 'Required reading' : '', audWord(d.department_id), d.summary ? d.summary : meta].filter(Boolean).join(' · ')) + '</small>' : '') + '</span>' +
       '<span class="hb-ver">' + (d.link_url ? 'Link' : v ? 'v' + v.version_no : '<span class="mute">—</span>') + '</span>' +
       '<span class="hb-when">' + esc(day(d.updated_at)) + '</span>' +
       '<span class="hb-act">' +
@@ -511,6 +526,7 @@
     $('hbTitle').value = d ? d.title : '';
     $('hbCatPick').value = d ? d.category : 'handbook';
     $('hbSummary').value = d ? (d.summary || '') : '';
+    fillAud(d ? d.department_id : null);
     $('hbFile').value = '';
     $('hbLink').value = d ? (d.link_url || '') : '';
     /* An added file chooses File or Link; an edit changes the details, and
@@ -532,6 +548,7 @@
     if (!title) { say(m, SAID['no-title']); $('hbTitle').focus(); return; }
     var cat = $('hbCatPick').value;
     var summary = $('hbSummary').value.trim();
+    var aud = $('hbAudPick').value || null;
     var isLink = $('hbKind').value === 'link';
     /* The database holds the scheme in lower case (`handbook_docs_link`). */
     var link = isLink ? $('hbLink').value.trim().replace(/^https:\/\//i, 'https://') : '';
@@ -548,6 +565,10 @@
       kept = path;
       return rpc('handbook_save', { p_id: id, p_title: title, p_category: cat, p_summary: summary || null,
                                     p_link: isLink ? link : (d ? d.link_url : null) })
+        .then(function () {
+          if (aud === ((d && d.department_id) || null)) return null;
+          return rpc('handbook_audience_set', { p_id: id, p_department: aud });
+        })
         .then(function () {
           if (!path) return null;
           return rpc('handbook_add_version', { p_doc: id, p_path: path, p_name: f.name, p_size: f.size,

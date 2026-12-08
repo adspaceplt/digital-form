@@ -31,7 +31,7 @@
     client_requests: 'id client_id contact_id contact_name kind service_id service_label note state fee reply decided_by withdrawn_at created_at updated_at idem recorded_by request_ref decided_by_id recorded_by_id',
     client_services: 'id client_id service_slug label qty rate unit state note created_at archived_at tenure start_on detail term_adjust term_pct quotation_id tax_code tax_code_id',
     public_holidays: 'day name updated_at updated_by',
-    departments: 'key name active in_prize criteria position updated_at updated_by ac_code',
+    departments: 'id key name active in_prize criteria position updated_at updated_by ac_code',
     sources: 'area key name active position updated_at updated_by',
     positions: 'id name active sort updated_at updated_by',
     levels: 'id key name active sort updated_at updated_by',
@@ -57,7 +57,7 @@
     documents: 'id type_id family kind serial client_id member_id issued_at title salutation closing recipient body languages signatory signed source file_url note issued_by idem_key created_at voided_at voided_by void_reason replaces shared_at shared_by supplier_id doc_code issued_by_id shared_by_id voided_by_id template_id template_version',
     doc_templates: 'id name language format internal signed series to_line attention_line address_line date_line use_section use_level tpl_key last_used_at created_by_id created_at updated_at removed_at removed_by_id type_id closing_line',
     drive_assets: 'id client_id drive_id url mime_type width height bytes created_at poster_url',
-    handbook_docs: 'id title category summary link_url current_version archived_at created_at created_by updated_at required created_by_id',
+    handbook_docs: 'id title category summary link_url current_version archived_at created_at created_by updated_at required created_by_id department_id',
     handbook_versions: 'id doc_id version_no file_path file_name file_size mime note created_at created_by created_by_id',
     handbook_texts: 'version_id doc_id body pages created_at',
     link_qrs: 'code slug label active revoked_at created_by created_at created_by_id',
@@ -93,11 +93,11 @@
     perf_commissions: 'id team_member_id client_id description month net_profit pct created_by created_at removed_at removed_by',
     perf_company: 'period revenue profit pool trip_budget entered_by updated_at',
     perf_deleted: 'id team_member_id period serial status printed released_at deleted_at deleted_by reason',
-    perf_dept_scores: 'quarter department c1 c2 c3 c4 c5 critical entered_by updated_at',
+    perf_dept_scores: 'quarter department_id c1 c2 c3 c4 c5 critical entered_by updated_at',
     perf_disputes: 'id review_id version item breach_id reason raised_at decision response before_value after_value decided_by decided_at',
     perf_events: 'id review_id team_member_id actor_id actor_email kind detail created_at',
     perf_initiatives: 'id team_member_id title improves detail link status period done_period decided_by decided_at note created_at updated_at',
-    perf_people: 'team_member_id department role_family runs_ads reviewed updated_at email_code',
+    perf_people: 'team_member_id role_family runs_ads reviewed updated_at email_code',
     perf_recognitions: 'id giver_id team_member_id category note given_on status period decided_by decided_at created_at updated_at',
     perf_reflections: 'team_member_id period proud hard learn shared_at updated_at',
     perf_reviews: 'id team_member_id period status s_output s_accuracy s_delivery s_client s_comms s_initiative r_posting r_timeline r_satisfaction r_pacing r_sla notes improvement review_by reward_step serial reviewer_id released_at dispute_until acknowledged_at finalised_at finalised_by result version rev created_at updated_at evaluated_on opened_at doc_code',
@@ -127,9 +127,9 @@
     sm_report_posts: 'id report_id platform_id posted_on title caption content_type url thumb_data views reach impressions interactions engagements likes comments shares saves notable observation position created_at',
     sm_report_versions: 'id report_id version_no snapshot published_by published_at withdrawn_at withdrawn_by withdraw_reason file_key file_at file_by doc_code file_by_id published_by_id withdrawn_by_id',
     sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id engagement_id',
-    team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
-    access_grid: 'department level jobs ai_on email_on whatsapp_on client_scope',
-    team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to department level jobs'
+    team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
+    access_grid: 'id department_id level jobs ai_on email_on whatsapp_on client_scope',
+    team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to level jobs grid_cell'
   };
   var LIVE_FNS = {
 
@@ -288,6 +288,7 @@
     handbook_ack: 'p_doc',
     handbook_due: '',
     handbook_acks: 'p_doc',
+    handbook_audience_set: 'p_id p_department',
     handbook_archive: 'p_id p_on',
     handbook_delete: 'p_title p_id',
     handbook_save: 'p_summary p_title p_id p_link p_category',
@@ -739,8 +740,8 @@
     quotation_invoice_link_prep: 'p_id p_cycle p_kind', quotation_invoice_link: 'p_id p_cycle p_kind p_bukku p_number p_amount', quotation_invoice_unlink: 'p_id p_cycle p_kind',
     creator_earlier_job_add: 'p_creator p_ref', creator_earlier_job_remove: 'p_id p_restore', creator_bills_take: 'p_creator p_contact p_rows', creator_bills_due: '',
     creator_sheet_get: '', creator_sheet_set: 'p_on p_sheet p_tab', creator_sheet_state: 'p_creator', creator_sheet_claim: 'p_n', creator_sheet_done: 'p_id p_ok p_error',
-    department_save: 'p_key p_name p_in_prize p_criteria',
-    department_ac_code_set: 'p_key p_code',
+    department_save: 'p_id p_name p_in_prize p_criteria',
+    department_ac_code_set: 'p_id p_code',
     personnel_get: 'p_member', personnel_mine: '', personnel_save: 'p_member p_data p_expected',
     personnel_save_mine: 'p_data p_consent p_name p_expected', personnel_terms_set: 'p_member p_join p_status p_type p_probation p_contract_end p_superior',
     personnel_request: 'p_member', personnel_revealed: 'p_member p_field', personnel_file_member: 'p_member', personnel_file_set: 'p_member p_kind p_key',
@@ -748,8 +749,8 @@
     personnel_salary_get: 'p_token p_member', personnel_salary_set: 'p_token p_member p_probation p_confirmed',
     personnel_export: 'p_token', personnel_settings_get: '', personnel_settings_set: 'p_values',
     hr_form_pass: 'p_kind p_name',
-    department_set_active: 'p_key p_on',
-    department_delete: 'p_key',
+    department_set_active: 'p_id p_on',
+    department_delete: 'p_id',
     team_role_delete: 'p_slug p_to',
     access_grid_read: '', access_cell_set: 'p_department p_level p_key p_value',
     team_member_place: 'p_member p_department p_level p_set', team_member_exception_set: 'p_member p_job p_level',
@@ -2290,8 +2291,8 @@
               if (!stillAdmin && !DB.team_members.some(function (t) { return t.id !== r.id && t.active && (t.is_admin || t.role === 'admin'); })) blocked = 'last-admin';
             }
 
-            if (!blocked && 'department' in pending && pending.department != null &&
-                !(DB.departments || []).some(function (d) { return d.key === pending.department; })) blocked = 'team_members_department_fkey';
+            if (!blocked && 'department_id' in pending && pending.department_id != null &&
+                !(DB.departments || []).some(function (d) { return d.id === pending.department_id; })) blocked = 'team_members_department_id_fkey';
             if (!blocked && ('name' in pending || 'email' in pending || 'staff_code' in pending)) {
               var clash = teamClash(Object.assign({}, r, pending), r.id);
               if (clash) blocked = clash.message;
@@ -2304,7 +2305,7 @@
 
         if (table === 'team_roles' && !blocked) DB[table].forEach(function (r) {
           if (String(r[f]) !== String(v) || !r.jobs || r.is_admin) return;
-          if (['access', 'jobs', 'ai_on', 'email_on', 'whatsapp_on', 'sensitive_on', 'client_scope', 'department', 'level'].some(function (k) {
+          if (['access', 'jobs', 'ai_on', 'email_on', 'whatsapp_on', 'sensitive_on', 'client_scope', 'grid_cell', 'level'].some(function (k) {
             return k in pending && JSON.stringify(pending[k] == null ? null : pending[k]) !== JSON.stringify(r[k] == null ? null : r[k]);
           })) blocked = 'grid-held';
         });
@@ -2543,8 +2544,8 @@
 
         if (!err && table === 'team_members' && x.system) err = { code: 'P0001', message: 'system-account' };
         if (!err && table === 'team_members' && (x.removed_at || x.erased_at)) err = { code: 'P0001', message: 'removed' };
-        if (!err && table === 'team_members' && x.department != null && !(DB.departments || []).some(function (d) { return d.key === x.department; }))
-          err = { code: '23503', message: 'insert or update on table "team_members" violates foreign key constraint "team_members_department_fkey"' };
+        if (!err && table === 'team_members' && x.department_id != null && !(DB.departments || []).some(function (d) { return d.id === x.department_id; }))
+          err = { code: '23503', message: 'insert or update on table "team_members" violates foreign key constraint "team_members_department_id_fkey"' };
         if (!err && table === 'team_members') err = teamClash(x, x.id, arr.slice(0, si2));
 
         if (!err && table === 'clients' && x.slug && DB.clients.concat(arr.slice(0, si2)).some(function (o) { return o.slug === x.slug; }))
@@ -4319,7 +4320,7 @@ function cardSlugFree(name, self, email) {
     var out = {
       id: r.id || null, team_member_id: r.team_member_id, period: r.period, month: perfMonth(r.period), status: r.status,
       member: { name: tm.name, staff_code: tm.staff_code || null, designation: tm.designation || null,
-                department: tm.department || null, role_family: tm.role_family || null, runs_ads: Boolean(pp.runs_ads) },
+                department: tm.department_id || null, role_family: tm.role_family || null, runs_ads: Boolean(pp.runs_ads) },
       scores: Object.assign({ output: null, accuracy: null, delivery: null, client: null, comms: null, initiative: null }, r.scores || {}),
       rates: Object.assign({ posting: null, timeline: null, satisfaction: null, pacing: null, sla: null }, r.rates || {}),
       notes: r.notes || {}, improvement: r.improvement || null, review_by: r.review_by || null,
@@ -4484,7 +4485,7 @@ function cardSlugFree(name, self, email) {
           .map(function (t) {
             var c = DB.health_consents.filter(function (x) { return x.team_member_id === t.id; })[0];
             return { id: t.id, name: t.name, staff_code: t.staff_code || null, designation: t.designation || null,
-              department: t.department || null, role: t.role || null,
+              department: t.department_id || null, role: t.role || null,
               consent: c ? { agreed_at: c.agreed_at, withdrawn_at: c.withdrawn_at || null, current: (c.wording || 1) >= healthWordingNow() } : null,
               period: (function () { var pp = healthPeriod(t.id, d0); if (!healthAgreed(t.id)) pp.current = null; return pp; })(),
               moods: c && healthAgreed(t.id) ? (DB.health_moods || []).filter(function (k) { return k.team_member_id === t.id && (k.updated_at || k.created_at) >= c.agreed_at; })
@@ -5818,7 +5819,7 @@ function cardSlugFree(name, self, email) {
       var why = [f.length ? null : 'no-month', e ? 'e-month' : null,
                  l4 ? 'critical-breach' : null, t.active ? null : 'inactive', on ? null : 'not-reviewed'].filter(Boolean);
       var open = DB.perf_reviews.filter(function (r) { return r.team_member_id === t.id && r.status !== 'final' && r.period >= q && r.period < qe; }).length;
-      return { team_member_id: t.id, name: t.name, staff_code: t.staff_code || null, department: t.department || null,
+      return { team_member_id: t.id, name: t.name, staff_code: t.staff_code || null, department: t.department_id || null,
         active: Boolean(t.active), reviewed: on, months: f.length, finals: nfin, open: open, rank: null, average: mean, grade: f.length ? perfGrade(mean, q) : null,
         e_month: e, l4: l4, eligible: !why.length, reasons: why, prize: 0 };
     }).filter(Boolean);
@@ -5835,12 +5836,12 @@ function cardSlugFree(name, self, email) {
       p.rank = i && ppl[i - 1].average === p.average ? ppl[i - 1].rank : i + 1;
     });
     var ds = prizeDepts().map(function (dk) {
-      var dep = dk.key;
-      var s = DB.perf_dept_scores.filter(function (x) { return x.quarter === q && x.department === dep; })[0];
+      var dep = dk.id;
+      var s = DB.perf_dept_scores.filter(function (x) { return x.quarter === q && x.department_id === dep; })[0];
       var total = s ? Math.round((s.c1 + s.c2 + s.c3 + s.c4 + s.c5) * 10) / 10 : null;
       return { department: dep, name: dk.name, names: (dk.criteria || []).slice(), entered: Boolean(s), criteria: s ? [s.c1, s.c2, s.c3, s.c4, s.c5] : null, total: total,
         grade: s ? perfGrade(total, q) : null, critical: Boolean(s && s.critical),
-        members: DB.team_members.filter(function (t) { return t.active && t.department === dep && perfReviewed(t); })
+        members: DB.team_members.filter(function (t) { return t.active && t.department_id === dep && perfReviewed(t); })
           .sort(function (a, b) { return a.name < b.name ? -1 : 1; }).map(function (t) { return t.id; }) };
     });
     var both = ds.every(function (d) { return d.entered; });
@@ -6053,7 +6054,7 @@ function cardSlugFree(name, self, email) {
         if (rwToday() < rwAdd(q, 3)) return { error: 'quarter-open' };
         var nopen = DB.perf_reviews.filter(function (r) { return r.status !== 'final' && r.period >= q && r.period < rwAdd(q, 3); }).length;
         if (nopen) return { error: 'months-open', count: nopen };
-        if (prizeDepts().some(function (d) { return !DB.perf_dept_scores.some(function (x) { return x.quarter === q && x.department === d.key; }); })) return { error: 'dept-scores-needed' };
+        if (prizeDepts().some(function (d) { return !DB.perf_dept_scores.some(function (x) { return x.quarter === q && x.department_id === d.id; }); })) return { error: 'dept-scores-needed' };
         var snap = rwQuarterCalc(q);
         DB.perf_rewards.push({ kind: 'quarter', period: q, snapshot: snap, confirmed_by: m.id, confirmed_at: now });
         perfLog(null, null, 'quarter_confirmed', { key: q, winners: snap.individual.winners, departments: snap.department_prize.winners });
@@ -6063,8 +6064,8 @@ function cardSlugFree(name, self, email) {
         return quarterOut(q);
       }
       if (!rwAdmin()) return { error: 'admin-only' };
-      if (!prizeDepts().some(function (d) { return d.key === a.p_department; })) return { error: 'bad-department' };
-      if ((m.department || null) === a.p_department) return { error: 'own-department' };
+      if (!prizeDepts().some(function (d) { return d.id === a.p_department; })) return { error: 'bad-department' };
+      if ((m.department_id || null) === a.p_department) return { error: 'own-department' };
       if (confirmed('quarter', q)) return { error: 'confirmed' };
       var cr = (a.p_payload || {}).criteria, MX = [25, 25, 20, 15, 15];
       if (!Array.isArray(cr) || cr.length !== 5) return { error: 'bad-payload' };
@@ -6072,11 +6073,11 @@ function cardSlugFree(name, self, email) {
         if (typeof cr[i] !== 'number' || cr[i] < 0 || cr[i] > MX[i] || Math.round(cr[i] * 10) / 10 !== cr[i]) return { error: 'bad-score', index: i + 1, max: MX[i] };
       }
       var crit = Boolean((a.p_payload || {}).critical);
-      var row = DB.perf_dept_scores.filter(function (x) { return x.quarter === q && x.department === a.p_department; })[0];
+      var row = DB.perf_dept_scores.filter(function (x) { return x.quarter === q && x.department_id === a.p_department; })[0];
       var ch = [];
       for (var k = 0; k < 5; k++) if (!row || row['c' + (k + 1)] !== cr[k]) ch.push({ key: 'c' + (k + 1), from: row ? row['c' + (k + 1)] : null, to: cr[k] });
       if (!row || row.critical !== crit) ch.push({ key: 'critical', from: row ? row.critical : null, to: crit });
-      if (!row) { row = { quarter: q, department: a.p_department }; DB.perf_dept_scores.push(row); }
+      if (!row) { row = { quarter: q, department_id: a.p_department }; DB.perf_dept_scores.push(row); }
       row.c1 = cr[0]; row.c2 = cr[1]; row.c3 = cr[2]; row.c4 = cr[3]; row.c5 = cr[4]; row.critical = crit;
       row.entered_by = m.id; row.updated_at = now;
       if (ch.length) perfLog(null, null, 'dept_scored', { key: q, department: a.p_department, changed: ch });
@@ -6552,11 +6553,11 @@ function cardSlugFree(name, self, email) {
         .sort(function (x, y) { return String(x.staff_code || '~' + x.name).localeCompare(String(y.staff_code || '~' + y.name), 'en', { numeric: true }); })
         .map(function (t) {
           var r4 = prsRow(t.id) || {}, s4 = DB.personnel_salaries.filter(function (x) { return x.team_member_id === t.id; })[0] || {};
-          var dep = (DB.departments || []).filter(function (d) { return d.key === t.department; })[0];
+          var dep = (DB.departments || []).filter(function (d) { return d.id === t.department_id; })[0];
           var cd = prsConfirm(r4.join_date, r4.probation_months);
           var sup = r4.superior_id && who(r4.superior_id);
           return { member: t.id, code: t.staff_code || null, name: t.name, designation: t.designation || null, email: t.email,
-            department: t.department || null, department_code: dep ? dep.ac_code || null : null, active: true,
+            department: t.department_id || null, department_code: dep ? dep.ac_code || null : null, active: true,
             data: JSON.parse(JSON.stringify(r4.data || {})), join_date: r4.join_date || null, confirm_date: cd,
             employee_status: r4.employee_status || null, employee_type: r4.employee_type || null, contract_end: r4.contract_end || null,
             superior_code: sup ? sup.staff_code || null : null,
@@ -6587,11 +6588,11 @@ function cardSlugFree(name, self, email) {
     }
     if (name === 'department_ac_code_set') {
       if (!opsGranted('team.settings', 'work')) return { error: 'denied' };
-      var d = (DB.departments || []).filter(function (x) { return x.key === a.p_key; })[0];
+      var d = (DB.departments || []).filter(function (x) { return x.id === a.p_id; })[0];
       if (!d) return { error: 'not-found' };
       var code = String(a.p_code || '').trim().toUpperCase() || null;
       if (code && !/^[A-Z0-9]{2,10}$/.test(code)) return { error: 'bad-code' };
-      if (code && DB.departments.some(function (x) { return x.ac_code === code && x.key !== a.p_key; })) return { error: 'taken' };
+      if (code && DB.departments.some(function (x) { return x.ac_code === code && x.id !== a.p_id; })) return { error: 'taken' };
       if ((d.ac_code || null) !== code) {
         logAct('team.changed', 'Departments', d.name + ' · AutoCount code: ' + (d.ac_code || 'not set') + ' → ' + (code || 'not set'));
         d.ac_code = code;
@@ -7028,7 +7029,7 @@ function cardSlugFree(name, self, email) {
           var pp = DB.perf_people.filter(function (x) { return x.team_member_id === t.id; })[0] || {};
           var rv = DB.perf_reviews.filter(function (x) { return x.team_member_id === t.id && x.period === p; })[0];
           return { team_member_id: t.id, name: t.name, staff_code: t.staff_code || null, active: t.active !== false, designation: t.designation || null,
-            department: t.department || null, role_family: t.role_family || null, runs_ads: Boolean(pp.runs_ads),
+            department: t.department_id || null, role_family: t.role_family || null, runs_ads: Boolean(pp.runs_ads),
             reviewed: perfReviewed(t), breaches: perfLive(t.id, p).length,
             review: rv ? { id: rv.id, status: rv.status, result: perfCalc(rv), dispute_until: rv.dispute_until || null,
               open_disputes: DB.perf_disputes.filter(function (d) { return d.review_id === rv.id && d.version === (rv.version || 1) && !d.decision; }).length } : null };
@@ -7471,7 +7472,7 @@ function cardSlugFree(name, self, email) {
   }
   var WATCH_KIND = { task_late: ['ops', 'ops', 'view'], task_today: ['ops', 'ops', 'view'], lead_followup: ['clients', 'clients.leads', 'view'],
     next_action: ['clients', 'clients.calls', 'view'], client_quiet: ['clients', 'clients', 'view'], set_waiting: ['review', 'review.sets', 'view'],
-    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'manage'] };
+    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'work'] };
   function watchKindOk(kind) {
     var k = WATCH_KIND[kind];
     return !!k && moduleOn(k[0]) && (k[0] !== 'bukku' || moduleOn('clients')) && opsAllowed(k[1], k[2]);
@@ -13002,11 +13003,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
               owSeen[r.id] = 1;
               owItems.push({ client_id: c.id, client: c.name, slug: c.slug || null, kind: k, brand: owBrand(r), report_id: r.id, status: r.status,
                 sent_on: r.sent_on || null, asked: true, task_id: t ? t.id : null, assignee: who, due: due,
-                late: r.status !== 'published' && Date.now() > Date.parse(due) });
+                unsent: r.status === 'published' && !r.sent_on,
+                late: Date.now() > Date.parse(due) && (r.status === 'draft' || (r.status === 'published' && !r.sent_on)) });
             });
             if (!found.length) {
               owItems.push({ client_id: c.id, client: c.name, slug: c.slug || null, kind: k, brand: null, report_id: null, status: 'none',
-                sent_on: null, asked: true, task_id: t ? t.id : null, assignee: who, due: due, late: Date.now() > Date.parse(due) });
+                sent_on: null, asked: true, task_id: t ? t.id : null, assignee: who, due: due, unsent: false, late: Date.now() > Date.parse(due) });
             }
           });
         });
@@ -13023,7 +13025,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var due = owDue(r.period_end);
         owItems.push({ client_id: c.id, client: c.name, slug: c.slug || null, kind: r.kind || 'social', brand: owBrand(r), report_id: r.id,
           status: r.status, sent_on: r.sent_on || null, asked: false, task_id: null, assignee: null, due: due,
-          late: r.status !== 'published' && Date.now() > Date.parse(due) });
+          unsent: r.status === 'published' && !r.sent_on,
+          late: Date.now() > Date.parse(due) && (r.status === 'draft' || (r.status === 'published' && !r.sent_on)) });
       });
       return { period: owP, items: owItems };
     }
@@ -14913,10 +14916,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var a = compose(jobs);
         return Object.keys(a).some(function (k) { return (k === 'activity' || k.indexOf('activity.') === 0) && a[k] !== 'none'; });
       };
-      var dept = function (k) { return (DB.departments || []).filter(function (d) { return d.key === k; })[0]; };
+      var dept = function (id) { return (DB.departments || []).filter(function (d) { return d.id === id; })[0]; };
       var isAdmin = agMe && opsAccess(agMe).admin;
       DB.access_grid = DB.access_grid || [];
-      if (name === 'access_grid_read') agOut = opsAllowed('team', 'view') ? JSON.parse(JSON.stringify(DB.access_grid)) : null;
+
+      var cellJson = function (c) { var o = JSON.parse(JSON.stringify(c)); o.department = o.department_id; delete o.department_id; return o; };
+      if (name === 'access_grid_read') agOut = opsAllowed('team', 'view') ? DB.access_grid.map(cellJson) : null;
       else if (['team_member_place', 'team_member_reports_set'].indexOf(name) > -1 && !opsAllowed('team', 'manage')) agOut = { error: 'denied' };
       else if (['team_member_place', 'team_member_reports_set'].indexOf(name) < 0 && !isAdmin) agOut = { error: 'admin-only' };
       else if (name === 'access_cell_set') {
@@ -14927,14 +14932,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
           : ['ai_on', 'email_on', 'whatsapp_on'].indexOf(k) > -1 ? ['on', 'off'].indexOf(v) < 0
           : k === 'client_scope' ? ['all', 'own'].indexOf(v) < 0 : true) agOut = { error: JOBS.concat(['ai_on', 'email_on', 'whatsapp_on', 'client_scope']).indexOf(k) < 0 ? 'bad-key' : 'bad-value' };
         else {
-          var c = DB.access_grid.filter(function (x) { return x.department === d.key && x.level === agA.p_level; })[0];
-          if (!c) { c = { department: d.key, level: agA.p_level, jobs: {}, ai_on: false, email_on: false, whatsapp_on: false, client_scope: 'all' }; JOBS.forEach(function (j) { c.jobs[j] = 'none'; }); DB.access_grid.push(c); }
+          var c = DB.access_grid.filter(function (x) { return x.department_id === d.id && x.level === agA.p_level; })[0];
+          if (!c) { c = { id: 'g-' + d.key + '-' + agA.p_level, department_id: d.id, level: agA.p_level, jobs: {}, ai_on: false, email_on: false, whatsapp_on: false, client_scope: 'all' }; JOBS.forEach(function (j) { c.jobs[j] = 'none'; }); DB.access_grid.push(c); }
           var was = k === 'client_scope' ? c.client_scope : k.slice(-3) === '_on' ? (c[k] ? 'on' : 'off') : (c.jobs[k] || 'none');
           if (was === v) agOut = { ok: true, same: true };
           else {
             var nx = JSON.parse(JSON.stringify(c));
             if (k === 'client_scope') nx.client_scope = v; else if (k.slice(-3) === '_on') nx[k] = v === 'on'; else nx.jobs[k] = v;
-            var groups = DB.team_roles.filter(function (r) { return r.jobs && !r.is_admin && r.department === d.key && r.level === agA.p_level; });
+            var groups = DB.team_roles.filter(function (r) { return r.jobs && !r.is_admin && r.grid_cell === c.id; });
             if (groups.length && clash(nx.client_scope, nx.jobs)) agOut = { error: 'scope-activity' };
             else {
               Object.assign(c, nx);
@@ -14945,7 +14950,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 DB.team_members.forEach(function (m) { if (m.role === r.slug) restamp(m); });
               });
               logAct('team.group_changed', d.name + ' · ' + lvName(agA.p_level), JW[k] + ': ' + VW[was] + ' → ' + VW[v]);
-              agOut = { ok: true, groups: groups.length, cell: JSON.parse(JSON.stringify(c)) };
+              agOut = { ok: true, groups: groups.length, cell: cellJson(c) };
             }
           }
         }
@@ -14961,14 +14966,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
           } else if (LVS.indexOf(agA.p_level) < 0) agOut = { error: 'bad-level' };
           else if (!dept(agA.p_department)) agOut = { error: 'not-found' };
           else {
-            var cell = DB.access_grid.filter(function (x) { return x.department === agA.p_department && x.level === agA.p_level; })[0];
+            var cell = DB.access_grid.filter(function (x) { return x.department_id === agA.p_department && x.level === agA.p_level; })[0];
             if (!cell) agOut = { error: 'no-cell' };
             else {
-              r1 = DB.team_roles.filter(function (r) { return r.jobs && !r.is_admin && r.department === cell.department && r.level === cell.level; })[0];
+              r1 = DB.team_roles.filter(function (r) { return r.jobs && !r.is_admin && r.grid_cell === cell.id; })[0];
               if (!r1 && !isAdmin) agOut = { error: 'admin-only' };
               else if (!r1) {
-                r1 = { slug: cell.department + '-' + cell.level, name: dept(cell.department).name + ' · ' + lvName(cell.level),
-                  is_admin: false, position: DB.team_roles.length + 1, department: cell.department, level: cell.level, jobs: JSON.parse(JSON.stringify(cell.jobs)),
+                r1 = { slug: dept(cell.department_id).key + '-' + cell.level, name: dept(cell.department_id).name + ' · ' + lvName(cell.level),
+                  is_admin: false, position: DB.team_roles.length + 1, grid_cell: cell.id, level: cell.level, jobs: JSON.parse(JSON.stringify(cell.jobs)),
                   access: compose(cell.jobs), sensitive_on: sens(cell.jobs), ai_on: cell.ai_on, email_on: cell.email_on, whatsapp_on: cell.whatsapp_on,
                   client_scope: cell.client_scope, updated_at: new Date().toISOString() };
                 DB.team_roles.push(r1);
@@ -14983,7 +14988,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (r1.jobs) Object.keys(m.access_plus || {}).forEach(function (j) { if (m.access_plus[j] !== (r1.jobs[j] || 'none')) plus[j] = m.access_plus[j]; });
               if (Object.keys(plus).length && clash(r1.client_scope, Object.assign({}, r1.jobs, plus))) agOut = { error: 'scope-activity' };
               else {
-                m.role = r1.slug; m.access_plus = plus; if (r1.department) m.department = r1.department;
+
+                m.role = r1.slug; m.access_plus = plus;
                 restamp(m);
                 logAct('team.changed', m.name, 'Access: ' + (g0 ? g0.name : 'None') + ' → ' + r1.name);
                 agOut = { ok: true, role: r1.slug };
@@ -15289,20 +15295,27 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var da = args || {}, dOut, dMe = opsMe();
       DB.departments = DB.departments || [];
       var dByKey = function (k) { return DB.departments.filter(function (d) { return d.key === k; })[0]; };
+
+      var dById = function (id) { return DB.departments.filter(function (d) { return d.id === id; })[0]; };
+      var dNamed = function (id) {
+        return DB.team_members.some(function (t) { return t.department_id === id; }) ||
+          (DB.perf_dept_scores || []).some(function (x) { return x.department_id === id; }) ||
+          (DB.handbook_docs || []).some(function (x) { return x.department_id === id; }) ||
+          (DB.team_roles || []).some(function (r) { var c = (DB.access_grid || []).filter(function (g) { return g.id === r.grid_cell; })[0];
+            return c && c.department_id === id && DB.team_members.some(function (t) { return t.role === r.slug; }); });
+      };
       if (name === 'departments_list') {
         dOut = !dMe ? { error: 'denied' } : DB.departments.slice().sort(function (a, b) {
           return (a.position - b.position) || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
         }).map(function (d) {
-          return { key: d.key, name: d.name, active: d.active, in_prize: d.in_prize, criteria: (d.criteria || []).slice(), ac_code: d.ac_code || null,
-            members: DB.team_members.filter(function (t) { return t.department === d.key && t.active; }).length,
+          return { id: d.id, key: d.key, name: d.name, active: d.active, in_prize: d.in_prize, criteria: (d.criteria || []).slice(), ac_code: d.ac_code || null,
+            members: DB.team_members.filter(function (t) { return t.department_id === d.id && t.active; }).length,
 
-            in_records: DB.team_members.some(function (t) { return t.department === d.key; }) ||
-              (DB.perf_people || []).some(function (x) { return x.department === d.key; }) ||
-              (DB.perf_dept_scores || []).some(function (x) { return x.department === d.key; }) };
+            in_records: dNamed(d.id) };
         });
       } else if (!opsGranted('team.settings', 'work')) dOut = { error: 'denied' };
       else if (name === 'department_set_active') {
-        var dsa = dByKey(da.p_key);
+        var dsa = dById(da.p_id);
         if (!dsa) dOut = { error: 'not-found' };
         else {
           if (dsa.active !== Boolean(da.p_on)) {
@@ -15313,26 +15326,29 @@ function opsCodeRange(cid, period, ty, src, seq) {
         }
       } else if (name === 'department_delete' && !opsGranted('team.settings', 'manage')) dOut = { error: 'denied' };
       else if (name === 'department_delete') {
-        var ddl = dByKey(da.p_key);
-        var dIn = DB.team_members.filter(function (t) { return t.department === da.p_key; }).length;
+        var ddl = dById(da.p_id);
+        var dIn = DB.team_members.filter(function (t) { return t.department_id === da.p_id; }).length;
         if (!ddl) dOut = { error: 'not-found' };
-        else if (dIn || (DB.perf_people || []).some(function (p) { return p.department === da.p_key; }) ||
-                 (DB.perf_dept_scores || []).some(function (x) { return x.department === da.p_key; })) dOut = { error: 'in-use', members: dIn };
+        else if (dNamed(da.p_id)) dOut = { error: 'in-use', members: dIn };
         else {
+
+          var dCells = (DB.access_grid || []).filter(function (g) { return g.department_id === ddl.id; }).map(function (g) { return g.id; });
+          DB.team_roles = (DB.team_roles || []).filter(function (r) { return dCells.indexOf(r.grid_cell) < 0; });
+          DB.access_grid = (DB.access_grid || []).filter(function (g) { return g.department_id !== ddl.id; });
           DB.departments = DB.departments.filter(function (d) { return d !== ddl; });
           logAct('team.changed', 'Departments', 'Removed: ' + ddl.name);
           dOut = { ok: true };
         }
       } else {
-        var dName = String(da.p_name || '').replace(/\s+/g, ' ').trim(), dOld = da.p_key ? dByKey(da.p_key) : null, dCrit = null;
+        var dName = String(da.p_name || '').replace(/\s+/g, ' ').trim(), dOld = da.p_id ? dById(da.p_id) : null, dCrit = null;
         var cr0 = da.p_criteria;
         if (Array.isArray(cr0) && cr0.length) {
           dCrit = cr0.length === 5 && cr0.every(function (c) { var t = String(c == null ? '' : c).replace(/\s+/g, ' ').trim(); return typeof c === 'string' && t.length >= 2 && t.length <= 60; })
             ? cr0.map(function (c) { return String(c).replace(/\s+/g, ' ').trim(); }) : 'bad';
         }
         if (dName.length < 2 || dName.length > 40) dOut = { error: 'bad-name' };
-        else if (da.p_key && !dOld) dOut = { error: 'not-found' };
-        else if (DB.departments.some(function (d) { return d.name.toLowerCase() === dName.toLowerCase() && d.key !== da.p_key; })) dOut = { error: 'taken' };
+        else if (da.p_id && !dOld) dOut = { error: 'not-found' };
+        else if (DB.departments.some(function (d) { return d.name.toLowerCase() === dName.toLowerCase() && d.id !== da.p_id; })) dOut = { error: 'taken' };
         else if (dCrit === 'bad') dOut = { error: 'bad-criteria' };
         else if (da.p_in_prize && !dCrit) dOut = { error: 'criteria-needed' };
         else if (!dOld) {
@@ -15341,10 +15357,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (base.length < 2) base = 'dept';
           var dk = base, dn = 1;
           while (dByKey(dk)) { dn++; dk = base + dn; }
-          DB.departments.push({ key: dk, name: dName, active: true, in_prize: Boolean(da.p_in_prize), criteria: dCrit,
+          var dId = 'd-' + dk;
+          DB.departments.push({ id: dId, key: dk, name: dName, active: true, in_prize: Boolean(da.p_in_prize), criteria: dCrit,
             position: DB.departments.reduce(function (m, d) { return Math.max(m, d.position || 0); }, 0) + 1 });
           logAct('team.changed', 'Departments', 'Added: ' + dName + (da.p_in_prize ? ' · in the department prize' : ''));
-          dOut = { ok: true, key: dk };
+          dOut = { ok: true, id: dId, key: dk };
         } else {
           var mv = [];
           if (dOld.name !== dName) mv.push('Name: ' + dOld.name + ' → ' + dName);
@@ -15354,7 +15371,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             logAct('team.changed', 'Departments', dOld.name + ' · ' + mv.join(' · '));
             dOld.name = dName; dOld.in_prize = Boolean(da.p_in_prize); dOld.criteria = dCrit;
           }
-          dOut = { ok: true, key: dOld.key };
+          dOut = { ok: true, id: dOld.id, key: dOld.key };
         }
       }
       persist();
@@ -16275,7 +16292,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             DB.ops_notifications = DB.ops_notifications || [];
             (DB.team_members || []).forEach(function (tm) {
               var acc = tm.access || {}, lv = acc['campaigns.creators'] || acc.campaigns;
-              if (!tm.active || tm.removed_at || tm.system || tm.department !== 'marketing' || (!(tm.is_admin || tm.role === 'admin') && (!lv || lv === 'none'))) return;
+              if (!tm.active || tm.removed_at || tm.system || !(DB.departments || []).some(function (d) { return d.key === 'marketing' && d.id === tm.department_id; }) || (!(tm.is_admin || tm.role === 'admin') && (!lv || lv === 'none'))) return;
               notePush({ id: nid('nt'), team_member_id: tm.id, task_id: null, kind: 'creator.details',
                 title: 'Payment details to review · ' + cpC.name,
                 body: cpRef + ' · Sent on the creator page',
@@ -22079,7 +22096,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'rpc:analytics_read_delete': ['team.analytics', 'p_id', 'AI analysis', 'analytics_reads', 'id', 'period'],
         'rpc:announcement_delete': ['team.announce', 'p_id', 'Announcement', 'announcements', 'id', 'body_en'],
         'rpc:campaign_file_delete': ['campaigns.files_delete', 'p_file', 'Approved file'],
-        'rpc:department_delete': ['team.settings', 'p_key', 'Department', 'departments', 'key', 'name'],
+        'rpc:department_delete': ['team.settings', 'p_id', 'Department', 'departments', 'id', 'name'],
         'rpc:asset_delete': ['team.assets', 'p_id', 'Asset', 'assets', 'id', 'ref'],
         'rpc:asset_type_delete': ['team.settings', 'p_id', 'Asset type', 'asset_types', 'id', 'name'],
         'rpc:industry_delete': ['team.settings', 'p_id', 'Industry', 'industries', 'id', 'name'],
@@ -22496,7 +22513,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (eEmail.length < 5 || eEmail.length > 160 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(eEmail)) return eNo('bad-email');
         if (!(DB.team_roles || []).some(function (r) { return r.slug === ev.role; })) return eNo('bad-role');
         if (!/^[A-Z0-9]{3,8}$/.test(eStaff)) return eNo('bad-staff');
-        if (!(DB.departments || []).some(function (d) { return d.key === ev.department && d.active !== false; })) return eNo('bad-department');
+        if (!(DB.departments || []).some(function (d) { return d.id === ev.department && d.active !== false; })) return eNo('bad-department');
         if (ePos.length < 2 || ePos.length > 80) return eNo('bad-position');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(eDay) || eDay < '2023-08-14' || eDay > '2099-12-31') return eNo('bad-day');
         var eDm = eTm(ev.dm);
@@ -22509,7 +22526,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (eRoleRow.is_admin && !(eMe.is_admin || eMe.role === 'admin')) return eNo('refused', { reason: 'admin-only' });
         var eDigits = String(ec.phone || '').replace(/\D/g, '').length;
         var eId = nid('t');
-        DB.team_members.push({ id: eId, name: ec.name, email: eEmail, role: ev.role, staff_code: eStaff, designation: ePos, position_id: ePid, department: ev.department,
+        DB.team_members.push({ id: eId, name: ec.name, email: eEmail, role: ev.role, staff_code: eStaff, designation: ePos, position_id: ePid, department_id: ev.department,
           mobile: eDigits >= 8 && eDigits <= 15 ? ec.phone : null, active: true, access: Object.assign({}, eRoleRow.access || {}),
           is_admin: !!eRoleRow.is_admin, card_key: (function () { var k = ''; while (k.length < 8) k += '23456789abcdefghjkmnpqrstuvwxyz'.charAt(Math.floor(Math.random() * 31)); return k; })(), card_on: true, card_mobile: true, created_at: eNow, updated_at: eNow });
         var eType = (ectr2.terms || {}).type;
@@ -22551,8 +22568,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'welcome_kit_mine') {
         var mw = DB.team_welcome.filter(function (w) { return w.member_id === eMe.id; })[0];
         if (!mw || mw.acked_at) return eOk({ due: false });
-        var mdm = eTm(mw.dm_id), mdep = (DB.departments || []).filter(function (d) { return d.key === eMe.department; })[0];
-        var kit = { name: eMe.name, first_day: mw.first_day, staff_code: eMe.staff_code, department: mdep ? mdep.name : undefined,
+        var mdm = eTm(mw.dm_id), mdep = (DB.departments || []).filter(function (d) { return d.id === eMe.department_id; })[0];
+        var kit = { name: eMe.name, first_day: mw.first_day, staff_code: eMe.staff_code, department_name: mdep ? mdep.name : undefined,
           designation: eMe.designation, email: eMe.email, dm: mdm ? { name: mdm.name, mobile: mdm.mobile || undefined } : undefined,
           sections: JSON.parse(JSON.stringify(DB.welcome_kit.sections)) };
         Object.keys(kit).forEach(function (k) { if (kit[k] == null) delete kit[k]; });
@@ -24573,7 +24590,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
     }
 
-    if (['handbook_required_set', 'handbook_opened', 'handbook_ack', 'handbook_due', 'handbook_acks'].indexOf(name) > -1) {
+    if (['handbook_required_set', 'handbook_opened', 'handbook_ack', 'handbook_due', 'handbook_acks', 'handbook_audience_set'].indexOf(name) > -1) {
       var haOut = (function () {
         var me2 = opsMe();
         if (!me2) return { error: 'denied' };
@@ -24586,18 +24603,33 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (haAdm(me2)) return { ok: true, due: [] };
           return { ok: true, due: (DB.handbook_docs || []).filter(function (d) {
             var r = haRead(me2.id, d);
-            return d.required && !d.archived_at && ((d.current_version || 0) > 0 || d.link_url) && !(r && r.acked_at);
+
+            return d.required && !d.archived_at && ((d.current_version || 0) > 0 || d.link_url) && !(r && r.acked_at) &&
+              (!d.department_id || d.department_id === me2.department_id);
           }).sort(function (a, b) { return a.title < b.title ? -1 : 1; }).map(function (d) {
             var r = haRead(me2.id, d);
             return { id: d.id, version: d.current_version || 0, opened: Boolean(r && r.opened_at) };
           }) };
         }
-        if (name === 'handbook_required_set' || name === 'handbook_acks') {
+        if (name === 'handbook_required_set' || name === 'handbook_acks' || name === 'handbook_audience_set') {
           if (!opsGranted('team.handbook', 'work')) return { error: 'denied' };
           if (!haDoc) return { error: 'not-found' };
+          if (name === 'handbook_audience_set') {
+            var hDep = haArgs.p_department || null;
+            var dOf = function (id) { return (DB.departments || []).filter(function (x) { return x.id === id; })[0]; };
+            if (hDep && !(dOf(hDep) && dOf(hDep).active)) return { error: 'bad-department' };
+            if ((haDoc.department_id || null) === hDep) return { ok: true, changed: false };
+            DB.activity_log.push({ id: nid('a'), actor: me2.name, action: 'handbook.edited', subject: haDoc.title,
+              detail: 'Department: ' + (haDoc.department_id && dOf(haDoc.department_id) ? dOf(haDoc.department_id).name : 'All departments') + ' → ' + (hDep ? dOf(hDep).name : 'All departments'),
+              created_at: new Date().toISOString() });
+            haDoc.department_id = hDep;
+            haDoc.updated_at = new Date().toISOString();
+            persist();
+            return { ok: true };
+          }
           if (name === 'handbook_acks') {
             return { ok: true, version: haDoc.current_version || 0, people: DB.team_members.filter(function (m) {
-              return m.active === true && !m.removed_at && !haAdm(m);
+              return m.active === true && !m.removed_at && !haAdm(m) && (!haDoc.department_id || m.department_id === haDoc.department_id);
             }).map(function (m) {
               var r = haRead(m.id, haDoc) || {};
               return { name: m.name, opened_at: r.opened_at || null, acked_at: r.acked_at || null };
