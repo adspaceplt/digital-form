@@ -4097,7 +4097,7 @@ language sql immutable parallel safe as $$
                     'creator.code', 'creator.links', 'creator.links_restored',
                     'creator.links_self', 'creator.off', 'creator.on', 'creator.removed',
                     'creator.updated') then 'campaigns'
-    when action in ('assistant.call', 'assistant.followup', 'client.action_done', 'client.action_reopened', 'client.added',
+    when action in ('assistant.call', 'assistant.client', 'assistant.followup', 'client.action_done', 'client.action_reopened', 'client.added',
                     'client.billing', 'client.brand', 'client.deleted', 'client.edited',
                     'client.quotation', 'client.review_on', 'client.service', 'client.service_changed',
                     'client.service_deleted', 'client.service_removed', 'client.service_restored', 'client.stage', 'client.touch',
@@ -79664,7 +79664,7 @@ create or replace function public.activity_routine(p_action text)
 returns boolean
 language sql immutable parallel safe set search_path = public as $$
   select coalesce(p_action in (
-    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.followup',
+    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.client', 'assistant.followup',
     'assistant.meeting', 'assistant.report', 'assistant.schedule', 'assistant.set', 'assistant.stage',
     'assistant.taken', 'assistant.task', 'assistant.whatsapp', 'campaign.bulk',
     'campaign.closed', 'campaign.dates', 'campaign.file_added', 'campaign.file_hidden',
@@ -100812,6 +100812,47 @@ begin
 end $$;
 
 -- END OF PERFORMANCE LIVE REVIEW
+
+
+-- HANDBOOK TEXT FOR THE ASSISTANT ---------------------------------------------
+/* A Handbook version's words, read from its file as it is added
+   (2026-12-08; QR: the Assistant answers from a document's contents), so
+   the Assistant quotes the passage a question asks about, not the title.
+   Read under the Handbook's own access (`is_team()` while its module is on,
+   as `handbook_versions`);
+   written only by `handbook_text_set`, at the Handbook's adding level
+   (`team.handbook`), never by the table. Gone with its version. */
+create table if not exists public.handbook_texts (
+  version_id  uuid primary key references public.handbook_versions(id) on delete cascade,
+  doc_id      uuid not null references public.handbook_docs(id) on delete cascade,
+  body        text not null,
+  pages       integer,
+  created_at  timestamptz not null default now()
+);
+create index if not exists handbook_texts_doc_idx on public.handbook_texts (doc_id);
+alter table public.handbook_texts enable row level security;
+revoke all on public.handbook_texts from anon;
+drop policy if exists handbook_texts_read on public.handbook_texts;
+create policy handbook_texts_read on public.handbook_texts for select to authenticated using (public.is_team() and public.module_on('handbook'));
+
+create or replace function public.handbook_text_set(p_version uuid, p_body text, p_pages integer)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_doc uuid;
+begin
+  if not public.ops_granted('team.handbook', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  select hv.doc_id into v_doc from public.handbook_versions hv where hv.id = p_version;
+  if v_doc is null then return jsonb_build_object('error', 'not-found'); end if;
+  if btrim(coalesce(p_body, '')) = '' then return jsonb_build_object('error', 'empty'); end if;
+  insert into public.handbook_texts (version_id, doc_id, body, pages)
+  values (p_version, v_doc, left(p_body, 500000), case when p_pages > 0 then p_pages end)
+  on conflict (version_id) do update set body = excluded.body, pages = excluded.pages, created_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.handbook_text_set(uuid, text, integer) from public, anon;
+grant execute on function public.handbook_text_set(uuid, text, integer) to authenticated;
+-- END OF HANDBOOK TEXT FOR THE ASSISTANT
 
 select public.functions_tidy();
 
