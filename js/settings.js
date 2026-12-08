@@ -715,7 +715,7 @@
     add('roles', 'Roles and access', 'team', [['Roles and access', (admin() && roleList ? roleList.map(function (r) {
       return { id: 'role-' + r.slug, name: r.name, kind: 'open', meta: r.meta,
         open: function (btn) { if (W.ADspaceTeam) W.ADspaceTeam.openRole(r.slug, btn); } };
-    }) : []).concat([admin() && W.ADspaceTeam && { id: 'roleadd', name: 'Add role', kind: 'act', act: 'Add role', meta: 'Start from another role, or from no access',
+    }) : []).concat([admin() && W.ADspaceTeam && { id: 'roleadd', name: 'Add role', kind: 'act', act: 'Add role', meta: '',
       open: function (btn) { W.ADspaceTeam.addRole(btn); } }])]]);
     add('hiring', 'Hiring', 'team', [
       ['Candidates', [
