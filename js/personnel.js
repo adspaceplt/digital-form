@@ -953,7 +953,7 @@
   }
   function exportAC(opener) {
     unlocked(function go(tok) { refs().then(function (ok) {
-      if (!ok) { teamSay('The employee records could not be loaded.'); return; }
+      if (!ok) { teamSay('The countries and banks could not be loaded. Please try again.'); return; }
       call('personnel_export', { p_token: tok }, function (d) {
         if (relock(d, go)) return;
         if (d.error) { teamSay(said(d)); return; }

@@ -524,12 +524,7 @@
     }).catch(() => null);
   }
 
-  /* The database's reference lists (`reference_lists`, audit release 6,
-     2026-12-08): banks, countries and employment types, read once a page
-     and the one copy every script reads instead of typing a list. Answers
-     a promise of { banks, countries, employment_types, payout } (`payout`:
-     the payout banks' words in the list's order); refused on a failed read,
-     which is tried again at the next ask. */
+  /* The reference lists, read once a page (docs/rules/mechanisms.md). */
   let listsRead = null;
   function lists() {
     if (!listsRead) {
