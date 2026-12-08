@@ -473,7 +473,7 @@
         return items.filter(function (x) { return x.status !== 'review' && (x.status !== 'published' || (x.unsent && x.late)); }).map(function (x) {
           var c = { slug: x.slug, id: x.client_id };
           return { name: (SM && SM.titleOf ? SM.titleOf({ kind: x.kind }) : x.kind) + ', ' + lastMonth().short,
-                   meta: [x.brand || x.client, x.status === 'published' ? 'Published, not sent' : STAGE_WORD[x.status] || x.status].filter(Boolean).join(' · '), tag: 'Report', client: x.client_id,
+                   meta: [x.brand || x.client, x.status === 'published' ? 'Not sent' : STAGE_WORD[x.status] || x.status].filter(Boolean).join(' · '), tag: 'Report', client: x.client_id,
                    who: x.assignee || '', late: Boolean(x.late), days: x.late ? reportLateDays(x) : 0,
                    since: x.late ? daysWord(reportLateDays(x)) + ' late' : 'Due ' + dateWord(x.due), tone: x.late ? '' : 'off',
                    taskId: x.task_id || null, src: 'owed',
