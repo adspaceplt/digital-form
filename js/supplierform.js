@@ -20,10 +20,9 @@
   var esc = window.ADspaceWords.esc;
   var W = window.ADspaceWords.of({ en: {} }).en;
 
-  /* What supplier_values_check accepts, in its order. */
-  var BANKS = ['Maybank', 'CIMB', 'Hong Leong Bank', 'RHB', 'BSN', 'UOB', 'OCBC', 'AmBank', 'Bank Islam', 'Public Bank',
-    'Alliance Bank', 'Standard Chartered Bank', 'Touch N Go Digital', '[SG] DBS/POSB', '[SG] OCBC', '[SG] UOB', '[SG] CIMB',
-    '[SG] Maybank', '[SG] Bank of China'];
+  /* What supplier_values_check accepts, in its order: the payout banks of
+     the one list (`ADspaceAPI.lists`), read beside the form. */
+  var BANKS = [];
   /* A Malaysian or Singapore number, as supplier_number_ok reads it. */
   function numberOk(t, mobile) {
     var d = String(t || '').replace(/\D/g, ''), sg = null, my = null;
@@ -337,15 +336,17 @@
   /* The authorisation is read beside the form: an open form without it is
      the page's failure. */
   Promise.all([db.rpc('supplier_form_read', { p_key: key }),
-    window.ADspaceTpl.lines(['consent.supplier']).catch(function () { return null; })]).then(function (both) {
+    window.ADspaceTpl.lines(['consent.supplier']).catch(function () { return null; }),
+    API.lists().catch(function () { return null; })]).then(function (both) {
     var r = both[0];
     var d = r.data || {};
     if (r.error) throw r.error;
     if (d.error === 'expired') state = 'expired';
     else if (d.error === 'submitted') { state = 'submitted'; reqRef = d.request_ref || ''; }
     else if (d.error || !d.ok) state = 'bad';
-    else if (!both[1]) state = 'fail';
+    else if (!both[1] || !both[2]) state = 'fail';
     else {
+      BANKS = both[2].payout;
       info = d; state = 'open'; typed.name = d.name || '';
       if (d.purpose === 'update') {
         update = true; bankHeld = Boolean(d.bank_held); nricHeld = Boolean(d.nric_held);

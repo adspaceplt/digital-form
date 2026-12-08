@@ -8,8 +8,8 @@
 --
 -- WHAT CHANGED
 --   * `quote_line_label(p_totals, p_line)` (internal): on a quotation of two
---     brands or more, the line's brand name before its name ("Laman
---     Waringin · Social Media Services · Plan B (Meta)"); else the line's
+--     brands or more, the line's brand name before its name ("Example
+--     Heights · Social Media Services · Plan B (Meta)"); else the line's
 --     own name.
 --   * `quotation_review` (the service lines made on approval),
 --     `quotation_offer` (the To quote lines of a Letter of Offer) and

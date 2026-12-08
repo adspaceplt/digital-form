@@ -687,10 +687,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     filed from and to. `contact_greeting(salutation, name)` greets with the
     salutation and the whole name (the salutation said once), else the whole
     name, never its first word (a creator and a colleague alike; 2026-11-11,
-    "Kai Sin but Kai only"; `2026-11-11-greeting-by-whole-name.sql`). A name after its
+    "Mei Ling but Mei only"; `2026-11-11-greeting-by-whole-name.sql`). A name after its
     salutation says one salutation: one the name opens on gives way to the
     one set (`ADspaceWords.person` on every page, `contact_named` in SQL,
-    `2026-10-29-salutation-said-once.sql`; 2026-10-29: Mrs Ms Agnes Ang).
+    `2026-10-29-salutation-said-once.sql`; 2026-10-29: Mrs Ms Jane Roe).
   - WhatsApp: a username field with `@` prefilled (letters, digits, `.` and `_`;
     a pasted `wa.me/@name` taken whole). `client_contacts.whatsapp` holds
     `@name` or the number: the field shows a username alone, never a number

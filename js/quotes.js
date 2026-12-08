@@ -2545,7 +2545,7 @@
   /* A line with a stepper takes its count from the stepper alone: a Qty
      typed on it before 2026-11-07 is moved into the stepper as the sheet
      opens, and none is ever sent beside it, so the two never differ
-     (Betelnut, 2026-11-07: the stepper read 2, the line kept 1). */
+     (Example Brand, 2026-11-07: the stepper read 2, the line kept 1). */
   function stepQtys(move) {
     Object.keys(B.edits || {}).forEach(function (k) {
       var e = B.edits[k], step = e && e.qty != null && stepperOf(k);

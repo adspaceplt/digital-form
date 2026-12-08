@@ -61,20 +61,23 @@
                { key: 'ads', name: 'Social Media Advertising Report', seg: 'Advertising Report' }];
   var TYPE_WORD = {};
   TYPES.forEach(function (t) { TYPE_WORD[t.key] = t.name; });
-  var PLATFORMS = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['rednote', 'rednote'],
-                   ['youtube', 'YouTube'], ['linkedin', 'LinkedIn'], ['x', 'X'], ['threads', 'Threads'],
-                   ['douyin', '抖音'], ['pinterest', 'Pinterest'], ['dianping', '大众点评'], ['other', 'Other']];
-  var PLATFORM_WORD = {};
-  PLATFORMS.forEach(function (p) { PLATFORM_WORD[p[0]] = p[1]; });
-  /* A platform the database's list does not hold (2026-10-06): kept as
-     `other` with its name in `platform_name`; the list offers the ones the
-     team uses by name, and Other asks for the name. */
+  /* An account's platform is Settings' one list (PLATFORMS, 2026-12-08),
+     read with the report. A platform the list does not hold (2026-10-06):
+     kept as `other` with its name in `platform_name`; the account sheet
+     offers the ones the team uses by name, and Other asks for the name. */
   var NAMED = { douyin: '抖音', pinterest: 'Pinterest', dianping: '大众点评' };
+  function accPlats(held) {
+    var list = window.ADspaceAPI.platformList('social', held);
+    var other = list.filter(function (p) { return p.key === 'other'; });
+    return list.filter(function (p) { return p.key !== 'other'; }).map(function (p) { return [p.key, p.name]; })
+      .concat(Object.keys(NAMED).map(function (k) { return [k, NAMED[k]]; }))
+      .concat(other.map(function (p) { return [p.key, p.name]; }));
+  }
   /* A name kept before it was renamed (2026-10-07: Douyin reads 抖音); a
      report past draft cannot be edited, so the old word is read as the new. */
   var RENAMED = { 'Douyin': '抖音' };
   function platName(a) { var n = String((a && a.platform_name) || '').trim(); return RENAMED[n] || n; }
-  function platWord(a) { return platName(a) || PLATFORM_WORD[a && a.platform] || (a && a.platform) || ''; }
+  function platWord(a) { return platName(a) || (a && a.platform ? window.ADspaceAPI.platformWord(a.platform) : ''); }
   var METRICS = [['views', 'Views'], ['reach', 'Reach'], ['impressions', 'Impressions'], ['interactions', 'Interactions'],
                  ['engagements', 'Engagements'], ['likes', 'Likes'], ['comments', 'Comments'], ['shares', 'Shares'], ['saves', 'Saves']];
   var METRIC_WORD = {};
@@ -582,7 +585,8 @@
       db.from('sm_reports').select('*').eq('id', id).maybeSingle(),
       db.from('sm_report_platforms').select('*').eq('report_id', id).order('position', { ascending: true }),
       db.from('sm_report_posts').select('*').eq('report_id', id).order('posted_on', { ascending: true }).order('position', { ascending: true }),
-      db.from('sm_report_versions').select('id, version_no, published_at, published_by, published_by_id, withdrawn_at, withdrawn_by, withdrawn_by_id, withdraw_reason, file_key, file_at').eq('report_id', id).order('version_no', { ascending: false })
+      db.from('sm_report_versions').select('id, version_no, published_at, published_by, published_by_id, withdrawn_at, withdrawn_by, withdrawn_by_id, withdraw_reason, file_key, file_at').eq('report_id', id).order('version_no', { ascending: false }),
+      window.ADspaceAPI.platforms().catch(function () { return []; })
     ]).then(function (got) {
       var box = host.querySelector('.rp-editbox');
       var bad = got.filter(function (r) { return r.error; })[0];
@@ -770,7 +774,7 @@
     return { n: n, of: 1 + groups.length };
   }
   /* Every amount the Advertising Report's commentary states is one the
-     report itself holds (2026-11-13: CraftStone's October summary read
+     report itself holds (2026-11-13: Example Stone's October summary read
      S$11.62 a lead where its own tables read S$12.19). The figures it may
      say: each ad's spend, cost per result and purchase value; each
      objective's spend and cost per result, every ad counted (and with a
@@ -883,7 +887,7 @@
       if (st.open && st.open.id === r.id && done) done();
     }).catch(function () { st.prevText = { id: r.id, text: '' }; if (done) done(); });
   }
-  /* Figures add up (2026-11-17, Huna: Step 1 read RM 1,542.54 spent while
+  /* Figures add up (2026-11-17, Example Employment: Step 1 read RM 1,542.54 spent while
      its objectives added up to RM 1,988.48, and nothing said so; the user:
      "whats the purpose of the audit seriously??"). Needs no Meta: Step 1
      never below what its ads add up to, each ad account's figures held and
@@ -899,7 +903,7 @@
     /* A total held against the sum of its parts: each part is rounded to
        the sen on its own (an ad's, an objective's spend), so the sum may
        stand up to half a sen a part above the account's own total, which
-       Meta rounds once (2026-11-18: Laman Waringin's previous period read
+       Meta rounds once (2026-11-18: Example Heights's previous period read
        RM 3,401.38 against three objectives adding up to RM 3,401.40, and
        the report could not be submitted). `parts` is how many were added;
        the total is rounded once too, so the two stand at most half a sen
@@ -3111,7 +3115,7 @@
     var box = sheetShell('rpAccSheet', 'Account',
       '<section class="fsec"><h4 class="fsec-h">Account</h4>' +
         '<div class="row fgrid"><div><label class="field-label" for="rpAccPlatform">Platform</label><select class="select" id="rpAccPlatform">' +
-          PLATFORMS.map(function (p) { return '<option value="' + p[0] + '">' + esc(p[1]) + '</option>'; }).join('') + '</select></div>' +
+          accPlats(a ? [a.platform] : []).map(function (p) { return '<option value="' + esc(p[0]) + '">' + esc(p[1]) + '</option>'; }).join('') + '</select></div>' +
         '<div><label class="field-label" for="rpAccName">Handle</label><input class="input" id="rpAccName" type="text" autocapitalize="off" spellcheck="false" placeholder="@adspace.advertising"></div></div>' +
         '<div class="row" id="rpAccPlatNameRow" hidden><div><label class="field-label" for="rpAccPlatName">Platform name</label>' +
           '<input class="input" id="rpAccPlatName" type="text" maxlength="40" aria-required="true" autocomplete="off"></div></div>' +
@@ -3141,7 +3145,7 @@
        on one platform read apart (the user, 2026-10-01); a new account
        takes the client's handle for the platform from Brand, and follows
        the platform picked while it still holds that. */
-    var HANDLE_COL = { instagram: 'handle_ig', facebook: 'handle_fb', tiktok: 'handle_tiktok', rednote: 'handle_xhs' };
+    var HANDLE_COL = { instagram: 'handle_ig', facebook: 'handle_fb', tiktok: 'handle_tiktok', xhs: 'handle_xhs' };
     var handleFor = function (pl) {
       var h = String((st.client || {})[HANDLE_COL[pl]] || '').trim();
       return h && pl !== 'facebook' && h.charAt(0) !== '@' ? '@' + h : h;
@@ -4783,7 +4787,7 @@
   var AD_PLATS = [['meta', 'Meta'], ['tiktok', 'TikTok']];
   function adPlat(a) { return a && a.platform === 'tiktok' ? 'tiktok' : 'meta'; }
   function adPlatWord(k) { return k === 'tiktok' ? 'TikTok' : 'Meta'; }
-  /* Ad accounts (2026-11-17, Huna: two ad accounts, Step 1 holding the
+  /* Ad accounts (2026-11-17, Example Employment: two ad accounts, Step 1 holding the
      first one's figures alone). Each ad account's own reach, impressions
      and amount spent sit in `ads_totals.accounts`, by its Account ID with
      its name; with two accounts or more Step 1's impressions and amount
@@ -5142,7 +5146,7 @@
     };
     acctBoxes.forEach(function (sec) { sec.addEventListener('input', paintSums); });
     paintSums();
-    /* The previous period from a published report (2026-11-17, Huna): the
+    /* The previous period from a published report (2026-11-17, Example Employment): the
        figures it was shown with, filled in; typing over one makes them
        typed figures. */
     var from = t.prev_from || null, fromGroups = t.prev_groups || null, filling = false, typed = !!t.prev_typed;
@@ -5777,7 +5781,7 @@
   }
   /* With no Objective column (an export without it), the result type names
      it: Reach and ad recall are awareness, a lead form leads, a link click
-     traffic (2026-11-16, the user: Laman Waringin's reach ads were filed as
+     traffic (2026-11-16, the user: Example Heights's reach ads were filed as
      Leads, the sheet's default). */
   function objectiveOfResult(v) {
     var x = String(v || '').toLowerCase().trim();

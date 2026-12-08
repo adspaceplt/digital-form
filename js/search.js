@@ -36,7 +36,7 @@
 
   /* ---- The query ---------------------------------------------------------
      What PostgREST is sent. A value inside `or()` is double quoted, because a
-     comma, a full stop or a bracket (an email, "Dale & Cecil (SG)") would
+     comma, a full stop or a bracket (an email, "Doe & Carter (SG)") would
      otherwise be read as the filter's own grammar; the quote and the
      backslash cannot be escaped reliably, and `%` and `*` are wildcards, so
      all four are dropped from what is typed. */
@@ -145,7 +145,6 @@
     });
   }
   function stageOf(v) { return (W.stage && W.stage[v]) || ''; }
-  var PLATFORM = { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
   function hostOf(url) { return String(url || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
 
@@ -372,7 +371,7 @@
       row: function (k) {
         var plats = [];
         (k.creator_profiles || []).forEach(function (p) {
-          var w = PLATFORM[p.platform];
+          var w = p.platform ? window.ADspaceAPI.platformWord(p.platform) : '';
           if (w && plats.indexOf(w) < 0) plats.push(w);
         });
         return {

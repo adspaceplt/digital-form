@@ -412,7 +412,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     Report of its client and brand not asked for that ends before it starts,
     from the version the client was shown (`sm_report_create_for`, kept as
     `ads_totals.prev_from`; `2026-11-17-ads-report-compares-with.sql`; the
-    user, 2026-11-17: a report asked for in between became Huna's
+    user, 2026-11-17: a report asked for in between became Example Employment's
     comparison), and Step 1's Compare with offers every published one ending
     before it; the one chosen stands as read values, never fields (the
     user, 2026-11-18: what the client was sent is not touched; a correction
@@ -427,7 +427,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     just before) for the team to type its figures, and the team ticks a
     client's true first month.
   - One row per ad and objective.
-  - Ad accounts (2026-11-17, Huna: Step 1 held one of two accounts): Step 1
+  - Ad accounts (2026-11-17, Example Employment: Step 1 held one of two accounts): Step 1
     keeps each ad account's own reach, impressions and amount spent
     (`ads_totals.accounts`, by Account ID with Meta's name), written by
     that account's import (its account row) or typed in Step 1 a section an
@@ -450,8 +450,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     an import leaves out an ad with no results. A total held against the
     sum of its lines (ads, objectives) allows only the rounding Meta makes,
     each line rounded to the sen alone and the total once: half a sen a
-    line and half for the total, never a percentage (2026-11-18, Laman
-    Waringin: RM 3,401.38 against objectives adding up to 3,401.40 could
+    line and half for the total, never a percentage (2026-11-18, Example
+    Heights: RM 3,401.38 against objectives adding up to 3,401.40 could
     not be submitted); a figure compared with its published report is
     held to the sen. A previous period that reads as its published report
     is never held for its objectives against its amount spent: it is what
@@ -487,7 +487,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     Starts and Ends held inside the period, else the reporting range. Rates:
     a Hook or Hold rate column's formula is found from the rows; without one,
     hook is 3-second plays over impressions and hold ThruPlays over 3-second
-    plays. Rows from two ad accounts are refused. With no Objective column an ad's objective is the one its result type names (Reach and ad recall Awareness, Leads Leads, link clicks Traffic; `objectiveOfResult`), the sheet's Default objective only where none is named (2026-11-16, Laman Waringin's reach ads filed as Leads). The result type comes from
+    plays. Rows from two ad accounts are refused. With no Objective column an ad's objective is the one its result type names (Reach and ad recall Awareness, Leads Leads, link clicks Traffic; `objectiveOfResult`), the sheet's Default objective only where none is named (2026-11-16, Example Heights's reach ads filed as Leads). The result type comes from
     the first row naming one (never `mixed`), read as its word
     (`ADspaceSmReport.resultWord`). The creator code (`_000` to `_999`) is
     dropped on import and hidden on the list and the PDF

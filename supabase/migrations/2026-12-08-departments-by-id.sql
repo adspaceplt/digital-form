@@ -1019,6 +1019,7 @@ declare
   v_dm uuid;
   v_mobile text;
   v_type text;
+  v_et public.employment_types;
   v_id uuid;
 begin
   if me.id is null or not public.ops_granted('team.hiring', 'manage') then return jsonb_build_object('error', 'denied'); end if;
@@ -1065,11 +1066,10 @@ begin
     when raise_exception or insufficient_privilege then return jsonb_build_object('error', 'refused', 'reason', sqlerrm);
   end;
   v_type := ctr.terms->>'type';
-  insert into public.personnel_records (team_member_id, join_date, employee_status, employee_type, probation_months,
+  select * into v_et from public.employment_types e where e.key = v_type;
+  insert into public.personnel_records (team_member_id, join_date, employment_type_id, employee_status, employee_type, probation_months,
                                         contract_end, superior_id, updated_by)
-  values (v_id, v_day,
-    case v_type when 'permanent' then 'Permanent' when 'contract' then 'Contract' when 'intern' then 'Interns' when 'part_time' then 'Part time' end,
-    case v_type when 'permanent' then 'FT' when 'part_time' then 'PT' else 'CT' end,
+  values (v_id, v_day, v_et.id, v_et.ac_status, v_et.ac_type,
     coalesce(nullif(ctr.terms->>'probation_months', '')::int, 0),
     nullif(ctr.terms->>'end', '')::date, v_dm, me.id)
   on conflict (team_member_id) do nothing;

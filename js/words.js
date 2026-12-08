@@ -350,7 +350,7 @@
 
   /* A contact's name after its salutation, the salutation said once
      (2026-10-29): one the name already opens on gives way to the one set,
-     never both (Mrs Ms Agnes Ang); two-word titles whole, never Tan. As
+     never both (Mrs Ms Jane Roe); two-word titles whole, never Tan. As
      `contact_named` reads it in SQL. */
   var SAL_LEAD = /^(dato'? sri|datin sri|datuk sri|tan sri|puan sri|mrs|mr|ms|miss|mdm|madam|dr|prof|dato'?|datin|datuk|tun|tuan|puan|encik|cik)\.?\s+/i;
   W.person = function (sal, name) {
