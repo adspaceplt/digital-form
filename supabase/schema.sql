@@ -89564,73 +89564,6 @@ revoke all on function public.access_value_word(text) from public, anon, authent
 
 /* A colleague placed in a cell, a fixed set or Admin, at Team Full control.
    A cell without a group gets one now (an admin's, by its guard). */
-create or replace function public.team_member_place(p_member uuid, p_department text, p_level text, p_set text)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  m public.team_members;
-  g public.access_grid;
-  r public.team_roles;
-  was public.team_roles;
-  v_dept text;
-  v_slug text;
-  v_plus jsonb;
-begin
-  if me.id is null or not public.allowed('team', 'manage') then return jsonb_build_object('error', 'denied'); end if;
-  select * into m from public.team_members x where x.id = p_member and x.removed_at is null for update;
-  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
-  select * into was from public.team_roles x where x.slug = m.role;
-  if p_set is not null then
-    select * into r from public.team_roles x where x.slug = p_set and x.jobs is null;
-    if r.slug is null then return jsonb_build_object('error', 'not-found'); end if;
-  else
-    if p_level is null or p_level not in ('intern', 'executive', 'lead', 'director') then
-      return jsonb_build_object('error', 'bad-level');
-    end if;
-    select d.name into v_dept from public.departments d where d.key = p_department;
-    if v_dept is null then return jsonb_build_object('error', 'not-found'); end if;
-    select * into g from public.access_grid x where x.department = p_department and x.level = p_level;
-    if g.department is null then return jsonb_build_object('error', 'no-cell'); end if;
-    select * into r from public.team_roles x
-     where x.jobs is not null and x.department = p_department and x.level = p_level
-       and not coalesce(x.is_admin, false)
-     order by x.position, x.slug limit 1;
-    if r.slug is null then
-      v_slug := p_department || '-' || p_level;
-      if exists (select 1 from public.team_roles x where x.slug = v_slug) then
-        v_slug := v_slug || '-' || substr(md5(random()::text), 1, 4);
-      end if;
-      insert into public.team_roles (slug, name, position, department, level, jobs, ai_on, email_on,
-                                     whatsapp_on, client_scope, access, sensitive_on)
-      values (v_slug, v_dept || ' · ' || initcap(p_level),
-              coalesce((select max(x.position) from public.team_roles x), 0) + 1,
-              g.department, g.level, g.jobs, g.ai_on, g.email_on, g.whatsapp_on, g.client_scope,
-              public.access_compose(g.jobs),
-              coalesce(g.jobs ->> 'client_money', 'none') <> 'none' or coalesce(g.jobs ->> 'payments', 'none') <> 'none')
-      returning * into r;
-    end if;
-  end if;
-  if r.slug = m.role then return jsonb_build_object('ok', true, 'same', true, 'role', r.slug); end if;
-  /* An exception equal to the new cell is no exception; a set or Admin
-     holds none. */
-  v_plus := case when r.jobs is null then '{}'::jsonb else
-    coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each_text(m.access_plus) e
-               where e.value is distinct from coalesce(r.jobs ->> e.key, 'none')), '{}'::jsonb) end;
-  if coalesce(r.client_scope, 'all') = 'own' and v_plus <> '{}'::jsonb
-     and exists (select 1 from jsonb_each_text(public.access_compose(r.jobs || v_plus)) e
-                  where (e.key = 'activity' or e.key like 'activity.%') and e.value <> 'none') then
-    return jsonb_build_object('error', 'scope-activity');
-  end if;
-  update public.team_members x
-     set role = r.slug, access_plus = v_plus,
-         department = coalesce(r.department, x.department)
-   where x.id = m.id;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', m.name, 'Access: ' || coalesce(was.name, 'None') || ' → ' || r.name);
-  return jsonb_build_object('ok', true, 'role', r.slug);
-end $$;
-revoke all on function public.team_member_place(uuid, text, text, text) from public, anon, authenticated;
-grant execute on function public.team_member_place(uuid, text, text, text) to authenticated;
 
 /* An exception on one colleague, over their cell, by an admin. */
 
@@ -91877,148 +91810,6 @@ end $$;
 revoke all on function public.creator_payments_queue(date) from public, anon;
 grant execute on function public.creator_payments_queue(date) to authenticated;
 
-create or replace function public.payments_cash_flow(p_currency text default null)
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v_today date := (now() at time zone public.agency_tz())::date;
-  v_from date;
-  v_y1 date;
-  v_m0 date;
-  v_wk0 date;
-  v_scope jsonb;
-  v_all boolean;
-  v_cur text;
-  v_curs jsonb;
-  v_weeks jsonb;
-  v_later jsonb;
-  v_months jsonb;
-  v_cats jsonb;
-  v_late jsonb;
-  v_tot jsonb;
-  v_read timestamptz;
-  v_in jsonb;
-  v_out jsonb;
-begin
-  if me.id is null or not public.allowed('clients.billing', 'manage') or not public.analytics_on() then
-    return jsonb_build_object('error', 'denied');
-  end if;
-  v_scope := public.invoice_scope();
-  if v_scope ? 'error' then return jsonb_build_object('error', v_scope ->> 'error'); end if;
-  v_all := coalesce((v_scope ->> 'all')::boolean, false);
-  v_from := (v_today - interval '24 months')::date;
-  v_y1 := (v_today - interval '12 months')::date;
-  v_m0 := (date_trunc('month', v_today) - interval '11 months')::date;
-  v_wk0 := v_today - (extract(isodow from v_today)::integer - 1);
-
-  /* Read once: every open instalment owed to us, and every document of
-     ours (an open bill a row an instalment). */
-  select coalesce(jsonb_agg(jsonb_build_object('due', (t ->> 'due')::date, 'amt', (t ->> 'open')::numeric,
-           'late', (t ->> 'due')::date < v_today, 'currency', x.currency)), '[]'::jsonb)
-    into v_in
-    from public.payment_docs(v_scope, v_from) x
-    cross join lateral jsonb_array_elements(x.terms) t
-   where x.balance > 0;
-  select coalesce(jsonb_agg(jsonb_build_object('src', b.source, 'due', coalesce((t ->> 'due')::date, b.due),
-           'amt', coalesce((t ->> 'open')::numeric, 0), 'late', coalesce((t ->> 'due')::date < v_today, false),
-           'currency', b.currency, 'paid_on', b.paid_on, 'amount', b.amount, 'category', b.category, 'balance', b.balance)), '[]'::jsonb)
-    into v_out
-    from public.payments_book(v_today) b
-    left join lateral jsonb_array_elements(case when b.balance > 0 then b.terms else '[]'::jsonb end) t on true
-   where b.source <> 'client' and (b.balance > 0 or coalesce(b.paid_on, b.doc_date) >= v_m0)
-     and (v_all or (b.source in ('creator', 'supplier') and b.client_id is not null and public.client_seen(b.client_id, 'view')));
-
-  select coalesce(jsonb_agg(c.currency order by c.currency <> public.agency('currency'), c.currency), '[]'::jsonb) into v_curs
-    from (select x.currency from public.payment_docs(v_scope, v_from) x union select co.currency from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric)) c;
-  v_cur := case when p_currency is not null and v_curs ? p_currency then p_currency
-                when v_curs ? public.agency('currency') or jsonb_array_length(v_curs) = 0 then public.agency('currency')
-                else v_curs ->> 0 end;
-
-  with wk as (
-    select g as n, v_wk0 + g * 7 as start from generate_series(0, 12) g
-  ), i as (
-    select case when late then v_wk0 else due end as at, amt, late from jsonb_to_recordset(v_in) as ci(due date, amt numeric, late boolean, currency text) where currency = v_cur
-  ), o as (
-    select case when late then v_wk0 else due end as at, amt, late, src from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric) where currency = v_cur and amt > 0
-  )
-  select jsonb_agg(jsonb_build_object('start', wk.start,
-           'in', coalesce((select sum(i.amt) from i where i.at >= wk.start and i.at < wk.start + 7), 0),
-           'in_overdue', coalesce((select sum(i.amt) from i where i.late and i.at >= wk.start and i.at < wk.start + 7), 0),
-           'out', coalesce((select sum(o.amt) from o where o.at >= wk.start and o.at < wk.start + 7), 0),
-           'out_overdue', coalesce((select sum(o.amt) from o where o.late and o.at >= wk.start and o.at < wk.start + 7), 0),
-           'suppliers', coalesce((select sum(o.amt) from o where o.src = 'supplier' and o.at >= wk.start and o.at < wk.start + 7), 0),
-           'creators', coalesce((select sum(o.amt) from o where o.src = 'creator' and o.at >= wk.start and o.at < wk.start + 7), 0),
-           'other', coalesce((select sum(o.amt) from o where o.src = 'other' and o.at >= wk.start and o.at < wk.start + 7), 0))
-           order by wk.n),
-         jsonb_build_object(
-           'in', coalesce((select sum(i.amt) from i where i.at >= v_wk0 + 91), 0),
-           'out', coalesce((select sum(o.amt) from o where o.at >= v_wk0 + 91), 0))
-    into v_weeks, v_later
-    from wk;
-
-  /* What stands open today, the Dashboard's tiles and the tab's head. */
-  select jsonb_build_object(
-      'receivable', coalesce((select sum(amt) from jsonb_to_recordset(v_in) as ci(due date, amt numeric, late boolean, currency text) where currency = v_cur), 0),
-      'receivable_overdue', coalesce((select sum(amt) from jsonb_to_recordset(v_in) as ci(due date, amt numeric, late boolean, currency text) where currency = v_cur and late), 0),
-      'payable', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric) where currency = v_cur), 0),
-      'payable_overdue', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric) where currency = v_cur and late), 0),
-      'suppliers', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric) where currency = v_cur and src = 'supplier'), 0),
-      'creators', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric) where currency = v_cur and src = 'creator'), 0),
-      'other', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric) where currency = v_cur and src = 'other'), 0))
-    into v_tot;
-
-  /* Twelve months of what was paid: an invoice or a bill once paid in full,
-     on the day it was; an expense on its date. Invoiced on each invoice's
-     date. A document's row is counted once (the out rows repeat a bill's
-     terms, so a paid one, which holds none, stands once). */
-  with m as (
-    select (v_m0 + make_interval(months => g))::date as m from generate_series(0, 11) g
-  ), inv as (
-    select x.amount, x.paid_on, x.doc_date, x.balance from public.payment_docs(v_scope, v_from) x where x.currency = v_cur
-  ), paid as (
-    select src, paid_on, amount from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric) where currency = v_cur and coalesce(balance, 0) <= 0 and paid_on is not null
-  )
-  select jsonb_agg(jsonb_build_object('month', m.m,
-           'invoiced', coalesce((select sum(inv.amount) from inv where inv.doc_date >= m.m and inv.doc_date < (m.m + interval '1 month')::date), 0),
-           'in', coalesce((select sum(inv.amount) from inv where inv.balance <= 0 and inv.paid_on >= m.m and inv.paid_on < (m.m + interval '1 month')::date), 0),
-           'suppliers', coalesce((select sum(p.amount) from paid p where p.src = 'supplier' and p.paid_on >= m.m and p.paid_on < (m.m + interval '1 month')::date), 0),
-           'creators', coalesce((select sum(p.amount) from paid p where p.src = 'creator' and p.paid_on >= m.m and p.paid_on < (m.m + interval '1 month')::date), 0),
-           'other', coalesce((select sum(p.amount) from paid p where p.src = 'other' and p.paid_on >= m.m and p.paid_on < (m.m + interval '1 month')::date), 0),
-           'expenses', coalesce((select sum(p.amount) from paid p where p.src = 'expense' and p.paid_on >= m.m and p.paid_on < (m.m + interval '1 month')::date), 0))
-           order by m.m)
-    into v_months from m;
-
-  /* The other bills' and expenses' categories over the 12 months, as Bukku
-     names the account (never payroll), the largest first. */
-  select coalesce(jsonb_agg(jsonb_build_object('category', c.category, 'amount', c.amount, 'count', c.n) order by c.amount desc, c.category), '[]'::jsonb)
-    into v_cats
-    from (select coalesce(category, '') as category, sum(amount) as amount, count(*) as n
-            from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text, paid_on date, amount numeric, category text, balance numeric)
-           where currency = v_cur and src in ('other', 'expense') and coalesce(balance, 0) <= 0 and paid_on >= v_m0
-           group by coalesce(category, '')) c;
-
-  /* The clients paying furthest past the due date over 12 months. */
-  select coalesce(jsonb_agg(l.j order by l.late desc, l.name), '[]'::jsonb) into v_late from (
-    select jsonb_build_object('client', x.client_id, 'name', min(x.client_name), 'slug', min(x.slug),
-             'days_late', round(avg(greatest(0, x.paid_on - x.due)), 1), 'paid', count(*),
-             'open', coalesce((select sum(y.balance) from public.payment_docs(v_scope, v_from) y
-                                where y.client_id = x.client_id and y.currency = v_cur and y.balance > 0), 0)) as j,
-           round(avg(greatest(0, x.paid_on - x.due)), 1) as late, min(x.client_name) as name
-      from public.payment_docs(v_scope, v_from) x
-     where x.client_id is not null and x.currency = v_cur and x.balance <= 0 and x.paid_on > v_y1
-     group by x.client_id
-    having avg(greatest(0, x.paid_on - x.due)) > 0
-     order by 2 desc
-     limit 10) l;
-
-  select max(m.read_at) into v_read from public.bukku_doc_marks m;
-  return jsonb_build_object('ok', true, 'today', v_today, 'currency', v_cur, 'currencies', v_curs, 'all', v_all,
-    'totals', v_tot, 'weeks', v_weeks, 'later', v_later, 'months', v_months, 'categories', v_cats, 'late', v_late,
-    'read_at', v_read);
-end $$;
-revoke all on function public.payments_cash_flow(text) from public, anon;
-grant execute on function public.payments_cash_flow(text) to authenticated;
 
 create or replace function public.pos_attach(p_id uuid, p_hitpay text, p_url text, p_expires timestamptz, p_by uuid)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
@@ -93065,58 +92856,6 @@ revoke all on function public.source_delete(text, text) from public, anon;
 grant execute on function public.source_delete(text, text) to authenticated;
 
 /* The checks every write of a candidate's details makes. */
-create or replace function public.hiring_values(p jsonb)
-returns jsonb language plpgsql stable set search_path = public as $$
-declare
-  o jsonb := '{}'::jsonb;
-  v text;
-  d text;
-begin
-  if p ? 'name' then
-    v := regexp_replace(btrim(coalesce(p->>'name', '')), '\s+', ' ', 'g');
-    if char_length(v) < 2 or char_length(v) > 120 then return jsonb_build_object('error', 'bad-name'); end if;
-    o := o || jsonb_build_object('name', v);
-  end if;
-  if p ? 'email' then
-    v := lower(btrim(coalesce(p->>'email', '')));
-    if v !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(v) > 160 then return jsonb_build_object('error', 'bad-email'); end if;
-    o := o || jsonb_build_object('email', v);
-  end if;
-  if p ? 'phone' then
-    v := btrim(coalesce(p->>'phone', ''));
-    d := regexp_replace(v, '[^0-9]', '', 'g');
-    if v <> '' and (char_length(d) < 8 or char_length(d) > 15 or v !~ '^\+?[0-9 ()-]+$') then
-      return jsonb_build_object('error', 'bad-phone');
-    end if;
-    o := o || jsonb_build_object('phone', nullif(v, ''));
-  end if;
-  if p ? 'position' then
-    v := regexp_replace(btrim(coalesce(p->>'position', '')), '\s+', ' ', 'g');
-    if char_length(v) < 2 or char_length(v) > 80 then return jsonb_build_object('error', 'bad-position'); end if;
-    o := o || jsonb_build_object('position', v);
-  end if;
-  -- A key of Hiring's list (SOURCES, 2026-12-07); an inactive one stands on
-  -- the record that holds it, the sheet offering it only there.
-  if p ? 'source' then
-    v := coalesce(p->>'source', '');
-    if not exists (select 1 from public.sources s where s.area = 'hiring' and s.key = v) then
-      return jsonb_build_object('error', 'bad-source');
-    end if;
-    o := o || jsonb_build_object('source', v);
-  end if;
-  if p ? 'cv_url' then
-    v := btrim(coalesce(p->>'cv_url', ''));
-    if v <> '' and (v !~ '^https://[^\s"''<>`\\]+$' or char_length(v) > 500) then return jsonb_build_object('error', 'bad-cv'); end if;
-    o := o || jsonb_build_object('cv_url', nullif(v, ''));
-  end if;
-  if p ? 'note' then
-    v := btrim(coalesce(p->>'note', ''));
-    if char_length(v) > 2000 then return jsonb_build_object('error', 'too-long'); end if;
-    o := o || jsonb_build_object('note', nullif(v, ''));
-  end if;
-  return o;
-end $$;
-revoke all on function public.hiring_values(jsonb) from public, anon, authenticated;
 
 -- END OF SOURCES -------------------------------------------------------------
 select public.functions_tidy();
@@ -93612,118 +93351,6 @@ returns text language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.source_name(text, text) from public, anon, authenticated;
 
-create or replace function public.hiring_save(p_id uuid, p_values jsonb, p_expected timestamptz)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  v_role text := public.hiring_role(p_id);
-  c public.hiring_candidates;
-  v jsonb;
-  v_path text;
-  v_said text[] := '{}';
-  k text;
-  w text[] := array['name', 'Name', 'email', 'Email', 'phone', 'Phone', 'position', 'Position', 'source', 'Source',
-                    'cv_url', 'CV link', 'note', 'Note'];
-  i int;
-begin
-  if v_role is null then return jsonb_build_object('error', 'not-found'); end if;
-  if v_role <> 'admin' then return jsonb_build_object('error', 'denied'); end if;
-  select * into c from public.hiring_candidates where id = p_id for update;
-  if c.id is null or c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
-  if p_expected is not null and c.updated_at is distinct from p_expected then
-    return jsonb_build_object('error', 'stale', 'updated_at', c.updated_at);
-  end if;
-  v := public.hiring_values(coalesce(p_values, '{}'::jsonb) - 'cv_path' - 'cv_name');
-  if v ? 'error' then return v; end if;
-  if p_values ? 'cv_path' then
-    v_path := nullif(btrim(coalesce(p_values->>'cv_path', '')), '');
-    if v_path is not null and (v_path not like c.id::text || '/%' or v_path ~ '\.\.' or char_length(v_path) > 300) then
-      return jsonb_build_object('error', 'bad-cv');
-    end if;
-    if v_path is distinct from c.cv_path then v_said := v_said || case when v_path is null then 'CV file removed' else 'CV file added' end; end if;
-  end if;
-  if v ? 'email' and lower(v->>'email') is distinct from lower(c.email) and exists (
-       select 1 from public.hiring_candidates x where lower(x.email) = v->>'email' and x.id <> c.id
-          and x.removed_at is null and x.stage not in ('hired', 'closed')) then
-    return jsonb_build_object('error', 'taken');
-  end if;
-  for i in 1 .. array_length(w, 1) by 2 loop
-    k := w[i];
-    if v ? k and (v->>k) is distinct from (to_jsonb(c)->>k) then
-      v_said := v_said || (w[i + 1] || case when k in ('note', 'cv_url', 'email', 'phone') then ' changed'
-                  when k = 'source' then ': ' || coalesce(public.source_name('hiring', c.source), 'not set') || ' → ' ||
-                    coalesce(public.source_name('hiring', v->>'source'), 'not set')
-                  else ': ' || coalesce(to_jsonb(c)->>k, 'not set') || ' → ' || coalesce(v->>k, 'not set') end);
-    end if;
-  end loop;
-  if array_length(v_said, 1) is null then return jsonb_build_object('ok', true, 'same', true, 'updated_at', c.updated_at); end if;
-  update public.hiring_candidates x set
-    name = coalesce(v->>'name', x.name), email = coalesce(v->>'email', x.email),
-    phone = case when v ? 'phone' then v->>'phone' else x.phone end,
-    position = coalesce(v->>'position', x.position), source = coalesce(v->>'source', x.source),
-    cv_url = case when v ? 'cv_url' then v->>'cv_url' else x.cv_url end,
-    cv_path = case when p_values ? 'cv_path' then v_path else x.cv_path end,
-    cv_name = case when p_values ? 'cv_path' then case when v_path is null then null
-                else left(coalesce(nullif(btrim(p_values->>'cv_name'), ''), 'CV'), 200) end else x.cv_name end,
-    note = case when v ? 'note' then v->>'note' else x.note end,
-    updated_at = now()
-   where x.id = p_id returning * into c;
-  perform public.hiring_log(p_id, 'candidate.edited', array_to_string(v_said, ' · '));
-  return jsonb_build_object('ok', true, 'updated_at', c.updated_at);
-end $$;
-grant execute on function public.hiring_save(uuid, jsonb, timestamptz) to authenticated;
-
-create or replace function public.hiring_add(p_values jsonb, p_idem text)
-returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  v jsonb;
-  c public.hiring_candidates;
-  v_dup public.hiring_candidates;
-  v_owner uuid;
-begin
-  if me.id is null or not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  if coalesce(p_idem, '') !~ '^[A-Za-z0-9-]{8,64}$' then return jsonb_build_object('error', 'bad-request'); end if;
-  perform pg_advisory_xact_lock(hashtext('hiring_add:' || p_idem));
-  select * into c from public.hiring_candidates where idem = p_idem;
-  if c.id is not null then return jsonb_build_object('ok', true, 'id', c.id, 'again', true); end if;
-  /* The Owner: the colleague adding it unless the sheet names another, or
-     none (HR may leave it; 2026-11-29, the user: the portal suggests, the
-     person decides). */
-  if p_values ? 'owner' then
-    if nullif(p_values->>'owner', '') is not null then
-      begin v_owner := (p_values->>'owner')::uuid; exception when others then return jsonb_build_object('error', 'bad-colleague'); end;
-      if not exists (select 1 from public.team_members t where t.id = v_owner and t.active and t.removed_at is null and not t.system) then
-        return jsonb_build_object('error', 'bad-colleague');
-      end if;
-    end if;
-  else
-    v_owner := me.id;
-  end if;
-  v := public.hiring_values((p_values - 'owner') || jsonb_build_object(
-    'name', coalesce(p_values->>'name', ''), 'email', coalesce(p_values->>'email', ''),
-    'position', coalesce(p_values->>'position', ''), 'source', coalesce(p_values->>'source', '')));
-  if v ? 'error' then return v; end if;
-  select * into v_dup from public.hiring_candidates
-   where lower(email) = v->>'email' and removed_at is null and stage not in ('hired', 'closed') limit 1;
-  if v_dup.id is not null then
-    return jsonb_build_object('error', 'taken', 'id', v_dup.id, 'name', v_dup.name);
-  end if;
-  insert into public.hiring_candidates (name, email, phone, position, source, cv_url, note, link_key, idem, created_by)
-  values (v->>'name', v->>'email', v->>'phone', v->>'position', v->>'source', v->>'cv_url', v->>'note',
-          public.new_link_key(), p_idem, me.id)
-  returning * into c;
-  if v_owner is not null then
-    insert into public.hiring_people (candidate_id, team_member_id, role, added_by) values (c.id, v_owner, 'owner', me.id);
-    if v_owner <> me.id then
-      insert into public.ops_notifications (team_member_id, kind, title, body, link)
-      values (v_owner, 'hiring.added', 'You were added to a candidate', c.position || ' · Owner · added by ' || me.name,
-              'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=hiring&candidate=' || c.id);
-    end if;
-  end if;
-  perform public.hiring_log(c.id, 'candidate.added', c.position || ' · ' || public.source_name('hiring', c.source) || coalesce(' · ' || c.request_ref, ''));
-  return jsonb_build_object('ok', true, 'id', c.id);
-end $$;
-grant execute on function public.hiring_add(jsonb, text) to authenticated;
 
 -- END OF HIRING SOURCE NAMES -----------------------------------------------------
 
@@ -94514,19 +94141,6 @@ revoke all on function public.onboarding_may() from public, anon, authenticated;
 
 /* A candidate's step: an offer's or contract's answer HR's alone (Hiring
    at Manage); Hiring at Edit, as an Owner, the times chosen or asked for. */
-create or replace function public.hiring_row(c public.hiring_candidates, p_role text)
-returns jsonb language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('id', c.id, 'name', c.name, 'position', c.position, 'source', c.source, 'stage', c.stage,
-    'created_at', c.created_at, 'request_ref', c.request_ref, 'last_step_at', c.last_step_at, 'removed_at', c.removed_at, 'role', p_role,
-    'owners', coalesce((select jsonb_agg(t.name order by t.name) from public.hiring_people p
-                         join public.team_members t on t.id = p.team_member_id
-                        where p.candidate_id = c.id and p.role = 'owner'), '[]'::jsonb))
-    || coalesce((select jsonb_build_object('step', s->>'step', 'step_at', s->'at') from public.hiring_step(c.id) s
-                  where s is not null
-                    and ((p_role = 'admin' and (public.hiring_hr() or s->>'step' in ('picked', 'none')))
-                         or (p_role = 'owner' and s->>'step' in ('picked', 'none')))), '{}'::jsonb);
-$$;
-revoke all on function public.hiring_row(public.hiring_candidates, text) from public, anon, authenticated;
 
 
 create or replace function public.hiring_list()
@@ -94620,84 +94234,6 @@ revoke all on function public.hiring_tell_once(uuid, text, text, text, text) fro
 
 
 /* Hiring is offered None, Edit or Manage. */
-create or replace function public.access_cell_set(p_department text, p_level text, p_key text, p_value text)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare
-  me public.team_members := public.ops_me();
-  g public.access_grid;
-  v_jobs jsonb;
-  v_was text;
-  v_dept text;
-  n int;
-begin
-  if me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
-  if p_level is null or p_level not in ('intern', 'executive', 'lead', 'director') then
-    return jsonb_build_object('error', 'bad-level');
-  end if;
-  select d.name into v_dept from public.departments d where d.key = p_department;
-  if v_dept is null then return jsonb_build_object('error', 'not-found'); end if;
-  if p_key in ('clients', 'sales', 'content', 'reports', 'creators', 'documents', 'client_money',
-               'payments', 'people', 'hiring', 'assets', 'team_admin', 'settings') then
-    if p_value is null or p_value not in ('none', 'view', 'work', 'manage')
-       or (p_key = 'settings' and p_value not in ('none', 'manage'))
-       or (p_key = 'hiring' and p_value not in ('none', 'work', 'manage')) then
-      return jsonb_build_object('error', 'bad-value');
-    end if;
-  elsif p_key in ('ai_on', 'email_on', 'whatsapp_on') then
-    if p_value is null or p_value not in ('on', 'off') then return jsonb_build_object('error', 'bad-value'); end if;
-  elsif p_key = 'client_scope' then
-    if p_value is null or p_value not in ('all', 'own') then return jsonb_build_object('error', 'bad-value'); end if;
-  else
-    return jsonb_build_object('error', 'bad-key');
-  end if;
-
-  insert into public.access_grid (department, level, jobs)
-  values (p_department, p_level,
-          '{"clients": "none", "sales": "none", "content": "none", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "hiring": "none", "assets": "none", "team_admin": "none", "settings": "none"}'::jsonb)
-  on conflict (department, level) do nothing;
-  select * into g from public.access_grid x where x.department = p_department and x.level = p_level for update;
-
-  v_was := case p_key
-    when 'ai_on' then case when g.ai_on then 'on' else 'off' end
-    when 'email_on' then case when g.email_on then 'on' else 'off' end
-    when 'whatsapp_on' then case when g.whatsapp_on then 'on' else 'off' end
-    when 'client_scope' then g.client_scope
-    else coalesce(g.jobs ->> p_key, 'none') end;
-  if v_was = p_value then return jsonb_build_object('ok', true, 'same', true); end if;
-
-  v_jobs := case when p_key in ('ai_on', 'email_on', 'whatsapp_on', 'client_scope') then g.jobs
-                 else g.jobs || jsonb_build_object(p_key, p_value) end;
-  begin
-    update public.access_grid x
-       set jobs = v_jobs,
-           ai_on = case when p_key = 'ai_on' then p_value = 'on' else x.ai_on end,
-           email_on = case when p_key = 'email_on' then p_value = 'on' else x.email_on end,
-           whatsapp_on = case when p_key = 'whatsapp_on' then p_value = 'on' else x.whatsapp_on end,
-           client_scope = case when p_key = 'client_scope' then p_value else x.client_scope end
-     where x.department = p_department and x.level = p_level
-    returning * into g;
-    update public.team_roles r
-       set jobs = g.jobs, ai_on = g.ai_on, email_on = g.email_on, whatsapp_on = g.whatsapp_on,
-           client_scope = g.client_scope, access = public.access_compose(g.jobs),
-           sensitive_on = coalesce(g.jobs ->> 'client_money', 'none') <> 'none'
-                          or coalesce(g.jobs ->> 'payments', 'none') <> 'none',
-           updated_at = now()
-     where r.jobs is not null and r.department = p_department and r.level = p_level
-       and not coalesce(r.is_admin, false);
-    get diagnostics n = row_count;
-  exception when others then
-    if sqlerrm = 'scope-activity' then return jsonb_build_object('error', 'scope-activity'); end if;
-    raise;
-  end;
-  insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.group_changed', v_dept || ' · ' || initcap(p_level),
-          public.access_job_word(p_key) || ': ' || public.access_value_word(v_was) || ' → ' || public.access_value_word(p_value));
-  return jsonb_build_object('ok', true, 'groups', n,
-    'cell', jsonb_build_object('department', g.department, 'level', g.level, 'jobs', g.jobs, 'ai_on', g.ai_on,
-                               'email_on', g.email_on, 'whatsapp_on', g.whatsapp_on, 'client_scope', g.client_scope));
-end $$;
-revoke all on function public.access_cell_set(text, text, text, text) from public, anon, authenticated;
-grant execute on function public.access_cell_set(text, text, text, text) to authenticated;
 
 
 create or replace function public.team_member_exception_set(p_member uuid, p_job text, p_level text)
@@ -96434,6 +95970,683 @@ begin
 end $$;
 revoke all on function public.creator_pay_check(jsonb) from public, anon, authenticated;
 
+
+-- END OF REFERENCE LISTS
+
+select public.functions_tidy();
+
+-- ============================================================================
+-- POSITIONS AND LEVELS (2026-12-08): two lists in Settings › People, each
+-- row a uuid, every place that names one linked to it
+--
+-- WHY (audit release 3, approved by QR 2026-12-08): a colleague's position,
+-- a candidate's position and an offer's or a contract's position were words
+-- typed three times (`team_members.designation`, `hiring_candidates.position`,
+-- `hiring_docs.terms`), so one job stood under two spellings. The levels of
+-- the access grid were a list typed in two checks
+-- (`access_grid_level_check`, `team_roles_level_check`), two functions
+-- (`team_member_place`, `access_cell_set`) and `js/team.js`.
+--
+-- WHAT:
+--   * `positions` (id, name, active, sort): RLS on, no policy, no grant.
+--     Seeded once, into an empty table, with every position a colleague or a
+--     live candidate holds today, word for word; each record holding those
+--     exact words is linked to its row. Words held by a removed candidate
+--     alone make no row and stay as typed, unlinked.
+--   * `levels` (id, key, name, active, sort): the key is what the access grid
+--     and a group hold and never changes; the name is what every page shows.
+--     Seeded into an empty table with Intern, Executive, Lead and Director.
+--   * `team_members.position_id`, `hiring_candidates.position_id`,
+--     `hiring_docs.position_id`: foreign keys, on delete restrict (a
+--     position a record holds is never deleted). The words stay beside the
+--     id, stamped from it (`position_stamp`): words written apart from the
+--     list (an old tab) unlink the record. An offer's or a contract's id is
+--     its terms' `position_id`, stamped into the column (`hiring_doc_position`).
+--   * `access_grid.level` references `levels(key)` (on update cascade, on
+--     delete cascade) in place of its check; `team_roles.level` is held to
+--     the list, or Admin's and a set's own markers, by `team_roles_level_held`
+--     in place of its check.
+--   * `team_member_place` and `access_cell_set` read the list: an active
+--     level, its name in the group's name and the Activity line.
+--   * `hiring_values`, `hiring_save`, `hiring_add`, `hiring_doc_terms` and
+--     `hiring_make_colleague` take `position_id`, the name written from it;
+--     `hiring_row` answers it.
+--   * `positions_list()`, `levels_list()` (the team), each row with how many
+--     records hold it; `position_save`, `position_set_active`,
+--     `position_move`, `position_delete`, and the same for levels, an
+--     admin's alone, filed `team.changed` under Positions or Levels. A
+--     position renamed carries its new name onto every colleague, candidate
+--     and draft holding it (a letter sent keeps its words); a level renamed,
+--     onto the access groups named after it. A level a colleague stands at
+--     is never set inactive; a level a group holds is never deleted.
+--
+-- ORDER: after 2026-12-08-reference-lists.sql (whose `hiring_doc_terms` and
+-- `hiring_make_colleague` this file restates, carrying both changes), then
+-- the pages. An old tab still types the words; the
+-- record is then unlinked, as before. Safe to run twice.
+--
+-- ROLLBACK:
+--   drop trigger if exists team_members_position_stamp on public.team_members;
+--   drop trigger if exists hiring_candidates_position_stamp on public.hiring_candidates;
+--   drop trigger if exists hiring_docs_position on public.hiring_docs;
+--   drop trigger if exists team_roles_level_held on public.team_roles;
+--   alter table public.access_grid drop constraint if exists access_grid_level_fkey;
+--   alter table public.access_grid add constraint access_grid_level_check
+--     check (level in ('intern', 'executive', 'lead', 'director')) not valid;
+--   alter table public.team_roles add constraint team_roles_level_check
+--     check (level is null or level in ('intern', 'executive', 'lead', 'director', 'admin', 'set')) not valid;
+--   (restore team_member_place and access_cell_set from 2026-12-07-hiring-full-control.sql
+--    and the access-grid files; hiring_values, hiring_save, hiring_add from
+--    2026-12-07-sources.sql and its hiring names file; hiring_doc_terms and
+--    hiring_make_colleague from their last migrations)
+--   alter table public.team_members drop column if exists position_id;
+--   alter table public.hiring_candidates drop column if exists position_id;
+--   alter table public.hiring_docs drop column if exists position_id;
+--   drop function if exists public.positions_list(), public.position_save(uuid, text),
+--     public.position_set_active(uuid, boolean), public.position_move(uuid, int), public.position_delete(uuid),
+--     public.levels_list(), public.level_save(uuid, text), public.level_set_active(uuid, boolean),
+--     public.level_move(uuid, int), public.level_delete(uuid), public.position_used(uuid),
+--     public.level_used(text), public.position_stamp(), public.hiring_doc_position(),
+--     public.team_roles_level_held();
+--   drop table if exists public.positions, public.levels;
+-- ============================================================================
+
+create table if not exists public.positions (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (char_length(name) between 2 and 80),
+  active     boolean not null default true,
+  sort       int not null default 100,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.team_members(id) on delete set null
+);
+alter table public.positions enable row level security;
+revoke all on table public.positions from public, anon, authenticated;
+create unique index if not exists positions_name_idx on public.positions (lower(name));
+
+create table if not exists public.levels (
+  id         uuid primary key default gen_random_uuid(),
+  key        text not null unique check (key ~ '^[a-z][a-z0-9_]{1,23}$'),
+  name       text not null check (char_length(name) between 2 and 40),
+  active     boolean not null default true,
+  sort       int not null default 100,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.team_members(id) on delete set null
+);
+alter table public.levels enable row level security;
+revoke all on table public.levels from public, anon, authenticated;
+create unique index if not exists levels_name_idx on public.levels (lower(name));
+
+do $$
+begin
+  if not exists (select 1 from public.levels) then
+    insert into public.levels (key, name, sort) values
+      ('intern', 'Intern', 1), ('executive', 'Executive', 2), ('lead', 'Lead', 3), ('director', 'Director', 4);
+  end if;
+  -- A level the grid or a group already holds joins the list, inactive.
+  insert into public.levels (key, name, active, sort)
+  select x.level, left(initcap(replace(x.level, '_', ' ')), 40), false, 900
+    from (select level from public.access_grid union select level from public.team_roles
+           where level is not null and level not in ('admin', 'set')) x
+   where x.level ~ '^[a-z][a-z0-9_]{1,23}$'
+     and not exists (select 1 from public.levels l where l.key = x.level)
+  on conflict do nothing;
+  -- Positions: a first run, from the words colleagues and live candidates hold.
+  if not exists (select 1 from public.positions) then
+    insert into public.positions (name, sort)
+    select w.name, row_number() over (order by lower(w.name))
+      from (select distinct on (lower(x.name)) x.name
+              from (select btrim(t.designation) as name from public.team_members t where coalesce(btrim(t.designation), '') <> ''
+                    union select btrim(h.position) from public.hiring_candidates h where h.removed_at is null) x
+             where char_length(x.name) between 2 and 80
+             order by lower(x.name), x.name) w;
+  end if;
+end $$;
+
+alter table public.team_members add column if not exists position_id uuid references public.positions(id) on delete restrict;
+alter table public.hiring_candidates add column if not exists position_id uuid references public.positions(id) on delete restrict;
+alter table public.hiring_docs add column if not exists position_id uuid references public.positions(id) on delete restrict;
+create index if not exists team_members_position_idx on public.team_members (position_id);
+create index if not exists hiring_candidates_position_idx on public.hiring_candidates (position_id);
+create index if not exists hiring_docs_position_idx on public.hiring_docs (position_id);
+grant select (position_id) on public.team_members to authenticated;
+
+/* The words beside a position's id (tg_argv[0], the column): written from
+   the id when it is set or changed; words written apart from the list
+   unlink the record. */
+create or replace function public.position_stamp()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_name text;
+  v_text text := to_jsonb(new) ->> tg_argv[0];
+begin
+  if new.position_id is null then return new; end if;
+  select p.name into v_name from public.positions p where p.id = new.position_id;
+  if tg_op = 'INSERT' or new.position_id is distinct from old.position_id then
+    new := jsonb_populate_record(new, jsonb_build_object(tg_argv[0], v_name));
+  elsif v_text is distinct from v_name and v_text is distinct from (to_jsonb(old) ->> tg_argv[0]) then
+    new.position_id := null;
+  end if;
+  return new;
+end $$;
+revoke all on function public.position_stamp() from public, anon, authenticated;
+drop trigger if exists team_members_position_stamp on public.team_members;
+create trigger team_members_position_stamp before insert or update on public.team_members
+  for each row execute function public.position_stamp('designation');
+drop trigger if exists hiring_candidates_position_stamp on public.hiring_candidates;
+create trigger hiring_candidates_position_stamp before insert or update on public.hiring_candidates
+  for each row execute function public.position_stamp('position');
+
+/* An offer's or a contract's position is its terms' id. */
+create or replace function public.hiring_doc_position()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.position_id := case when nullif(new.terms ->> 'position_id', '') ~ '^[0-9a-f-]{36}$'
+                          then (new.terms ->> 'position_id')::uuid end;
+  return new;
+end $$;
+revoke all on function public.hiring_doc_position() from public, anon, authenticated;
+drop trigger if exists hiring_docs_position on public.hiring_docs;
+create trigger hiring_docs_position before insert or update on public.hiring_docs
+  for each row execute function public.hiring_doc_position();
+
+-- Today's records holding a position's exact words are linked to it.
+update public.team_members t set position_id = p.id
+  from public.positions p
+ where t.position_id is null and p.name = btrim(t.designation);
+update public.hiring_candidates h set position_id = p.id
+  from public.positions p
+ where h.position_id is null and p.name = btrim(h.position);
+
+/* A level the grid's groups hold: the list, or Admin's and a set's own
+   markers. */
+create or replace function public.team_roles_level_held()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.level is not null and new.level not in ('admin', 'set')
+     and (tg_op = 'INSERT' or new.level is distinct from old.level)
+     and not exists (select 1 from public.levels l where l.key = new.level) then
+    raise exception 'bad-level' using errcode = '23514';
+  end if;
+  return new;
+end $$;
+revoke all on function public.team_roles_level_held() from public, anon, authenticated;
+alter table public.team_roles drop constraint if exists team_roles_level_check;
+drop trigger if exists team_roles_level_held on public.team_roles;
+create trigger team_roles_level_held before insert or update on public.team_roles
+  for each row execute function public.team_roles_level_held();
+
+alter table public.access_grid drop constraint if exists access_grid_level_check;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'access_grid_level_fkey') then
+    alter table public.access_grid add constraint access_grid_level_fkey
+      foreign key (level) references public.levels(key) on update cascade on delete cascade;
+  end if;
+end $$;
+
+/* How many records hold a position: colleagues, candidates, offers and
+   contracts. */
+create or replace function public.position_used(p_id uuid)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'colleagues', (select count(*)::int from public.team_members t where t.position_id = p_id and t.removed_at is null),
+    'candidates', (select count(*)::int from public.hiring_candidates h where h.position_id = p_id and h.removed_at is null),
+    'held', (select count(*)::int from public.team_members t where t.position_id = p_id)
+          + (select count(*)::int from public.hiring_candidates h where h.position_id = p_id)
+          + (select count(*)::int from public.hiring_docs d where d.position_id = p_id));
+$$;
+revoke all on function public.position_used(uuid) from public, anon, authenticated;
+
+/* How many colleagues stand at a level, and how many groups hold it. */
+create or replace function public.level_used(p_key text)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'colleagues', (select count(*)::int from public.team_members t join public.team_roles r on r.slug = t.role
+                    where r.level = p_key and t.removed_at is null),
+    'groups', (select count(*)::int from public.team_roles r where r.level = p_key));
+$$;
+revoke all on function public.level_used(text) from public, anon, authenticated;
+
+/* Every position, in its order, with how many hold it. */
+create or replace function public.positions_list()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_team() then return jsonb_build_object('error', 'denied'); end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'active', p.active)
+      || public.position_used(p.id) order by p.sort, lower(p.name))
+    from public.positions p), '[]'::jsonb);
+end $$;
+revoke all on function public.positions_list() from public, anon;
+grant execute on function public.positions_list() to authenticated;
+
+/* Every level, in its order, with how many stand at it. */
+create or replace function public.levels_list()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_team() then return jsonb_build_object('error', 'denied'); end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'key', l.key, 'name', l.name, 'active', l.active)
+      || public.level_used(l.key) order by l.sort, lower(l.name))
+    from public.levels l), '[]'::jsonb);
+end $$;
+revoke all on function public.levels_list() from public, anon;
+grant execute on function public.levels_list() to authenticated;
+
+/* Adds a position (p_id null), last, or renames one: the new name carried
+   onto every colleague, candidate and draft holding it. */
+create or replace function public.position_save(p_id uuid, p_name text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.team_members := public.ops_me();
+  v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  v_old public.positions;
+  v_new public.positions;
+begin
+  if v_me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  if char_length(v_name) < 2 or char_length(v_name) > 80 then return jsonb_build_object('error', 'bad-name'); end if;
+  if p_id is not null then
+    select * into v_old from public.positions p where p.id = p_id for update;
+    if v_old.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  end if;
+  if v_old.id is null then
+    begin
+      insert into public.positions (name, sort, updated_by)
+      values (v_name, coalesce((select max(p.sort) from public.positions p where p.sort < 900), 0) + 1, v_me.id)
+      returning * into v_new;
+    exception when unique_violation then return jsonb_build_object('error', 'taken');
+    end;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (v_me.name, 'team.changed', 'Positions', 'Added: ' || v_name);
+    return jsonb_build_object('ok', true, 'id', v_new.id);
+  end if;
+  if v_old.name = v_name then return jsonb_build_object('ok', true, 'id', v_old.id); end if;
+  begin
+    update public.positions p set name = v_name, updated_at = now(), updated_by = v_me.id where p.id = v_old.id;
+  exception when unique_violation then return jsonb_build_object('error', 'taken');
+  end;
+  update public.team_members t set designation = v_name where t.position_id = v_old.id and t.designation is distinct from v_name;
+  update public.hiring_candidates h set position = v_name where h.position_id = v_old.id and h.position is distinct from v_name;
+  update public.hiring_docs d set terms = d.terms || jsonb_build_object('position', v_name)
+   where d.position_id = v_old.id and d.state = 'draft' and d.terms ->> 'position' is distinct from v_name;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (v_me.name, 'team.changed', 'Positions', 'Name: ' || v_old.name || ' → ' || v_name);
+  return jsonb_build_object('ok', true, 'id', v_old.id);
+end $$;
+revoke all on function public.position_save(uuid, text) from public, anon;
+grant execute on function public.position_save(uuid, text) to authenticated;
+
+/* Offer a position, or stop offering it: an inactive one still names the
+   records that hold it. */
+create or replace function public.position_set_active(p_id uuid, p_on boolean)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_me public.team_members := public.ops_me(); v_old public.positions;
+begin
+  if v_me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  select * into v_old from public.positions p where p.id = p_id for update;
+  if v_old.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_old.active = coalesce(p_on, false) then return jsonb_build_object('ok', true); end if;
+  update public.positions p set active = coalesce(p_on, false), updated_at = now(), updated_by = v_me.id where p.id = p_id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (v_me.name, 'team.changed', 'Positions',
+    v_old.name || ' · ' || case when p_on then 'Inactive → Active' else 'Active → Inactive' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.position_set_active(uuid, boolean) from public, anon;
+grant execute on function public.position_set_active(uuid, boolean) to authenticated;
+
+/* Moves a position one place up (p_step -1) or down (1). */
+create or replace function public.position_move(p_id uuid, p_step int)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.team_members := public.ops_me();
+  v_ids uuid[];
+  v_i int; v_j int; v_t uuid;
+begin
+  if v_me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  if coalesce(p_step, 0) not in (-1, 1) then return jsonb_build_object('error', 'bad-step'); end if;
+  perform 1 from public.positions p for update;
+  select array_agg(p.id order by p.sort, lower(p.name)) into v_ids from public.positions p;
+  v_i := array_position(v_ids, p_id);
+  if v_i is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_j := v_i + p_step;
+  if v_j < 1 or v_j > cardinality(v_ids) then return jsonb_build_object('ok', true); end if;
+  v_t := v_ids[v_i]; v_ids[v_i] := v_ids[v_j]; v_ids[v_j] := v_t;
+  update public.positions p set sort = array_position(v_ids, p.id) where p.sort is distinct from array_position(v_ids, p.id);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (v_me.name, 'team.changed', 'Positions',
+    (select p.name from public.positions p where p.id = p_id) || ' · moved ' || case when p_step < 0 then 'up' else 'down' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.position_move(uuid, int) from public, anon;
+grant execute on function public.position_move(uuid, int) to authenticated;
+
+/* Deletes a position no record holds, a removed one included. */
+create or replace function public.position_delete(p_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_me public.team_members := public.ops_me(); v_old public.positions; v_u jsonb;
+begin
+  if v_me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  select * into v_old from public.positions p where p.id = p_id for update;
+  if v_old.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_u := public.position_used(p_id);
+  if (v_u ->> 'held')::int > 0 then return jsonb_build_object('error', 'in-use') || v_u; end if;
+  delete from public.positions p where p.id = p_id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (v_me.name, 'team.changed', 'Positions', 'Deleted: ' || v_old.name);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.position_delete(uuid) from public, anon;
+grant execute on function public.position_delete(uuid) to authenticated;
+
+/* Adds a level (p_id null), last, its key made from its name, or renames
+   one: the access groups named after it take the new name. */
+create or replace function public.level_save(p_id uuid, p_name text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.team_members := public.ops_me();
+  v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  v_old public.levels;
+  v_new public.levels;
+  v_base text; v_key text; v_n int := 1;
+begin
+  if v_me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  if char_length(v_name) < 2 or char_length(v_name) > 40 then return jsonb_build_object('error', 'bad-name'); end if;
+  if p_id is not null then
+    select * into v_old from public.levels l where l.id = p_id for update;
+    if v_old.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  end if;
+  if v_old.id is null then
+    v_base := left(btrim(regexp_replace(lower(v_name), '[^a-z0-9]+', '_', 'g'), '_'), 20);
+    if v_base !~ '^[a-z]' then v_base := left('lv_' || v_base, 20); end if;
+    if char_length(v_base) < 2 then v_base := 'lv'; end if;
+    v_key := v_base;
+    while v_key in ('admin', 'set') or exists (select 1 from public.levels l where l.key = v_key) loop
+      v_n := v_n + 1; v_key := v_base || v_n;
+    end loop;
+    begin
+      insert into public.levels (key, name, sort, updated_by)
+      values (v_key, v_name, coalesce((select max(l.sort) from public.levels l where l.sort < 900), 0) + 1, v_me.id)
+      returning * into v_new;
+    exception when unique_violation then return jsonb_build_object('error', 'taken');
+    end;
+    insert into public.activity_log (actor, action, subject, detail)
+    values (v_me.name, 'team.changed', 'Levels', 'Added: ' || v_name);
+    return jsonb_build_object('ok', true, 'id', v_new.id, 'key', v_new.key);
+  end if;
+  if v_old.name = v_name then return jsonb_build_object('ok', true, 'id', v_old.id); end if;
+  begin
+    update public.levels l set name = v_name, updated_at = now(), updated_by = v_me.id where l.id = v_old.id;
+  exception when unique_violation then return jsonb_build_object('error', 'taken');
+  end;
+  update public.team_roles r
+     set name = left(r.name, char_length(r.name) - char_length(v_old.name)) || v_name
+   where r.level = v_old.key and r.jobs is not null and not coalesce(r.is_admin, false)
+     and right(r.name, char_length(v_old.name) + 3) = ' · ' || v_old.name;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (v_me.name, 'team.changed', 'Levels', 'Name: ' || v_old.name || ' → ' || v_name);
+  return jsonb_build_object('ok', true, 'id', v_old.id);
+end $$;
+revoke all on function public.level_save(uuid, text) from public, anon;
+grant execute on function public.level_save(uuid, text) to authenticated;
+
+/* Offer a level, or stop offering it: never while a colleague stands at it. */
+create or replace function public.level_set_active(p_id uuid, p_on boolean)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_me public.team_members := public.ops_me(); v_old public.levels; v_u jsonb;
+begin
+  if v_me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  select * into v_old from public.levels l where l.id = p_id for update;
+  if v_old.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_old.active = coalesce(p_on, false) then return jsonb_build_object('ok', true); end if;
+  if not coalesce(p_on, false) then
+    v_u := public.level_used(v_old.key);
+    if (v_u ->> 'colleagues')::int > 0 then return jsonb_build_object('error', 'in-use') || v_u; end if;
+  end if;
+  update public.levels l set active = coalesce(p_on, false), updated_at = now(), updated_by = v_me.id where l.id = p_id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (v_me.name, 'team.changed', 'Levels',
+    v_old.name || ' · ' || case when p_on then 'Inactive → Active' else 'Active → Inactive' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.level_set_active(uuid, boolean) from public, anon;
+grant execute on function public.level_set_active(uuid, boolean) to authenticated;
+
+/* Moves a level one place up (p_step -1) or down (1). */
+create or replace function public.level_move(p_id uuid, p_step int)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.team_members := public.ops_me();
+  v_ids uuid[];
+  v_i int; v_j int; v_t uuid;
+begin
+  if v_me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  if coalesce(p_step, 0) not in (-1, 1) then return jsonb_build_object('error', 'bad-step'); end if;
+  perform 1 from public.levels l for update;
+  select array_agg(l.id order by l.sort, lower(l.name)) into v_ids from public.levels l;
+  v_i := array_position(v_ids, p_id);
+  if v_i is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_j := v_i + p_step;
+  if v_j < 1 or v_j > cardinality(v_ids) then return jsonb_build_object('ok', true); end if;
+  v_t := v_ids[v_i]; v_ids[v_i] := v_ids[v_j]; v_ids[v_j] := v_t;
+  update public.levels l set sort = array_position(v_ids, l.id) where l.sort is distinct from array_position(v_ids, l.id);
+  insert into public.activity_log (actor, action, subject, detail)
+  values (v_me.name, 'team.changed', 'Levels',
+    (select l.name from public.levels l where l.id = p_id) || ' · moved ' || case when p_step < 0 then 'up' else 'down' end);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.level_move(uuid, int) from public, anon;
+grant execute on function public.level_move(uuid, int) to authenticated;
+
+/* Deletes a level no group holds; its empty cells of the grid go with it. */
+create or replace function public.level_delete(p_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_me public.team_members := public.ops_me(); v_old public.levels; v_u jsonb;
+begin
+  if v_me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  select * into v_old from public.levels l where l.id = p_id for update;
+  if v_old.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  v_u := public.level_used(v_old.key);
+  if (v_u ->> 'groups')::int > 0 then return jsonb_build_object('error', 'in-use') || v_u; end if;
+  delete from public.levels l where l.id = p_id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (v_me.name, 'team.changed', 'Levels', 'Deleted: ' || v_old.name);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.level_delete(uuid) from public, anon;
+grant execute on function public.level_delete(uuid) to authenticated;
+
+/* The functions that read the lists, restated. */
+
+create or replace function public.hiring_values(p jsonb)
+returns jsonb language plpgsql stable set search_path = public as $$
+declare
+  o jsonb := '{}'::jsonb;
+  v text;
+  d text;
+begin
+  if p ? 'name' then
+    v := regexp_replace(btrim(coalesce(p->>'name', '')), '\s+', ' ', 'g');
+    if char_length(v) < 2 or char_length(v) > 120 then return jsonb_build_object('error', 'bad-name'); end if;
+    o := o || jsonb_build_object('name', v);
+  end if;
+  if p ? 'email' then
+    v := lower(btrim(coalesce(p->>'email', '')));
+    if v !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(v) > 160 then return jsonb_build_object('error', 'bad-email'); end if;
+    o := o || jsonb_build_object('email', v);
+  end if;
+  if p ? 'phone' then
+    v := btrim(coalesce(p->>'phone', ''));
+    d := regexp_replace(v, '[^0-9]', '', 'g');
+    if v <> '' and (char_length(d) < 8 or char_length(d) > 15 or v !~ '^\+?[0-9 ()-]+$') then
+      return jsonb_build_object('error', 'bad-phone');
+    end if;
+    o := o || jsonb_build_object('phone', nullif(v, ''));
+  end if;
+  -- A position of the list (POSITIONS AND LEVELS, 2026-12-08): its id, its
+  -- name the words the record shows. Words typed alone (an old tab) stand
+  -- unlinked.
+  if nullif(p->>'position_id', '') is not null then
+    begin
+      select x.id::text, x.name into d, v from public.positions x where x.id = (p->>'position_id')::uuid;
+    exception when others then d := null;
+    end;
+    if d is null then return jsonb_build_object('error', 'bad-position'); end if;
+    o := o || jsonb_build_object('position', v, 'position_id', d);
+  elsif p ? 'position' then
+    v := regexp_replace(btrim(coalesce(p->>'position', '')), '\s+', ' ', 'g');
+    if char_length(v) < 2 or char_length(v) > 80 then return jsonb_build_object('error', 'bad-position'); end if;
+    o := o || jsonb_build_object('position', v, 'position_id', null);
+  end if;
+  -- A key of Hiring's list (SOURCES, 2026-12-07); an inactive one stands on
+  -- the record that holds it, the sheet offering it only there.
+  if p ? 'source' then
+    v := coalesce(p->>'source', '');
+    if not exists (select 1 from public.sources s where s.area = 'hiring' and s.key = v) then
+      return jsonb_build_object('error', 'bad-source');
+    end if;
+    o := o || jsonb_build_object('source', v);
+  end if;
+  if p ? 'cv_url' then
+    v := btrim(coalesce(p->>'cv_url', ''));
+    if v <> '' and (v !~ '^https://[^\s"''<>`\\]+$' or char_length(v) > 500) then return jsonb_build_object('error', 'bad-cv'); end if;
+    o := o || jsonb_build_object('cv_url', nullif(v, ''));
+  end if;
+  if p ? 'note' then
+    v := btrim(coalesce(p->>'note', ''));
+    if char_length(v) > 2000 then return jsonb_build_object('error', 'too-long'); end if;
+    o := o || jsonb_build_object('note', nullif(v, ''));
+  end if;
+  return o;
+end $$;
+revoke all on function public.hiring_values(jsonb) from public, anon, authenticated;
+
+create or replace function public.hiring_save(p_id uuid, p_values jsonb, p_expected timestamptz)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_role text := public.hiring_role(p_id);
+  c public.hiring_candidates;
+  v jsonb;
+  v_path text;
+  v_said text[] := '{}';
+  k text;
+  w text[] := array['name', 'Name', 'email', 'Email', 'phone', 'Phone', 'position', 'Position', 'source', 'Source',
+                    'cv_url', 'CV link', 'note', 'Note'];
+  i int;
+begin
+  if v_role is null then return jsonb_build_object('error', 'not-found'); end if;
+  if v_role <> 'admin' then return jsonb_build_object('error', 'denied'); end if;
+  select * into c from public.hiring_candidates where id = p_id for update;
+  if c.id is null or c.removed_at is not null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_expected is not null and c.updated_at is distinct from p_expected then
+    return jsonb_build_object('error', 'stale', 'updated_at', c.updated_at);
+  end if;
+  v := public.hiring_values(coalesce(p_values, '{}'::jsonb) - 'cv_path' - 'cv_name');
+  if v ? 'error' then return v; end if;
+  if p_values ? 'cv_path' then
+    v_path := nullif(btrim(coalesce(p_values->>'cv_path', '')), '');
+    if v_path is not null and (v_path not like c.id::text || '/%' or v_path ~ '\.\.' or char_length(v_path) > 300) then
+      return jsonb_build_object('error', 'bad-cv');
+    end if;
+    if v_path is distinct from c.cv_path then v_said := v_said || case when v_path is null then 'CV file removed' else 'CV file added' end; end if;
+  end if;
+  if v ? 'email' and lower(v->>'email') is distinct from lower(c.email) and exists (
+       select 1 from public.hiring_candidates x where lower(x.email) = v->>'email' and x.id <> c.id
+          and x.removed_at is null and x.stage not in ('hired', 'closed')) then
+    return jsonb_build_object('error', 'taken');
+  end if;
+  for i in 1 .. array_length(w, 1) by 2 loop
+    k := w[i];
+    if v ? k and (v->>k) is distinct from (to_jsonb(c)->>k) then
+      v_said := v_said || (w[i + 1] || case when k in ('note', 'cv_url', 'email', 'phone') then ' changed'
+                  when k = 'source' then ': ' || coalesce(public.source_name('hiring', c.source), 'not set') || ' → ' ||
+                    coalesce(public.source_name('hiring', v->>'source'), 'not set')
+                  else ': ' || coalesce(to_jsonb(c)->>k, 'not set') || ' → ' || coalesce(v->>k, 'not set') end);
+    end if;
+  end loop;
+  if array_length(v_said, 1) is null then return jsonb_build_object('ok', true, 'same', true, 'updated_at', c.updated_at); end if;
+  update public.hiring_candidates x set
+    name = coalesce(v->>'name', x.name), email = coalesce(v->>'email', x.email),
+    phone = case when v ? 'phone' then v->>'phone' else x.phone end,
+    position = coalesce(v->>'position', x.position), source = coalesce(v->>'source', x.source),
+    position_id = case when v ? 'position_id' then (v->>'position_id')::uuid else x.position_id end,
+    cv_url = case when v ? 'cv_url' then v->>'cv_url' else x.cv_url end,
+    cv_path = case when p_values ? 'cv_path' then v_path else x.cv_path end,
+    cv_name = case when p_values ? 'cv_path' then case when v_path is null then null
+                else left(coalesce(nullif(btrim(p_values->>'cv_name'), ''), 'CV'), 200) end else x.cv_name end,
+    note = case when v ? 'note' then v->>'note' else x.note end,
+    updated_at = now()
+   where x.id = p_id returning * into c;
+  perform public.hiring_log(p_id, 'candidate.edited', array_to_string(v_said, ' · '));
+  return jsonb_build_object('ok', true, 'updated_at', c.updated_at);
+end $$;
+grant execute on function public.hiring_save(uuid, jsonb, timestamptz) to authenticated;
+
+create or replace function public.hiring_add(p_values jsonb, p_idem text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v jsonb;
+  c public.hiring_candidates;
+  v_dup public.hiring_candidates;
+  v_owner uuid;
+begin
+  if me.id is null or not public.ops_granted('team.hiring', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  if coalesce(p_idem, '') !~ '^[A-Za-z0-9-]{8,64}$' then return jsonb_build_object('error', 'bad-request'); end if;
+  perform pg_advisory_xact_lock(hashtext('hiring_add:' || p_idem));
+  select * into c from public.hiring_candidates where idem = p_idem;
+  if c.id is not null then return jsonb_build_object('ok', true, 'id', c.id, 'again', true); end if;
+  /* The Owner: the colleague adding it unless the sheet names another, or
+     none (HR may leave it; 2026-11-29, the user: the portal suggests, the
+     person decides). */
+  if p_values ? 'owner' then
+    if nullif(p_values->>'owner', '') is not null then
+      begin v_owner := (p_values->>'owner')::uuid; exception when others then return jsonb_build_object('error', 'bad-colleague'); end;
+      if not exists (select 1 from public.team_members t where t.id = v_owner and t.active and t.removed_at is null and not t.system) then
+        return jsonb_build_object('error', 'bad-colleague');
+      end if;
+    end if;
+  else
+    v_owner := me.id;
+  end if;
+  v := public.hiring_values((p_values - 'owner') || jsonb_build_object(
+    'name', coalesce(p_values->>'name', ''), 'email', coalesce(p_values->>'email', ''),
+    'position', coalesce(p_values->>'position', ''), 'source', coalesce(p_values->>'source', '')));
+  if v ? 'error' then return v; end if;
+  select * into v_dup from public.hiring_candidates
+   where lower(email) = v->>'email' and removed_at is null and stage not in ('hired', 'closed') limit 1;
+  if v_dup.id is not null then
+    return jsonb_build_object('error', 'taken', 'id', v_dup.id, 'name', v_dup.name);
+  end if;
+  insert into public.hiring_candidates (name, email, phone, position, position_id, source, cv_url, note, link_key, idem, created_by)
+  values (v->>'name', v->>'email', v->>'phone', v->>'position', (v->>'position_id')::uuid, v->>'source', v->>'cv_url', v->>'note',
+          public.new_link_key(), p_idem, me.id)
+  returning * into c;
+  if v_owner is not null then
+    insert into public.hiring_people (candidate_id, team_member_id, role, added_by) values (c.id, v_owner, 'owner', me.id);
+    if v_owner <> me.id then
+      insert into public.ops_notifications (team_member_id, kind, title, body, link)
+      values (v_owner, 'hiring.added', 'You were added to a candidate', c.position || ' · Owner · added by ' || me.name,
+              'https://' || public.agency('portal_domain') || '/admin/?s=team&tab=hiring&candidate=' || c.id);
+    end if;
+  end if;
+  perform public.hiring_log(c.id, 'candidate.added', c.position || ' · ' || public.source_name('hiring', c.source) || coalesce(' · ' || c.request_ref, ''));
+  return jsonb_build_object('ok', true, 'id', c.id);
+end $$;
+grant execute on function public.hiring_add(jsonb, text) to authenticated;
+
 create or replace function public.hiring_doc_terms(p_kind text, p jsonb)
 returns jsonb language plpgsql stable set search_path = public as $$
 declare
@@ -96442,7 +96655,18 @@ declare
   v_prob int; v_reply int; v_start date; v_end date;
   v_txt text;
   e public.employment_types;
+  v_pid uuid;
 begin
+  -- A position of the list (POSITIONS AND LEVELS, 2026-12-08): its name is
+  -- the words the letter prints, its id kept beside them.
+  if nullif(t->>'position_id', '') is not null then
+    begin
+      select x.id into v_pid from public.positions x where x.id = (t->>'position_id')::uuid;
+    exception when others then v_pid := null;
+    end;
+    if v_pid is null then return jsonb_build_object('error', 'bad-position'); end if;
+    t := t || jsonb_build_object('position', (select x.name from public.positions x where x.id = v_pid));
+  end if;
   if char_length(btrim(coalesce(t->>'position', ''))) not between 2 and 80 then return jsonb_build_object('error', 'bad-position'); end if;
   select * into e from public.employment_types x where x.key = v_type and x.offered and x.active;
   if e.id is null then return jsonb_build_object('error', 'bad-type'); end if;
@@ -96466,7 +96690,7 @@ begin
   if p_kind = 'offer' and char_length(btrim(coalesce(t->>'scope', ''))) < 2 then return jsonb_build_object('error', 'bad-scope'); end if;
   if p_kind = 'contract' and char_length(btrim(coalesce(t->>'duties', ''))) < 2 then return jsonb_build_object('error', 'bad-duties'); end if;
   return jsonb_build_object('ok', true, 'terms', jsonb_strip_nulls(jsonb_build_object(
-    'position', btrim(t->>'position'), 'type', v_type, 'probation_months', v_prob, 'reply_days', v_reply,
+    'position', btrim(t->>'position'), 'position_id', v_pid, 'type', v_type, 'probation_months', v_prob, 'reply_days', v_reply,
     -- the type's words as the document is made, kept with it
     'type_name', e.name, 'type_word', e.candidate_word, 'type_doc', e.doc_word, 'type_mark', e.doc_mark,
     'statutory', e.statutory,
@@ -96488,6 +96712,7 @@ declare
   v_staff text := upper(btrim(coalesce(v->>'staff_code', '')));
   v_dept text := btrim(coalesce(v->>'department', ''));
   v_pos text := btrim(coalesce(v->>'designation', ''));
+  v_pid uuid;
   v_day date;
   v_dm uuid;
   v_mobile text;
@@ -96515,6 +96740,14 @@ begin
   if not exists (select 1 from public.team_roles r where r.slug = v_role) then return jsonb_build_object('error', 'bad-role'); end if;
   if v_staff !~ '^[A-Z0-9]{3,8}$' then return jsonb_build_object('error', 'bad-staff'); end if;
   if not exists (select 1 from public.departments d where d.key = v_dept and d.active) then return jsonb_build_object('error', 'bad-department'); end if;
+  -- A position of the list (POSITIONS AND LEVELS, 2026-12-08).
+  if nullif(v->>'position_id', '') is not null then
+    begin
+      select x.id, x.name into v_pid, v_pos from public.positions x where x.id = (v->>'position_id')::uuid;
+    exception when others then v_pid := null;
+    end;
+    if v_pid is null then return jsonb_build_object('error', 'bad-position'); end if;
+  end if;
   if char_length(v_pos) not between 2 and 80 then return jsonb_build_object('error', 'bad-position'); end if;
   if v_day is null or v_day < date '2023-08-14' or v_day > date '2099-12-31' then return jsonb_build_object('error', 'bad-day'); end if;
   if v_dm is null or not exists (select 1 from public.team_members t where t.id = v_dm and t.active) then return jsonb_build_object('error', 'bad-dm'); end if;
@@ -96529,8 +96762,8 @@ begin
   end if;
   v_mobile := case when char_length(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g')) between 8 and 15 then btrim(c.phone) end;
   begin
-    insert into public.team_members (name, email, role, staff_code, designation, department, mobile, active)
-    values (c.name, v_email, v_role, v_staff, v_pos, v_dept, v_mobile, true)
+    insert into public.team_members (name, email, role, staff_code, designation, position_id, department, mobile, active)
+    values (c.name, v_email, v_role, v_staff, v_pos, v_pid, v_dept, v_mobile, true)
     returning id into v_id;
   exception
     when unique_violation then return jsonb_build_object('error', 'taken');
@@ -96558,8 +96791,168 @@ end $$;
 revoke all on function public.hiring_make_colleague(uuid, jsonb) from public, anon;
 grant execute on function public.hiring_make_colleague(uuid, jsonb) to authenticated;
 
--- END OF REFERENCE LISTS
+create or replace function public.team_member_place(p_member uuid, p_department text, p_level text, p_set text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  m public.team_members;
+  g public.access_grid;
+  r public.team_roles;
+  was public.team_roles;
+  v_dept text;
+  v_slug text;
+  v_plus jsonb;
+begin
+  if me.id is null or not public.allowed('team', 'manage') then return jsonb_build_object('error', 'denied'); end if;
+  select * into m from public.team_members x where x.id = p_member and x.removed_at is null for update;
+  if m.id is null then return jsonb_build_object('error', 'not-found'); end if;
+  select * into was from public.team_roles x where x.slug = m.role;
+  if p_set is not null then
+    select * into r from public.team_roles x where x.slug = p_set and x.jobs is null;
+    if r.slug is null then return jsonb_build_object('error', 'not-found'); end if;
+  else
+    if p_level is null or not exists (select 1 from public.levels l where l.key = p_level and l.active) then
+      return jsonb_build_object('error', 'bad-level');
+    end if;
+    select d.name into v_dept from public.departments d where d.key = p_department;
+    if v_dept is null then return jsonb_build_object('error', 'not-found'); end if;
+    select * into g from public.access_grid x where x.department = p_department and x.level = p_level;
+    if g.department is null then return jsonb_build_object('error', 'no-cell'); end if;
+    select * into r from public.team_roles x
+     where x.jobs is not null and x.department = p_department and x.level = p_level
+       and not coalesce(x.is_admin, false)
+     order by x.position, x.slug limit 1;
+    if r.slug is null then
+      v_slug := p_department || '-' || p_level;
+      if exists (select 1 from public.team_roles x where x.slug = v_slug) then
+        v_slug := v_slug || '-' || substr(md5(random()::text), 1, 4);
+      end if;
+      insert into public.team_roles (slug, name, position, department, level, jobs, ai_on, email_on,
+                                     whatsapp_on, client_scope, access, sensitive_on)
+      values (v_slug, v_dept || ' · ' || coalesce((select l.name from public.levels l where l.key = p_level), p_level),
+              coalesce((select max(x.position) from public.team_roles x), 0) + 1,
+              g.department, g.level, g.jobs, g.ai_on, g.email_on, g.whatsapp_on, g.client_scope,
+              public.access_compose(g.jobs),
+              coalesce(g.jobs ->> 'client_money', 'none') <> 'none' or coalesce(g.jobs ->> 'payments', 'none') <> 'none')
+      returning * into r;
+    end if;
+  end if;
+  if r.slug = m.role then return jsonb_build_object('ok', true, 'same', true, 'role', r.slug); end if;
+  /* An exception equal to the new cell is no exception; a set or Admin
+     holds none. */
+  v_plus := case when r.jobs is null then '{}'::jsonb else
+    coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each_text(m.access_plus) e
+               where e.value is distinct from coalesce(r.jobs ->> e.key, 'none')), '{}'::jsonb) end;
+  if coalesce(r.client_scope, 'all') = 'own' and v_plus <> '{}'::jsonb
+     and exists (select 1 from jsonb_each_text(public.access_compose(r.jobs || v_plus)) e
+                  where (e.key = 'activity' or e.key like 'activity.%') and e.value <> 'none') then
+    return jsonb_build_object('error', 'scope-activity');
+  end if;
+  update public.team_members x
+     set role = r.slug, access_plus = v_plus,
+         department = coalesce(r.department, x.department)
+   where x.id = m.id;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.changed', m.name, 'Access: ' || coalesce(was.name, 'None') || ' → ' || r.name);
+  return jsonb_build_object('ok', true, 'role', r.slug);
+end $$;
+revoke all on function public.team_member_place(uuid, text, text, text) from public, anon, authenticated;
+grant execute on function public.team_member_place(uuid, text, text, text) to authenticated;
 
+create or replace function public.access_cell_set(p_department text, p_level text, p_key text, p_value text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  g public.access_grid;
+  v_jobs jsonb;
+  v_was text;
+  v_dept text;
+  n int;
+begin
+  if me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  if p_level is null or not exists (select 1 from public.levels l where l.key = p_level and l.active) then
+    return jsonb_build_object('error', 'bad-level');
+  end if;
+  select d.name into v_dept from public.departments d where d.key = p_department;
+  if v_dept is null then return jsonb_build_object('error', 'not-found'); end if;
+  if p_key in ('clients', 'sales', 'content', 'reports', 'creators', 'documents', 'client_money',
+               'payments', 'people', 'hiring', 'assets', 'team_admin', 'settings') then
+    if p_value is null or p_value not in ('none', 'view', 'work', 'manage')
+       or (p_key = 'settings' and p_value not in ('none', 'manage'))
+       or (p_key = 'hiring' and p_value not in ('none', 'work', 'manage')) then
+      return jsonb_build_object('error', 'bad-value');
+    end if;
+  elsif p_key in ('ai_on', 'email_on', 'whatsapp_on') then
+    if p_value is null or p_value not in ('on', 'off') then return jsonb_build_object('error', 'bad-value'); end if;
+  elsif p_key = 'client_scope' then
+    if p_value is null or p_value not in ('all', 'own') then return jsonb_build_object('error', 'bad-value'); end if;
+  else
+    return jsonb_build_object('error', 'bad-key');
+  end if;
+
+  insert into public.access_grid (department, level, jobs)
+  values (p_department, p_level,
+          '{"clients": "none", "sales": "none", "content": "none", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "hiring": "none", "assets": "none", "team_admin": "none", "settings": "none"}'::jsonb)
+  on conflict (department, level) do nothing;
+  select * into g from public.access_grid x where x.department = p_department and x.level = p_level for update;
+
+  v_was := case p_key
+    when 'ai_on' then case when g.ai_on then 'on' else 'off' end
+    when 'email_on' then case when g.email_on then 'on' else 'off' end
+    when 'whatsapp_on' then case when g.whatsapp_on then 'on' else 'off' end
+    when 'client_scope' then g.client_scope
+    else coalesce(g.jobs ->> p_key, 'none') end;
+  if v_was = p_value then return jsonb_build_object('ok', true, 'same', true); end if;
+
+  v_jobs := case when p_key in ('ai_on', 'email_on', 'whatsapp_on', 'client_scope') then g.jobs
+                 else g.jobs || jsonb_build_object(p_key, p_value) end;
+  begin
+    update public.access_grid x
+       set jobs = v_jobs,
+           ai_on = case when p_key = 'ai_on' then p_value = 'on' else x.ai_on end,
+           email_on = case when p_key = 'email_on' then p_value = 'on' else x.email_on end,
+           whatsapp_on = case when p_key = 'whatsapp_on' then p_value = 'on' else x.whatsapp_on end,
+           client_scope = case when p_key = 'client_scope' then p_value else x.client_scope end
+     where x.department = p_department and x.level = p_level
+    returning * into g;
+    update public.team_roles r
+       set jobs = g.jobs, ai_on = g.ai_on, email_on = g.email_on, whatsapp_on = g.whatsapp_on,
+           client_scope = g.client_scope, access = public.access_compose(g.jobs),
+           sensitive_on = coalesce(g.jobs ->> 'client_money', 'none') <> 'none'
+                          or coalesce(g.jobs ->> 'payments', 'none') <> 'none',
+           updated_at = now()
+     where r.jobs is not null and r.department = p_department and r.level = p_level
+       and not coalesce(r.is_admin, false);
+    get diagnostics n = row_count;
+  exception when others then
+    if sqlerrm = 'scope-activity' then return jsonb_build_object('error', 'scope-activity'); end if;
+    raise;
+  end;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.group_changed', v_dept || ' · ' || coalesce((select l.name from public.levels l where l.key = p_level), p_level),
+          public.access_job_word(p_key) || ': ' || public.access_value_word(v_was) || ' → ' || public.access_value_word(p_value));
+  return jsonb_build_object('ok', true, 'groups', n,
+    'cell', jsonb_build_object('department', g.department, 'level', g.level, 'jobs', g.jobs, 'ai_on', g.ai_on,
+                               'email_on', g.email_on, 'whatsapp_on', g.whatsapp_on, 'client_scope', g.client_scope));
+end $$;
+revoke all on function public.access_cell_set(text, text, text, text) from public, anon, authenticated;
+grant execute on function public.access_cell_set(text, text, text, text) to authenticated;
+
+create or replace function public.hiring_row(c public.hiring_candidates, p_role text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', c.id, 'name', c.name, 'position', c.position, 'position_id', c.position_id, 'source', c.source, 'stage', c.stage,
+    'created_at', c.created_at, 'request_ref', c.request_ref, 'last_step_at', c.last_step_at, 'removed_at', c.removed_at, 'role', p_role,
+    'owners', coalesce((select jsonb_agg(t.name order by t.name) from public.hiring_people p
+                         join public.team_members t on t.id = p.team_member_id
+                        where p.candidate_id = c.id and p.role = 'owner'), '[]'::jsonb))
+    || coalesce((select jsonb_build_object('step', s->>'step', 'step_at', s->'at') from public.hiring_step(c.id) s
+                  where s is not null
+                    and ((p_role = 'admin' and (public.hiring_hr() or s->>'step' in ('picked', 'none')))
+                         or (p_role = 'owner' and s->>'step' in ('picked', 'none')))), '{}'::jsonb);
+$$;
+revoke all on function public.hiring_row(public.hiring_candidates, text) from public, anon, authenticated;
+
+-- END OF POSITIONS AND LEVELS ------------------------------------------------
 
 -- PLATFORMS (2026-12-08): one list of the platforms, kept in Settings
 --
@@ -97373,6 +97766,48 @@ grant execute on function public.wa_template_set(text, text, text, integer, text
 
 -- END OF OVERDUE REMINDERS ON WHATSAPP ---------------------------------------
 
+-- ===========================================================================
+-- CASH FLOW FORECAST (2026-12-08)
+-- ===========================================================================
+-- WHY: QR, 8 Dec 2026: the Cash flow tab was weak; its weeks covered the
+-- month's open invoices and then read zero, and Slowest payers needed
+-- better figures. "Imagine a listed company's report." Built without a
+-- mockup at QR's word; Analytics' access is unchanged.
+--
+-- WHAT IT CHANGES
+--   * `payments_cash_flow(currency)` answers a 13-week rolling forecast:
+--     each open instalment on its due date moved by its payer's own average
+--     days late over 12 months; what a payer, a vendor or an expense
+--     account was billed every month of the last `cash_recurring_months`
+--     full months, expected again on its usual day at its median month,
+--     after its usual days to pay; every creator booking posted with a fee
+--     and no bill yet, on its Pay by; each week's in, out, how much of each
+--     is expected rather than invoiced, and the closing position from an
+--     opening of none (no Bukku bank balance is held: `bank` false). Also
+--     receivables by age today and 30 days ago, with a client drill-down;
+--     days to collect at each of the last 11 month ends and today; the last
+--     13 weeks as paid; and Slowest payers with average days late, the
+--     share paid late, the overdue and its oldest date, and a risk mark
+--     from the three Business settings below, the median payer's days late
+--     as the reference.
+--   * Business settings (Settings, Clients: Analytics), each through
+--     `app_settings_set`: `cash_recurring_months` (3, 1 to 12),
+--     `cash_risk_days` (30, 1 to 365), `cash_risk_late_pct` (50, 1 to 100),
+--     `cash_risk_top` (5, 1 to 10: how many High risk payers are drawn red).
+--
+-- ORDER: this file, then the page (an old tab reads the old fields, which
+-- the answer still carries). Safe to run twice.
+-- ROLLBACK: restate `payments_cash_flow` and `app_settings_set` from
+-- 2026-12-07-home-currency-functions.sql; the four settings' rows may stay.
+-- ===========================================================================
+
+insert into public.app_settings (key, from_date, value)
+select k, date '2023-08-14', v from (values ('cash_recurring_months', 3), ('cash_risk_days', 30), ('cash_risk_late_pct', 50), ('cash_risk_top', 5)) s(k, v)
+ where not exists (select 1 from public.app_settings x where x.key = s.k);
+
+
+-- END OF CASH FLOW FORECAST --------------------------------------------------
+
 select public.functions_tidy();
 
 -- ===========================================================================
@@ -97380,7 +97815,7 @@ select public.functions_tidy();
 -- ===========================================================================
 -- WHY: release 10 of the second sweep (QR approved, 8 Dec 2026): each
 -- business setting lives only in its settings row (app_settings,
--- perf_settings). 160 typed fallbacks in 106 functions
+-- perf_settings). 160 typed fallbacks in 107 functions
 -- (`coalesce(app_setting(…), n)`, `voice_setting(key, n)`) stood beside
 -- the rows, and 6 of them disagreed with live (task_remind_hours 3 vs 24,
 -- task_start_days 2 vs 0, team_mail_at 830 vs 930, watch_at 741 vs 911,
@@ -101894,293 +102329,6 @@ end $$;
 revoke all on function public.asset_report_decide(uuid, jsonb, timestamptz) from public, anon;
 grant execute on function public.asset_report_decide(uuid, jsonb, timestamptz) to authenticated;
 
-create or replace function public.app_settings_set(p_from date, p_values jsonb)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare
-  v_me public.team_members; v_k text; v_v numeric; v_was numeric; v_name text; v_unit text; v_pre text;
-  v_today date := (now() at time zone public.agency_tz())::date;
-  v_keys constant text[] := array['lead_followup_hours', 'proposal_followup_days', 'sst_pct',
-    'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24', 'report_due_days', 'revision_due_days',
-    'ai_price_in', 'ai_price_out', 'meta_checks', 'approval_reminder_days', 'ai_price_search',
-    'reach_allowance_pct', 'priority_urgent_hours', 'priority_high_hours', 'priority_medium_hours',
-    'task_remind_hours', 'task_start_days', 'quote_valid_days', 'details_form_days', 'wa_repeat_hours',
-    'bench_cpr_low', 'bench_cpr_mid', 'bench_cpr_high', 'bench_cpr_top', 'bench_msg_min', 'bench_msg_target', 'bench_msg_max',
-    'bench_form_min', 'bench_form_target', 'bench_form_max', 'bench_cpm_min', 'bench_cpm_max', 'bench_cpl_rise',
-    'bench_reels_share', 'bench_ad_spend_pct', 'bench_adset_daily', 'vic_lead_followup_hours', 'vic_proposal_followup_days', 'fx_sgd',
-    'health_keep_months', 'health_leaver_months', 'abroad_days', 'abroad_remind_hours', 'analytics_from',
-    'analytics_change_pct', 'analytics_churn_pct', 'quote_reply_days', 'quote_details_days', 'quote_details_close_days', 'quote_wa_day', 'client_email_on', 'ai_price_image', 'report_post_links', 'creator_bill_on_completed',
-    'creator_pay_days_myr', 'creator_pay_days_other', 'task_past_days', 'hiring_invite_days', 'hiring_link_days', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'feedback_reuse_minutes', 'plan_db_mb', 'plan_db_alert_pct',
-    'timely_pct', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'hiring_decision_days', 'verify_code_from',
-    'work_start', 'work_end', 'work_lunch_min', 'work_weekend',
-    'health_cap_default', 'health_near_pct', 'health_task_hours', 'health_remind_days', 'health_alert',
-    'outstation_office_lat', 'outstation_office_lng', 'outstation_accuracy_m', 'outstation_keep_months',
-    'outstation_office_radius_m', 'outstation_remind_hours',
-    'reveal_seconds', 'ad_prepay_pct', 'ad_credit_fee_pct',
-    'activity_routine_months', 'activity_keep_months', 'jobs_keep_days', 'activity_window_days', 'send_undo_seconds',
-    'voice_on', 'voice_month_minutes', 'voice_wait_minutes', 'voice_keep_months', 'voice_written_minutes', 'voice_complete_days', 'voice_remind_days',
-    'voice_wrap_s', 'voice_close_s',
-    'watch_on', 'watch_at', 'watch_quiet_days', 'watch_wait_days', 'watch_refresh_day', 'leave_notice_days',
-    'team_mail_on', 'team_mail_at', 'team_mail_urgent_hours', 'team_mail_default', 'asset_loan_days',
-    'asset_pay_wear', 'asset_pay_accident', 'asset_pay_negligence', 'asset_pay_loss', 'asset_decide_two', 'asset_dispute_days',
-    'asset_deduct_months', 'asset_deduct_max', 'asset_check_month', 'asset_check_days'];
-  v_moved text[] := '{}';
-  v_drop boolean; v_fw text; v_fv text;
-begin
-  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
-  v_me := public.ops_me();
-  if p_from is null or p_from < v_today then return jsonb_build_object('error', 'past', 'today', v_today); end if;
-  if jsonb_typeof(p_values) is distinct from 'object' then return jsonb_build_object('error', 'bad-value'); end if;
-  for v_k in select jsonb_object_keys(p_values) loop
-    if not (v_k = any(v_keys)) or jsonb_typeof(p_values -> v_k) <> 'number' then
-      return jsonb_build_object('error', 'bad-value', 'key', v_k);
-    end if;
-    v_v := (p_values ->> v_k)::numeric;
-    if round(v_v, case when v_k = 'fx_sgd' then 4 when v_k in ('outstation_office_lat', 'outstation_office_lng') then 6 else 2 end) <> v_v
-       or (v_k = 'fx_sgd' and (v_v < 0.5 or v_v > 10))
-       or (v_k in ('lead_followup_hours', 'vic_lead_followup_hours') and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
-       or (v_k in ('proposal_followup_days', 'vic_proposal_followup_days') and (v_v < 1 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'report_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'revision_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'approval_reminder_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'sst_pct' and (v_v < 0 or v_v > 100))
-       or (v_k like 'term_%' and (v_v < -100 or v_v > 100))
-       or (v_k like 'ai_price_%' and (v_v < 0 or v_v > 1000))
-       or (v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') and v_v not in (0, 1))
-       or (v_k = 'reach_allowance_pct' and (v_v < 0 or v_v > 5))
-       or (v_k like 'priority_%_hours' and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
-       or (v_k = 'task_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'task_start_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'task_past_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_invite_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_link_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_pool_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'ad_prepay_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'ad_credit_fee_pct' and (v_v < 0 or v_v > 100))
-       or (v_k = 'feedback_quiet_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'feedback_reuse_minutes' and (v_v < 0 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_keep_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
-       or (v_k = 'plan_db_mb' and (v_v < 100 or v_v > 1000000 or v_v <> trunc(v_v)))
-       or (v_k = 'plan_db_alert_pct' and (v_v < 10 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'timely_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'timely_late_days' and (v_v < 0 or v_v > 30 or round(v_v, 1) <> v_v))
-       or (v_k = 'stage_back_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_reply_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'session_idle_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
-       or (v_k = 'reveal_seconds' and (v_v < 10 or v_v > 600 or v_v <> trunc(v_v)))
-       or (v_k = 'hiring_decision_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k in ('quote_valid_days', 'details_form_days') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_reply_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_details_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_details_close_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k in ('creator_pay_days_myr', 'creator_pay_days_other') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'wa_repeat_hours' and (v_v < 0 or v_v > 168 or v_v <> trunc(v_v)))
-       or (v_k = 'quote_wa_day' and (v_v < 0 or v_v > 500 or v_v <> trunc(v_v)))
-       or (v_k = 'health_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'health_leaver_months' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_routine_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_keep_months' and (v_v < 12 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'jobs_keep_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'activity_window_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'send_undo_seconds' and (v_v < 10 or v_v > 300 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_month_minutes' and (v_v < 0 or v_v > 600 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_wait_minutes' and (v_v < 15 or v_v > 240 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_keep_months' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_written_minutes' and (v_v < 5 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_complete_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_remind_days' and (v_v < 1 or v_v > 6 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_wrap_s' and (v_v < 15 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'voice_close_s' and (v_v < 5 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_at' and (v_v < 500 or v_v > 1159 or v_v <> trunc(v_v) or mod(v_v, 100) not in (11, 41)))
-       or (v_k = 'watch_quiet_days' and (v_v < 3 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_wait_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'watch_refresh_day' and (v_v < 0 or v_v > 10 or v_v <> trunc(v_v)))
-       or (v_k = 'team_mail_at' and (v_v < 600 or v_v > 1100 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 30)))
-       or (v_k = 'team_mail_urgent_hours' and (v_v < 1 or v_v > 168 or v_v <> trunc(v_v)))
-       or (v_k = 'team_mail_default' and v_v not in (0, 1, 2))
-       or (v_k = 'asset_loan_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k like 'asset\_pay\_%' and (v_v < 0 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'asset_dispute_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'asset_deduct_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'asset_deduct_max' and (v_v < 0 or v_v > 10000))
-       or (v_k = 'asset_check_month' and (v_v < 0 or v_v > 12 or v_v <> trunc(v_v)))
-       or (v_k = 'asset_check_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
-       or (v_k = 'leave_notice_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
-       or (v_k = 'health_cap_default' and (v_v < 1 or v_v > 80 or v_v <> trunc(v_v)))
-       or (v_k = 'health_near_pct' and (v_v < 50 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k = 'health_task_hours' and (v_v < 0.5 or v_v > 40 or v_v * 2 <> trunc(v_v * 2)))
-       or (v_k = 'health_remind_days' and (v_v < 0 or v_v > 14 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_office_lat' and (v_v < -90 or v_v > 90))
-       or (v_k = 'outstation_office_lng' and (v_v < -180 or v_v > 180))
-       or (v_k = 'outstation_accuracy_m' and (v_v < 5 or v_v > 500 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_office_radius_m' and (v_v < 20 or v_v > 1000 or v_v <> trunc(v_v)))
-       or (v_k = 'outstation_remind_hours' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
-       or (v_k = 'abroad_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
-       or (v_k = 'abroad_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
-       or (v_k = 'analytics_from' and (v_v < 202308 or v_v > 209912 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 12))
-       or (v_k = 'verify_code_from' and (v_v < 20230814 or v_v > 20991231 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 31 or mod(trunc(v_v / 100), 100) not between 1 and 12))
-       or (v_k in ('work_start', 'work_end') and (v_v < 0 or v_v > 2345 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 15, 30, 45)))
-       or (v_k = 'work_lunch_min' and (v_v < 0 or v_v > 180 or v_v <> trunc(v_v) or mod(v_v, 15) <> 0))
-       or (v_k = 'work_weekend' and v_v not in (0, 1, 2))
-       or (v_k = 'analytics_change_pct' and (v_v < 1 or v_v > 50 or v_v <> trunc(v_v)))
-       or (v_k = 'analytics_churn_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
-       or (v_k in ('bench_reels_share') and (v_v < 0 or v_v > 100))
-       or (v_k = 'bench_ad_spend_pct' and (v_v < 1 or v_v > 100))
-       or (v_k = 'bench_cpl_rise' and (v_v < -100 or v_v > 100))
-       or (v_k like 'bench_%' and v_k not in ('bench_reels_share', 'bench_ad_spend_pct', 'bench_cpl_rise') and (v_v < 0 or v_v > 10000)) then
-      return jsonb_build_object('error', 'bad-value', 'key', v_k);
-    end if;
-  end loop;
-  /* A working day ends after it starts, as the two stand on the From day. */
-  if (p_values ? 'work_start' or p_values ? 'work_end')
-     and coalesce((p_values ->> 'work_end')::numeric, public.app_setting('work_end', p_from))
-      <= coalesce((p_values ->> 'work_start')::numeric, public.app_setting('work_start', p_from)) then
-    return jsonb_build_object('error', 'bad-hours');
-  end if;
-  /* A voice call closes after it wraps up: Close at fewer seconds left than
-     Wrap up at, as the two stand on the From day. */
-  if (p_values ? 'voice_wrap_s' or p_values ? 'voice_close_s')
-     and coalesce((p_values ->> 'voice_close_s')::numeric, public.app_setting_must('voice_close_s', p_from))
-      >= coalesce((p_values ->> 'voice_wrap_s')::numeric, public.app_setting_must('voice_wrap_s', p_from)) then
-    return jsonb_build_object('error', 'bad-value', 'key', case when p_values ? 'voice_close_s' then 'voice_close_s' else 'voice_wrap_s' end);
-  end if;
-  for v_k in select jsonb_object_keys(p_values) loop
-    v_v := (p_values ->> v_k)::numeric;
-    v_was := public.app_setting(v_k, p_from);
-    if v_was is distinct from v_v then
-      /* A planned change saved back to the value in force the day before is
-         withdrawn: its row goes, rather than a second row restating it. */
-      v_drop := p_from > v_today
-        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date = p_from)
-        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date < p_from)
-        and public.app_setting(v_k, p_from - 1) = v_v;
-      if v_drop then
-        delete from public.app_settings s where s.key = v_k and s.from_date = p_from;
-      else
-        insert into public.app_settings (key, from_date, value, set_by, set_at)
-        values (v_k, p_from, v_v, v_me.id, now())
-        on conflict (key, from_date) do update set value = excluded.value, set_by = excluded.set_by, set_at = now();
-      end if;
-      v_name := case v_k when 'lead_followup_hours' then 'Lead follow-up limit' when 'proposal_followup_days' then 'Proposal follow-up limit'
-        when 'vic_lead_followup_hours' then 'VIC lead follow-up limit' when 'vic_proposal_followup_days' then 'VIC proposal follow-up limit'
-        when 'sst_pct' then 'SST' when 'term_1_3' then 'Under 3 months' when 'term_4_5' then '3-month commitment'
-        when 'term_6_11' then '6-month commitment' when 'term_12_23' then '12-month commitment' when 'term_18_23' then '18-month commitment' when 'term_24' then '24-month commitment'
-        when 'revision_due_days' then 'Revision due' when 'ai_price_in' then 'AI input price per million tokens'
-        when 'ai_price_out' then 'AI output price per million tokens' when 'ai_price_search' then 'AI web search price per thousand searches' when 'ai_price_image' then 'AI price per scene picture' when 'meta_checks' then 'Meta checks' when 'client_email_on' then 'Send by email' when 'report_post_links' then 'Posts linked to tasks' when 'creator_bill_on_completed' then 'Bill creators on Completed'
-        when 'approval_reminder_days' then 'Approval reminder' when 'reach_allowance_pct' then 'Reach allowance'
-        when 'priority_urgent_hours' then 'Urgent deadline' when 'priority_high_hours' then 'High deadline'
-        when 'priority_medium_hours' then 'Medium deadline' when 'task_remind_hours' then 'Task reminders'
-        when 'task_start_days' then 'Not started reminder' when 'task_past_days' then 'Past dates on new tasks' when 'hiring_invite_days' then 'Interview times within' when 'hiring_link_days' then 'Candidate link open' when 'hiring_pool_months' then 'Talent pool kept' when 'hiring_keep_months' then 'Closed candidates kept' when 'feedback_quiet_months' then 'Feedback last requested within' when 'feedback_reuse_minutes' then 'Same feedback request by email within' when 'quote_valid_days' then 'Quotation validity' when 'details_form_days' then 'Details form open'
-        when 'quote_reply_days' then 'Contact within'
-        when 'quote_details_days' then 'Details reply within' when 'quote_details_close_days' then 'Close after Reply by'
-        when 'plan_db_mb' then 'Database plan' when 'plan_db_alert_pct' then 'Database alert'
-        when 'timely_pct' then 'On time or early target' when 'timely_late_days' then 'Average lateness target'
-        when 'stage_back_days' then 'Past dates on stage moves'
-        when 'hiring_reply_days' then 'Interview reply time'
-        when 'session_idle_days' then 'Signed-in devices'
-        when 'reveal_seconds' then 'Hidden personal details'
-        when 'hiring_decision_days' then 'Decision time'
-        when 'creator_pay_days_myr' then 'Creator payment in ' || public.agency('currency') when 'creator_pay_days_other' then 'Creator payment in other currencies'
-        when 'wa_repeat_hours' then 'WhatsApp sent again'
-        when 'quote_wa_day' then 'Quotation portal on WhatsApp'
-        when 'bench_cpr_low' then 'Property cost per result, tier 1 from' when 'bench_cpr_mid' then 'Property cost per result, tier 2 from'
-        when 'bench_cpr_high' then 'Property cost per result, tier 3 from' when 'bench_cpr_top' then 'Property cost per result, tier 3 up to'
-        when 'bench_msg_min' then 'Messaging cost per result, low' when 'bench_msg_target' then 'Messaging cost per result, target'
-        when 'bench_msg_max' then 'Messaging cost per result, high' when 'bench_form_min' then 'Lead form cost per result, low'
-        when 'bench_form_target' then 'Lead form cost per result, target' when 'bench_form_max' then 'Lead form cost per result, high'
-        when 'bench_cpm_min' then 'Cost per 1,000 impressions, low' when 'bench_cpm_max' then 'Cost per 1,000 impressions, high'
-        when 'bench_cpl_rise' then 'Yearly rise in cost per lead' when 'bench_reels_share' then 'Reels share of impressions'
-        when 'bench_ad_spend_pct' then 'Ad spend share of the budget' when 'bench_adset_daily' then 'Minimum daily budget per ad set'
-        when 'fx_sgd' then 'Singapore dollar rate'
-        when 'activity_routine_months' then 'Routine activity kept' when 'activity_keep_months' then 'Important activity kept'
-        when 'jobs_keep_days' then 'Automatic run history kept' when 'activity_window_days' then 'Activity lists show'
-        when 'send_undo_seconds' then 'Undo before sending'
-        when 'health_keep_months' then 'Health check-ins kept' when 'health_leaver_months' then 'Leavers'' health data kept'
-        when 'health_cap_default' then 'Health default weekly capacity' when 'health_near_pct' then 'Health near capacity'
-        when 'health_task_hours' then 'Health default hours per task' when 'health_remind_days' then 'Health check-in reminder'
-        when 'health_alert' then 'Health heavy workload notice'
-        when 'outstation_office_lat' then 'Office latitude' when 'outstation_office_lng' then 'Office longitude'
-        when 'outstation_accuracy_m' then 'Location accuracy limit' when 'outstation_keep_months' then 'Outstation trips kept'
-        when 'outstation_office_radius_m' then 'Office radius' when 'outstation_remind_hours' then 'Reminder for open trips'
-        when 'abroad_days' then 'Overseas approval' when 'abroad_remind_hours' then 'Overseas reminder'
-        when 'analytics_from' then 'Analytics counts from'
-        when 'verify_code_from' then 'Document IDs printed from'
-        when 'ad_prepay_pct' then 'Next month''s budget requested at' when 'ad_credit_fee_pct' then 'Agency Credit Term Fee'
-        when 'work_start' then 'Working hours start' when 'work_end' then 'Working hours end'
-        when 'work_lunch_min' then 'Lunch' when 'work_weekend' then 'Saturday and Sunday'
-        when 'analytics_change_pct' then 'Analytics change threshold' when 'analytics_churn_pct' then 'Analytics quarterly churn alert'
-        when 'voice_on' then 'Voice screening' when 'voice_month_minutes' then 'Voice minutes per month'
-        when 'voice_wait_minutes' then 'Voice screening wait for result' when 'voice_keep_months' then 'Voice transcripts kept'
-        when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Time to complete voice screening'
-        when 'voice_remind_days' then 'Voice screening reminder'
-        when 'voice_wrap_s' then 'Call wrap-up starts at' when 'voice_close_s' then 'Call ends at'
-        when 'watch_on' then 'Morning watch' when 'watch_at' then 'Morning watch time'
-        when 'watch_quiet_days' then 'Morning watch, client with no contact after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
-        when 'watch_refresh_day' then 'Morning watch refreshes per day'
-        when 'team_mail_on' then 'Team email reminders' when 'team_mail_at' then 'Team email reminders time'
-        when 'team_mail_urgent_hours' then 'Urgent team email after' when 'team_mail_default' then 'Team email reminders default'
-        when 'asset_loan_days' then 'Loans overdue after'
-        when 'asset_pay_wear' then 'Colleague pays for fair wear' when 'asset_pay_accident' then 'Colleague pays for an accident'
-        when 'asset_pay_negligence' then 'Colleague pays for negligence' when 'asset_pay_loss' then 'Colleague pays for a loss'
-        when 'asset_decide_two' then 'HR recommends before an admin decides' when 'asset_dispute_days' then 'Dispute window'
-        when 'asset_deduct_months' then 'Salary deduction, maximum months' when 'asset_deduct_max' then 'Salary deduction, maximum per month'
-        when 'asset_check_month' then 'Yearly check month' when 'asset_check_days' then 'Yearly check, days to answer'
-        when 'leave_notice_days' then 'Leave notice'
-        else 'Report due' end;
-      v_pre := case when v_k in ('fx_sgd', 'asset_deduct_max') then public.agency('currency_sign') || ' ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then public.agency('currency_sign') || ' ' else '' end;
-      v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'team_mail_urgent_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
-        when v_k in ('proposal_followup_days', 'vic_proposal_followup_days', 'report_due_days', 'revision_due_days', 'approval_reminder_days', 'task_start_days', 'task_past_days', 'quote_valid_days', 'details_form_days', 'quote_details_close_days', 'abroad_days', 'hiring_invite_days', 'hiring_link_days', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'health_remind_days', 'jobs_keep_days', 'activity_window_days', 'voice_complete_days', 'watch_quiet_days', 'watch_wait_days', 'leave_notice_days', 'asset_loan_days', 'asset_dispute_days', 'asset_check_days') then ' days'
-        when v_k = 'voice_remind_days' then ' days before Complete by'
-        when v_k in ('quote_reply_days', 'quote_details_days', 'creator_pay_days_myr', 'creator_pay_days_other', 'hiring_decision_days') then ' working days'
-        when v_k in ('quote_wa_day', 'watch_refresh_day') then ' per day'
-        when v_k = 'plan_db_mb' then ' MB'
-        when v_k in ('work_lunch_min', 'voice_month_minutes', 'voice_wait_minutes', 'voice_written_minutes', 'feedback_reuse_minutes') then ' minutes'
-        when v_k in ('reveal_seconds', 'send_undo_seconds') then ' seconds'
-        when v_k in ('voice_wrap_s', 'voice_close_s') then ' seconds left'
-        when v_k in ('outstation_accuracy_m', 'outstation_office_radius_m') then ' m'
-        when v_k = 'outstation_remind_hours' then ' hours'
-        when v_k in ('outstation_office_lat', 'outstation_office_lng') then ''
-        when v_k = 'asset_deduct_months' then ' months'
-        when v_k = 'asset_check_month' then ''
-        when v_k in ('health_keep_months', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'health_leaver_months', 'outstation_keep_months', 'activity_routine_months', 'activity_keep_months', 'voice_keep_months') then ' months'
-        when v_pre <> '' then '' else '%' end;
-      v_fw := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then case when v_was = 1 then 'On' else 'Off' end
-              when v_k = 'watch_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
-              when v_k = 'team_mail_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
-              when v_k = 'team_mail_default' then case when v_was = 1 then 'On' when v_was = 0 then 'Off' else 'Only without phone notifications' end
-              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then coalesce(public.work_hours_word(v_k, v_was), 'not set')
-              when v_k = 'analytics_from' then coalesce(substr(public.register_day(to_date(v_was::bigint::text, 'YYYYMM')), 3), 'not set')
-              when v_k = 'verify_code_from' then coalesce(public.register_day(to_date(v_was::bigint::text, 'YYYYMMDD')), 'not set') else coalesce(v_pre ||
-              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') end;
-      v_fv := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then case when v_v = 1 then 'On' else 'Off' end
-              when v_k = 'watch_at' then public.work_hours_word('work_start', v_v)
-              when v_k = 'team_mail_at' then public.work_hours_word('work_start', v_v)
-              when v_k = 'team_mail_default' then case when v_v = 1 then 'On' when v_v = 0 then 'Off' else 'Only without phone notifications' end
-              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then public.work_hours_word(v_k, v_v)
-              when v_k = 'analytics_from' then substr(public.register_day(to_date(v_v::bigint::text, 'YYYYMM')), 3)
-              when v_k = 'verify_code_from' then public.register_day(to_date(v_v::bigint::text, 'YYYYMMDD')) else v_pre ||
-              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit end;
-      insert into public.activity_log (actor, action, subject, detail)
-      values (coalesce(v_me.name, 'admin'), 'team.changed', 'Settings',
-              case when v_drop then v_name || ': planned change withdrawn · ' || v_fw || ' from ' || public.register_day(p_from) ||
-                ', stays ' || v_fv else
-              case when v_k in ('analytics_from', 'verify_code_from', 'watch_at', 'team_mail_at', 'team_mail_default') or (v_k like 'work\_%' and v_k <> 'work_lunch_min') then v_name || ': ' || v_fw || ' → ' || v_fv || ' · from ' || public.register_day(p_from) else
-              v_name || ': ' || case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then
-                case when v_was = 1 then 'On' else 'Off' end || ' → ' || case when v_v = 1 then 'On' else 'Off' end ||
-                ' · from ' || public.register_day(p_from) else '' end ||
-              case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then '' else coalesce(v_pre ||
-              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') || ' → ' || v_pre ||
-              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit ||
-              ' · from ' || public.register_day(p_from) end end end);
-      v_moved := v_moved || v_k;
-    end if;
-  end loop;
-  return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
-end $$;
-revoke all on function public.app_settings_set(date, jsonb) from public, anon;
-grant execute on function public.app_settings_set(date, jsonb) to authenticated;
-
 create or replace function public.quotation_edit(p_id uuid, p_sel jsonb)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -102340,6 +102488,644 @@ begin
                                  order by e.created_at desc limit 100) e), '[]'::jsonb));
 end $$;
 grant execute on function public.hiring_get(uuid) to authenticated;
+
+create or replace function public.app_settings_set(p_from date, p_values jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_me public.team_members; v_k text; v_v numeric; v_was numeric; v_name text; v_unit text; v_pre text;
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_keys constant text[] := array['lead_followup_hours', 'proposal_followup_days', 'sst_pct',
+    'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24', 'report_due_days', 'revision_due_days',
+    'ai_price_in', 'ai_price_out', 'meta_checks', 'approval_reminder_days', 'ai_price_search',
+    'reach_allowance_pct', 'priority_urgent_hours', 'priority_high_hours', 'priority_medium_hours',
+    'task_remind_hours', 'task_start_days', 'quote_valid_days', 'details_form_days', 'wa_repeat_hours',
+    'bench_cpr_low', 'bench_cpr_mid', 'bench_cpr_high', 'bench_cpr_top', 'bench_msg_min', 'bench_msg_target', 'bench_msg_max',
+    'bench_form_min', 'bench_form_target', 'bench_form_max', 'bench_cpm_min', 'bench_cpm_max', 'bench_cpl_rise',
+    'bench_reels_share', 'bench_ad_spend_pct', 'bench_adset_daily', 'vic_lead_followup_hours', 'vic_proposal_followup_days', 'fx_sgd',
+    'health_keep_months', 'health_leaver_months', 'abroad_days', 'abroad_remind_hours', 'analytics_from',
+    'analytics_change_pct', 'analytics_churn_pct', 'quote_reply_days', 'quote_details_days', 'quote_details_close_days', 'quote_wa_day', 'client_email_on', 'ai_price_image', 'report_post_links', 'creator_bill_on_completed',
+    'creator_pay_days_myr', 'creator_pay_days_other', 'task_past_days', 'hiring_invite_days', 'hiring_link_days', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'feedback_reuse_minutes', 'plan_db_mb', 'plan_db_alert_pct',
+    'timely_pct', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'hiring_decision_days', 'verify_code_from',
+    'work_start', 'work_end', 'work_lunch_min', 'work_weekend',
+    'health_cap_default', 'health_near_pct', 'health_task_hours', 'health_remind_days', 'health_alert',
+    'outstation_office_lat', 'outstation_office_lng', 'outstation_accuracy_m', 'outstation_keep_months',
+    'outstation_office_radius_m', 'outstation_remind_hours',
+    'reveal_seconds', 'ad_prepay_pct', 'ad_credit_fee_pct',
+    'activity_routine_months', 'activity_keep_months', 'jobs_keep_days', 'activity_window_days', 'send_undo_seconds',
+    'voice_on', 'voice_month_minutes', 'voice_wait_minutes', 'voice_keep_months', 'voice_written_minutes', 'voice_complete_days', 'voice_remind_days',
+    'voice_wrap_s', 'voice_close_s',
+    'watch_on', 'watch_at', 'watch_quiet_days', 'watch_wait_days', 'watch_refresh_day', 'leave_notice_days',
+    'team_mail_on', 'team_mail_at', 'team_mail_urgent_hours', 'team_mail_default', 'asset_loan_days',
+    'asset_pay_wear', 'asset_pay_accident', 'asset_pay_negligence', 'asset_pay_loss', 'asset_decide_two', 'asset_dispute_days',
+    'asset_deduct_months', 'asset_deduct_max', 'asset_check_month', 'asset_check_days',
+    'cash_recurring_months', 'cash_risk_days', 'cash_risk_late_pct', 'cash_risk_top'];
+  v_moved text[] := '{}';
+  v_drop boolean; v_fw text; v_fv text;
+begin
+  if not public.ops_granted('team.settings', 'work') then return jsonb_build_object('error', 'denied'); end if;
+  v_me := public.ops_me();
+  if p_from is null or p_from < v_today then return jsonb_build_object('error', 'past', 'today', v_today); end if;
+  if jsonb_typeof(p_values) is distinct from 'object' then return jsonb_build_object('error', 'bad-value'); end if;
+  for v_k in select jsonb_object_keys(p_values) loop
+    if not (v_k = any(v_keys)) or jsonb_typeof(p_values -> v_k) <> 'number' then
+      return jsonb_build_object('error', 'bad-value', 'key', v_k);
+    end if;
+    v_v := (p_values ->> v_k)::numeric;
+    if round(v_v, case when v_k = 'fx_sgd' then 4 when v_k in ('outstation_office_lat', 'outstation_office_lng') then 6 else 2 end) <> v_v
+       or (v_k = 'fx_sgd' and (v_v < 0.5 or v_v > 10))
+       or (v_k in ('lead_followup_hours', 'vic_lead_followup_hours') and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
+       or (v_k in ('proposal_followup_days', 'vic_proposal_followup_days') and (v_v < 1 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'report_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'revision_due_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'approval_reminder_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'sst_pct' and (v_v < 0 or v_v > 100))
+       or (v_k like 'term_%' and (v_v < -100 or v_v > 100))
+       or (v_k like 'ai_price_%' and (v_v < 0 or v_v > 1000))
+       or (v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') and v_v not in (0, 1))
+       or (v_k = 'reach_allowance_pct' and (v_v < 0 or v_v > 5))
+       or (v_k like 'priority_%_hours' and (v_v < 1 or v_v > 720 or v_v <> trunc(v_v)))
+       or (v_k = 'task_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'task_start_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'task_past_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_invite_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_link_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_pool_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'ad_prepay_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'ad_credit_fee_pct' and (v_v < 0 or v_v > 100))
+       or (v_k = 'feedback_quiet_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'feedback_reuse_minutes' and (v_v < 0 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_keep_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
+       or (v_k = 'plan_db_mb' and (v_v < 100 or v_v > 1000000 or v_v <> trunc(v_v)))
+       or (v_k = 'plan_db_alert_pct' and (v_v < 10 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'timely_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'timely_late_days' and (v_v < 0 or v_v > 30 or round(v_v, 1) <> v_v))
+       or (v_k = 'stage_back_days' and (v_v < 0 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_reply_days' and (v_v < 1 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'session_idle_days' and (v_v < 0 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'reveal_seconds' and (v_v < 10 or v_v > 600 or v_v <> trunc(v_v)))
+       or (v_k = 'hiring_decision_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k in ('quote_valid_days', 'details_form_days') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_reply_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_details_days' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_details_close_days' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k in ('creator_pay_days_myr', 'creator_pay_days_other') and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'wa_repeat_hours' and (v_v < 0 or v_v > 168 or v_v <> trunc(v_v)))
+       or (v_k = 'quote_wa_day' and (v_v < 0 or v_v > 500 or v_v <> trunc(v_v)))
+       or (v_k = 'health_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'health_leaver_months' and (v_v < 1 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_routine_months' and (v_v < 1 or v_v > 36 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_keep_months' and (v_v < 12 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'jobs_keep_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'activity_window_days' and (v_v < 1 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'send_undo_seconds' and (v_v < 10 or v_v > 300 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_month_minutes' and (v_v < 0 or v_v > 600 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_wait_minutes' and (v_v < 15 or v_v > 240 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_keep_months' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_written_minutes' and (v_v < 5 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_complete_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_remind_days' and (v_v < 1 or v_v > 6 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_wrap_s' and (v_v < 15 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'voice_close_s' and (v_v < 5 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_at' and (v_v < 500 or v_v > 1159 or v_v <> trunc(v_v) or mod(v_v, 100) not in (11, 41)))
+       or (v_k = 'watch_quiet_days' and (v_v < 3 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_wait_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'watch_refresh_day' and (v_v < 0 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k = 'team_mail_at' and (v_v < 600 or v_v > 1100 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 30)))
+       or (v_k = 'team_mail_urgent_hours' and (v_v < 1 or v_v > 168 or v_v <> trunc(v_v)))
+       or (v_k = 'team_mail_default' and v_v not in (0, 1, 2))
+       or (v_k = 'asset_loan_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k like 'asset\_pay\_%' and (v_v < 0 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'asset_dispute_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'asset_deduct_months' and (v_v < 1 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'asset_deduct_max' and (v_v < 0 or v_v > 10000))
+       or (v_k = 'asset_check_month' and (v_v < 0 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'asset_check_days' and (v_v < 7 or v_v > 90 or v_v <> trunc(v_v)))
+       or (v_k = 'leave_notice_days' and (v_v < 0 or v_v > 60 or v_v <> trunc(v_v)))
+       or (v_k = 'health_cap_default' and (v_v < 1 or v_v > 80 or v_v <> trunc(v_v)))
+       or (v_k = 'health_near_pct' and (v_v < 50 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'health_task_hours' and (v_v < 0.5 or v_v > 40 or v_v * 2 <> trunc(v_v * 2)))
+       or (v_k = 'health_remind_days' and (v_v < 0 or v_v > 14 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_office_lat' and (v_v < -90 or v_v > 90))
+       or (v_k = 'outstation_office_lng' and (v_v < -180 or v_v > 180))
+       or (v_k = 'outstation_accuracy_m' and (v_v < 5 or v_v > 500 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_keep_months' and (v_v < 6 or v_v > 120 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_office_radius_m' and (v_v < 20 or v_v > 1000 or v_v <> trunc(v_v)))
+       or (v_k = 'outstation_remind_hours' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'abroad_days' and (v_v < 1 or v_v > 30 or v_v <> trunc(v_v)))
+       or (v_k = 'abroad_remind_hours' and (v_v < 0 or v_v > 24 or v_v <> trunc(v_v)))
+       or (v_k = 'analytics_from' and (v_v < 202308 or v_v > 209912 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 12))
+       or (v_k = 'verify_code_from' and (v_v < 20230814 or v_v > 20991231 or v_v <> trunc(v_v) or mod(v_v, 100) not between 1 and 31 or mod(trunc(v_v / 100), 100) not between 1 and 12))
+       or (v_k in ('work_start', 'work_end') and (v_v < 0 or v_v > 2345 or v_v <> trunc(v_v) or mod(v_v, 100) not in (0, 15, 30, 45)))
+       or (v_k = 'work_lunch_min' and (v_v < 0 or v_v > 180 or v_v <> trunc(v_v) or mod(v_v, 15) <> 0))
+       or (v_k = 'work_weekend' and v_v not in (0, 1, 2))
+       or (v_k = 'analytics_change_pct' and (v_v < 1 or v_v > 50 or v_v <> trunc(v_v)))
+       or (v_k = 'analytics_churn_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'cash_recurring_months' and (v_v < 1 or v_v > 12 or v_v <> trunc(v_v)))
+       or (v_k = 'cash_risk_days' and (v_v < 1 or v_v > 365 or v_v <> trunc(v_v)))
+       or (v_k = 'cash_risk_late_pct' and (v_v < 1 or v_v > 100 or v_v <> trunc(v_v)))
+       or (v_k = 'cash_risk_top' and (v_v < 1 or v_v > 10 or v_v <> trunc(v_v)))
+       or (v_k in ('bench_reels_share') and (v_v < 0 or v_v > 100))
+       or (v_k = 'bench_ad_spend_pct' and (v_v < 1 or v_v > 100))
+       or (v_k = 'bench_cpl_rise' and (v_v < -100 or v_v > 100))
+       or (v_k like 'bench_%' and v_k not in ('bench_reels_share', 'bench_ad_spend_pct', 'bench_cpl_rise') and (v_v < 0 or v_v > 10000)) then
+      return jsonb_build_object('error', 'bad-value', 'key', v_k);
+    end if;
+  end loop;
+  /* A working day ends after it starts, as the two stand on the From day. */
+  if (p_values ? 'work_start' or p_values ? 'work_end')
+     and coalesce((p_values ->> 'work_end')::numeric, public.app_setting('work_end', p_from))
+      <= coalesce((p_values ->> 'work_start')::numeric, public.app_setting('work_start', p_from)) then
+    return jsonb_build_object('error', 'bad-hours');
+  end if;
+  /* A voice call closes after it wraps up: Close at fewer seconds left than
+     Wrap up at, as the two stand on the From day. */
+  if (p_values ? 'voice_wrap_s' or p_values ? 'voice_close_s')
+     and coalesce((p_values ->> 'voice_close_s')::numeric, public.app_setting_must('voice_close_s', p_from))
+      >= coalesce((p_values ->> 'voice_wrap_s')::numeric, public.app_setting_must('voice_wrap_s', p_from)) then
+    return jsonb_build_object('error', 'bad-value', 'key', case when p_values ? 'voice_close_s' then 'voice_close_s' else 'voice_wrap_s' end);
+  end if;
+  for v_k in select jsonb_object_keys(p_values) loop
+    v_v := (p_values ->> v_k)::numeric;
+    v_was := public.app_setting(v_k, p_from);
+    if v_was is distinct from v_v then
+      /* A planned change saved back to the value in force the day before is
+         withdrawn: its row goes, rather than a second row restating it. */
+      v_drop := p_from > v_today
+        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date = p_from)
+        and exists (select 1 from public.app_settings s where s.key = v_k and s.from_date < p_from)
+        and public.app_setting(v_k, p_from - 1) = v_v;
+      if v_drop then
+        delete from public.app_settings s where s.key = v_k and s.from_date = p_from;
+      else
+        insert into public.app_settings (key, from_date, value, set_by, set_at)
+        values (v_k, p_from, v_v, v_me.id, now())
+        on conflict (key, from_date) do update set value = excluded.value, set_by = excluded.set_by, set_at = now();
+      end if;
+      v_name := case v_k when 'lead_followup_hours' then 'Lead follow-up limit' when 'proposal_followup_days' then 'Proposal follow-up limit'
+        when 'vic_lead_followup_hours' then 'VIC lead follow-up limit' when 'vic_proposal_followup_days' then 'VIC proposal follow-up limit'
+        when 'sst_pct' then 'SST' when 'term_1_3' then 'Under 3 months' when 'term_4_5' then '3-month commitment'
+        when 'term_6_11' then '6-month commitment' when 'term_12_23' then '12-month commitment' when 'term_18_23' then '18-month commitment' when 'term_24' then '24-month commitment'
+        when 'revision_due_days' then 'Revision due' when 'ai_price_in' then 'AI input price per million tokens'
+        when 'ai_price_out' then 'AI output price per million tokens' when 'ai_price_search' then 'AI web search price per thousand searches' when 'ai_price_image' then 'AI price per scene picture' when 'meta_checks' then 'Meta checks' when 'client_email_on' then 'Send by email' when 'report_post_links' then 'Posts linked to tasks' when 'creator_bill_on_completed' then 'Bill creators on Completed'
+        when 'approval_reminder_days' then 'Approval reminder' when 'reach_allowance_pct' then 'Reach allowance'
+        when 'priority_urgent_hours' then 'Urgent deadline' when 'priority_high_hours' then 'High deadline'
+        when 'priority_medium_hours' then 'Medium deadline' when 'task_remind_hours' then 'Task reminders'
+        when 'task_start_days' then 'Not started reminder' when 'task_past_days' then 'Past dates on new tasks' when 'hiring_invite_days' then 'Interview times within' when 'hiring_link_days' then 'Candidate link open' when 'hiring_pool_months' then 'Talent pool kept' when 'hiring_keep_months' then 'Closed candidates kept' when 'feedback_quiet_months' then 'Feedback last requested within' when 'feedback_reuse_minutes' then 'Same feedback request by email within' when 'quote_valid_days' then 'Quotation validity' when 'details_form_days' then 'Details form open'
+        when 'quote_reply_days' then 'Contact within'
+        when 'quote_details_days' then 'Details reply within' when 'quote_details_close_days' then 'Close after Reply by'
+        when 'plan_db_mb' then 'Database plan' when 'plan_db_alert_pct' then 'Database alert'
+        when 'timely_pct' then 'On time or early target' when 'timely_late_days' then 'Average lateness target'
+        when 'stage_back_days' then 'Past dates on stage moves'
+        when 'hiring_reply_days' then 'Interview reply time'
+        when 'session_idle_days' then 'Signed-in devices'
+        when 'reveal_seconds' then 'Hidden personal details'
+        when 'hiring_decision_days' then 'Decision time'
+        when 'creator_pay_days_myr' then 'Creator payment in ' || public.agency('currency') when 'creator_pay_days_other' then 'Creator payment in other currencies'
+        when 'wa_repeat_hours' then 'WhatsApp sent again'
+        when 'quote_wa_day' then 'Quotation portal on WhatsApp'
+        when 'bench_cpr_low' then 'Property cost per result, tier 1 from' when 'bench_cpr_mid' then 'Property cost per result, tier 2 from'
+        when 'bench_cpr_high' then 'Property cost per result, tier 3 from' when 'bench_cpr_top' then 'Property cost per result, tier 3 up to'
+        when 'bench_msg_min' then 'Messaging cost per result, low' when 'bench_msg_target' then 'Messaging cost per result, target'
+        when 'bench_msg_max' then 'Messaging cost per result, high' when 'bench_form_min' then 'Lead form cost per result, low'
+        when 'bench_form_target' then 'Lead form cost per result, target' when 'bench_form_max' then 'Lead form cost per result, high'
+        when 'bench_cpm_min' then 'Cost per 1,000 impressions, low' when 'bench_cpm_max' then 'Cost per 1,000 impressions, high'
+        when 'bench_cpl_rise' then 'Yearly rise in cost per lead' when 'bench_reels_share' then 'Reels share of impressions'
+        when 'bench_ad_spend_pct' then 'Ad spend share of the budget' when 'bench_adset_daily' then 'Minimum daily budget per ad set'
+        when 'fx_sgd' then 'Singapore dollar rate'
+        when 'activity_routine_months' then 'Routine activity kept' when 'activity_keep_months' then 'Important activity kept'
+        when 'jobs_keep_days' then 'Automatic run history kept' when 'activity_window_days' then 'Activity lists show'
+        when 'send_undo_seconds' then 'Undo before sending'
+        when 'health_keep_months' then 'Health check-ins kept' when 'health_leaver_months' then 'Leavers'' health data kept'
+        when 'health_cap_default' then 'Health default weekly capacity' when 'health_near_pct' then 'Health near capacity'
+        when 'health_task_hours' then 'Health default hours per task' when 'health_remind_days' then 'Health check-in reminder'
+        when 'health_alert' then 'Health heavy workload notice'
+        when 'outstation_office_lat' then 'Office latitude' when 'outstation_office_lng' then 'Office longitude'
+        when 'outstation_accuracy_m' then 'Location accuracy limit' when 'outstation_keep_months' then 'Outstation trips kept'
+        when 'outstation_office_radius_m' then 'Office radius' when 'outstation_remind_hours' then 'Reminder for open trips'
+        when 'abroad_days' then 'Overseas approval' when 'abroad_remind_hours' then 'Overseas reminder'
+        when 'analytics_from' then 'Analytics counts from'
+        when 'verify_code_from' then 'Document IDs printed from'
+        when 'ad_prepay_pct' then 'Next month''s budget requested at' when 'ad_credit_fee_pct' then 'Agency Credit Term Fee'
+        when 'work_start' then 'Working hours start' when 'work_end' then 'Working hours end'
+        when 'work_lunch_min' then 'Lunch' when 'work_weekend' then 'Saturday and Sunday'
+        when 'analytics_change_pct' then 'Analytics change threshold' when 'analytics_churn_pct' then 'Analytics quarterly churn alert'
+        when 'voice_on' then 'Voice screening' when 'voice_month_minutes' then 'Voice minutes per month'
+        when 'voice_wait_minutes' then 'Voice screening wait for result' when 'voice_keep_months' then 'Voice transcripts kept'
+        when 'voice_written_minutes' then 'Written answers time limit' when 'voice_complete_days' then 'Time to complete voice screening'
+        when 'voice_remind_days' then 'Voice screening reminder'
+        when 'voice_wrap_s' then 'Call wrap-up starts at' when 'voice_close_s' then 'Call ends at'
+        when 'watch_on' then 'Morning watch' when 'watch_at' then 'Morning watch time'
+        when 'watch_quiet_days' then 'Morning watch, client with no contact after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
+        when 'watch_refresh_day' then 'Morning watch refreshes per day'
+        when 'team_mail_on' then 'Team email reminders' when 'team_mail_at' then 'Team email reminders time'
+        when 'team_mail_urgent_hours' then 'Urgent team email after' when 'team_mail_default' then 'Team email reminders default'
+        when 'asset_loan_days' then 'Loans overdue after'
+        when 'asset_pay_wear' then 'Colleague pays for fair wear' when 'asset_pay_accident' then 'Colleague pays for an accident'
+        when 'asset_pay_negligence' then 'Colleague pays for negligence' when 'asset_pay_loss' then 'Colleague pays for a loss'
+        when 'asset_decide_two' then 'HR recommends before an admin decides' when 'asset_dispute_days' then 'Dispute window'
+        when 'asset_deduct_months' then 'Salary deduction, maximum months' when 'asset_deduct_max' then 'Salary deduction, maximum per month'
+        when 'asset_check_month' then 'Yearly check month' when 'asset_check_days' then 'Yearly check, days to answer'
+        when 'leave_notice_days' then 'Leave notice'
+        when 'cash_recurring_months' then 'Cash flow: recurring after' when 'cash_risk_days' then 'Cash flow: high risk from average days late'
+        when 'cash_risk_late_pct' then 'Cash flow: high risk from share paid late' when 'cash_risk_top' then 'Cash flow: high-risk payers highlighted'
+        else 'Report due' end;
+      v_pre := case when v_k in ('fx_sgd', 'asset_deduct_max') then public.agency('currency_sign') || ' ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then public.agency('currency_sign') || ' ' else '' end;
+      v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'team_mail_urgent_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
+        when v_k in ('proposal_followup_days', 'vic_proposal_followup_days', 'report_due_days', 'revision_due_days', 'approval_reminder_days', 'task_start_days', 'task_past_days', 'quote_valid_days', 'details_form_days', 'quote_details_close_days', 'abroad_days', 'hiring_invite_days', 'hiring_link_days', 'timely_late_days', 'stage_back_days', 'hiring_reply_days', 'session_idle_days', 'health_remind_days', 'jobs_keep_days', 'activity_window_days', 'voice_complete_days', 'watch_quiet_days', 'watch_wait_days', 'leave_notice_days', 'asset_loan_days', 'asset_dispute_days', 'asset_check_days') then ' days'
+        when v_k = 'voice_remind_days' then ' days before Complete by'
+        when v_k in ('quote_reply_days', 'quote_details_days', 'creator_pay_days_myr', 'creator_pay_days_other', 'hiring_decision_days') then ' working days'
+        when v_k in ('quote_wa_day', 'watch_refresh_day') then ' per day'
+        when v_k = 'plan_db_mb' then ' MB'
+        when v_k in ('work_lunch_min', 'voice_month_minutes', 'voice_wait_minutes', 'voice_written_minutes', 'feedback_reuse_minutes') then ' minutes'
+        when v_k in ('reveal_seconds', 'send_undo_seconds') then ' seconds'
+        when v_k in ('voice_wrap_s', 'voice_close_s') then ' seconds left'
+        when v_k in ('outstation_accuracy_m', 'outstation_office_radius_m') then ' m'
+        when v_k = 'outstation_remind_hours' then ' hours'
+        when v_k in ('outstation_office_lat', 'outstation_office_lng') then ''
+        when v_k = 'asset_deduct_months' then ' months'
+        when v_k = 'cash_recurring_months' then ' months in a row'
+        when v_k = 'cash_risk_days' then ' days'
+        when v_k = 'cash_risk_top' then ' payers'
+        when v_k = 'asset_check_month' then ''
+        when v_k in ('health_keep_months', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'health_leaver_months', 'outstation_keep_months', 'activity_routine_months', 'activity_keep_months', 'voice_keep_months') then ' months'
+        when v_pre <> '' then '' else '%' end;
+      v_fw := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then case when v_was = 1 then 'On' else 'Off' end
+              when v_k = 'watch_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
+              when v_k = 'team_mail_at' then coalesce(public.work_hours_word('work_start', v_was), 'not set')
+              when v_k = 'team_mail_default' then case when v_was = 1 then 'On' when v_was = 0 then 'Off' else 'Only without phone notifications' end
+              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then coalesce(public.work_hours_word(v_k, v_was), 'not set')
+              when v_k = 'analytics_from' then coalesce(substr(public.register_day(to_date(v_was::bigint::text, 'YYYYMM')), 3), 'not set')
+              when v_k = 'verify_code_from' then coalesce(public.register_day(to_date(v_was::bigint::text, 'YYYYMMDD')), 'not set') else coalesce(v_pre ||
+              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') end;
+      v_fv := case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then case when v_v = 1 then 'On' else 'Off' end
+              when v_k = 'watch_at' then public.work_hours_word('work_start', v_v)
+              when v_k = 'team_mail_at' then public.work_hours_word('work_start', v_v)
+              when v_k = 'team_mail_default' then case when v_v = 1 then 'On' when v_v = 0 then 'Off' else 'Only without phone notifications' end
+              when v_k like 'work\_%' and v_k <> 'work_lunch_min' then public.work_hours_word(v_k, v_v)
+              when v_k = 'analytics_from' then substr(public.register_day(to_date(v_v::bigint::text, 'YYYYMM')), 3)
+              when v_k = 'verify_code_from' then public.register_day(to_date(v_v::bigint::text, 'YYYYMMDD')) else v_pre ||
+              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit end;
+      insert into public.activity_log (actor, action, subject, detail)
+      values (coalesce(v_me.name, 'admin'), 'team.changed', 'Settings',
+              case when v_drop then v_name || ': planned change withdrawn · ' || v_fw || ' from ' || public.register_day(p_from) ||
+                ', stays ' || v_fv else
+              case when v_k in ('analytics_from', 'verify_code_from', 'watch_at', 'team_mail_at', 'team_mail_default') or (v_k like 'work\_%' and v_k <> 'work_lunch_min') then v_name || ': ' || v_fw || ' → ' || v_fv || ' · from ' || public.register_day(p_from) else
+              v_name || ': ' || case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then
+                case when v_was = 1 then 'On' else 'Off' end || ' → ' || case when v_v = 1 then 'On' else 'Off' end ||
+                ' · from ' || public.register_day(p_from) else '' end ||
+              case when v_k in ('meta_checks', 'client_email_on', 'report_post_links', 'health_alert', 'creator_bill_on_completed', 'voice_on', 'watch_on', 'team_mail_on', 'asset_decide_two') then '' else coalesce(v_pre ||
+              trim(to_char(v_was, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit, 'not set') || ' → ' || v_pre ||
+              trim(to_char(v_v, case when v_k = 'fx_sgd' then 'FM999999990.9999' when v_k in ('outstation_office_lat', 'outstation_office_lng') then 'FM990.999999' else 'FM999999990.99' end), '.') || v_unit ||
+              ' · from ' || public.register_day(p_from) end end end);
+      v_moved := v_moved || v_k;
+    end if;
+  end loop;
+  return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
+end $$;
+revoke all on function public.app_settings_set(date, jsonb) from public, anon;
+grant execute on function public.app_settings_set(date, jsonb) to authenticated;
+
+create or replace function public.payments_cash_flow(p_currency text default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_from date;
+  v_y1 date;
+  v_m0 date;
+  v_m1 date;
+  v_wk0 date;
+  v_end date;
+  v_scope jsonb;
+  v_all boolean;
+  v_cur text;
+  v_curs jsonb;
+  v_docs jsonb;
+  v_how jsonb;
+  v_weeks jsonb;
+  v_later jsonb;
+  v_months jsonb;
+  v_cats jsonb;
+  v_late jsonb;
+  v_tot jsonb;
+  v_age jsonb;
+  v_age_prev jsonb;
+  v_age_by jsonb;
+  v_dso jsonb;
+  v_past jsonb;
+  v_med numeric;
+  v_read timestamptz;
+  v_in jsonb;
+  v_out jsonb;
+  v_exp jsonb;
+  v_rec integer := greatest(1, public.app_setting_must('cash_recurring_months', null))::integer;
+  v_rdays numeric := public.app_setting_must('cash_risk_days', null);
+  v_rpct numeric := public.app_setting_must('cash_risk_late_pct', null);
+begin
+  if me.id is null or not public.allowed('clients.billing', 'manage') or not public.analytics_on() then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  v_scope := public.invoice_scope();
+  if v_scope ? 'error' then return jsonb_build_object('error', v_scope ->> 'error'); end if;
+  v_all := coalesce((v_scope ->> 'all')::boolean, false);
+  v_from := (v_today - interval '24 months')::date;
+  v_y1 := (v_today - interval '12 months')::date;
+  v_m0 := (date_trunc('month', v_today) - interval '11 months')::date;
+  v_m1 := date_trunc('month', v_today)::date;
+  v_wk0 := v_today - (extract(isodow from v_today)::integer - 1);
+  v_end := v_wk0 + 91;
+
+  /* Every invoice of the caller's clients, read once. A payer is its client,
+     else its Bukku contact. */
+  select coalesce(jsonb_agg(jsonb_build_object('doc', x.doc_id, 'payer', coalesce(x.client_id::text, 'c' || x.contact_id),
+           'client', x.client_id, 'name', coalesce(x.client_name, x.payer), 'slug', x.slug, 'doc_date', x.doc_date, 'due', x.due,
+           'amount', x.amount, 'balance', x.balance, 'paid_on', x.paid_on, 'currency', x.currency,
+           'overdue', x.overdue, 'overdue_from', x.overdue_from, 'terms', x.terms)), '[]'::jsonb)
+    into v_docs
+    from public.payment_docs(v_scope, v_from) x;
+
+  /* Every document of ours (an open bill a row an instalment). */
+  select coalesce(jsonb_agg(jsonb_build_object('src', b.source, 'key', b.source || ':' || coalesce(b.contact_id::text, b.category, ''),
+           'due', coalesce((t ->> 'due')::date, b.due), 'doc_date', b.doc_date,
+           'amt', coalesce((t ->> 'open')::numeric, 0), 'late', coalesce((t ->> 'due')::date < v_today, false),
+           'currency', b.currency, 'paid_on', b.paid_on, 'amount', b.amount, 'category', b.category, 'balance', b.balance)), '[]'::jsonb)
+    into v_out
+    from public.payments_book(v_today) b
+    left join lateral jsonb_array_elements(case when b.balance > 0 then b.terms else '[]'::jsonb end) t on true
+   where b.source <> 'client' and (b.balance > 0 or coalesce(b.paid_on, b.doc_date) >= least(v_m0, v_today - 120))
+     and (v_all or (b.source in ('creator', 'supplier') and b.client_id is not null and public.client_seen(b.client_id, 'view')));
+
+  select coalesce(jsonb_agg(c.currency order by c.currency <> public.agency('currency'), c.currency), '[]'::jsonb) into v_curs
+    from (select d ->> 'currency' as currency from jsonb_array_elements(v_docs) d
+          union select o ->> 'currency' from jsonb_array_elements(v_out) o) c
+   where c.currency is not null;
+  v_cur := case when p_currency is not null and v_curs ? p_currency then p_currency
+                when v_curs ? public.agency('currency') or jsonb_array_length(v_curs) = 0 then public.agency('currency')
+                else v_curs ->> 0 end;
+
+  /* How each payer pays, over the invoices paid in full in 12 months: days
+     past the due date (early counts none), days from invoice to paid, and
+     how many were paid late. */
+  select coalesce(jsonb_object_agg(h.payer, jsonb_build_object('late', h.late, 'days', h.days, 'paid', h.paid, 'paid_late', h.paid_late, 'term', h.term)), '{}'::jsonb)
+    into v_how
+    from (select d.payer, round(avg(greatest(0, d.paid_on - d.due)), 1) as late, round(avg(greatest(0, d.paid_on - d.doc_date)), 1) as days,
+                 count(*) as paid, count(*) filter (where d.paid_on > d.due) as paid_late, round(avg(d.due - d.doc_date)) as term
+            from jsonb_to_recordset(v_docs) as d(payer text, doc_date date, due date, amount numeric, balance numeric, paid_on date, currency text)
+           where d.currency = v_cur and d.balance <= 0 and d.paid_on > v_y1
+           group by d.payer) h;
+
+  /* Expected in: each open instalment on its due date moved by its payer's
+     own average days late (an overdue one not yet expected lands this
+     week), and the invoices a payer billed every month of the last
+     `cash_recurring_months` full months, expected again on its usual day at
+     its usual amount (the median month), from this month where not yet
+     billed, collected after its usual days to pay. */
+  select coalesce(jsonb_agg(jsonb_build_object('at', greatest(v_wk0, (t ->> 'due')::date + coalesce(round((v_how -> d.payer ->> 'late')::numeric)::integer, 0)),
+           'amt', (t ->> 'open')::numeric, 'late', (t ->> 'due')::date < v_today, 'kind', 'due')), '[]'::jsonb)
+    into v_in
+    from jsonb_to_recordset(v_docs) as d(payer text, balance numeric, currency text, terms jsonb)
+    cross join lateral jsonb_array_elements(d.terms) t
+   where d.balance > 0 and d.currency = v_cur and (t ->> 'open')::numeric > 0;
+
+  with d as (
+    select * from jsonb_to_recordset(v_docs) as d(payer text, doc_date date, amount numeric, currency text) where d.currency = v_cur
+  ), mon as (
+    select d.payer, date_trunc('month', d.doc_date)::date as m, sum(d.amount) as amt, min(extract(day from d.doc_date)) as day
+      from d where d.doc_date >= (v_m1 - make_interval(months => v_rec))::date and d.doc_date < v_m1
+     group by 1, 2
+  ), rec as (
+    select mon.payer, percentile_cont(0.5) within group (order by mon.amt) as amt,
+           percentile_cont(0.5) within group (order by mon.day)::integer as day
+      from mon group by mon.payer having count(*) >= v_rec
+  ), ahead as (
+    select rec.payer, rec.amt,
+           greatest(v_today, least((g.m + (rec.day - 1))::date, (g.m + interval '1 month' - interval '1 day')::date)) as billed
+      from rec
+     cross join lateral (select (v_m1 + make_interval(months => k))::date as m from generate_series(0, 4) k) g
+     where not (g.m = v_m1 and exists (select 1 from d where d.payer = rec.payer and d.doc_date >= v_m1))
+  )
+  select v_in || coalesce(jsonb_agg(jsonb_build_object('at', a.billed + coalesce(round((v_how -> a.payer ->> 'days')::numeric)::integer,
+                      round((v_how -> a.payer ->> 'term')::numeric)::integer, 0), 'amt', round(a.amt::numeric, 2), 'late', false, 'kind', 'expected')), '[]'::jsonb)
+    into v_in
+    from ahead a;
+
+  /* Expected out: each open bill on its due date, every creator booking
+     posted with its fee and no bill yet on its Pay by, and the bills and
+     expenses a vendor (or an expense account) took every month of the last
+     `cash_recurring_months`, again on its usual day after its usual days
+     to pay. Payroll never enters the portal. */
+  with o as (
+    select * from jsonb_to_recordset(v_out) as o(src text, key text, doc_date date, paid_on date, amount numeric, currency text)
+     where o.currency = v_cur
+  ), mon as (
+    select o.src, o.key, date_trunc('month', o.doc_date)::date as m, sum(o.amount) as amt, min(extract(day from o.doc_date)) as day
+      from o where o.doc_date >= (v_m1 - make_interval(months => v_rec))::date and o.doc_date < v_m1
+     group by 1, 2, 3
+  ), lag as (
+    select o.key, round(avg(greatest(0, o.paid_on - o.doc_date)))::integer as days from o where o.paid_on is not null group by o.key
+  ), rec as (
+    select mon.src, mon.key, percentile_cont(0.5) within group (order by mon.amt) as amt,
+           percentile_cont(0.5) within group (order by mon.day)::integer as day
+      from mon group by mon.src, mon.key having count(*) >= v_rec
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('src', r.src, 'at',
+           greatest(v_today, least((g.m + (r.day - 1))::date, (g.m + interval '1 month' - interval '1 day')::date)) + coalesce(l.days, 0),
+           'amt', round(r.amt::numeric, 2))), '[]'::jsonb)
+    into v_exp
+    from rec r
+    left join lag l on l.key = r.key
+   cross join lateral (select (v_m1 + make_interval(months => k))::date as m from generate_series(0, 4) k) g
+   where v_all and not (g.m = v_m1 and exists (select 1 from o where o.key = r.key and o.doc_date >= v_m1));
+  select v_exp || coalesce(jsonb_agg(jsonb_build_object('src', 'creator', 'at', greatest(v_wk0, coalesce(op.pay_by, op.posted_on)),
+           'amt', f.amount, 'booked', true)), '[]'::jsonb)
+    into v_exp
+    from public.campaign_options op
+    join public.campaigns m on m.id = op.campaign_id
+    join public.creator_fees f on f.option_id = op.id
+   where op.state in ('posted', 'completed') and op.posted_on is not null and f.currency = v_cur and f.amount > 0
+     and not exists (select 1 from public.creator_bills y where y.option_id = op.id and not y.gone)
+     and (v_all or public.client_seen(m.client_id, 'view'));
+
+  with wk as (
+    select g as n, v_wk0 + g * 7 as start from generate_series(0, 12) g
+  ), i as (
+    select at, amt, late, kind from jsonb_to_recordset(v_in) as ci(at date, amt numeric, late boolean, kind text)
+  ), o as (
+    select case when late then v_wk0 else due end as at, amt, late, src, 'due' as kind
+      from jsonb_to_recordset(v_out) as co(src text, due date, amt numeric, late boolean, currency text) where currency = v_cur and amt > 0
+    union all
+    select greatest(v_wk0, at), amt, false, src, case when booked then 'booked' else 'expected' end
+      from jsonb_to_recordset(v_exp) as ce(src text, at date, amt numeric, booked boolean)
+  ), w as (
+    select wk.n, wk.start,
+           coalesce((select sum(i.amt) from i where i.at >= wk.start and i.at < wk.start + 7), 0) as cin,
+           coalesce((select sum(i.amt) from i where i.kind = 'expected' and i.at >= wk.start and i.at < wk.start + 7), 0) as cin_x,
+           coalesce((select sum(i.amt) from i where i.late and i.at >= wk.start and i.at < wk.start + 7), 0) as cin_late,
+           coalesce((select sum(o.amt) from o where o.at >= wk.start and o.at < wk.start + 7), 0) as cout,
+           coalesce((select sum(o.amt) from o where o.kind = 'expected' and o.at >= wk.start and o.at < wk.start + 7), 0) as cout_x,
+           coalesce((select sum(o.amt) from o where o.late and o.at >= wk.start and o.at < wk.start + 7), 0) as cout_late,
+           coalesce((select sum(o.amt) from o where o.src = 'supplier' and o.at >= wk.start and o.at < wk.start + 7), 0) as sup,
+           coalesce((select sum(o.amt) from o where o.src = 'creator' and o.at >= wk.start and o.at < wk.start + 7), 0) as cre,
+           coalesce((select sum(o.amt) from o where o.src = 'other' and o.at >= wk.start and o.at < wk.start + 7), 0) as oth,
+           coalesce((select sum(o.amt) from o where o.src = 'expense' and o.at >= wk.start and o.at < wk.start + 7), 0) as xp
+      from wk
+  ), wc as (
+    select w.*, sum(w.cin - w.cout) over (order by w.n) as closing from w
+  )
+  select jsonb_agg(jsonb_build_object('start', w.start, 'in', w.cin, 'in_expected', w.cin_x, 'in_overdue', w.cin_late,
+           'out', w.cout, 'out_expected', w.cout_x, 'out_overdue', w.cout_late,
+           'suppliers', w.sup, 'creators', w.cre, 'other', w.oth, 'expenses', w.xp,
+           'closing', w.closing) order by w.n),
+         jsonb_build_object(
+           'in', coalesce((select sum(i.amt) from i where i.at >= v_end and i.kind = 'due'), 0),
+           'out', coalesce((select sum(o.amt) from o where o.at >= v_end and o.kind <> 'expected'), 0))
+    into v_weeks, v_later
+    from wc w;
+
+  /* What stands open today, the Dashboard's tiles and the tab's head. */
+  select jsonb_build_object(
+      'receivable', coalesce((select sum((t ->> 'open')::numeric) from jsonb_to_recordset(v_docs) as d(balance numeric, currency text, terms jsonb)
+                                cross join lateral jsonb_array_elements(d.terms) t where d.balance > 0 and d.currency = v_cur), 0),
+      'receivable_overdue', coalesce((select sum(d.overdue) from jsonb_to_recordset(v_docs) as d(balance numeric, currency text, overdue numeric)
+                                       where d.balance > 0 and d.currency = v_cur), 0),
+      'payable', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(amt numeric, currency text) where currency = v_cur), 0),
+      'payable_overdue', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(amt numeric, late boolean, currency text) where currency = v_cur and late), 0),
+      'suppliers', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(src text, amt numeric, currency text) where currency = v_cur and src = 'supplier'), 0),
+      'creators', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(src text, amt numeric, currency text) where currency = v_cur and src = 'creator'), 0),
+      'other', coalesce((select sum(amt) from jsonb_to_recordset(v_out) as co(src text, amt numeric, currency text) where currency = v_cur and src = 'other'), 0))
+    into v_tot;
+
+  /* The last 13 weeks as paid, the reference for the 13 ahead. */
+  select jsonb_build_object(
+      'in', coalesce((select sum(d.amount) from jsonb_to_recordset(v_docs) as d(amount numeric, balance numeric, paid_on date, currency text)
+                       where d.currency = v_cur and d.balance <= 0 and d.paid_on >= v_wk0 - 91 and d.paid_on < v_wk0), 0),
+      'out', coalesce((select sum(o.amount) from jsonb_to_recordset(v_out) as o(amount numeric, balance numeric, paid_on date, currency text)
+                        where o.currency = v_cur and coalesce(o.balance, 0) <= 0 and o.paid_on >= v_wk0 - 91 and o.paid_on < v_wk0), 0))
+    into v_past;
+
+  /* Receivables by age, by how far each open instalment is past its date:
+     today, and as they stood 30 days ago (an invoice since paid at its
+     whole amount, one still open at its balance). */
+  with t as (
+    select d.doc, d.payer, d.client, d.name, d.slug, (x ->> 'due')::date as due, (x ->> 'open')::numeric as amt
+      from jsonb_to_recordset(v_docs) as d(doc bigint, payer text, client uuid, name text, slug text, balance numeric, currency text, terms jsonb)
+     cross join lateral jsonb_array_elements(d.terms) x
+     where d.balance > 0 and d.currency = v_cur and (x ->> 'open')::numeric > 0
+  ), b as (
+    select t.*, case when v_today - t.due <= 0 then 0 when v_today - t.due <= 30 then 1 when v_today - t.due <= 60 then 2
+                     when v_today - t.due <= 90 then 3 else 4 end as k from t
+  )
+  select (select jsonb_agg(jsonb_build_object('amount', coalesce((select sum(b.amt) from b where b.k = g), 0),
+                   'count', (select count(distinct b.doc) from b where b.k = g)) order by g) from generate_series(0, 4) g),
+         coalesce((select jsonb_agg(c.j order by c.o desc, c.total desc) from (
+           select jsonb_build_object('client', min(b.client::text), 'name', min(b.name), 'slug', min(b.slug), 'total', sum(b.amt),
+                    'count', count(distinct b.doc), 'oldest', min(b.due) filter (where b.k > 0),
+                    'ages', jsonb_build_array(coalesce(sum(b.amt) filter (where b.k = 0), 0), coalesce(sum(b.amt) filter (where b.k = 1), 0),
+                      coalesce(sum(b.amt) filter (where b.k = 2), 0), coalesce(sum(b.amt) filter (where b.k = 3), 0), coalesce(sum(b.amt) filter (where b.k = 4), 0))) as j,
+                  coalesce(sum(b.amt) filter (where b.k > 0), 0) as o, sum(b.amt) as total
+             from b group by b.payer) c), '[]'::jsonb)
+    into v_age, v_age_by;
+
+  with p as (
+    select d.due, case when d.balance > 0 then d.balance else d.amount end as amt
+      from jsonb_to_recordset(v_docs) as d(doc_date date, due date, amount numeric, balance numeric, paid_on date, currency text)
+     where d.currency = v_cur and d.doc_date <= v_today - 30 and (d.balance > 0 or d.paid_on > v_today - 30)
+  ), b as (
+    select p.amt, case when v_today - 30 - p.due <= 0 then 0 when v_today - 30 - p.due <= 30 then 1 when v_today - 30 - p.due <= 60 then 2
+                       when v_today - 30 - p.due <= 90 then 3 else 4 end as k from p
+  )
+  select jsonb_agg(coalesce((select sum(b.amt) from b where b.k = g), 0) order by g) into v_age_prev from generate_series(0, 4) g;
+
+  /* Days to collect (DSO), each month end of the last 11 and today: what
+     stood unpaid then over the 90 days' invoicing before it, times 90. */
+  with pt as (
+    select (date_trunc('month', v_today) - make_interval(months => k) - interval '1 day')::date as at from generate_series(0, 10) k
+    union all select v_today
+  ), d as (
+    select * from jsonb_to_recordset(v_docs) as d(doc_date date, amount numeric, balance numeric, paid_on date, currency text) where d.currency = v_cur
+  )
+  select jsonb_agg(jsonb_build_object('at', pt.at, 'owed', x.owed, 'billed', x.billed,
+           'dso', case when x.billed > 0 then round(x.owed / x.billed * 90, 1) end) order by pt.at)
+    into v_dso
+    from pt
+   cross join lateral (select
+           coalesce((select sum(case when d.balance > 0 then d.balance else d.amount end) from d
+                      where d.doc_date <= pt.at and (d.balance > 0 or d.paid_on > pt.at)), 0) as owed,
+           coalesce((select sum(d.amount) from d where d.doc_date > pt.at - 90 and d.doc_date <= pt.at), 0) as billed) x;
+
+  /* Twelve months of what was paid: an invoice or a bill once paid in full,
+     on the day it was; an expense on its date. Invoiced on each invoice's
+     date. A document's row is counted once (the out rows repeat a bill's
+     terms, so a paid one, which holds none, stands once). */
+  with m as (
+    select (v_m0 + make_interval(months => g))::date as m from generate_series(0, 11) g
+  ), inv as (
+    select * from jsonb_to_recordset(v_docs) as d(amount numeric, paid_on date, doc_date date, balance numeric, currency text) where d.currency = v_cur
+  ), paid as (
+    select src, paid_on, amount from jsonb_to_recordset(v_out) as co(src text, currency text, paid_on date, amount numeric, balance numeric)
+     where currency = v_cur and coalesce(balance, 0) <= 0 and paid_on is not null
+  )
+  select jsonb_agg(jsonb_build_object('month', m.m,
+           'invoiced', coalesce((select sum(inv.amount) from inv where inv.doc_date >= m.m and inv.doc_date < (m.m + interval '1 month')::date), 0),
+           'in', coalesce((select sum(inv.amount) from inv where inv.balance <= 0 and inv.paid_on >= m.m and inv.paid_on < (m.m + interval '1 month')::date), 0),
+           'suppliers', coalesce((select sum(p.amount) from paid p where p.src = 'supplier' and p.paid_on >= m.m and p.paid_on < (m.m + interval '1 month')::date), 0),
+           'creators', coalesce((select sum(p.amount) from paid p where p.src = 'creator' and p.paid_on >= m.m and p.paid_on < (m.m + interval '1 month')::date), 0),
+           'other', coalesce((select sum(p.amount) from paid p where p.src = 'other' and p.paid_on >= m.m and p.paid_on < (m.m + interval '1 month')::date), 0),
+           'expenses', coalesce((select sum(p.amount) from paid p where p.src = 'expense' and p.paid_on >= m.m and p.paid_on < (m.m + interval '1 month')::date), 0))
+           order by m.m)
+    into v_months from m;
+
+  /* The other bills' and expenses' categories over the 12 months, as Bukku
+     names the account (never payroll), the largest first. */
+  select coalesce(jsonb_agg(jsonb_build_object('category', c.category, 'amount', c.amount, 'count', c.n) order by c.amount desc, c.category), '[]'::jsonb)
+    into v_cats
+    from (select coalesce(category, '') as category, sum(amount) as amount, count(*) as n
+            from jsonb_to_recordset(v_out) as co(src text, currency text, paid_on date, amount numeric, category text, balance numeric)
+           where currency = v_cur and src in ('other', 'expense') and coalesce(balance, 0) <= 0 and paid_on >= v_m0
+           group by coalesce(category, '')) c;
+
+  /* Slowest payers: each payer's 12 months against the settings. A point
+     each for average days late at `cash_risk_days` or more, a share paid
+     late at `cash_risk_late_pct` or more, and an overdue amount older than
+     `cash_risk_days`: two or more with money still owed is High risk, else
+     one or more Watch. The median
+     payer's days late is the reference. */
+  select percentile_cont(0.5) within group (order by (h.value ->> 'late')::numeric) into v_med from jsonb_each(v_how) h;
+  with p as (
+    select d.payer, min(d.client::text) as client, min(d.name) as name, min(d.slug) as slug,
+           coalesce(sum(d.overdue) filter (where d.balance > 0), 0) as overdue, min(d.overdue_from) filter (where d.balance > 0 and d.overdue > 0) as oldest,
+           coalesce(sum(d.balance) filter (where d.balance > 0), 0) as open
+      from jsonb_to_recordset(v_docs) as d(payer text, client uuid, name text, slug text, balance numeric, currency text, overdue numeric, overdue_from date)
+     where d.currency = v_cur
+     group by d.payer
+  ), s as (
+    select p.*, (v_how -> p.payer ->> 'late')::numeric as late, (v_how -> p.payer ->> 'paid')::integer as paid,
+           case when coalesce((v_how -> p.payer ->> 'paid')::numeric, 0) > 0
+                then round((v_how -> p.payer ->> 'paid_late')::numeric * 100 / (v_how -> p.payer ->> 'paid')::numeric) end as late_pct
+      from p
+  ), r as (
+    select s.*, (case when s.late >= v_rdays then 1 else 0 end) + (case when s.late_pct >= v_rpct then 1 else 0 end)
+              + (case when s.oldest is not null and v_today - s.oldest > v_rdays then 1 else 0 end) as pts
+      from s where coalesce(s.late, 0) > 0 or s.overdue > 0
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('client', r.client, 'name', r.name, 'slug', r.slug, 'days_late', r.late, 'paid', coalesce(r.paid, 0),
+           'late_pct', r.late_pct, 'overdue', r.overdue, 'oldest', r.oldest, 'open', r.open,
+           'risk', case when r.pts >= 2 and r.open > 0 then 'high' when r.pts >= 1 then 'watch' end)
+           order by (r.pts >= 2 and r.open > 0) desc, r.pts desc, r.overdue desc, r.late desc nulls last, r.name), '[]'::jsonb)
+    into v_late
+    from (select * from r order by (r.pts >= 2 and r.open > 0) desc, r.pts desc, r.overdue desc, r.late desc nulls last, r.name limit 12) r;
+
+  select max(m.read_at) into v_read from public.bukku_doc_marks m;
+  return jsonb_build_object('ok', true, 'today', v_today, 'currency', v_cur, 'currencies', v_curs, 'all', v_all,
+    'totals', v_tot, 'weeks', v_weeks, 'later', v_later, 'past', v_past, 'months', v_months, 'categories', v_cats, 'late', v_late,
+    'late_median', v_med, 'ageing', v_age, 'ageing_prev', v_age_prev, 'ageing_by', v_age_by, 'dso', v_dso,
+    'opening', null, 'bank', false, 'recurring_months', v_rec,
+    'read_at', v_read);
+end $$;
+revoke all on function public.payments_cash_flow(text) from public, anon;
+grant execute on function public.payments_cash_flow(text) to authenticated;
 
 /* Kept for an older band replayed over this one: the figure is the
    setting's row, the second argument never read. */

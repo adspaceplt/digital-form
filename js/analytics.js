@@ -311,7 +311,8 @@
       el.innerHTML = '<span class="ovw-kpi-label"></span><b class="ovw-kpi-fig"></b><span class="ovw-kpi-sub"></span><span class="ovw-kpi-trend"></span>';
       el.querySelector('.ovw-kpi-label').textContent = t.label;
       el.querySelector('.ovw-kpi-fig').textContent = t.fig;
-      el.querySelector('.ovw-kpi-sub').innerHTML = verdictHtml(t.verdict) + esc(t.sub || '');
+      /* A sub may lead with its overdue part, red alone (`late`). */
+      el.querySelector('.ovw-kpi-sub').innerHTML = verdictHtml(t.verdict) + (t.late ? '<span class="is-err">' + esc(t.late) + '</span>' + (t.sub ? ' · ' : '') : '') + esc(t.sub || '');
       /* A month's trend under a figure of days would read as theirs. */
       if (t.spark && t.spark.length > 1 && !isShort()) el.querySelector('.ovw-kpi-trend').innerHTML = CH.spark(t.spark);
       grid.appendChild(el);
@@ -1115,13 +1116,17 @@
     });
   }
 
-  // ---- Cash flow (2026-12-01) ---------------------------------------------------------------
-  /* Money in, money out and net for 13 weeks from this Monday, from the open
-     invoices and bills Bukku holds, each instalment on its due date and an
-     overdue one in this week, said as overdue; then what was paid over 12
-     months, by type, the accounts money went to, and the clients paying
-     latest (`payments_cash_flow`, read once a visit a currency). Nothing is
-     projected from an average. */
+  // ---- Cash flow (2026-12-01; the forecast 2026-12-08) --------------------------------------
+  /* A 13-week rolling forecast from this Monday (QR, 2026-12-08: "imagine a
+     listed company's report"): each open invoice on its due date moved by
+     its client's own average days late, the billing and the costs that
+     recur every month of the last `cash_recurring_months` expected again,
+     creator bookings posted with no bill yet; each week's in, out and the
+     running position (no bank balance is held, so it starts at nil). Then
+     receivables by age against 30 days ago, with each client's; days to
+     collect against last month and the 12 months; the slowest payers and
+     their risk, only the worst `cash_risk_top` in red; what was paid over
+     12 months (`payments_cash_flow`, read once a visit a currency). */
   var cashCur = null;
   function cashMoney(n, cur, dp) {
     var M = window.ADspaceMoney, d = dp == null ? 2 : dp;
@@ -1150,11 +1155,28 @@
     };
     run();
   }
+  /* A client's name opens Clients › Payments searched for it. */
+  function cashPayers(el) {
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.cash-payer');
+      if (!b) return;
+      try { sessionStorage.setItem('adspace-pyn-find', b.getAttribute('data-name') || ''); } catch (x) { /* opens unsearched */ }
+      window.history.replaceState(null, '', '/admin/?s=clients&view=payments');
+      if (bridge.show) bridge.show('clients');
+    });
+  }
+  function median(list) {
+    var a = list.filter(function (v) { return v != null && !isNaN(v); }).slice().sort(function (x, y) { return x - y; });
+    if (!a.length) return null;
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
   function drawCash(page, d) {
     var cur = d.currency, t = d.totals || {}, W = d.weeks || [], later = d.later || {}, M = d.months || [];
     var fmt = function (v) { return cashMoney(v, cur); }, whole = function (v) { return cashMoney(v, cur, 0); };
     var n = function (v) { return Number(v) || 0; };
     var sum = function (list, k) { return list.reduce(function (a, x) { return a + n(x[k]); }, 0); };
+    var days = function (v) { return v === 1 ? '1 day' : one(v) + ' days'; };
     /* The currency in the bar, where the other tabs hold their period. */
     var when = document.querySelector('#anlBody .ovw-when'), span = $('anlSpan');
     if ((d.currencies || []).length > 1 && when && span && !$('cashCur')) {
@@ -1167,11 +1189,12 @@
       when.insertBefore(sel, span);
       sel.addEventListener('change', function () { cashCur = sel.value; build(true); });
     }
-    /* Payroll stays in the HR payroll software (2026-12-01): said once, so
-       the net is never read as the whole of what goes out. */
+    /* Payroll stays in the HR payroll software (2026-12-01), and no bank
+       balance is read: said once, so neither the net nor the closing figure
+       is read as the whole. */
     var nopay = document.createElement('p');
     nopay.className = 'anl-own cash-nopay';
-    nopay.textContent = 'Excludes payroll.';
+    nopay.textContent = d.bank ? 'Excludes payroll.' : 'Excludes payroll. Closing cash starts at ' + whole(0) + ', as no bank balance is linked.';
     page.appendChild(nopay);
     if (!d.all) {
       var own = document.createElement('p');
@@ -1180,19 +1203,28 @@
       page.appendChild(own);
     }
     var B = bands(page);
-    var inW = sum(W, 'in'), outW = sum(W, 'out');
-    var over = function (v) { return n(v) > 0 ? fmt(v) + ' overdue' : 'None overdue'; };
+    var inW = sum(W, 'in'), outW = sum(W, 'out'), past = d.past || {};
+    var pastNet = n(past.in) - n(past.out);
+    var ages = d.ageing || [], prev = d.ageing_prev || [];
+    var arNow = sum(ages, 'amount'), arPrev = prev.reduce(function (a, v) { return a + n(v); }, 0);
+    var D = (d.dso || []).filter(function (x) { return x.dso != null; });
+    var dsoNow = D.length ? n(D[D.length - 1].dso) : null, dsoLast = D.length > 1 ? n(D[D.length - 2].dso) : null;
+    var dsoMed = median(D.slice(0, -1).map(function (x) { return n(x.dso); }));
     tiles(B.now, [
-      { key: 'receivable', label: 'Receivable', fig: fmt(t.receivable), sub: over(t.receivable_overdue) },
-      { key: 'payable', label: 'Payable', fig: fmt(t.payable), sub: over(t.payable_overdue) },
-      { key: 'net', label: 'Net, next 13 weeks', fig: fmt(inW - outW), sub: whole(inW) + ' in · ' + whole(outW) + ' out' }
+      { key: 'receivable', label: 'Receivable', fig: fmt(t.receivable), verdict: arPrev ? judge(arNow, arPrev, 'down') : null,
+        late: n(t.receivable_overdue) > 0 ? whole(t.receivable_overdue) + ' overdue' : '',
+        sub: (n(t.receivable_overdue) > 0 ? '' : 'None overdue') + (arPrev ? (n(t.receivable_overdue) > 0 ? '' : ' · ') + '30 days ago ' + whole(arPrev) : '') },
+      { key: 'dso', label: 'Days to collect', fig: dsoNow == null ? '—' : days(dsoNow), verdict: dsoLast != null ? judge(dsoNow, dsoLast, 'down', 1) : null,
+        sub: (dsoLast != null ? 'Last month ' + one(dsoLast) : '') + (dsoMed != null ? ' · 12-month median ' + one(dsoMed) : ''),
+        spark: D.map(function (x) { return n(x.dso); }) },
+      { key: 'net', label: 'Net, next 13 weeks', fig: fmt(inW - outW), verdict: past.in != null ? judge(inW - outW, pastNet, 'up') : null,
+        sub: 'Last 13 weeks ' + whole(pastNet) },
+      { key: 'payable', label: 'Payable', fig: fmt(t.payable), late: n(t.payable_overdue) > 0 ? whole(t.payable_overdue) + ' overdue' : '',
+        sub: n(t.payable_overdue) > 0 ? '' : 'None overdue' }
     ]);
-    Array.prototype.forEach.call(B.now.querySelectorAll('[data-tile="receivable"] .ovw-kpi-sub, [data-tile="payable"] .ovw-kpi-sub'), function (el) {
-      if (/overdue$/.test(el.textContent) && !/^None/.test(el.textContent)) el.classList.add('is-err');
-    });
     if (inW - outW < 0) { var nf = B.now.querySelector('[data-tile="net"] .ovw-kpi-fig'); if (nf) nf.classList.add('is-err'); }
 
-    /* This week: the 13 weeks, as a chart and week by week. */
+    /* This week: the forecast, beside receivables by age. */
     var g1 = row(B.week);
     chart(g1, 'weeks', 'Next 13 weeks', {
       kind: 'columns', fmt: whole,
@@ -1200,61 +1232,86 @@
       cats: W.map(function (w, i) {
         return { label: CK.date(w.start, { year: false }), long: (i ? 'Week of ' : 'This week, from ') + CK.date(w.start), values: [n(w.in), n(w.out)] };
       }),
-      empty: 'No unpaid invoices or bills.'
-    }, 'From unpaid invoices and bills');
-    var late = function (v) { return n(v) > 0 ? '<small class="is-late">' + esc(fmt(v)) + ' overdue</small>' : ''; };
-    var rowsW = W.map(function (w, i) {
-      var net = n(w.in) - n(w.out);
-      return '<tr><th scope="row">' + esc(i ? CK.date(w.start, { year: false }) : 'This week') + '</th>' +
-        '<td class="is-end">' + esc(fmt(w.in)) + late(w.in_overdue) + '</td>' +
-        '<td class="is-end">' + esc(fmt(w.out)) + late(w.out_overdue) + '</td>' +
-        '<td class="is-end cash-net' + (net < 0 ? ' is-late' : '') + '">' + esc(fmt(net)) + '</td></tr>';
+      empty: 'Nothing due or expected.'
+    }, 'Invoiced and expected');
+    var AGE = ['Not yet due', '1 to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days'];
+    var by = d.ageing_by || [];
+    var ageRows = ages.map(function (a, i) {
+      var share = arNow ? Math.round(n(a.amount) / arNow * 100) : 0;
+      return '<tr><th scope="row">' + esc(AGE[i]) + '</th><td class="is-end' + (i > 2 && n(a.amount) ? ' is-late' : '') + '">' + esc(fmt(a.amount)) +
+        '<small>' + esc((a.count === 1 ? '1 invoice' : plain(a.count) + ' invoices') + ' · ' + share + '%') + '</small></td>' +
+        '<td class="is-end cash-was">' + esc(fmt(prev[i])) + '</td></tr>';
     }).join('');
-    var laterRow = n(later.in) || n(later.out) ? '<tr><th scope="row">Later</th><td class="is-end">' + esc(fmt(later.in)) + '</td><td class="is-end">' +
-      esc(fmt(later.out)) + '</td><td class="is-end cash-net">' + esc(fmt(n(later.in) - n(later.out))) + '</td></tr>' : '';
+    var overNow = arNow - n(ages[0] && ages[0].amount), overPrev = arPrev - n(prev[0]);
+    var ageSub = arNow ? one(overNow / arNow * 100) + '% overdue' + (arPrev ? ', ' + one(overPrev / arPrev * 100) + '% 30 days ago' : '') : '';
+    var byRows = by.map(function (c) {
+      var parts = (c.ages || []).map(function (v, i) { return n(v) ? AGE[i] + ' ' + whole(v) : ''; }).filter(Boolean).join(' · ');
+      return '<tr><th scope="row"><button type="button" class="linkbtn ovw-client cash-payer" data-name="' + esc(c.name || '') + '"><span>' + esc(c.name || '') +
+        '</span><small>' + esc(parts) + '</small></button></th><td class="is-end">' + esc(fmt(c.total)) + '</td></tr>';
+    }).join('');
+    var ac = card(g1, 'ageing', 'Receivables by age', ageSub, arNow ? '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-age"><thead><tr><th scope="col">Age</th>' +
+      '<th scope="col" class="is-end">Unpaid</th><th scope="col" class="is-end cash-was">30 days ago</th></tr></thead><tbody>' + ageRows + '</tbody></table></div>' +
+      (by.length ? '<details class="fmore cash-by"><summary>By client (' + plain(by.length) + ')</summary><div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-age">' +
+        '<thead><tr><th scope="col">Client</th><th scope="col" class="is-end">Unpaid</th></tr></thead><tbody>' + byRows + '</tbody></table></div></details>' : '')
+      : '<p class="ovw-empty">No unpaid invoices.</p>');
+    cashPayers(ac);
+
+    /* The forecast reads in whole units, as a report's table does. */
+    var late = function (v) { return n(v) > 0 ? '<small class="is-late">' + esc(whole(v)) + ' overdue</small>' : ''; };
+    var expd = function (v) { return n(v) > 0 ? '<small>' + esc(whole(v)) + ' expected</small>' : ''; };
+    var rowsW = W.map(function (w, i) {
+      var net = n(w.in) - n(w.out), close = n(w.closing);
+      return '<tr><th scope="row">' + esc(i ? CK.date(w.start, { year: false }) : 'This week') + '</th>' +
+        '<td class="is-end">' + esc(whole(w.in)) + late(w.in_overdue) + expd(w.in_expected) + '</td>' +
+        '<td class="is-end">' + esc(whole(w.out)) + late(w.out_overdue) + expd(w.out_expected) + '</td>' +
+        '<td class="is-end cash-net' + (net < 0 ? ' is-late' : '') + '">' + esc(whole(net)) + '</td>' +
+        '<td class="is-end' + (close < 0 ? ' is-late' : '') + '">' + esc(whole(close)) + '</td></tr>';
+    }).join('');
+    var laterRow = n(later.in) || n(later.out) ? '<tr><th scope="row">Later</th><td class="is-end">' + esc(whole(later.in)) + '</td><td class="is-end">' +
+      esc(whole(later.out)) + '</td><td class="is-end cash-net">' + esc(whole(n(later.in) - n(later.out))) + '</td><td class="is-end">—</td></tr>' : '';
     var gw = document.createElement('div');
     gw.className = 'chartgrid anl-wide';
     B.week.appendChild(gw);
     card(gw, 'weekly', 'Week by week', '', '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-weeks"><thead><tr><th scope="col">Week</th>' +
-      '<th scope="col" class="is-end">In</th><th scope="col" class="is-end">Out</th><th scope="col" class="is-end cash-net">Net</th></tr></thead><tbody>' +
-      rowsW + laterRow + '</tbody></table></div>');
+      '<th scope="col" class="is-end">In</th><th scope="col" class="is-end">Out</th><th scope="col" class="is-end cash-net">Net</th>' +
+      '<th scope="col" class="is-end">Closing</th></tr></thead><tbody>' + rowsW + laterRow + '</tbody></table></div>');
 
-    /* Every kind of money, ahead and behind, in one table. */
-    var paid = function (k) { return sum(M, k); };
-    var types = [
-      ['Clients', inW + n(later.in), paid('in'), true],
-      ['Suppliers', sum(W, 'suppliers'), paid('suppliers')],
-      ['Creators', sum(W, 'creators'), paid('creators')],
-      ['Other bills', sum(W, 'other'), paid('other')],
-      ['Expenses', null, paid('expenses')]
-    ];
-    card(g1, 'types', 'By type', '', '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-types"><thead><tr><th scope="col">Type</th>' +
-      '<th scope="col" class="is-end">Next 13 weeks</th><th scope="col" class="is-end">Paid, last 12 months</th></tr></thead><tbody>' +
-      types.map(function (x) {
-        return '<tr><th scope="row">' + esc(x[0]) + (x[3] ? ' <small>In</small>' : '') + '</th><td class="is-end">' + (x[1] == null ? '—' : esc(fmt(x[1]))) +
-          '</td><td class="is-end">' + esc(fmt(x[2])) + '</td></tr>';
-      }).join('') + '</tbody></table></div>');
-    var slow = d.late || [];
+    /* Slowest payers: each against the median payer, a risk mark from the
+       settings, only the worst few in red (colour marks the exception). */
+    var slow = d.late || [], top = setting('cash_risk_top'), red = 0;
     var gs = document.createElement('div');
     gs.className = 'chartgrid anl-wide';
     B.week.appendChild(gs);
-    var sc = card(gs, 'slowest', 'Slowest payers', 'Last 12 months', slow.length ? '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-slow"><thead><tr><th scope="col">Client</th>' +
-      '<th scope="col" class="is-end">Average days late</th><th scope="col" class="is-end">Unpaid</th></tr></thead><tbody>' +
+    var med = d.late_median;
+    var sc = card(gs, 'slowest', 'Slowest payers', 'Average, last 12 months' + (med != null ? ' · Median ' + days(n(med)) + ' late' : ''),
+      slow.length ? '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-slow"><thead><tr><th scope="col">Client</th>' +
+      '<th scope="col" class="is-end">Days late</th><th scope="col" class="is-end cash-share">Paid late</th>' +
+      '<th scope="col" class="is-end">Overdue</th><th scope="col" class="cash-risk">Risk</th></tr></thead><tbody>' +
       slow.map(function (c) {
+        var hot = c.risk === 'high' && red < top;
+        if (hot) red++;
+        var risk = c.risk === 'high' ? 'High risk' : c.risk === 'watch' ? 'Watch' : '';
         return '<tr><th scope="row"><button type="button" class="linkbtn ovw-client cash-payer" data-name="' + esc(c.name || '') + '"><span>' + esc(c.name || '') + '</span>' +
           '<small>' + esc(c.paid === 1 ? '1 invoice paid' : plain(c.paid) + ' invoices paid') + '</small></button></th>' +
-          '<td class="is-end">' + esc(one(n(c.days_late))) + '</td><td class="is-end">' + esc(fmt(c.open)) + '</td></tr>';
+          '<td class="is-end">' + (c.days_late == null ? '—' : esc(one(n(c.days_late)))) + '</td>' +
+          '<td class="is-end cash-share">' + (c.late_pct == null ? '—' : esc(plain(c.late_pct)) + '%') + '</td>' +
+          '<td class="is-end">' + (n(c.overdue) > 0 ? esc(whole(c.overdue)) + '<small>Since ' + esc(CK.date(c.oldest, { year: false })) + '</small>' : '—') + '</td>' +
+          '<td class="cash-risk">' + (hot ? '<span class="chip-state is-danger">' + esc(risk) + '</span>' : '<span class="cash-mark">' + esc(risk) + '</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<p class="ovw-empty">No client paid late.</p>');
-    sc.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('.cash-payer');
-      if (!b) return;
-      try { sessionStorage.setItem('adspace-pyn-find', b.getAttribute('data-name') || ''); } catch (x) { /* opens unsearched */ }
-      window.history.replaceState(null, '', '/admin/?s=clients&view=payments');
-      if (bridge.show) bridge.show('clients');
-    });
+    cashPayers(sc);
 
-    /* Monthly review: what was paid, month by month, and where it went. */
+    /* Monthly review: days to collect over 12 months, what was paid, and
+       where it went. */
     var g3 = row(B.month);
+    chart(g3, 'dso', 'Days to collect', {
+      kind: 'line', fmt: function (v) { return one(n(v)); },
+      series: [{ label: 'Days to collect' }],
+      cats: D.map(function (x, i) {
+        var k = String(x.at).slice(0, 7);
+        return { label: CK.MON[Number(k.slice(5, 7)) - 1], long: i === D.length - 1 ? 'Today' : 'End of ' + monthLong(k), values: [n(x.dso)] };
+      }),
+      empty: 'No invoices in 12 months.'
+    }, 'Each month end', 'Unpaid invoices at month end ÷ the previous 90 days\' invoicing × 90.');
     chart(g3, 'paid', 'Last 12 months', {
       kind: 'columns', fmt: whole,
       series: [{ label: 'Money in' }, { label: 'Money out', tone: 'mute' }],
@@ -1264,8 +1321,23 @@
       }),
       empty: 'Nothing paid in 12 months.'
     }, 'By payment date');
+    var g4 = row(B.month);
+    var paid = function (k) { return sum(M, k); };
+    var types = [
+      ['Clients', inW, paid('in'), true],
+      ['Suppliers', sum(W, 'suppliers'), paid('suppliers')],
+      ['Creators', sum(W, 'creators'), paid('creators')],
+      ['Other bills', sum(W, 'other'), paid('other')],
+      ['Expenses', sum(W, 'expenses'), paid('expenses')]
+    ];
+    card(g4, 'types', 'By type', '', '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-types"><thead><tr><th scope="col">Type</th>' +
+      '<th scope="col" class="is-end">Next 13 weeks</th><th scope="col" class="is-end">Paid, last 12 months</th></tr></thead><tbody>' +
+      types.map(function (x) {
+        return '<tr><th scope="row">' + esc(x[0]) + (x[3] ? ' <small>In</small>' : '') + '</th><td class="is-end">' + esc(fmt(x[1])) +
+          '</td><td class="is-end">' + esc(fmt(x[2])) + '</td></tr>';
+      }).join('') + '</tbody></table></div>');
     var cats = d.categories || [];
-    chart(g3, 'accounts', 'Other bills and expenses by account', {
+    chart(g4, 'accounts', 'Other bills and expenses by account', {
       kind: 'bars', fmt: fmt, valueHead: 'Paid',
       rows: cats.slice(0, 12).map(function (c) { return { label: c.category || 'Uncategorised', value: n(c.amount) }; }),
       empty: 'No other bills or expenses in 12 months.'
