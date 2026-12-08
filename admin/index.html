@@ -4395,7 +4395,7 @@
               </div>
               <div class="row fgrid">
                 <div><label class="field-label" for="tmDesig">Position</label>
-                  <input class="input" id="tmDesig" placeholder="Production Executive"></div>
+                  <select class="select" id="tmDesig"></select></div>
                 <div><label class="field-label" for="tmMobile">Mobile</label>
                   <input class="input" id="tmMobile" type="tel" inputmode="tel" placeholder="012-345 6789"></div>
               </div>
@@ -5003,6 +5003,8 @@
                   <option value="template">Templates and forms</option>
                   <option value="other">Other</option>
                 </select></div>
+              <div><label class="field-label" for="hbAudPick">Department</label>
+                <select class="select" id="hbAudPick"><option value="">All departments</option></select></div>
             </div>
             <div class="row"><div><label class="field-label" for="hbSummary">Summary</label>
               <textarea class="input" id="hbSummary" rows="2" placeholder="Optional"></textarea></div></div>
@@ -7273,7 +7275,7 @@ raya-2026        https://example.com/raya"></textarea>
         <h4 class="fsec-h">Application</h4>
         <div class="row fgrid">
           <div><label class="field-label" for="hirPosition">Position</label>
-            <input class="input" id="hirPosition" aria-required="true" maxlength="80" list="hirPositions" placeholder="Graphic Designer"><datalist id="hirPositions"></datalist></div>
+            <select class="select" id="hirPosition" aria-required="true"></select></div>
           <div><label class="field-label" for="hirSource">Source</label>
             <select class="select" id="hirSource" aria-required="true">
               <option value="">Choose a source</option>

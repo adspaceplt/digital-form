@@ -1003,27 +1003,24 @@
     }).catch(function () {});
   }
   function vicOf(id) { return (id && VIC[id]) || null; }
-  /* DEPARTMENTS (2026-10-23, the user: "can add more departments?"): the list
-     kept in Settings, read once beside me() (`departments_list()`), so the
-     Team sheet, a colleague's record and Performance name a department from
-     this one read. A read that fails, or a database without the function,
-     leaves the two the words hold. */
+  /* DEPARTMENTS (2026-10-23, the user: "can add more departments?"): the one
+     list kept in Settings, read once beside me() (`departments_list()`), so
+     the Team sheet, a colleague's record, the Handbook and Performance name a
+     department from this one read, by its id (DEPARTMENTS BY ID, 2026-12-08).
+     A quarter confirmed before then keeps the key it was made with, so a
+     name is found by either. */
   var DEPTS = null;
   function loadDepts() {
     return db.rpc('departments_list').then(function (r) {
       if (r && !r.error && Array.isArray(r.data)) DEPTS = r.data;
-    }, function () {});
+    }).catch(function () {});
   }
-  function depts() {
-    if (DEPTS) return DEPTS;
-    var W = window.ADspaceWords.dept || {};
-    return Object.keys(W).map(function (k) { return { key: k, name: W[k], active: true, in_prize: true, criteria: [], members: 0 }; });
+  function depts() { return DEPTS || []; }
+  function deptOf(id) {
+    if (!id) return null;
+    return depts().filter(function (x) { return x.id === id || x.key === id; })[0] || null;
   }
-  function deptName(key) {
-    if (!key) return '';
-    var d = depts().filter(function (x) { return x.key === key; })[0];
-    return d ? d.name : (window.ADspaceWords.dept || {})[key] || key;
-  }
+  function deptName(id) { var d = deptOf(id); return d ? d.name : ''; }
   /* SOURCES (2026-12-07): the list each area keeps in Settings, read once
      beside me() (`docs/rules/settings.md`). */
   var SOURCES = null;
@@ -1050,6 +1047,32 @@
     if (keep && !on.some(function (x) { return x.key === keep; })) on.push({ key: keep, name: sourceName(area, keep) });
     return (first ? '<option value="">' + esc(first) + '</option>' : '') + on.map(function (x) {
       return '<option value="' + esc(x.key) + '">' + esc(x.name) + '</option>';
+    }).join('');
+  }
+  /* POSITIONS AND LEVELS (audit release 3, 2026-12-08): the two lists of
+     Settings › People, read on first need (`jobLists()`, never at boot) and
+     again after a change. A position is chosen by its id; a record whose
+     words no position holds keeps them, shown as typed. */
+  var JOBS = null;
+  function jobLists(again) {
+    if (!JOBS || again) {
+      JOBS = Promise.all([db.rpc('positions_list'), db.rpc('levels_list')]).then(function (r) {
+        var bad = r.filter(function (x) { return x.error || !Array.isArray(x.data); })[0];
+        if (bad) throw bad.error || new Error('lists');
+        return { positions: r[0].data, levels: r[1].data };
+      });
+      JOBS.catch(function () { JOBS = null; });
+    }
+    return JOBS;
+  }
+  function jobListsReload() { return jobLists(true).then(null, function () {}); }
+  /* A select's options: every active position, the one a record holds even
+     when inactive, and words held with no position as they were typed. */
+  function positionOptions(list, keepId, keepText, first) {
+    var on = (list || []).filter(function (x) { return x.active || x.id === keepId; });
+    var typed = !keepId && keepText ? '<option value="" selected>' + esc(keepText) + '</option>' : '';
+    return (first && !typed ? '<option value="">' + esc(first) + '</option>' : '') + typed + on.map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.id === keepId ? ' selected' : '') + '>' + esc(x.name) + '</option>';
     }).join('');
   }
   /* A client named alone (My Work's late list names its client), by name. */
@@ -7184,7 +7207,7 @@
   var SET_BOUND = { hours: [1, 720, true], days: [1, 365, true], due: [1, 60, true], pct: [0, 100, false], adj: [-100, 100, false], usd: [0, 1000, false], allow: [0, 5, false],
     every: [0, 24, true], ahead: [0, 30, true], quote: [1, 90, true], week: [0, 168, true], keep: [6, 120, true], leave: [1, 60, true],
     rm: [0, 10000, false], share: [1, 100, false], share0: [0, 100, false], pay: [1, 90, true], fx: [0.5, 10, false, 4, true], away: [1, 30, true],
-    month: [202308, 209912, true], chg: [1, 50, true], churn: [1, 100, true], reply: [1, 10, true], cap: [0, 500, true], back: [0, 365, true], lateby: [0, 30, false, 1], idle: [0, 365, true], reveal: [10, 600, true],
+    month: [202308, 209912, true], chg: [1, 50, true], churn: [1, 100, true], recur: [1, 12, true], rtop: [1, 10, true], reply: [1, 10, true], cap: [0, 500, true], back: [0, 365, true], lateby: [0, 30, false, 1], idle: [0, 365, true], reveal: [10, 600, true],
     clock: [0, 2345, true], lunch: [0, 180, true], weekend: [0, 2, true],
     caph: [1, 80, true], near: [50, 100, true], taskh: [0.5, 40, false, 1], hcrem: [0, 14, true], onoff: [0, 1, true],
     lat: [-90, 90, false, 6], lng: [-180, 180, false, 6], accm: [5, 500, true],
@@ -7385,6 +7408,7 @@
     wa_repeat_hours: [null, '', 'hours', '0 turns this off.'],
     quote_wa_day: [null, '', '', '0 turns this off.'],
     analytics_change_pct: [null, '', '%'], analytics_churn_pct: [null, '', '%'],
+    cash_recurring_months: [null, '', 'months in a row'], cash_risk_days: [null, '', 'days'], cash_risk_late_pct: [null, '', '%'], cash_risk_top: [null, '', 'payers'],
     fx_sgd: [null, '', '', '', 'decimal']
   };
   function setLabel(k) { return k[1]; }
@@ -7584,7 +7608,11 @@
       check: function (v) { return Number(v.work_end) > Number(v.work_start) ? '' : 'Choose an end time after the start time.'; } },
     analytics: { title: 'Analytics', keys: [['analytics_from', 'Count leads and clients from', 'month', '', 'Counts from', monthOfSetting],
       ['analytics_change_pct', 'Minimum change to report', 'chg', '', 'Change counted from', pctOf],
-      ['analytics_churn_pct', 'Quarterly churn alert', 'churn', '', 'Churn alert', pctOf]] }
+      ['analytics_churn_pct', 'Quarterly churn alert', 'churn', '', 'Churn alert', pctOf],
+      ['cash_recurring_months', 'Cash flow: recurring after', 'recur', '', 'Recurring after', function (v) { return v + ' months in a row'; }],
+      ['cash_risk_days', 'Cash flow: high risk from average days late', 'days', '', 'High risk from', function (v) { return v + ' days late'; }],
+      ['cash_risk_late_pct', 'Cash flow: high risk from share paid late', 'churn', '', 'High risk from', function (v) { return v + '% paid late'; }],
+      ['cash_risk_top', 'Cash flow: high-risk payers highlighted', 'rtop', '', 'Highlighted', function (v) { return 'up to ' + v; }]] }
   };
   /* A figure in words, as the Settings row says it ("SST 6%"): the key's
      own short name and format where the Settings page gives them (k[4],
@@ -7947,11 +7975,15 @@
     vicReload: loadVic,
     depts: depts,
     deptName: deptName,
+    deptOf: deptOf,
     deptsReload: loadDepts,
     sources: sources,
     sourceName: sourceName,
     sourceOptions: sourceOptions,
     sourcesReload: loadSources,
+    jobLists: jobLists,
+    jobListsReload: jobListsReload,
+    positionOptions: positionOptions,
     hold: hold,
     /* The one list of what each logged action is called. The client record's
        Activity pane reads it rather than keeping a second copy that would

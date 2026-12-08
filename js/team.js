@@ -20,17 +20,17 @@
   function may(key, level) { return Boolean(bridge.may && bridge.may(key, level)); }
   var log = bridge.log || function () {};
   var me = bridge.me || function () { return null; };
-  /* The departments are the list kept in Settings (2026-10-23), read once
-     beside me(). */
-  function deptName(k) {
+  /* The departments are the one list kept in Settings (2026-10-23), read
+     once beside me(), each named by its id (2026-12-08). */
+  function deptName(id) {
     var A = window.ADspaceAdmin;
-    return !k ? '' : A && A.deptName ? A.deptName(k) : (window.ADspaceWords.dept || {})[k] || k;
+    return id && A && A.deptName ? A.deptName(id) : '';
   }
   /* The departments offered: the active ones, and the one a colleague is
      in though it stopped being offered. */
   function deptChoices(current) {
     var A = window.ADspaceAdmin, list = A && A.depts ? A.depts() : [];
-    return list.filter(function (d) { return d.active || d.key === current; }).map(function (d) { return [d.key, d.name]; });
+    return list.filter(function (d) { return d.active || d.id === current; }).map(function (d) { return [d.id, d.name]; });
   }
   /* The sheet's Department: Not set and the departments, a segment while it
      holds four choices or fewer, else the select. */
@@ -560,12 +560,15 @@
          `team_rows()` answers Team at View, the table the rest. */
       /* Passkeys (2026-12-02): each colleague's count alone
          (`team_passkeys`); a refused or missing read draws no column. */
-      return Promise.all([db.rpc('team_rows'), readAbroad(), readPasskeys(), readGrid()]).then(function (all) {
+      return Promise.all([db.rpc('team_rows'), readAbroad(), readPasskeys(), readGrid(), readJobs()]).then(function (all) {
         var q = all[0];
         if (q.error) { loadFailed(); return; }
         state.rows = q.data || [];
         state.pk = all[2];
-        state.grid = all[3];
+        state.jobs = all[4];
+        setLevels(state.jobs);
+        /* The grid is drawn only with the levels it is drawn by. */
+        state.grid = state.jobs ? all[3] : null;
         state.read = true;
         state.loading = false;
         paintMembers();
@@ -576,6 +579,12 @@
     }).catch(loadFailed);
   }
 
+  /* Positions and Levels, the console's one copy (`ADspaceAdmin.jobLists`);
+     a refused read is null, never an empty list. */
+  function readJobs() {
+    var A = window.ADspaceAdmin;
+    return A && A.jobLists ? A.jobLists(true).then(null, function () { return null; }) : Promise.resolve(null);
+  }
   function readPasskeys() {
     return Promise.resolve(db.rpc('team_passkeys')).then(function (r) {
       if (!r || r.error || !Array.isArray(r.data)) return null;
@@ -767,7 +776,7 @@
     return day < todayMy() ? 'Choose today or a later date.' : 'Choose a later time.';
   }
   function whoLine(m) {
-    var post = [deptName(m.department), m.designation].filter(Boolean).join(', ');
+    var post = [deptName(m.department_id), m.designation].filter(Boolean).join(', ');
     /* The day access ends, where one is set (TEAM ACCESS EXPIRY). */
     var until = m.active && m.access_until ? 'Until ' + untilWord(m.access_until, m.access_until_time) : '';
     return [post, until].filter(Boolean).join(' · ');
@@ -1315,7 +1324,21 @@
   function jobLevels(job) {
     return job === 'settings' ? [['none', 'None'], ['manage', 'Manage']] : job === 'hiring' ? [['none', 'None'], ['work', 'Edit'], ['manage', 'Manage']] : JOB_LV;
   }
-  var CELL_LV = [['intern', 'Intern'], ['executive', 'Executive'], ['lead', 'Lead'], ['director', 'Director']];
+  /* The levels of the grid: Settings › People › Levels (POSITIONS AND
+     LEVELS, 2026-12-08), each active one and any a colleague stands at, in
+     the list's order, as [key, name]; set from the list on every load. */
+  var CELL_LV = [];
+  function setLevels(lists) {
+    CELL_LV = (lists && lists.levels || []).filter(function (l) { return l.active || l.colleagues; })
+      .map(function (l) { return [l.key, l.name]; });
+  }
+  /* On a phone one level shows at a time: every other level's cells are
+     marked, whatever the list holds. */
+  function markLv(box) {
+    Array.prototype.forEach.call(box.querySelectorAll('[data-lv]'), function (el) {
+      el.classList.toggle('is-lv-other', el.getAttribute('data-lv') !== state.agLv);
+    });
+  }
   var CELL_TOOLS = [['ai_on', 'Use AI'], ['email_on', 'Send email'], ['whatsapp_on', 'Send WhatsApp']];
   var AG_SAID = {
     'admin-only': 'Only an admin can change a level\'s access. Please ask an admin.',
@@ -1335,11 +1358,13 @@
   function cellLvWord(k) { var x = CELL_LV.filter(function (c) { return c[0] === k; })[0]; return x ? x[1] : k; }
   function cellOf(dept, lv) { return (state.grid || []).filter(function (c) { return c.department === dept && c.level === lv; })[0] || null; }
   function cellGroup(r) { return Boolean(r && r.jobs && !adminGroup(r)); }
+  /* A grid group's cell: the group links to it, never to a department. */
+  function cellOfGroup(r) { return (r && r.grid_cell && (state.grid || []).filter(function (c) { return c.id === r.grid_cell; })[0]) || null; }
   function roleOf(m) { return state.roles.filter(function (r) { return r.slug === m.role; })[0] || null; }
   /* The departments the grid shows: every active one, and any a cell names. */
   function gridDepts() {
     var A = window.ADspaceAdmin, list = A && A.depts ? A.depts() : [];
-    return list.filter(function (d) { return d.active || (state.grid || []).some(function (c) { return c.department === d.key; }); });
+    return list.filter(function (d) { return d.active || (state.grid || []).some(function (c) { return c.department === d.id; }); });
   }
   function readGrid() {
     return Promise.resolve(db.rpc('access_grid_read')).then(function (r) {
@@ -1348,7 +1373,8 @@
     }).catch(function () { return null; });
   }
   function cellCount(dept, lv) {
-    var slugs = state.roles.filter(function (r) { return cellGroup(r) && r.department === dept && r.level === lv; }).map(function (r) { return r.slug; });
+    var cell = cellOf(dept, lv);
+    var slugs = state.roles.filter(function (r) { return cell && cellGroup(r) && r.grid_cell === cell.id; }).map(function (r) { return r.slug; });
     return state.rows.filter(function (m) { return m.active && !m.removed_at && slugs.indexOf(m.role) > -1; }).length;
   }
   function paintGrid() {
@@ -1358,16 +1384,18 @@
     part.hidden = !state.grid || !depts.length;
     if ($('groupListHead')) $('groupListHead').hidden = part.hidden;
     if (part.hidden) return;
-    if (!depts.some(function (d) { return d.key === state.agDept; })) state.agDept = depts[0].key;
-    if (!state.agLv) state.agLv = 'executive';
+    if (!depts.some(function (d) { return d.id === state.agDept; })) state.agDept = depts[0].id;
+    if (!state.agLv || !CELL_LV.some(function (c) { return c[0] === state.agLv; })) {
+      state.agLv = (CELL_LV.filter(function (c) { return c[0] === 'executive'; })[0] || CELL_LV[0] || [''])[0];
+    }
     var F = window.ADspaceForm;
     /* The department: a view strip, as a switch of what is shown. */
     var dh = $('agridDeptHost');
     var dsel = dh.querySelector('select');
-    var want = depts.map(function (d) { return d.key + '|' + d.name; }).join('\n');
+    var want = depts.map(function (d) { return d.id + '|' + d.name; }).join('\n');
     if (!dsel || dsel.getAttribute('data-want') !== want) {
       dh.innerHTML = '<select id="agridDept" data-seg data-strip aria-label="Department">' +
-        depts.map(function (d) { return '<option value="' + esc(d.key) + '">' + esc(d.name) + '</option>'; }).join('') + '</select>';
+        depts.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.name) + '</option>'; }).join('') + '</select>';
       dsel = dh.querySelector('select');
       dsel.setAttribute('data-want', want);
       dsel.value = state.agDept;
@@ -1377,13 +1405,13 @@
     /* On a phone one level at a time: its own strip. */
     var lh = $('agridLvHost');
     var lsel = lh.querySelector('select');
-    if (!lsel) {
+    if (!lsel || lsel.options.length !== CELL_LV.length) {
       lh.innerHTML = '<select id="agridLv" data-seg data-strip aria-label="Level">' +
         CELL_LV.map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('') + '</select>';
       lsel = lh.querySelector('select');
       lsel.value = state.agLv;
       if (F && F.segment) F.segment(lsel);
-      lsel.addEventListener('change', function () { state.agLv = lsel.value; box.setAttribute('data-lv', state.agLv); });
+      lsel.addEventListener('change', function () { state.agLv = lsel.value; box.setAttribute('data-lv', state.agLv); markLv(box); });
     }
     box.setAttribute('data-lv', state.agLv);
     var can = amAdmin();
@@ -1417,7 +1445,8 @@
       return '<td data-lv="' + c[0] + '">' + cellSel(c[0], 'client_scope', (cell && cell.client_scope) || 'all', [['all', SCOPE_WORD.all], ['own', SCOPE_WORD.own]], 'Clients they see') + '</td>';
     }).join('') + '</tr>';
     box.innerHTML = '<table class="agrid"><thead>' + head + '</thead><tbody>' + rows + '</tbody>' +
-      '<tbody class="agrid-tools"><tr class="agrid-band"><th scope="rowgroup" colspan="5">Tools</th></tr>' + tools + '</tbody></table>';
+      '<tbody class="agrid-tools"><tr class="agrid-band"><th scope="rowgroup" colspan="' + (CELL_LV.length + 1) + '">Tools</th></tr>' + tools + '</tbody></table>';
+    markLv(box);
     Array.prototype.forEach.call(box.querySelectorAll('select[data-cell]'), function (sel) {
       var was = sel.value;
       sel.addEventListener('change', function () {
@@ -1492,9 +1521,10 @@
     var out = [];
     gridDepts().forEach(function (d) {
       CELL_LV.forEach(function (c) {
-        if (!cellOf(d.key, c[0])) return;
-        var g = state.roles.filter(function (r) { return cellGroup(r) && r.department === d.key && r.level === c[0]; })[0];
-        out.push([g ? g.slug : 'cell:' + d.key + ':' + c[0], d.name + ' · ' + c[1]]);
+        var cell = cellOf(d.id, c[0]);
+        if (!cell) return;
+        var g = state.roles.filter(function (r) { return cellGroup(r) && r.grid_cell === cell.id; })[0];
+        out.push([g ? g.slug : 'cell:' + d.id + ':' + c[0], d.name + ' · ' + c[1]]);
       });
     });
     state.roles.forEach(function (r) {
@@ -1527,7 +1557,7 @@
       var j = JOBS.filter(function (x) { return x[0] === k; })[0] || [k, k];
       var up = (RANK[plus[k]] || 0) > (RANK[(r.jobs || {})[k] || 'none'] || 0);
       return '<div class="agex-row"><span><b class="agex-sign">' + (up ? '+' : '−') + '</b> ' + esc(j[1] + ': ' + JOB_LV_WORD[plus[k]]) +
-        '<small>' + esc(deptName(r.department) + ' · ' + cellLvWord(r.level) + ' holds ' + JOB_LV_WORD[(r.jobs || {})[k] || 'none']) + '</small></span>' +
+        '<small>' + esc(deptName((cellOfGroup(r) || {}).department) + ' · ' + cellLvWord(r.level) + ' holds ' + JOB_LV_WORD[(r.jobs || {})[k] || 'none']) + '</small></span>' +
         (exAdd ? '<button class="btn btn-sm btn-quiet" type="button" data-agex-off="' + esc(k) + '">Remove</button>' : '') + '</div>';
     }).join('');
     var ex = cell ? '<div class="agex"><h5 class="agex-h">Exceptions' + (exKeys.length ? ' <span class="tab-n">' + exKeys.length + '</span>' : '') + '</h5>' +
@@ -1546,7 +1576,7 @@
         var call = function (val) {
           var b = val.split(':'), g = state.roles.filter(function (r) { return r.slug === val; })[0];
           return Promise.resolve(db.rpc('team_member_place', b[0] === 'cell' ? { p_member: m.id, p_department: b[1], p_level: b[2], p_set: null }
-            : cellGroup(g) ? { p_member: m.id, p_department: g.department, p_level: g.level, p_set: null }
+            : cellGroup(g) && cellOfGroup(g) ? { p_member: m.id, p_department: cellOfGroup(g).department, p_level: g.level, p_set: null }
             : { p_member: m.id, p_department: null, p_level: null, p_set: val }));
         };
         window.ADspaceConfirm.ask({
@@ -2545,7 +2575,8 @@
     memberOpener = opener || null;
     $('tmTitle').textContent = 'Add member';
     $('tmSave').textContent = 'Add member';
-    ['tmName', 'tmEmail', 'tmStaff', 'tmDesig', 'tmUntil', 'tmUntilTime', 'tmMobile'].forEach(function (id) { $(id).value = ''; });
+    ['tmName', 'tmEmail', 'tmStaff', 'tmUntil', 'tmUntilTime', 'tmMobile'].forEach(function (id) { $(id).value = ''; });
+    $('tmDesig').innerHTML = window.ADspaceAdmin.positionOptions(state.jobs && state.jobs.positions, null, '', 'Not set');
     $('tmEmail').readOnly = false;
     fillDept('');
     $('tmUntilRow').hidden = false;
@@ -2654,7 +2685,7 @@
     var email = ($('tmEmail').value || '').trim().toLowerCase();
     var role = $('tmRole').value;
     var staff = ($('tmStaff').value || '').trim().toUpperCase();
-    var desig = ($('tmDesig').value || '').trim();
+    var posId = $('tmDesig').value || null;
     var focusIn = function (id) { if (window.ADspaceForm && window.ADspaceForm.reveal) window.ADspaceForm.reveal($(id)); $(id).focus(); };
     if (!name) { msg('tmMsg', 'Enter a name.', 'err'); $('tmName').focus(); return; }
     if (!ADspaceWords.emailOk(email)) { msg('tmMsg', 'Enter a valid email address.', 'err'); $('tmEmail').focus(); return; }
@@ -2664,8 +2695,8 @@
     var mobile = ($('tmMobile').value || '').trim();
     var mobDigits = mobile.replace(/\D/g, '').length;
     if (mobile && (mobDigits < 8 || mobDigits > 15)) { msg('tmMsg', 'Enter a mobile number of 8 to 15 digits.', 'err'); focusIn('tmMobile'); return; }
-    var fields = { name: name, email: email, role: role, staff_code: staff || null, designation: desig || null,
-                   department: $('tmDept').value || null, mobile: mobile || null };
+    var fields = { name: name, email: email, role: role, staff_code: staff || null, position_id: posId, designation: posId ? posName(posId) : null,
+                   department_id: $('tmDept').value || null, mobile: mobile || null };
     var until = $('tmUntil').value || null;
     var untilTime = until ? ($('tmUntilTime').value || null) : null;
     if (until && !aheadMy(until, untilTime)) {
@@ -2896,7 +2927,7 @@
   var PEN_SVG = window.ADspaceIcons.glyph('pen');
   var MEMBER_LOG = [
     ['name', 'Name'], ['email', 'Email'], ['role', 'User group', function (v) { return roleName(v); }], ['staff_code', 'Employee ID'],
-    ['designation', 'Position'], ['department', 'Department', deptName],
+    ['designation', 'Position'], ['department_id', 'Department', deptName],
     ['capacity_minutes_week', 'Weekly capacity', function (v) { return Math.round(Number(v) / 60) + 'h'; }],
     ['access_until', 'Access until', dayWord], ['access_until_time', 'Access time', timeWord],
     ['mobile', 'Mobile'], ['card_mobile', 'Mobile on card', function (v) { return off(v) ? 'Hide' : 'Show'; }],
@@ -2975,6 +3006,20 @@
     if (k === 'access_until' && v && v < todayMy()) return 'Choose today or a later date.';
     return null;
   }
+  /* A colleague's Position: Settings › People › Positions (2026-12-08),
+     chosen by its id; words no position holds stay as they were typed, the
+     select's first option, until a position is chosen. Read as words where
+     the list could not be read. */
+  function posName(id) {
+    var p = ((state.jobs && state.jobs.positions) || []).filter(function (x) { return x.id === id; })[0];
+    return p ? p.name : '';
+  }
+  function positionPick(m, pick) {
+    if (!state.jobs) return fact('Position', m.designation || '');
+    var on = state.jobs.positions.filter(function (x) { return x.active || x.id === m.position_id; });
+    var first = m.position_id ? [] : [['', m.designation || 'Not set']];
+    return pick('position_id', 'Position', first.concat(on.map(function (x) { return [x.id, x.name]; })), m.position_id || '', m.designation);
+  }
   function paneOverview(m, host) {
     var self = me() && me().id === m.id;
     var edit = may('team', 'manage') && !(m.system && !self) && !m.removed_at;
@@ -3011,8 +3056,8 @@
       (state.grid ? accessGroup(m, edit) : '') +
       group('Employment', '<dl class="ovfacts">' +
         word('staff_code', 'Employee ID', m.staff_code) +
-        pick('department', 'Department', [['', 'Not set']].concat(deptChoices(m.department)), m.department || '', deptName(m.department)) +
-        word('designation', 'Position', m.designation) +
+        pick('department_id', 'Department', [['', 'Not set']].concat(deptChoices(m.department_id)), m.department_id || '', deptName(m.department_id)) +
+        positionPick(m, pick) +
         word('capacity_minutes_week', 'Weekly capacity', hoursWord(m.capacity_minutes_week)) + '</dl>') +
       group('Namecard', '<dl class="ovfacts">' +
         word('mobile', 'Mobile', window.ADspaceAPI.phoneWord(m.mobile)) +
@@ -3087,7 +3132,11 @@
           });
           return;
         }
-        if (k === 'card_mobile') f[k] = sel.value !== 'hide';
+        /* A position of the list, its name the words beside it. */
+        if (k === 'position_id') {
+          if (!sel.value) { sel.value = was; return; }
+          f = { position_id: sel.value, designation: posName(sel.value) };
+        } else if (k === 'card_mobile') f[k] = sel.value !== 'hide';
         else if (k === 'card_on') f[k] = sel.value !== 'off';
         else f[k] = sel.value || null;
         patchMember(m, f, function (ok) { if (!ok) sel.value = was; else was = sel.value; });

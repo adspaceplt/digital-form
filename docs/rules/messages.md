@@ -68,7 +68,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | team-mail: a colleague's daily reminder and urgent reminder (pg_cron `team-mail`, `team_mails`) | Colleague | `system_emails` `team_digest`, `team_urgent` | Email |
   | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
   | Supabase: a sign-in code (console, client portal, My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
-  | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
+  | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule, an overdue invoice reminder by hand) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
   | Copied for WhatsApp: feedback request, Ask for details, billing details form, a meeting's message (a month, a call or visit, the Assistant), Morning watch's suggestion | Client, prospect | `wa_copies` | WhatsApp (Copied) |
 
   What the portal sends by itself names itself in every history and log
@@ -392,6 +392,22 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   user, 2026-11-11: "lets not change name … in the future please try to
   streamline"). A template button never links to wa.me (Meta refuses it):
   a colleague is reached through their namecard's short link.
+- An overdue invoice reminder (`overdue`, `2026-12-08-overdue-on-whatsapp.sql`;
+  QR, 2026-12-08, held since 2026-10-28): sent by hand beside its email,
+  from Review and send's WhatsApp fact (Send on WhatsApp, a client linked
+  to its Bukku contact, the purpose's template on, Clients: Billing at Work
+  with Send WhatsApp), to a contact of the client it is filed under
+  (`p_ref` the client; `not-found` for another's), filed `ref_kind` client
+  and read Overdue reminder in Messages and the Activity record, Sent
+  recently by that contact and client. Its variables are the greeting, the
+  client, the invoices and the amount overdue (a named template by
+  `invoice…` and `amount…`, else the third and fourth; Settings offers no
+  other, and no link button); the last two are shown and never typed:
+  `wa-send` asks `bukku-sync` `overdue` as the caller at the press, which
+  reads each invoice from Bukku again, leaves out one paid, voided or not yet
+  due since (named on the review) and refuses `nothing-overdue` once none is,
+  so nothing goes for a paid invoice and a page's values are never the
+  message's. The template's words for WhatsApp Manager: `docs/WHATSAPP-SETUP.md`.
 - Introduce representative (`representative`, `2026-11-11-representative-on-whatsapp.sql`,
   its SQL Editor part; the user, 2026-11-11): a lead's ⋯ (Lead, Contacted,
   Proposal sent, its Sales by set, Messages at Work and Clients: Leads at
@@ -500,8 +516,14 @@ Moved from DESIGN.md §4 on 2026-11-23.
 
 - Team email reminders (2026-12-05, the user's approved mockup #1749;
   `2026-12-05-team-email-reminders.sql`, `team-mail`): a colleague is
-  emailed what waits on them (`team_mail_detect`, as them: to acknowledge,
-  to approve, Morning watch's items, their unread notifications), once a
+  emailed what waits on them (`team_mail_detect`, as them: Urgent first, a
+  report of a client they are in charge of not sent by its due day; to
+  acknowledge; to approve, a due date, a recognition, a supplier, a delete
+  request; tasks, Morning watch's, an asset past its day back, the yearly
+  check, last month's self-rating, a scorecard owed (the candidate's own
+  people alone), a signed document not sealed (who issued it); each at its
+  module and access; then their unread notifications;
+  `2026-12-09-reports-sent-by-due.sql`), once a
   working day at `team_mail_at` while anything waits, and one urgent email
   an item for anything to acknowledge left unopened past
   `team_mail_urgent_hours`, on working days within working hours. Sent to

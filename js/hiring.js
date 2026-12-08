@@ -52,7 +52,7 @@
   var SAID = {
     'denied': 'You do not have permission to do this. Please ask an admin.', 'send-off': window.ADspaceWords.line.emailSendOff, 'not-found': 'This candidate no longer exists.',
     'bad-name': 'Enter a name of 2 to 120 characters.', 'bad-email': 'Enter a valid email address.',
-    'bad-phone': 'Enter a phone number of 8 to 15 digits, for example 012-345 6789.', 'bad-position': 'Enter the position.',
+    'bad-phone': 'Enter a phone number of 8 to 15 digits, for example 012-345 6789.', 'bad-position': 'Choose a position.',
     'bad-source': 'Choose a source.', 'bad-cv': 'Enter a web address that starts with https://.', 'too-long': 'Shorten the note to 2,000 characters.',
     'stale': 'Not saved. This record was changed by someone else. The latest version is now shown.',
     'bad-role': 'Choose Owner or Interviewer.', 'bad-colleague': 'Choose an active colleague.', 'not-removed': 'Remove the candidate first.',
@@ -168,7 +168,6 @@
       if (r.error || d.error) { state.rows = null; UI.failLine(box, 'The candidates', said(r), load); return; }
       state.rows = d.rows || []; state.admin = Boolean(d.admin);
       if (state.admin && !state.swept) sweepFiles();
-      $('hirPositions').innerHTML = uniq(state.rows.map(function (c) { return c.position; })).map(function (p) { return '<option value="' + esc(p) + '">'; }).join('');
       /* The open record's repaint is waited on, so a line or an Undo drawn
          after the load stands (2026-11-20: Decided's Undo was wiped). */
       if (state.open) return openRec(state.open);
@@ -189,7 +188,6 @@
       }, function () {});
     });
   }
-  function uniq(a) { var o = []; a.forEach(function (x) { if (x && o.indexOf(x) < 0) o.push(x); }); return o.sort(); }
   function matches(c) {
     if (!state.find) return true;
     return [c.name, c.position, srcName(c.source)].join(' ').toLowerCase().indexOf(state.find) > -1;
@@ -1063,7 +1061,7 @@
   var DOC_SAID = {
     'not-offer': 'Choose Proceed on the Scores tab first.', 'offer-first': 'Confirm the Employment Offer first.',
     'exists': 'This candidate already has this document. Open the existing one.', 'not-draft': 'This document has been sent and can no longer be edited.',
-    'no-pay': 'Set the salary first.', 'bad-type': 'Choose the employment type.', 'bad-probation': 'Enter a probation of 0 to 12 months.',
+    'no-pay': 'Set the salary first.', 'bad-type': 'Choose the employment type.', 'bad-position': 'Choose a position.', 'bad-probation': 'Enter a probation of 0 to 12 months.',
     'bad-reply': 'Enter 1 to 14 days to reply.', 'bad-start': 'Enter the commencement date.', 'bad-end': 'Enter an end date after the commencement date.',
     'bad-scope': 'Enter the scope.', 'bad-duties': 'Enter the nature of works.', 'bad-basic': 'Enter the basic salary.',
     'bad-probation-pay': 'Enter the salary during probation, or leave it empty.', 'code-needed': 'Enter the master code again.',
@@ -1097,23 +1095,30 @@
   }
   var HIRE_SAID = {
     'bad-email': 'Enter a valid email address.', 'bad-role': 'Choose a user group.', 'bad-staff': 'Enter an Employee ID of 3 to 8 letters or digits.',
-    'bad-department': 'Choose a department.', 'bad-position': 'Enter a position of 2 to 80 characters.', 'bad-day': 'Choose the first day.',
+    'bad-department': 'Choose a department.', 'bad-position': 'Choose a position.', 'bad-day': 'Choose the first day.',
     'bad-dm': 'Choose a direct manager.', 'not-ready': 'Confirm the offer and the contract first.',
     'team-access': 'You do not have permission to add a colleague. Please ask an admin.', 'refused': 'The colleague could not be added. Please ask an admin.',
     taken: { email: 'This email address is used by another colleague. Enter another email address.', staff_code: 'This Employee ID is used by another colleague. Enter another Employee ID.',
       name: 'A colleague already has this name. Change the candidate\'s name on Edit first.' }
   };
   function makeColleague() {
-    Promise.all([team(), db.from('team_roles').select('slug, name, is_admin, position').order('position').then(function (r) { if (r.error) throw r.error; return r.data || []; })])
-      .then(function (x) { askColleague(x[0], x[1]); })
+    Promise.all([team(), db.from('team_roles').select('slug, name, is_admin, position').order('position').then(function (r) { if (r.error) throw r.error; return r.data || []; }),
+      window.ADspaceAdmin.jobLists()])
+      .then(function (x) { askColleague(x[0], x[1], x[2].positions); })
       .catch(function () { msg('hirRecMsg', 'The colleagues could not be loaded. Please try again.', 'err'); });
   }
-  function askColleague(list, groups) {
+  /* A Position field: Settings › People › Positions (2026-12-08), the
+     active ones and the one held, preselected by its id. */
+  function posChoices(list, keep) {
+    return [['', 'Choose a position']].concat((list || []).filter(function (x) { return x.active || x.id === keep; })
+      .map(function (x) { return [x.id, x.name]; }));
+  }
+  function askColleague(list, groups, positions) {
     var c = state.rec, h = state.hire || {}, t = h.terms || {};
     var A = window.ADspaceAdmin || {}, F = window.ADspaceForm;
     /* An admin group is offered to an admin alone, as Add member does. */
     var roles = groups.filter(function (r) { return !r.is_admin || (A.isAdmin && A.isAdmin()); }).map(function (r) { return [r.slug, r.name]; });
-    var depts = (A.depts ? A.depts() : []).filter(function (d) { return d.active !== false; }).map(function (d) { return [d.key, d.name]; });
+    var depts = (A.depts ? A.depts() : []).filter(function (d) { return d.active !== false; }).map(function (d) { return [d.id, d.name]; });
     var people = list.slice().sort(F && F.sequence ? F.sequence('staff_code') : undefined)
       .map(function (m) { return [m.id, F && F.named ? F.named(m.staff_code, m.name) : m.name]; });
     var invite = may('team.invite', 'work');
@@ -1122,7 +1127,7 @@
       { name: 'staff', label: 'Employee ID', placeholder: 'AD001', half: true },
       { name: 'role', label: 'User group', choices: [['', 'Choose a group']].concat(roles), value: '' },
       { name: 'dept', label: 'Department', choices: [['', 'Choose a department']].concat(depts), value: '', half: true },
-      { name: 'pos', label: 'Position', value: t.position || c.position || '' },
+      { name: 'pos', label: 'Position', choices: posChoices(positions, t.position_id || c.position_id), value: t.position_id || c.position_id || '' },
       { name: 'day', label: 'First day', type: 'date', value: t.start || '', half: true },
       { name: 'dm', label: 'Direct manager', choices: [['', 'Choose a colleague']].concat(people), value: '' }];
     if (invite) fields.push({ name: 'invite', label: 'Send invitation email', tick: true });
@@ -1132,6 +1137,7 @@
         if (!/^[A-Za-z0-9]{3,8}$/.test(String(v.staff || '').trim())) return HIRE_SAID['bad-staff'];
         if (!v.role) return HIRE_SAID['bad-role'];
         if (!v.dept) return HIRE_SAID['bad-department'];
+        if (!v.pos) return HIRE_SAID['bad-position'];
         if (!v.day) return HIRE_SAID['bad-day'];
         if (!v.dm) return HIRE_SAID['bad-dm'];
         return '';
@@ -1139,7 +1145,7 @@
     function (v) {
       var email = String(v.email || '').trim().toLowerCase();
       return rpc('hiring_make_colleague', { p_id: c.id, p_values: { email: email, staff_code: String(v.staff || '').trim().toUpperCase(), role: v.role,
-        department: v.dept, designation: String(v.pos || '').trim(), first_day: v.day, dm: v.dm } }).then(function (r) {
+        department: v.dept, position_id: v.pos, first_day: v.day, dm: v.dm } }).then(function (r) {
         var d = r.data || {};
         if (d.error === 'taken') return HIRE_SAID.taken[d.field] || HIRE_SAID.taken.email;
         if (d.error === 'refused') return 'You do not have permission to add a colleague to this group. Please ask an admin.';
@@ -1247,16 +1253,17 @@
   }
   /* The employment types offered at hiring: the one list (`ADspaceAPI.lists`). */
   function docSheet(d, kind) {
-    API.lists().then(function (L) { docSheetWith(d, kind, L.employment_types.filter(function (e) { return e.offered; })); })
-      .catch(function () { msg('hirRecMsg', 'The employment types could not be loaded. Please try again.', 'err'); });
+    Promise.all([API.lists(), window.ADspaceAdmin.jobLists()]).then(function (x) {
+      docSheetWith(d, kind, x[0].employment_types.filter(function (e) { return e.offered; }), x[1].positions);
+    }).catch(function () { msg('hirRecMsg', 'The employment types or positions could not be loaded. Please try again.', 'err'); });
   }
-  function docSheetWith(d, kind, types) {
+  function docSheetWith(d, kind, types, positions) {
     var needsEnd = function (key) { return types.some(function (e) { return e.key === key && e.needs_end; }); };
     var c = state.rec, k = d ? d.kind : kind, t = (d && d.terms) || {};
     var last = (state.docs || []).filter(function (x) { return x.kind === 'offer' && x.terms; })[0];
     if (!d && k === 'contract' && last) t = Object.assign({}, last.terms, { reply_days: 7 });
     var f = [
-      { name: 'position', label: 'Position', value: t.position || c.position || '', required: true },
+      { name: 'position', label: 'Position', choices: posChoices(positions, t.position_id || c.position_id), value: t.position_id || c.position_id || '' },
       { name: 'type', label: 'Employment', choices: types.map(function (e) { return [e.key, e.name]; }), value: t.type || (types[0] && types[0].key) },
       { name: 'start', label: 'Commencement', type: 'date', value: t.start || '', half: true, required: true },
       { name: 'end', label: 'End of contract', type: 'date', value: t.end || '', required: false, note: 'Contract and internship only.' },
@@ -1270,13 +1277,13 @@
     }
     window.ADspaceConfirm.ask({ title: (d ? 'Edit ' : 'New ') + (k === 'offer' ? 'offer' : 'contract'), go: d ? 'Save' : 'Create', wait: true, fields: f,
       check: function (v) {
-        if (!String(v.position || '').trim()) return DOC_SAID['bad-position'] || 'Enter the position.';
+        if (!v.position) return 'Choose a position.';
         if (!v.start) return DOC_SAID['bad-start'];
         if (needsEnd(v.type) && (!v.end || v.end <= v.start)) return DOC_SAID['bad-end'];
         return '';
       } },
     function (v) {
-      var terms = { position: String(v.position).trim(), type: v.type, start: v.start, end: v.end || null, probation_months: Number(v.probation) || 0,
+      var terms = { position_id: v.position, type: v.type, start: v.start, end: v.end || null, probation_months: Number(v.probation) || 0,
         reply_days: Number(v.reply) || 0, scope: v.scope, duties: v.duties, place: v.place };
       return rpc('hiring_doc_save', { p_candidate: c.id, p_doc: d ? d.id : null, p_kind: k, p_terms: terms, p_expected: d ? d.updated_at : null }).then(function (r) {
         var x = r.data || {};
@@ -2156,8 +2163,21 @@
   }
 
   // ---- Add candidate and Edit -----------------------------------------------
-  var FIELDS = [['name', 'hirName'], ['email', 'hirEmail'], ['phone', 'hirPhone'], ['position', 'hirPosition'],
+  var FIELDS = [['name', 'hirName'], ['email', 'hirEmail'], ['phone', 'hirPhone'],
     ['source', 'hirSource'], ['cv_url', 'hirCvUrl'], ['note', 'hirNote']];
+  /* The Position: Settings › People › Positions (2026-12-08), chosen by its
+     id. A candidate whose words no position holds keeps them, the select's
+     first option, and is asked for none until one is chosen. */
+  function fillPosition(sel, c, first) {
+    var held = c && !c.position_id && c.position ? c.position : '';
+    sel.setAttribute('aria-required', held ? 'false' : 'true');
+    sel.innerHTML = '<option value="">' + esc(held || first) + '</option>';
+    return window.ADspaceAdmin.jobLists().then(function (j) {
+      sel.innerHTML = window.ADspaceAdmin.positionOptions(j.positions, c && c.position_id, held, first);
+    }, function () {
+      msg('hirSheetMsg', 'The positions could not be loaded. Please try again.', 'err');
+    });
+  }
   function openSheet(c) {
     state.editing = c ? { id: c.id, updated_at: c.updated_at } : { idem: newKey() };
     /* The sources offered: the active ones, and the one the candidate holds. */
@@ -2169,6 +2189,7 @@
     fillSrc();
     if (!A.sources('hiring').length) A.sourcesReload().then(fillSrc);
     FIELDS.forEach(function (x) { $(x[1]).value = c && c[x[0]] != null ? c[x[0]] : ''; });
+    fillPosition($('hirPosition'), c, 'Choose a position');
     $('hirCvFile').value = '';
     $('hirCvHeld').hidden = !(c && c.cv_path);
     $('hirCvHeld').textContent = c && c.cv_path ? 'Held: ' + (c.cv_name || 'CV') + '. A file chosen replaces it.' : '';
@@ -2197,6 +2218,7 @@
     if (!ed) return;
     var v = {};
     FIELDS.forEach(function (x) { v[x[0]] = $(x[1]).value.trim(); });
+    if ($('hirPosition').value) v.position_id = $('hirPosition').value;
     /* A name, an email, the position and the source, each required and the
        email an address, are the one save check's (js/form.js §10), asked
        before this runs; the sheet types no second check. */

@@ -175,10 +175,11 @@
     ['pacing',       'Budget pacing variance', 'client'],
     ['sla',          'Response within SLA',    'comms']
   ];
-  /* A department's name, from the list kept in Settings (2026-10-23). */
-  function deptWord(k) {
+  /* A department's name, from the one list kept in Settings, by its id (a
+     quarter confirmed before 2026-12-08 by its key). */
+  function deptWord(id) {
     var A = window.ADspaceAdmin;
-    return !k ? '' : A && A.deptName ? A.deptName(k) : (window.ADspaceWords.dept || {})[k] || k;
+    return id && A && A.deptName ? A.deptName(id) : '';
   }
   var BREACH_CAT = { client: 'Client and account', delivery: 'Delivery and execution',
                      compliance: 'Compliance and platform', asset: 'Assets and finance' };
@@ -2706,25 +2707,19 @@
   function rm(n) { return MONEY ? MONEY.money2(n) : AGENCY.currency_sign + ' ' + Number(n || 0).toFixed(2); }
   var FIRST_QUARTER = '2026-07-01';
   /* A department's five criteria, each with its maximum: the names the
-     quarter carries (`names`, kept in a confirmed snapshot), else the list
-     kept in Settings, else the two the framework began with. */
+     quarter carries (`names`, kept in a confirmed snapshot), else the one
+     list kept in Settings. */
   var CRIT_MAX = [25, 25, 20, 15, 15];
   function critOf(dep) {
     var q = ((st && st.quarter && st.quarter.departments) || []).filter(function (x) { return x.department === dep; })[0];
     var names = q && q.names && q.names.length === 5 ? q.names : null;
     if (!names) {
-      var A = window.ADspaceAdmin, d = A && A.depts ? A.depts().filter(function (x) { return x.key === dep; })[0] : null;
+      var A = window.ADspaceAdmin, d = A && A.deptOf ? A.deptOf(dep) : null;
       if (d && d.criteria && d.criteria.length === 5) names = d.criteria;
     }
-    if (!names) return DEPT_CRIT[dep] || [];
+    if (!names) return [];
     return names.map(function (n, i) { return [n, CRIT_MAX[i]]; });
   }
-  var DEPT_CRIT = {
-    creative: [['On-time creative delivery', 25], ['Creative quality and revision', 25], ['Client performance support', 20],
-               ['Asset organisation', 15], ['Cross-functional responsiveness', 15]],
-    marketing: [['Client account health', 25], ['Campaign planning and execution', 25], ['Posting and servicing accuracy', 20],
-                ['Reporting and proactive improvement', 15], ['Brief and handover quality', 15]]
-  };
   /* Every figure a reason names is the one the rules used (`rules` on the
      quarter, the period and each deal; 2026-10-05), never one typed here. */
   var WHY = { 'no-month': 'No month shared', 'no-final-month': 'No final month', 'below-c': 'Average under {min_average}', 'e-month': 'An E month',
