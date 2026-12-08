@@ -116,7 +116,7 @@
     ['ai_on', 'Use AI', 'Write with AI, the Assistant and Draw with AI.'],
     ['email_on', 'Send email', 'Emails sent by hand to clients, suppliers and others.'],
     ['whatsapp_on', 'Send WhatsApp', 'WhatsApp templates sent by hand.'],
-    ['sensitive_on', 'Billing and bank details', 'Client billing, invoice amounts and payments, and creator and supplier bank details, at the level each section gives.']
+    ['sensitive_on', 'See billing and bank details', 'Client billing, invoice amounts and payments, and creator and supplier bank details, at the level each section gives.']
   ];
   var GSW_PRESET = { admin: ['ai_on', 'email_on', 'whatsapp_on', 'sensitive_on'], manager: ['ai_on', 'email_on', 'whatsapp_on', 'sensitive_on'],
     staff: ['ai_on'], viewer: [] };
@@ -1427,7 +1427,7 @@
     denied: 'You do not have permission to change a colleague\'s access. Please ask an admin.',
     'scope-activity': SCOPE_CLASH,
     moved: 'Access is now set by role, in Settings › People › Roles and access. Please refresh the page.',
-    fixed: 'This role\'s access is set as a whole. Edit it from its own sheet.',
+    fixed: 'Edit this role in Settings › People › Roles and access.',
     taken: 'A role with this name already exists.',
     'bad-name': 'Enter a name of up to 60 characters.',
     same: 'Choose another colleague to hand the duties to.',
@@ -1437,9 +1437,9 @@
     'reports-loop': 'A colleague cannot report to themselves or to someone who reports to them.',
     'no-cell': 'Give this colleague a role first.',
     'not-found': 'This colleague or role no longer exists.',
-    'bad-value': 'That access is not offered for this job.',
-    'bad-key': 'That module is not offered.',
-    'bad-level': 'That level is not offered.'
+    'bad-value': 'Choose a level this module offers.',
+    'bad-key': 'Choose a module from the list.',
+    'bad-level': 'Choose a level from the list.'
   };
   function agSaid(e) { return AG_SAID[e] || teamSaid({ message: e }); }
   /* A function's answer: its own refusal, else the call's, in the team's words. */
@@ -1595,7 +1595,7 @@
         ]
       }, function (v) {
         if (!jobLevels(v.job).some(function (o) { return o[0] === v.level; })) return AG_SAID['bad-value'];
-        if (((r.jobs || {})[v.job] || 'none') === v.level) return r.name + ' already has this access, so no change is needed.';
+        if (((r.jobs || {})[v.job] || 'none') === v.level) return r.name + ' already gives this access.';
         return setEx(v.job, v.level, function () { load(); });
       });
     });
@@ -3529,7 +3529,7 @@
   }
   function hoDays(h) {
     var C = window.ADspaceClock;
-    return C.date(h.starts_on) + (h.ends_on ? ' to ' + C.date(h.ends_on) : ', until ended');
+    return C.date(h.starts_on) + (h.ends_on ? ' to ' + C.date(h.ends_on) : ', no end date');
   }
   function paintHand(m, body) {
     if (!body) return;
@@ -3540,7 +3540,7 @@
       if (q.error || !a || a.error) { UI().failLine(body, 'Hand over duties', '', function () { paintHand(m, body); }); return; }
       var rows = a.rows || [];
       var can = amAdmin() && m.active && !m.removed_at;
-      var STATE = { running: ['is-ok', 'Running'], planned: ['is-warn', 'Starts ' ], ended: ['is-off', 'Ended'] };
+      var STATE = { running: ['is-ok', 'Active'], planned: ['is-warn', 'Starts ' ], ended: ['is-off', 'Ended'] };
       body.innerHTML = (rows.length ? '<ul class="hand-list">' + rows.map(function (h) {
         var mine = h.from_id === m.id, st = STATE[h.state] || STATE.ended;
         var word = h.state === 'planned' ? 'Starts ' + window.ADspaceClock.date(h.starts_on) : st[1];
@@ -3650,7 +3650,7 @@
     };
     box.innerHTML = '<p class="rolesh-who">' + esc(who.length ? listWords(who.map(function (m) { return m.name; })) : 'Nobody holds this role.') + '</p>' +
       (cellGroup(r) ? '<h4 class="fsec-h">Modules</h4>' + JOBS.map(function (j) {
-        return row(j[1], JOB_DESC[j[0]], lv(j[0], (r.jobs || {})[j[0]] || 'none', jobLevels(j[0]), j[1]), SENSITIVE[j[0]] ? 'Sensitive' : '');
+        return row(j[1], JOB_DESC[j[0]], lv(j[0], (r.jobs || {})[j[0]] || 'none', jobLevels(j[0]), j[1]), SENSITIVE[j[0]] ? 'Sensitive data' : '');
       }).join('') +
       '<h4 class="fsec-h">Tools</h4>' + CELL_TOOLS.map(function (t) {
         return row(t[1], '', lv(t[0], r[t[0]] ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], t[1]));

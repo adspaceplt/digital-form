@@ -1984,7 +1984,7 @@
         if (r.error || (r.data || {}).error) { msg('hirRecMsg', said(r), 'err'); return; }
         state.following = to;
         paintRec();
-        msg('hirRecMsg', to ? 'You will be told of every step for ' + c.name + '.' : 'You will no longer be told of ' + c.name + '\'s steps.', 'ok');
+        msg('hirRecMsg', to ? 'You will be notified of each step for ' + c.name + '.' : 'Notifications for ' + c.name + ' are off.', 'ok');
       });
     });
     on('copy', function (b) { if (window.ADspaceCopy) window.ADspaceCopy.to(b, $('hirLink').value); });

@@ -513,13 +513,13 @@ begin
   /* The colleague takes the duties at once where they start today. */
   update public.team_members x set access_plus = x.access_plus where x.id = p_to;
   select string_agg(public.access_job_word(d), ', ' order by d) into v_words from unnest(v_duties) d;
-  v_when := public.register_day(p_starts) || ' to ' || coalesce(public.register_day(p_ends), 'until ended');
+  v_when := public.register_day(p_starts) || ' to ' || coalesce(public.register_day(p_ends), 'no end date');
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'team.changed', f.name, 'Duties handed over to ' || t.name || ', ' || v_when || ': ' || v_words);
   insert into public.ops_notifications (team_member_id, kind, title, body, link)
   select x.id, 'team.handover', x.title, v_words || ' · ' || v_when,
          'https://' || public.agency('portal_domain') || '/admin/?s=team&member=' || p_from
-    from (values (p_to, f.name || '''s duties are handed to you'), (p_from, 'Your duties are handed to ' || t.name)) x(id, title)
+    from (values (p_to, f.name || '''s duties are handed over to you'), (p_from, 'Your duties are handed over to ' || t.name)) x(id, title)
    where x.id <> me.id;
   return jsonb_build_object('ok', true, 'id', v_id);
 end $$;
@@ -544,11 +544,11 @@ begin
   select name into v_from from public.team_members where id = h.from_id;
   select name into v_to from public.team_members where id = h.to_id;
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.changed', v_from, 'Hand-over to ' || v_to || ' ended');
+  values (me.name, 'team.changed', v_from, 'Handover to ' || v_to || ' ended');
   insert into public.ops_notifications (team_member_id, kind, title, body, link)
   select x.id, 'team.handover', x.title, null,
          'https://' || public.agency('portal_domain') || '/admin/?s=team&member=' || h.from_id
-    from (values (h.to_id, 'Hand-over from ' || v_from || ' ended'), (h.from_id, 'Hand-over to ' || v_to || ' ended')) x(id, title)
+    from (values (h.to_id, 'Handover from ' || v_from || ' ended'), (h.from_id, 'Handover to ' || v_to || ' ended')) x(id, title)
    where x.id <> me.id;
   return jsonb_build_object('ok', true);
 end $$;
@@ -592,7 +592,7 @@ begin
                    where h.starts_on = v_today or h.ends_on = v_today - 1);
   get diagnostics n = row_count;
   insert into public.ops_notifications (team_member_id, kind, title, body, link, dedupe_key)
-  select a.id, 'team.handover', 'Hand-over still running: ' || f.name || ' to ' || t.name,
+  select a.id, 'team.handover', 'Handover still active: ' || f.name || ' to ' || t.name,
          'Handed over since ' || public.register_day(h.starts_on) || ', with no end date.',
          'https://' || public.agency('portal_domain') || '/admin/?s=team&member=' || h.from_id,
          'handover:' || h.id || ':' || v_today || ':' || a.id
