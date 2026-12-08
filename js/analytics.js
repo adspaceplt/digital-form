@@ -311,7 +311,8 @@
       el.innerHTML = '<span class="ovw-kpi-label"></span><b class="ovw-kpi-fig"></b><span class="ovw-kpi-sub"></span><span class="ovw-kpi-trend"></span>';
       el.querySelector('.ovw-kpi-label').textContent = t.label;
       el.querySelector('.ovw-kpi-fig').textContent = t.fig;
-      el.querySelector('.ovw-kpi-sub').innerHTML = verdictHtml(t.verdict) + esc(t.sub || '');
+      /* A sub may lead with its overdue part, red alone (`late`). */
+      el.querySelector('.ovw-kpi-sub').innerHTML = verdictHtml(t.verdict) + (t.late ? '<span class="is-err">' + esc(t.late) + '</span>' + (t.sub ? ' · ' : '') : '') + esc(t.sub || '');
       /* A month's trend under a figure of days would read as theirs. */
       if (t.spark && t.spark.length > 1 && !isShort()) el.querySelector('.ovw-kpi-trend').innerHTML = CH.spark(t.spark);
       grid.appendChild(el);
@@ -1211,21 +1212,19 @@
     var dsoMed = median(D.slice(0, -1).map(function (x) { return n(x.dso); }));
     tiles(B.now, [
       { key: 'receivable', label: 'Receivable', fig: fmt(t.receivable), verdict: arPrev ? judge(arNow, arPrev, 'down') : null,
-        sub: (n(t.receivable_overdue) > 0 ? whole(t.receivable_overdue) + ' overdue' : 'None overdue') + (arPrev ? ' · 30 days ago ' + whole(arPrev) : '') },
+        late: n(t.receivable_overdue) > 0 ? whole(t.receivable_overdue) + ' overdue' : '',
+        sub: (n(t.receivable_overdue) > 0 ? '' : 'None overdue') + (arPrev ? (n(t.receivable_overdue) > 0 ? '' : ' · ') + '30 days ago ' + whole(arPrev) : '') },
       { key: 'dso', label: 'Days to collect', fig: dsoNow == null ? '—' : days(dsoNow), verdict: dsoLast != null ? judge(dsoNow, dsoLast, 'down', 1) : null,
         sub: (dsoLast != null ? 'Last month ' + one(dsoLast) : '') + (dsoMed != null ? ' · 12-month median ' + one(dsoMed) : ''),
         spark: D.map(function (x) { return n(x.dso); }) },
       { key: 'net', label: 'Net, next 13 weeks', fig: fmt(inW - outW), verdict: past.in != null ? judge(inW - outW, pastNet, 'up') : null,
         sub: 'Last 13 weeks ' + whole(pastNet) },
-      { key: 'payable', label: 'Payable', fig: fmt(t.payable), sub: n(t.payable_overdue) > 0 ? whole(t.payable_overdue) + ' overdue' : 'None overdue' }
+      { key: 'payable', label: 'Payable', fig: fmt(t.payable), late: n(t.payable_overdue) > 0 ? whole(t.payable_overdue) + ' overdue' : '',
+        sub: n(t.payable_overdue) > 0 ? '' : 'None overdue' }
     ]);
-    Array.prototype.forEach.call(B.now.querySelectorAll('[data-tile="receivable"] .ovw-kpi-sub, [data-tile="payable"] .ovw-kpi-sub'), function (el) {
-      if (/overdue/.test(el.textContent) && !/None overdue/.test(el.textContent)) el.classList.add('is-err');
-    });
     if (inW - outW < 0) { var nf = B.now.querySelector('[data-tile="net"] .ovw-kpi-fig'); if (nf) nf.classList.add('is-err'); }
 
     /* This week: the forecast, beside receivables by age. */
-    var rec = n(d.recurring_months) || 3;
     var g1 = row(B.week);
     chart(g1, 'weeks', 'Next 13 weeks', {
       kind: 'columns', fmt: whole,
@@ -1234,8 +1233,7 @@
         return { label: CK.date(w.start, { year: false }), long: (i ? 'Week of ' : 'This week, from ') + CK.date(w.start), values: [n(w.in), n(w.out)] };
       }),
       empty: 'Nothing due or expected.'
-    }, 'Invoiced and expected', 'Open invoices are forecast at each client\'s average days late; amounts billed or paid ' +
-      rec + ' months in a row are forecast to recur.');
+    }, 'Invoiced and expected');
     var AGE = ['Not yet due', '1 to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days'];
     var by = d.ageing_by || [];
     var ageRows = ages.map(function (a, i) {

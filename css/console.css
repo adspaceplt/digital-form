@@ -5964,6 +5964,9 @@ button.chip-vic[aria-expanded="true"]::before { box-shadow: inset 0 0 0 1px var(
 /* A risk mark beyond the worst few is its word alone, in the soft ink
    (2026-12-08: colour marks the exception). */
 .cash-mark { font-size: 12.5px; color: var(--ink-soft); white-space: nowrap; }
+/* The mark stands apart from the overdue figure beside it. */
+.chart-tbl.cash-slow .cash-risk { padding-left: 24px; }
+.ovw-kpi-sub .is-err { color: var(--err); }
 /* A phone keeps the client, days late, the overdue and the mark; 30 days
    ago is the card's line under its title. */
 @media (max-width: 640px) {
