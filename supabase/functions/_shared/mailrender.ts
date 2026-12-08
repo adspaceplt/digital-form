@@ -86,8 +86,9 @@ export function invoiceTable(lines: any[], portal?: string): string {
 }
 
 // ---- A colleague's reminders ------------------------------------------------
-/* Each group's heading, in the order the daily email reads them. */
-export const TEAM_GROUPS: [string, string][] = [['ack', 'To acknowledge'], ['approve', 'To approve'], ['task', 'Tasks'],
+/* Each group's heading, in the order the daily email reads them: Urgent
+   first (a report not sent by its due day; QR, 2026-12-09). */
+export const TEAM_GROUPS: [string, string][] = [['urgent', 'Urgent'], ['ack', 'To acknowledge'], ['approve', 'To approve'], ['task', 'Tasks'],
   ['client', 'Clients'], ['notice', 'Unread notifications']];
 /* Red words for a late item and blue for Open, the console's own (--err, --action-ink). */
 const LATE = '#b3261e', LINK = '#0066cc', ROW = RULE;

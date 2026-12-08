@@ -7469,7 +7469,7 @@ function cardSlugFree(name, self, email) {
   }
   var WATCH_KIND = { task_late: ['ops', 'ops', 'view'], task_today: ['ops', 'ops', 'view'], lead_followup: ['clients', 'clients.leads', 'view'],
     next_action: ['clients', 'clients.calls', 'view'], client_quiet: ['clients', 'clients', 'view'], set_waiting: ['review', 'review.sets', 'view'],
-    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'manage'] };
+    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'work'] };
   function watchKindOk(kind) {
     var k = WATCH_KIND[kind];
     return !!k && moduleOn(k[0]) && (k[0] !== 'bukku' || moduleOn('clients')) && opsAllowed(k[1], k[2]);
@@ -13000,11 +13000,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
               owSeen[r.id] = 1;
               owItems.push({ client_id: c.id, client: c.name, slug: c.slug || null, kind: k, brand: owBrand(r), report_id: r.id, status: r.status,
                 sent_on: r.sent_on || null, asked: true, task_id: t ? t.id : null, assignee: who, due: due,
-                late: r.status !== 'published' && Date.now() > Date.parse(due) });
+                unsent: r.status === 'published' && !r.sent_on,
+                late: Date.now() > Date.parse(due) && (r.status === 'draft' || (r.status === 'published' && !r.sent_on)) });
             });
             if (!found.length) {
               owItems.push({ client_id: c.id, client: c.name, slug: c.slug || null, kind: k, brand: null, report_id: null, status: 'none',
-                sent_on: null, asked: true, task_id: t ? t.id : null, assignee: who, due: due, late: Date.now() > Date.parse(due) });
+                sent_on: null, asked: true, task_id: t ? t.id : null, assignee: who, due: due, unsent: false, late: Date.now() > Date.parse(due) });
             }
           });
         });
@@ -13021,7 +13022,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var due = owDue(r.period_end);
         owItems.push({ client_id: c.id, client: c.name, slug: c.slug || null, kind: r.kind || 'social', brand: owBrand(r), report_id: r.id,
           status: r.status, sent_on: r.sent_on || null, asked: false, task_id: null, assignee: null, due: due,
-          late: r.status !== 'published' && Date.now() > Date.parse(due) });
+          unsent: r.status === 'published' && !r.sent_on,
+          late: Date.now() > Date.parse(due) && (r.status === 'draft' || (r.status === 'published' && !r.sent_on)) });
       });
       return { period: owP, items: owItems };
     }
