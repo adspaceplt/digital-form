@@ -235,9 +235,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   send), and its Emails sent (a reminder or an invoice, which and when);
   read on each visit to the pane, drawn
   only for a client linked to a Bukku contact (Bukku's group above says
-  when it is not). No Bukku branding; WhatsApp
-  reminders are not built (the user, 2026-10-28: "dont build the whatsapp
-  first").
+  when it is not). No Bukku branding. The same reminder on WhatsApp, by
+  hand, from Review and send (`docs/rules/messages.md`, `overdue`; QR,
+  2026-12-08): `bukku-sync` `overdue` is the email's read again
+  (`stillOwed`, one for both), answering the numbers and the amount for
+  the client's own company alone and sending nothing.
 - Payments (`js/payments.js`, `2026-11-19-payment-patterns.sql`; the user,
   2026-11-19: each client's and entity's payment patterns, "act like you are
   those CFO metrics … estimate and predicts the payments inwards outwards"):
