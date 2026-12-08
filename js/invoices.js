@@ -366,6 +366,13 @@
     });
     rv.groups.forEach(function (g) { g.lines.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; }); });
     rv.on = 0; rv.edits = {}; rv.done = {}; rv.opener = btn || null;
+    /* The same reminder on WhatsApp, by hand beside the email (2026-12-08),
+       where its template is on and the colleague may send it. */
+    rv.wa = {}; rv.waOn = false;
+    var WA = window.ADspaceWhatsApp;
+    if (rv.purpose === 'reminder' && WA && WA.may('overdue')) {
+      WA.on('overdue').then(function (yes) { rv.waOn = yes; if (yes) paintReview(); }).catch(function () {});
+    }
     $('odMsg').textContent = ''; $('odMsg').className = 'msg';
     $('odGo').disabled = false;
     rv.tpl = null;
@@ -478,7 +485,8 @@
         /* Edit changes the subject and the message, so it stands on the
            subject's line, never beside To (the user, 2026-11-04). */
         '<dt>Subject</dt><dd class="inv-rv-subj"><span>' + esc(f.subject) + '</span>' +
-        (d ? '' : '<button class="btn btn-sm" type="button" data-a="edit">' + window.ADspaceIcons.glyph('pen') + 'Edit</button>') + '</dd></dl></div>' +
+        (d ? '' : '<button class="btn btn-sm" type="button" data-a="edit">' + window.ADspaceIcons.glyph('pen') + 'Edit</button>') + '</dd>' +
+        waFact(g) + '</dl></div>' +
       (d ? '<p class="msg ' + (d.ok ? 'ok' : 'err') + '">' + esc(d.text) + '</p>' : '') +
       mail + log;
     window.ADspaceMailTpl.render($('odRvMail'), mailReq);
@@ -504,6 +512,8 @@
     });
     var ed = pv.querySelector('[data-a="edit"]');
     if (ed) ed.addEventListener('click', function () { editOne(g, ed); });
+    var wa = pv.querySelector('[data-a="wa"]');
+    if (wa) wa.addEventListener('click', function () { waSend(g, wa); });
     var left = rv.groups.filter(function (x) { return !(rv.done[x.contact] && rv.done[x.contact].ok); });
     var n = left.length;
     $('odGo').textContent = n ? 'Send ' + plural(n, 'email', 'emails') : 'Done';
@@ -515,6 +525,31 @@
     var lines = [];
     left.forEach(function (x) { lines = lines.concat(x.lines); });
     $('odRvCount').textContent = n ? plural(lines.length, 'invoice', 'invoices') + ' · ' + plural(n, 'client', 'clients') + ' · ' + totals(lines).join(' · ') : '';
+  }
+  /* WhatsApp: a client's reminder sent there too, by hand, to a contact of
+     the client it is filed under. The invoices and the amount go as Bukku
+     holds them at Send (wa-send asks bukku-sync again). */
+  function waFact(g) {
+    if (!rv.waOn || rv.purpose !== 'reminder' || !g.client) return '';
+    var w = rv.wa[g.contact];
+    return '<dt>WhatsApp</dt><dd>' + (w ? '<span class="chip-state chip is-live">Sent</span> ' + esc(w.text)
+      : '<button class="btn btn-sm" type="button" data-a="wa" data-gate="whatsapp">Send on WhatsApp</button>') + '</dd>';
+  }
+  function waSend(g, btn) {
+    var shown = rv.on;
+    window.ADspaceWhatsApp.compose({ purpose: 'overdue', clientId: g.client, opener: btn,
+      overdue: { contact: g.contact, ids: g.lines.map(function (l) { return l.id; }),
+        invoices: g.lines.map(function (l) { return l.number; }).join(', '), amount: totals(g.lines).join(' and ') },
+      onSent: function (x, line) { rv.wa[g.contact] = { text: line + leftOut(x || {}) }; },
+      /* The composer shut, sent or not: back to this client's review. */
+      onClose: function () {
+        setTimeout(function () {
+          if (!rv.groups || !rv.groups.length) return;
+          rv.on = shown;
+          paintReview();
+          window.ADspaceSheet.show($('odSheet'), { opener: rv.opener, onClose: afterReview });
+        }, 0);
+      } });
   }
   /* To as a select of the client's contacts, Copy a tick for each other
      address, five at most. */

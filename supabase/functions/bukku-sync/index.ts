@@ -136,6 +136,15 @@
  *                                             from the finance sender, replying
  *                                             to the finance mailbox (Settings,
  *                                             Messages: Reply-to mailboxes).
+ *   POST { action: 'overdue', contact, invoices, client }
+ *                                             wa-send, as the caller, at the
+ *                                             press of a reminder on WhatsApp:
+ *                                             the same read again from Bukku,
+ *                                             the client's own company alone,
+ *                                             answering the invoice numbers
+ *                                             and the amount still overdue
+ *                                             (`nothing-overdue` once none
+ *                                             is), sending nothing.
  *
  * What is sent is the database's answer as the colleague (`bukku_prepare`),
  * never the page's. An update reads the contact first and changes only the
@@ -1780,6 +1789,40 @@ export function billsFor(link: any, client: string): boolean {
   return !!link && (link.client === client || (Array.isArray(link.clients) && link.clients.includes(client)));
 }
 
+/* Each invoice named, read from Bukku again: what is still overdue (still
+   owed, for an invoice email) as a line, and what is left out said for what
+   it is: paid, voided in Bukku, or not yet due (review 2026-10-29, 6: a
+   voided invoice read as paid). One read for the email and WhatsApp. */
+async function stillOwed(contact: number, ids: number[], today: string, deliver: boolean) {
+  const lines: any[] = [], paid: string[] = [], voided: string[] = [], notDue: string[] = [];
+  const uniq = Array.from(new Set(ids)) as number[];
+  const read = await manyInvoices(uniq);
+  await withBukkuTerms(read.filter(Boolean));
+  for (let i = 0; i < uniq.length; i++) {
+    const inv = read[i], id = uniq[i];
+    if (!inv || Number(inv.contact_id) !== contact) return { bad: true, lines, left: { paid, voided, not_due: notDue } };
+    let od = deliver ? dueOf(inv) : overdueOf(inv, today);
+    if (od === undefined) od = overdueWhole(inv, today);
+    if (!od) {
+      const no = String(inv.number || id);
+      if (inv.status && inv.status !== 'ready') voided.push(no);
+      else if (!(cents(inv.balance) > 0)) paid.push(no);
+      else notDue.push(no);
+      continue;
+    }
+    lines.push(lineOf(inv, od, today));
+  }
+  lines.sort((a, b) => a.due.localeCompare(b.due) || a.number.localeCompare(b.number));
+  return { bad: false, lines, left: { paid, voided, not_due: notDue } };
+}
+/* What is owed, a total for each currency, never added across. */
+export function owedWord(lines: any[]): string {
+  const by: Record<string, number> = {};
+  for (const l of lines) by[l.currency] = Math.round(((by[l.currency] || 0) + Number(l.amount || 0)) * 100) / 100;
+  return Object.keys(by).sort((a, b) => (a === homeCode() ? -1 : b === homeCode() ? 1 : a.localeCompare(b)))
+    .map((c) => money(by[c], c)).join(' and ');
+}
+
 async function invoiceAction(action: string, body: Record<string, any>, db: any, origin: string | null): Promise<Response> {
   const sc = await db.rpc('invoice_scope');
   if (sc.error) return json({ error: 'needs-update' }, 200, origin);
@@ -1838,38 +1881,29 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
   }
 
   // action === 'remind', or 'deliver': an unpaid invoice sent by email
-  // (2026-11-04), due or not, its own words and its own Sent recently.
+  // (2026-11-04), due or not, its own words and its own Sent recently;
+  // or 'overdue': the same live read for a reminder on WhatsApp (wa-send
+  // asks it as the caller at the press, 2026-12-08), sending nothing.
   const deliver = action === 'deliver';
+  const onWa = action === 'overdue';
   if (scope.send !== true) return json({ error: 'denied' }, 200, origin);
-  if (!secret('RESEND_API_KEY')) return json({ error: 'mail-not-set-up' }, 200, origin);
+  if (!onWa && !secret('RESEND_API_KEY')) return json({ error: 'mail-not-set-up' }, 200, origin);
   const contact = Number(body.contact);
   const ids = Array.isArray(body.invoices) ? body.invoices.map(Number).filter((n: number) => n > 0) : [];
   if (!(contact > 0) || !ids.length || ids.length > 50) return json({ error: 'bad-request' }, 400, origin);
   if (!mayContact(contact)) return json({ error: 'denied' }, 200, origin);
-  /* What is left out is said for what it is: paid, voided in Bukku, or
-     not yet due (review 2026-10-29, 6: a voided invoice read as paid). */
-  const lines: any[] = [], paid: string[] = [], voided: string[] = [], notDue: string[] = [];
-  const uniq = Array.from(new Set(ids)) as number[];
-  const read = await manyInvoices(uniq);
-  await withBukkuTerms(read.filter(Boolean));
-  for (let i = 0; i < uniq.length; i++) {
-    const inv = read[i], id = uniq[i];
-    if (!inv || Number(inv.contact_id) !== contact) return json({ error: 'bad-request' }, 400, origin);
-    let od = deliver ? dueOf(inv) : overdueOf(inv, today);
-    if (od === undefined) od = overdueWhole(inv, today);
-    if (!od) {
-      const no = String(inv.number || id);
-      if (inv.status && inv.status !== 'ready') voided.push(no);
-      else if (!(cents(inv.balance) > 0)) paid.push(no);
-      else notDue.push(no);
-      continue;
-    }
-    lines.push(lineOf(inv, od, today));
-  }
-  const left = { paid, voided, not_due: notDue };
+  const got = await stillOwed(contact, ids, today, deliver);
+  if (got.bad) return json({ error: 'bad-request' }, 400, origin);
+  const { lines, left } = got;
   if (!lines.length) return json({ error: deliver ? 'nothing-unpaid' : 'nothing-overdue', ...left }, 200, origin);
-  lines.sort((a, b) => a.due.localeCompare(b.due) || a.number.localeCompare(b.number));
   const link = links.get(contact);
+  if (onWa) {
+    /* A reminder on WhatsApp goes to a contact of the client it names, so
+       the invoices must be that client's company's. */
+    if (!billsFor(link, String(body.client || ''))) return json({ error: 'denied' }, 200, origin);
+    return json({ ok: true, invoices: lines.map((l) => l.number).join(', '), amount: owedWord(lines),
+      numbers: lines.map((l) => l.number), ...left }, 200, origin);
+  }
   /* Filed under the client it was sent from, where that client's company
      it is; else the one the contact is filed under. */
   const fromClient = link && /^[0-9a-f-]{36}$/i.test(String(body.client || '')) && billsFor(link, String(body.client)) ? String(body.client) : null;
@@ -2290,7 +2324,7 @@ Deno.serve(async (req) => {
       const url = billWeb(secret('BUKKU_SUBDOMAIN'), id);
       return url ? json({ ok: true, url }, 200, origin) : json({ error: 'not-found' }, 200, origin);
     }
-    if (action === 'invoices' || action === 'remind' || action === 'deliver') return await invoiceAction(action, body, db, origin);
+    if (action === 'invoices' || action === 'remind' || action === 'deliver' || action === 'overdue') return await invoiceAction(action, body, db, origin);
     /* Payments' Read from Bukku (2026-11-19): asked as the caller first
        (`payment_analysis`: Clients: Billing at Full control), then the
        history read for 25 seconds, kept by the service role. */

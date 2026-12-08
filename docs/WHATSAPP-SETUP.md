@@ -185,6 +185,41 @@ press. Make two templates the same way:
    that send. **Send on WhatsApp** then shows in a quotation's ⋯ on the
    client's Services, and a Letter of Offer's ⋯ on the client's Documents.
 
+### The overdue invoice reminder, step by step
+
+Sent by hand from Clients › Overdue invoices (or a client's Billing): tick
+the invoices, **Send reminders**, then **Send on WhatsApp** on a client in
+Review and send, beside its email (2026-12-08). The invoices and the amount
+are read from Bukku again at Send; an invoice paid since is left out, and
+nothing goes once none is overdue.
+
+1. WhatsApp Manager → **Message templates** → **Create template**.
+2. Category **Utility**, type **Default**. Name `invoice_payment_overdue`,
+   language **English**. Header **None**.
+3. Body:
+
+   ```
+   Dear {{1}},
+
+   This is a reminder that an amount invoiced to {{2}} is past its due date.
+
+   Invoice: {{3}}
+   Amount overdue: {{4}}
+
+   If payment has already been made, please disregard this message. Thank you.
+   ```
+
+4. Variable type **Number**. Samples: `{{1}}` Mr Lim Wei Ming · `{{2}}`
+   Laman Citra · `{{3}}` IV-00412, IV-00431 · `{{4}}` RM 8,320.00.
+5. Footer `ADspace Finance`. **No buttons**: the portal refuses a link
+   button on this purpose. Submit.
+6. Once Meta shows it **Active**: Settings → WhatsApp templates → Overdue
+   invoice reminder → **Edit** → choose `invoice_payment_overdue` → turn its
+   switch on. Only a template with a place for the invoices and the amount is
+   offered: a named one by `invoice…` and `amount…`, else the third and
+   the fourth variables.
+7. Who sends: a group at Clients: Billing **Work** with Send WhatsApp on.
+
 ### Sent again
 
 The same message to the same person about the same record within 24 hours
