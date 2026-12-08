@@ -3,9 +3,9 @@
 -- name, so its record shows it (2026-10-29)
 -- ===========================================================================
 -- WHY (the code review of 2026-10-29, finding 2): `invoice_email_done`
--- filed the reminder under the registered name (LAMAN CITRA SDN BHD), but
+-- filed the reminder under the registered name (EXAMPLE GARDENS SDN BHD), but
 -- a client's Record of changes and Recent activity read the rows filed
--- under its name (Laman Citra), so no reminder ever showed there.
+-- under its name (Example Gardens), so no reminder ever showed there.
 --
 -- WHAT IT CHANGES
 --   `invoice_email_done` (restated whole from OVERDUE INVOICE REMINDERS)

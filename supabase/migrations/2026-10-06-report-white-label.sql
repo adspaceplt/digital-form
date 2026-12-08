@@ -6,9 +6,9 @@
 -- two. Runs after REPORT PARTNERS (report_partners, sm_report_snapshot).
 --
 -- WHAT CHANGED (the user, 2026-10-06)
---   The partner is the client: The Peakle Creative is billed and has its
---   portal, and ADspace services Peakle's own clients (SKS City Mall JBCC)
---   under Peakle's name. So the report is made under Peakle and set, report
+--   The partner is the client: Example Partner Creative is billed and has its
+--   portal, and ADspace services Example Partner's own clients (Example City Mall)
+--   under Example Partner's name. So the report is made under Example Partner and set, report
 --   by report, to the partner's logo and the brand it covers.
 --   1. `sm_reports.partner_id` (the partner whose logo the PDF carries) and
 --      `sm_reports.brand_name` (the brand the report covers), both empty

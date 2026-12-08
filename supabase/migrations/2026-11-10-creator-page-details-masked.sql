@@ -12,7 +12,7 @@
 --   * `creator_mask_words`, `creator_mask_email`, `creator_mask_phone`,
 --     `creator_mask_text` and `creator_pay_masked(jsonb)` (internal): a name
 --     a letter a word (T** S*** Y***), an email its first two letters and
---     last before the @ (ha*******3@gmail.com), a number its first two and
+--     last before the @ (ja*******e@example.com), a number its first two and
 --     last four digits (60*****1234), an address its last part after a
 --     comma, a TIN its last four.
 --   * `creator_pay_form` answers `last` and `paid` masked (`masked` true) and
