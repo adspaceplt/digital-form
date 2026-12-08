@@ -304,11 +304,6 @@
      database checks it), said as the company writes it (2026-11-13, the
      tone review). */
   W.bank = function (v) { return String(v == null ? '' : v).replace(/Touch N Go Digital/g, 'Touch \u2019n Go Digital'); };
-  /* A colleague's department where the Departments list is not read: the
-     keys are what the database stores (`team_members.department`). Console
-     only, so English only. */
-  W.dept = { creative: 'Creative', marketing: 'Marketing' };
-
   /* The colour half of a state. One map, no language: a word and its tone
      travel together, so the console and the client page cannot show the same
      state in two colours. A status is a dot and its word (2026-10-07):

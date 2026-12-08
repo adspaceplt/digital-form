@@ -2415,7 +2415,9 @@
   var DEP_SAID = {
     denied: window.ADspaceWords.line.noSettings, 'bad-name': 'Enter a name of 2 to 40 characters.',
     taken: 'A department with this name already exists.', 'criteria-needed': 'Enter all five criteria to include this department in the prize.',
-    'bad-criteria': 'Enter all five criteria, each of 2 to 60 characters.', 'not-found': 'This department no longer exists.'
+    'bad-criteria': 'Enter all five criteria, each of 2 to 60 characters.', 'not-found': 'This department no longer exists.',
+    'in-use': 'This department is still in use and cannot be deleted.',
+    'admin-only': 'This department has levels in Team › Access. Please ask an admin to delete it.'
   };
   function depSaid(r) {
     var d = r && r.data, e = r && (r.error || (d && d.error));
@@ -2461,7 +2463,7 @@
     box.innerHTML = '<div class="ind-row ind-head is-dep" aria-hidden="true"><span>Department</span><span>Colleagues</span><span>Prize</span><span>Status</span><span></span></div>' +
       dep.rows.map(function (d) {
         var n = d.members || 0;
-        return '<div class="ind-row is-dep dep-row' + (d.active ? '' : ' is-past') + '" data-key="' + esc(d.key) + '">' +
+        return '<div class="ind-row is-dep dep-row' + (d.active ? '' : ' is-past') + '" data-id="' + esc(d.id) + '">' +
           '<span class="ind-name dep-name">' + esc(d.name) + (d.ac_code ? '<span class="dep-code">' + esc(d.ac_code) + '</span>' : '') + '</span>' +
           '<span class="ind-n dep-n">' + n + '<span class="ind-unit"> ' + (n === 1 ? 'colleague' : 'colleagues') + (d.in_prize ? ' · In the department prize' : '') + '</span></span>' +
           '<span class="dep-prize">' + (d.in_prize ? 'Included' : '<span class="ind-none">—</span>') + '</span>' +
@@ -2503,13 +2505,13 @@
       }
     }, function (v) {
       var cr = CRIT_MAX.map(function (x, i) { return String(v['c' + i] || '').trim(); });
-      return db.rpc('department_save', { p_key: d ? d.key : null, p_name: v.name, p_in_prize: v.prize === 'on',
+      return db.rpc('department_save', { p_id: d ? d.id : null, p_name: v.name, p_in_prize: v.prize === 'on',
         p_criteria: cr.every(function (c) { return !c; }) ? null : cr }).then(function (r) {
         var bad = depSaid(r);
         if (bad) return bad;
-        var key = (r.data && r.data.key) || (d && d.key), code = String(v.ac || '').trim().toUpperCase();
-        if (!key || code === String((d && d.ac_code) || '')) return depChanged('Saved.');
-        return db.rpc('department_ac_code_set', { p_key: key, p_code: code || null }).then(function (x) {
+        var id = (r.data && r.data.id) || (d && d.id), code = String(v.ac || '').trim().toUpperCase();
+        if (!id || code === String((d && d.ac_code) || '')) return depChanged('Saved.');
+        return db.rpc('department_ac_code_set', { p_id: id, p_code: code || null }).then(function (x) {
           var e = x.error || (x.data && x.data.error);
           if (e) return e === 'taken' ? 'This AutoCount code is already used by another department.' : e === 'bad-code' ? 'Enter an AutoCount code of 2 to 10 letters or digits.'
             : (e.message && /function|schema cache/i.test(e.message)) ? window.ADspaceWords.line.notYet : 'Not saved.';
@@ -2519,7 +2521,7 @@
     });
   }
   function depActive(d) {
-    db.rpc('department_set_active', { p_key: d.key, p_on: !d.active }).then(function (r) {
+    db.rpc('department_set_active', { p_id: d.id, p_on: !d.active }).then(function (r) {
       var said = depSaid(r);
       if (said) { depMsg(said); return; }
       depChanged(d.active ? 'Department set inactive.' : 'Department set active.');
@@ -2528,7 +2530,7 @@
   function depDelete(d) {
     window.ADspaceConfirm.ask({ title: 'Delete', body: d.name + ' will be deleted. This cannot be undone.', go: 'Delete', tone: 'danger', wait: true },
       function () {
-        return db.rpc('department_delete', { p_key: d.key }).then(function (r) {
+        return db.rpc('department_delete', { p_id: d.id }).then(function (r) {
           return depSaid(r) || depChanged('Deleted.');
         }).catch(function (e) { return (e && e.message) || 'Not deleted. Please try again.'; });
       });
@@ -2550,8 +2552,8 @@
     $('depList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-d]');
       if (!b) return;
-      var row = b.closest('.dep-row'), key = row && row.getAttribute('data-key');
-      var d = (dep.rows || []).filter(function (x) { return x.key === key; })[0];
+      var row = b.closest('.dep-row'), id = row && row.getAttribute('data-id');
+      var d = (dep.rows || []).filter(function (x) { return x.id === id; })[0];
       if (!d) return;
       var k = b.getAttribute('data-d');
       if (k === 'menu') {
