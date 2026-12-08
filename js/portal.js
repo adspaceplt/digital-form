@@ -657,9 +657,11 @@
       if (refused(r)) { tabShown('reports', false); failCard('ovRep', 'ovRepBox', 'ovRepGo'); return; }
       var list = (!r.error && r.data && r.data.reports) || [];
       /* A report to list fetches js/smreport.js (and js/documents.js) first:
-         its words and its Download; a fetch refused draws it as before,
+         its words and its Download, and the platforms' words
+         (`ADspaceAPI.platforms`); a fetch refused draws it as before,
          with no Download. */
-      return (list.length ? need(['smreport']).catch(function () {}) : Promise.resolve()).then(function () {
+      return (list.length ? Promise.all([need(['smreport']).catch(function () {}),
+        window.ADspaceAPI.platforms().catch(function () {})]) : Promise.resolve()).then(function () {
         if (stale(c)) return;
         SMR = window.ADspaceSmReport;
         tabShown('reports', list.length > 0);

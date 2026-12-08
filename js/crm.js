@@ -8520,7 +8520,7 @@
     if (r === 'plan') return 'Plan ' + sp.plan + ' · ' + sp.platforms + ' platform' + (sp.platforms == 1 ? '' : 's') + ' · ' +
       sp.contents + ' content pieces · ' + (sp.ads ? 'advertising budget up to ' + amt(sp.ad_budget) : 'no advertising') +
       ' · ' + mixWord(sp.mix);
-    if (r === 'platform') return 'Platform: ' + ({ meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' })[sp.platform];
+    if (r === 'platform') return 'Platform: ' + window.ADspaceAPI.platformWord(sp.platform);
     if (r === 'ads') return 'Advertising budget up to ' + amt(sp.budget);
     if (r === 'booster') return 'Boosting budget up to ' + amt(sp.budget);
     if (r === 'language') return 'Added language';
@@ -8583,7 +8583,13 @@
   function fillSpec(sp) {
     sp = sp || {};
     $('svcRole').value = sp.role || '';
-    $('svcPlatform').value = sp.platform || 'meta';
+    /* The platforms managed for a fee: Settings' one list, those used for
+       advertising, the one a line holds kept while set inactive. */
+    var held = window.ADspaceAPI.platformKey(sp.platform || 'meta');
+    $('svcPlatform').innerHTML = window.ADspaceAPI.platformList('ads', [held]).map(function (p) {
+      return '<option value="' + esc(p.key) + '">' + esc(p.name) + '</option>';
+    }).join('');
+    $('svcPlatform').value = held;
     $('svcKind').value = sp.kind || 'graphic';
     $('svcFee').value = sp.fee || '';
     $('svcCreators').value = sp.creators || '';

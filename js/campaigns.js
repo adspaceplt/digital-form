@@ -3275,7 +3275,7 @@
   }
 
   function loadOptions() {
-    db.from('campaign_options').select('*, creators(name, access_code, creator_code, creator_profiles(platform, url))')
+    db.from('campaign_options').select('*, campaign_option_platforms(platform, position), creators(name, access_code, creator_code, creator_profiles(platform, url))')
       .eq('campaign_id', state.campaign.id).order('position').then(function (r) {
         return new Promise(function (res) { readJobPattern(function () { res(r); }); });
       }).then(function (r) {
@@ -4502,15 +4502,18 @@
       var plats = readBoxes(ed);
       if (!rate || rate <= 0) { cardSay(o, 'Enter a rate above zero.', 'err'); input.focus(); return; }
       if (!plats.length) { cardSay(o, 'Tick at least one platform.', 'err'); return; }
-      db.from('campaign_options').update({ rate: rate, platforms: plats.join(', ') })
+      db.from('campaign_options').update({ rate: rate })
         .eq('id', o.id).select('id').then(function (r) {
           if (r.error) { cardSay(o, r.error.message, 'err'); return; }
           if (!(r.data || []).length) { cardSay(o, 'Not saved. The database refused the request.', 'err'); return; }
+          return setPlats(o.id, plats).then(function (fault) {
+          if (fault) { cardSay(o, fault, 'err'); loadOptions(); return; }
           log('campaign.rate', logOf(), ((o.creators || {}).name || 'A creator') + ' · ' +
-              money(o.rate) + ' → ' + money(rate) + ' · ' + plats.join(', '));
+              money(o.rate) + ' → ' + money(rate) + ' · ' + plats.map(platWord).join(', '));
           cardSay(o, '');
           loadOptions();
-        });
+          });
+        }).catch(function (e) { cardSay(o, (e && e.message) || String(e), 'err'); });
     });
   }
 
@@ -4550,12 +4553,16 @@
       undoBar(name + ' removed.', function () {
         db.from('campaign_options').insert({
           id: o.id, campaign_id: o.campaign_id, creator_id: o.creator_id, rate: o.rate,
-          platforms: o.platforms, state: o.state, position: o.position
+          state: o.state, position: o.position
         }).select('id').then(function (u) {
           if (u.error || !(u.data || []).length) {
             cardSay(o, 'Not restored. The database refused the request.', 'err');
             return;
           }
+          return setPlats(o.id, platformsOf(o));
+        }).then(function (fault) {
+          if (fault === undefined) return;
+          if (fault) cardSay(o, fault, 'err');
           log('campaign.offered', logOf(), name + ' · restored');
           loadOptions();
         }).catch(function (e) { cardSay(o, (e && e.message) || String(e), 'err'); });
@@ -4848,7 +4855,7 @@
     var pos = state.options.length;
     var rows = fresh.map(function (x, i) {
       return { campaign_id: state.campaign.id, creator_id: x.c.id, rate: x.rate,
-               platforms: x.plats.join(', '), state: 'option', position: pos + i };
+               state: 'option', position: pos + i };
     });
     var insert = rows.length
       ? db.from('campaign_options').insert(rows).select('id, creator_id')
@@ -4863,6 +4870,12 @@
         return;
       }
       var added = r.data || [];
+      /* Each new booking's platforms, written once it stands. */
+      return Promise.all(added.map(function (a) {
+        var x = fresh.filter(function (y) { return y.c.id === a.creator_id; })[0];
+        return setPlats(a.id, x ? x.plats : []).then(function (fault) { return fault ? (x ? x.c.name + ': ' : '') + fault : null; });
+      })).then(function (platFaults) {
+      platFaults = platFaults.filter(Boolean);
       if (added.length) {
         log('campaign.offered', logOf(), fresh.filter(function (x) {
           return added.some(function (a) { return a.creator_id === x.c.id; });
@@ -4871,12 +4884,12 @@
       var was = [];
       return Promise.all(again.map(function (x) {
         return db.from('campaign_options')
-          .update({ state: 'option', rate: x.rate, platforms: x.plats.join(', '), drop_reason: null, position: pos + rows.length + again.indexOf(x) })
+          .update({ state: 'option', rate: x.rate, drop_reason: null, position: pos + rows.length + again.indexOf(x) })
           .eq('id', x.o.id).select('id').then(function (u) {
             if (u.error || !(u.data || []).length) return x.c.name;
-            was.push({ id: x.o.id, state: x.o.state, drop_reason: x.o.drop_reason || null, rate: x.o.rate, platforms: x.o.platforms });
+            was.push({ id: x.o.id, state: x.o.state, drop_reason: x.o.drop_reason || null, rate: x.o.rate, platforms: platformsOf(x.o) });
             log('campaign.reinstated', logOf(), x.c.name + ' · offered again');
-            return null;
+            return setPlats(x.o.id, x.plats).then(function (fault) { if (fault) platFaults.push(x.c.name + ': ' + fault); return null; });
           });
       })).then(function (refused) {
         refused = refused.filter(Boolean);
@@ -4895,7 +4908,8 @@
           shutAddCreators();
           ncDraft.clear();
           var faults = refused.map(function (nm) { return nm + ' was not offered again.'; })
-            .concat(linkFaults.filter(Boolean).map(function (f) { return f + '.'; }));
+            .concat(linkFaults.filter(Boolean).map(function (f) { return f + '.'; }))
+            .concat(platFaults);
           msg('campWorkMsg', faults.join(' '), faults.length ? 'warn' : '');
           loadOptions(); loadRoster();
           if (!n) return;
@@ -4907,6 +4921,7 @@
             undoOffer(added.map(function (a) { return a.id; }), was, names);
           }, $('showAddOption').closest('.viewhead'));
         });
+      });
       });
     }).catch(function (e) {
       done();
@@ -4925,8 +4940,11 @@
       if (r.error || (r.data || []).length !== ids.length) refused = true;
       else if (ids.length) log('campaign.unoffered', logOf(), (names || []).join(', ') + ' · undone');
       return Promise.all(was.map(function (w) {
-        return db.from('campaign_options').update({ state: w.state, drop_reason: w.drop_reason, rate: w.rate, platforms: w.platforms })
-          .eq('id', w.id).select('id');
+        return db.from('campaign_options').update({ state: w.state, drop_reason: w.drop_reason, rate: w.rate })
+          .eq('id', w.id).select('id').then(function (q) {
+            if (q.error || !(q.data || []).length) return q;
+            return setPlats(w.id, w.platforms).then(function (fault) { return fault ? { error: { message: fault } } : q; });
+          });
       }));
     }).then(function (back) {
       /* A creator offered again whose row the write did not reach is named
@@ -6424,11 +6442,25 @@
     unsure: 'Bukku did not confirm the bill. Read the creator\u2019s bills from Bukku before you create it again.'
   };
 
-  /* A booking's platforms as keys (the database keeps them so; a word an
-     older tab wrote reads as its key). */
+  /* A booking's platforms: its rows (`campaign_option_platforms`), as keys
+     in the order given. */
   function platformsOf(o) {
-    return String(o.platforms || '').split(',').map(function (s) { return API.platformKey(s.trim()); })
-      .filter(Boolean);
+    return (o.campaign_option_platforms || []).slice().sort(function (a, b) { return a.position - b.position; })
+      .map(function (r) { return r.platform; });
+  }
+  /* They are written by the one function, as keys in the order given;
+     answers what refused it, else null. */
+  var PLAT_SAID = {
+    denied: 'You do not have permission to change a booking. Please ask an admin.',
+    'bad-platform': 'A platform ticked is no longer offered. Tick the platforms again.',
+    'not-found': 'Not saved. The booking was removed.'
+  };
+  function setPlats(id, keys) {
+    return db.rpc('campaign_option_platforms_set', { p_option: id, p_keys: keys || [] }).then(function (r) {
+      var d = (r && r.data) || {};
+      if (r.error) return r.error.message;
+      return d.error ? (PLAT_SAID[d.error] || 'Not saved. The database refused the request.') : null;
+    });
   }
 
   function seedPosts(o, then) {

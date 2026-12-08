@@ -214,7 +214,7 @@
   });
 
   function factsOf(s) {
-    var f = [['Platform', s.platform], ['Language', s.language === 'Malay' ? 'Bahasa Melayu' : s.language],
+    var f = [['Platform', s.platform ? API.platformWord(s.platform) : ''], ['Language', s.language === 'Malay' ? 'Bahasa Melayu' : s.language],
              ['Aspect ratio', s.aspect], ['Video length', s.length_seconds ? s.length_seconds + ' seconds' : ''],
              ['Shooting date', [day(s.shoot_on, 'ahead'), time(s.shoot_time)].filter(Boolean).join(', ')],
              ['Venue', s.venue], ['Estimated duration', dur(s.duration_minutes)], ['Cast', s.cast_names]];
@@ -304,7 +304,11 @@
 
   function load() {
     if (!token || !API || !API.configured) { cover(W.notFound, W.notFoundText); return; }
-    API.client.rpc('get_scripts', { p_token: token }).then(function (r) {
+    /* A script's platform is a key, read as its word from Settings' one
+       list (`ADspaceAPI.platforms`), read beside it; a refused read leaves
+       it as held. */
+    var plats = API.platforms().catch(function () { return []; });
+    API.client.rpc('get_scripts', { p_token: token }).then(function (r) { return plats.then(function () { return r; }); }).then(function (r) {
       if (r.error) throw r.error;
       var data = r.data || {};
       if (data.error) { cover(W.notFound, W.notFoundText); return; }
