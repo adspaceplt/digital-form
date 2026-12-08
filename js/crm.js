@@ -9115,10 +9115,13 @@
       return '<option value="' + esc(r[0]) + '">' + esc(r[1]) + '</option>';
     }).join('');
 
+  function movedWord(c, to) { return stageWord(to)[1] + (daysSince(c && c.stage_since) === 0 ? ' the same day' : ageWord(c) ? ' after ' + ageWord(c) : ''); }
   window.ADspaceCRM = {
     /* How a lead's first call is filed, as this pane words it: "Contacted the
        same day" or "Contacted after 3 days" (the Assistant files it alike). */
-    contactedWord: function (c) { return 'Contacted' + (daysSince(c && c.stage_since) === 0 ? ' the same day' : ageWord(c) ? ' after ' + ageWord(c) : ''); },
+    contactedWord: function (c) { return movedWord(c, 'contacted'); },
+    /* Any move the Assistant makes, worded as the stage select files it. */
+    movedWord: movedWord,
     /* Settings' Industries changed the list: the next form reads it again. */
     industriesReload: function () { industries.rows = null; industries.asked = null; },
     sourceWord: sourceWord,
