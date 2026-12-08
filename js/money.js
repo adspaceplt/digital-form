@@ -30,48 +30,11 @@
      an admin's to change from a day on (`app_settings`, read through
      `app_settings_read()`), each kept with the day it took effect, so a
      letter redrawn later is priced by the figures of its own day. `load()`
-     reads them once per page; `FIRST` is what each held before the setting
-     existed (the migration's seed), used only where the read fails.
-     `term_18_23` has no seed: unset, 18 months takes 12's, as
-     `quote_term_pct` does (2026-11-24). */
-  var FIRST = { sst_pct: 8, term_1_3: 25, term_4_5: 15, term_6_11: 0, term_12_23: -5, term_24: -10,
-    lead_followup_hours: 48, proposal_followup_days: 21, report_due_days: 7, revision_due_days: 1,
-    ai_price_in: 4, ai_price_out: 20, reach_allowance_pct: 0.5, approval_reminder_days: 3, ai_price_search: 10, ai_price_image: 0.07,
-    priority_urgent_hours: 24, priority_high_hours: 48, priority_medium_hours: 72, task_remind_hours: 3, task_start_days: 2, task_past_days: 30, stage_back_days: 7, quote_valid_days: 30, quote_reply_days: 2, quote_details_days: 3, quote_details_close_days: 7, details_form_days: 14, wa_repeat_hours: 24, quote_wa_day: 30,
-    vic_lead_followup_hours: 24, vic_proposal_followup_days: 7, abroad_days: 14, abroad_remind_hours: 2, session_idle_days: 30, hiring_invite_days: 3, hiring_reply_days: 3, hiring_decision_days: 7, hiring_link_days: 30, hiring_pool_months: 12, hiring_keep_months: 12, health_cap_default: 45, health_near_pct: 90, health_task_hours: 2, health_remind_days: 2, health_alert: 1,
-    /* A creator's payment, working days after the post (2026-11-09). */
-    creator_pay_days_myr: 10, creator_pay_days_other: 21,
-    leave_notice_days: 7,
-    /* Client feedback: months since a client was last asked (2026-11-24). */
-    feedback_quiet_months: 6,
-    /* An email after a WhatsApp copy sends that request, within (2026-11-30). */
-    feedback_reuse_minutes: 10,
-    /* The Activity lists, the record and job history kept (2026-11-28). */
-    activity_window_days: 7, activity_routine_months: 3, activity_keep_months: 36, jobs_keep_days: 7,
-    /* How long a queued email waits for Undo (2026-11-28). */
-    send_undo_seconds: 60,
-    /* The month Analytics counts its history from, YYYYMM (2026-10-25). */
-    analytics_from: 202609,
-    /* When an Analytics figure reads better or worse, and when churn is an
-       alert (2026-10-25). */
-    analytics_change_pct: 10, analytics_churn_pct: 10,
-    /* Working hours (2026-11-20): Monday to Friday 10:00am to 7:00pm, a
-       one-hour lunch, Saturday and Sunday on demand (1). */
-    work_start: 1000, work_end: 1900, work_lunch_min: 60, work_weekend: 1,
-    /* How ad spend works (2026-11-27): the next month's prepaid budget
-       requested at about 80% spent; the Agency Credit Term Fee, 20%. */
-    ad_prepay_pct: 80, ad_credit_fee_pct: 20,
-    /* Morning watch (2026-12-01): on, at 7:41am, a client with no contact
-       after 14 days, a set waiting after 3, three refreshes a day. */
-    watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3,
-    /* Team email reminders (2026-12-05): on, at 8:30am, urgent after 24
-       hours, each colleague only without phone notifications. */
-    team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2,
-    /* Every other seed a page reads, so no page keeps its own default
-       (Saved settings = every display, 2026-12-07). */
-    wa_repeat_hours: 24, quote_wa_day: 30, quote_details_close_days: 7, meta_checks: 0,
-    timely_pct: 85, timely_late_days: 1, outstation_accuracy_m: 50, outstation_office_radius_m: 100,
-    plan_db_mb: 500, plan_db_alert_pct: 80 };
+     reads them once per page. The setting's row is the one copy (ONE COPY
+     PER SETTING, 2026-12-08): no figure is typed here, and a key with no
+     row in force answers null, never a number standing in for it.
+     `term_18_23` unset, 18 months takes 12's, as `quote_term_pct` does
+     (2026-11-24). */
   var ROWS = [];
   var loading = null;
   function today() {
@@ -92,10 +55,11 @@
     var rows = ROWS.filter(function (r) { return r.key === key; })
       .sort(function (a, b) { return a.from < b.from ? -1 : 1; });
     var on = rows.filter(function (r) { return r.from <= day; });
-    /* No row in force on the day: the seed's figure, else unset (a figure
-       planned for a later day is not read before it; 2026-10-22, BE-5). */
-    var r = on[on.length - 1];
-    return r ? Number(r.value) : FIRST[key];
+    /* No row in force on the day: the seed's row where the schema seeded
+       one, as `app_setting` reads it, else unset (a figure planned for a
+       later day is not read before it; 2026-10-22, BE-5). */
+    var r = on[on.length - 1] || (rows[0] && !rows[0].by ? rows[0] : null);
+    return r ? Number(r.value) : null;
   }
   /* The next change of a figure set from a later day, if any:
      `{ from, value }` (the Settings page says it; 2026-10-14). */

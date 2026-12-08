@@ -50,7 +50,7 @@
   function pct(n) { return Math.round(n * 100) + '%'; }
   function monthsWord(n) { return n === 1 ? '1 month' : n + ' months'; }
   function daysWord(n) { return n === 1 ? '1 day' : n + ' days'; }
-  /* The figure in force, its default the one list's (js/money.js FIRST). */
+  /* The figure in force (its settings row, the one copy). */
   function setting(k) { return Number(window.ADspaceMoney.setting(k)) || 0; }
   /* Leads are kept in the portal from the Business setting `analytics_from`
      (Sept 2026): before it the team typed in only the clients it won, never
