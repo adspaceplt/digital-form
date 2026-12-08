@@ -875,7 +875,7 @@
   }
 
   /* A client or a colleague offered in a select is named code first
-     (`AC190 · Brand`, `AD014 · Xue Yi`), so the codes stand in one column and
+     (`AC190 · Brand`, `AD014 · Sam Doe`), so the codes stand in one column and
      typing a code finds the line (the user, 2026-09-26). Without a code the
      name stands alone. */
   function named(code, name) {
@@ -902,7 +902,7 @@
      so a name typed found nothing (the user, 2026-10-02). A select of ten
      options or more opens a finder instead of the browser's list: a field
      over the options, matched anywhere in the label by every word typed, so
-     "like", "132" and "AC132" each find `AC132 · Like Mee Noodle House`. The
+     "like", "132" and "AC132" each find `AC132 · Example Noodle House`. The
      select stays in the page, drawn and focused as before, and remains the
      source of truth: a pick sets its value and fires `input` and `change`,
      so no page changes. At a desk the finder hangs under the field; on a

@@ -81,8 +81,8 @@
      workspaces draw the same `.rec-mark`, so the reading lives once: a Chinese
      name is one word of two or three characters, so the first two characters
      are the mark; a Latin name gives the first letter of each of the first two
-     words that actually begin with a letter, or "Dale & Cecil" comes out as
-     "D&" and "S P Setia" as "SP". Two copies of this drifted the moment one
+     words that actually begin with a letter, or "Doe & Carter" comes out as
+     "D&" and "Example Property" as "SP". Two copies of this drifted the moment one
      screen learned about the ampersand and the other did not. */
   function initials(name) {
     var parts = String(name || '').trim().split(/\s+/).filter(Boolean);

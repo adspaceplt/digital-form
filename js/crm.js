@@ -1695,7 +1695,7 @@
      stays light in both themes, exactly as the review mockups do. */
   /* The campaign record draws the same mark, so the reading lives once, in
      `ADspaceState.initials`. Two copies of it drifted the moment one screen
-     learned about the ampersand in "Dale & Cecil" and the other did not. */
+     learned about the ampersand in "Doe & Carter" and the other did not. */
   function initialsOf(name) { return UI.initials(name); }
 
   /* THIS MONTH, ONE LINE (2026-10-08, the user: "All yes"). Under the
@@ -2204,8 +2204,15 @@
       });
     }).then(function (said) { if (said) msg('crmWorkMsg', said, 'err'); });
   }
-  var RESTRICT = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['xhs', 'rednote'], ['other', 'Other account']];
-  function restrictWord(k) { var r = RESTRICT.filter(function (x) { return x[0] === k; })[0]; return r ? r[1] : 'Account'; }
+  /* The platforms an account is on: Settings' one list (PLATFORMS,
+     2026-12-08); Other reads Other account. */
+  function restrictWord(k) {
+    if (!k) return 'Account';
+    return k === 'other' ? 'Other account' : window.ADspaceAPI.platformWord(k);
+  }
+  function restrictChoices(held) {
+    return window.ADspaceAPI.platformList('social', held).map(function (p) { return [p.key, restrictWord(p.key)]; });
+  }
   function paintRestrict(c) {
     var box = $('crmRestrict');
     if (!box) return;
@@ -2235,7 +2242,7 @@
     var day = today();
     window.ADspaceConfirm.ask({
       title: 'Mark restricted', go: 'Save',
-      fields: [{ name: 'p', label: 'Platform', choices: RESTRICT, value: 'instagram', half: true },
+      fields: [{ name: 'p', label: 'Platform', choices: restrictChoices(), value: 'instagram', half: true },
                { name: 's', label: 'Since', type: 'date', value: day, max: day, required: true, half: true },
                { name: 'n', label: 'Note', placeholder: 'Optional', required: false }],
       check: function (v) { return !v.s ? 'The date is required.' : v.s > day ? 'Choose a date today or earlier.' : String(v.n || '').length > 500 ? 'Keep the note to 500 characters.' : ''; }
@@ -5855,10 +5862,10 @@
   /* A contact is a row: who, how to reach them, a ⋯. The main contact
      carries the word. */
   /* wa.me wants a full international number and no punctuation. A Malaysian
-     mobile is keyed as `0143132195`, and stripping the punctuation alone sent
-     people to `wa.me/0143132195`, which is not a number anywhere: the country
+     mobile is keyed as `0120000004`, and stripping the punctuation alone sent
+     people to `wa.me/0120000004`, which is not a number anywhere: the country
      code is missing and the leading zero is a national prefix. Prefixing `6`
-     keeps the zero and gives `60143132195`, which is the same thing as 60
+     keeps the zero and gives `60120000004`, which is the same thing as 60
      plus the number without it.
 
      A number already carrying its country code is left exactly as it is, and

@@ -46,7 +46,7 @@ Moved whole from `CLAUDE.md` §2, which keeps a one-line pointer here; read whol
   `needThen` or `whenSection` first, and what it decides before any section
   draws (who may open a section, a record's address) and what it does for
   every section (a ⋯ shut on a press elsewhere) is its own, never a listed
-  script's (2026-11-22: Content Review read `laman-citra` as an id
+  script's (2026-11-22: Content Review read `example-gardens` as an id
   and Analytics left the rail, crm.js and analytics.js not yet fetched).
 - The on-demand loader is `js/chrome.js`'s, one copy (`ADspaceChrome.need`, `needHeld`, `needThen`; admin's
   wrappers call it): a client page lists a script it uses only at a press (the PDF scripts) in its own

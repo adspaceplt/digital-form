@@ -119,7 +119,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   one read at a time a record), a change made in Bukku taken in and said
   once on the band (Changed in Bukku since the last read), filed by Bukku;
   Bukku's billing person is the contact whose name, or every word of whose
-  name, Bukku's holds (Angel in Ms Angel Lim; the only such contact,
+  name, Bukku's holds (Amy in Ms Amy Roe; the only such contact,
   `bukku_person_contact`, `2026-10-30-bukku-person-by-its-words.sql`), as
   Send to Bukku keeps Bukku's whole name; one not in Contacts is said on
   the band with Add as contact, a `.btn-sm` at the line's right edge.

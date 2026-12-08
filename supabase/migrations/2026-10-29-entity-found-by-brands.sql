@@ -3,14 +3,14 @@
 -- an entity by the brands it bills, word by word (2026-10-29)
 -- ===========================================================================
 -- WHY (the user, 2026-10-29: "Cant even find or lookup"): Add entity found
--- an entity by its registered name alone, as one phrase. S P Setia (Johor)
--- is billed as KESAS KENANGAN SDN. BHD., so "Setia" found nothing.
+-- an entity by its registered name alone, as one phrase. Example Property (Johor)
+-- is billed as EXAMPLE HOLDINGS SDN. BHD., so "Example" found nothing.
 --
 -- WHAT CHANGED
 --   * `billing_entities_find(p_q)` reads what is typed word by word: every
 --     word is found in the registered name, or in the name or Client ID of
---     a brand it bills that the reader sees ("setia" finds KESAS KENANGAN
---     SDN. BHD.; "kesas sdn" too). BRN digits, the ten, the scope and the
+--     a brand it bills that the reader sees ("example" finds EXAMPLE HOLDINGS
+--     SDN. BHD.; "example sdn" too). BRN digits, the ten, the scope and the
 --     refusals are as before.
 --
 -- ORDER: this file (connector), then the pages. Either order is safe: the

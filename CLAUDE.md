@@ -242,6 +242,11 @@ is empty and only shrinks (`--write` refuses to add).
   Supabase's codes filed by `auth_users_mail_note`; a new send joins
   `docs/rules/messages.md`'s table in the push that builds it
   (`tests/sendguard.js`).
+- The repository is public: a real client's, contact's, creator's or
+  colleague's name, number or address never enters it, in code, a comment,
+  a doc or a migration; an example is a dummy (Example Client Sdn Bhd,
+  60120000000, name@example.com), and a suite's real-looking data stays in
+  the tests repository.
 - An agency value, agency wording or a lookup by name is never added in
   code: `brandguard`, `contentguard` and `idguard` hold their baselines,
   which only shrink (`docs/MAP.md` §F).
@@ -639,7 +644,7 @@ work is shaped to spend it on the fix, not on overhead.
 - The portal suggests and the person decides: a choice a person makes (which set, template, owner, stage, recipient) is preselected from data and always changeable at the act, never fixed silently from a position, role or other field; nothing is hardcoded or assumed (the user, 2026-11-29: "I'm the person who sends them … don't hardcode, die-code and assume this and that").
 - "Do not state the obvious." "Be concise and direct." No explanatory copy.
 - "Every action needs a way back." "Same status throughout." "Prefilled, not
-  fixed." "A phone screenshot is reviewed, not just taken." "A new client-facing screen is mocked up and approved before it is built; a change a client-facing page shows is shown to the user as screenshots and approved before it merges; a console change merges once tested." Every mockup and every set of before/after screenshots for the user is published as an Artifact page (QR, 2026-12-06). "Intake asks for
+  fixed." "A phone screenshot is reviewed, not just taken." A change merges once tested, with no approval step, unless it removes or replaces something that already exists or changes a structure the user relies on; only those wait for the user's approval of their screenshots (QR, 2026-12-08: "if it doesn't affect the structure critically, or remove or add something that already existed, no approval needed"). Screenshots of a client-facing change are still published to the user, for information. Every mockup and every set of before/after screenshots for the user is published as an Artifact page (QR, 2026-12-06). "Intake asks for
   what is known on day one." "Not AI SaaS."
 - **Replies to the user are corporate, short and instructions first**: what
   changed, what it means for them, what they must do. No narration, no essays.
