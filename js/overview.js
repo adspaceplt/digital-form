@@ -2485,7 +2485,7 @@
        said with Try again; a database before the release, or Morning watch
        off for the colleague, draws no card. */
     var WATCH_SEC = { task_late: 'work', task_today: 'work', lead_followup: 'clients', next_action: 'clients', client_quiet: 'clients',
-      set_waiting: 'review', invoice_overdue: 'clients', report_late: 'reports' };
+      set_waiting: 'review', invoice_overdue: 'clients', report_late: 'reports', post_waiting: 'work' };
     var WATCH_ACT = { move: ['Move', 'propose_next_stage'], extension: ['Request extension', 'propose_due_date'],
       done: ['Mark done', 'propose_followup_done'], message: ['Copy message', null] };
     function watchWhy(i) {
@@ -2498,6 +2498,8 @@
         case 'set_waiting': return ['Waiting on the client ' + daysWord(d) + (i.posts ? ' · ' + (i.decided || 0) + ' of ' + i.posts + ' decided' : ''), false];
         case 'invoice_overdue': return [daysWord(d) + ' overdue', true];
         case 'report_late': return [(i.unsent ? 'Not sent · ' : '') + (d ? 'Late ' + daysWord(d) : 'Late'), true];
+        /* A post still with the client near its day (QR, 2026-12-09). */
+        case 'post_waiting': return ['Waiting on the client · Post date ' + dateWord(i.due), true];
       }
       return ['', false];
     }

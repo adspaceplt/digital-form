@@ -7372,6 +7372,7 @@
     task_remind_hours: [null, '', 'hours', '0 turns this off.'],
     team_mail_urgent_hours: [null, '', 'hours'],
     watch_quiet_days: [null, '', 'days'], watch_wait_days: [null, '', 'days'], watch_refresh_day: [null, '', 'per day', '0 turns Refresh off.'],
+    watch_client_wait_before_post_days: [null, '', 'working days before the post date'],
     task_start_days: [null, '', 'days before the due date', '0 turns this off.'],
     ai_price_in: [null, 'US$'], ai_price_out: [null, 'US$'], ai_price_search: [null, 'US$'], ai_price_image: [null, 'US$'],
     plan_db_mb: [null, '', 'MB'], plan_db_alert_pct: [null, '', '%'],
@@ -7455,7 +7456,10 @@
       ['watch_at', 'Time on working days', 'mclock', '', 'At', clockOfSetting],
       ['watch_quiet_days', 'Client with no contact after', 'wquiet', '', 'Client with no contact after', per('day')],
       ['watch_wait_days', 'Content set waiting on the client after', 'away', '', 'Content set waiting after', per('day')],
-      ['watch_refresh_day', 'Refreshes per colleague per day', 'wref', '', 'Refreshes', function (v) { return v + ' per day'; }]] },
+      ['watch_refresh_day', 'Refreshes per colleague per day', 'wref', '', 'Refreshes', function (v) { return v + ' per day'; }],
+      /* A post still with the client this close to its day is urgent for
+         its person in charge (QR, 2026-12-09). */
+      ['watch_client_wait_before_post_days', 'Post waiting on the client from', 'wref', '', 'Post waiting on the client from', per('working day')]] },
     /* Team email reminders (2026-12-05): the daily email at its time on
        working days, the urgent one after its hours, each colleague's
        default choice. */
