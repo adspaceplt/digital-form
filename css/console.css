@@ -9312,15 +9312,22 @@ svg.sec {
    it in its own place (right aligned figures from their right edge); a
    tile's shaded foot keeps its strip. One list: a figure a new screen
    draws joins it, and its bar takes the eye. A figure in Health or in a
-   record stays, as no eye stands over it. */
-.cmdbar .figs-eye, .ovw-bar .figs-eye {
+   record stays, as no eye stands over it. Performance (Team's tab and My
+   records' Reviews) marks each of its figures `perf-fig` and hides them
+   inside its list alone: the review sheet open over it stays readable. */
+.cmdbar .figs-eye, .ovw-bar .figs-eye, .perf-views > .figs-eye {
   display: inline-grid; place-items: center; padding: 0; flex: 0 0 auto;
   width: var(--ctl-h-sm); min-width: 0; height: var(--ctl-h-sm);
   border-radius: var(--radius-ctl-sm); background: var(--tonal); color: var(--ink); }
-.cmdbar .figs-eye svg, .ovw-bar .figs-eye svg { width: 15px; height: 15px; }
-@media (hover: hover) { .cmdbar .figs-eye:hover, .ovw-bar .figs-eye:hover { background: var(--tonal-hover); color: var(--ink); } }
-.cmdbar .figs-eye[aria-pressed="true"], .ovw-bar .figs-eye[aria-pressed="true"] { background: var(--tonal-press); }
+.cmdbar .figs-eye svg, .ovw-bar .figs-eye svg, .perf-views > .figs-eye svg { width: 15px; height: 15px; }
+@media (hover: hover) { .cmdbar .figs-eye:hover, .ovw-bar .figs-eye:hover, .perf-views > .figs-eye:hover { background: var(--tonal-hover); color: var(--ink); } }
+.cmdbar .figs-eye[aria-pressed="true"], .ovw-bar .figs-eye[aria-pressed="true"], .perf-views > .figs-eye[aria-pressed="true"] { background: var(--tonal-press); }
 .ovw-bar:has(> .figs-eye) { justify-content: flex-start; }
+/* My records' Reviews has no command bar: its eye ends the views strip
+   (`#mineFigs`), drawn over Reviews alone, the strip scrolling beside it. */
+.perf-views:has(> .figs-eye:not([hidden])) { display: flex; align-items: center; gap: 8px; }
+.perf-views:has(> .figs-eye:not([hidden])) > .cmdbar-views.actviews { min-width: 0; flex: 0 1 auto; }
+.perf-views > .figs-eye { margin-left: auto; }
 .ovw-bar > .tabrow + :is(.ovw-when, .figs-eye) { margin-left: auto; }
 /* On a narrow pane the strip shares its line with the eye, never a row
    of the eye's own; the period goes under them. */
@@ -9331,24 +9338,28 @@ svg.sec {
 :root.figs-off :where(#odTallies, #spyTallies, #astTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
   .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
-:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b) { visibility: hidden; }
+:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b),
+:root.figs-off :where(#perfOpen, #mineReviews) .perf-fig { visibility: hidden; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot),
 :root.figs-off :where(#odTallies, #spyTallies, #astTallies) .tally-cell b,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value,
   .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig),
-:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b) { position: relative; }
+:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b),
+:root.figs-off :where(#perfOpen, #mineReviews) .perf-fig { position: relative; }
 :root.figs-off :where(:not(.health-kpis)) > .ovw-kpi > :where(.ovw-kpi-fig, .ovw-kpi-sub, .ovw-kpi-line, .crm-tile-foot)::after,
 :root.figs-off :where(#odTallies, #spyTallies, #astTallies) .tally-cell b::after,
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-fig, .cp-total, .cc-axis > span,
   .chart-tbl:not(.ovw-moved) td.is-end, .ovw-facts dd, .ovw-facts dt small, .tl-fig-v, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row:not(.crm-head) .pyn-n, .pyn-fig)::after,
-:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b)::after {
+:root.figs-off :where(.inv-sum, .cpq-fig, .inv-row:not(.crm-head) .inv-amt, .ast-row:not(.crm-head) .svc-amt > b)::after,
+:root.figs-off :where(#perfOpen, #mineReviews) .perf-fig::after {
   content: '\2022\2022\2022\2022'; content: '\2022\2022\2022\2022' / ''; visibility: visible;
   position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--ink-mute); font-weight: 400; }
 :root.figs-off .ovw-kpi > .ovw-kpi-fig::after, :root.figs-off .tl-fig-v::after { color: var(--ink); font-weight: 500; }
 /* A figure that stands at its right edge keeps its dots there. */
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cb-value, .cp-value, .cc-axis > span,
   .chart-tbl td.is-end, .ovw-facts dd, .ovw-tr .ovw-n:not(:has(.chip-state)), .pyn-row .pyn-n)::after,
-:root.figs-off :where(.inv-sum, .inv-row .inv-amt, .cpq-fig)::after { left: auto; right: 0; }
+:root.figs-off :where(.inv-sum, .inv-row .inv-amt, .cpq-fig)::after,
+:root.figs-off .is-narrow .rw-row > .rw-key.perf-fig::after { left: auto; right: 0; }
 :root.figs-off :where(#sectionOverview, #sectionAnalytics, #pynBody) :where(.cc-fig, .cp-total)::after { left: 50%; transform: translateX(-50%); }
 :root.figs-off .ovw-kpi > .crm-tile-foot::after,
 :root.figs-off .ovw-kpi > .ovw-kpi-line:has(.ovw-kpi-arrow)::after { inset: -1px 0 0; padding: inherit; background: var(--sunk);
