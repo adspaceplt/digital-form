@@ -305,21 +305,37 @@
     var b = focusId && document.querySelector('#mtList .mt-row[data-id="' + focusId + '"] [data-a="edit"]');
     if (b) b.focus({ preventScroll: true });
   }
-  /* `rec` is the section's recipient: its templates alone. */
-  function open(btn, say, rec) {
+  /* `rec` is the section's recipient: its templates alone. `recs`, the
+     families Settings' one row offers (the Settings review R1,
+     2026-12-09): a view strip heads the sheet, each tab one family. */
+  var FAMILY = { clients: 'Clients', suppliers: 'Suppliers', creators: 'Creators', candidates: 'Candidates', codes: 'Sign-in', team: 'Team' };
+  function strip(recs) {
+    var host = $('mtRecs');
+    if (!host) return;
+    host.hidden = !(recs && recs.length > 1);
+    host.innerHTML = host.hidden ? '' : '<select class="select" id="mtRec" data-seg data-strip aria-label="Email templates">' + recs.map(function (r) {
+      return '<option value="' + r + '"' + (r === st.rec ? ' selected' : '') + '>' + FAMILY[r] + '</option>';
+    }).join('') + '</select>';
+    var sel = $('mtRec');
+    if (!sel) return;
+    if (window.ADspaceForm && window.ADspaceForm.segment) window.ADspaceForm.segment(sel);
+    sel.addEventListener('change', function () { open(st.opener, st.say, sel.value, st.recs, true); });
+  }
+  function open(btn, say, rec, recs, keep) {
     wire();
     st.opener = btn || null; st.say = say || null;
     st.rec = rec || st.rec;
-    if ($('mtTitle')) $('mtTitle').textContent = REC_WORD[st.rec] || 'Email templates';
+    if (!keep) { st.recs = recs && recs.length > 1 ? recs : null; strip(st.recs); }
+    if ($('mtTitle')) $('mtTitle').textContent = st.recs ? 'Email templates' : REC_WORD[st.rec] || 'Email templates';
     st.items = [];
     msg('');
-    window.ADspaceSheet.show($('mtSheet'), { opener: st.opener });
+    if (!keep) window.ADspaceSheet.show($('mtSheet'), { opener: st.opener });
     var box = $('mtList');
     if (window.ADspaceState && window.ADspaceState.skeleton) window.ADspaceState.skeleton(box, 3);
     var seq = st.seq = (st.seq || 0) + 1;
     load(seq).then(paint).catch(function (e) {
       if (e === STALE) return;
-      if (window.ADspaceState && window.ADspaceState.failLine) window.ADspaceState.failLine(box, 'Email templates', (e && e.message) || '', function () { open(btn, say, rec); });
+      if (window.ADspaceState && window.ADspaceState.failLine) window.ADspaceState.failLine(box, 'Email templates', (e && e.message) || '', function () { open(btn, say, rec, recs, keep); });
     });
   }
 
@@ -557,5 +573,5 @@
     $('mtEdClose').addEventListener('click', back);
   }
 
-  window.ADspaceMailTpl = { open: open, may: mayRec, count: count, render: render, renderSoon: function (h, r, s) { return window.ADspaceMailView.soon(h, r, s); }, RECS: RECS, NAME: REC_WORD, _odd: odd };
+  window.ADspaceMailTpl = { open: open, may: mayRec, count: count, render: render, renderSoon: function (h, r, s) { return window.ADspaceMailView.soon(h, r, s); }, RECS: RECS, NAME: REC_WORD, FAMILY: FAMILY, _odd: odd };
 })();

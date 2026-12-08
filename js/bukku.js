@@ -485,12 +485,23 @@
       return n(F) + ' contact IDs set · ' + n(B) + ' bill details set';
     });
   }
-  function openConfig(btn, sayRow) {
+  /* `o.leftOut` (Settings at Manage): the accounts left out of the portal
+     are the sheet's last part (the Settings review R1, 2026-12-09), saved
+     by their own function once the rest is. */
+  function openConfig(btn, sayRow, o) {
     sayRow = sayRow || function () {};
-    Promise.all([config(), call({ action: 'fields' }), call({ action: 'accounts' })]).then(function (a) {
-      var c = a[0], f = a[1], ac = a[2] || {};
+    var lo = Boolean(o && o.leftOut);
+    Promise.all([config(), call({ action: 'fields' }), call({ action: 'accounts' }), lo ? call({ action: 'chart' }) : Promise.resolve(null)]).then(function (a) {
+      var c = a[0], f = a[1], ac = a[2] || {}, ch = a[3];
       if (c.error) { sayRow(said(c), 'err'); return; }
       if (f.error) { sayRow(said(f), 'err'); return; }
+      if (ch && ch.error) { sayRow(said(ch), 'err'); return; }
+      var left = {}, chart = ch ? (ch.accounts || []) : [];
+      if (ch) (ch.left || []).forEach(function (id) { left[Number(id)] = true; });
+      var leftOn = function (x) { return ch.saved ? !!left[x.id] : !!x.payroll; };
+      var leftFields = chart.map(function (x, i) {
+        return { name: 'lo' + x.id, head: i ? undefined : 'Accounts left out of the portal', label: (x.code ? x.code + ' · ' : '') + x.name, tick: true, value: leftOn(x) ? 'on' : '' };
+      });
       var list = (f.fields || []);
       if (!list.length) { sayRow('Bukku has no custom contact fields. Add Client ID, Supplier ID and Creator ID in Bukku first.', 'err'); return; }
       var choices = [['', 'Not set']].concat(list.map(function (x) { return [String(x.id), x.name]; }));
@@ -524,7 +535,7 @@
              tax code (CAMPAIGN INVOICE FROM BUKKU, 2026-11-26). */
           { name: 'model', head: 'Campaign invoices', label: 'Sample invoice number', value: c.campaign_invoice_model || '',
             placeholder: 'AINV000123', required: false }
-        ],
+        ].concat(leftFields),
         check: function (v) {
           if (v.client && (v.client === v.supplier || v.client === v.creator)) return 'Choose a different field for the Client ID.';
           if (!/^[A-Za-z0-9._\/-]{1,40}$/.test(String(v.sku || '').trim())) return 'Enter the item SKU as it appears in Bukku, for example P995.';
@@ -535,6 +546,18 @@
           return '';
         }
       }, function (v) {
+        /* What was ticked as left out, saved after the rest and only once
+           it changed (`payments_left_out_set`, Settings at Manage). */
+        var leftSave = function (e) {
+          if (e || !ch) return e;
+          var ids = chart.filter(function (x) { return v['lo' + x.id] === 'on'; }).map(function (x) { return x.id; });
+          var was = chart.filter(leftOn).map(function (x) { return x.id; });
+          if (ch.saved && ids.join() === was.join()) return e;
+          return rpc('payments_left_out_set', { p_accounts: ids }).then(function (r) { return r.error ? said(r) : ''; });
+        };
+        return saveCfg(v).then(leftSave).then(function (e) { if (!e) sayRow('Saved.', 'ok'); return e; });
+      });
+      function saveCfg(v) {
         return rpc('bukku_config_set', { p_client: v.client ? Number(v.client) : null, p_supplier: v.supplier ? Number(v.supplier) : null,
           p_creator: v.creator ? Number(v.creator) : null }).then(function (d) {
           if (d.error) return said(d);
@@ -545,18 +568,17 @@
           return Promise.all([budget, model]).then(function (both) {
           var db = both[0].error ? both[0] : both[1];
           if (db.error) return said(db);
-          if (sku === (c.bill_item_sku || '') && cls === (c.bill_class_code || '') && v.account === (c.bill_account_code || '')) { sayRow('Saved.', 'ok'); return ''; }
+          if (sku === (c.bill_item_sku || '') && cls === (c.bill_class_code || '') && v.account === (c.bill_account_code || '')) return '';
           var pick = acctChoices.filter(function (x) { return x[0] === v.account; })[0];
           var hit = accts.filter(function (x) { return x.code === v.account; })[0];
           return rpc('bukku_bill_set', { p_sku: sku, p_class: cls, p_account: hit ? Number(hit.id) : null, p_account_code: v.account,
             p_name: pick ? pick[1] : null }).then(function (d2) {
             if (d2.error) return said(d2);
-            sayRow('Saved.', 'ok');
             return '';
           });
           });
         });
-      });
+      }
     });
   }
 
