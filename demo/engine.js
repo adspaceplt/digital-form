@@ -33,6 +33,8 @@
     public_holidays: 'day name updated_at updated_by',
     departments: 'key name active in_prize criteria position updated_at updated_by ac_code',
     sources: 'area key name active position updated_at updated_by',
+    platforms: 'key name name_zh glyph aliases social ads active position updated_at updated_by',
+    campaign_option_platforms: 'option_id platform position',
     industries: 'id name name_zh updated_at updated_by',
     banks: 'id word country payroll_name sort payroll_sort active',
     countries: 'code name sort',
@@ -55,6 +57,7 @@
     drive_assets: 'id client_id drive_id url mime_type width height bytes created_at poster_url',
     handbook_docs: 'id title category summary link_url current_version archived_at created_at created_by updated_at required created_by_id',
     handbook_versions: 'id doc_id version_no file_path file_name file_size mime note created_at created_by created_by_id',
+    handbook_texts: 'version_id doc_id body pages created_at',
     link_qrs: 'code slug label active revoked_at created_by created_at created_by_id',
     links: 'slug target_url title active created_by created_at updated_at client_id campaign_id created_by_id',
     link_clicks: 'slug code day n',
@@ -277,6 +280,7 @@
     portal_invoice_contacts: 'p_client',
     get_review_feed: 'p_passcode p_token',
     handbook_add_version: 'p_note p_size p_doc p_mime p_name p_path',
+    handbook_text_set: 'p_version p_body p_pages',
     handbook_required_set: 'p_id p_on',
     handbook_opened: 'p_doc',
     handbook_ack: 'p_doc',
@@ -714,6 +718,7 @@
     quote_catalogue: '', quote_preflight: 'p_sel p_seen p_key', quote_website_preview: 'p_key p_sel', quote_change_request: 'p_key p_sel',
     public_holidays_between: 'p_from p_to',
     departments_list: '',
+    platforms_list: '', platform_save: 'p_key p_name p_name_zh p_kind', platform_set_active: 'p_key p_on', platform_move: 'p_key p_step', platform_delete: 'p_key',
     sources_list: 'p_area', source_save: 'p_area p_key p_name', source_set_active: 'p_area p_key p_on', source_move: 'p_area p_key p_step', source_delete: 'p_area p_key',
     reference_lists: '',
     industries_list: '', industry_save: 'p_id p_name p_name_zh', industry_delete: 'p_id',
@@ -1239,6 +1244,44 @@
         clientLeftNotice(c, to);
       });
   }
+
+  var PLAT_COL = { creator_profiles: 'platform', option_posts: 'platform', posts: 'platform', post_versions: 'platform',
+    sm_report_ads: 'platform', sm_report_platforms: 'platform', clients: 'restricted_platform' };
+  function platKeyStub(v) {
+    var w = String(v == null ? '' : v).trim().toLowerCase();
+    if (!w) return null;
+    var hit = (DB.platforms || []).filter(function (p) { return p.key === w; })[0] || (DB.platforms || []).filter(function (p) {
+      return p.name.toLowerCase() === w || (p.aliases || []).some(function (a) { return String(a).toLowerCase() === w; });
+    })[0];
+    return hit ? hit.key : null;
+  }
+  function platformHeld(table, patch) {
+    if (!patch) return '';
+    var col = PLAT_COL[table];
+    if (col && patch[col] != null && !(patch[col] === 'cover' && (table === 'posts' || table === 'post_versions'))) {
+      var k = platKeyStub(patch[col]);
+      if (!k) return 'bad-platform';
+      patch[col] = k;
+    }
+    if (table === 'campaign_options' && 'platforms' in patch) {
+      var keys = [];
+      var bad = String(patch.platforms || '').split(',').some(function (x) {
+        if (!x.trim()) return false;
+        var k2 = platKeyStub(x);
+        if (!k2) return true;
+        if (keys.indexOf(k2) < 0) keys.push(k2);
+        return false;
+      });
+      if (bad) return 'bad-platform';
+      patch.platforms = keys.join(', ');
+    }
+    return '';
+  }
+  function optionPlatsSync(o) {
+    DB.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id !== o.id; })
+      .concat(String(o.platforms || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+        .map(function (k, i) { return { option_id: o.id, platform: k, position: i + 1 }; }));
+  }
   function stageClock(table, row, patch) {
 
     if (table === 'campaigns' && patch && 'state' in patch && patch.state !== row.state && !('state_log' in patch)) {
@@ -1632,6 +1675,7 @@
     campaign_options: { r: 'campaigns.campaigns:view', i: 'campaigns.campaigns:work', u: 'campaigns.campaigns:work', d: 'campaigns.campaigns:manage' },
     option_posts: { r: 'campaigns.campaigns:view', i: 'campaigns.campaigns:work', u: 'campaigns.campaigns:work', d: 'campaigns.campaigns:manage' },
     option_reviews: { r: 'campaigns.campaigns:view' },
+    campaign_option_platforms: { r: 'campaigns.campaigns:view' },
     campaign_deliverables: { r: 'campaigns.campaigns:view', i: 'campaigns.campaigns:work', u: 'campaigns.campaigns:work', d: '+campaigns.files_delete:work' },
     campaign_confirmations: { r: 'campaigns.campaigns:view' },
     creators: { r: 'campaigns.creators:view', i: 'campaigns.creators:work', u: 'campaigns.creators:work', d: 'campaigns.creators:manage' },
@@ -1668,6 +1712,7 @@
     ops_engagements: { r: 'team' },
     handbook_docs: { r: 'team@handbook' },
     handbook_versions: { r: 'team@handbook' },
+    handbook_texts: { r: 'team@handbook' },
     ops_workflows: { r: 'ops:view' },
     ops_workflow_stages: { r: 'ops:view' },
     ops_task_templates: { r: 'ops:view' },
@@ -1982,7 +2027,8 @@
         if (inHit.some(function (r) { return ownerChangeRefused(table, r, pending); })) {
           rows = []; api.__err = { code: '42501', message: 'You do not have permission to change the Person in charge. Please ask an admin.', hint: 'owner-change' }; return api;
         }
-        inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); });
+        if (platformHeld(table, pending)) { rows = []; api.__err = { code: '23514', message: 'bad-platform' }; return api; }
+        inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); if (table === 'campaign_options' && 'platforms' in pending) optionPlatsSync(r); });
         rows = inHit;
         return api;
       }
@@ -2380,7 +2426,7 @@
     api.single = function () { single = 'one'; return api; };
     api.maybeSingle = function () { single = 'maybe'; return api; };
 
-    var FN_ONLY = { campaign_confirmations: 1, reviews: 1, option_reviews: 1, creator_profiles: 1 };
+    var FN_ONLY = { campaign_confirmations: 1, reviews: 1, option_reviews: 1, creator_profiles: 1, campaign_option_platforms: 1, platforms: 1 };
     api.insert = function (row) { api.__wrote = true;
       if (FN_ONLY[table]) { rows = []; api.__err = { code: '42501', message: 'new row violates row-level security policy for table "' + table + '"' }; return api; }
 
@@ -2389,6 +2435,7 @@
       var arr = Array.isArray(row) ? row : [row];
       var err = null;
       for (var si = 0; si < arr.length && !err; si++) err = schemaRefusal(table, arr[si]);
+      for (var sp = 0; sp < arr.length && !err; sp++) if (platformHeld(table, arr[sp])) err = { code: '23514', message: 'bad-platform' };
       if (err) { rows = []; api.__err = err; return api; }
       arr.forEach(function (x, si2) {
         x.id = x.id || nid(table[0]);
@@ -15006,6 +15053,81 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: trOut, error: null });
     }
 
+    if (name === 'platforms_list' || name === 'platform_save' || name === 'platform_set_active' || name === 'platform_move' || name === 'platform_delete') {
+      var pr = window.__refuseRpc && window.__refuseRpc[name];
+      if (pr) return Promise.resolve({ data: null, error: { message: pr } });
+      var pa = args || {}, pOut, pMe = opsMe();
+      DB.platforms = DB.platforms || [];
+      var pUsed = function (k) {
+        var n = 0;
+        Object.keys(PLAT_COL).forEach(function (t) { n += (DB[t] || []).filter(function (r) { return r[PLAT_COL[t]] === k; }).length; });
+        return n + (DB.campaign_option_platforms || []).filter(function (r) { return r.platform === k; }).length;
+      };
+      var pOf = function () { return DB.platforms.slice().sort(function (x, y) { return (x.position - y.position) || (x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1); }); };
+      var pGet = function () { return DB.platforms.filter(function (x) { return x.key === pa.p_key; })[0]; };
+      var pKind = function (x) { return x.social && x.ads ? 'Accounts and ads' : x.ads ? 'Ads' : 'Accounts'; };
+      if (name === 'platforms_list') {
+        pOut = !pMe ? { error: 'denied' } : pOf().map(function (x) {
+          return { key: x.key, name: x.name, name_zh: x.name_zh || null, glyph: x.glyph || null, aliases: (x.aliases || []).slice(),
+                   social: x.social, ads: x.ads, active: x.active, used: pUsed(x.key) };
+        });
+      } else if (!opsGranted('team.settings', 'work')) pOut = { error: 'denied' };
+      else if (name === 'platform_save') {
+        var pn = String(pa.p_name || '').replace(/\s+/g, ' ').trim(), pz = String(pa.p_name_zh || '').replace(/\s+/g, ' ').trim() || null;
+        var pold = pa.p_key ? pGet() : null, pk = pa.p_kind;
+        if (['social', 'ads', 'both'].indexOf(pk) < 0) pOut = { error: 'bad-kind' };
+        else if (pn.length < 1 || pn.length > 40) pOut = { error: 'bad-name' };
+        else if (pz && pz.length > 40) pOut = { error: 'bad-name-zh' };
+        else if (pa.p_key && !pold) pOut = { error: 'not-found' };
+        else if (pold && pold.key === 'other' && pn !== pold.name) pOut = { error: 'fixed' };
+        else if (DB.platforms.some(function (x) { return x !== pold && (x.name.toLowerCase() === pn.toLowerCase() || (x.aliases || []).some(function (a) { return String(a).toLowerCase() === pn.toLowerCase(); })); })) pOut = { error: 'taken' };
+        else if (pold) {
+          var moved = [];
+          if (pold.name !== pn) moved.push('Name: ' + pold.name + ' → ' + pn);
+          if ((pold.name_zh || null) !== pz) moved.push('Chinese name: ' + (pold.name_zh || 'not set') + ' → ' + (pz || 'not set'));
+          var ns = pk !== 'ads', na = pk !== 'social';
+          if (pold.social !== ns || pold.ads !== na) moved.push('Used for: ' + pKind(pold) + ' → ' + pKind({ social: ns, ads: na }));
+          if (moved.length) { pold.name = pn; pold.name_zh = pz; pold.social = ns; pold.ads = na; logAct('team.changed', 'Platforms', pn + ' · ' + moved.join(' · ')); }
+          pOut = { ok: true, key: pold.key };
+        } else {
+          var pb = pn.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20), pkey = pb, pc = 1;
+          if (!/^[a-z]/.test(pb)) pkey = pb = ('p_' + pb).slice(0, 20);
+          while (DB.platforms.some(function (x) { return x.key === pkey; })) { pc++; pkey = pb + pc; }
+          DB.platforms.push({ key: pkey, name: pn, name_zh: pz, glyph: null, aliases: [], social: pk !== 'ads', ads: pk !== 'social', active: true,
+            position: DB.platforms.filter(function (x) { return x.key !== 'other'; }).reduce(function (m, x) { return Math.max(m, x.position); }, 0) + 1 });
+          logAct('team.changed', 'Platforms', 'Added: ' + pn);
+          pOut = { ok: true, key: pkey };
+        }
+      } else if (name === 'platform_set_active') {
+        var px = pGet();
+        if (!px) pOut = { error: 'not-found' };
+        else {
+          if (px.active !== Boolean(pa.p_on)) { px.active = Boolean(pa.p_on); logAct('team.changed', 'Platforms', px.name + ' · ' + (pa.p_on ? 'Inactive → Active' : 'Active → Inactive')); }
+          pOut = { ok: true };
+        }
+      } else if (name === 'platform_move') {
+        var pl = pOf(), pi = pl.map(function (x) { return x.key; }).indexOf(pa.p_key), pj = pi + Number(pa.p_step);
+        if (Math.abs(Number(pa.p_step)) !== 1) pOut = { error: 'bad-step' };
+        else if (pi < 0) pOut = { error: 'not-found' };
+        else {
+          if (pj >= 0 && pj < pl.length) {
+            var pt = pl[pi]; pl[pi] = pl[pj]; pl[pj] = pt;
+            pl.forEach(function (x, i) { x.position = i + 1; });
+            logAct('team.changed', 'Platforms', pl[pj].name + ' · moved ' + (pa.p_step < 0 ? 'up' : 'down'));
+          }
+          pOut = { ok: true };
+        }
+      } else if (!opsGranted('team.settings', 'manage')) pOut = { error: 'denied' };
+      else {
+        var pd = pGet(), pu = pd ? pUsed(pa.p_key) : 0;
+        if (!pd) pOut = { error: 'not-found' };
+        else if (pd.key === 'other') pOut = { error: 'fixed' };
+        else if (pu) pOut = { error: 'in-use', used: pu };
+        else { DB.platforms = DB.platforms.filter(function (x) { return x !== pd; }); logAct('team.changed', 'Platforms', 'Deleted: ' + pd.name); pOut = { ok: true }; }
+      }
+      return Promise.resolve({ data: pOut, error: null });
+    }
+
     if (name === 'sources_list' || name === 'source_save' || name === 'source_set_active' || name === 'source_move' || name === 'source_delete') {
       var sr = window.__refuseRpc && window.__refuseRpc[name];
       if (sr) return Promise.resolve({ data: null, error: { message: sr } });
@@ -20099,7 +20221,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (window.__refuseRpc && window.__refuseRpc[name]) return waNo(window.__refuseRpc[name]);
       var waMe = opsMe();
       if (!waMe) return waNo('denied');
-      if (!DB.wa_templates) DB.wa_templates = ['report', 'feedback', 'reminder', 'creator', 'approval', 'quotation', 'offer', 'quote_ready', 'representative'].map(function (pp) {
+      if (!DB.wa_templates) DB.wa_templates = ['report', 'feedback', 'reminder', 'creator', 'approval', 'quotation', 'offer', 'quote_ready', 'representative', 'overdue'].map(function (pp) {
         return Object.assign({ purpose: pp, name: '', lang: 'en', params: 0, category: '', active: false, set_by: null, set_at: null },
           (window.__waTemplates || {})[pp] || {});
       });
@@ -20135,11 +20257,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (purpose === 'quotation') return kind === 'contact' && opsAllowed('clients.quotes', 'view');
         if (purpose === 'offer') return kind === 'contact' && opsAllowed('clients.documents', 'view');
         if (purpose === 'representative') return kind === 'contact' && opsAllowed('clients.leads', 'view');
+
+        if (purpose === 'overdue') return kind === 'contact' && opsAllowed('clients.billing', 'work');
         if (purpose === 'message') return kind === 'contact' ? opsAllowed('clients.contacts', 'view') : kind === 'creator' ? opsAllowed('campaigns.creators', 'view') : false;
         return false;
       };
       var waWord = { report: 'Report to client', feedback: 'Feedback request', reminder: 'Team reminders', creator: 'Creator updates', approval: 'Approval reminder',
-        quotation: 'Quotation to client', offer: 'Letter of Offer to client', quote_ready: 'Quotation ready', representative: 'Representative to lead' };
+        quotation: 'Quotation to client', offer: 'Letter of Offer to client', quote_ready: 'Quotation ready', representative: 'Representative to lead',
+        overdue: 'Overdue invoice reminder' };
       var waNow = new Date().toISOString();
       if (name === 'wa_templates_read') return Promise.resolve({ data: JSON.parse(JSON.stringify({ templates: DB.wa_templates })), error: null });
 
@@ -20238,8 +20363,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'wa_compose_prepare') {
         var wpKind = args.p_to_kind, wpPur = args.p_purpose;
         var wpOut = (function () {
-          if (['message', 'report', 'feedback', 'creator', 'approval', 'quotation', 'offer', 'representative'].indexOf(wpPur) < 0 || ['contact', 'creator'].indexOf(wpKind) < 0 ||
-              (['report', 'feedback', 'approval', 'quotation', 'offer', 'representative'].indexOf(wpPur) > -1 && wpKind !== 'contact') || (wpPur === 'creator' && wpKind !== 'creator')) return { error: 'bad-request' };
+          if (['message', 'report', 'feedback', 'creator', 'approval', 'quotation', 'offer', 'representative', 'overdue'].indexOf(wpPur) < 0 || ['contact', 'creator'].indexOf(wpKind) < 0 ||
+              (['report', 'feedback', 'approval', 'quotation', 'offer', 'representative', 'overdue'].indexOf(wpPur) > -1 && wpKind !== 'contact') || (wpPur === 'creator' && wpKind !== 'creator')) return { error: 'bad-request' };
           if (!waMay(wpPur, wpKind)) return { error: 'denied' };
           if (wpKind === 'contact') {
             var k = (DB.client_contacts || []).filter(function (x) { return x.id === args.p_to && !x.archived_at; })[0];
@@ -20255,6 +20380,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (!rpT) return { error: 'no-sales-by' };
               if (!rpT.card_on || !String(rpT.card_slug || '').trim()) return { error: 'no-card', rep: rpT.name };
             }
+
+            if (wpPur === 'overdue' && (!args.p_ref || c.id !== args.p_ref || !scopeSeen(c.id, 'work'))) return { error: 'not-found' };
             var r = null;
             if (wpPur === 'report') {
               r = (DB.sm_reports || []).filter(function (x) { return x.id === args.p_ref; })[0];
@@ -20296,7 +20423,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var n = waNum(k.whatsapp && !/^@/.test(k.whatsapp) ? k.whatsapp : k.phone, c.market);
             if (!n) return { error: /^@/.test(k.whatsapp || '') ? 'username' : 'no-number' };
             var wpRet = { ok: true, number: n, name: k.name, greeting: waGreet(k), client_id: c.id,
-                     client: r && r.brand_name ? r.brand_name : c.name, subject: c.name, ref_kind: apKind, link: apLink };
+                     client: r && r.brand_name ? r.brand_name : c.name, subject: c.name, ref_kind: wpPur === 'overdue' ? 'client' : apKind, link: apLink };
             if (rpT) { wpRet.rep = rpT.name; wpRet.code = rpT.card_slug; }
             return wpRet;
           }
@@ -20369,7 +20496,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             DB.activity_log.push({ id: nid('a'), actor: waMe.name, action: 'wa.sent', subject: dpd.subject || wd.to_name,
               detail: wd.purpose === 'creator' ? wd.to_name + ' · Booking sent on WhatsApp'
                 : ({ report: 'Report', feedback: 'Feedback request', approval: 'Approval reminder', quotation: 'Quotation', offer: 'Letter of Offer',
-                     representative: 'Representative introduction' }[wd.purpose] || 'Message') +
+                     representative: 'Representative introduction', overdue: 'Overdue reminder' }[wd.purpose] || 'Message') +
                   ' sent on WhatsApp to ' + (wd.to_name || 'the contact'), created_at: waNow });
             persist();
             return { data: { ok: true }, error: null };
@@ -20392,8 +20519,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
               var bid = nid('wa');
               DB.wa_outbox.push({ id: bid, purpose: bPur, to_number: bpd.number, to_name: bpd.name, template: bTpl,
                 lang: args.p_lang || 'en', params: Array.isArray(args.p_params) ? args.p_params : [],
-                ref_kind: bPur === 'report' ? 'report' : bPur === 'creator' ? 'option' : bPur === 'feedback' || bPur === 'representative' ? 'client' : ['approval', 'quotation', 'offer'].indexOf(bPur) > -1 ? bpd.ref_kind : null,
-                ref_id: ['report', 'creator', 'approval', 'quotation', 'offer'].indexOf(bPur) > -1 ? args.p_ref : bPur === 'feedback' || bPur === 'representative' ? bpd.client_id : null,
+                ref_kind: bPur === 'report' ? 'report' : bPur === 'creator' ? 'option' : bPur === 'feedback' || bPur === 'representative' || bPur === 'overdue' ? 'client' : ['approval', 'quotation', 'offer'].indexOf(bPur) > -1 ? bpd.ref_kind : null,
+                ref_id: ['report', 'creator', 'approval', 'quotation', 'offer', 'overdue'].indexOf(bPur) > -1 ? args.p_ref : bPur === 'feedback' || bPur === 'representative' ? bpd.client_id : null,
                 client_id: bpd.client_id, state: 'sending', wa_id: null, error: null, created_by: waMe.name, created_at: new Date().toISOString(),
                 claimed_at: new Date().toISOString(), sent_at: null, tries: 1, to_kind: args.p_to_kind, to_id: args.p_to,
                 category: String(args.p_category || '').toLowerCase() || null });
@@ -24424,6 +24551,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
         persist();
         return Promise.resolve({ data: { ok: true, id: hbDoc.id }, error: null });
       }
+
+      if (name === 'handbook_text_set') {
+        var hvT = (DB.handbook_versions || []).filter(function (v) { return v.id === args.p_version; })[0];
+        if (!hvT) return hbNo('not-found');
+        if (!String(args.p_body || '').trim()) return hbNo('empty');
+        DB.handbook_texts = (DB.handbook_texts || []).filter(function (t) { return t.version_id !== hvT.id; });
+        DB.handbook_texts.push({ version_id: hvT.id, doc_id: hvT.doc_id, body: String(args.p_body).slice(0, 500000),
+          pages: args.p_pages > 0 ? args.p_pages : null, created_at: hbNow });
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
       if (!hbDoc) return hbNo('not-found');
       if (name === 'handbook_add_version') {
         if (String(args.p_path || '').indexOf(hbDoc.id + '/') !== 0) return hbNo('bad-path');
@@ -24448,6 +24586,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (String(args.p_title || '').trim().toLowerCase() !== hbDoc.title.trim().toLowerCase()) return hbNo('mismatch');
         var hvs = DB.handbook_versions.filter(function (v) { return v.doc_id === hbDoc.id; });
         DB.handbook_versions = DB.handbook_versions.filter(function (v) { return v.doc_id !== hbDoc.id; });
+        DB.handbook_texts = (DB.handbook_texts || []).filter(function (t) { return t.doc_id !== hbDoc.id; });
         DB.handbook_docs = DB.handbook_docs.filter(function (x) { return x.id !== hbDoc.id; });
         hbLog('handbook.deleted', hbDoc.title, hvs.length + (hvs.length === 1 ? ' version' : ' versions'));
         persist();
@@ -26573,7 +26712,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             }).sort(function (a, b) { return b.date.localeCompare(a.date) || b.number.localeCompare(a.number); });
             return bkR({ ok: true, invoices: piOut });
           }
-          if (bkb.action === 'invoices' || bkb.action === 'remind' || bkb.action === 'deliver') {
+          if (bkb.action === 'invoices' || bkb.action === 'remind' || bkb.action === 'deliver' || bkb.action === 'overdue') {
             var ivT = appToday();
             var ivAdd = function (n) { var d = new Date(Date.parse(ivT + 'T00:00:00Z') + n * 864e5); return d.toISOString().slice(0, 10); };
             var ivAll = window.__bukkuInvoices = window.__bukkuInvoices || ivSeed(ivAdd);
@@ -26629,9 +26768,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
                   return { data: { ok: true, today: ivT, send: sc.send === true, all: sc.all === true, rows: out, reminders: (rr.data && rr.data.rows) || [] }, error: null };
                 });
               }
-              window.__invAsked = JSON.parse(JSON.stringify(bkb));
+              if (bkb.action === 'overdue') window.__invOverdueAsked = JSON.parse(JSON.stringify(bkb));
+              else window.__invAsked = JSON.parse(JSON.stringify(bkb));
               if (sc.send !== true) return bkR({ error: 'denied' });
-              if (window.__mailOff) return bkR({ error: 'mail-not-set-up' });
+              if (window.__mailOff && bkb.action !== 'overdue') return bkR({ error: 'mail-not-set-up' });
               var contact = Number(bkb.contact), ids = (bkb.invoices || []).map(Number);
               if (!(contact > 0) || !ids.length || ids.length > 50) return bkR({ error: 'bad-request' });
               if (!mayC(contact)) return bkR({ error: 'denied' });
@@ -26652,6 +26792,15 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (!lines.length) return bkR({ error: ivSend ? 'nothing-unpaid' : 'nothing-overdue', paid: paid });
               lines.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
               var lc = links[contact];
+
+              if (bkb.action === 'overdue') {
+                if (!lc || !(lc.client === bkb.client || (lc.clients || []).indexOf(bkb.client) > -1)) return bkR({ error: 'denied' });
+                var odBy = {};
+                lines.forEach(function (l) { odBy[l.currency] = Math.round(((odBy[l.currency] || 0) + l.amount) * 100) / 100; });
+                return bkR({ ok: true, invoices: lines.map(function (l) { return l.number; }).join(', '),
+                  amount: Object.keys(odBy).sort().map(function (cur) { return (cur === 'MYR' ? 'RM ' : cur + ' ') + odBy[cur].toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }).join(' and '),
+                  numbers: lines.map(function (l) { return l.number; }), paid: paid, voided: [], not_due: [] });
+              }
               var from = lc && bkb.client && (lc.client === bkb.client || (lc.clients || []).indexOf(bkb.client) > -1) ? bkb.client : null;
               var b = invBegin(sc.me && sc.me.id, from || (lc ? lc.client : null), contact, lines[0].contact_name, lines[0].contact_email,
                 lines.map(function (l) { return { id: l.id, number: l.number, date: l.date, due: l.due, amount: l.amount, currency: l.currency, link: l.link, part: l.part }; }),
@@ -26961,6 +27110,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
               { name: 'offer_letter_send', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: 'DOCUMENT', header_text: '', header_var: '', body: 'Dear {{1}},\n\nPlease find attached the Letter of Offer for {{2}}, reference {{3}}.', body_vars: ['1', '2', '3'],
                 footer: window.ADspaceAgency.trading_name, buttons: [], button_var: null, supported: true },
+
+              { name: 'invoice_payment_overdue', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
+                header: '', header_text: '', header_var: '', body: 'Dear {{1}},\n\nThis is a reminder that the following invoices issued to {{2}} are past their due date.\n\nInvoices: {{3}}\nAmount overdue: {{4}}\n\nIf payment has already been made, please disregard this message. Thank you.', body_vars: ['1', '2', '3', '4'],
+                footer: 'Overdue Reminder - ' + window.ADspaceAgency.trading_name + ' Digital', buttons: [], button_var: null, supported: true },
               { name: 'enquiry_representative_assigned', language: 'en', category: 'utility', status: 'APPROVED', format: 'POSITIONAL',
                 header: '', header_text: '', header_var: '', body: 'Dear {{1}},\n\nThis is an update on your enquiry for {{2}}.\n\nRepresentative:\n{{3}}', body_vars: ['1', '2', '3'],
                 footer: 'Enquiry Update - ' + window.ADspaceAgency.trading_name + ' Digital', buttons: [{ type: 'URL', text: 'View representative', url: 'https://' + window.ADspaceAgency.link_domain + '/{{1}}' }],
@@ -26988,6 +27141,25 @@ function opsCodeRange(cid, period, ty, src, seq) {
               var vals = t.body_vars.map(function (v) { return String((wb.values || {})[v] == null ? '' : wb.values[v]).trim(); });
               if (vals.some(function (v) { return !v; }) || (t.header_var && !String(wb.header_value || '').trim())) return { data: { error: 'wa-params-missing' }, error: null };
 
+              var odLeft = {};
+              var odRead = wb.purpose !== 'overdue' ? Promise.resolve(null) : (function () {
+                var named = t.body_vars.some(function (v) { return !/^\d+$/.test(v); });
+                var at = named ? { invoices: t.body_vars.findIndex(function (v) { return /invoice/i.test(v); }),
+                  amount: t.body_vars.findIndex(function (v) { return /amount|total|balance|outstanding/i.test(v); }) }
+                  : { invoices: t.body_vars.indexOf('3'), amount: t.body_vars.indexOf('4') };
+                if (at.invoices < 0 || at.amount < 0) return Promise.resolve({ error: 'wa-overdue-template' });
+                var od = wb.overdue || {};
+                return fnInvoke('bukku-sync', { body: { action: 'overdue', contact: od.contact, invoices: od.invoices || [], client: wb.ref } }).then(function (x) {
+                  var d = (x && x.data) || {};
+                  if (!d.ok) return { error: d.error || 'bukku-failed', paid: d.paid, voided: d.voided, not_due: d.not_due };
+                  vals[at.invoices] = d.invoices; vals[at.amount] = d.amount;
+                  odLeft = { paid: d.paid || [], voided: d.voided || [], not_due: d.not_due || [] };
+                  return null;
+                });
+              })();
+              return odRead.then(function (odErr) {
+              if (odErr) return { data: odErr, error: null };
+
               var wbBase = t.button_var ? String(t.button_var.url || '').split('{{')[0] : '';
               var wbFull = pd.link ? location.origin + '/' + pd.link : '';
               var wbBtn = !t.button_var ? '' : pd.code ? String(pd.code)
@@ -27004,8 +27176,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
               if (brd.error) return { data: brd.error === 'recent' ? { error: 'recent', recent: brd.recent } : { error: brd.error }, error: null };
               var ok = !window.__wa.error;
               return window.__rpc('wa_send_done', { p_id: brd.id, p_ok: ok, p_wa_id: ok ? 'wamid.' + nid('m') : null, p_error: ok ? null : '400 131026 Message undeliverable' })
-                .then(function () { return ok ? { data: { ok: true, to: pd.name }, error: null } : { data: { error: window.__wa.error }, error: null }; });
+                .then(function () { return ok ? { data: Object.assign({ ok: true, to: pd.name }, odLeft), error: null } : { data: { error: window.__wa.error }, error: null }; });
                 });
+              });
             });
           }
 
