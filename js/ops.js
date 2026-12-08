@@ -4444,9 +4444,8 @@
     }).map(function (m) {
       return '<option value="' + esc(m.id) + '">' + esc(person(m)) + (m.id === t.created_by ? ' (creator)' : '') + '</option>';
     }).join('');
-    var def = perf ? t.created_by : (mv === 'internal_review' && t.created_by !== cur ? t.created_by : '');
-    if (!perf && keep && !handsToColleague(mv, t)) def = '__keep';
-    b.to.value = def && b.to.querySelector('option[value="' + def + '"]') ? def : '';
+    var def = perf ? t.created_by : handOffTo(mv, t, cur);
+    b.to.value = firstOffered(b.to, [def, perf ? '' : t.created_by, perf ? '' : '__keep']);
     b.lab.textContent = perf ? 'Reviewer' : 'Assign to';
     b.lab.hidden = false;
     b.to.hidden = false;
@@ -4499,12 +4498,34 @@
   }
   /* The moves that hand the work to somebody else carry the action colour;
      the ones that record the team's own progress are the ink primary. */
-  /* A step that gives the work to a colleague: the AQC review. The client's
-     review and the performance review are the owner's own steps or name
-     their person, so the owner keeps the task unless they untick. */
+  /* A step that gives the work to a colleague: the internal review and the
+     client review (QR, 2026-12-09). The performance review names its
+     person; every other step stays with whoever has it. */
   function handsToColleague(key, t) {
     var s = state.stages[t.workflow_id + '|' + key];
-    return Boolean(s && s.stage_group === 'internal_review');
+    return Boolean(s && (s.stage_group === 'internal_review' || s.stage_group === 'client_review'));
+  }
+  /* Who the work is in charge of: the month's manager where the task's month
+     is open here, else the task's manager, else whoever made it. */
+  function inCharge(t) {
+    var e = state.eng && t.engagement_id && state.eng.id === t.engagement_id ? state.eng : null;
+    return (e && e.manager_id) || t.manager_id || t.created_by || '';
+  }
+  /* Assign to's first choice (QR, 2026-12-09): a hand-off opens on the
+     person in charge, never blank, and keeps the work where that is its
+     holder; any other step keeps it. Always changeable. */
+  /* The first of the choices the picker offers: the person in charge may
+     take no tasks, so the creator, then keeping it, stand behind them. */
+  function firstOffered(sel, ids) {
+    for (var i = 0; i < ids.length; i++) {
+      if (ids[i] && sel.querySelector('option[value="' + ids[i] + '"]')) return ids[i];
+    }
+    return '';
+  }
+  function handOffTo(key, t, cur) {
+    if (!handsToColleague(key, t)) return cur ? '__keep' : '';
+    var who = inCharge(t);
+    return who && who !== cur ? who : cur ? '__keep' : '';
   }
   function handsOff(key, t) {
     var s = state.stages[t.workflow_id + '|' + key];
@@ -4553,9 +4574,8 @@
     }).join('');
     /* The same default as the task's own step: a review goes to whoever
        created the task, where that is somebody else. */
-    var def = o.assignee || (perf ? t.created_by : (handsToColleague(key, t) && t.created_by !== cur ? t.created_by : '')) || '';
-    if (!def && keepIt && !handsToColleague(key, t)) def = '__keep';
-    $('stepHandTo').value = def && $('stepHandTo').querySelector('option[value="' + def + '"]') ? def : '';
+    var def = o.assignee || (perf ? t.created_by : handOffTo(key, t, cur)) || '';
+    $('stepHandTo').value = firstOffered($('stepHandTo'), [def, perf || o.assignee ? '' : t.created_by, perf || o.assignee ? '' : '__keep']);
     $('stepHand').hidden = !may('ops', 'work');
     var go = $('stepGo');
     /* The head names where it goes; the foot's act is the verb alone, so it
