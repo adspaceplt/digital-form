@@ -100637,7 +100637,7 @@ create table if not exists public.post_undo (
   kind        text not null check (kind in ('combine', 'split')),
   snapshot    jsonb not null,
   made_ids    uuid[] not null default '{}',
-  kept_id     uuid,
+  kept_id     uuid references public.posts(id) on delete set null,
   kept_version integer,
   made_by_id  uuid references public.team_members(id) on delete set null,
   made_at     timestamptz not null default now()
@@ -100676,7 +100676,7 @@ language sql stable security definer set search_path = public as $$
     when exists (
       select 1 from public.ops_task_links k join public.ops_tasks t on t.id = k.task_id
        where k.post_id = p_post and k.archived_at is null
-         and t.stage_key in ('scheduled', 'live')) then 'live'
+         and array[t.stage_key] <@ array['scheduled', 'live']) then 'live'
   end
 $$;
 revoke all on function public.post_fixed(uuid) from public, anon, authenticated;
@@ -100793,8 +100793,8 @@ begin
   v_slides := jsonb_array_length(v_media);
   insert into public.activity_log (actor, actor_id, action, subject, detail, client_id)
   values (coalesce(nullif(auth.jwt() ->> 'email', ''), me.name), me.id, 'post.combined', v_cname,
-          coalesce(v_set, '') || ' · ' || array_length(v_ids, 1) || ' posts combined into one ' ||
-          v_first.platform || ' ' || v_fmt || ' of ' || v_slides || ' slides', v_client);
+          coalesce(v_set, '') || ' · ' || array_length(v_ids, 1) || ' posts combined into one carousel of ' ||
+          v_slides || ' slides', v_client);
   return jsonb_build_object('ok', true, 'undo', v_undo, 'post', v_first.id,
                             'removed', array_length(v_ids, 1) - 1, 'slides', v_slides,
                             'placement', v_first.platform || ':' || v_fmt);
@@ -100863,8 +100863,7 @@ begin
     from public.batches b join public.clients c on c.id = b.client_id where b.id = v_p.batch_id;
   insert into public.activity_log (actor, actor_id, action, subject, detail, client_id)
   values (coalesce(nullif(auth.jwt() ->> 'email', ''), me.name), me.id, 'post.split', v_cname,
-          coalesce(v_set, '') || ' · ' || v_p.platform || ' ' || v_p.format || ' of ' || v_n ||
-          ' slides split into ' || v_n || ' posts', v_client);
+          coalesce(v_set, '') || ' · a carousel of ' || v_n || ' slides split into ' || v_n || ' posts', v_client);
   return jsonb_build_object('ok', true, 'undo', v_undo, 'post', v_p.id, 'made', to_jsonb(v_made), 'posts', v_n);
 end $$;
 revoke all on function public.post_split(uuid) from public, anon;

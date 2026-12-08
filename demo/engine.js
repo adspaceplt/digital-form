@@ -8990,7 +8990,7 @@ function cardSlugFree(name, self, email) {
         caption: pick('caption'), caption_zh: pick('caption_zh'), title: pick('title') });
       postsGone(ids.slice(1));
       var undo = keep('combine', first.batch_id, s, [], first);
-      file('post.combined', first.batch_id, ids.length + ' posts combined into one ' + first.platform + ' ' + fmt + ' of ' + slides + ' slides');
+      file('post.combined', first.batch_id, ids.length + ' posts combined into one carousel of ' + slides + ' slides');
       persist();
       return { ok: true, undo: undo, post: first.id, removed: ids.length - 1, slides: slides, placement: first.platform + ':' + fmt };
     }
@@ -9002,7 +9002,6 @@ function cardSlugFree(name, self, email) {
       var why2 = postFixed(p);
       if (why2) return { error: why2, post: p.id };
       var s2 = snap(p.batch_id, [p.id]);
-      var wasFmt = p.format;
       var fmt2 = p.platform === 'xhs' ? p.format : (p.format === 'carousel' || p.format === 'multi' ? 'feed' : p.format);
       var slidesOf = copy(p.media);
       postRevise(p, { format: fmt2, media: [slidesOf[0]] });
@@ -9019,7 +9018,7 @@ function cardSlugFree(name, self, email) {
       });
       inSet.forEach(function (x, j) { x.position = j + 1; });
       var undo2 = keep('split', p.batch_id, s2, made, p);
-      file('post.split', p.batch_id, p.platform + ' ' + wasFmt + ' of ' + n + ' slides split into ' + n + ' posts');
+      file('post.split', p.batch_id, 'a carousel of ' + n + ' slides split into ' + n + ' posts');
       persist();
       return { ok: true, undo: undo2, post: p.id, made: made, posts: n };
     }

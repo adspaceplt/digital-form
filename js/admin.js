@@ -8309,22 +8309,22 @@
     if (/post_(combine|split|restore)/.test(k) && /(does not exist|Could not find)/i.test(k)) return window.ADspaceWords.line.notYet;
     var q = d && d.post && postById(d.post), who = q ? postName(q) : 'A post';
     if (k === 'denied') return 'You do not have permission to ' + act + '. Please ask an admin.';
-    if (k === 'no-post') return 'A post no longer exists. Refresh the page.';
-    if (k === 'too-few') return 'Select two posts or more.';
+    if (k === 'no-post') return 'This post no longer exists. Refresh the page.';
+    if (k === 'too-few') return 'Select at least two posts.';
     if (k === 'two-sets') return 'Select posts from one set.';
-    if (k === 'not-image') return who + ' holds a video. Only picture posts can be combined.';
+    if (k === 'not-image') return who + ' is a video. Only picture posts can be combined.';
     if (k === 'cover') return who + ' is a cover image. Only picture posts can be combined.';
     if (k === 'no-carousel') return who + ' cannot hold slides. Start the selection with an Instagram, Facebook or rednote post.';
-    if (k === 'approved') return who + ' is approved. Request re-approval or revert the confirmation first.';
+    if (k === 'approved') return who + ' is approved. Withdraw its approval first.';
     if (k === 'live') return who + ' is scheduled or live in My Work. Move its task back first.';
-    if (k === 'one-slide') return who + ' holds one slide and cannot be split.';
+    if (k === 'one-slide') return who + ' has one slide and cannot be split.';
     if (k === 'too-many') {
       var place = placeName(d.placement);
-      return (/^[aeiou]/i.test(place) ? 'An ' : 'A ') + place + ' holds up to ' + d.max + ' slides. Select fewer posts.';
+      return (/^[aeiou]/i.test(place) ? 'An ' : 'A ') + place + ' takes up to ' + d.max + ' slides. Select fewer posts.';
     }
-    if (k === 'moved') return 'Not undone. A post has changed since. Refresh the page.';
-    if (k === 'no-undo') return 'Not undone. This can no longer be undone.';
-    return k || 'Not saved.';
+    if (k === 'moved') return 'Not undone. A post was changed by someone else. Refresh the page.';
+    if (k === 'no-undo') return 'Not undone. The time to undo this has passed.';
+    return act === 'undo this' ? 'Not undone.' : 'Not saved.';
   }
   function postRestore(undo, at) {
     db.rpc('post_restore', { p_undo: undo }).then(function (res) {
