@@ -201,9 +201,9 @@ nothing goes once none is overdue.
    ```
    Dear {{1}},
 
-   This is a reminder that an amount invoiced to {{2}} is past its due date.
+   This is a reminder that the following invoices issued to {{2}} are past their due date.
 
-   Invoice: {{3}}
+   Invoices: {{3}}
    Amount overdue: {{4}}
 
    If payment has already been made, please disregard this message. Thank you.
@@ -211,7 +211,7 @@ nothing goes once none is overdue.
 
 4. Variable type **Number**. Samples: `{{1}}` Mr Lim Wei Ming · `{{2}}`
    Laman Citra · `{{3}}` IV-00412, IV-00431 · `{{4}}` RM 8,320.00.
-5. Footer `ADspace Finance`. **No buttons**: the portal refuses a link
+5. Footer `Overdue Reminder - ADspace Digital`. **No buttons**: the portal refuses a link
    button on this purpose. Submit.
 6. Once Meta shows it **Active**: Settings → WhatsApp templates → Overdue
    invoice reminder → **Edit** → choose `invoice_payment_overdue` → turn its

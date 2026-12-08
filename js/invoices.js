@@ -540,7 +540,7 @@
     window.ADspaceWhatsApp.compose({ purpose: 'overdue', clientId: g.client, opener: btn,
       overdue: { contact: g.contact, ids: g.lines.map(function (l) { return l.id; }),
         invoices: g.lines.map(function (l) { return l.number; }).join(', '), amount: totals(g.lines).join(' and ') },
-      onSent: function (x, line) { rv.wa[g.contact] = { text: line + leftOut(x || {}) }; },
+      onSent: function (x) { rv.wa[g.contact] = { text: 'To ' + ((x && x.to) || 'the contact') + '.' + leftOut(x || {}) }; },
       /* The composer shut, sent or not: back to this client's review. */
       onClose: function () {
         setTimeout(function () {
