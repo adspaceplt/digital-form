@@ -292,6 +292,7 @@
   var state = {
     tasks: null, stages: {}, workflows: [], templates: [], members: [], clients: [],
     owners: {}, ownerIds: {},   // task id → the live owner's name, and their id
+    mineRaw: {},           // the Dashboard's own tasks, by id, for its step sheet
     find: '', scope: 'mine', filter: 'day', group: 'due', period: 'month', err: null,
     view: 'list',          // list | board | calendar: three readings of one set of rows
     wf: null,              // the workflow the board lays out
@@ -1500,6 +1501,31 @@
      Work reads them (late by its rule, the deadline's words), and what waits
      on their decision, read through the same reads as Waiting for you. A
      refused read is said, never drawn as nothing. */
+  /* The working day before a day: weekends and public holidays passed over. */
+  function prevWorkday(d) {
+    var x = CK.addDays(d, -1);
+    for (var i = 0; i < 14; i++) {
+      var w = new Date(x + 'T12:00:00Z').getUTCDay();
+      if (w !== 0 && w !== 6 && !(HOL && HOL[x])) return x;
+      x = CK.addDays(x, -1);
+    }
+    return x;
+  }
+  /* WAS IT HANDED OVER YESTERDAY? (QR, 2026-12-09): a first draft or a
+     due date whose day was the last working day, and the task not yet past
+     that step, asks whether the hand-over happened then but was entered
+     late; the step it takes and the day, where moves may be dated back. */
+  function handedQ(t, yday) {
+    if (!backDays() || CK.addDays(CK.today(), -backDays()) > yday) return null;
+    var line = stagesOf(t.workflow_id), at = function (g) { return line.filter(function (s) { return s.stage_group === g; })[0]; };
+    var cur = state.stages[t.workflow_id + '|' + t.stage_key], ir = at('internal_review'), cr = at('client_review');
+    if (!cur || ['waiting', 'blocked', 'kiv', 'cancelled'].indexOf(cur.stage_group) > -1) return null;
+    if (ir && t.current_first_draft_due_at && CK.day(t.current_first_draft_due_at) === yday && !t.first_draft_submitted_at && cur.position < ir.position)
+      return { key: ir.key, day: yday };
+    if (cr && t.current_final_due_at && CK.day(t.current_final_due_at) === yday && (!ir || cur.position >= ir.position) && cur.position < cr.position)
+      return { key: cr.key, day: yday };
+    return null;
+  }
   function mine() {
     var me = bridge.me && bridge.me();
     if (!me || !me.id || !may('ops', 'view')) return Promise.resolve({ tasks: [], waiting: [], failed: [] });
@@ -1526,7 +1552,11 @@
         return Promise.all([nameClients(out), readExtras(out).then(function (x) { ticks = x; })]).then(function () { return out; });
       });
     }).then(function (list) {
+      return holidays().then(function () { return list; });
+    }).then(function (list) {
+      var yday = prevWorkday(CK.today());
       return list.map(function (t) {
+        state.mineRaw[t.id] = t;
         var dl = deadlineOf(t), due = dueOf(t), n = due ? daysAway(due) : null, late = isLate(t);
         var lateBy = late ? (dl && dl.over ? dl.words : t.current_final_due_at ? lateWord(dayOf(t.current_final_due_at)) : '') : '';
         return { id: t.id, name: t.content_desc || t.title || t.code || 'Task', code: t.code || '',
@@ -1537,7 +1567,8 @@
           /* Time used from the assignment to the final date, and the
              checklist done (the Dashboard's ring, phase 4). */
           from: since[t.id] || t.created_at || null, finalAt: t.current_final_due_at || null,
-          checks: ticks[t.id] && ticks[t.id].of ? { done: ticks[t.id].done, of: ticks[t.id].of } : null };
+          checks: ticks[t.id] && ticks[t.id].of ? { done: ticks[t.id].done, of: ticks[t.id].of } : null,
+          handed: handedQ(t, yday) };
       });
     });
     var wait = loadWaiting().then(function () { return { rows: state.waiting || [], failed: state.waitFail || [] }; });
@@ -3330,18 +3361,16 @@
        made: the list, a board card and the task's own button give the same
        result (the user, 2026-10-05). */
     if (needsSay(t, next)) { openStep(t, next, { el: el, after: after }); return; }
-    if (handsToColleague(next, t)) {
-      /* Client review asks who takes it and, with no draft link on the
-         task, how the draft was sent, in one sheet. */
-      if (groupOf(t, next) !== 'client_review') { openStep(t, next, { el: el, after: after }); return; }
-      db.from('ops_task_links').select('id').eq('task_id', t.id).is('archived_at', null).in('kind', ['draft', 'review']).limit(1)
-        .then(function (r) {
-          var has = !r.error && r.data && r.data.length;
-          openStep(t, next, has ? { el: el, after: after } : { el: el, after: after, note: WA_NOTE });
-        }).catch(function () { openStep(t, next, { el: el, after: after, note: WA_NOTE }); });
-      return;
-    }
+    if (handsToColleague(next, t)) { openHand(t, next, { el: el, after: after }); return; }
     moveTo(t, el, next, null, after);
+  }
+  /* A hand-off asks who takes it; Client review also asks, with no draft
+     link on the task, how the draft was sent, in the same sheet. */
+  function openHand(t, next, o) {
+    if (groupOf(t, next) !== 'client_review') { openStep(t, next, o); return; }
+    var go = function (has) { openStep(t, next, has ? o : Object.assign({}, o, { note: WA_NOTE })); };
+    db.from('ops_task_links').select('id').eq('task_id', t.id).is('archived_at', null).in('kind', ['draft', 'review']).limit(1)
+      .then(function (r) { go(!r.error && r.data && r.data.length); }).catch(function () { go(false); });
   }
   /* WHY, ASKED WHERE THE PICK WAS MADE: one line under the row, the card or
      the task's next step, sent as the move. The reason goes on the record
@@ -4559,7 +4588,10 @@
     var live = key === 'live', sched = key === 'scheduled';
     $('stepDateRow').hidden = !(live || sched);
     /* The day the move happened, but where the step asks its own date. */
-    if ($('stepOnRow')) { $('stepOnRow').hidden = live || sched || !backDays(); dayBox($('stepOn')); }
+    if ($('stepOnRow')) {
+      $('stepOnRow').hidden = live || sched || !backDays(); dayBox($('stepOn'));
+      if (o.on && o.on >= $('stepOn').min) $('stepOn').value = o.on;
+    }
     $('stepDateLabel').textContent = live ? 'Date it went live' : 'Post date';
     $('stepDate').value = live ? dateValue(new Date()) : dateValue(t.publish_at);
     if (live) $('stepDate').setAttribute('max', dateValue(new Date())); else $('stepDate').removeAttribute('max');
@@ -9724,6 +9756,12 @@
   wire();
   window.ADspaceOps = {
     taskSearch: taskSearch,
+    /* The Dashboard's "Yes, yesterday": the task's step sheet, its day set
+       to the day the hand-over happened (QR, 2026-12-09). */
+    stepOn: function (id, key, day, after) {
+      var t = state.mineRaw[id];
+      if (t) openHand(t, key, { on: day, after: after });
+    },
     /* A task's remarks as they now stand, for the Assistant's task_detail too. */
     commentsOf: commentsOf,
     /* A date move's reason in words, for a report's delayed post too (2026-11-05). */
