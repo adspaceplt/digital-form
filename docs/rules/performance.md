@@ -126,32 +126,40 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   review of that month has begun, a colleague who has left included where
   that review is not a draft (`active` false; 2026-11-15); the Review list
   sheet ticks active colleagues code first, A to Z (`perf_profile_set`, Work).
-- The department lives on `team_members`; Performance reads it and draws
+- The department lives on `team_members.department_id` alone; Performance reads it and draws
   no role standard (the user, 2026-11-24; `role_family` kept, unread);
   `perf_profile_set` sets only its two ticks.
 - Departments (`2026-10-23-departments.sql`, its SQL Editor part
   `2026-10-23-departments-editor.sql`; the user, 2026-10-23: "can add more
-  departments?"): `departments` (key made once from the name and never
-  moved, name, active, in_prize, five `criteria`; RLS on, no policy, no
-  grant), seeded with Creative and Marketing in the prize. A colleague's,
-  a review profile's and a prize score's department reference it
-  (`*_department_fkey`). `departments_list()` (the team) is read once
-  beside `me()` (`ADspaceAdmin.depts`, `deptName`; a failed read leaves
-  the two of `W.dept`). Settings, Office: Departments (`team.settings`):
+  departments?"): `departments` (`id` the primary key, `key` a slug made
+  once from the name for display alone, name, active, in_prize, five
+  `criteria`; RLS on, no policy, no grant), seeded with Creative and
+  Marketing in the prize. Every reference is its id, a foreign key on
+  delete restrict (DEPARTMENTS BY ID, `2026-12-08-departments-by-id.sql`;
+  QR, 2026-12-08: one list, linked by id): a colleague's
+  (`team_members.department_id`, their one department), a prize score's
+  (`perf_dept_scores.department_id`), a grid cell's and a Handbook file's;
+  every function takes and answers the id. `departments_list()` (the team)
+  is read once beside `me()` (`ADspaceAdmin.depts`, `deptName(id)`,
+  `deptOf(id)`; no words stand in for a failed read; a quarter confirmed
+  before 2026-12-08 keeps the key, found by either). Settings, Office: Departments (`team.settings`):
   Add department, Edit (Name, In the department prize, its five criteria,
   each 2 to 60; `department_save`: `bad-name`, `taken`, `criteria-needed`,
   `bad-criteria`), the ⋯ Set inactive / Set active (never asks; offered to
   nobody, out of the prize, its colleagues keep it) and Delete where
   nobody is in it and no record names it (`departments_list` `in_records`:
-  a colleague active or not, a review profile, a prize score;
-  `2026-10-24-departments-in-records.sql`, TEAM2-15), asked under the title
-  Delete (`department_delete`, `in-use`); the sheet is one table
+  a colleague active or not, a prize score, a Handbook file, a colleague in
+  one of its cells' groups; `2026-10-24-departments-in-records.sql`,
+  TEAM2-15), asked under the title Delete (`department_delete`, `in-use`;
+  its cells and their empty groups go with it, `admin-only` where a group is
+  not the caller's to delete); the sheet is one table
   (`.ind-row.is-dep`: Department · Colleagues · Prize · Status, the pen,
   the ⋯ of Set inactive or Set active and Delete); each filed
   `team.changed` under Departments, from and to. The department prize
   (`perf_quarter_calc`, `perf_quarter_confirm`, `perf_dept_save`) takes
   every active department in the prize in the list's order, each with its
-  criteria names (`names`, kept in a confirmed snapshot); Confirm waits
+  criteria names (`names`, kept in a confirmed snapshot; the page reads no
+  other copy of them); Confirm waits
   for each one's scores; with none, `no-departments`. The maxima stay 25,
   25, 20, 15, 15.
 - The figures eye (`docs/rules/components.md`, Figures a reader may hide)

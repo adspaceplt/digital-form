@@ -269,7 +269,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   colour fill, the cut-outs in the card's ground (`.ic-cut`), Meta drawn as
   Facebook and Instagram together (the user, 2026-11-24).
 - `js/words.js` holds every word two pages share (covers, statuses, actions) in
-  English and Chinese, plus the tones (`W.TONE`, `W.tone`) and `W.dept`.
+  English and Chinese, plus the tones (`W.TONE`, `W.tone`). A department is never a word here: its name is the Departments list's (`ADspaceAdmin.deptName`).
   - Pages merge with `ADspaceWords.of({en, zh})`; `/review/` takes
     `ADspaceWords.en`.
   - A `W.line` only the console says lives in `admin/index.html`
