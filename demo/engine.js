@@ -7920,6 +7920,7 @@ function cardSlugFree(name, self, email) {
   function astR2Db() {
     if (DB.asset_reports) return;
     var BOSS = ((DB.team_members || []).filter(function (m) { return m.id === 't0'; })[0] || {}).name || '';
+    var t1n = ((DB.team_members || []).filter(function (m) { return m.id === 't1'; })[0] || {}).name || 'Jane Doe';
     var sup = (DB.suppliers || [])[0] || {};
     var mon = function (k) { var d = new Date(appToday() + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 10); };
     var ago = function (d) { return new Date(Date.now() - d * 864e5).toISOString(); };
