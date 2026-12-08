@@ -203,6 +203,16 @@
        how many are set inactive. */
     hirsources: function () { return srcLine('hiring'); },
     clisources: function () { return srcLine('clients'); },
+    positions: function () { return srcLine('positions'); },
+    levels: function () { return srcLine('levels'); },
+    /* What the Platforms row holds (2026-12-08). */
+    platforms: function () {
+      return db.rpc('platforms_list').then(function (r) {
+        if (r.error || !Array.isArray(r.data)) throw r.error || new Error('platforms');
+        var on = r.data.filter(function (x) { return x.active; }).length, off = r.data.length - on;
+        return parts([plural(on, 'platform', 'platforms')].concat(off ? [off + ' inactive'] : []));
+      });
+    },
     industries: function () {
       return db.rpc('industries_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('industries');
@@ -574,6 +584,9 @@
           'Reminder for open trips every ' + plural(num('outstation_remind_hours'), 'hour', 'hours')]) }]]]);
     var meta = num('meta_checks') === 1;
     add('reports', 'Reports', 'reports', [['', [
+      /* PLATFORMS (2026-12-08): the one list every section names a
+         platform from. */
+      biz && { id: 'platforms', name: 'Platforms', kind: 'open', meta: line('platforms'), open: openPlat },
       biz && { id: 'meta', name: 'Meta checks', kind: 'switch', on: meta,
         meta: meta ? 'On · Import from Meta, Report audit' : 'Off', open: flipMeta },
       /* Report posts linked to their My Work tasks (2026-11-06). */
@@ -730,6 +743,11 @@
           open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openScorecards) W.ADspaceHiring.openScorecards(btn); } }]],
       /* The Welcome Kit (step E1): the words a new colleague reads at first
          sign-in, before the Handbook's files. */
+      /* Positions and Levels (audit release 3, 2026-12-08): one list each,
+         an admin's alone, every record naming one by its id. */
+      ['Positions and levels', [
+        admin() && { id: 'positions', name: 'Positions', kind: 'open', meta: line('positions'), open: function (btn) { openSrc('positions', btn); } },
+        admin() && { id: 'levels', name: 'Levels', kind: 'open', meta: line('levels'), open: function (btn) { openSrc('levels', btn); } }]],
       ['New colleagues', [
         biz && W.ADspaceOnboard && { id: 'welcomekit', name: 'Welcome Kit', kind: 'open', meta: line('welcomekit'),
           open: function (btn) { W.ADspaceOnboard.openKit(btn); } }]]]);
@@ -829,11 +847,13 @@
       ['whatsapp', 'WhatsApp', ['whatsapp', 'meetmsg']]]],
     /* One Numbering card (QR's change 2): every number the portal gives. */
     ['work', 'Work', [['mywork', 'My Work', ['due', 'priority', 'nudge', 'timely', 'tasktpl', 'outstation']],
+      ['platforms', 'Platforms', ['platforms']],
       ['reports', 'Reports', ['meta', 'postlinks', 'reach', 'bench']],
       ['clients', 'Clients', ['details', 'industries', 'clisources', 'followup', 'feedback', 'analytics']],
       ['creators', 'Creators', ['creatorpay', 'crsheet', 'billdone']],
       ['numbering', 'Numbering', ['numbering', 'tripno', 'ids', 'quoteno', 'docno', 'payno', 'astno', 'dmgno']]]],
-    ['people', 'People', [['hiring', 'Hiring', ['hiring', 'hirsources', 'scorecards']],
+    ['people', 'People', [['jobs', 'Positions and levels', ['positions', 'levels']],
+      ['hiring', 'Hiring', ['hiring', 'hirsources', 'scorecards']],
       /* Voice screening in one card (item 12): its minutes against the
          plan's limit, its timings and its questions. */
       ['voice', 'Voice screening', ['voice', 'voicetime', 'voicesets']],
@@ -857,7 +877,7 @@
   /* What each page holds, under its name in a phone's list of pages. */
   var PAGE_SUM = { agency: 'Identity, brand, country, office, accounting', portal: 'Switches, access, pages and notices, usage',
     messages: 'What is sent, email and WhatsApp wording', work: 'My Work, reports, clients, creators, numbering',
-    people: 'Hiring, voice screening, performance, HR, assets', templates: 'Documents, forms and consent, guides and AI',
+    people: 'Positions and levels, hiring, voice screening, performance, HR, assets', templates: 'Documents, forms and consent, guides and AI',
     system: 'Web addresses, features, plan limits' };
   /* An address from before lands on the page that holds what it did, the
      card scrolled into view: every page of 2026-11-29 (now a card) and
@@ -2549,39 +2569,62 @@
     });
   }
 
-  /* ---- Sources (2026-12-07) ---------------------------------------------
-     Where a candidate or a lead came from (QR: "build sources"): a list an
-     area keeps (Hiring, Clients), each a key the records hold and a name;
-     added, renamed, moved up or down, set inactive (offered to nobody, still
-     naming its old records) and, once no record holds it, deleted. One
-     sheet serves both areas. */
+  /* ---- Sources (2026-12-07), Positions and Levels (2026-12-08) ---------
+     Where a candidate or a lead came from (QR: "build sources"), and the
+     positions and levels of the team (audit release 3): each a list of
+     names, added, renamed, moved up or down, set inactive (offered to
+     nobody, still naming its old records) and, once nothing holds it,
+     deleted. One sheet serves every list. A source is its area's key; a
+     position and a level are their id (`p_id`). */
   var SRC_AREA = {
-    hiring: { title: 'Candidate sources', unit: ['candidate', 'candidates'], col: 'Candidates', hint: 'Facebook' },
-    clients: { title: 'Lead sources', unit: ['client', 'clients'], col: 'Clients', hint: 'Google' }
+    hiring: { title: 'Candidate sources', noun: 'source', unit: ['candidate', 'candidates'], col: 'Candidates', hint: 'Facebook', name: 40,
+      fn: { list: 'sources_list', save: 'source_save', active: 'source_set_active', move: 'source_move', del: 'source_delete' } },
+    clients: { title: 'Lead sources', noun: 'source', unit: ['client', 'clients'], col: 'Clients', hint: 'Google', name: 40,
+      fn: { list: 'sources_list', save: 'source_save', active: 'source_set_active', move: 'source_move', del: 'source_delete' } },
+    positions: { title: 'Positions', noun: 'position', unit: ['colleague', 'colleagues'], col: 'Colleagues', hint: 'Graphic Designer', name: 80, byId: true,
+      fn: { list: 'positions_list', save: 'position_save', active: 'position_set_active', move: 'position_move', del: 'position_delete' } },
+    levels: { title: 'Levels', noun: 'level', unit: ['colleague', 'colleagues'], col: 'Colleagues', hint: 'Senior', name: 40, byId: true,
+      fn: { list: 'levels_list', save: 'level_save', active: 'level_set_active', move: 'level_move', del: 'level_delete' } }
   };
   var src = { area: 'hiring', rows: null, err: null };
+  /* What a list's read and each act send: a source names its area. */
+  function srcArgs(area, more) { return Object.assign(SRC_AREA[area].byId ? {} : { p_area: area }, more || {}); }
+  function srcRowKey(x) { return SRC_AREA[src.area].byId ? x.id : x.key; }
+  function srcWho(x) { return SRC_AREA[src.area].byId ? { p_id: x.id } : { p_key: x.key }; }
+  /* How many a row holds, as its column counts them, and whether anything
+     holds it at all (a removed colleague, a letter or a group of the
+     access grid included), so Delete is offered only where it would go. */
+  function srcUsed(x) { return SRC_AREA[src.area].byId ? (x.colleagues || 0) : (x.used || 0); }
+  function srcHeld(x) { return src.area === 'positions' ? (x.held || 0) : src.area === 'levels' ? (x.groups || 0) : (x.used || 0); }
   function srcLine(area) {
-    return db.rpc('sources_list', { p_area: area }).then(function (r) {
-      if (r.error || !Array.isArray(r.data)) throw r.error || new Error('sources');
+    var ar = SRC_AREA[area];
+    return db.rpc(ar.fn.list, srcArgs(area)).then(function (r) {
+      if (r.error || !Array.isArray(r.data)) throw r.error || new Error(area);
       var on = r.data.filter(function (x) { return x.active; }).length, off = r.data.length - on;
-      return parts([plural(on, 'source', 'sources')].concat(off ? [off + ' inactive'] : []));
+      return parts([plural(on, ar.noun, ar.noun + 's')].concat(off ? [off + ' inactive'] : []));
     });
   }
-  var SRC_SAID = {
-    denied: window.ADspaceWords.line.noSettings, 'bad-name': 'Enter a name of 2 to 40 characters.',
-    taken: 'A source with this name already exists.', 'not-found': 'This source no longer exists. The latest list is now shown.',
-    'bad-area': 'Not saved.'
-  };
   function srcSaid(r) {
-    var d = r && r.data, e = r && (r.error || (d && d.error));
+    var d = r && r.data, e = r && (r.error || (d && d.error)), ar = SRC_AREA[src.area];
     if (!e) return '';
     if (e.message) return /function|schema cache/i.test(e.message) ? window.ADspaceWords.line.notYet : e.message;
-    if (e === 'in-use') { var u = SRC_AREA[src.area].unit; return plural(d.used || 0, u[0], u[1]) + ' came from this source, so it cannot be deleted. Set it inactive instead.'; }
-    return SRC_SAID[e] || 'Not saved.';
+    if (e === 'in-use') {
+      if (src.area === 'positions') return 'This position is used by a colleague, candidate or letter, so it cannot be deleted. Set it inactive instead.';
+      if (src.area === 'levels') {
+        return d.colleagues && !r.deleting ? plural(d.colleagues, 'colleague is', 'colleagues are') + ' at this level. Place them at another level in Team › Access first.'
+          : 'Team › Access uses this level, so it cannot be deleted. Set it inactive instead.';
+      }
+      return plural(d.used || 0, ar.unit[0], ar.unit[1]) + ' came from this source, so it cannot be deleted. Set it inactive instead.';
+    }
+    if (e === 'denied' || e === 'admin-only') return ar.byId ? 'You do not have permission to change ' + ar.noun + 's. Please ask an admin.' : window.ADspaceWords.line.noSettings;
+    if (e === 'bad-name') return 'Enter a name of 2 to ' + ar.name + ' characters.';
+    if (e === 'taken') return 'A ' + ar.noun + ' with this name already exists.';
+    if (e === 'not-found') return 'This ' + ar.noun + ' no longer exists. The latest list is now shown.';
+    return 'Not saved.';
   }
   function srcMsg(text, tone) { var m = $('srcMsg'); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
   function readSrc(done) {
-    db.rpc('sources_list', { p_area: src.area }).then(function (r) {
+    db.rpc(SRC_AREA[src.area].fn.list, srcArgs(src.area)).then(function (r) {
       if (r.error || (r.data && r.data.error)) throw r.error || new Error(r.data.error);
       src.rows = r.data || []; src.err = null;
     }).catch(function (e) { src.rows = null; src.err = e; }).then(function () { if (done) done(); });
@@ -2591,9 +2634,10 @@
   function srcChanged(text) {
     return new Promise(function (ok) {
       readSrc(function () {
-        paintSrc(); readLine(src.area === 'hiring' ? 'hirsources' : 'clisources'); srcMsg(text, 'ok');
+        paintSrc(); readLine({ hiring: 'hirsources', clients: 'clisources' }[src.area] || src.area); srcMsg(text, 'ok');
         var A = window.ADspaceAdmin;
-        if (A && A.sourcesReload) A.sourcesReload();
+        if (!SRC_AREA[src.area].byId && A && A.sourcesReload) A.sourcesReload();
+        if (SRC_AREA[src.area].byId && A && A.jobListsReload) A.jobListsReload();
         ok('');
       });
     });
@@ -2607,16 +2651,16 @@
       return;
     }
     if (!src.rows) { window.ADspaceState.skeleton(box, 4); return; }
-    $('srcCount').textContent = plural(src.rows.length, 'source', 'sources');
-    if (!src.rows.length) { box.innerHTML = ''; window.ADspaceState.emptyLine(box, 'No sources.'); return; }
+    $('srcCount').textContent = plural(src.rows.length, ar.noun, ar.noun + 's');
+    if (!src.rows.length) { box.innerHTML = ''; window.ADspaceState.emptyLine(box, 'No ' + ar.noun + 's.'); return; }
     var last = src.rows.length - 1;
-    box.innerHTML = '<div class="ind-row ind-head is-src" aria-hidden="true"><span>Source</span><span>' + esc(ar.col) + '</span><span>Status</span><span></span></div>' +
+    box.innerHTML = '<div class="ind-row ind-head is-src" aria-hidden="true"><span>' + esc(ar.noun.charAt(0).toUpperCase() + ar.noun.slice(1)) + '</span><span>' + esc(ar.col) + '</span><span>Status</span><span></span></div>' +
       src.rows.map(function (x, i) {
-        var n = x.used || 0;
-        return '<div class="ind-row is-src src-row' + (x.active ? '' : ' is-past') + '" data-key="' + esc(x.key) + '">' +
+        var n = srcUsed(x);
+        return '<div class="ind-row is-src src-row' + (x.active ? '' : ' is-past') + '" data-key="' + esc(srcRowKey(x)) + '">' +
           '<span class="ind-name src-name">' + esc(x.name) + '</span>' +
           '<span class="ind-n src-n">' + n + '<span class="ind-unit"> ' + (n === 1 ? ar.unit[0] : ar.unit[1]) + '</span></span>' +
-          /* The exception alone, as Departments: an active source says nothing. */
+          /* The exception alone, as Departments: an active row says nothing. */
           '<span class="src-on">' + (x.active ? '' : '<span class="chip-state is-off">Inactive</span>') + '</span>' +
           '<span class="ind-acts"><button class="iconbtn" type="button" data-r="edit" aria-label="Edit ' + esc(x.name) + '" title="Edit">' + PEN + '</button>' +
           '<span class="team-act"><button class="kmenu-btn" type="button" data-r="menu" aria-label="More actions for ' + esc(x.name) + '" aria-expanded="false">' +
@@ -2625,24 +2669,26 @@
             (i > 0 ? '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-r="up">Move up</button>' : '') +
             (i < last ? '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-r="down">Move down</button>' : '') +
             '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-r="active">' + (x.active ? 'Set inactive' : 'Set active') + '</button>' +
-            /* Offered only where it would go through: no record holds it. */
-            (n ? '' : '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-r="delete" data-need="team.settings:manage">Delete</button>') +
+            /* Offered only where it would go through: nothing holds it. */
+            (srcHeld(x) ? '' : '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-r="delete"' + (ar.byId ? '' : ' data-need="team.settings:manage"') + '>Delete</button>') +
           '</div></span></span></div>';
       }).join('');
   }
   function srcShut() { shutMenus('#srcList', 'r'); }
   function srcAsk(x) {
+    var ar = SRC_AREA[src.area];
     window.ADspaceConfirm.ask({
-      title: x ? 'Edit source' : 'Add source', go: 'Save', wait: true,
-      fields: [{ name: 'name', label: 'Name', value: x ? x.name : '', placeholder: SRC_AREA[src.area].hint, required: true }]
+      title: (x ? 'Edit ' : 'Add ') + ar.noun, go: 'Save', wait: true,
+      fields: [{ name: 'name', label: 'Name', value: x ? x.name : '', placeholder: ar.hint, required: true }]
     }, function (v) {
-      return db.rpc('source_save', { p_area: src.area, p_key: x ? x.key : null, p_name: v.name }).then(function (r) {
+      var who = x ? srcWho(x) : (ar.byId ? { p_id: null } : { p_key: null });
+      return db.rpc(ar.fn.save, srcArgs(src.area, Object.assign(who, { p_name: v.name }))).then(function (r) {
         return srcSaid(r) || srcChanged(x ? 'Saved.' : 'Added.');
       }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
     });
   }
   function srcDo(fn, args, said) {
-    db.rpc(fn, Object.assign({ p_area: src.area }, args)).then(function (r) {
+    db.rpc(fn, srcArgs(src.area, args)).then(function (r) {
       var bad = srcSaid(r);
       if (bad) { srcMsg(bad); if (r.data && r.data.error === 'not-found') readSrc(paintSrc); return; }
       srcChanged(said);
@@ -2651,15 +2697,18 @@
   function srcDelete(x) {
     window.ADspaceConfirm.ask({ title: 'Delete', body: x.name + ' will be deleted. This cannot be undone.', go: 'Delete', tone: 'danger', wait: true },
       function () {
-        return db.rpc('source_delete', { p_area: src.area, p_key: x.key }).then(function (r) {
+        return db.rpc(SRC_AREA[src.area].fn.del, srcArgs(src.area, srcWho(x))).then(function (r) {
+          r.deleting = true;
           return srcSaid(r) || srcChanged('Deleted.');
         }).catch(function (e) { return (e && e.message) || 'Not deleted. Please try again.'; });
       });
   }
   function openSrc(area, opener) {
-    if (!biz() || !SRC_AREA[area]) return;
+    var ar = SRC_AREA[area];
+    if (!ar || !(ar.byId ? admin() : biz())) return;
     if (src.area !== area) { src.area = area; src.rows = null; src.err = null; }
-    $('srcHead').textContent = SRC_AREA[area].title;
+    $('srcHead').textContent = ar.title;
+    $('srcAdd').textContent = 'Add ' + ar.noun;
     srcMsg('');
     paintSrc();
     window.ADspaceSheet.show($('srcSheet'), { opener: opener });
@@ -2676,9 +2725,9 @@
       var b = e.target.closest('[data-r]');
       if (!b) return;
       var row = b.closest('.src-row'), key = row && row.getAttribute('data-key');
-      var x = (src.rows || []).filter(function (y) { return y.key === key; })[0];
+      var x = (src.rows || []).filter(function (y) { return srcRowKey(y) === key; })[0];
       if (!x) return;
-      var k = b.getAttribute('data-r');
+      var k = b.getAttribute('data-r'), ar = SRC_AREA[src.area];
       if (k === 'menu') {
         e.stopPropagation();
         var mn = row.querySelector('[data-menu]'), open = mn.hidden;
@@ -2689,9 +2738,148 @@
       }
       srcShut(); srcMsg('');
       if (k === 'edit') srcAsk(x);
-      if (k === 'up' || k === 'down') srcDo('source_move', { p_key: x.key, p_step: k === 'up' ? -1 : 1 }, 'Moved.');
-      if (k === 'active') srcDo('source_set_active', { p_key: x.key, p_on: !x.active }, x.active ? 'Source set inactive.' : 'Source set active.');
+      if (k === 'up' || k === 'down') srcDo(ar.fn.move, Object.assign(srcWho(x), { p_step: k === 'up' ? -1 : 1 }), 'Moved.');
+      if (k === 'active') {
+        var noun = ar.noun.charAt(0).toUpperCase() + ar.noun.slice(1);
+        srcDo(ar.fn.active, Object.assign(srcWho(x), { p_on: !x.active }), noun + (x.active ? ' set inactive.' : ' set active.'));
+      }
       if (k === 'delete') srcDelete(x);
+    });
+  }
+
+  /* ---- Platforms (2026-12-08) -------------------------------------------
+     The one list of platforms (audit release 5): an account, a post, a
+     creator's booking and an advertising budget name a platform from it.
+     Each a key the records hold, a name (中文 where it differs) and what
+     it is used for; added, renamed, moved up or down, set inactive
+     (offered to nobody, still naming its old records) and, once no record
+     holds it, deleted. As Sources. */
+  var plat = { rows: null, err: null };
+  var PLAT_KIND = [['social', 'Accounts and posts'], ['ads', 'Advertising'], ['both', 'Both']];
+  var PLAT_SAID = {
+    denied: window.ADspaceWords.line.noSettings, 'bad-name': 'Enter a name of 40 characters at most.',
+    'bad-name-zh': 'Enter a Chinese name of 40 characters at most.', 'bad-kind': 'Choose what the platform is used for.',
+    taken: 'A platform with this name already exists.', 'not-found': 'This platform no longer exists. The latest list is now shown.',
+    fixed: 'Other cannot be renamed or deleted. Only its Chinese name can be changed.'
+  };
+  function platSaid(r) {
+    var d = r && r.data, e = r && (r.error || (d && d.error));
+    if (!e) return '';
+    if (e.message) return /function|schema cache/i.test(e.message) ? window.ADspaceWords.line.notYet : e.message;
+    if (e === 'in-use') return 'Used in ' + plural(d.used || 0, 'place', 'places') + ', so it cannot be deleted. Set it inactive instead.';
+    return PLAT_SAID[e] || 'Not saved.';
+  }
+  function platMsg(text, tone) { var m = $('platMsg'); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
+  function readPlat(done) {
+    db.rpc('platforms_list').then(function (r) {
+      if (r.error || !Array.isArray(r.data)) throw r.error || new Error((r.data && r.data.error) || 'platforms');
+      plat.rows = r.data; plat.err = null;
+    }).catch(function (e) { plat.rows = null; plat.err = e; }).then(function () { if (done) done(); });
+  }
+  /* After a change: the sheet, its Settings row and the page's one copy. */
+  function platChanged(text) {
+    return new Promise(function (ok) {
+      readPlat(function () {
+        paintPlat(); readLine('platforms'); platMsg(text, 'ok');
+        window.ADspaceAPI.platforms(true).catch(function () {});
+        ok('');
+      });
+    });
+  }
+  function platKindWord(x) { return x.social && x.ads ? 'Both' : x.ads ? 'Advertising' : 'Accounts and posts'; }
+  function paintPlat() {
+    var box = $('platList');
+    if (!box) return;
+    if (plat.err) {
+      window.ADspaceState.failLine(box, 'Platforms', (plat.err && plat.err.message) || '', function () { readPlat(paintPlat); });
+      return;
+    }
+    if (!plat.rows) { window.ADspaceState.skeleton(box, 4); return; }
+    $('platCount').textContent = plural(plat.rows.length, 'platform', 'platforms');
+    if (!plat.rows.length) { box.innerHTML = ''; window.ADspaceState.emptyLine(box, 'No platforms.'); return; }
+    var last = plat.rows.length - 1;
+    box.innerHTML = '<div class="ind-row ind-head is-plat" aria-hidden="true"><span>Platform</span><span>中文</span><span>Used for</span><span>Status</span><span></span></div>' +
+      plat.rows.map(function (x, i) {
+        return '<div class="ind-row is-plat plat-row' + (x.active ? '' : ' is-past') + '" data-key="' + esc(x.key) + '">' +
+          '<span class="ind-name">' + esc(x.name) + '</span>' +
+          '<span class="ind-zh">' + (x.name_zh ? esc(x.name_zh) : '<span class="ind-none">—</span>') + '</span>' +
+          '<span class="plat-kind">' + esc(platKindWord(x)) + '</span>' +
+          '<span class="src-on">' + (x.active ? '' : '<span class="chip-state is-off">Inactive</span>') + '</span>' +
+          '<span class="ind-acts"><button class="iconbtn" type="button" data-r="edit" aria-label="Edit ' + esc(x.name) + '" title="Edit">' + PEN + '</button>' +
+          '<span class="team-act"><button class="kmenu-btn" type="button" data-r="menu" aria-label="More actions for ' + esc(x.name) + '" aria-expanded="false">' +
+            window.ADspaceIcons.glyph('more') + '</button>' +
+          '<div class="kmenu" data-menu hidden role="menu">' +
+            (i > 0 ? '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-r="up">Move up</button>' : '') +
+            (i < last ? '<button class="kmenu-item" data-g="1" type="button" role="menuitem" data-r="down">Move down</button>' : '') +
+            (x.key === 'other' ? '' : '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-r="active">' + (x.active ? 'Set inactive' : 'Set active') + '</button>') +
+            /* Offered only where it would go through: no record holds it. */
+            (x.used || x.key === 'other' ? '' : '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-r="delete" data-need="team.settings:manage">Delete</button>') +
+          '</div></span></span></div>';
+      }).join('');
+  }
+  function platShut() { shutMenus('#platList', 'r'); }
+  function platAsk(x) {
+    var kind = x ? (x.social && x.ads ? 'both' : x.ads ? 'ads' : 'social') : 'social';
+    window.ADspaceConfirm.ask({
+      title: x ? 'Edit platform' : 'Add platform', go: 'Save', wait: true,
+      fields: [{ name: 'name', label: 'Name', value: x ? x.name : '', placeholder: 'Pinterest', required: true, half: true },
+               { name: 'zh', label: 'Chinese name', value: x ? x.name_zh || '' : '', placeholder: 'Optional', required: false, half: true },
+               { name: 'kind', label: 'Used for', choices: PLAT_KIND, value: kind }]
+    }, function (v) {
+      return db.rpc('platform_save', { p_key: x ? x.key : null, p_name: v.name, p_name_zh: v.zh || null, p_kind: v.kind }).then(function (r) {
+        return platSaid(r) || platChanged(x ? 'Saved.' : 'Added.');
+      }).catch(function (e) { return (e && e.message) || 'Not saved.'; });
+    });
+  }
+  function platDo(fn, args, said) {
+    db.rpc(fn, args).then(function (r) {
+      var bad = platSaid(r);
+      if (bad) { platMsg(bad); if (r.data && r.data.error === 'not-found') readPlat(paintPlat); return; }
+      platChanged(said);
+    }).catch(function (e) { platMsg((e && e.message) || 'Not saved.'); });
+  }
+  function platDelete(x) {
+    window.ADspaceConfirm.ask({ title: 'Delete', body: x.name + ' will be deleted. This cannot be undone.', go: 'Delete', tone: 'danger', wait: true },
+      function () {
+        return db.rpc('platform_delete', { p_key: x.key }).then(function (r) {
+          return platSaid(r) || platChanged('Deleted.');
+        }).catch(function (e) { return (e && e.message) || 'Not deleted. Please try again.'; });
+      });
+  }
+  function openPlat(opener) {
+    if (!biz()) return;
+    platMsg('');
+    paintPlat();
+    window.ADspaceSheet.show($('platSheet'), { opener: opener });
+    readPlat(paintPlat);
+  }
+  var platWired = false;
+  function wirePlat() {
+    if (platWired || !$('platSheet')) return;
+    platWired = true;
+    $('platCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
+    $('platClose').addEventListener('click', function () { $('platCancel').click(); });
+    $('platAdd').addEventListener('click', function () { platMsg(''); platAsk(null); });
+    $('platList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-r]');
+      if (!b) return;
+      var row = b.closest('.plat-row'), key = row && row.getAttribute('data-key');
+      var x = (plat.rows || []).filter(function (y) { return y.key === key; })[0];
+      if (!x) return;
+      var k = b.getAttribute('data-r');
+      if (k === 'menu') {
+        e.stopPropagation();
+        var mn = row.querySelector('[data-menu]'), open = mn.hidden;
+        platShut();
+        mn.hidden = !open; b.setAttribute('aria-expanded', String(open));
+        if (open) window.ADspaceMenu.place(b, mn);
+        return;
+      }
+      platShut(); platMsg('');
+      if (k === 'edit') platAsk(x);
+      if (k === 'up' || k === 'down') platDo('platform_move', { p_key: x.key, p_step: k === 'up' ? -1 : 1 }, 'Moved.');
+      if (k === 'active') platDo('platform_set_active', { p_key: x.key, p_on: !x.active }, x.active ? 'Platform set inactive.' : 'Platform set active.');
+      if (k === 'delete') platDelete(x);
     });
   }
 
@@ -3390,6 +3578,7 @@
     readHol(paintHol);
   }
   function biz() { return may('team.settings'); }
+  function admin() { var A = window.ADspaceAdmin; return Boolean(A && A.isAdmin && A.isAdmin()); }
   var holWired = false;
   function wireHol() {
     if (holWired || !$('holSheet')) return;
@@ -3665,6 +3854,7 @@
   wireHol();
   wireDeps();
   wireSrc();
+  wirePlat();
   wireInd();
   wireWd();
   wirePg();

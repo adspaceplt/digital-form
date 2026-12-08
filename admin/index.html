@@ -2823,10 +2823,6 @@
               <input class="input" id="optionSearch" type="search" placeholder="Name or handle" aria-label="Search creators" autocomplete="off" data-nodraft>
               <select class="select" id="optionPlatform" aria-label="Platform" data-nodraft>
                 <option value="all">All platforms</option>
-                <option value="xhs">rednote</option>
-                <option value="instagram">Instagram</option>
-                <option value="tiktok">TikTok</option>
-                <option value="facebook">Facebook</option>
               </select>
             </div>
             <div class="sheet-body">
@@ -3079,10 +3075,6 @@
           </span>
           <select class="select select-sm" id="rosterPlatform" aria-label="Filter by platform">
             <option value="all">All platforms</option>
-            <option value="xhs">rednote</option>
-            <option value="instagram">Instagram</option>
-            <option value="tiktok">TikTok</option>
-            <option value="facebook">Facebook</option>
           </select>
           <select class="select select-sm" id="rosterPay" aria-label="Filter by payment details" data-default="all">
             <option value="all">All payment details</option>
@@ -4403,7 +4395,7 @@
               </div>
               <div class="row fgrid">
                 <div><label class="field-label" for="tmDesig">Position</label>
-                  <input class="input" id="tmDesig" placeholder="Production Executive"></div>
+                  <select class="select" id="tmDesig"></select></div>
                 <div><label class="field-label" for="tmMobile">Mobile</label>
                   <input class="input" id="tmMobile" type="tel" inputmode="tel" placeholder="012-345 6789"></div>
               </div>
@@ -6616,6 +6608,26 @@ raya-2026        https://example.com/raya"></textarea>
     </div>
   </div>
 </div>
+<!-- Platforms (2026-12-08): the one list (js/settings.js). -->
+<div class="sheet" id="platSheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="platHead">
+    <div class="sheet-head">
+      <h3 id="platHead">Platforms</h3>
+      <button class="iconbtn" id="platClose" type="button" aria-label="Close">
+        <svg aria-hidden="true" data-ic="x"></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="msg" id="platMsg" role="status"></p>
+      <div class="tax-bar"><span class="tax-count" id="platCount"></span>
+        <span class="tax-acts"><button class="btn btn-sm" id="platAdd" type="button">Add platform</button></span></div>
+      <div id="platList"></div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-quiet" id="platCancel" type="button">Close</button>
+    </div>
+  </div>
+</div>
 <!-- Interview scorecards (2026-11-17, release H2 step C): a position's
      criteria, Standard for any other position (js/hiring.js). -->
 <div class="sheet" id="hscSheet" hidden>
@@ -7261,7 +7273,7 @@ raya-2026        https://example.com/raya"></textarea>
         <h4 class="fsec-h">Application</h4>
         <div class="row fgrid">
           <div><label class="field-label" for="hirPosition">Position</label>
-            <input class="input" id="hirPosition" aria-required="true" maxlength="80" list="hirPositions" placeholder="Graphic Designer"><datalist id="hirPositions"></datalist></div>
+            <select class="select" id="hirPosition" aria-required="true"></select></div>
           <div><label class="field-label" for="hirSource">Source</label>
             <select class="select" id="hirSource" aria-required="true">
               <option value="">Choose a source</option>

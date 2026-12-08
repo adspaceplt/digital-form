@@ -57,19 +57,37 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   function's first call) and its versions refuse; the Sales, Clients and
   Operations charts read under each table's own policies, as the Dashboard
   does (`tests/analyticsswitchsql.js`, `perms`, `viewonly`).
-- Cash flow (`tab=cash`, CASH FLOW 2026-12-01; the user approving one
-  source, one overdue rule): drawn at Clients: Billing Full control with
-  Bukku on (`analyticsTab('cash')`), no period (its spans are its own), a
-  currency select in the bar where more than one is held. One read,
-  `payments_cash_flow`: Act now Receivable, Payable (overdue in red) and
-  the 13 weeks' net; This week the 13 weeks from this Monday (a chart, By
-  type beside it: clients, suppliers, creators, other bills ahead and paid,
-  expenses paid alone), Week by week full width (an overdue part in red
-  under this week's figure; Net hidden under 640px), Slowest payers (each
-  opening Clients › Payments searched, `adspace-pyn-find`); Monthly review
-  12 months paid in full by the day paid, and other bills and expenses by
-  account. Open documents alone, each instalment on its date, an overdue
-  one in this week; nothing averaged or projected (`tests/cashflow.js`).
+- Cash flow (`tab=cash`, CASH FLOW 2026-12-01, CASH FLOW FORECAST
+  2026-12-08; QR: "imagine a listed company's report"): drawn at Clients:
+  Billing Full control with Bukku on (`analyticsTab('cash')`), no period
+  (its spans are its own), a currency select in the bar where more than one
+  is held. One read, `payments_cash_flow`, its lead line Excludes payroll.
+  and, with no Bukku bank balance held (`bank` false), that closing cash
+  starts at nil. Act now: Receivable (against 30 days ago), Days to collect
+  (unpaid at a month end over the 90 days' invoicing before it, times 90;
+  against last month and the 12-month median, its trend), the 13 weeks'
+  net (against the last 13 weeks as paid), Payable; overdue in red. This
+  week: the 13 weeks from this Monday as a chart beside Receivables by age
+  (Not yet due, 1 to 30, 31 to 60, 61 to 90, Over 90 days, amount, count
+  and share, against 30 days ago; By client in a fold, each opening
+  Clients › Payments searched), Week by week in whole units (In and Out
+  with their overdue and expected parts, Net hidden under 640px, Closing
+  the running net), Slowest payers (days late, share paid late, overdue
+  since, a risk mark: a point each for average days late at
+  `cash_risk_days`, a share paid late at `cash_risk_late_pct` and an overdue
+  older than `cash_risk_days`, two with money owed High risk, else Watch;
+  only the first `cash_risk_top` High risk red, the rest words; the median
+  client's days late in the card's line). Monthly review: Days to collect
+  over 12 points, 12 months paid, By type, other bills and expenses by
+  account. The forecast: each open instalment on its due date moved by its
+  payer's average days late over 12 months (still past, this week);
+  billing, bills and expenses that recur every month of the last
+  `cash_recurring_months` full months expected again on their usual day at
+  their median month, after their usual days to pay (the agency's costs
+  only for a colleague seeing every client); creator bookings posted with a
+  fee and no bill on their Pay by; each week's expected part said
+  (`tests/cashflow.js`, `cashflowsql.js`). The four settings are Settings,
+  Clients: Analytics.
 - Tabs (`tab=`, Sales left out; the view strip, a swipe, the arrows), each
   drawn where its section is at Full Access: Sales (Clients and Leads),
   Clients (Clients); no tab for a section until it holds a trend's history
