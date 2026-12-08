@@ -154,6 +154,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   criteria names (`names`, kept in a confirmed snapshot); Confirm waits
   for each one's scores; with none, `no-departments`. The maxima stay 25,
   25, 20, 15, 15.
+- The figures eye (`docs/rules/components.md`, Figures a reader may hide)
+  stands in each view's bar and over My records' Reviews: every score,
+  grade, reward, prize, amount and total a list draws is `perf-fig`; the
+  review sheet never hides, so a review run while sharing the screen
+  keeps its own scores readable and the other colleagues' rows behind it
+  hidden (QR, 2026-12-08; `tests/perfui.js`).
 - Months start from June 2026. The padlock sits at the right end of the tab
   row, outside the strip (`.tabline`), never inside it as a third tab.
 - The print is drawn in the browser on the letterhead and never stored. It

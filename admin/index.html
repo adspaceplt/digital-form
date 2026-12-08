@@ -4696,6 +4696,7 @@
                 <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="people:performance" data-need="team.performance:work">Settings</button>
                 <button class="btn btn-sm" id="perfRosterBtn" type="button" data-need="team.performance:work">Review list</button>
                 <button class="btn btn-sm" id="perfPrintMonth" type="button">Download</button>
+                <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
               </span>
             </span>
           </div>
@@ -4709,6 +4710,7 @@
                 <span class="cmdbar-quiet"><span class="cmdbar-count" id="rwQCount"></span></span>
                 <span class="cmdbar-acts">
                   <button class="btn btn-sm" id="rwQReopen" type="button" data-need="team.performance:manage" hidden>Reopen</button>
+                  <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
                   <button class="btn btn-sm btn-primary" id="rwQConfirm" type="button" data-need="team.performance:work" hidden><svg aria-hidden="true" data-ic="check"></svg>Confirm quarter</button>
                 </span>
               </span>
@@ -4723,6 +4725,7 @@
                 <span class="cmdbar-quiet"><span class="cmdbar-count" id="rwPCount"></span></span>
                 <span class="cmdbar-acts">
                   <button class="btn btn-sm" id="rwPReopen" type="button" data-need="team.performance:manage" hidden>Reopen</button>
+                  <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
                   <button class="btn btn-sm btn-primary" id="rwPConfirm" type="button" data-need="team.performance:work" hidden><svg aria-hidden="true" data-ic="check"></svg>Confirm period</button>
                 </span>
               </span>
@@ -4739,6 +4742,7 @@
               <span class="cmdbar-end">
                 <span class="cmdbar-quiet"><span class="cmdbar-count" id="rwCCount"></span></span>
                 <span class="cmdbar-acts">
+                  <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
                   <button class="btn btn-sm btn-primary" id="rwCAdd" type="button" data-need="team.performance:work">Add entry</button>
                 </span>
               </span>
@@ -5631,7 +5635,8 @@
           <button class="acttab btn-sm" data-module="personnel" data-mv="personnel" type="button" aria-pressed="false">Personnel</button>
           <button class="acttab btn-sm" data-mv="assets" type="button" aria-pressed="false">Assets</button>
           <button class="acttab btn-sm acttab-health" data-module="health" data-mv="health" type="button" aria-pressed="false"><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
-        </span></div>
+        </span>
+        <button class="iconbtn btn-sm figs-eye" id="mineFigs" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button></div>
         <div id="mineReviews" data-trace>
           <!-- Rate yourself (js/perf.js, 2026-10-07): a month that has ended,
                until its review is shared; drawn only while one is open. -->
