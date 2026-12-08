@@ -3065,7 +3065,7 @@ main:not(:has([data-shown]:not([hidden]))):not(:has(#ncHost:not(:empty))) > .pag
 .booking-head b { font-size: 15px; font-weight: 600; letter-spacing: -.01em; min-width: 0; }
 /* The state hangs off the right of the card, not off the end of the name.
    Trailing the name it started at a different x on every card — 恩比 put it at
-   205px and Vini168小队长 at 325px — so a column of cards could not be read
+   205px and Demo168示例名 at 325px — so a column of cards could not be read
    down for where each one has got to, which is the one thing the chip is for.
    Whatever follows it (a Replacement tag) travels with it. */
 .booking-head > .chip-state, .booking-head > .tone { margin-left: auto; }

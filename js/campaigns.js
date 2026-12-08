@@ -257,7 +257,7 @@
   /* What tells two creators apart is not what they are, it is what they have
      done. Five rows reading rednote · RM 360 differ in nothing but a name, and
      a monogram cannot rescue that: most of this roster is Chinese names, so a
-     first character disc gave 是yy呀 and 是甜甜啊 the same grey circle. The
+     first character disc gave 是ab呀 and 是示例啊 the same grey circle. The
      record is the differentiator a campaign is planned on, so the row carries
      it: how many campaigns they have run for us, when they last shot, and
      whether they are on one right now. */
@@ -2985,7 +2985,7 @@
   /* The campaign opens on who it is for. The mark is the client's own logo
      where we hold one and their initials where we do not, exactly as the
      client record draws it; `ADspaceState.initials` is the one copy of that
-     reading, so "Dale & Cecil" is DC on both screens or on neither. The disc
+     reading, so "Doe & Carter" is DC on both screens or on neither. The disc
      stays light in both themes because a client's logo is their artwork. */
   function paintCampIdentity(c) {
     var mark = $('campMark');

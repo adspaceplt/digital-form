@@ -3626,8 +3626,8 @@ button.appver {
      printed the same date the meta line already carried. */
   .crm-c-ind, .crm-c-own, .crm-c-sales, .crm-c-seen { display: none; }
   /* The one line the phone gets is a summary, not a value cell, so it wraps
-     rather than being cut: "Laman Citra · 10 creators · RM 8,640.00" came out
-     as "Laman Citra · 10 creators · R…", which loses the figure that is the
+     rather than being cut: "Example Gardens · 10 creators · RM 8,640.00" came out
+     as "Example Gardens · 10 creators · R…", which loses the figure that is the
      reason the line carries it. */
   .crm-c-meta {
     display: block; grid-area: meta; font-size: 12.5px;
@@ -3919,7 +3919,7 @@ button.appver {
    list whose every value is stacked against the left margin has to be read
    line by line before it can be scanned. The disc that used to start the row
    is gone: it was there to make a row findable by eye, and on a roster of
-   Chinese names a first character index gives 是yy呀 and 是甜甜啊 the same
+   Chinese names a first character index gives 是ab呀 and 是示例啊 the same
    circle, which is the very failure that ruled out an alphabetical band. */
 /* The record column carries a campaign's name now, not a bare count, so it is
    measured against one: 200px holds `Promote Newly La… +2 · Sept 2026` at

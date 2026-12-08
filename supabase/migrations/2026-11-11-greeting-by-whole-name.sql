@@ -2,8 +2,8 @@
 -- GREETING BY WHOLE NAME — every WhatsApp greeting says the person's whole
 -- name, never its first word (2026-11-11)
 -- ===========================================================================
--- WHY (the user, 2026-11-11: "the name kept being cut short. Kai Sin but
--- Kai only"): a contact with no salutation, a creator and a colleague were
+-- WHY (the user, 2026-11-11: "the name kept being cut short. Mei Ling but
+-- Mei only"): a contact with no salutation, a creator and a colleague were
 -- greeted by the first word of their name, which cuts a Chinese name.
 --
 -- WHAT CHANGED
@@ -27,7 +27,7 @@ create or replace function public.contact_greeting(p_salutation text, p_name tex
 returns text
 language sql immutable set search_path = public as $$
   -- A salutation is said once, however the name was keyed (one set replaces
-  -- the one the name opens on); with none, the whole name (Kai Sin, never Kai).
+  -- the one the name opens on); with none, the whole name (Mei Ling, never Mei).
   select case when x.s <> '' then public.contact_named(x.s, x.n) else x.n end
     from (select btrim(coalesce(p_salutation, '')) as s,
                  btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')) as n) x

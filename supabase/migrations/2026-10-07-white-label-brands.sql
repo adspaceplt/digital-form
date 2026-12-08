@@ -7,8 +7,8 @@
 -- two. Runs after WHITE LABEL ON THE CLIENT.
 --
 -- WHAT CHANGED (the user, 2026-10-07)
---   The partner is the client (Peakle), and Peakle's own clients (A, B, C)
---   are its brands. A report for Client A must not take Peakle's own month,
+--   The partner is the client (Example Partner), and Example Partner's own clients (A, B, C)
+--   are its brands. A report for Client A must not take Example Partner's own month,
 --   nor share its AI quota with Client B.
 --   1. `client_brands` (RLS on, no policy, no grant): a client's saved
 --      brands, a name each (unique within the client, any case), stood down
