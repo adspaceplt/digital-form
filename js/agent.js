@@ -434,9 +434,12 @@
     submitted: 'Submitted', reviewing: 'Reviewing', changes: 'Changes requested', scheduled: 'Scheduled', posted: 'Posted', completed: 'Completed',
     withdrawn: 'Withdrawn', replaced: 'Withdrawn' };
   var BILL_STATE = { draft: 'Draft in Bukku', processing: 'Awaiting payment', paid: 'Paid', void: 'Voided' };
-  var PLATFORM_WORD = { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
-  var PLATFORM_KEY = { xhs: 'xhs', rednote: 'xhs', '小红书': 'xhs', red: 'xhs', instagram: 'instagram', ig: 'instagram',
-    tiktok: 'tiktok', tt: 'tiktok', facebook: 'facebook', fb: 'facebook' };
+  /* A platform named by any of its words, as its key: Settings' one list
+     (PLATFORMS, 2026-12-08); null for a word it does not hold. */
+  function platformKeyOf(v) {
+    var API = window.ADspaceAPI, k = API.platformKey(v);
+    return k && API.platformList(null, [k]).some(function (p) { return p.key === k; }) ? k : null;
+  }
   var DOC_FAMILY = { quote_cover: 'Quotation Cover', client: 'Client letter', hr: 'HR Letter', other: 'Other document' };
   var HB_CAT = { handbook: 'Employee Handbook', sop: 'SOPs', policy: 'Policies', template: 'Templates and forms', other: 'Other' };
   var MAIL_STATE = { queued: 'Queued', cancelled: 'Cancelled', sending: 'Sending', sent: 'Sent', delivered: 'Delivered', opened: 'Opened', bounced: 'Bounced',
@@ -548,7 +551,7 @@
     /* The Creators List: by name, Creator ID, platform or rate. */
     find_creators: function (a) {
       if (!may('campaigns.creators')) return Promise.resolve(noAccess('creators', 'Creators'));
-      var plat = PLATFORM_KEY[String(a.platform || '').toLowerCase().trim()] || null;
+      var plat = platformKeyOf(a.platform);
       var q = db.from('creators').select('id, name, creator_code, client_rate, active, creator_profiles(platform)');
       var words0 = clean(a.query || '');
       if (words0.length >= 2) {
@@ -563,7 +566,7 @@
             (!plat || (c.creator_profiles || []).some(function (p) { return p.platform === plat; }));
         }).map(function (c) {
           var ps = [];
-          (c.creator_profiles || []).forEach(function (p) { var w = PLATFORM_WORD[p.platform] || p.platform; if (ps.indexOf(w) < 0) ps.push(w); });
+          (c.creator_profiles || []).forEach(function (p) { var w = window.ADspaceAPI.platformWord(p.platform); if (ps.indexOf(w) < 0) ps.push(w); });
           return { creator_id: c.id, name: c.name, creator_id_code: c.creator_code || null, platforms: ps,
             rate: c.client_rate != null ? amt(c.client_rate) : null, active: c.active !== false };
         });
