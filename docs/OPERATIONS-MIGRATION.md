@@ -31,9 +31,9 @@ client's record.
 
 | In the sheet | Client |
 |---|---|
-| `D&C` | Dale & Cecil |
-| `HKL` | HKL Lim |
-| `SPS` | S P Setia |
+| `D&C` | Doe & Carter |
+| `XYZ` | XYZ Example |
+| `SPS` | Example Property |
 
 Extend the table during the dry run. A row whose client is not in it is not
 imported; it goes to the manual-review list.

@@ -4,7 +4,7 @@
 -- Safe to run twice. Rollback at the foot. Mirrored byte for byte in
 -- supabase/schema.sql under the same banner; tests/smsql.js compares the two.
 --
--- WHY (the user, 2026-10-25, of Roro's September report: "does it show and
+-- WHY (the user, 2026-10-25, of Example Shop's September report: "does it show and
 -- include the roas data and commentary?"): a Sales ad held its purchases and
 -- its cost per purchase, never what the purchases were worth, so no return
 -- could be read.

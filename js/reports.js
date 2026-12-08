@@ -770,7 +770,7 @@
     return { n: n, of: 1 + groups.length };
   }
   /* Every amount the Advertising Report's commentary states is one the
-     report itself holds (2026-11-13: CraftStone's October summary read
+     report itself holds (2026-11-13: Example Stone's October summary read
      S$11.62 a lead where its own tables read S$12.19). The figures it may
      say: each ad's spend, cost per result and purchase value; each
      objective's spend and cost per result, every ad counted (and with a
@@ -883,7 +883,7 @@
       if (st.open && st.open.id === r.id && done) done();
     }).catch(function () { st.prevText = { id: r.id, text: '' }; if (done) done(); });
   }
-  /* Figures add up (2026-11-17, Huna: Step 1 read RM 1,542.54 spent while
+  /* Figures add up (2026-11-17, Example Employment: Step 1 read RM 1,542.54 spent while
      its objectives added up to RM 1,988.48, and nothing said so; the user:
      "whats the purpose of the audit seriously??"). Needs no Meta: Step 1
      never below what its ads add up to, each ad account's figures held and
@@ -899,7 +899,7 @@
     /* A total held against the sum of its parts: each part is rounded to
        the sen on its own (an ad's, an objective's spend), so the sum may
        stand up to half a sen a part above the account's own total, which
-       Meta rounds once (2026-11-18: Laman Waringin's previous period read
+       Meta rounds once (2026-11-18: Example Heights's previous period read
        RM 3,401.38 against three objectives adding up to RM 3,401.40, and
        the report could not be submitted). `parts` is how many were added;
        the total is rounded once too, so the two stand at most half a sen
@@ -4783,7 +4783,7 @@
   var AD_PLATS = [['meta', 'Meta'], ['tiktok', 'TikTok']];
   function adPlat(a) { return a && a.platform === 'tiktok' ? 'tiktok' : 'meta'; }
   function adPlatWord(k) { return k === 'tiktok' ? 'TikTok' : 'Meta'; }
-  /* Ad accounts (2026-11-17, Huna: two ad accounts, Step 1 holding the
+  /* Ad accounts (2026-11-17, Example Employment: two ad accounts, Step 1 holding the
      first one's figures alone). Each ad account's own reach, impressions
      and amount spent sit in `ads_totals.accounts`, by its Account ID with
      its name; with two accounts or more Step 1's impressions and amount
@@ -5142,7 +5142,7 @@
     };
     acctBoxes.forEach(function (sec) { sec.addEventListener('input', paintSums); });
     paintSums();
-    /* The previous period from a published report (2026-11-17, Huna): the
+    /* The previous period from a published report (2026-11-17, Example Employment): the
        figures it was shown with, filled in; typing over one makes them
        typed figures. */
     var from = t.prev_from || null, fromGroups = t.prev_groups || null, filling = false, typed = !!t.prev_typed;
@@ -5777,7 +5777,7 @@
   }
   /* With no Objective column (an export without it), the result type names
      it: Reach and ad recall are awareness, a lead form leads, a link click
-     traffic (2026-11-16, the user: Laman Waringin's reach ads were filed as
+     traffic (2026-11-16, the user: Example Heights's reach ads were filed as
      Leads, the sheet's default). */
   function objectiveOfResult(v) {
     var x = String(v || '').toLowerCase().trim();

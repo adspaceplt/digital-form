@@ -228,8 +228,8 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   does.
 - `ADspaceAPI.phoneWord` (`js/api.js`) is how every phone number reads,
   on every page (+60 12-345 6789, +60 7-123 4567, +65 8123 4567), whatever
-  was typed (2026-11-18, the user: one portal showed 60167690532,
-  0127106561 and +60 16-776 6878); a `tel:` link dials `+{waNumber}`. The
+  was typed (2026-11-18, the user: one portal showed 60120000001,
+  0120000002 and +60 12-000 0003); a `tel:` link dials `+{waNumber}`. The
   stored value keeps what was typed; no page draws it raw (`tests/phones.js`).
 - `ADspaceAPI.openStored(bucket, path, secs)` (`js/api.js`) is the one way
   a file kept in Supabase Storage opens: the tab at the press, a signed

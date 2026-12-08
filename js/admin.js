@@ -4261,7 +4261,7 @@
   }
   var BOOKING = /^campaign\.(stage|file_added|qc|dates|unbooked|reinstated|keyed|unkeyed|review)$/;
   /* Words the first row already says are not said again on the second:
-     "quality checked by Qiao Rou" under Qiao Rou's Quality checked, and
+     "quality checked by Alex Doe" under Alex Doe's Quality checked, and
      "schedule updated" under Schedule updated. Read off rows written before
      the words were dropped as well. */
   function detailOf(a) {
