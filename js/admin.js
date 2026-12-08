@@ -3896,6 +3896,9 @@
     'set.task_unlinked':     ['Task unlinked', '', 'review'],
     'post.added':            ['Posts added', 'is-ok', 'review'],
     'post.edited':           ['Post edited', '', 'review'],
+    'post.combined':         ['Posts combined into a carousel', '', 'review'],
+    'post.split':            ['Carousel split into posts', '', 'review'],
+    'post.restored':         ['Posts restored', '', 'review'],
     'client.handles':        ['Handles updated', '', 'review'],
     'client.profile':        ['Settings updated', '', 'review'],
     'client.drive':          ['Drive folder set', '', 'review'],
@@ -8156,6 +8159,7 @@
      (posts the client approved), Delete (the count typed back). */
   function setPostPicking(on) {
     state.postPick = on ? {} : null;
+    state.postPickN = 0;
     msg('postBulkMsg', '');
     if (state.postView) paintPostStages(); else paintPostBulk();
   }
@@ -8164,6 +8168,11 @@
     return v ? v.posts.filter(function (p) { return state.postPick && state.postPick[p.id]; }) : [];
   }
   function postConfirmable(p) { var r = state.postView && state.postView.latest[p.id]; return !r || r.decision !== 'approved'; }
+  /* A post of pictures alone, a cover aside: what a carousel is made of. */
+  function postPictures(p) {
+    var m = p.media || [];
+    return p.platform !== 'cover' && m.length > 0 && m.every(function (x) { return x && x.type === 'image'; });
+  }
   function postReaskable(p) { var r = state.postView && state.postView.latest[p.id]; return Boolean(r && r.decision === 'approved' && r.source !== 'team'); }
   function paintPostBulk() {
     var bar = $('postBulk');
@@ -8180,6 +8189,7 @@
     all.setAttribute('aria-label', n && n === ids.length ? 'Clear selection' : 'Select every post shown');
     /* An act is drawn once a ticked post can take it, never greyed. */
     var picked = pickedPosts();
+    $('postBulkCombine').hidden = picked.length < 2 || !picked.every(postPictures);
     $('postBulkConfirm').hidden = !(state.batch && state.batch.published) || !picked.some(postConfirmable);
     $('postBulkReask').hidden = !picked.some(postReaskable);
     $('postBulkDelete').hidden = !n;
@@ -8282,6 +8292,76 @@
       });
     });
   }
+  /* COMBINE AND SPLIT (QR, 2026-12-08): saved posts joined into one
+     carousel from the Select bar, and a carousel taken apart from its ⋯,
+     each one act of the database (`post_combine`, `post_split`) whose Undo
+     puts back the rows it kept (`post_restore`), never the page's copy. */
+  function placeName(key) {
+    var hit = PLACEMENTS.filter(function (x) { return x[0] === key; })[0];
+    return hit ? hit[1] : key;
+  }
+  function postById(id) {
+    var list = (state.postView && state.postView.posts) || [];
+    return list.filter(function (x) { return x.id === id; })[0] || null;
+  }
+  function combineSaid(e, d, act) {
+    var k = String(e || '');
+    if (/post_(combine|split|restore)/.test(k) && /(does not exist|Could not find)/i.test(k)) return window.ADspaceWords.line.notYet;
+    var q = d && d.post && postById(d.post), who = q ? postName(q) : 'A post';
+    if (k === 'denied') return 'You do not have permission to ' + act + '. Please ask an admin.';
+    if (k === 'no-post') return 'This post no longer exists. Refresh the page.';
+    if (k === 'too-few') return 'Select at least two posts.';
+    if (k === 'two-sets') return 'Select posts from one set.';
+    if (k === 'not-image') return who + ' is a video. Only picture posts can be combined.';
+    if (k === 'cover') return who + ' is a cover image. Only picture posts can be combined.';
+    if (k === 'no-carousel') return who + ' cannot hold slides. Start the selection with an Instagram, Facebook or rednote post.';
+    if (k === 'approved') return who + ' is approved. Withdraw its approval first.';
+    if (k === 'live') return who + ' is scheduled or live in My Work. Move its task back first.';
+    if (k === 'one-slide') return who + ' has one slide and cannot be split.';
+    if (k === 'too-many') {
+      var place = placeName(d.placement);
+      return (/^[aeiou]/i.test(place) ? 'An ' : 'A ') + place + ' takes up to ' + d.max + ' slides. Select fewer posts.';
+    }
+    if (k === 'moved') return 'Not undone. A post was changed by someone else. Refresh the page.';
+    if (k === 'no-undo') return 'Not undone. The time to undo this has passed.';
+    return act === 'undo this' ? 'Not undone.' : 'Not saved.';
+  }
+  function postRestore(undo, at) {
+    db.rpc('post_restore', { p_undo: undo }).then(function (res) {
+      var d = (res && res.data) || {};
+      if (res.error || d.error) { msg(at, combineSaid(res.error ? res.error.message : d.error, d, 'undo this'), 'err'); loadPosts(); return; }
+      loadPosts(); loadBatches();
+      msg(at, 'Undone.', 'ok');
+    }).catch(function (e) { msg(at, (e && e.message) || 'Not undone.', 'err'); });
+  }
+  function bulkPostCombine() {
+    var list = pickedPosts().slice().sort(function (a, b) { return state.postPick[a.id] - state.postPick[b.id]; });
+    if (list.length < 2) return;
+    var btn = $('postBulkCombine');
+    btn.disabled = true;
+    msg('postBulkMsg', '');
+    db.rpc('post_combine', { p_ids: list.map(function (p) { return p.id; }) }).then(function (res) {
+      btn.disabled = false;
+      var d = (res && res.data) || {};
+      if (res.error || d.error) { msg('postBulkMsg', combineSaid(res.error ? res.error.message : d.error, d, 'combine posts'), 'err'); return; }
+      state.postPick = null;
+      loadPosts(); loadBatches();
+      undoHere(postsWord(list.length) + ' combined into one carousel.', function () { postRestore(d.undo, 'postBulkMsg'); }, $('postBulk'));
+    }).catch(function (e) { btn.disabled = false; msg('postBulkMsg', (e && e.message) || 'Not saved.', 'err'); });
+  }
+  function postSplit(p) {
+    db.rpc('post_split', { p_id: p.id }).then(function (res) {
+      var d = (res && res.data) || {};
+      if (res.error || d.error) { msg('setMsg', combineSaid(res.error ? res.error.message : d.error, d, 'split posts'), 'err'); return; }
+      var name = postName(p);
+      loadPosts(function () {
+        var at = document.querySelector('#postList .saved[data-post="' + p.id + '"]');
+        undoHere(name + ' split into ' + d.posts + ' posts.', function () { postRestore(d.undo, 'setMsg'); }, at || $('setMsg'));
+      });
+      loadBatches();
+    }).catch(function (e) { msg('setMsg', (e && e.message) || 'Not saved.', 'err'); });
+  }
+  $('postBulkCombine').addEventListener('click', bulkPostCombine);
   $('selectPosts').addEventListener('click', function () { shutSetMenu(); setPostPicking(true); });
 
   /* Arrange posts (the user, 2026-11-03: "allow rearrange … now it follows
@@ -8439,7 +8519,7 @@
   $('postBulkAll').addEventListener('change', function () {
     var on = this.checked;
     state.postPick = {};
-    if (on) (state.postShown || []).forEach(function (id) { state.postPick[id] = 1; });
+    if (on) (state.postShown || []).forEach(function (id) { state.postPick[id] = ++state.postPickN; });
     paintPostStages();
   });
 
@@ -8514,6 +8594,10 @@
             '<button class="kmenu-item" data-g="2" data-a="edit" data-need="review.sets:work" type="button" role="menuitem">Edit</button>' +
             (p.platform === 'cover' && (extra.videos || []).length
               ? '<button class="kmenu-item" data-g="2" data-a="pair" data-need="review.sets:work" type="button" role="menuitem">Pair with video</button>' : '') +
+            /* A carousel of two slides or more, not yet approved, is taken
+               apart into a post a slide (QR, 2026-12-08). */
+            ((p.media || []).length > 1 && (!review || review.decision !== 'approved')
+              ? '<button class="kmenu-item" data-g="2" data-a="split" data-need="review.sets:work" type="button" role="menuitem">Split into posts</button>' : '') +
             /* The client said yes by word of mouth: the team approves the
                round on show for them (the user, 2026-10-01). Its way back is
                Revert confirmation; a client's own approval is asked again. */
@@ -8540,7 +8624,8 @@
         var tick = row.querySelector('.saved-pick input');
         tick.addEventListener('change', function () {
           if (!state.postPick) return;
-          if (tick.checked) state.postPick[p.id] = 1; else delete state.postPick[p.id];
+          /* Each tick keeps its turn: a carousel's slides follow it. */
+          if (tick.checked) state.postPick[p.id] = ++state.postPickN; else delete state.postPick[p.id];
           row.classList.toggle('is-picked', tick.checked);
           paintPostBulk();
         });
@@ -8571,6 +8656,8 @@
       if (editBtn) editBtn.addEventListener('click', function () { shutPostMenus(); paintEdit(); });
       /* A cover's video, chosen again or cleared: the client's page shows the
          two as one card with a tab each. Not a revision: the file is the same. */
+      var splitBtn = row.querySelector('[data-a="split"]');
+      if (splitBtn) splitBtn.addEventListener('click', function () { shutPostMenus(); postSplit(p); });
       var pairBtn = row.querySelector('[data-a="pair"]');
       if (pairBtn) pairBtn.addEventListener('click', function () {
         shutPostMenus();

@@ -239,6 +239,26 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   reason for all, filed per post) and Delete (`review.sets:manage`, red,
   the count typed back, `.select('id')`). A set opened afresh holds no
   ticks.
+- Combine as carousel and Split into posts (QR, 2026-12-08;
+  `2026-12-08-post-combine-split.sql`): Combine is on the Select bar, drawn
+  only while two picture posts or more are ticked (never a video or a
+  cover; hidden, never greyed); `post_combine(p_ids)` joins them in the
+  order ticked into the first ticked (`postPick` keeps each tick's turn),
+  its placement its platform's carousel (Instagram carousel; a Facebook post
+  its multi-photo post; a rednote note), its caption its own else the first
+  another holds, the others deleted. Split into posts is a carousel's ⋯
+  (two slides or more, not approved): `post_split(p_id)` makes a post a
+  slide in its place, the first keeping its id and caption. Each refuses
+  an approved post or one whose My Work task is scheduled or live
+  (`post_fixed`), more slides than the carousel holds (`post_carousel_max`,
+  the one copy: Instagram 20, Facebook 10, rednote 18, said from the
+  refusal's `max`), and posts from two sets; each files its tag
+  (`post.combined`, `post.split`). Undo, drawn where it happened, is
+  `post_restore(p_undo)` from the rows the database kept (`post_undo`, no
+  policy, 30 days, used once), never the page's copy: every post, decision,
+  kept round, place and My Work link as it was (`post.restored`); refused
+  `moved` once a post the act wrote changed or was decided on. The pending
+  tray's own Combine is untouched (`combinesql`, `sets`).
 - Deleting a set is `can_remove` / Manage, drawn behind it
   (`body.no-remove #deleteSet`). Both deletes take `.select('id')`.
 - Remove (the Content Review client's ⋯) hides the client and nothing else
