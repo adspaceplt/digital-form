@@ -229,7 +229,7 @@ revoke all on table public.campaign_option_platforms from public, anon, authenti
 grant select on table public.campaign_option_platforms to authenticated;
 drop policy if exists campaign_option_platforms_read on public.campaign_option_platforms;
 create policy campaign_option_platforms_read on public.campaign_option_platforms for select to authenticated
-  using (exists (select 1 from public.campaign_options o where o.id = option_id));
+  using (public.allowed('campaigns.campaigns', 'view'));
 
 /* A booking's platforms as keys, each once, in the order given; a word the
    list does not hold is refused. */
@@ -349,9 +349,10 @@ begin
     if v_old.key is null then return jsonb_build_object('error', 'not-found'); end if;
     if v_old.key = 'other' and v_name <> v_old.name then return jsonb_build_object('error', 'fixed'); end if;
   end if;
-  -- A name another platform holds, or answers to, is taken.
-  if exists (select 1 from public.platforms p where p.key is distinct from v_old.key
-               and (lower(p.name) = lower(v_name) or lower(v_name) = any (select lower(a) from unnest(p.aliases) a))) then
+  -- A name another platform answers to is taken; one it holds, by the
+  -- unique index.
+  if exists (select 1 from public.platforms p, unnest(p.aliases) a
+              where p.key is distinct from v_old.key and lower(a) = lower(v_name)) then
     return jsonb_build_object('error', 'taken');
   end if;
   if v_old.key is null then
@@ -361,10 +362,13 @@ begin
     while exists (select 1 from public.platforms p where p.key = v_key) loop
       v_n := v_n + 1; v_key := v_base || v_n;
     end loop;
-    insert into public.platforms (key, name, name_zh, social, ads, active, position, updated_at, updated_by)
-    values (v_key, v_name, v_zh, p_kind in ('social', 'both'), p_kind in ('ads', 'both'), true,
-            coalesce((select max(p.position) from public.platforms p where p.key <> 'other'), 0) + 1, now(),
-            (select m.id from public.team_members m where m.id = v_me.id));
+    begin
+      insert into public.platforms (key, name, name_zh, social, ads, active, position, updated_at, updated_by)
+      values (v_key, v_name, v_zh, p_kind in ('social', 'both'), p_kind in ('ads', 'both'), true,
+              coalesce((select max(p.position) from public.platforms p where p.key <> 'other'), 0) + 1, now(),
+              (select m.id from public.team_members m where m.id = v_me.id));
+    exception when unique_violation then return jsonb_build_object('error', 'taken');
+    end;
     insert into public.activity_log (actor, action, subject, detail)
     values (coalesce(v_me.name, 'admin'), 'team.changed', 'Platforms', 'Added: ' || v_name);
     return jsonb_build_object('ok', true, 'key', v_key);
@@ -373,13 +377,16 @@ begin
     case when v_old.name <> v_name then 'Name: ' || v_old.name || ' → ' || v_name end,
     case when v_old.name_zh is distinct from v_zh then 'Chinese name: ' || coalesce(v_old.name_zh, 'not set') || ' → ' || coalesce(v_zh, 'not set') end,
     case when (v_old.social, v_old.ads) is distinct from (p_kind in ('social', 'both'), p_kind in ('ads', 'both'))
-         then 'Used for: ' || case when v_old.social and v_old.ads then 'Accounts and ads' when v_old.ads then 'Ads' else 'Accounts' end
-              || ' → ' || case p_kind when 'both' then 'Accounts and ads' when 'ads' then 'Ads' else 'Accounts' end end], null);
+         then 'Used for: ' || case when v_old.social and v_old.ads then 'Both' when v_old.ads then 'Advertising' else 'Accounts and posts' end
+              || ' → ' || case p_kind when 'both' then 'Both' when 'ads' then 'Advertising' else 'Accounts and posts' end end], null);
   if cardinality(v_moved) = 0 then return jsonb_build_object('ok', true, 'key', v_old.key); end if;
-  update public.platforms p set name = v_name, name_zh = v_zh,
-         social = p_kind in ('social', 'both'), ads = p_kind in ('ads', 'both'), updated_at = now(),
-         updated_by = (select m.id from public.team_members m where m.id = v_me.id)
-   where p.key = v_old.key;
+  begin
+    update public.platforms p set name = v_name, name_zh = v_zh,
+           social = p_kind in ('social', 'both'), ads = p_kind in ('ads', 'both'), updated_at = now(),
+           updated_by = (select m.id from public.team_members m where m.id = v_me.id)
+     where p.key = v_old.key;
+  exception when unique_violation then return jsonb_build_object('error', 'taken');
+  end;
   insert into public.activity_log (actor, action, subject, detail)
   values (coalesce(v_me.name, 'admin'), 'team.changed', 'Platforms', v_name || ' · ' || array_to_string(v_moved, ' · '));
   return jsonb_build_object('ok', true, 'key', v_old.key);

@@ -2726,7 +2726,7 @@
     var d = r && r.data, e = r && (r.error || (d && d.error));
     if (!e) return '';
     if (e.message) return /function|schema cache/i.test(e.message) ? window.ADspaceWords.line.notYet : e.message;
-    if (e === 'in-use') return plural(d.used || 0, 'record names', 'records name') + ' this platform, so it cannot be deleted. Set it inactive instead.';
+    if (e === 'in-use') return 'Used in ' + plural(d.used || 0, 'place', 'places') + ', so it cannot be deleted. Set it inactive instead.';
     return PLAT_SAID[e] || 'Not saved.';
   }
   function platMsg(text, tone) { var m = $('platMsg'); if (!m) return; m.textContent = text || ''; m.className = 'msg' + (text ? ' ' + (tone || 'err') : ''); }
