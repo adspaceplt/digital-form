@@ -103,6 +103,7 @@
     perf_rewards: 'kind period snapshot confirmed_by confirmed_at',
     perf_settings: 'key from_period value set_by set_at',
     perf_unlocks: 'token_hash team_member_id created_at expires_at',
+    post_undo: 'id batch_id kind snapshot made_ids kept_id kept_version made_by_id made_at',
     post_versions: 'id post_id round platform format title caption caption_zh media replaced_at replaced_by replaced_by_id',
     posts: 'id batch_id platform format handle caption caption_zh title media position created_at review_reset_at review_reset_note round cover_for content_version',
     push_outbox: 'id created_at audience target message url tag claimed_at sent_at sent failed',
@@ -637,6 +638,9 @@
     register_may: 'p_level p_family',
     register_update: 'p_recipient p_issued_at p_note p_client p_doc p_family p_kind p_file_url p_member p_supplier',
     reset_creator_code: 'p_creator',
+    post_combine: 'p_ids',
+    post_restore: 'p_undo',
+    post_split: 'p_id',
     review_confirm: 'p_post',
     review_draft: 'p_passcode p_option p_note p_reviewer p_token p_decision',
     review_revert_confirm: 'p_post',
@@ -8885,6 +8889,163 @@ function cardSlugFree(name, self, email) {
     if (b.published) return 'client_review';
     return (p.media || []).length ? 'internal_review' : null;
   }
+
+  function postFixed(p) {
+    var d = (DB.reviews || []).filter(function (r) { return r.post_id === p.id && (r.round || 1) === (p.round || 1) && !r.undone_at &&
+        (!p.review_reset_at || r.created_at > p.review_reset_at); })
+      .sort(function (a, c) { return String(c.created_at).localeCompare(String(a.created_at)); })[0];
+    if (d && d.decision === 'approved') return 'approved';
+    var live = (DB.ops_task_links || []).some(function (l) {
+      if (l.post_id !== p.id || l.archived_at) return false;
+      var t = opsTask(l.task_id);
+      return t && (t.stage_key === 'scheduled' || t.stage_key === 'live');
+    });
+    return live ? 'live' : null;
+  }
+  function postCarouselMax(platform, format) {
+    return { 'instagram:carousel': 20, 'facebook:carousel': 10, 'facebook:multi': 10, 'xhs:note': 18 }[platform + ':' + format] || null;
+  }
+
+  function postRevise(p, patch) {
+    var changed = ['media', 'caption', 'caption_zh', 'title'].some(function (k) {
+      return k in patch && JSON.stringify(patch[k] == null ? null : patch[k]) !== JSON.stringify(p[k] == null ? null : p[k]);
+    });
+    if (changed) {
+      var decided = (DB.reviews || []).some(function (r) { return r.post_id === p.id && (r.round || 1) === (p.round || 1) && !r.undone_at &&
+          (!p.review_reset_at || r.created_at > p.review_reset_at); });
+      if (decided) {
+        DB.post_versions = DB.post_versions || [];
+        DB.post_versions.push({ id: nid('pv'), post_id: p.id, round: p.round || 1, platform: p.platform, format: p.format, title: p.title || null,
+          caption: p.caption || null, caption_zh: p.caption_zh || null, media: p.media || [], replaced_at: nowIso(), replaced_by: null, replaced_by_id: null });
+        p.round = (p.round || 1) + 1;
+      }
+      p.content_version = (p.content_version || 1) + 1;
+    }
+    Object.keys(patch).forEach(function (k) { p[k] = patch[k]; });
+  }
+  function postsGone(ids) {
+    DB.posts = (DB.posts || []).filter(function (q) { return ids.indexOf(q.id) < 0; });
+    DB.reviews = (DB.reviews || []).filter(function (r) { return ids.indexOf(r.post_id) < 0; });
+    DB.post_versions = (DB.post_versions || []).filter(function (v) { return ids.indexOf(v.post_id) < 0; });
+    (DB.ops_task_links || []).forEach(function (l) { if (ids.indexOf(l.post_id) > -1) l.post_id = null; });
+  }
+  function postCombine(name, args) {
+    if (!opsAllowed('review.sets', 'work')) return { error: 'denied' };
+    var me = opsMe();
+    if (!me) return { error: 'denied' };
+    var copy = function (x) { return JSON.parse(JSON.stringify(x)); };
+    var byId = function (id) { return (DB.posts || []).filter(function (q) { return q.id === id; })[0]; };
+    var file = function (action, batchId, detail) {
+      var b = (DB.batches || []).filter(function (x) { return x.id === batchId; })[0] || {};
+      var cl = (DB.clients || []).filter(function (x) { return x.id === b.client_id; })[0] || {};
+      DB.activity_log.push({ id: nid('a'), actor: (session && session.user && session.user.email) || me.name, actor_id: me.id, action: action,
+        subject: cl.name || null, detail: (b.title || '') + ' · ' + detail, client_id: b.client_id || null, created_at: nowIso() });
+    };
+    var snap = function (batchId, ids) {
+      return {
+        posts: copy((DB.posts || []).filter(function (q) { return ids.indexOf(q.id) > -1; })),
+        reviews: copy((DB.reviews || []).filter(function (r) { return ids.indexOf(r.post_id) > -1; })),
+        versions: copy((DB.post_versions || []).filter(function (v) { return ids.indexOf(v.post_id) > -1; })),
+        links: (DB.ops_task_links || []).filter(function (l) { return ids.indexOf(l.post_id) > -1; }).map(function (l) { return { id: l.id, post_id: l.post_id }; }),
+        positions: (DB.posts || []).filter(function (q) { return q.batch_id === batchId; }).map(function (q) { return { id: q.id, position: q.position }; })
+      };
+    };
+    var keep = function (kind, batchId, s, made, kept) {
+      DB.post_undo = DB.post_undo || [];
+      var u = { id: nid('pu'), batch_id: batchId, kind: kind, snapshot: s, made_ids: made, kept_id: kept.id,
+        kept_version: kept.content_version || 1, made_by_id: me.id, made_at: nowIso() };
+      DB.post_undo.push(u);
+      return u.id;
+    };
+    if (name === 'post_combine') {
+      var ids = [];
+      (args.p_ids || []).forEach(function (id) { if (id && ids.indexOf(id) < 0) ids.push(id); });
+      if (ids.length < 2) return { error: 'too-few' };
+      var list = ids.map(byId);
+      if (list.some(function (q) { return !q; })) return { error: 'no-post' };
+      if (list.some(function (q) { return q.batch_id !== list[0].batch_id; })) return { error: 'two-sets' };
+      for (var i = 0; i < list.length; i++) {
+        var q = list[i];
+        if (q.platform === 'cover') return { error: 'cover', post: q.id };
+        if (!(q.media || []).length || (q.media || []).some(function (m) { return (m && m.type) !== 'image'; })) return { error: 'not-image', post: q.id };
+        var why = postFixed(q);
+        if (why) return { error: why, post: q.id };
+      }
+      var first = list[0];
+      var fmt = first.platform === 'instagram' ? 'carousel'
+        : first.platform === 'facebook' ? (first.format === 'multi' || first.format === 'carousel' ? first.format : 'multi')
+        : first.platform === 'xhs' ? 'note' : null;
+      var max = fmt && postCarouselMax(first.platform, fmt);
+      if (!max) return { error: 'no-carousel', post: first.id };
+      var slides = list.reduce(function (n2, x) { return n2 + (x.media || []).length; }, 0);
+      if (slides > max) return { error: 'too-many', max: max, slides: slides, placement: first.platform + ':' + fmt };
+      var s = snap(first.batch_id, ids);
+      var pick = function (k) {
+        var own = String(first[k] || '').trim();
+        if (own) return first[k];
+        var other = list.map(function (x) { return String(x[k] || '').trim(); }).filter(Boolean)[0];
+        return other ? list.filter(function (x) { return String(x[k] || '').trim() === other; })[0][k] : first[k];
+      };
+      postRevise(first, { format: fmt, media: list.reduce(function (all, x) { return all.concat(copy(x.media || [])); }, []),
+        caption: pick('caption'), caption_zh: pick('caption_zh'), title: pick('title') });
+      postsGone(ids.slice(1));
+      var undo = keep('combine', first.batch_id, s, [], first);
+      file('post.combined', first.batch_id, ids.length + ' posts combined into one ' + first.platform + ' ' + fmt + ' of ' + slides + ' slides');
+      persist();
+      return { ok: true, undo: undo, post: first.id, removed: ids.length - 1, slides: slides, placement: first.platform + ':' + fmt };
+    }
+    if (name === 'post_split') {
+      var p = byId(args.p_id);
+      if (!p) return { error: 'no-post' };
+      var n = (p.media || []).length;
+      if (n < 2) return { error: 'one-slide', post: p.id };
+      var why2 = postFixed(p);
+      if (why2) return { error: why2, post: p.id };
+      var s2 = snap(p.batch_id, [p.id]);
+      var wasFmt = p.format;
+      var fmt2 = p.platform === 'xhs' ? p.format : (p.format === 'carousel' || p.format === 'multi' ? 'feed' : p.format);
+      var slidesOf = copy(p.media);
+      postRevise(p, { format: fmt2, media: [slidesOf[0]] });
+      var made = [];
+      for (var k = 1; k < n; k++) {
+        var np = { id: nid('p'), batch_id: p.batch_id, platform: p.platform, format: fmt2, handle: p.handle || null, caption: null, caption_zh: null,
+          title: null, media: [slidesOf[k]], position: p.position, created_at: nowIso(), review_reset_at: null, review_reset_note: null,
+          round: 1, cover_for: null, content_version: 1 };
+        DB.posts.push(np); made.push(np.id);
+      }
+      var inSet = DB.posts.filter(function (x) { return x.batch_id === p.batch_id; }).sort(function (a, b2) {
+        return ((a.position || 0) - (b2.position || 0)) || ((made.indexOf(a.id) + 1) - (made.indexOf(b2.id) + 1)) ||
+          String(a.created_at || '').localeCompare(String(b2.created_at || '')) || String(a.id).localeCompare(String(b2.id));
+      });
+      inSet.forEach(function (x, j) { x.position = j + 1; });
+      var undo2 = keep('split', p.batch_id, s2, made, p);
+      file('post.split', p.batch_id, p.platform + ' ' + wasFmt + ' of ' + n + ' slides split into ' + n + ' posts');
+      persist();
+      return { ok: true, undo: undo2, post: p.id, made: made, posts: n };
+    }
+    var u2 = (DB.post_undo || []).filter(function (x) { return x.id === args.p_undo; })[0];
+    if (!u2) return { error: 'no-undo' };
+    var kp = byId(u2.kept_id);
+    var moved = !kp || (kp.content_version || 1) !== u2.kept_version ||
+      (DB.reviews || []).some(function (r) { return r.post_id === u2.kept_id && r.created_at > u2.made_at; }) ||
+      u2.made_ids.some(function (id) { var x = byId(id); return !x || (x.content_version || 1) !== 1 || (DB.reviews || []).some(function (r) { return r.post_id === id; }); }) ||
+      u2.snapshot.posts.some(function (x) { return x.id !== u2.kept_id && byId(x.id); });
+    if (moved) return { error: 'moved' };
+    postsGone(u2.made_ids.concat([u2.kept_id]));
+    DB.posts = DB.posts.concat(copy(u2.snapshot.posts));
+    DB.reviews = (DB.reviews || []).concat(copy(u2.snapshot.reviews));
+    DB.post_versions = (DB.post_versions || []).concat(copy(u2.snapshot.versions));
+    u2.snapshot.links.forEach(function (l) {
+      var lk = (DB.ops_task_links || []).filter(function (x) { return x.id === l.id; })[0];
+      if (lk && !lk.post_id) lk.post_id = l.post_id;
+    });
+    u2.snapshot.positions.forEach(function (x) { var q2 = byId(x.id); if (q2) q2.position = x.position; });
+    DB.post_undo = DB.post_undo.filter(function (x) { return x !== u2; });
+    var np2 = u2.snapshot.posts.length;
+    file('post.restored', u2.batch_id, (u2.kind === 'combine' ? 'combined carousel' : 'split carousel') + ' undone, ' + np2 + (np2 === 1 ? ' post' : ' posts') + ' restored');
+    persist();
+    return { ok: true, posts: np2 };
+  }
   function postFollow(postId, note) {
     var k = (DB.ops_task_links || []).filter(function (l) { return l.post_id === postId && !l.archived_at; })[0];
     if (!k) return;
@@ -15109,6 +15270,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
         postFollow(cp.id, 'Decision reverted in Content Review');
       persist();
       return Promise.resolve({ data: { ok: true }, error: null });
+    }
+
+    if (name === 'post_combine' || name === 'post_split' || name === 'post_restore') {
+      var pcR = window.__refuseRpc && window.__refuseRpc[name];
+      if (pcR) return Promise.resolve({ data: { error: pcR }, error: null });
+      return Promise.resolve({ data: postCombine(name, args || {}), error: null });
     }
     if (name === 'campaign_revert_approval') return Promise.resolve({ data: revertApproval(args), error: null });
 
