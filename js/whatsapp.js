@@ -41,6 +41,7 @@
     offer: ['Letter of Offer to client', 'Sent from a Letter of Offer\'s ⋯ on the client\'s Documents, its PDF as the header document. Details: the greeting (salutation and name), the client, the letter\'s reference.'],
     representative: ['Representative to lead', 'Sent from a lead\'s ⋯ (Introduce representative), or chosen in New message, to a lead whose Sales by is set. Details: the greeting (salutation and name), the brand, the Sales by colleague\'s name. Its link button (https://' + AGENCY.link_domain + '/{{1}}) opens their namecard.'],
     creator_changed: ['Payment details changed', 'Sent by the portal when a creator\'s payment details are changed on the creator page, to the creator\'s previous WhatsApp number. Details: the creator\'s name, the date of the change.'],
+    overdue: ['Overdue invoice reminder', 'Sent by hand from Overdue invoices. Details: greeting, client, invoices, amount overdue, each checked in Bukku when sent.'],
     quote_ready: ['Quotation ready', 'Sent by the portal when a colleague sends a quotation from the Quotation portal (Send quotation), to the prospect\'s WhatsApp. Details: the greeting (salutation and name), the brand, the quotation\'s reference. Its link button (https://' + AGENCY.portal_domain + '/quote/?q={{1}}) opens the quotation.']
   };
   /* A purpose whose message carries a record's PDF as its Document header. */
@@ -52,8 +53,10 @@
      sends by itself with nothing to put there refuses one (the user,
      2026-10-10: not a list of the purposes allowed). */
   var NO_BUTTON = { reminder: 'The portal sends this message by itself and cannot fill a link button. Remove the link button from the template.',
-    creator_changed: 'The portal sends this message by itself and cannot fill a link button. Remove the link button from the template.' };
+    creator_changed: 'The portal sends this message by itself and cannot fill a link button. Remove the link button from the template.',
+    overdue: 'An overdue reminder has no page to open. Remove the link button from the template.' };
   var KIND = { report: 'Report', feedback: 'Feedback request', creator: 'Booking', approval: 'Approval reminder', reminder: 'Reminder',
+    overdue: 'Overdue reminder',
     quotation: 'Quotation', offer: 'Letter of Offer', quote_ready: 'Quotation ready', representative: 'Representative introduction',
     creator_changed: 'Payment details changed', message: 'Message',
     /* Copied to send by hand (EVERY SEND IN MESSAGES, 2026-12-01). */
@@ -103,7 +106,14 @@
     'wa-unknown': 'WhatsApp did not confirm the send. Check the chat before sending again.',
     sending: 'This message has already been sent. Check the WhatsApp tab before sending it again.',
     'bad-file': 'The PDF could not be attached. Please try again.',
-    'needs-update': window.ADspaceWords.line.notYet
+    'needs-update': window.ADspaceWords.line.notYet,
+    'nothing-overdue': 'These invoices are no longer overdue in Bukku. Nothing was sent.',
+    'wa-overdue-template': 'This template does not include the invoices and the amount. Choose another template in Settings, WhatsApp templates.',
+    'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
+    'bukku-token': window.ADspaceWords.line.bukkuDown,
+    'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
+    'bukku-refused': window.ADspaceWords.line.bukkuRefused,
+    'bukku-failed': window.ADspaceWords.line.bukkuNoAnswer
   };
   /* Meta's reason a message was not delivered, in the team's words. */
   var REASON = {
@@ -187,7 +197,8 @@
   function invoke(body) {
     return db().functions.invoke('wa-send', { body: body }).then(function (res) {
       var d = res && res.data;
-      if (res.error || !d || d.error) throw { code: (d && d.error) || 'wa-failed', missing: d && d.missing, recent: d && d.recent };
+      if (res.error || !d || d.error) throw { code: (d && d.error) || 'wa-failed', missing: d && d.missing, recent: d && d.recent,
+        paid: d && d.paid, voided: d && d.voided, not_due: d && d.not_due };
       return d;
     });
   }
@@ -201,7 +212,8 @@
      templates and its recipients out of Messages, never a refusal. */
   function modOn(k) { var A = window.ADspaceAdmin; return !k || !(A && A.moduleOn) || A.moduleOn(k); }
   var PURPOSE_MOD = { report: 'reports', feedback: 'clients', creator: 'campaigns', creator_changed: 'campaigns', quotation: 'services',
-    quote_ready: 'services', offer: 'clients', representative: 'clients', details: 'services', details_form: 'clients', meeting: 'clients' };
+    quote_ready: 'services', offer: 'clients', representative: 'clients', details: 'services', details_form: 'clients', meeting: 'clients',
+    overdue: 'bukku' };
   function purposeOn(p) { return p === 'approval' ? modOn('review') || modOn('campaigns') : modOn(PURPOSE_MOD[p]); }
   var PARTY_MOD = { contact: 'clients', creator: 'campaigns' };
   function waOn(x) { return purposeOn(x.purpose) && modOn(PARTY_MOD[x.to_kind]); }
@@ -226,6 +238,8 @@
     if (purpose === 'approval') return may('review.sets', 'view') || may('campaigns.campaigns', 'view');
     /* A representative is named to a lead: the lead read. */
     if (purpose === 'representative') return may('clients.leads', 'view');
+    /* An overdue reminder is a billing send, as its email is. */
+    if (purpose === 'overdue') return may('clients.billing', 'work');
     return Boolean(RECORD[purpose]) && may(RECORD[purpose], 'view');
   }
 
@@ -303,7 +317,7 @@
     sel.innerHTML = opts.join('');
     sel.value = st.month;
     sel.setAttribute('data-default', st.month);
-    $('waPurpose').innerHTML = '<option value="">All types</option>' + ['report', 'feedback', 'creator', 'approval', 'representative', 'reminder', 'message', 'details', 'details_form', 'meeting', 'suggested'].filter(purposeOn).map(function (k) {
+    $('waPurpose').innerHTML = '<option value="">All types</option>' + ['report', 'feedback', 'creator', 'approval', 'overdue', 'representative', 'reminder', 'message', 'details', 'details_form', 'meeting', 'suggested'].filter(purposeOn).map(function (k) {
       return '<option value="' + k + '">' + esc(KIND[k]) + '</option>';
     }).join('');
     $('waStatus').innerHTML = '<option value="">All statuses</option>' + STATUS.map(function (s) {
@@ -981,7 +995,8 @@
          WA-2): the refusals below stay for a template that changed at Meta. */
       var fit = (m.list || []).filter(function (x) {
         return x.supported && (DOC[t.purpose] ? x.header === 'DOCUMENT' : x.header !== 'DOCUMENT') &&
-          !x.header_var && x.body_vars.length <= 5 && !(x.button_var && NO_BUTTON[t.purpose]) && !badButton(x);
+          !x.header_var && x.body_vars.length <= 5 && !(x.button_var && NO_BUTTON[t.purpose]) && !badButton(x) &&
+          (t.purpose !== 'overdue' || overdueFits(x));
       });
       if (!fit.length) { say($('waTplMsg'), 'Meta has no approved template to choose.', 'err'); return; }
       var byKey = {};
@@ -1000,6 +1015,7 @@
           if (x.body_vars.length > 5) return SAID['bad-params'];
           if (x.button_var && NO_BUTTON[t.purpose]) return NO_BUTTON[t.purpose];
           if (badButton(x)) return SAID['wa-button-address'];
+          if (t.purpose === 'overdue' && !overdueFits(x)) return SAID['wa-overdue-template'];
           return '';
         }
       }, function (v) {
@@ -1041,7 +1057,7 @@
     $('waPreviewSec').hidden = true;
     $('waFields').innerHTML = '';
     $('waSend').disabled = false;
-    window.ADspaceSheet.show(sheet, { opener: o.opener || null });
+    window.ADspaceSheet.show(sheet, { opener: o.opener || null, onClose: o.onClose || null });
     var mine = cx;
     Promise.all([rpc('wa_recipients').catch(function (e) { return { error: e }; }), metaTemplates(), read()]).then(function (got) {
       if (cx !== mine) return;
@@ -1053,7 +1069,8 @@
 
   /* A purpose sent to one client's contacts, its main contact first. */
   function forClient(o) {
-    return o.purpose === 'report' || o.purpose === 'feedback' || o.purpose === 'approval' || o.purpose === 'representative' || Boolean(o.doc);
+    return o.purpose === 'report' || o.purpose === 'feedback' || o.purpose === 'approval' || o.purpose === 'representative' ||
+      o.purpose === 'overdue' || Boolean(o.doc);
   }
   function fillTo(d) {
     var o = cx.o, sel = $('waTo');
@@ -1227,14 +1244,14 @@
     /* The link button is the record's: shown, never typed. */
     box.innerHTML = fields.map(function (f, i) {
       return '<div class="row"><div><label class="field-label" for="waVar' + i + '">' + esc(f[1]) + '</label>' +
-        (f[0].charAt(0) === 'u'
+        (f[0].charAt(0) === 'u' || (f[0].charAt(0) === 'b' && reminding(r) && overdueSlot(f[0].slice(2), t.body_vars))
           ? '<input class="input readfield" id="waVar' + i + '" readonly data-nodraft data-var="' + esc(f[0]) + '">'
           : '<textarea class="input" id="waVar' + i + '" rows="1" data-oneline data-nodraft aria-required="true" data-var="' + esc(f[0]) + '"></textarea>') +
         '</div></div>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('[data-var]'), function (f) {
       var key = f.getAttribute('data-var');
-      if (key.charAt(0) === 'u') { f.value = prefill(key, t, r); return; }
+      if (key.charAt(0) === 'u' || f.readOnly) { f.value = prefill(key, t, r); return; }
       if (Object.prototype.hasOwnProperty.call(typed, key)) { f.value = typed[key]; f.setAttribute('data-typed', '1'); }
       else f.value = prefill(key, t, r);
       f.addEventListener('input', function () { f.setAttribute('data-typed', '1'); preview(); });
@@ -1263,7 +1280,24 @@
     if (v === '3' && approving(r)) return 'Pending item';
     if (v === '4' && approving(r)) return 'Link';
     if (v === '3' && introducing(r)) return 'Representative';
+    if (v === '3' && reminding(r)) return 'Invoices';
+    if (v === '4' && reminding(r)) return 'Amount overdue';
     return 'Variable ' + v;
+  }
+  /* An overdue reminder to its own client: the invoices and the amount are
+     Bukku's, read again by wa-send at Send; shown here, never typed. */
+  function reminding(r) { return Boolean(cx && cx.o.purpose === 'overdue' && r && r.kind === 'contact' && r.client_id === cx.o.clientId); }
+  /* Where a template takes them, as wa-send reads it (`overdueSlots`): a
+     named variable by its name, else the third and the fourth. */
+  function overdueSlot(v, vars) {
+    var named = (vars || []).some(function (x) { return !/^\d+$/.test(x); });
+    if (named) return /invoice/i.test(v) ? 'invoices' : /amount|total|balance|outstanding/i.test(v) ? 'amount' : '';
+    return v === '3' ? 'invoices' : v === '4' ? 'amount' : '';
+  }
+  function overdueFits(x) {
+    var got = {};
+    (x.body_vars || []).forEach(function (v) { var k = overdueSlot(v, x.body_vars); if (k) got[k] = true; });
+    return Boolean(got.invoices && got.amount);
   }
   function human(v) { var s = String(v).replace(/_/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); }
   /* What a variable is filled with, from what the record holds: the
@@ -1287,6 +1321,7 @@
       return r.kind === 'creator' ? (r.code || '') : '';
     }
     if (kind === 'h') return '';
+    if (reminding(r) && overdueSlot(v, t.body_vars)) return o.overdue ? String(o.overdue[overdueSlot(v, t.body_vars)] || '') : '';
     if (/^\d+$/.test(v)) {
       if (v === '1') return r.greeting || r.name || '';
       if (v === '2') return r.kind === 'creator' ? (o.campaign || '') : (rep ? rep.client : r.client) || '';
@@ -1429,9 +1464,9 @@
       return;
     }
     if (introducing(r) && !repOf(r)) { say(m, said((cx.reps[r.id] || {}).error || 'wa-failed'), 'err'); return; }
-    var purpose = introducing(r) ? 'representative' : docOf || ((o.purpose === 'feedback' || approving(r) || (o.purpose === 'creator' && r.kind === 'creator' && r.id === o.creatorId)) ? o.purpose : 'message');
+    var purpose = introducing(r) ? 'representative' : docOf || ((o.purpose === 'feedback' || approving(r) || reminding(r) || (o.purpose === 'creator' && r.kind === 'creator' && r.id === o.creatorId)) ? o.purpose : 'message');
     if (!maySend(purpose)) { say(m, SAID.denied, 'err'); return; }
-    var ref = DOC[purpose] ? rep.id : purpose === 'creator' ? o.optionId : purpose === 'approval' ? o.ref : null;
+    var ref = DOC[purpose] ? rep.id : purpose === 'creator' ? o.optionId : purpose === 'approval' ? o.ref : purpose === 'overdue' ? o.clientId : null;
     var values = {}, header = '';
     Array.prototype.forEach.call($('waFields').querySelectorAll('[data-var]'), function (f) {
       var key = f.getAttribute('data-var'), v = String(f.value || '').trim();
@@ -1472,12 +1507,14 @@
         if (file) say(m, 'Sending…');
         return invoke({ action: 'compose', to_kind: r.kind, to_id: r.id, purpose: purpose, ref: ref,
           template: { name: t.name, language: t.language }, values: values, header_value: header,
-          pdf: file ? file.b64 : undefined, filename: file ? file.name : undefined, again: again || undefined });
+          pdf: file ? file.b64 : undefined, filename: file ? file.name : undefined, again: again || undefined,
+          overdue: purpose === 'overdue' ? { contact: o.overdue.contact, invoices: o.overdue.ids } : undefined });
       }).then(function (d) {
         if (cx !== mine) return;
         cx.sending = false;
         var line = 'Sent on WhatsApp to ' + (d.to || r.name) + '.';
-        var done = { to: d.to || r.name, purpose: purpose, reportId: purpose === 'report' ? rep.id : null };
+        var done = { to: d.to || r.name, purpose: purpose, reportId: purpose === 'report' ? rep.id : null,
+          paid: d.paid, voided: d.voided, not_due: d.not_due };
         window.ADspaceSheet.close();
         if (o.onSent) o.onSent(done, line);
         else say($('waListMsg'), line, 'ok');
