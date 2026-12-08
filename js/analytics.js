@@ -1278,7 +1278,7 @@
 
     /* Slowest payers: each against the median payer, a risk mark from the
        settings, only the worst few in red (colour marks the exception). */
-    var slow = d.late || [], top = setting('cash_risk_top') || 5, red = 0;
+    var slow = d.late || [], top = setting('cash_risk_top'), red = 0;
     var gs = document.createElement('div');
     gs.className = 'chartgrid anl-wide';
     B.week.appendChild(gs);
