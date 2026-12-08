@@ -145,7 +145,6 @@
     });
   }
   function stageOf(v) { return (W.stage && W.stage[v]) || ''; }
-  var PLATFORM = { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
   function hostOf(url) { return String(url || '').replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
 
@@ -372,7 +371,7 @@
       row: function (k) {
         var plats = [];
         (k.creator_profiles || []).forEach(function (p) {
-          var w = PLATFORM[p.platform];
+          var w = p.platform ? window.ADspaceAPI.platformWord(p.platform) : '';
           if (w && plats.indexOf(w) < 0) plats.push(w);
         });
         return {
