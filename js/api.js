@@ -524,7 +524,45 @@
     }).catch(() => null);
   }
 
+  /* A record's live channel (PERFORMANCE LIVE REVIEW, 2026-12-08): the one
+     way a page listens to Supabase Realtime. Private, so the database's
+     policy on `realtime.messages` decides who joins; a ping (`changed`)
+     carries what moved and who, never a value, and the page reads the
+     record again through its own function. Presence (who has it open, who
+     types where) lives only while the channel is open. Answers
+     { track(meta), close() }, or null with no database. */
+  function live(topic, o) {
+    if (!client || typeof client.channel !== 'function') return null;
+    o = o || {};
+    const ch = client.channel(topic, { config: { private: true, broadcast: { self: false }, presence: { key: String(o.key || '') } } });
+    let joined = false, gone = false, want = null;
+    if (o.onPing) ch.on('broadcast', { event: 'changed' }, (m) => { if (!gone) o.onPing((m && m.payload) || {}); });
+    if (o.onPresence) ch.on('presence', { event: 'sync' }, () => { if (!gone) o.onPresence(ch.presenceState() || {}); });
+    const auth = client.realtime && typeof client.realtime.setAuth === 'function'
+      ? Promise.resolve().then(() => client.realtime.setAuth()).catch(() => null) : Promise.resolve();
+    auth.then(() => {
+      if (gone) return;
+      ch.subscribe((status) => {
+        joined = status === 'SUBSCRIBED';
+        if (joined && want) Promise.resolve(ch.track(want)).catch(() => null);
+        if (o.onState) o.onState(status);
+      });
+    });
+    return {
+      track(meta) {
+        want = meta;
+        return joined ? Promise.resolve(ch.track(meta)).catch(() => null) : Promise.resolve(null);
+      },
+      close() {
+        if (gone) return;
+        gone = true;
+        try { client.removeChannel(ch); } catch (e) { /* already closed */ }
+      }
+    };
+  }
+
   window.ADspaceAPI = {
+    live,
     readPages,
     openStored,
     fileOf,

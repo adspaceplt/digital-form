@@ -604,6 +604,8 @@
     perf_settings_read: 'p_token',
     perf_settings_set: 'p_from p_token p_values',
     perf_save: 'p_payload p_rev p_period p_token p_member',
+
+    perf_save_field: 'p_token p_member p_period p_field p_value p_prior',
     perf_today: '',
     perf_unlock: 'p_code',
     perf_unrelease: 'p_review p_reason p_token',
@@ -4125,6 +4127,7 @@ function cardSlugFree(name, self, email) {
     if (DB.perf_code === undefined) DB.perf_code = 'Orchid-2026';
   }
   var PERF_MAX = { output: 25, accuracy: 15, delivery: 15, client: 20, comms: 15, initiative: 10 };
+  var PERF_CATS = ['output', 'accuracy', 'delivery', 'client', 'comms', 'initiative'];
   var PERF_RANK = { none: 0, view: 1, work: 2, manage: 3 };
   function perfGranted(level) {
     var m = opsMe(); if (!m) return false;
@@ -6857,6 +6860,43 @@ function cardSlugFree(name, self, email) {
       if (!r && heldBy(pe)) return heldBy(pe);
       return perfJson(r || { team_member_id: a.p_member, period: pe, status: 'draft', notes: {}, version: 1, rev: 0 }, true);
     }
+
+    if (name === 'perf_save_field') {
+      var fp = String(a.p_field || '').split('.'), fpart = fp[0], fk = fp[1] || '';
+      var fok = (fpart === 'score' || fpart === 'note') ? PERF_CATS.indexOf(fk) > -1
+        : fpart === 'rate' ? ['posting', 'timeline', 'satisfaction', 'pacing', 'sla'].indexOf(fk) > -1
+        : fpart === 'plan' ? ['improvement', 'review_by', 'reward_step', 'evaluated_on'].indexOf(fk) > -1 : false;
+      if (!fok) return { error: 'bad-field', field: a.p_field };
+      var fnorm = function (v) {
+        if (v == null) return null;
+        if (typeof v === 'string') { var t = v.trim(); if (!t) return null; if ((fpart === 'score' || fpart === 'rate') && /^-?\d+(\.\d+)?$/.test(t)) return Number(t); return t; }
+        return v;
+      };
+      var fv = fnorm(a.p_value);
+      if (fpart === 'note' && fv != null && (typeof fv !== 'string' || fv.length > 2000)) return { error: 'too-long', field: a.p_field, max: 2000 };
+      err = perfCheck(a.p_token, 'work');
+      if (err) return { error: err };
+      var fpd = perfPeriod(a.p_period);
+      var fr = DB.perf_reviews.filter(function (x) { return x.team_member_id === a.p_member && x.period === fpd; })[0];
+      var fcur = !fr ? null : fnorm(fpart === 'score' ? (fr.scores || {})[fk] : fpart === 'rate' ? (fr.rates || {})[fk]
+        : fpart === 'note' ? (fr.notes || {})[fk] : fr[fk]);
+      if (fnorm(a.p_prior) !== fcur) {
+        var fby = null;
+        if (fr) DB.perf_events.filter(function (e) { return e.review_id === fr.id && e.kind === 'scored'; }).forEach(function (e) {
+          if (((e.detail || {}).changed || []).some(function (c) {
+            return fpart === 'note' ? c.key === 'notes' && c.field === fk : fpart === 'plan' ? c.key === (fk === 'evaluated_on' ? 'evaluated_on' : 'plan') : c.key === fk;
+          })) fby = ((DB.team_members.filter(function (t) { return t.id === e.actor_id; })[0]) || {}).name || fby;
+        });
+        return { error: 'changed', field: a.p_field, value: fcur, by: fby, record: fr ? perfJson(fr, true) : null };
+      }
+      if (fr && fv === fcur) return perfJson(fr, true);
+      var fpl = {};
+      if (fpart === 'score') { fpl.scores = {}; fpl.scores[fk] = fv; }
+      else if (fpart === 'rate') { fpl.rates = {}; fpl.rates[fk] = fv; }
+      else if (fpart === 'note') { fpl.notes = JSON.parse(JSON.stringify((fr && fr.notes) || {})); if (fv == null) delete fpl.notes[fk]; else fpl.notes[fk] = fv; }
+      else fpl[fk] = fv == null ? '' : fv;
+      return perfRpc('perf_save', { p_token: a.p_token, p_member: a.p_member, p_period: a.p_period, p_payload: fpl, p_rev: fr ? fr.rev : null });
+    }
     if (name === 'perf_save') {
       if (own(a.p_member)) return own(a.p_member);
       var pd = perfPeriod(a.p_period), pl = a.p_payload || {};
@@ -6908,7 +6948,10 @@ function cardSlugFree(name, self, email) {
         var was = wasRt[x] == null ? null : wasRt[x], now1 = r.rates[x] == null ? null : r.rates[x];
         if (was !== now1) changed.push({ key: x, from: was, to: now1 });
       });
-      if (JSON.stringify(wasNotes || {}) !== JSON.stringify(r.notes || {})) changed.push({ key: 'notes' });
+
+      PERF_CATS.forEach(function (x) {
+        if (String(wasNotes[x] || '') !== String((r.notes || {})[x] || '')) changed.push({ key: 'notes', field: x });
+      });
       if (wasPlan !== JSON.stringify([r.improvement || null, r.review_by || null, r.reward_step || null])) changed.push({ key: 'plan' });
       if (wasEval !== (r.evaluated_on || null)) changed.push({ key: 'evaluated_on', from: wasEval, to: r.evaluated_on || null });
       bump(r);
@@ -15044,7 +15087,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (/^perf_/.test(name) || name === 'my_letters') {
       var pr = window.__refuseRpc && window.__refuseRpc[name];
       if (pr) return Promise.resolve({ data: { error: pr }, error: null });
+      var pseen = rtReviews(), pev = (DB.perf_events || []).length;
       var pout = perfRpc(name, args || {});
+      rtPings(pseen, pev);
       persist();
       return Promise.resolve({ data: pout, error: null });
     }
@@ -24921,6 +24966,138 @@ function opsCodeRange(cid, period, ty, src, seq) {
     };
   } };
 
+  var RT_ID = Math.random().toString(36).slice(2, 10), RT_CH = [];
+  var rtBus = null;
+  try { rtBus = new BroadcastChannel('__stubrt'); rtBus.onmessage = function (e) { rtIn(e.data); }; } catch (e) { rtBus = null; }
+  function rtOut(msg) {
+    msg.from = RT_ID;
+    if (rtBus) try { rtBus.postMessage(msg); } catch (e) {  }
+    if (typeof window.__rtOut === 'function') try { window.__rtOut(JSON.parse(JSON.stringify(msg))); } catch (e) {  }
+  }
+  function perfLiveFor(topic) {
+    var mt = /^perf:([^:]+):(\d{4}-\d{2})$/.exec(String(topic || ''));
+    if (!mt) return false;
+    perfDb();
+    var me = opsMe(), now = Date.now();
+    if (!me || me.id === mt[1] || !perfGranted('view') || !DB.perf_code) return false;
+    return DB.perf_unlocks.some(function (u) { return u.team_member_id === me.id && u.expires > now; });
+  }
+  function rtReviews() {
+    var o = {};
+    (DB.perf_reviews || []).forEach(function (r) { o[r.team_member_id + '|' + r.period] = JSON.stringify(r); });
+    return o;
+  }
+  function rtFields(a, b) {
+    var f = [], v = function (o, k) { return o && o[k] != null ? o[k] : null; };
+    PERF_CATS.forEach(function (k) { if (v(a.scores, k) !== v(b.scores, k)) f.push('score.' + k); });
+    ['posting', 'timeline', 'satisfaction', 'pacing', 'sla'].forEach(function (k) { if (v(a.rates, k) !== v(b.rates, k)) f.push('rate.' + k); });
+    PERF_CATS.forEach(function (k) { if (String(v(a.notes, k) || '') !== String(v(b.notes, k) || '')) f.push('note.' + k); });
+    ['improvement', 'review_by', 'reward_step', 'evaluated_on'].forEach(function (k) { if ((a[k] || null) !== (b[k] || null)) f.push('plan.' + k); });
+    return f;
+  }
+  function rtPings(before, evFrom) {
+    var after = rtReviews(), me = opsMe() || {};
+    var fresh = (DB.perf_events || []).slice(evFrom);
+    Object.keys(before).concat(Object.keys(after)).filter(function (k, i, all) { return all.indexOf(k) === i; }).forEach(function (k) {
+      if (before[k] === after[k]) return;
+      var was = before[k] ? JSON.parse(before[k]) : null, now = after[k] ? JSON.parse(after[k]) : null, r = now || was;
+      var payload = { fields: was && now ? rtFields(was, now) : [], status: now ? now.status : 'deleted', rev: r.rev,
+                      by: me.name || null, by_id: me.id || null };
+      var msg = { t: 'ping', topic: 'perf:' + r.team_member_id + ':' + String(r.period).slice(0, 7), payload: payload, row: now, key: k,
+                  events: fresh.filter(function (e) { return e.review_id === r.id || (!e.review_id && e.team_member_id === r.team_member_id); }) };
+      rtDeliver(msg);
+      rtOut(JSON.parse(JSON.stringify(msg)));
+    });
+  }
+  function rtDeliver(msg) {
+    RT_CH.forEach(function (ch) {
+      if (ch.topic !== msg.topic || ch.status !== 'SUBSCRIBED') return;
+
+      if (ch.priv && !perfLiveFor(ch.topic)) return;
+      if (msg.t === 'ping') {
+        (window.__rtHeard = window.__rtHeard || []).push({ topic: msg.topic, payload: JSON.parse(JSON.stringify(msg.payload)) });
+        ch.hooks.filter(function (h) { return h.type === 'broadcast' && (!h.event || h.event === 'changed'); }).forEach(function (h) {
+          setTimeout(function () { h.fn({ type: 'broadcast', event: 'changed', payload: JSON.parse(JSON.stringify(msg.payload)) }); }, 0);
+        });
+      } else if (msg.t === 'pres' || msg.t === 'bye') {
+        if (msg.t === 'bye' || msg.meta == null) delete ch.peers[msg.from]; else ch.peers[msg.from] = { key: msg.key, meta: msg.meta };
+        rtSync(ch);
+      } else if (msg.t === 'hello' && ch.mine) {
+        rtOut({ t: 'pres', topic: ch.topic, key: ch.key, meta: ch.mine });
+      }
+    });
+  }
+  function rtIn(msg) {
+    if (!msg || msg.from === RT_ID) return;
+    if (msg.t === 'ping') {
+      perfDb();
+
+      DB.perf_reviews = DB.perf_reviews.filter(function (r) { return r.team_member_id + '|' + r.period !== msg.key; });
+      if (msg.row) DB.perf_reviews.push(msg.row);
+      var have = {};
+      DB.perf_events.forEach(function (e) { have[e.id] = true; });
+      (msg.events || []).forEach(function (e) { if (!have[e.id]) DB.perf_events.push(e); });
+      persist();
+    }
+    rtDeliver(msg);
+  }
+  window.__rtIn = rtIn;
+  function rtSync(ch) {
+    ch.hooks.filter(function (h) { return h.type === 'presence'; }).forEach(function (h) { setTimeout(function () { h.fn({}); }, 0); });
+  }
+  function rtChannel(topic, opts) {
+    var cfg = (opts && opts.config) || {};
+    var ch = { topic: String(topic).replace(/^realtime:/, ''), priv: !!cfg.private, key: (cfg.presence && cfg.presence.key) || RT_ID,
+               hooks: [], peers: {}, mine: null, status: 'CLOSED' };
+    ch.on = function (type, filter, fn) { ch.hooks.push({ type: type, event: filter && filter.event, fn: fn }); return ch; };
+    ch.subscribe = function (fn) {
+      setTimeout(function () {
+        if (ch.status === 'GONE') return;
+        if (ch.priv && !perfLiveFor(ch.topic)) {
+          ch.status = 'CHANNEL_ERROR';
+          (window.__rtRefused = window.__rtRefused || []).push(ch.topic);
+          if (fn) fn('CHANNEL_ERROR', { message: 'Unauthorized: You do not have permissions to read from this Channel topic: ' + ch.topic });
+          return;
+        }
+        ch.status = 'SUBSCRIBED';
+        if (fn) fn('SUBSCRIBED');
+        rtOut({ t: 'hello', topic: ch.topic });
+      }, 0);
+      return ch;
+    };
+    ch.track = function (meta) {
+      if (ch.status !== 'SUBSCRIBED' || (ch.priv && !perfLiveFor(ch.topic))) return Promise.resolve('error');
+      ch.mine = JSON.parse(JSON.stringify(meta || {}));
+      rtOut({ t: 'pres', topic: ch.topic, key: ch.key, meta: ch.mine });
+      rtSync(ch);
+      return Promise.resolve('ok');
+    };
+    ch.untrack = function () {
+      ch.mine = null;
+      rtOut({ t: 'pres', topic: ch.topic, key: ch.key, meta: null });
+      rtSync(ch);
+      return Promise.resolve('ok');
+    };
+    ch.presenceState = function () {
+      var st = {};
+      if (ch.mine) st[ch.key] = [Object.assign({ presence_ref: RT_ID }, ch.mine)];
+      Object.keys(ch.peers).forEach(function (f) {
+        var p = ch.peers[f];
+        (st[p.key] = st[p.key] || []).push(Object.assign({ presence_ref: f }, p.meta));
+      });
+      return JSON.parse(JSON.stringify(st));
+    };
+    ch.unsubscribe = function () {
+      if (ch.mine) rtOut({ t: 'bye', topic: ch.topic, key: ch.key });
+      ch.status = 'GONE';
+      ch.mine = null;
+      RT_CH = RT_CH.filter(function (x) { return x !== ch; });
+      return Promise.resolve('ok');
+    };
+    RT_CH.push(ch);
+    return ch;
+  }
+  window.addEventListener('pagehide', function () { RT_CH.slice().forEach(function (ch) { ch.unsubscribe(); }); });
   window.supabase = { createClient: function () {
 
     var freshRpc = function (name, args) {
@@ -24970,6 +25147,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return q;
     };
     return { from: builder, rpc: freshRpc, storage: storage,
+      channel: rtChannel, removeChannel: function (ch) { return ch && ch.unsubscribe ? ch.unsubscribe() : Promise.resolve('ok'); },
+      getChannels: function () { return RT_CH.slice(); }, realtime: { setAuth: function () { return Promise.resolve(); } },
       functions: { invoke: function fnInvoke(name, opts) {
         window.__signed = (window.__signed || []).concat([{ name: name, body: opts && opts.body }]);
 

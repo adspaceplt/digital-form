@@ -59,20 +59,61 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     locked mid review while working; an open review says Locks in 2
     minutes due to inactivity. two minutes before it would end unused, and the
     page asks the database at the end, so the lock comes on screen, never
-    at the next Save (QR, 2026-12-08).
-  - A lock, a reload or a repaint never discards a review's typing: what
-    is typed and not saved is kept for the tab as it is typed
-    (`sessionStorage` `adspace-perf-draft`, an hour; dropped on a save or
+    at a save (QR, 2026-12-08).
+  - A lock, a reload or a repaint never discards a review's typing: each
+    field not yet saved, refused or changed by somebody else is kept for
+    the tab with the value it was typed over (`sessionStorage`
+    `adspace-perf-draft`, an hour; dropped once every field is saved or
     when the person closes the review) and, once the master code is
     entered again or the page reloads unlocked, the same review reopens
-    with it (Your unsaved changes are shown again. Save to keep them.); the
-    same draft drawn again (an issue's form opened, an issue logged or
-    voided) keeps it in place (`paintSheet`); one saved by somebody else
-    meanwhile is shown as theirs, never overwritten. A refused save is
+    with it (Your unsaved changes are shown again.) and each field is saved
+    again over that value, so one saved by somebody else meanwhile is
+    refused and shown as theirs, never overwritten. A refused save is
     never read as saved (`tests/perfui.js`). The lock's words read the
     minutes from `UNLOCK_MS` and `WARN_MS`, never typed.
-  - A review not yet begun is saved as version 0, so one a colleague began
-    meanwhile is refused as stale, never overwritten.
+  - A review not yet begun is begun by an empty save as version 0 (before
+    an issue is logged in it), so one a colleague began meanwhile is
+    refused as stale, never overwritten.
+- Reviewing together (QR, 2026-12-08; `2026-12-08-performance-live-review.sql`,
+  `tests/perflive.js`, `tests/perflivesql.js`): several reviewers score one
+  month at once, each on their own device.
+  - No Save: a score saves about a second after it is chosen, a note or a
+    plan's words a second after typing stops, a date once its day is whole,
+    and leaving a field saves it at once (`SAVE_MS`). Each goes through
+    `perf_save_field(p_token, p_member, p_period, p_field, p_value,
+    p_prior)`, which writes that one field through `perf_save` only where
+    it still holds `p_prior`, the value the page last read (`changed`, with
+    the current `value`, `by` and the record; `bad-field`; a note over
+    2,000 `too-long`). Fields: `score.{category}`, `rate.{rate}`,
+    `note.{category}`, `plan.improvement`, `plan.review_by`,
+    `plan.reward_step`, `plan.evaluated_on`.
+  - A field waiting or saving reads Saving… under it; one refused reads Not
+    saved. and the reason, and stays so until it saves; none is ever shown
+    as saved. Share saves every field first and is held (Not shared. …)
+    while one is refused or changed by somebody else. Release and Finalise
+    stay one press each.
+  - Every change to a review pings its private channel
+    `perf:{colleague id}:{YYYY-MM}` (`perf_reviews_live`, `realtime.send`):
+    the fields, status, rev and who, never a value. The page reads the
+    review again through `perf_open` with its own unlock and draws it
+    within about 2 seconds (`PING_MS`), keeping the field the reader is in,
+    every field not yet saved, the caret and the scroll; a redraw waits
+    while a pointer is down in the sheet. One's own save redraws only what
+    the figures decide (the result, the suggestions, the history, the ⋯).
+  - A field the reader is in, or has not saved, is never drawn over: it
+    reads Changed by {name} and the newer value (a note's words in quotes,
+    a score's step), with Use theirs and Keep mine (Keep mine saves theirs
+    as the value it is typed over). Two people on one note: the second is
+    refused and keeps their words in the box and the draft.
+  - Presence (never stored): the head names who else has the review open,
+    an initials disc each (`#pvPeople`, `ADspaceState.avatar`, never one's
+    own), and a field's line who else types in it (4 seconds from their
+    last keystroke).
+  - Who hears the channel is the database's: `perf_live_for(topic)` (the
+    policies `perf_live_read` and `perf_live_presence` on
+    `realtime.messages`): `team.performance` at View, a live unlock of
+    one's own in `perf_unlocks`, never one's own review; presence alone is
+    sent by a browser, never a ping. The `perf_` tables stay closed.
   - Five wrong tries lock the person out for 15 minutes.
   - Nobody acts on their own review.
 - A member's page always asks for a fresh proof (`perf_guarded()` true;
@@ -139,7 +180,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     `register.hr` and `team.performance` at View, own left out; its only act
     is Open review) and `/verify/` answers it as HR Letter, Valid (Replaced
     while reopened).
-- History reads Downloaded for a print, and a save names each scorecard and
+- History reads Downloaded for a print, a note's change names its category,
+  never its words (`{key: notes, field}`), and a save names each scorecard and
   rate it changed, from and to (`perf_save` files `changed`; a save that
   changed nothing files nothing).
 - Both locks (the master code and the email code) are one centred `.lockcard`.
