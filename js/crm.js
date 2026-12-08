@@ -489,7 +489,7 @@
   function loadTeam(then) {
     /* Who the pickers offer: those who may work Clients (2026-11-24). */
     window.ADspaceAdmin.pickable('clients').then(function (ids) { state.offerIds = ids; if (ids) peopleSelect($('crmOwnerPick'), state.team || []); });
-    db.from('team_members').select('id, name, email, staff_code, designation, department, role, is_admin, system, active').eq('active', true).order('name').then(function (r) {
+    db.from('team_members').select('id, name, email, staff_code, designation, role, is_admin, system, active').eq('active', true).order('name').then(function (r) {
       /* A system account (2026-10-08) holds no clients and is never offered. */
       var S = window.ADspaceAdmin;
       state.team = S && S.choosable ? S.choosable(r.data) : (r.data || []);
