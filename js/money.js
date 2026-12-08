@@ -55,6 +55,11 @@
     /* When an Analytics figure reads better or worse, and when churn is an
        alert (2026-10-25). */
     analytics_change_pct: 10, analytics_churn_pct: 10,
+    /* Cash flow's forecast and risk marks (2026-12-08): billing recurring
+       this many months in a row is expected again; a slow payer from this
+       many days late on average or this share paid late; this many High
+       risk payers drawn red. */
+    cash_recurring_months: 3, cash_risk_days: 30, cash_risk_late_pct: 50, cash_risk_top: 5,
     /* Working hours (2026-11-20): Monday to Friday 10:00am to 7:00pm, a
        one-hour lunch, Saturday and Sunday on demand (1). */
     work_start: 1000, work_end: 1900, work_lunch_min: 60, work_weekend: 1,
