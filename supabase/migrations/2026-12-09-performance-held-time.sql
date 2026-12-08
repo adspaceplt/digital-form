@@ -138,8 +138,8 @@ declare
   m_from timestamptz := m_day::timestamp at time zone public.agency_tz();
   m_to   timestamptz := m_end::timestamp at time zone public.agency_tz();
   today  date := (now() at time zone public.agency_tz())::date;
-  h_ir   numeric := coalesce(public.perf_setting('sla_internal_review_hours', p_period), 72);
-  h_rv   numeric := coalesce(public.perf_setting('sla_revision_hours', p_period), 48);
+  h_ir   numeric := public.perf_setting_must('sla_internal_review_hours', p_period);
+  h_rv   numeric := public.perf_setting_must('sla_revision_hours', p_period);
   p_due integer; p_ok integer; t_reached integer; t_met integer; t_out integer; v_n integer; v_met integer;
   s_n integer := 0; s_rate numeric;
 begin
@@ -466,8 +466,8 @@ begin
   /* A voice call closes after it wraps up: Close at fewer seconds left than
      Wrap up at, as the two stand on the From day. */
   if (p_values ? 'voice_wrap_s' or p_values ? 'voice_close_s')
-     and coalesce((p_values ->> 'voice_close_s')::numeric, public.app_setting('voice_close_s', p_from), 10)
-      >= coalesce((p_values ->> 'voice_wrap_s')::numeric, public.app_setting('voice_wrap_s', p_from), 30) then
+     and coalesce((p_values ->> 'voice_close_s')::numeric, public.app_setting_must('voice_close_s', p_from))
+      >= coalesce((p_values ->> 'voice_wrap_s')::numeric, public.app_setting_must('voice_wrap_s', p_from)) then
     return jsonb_build_object('error', 'bad-value', 'key', case when p_values ? 'voice_close_s' then 'voice_close_s' else 'voice_wrap_s' end);
   end if;
   for v_k in select jsonb_object_keys(p_values) loop
@@ -640,13 +640,13 @@ language plpgsql stable security definer set search_path = public as $$
 declare
   v_me public.team_members := public.ops_me();
   v_today date := (now() at time zone public.agency_tz())::date;
-  v_quiet integer := greatest(coalesce(public.app_setting('watch_quiet_days', v_today), 14)::integer, 1);
-  v_wait integer := greatest(coalesce(public.app_setting('watch_wait_days', v_today), 3)::integer, 1);
+  v_quiet integer := greatest(public.app_setting_must('watch_quiet_days', v_today)::integer, 1);
+  v_wait integer := greatest(public.app_setting_must('watch_wait_days', v_today)::integer, 1);
   v_items jsonb := '[]'::jsonb;
   v_owed jsonb;
   v_tasks uuid[] := '{}';
   v_rep jsonb;
-  v_before integer := greatest(coalesce(public.app_setting('watch_client_wait_before_post_days', v_today), 2)::integer, 0);
+  v_before integer := greatest(public.app_setting_must('watch_client_wait_before_post_days', v_today)::integer, 0);
   v_post jsonb;
 begin
   if v_me.id is null then return '[]'::jsonb; end if;
@@ -673,8 +673,8 @@ begin
         'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'calls')))
       from public.clients c
       cross join lateral (select case
-          when c.stage = 'lead' then coalesce(public.app_setting(case when c.vic_at is not null then 'vic_lead_followup_hours' else 'lead_followup_hours' end, v_today), 0)
-          else coalesce(public.app_setting(case when c.vic_at is not null then 'vic_proposal_followup_days' else 'proposal_followup_days' end, v_today), 0) * 24
+          when c.stage = 'lead' then public.app_setting_must(case when c.vic_at is not null then 'vic_lead_followup_hours' else 'lead_followup_hours' end, v_today)
+          else public.app_setting_must(case when c.vic_at is not null then 'vic_proposal_followup_days' else 'proposal_followup_days' end, v_today) * 24
         end::integer as hrs) l
      where c.stage in ('lead', 'proposal') and not c.is_test and (c.sales_by = v_me.id or c.owner_id = v_me.id)
        and c.stage_since is not null and l.hrs > 0 and c.stage_since + make_interval(hours => l.hrs) <= now()), '[]'::jsonb);

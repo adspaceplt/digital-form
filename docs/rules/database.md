@@ -193,6 +193,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   it opens on its first figure at a desk and on its card under a finger
   (`ADspaceConfirm.ask` `focus`, SET2-6), and AI prices has its Settings
   row alone, never a button in AI usage (SET2-5).
+- A function reads a business figure through `app_setting_must(key, at)` or `perf_setting_must(key, at)`, never a number beside it (`coalesce(app_setting(…), n)`): a key with no row refuses, This feature is not available yet. Please contact an admin. (detail `not-set-up`, hint the key); `app_setting` alone stays where unset has a meaning of its own (`term_18_23`, `fx_sgd`); `tests/settingroute.js` restates a function another release brought back with a fallback (ONE COPY PER SETTING, 2026-12-08; `settingsql`).
 - Row level security is stated one `alter table … enable row level security`
   line per table, never in a `do $$` loop.
 - A trigger that stamps a column's change fires `before update` and compares
