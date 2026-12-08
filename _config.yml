@@ -22,3 +22,11 @@ exclude:
   - HANDOVER.md
   - .gitignore
   - skills-lock.json
+  # Not part of the site (2026-12-08, privacy release): the Workers' notes and
+  # code, the mockups, the Christmas board's own notes (its pages stay live
+  # until its teardown) and any Python wheel left at the root.
+  - workers
+  - mockups
+  - xmas26/TEARDOWN.md
+  - xmas26/UNSLOP.md
+  - "*.whl"
