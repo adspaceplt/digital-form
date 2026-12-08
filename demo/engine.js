@@ -24219,7 +24219,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (hDep && !(dOf(hDep) && dOf(hDep).active)) return { error: 'bad-department' };
             if ((haDoc.department_id || null) === hDep) return { ok: true, changed: false };
             DB.activity_log.push({ id: nid('a'), actor: me2.name, action: 'handbook.edited', subject: haDoc.title,
-              detail: 'Audience: ' + (haDoc.department_id && dOf(haDoc.department_id) ? dOf(haDoc.department_id).name : 'Everyone') + ' → ' + (hDep ? dOf(hDep).name : 'Everyone'),
+              detail: 'Department: ' + (haDoc.department_id && dOf(haDoc.department_id) ? dOf(haDoc.department_id).name : 'All departments') + ' → ' + (hDep ? dOf(hDep).name : 'All departments'),
               created_at: new Date().toISOString() });
             haDoc.department_id = hDep;
             haDoc.updated_at = new Date().toISOString();

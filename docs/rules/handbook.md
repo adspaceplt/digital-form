@@ -30,11 +30,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the current version (`handbook_acks`). The gate is the page's; the
   database refuses no read to a colleague with a file due, and Opened is
   the page's word that it asked for the file's link.
-- A file's Audience (`#hbAudPick`; DEPARTMENTS BY ID, 2026-12-08) is
-  Everyone or one department from the one list, by its id
+- A file's Department (`#hbAudPick`; DEPARTMENTS BY ID, 2026-12-08) is
+  All departments or one department from the one list, by its id
   (`handbook_docs.department_id`, `handbook_audience_set` at
   `team.handbook` Work, `bad-department`, filed `handbook.edited`
-  Audience: Everyone → {department}); its row reads For {department}. A
+  Department: All departments → {department}); its row reads For {department}. A
   required file for one department asks its colleagues alone
   (`handbook_due`, `handbook_acks`); every colleague still reads it.
 - A file lives in the private Supabase Storage bucket `handbook` (50 MB a
