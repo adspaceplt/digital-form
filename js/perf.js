@@ -503,6 +503,7 @@
   }
   function putVals(vals) {
     var back = 0;
+    restoring = true;
     Object.keys(vals).forEach(function (id) {
       var el = $(id);
       if (!el || !$('pvBody').contains(el) || el.disabled || el.readOnly) return;
@@ -511,14 +512,27 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
       if (!/^pvS_/.test(id)) el.dispatchEvent(new Event('change', { bubbles: true }));
     });
+    restoring = false;
     return back;
   }
   function keepDraft() {
-    if (!sheetEdited || !st.rec) return false;
-    var vals = fieldVals();
+    if (!st.rec || st.mode !== 'manage') return false;
+    var fields = {}, any = false;
+    Object.keys(fstate).forEach(function (f) {
+      var el = fieldEl(f);
+      if (!el) return;
+      fields[f] = { v: el.value, prior: fstate[f].prior };
+      any = true;
+    });
+    var vals = {};
+    if (sheetEdited) {
+      var all = fieldVals();
+      Object.keys(all).forEach(function (id) { if (!fieldOfId(id)) { vals[id] = all[id]; any = true; } });
+    }
+    if (!any) { dropDraft(); return false; }
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ member: st.rec.team_member_id, period: st.rec.period,
-        rev: st.rec.id ? st.rec.rev : 0, at: Date.now(), vals: vals }));
+        rev: st.rec.id ? st.rec.rev : 0, at: Date.now(), vals: vals, fields: fields }));
     } catch (e) { return false; }
     return true;
   }
@@ -538,11 +552,18 @@
     loadView();
     openReview(d.member, null, function () {
       dropDraft();
-      /* Saved by somebody else meanwhile: theirs stands, never overwritten. */
-      if ((st.rec && st.rec.id ? st.rec.rev : 0) !== (d.rev || 0)) { msg('pvMsg', SAID.stale, 'warn'); return; }
-      if (!putVals(d.vals)) return;
-      sheetEdited = true;
-      msg('pvMsg', 'Your unsaved changes are shown again. Save to keep them.', 'warn');
+      var back = putVals(d.vals || {});
+      if (back) sheetEdited = true;
+      var fields = d.fields || {};
+      Object.keys(fields).forEach(function (f) {
+        var el = fieldEl(f);
+        if (!el || el.disabled) return;
+        putVals((function () { var o = {}; o[el.id] = fields[f].v; return o; })());
+        fstate[f] = { at: 'pending', prior: fields[f].prior == null ? null : fields[f].prior };
+        back++;
+        saveField(f);
+      });
+      if (back) msg('pvMsg', 'Your unsaved changes are shown again.', 'warn');
     });
     if (bridge.setUrl) bridge.setUrl();
     return true;
@@ -890,6 +911,7 @@
       }
       st.rec = d;
       paintSheet();
+      openLive(d);
       if (then) then();
     });
   }
@@ -918,6 +940,7 @@
     sheetDirty = false;
     sheetEdited = false;
     painted = '';
+    closeLive();
     checksFor = {};
     $('pvTitle').textContent = '';
     $('pvCtx').hidden = true;
@@ -931,6 +954,7 @@
       onClose: function () {
         var dirty = sheetDirty;
         if (!keepOnClose) dropDraft();
+        closeLive();
         st.rec = null; st.editing = null;
         if (dirty && st.mode === 'manage' && token) loadMonth();
       }
@@ -997,6 +1021,20 @@
   }
 
   var painted = '';
+  function paintMenu(r, inCard) {
+    var items = {
+      print: Boolean(r.id) && r.status !== 'draft' && !inCard,
+      'return': canWork() && r.status === 'released' && !(r.disputes || []).length,
+      reopen: manage() && may('team.performance', 'manage') && r.status === 'final',
+      'delete': manage() && may('team.perfadmin', 'work') && Boolean(r.id)
+    };
+    var any = false;
+    Array.prototype.forEach.call($('pvMenu').querySelectorAll('.kmenu-item'), function (b) {
+      var on = Boolean(items[b.getAttribute('data-a')]);
+      b.hidden = !on; any = any || on;
+    });
+    $('pvMenuWrap').hidden = !any;
+  }
   function paintSheet() {
     var r = st.rec;
     if (!r) return;
@@ -1018,18 +1056,7 @@
        stands there (the member's any shared month, management's final one),
        else in the ⋯. */
     var inCard = manage() ? r.status === 'final' : r.status !== 'draft';
-    var items = {
-      print: Boolean(r.id) && r.status !== 'draft' && !inCard,
-      'return': canWork() && r.status === 'released' && !(r.disputes || []).length,
-      reopen: manage() && may('team.performance', 'manage') && r.status === 'final',
-      'delete': manage() && may('team.perfadmin', 'work') && Boolean(r.id)
-    };
-    var any = false;
-    Array.prototype.forEach.call($('pvMenu').querySelectorAll('.kmenu-item'), function (b) {
-      var on = Boolean(items[b.getAttribute('data-a')]);
-      b.hidden = !on; any = any || on;
-    });
-    $('pvMenuWrap').hidden = !any;
+    paintMenu(r, inCard);
 
     var draft = manage() && canWork() && r.status === 'draft';
     /* The rates come before the scores they suggest (the user, 2026-10-11). */
@@ -1098,8 +1125,7 @@
           /* Share is not drawn while it would be refused for the Employee
              ID (2026-10-27, TEAM-5). */
           st.foot = (noId ? '' : '<button class="btn btn-sm btn-go" id="pvRelease" type="button">Share with ' + esc(name) + '</button>') +
-                    '<button class="btn btn-sm" id="pvSave" type="button">Save</button>' + tick +
-                    '<div class="msg" id="pvMsg"></div>';
+                    tick + '<div class="msg" id="pvMsg"></div>';
           tick = '';
         }
       } else if (r.status === 'released') {
@@ -1162,7 +1188,7 @@
 
   function resultCard(r, res) {
     if (!res.complete) {
-      return card('Result', '<p class="perf-quiet">Scored ' + num(res.base) + ' of 100 so far. The grade will be worked out once all six categories are scored.</p>');
+      return card('Result', '<p class="perf-quiet">Scored ' + num(res.base) + ' of 100 so far. The grade will be worked out once all six categories are scored.</p>', '', 'pvResult');
     }
     var lines = [];
     if (res.capped) lines.push('Grade capped at ' + res.capped + ' by a Level ' + (res.capped === 'D' ? '4' : '3') + ' issue.');
@@ -1183,7 +1209,7 @@
         (path ? '<div><dt>If repeated</dt><dd>' + esc(path[0]) + '<small>' + esc(path[1]) + '</small></dd></div>' : '') +
       '</dl>' +
       (lines.length ? '<p class="perf-note">' + esc(lines.join(' ')) + '</p>' : '') +
-      '');
+      '', '', 'pvResult');
   }
 
   /* Recognitions (2026-11-22): what the month's confirmed recognitions
@@ -1229,8 +1255,9 @@
           (sr ? '<button class="linkbtn perf-use" type="button" data-use="' + k + '" data-v="' + sr.v + '">Suggested ' + esc(sr.code + ' \u00b7 ' + num(sr.v)) + ' from the rates</button>' : '') +
         '</span>' +
         ladderOut('pvS_' + k, c[2]) +
-        ladderHtml('pvS_' + k, c[2], c[1], v) +
+        ladderHtml('pvS_' + k, c[2], c[1], v) + liveLine('score.' + k) +
         '<textarea class="input perf-evidence" id="pvN_' + k + '" rows="1" maxlength="2000" placeholder="Notes" aria-label="' + esc(c[1]) + ' notes">' + esc((r.notes || {})[k] || '') + '</textarea>' +
+        liveLine('note.' + k) +
       '</div>';
     }).join('');
     return card('Scores', selfSum(r) + '<div class="perf-cats">' + rows + '</div>' +
@@ -1275,7 +1302,7 @@
       var v = (r.rates || {})[x[0]];
       return '<div class="perf-rate"><label class="field-label" for="pvR_' + x[0] + '">' + esc(rateLabel(x, r)) + '</label>' +
         '<span class="perf-pct"><input class="input input-sm perf-num" id="pvR_' + x[0] + '" type="number" inputmode="decimal" min="0" max="' + (x[0] === 'pacing' ? 1000 : 100) + '" step="0.1" value="' + (v == null ? '' : esc(v)) + '"><small>%</small></span>' +
-        opsHint(x[0], r.ops) +
+        liveLine('rate.' + x[0]) + opsHint(x[0], r.ops) +
         '</div>';
     }).join('');
     return card('Rates behind the scores', '<div class="perf-rates">' + rows + '</div>');
@@ -1383,12 +1410,11 @@
        is usually the day the sheet is open; it stays editable. */
     var evalOn = r.evaluated_on || (String(r.period) <= today ? today : '');
     return card('Evaluation and follow-up',
-      '<div class="perf-plan"><div class="row fgrid"><div><label class="field-label" for="pvEval">Date of evaluation</label><input class="input" id="pvEval" type="date" min="' + esc(r.period) + '" max="' + today + '" value="' + esc(evalOn) + '"></div>' +
-      '<div><label class="field-label" for="pvBy">Follow-up date</label><input class="input" id="pvBy" type="date" value="' + esc(r.review_by || '') + '"></div></div>' +
+      '<div class="perf-plan"><div class="row fgrid"><div><label class="field-label" for="pvEval">Date of evaluation</label><input class="input" id="pvEval" type="date" min="' + esc(r.period) + '" max="' + today + '" value="' + esc(evalOn) + '">' + liveLine('plan.evaluated_on') + '</div>' +
+      '<div><label class="field-label" for="pvBy">Follow-up date</label><input class="input" id="pvBy" type="date" value="' + esc(r.review_by || '') + '">' + liveLine('plan.review_by') + '</div></div>' +
       '<div><label class="field-label" for="pvImp">Improvement</label>' +
-      '<textarea class="input" id="pvImp" rows="3" maxlength="4000">' + esc(r.improvement || '') + '</textarea></div>' +
-      '<div><label class="field-label" for="pvStep">Step or reward to apply</label><textarea class="input" id="pvStep" rows="1" data-oneline maxlength="500">' + esc(r.reward_step || '') + '</textarea></div>' +
-      (r.status !== 'draft' ? '<div class="qform-acts"><button class="btn btn-sm btn-primary" id="pvPlanSave" type="button">Save</button></div>' : '') +
+      '<textarea class="input" id="pvImp" rows="3" maxlength="4000">' + esc(r.improvement || '') + '</textarea>' + liveLine('plan.improvement') + '</div>' +
+      '<div><label class="field-label" for="pvStep">Step or reward to apply</label><textarea class="input" id="pvStep" rows="1" data-oneline maxlength="500">' + esc(r.reward_step || '') + '</textarea>' + liveLine('plan.reward_step') + '</div>' +
       '</div>');
   }
 
@@ -1471,7 +1497,7 @@
     var ch = d && d.changed;
     if (!ch || !ch.length) return '';
     return ': ' + ch.map(function (c) {
-      if (c.key === 'notes') return 'Notes';
+      if (c.key === 'notes') return c.field && CAT_WORD[c.field] ? CAT_WORD[c.field] + ' notes' : 'Notes';
       if (c.key === 'plan') return 'Improvement and follow-up';
       if (c.key === 'evaluated_on') return moved('Date of evaluation', c.from, c.to, dateWord);
       var rate = RATE_WORD[c.key], name = CAT_WORD[c.key] || rate || c.key;
@@ -1514,22 +1540,339 @@
     return card('History', '<div class="perf-hist" id="pvHist"></div>');
   }
 
-  // ---- Wiring the sheet ----------------------------------------------------------------
-  function gather() {
-    var p = { scores: {}, rates: {}, notes: {} };
-    CATS.forEach(function (c) {
-      var el = $('pvS_' + c[0]); if (!el) return;
-      p.scores[c[0]] = el.value === '' ? null : Number(el.value);
-      var n = $('pvN_' + c[0]);
-      if (n && n.value.trim()) p.notes[c[0]] = n.value.trim();
-    });
-    RATES.forEach(function (x) {
-      var el = $('pvR_' + x[0]); if (!el) return;
-      p.rates[x[0]] = el.value === '' ? null : Number(el.value);
-    });
-    if ($('pvImp')) { p.improvement = $('pvImp').value; p.review_by = $('pvBy').value; p.reward_step = $('pvStep').value; p.evaluated_on = $('pvEval').value; }
-    return p;
+  /* Reviewing together (QR, 2026-12-08; docs/rules/performance.md): a field saves itself,
+     the review's channel follows the others, never under the reader's cursor. */
+  var SAVE_MS = 1000, PING_MS = 250, TYPING_MS = 4000;
+  var fstate = {}, restoring = false, chan = null, chanKey = '', people = {};
+  var pingFields = {}, pingTimer = null, pingBy = '', pingStatus = '';
+  var typingIn = null, typingTimer = null;
+  var PLAN_ID = { improvement: 'pvImp', review_by: 'pvBy', reward_step: 'pvStep', evaluated_on: 'pvEval' };
+  function fieldOfId(id) {
+    var m = /^pvS_([a-z]+)[LP]?$/.exec(id || '');
+    if (m && PERF_MAX_OF(m[1])) return 'score.' + m[1];
+    m = /^pvN_([a-z]+)$/.exec(id || '');
+    if (m && PERF_MAX_OF(m[1])) return 'note.' + m[1];
+    m = /^pvR_([a-z]+)$/.exec(id || '');
+    if (m && RATE_WORD[m[1]]) return 'rate.' + m[1];
+    for (var k in PLAN_ID) if (PLAN_ID[k] === id) return 'plan.' + k;
+    return null;
   }
+  function PERF_MAX_OF(k) { var mx = 0; CATS.forEach(function (c) { if (c[0] === k) mx = c[2]; }); return mx; }
+  function fieldEl(f) {
+    var p = String(f).split('.'), k = p[1];
+    return $(p[0] === 'score' ? 'pvS_' + k : p[0] === 'note' ? 'pvN_' + k : p[0] === 'rate' ? 'pvR_' + k : PLAN_ID[k] || '');
+  }
+  function storedOf(r, f) {
+    var p = String(f).split('.'), k = p[1];
+    var v = !r ? null : p[0] === 'score' ? (r.scores || {})[k] : p[0] === 'rate' ? (r.rates || {})[k] : p[0] === 'note' ? (r.notes || {})[k] : r[k];
+    return v == null || v === '' ? null : v;
+  }
+  function typedOf(f) {
+    var el = fieldEl(f);
+    if (!el) return null;
+    var v = el.value;
+    if (/^(score|rate)\./.test(f)) return v === '' ? null : Number(v);
+    return String(v).trim() === '' ? null : String(v);
+  }
+  function same(a, b) {
+    if (a == null || b == null) return a == null && b == null;
+    if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b);
+    return String(a).trim() === String(b).trim();
+  }
+  function editable(f) {
+    var r = st.rec;
+    if (!r || !canWork()) return false;
+    return /^plan\./.test(f) ? r.status !== 'final' : r.status === 'draft';
+  }
+  function touched(f) {
+    if (restoring || !editable(f)) return;
+    var s = fstate[f] || (fstate[f] = { prior: storedOf(st.rec, f) });
+    sheetEdited = true;
+    if (s.at === 'conflict') { paintLive(f); keepDraft(); return; }
+    if (s.at === 'saving') s.again = true; else s.at = 'pending';
+    clearTimeout(s.timer);
+    s.timer = setTimeout(function () { saveField(f); }, SAVE_MS);
+    paintLive(f);
+    keepDraft();
+    typing(f);
+  }
+  function saveField(f) {
+    var s = fstate[f], r = st.rec;
+    if (!s || s.at === 'conflict' || !r) return;
+    if (s.at === 'saving') { s.again = true; return; }
+    clearTimeout(s.timer);
+    s.at = 'saving'; s.again = false;
+    paintLive(f);
+    var sent = typedOf(f);
+    call('perf_save_field', { p_token: token, p_member: r.team_member_id, p_period: r.period,
+                              p_field: f, p_value: sent, p_prior: s.prior }, function (d) {
+      var s2 = fstate[f];
+      if (!s2 || !st.rec || st.rec.team_member_id !== r.team_member_id || st.rec.period !== r.period) return;
+      if (d.error === 'changed') {
+        s2.at = 'conflict'; s2.by = d.by || ''; s2.theirs = d.value == null ? null : d.value;
+        if (d.record) adopt(d.record); else paintLive(f);
+        keepDraft(); settle();
+        return;
+      }
+      if (d.error) {
+        s2.at = 'error'; s2.why = said(d);
+        paintLive(f); keepDraft(); settle();
+        return;
+      }
+      s2.prior = sent;
+      if (s2.again || !same(typedOf(f), sent)) {
+        s2.at = 'pending'; s2.again = false;
+        s2.timer = setTimeout(function () { saveField(f); }, SAVE_MS);
+      } else delete fstate[f];
+      sheetDirty = true;
+      refreshDerived(d);
+      paintLive(f);
+      keepDraft(); settle();
+    });
+  }
+  function refreshDerived(d) {
+    st.rec = d;
+    painted = [d.team_member_id, d.period, d.id ? d.rev : 0].join('|');
+    var res = d.result || {}, box = $('pvResult');
+    if (box) box.outerHTML = resultCard(d, res);
+    var sug = res.suggested || {};
+    CATS.forEach(function (c) {
+      var lab = document.querySelector('#pvBody label[for="pvS_' + c[0] + 'L"]'), host = lab && lab.parentNode;
+      if (!host) return;
+      var was = host.querySelector('.perf-use[data-use="' + c[0] + '"]'), sr = rungOf(sug[c[0]], c[2]);
+      if (was && was === document.activeElement) return;
+      if (was && sr && was.getAttribute('data-v') === String(sr.v)) return;
+      if (was) was.parentNode.removeChild(was);
+      if (!sr) return;
+      var t = document.createElement('span');
+      t.innerHTML = '<button class="linkbtn perf-use" type="button" data-use="' + c[0] + '" data-v="' + sr.v + '">Suggested ' + esc(sr.code + ' \u00b7 ' + num(sr.v)) + ' from the rates</button>';
+      var nb = t.firstChild;
+      host.appendChild(nb);
+      wireUse(nb);
+    });
+    if ($('pvHist') && window.ADspaceRecords) window.ADspaceRecords.paint($('pvHist'), historyItems(d));
+    paintMenu(d, manage() ? d.status === 'final' : d.status !== 'draft');
+  }
+  var held = false, heldThen = null;
+  document.addEventListener('pointerdown', function (e) { held = !!(e.target.closest && e.target.closest('#perfSheet')); }, true);
+  document.addEventListener('pointerup', function () {
+    held = false;
+    if (heldThen) { var f = heldThen; heldThen = null; setTimeout(f, 0); }
+  }, true);
+  function adopt(d) {
+    var body = $('pvBody');
+    if (!body || !d) return;
+    if (held) { heldThen = function () { adopt(st.rec && st.rec.rev > d.rev ? st.rec : d); }; return; }
+    var a = document.activeElement, aid = a && body.contains(a) ? a.id : null, sel = null;
+    try { if (aid && typeof a.selectionStart === 'number') sel = [a.selectionStart, a.selectionEnd]; } catch (e) { sel = null; }
+    var top = body.scrollTop, keep = {};
+    Object.keys(fstate).forEach(function (f) { var el = fieldEl(f); if (el) keep[f] = el.value; });
+    var af = fieldOfId(aid);
+    if (af && !(af in keep) && fieldEl(af)) keep[af] = fieldEl(af).value;
+    st.rec = d;
+    painted = '';
+    paintSheet();
+    restoring = true;
+    Object.keys(keep).forEach(function (f) {
+      var el = fieldEl(f);
+      if (el && el.value !== keep[f]) { el.value = keep[f]; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+    restoring = false;
+    paintAllLive();
+    if (aid && $(aid)) {
+      try { $(aid).focus({ preventScroll: true }); } catch (e) { $(aid).focus(); }
+      if (sel) try { $(aid).setSelectionRange(sel[0], sel[1]); } catch (e) { /* not a text box */ }
+    }
+    body.scrollTop = top;
+  }
+  var waiters = [];
+  function busyFields() { return Object.keys(fstate).filter(function (f) { return fstate[f].at === 'pending' || fstate[f].at === 'saving'; }); }
+  function settle() {
+    if (busyFields().length) return;
+    var ok = !Object.keys(fstate).length;
+    var w = waiters; waiters = [];
+    w.forEach(function (fn) { fn(ok); });
+  }
+  function whenSaved(fn) {
+    busyFields().forEach(function (f) { if (fstate[f].at === 'pending') saveField(f); });
+    waiters.push(fn);
+    settle();
+  }
+
+  function liveLine(f) { return '<span class="perf-flive" data-flive="' + f + '" role="status" hidden></span>'; }
+  function theirsWord(f, v) {
+    var p = f.split('.');
+    if (p[0] === 'score') return ' to ' + rungWord(v, PERF_MAX_OF(p[1]));
+    if (p[0] === 'rate') return ' to ' + num(v) + '%';
+    if (p[1] === 'review_by' || p[1] === 'evaluated_on') return ' to ' + dateWord(v);
+    return ': “' + String(v) + '”';
+  }
+  function paintLive(f) {
+    var el = document.querySelector('#pvBody [data-flive="' + f + '"]');
+    if (!el) return;
+    var s = fstate[f], html = '';
+    var who = typistsOf(f);
+    if (who.length) {
+      html += '<span class="perf-typing">' + who.map(function (n) { return avatarOf(n); }).join('') +
+        '<span class="sr">' + esc(who.join(', ') + (who.length === 1 ? ' is typing' : ' are typing')) + '</span></span>';
+    }
+    if (s && (s.at === 'pending' || s.at === 'saving')) html += '<span class="perf-fstate">Saving…</span>';
+    else if (s && s.at === 'error') html += '<span class="perf-fstate is-err">' + esc(/^Not saved/.test(s.why || '') ? s.why : 'Not saved. ' + (s.why || '')) + '</span>';
+    else if (s && s.at === 'conflict') {
+      var gone = s.theirs == null || s.theirs === '';
+      html += '<span class="perf-fstate is-warn">' + esc((gone ? 'Removed by ' : 'Changed by ') + (s.by || 'another reviewer') + (gone ? '.' : theirsWord(f, s.theirs))) + '</span>' +
+        '<span class="perf-facts"><button class="linkbtn" type="button" data-take="' + f + '">Use latest</button>' +
+        '<button class="linkbtn" type="button" data-mine="' + f + '">Keep mine</button></span>';
+    }
+    el.innerHTML = html;
+    el.hidden = !html;
+    el.classList.toggle('is-open', Boolean(s && (s.at === 'conflict' || s.at === 'error')));
+  }
+  function paintAllLive() {
+    Array.prototype.forEach.call(document.querySelectorAll('#pvBody [data-flive]'), function (el) { paintLive(el.getAttribute('data-flive')); });
+    paintPeople();
+  }
+  function useTheirs(f) {
+    var s = fstate[f], el = fieldEl(f);
+    if (!s || !el) return;
+    restoring = true;
+    el.value = s.theirs == null ? '' : String(s.theirs);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    restoring = false;
+    delete fstate[f];
+    paintLive(f); keepDraft(); settle();
+    var lt = $(el.id + 'L');
+    (lt || el).focus();
+  }
+  function keepMine(f) {
+    var s = fstate[f];
+    if (!s) return;
+    s.prior = s.theirs == null ? null : s.theirs;
+    s.at = 'pending';
+    saveField(f);
+  }
+
+  function avatarOf(name) { return window.ADspaceState && window.ADspaceState.avatar ? window.ADspaceState.avatar(name) : ''; }
+  function openLive(r) {
+    var A = window.ADspaceAdmin, m = me();
+    if (!r || st.mode !== 'manage' || !A || !A.live || !m || !m.id) return;
+    var topic = 'perf:' + r.team_member_id + ':' + String(r.period).slice(0, 7);
+    if (chan && chanKey === topic) return;
+    closeLive();
+    chanKey = topic;
+    chan = A.live(topic, { key: m.id, onPing: onPing, onPresence: function (state) { people = state || {}; paintAllLive(); } });
+    if (chan) chan.track({ id: m.id, name: m.name || '', field: null });
+  }
+  function closeLive() {
+    clearTimeout(pingTimer); clearTimeout(typingTimer);
+    Object.keys(fstate).forEach(function (f) { clearTimeout(fstate[f].timer); });
+    fstate = {}; people = {}; pingFields = {}; typingIn = null; waiters = [];
+    if (chan) chan.close();
+    chan = null; chanKey = '';
+    var hp = $('pvPeople');
+    if (hp) { hp.innerHTML = ''; hp.hidden = true; }
+  }
+  function others() {
+    var m = me() || {}, seen = {}, out = [];
+    Object.keys(people).forEach(function (k) {
+      (people[k] || []).forEach(function (p) {
+        if (!p || !p.id || p.id === m.id || seen[p.id]) return;
+        seen[p.id] = true;
+        out.push(p);
+      });
+    });
+    return out.sort(function (a, b) { return String(a.name) < String(b.name) ? -1 : 1; });
+  }
+  function typistsOf(f) {
+    return others().filter(function (p) { return p.field === f; }).map(function (p) { return p.name || ''; });
+  }
+  function paintPeople() {
+    var hp = $('pvPeople');
+    if (!hp) return;
+    var o = others();
+    hp.innerHTML = o.map(function (p) { return avatarOf(p.name); }).join('') +
+      (o.length ? '<span class="sr">' + esc('Also viewing: ' + o.map(function (p) { return p.name; }).join(', ')) + '</span>' : '');
+    hp.title = o.length ? 'Also viewing: ' + o.map(function (p) { return p.name; }).join(', ') : '';
+    hp.hidden = !o.length;
+  }
+  function typing(f) {
+    var m = me() || {};
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(function () { typing(null); }, TYPING_MS);
+    if (typingIn === f || !chan) return;
+    typingIn = f;
+    chan.track({ id: m.id, name: m.name || '', field: f });
+  }
+  function onPing(p) {
+    var m = me() || {};
+    if (!st.rec || st.mode !== 'manage' || (p.by_id && p.by_id === m.id)) return;
+    (p.fields || []).forEach(function (f) { pingFields[f] = p.by || ''; });
+    pingBy = p.by || pingBy;
+    if (p.status && p.status !== st.rec.status) pingStatus = p.status;
+    clearTimeout(pingTimer);
+    pingTimer = setTimeout(reReadLive, PING_MS);
+  }
+  var STATUS_BY = { released: 'Shared by ', final: 'Finalised by ', draft: 'Reverted to draft by ', deleted: 'Deleted by ' };
+  function reReadLive() {
+    var r = st.rec, fields = pingFields, status = pingStatus, by = pingBy;
+    pingFields = {}; pingStatus = ''; pingBy = '';
+    if (!r || !token) return;
+    if (status === 'deleted') {
+      closeLive();
+      $('pvBody').innerHTML = '';
+      $('pvFoot').hidden = true;
+      UI.emptyLine($('pvBody'), STATUS_BY.deleted + (by || 'another reviewer') + '.');
+      return;
+    }
+    call('perf_open', { p_token: token, p_member: r.team_member_id, p_period: r.period }, function (d) {
+      if (d.error || !st.rec || st.rec.team_member_id !== r.team_member_id || st.rec.period !== r.period) return;
+      var a = document.activeElement, af = a && $('pvBody').contains(a) ? fieldOfId(a.id) : null;
+      Object.keys(fields).forEach(function (f) {
+        var s = fstate[f];
+        if ((s && s.at !== 'saving') || (!s && f === af)) {
+          if (!s) s = fstate[f] = { prior: storedOf(st.rec, f) };
+          if (same(storedOf(d, f), typedOf(f)) && s.at !== 'error') { delete fstate[f]; return; }
+          clearTimeout(s.timer);
+          s.at = 'conflict'; s.by = fields[f]; s.theirs = storedOf(d, f);
+        }
+      });
+      adopt(d);
+      if (status && STATUS_BY[status]) msg('pvMsg', STATUS_BY[status] + (by || 'another reviewer') + '.', '');
+      keepDraft(); settle();
+    });
+  }
+  (function () {
+    var body = $('pvBody');
+    var hear = function (e) {
+      if (restoring || st.mode !== 'manage') return;
+      var f = fieldOfId(e.target && e.target.id);
+      if (!f) return;
+      var date = /^plan\.(review_by|evaluated_on)$/.test(f);
+      if (date && e.type !== 'change') return;
+      if (e.type === 'change' && !date && !/^score\./.test(f)) return;
+      if (date && !e.target.value) {
+        var shown = '';
+        try { shown = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').get.call(e.target); } catch (x) { shown = ''; }
+        if (shown) return;
+      }
+      touched(f);
+    };
+    body.addEventListener('input', hear);
+    body.addEventListener('change', hear);
+    body.addEventListener('focusout', function (e) {
+      var f = fieldOfId(e.target && e.target.id);
+      if (f && typingIn === f) typing(null);
+      if (f && fstate[f] && fstate[f].at === 'pending') saveField(f);
+    });
+    body.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('[data-take], [data-mine]');
+      if (!t) return;
+      if (t.hasAttribute('data-take')) useTheirs(t.getAttribute('data-take'));
+      else keepMine(t.getAttribute('data-mine'));
+    });
+  })();
+
+  // ---- Wiring the sheet ----------------------------------------------------------------
   /* A pressed button waits for its answer; a refusal gives it back, so a
      person can correct the value and press again. */
   function busy(btn, on) {
@@ -1559,20 +1902,30 @@
     if (okText) msg('pvMsg', okText, 'ok');
     return true;
   }
-  function save(then) {
+  function startReview(then) {
     var r = st.rec;
     call('perf_save', { p_token: token, p_member: r.team_member_id, p_period: r.period,
-                        /* Version 0: one begun meanwhile is refused as stale. */
-                        p_payload: gather(), p_rev: r.id ? r.rev : 0 }, function (d) {
-      if (then) { if (d.error) after(d); else { st.rec = d; then(d); } return; }
-      after(d, 'Saved.');
+                        p_payload: {}, p_rev: r.id ? r.rev : 0 }, function (d) {
+      if (d.error) { after(d); return; }
+      st.rec = d;
+      then(d);
     });
   }
 
+  function wireUse(b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-use'), rk = b.getAttribute('data-rate');
+      var el = $(k ? 'pvS_' + k : 'pvR_' + rk);
+      if (el) {
+        el.value = b.getAttribute('data-v'); el.dispatchEvent(new Event('input', { bubbles: true }));
+        var lt = k ? $('pvS_' + k + 'L') : null;
+        (lt || el).focus();
+      }
+    });
+  }
   function wireSheet(r) {
     var on = function (id, fn) { var el = $(id); if (el) el.addEventListener('click', function () { fn(el); }); };
     if ($('pvTotal')) ladderWire($('pvBody'), function () { ladderTotal('pvS_', $('pvTotal')); });
-    on('pvSave', function (b) { busy(b, true); save(); });
     /* The colleague's own record, where the Employee ID is set. */
     on('pvSetId', function () {
       var id = r.team_member_id;
@@ -1583,8 +1936,10 @@
     on('pvRelease', function (b) {
       var tell = !$('pvNotify') || $('pvNotify').checked;   // read before the save repaints anything
       busy(b, true);
-      save(function (d) {
-        if (!d.result || !d.result.complete) { paintSheet(); msg('pvMsg', said({ error: 'incomplete' }), 'err'); return; }
+      whenSaved(function (ok) {
+        var d = st.rec;
+        if (!ok) { busy(b, false); msg('pvMsg', 'Not shared. Some changes are not saved. Resolve them, then share again.', 'err'); return; }
+        if (!d || !d.id || !d.result || !d.result.complete) { busy(b, false); msg('pvMsg', said({ error: 'incomplete' }), 'err'); return; }
         call('perf_release', { p_token: token, p_review: d.id, p_rev: d.rev, p_notify: tell }, function (x) {
           var who = (x.member && x.member.name) || 'The colleague';
           if (after(x, tell ? 'Shared. ' + who + ' has been notified.' : 'Shared. ' + who + ' was not notified.')) sheetDirty = true;
@@ -1596,12 +1951,6 @@
       call('perf_finalise', { p_token: token, p_review: r.id }, function (d) { after(d, 'Final.'); });
     });
     on('pvPrint', function (b) { printOne(st.rec, b); });
-    on('pvPlanSave', function (b) {
-      busy(b, true);
-      call('perf_save', { p_token: token, p_member: r.team_member_id, p_period: r.period,
-        p_payload: { improvement: $('pvImp').value, review_by: $('pvBy').value, reward_step: $('pvStep').value, evaluated_on: $('pvEval').value }, p_rev: null },
-        function (d) { busy(b, false); after(d, 'Saved.'); });
-    });
     on('pvAck', function (b) {
       busy(b, true);
       call('perf_acknowledge', { p_review: r.id }, function (d) {
@@ -1619,17 +1968,7 @@
     Array.prototype.forEach.call($('pvBody').querySelectorAll('[data-a="cancel"]'), function (b) {
       b.addEventListener('click', function () { st.editing = null; paintSheet(); });
     });
-    Array.prototype.forEach.call($('pvBody').querySelectorAll('.perf-use'), function (b) {
-      b.addEventListener('click', function () {
-        var k = b.getAttribute('data-use'), rk = b.getAttribute('data-rate');
-        var el = $(k ? 'pvS_' + k : 'pvR_' + rk);
-        if (el) {
-          el.value = b.getAttribute('data-v'); el.dispatchEvent(new Event('input', { bubbles: true }));
-          var lt = k ? $('pvS_' + k + 'L') : null;
-          (lt || el).focus();
-        }
-      });
-    });
+    Array.prototype.forEach.call($('pvBody').querySelectorAll('.perf-use'), wireUse);
     Array.prototype.forEach.call($('pvBody').querySelectorAll('[data-a="bmenu"]'), function (btn) {
       var menu = btn.parentNode.querySelector('[data-menu]');
       btn.addEventListener('click', function (e) {
@@ -1682,7 +2021,7 @@
       };
       /* A breach against a month nobody has started starts it, so the
          breach has a record to sit in. */
-      if (!r.id) save(function () { go(); }); else go();
+      if (!r.id) startReview(go); else go();
     });
     Array.prototype.forEach.call($('pvBody').querySelectorAll('.perf-decide'), function (f) {
       var dec = f.querySelector('[data-f="decision"]');

@@ -7841,6 +7841,39 @@
   /* Creator Campaigns lives in its own file, because this one is long enough.
      It needs the same marks, the same activity record and the same idea of who
      is signed in, so those are lent rather than written twice. */
+  /* A record's live channel (Supabase Realtime, the console's alone): private,
+     a ping and presence, never a value (docs/rules/mechanisms.md). */
+  function live(topic, o) {
+    var A = window.ADspaceAPI, c = A && A.client;
+    if (!c || typeof c.channel !== 'function') return null;
+    o = o || {};
+    var ch = c.channel(topic, { config: { private: true, broadcast: { self: false }, presence: { key: String(o.key || '') } } });
+    var joined = false, gone = false, want = null;
+    if (o.onPing) ch.on('broadcast', { event: 'changed' }, function (m) { if (!gone) o.onPing((m && m.payload) || {}); });
+    if (o.onPresence) ch.on('presence', { event: 'sync' }, function () { if (!gone) o.onPresence(ch.presenceState() || {}); });
+    var auth = c.realtime && typeof c.realtime.setAuth === 'function'
+      ? Promise.resolve().then(function () { return c.realtime.setAuth(); }).catch(function () { return null; }) : Promise.resolve();
+    auth.then(function () {
+      if (gone) return;
+      ch.subscribe(function (status) {
+        joined = status === 'SUBSCRIBED';
+        if (joined && want) Promise.resolve(ch.track(want)).catch(function () { return null; });
+        if (o.onState) o.onState(status);
+      });
+    });
+    return {
+      track: function (meta) {
+        want = meta;
+        return joined ? Promise.resolve(ch.track(meta)).catch(function () { return null; }) : Promise.resolve(null);
+      },
+      close: function () {
+        if (gone) return;
+        gone = true;
+        try { c.removeChannel(ch); } catch (e) { /* already closed */ }
+      }
+    };
+  }
+
   window.ADspaceAdmin = {
     GRANTED: OPS_GRANTED,
     figsEye: figsEye,
@@ -8027,6 +8060,7 @@
     },
     // The signed-in person's team row, for sections that gate on it.
     me: function () { return me; },
+    live: live,
     /* Open a section from outside the rail: the bell opens the task a row
        names, after writing the address the section reads on entry. */
     show: function (name) { visitSection(name); },
