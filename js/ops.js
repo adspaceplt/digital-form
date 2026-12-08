@@ -3329,7 +3329,18 @@
     /* A move that gives the work to a colleague asks who, wherever it is
        made: the list, a board card and the task's own button give the same
        result (the user, 2026-10-05). */
-    if (needsSay(t, next) || handsToColleague(next, t)) { openStep(t, next, { el: el, after: after }); return; }
+    if (needsSay(t, next)) { openStep(t, next, { el: el, after: after }); return; }
+    if (handsToColleague(next, t)) {
+      /* Client review asks who takes it and, with no draft link on the
+         task, how the draft was sent, in one sheet. */
+      if (groupOf(t, next) !== 'client_review') { openStep(t, next, { el: el, after: after }); return; }
+      db.from('ops_task_links').select('id').eq('task_id', t.id).is('archived_at', null).in('kind', ['draft', 'review']).limit(1)
+        .then(function (r) {
+          var has = !r.error && r.data && r.data.length;
+          openStep(t, next, has ? { el: el, after: after } : { el: el, after: after, note: WA_NOTE });
+        }).catch(function () { openStep(t, next, { el: el, after: after, note: WA_NOTE }); });
+      return;
+    }
     moveTo(t, el, next, null, after);
   }
   /* WHY, ASKED WHERE THE PICK WAS MADE: one line under the row, the card or
@@ -4501,6 +4512,10 @@
   /* A step that gives the work to a colleague: the internal review and the
      client review (QR, 2026-12-09). The performance review names its
      person; every other step stays with whoever has it. */
+  function groupOf(t, key) {
+    var s = state.stages[t.workflow_id + '|' + key];
+    return s ? s.stage_group : '';
+  }
   function handsToColleague(key, t) {
     var s = state.stages[t.workflow_id + '|' + key];
     return Boolean(s && (s.stage_group === 'internal_review' || s.stage_group === 'client_review'));
