@@ -1003,27 +1003,24 @@
     }).catch(function () {});
   }
   function vicOf(id) { return (id && VIC[id]) || null; }
-  /* DEPARTMENTS (2026-10-23, the user: "can add more departments?"): the list
-     kept in Settings, read once beside me() (`departments_list()`), so the
-     Team sheet, a colleague's record and Performance name a department from
-     this one read. A read that fails, or a database without the function,
-     leaves the two the words hold. */
+  /* DEPARTMENTS (2026-10-23, the user: "can add more departments?"): the one
+     list kept in Settings, read once beside me() (`departments_list()`), so
+     the Team sheet, a colleague's record, the Handbook and Performance name a
+     department from this one read, by its id (DEPARTMENTS BY ID, 2026-12-08).
+     A quarter confirmed before then keeps the key it was made with, so a
+     name is found by either. */
   var DEPTS = null;
   function loadDepts() {
     return db.rpc('departments_list').then(function (r) {
       if (r && !r.error && Array.isArray(r.data)) DEPTS = r.data;
-    }, function () {});
+    }).catch(function () {});
   }
-  function depts() {
-    if (DEPTS) return DEPTS;
-    var W = window.ADspaceWords.dept || {};
-    return Object.keys(W).map(function (k) { return { key: k, name: W[k], active: true, in_prize: true, criteria: [], members: 0 }; });
+  function depts() { return DEPTS || []; }
+  function deptOf(id) {
+    if (!id) return null;
+    return depts().filter(function (x) { return x.id === id || x.key === id; })[0] || null;
   }
-  function deptName(key) {
-    if (!key) return '';
-    var d = depts().filter(function (x) { return x.key === key; })[0];
-    return d ? d.name : (window.ADspaceWords.dept || {})[key] || key;
-  }
+  function deptName(id) { var d = deptOf(id); return d ? d.name : ''; }
   /* SOURCES (2026-12-07): the list each area keeps in Settings, read once
      beside me() (`docs/rules/settings.md`). */
   var SOURCES = null;
@@ -7943,6 +7940,7 @@
     vicReload: loadVic,
     depts: depts,
     deptName: deptName,
+    deptOf: deptOf,
     deptsReload: loadDepts,
     sources: sources,
     sourceName: sourceName,
