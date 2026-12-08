@@ -269,9 +269,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     2026-10-18);
   - every card has a short link on the links host (`card_slug`,
     `2026-10-03-namecard-short-links.sql`): made as the colleague is added
-    from the name's letters and digits run together (Xue Yi `xueyi`; a
+    from the name's letters and digits run together (Sam Doe `samdoe`; a
     name with none, written in Chinese, takes the sign-in email's name),
-    numbered with no dash where taken (`xueyi2`; `card_slug_from`,
+    numbered with no dash where taken (`samdoe2`; `card_slug_from`,
     `2026-10-07-namecard-short-link-shown.sql`; the user, 2026-10-07),
     never following a rename, edited in the Team sheet's Namecard and by the
     colleague in My namecard (`namecard_save`; emptied, made again from

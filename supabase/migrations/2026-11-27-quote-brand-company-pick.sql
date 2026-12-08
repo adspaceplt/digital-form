@@ -1,7 +1,7 @@
 -- ===========================================================================
 -- QUOTATION BRAND AND COMPANY PICK (2026-11-27)
 -- ===========================================================================
--- WHY: ADP/QT2611-B02 kept the prospect's typed brand ("BIZGROWTH") after
+-- WHY: ADP/QT2611-B02 kept the prospect's typed brand ("EXAMPLE GROWTH") after
 -- a colleague saved it for one brand, "Lemmermeyer Malaysia", so its
 -- notifications, lists, PDF and link read the stale word; and a signed
 -- company that differed from the client record was left unflagged.

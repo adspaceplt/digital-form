@@ -1695,7 +1695,7 @@
      stays light in both themes, exactly as the review mockups do. */
   /* The campaign record draws the same mark, so the reading lives once, in
      `ADspaceState.initials`. Two copies of it drifted the moment one screen
-     learned about the ampersand in "Dale & Cecil" and the other did not. */
+     learned about the ampersand in "Doe & Carter" and the other did not. */
   function initialsOf(name) { return UI.initials(name); }
 
   /* THIS MONTH, ONE LINE (2026-10-08, the user: "All yes"). Under the
@@ -5862,10 +5862,10 @@
   /* A contact is a row: who, how to reach them, a ⋯. The main contact
      carries the word. */
   /* wa.me wants a full international number and no punctuation. A Malaysian
-     mobile is keyed as `0143132195`, and stripping the punctuation alone sent
-     people to `wa.me/0143132195`, which is not a number anywhere: the country
+     mobile is keyed as `0120000004`, and stripping the punctuation alone sent
+     people to `wa.me/0120000004`, which is not a number anywhere: the country
      code is missing and the leading zero is a national prefix. Prefixing `6`
-     keeps the zero and gives `60143132195`, which is the same thing as 60
+     keeps the zero and gives `60120000004`, which is the same thing as 60
      plus the number without it.
 
      A number already carrying its country code is left exactly as it is, and

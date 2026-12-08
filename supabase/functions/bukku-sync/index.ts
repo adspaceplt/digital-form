@@ -405,7 +405,7 @@ function merged(p: Prep, cur: any | null, code: string, term?: any | null) {
   /* With its salutation (2026-10-19); a name Bukku already holds in full
      (every word of ours in Bukku's) is kept, the salutation put before it
      where Bukku's lacks it, and in place of another it opens on
-     (2026-10-29: Ms Agnes Ang read Mrs Ms Agnes Ang). */
+     (2026-10-29: Ms Jane Roe read Mrs Ms Jane Roe). */
   if (p.person) {
     const sal = String(p.salutation || '').trim();
     const named = (sal ? sal + ' ' : '') + String(p.person);
@@ -547,7 +547,7 @@ export function onlyFields(vals: Record<string, any>, portal: any): Record<strin
 /* The fields in which the portal and Bukku differ, each read as Bukku sets
    it out: an address in its parts, a registration no. by its letters and
    digits, a person with or without the salutation Bukku keeps, and a
-   person whose every word Bukku's name holds (Angel against Angel Lim:
+   person whose every word Bukku's name holds (Amy against Amy Roe:
    Send keeps Bukku's whole name, 2026-10-30). */
 export function differs(portal: any, bk: any, country: string): string[] {
   const out: string[] = [];
@@ -1914,7 +1914,7 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
 /* Why a Bukku contact is offered for a record, or '' where it is not: the
    same registration no., the same name, or a name inside the other. */
 /* A creator's Bukku contact found through their bills (2026-11-12, the
-   user: KJ3105 on Gaby Low, whose Bukku contact is Low Chee Guan): each
+   user: KJ3105 on Jane Doe, whose Bukku contact is John Doe): each
    contact holding a purchase bill whose reference or number holds one of
    the creator's earlier job IDs, read as `creator_ref_key` reads them.
    Bukku's search is asked first; where it finds none, every bill is read,

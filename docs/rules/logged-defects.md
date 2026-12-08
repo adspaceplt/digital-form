@@ -22,7 +22,7 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   until it ships.
 - 2026-11-24, `crm` (the audit database release, which touches no page):
   "the Clients list's Last seen" timed out waiting for `.crm-c-seen` on
-  Laman Citra's row while 44 suites ran, and passed alone at once. Its
+  Example Gardens's row while 44 suites ran, and passed alone at once. Its
   cause (a wait the list's first paint outruns under load) is to be
   found; held here until it ships.
 - 2026-11-25, `hiringsql` (the section email templates release, which

@@ -391,7 +391,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `past`), Earlier payments keeping the bills nothing holds. A creator
   with no details approved is linked to Bukku all the same, nothing sent
   (`2026-11-12-creator-linked-by-earlier-job.sql`; the user, 2026-11-12:
-  KJ3105 on Gaby Low, her Bukku contact Low Chee Guan): the Payment pane's
+  KJ3105 on Jane Doe, her Bukku contact John Doe): the Payment pane's
   band reads Link to Bukku, its sheet offering the contacts of every
   purchase bill whose reference or number holds one of the creator's
   earlier job IDs (Bill for KJ3105) before those of the same name, never a

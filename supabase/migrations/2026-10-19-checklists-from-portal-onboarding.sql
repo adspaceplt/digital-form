@@ -6,7 +6,7 @@
 -- the two.
 --
 -- WHAT CHANGED (the user, 2026-10-19, of Needs attention listing Brew
--- Garten's and Star Living's checklists at 1,092 days: "These shouldnt be
+-- Garten's and Example Living's checklists at 1,092 days: "These shouldnt be
 -- inside … since we previously did manually")
 --   `client_checklists_due()` lists an Active client's checklist not signed
 --   only where the checklist was started in the portal, or the client first

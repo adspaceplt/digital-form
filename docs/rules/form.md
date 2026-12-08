@@ -45,7 +45,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
     cleaning missed is refused, never stored dirty (`tests/pasteclean.js`).
   - `ADspaceForm.title` sets formal names in title case.
   - `ADspaceForm.named` / `sequence`: every client or colleague offered in a
-    console select reads code first (`AC190 · Brand`, `AD014 · Xue Yi`), A to
+    console select reads code first (`AC190 · Brand`, `AD014 · Sam Doe`), A to
     Z by code with digits as numbers, the unnumbered after by name
     (`byClient`, `byStaff`). The Clients list itself stays newest first.
   - The `data-hint` date hint.

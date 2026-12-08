@@ -3,7 +3,7 @@
 -- name, and every word of it opens on a capital (2026-11-13)
 -- ===========================================================================
 -- WHY (the user, 2026-11-13: "force the creator payment Legal name to be
--- first letter always capital … Lim Raymond not Lim raymond"; "the account
+-- first letter always capital … Lee John not Lee john"; "the account
 -- holder, make it read only copy the Legal name, as we only can issue bill
 -- and transfer to this person with the same bank account name as legal
 -- name"): a set read "Wong chun seng", and the account holder could be
@@ -12,8 +12,8 @@
 -- WHAT CHANGED
 --   * `creator_pay_check` (the one check of every set: the creator's page,
 --     the team's Add details) opens every word of the legal name on a
---     capital, the rest as typed (LIM RAYMOND stays, lim raymond reads Lim
---     Raymond), and sets the account holder to the legal name whatever was
+--     capital, the rest as typed (LEE JOHN stays, lee john reads Lim
+--     Tom), and sets the account holder to the legal name whatever was
 --     sent.
 --
 -- ORDER: this file (connector), then the pages (the field read only). A page

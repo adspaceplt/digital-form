@@ -36,9 +36,12 @@
     platforms: 'key name name_zh glyph aliases social ads active position updated_at updated_by',
     campaign_option_platforms: 'option_id platform position',
     industries: 'id name name_zh updated_at updated_by',
+    banks: 'id word country payroll_name sort payroll_sort active',
+    countries: 'code name sort',
+    employment_types: 'id key name candidate_word doc_word doc_mark ac_status ac_type offered needs_end statutory sort active',
     client_checklists: 'id client_id kind version template answers sections_na status prepared_by prepared_name prepared_at reviewed_by reviewed_name reviewed_at history created_at updated_at',
     client_detail_forms: 'id client_id access_key created_at created_by expires_at voided_at submitted_at answers used_at used_by',
-    suppliers: 'id code name kind brn nric tin sst_no phone address contact_name designation email mobile payment_term currency payee_name bank_name bank_account finance_email swift bank_address status created_at created_by updated_at approved_at approved_by client_id',
+    suppliers: 'id code name kind brn nric tin sst_no phone address contact_name designation email mobile payment_term currency payee_name bank_name bank_account finance_email swift bank_address status created_at created_by updated_at approved_at approved_by client_id bank_id',
     supplier_forms: 'id supplier_id access_key created_at created_by expires_at voided_at submitted_at answers used_at used_by purpose',
     quotations: 'id ref client_id brand version version_id selection lines totals status source issued_at valid_until made_by made_by_id submitted_by_id contact access_key requested_at idem removed_at removed_by proceed_at proceed_due proceed_start proceed_decider proceed_reminded_at replaces no_contact_at no_contact_by released_at released_by reply_due review_reminded_at signed_at signed submitted_at submitted_by reviewer_id reviewer_name reviewed_at reviewed_by reviewed_role returned_at return_note returned_by sign_history sent_out_at seal_key seal_sha seal_pages_sha sealed_at sealed_by declined_at decline_reason withdrawn_at withdrawn_on withdrawn_reason withdrawn_by withdrawn_lines doc_code commence_on confirmed_by_id details_asked_by_id no_contact_by_id released_by_id removed_by_id returned_by_id reviewed_by_id sealed_by_id withdrawn_by_id',
     client_touches: 'id client_id kind happened_at by_whom contact_name summary next_action next_at created_at archived_at done_at updated_at meet_at meet_minutes meet_link meet_event_id by_whom_id',
@@ -715,6 +718,7 @@
     departments_list: '',
     platforms_list: '', platform_save: 'p_key p_name p_name_zh p_kind', platform_set_active: 'p_key p_on', platform_move: 'p_key p_step', platform_delete: 'p_key',
     sources_list: 'p_area', source_save: 'p_area p_key p_name', source_set_active: 'p_area p_key p_on', source_move: 'p_area p_key p_step', source_delete: 'p_area p_key',
+    reference_lists: '',
     industries_list: '', industry_save: 'p_id p_name p_name_zh', industry_delete: 'p_id',
     id_formats_list: '', id_format_set: 'p_kind p_prefix p_width p_next p_pattern', campaign_job_ref: 'p_option',
     creator_pay_form: 'p_code', creator_pay_submit: 'p_code p_values', creator_pay_address: 'p_code p_address', creator_pay_list: 'p_creator', creator_pay_states: '',
@@ -6117,6 +6121,31 @@ function cardSlugFree(name, self, email) {
       pay_eis: '1', pay_hrdf: '0', epf_borne: '0', socso_borne: '0', eis_borne: '0', tax_by_employer: '0', socso_eis_relief: '1', skbbk_exempted: '0',
       company_partner: '0', leave_replacement: '0', time_attendance: '0', face_recognition: '0', is_active: '1' };
   }
+
+  var REF_BANKS = [["Maybank", "MY", "Malayan Banking Berhad", 22], ["CIMB", "MY", "CIMB Bank Berhad", 13], ["Hong Leong Bank", "MY", "Hong Leong Bank Bhd", 17], ["RHB", "MY", "RHB Bank Berhad", 26], ["BSN", "MY", "Bank Simpanan Nasional Berhad", 9], ["UOB", "MY", "United Overseas Bank (M) Bhd", 30], ["OCBC", "MY", "OCBC Bank Berhad", 24], ["AmBank", "MY", "Arab-Malaysian Bank Berhad", 1], ["Bank Islam", "MY", "Bank Islam Malaysia Berhad", 7], ["Public Bank", "MY", "Public Bank Bhd / Public Finance", 25], ["Alliance Bank", "MY", "Alliance Bank Berhad", 2], ["Standard Chartered Bank", "MY", "Standard Chartered Bank Bhd", 27], ["Touch N Go Digital", "MY", "Touch 'n Go", 45], ["[SG] DBS/POSB", "SG", null, null], ["[SG] OCBC", "SG", null, null], ["[SG] UOB", "SG", null, null], ["[SG] CIMB", "SG", null, null], ["[SG] Maybank", "SG", null, null], ["[SG] Bank of China", "SG", null, null], [null, "MY", "Al-Rajhi Banking and Investment Corporation (M) Bhd", 3], [null, "MY", "Affin Bank Berhad", 4], [null, "MY", "Agro Bank", 5], [null, "MY", "Bank Muamalat Malaysia Berhad", 6], [null, "MY", "Bank Kerjasama Rakyat Berhad", 8], [null, "MY", "Bank of America Malaysia Berhad", 10], [null, "MY", "Bank of Tokyo-Mitsubishi UFJ (Malaysia) Berhad", 11], [null, "MY", "BNP Paribas (M) Bhd / BNP Paribas (M) Bhd (Islamic)", 12], [null, "MY", "Citibank", 14], [null, "MY", "Deutsche Bank (M) Bhd", 15], [null, "MY", "Eon Bank Berhad/ Eon Finance Berhad", 16], [null, "MY", "HSBC Bank Berhad", 18], [null, "MY", "Indust & Comm Bank of China (M) Berhad", 19], [null, "MY", "JP Morgan Chase Bank Berhad", 20], [null, "MY", "Kuwait Finance House Malaysia Berhad", 21], [null, "MY", "Mizuho Bank (M) Berhad", 23], [null, "MY", "Sumitomo Mitsui Banking Corporation (M) Bhd", 28], [null, "MY", "The Royal Bank of Scotland Bhd", 29], [null, "MY", "Affin Islamic Bank Berhad", 31], [null, "MY", "Alliance Islamic Bank Berhad", 32], [null, "MY", "CIMB Islamic Bank", 33], [null, "MY", "Hong Leong Islamic Bank Bhd", 34], [null, "MY", "MayBank Islamic Berhad", 35], [null, "MY", "OCBC AL-AMIN Bank Berhad", 36], [null, "MY", "RHB Islamic Bank Berhad", 37], [null, "MY", "Public Islamic Bank Bhd", 38], [null, "MY", "Bank Of China (M) Bhd", 39], [null, "MY", "AmBank Islamic Berhad", 40], [null, "MY", "HSBC Amanah Malaysia Berhad", 41], [null, "MY", "Standard Chartered SAADIQ Berhad", 42], [null, "MY", "Merchantrade Asia Sdn Bhd", 43], [null, "MY", "GX Bank Berhad", 44], [null, "MY", "MBSB Bank Berhad", 46], [null, "MY", "BigPay", 47], [null, "MY", "Boost", 48], [null, "MY", "Aeon Bank", 49], [null, "MY", "Boost Bank", 50], [null, "MY", "RYT BANK BHD", 51], [null, "MY", "China Construction Bank (Malaysia) Berhad", 52]];
+  var REF_COUNTRIES = [["AF", "Afghanistan"], ["AX", "Aland Islands"], ["AL", "Albania"], ["DZ", "Algeria"], ["AS", "American Samoa"], ["AD", "Andorra"], ["AO", "Angola"], ["AI", "Anguilla"], ["AQ", "Antarctica"], ["AG", "Antigua And Barbuda"], ["AR", "Argentina"], ["AM", "Armenia"], ["AW", "Aruba"], ["AU", "Australia"], ["AT", "Austria"], ["AZ", "Azerbaijan"], ["BS", "Bahamas The"], ["BH", "Bahrain"], ["BD", "Bangladesh"], ["BB", "Barbados"], ["BY", "Belarus"], ["BE", "Belgium"], ["BZ", "Belize"], ["DY", "Benin"], ["BM", "Bermuda"], ["BT", "Bhutan"], ["BO", "Bolivia"], ["BQ", "Bonaire, Sint Eustatius and Saba"], ["BA", "Bosnia and Herzegovina"], ["BW", "Botswana"], ["BV", "Bouvet Island"], ["BR", "Brazil"], ["IO", "British Indian Ocean Territory"], ["BN", "Brunei"], ["BG", "Bulgaria"], ["HV", "Burkina Faso"], ["BI", "Burundi"], ["KH", "Cambodia"], ["CM", "Cameroon"], ["CA", "Canada"], ["CV", "Cape Verde"], ["KY", "Cayman Islands"], ["CF", "Central African Republic"], ["TD", "Chad"], ["CL", "Chile"], ["CN", "China"], ["CX", "Christmas Island"], ["CC", "Cocos (Keeling) Islands"], ["CO", "Colombia"], ["KM", "Comoros"], ["CG", "Congo"], ["CD", "Congo The Democratic Republic Of The"], ["CK", "Cook Islands"], ["CR", "Costa Rica"], ["CI", "Cote D'Ivoire (Ivory Coast)"], ["HR", "Croatia (Hrvatska)"], ["CU", "Cuba"], ["CW", "Cura\u00e7ao"], ["CY", "Cyprus"], ["CZ", "Czech Republic"], ["DK", "Denmark"], ["DJ", "Djibouti"], ["DM", "Dominica"], ["DO", "Dominican Republic"], ["TL", "East Timor"], ["EC", "Ecuador"], ["EG", "Egypt"], ["SV", "El Salvador"], ["GQ", "Equatorial Guinea"], ["ER", "Eritrea"], ["EE", "Estonia"], ["ET", "Ethiopia"], ["FK", "Falkland Islands"], ["FO", "Faroe Islands"], ["FJ", "Fiji Islands"], ["FI", "Finland"], ["FX", "France"], ["GF", "French Guiana"], ["PF", "French Polynesia"], ["TF", "French Southern Territories"], ["GA", "Gabon"], ["GM", "Gambia The"], ["GE", "Georgia"], ["DE", "Germany"], ["GH", "Ghana"], ["GI", "Gibraltar"], ["GR", "Greece"], ["GL", "Greenland"], ["GD", "Grenada"], ["GP", "Guadeloupe"], ["GU", "Guam"], ["GT", "Guatemala"], ["GG", "Guernsey and Alderney"], ["GN", "Guinea"], ["GW", "Guinea-Bissau"], ["GY", "Guyana"], ["HT", "Haiti"], ["HM", "Heard Island and McDonald Islands"], ["HN", "Honduras"], ["HK", "Hong Kong S.A.R."], ["HU", "Hungary"], ["IS", "Iceland"], ["IN", "India"], ["ID", "Indonesia"], ["IR", "Iran"], ["IQ", "Iraq"], ["IE", "Ireland"], ["IL", "Israel"], ["IT", "Italy"], ["JM", "Jamaica"], ["JP", "Japan"], ["JE", "Jersey"], ["JO", "Jordan"], ["KZ", "Kazakhstan"], ["KE", "Kenya"], ["KI", "Kiribati"], ["KP", "Korea North"], ["KR", "Korea South"], ["XK", "Kosovo"], ["KW", "Kuwait"], ["KG", "Kyrgyzstan"], ["LA", "Laos"], ["LV", "Latvia"], ["LB", "Lebanon"], ["LS", "Lesotho"], ["LR", "Liberia"], ["LY", "Libya"], ["LI", "Liechtenstein"], ["LT", "Lithuania"], ["LU", "Luxembourg"], ["MO", "Macau S.A.R."], ["MK", "Macedonia"], ["MG", "Madagascar"], ["MW", "Malawi"], ["MY", "Malaysia"], ["MV", "Maldives"], ["ML", "Mali"], ["MT", "Malta"], ["IM", "Man (Isle of)"], ["MH", "Marshall Islands"], ["MQ", "Martinique"], ["MR", "Mauritania"], ["MU", "Mauritius"], ["YT", "Mayotte"], ["MX", "Mexico"], ["FM", "Micronesia"], ["MD", "Moldova"], ["MC", "Monaco"], ["MN", "Mongolia"], ["ME", "Montenegro"], ["MS", "Montserrat"], ["MA", "Morocco"], ["MZ", "Mozambique"], ["MM", "Myanmar"], ["NA", "Namibia"], ["NR", "Nauru"], ["NP", "Nepal"], ["NL", "Netherlands The"], ["NC", "New Caledonia"], ["NZ", "New Zealand"], ["NI", "Nicaragua"], ["NE", "Niger"], ["NG", "Nigeria"], ["NU", "Niue"], ["NF", "Norfolk Island"], ["MP", "Northern Mariana Islands"], ["NO", "Norway"], ["OM", "Oman"], ["PK", "Pakistan"], ["PW", "Palau"], ["PS", "Palestinian Territory Occupied"], ["PA", "Panama"], ["PG", "Papua new Guinea"], ["PY", "Paraguay"], ["PE", "Peru"], ["PH", "Philippines"], ["PN", "Pitcairn Island"], ["PL", "Poland"], ["PT", "Portugal"], ["PR", "Puerto Rico"], ["QA", "Qatar"], ["RE", "Reunion"], ["RO", "Romania"], ["SU", "Russia"], ["RW", "Rwanda"], ["SH", "Saint Helena"], ["KN", "Saint Kitts And Nevis"], ["LC", "Saint Lucia"], ["PM", "Saint Pierre and Miquelon"], ["VC", "Saint Vincent And The Grenadines"], ["BL", "Saint-Barthelemy"], ["MF", "Saint-Martin (French part)"], ["WS", "Samoa"], ["SM", "San Marino"], ["ST", "Sao Tome and Principe"], ["SA", "Saudi Arabia"], ["SN", "Senegal"], ["YU", "Serbia"], ["SC", "Seychelles"], ["SL", "Sierra Leone"], ["SG", "Singapore"], ["SX", "Sint Maarten (Dutch part)"], ["SK", "Slovakia"], ["SI", "Slovenia"], ["SB", "Solomon Islands"], ["SO", "Somalia"], ["ZA", "South Africa"], ["GS", "South Georgia"], ["SS", "South Sudan"], ["ES", "Spain"], ["LK", "Sri Lanka"], ["SD", "Sudan"], ["SR", "Suriname"], ["SJ", "Svalbard And Jan Mayen Islands"], ["SZ", "Swaziland"], ["SE", "Sweden"], ["CH", "Switzerland"], ["SY", "Syria"], ["TW", "Taiwan"], ["TJ", "Tajikistan"], ["TZ", "Tanzania"], ["TH", "Thailand"], ["TG", "Togo"], ["TK", "Tokelau"], ["TO", "Tonga"], ["TT", "Trinidad And Tobago"], ["TN", "Tunisia"], ["TR", "Turkey"], ["TM", "Turkmenistan"], ["TC", "Turks And Caicos Islands"], ["TV", "Tuvalu"], ["UG", "Uganda"], ["UA", "Ukraine"], ["AE", "United Arab Emirates"], ["UK", "United Kingdom"], ["US", "United States"], ["UM", "United States Minor Outlying Islands"], ["UY", "Uruguay"], ["UZ", "Uzbekistan"], ["VU", "Vanuatu"], ["VA", "Vatican City State (Holy See)"], ["VE", "Venezuela"], ["VN", "Vietnam"], ["VG", "Virgin Islands (British)"], ["VI", "Virgin Islands (US)"], ["WF", "Wallis And Futuna Islands"], ["EH", "Western Sahara"], ["YE", "Yemen"], ["ZM", "Zambia"], ["ZW", "Zimbabwe"]];
+  var REF_TYPES = [
+    ['permanent', 'Permanent', 'Permanent, full-time', 'Permanent | Regular | Full-Time', 'FULL-TIME', 'Permanent', 'FT', true, false, true],
+    ['contract', 'Contract', 'Contract, full-time', 'Contract | Full-Time', 'CONTRACT', 'Contract', 'CT', true, true, true],
+    ['intern', 'Internship', 'Internship', 'Internship', 'INTERNSHIP', 'Interns', 'CT', true, true, false],
+    ['part_time', 'Part-time', 'Part-time', 'Part-Time', 'PART-TIME', 'Part time', 'PT', true, false, false],
+    ['management', 'Management', null, null, null, 'Management of the organization', 'FT', false, false, true],
+    ['other', 'Others', null, null, null, 'Others', 'CT', false, false, true]];
+  function refDb() {
+    if (!DB.banks) DB.banks = REF_BANKS.map(function (b, i) { return { id: 'b0000000-0000-4000-8000-' + String(1e12 + i + 1).slice(1), word: b[0], country: b[1], payroll_name: b[2], sort: i + 1, payroll_sort: b[3], active: true }; });
+    if (!DB.countries) DB.countries = REF_COUNTRIES.map(function (c, i) { return { code: c[0], name: c[1], sort: i + 1 }; });
+    if (!DB.employment_types) DB.employment_types = REF_TYPES.map(function (e, i) { return { id: 'e0000000-0000-4000-8000-' + String(1e12 + i + 1).slice(1), key: e[0], name: e[1], candidate_word: e[2],
+      doc_word: e[3], doc_mark: e[4], ac_status: e[5], ac_type: e[6], offered: e[7], needs_end: e[8], statutory: e[9], sort: i + 1, active: true }; });
+  }
+  function refBank(word) { refDb(); return DB.banks.filter(function (b) { return b.word && b.word === word && b.active; })[0] || null; }
+  function refType(f, v) { refDb(); return DB.employment_types.filter(function (e) { return e[f] === v && e.active; })[0] || null; }
+  function refLists() {
+    refDb();
+    return { banks: DB.banks.filter(function (b) { return b.active; }).map(function (b) { return { id: b.id, word: b.word, country: b.country, payroll_name: b.payroll_name, payroll_sort: b.payroll_sort }; }),
+      countries: DB.countries.map(function (c) { return { code: c.code, name: c.name }; }),
+      employment_types: DB.employment_types.filter(function (e) { return e.active; }).map(function (e) { return { id: e.id, key: e.key, name: e.name,
+        candidate_word: e.candidate_word, ac_status: e.ac_status, ac_type: e.ac_type, offered: e.offered, needs_end: e.needs_end }; }) };
+  }
   function prsClean(d) {
     var F = prsFields(), out = {};
     if (!d || typeof d !== 'object' || Array.isArray(d)) return { error: 'bad-field', field: null };
@@ -6138,6 +6167,14 @@ function cardSlugFree(name, self, email) {
       if (!s) continue;
       if (parts[0] === 't') { if (s.length > +parts[1] || /[<>]/.test(s)) return bad; }
       else if (parts[0] === 'e') { if (kind.slice(2).split('|').indexOf(s) < 0) return bad; }
+      else if (parts[0] === 'l') {
+
+        refDb();
+        var hit = parts[1] === 'country' ? DB.countries.filter(function (c) { return c.code === s.toUpperCase() || c.name === s; })[0]
+          : DB.banks.filter(function (b) { return b.payroll_name && b.active && (b.id === s.toLowerCase() || b.payroll_name === s); })[0];
+        if (!hit) return bad;
+        s = parts[1] === 'country' ? hit.code : hit.id;
+      }
       else if (parts[0] === 'd') { if (!/^(19|20)\d{2}-\d{2}-\d{2}$/.test(s) || isNaN(Date.parse(s + 'T00:00:00Z'))) return bad; }
       else if (parts[0] === 'y') { if (!/^(19|20)\d{2}$/.test(s)) return bad; }
       else if (parts[0] === 'mo') { if (!/^(19|20)\d{2}-(0[1-9]|1[0-2])$/.test(s)) return bad; }
@@ -6288,7 +6325,7 @@ function cardSlugFree(name, self, email) {
       if (!part) return { error: 'denied' };
       var t1 = who(a.p_member);
       if (!t1) return { error: 'not-found' };
-      if (a.p_status != null && ['Management of the organization', 'Permanent', 'Contract', 'Part time', 'Interns', 'Others'].indexOf(a.p_status) < 0) return { error: 'bad-status' };
+      if (a.p_status != null && !refType('ac_status', a.p_status)) return { error: 'bad-status' };
       if (a.p_type != null && ['FT', 'PT', 'CT'].indexOf(a.p_type) < 0) return { error: 'bad-type' };
       if (a.p_probation != null && (a.p_probation < 0 || a.p_probation > 12)) return { error: 'bad-probation' };
       if (a.p_join != null && (a.p_join < '2023-08-14' || a.p_join > '2099-12-31')) return { error: 'bad-date' };
@@ -6301,6 +6338,7 @@ function cardSlugFree(name, self, email) {
       if (!moves.length) return prsJson(t1.id, true);
       if (r1.join_date !== (a.p_join || null) || r1.probation_months !== (a.p_probation == null ? null : a.p_probation)) r1.probation_told_at = null;
       r1.join_date = a.p_join || null; r1.employee_status = a.p_status || null; r1.employee_type = a.p_type || null;
+      r1.employment_type_id = a.p_status ? refType('ac_status', a.p_status).id : null;
       r1.probation_months = a.p_probation == null ? null : a.p_probation; r1.contract_end = a.p_contract_end || null;
       r1.superior_id = a.p_superior || null; r1.updated_at = nowIso; r1.updated_by = m.id;
       logAct('team.edited', t1.name, 'Employment terms: ' + moves.join(', '));
@@ -7415,10 +7453,12 @@ function cardSlugFree(name, self, email) {
       handed_by_id: 't0', condition: 'good', due_back: null, terms_version: null, acked_at: null, returned_on: null, received_by: null, return_condition: null,
       return_note: null, created_at: on + 'T03:00:00Z', updated_at: on + 'T03:00:00Z' }, o || {}); };
     var ack = function (on) { return { terms_version: 1, acked_at: on + 'T04:00:00Z' }; };
+
+    var t1n = (DB.team_members.filter(function (m) { return m.id === 't1'; })[0] || {}).name || 'Jane Doe';
     DB.asset_assignments = [
-      H(1, 'ast3', 't1', 'Qiao Rou', '2025-03-03', { returned_on: '2026-10-30', received_by: BOSS, return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
+      H(1, 'ast3', 't1', t1n, '2025-03-03', { returned_on: '2026-10-30', received_by: BOSS, return_condition: 'good', terms_version: 1, acked_at: '2025-03-03T04:00:00Z' }),
       H(2, 'ast1', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02')),
-      H(3, 'ast2', 't1', 'Qiao Rou', '2026-11-02', ack('2026-11-02')),
+      H(3, 'ast2', 't1', t1n, '2026-11-02', ack('2026-11-02')),
       H(4, 'ast6', 't2', 'Aisyah', appToday()),
       H(5, 'ast8', 't2', 'Aisyah', '2026-11-02', ack('2026-11-02'))];
     DB.asset_files = [{ id: 'asf1', asset_id: 'ast1', assignment_id: null, kind: 'receipt', key: 'private/assets/ast1/receipt.pdf', name: 'Receipt-PI-00231.pdf', size: 120000,
@@ -7427,8 +7467,8 @@ function cardSlugFree(name, self, email) {
 
     var ago = function (d, h) { return new Date(Date.now() - d * 864e5 - (h || 0) * 36e5).toISOString(); };
     DB.asset_loans = [
-      { id: 'asl1', asset_id: 'ast4', out_at: ago(9, 2), out_to: 't1', out_to_name: 'Qiao Rou', back_at: ago(8), returned_by: 't2', returned_by_name: 'Aisyah', back_how: 'scan', created_at: ago(9, 2) },
-      { id: 'asl2', asset_id: 'ast4', out_at: ago(5), out_to: 't1', out_to_name: 'Qiao Rou', back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: ago(5) }];
+      { id: 'asl1', asset_id: 'ast4', out_at: ago(9, 2), out_to: 't1', out_to_name: t1n, back_at: ago(8), returned_by: 't2', returned_by_name: 'Aisyah', back_how: 'scan', created_at: ago(9, 2) },
+      { id: 'asl2', asset_id: 'ast4', out_at: ago(5), out_to: 't1', out_to_name: t1n, back_at: null, returned_by: null, returned_by_name: null, back_how: null, created_at: ago(5) }];
     idFormats();
     DB.id_formats.asset.next_no = 9;
   }
@@ -7962,6 +8002,7 @@ function cardSlugFree(name, self, email) {
   function astR2Db() {
     if (DB.asset_reports) return;
     var BOSS = ((DB.team_members || []).filter(function (m) { return m.id === 't0'; })[0] || {}).name || '';
+    var t1n = ((DB.team_members || []).filter(function (m) { return m.id === 't1'; })[0] || {}).name || 'Jane Doe';
     var sup = (DB.suppliers || [])[0] || {};
     var mon = function (k) { var d = new Date(appToday() + 'T00:00:00Z'); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 10); };
     var ago = function (d) { return new Date(Date.now() - d * 864e5).toISOString(); };
@@ -7973,7 +8014,7 @@ function cardSlugFree(name, self, email) {
         final: { outcome: 'pays', cause: 'negligence', cost: 1400, pct: 100, amount: 1400, how: 'salary', months: 4, note: 'Repair quote from the repairer attached.', by: BOSS, at: ago(14) },
         window_days: 7, accepted_at: ago(11), consent_name: 'Aisyah binti Rahman',
         consent_words: 'I agree to RM 350.00 being deducted from my salary each month until RM 1,400.00 is paid.', rounds: [], created_at: ago(18), updated_at: ago(11) },
-      { id: 'asr2', ref: 'DMG-0002', asset_id: 'ast2', member_id: 't1', member_name: 'Qiao Rou', kind: 'stopped', happened_on: appToday(),
+      { id: 'asr2', ref: 'DMG-0002', asset_id: 'ast2', member_id: 't1', member_name: t1n, kind: 'stopped', happened_on: appToday(),
         what: 'The phone no longer charges.', made_by: BOSS, made_by_id: 't0', rec: { outcome: 'repair', cause: 'wear', cost: 300, pct: null, amount: 0, how: null, months: null, note: '', by: BOSS, at: ago(0) },
         final: null, rounds: [], created_at: ago(1), updated_at: ago(0) }];
     DB.asset_payments = [0, 1, 2, 3].map(function (i) {
@@ -7994,7 +8035,7 @@ function cardSlugFree(name, self, email) {
       { check_id: 'asc1', member_id: 't2', member_name: 'Aisyah', held: [{ id: 'ast1', ref: 'AST-0001', name: 'MacBook Air M3' }, { id: 'ast6', ref: 'AST-0006', name: 'Office access card 004417' },
         { id: 'ast8', ref: 'AST-0008', name: 'Parking bay B2-14' }], kept: ['ast1', 'ast6'], note: 'I gave the parking bay back to HR in October.', answered_at: ago(0) },
       { check_id: 'asc1', member_id: 't0', member_name: BOSS, held: [{ id: 'ast7', ref: 'AST-0007', name: 'Main door key 2' }], kept: null, note: null, answered_at: null },
-      { check_id: 'asc1', member_id: 't1', member_name: 'Qiao Rou', held: [{ id: 'ast2', ref: 'AST-0002', name: 'iPhone 15' }], kept: ['ast2'], note: null, answered_at: ago(0) }];
+      { check_id: 'asc1', member_id: 't1', member_name: t1n, held: [{ id: 'ast2', ref: 'AST-0002', name: 'iPhone 15' }], kept: ['ast2'], note: null, answered_at: ago(0) }];
     idFormats();
     DB.id_formats.damage.next_no = Math.max(DB.id_formats.damage.next_no, 3);
   }
@@ -14652,6 +14693,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: dOut, error: null });
     }
 
+    if (name === 'reference_lists') {
+      if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: null, error: { message: window.__refuseRpc[name] } });
+      return Promise.resolve({ data: refLists(), error: null });
+    }
+
     if (/^industr(ies_list|y_save|y_delete)$/.test(name)) {
       var ir = window.__refuseRpc && window.__refuseRpc[name];
       if (ir) return Promise.resolve({ data: null, error: { message: ir } });
@@ -15664,8 +15710,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
         tin: r.tin || null, address: r.address, currency: r.currency, method: r.method, method_word: cpMethod(r.method, r.bank), bank: r.bank || null,
         account: whole ? r.account : null, account_end: r.account.slice(-4), payee: r.payee, email: r.email, whatsapp: r.whatsapp, source: r.source || 'creator', changes: (r.changes || []).slice() };
     }
-    var CP_BANKS = ['Maybank', 'CIMB', 'Hong Leong Bank', 'RHB', 'BSN', 'UOB', 'OCBC', 'AmBank', 'Bank Islam', 'Public Bank', 'Alliance Bank',
-      'Standard Chartered Bank', 'Touch N Go Digital', '[SG] DBS/POSB', '[SG] OCBC', '[SG] UOB', '[SG] CIMB', '[SG] Maybank', '[SG] Bank of China'];
     function cpCheck(p) {
       var k = String(p.bill_kind || '').trim(), id = String(p.id_no || '').replace(/[\s-]/g, '').toUpperCase();
       var nm = String(p.legal_name || '').replace(/\s+/g, ' ').trim(), tin = String(p.tin || '').replace(/\s/g, '').toUpperCase();
@@ -15685,7 +15729,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (ad.length < 5 || ad.length > 300) return { field: 'address' };
       if (cu !== 'MYR' && cu !== 'SGD') return { field: 'currency' };
       if (!((cu === 'MYR' && ['bank', 'duitnow', 'tng'].indexOf(me) > -1) || (cu === 'SGD' && ['bank', 'paynow'].indexOf(me) > -1))) return { field: 'method' };
-      if (me === 'bank') { if (CP_BANKS.indexOf(bk) < 0 || (cu === 'SGD') !== (bk.indexOf('[SG]') === 0)) return { field: 'bank' }; } else bk = '';
+      if (me === 'bank') { var cpB = refBank(bk); if (!cpB || (cu === 'SGD') !== (cpB.country === 'SG')) return { field: 'bank' }; } else bk = '';
       if (!/^[A-Z0-9]{6,34}$/.test(ac)) return { field: 'account' };
       if (py.length < 2 || py.length > 120) return { field: 'payee' };
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) || em.length > 160) return { field: 'email' };
@@ -22243,8 +22287,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var eType = (ectr2.terms || {}).type;
         prsDb();
         if (!DB.personnel_records.some(function (r) { return r.team_member_id === eId; })) DB.personnel_records.push({ team_member_id: eId, data: {}, files: {},
-          join_date: eDay, employee_status: { permanent: 'Permanent', contract: 'Contract', intern: 'Interns', part_time: 'Part time' }[eType] || null,
-          employee_type: eType === 'permanent' ? 'FT' : eType === 'part_time' ? 'PT' : 'CT', probation_months: Number((ectr2.terms || {}).probation_months) || 0,
+          join_date: eDay, employment_type_id: (refType('key', eType) || {}).id || null, employee_status: (refType('key', eType) || {}).ac_status || null,
+          employee_type: (refType('key', eType) || {}).ac_type || null, probation_months: Number((ectr2.terms || {}).probation_months) || 0,
           contract_end: (ectr2.terms || {}).end || null, superior_id: eDm.id, updated_at: eNow, updated_by: eMe.id });
         DB.team_welcome.push({ member_id: eId, first_day: eDay, dm_id: eDm.id, made_by: eMe.id, created_at: eNow, acked_at: null });
         DB.team_onboarding.push({ member_id: eId, ticks: {}, assets: [], updated_at: eNow });
@@ -23182,15 +23226,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
           t = t || {};
           var pos = String(t.position || '').trim(), type = t.type, prob = Number(t.probation_months || 0), reply = Number(t.reply_days || (k === 'offer' ? 3 : 7));
           if (pos.length < 2 || pos.length > 80) return { error: 'bad-position' };
-          if (['permanent', 'contract', 'intern', 'part_time'].indexOf(type) < 0) return { error: 'bad-type' };
+          var et = refType('key', type);
+          if (!et || !et.offered) return { error: 'bad-type' };
           if (!(prob >= 0 && prob <= 12)) return { error: 'bad-probation' };
           if (!(reply >= 1 && reply <= 14)) return { error: 'bad-reply' };
           if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.start || ''))) return { error: 'bad-start' };
-          if ((type === 'contract' || type === 'intern') && !(t.end && t.end > t.start)) return { error: 'bad-end' };
+          if (et.needs_end && !(t.end && t.end > t.start)) return { error: 'bad-end' };
           if (k === 'offer' && String(t.scope || '').trim().length < 2) return { error: 'bad-scope' };
           if (k === 'contract' && String(t.duties || '').trim().length < 2) return { error: 'bad-duties' };
-          var o = { position: pos, type: type, probation_months: prob, reply_days: reply, start: t.start };
-          if ((type === 'contract' || type === 'intern') && t.end) o.end = t.end;
+          var o = { position: pos, type: type, probation_months: prob, reply_days: reply, type_name: et.name, type_word: et.candidate_word,
+            type_doc: et.doc_word, type_mark: et.doc_mark, statutory: et.statutory, start: t.start };
+          if (et.needs_end && t.end) o.end = t.end;
           ['scope', 'duties', 'place'].forEach(function (f) { if (String(t[f] || '').trim()) o[f] = String(t[f]).trim(); });
           return { terms: o };
         };
@@ -23678,9 +23724,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var spNow = new Date();
       var spKey = function () { var k = ''; while (k.length < 8) k += '23456789abcdefghjkmnpqrstuvwxyz'.charAt(Math.floor(Math.random() * 31)); return k; };
       var SECRET = ['nric', 'payee_name', 'bank_name', 'bank_account', 'swift', 'bank_address'];
-      var BANKS = ['Maybank', 'CIMB', 'Hong Leong Bank', 'RHB', 'BSN', 'UOB', 'OCBC', 'AmBank', 'Bank Islam', 'Public Bank',
-        'Alliance Bank', 'Standard Chartered Bank', 'Touch N Go Digital', '[SG] DBS/POSB', '[SG] OCBC', '[SG] UOB', '[SG] CIMB',
-        '[SG] Maybank', '[SG] Bank of China'];
       var spCheck = function (p, pay) {
         var o = {}, tr = function (v) { return String(v == null ? '' : v).trim(); }, mail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
         var digits = function (v) { return tr(v).replace(/[^0-9]/g, ''); };
@@ -23707,7 +23750,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var ic = digits(p.nric);
         if (o.kind === 'individual') { if (!/^\d{12}$/.test(ic)) return { error: 'bad-nric' }; o.nric = ic.slice(0, 6) + '-' + ic.slice(6, 8) + '-' + ic.slice(8); } else o.nric = null;
         o.payee_name = tr(p.payee_name).replace(/\s+/g, ' '); if (o.payee_name.length < 2 || o.payee_name.length > 120) return { error: 'bad-payee_name' };
-        o.bank_name = tr(p.bank_name); if (BANKS.indexOf(o.bank_name) < 0) return { error: 'bad-bank_name' };
+        o.bank_name = tr(p.bank_name); if (!refBank(o.bank_name)) return { error: 'bad-bank_name' };
         o.bank_account = tr(p.bank_account).replace(/[\s-]/g, ''); if (!/^\d{6,20}$/.test(o.bank_account)) return { error: 'bad-bank_account' };
         var sw = tr(p.swift).replace(/\s+/g, '').toUpperCase(); if (sw && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(sw)) return { error: 'bad-swift' }; o.swift = sw || null;
         o.bank_address = tr(p.bank_address) || null; if (o.bank_address && o.bank_address.length > 300) return { error: 'bad-bank_address' };
