@@ -1052,6 +1052,32 @@
       return '<option value="' + esc(x.key) + '">' + esc(x.name) + '</option>';
     }).join('');
   }
+  /* POSITIONS AND LEVELS (audit release 3, 2026-12-08): the two lists of
+     Settings › People, read on first need (`jobLists()`, never at boot) and
+     again after a change. A position is chosen by its id; a record whose
+     words no position holds keeps them, shown as typed. */
+  var JOBS = null;
+  function jobLists(again) {
+    if (!JOBS || again) {
+      JOBS = Promise.all([db.rpc('positions_list'), db.rpc('levels_list')]).then(function (r) {
+        var bad = r.filter(function (x) { return x.error || !Array.isArray(x.data); })[0];
+        if (bad) throw bad.error || new Error('lists');
+        return { positions: r[0].data, levels: r[1].data };
+      });
+      JOBS.catch(function () { JOBS = null; });
+    }
+    return JOBS;
+  }
+  function jobListsReload() { return jobLists(true).then(null, function () {}); }
+  /* A select's options: every active position, the one a record holds even
+     when inactive, and words held with no position as they were typed. */
+  function positionOptions(list, keepId, keepText, first) {
+    var on = (list || []).filter(function (x) { return x.active || x.id === keepId; });
+    var typed = !keepId && keepText ? '<option value="" selected>' + esc(keepText) + '</option>' : '';
+    return (first && !typed ? '<option value="">' + esc(first) + '</option>' : '') + typed + on.map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.id === keepId ? ' selected' : '') + '>' + esc(x.name) + '</option>';
+    }).join('');
+  }
   /* A client named alone (My Work's late list names its client), by name. */
   function vicByName(name) {
     var n = String(name || '').trim().toLowerCase();
@@ -7952,6 +7978,9 @@
     sourceName: sourceName,
     sourceOptions: sourceOptions,
     sourcesReload: loadSources,
+    jobLists: jobLists,
+    jobListsReload: jobListsReload,
+    positionOptions: positionOptions,
     hold: hold,
     /* The one list of what each logged action is called. The client record's
        Activity pane reads it rather than keeping a second copy that would
