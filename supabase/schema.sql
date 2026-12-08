@@ -100433,7 +100433,8 @@ do $$ begin
   /* The id is the primary key once nothing links by the key. */
   if exists (select 1 from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
               where c.conname = 'departments_pkey' and c.conrelid = 'public.departments'::regclass and a.attname = 'key')
-     and not exists (select 1 from pg_constraint c where c.confrelid = 'public.departments'::regclass) then
+     and not exists (select 1 from pg_constraint c
+                      where c.confrelid = 'public.departments'::regclass and c.conindid = 'public.departments_pkey'::regclass) then
     alter table public.departments drop constraint departments_pkey;
     alter table public.departments add constraint departments_pkey primary key (id);
   end if;
