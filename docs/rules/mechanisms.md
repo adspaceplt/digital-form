@@ -221,6 +221,14 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   was typed (2026-11-18, the user: one portal showed 60167690532,
   0127106561 and +60 16-776 6878); a `tel:` link dials `+{waNumber}`. The
   stored value keeps what was typed; no page draws it raw (`tests/phones.js`).
+- A platform is a key of `platforms`, Settings' one list (Work, Platforms;
+  PLATFORMS, 2026-12-08, audit release 5): `ADspaceAPI.platforms()` reads it
+  once a visit (the console beside me()), `platformWord(v, lang)`,
+  `platformKey(v)` and `platformList(kind, held)` read it; no script types a
+  platform's name or a list of them (rednote is `xhs`). The database writes
+  a name or an alias as its key (`platform_held`) and refuses another word
+  (`bad-platform`); a booking's platforms are rows of
+  `campaign_option_platforms` (`tests/platforms.js`, `tests/platformssql.js`).
 - `ADspaceAPI.openStored(bucket, path, secs)` (`js/api.js`) is the one way
   a file kept in Supabase Storage opens: the tab at the press, a signed
   link, no opener, the tab shut on a refusal (the Handbook, a candidate's CV
