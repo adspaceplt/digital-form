@@ -2597,14 +2597,14 @@
     if (!e) return '';
     if (e.message) return /function|schema cache/i.test(e.message) ? window.ADspaceWords.line.notYet : e.message;
     if (e === 'in-use') {
-      if (src.area === 'positions') return 'A colleague, candidate or letter holds this position, so it cannot be deleted. Set it inactive instead.';
+      if (src.area === 'positions') return 'This position is used by a colleague, candidate or letter, so it cannot be deleted. Set it inactive instead.';
       if (src.area === 'levels') {
         return d.colleagues && !r.deleting ? plural(d.colleagues, 'colleague is', 'colleagues are') + ' at this level. Place them at another level in Team › Access first.'
           : 'Team › Access uses this level, so it cannot be deleted. Set it inactive instead.';
       }
       return plural(d.used || 0, ar.unit[0], ar.unit[1]) + ' came from this source, so it cannot be deleted. Set it inactive instead.';
     }
-    if (e === 'denied' || e === 'admin-only') return ar.byId ? 'Only an admin can change this list.' : window.ADspaceWords.line.noSettings;
+    if (e === 'denied' || e === 'admin-only') return ar.byId ? 'You do not have permission to change ' + ar.noun + 's. Please ask an admin.' : window.ADspaceWords.line.noSettings;
     if (e === 'bad-name') return 'Enter a name of 2 to ' + ar.name + ' characters.';
     if (e === 'taken') return 'A ' + ar.noun + ' with this name already exists.';
     if (e === 'not-found') return 'This ' + ar.noun + ' no longer exists. The latest list is now shown.';
