@@ -1114,7 +1114,7 @@
     var A = window.ADspaceAdmin || {}, F = window.ADspaceForm;
     /* An admin group is offered to an admin alone, as Add member does. */
     var roles = groups.filter(function (r) { return !r.is_admin || (A.isAdmin && A.isAdmin()); }).map(function (r) { return [r.slug, r.name]; });
-    var depts = (A.depts ? A.depts() : []).filter(function (d) { return d.active !== false; }).map(function (d) { return [d.key, d.name]; });
+    var depts = (A.depts ? A.depts() : []).filter(function (d) { return d.active !== false; }).map(function (d) { return [d.id, d.name]; });
     var people = list.slice().sort(F && F.sequence ? F.sequence('staff_code') : undefined)
       .map(function (m) { return [m.id, F && F.named ? F.named(m.staff_code, m.name) : m.name]; });
     var invite = may('team.invite', 'work');
