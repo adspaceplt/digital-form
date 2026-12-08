@@ -14695,7 +14695,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var dept = function (id) { return (DB.departments || []).filter(function (d) { return d.id === id; })[0]; };
       var isAdmin = agMe && opsAccess(agMe).admin;
       DB.access_grid = DB.access_grid || [];
-      if (name === 'access_grid_read') agOut = opsAllowed('team', 'view') ? JSON.parse(JSON.stringify(DB.access_grid)) : null;
+
+      var cellJson = function (c) { var o = JSON.parse(JSON.stringify(c)); o.department = o.department_id; delete o.department_id; return o; };
+      if (name === 'access_grid_read') agOut = opsAllowed('team', 'view') ? DB.access_grid.map(cellJson) : null;
       else if (['team_member_place', 'team_member_reports_set'].indexOf(name) > -1 && !opsAllowed('team', 'manage')) agOut = { error: 'denied' };
       else if (['team_member_place', 'team_member_reports_set'].indexOf(name) < 0 && !isAdmin) agOut = { error: 'admin-only' };
       else if (name === 'access_cell_set') {
@@ -14724,7 +14726,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 DB.team_members.forEach(function (m) { if (m.role === r.slug) restamp(m); });
               });
               logAct('team.group_changed', d.name + ' · ' + agA.p_level.charAt(0).toUpperCase() + agA.p_level.slice(1), JW[k] + ': ' + VW[was] + ' → ' + VW[v]);
-              agOut = { ok: true, groups: groups.length, cell: JSON.parse(JSON.stringify(c)) };
+              agOut = { ok: true, groups: groups.length, cell: cellJson(c) };
             }
           }
         }
