@@ -688,9 +688,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     `hiring_expire_mail_claim` takes each row once), and HR told once
     (`hiring.doc_expired`, An offer or A contract expired with no reply); a
     declined offer tells HR once too (`hiring.declined`): each through
-    `hiring_tell_once` (who is told is the kind's: an offer's answer, its
-    expiry and the talent pool's answer HR, `hiring_hr_is`; every other
-    step the Owners; 2026-11-29), `dedupe_key` `{kind}:{document}:{colleague}`,
+    `hiring_tell_once` (who is told: the candidate's Owner, their interview
+    panel and whoever follows them, never everyone at Hiring; ROLES AND
+    ACCESS, 2026-12-09), `dedupe_key` `{kind}:{document}:{colleague}`,
     the notice opening the candidate, never its name
     (`2026-11-21-offer-declined-or-expired-told.sql`; the user, 2026-11-21:
     "yess", reversing 2026-11-20's email alone);
@@ -701,3 +701,4 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     document sent back carries its reason in the email.
 
 - A colleague's interview sheet and scores are one card and are taken off as one (`hiring_sheet_remove`, 2026-11-23, the user: "interview sheet couldnt be deleted"): one's own from its ⋯, Remove with Undo where it happened (the sheet and the scores written back); another colleague's by HR alone (2026-11-29), Delete, asked first; never once the candidate is hired or closed. Filed on the candidate.
+- Every notice, email, update and summary about a candidate reaches the candidate's Owner, their interview panel and whoever follows them alone (`hiring_tell`, `hiring_tell_once`; QR, 8 Dec 2026); anyone else at Hiring reads the candidate without being told. Follow or Unfollow is the candidate's ⋯ at Hiring Edit for a colleague not on it (`hiring_follow_set`, `hiring_follows`, `hiring_following()`).
