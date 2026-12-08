@@ -1743,6 +1743,24 @@
     }).catch(function (e) { pdfjsWait = null; throw e; });
     return pdfjsWait;
   }
+  /* A PDF's words, page by page, through the same pinned pdf.js (the
+     Handbook keeps them for the Assistant, 2026-12-08): each line as the
+     page breaks it, pages apart by a blank line; at most 300 pages. */
+  function pdfText(bytes) {
+    return pdfjs().then(function (lib) {
+      return lib.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
+    }).then(function (doc) {
+      var out = [], n = Math.min(doc.numPages, 300), i = 0;
+      var next = function () {
+        if (++i > n) return { text: out.join('\n\n').trim(), pages: doc.numPages };
+        return doc.getPage(i).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+          out.push(tc.items.map(function (it) { return (it.str || '') + (it.hasEOL ? '\n' : ' '); }).join('').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n'));
+          return next();
+        });
+      };
+      return next();
+    });
+  }
   function paintPages(host, file, url, name) {
     if (!host) return;
     var frame = function () {
@@ -1835,7 +1853,7 @@
     liveDoc: liveDoc, letterState: letterState, idemKey: idemKey,
     // What js/letters.js draws with, so there is one letterhead.
     pen: pen, chopImage: chopImage, codeOf: codeOf, codeWord: codeWord, withCode: withCode, TEMPLATE: TEMPLATE, templateOf: templateOf, INTERNAL: INTERNAL, verifyLine: verifyLine, PAGE: G, embedFonts: embedFonts, embedLogo: embedLogo, letterDate: letterDate, refDate: refDate, TITLE: TITLE, watermark: watermark,
-    letterPages: letterPages, letterFoot: letterFoot, bodyBlocks: bodyBlocks, bodyRows: bodyRows, bodyRow: bodyRow, paintPages: paintPages, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
+    letterPages: letterPages, letterFoot: letterFoot, bodyBlocks: bodyBlocks, bodyRows: bodyRows, bodyRow: bodyRow, paintPages: paintPages, pdfText: pdfText, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
     logoWarn: function () { return logoWarn; }
   };
 })();
