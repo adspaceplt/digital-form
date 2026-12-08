@@ -84,7 +84,7 @@
     if (d.error === 'vague') return 'Your location is accurate to ' + d.accuracy + ' m; it must be within ' + d.limit + ' m. ' + PRECISE;
     return SAID[d.error] || W.notSaved;
   }
-  /* The figure in force, its default the one list's (js/money.js FIRST);
+  /* The figure in force (its settings row, the one copy);
      an office's position may be below nought (2026-12-07). */
   function setting(key) {
     var M = window.ADspaceMoney, raw = M && M.setting ? M.setting(key) : null;
