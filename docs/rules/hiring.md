@@ -14,7 +14,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (`hiring_mine()`, read beside `me()`). Search lists Candidates after Team.
 - A candidate (`hiring_candidates`, `hiring_people`, `hiring_events`; RLS on,
   no policy, no grant) is added at the part alone (`hiring_add(p_values,
-  p_idem)`: name, email, phone, position, source, CV link; one live candidate
+  p_idem)`: name, email, phone, position (a row of Settings › People › Positions by its id, `position_id`, its name the words; an offer's, a contract's and Make colleague's likewise, `hiring_doc_terms`, `hiring_make_colleague`), source, CV link; one live candidate
   an email, `taken` naming it; the same key twice one candidate), its Owner
   chosen in the sheet: the colleague adding it unless another or none is
   chosen (`hiring_add` `owner`, `bad-colleague`; the user, 29 Nov 2026:
