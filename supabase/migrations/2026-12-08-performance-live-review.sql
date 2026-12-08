@@ -38,8 +38,9 @@
 --     reading a `perf:` topic's broadcast and presence, and sending its
 --     presence alone, both asked of `perf_live_for`. Presence (who has the
 --     review open, who is typing where) is never stored.
--- ORDER: pages first (the old sheet keeps calling `perf_save`, which stays),
--- then this file. An old tab meets nothing new: it never joins a channel.
+-- ORDER: this file first, then the pages. An old tab meets nothing new: it
+-- keeps calling `perf_save`, which stays, and never joins a channel. Pages
+-- first would leave the new sheet's every field Not saved until it runs.
 -- ROLLBACK (its own, safe to run twice):
 --   drop policy if exists perf_live_read on realtime.messages;
 --   drop policy if exists perf_live_presence on realtime.messages;
