@@ -88,6 +88,7 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
      `BUKKU_TOKEN` Supabase secret.
   4. The Activity record's quotation sessions: a city on a live
      quotation link's visit is still to be seen once.
+- Platforms, one list (audit release 5, 2026-12-08): the list, its Settings sheet, the keys and the console's scripts built; next release (5b): `video_scripts.platform`, the client pages' copies, the edge functions and the quotation catalogue's keys read the list, then `campaign_options.platforms` is dropped for its rows.
 - Voice screening for candidates: release 1 (tables, the three functions,
   the console's part, the sets, Usage and plan), release 2 (the candidate's
   /careers/ screens, `js/voice.js`, the screening email,
@@ -124,8 +125,9 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   {name} (read only), 4 `campaigns.rate` (the client's price on a booking
   at Lead and above), 5 the drops (`can_*`, `clients.reports`,
   `perf_people.department`), and retiring the empty Intern and Team groups.
-- Overdue reminders on WhatsApp (a template of our own, sent by hand beside
-  the email): mocked up and approved, held. The email reminders are built.
+- Overdue reminders on WhatsApp: built (2026-12-08, `docs/rules/messages.md`);
+  waiting on QR to submit `invoice_payment_overdue` in WhatsApp Manager
+  (`docs/WHATSAPP-SETUP.md`) and choose it in Settings once Meta approves.
 - A supplier's approval email sent by itself on Approve: held until the
   portal's flows are settled; Approve asks
   and the sheet sends at its Send.

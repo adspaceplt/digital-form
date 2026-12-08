@@ -49,7 +49,8 @@
     var d = v ? CK.day(v) : '';
     return d ? Math.max(0, CK.between(d, CK.today())) : 0;
   }
-  var RESTRICT_WORD = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', xhs: 'rednote', other: 'Other account' };
+  /* A restricted account's platform: Settings' one list (PLATFORMS, 2026-12-08). */
+  function restrictWord(k) { return !k ? 'Account' : k === 'other' ? 'Other account' : window.ADspaceAPI.platformWord(k); }
   function daysWord(n) { return n === 1 ? '1 day' : n + ' days'; }
   function sinceWord(v) { var n = daysSince(v); return n ? daysWord(n) : 'Today'; }
   function dateWord(v) { return v ? CK.date(v) : ''; }
@@ -513,7 +514,7 @@
     { key: 'restricted', word: 'Restricted', title: 'Restricted accounts', can: canClients, load: function () {
       return R.clients().then(function (list) {
         return list.filter(function (c) { return c.restricted_since; }).map(function (c) {
-          return { name: c.name, meta: [RESTRICT_WORD[c.restricted_platform] || 'Account', 'Restricted', c.restricted_note].filter(Boolean).join(' · '),
+          return { name: c.name, meta: [restrictWord(c.restricted_platform), 'Restricted', c.restricted_note].filter(Boolean).join(' · '),
                    tag: 'Client', who: c.owner || '', client: c.id, late: true, days: daysSince(c.restricted_since), since: sinceWord(c.restricted_since),
                    url: clientUrl(c), section: 'clients' };
         });

@@ -56,7 +56,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `clients.documents`), `list_scripts` (`scripts`), `find_links` (`links`),
   `activity_record` (`sectionAllowed('activity')`, its policy answering the
   rest), `message_log` (`wa_messages`, `mail_log`; `whatsapp`), `handbook`
-  (every colleague) and `search_portal` (console search's own reads,
+  (every colleague; a question's words matched in each current version's
+  text, `handbook_texts`, and up to three 800-character passages a
+  document answered, `doc_id` one document's words whole to 20,000; an
+  archived file never; QR, 2026-12-08) and `search_portal` (console search's own reads,
   `ADspaceSearch.find`, each result opened as search opens it). Each makes
   the screens' own reads under their policies, asks `may()` first (refused,
   it answers `no-access` with `what` it would have read and the section
@@ -186,6 +189,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     calendar left to its Meeting sheet; Undo brings back the meeting it
     had; `assistant.meeting`). Labels and sections:
     `2026-11-30-assistant-r3-activity.sql`.
+  - `propose_client_stage` (QR, 2026-12-08: the Assistant suggests, the
+    colleague moves it with one press): a lead's stage among Lead,
+    Contacted and Proposal sent alone, at `clients` and `clients.leads`
+    Work, as the record's select moves it (`clients` update guarded on the
+    stage it had, filed `client.stage` worded by `ADspaceCRM.movedWord`
+    beside `assistant.client`); Active, Paused and Past stay on the record,
+    which asks for billing, a Client ID or a reason; Undo moves it back.
+    `2026-12-08-assistant-handbook-stage.sql`.
   - A card is drawn from elsewhere on the page by `ADspaceAgent.propose(name,
     input)` (MORNING WATCH, 2026-12-01: the Dashboard's Needs you today):
     the panel opens on the same card, checked, written, filed and undone

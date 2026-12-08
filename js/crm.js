@@ -2204,8 +2204,15 @@
       });
     }).then(function (said) { if (said) msg('crmWorkMsg', said, 'err'); });
   }
-  var RESTRICT = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['xhs', 'rednote'], ['other', 'Other account']];
-  function restrictWord(k) { var r = RESTRICT.filter(function (x) { return x[0] === k; })[0]; return r ? r[1] : 'Account'; }
+  /* The platforms an account is on: Settings' one list (PLATFORMS,
+     2026-12-08); Other reads Other account. */
+  function restrictWord(k) {
+    if (!k) return 'Account';
+    return k === 'other' ? 'Other account' : window.ADspaceAPI.platformWord(k);
+  }
+  function restrictChoices(held) {
+    return window.ADspaceAPI.platformList('social', held).map(function (p) { return [p.key, restrictWord(p.key)]; });
+  }
   function paintRestrict(c) {
     var box = $('crmRestrict');
     if (!box) return;
@@ -2235,7 +2242,7 @@
     var day = today();
     window.ADspaceConfirm.ask({
       title: 'Mark restricted', go: 'Save',
-      fields: [{ name: 'p', label: 'Platform', choices: RESTRICT, value: 'instagram', half: true },
+      fields: [{ name: 'p', label: 'Platform', choices: restrictChoices(), value: 'instagram', half: true },
                { name: 's', label: 'Since', type: 'date', value: day, max: day, required: true, half: true },
                { name: 'n', label: 'Note', placeholder: 'Optional', required: false }],
       check: function (v) { return !v.s ? 'The date is required.' : v.s > day ? 'Choose a date today or earlier.' : String(v.n || '').length > 500 ? 'Keep the note to 500 characters.' : ''; }
@@ -9108,10 +9115,13 @@
       return '<option value="' + esc(r[0]) + '">' + esc(r[1]) + '</option>';
     }).join('');
 
+  function movedWord(c, to) { return stageWord(to)[1] + (daysSince(c && c.stage_since) === 0 ? ' the same day' : ageWord(c) ? ' after ' + ageWord(c) : ''); }
   window.ADspaceCRM = {
     /* How a lead's first call is filed, as this pane words it: "Contacted the
        same day" or "Contacted after 3 days" (the Assistant files it alike). */
-    contactedWord: function (c) { return 'Contacted' + (daysSince(c && c.stage_since) === 0 ? ' the same day' : ageWord(c) ? ' after ' + ageWord(c) : ''); },
+    contactedWord: function (c) { return movedWord(c, 'contacted'); },
+    /* Any move the Assistant makes, worded as the stage select files it. */
+    movedWord: movedWord,
     /* Settings' Industries changed the list: the next form reads it again. */
     industriesReload: function () { industries.rows = null; industries.asked = null; },
     sourceWord: sourceWord,

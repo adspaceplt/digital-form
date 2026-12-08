@@ -1032,6 +1032,9 @@
       if (r && !r.error && Array.isArray(r.data)) SOURCES = r.data;
     }, function () {});
   }
+  /* PLATFORMS (2026-12-08): Settings' one list, read beside me() so every
+     section names a platform from it (ADspaceAPI.platformWord). */
+  function loadPlats() { return window.ADspaceAPI.platforms(true).then(function () {}, function () {}); }
   function sources(area) {
     return (SOURCES || []).filter(function (x) { return x.area === area; });
   }
@@ -1047,6 +1050,32 @@
     if (keep && !on.some(function (x) { return x.key === keep; })) on.push({ key: keep, name: sourceName(area, keep) });
     return (first ? '<option value="">' + esc(first) + '</option>' : '') + on.map(function (x) {
       return '<option value="' + esc(x.key) + '">' + esc(x.name) + '</option>';
+    }).join('');
+  }
+  /* POSITIONS AND LEVELS (audit release 3, 2026-12-08): the two lists of
+     Settings › People, read on first need (`jobLists()`, never at boot) and
+     again after a change. A position is chosen by its id; a record whose
+     words no position holds keeps them, shown as typed. */
+  var JOBS = null;
+  function jobLists(again) {
+    if (!JOBS || again) {
+      JOBS = Promise.all([db.rpc('positions_list'), db.rpc('levels_list')]).then(function (r) {
+        var bad = r.filter(function (x) { return x.error || !Array.isArray(x.data); })[0];
+        if (bad) throw bad.error || new Error('lists');
+        return { positions: r[0].data, levels: r[1].data };
+      });
+      JOBS.catch(function () { JOBS = null; });
+    }
+    return JOBS;
+  }
+  function jobListsReload() { return jobLists(true).then(null, function () {}); }
+  /* A select's options: every active position, the one a record holds even
+     when inactive, and words held with no position as they were typed. */
+  function positionOptions(list, keepId, keepText, first) {
+    var on = (list || []).filter(function (x) { return x.active || x.id === keepId; });
+    var typed = !keepId && keepText ? '<option value="" selected>' + esc(keepText) + '</option>' : '';
+    return (first && !typed ? '<option value="">' + esc(first) + '</option>' : '') + typed + on.map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.id === keepId ? ' selected' : '') + '>' + esc(x.name) + '</option>';
     }).join('');
   }
   /* A client named alone (My Work's late list names its client), by name. */
@@ -1377,12 +1406,12 @@
     }, function () {});
     /* Asked beside me(), never after it (2026-10-26): neither needs its
        answer, and waiting for it cost the phone one more round trip. */
-    var vic = loadVic(), dep = loadDepts(), src = loadSources(), due = loadDue(), hir = loadHiring(), mods = loadModules(), again = false;
+    var vic = loadVic(), dep = loadDepts(), src = loadSources(), plt = loadPlats(), due = loadDue(), hir = loadHiring(), mods = loadModules(), again = false;
     var go = function () {
       /* me() needed a fresh session: these are asked again under it. */
-      if (again) { vic = loadVic(); dep = loadDepts(); src = loadSources(); due = loadDue(); hir = loadHiring(); mods = loadModules();
+      if (again) { vic = loadVic(); dep = loadDepts(); src = loadSources(); plt = loadPlats(); due = loadDue(); hir = loadHiring(); mods = loadModules();
         if (MON && MON.load) rates = MON.load(true); }
-      Promise.all([rates.then(null, function () {}), sys, vic, dep, src, due, hir, mods]).then(then, then);
+      Promise.all([rates.then(null, function () {}), sys, vic, dep, src, plt, due, hir, mods]).then(then, then);
     };
     var ask = function () { return db.rpc('me'); };
     ask().then(function (r) {
@@ -3672,6 +3701,7 @@
     'assistant.taken':       ['Task taken through the Assistant', '', 'ops'],
     'assistant.checklist':   ['Checklist item ticked through the Assistant', '', 'ops'],
     'assistant.followup':    ['Follow-up done through the Assistant', '', 'clients'],
+    'assistant.client':      ['Client stage changed through the Assistant', '', 'clients'],
     /* A run a colleague scheduled through the Assistant, or cancelled. */
     'assistant.schedule':    ['Scheduled through the Assistant', '', 'ops'],
     'client.added':          ['Client added', 'is-ok', 'clients'],
@@ -3920,7 +3950,7 @@
      booking; never money, a document, a delete, access, Settings, a
      client's or a creator's decision. */
   var ACTION_ROUTINE = [
-    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.followup', 'assistant.meeting',
+    'assistant.call', 'assistant.campaign', 'assistant.checklist', 'assistant.client', 'assistant.followup', 'assistant.meeting',
     'assistant.report', 'assistant.schedule', 'assistant.set', 'assistant.stage', 'assistant.taken',
     'assistant.task', 'assistant.whatsapp',
     'campaign.bulk', 'campaign.closed', 'campaign.dates', 'campaign.file_added', 'campaign.file_hidden',
@@ -7180,7 +7210,7 @@
   var SET_BOUND = { hours: [1, 720, true], days: [1, 365, true], due: [1, 60, true], pct: [0, 100, false], adj: [-100, 100, false], usd: [0, 1000, false], allow: [0, 5, false],
     every: [0, 24, true], ahead: [0, 30, true], quote: [1, 90, true], week: [0, 168, true], keep: [6, 120, true], leave: [1, 60, true],
     rm: [0, 10000, false], share: [1, 100, false], share0: [0, 100, false], pay: [1, 90, true], fx: [0.5, 10, false, 4, true], away: [1, 30, true],
-    month: [202308, 209912, true], chg: [1, 50, true], churn: [1, 100, true], reply: [1, 10, true], cap: [0, 500, true], back: [0, 365, true], lateby: [0, 30, false, 1], idle: [0, 365, true], reveal: [10, 600, true],
+    month: [202308, 209912, true], chg: [1, 50, true], churn: [1, 100, true], recur: [1, 12, true], rtop: [1, 10, true], reply: [1, 10, true], cap: [0, 500, true], back: [0, 365, true], lateby: [0, 30, false, 1], idle: [0, 365, true], reveal: [10, 600, true],
     clock: [0, 2345, true], lunch: [0, 180, true], weekend: [0, 2, true],
     caph: [1, 80, true], near: [50, 100, true], taskh: [0.5, 40, false, 1], hcrem: [0, 14, true], onoff: [0, 1, true],
     lat: [-90, 90, false, 6], lng: [-180, 180, false, 6], accm: [5, 500, true],
@@ -7381,6 +7411,7 @@
     wa_repeat_hours: [null, '', 'hours', '0 turns this off.'],
     quote_wa_day: [null, '', '', '0 turns this off.'],
     analytics_change_pct: [null, '', '%'], analytics_churn_pct: [null, '', '%'],
+    cash_recurring_months: [null, '', 'months in a row'], cash_risk_days: [null, '', 'days'], cash_risk_late_pct: [null, '', '%'], cash_risk_top: [null, '', 'payers'],
     fx_sgd: [null, '', '', '', 'decimal']
   };
   function setLabel(k) { return k[1]; }
@@ -7580,7 +7611,11 @@
       check: function (v) { return Number(v.work_end) > Number(v.work_start) ? '' : 'Choose an end time after the start time.'; } },
     analytics: { title: 'Analytics', keys: [['analytics_from', 'Count leads and clients from', 'month', '', 'Counts from', monthOfSetting],
       ['analytics_change_pct', 'Minimum change to report', 'chg', '', 'Change counted from', pctOf],
-      ['analytics_churn_pct', 'Quarterly churn alert', 'churn', '', 'Churn alert', pctOf]] }
+      ['analytics_churn_pct', 'Quarterly churn alert', 'churn', '', 'Churn alert', pctOf],
+      ['cash_recurring_months', 'Cash flow: recurring after', 'recur', '', 'Recurring after', function (v) { return v + ' months in a row'; }],
+      ['cash_risk_days', 'Cash flow: high risk from average days late', 'days', '', 'High risk from', function (v) { return v + ' days late'; }],
+      ['cash_risk_late_pct', 'Cash flow: high risk from share paid late', 'churn', '', 'High risk from', function (v) { return v + '% paid late'; }],
+      ['cash_risk_top', 'Cash flow: high-risk payers highlighted', 'rtop', '', 'Highlighted', function (v) { return 'up to ' + v; }]] }
   };
   /* A figure in words, as the Settings row says it ("SST 6%"): the key's
      own short name and format where the Settings page gives them (k[4],
@@ -7948,6 +7983,9 @@
     sourceName: sourceName,
     sourceOptions: sourceOptions,
     sourcesReload: loadSources,
+    jobLists: jobLists,
+    jobListsReload: jobListsReload,
+    positionOptions: positionOptions,
     hold: hold,
     /* The one list of what each logged action is called. The client record's
        Activity pane reads it rather than keeping a second copy that would
