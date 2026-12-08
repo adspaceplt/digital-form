@@ -230,7 +230,8 @@
       return db.rpc('voice_usage').then(function (r) {
         var d = r.data || {};
         if (r.error || d.error) throw r.error || new Error(d.error);
-        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.plan_min != null ? ['Plan limit ' + d.plan_min + ' minutes'] : []).concat(d.written_min != null ? ['Written answers limit ' + d.written_min + ' minutes'] : []).concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
+        return parts([Math.ceil((d.used_s || 0) / 60) + ' of ' + d.cap_min + ' minutes this month'].concat(d.plan_min != null ? ['Plan limit ' + d.plan_min + ' minutes'] : []).concat(d.written_min != null ? ['Written answers limit ' + d.written_min + ' minutes'] : [])
+          .concat(num('voice_complete_days') != null ? ['Complete within ' + plural(num('voice_complete_days'), 'day', 'days')] : []).concat(d.on ? [] : ['Off']).concat(d.agent ? [] : ['Agent ID not set']));
       });
     },
     voicesets: function () { return window.ADspaceHiring && window.ADspaceHiring.voiceSetsLine ? window.ADspaceHiring.voiceSetsLine() : Promise.resolve(''); },
@@ -2143,6 +2144,9 @@
       if (r.error || d.error) { say(POSACCT_SAID[d.error] || r.why || 'Could not load. Refresh the page.', 'err'); return; }
       if (m.error) { say(/function|schema cache/i.test(m.error.message) ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err'); return; }
       var list = d.accounts || [], on = (m.data && m.data.methods) || [];
+      /* No account chosen yet: the ways to pay save on their own, as their
+         row did before it joined this one. */
+      var methodsOnly = !cur.id;
       if (!list.length) { say('No bank or cash account is listed in Bukku.', 'err'); return; }
       var fail = function (r2) {
         return r2.error ? (/function|schema cache/i.test(r2.error.message) ? window.ADspaceWords.line.notYet : 'Not saved. Please try again.')
@@ -2150,18 +2154,17 @@
       };
       window.ADspaceConfirm.ask({
         title: 'Payments', go: 'Save', wait: true,
-        fields: [{ name: 'acct', head: 'Deposited to', label: 'Bukku account', value: String(cur.id || ''), required: true,
+        fields: [{ name: 'acct', head: 'Deposited to', label: 'Bukku account', value: String(cur.id || ''), required: !methodsOnly,
           choices: [['', 'Choose an account']].concat(list.map(function (x) { return [String(x.id), (x.code ? x.code + ' · ' : '') + x.name]; })) }]
           .concat(POSMETH.map(function (pm, i) { return { name: pm[0], head: i ? undefined : 'Payment methods', label: pm[1], tick: true, value: on.indexOf(pm[0]) >= 0 ? 'on' : '' }; })),
         check: function (v) {
-          if (!v.acct) return 'Choose an account.';
+          if (!v.acct && !methodsOnly) return 'Choose an account.';
           return POSMETH.some(function (pm) { return v[pm[0]]; }) ? '' : 'Choose at least one payment method.';
         }
       }, function (v) {
-        var pick = list.filter(function (x) { return String(x.id) === String(v.acct); })[0];
-        if (!pick) return Promise.resolve('Choose an account.');
+        var pick = list.filter(function (x) { return String(x.id) === String(v.acct); })[0] || { id: cur.id || '' };
         var meth = POSMETH.filter(function (pm) { return v[pm[0]]; }).map(function (pm) { return pm[0]; });
-        var acctNew = String(pick.id) !== String(cur.id || ''), methNew = meth.join() !== POSMETH.filter(function (pm) { return on.indexOf(pm[0]) >= 0; }).map(function (pm) { return pm[0]; }).join();
+        var acctNew = Boolean(v.acct) && String(pick.id) !== String(cur.id || ''), methNew = meth.join() !== POSMETH.filter(function (pm) { return on.indexOf(pm[0]) >= 0; }).map(function (pm) { return pm[0]; }).join();
         if (!acctNew && !methNew) { say('No change.', 'mute'); return Promise.resolve(''); }
         return (acctNew ? db.rpc('pos_account_set', { p_id: pick.id, p_name: (pick.code ? pick.code + ' · ' : '') + pick.name }).then(fail) : Promise.resolve('')).then(function (e) {
           if (e || !methNew) return e;
