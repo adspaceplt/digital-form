@@ -432,7 +432,7 @@ begin
     select * into r from public.team_roles x where x.slug = p_set and x.jobs is null;
     if r.slug is null then return jsonb_build_object('error', 'not-found'); end if;
   else
-    if p_level is null or p_level not in ('intern', 'executive', 'lead', 'director') then
+    if p_level is null or not exists (select 1 from public.levels l where l.key = p_level and l.active) then
       return jsonb_build_object('error', 'bad-level');
     end if;
     select * into v_dept from public.departments d where d.id = p_department;
@@ -450,7 +450,7 @@ begin
       end if;
       insert into public.team_roles (slug, name, position, grid_cell, level, jobs, ai_on, email_on,
                                      whatsapp_on, client_scope, access, sensitive_on)
-      values (v_slug, v_dept.name || ' · ' || initcap(p_level),
+      values (v_slug, v_dept.name || ' · ' || coalesce((select l.name from public.levels l where l.key = p_level), p_level),
               coalesce((select max(x.position) from public.team_roles x), 0) + 1,
               g.id, g.level, g.jobs, g.ai_on, g.email_on, g.whatsapp_on, g.client_scope,
               public.access_compose(g.jobs),
@@ -489,7 +489,7 @@ declare
   n int;
 begin
   if me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
-  if p_level is null or p_level not in ('intern', 'executive', 'lead', 'director') then
+  if p_level is null or not exists (select 1 from public.levels l where l.key = p_level and l.active) then
     return jsonb_build_object('error', 'bad-level');
   end if;
   select d.name into v_dept from public.departments d where d.id = p_department;
@@ -548,7 +548,7 @@ begin
     raise;
   end;
   insert into public.activity_log (actor, action, subject, detail)
-  values (me.name, 'team.group_changed', v_dept || ' · ' || initcap(p_level),
+  values (me.name, 'team.group_changed', v_dept || ' · ' || coalesce((select l.name from public.levels l where l.key = p_level), p_level),
           public.access_job_word(p_key) || ': ' || public.access_value_word(v_was) || ' → ' || public.access_value_word(p_value));
   return jsonb_build_object('ok', true, 'groups', n,
     'cell', jsonb_build_object('id', g.id, 'department', g.department_id, 'level', g.level, 'jobs', g.jobs, 'ai_on', g.ai_on,
@@ -1015,6 +1015,7 @@ declare
   v_staff text := upper(btrim(coalesce(v->>'staff_code', '')));
   v_dept uuid;
   v_pos text := btrim(coalesce(v->>'designation', ''));
+  v_pid uuid;
   v_day date;
   v_dm uuid;
   v_mobile text;
@@ -1044,6 +1045,14 @@ begin
   if not exists (select 1 from public.team_roles r where r.slug = v_role) then return jsonb_build_object('error', 'bad-role'); end if;
   if v_staff !~ '^[A-Z0-9]{3,8}$' then return jsonb_build_object('error', 'bad-staff'); end if;
   if not exists (select 1 from public.departments d where d.id = v_dept and d.active) then return jsonb_build_object('error', 'bad-department'); end if;
+  -- A position of the list (POSITIONS AND LEVELS, 2026-12-08).
+  if nullif(v->>'position_id', '') is not null then
+    begin
+      select x.id, x.name into v_pid, v_pos from public.positions x where x.id = (v->>'position_id')::uuid;
+    exception when others then v_pid := null;
+    end;
+    if v_pid is null then return jsonb_build_object('error', 'bad-position'); end if;
+  end if;
   if char_length(v_pos) not between 2 and 80 then return jsonb_build_object('error', 'bad-position'); end if;
   if v_day is null or v_day < date '2023-08-14' or v_day > date '2099-12-31' then return jsonb_build_object('error', 'bad-day'); end if;
   if v_dm is null or not exists (select 1 from public.team_members t where t.id = v_dm and t.active) then return jsonb_build_object('error', 'bad-dm'); end if;
@@ -1058,8 +1067,8 @@ begin
   end if;
   v_mobile := case when char_length(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g')) between 8 and 15 then btrim(c.phone) end;
   begin
-    insert into public.team_members (name, email, role, staff_code, designation, department_id, mobile, active)
-    values (c.name, v_email, v_role, v_staff, v_pos, v_dept, v_mobile, true)
+    insert into public.team_members (name, email, role, staff_code, designation, position_id, department_id, mobile, active)
+    values (c.name, v_email, v_role, v_staff, v_pos, v_pid, v_dept, v_mobile, true)
     returning id into v_id;
   exception
     when unique_violation then return jsonb_build_object('error', 'taken');
