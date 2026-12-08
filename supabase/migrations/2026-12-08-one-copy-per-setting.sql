@@ -1577,79 +1577,6 @@ begin
              and v_load * 100.0 >= v_cap * v_near);
 end $$;
 
-create or replace function public.health_team(p_token text)
-returns jsonb
-language plpgsql security definer set search_path = public as $$
-declare m public.team_members; h date; e text; d date := public.health_today(); w0 date;
-begin
-  m := public.ops_me();
-  e := public.health_check(p_token);
-  if e is not null then return jsonb_build_object('error', e); end if;
-  h := public.health_half(d);
-  w0 := public.health_week(d) - 77;
-  return jsonb_build_object('half', h, 'half_end', public.health_half_end(h), 'today', d,
-    'people', coalesce((select jsonb_agg(jsonb_build_object(
-        'id', t.id, 'name', t.name, 'staff_code', t.staff_code, 'designation', t.designation,
-        'department', t.department, 'role', t.role,
-        'consent', case when c.team_member_id is null then null else jsonb_build_object(
-          'agreed_at', c.agreed_at, 'withdrawn_at', c.withdrawn_at,
-          'current', c.wording >= public.health_wording_now()) end,
-        'period', public.health_period(t.id, d) - 'current'
-                  || jsonb_build_object('current', case when public.health_agreed(t.id)
-                       then public.health_period(t.id, d) -> 'current' end),
-        'moods', case when public.health_agreed(t.id) then coalesce((
-            select jsonb_agg(public.health_mood_json(x) order by x.created_at desc)
-              from (select * from public.health_moods k
-                     where k.team_member_id = t.id and k.updated_at >= c.agreed_at
-                     order by k.created_at desc limit 26) x), '[]'::jsonb) else '[]'::jsonb end,
-        'checkins', case when public.health_agreed(t.id) then coalesce((
-            select jsonb_agg(public.health_checkin_json(x) order by x.half desc)
-              from (select * from public.health_checkins k
-                     where k.team_member_id = t.id and k.updated_at >= c.agreed_at
-                     order by k.half desc limit 12) x), '[]'::jsonb) else '[]'::jsonb end)
-        order by t.staff_code nulls last, t.name)
-        from public.team_members t
-        left join public.health_consents c on c.team_member_id = t.id
-       where t.active), '[]'::jsonb),
-    /* What the team reads together never names a colleague: a week, or a
-       band, of fewer than 3 check-ins is sent without its average. */
-    'trend', (select jsonb_agg(jsonb_build_object('week', wk.w, 'n', coalesce(s.n, 0),
-                'avg', case when coalesce(s.n, 0) >= 3 then s.avg end) order by wk.w)
-                from generate_series(w0, public.health_week(d), interval '7 days') wk0(x)
-                cross join lateral (select wk0.x::date as w) wk
-                left join (select public.health_week(greatest(k.period_start, (k.created_at at time zone public.agency_tz())::date)) as w,
-                                  count(*)::integer as n, round(avg(k.mood), 1) as avg
-                             from public.health_moods k
-                             join public.health_consents c2 on c2.team_member_id = k.team_member_id
-                             join public.team_members t2 on t2.id = k.team_member_id and t2.active
-                            where public.health_agreed(k.team_member_id) and k.updated_at >= c2.agreed_at
-                              and greatest(k.period_start, (k.created_at at time zone public.agency_tz())::date) >= w0
-                            group by 1) s on s.w = wk.w),
-    'bands', (select jsonb_agg(jsonb_build_object('band', b.band, 'n', coalesce(s.n, 0),
-                'avg', case when coalesce(s.n, 0) >= 3 then s.avg end) order by b.band)
-                from (values (1), (2), (3)) b(band)
-                left join (select case when k.load_minutes * 100.0 < k.cap_minutes * 50 then 1
-                                       when k.load_minutes * 100.0 < k.cap_minutes * public.app_setting_must('health_near_pct', d) then 2
-                                       else 3 end as band,
-                                  count(*)::integer as n, round(avg(k.mood), 1) as avg
-                             from public.health_moods k
-                             join public.health_consents c2 on c2.team_member_id = k.team_member_id
-                             join public.team_members t2 on t2.id = k.team_member_id and t2.active
-                            where public.health_agreed(k.team_member_id) and k.updated_at >= c2.agreed_at
-                              and k.cap_minutes > 0 and k.load_minutes is not null
-                              and greatest(k.period_start, (k.created_at at time zone public.agency_tz())::date) >= w0
-                            group by 1) s on s.band = b.band),
-    'talks', coalesce((select jsonb_agg(jsonb_build_object(
-        'id', k.id, 'from', f.name, 'from_id', k.team_member_id, 'with', w.name, 'with_id', k.with_id,
-        'status', k.status, 'at', k.created_at, 'closed_at', k.closed_at)
-        order by (k.status = 'open') desc, k.created_at desc)
-        from public.health_talks k
-        join public.team_members f on f.id = k.team_member_id
-        join public.team_members w on w.id = k.with_id
-       where k.status <> 'withdrawn' and k.created_at > now() - interval '90 days'
-         and public.health_agreed(k.team_member_id)), '[]'::jsonb));
-end $$;
-
 create or replace function public.outstation_reading_error(p_lat numeric, p_lng numeric, p_accuracy numeric, p_read_at timestamptz)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -3732,115 +3659,6 @@ begin
        where p.requested > 0 or p.answered > 0), '[]'::jsonb));
 end $$;
 
-create or replace function public.morning_watch_detect()
-returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare
-  v_me public.team_members := public.ops_me();
-  v_today date := (now() at time zone public.agency_tz())::date;
-  v_quiet integer := greatest(public.app_setting_must('watch_quiet_days', v_today)::integer, 1);
-  v_wait integer := greatest(public.app_setting_must('watch_wait_days', v_today)::integer, 1);
-  v_items jsonb := '[]'::jsonb;
-  v_owed jsonb;
-  v_tasks uuid[] := '{}';
-begin
-  if v_me.id is null then return '[]'::jsonb; end if;
-  if public.morning_watch_kind_ok('task_late') then
-    select coalesce(jsonb_agg(x.j), '[]'::jsonb), coalesce(array_agg(x.tid), '{}') into v_items, v_tasks from (
-      select t.id as tid, jsonb_build_object('key', 'task:' || t.id, 'kind', case when public.ops_task_late(t.id) then 'task_late' else 'task_today' end,
-        'id', t.id, 'title', left(coalesce(t.code || ' ', '') || t.title, 160), 'client', c.name, 'client_id', t.client_id,
-        'days', case when public.ops_task_late(t.id) and t.current_final_due_at is not null
-                     then greatest(v_today - (t.current_final_due_at at time zone public.agency_tz())::date, 0) else 0 end,
-        'due', (t.current_final_due_at at time zone public.agency_tz())::date,
-        'open', jsonb_build_object('kind', 'task', 'id', t.id)) as j
-        from public.ops_tasks t
-        join public.ops_task_assignees a on a.task_id = t.id and a.team_member_id = v_me.id
-         and a.responsibility = 'owner' and a.ended_at is null
-        left join public.clients c on c.id = t.client_id
-       where t.completed_at is null and not coalesce(c.is_test, false) and t.cancelled_at is null and t.archived_at is null
-         and (public.ops_task_late(t.id)
-              or (t.current_final_due_at at time zone public.agency_tz())::date = v_today)) x;
-  end if;
-  if public.morning_watch_kind_ok('lead_followup') then
-    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'lead:' || c.id, 'kind', 'lead_followup',
-        'id', c.id, 'title', c.name, 'client', c.name, 'client_id', c.id, 'stage', c.stage,
-        'days', floor(extract(epoch from now() - c.stage_since - make_interval(hours => l.hrs)) / 86400)::integer,
-        'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'calls')))
-      from public.clients c
-      cross join lateral (select case
-          when c.stage = 'lead' then public.app_setting_must(case when c.vic_at is not null then 'vic_lead_followup_hours' else 'lead_followup_hours' end, v_today)
-          else public.app_setting_must(case when c.vic_at is not null then 'vic_proposal_followup_days' else 'proposal_followup_days' end, v_today) * 24
-        end::integer as hrs) l
-     where c.stage in ('lead', 'proposal') and not c.is_test and (c.sales_by = v_me.id or c.owner_id = v_me.id)
-       and c.stage_since is not null and l.hrs > 0 and c.stage_since + make_interval(hours => l.hrs) <= now()), '[]'::jsonb);
-  end if;
-  if public.morning_watch_kind_ok('next_action') then
-    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'touch:' || x.id, 'kind', 'next_action',
-        'id', x.id, 'title', left(x.next_action, 160), 'client', c.name, 'client_id', c.id,
-        'days', v_today - x.next_at, 'due', x.next_at,
-        'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'calls')))
-      from public.client_touches x join public.clients c on c.id = x.client_id
-     where x.by_whom_id = v_me.id and not c.is_test and x.archived_at is null and x.done_at is null
-       and x.next_action is not null and x.next_at <= v_today), '[]'::jsonb);
-  end if;
-  if public.morning_watch_kind_ok('client_quiet') then
-    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'quiet:' || c.id, 'kind', 'client_quiet',
-        'id', c.id, 'title', c.name, 'client', c.name, 'client_id', c.id, 'days', v_today - q.last_day,
-        'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'calls')))
-      from public.clients c
-      cross join lateral (select greatest((select max(x.happened_at) from public.client_touches x
-                                            where x.client_id = c.id and x.archived_at is null),
-                                          (c.stage_since at time zone public.agency_tz())::date) as last_day) q
-     where c.stage = 'active' and not c.is_test and c.owner_id = v_me.id and q.last_day is not null
-       and q.last_day <= v_today - v_quiet), '[]'::jsonb);
-  end if;
-  if public.morning_watch_kind_ok('set_waiting') then
-    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'set:' || b.id, 'kind', 'set_waiting',
-        'id', b.id, 'title', b.title, 'client', c.name, 'client_id', c.id,
-        'days', v_today - (coalesce(b.published_at, b.created_at) at time zone public.agency_tz())::date,
-        'posts', w.n_posts, 'decided', w.n_approved + w.n_changes,
-        'open', jsonb_build_object('kind', 'set', 'id', b.id, 'client_id', c.id)))
-      from public.review_sets_waiting() w
-      join public.batches b on b.id = w.set_id
-      join public.clients c on c.id = b.client_id
-     where c.owner_id = v_me.id and not c.is_test
-       and (coalesce(b.published_at, b.created_at) at time zone public.agency_tz())::date <= v_today - v_wait), '[]'::jsonb);
-  end if;
-  if public.morning_watch_kind_ok('invoice_overdue') then
-    /* Read from the one book (2026-12-01, CASH FLOW): a client's invoice
-       whether its contact is linked to the client or to one of its
-       companies, overdue by the one rule (`payments_due`). */
-    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'invoice:' || d.doc_id, 'kind', 'invoice_overdue',
-        'id', d.doc_id, 'title', coalesce(nullif(d.number, ''), 'Invoice'), 'client', c.name, 'client_id', c.id,
-        'days', v_today - d.overdue_from, 'due', d.overdue_from, 'amount', d.overdue, 'currency', d.currency,
-        'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'billing')))
-      from public.payments_book(v_today) d
-      join public.clients c on c.id = d.client_id
-     where d.source = 'client' and d.overdue > 0 and not c.is_test and c.owner_id = v_me.id), '[]'::jsonb);
-  end if;
-  if public.morning_watch_kind_ok('report_late') then
-    v_owed := public.sm_reports_owed(null);
-    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'report:' || coalesce(r ->> 'report_id', (r ->> 'client_id') || ':' || (r ->> 'kind')),
-        'kind', 'report_late', 'id', r ->> 'report_id', 'title', case r ->> 'kind' when 'ads' then 'Advertising Report' else 'Accounts Report' end,
-        'client', c.name, 'client_id', c.id,
-        'days', greatest(v_today - ((r ->> 'due')::timestamptz at time zone public.agency_tz())::date, 0),
-        'open', case when r ->> 'report_id' is not null then jsonb_build_object('kind', 'report', 'id', r ->> 'report_id')
-                     when r ->> 'task_id' is not null then jsonb_build_object('kind', 'task', 'id', r ->> 'task_id')
-                     else jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug) end))
-      from jsonb_array_elements(case when jsonb_typeof(v_owed -> 'items') = 'array' then v_owed -> 'items' else '[]'::jsonb end) r
-      join public.clients c on c.id = (r ->> 'client_id')::uuid
-     where (r ->> 'late')::boolean and not c.is_test and c.owner_id = v_me.id
-       and not (coalesce(r ->> 'task_id', '') <> '' and (r ->> 'task_id')::uuid = any (v_tasks))), '[]'::jsonb);
-  end if;
-  return coalesce((select jsonb_agg(i order by
-      case when i ->> 'kind' = 'task_today' or (i ->> 'kind' = 'next_action' and (i ->> 'days')::integer = 0) then 1 else 0 end,
-      (i ->> 'days')::integer desc nulls last, i ->> 'key')
-    from (select i from jsonb_array_elements(v_items) i
-           order by case when i ->> 'kind' = 'task_today' or (i ->> 'kind' = 'next_action' and (i ->> 'days')::integer = 0) then 1 else 0 end,
-                    (i ->> 'days')::integer desc nulls last, i ->> 'key'
-           limit 7) s), '[]'::jsonb);
-end $$;
-
 create or replace function public.morning_watch_read()
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -5202,6 +5020,197 @@ begin
     'late_median', v_med, 'ageing', v_age, 'ageing_prev', v_age_prev, 'ageing_by', v_age_by, 'dso', v_dso,
     'opening', null, 'bank', false, 'recurring_months', v_rec,
     'read_at', v_read);
+end $$;
+
+create or replace function public.health_team(p_token text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m public.team_members; h date; e text; d date := public.health_today(); w0 date;
+begin
+  m := public.ops_me();
+  e := public.health_check(p_token);
+  if e is not null then return jsonb_build_object('error', e); end if;
+  h := public.health_half(d);
+  w0 := public.health_week(d) - 77;
+  return jsonb_build_object('half', h, 'half_end', public.health_half_end(h), 'today', d,
+    'people', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', t.id, 'name', t.name, 'staff_code', t.staff_code, 'designation', t.designation,
+        'department', t.department_id, 'role', t.role,
+        'consent', case when c.team_member_id is null then null else jsonb_build_object(
+          'agreed_at', c.agreed_at, 'withdrawn_at', c.withdrawn_at,
+          'current', c.wording >= public.health_wording_now()) end,
+        'period', public.health_period(t.id, d) - 'current'
+                  || jsonb_build_object('current', case when public.health_agreed(t.id)
+                       then public.health_period(t.id, d) -> 'current' end),
+        'moods', case when public.health_agreed(t.id) then coalesce((
+            select jsonb_agg(public.health_mood_json(x) order by x.created_at desc)
+              from (select * from public.health_moods k
+                     where k.team_member_id = t.id and k.updated_at >= c.agreed_at
+                     order by k.created_at desc limit 26) x), '[]'::jsonb) else '[]'::jsonb end,
+        'checkins', case when public.health_agreed(t.id) then coalesce((
+            select jsonb_agg(public.health_checkin_json(x) order by x.half desc)
+              from (select * from public.health_checkins k
+                     where k.team_member_id = t.id and k.updated_at >= c.agreed_at
+                     order by k.half desc limit 12) x), '[]'::jsonb) else '[]'::jsonb end)
+        order by t.staff_code nulls last, t.name)
+        from public.team_members t
+        left join public.health_consents c on c.team_member_id = t.id
+       where t.active), '[]'::jsonb),
+    /* What the team reads together never names a colleague: a week, or a
+       band, of fewer than 3 check-ins is sent without its average. */
+    'trend', (select jsonb_agg(jsonb_build_object('week', wk.w, 'n', coalesce(s.n, 0),
+                'avg', case when coalesce(s.n, 0) >= 3 then s.avg end) order by wk.w)
+                from generate_series(w0, public.health_week(d), interval '7 days') wk0(x)
+                cross join lateral (select wk0.x::date as w) wk
+                left join (select public.health_week(greatest(k.period_start, (k.created_at at time zone public.agency_tz())::date)) as w,
+                                  count(*)::integer as n, round(avg(k.mood), 1) as avg
+                             from public.health_moods k
+                             join public.health_consents c2 on c2.team_member_id = k.team_member_id
+                             join public.team_members t2 on t2.id = k.team_member_id and t2.active
+                            where public.health_agreed(k.team_member_id) and k.updated_at >= c2.agreed_at
+                              and greatest(k.period_start, (k.created_at at time zone public.agency_tz())::date) >= w0
+                            group by 1) s on s.w = wk.w),
+    'bands', (select jsonb_agg(jsonb_build_object('band', b.band, 'n', coalesce(s.n, 0),
+                'avg', case when coalesce(s.n, 0) >= 3 then s.avg end) order by b.band)
+                from (values (1), (2), (3)) b(band)
+                left join (select case when k.load_minutes * 100.0 < k.cap_minutes * 50 then 1
+                                       when k.load_minutes * 100.0 < k.cap_minutes * public.app_setting_must('health_near_pct', d) then 2
+                                       else 3 end as band,
+                                  count(*)::integer as n, round(avg(k.mood), 1) as avg
+                             from public.health_moods k
+                             join public.health_consents c2 on c2.team_member_id = k.team_member_id
+                             join public.team_members t2 on t2.id = k.team_member_id and t2.active
+                            where public.health_agreed(k.team_member_id) and k.updated_at >= c2.agreed_at
+                              and k.cap_minutes > 0 and k.load_minutes is not null
+                              and greatest(k.period_start, (k.created_at at time zone public.agency_tz())::date) >= w0
+                            group by 1) s on s.band = b.band),
+    'talks', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', k.id, 'from', f.name, 'from_id', k.team_member_id, 'with', w.name, 'with_id', k.with_id,
+        'status', k.status, 'at', k.created_at, 'closed_at', k.closed_at)
+        order by (k.status = 'open') desc, k.created_at desc)
+        from public.health_talks k
+        join public.team_members f on f.id = k.team_member_id
+        join public.team_members w on w.id = k.with_id
+       where k.status <> 'withdrawn' and k.created_at > now() - interval '90 days'
+         and public.health_agreed(k.team_member_id)), '[]'::jsonb));
+end $$;
+
+create or replace function public.morning_watch_detect()
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_me public.team_members := public.ops_me();
+  v_today date := (now() at time zone public.agency_tz())::date;
+  v_quiet integer := greatest(public.app_setting_must('watch_quiet_days', v_today)::integer, 1);
+  v_wait integer := greatest(public.app_setting_must('watch_wait_days', v_today)::integer, 1);
+  v_items jsonb := '[]'::jsonb;
+  v_owed jsonb;
+  v_tasks uuid[] := '{}';
+  v_rep jsonb;
+begin
+  if v_me.id is null then return '[]'::jsonb; end if;
+  if public.morning_watch_kind_ok('task_late') then
+    select coalesce(jsonb_agg(x.j), '[]'::jsonb), coalesce(array_agg(x.tid), '{}') into v_items, v_tasks from (
+      select t.id as tid, jsonb_build_object('key', 'task:' || t.id, 'kind', case when public.ops_task_late(t.id) then 'task_late' else 'task_today' end,
+        'id', t.id, 'title', left(coalesce(t.code || ' ', '') || t.title, 160), 'client', c.name, 'client_id', t.client_id,
+        'days', case when public.ops_task_late(t.id) and t.current_final_due_at is not null
+                     then greatest(v_today - (t.current_final_due_at at time zone public.agency_tz())::date, 0) else 0 end,
+        'due', (t.current_final_due_at at time zone public.agency_tz())::date,
+        'open', jsonb_build_object('kind', 'task', 'id', t.id)) as j
+        from public.ops_tasks t
+        join public.ops_task_assignees a on a.task_id = t.id and a.team_member_id = v_me.id
+         and a.responsibility = 'owner' and a.ended_at is null
+        left join public.clients c on c.id = t.client_id
+       where t.completed_at is null and not coalesce(c.is_test, false) and t.cancelled_at is null and t.archived_at is null
+         and (public.ops_task_late(t.id)
+              or (t.current_final_due_at at time zone public.agency_tz())::date = v_today)) x;
+  end if;
+  if public.morning_watch_kind_ok('lead_followup') then
+    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'lead:' || c.id, 'kind', 'lead_followup',
+        'id', c.id, 'title', c.name, 'client', c.name, 'client_id', c.id, 'stage', c.stage,
+        'days', floor(extract(epoch from now() - c.stage_since - make_interval(hours => l.hrs)) / 86400)::integer,
+        'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'calls')))
+      from public.clients c
+      cross join lateral (select case
+          when c.stage = 'lead' then public.app_setting_must(case when c.vic_at is not null then 'vic_lead_followup_hours' else 'lead_followup_hours' end, v_today)
+          else public.app_setting_must(case when c.vic_at is not null then 'vic_proposal_followup_days' else 'proposal_followup_days' end, v_today) * 24
+        end::integer as hrs) l
+     where c.stage in ('lead', 'proposal') and not c.is_test and (c.sales_by = v_me.id or c.owner_id = v_me.id)
+       and c.stage_since is not null and l.hrs > 0 and c.stage_since + make_interval(hours => l.hrs) <= now()), '[]'::jsonb);
+  end if;
+  if public.morning_watch_kind_ok('next_action') then
+    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'touch:' || x.id, 'kind', 'next_action',
+        'id', x.id, 'title', left(x.next_action, 160), 'client', c.name, 'client_id', c.id,
+        'days', v_today - x.next_at, 'due', x.next_at,
+        'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'calls')))
+      from public.client_touches x join public.clients c on c.id = x.client_id
+     where x.by_whom_id = v_me.id and not c.is_test and x.archived_at is null and x.done_at is null
+       and x.next_action is not null and x.next_at <= v_today), '[]'::jsonb);
+  end if;
+  if public.morning_watch_kind_ok('client_quiet') then
+    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'quiet:' || c.id, 'kind', 'client_quiet',
+        'id', c.id, 'title', c.name, 'client', c.name, 'client_id', c.id, 'days', v_today - q.last_day,
+        'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'calls')))
+      from public.clients c
+      cross join lateral (select greatest((select max(x.happened_at) from public.client_touches x
+                                            where x.client_id = c.id and x.archived_at is null),
+                                          (c.stage_since at time zone public.agency_tz())::date) as last_day) q
+     where c.stage = 'active' and not c.is_test and c.owner_id = v_me.id and q.last_day is not null
+       and q.last_day <= v_today - v_quiet), '[]'::jsonb);
+  end if;
+  if public.morning_watch_kind_ok('set_waiting') then
+    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'set:' || b.id, 'kind', 'set_waiting',
+        'id', b.id, 'title', b.title, 'client', c.name, 'client_id', c.id,
+        'days', v_today - (coalesce(b.published_at, b.created_at) at time zone public.agency_tz())::date,
+        'posts', w.n_posts, 'decided', w.n_approved + w.n_changes,
+        'open', jsonb_build_object('kind', 'set', 'id', b.id, 'client_id', c.id)))
+      from public.review_sets_waiting() w
+      join public.batches b on b.id = w.set_id
+      join public.clients c on c.id = b.client_id
+     where c.owner_id = v_me.id and not c.is_test
+       and (coalesce(b.published_at, b.created_at) at time zone public.agency_tz())::date <= v_today - v_wait), '[]'::jsonb);
+  end if;
+  if public.morning_watch_kind_ok('invoice_overdue') then
+    /* Read from the one book (2026-12-01, CASH FLOW): a client's invoice
+       whether its contact is linked to the client or to one of its
+       companies, overdue by the one rule (`payments_due`). */
+    v_items := v_items || coalesce((select jsonb_agg(jsonb_build_object('key', 'invoice:' || d.doc_id, 'kind', 'invoice_overdue',
+        'id', d.doc_id, 'title', coalesce(nullif(d.number, ''), 'Invoice'), 'client', c.name, 'client_id', c.id,
+        'days', v_today - d.overdue_from, 'due', d.overdue_from, 'amount', d.overdue, 'currency', d.currency,
+        'open', jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug, 'tab', 'billing')))
+      from public.payments_book(v_today) d
+      join public.clients c on c.id = d.client_id
+     where d.source = 'client' and d.overdue > 0 and not c.is_test and c.owner_id = v_me.id), '[]'::jsonb);
+  end if;
+  if public.morning_watch_kind_ok('report_late') then
+    v_owed := public.sm_reports_owed_items(null);
+    v_rep := coalesce((select jsonb_agg(jsonb_build_object('key', 'report:' || coalesce(r ->> 'report_id', (r ->> 'client_id') || ':' || (r ->> 'kind')),
+        'kind', 'report_late', 'id', r ->> 'report_id', 'title', case r ->> 'kind' when 'ads' then 'Advertising Report' else 'Accounts Report' end,
+        'client', c.name, 'client_id', c.id, 'task', r ->> 'task_id', 'unsent', coalesce((r ->> 'unsent')::boolean, false),
+        'due', ((r ->> 'due')::timestamptz at time zone public.agency_tz())::date,
+        'days', greatest(v_today - ((r ->> 'due')::timestamptz at time zone public.agency_tz())::date, 0),
+        'open', case when r ->> 'report_id' is not null then jsonb_build_object('kind', 'report', 'id', r ->> 'report_id')
+                     when r ->> 'task_id' is not null then jsonb_build_object('kind', 'task', 'id', r ->> 'task_id')
+                     else jsonb_build_object('kind', 'client', 'id', c.id, 'slug', c.slug) end))
+      from jsonb_array_elements(case when jsonb_typeof(v_owed -> 'items') = 'array' then v_owed -> 'items' else '[]'::jsonb end) r
+      join public.clients c on c.id = (r ->> 'client_id')::uuid
+     where (r ->> 'late')::boolean and not c.is_test and c.owner_id = v_me.id), '[]'::jsonb);
+    /* A late report task of the caller's is said once, as its report. */
+    v_items := coalesce((select jsonb_agg(i) from jsonb_array_elements(v_items) i
+                          where not (i ->> 'kind' in ('task_late', 'task_today')
+                                     and exists (select 1 from jsonb_array_elements(v_rep) x where x ->> 'task' = i ->> 'id'))), '[]'::jsonb) || v_rep;
+  end if;
+  /* A report owed past its due day leads, and is never cut by the seven:
+     the client's person in charge sends it by then (QR, 2026-12-09). */
+  return coalesce((select jsonb_agg(i order by n)
+    from (select i, row_number() over (order by case when i ->> 'kind' = 'report_late' then 0 else 1 end,
+                   case when i ->> 'kind' = 'task_today' or (i ->> 'kind' = 'next_action' and (i ->> 'days')::integer = 0) then 1 else 0 end,
+                   (i ->> 'days')::integer desc nulls last, i ->> 'key') as n,
+                 row_number() over (partition by i ->> 'kind' = 'report_late'
+                   order by case when i ->> 'kind' = 'task_today' or (i ->> 'kind' = 'next_action' and (i ->> 'days')::integer = 0) then 1 else 0 end,
+                   (i ->> 'days')::integer desc nulls last, i ->> 'key') as k
+            from jsonb_array_elements(v_items) i) s
+   where s.i ->> 'kind' = 'report_late' or s.k <= 7), '[]'::jsonb);
 end $$;
 
 /* Kept for an older band replayed over this one: the figure is the
