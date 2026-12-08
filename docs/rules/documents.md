@@ -217,6 +217,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     write;
   - an HR row never arrives without `register.hr`;
   - the activity record logs the kind alone, under subject `HR`.
+- An HR letter's colleague (Issue document's `#docMember`, Create document's
+  `#ndMember`) is chosen from `ADspaceAdmin.letterable`: every colleague, a
+  Former one included and marked `· Former` (a service or release letter
+  names somebody who left; QR, 2026-12-08), never a system account; the
+  signers stay `choosable` (`former`).
 - An HR letter is shared with the colleague it names
   (`2026-10-06-hr-letters-shared.sql`, `documents.shared_at` / `shared_by`):
   Issue's Share with {first name} tick (`#docShare`) is on by default and
