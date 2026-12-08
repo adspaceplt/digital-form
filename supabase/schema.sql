@@ -101849,6 +101849,7 @@ alter table public.option_posts disable trigger user;
 update public.option_posts set platform = public.platform_key(platform)
  where public.platform_key(platform) is not null and platform <> public.platform_key(platform);
 alter table public.option_posts enable trigger user;
+alter table public.sm_report_platforms drop constraint if exists sm_platforms_platform;
 alter table public.sm_report_platforms disable trigger user;
 update public.sm_report_platforms set platform = public.platform_key(platform)
  where public.platform_key(platform) is not null and platform <> public.platform_key(platform);
@@ -101889,7 +101890,6 @@ create trigger clients_platform_held before insert or update on public.clients
   for each row execute function public.platform_held('restricted_platform');
 
 /* The typed lists give way to the one list. */
-alter table public.sm_report_platforms drop constraint if exists sm_platforms_platform;
 alter table public.clients drop constraint if exists clients_restricted_shape;
 alter table public.clients add constraint clients_restricted_shape check (
   ((restricted_platform is null) = (restricted_since is null))
