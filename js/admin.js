@@ -3672,7 +3672,7 @@
     'assistant.taken':       ['Task taken through the Assistant', '', 'ops'],
     'assistant.checklist':   ['Checklist item ticked through the Assistant', '', 'ops'],
     'assistant.followup':    ['Follow-up done through the Assistant', '', 'clients'],
-    'assistant.client':      ['Client stage moved through the Assistant', '', 'clients'],
+    'assistant.client':      ['Client stage changed through the Assistant', '', 'clients'],
     /* A run a colleague scheduled through the Assistant, or cancelled. */
     'assistant.schedule':    ['Scheduled through the Assistant', '', 'ops'],
     'client.added':          ['Client added', 'is-ok', 'clients'],

@@ -180,7 +180,7 @@ const TOOLS = [
     { task_id: str, item: str }),
   tool('propose_followup_done', 'Mark a client follow-up done, by follow_up_id or its words.',
     { client_id: str, follow_up: str }),
-  tool('propose_client_stage', 'Suggest moving a lead to another sale stage: lead, contacted or proposal (Proposal sent). The colleague moves it with one press on the card. Active, Paused and Past are set on the client\'s record (open_page).',
+  tool('propose_client_stage', 'Change a lead\'s stage: lead, contacted or proposal (Proposal sent).',
     { client_id: str, stage: { type: 'string', enum: ['lead', 'contacted', 'proposal'] } }),
   tool('propose_meeting_not_needed', 'Mark a client content month (YYYY-MM) as needing no meeting.',
     { client_id: str, month: str }),

@@ -1280,7 +1280,7 @@
             })
             : Promise.resolve();
           return moved.then(function (left) {
-            return { said: left === 'stuck' ? 'Saved. The stage was not moved to Contacted. Change the stage on the client\'s record.' : 'Saved.', open: { kind: 'client', id: c.slug || c.id, pane: 'calls', label: 'Open Calls and visits' },
+            return { said: left === 'stuck' ? 'Saved. The stage was not moved to Contacted. Open the client to change it.' : 'Saved.', open: { kind: 'client', id: c.slug || c.id, pane: 'calls', label: 'Open Calls and visits' },
               undo: function () {
                 return db.from('client_touches').update({ archived_at: new Date().toISOString() }).eq('id', id).select('id').then(function (q) {
                   if (q.error || !(q.data || []).length) throw new Error('Not undone. The database refused the request.');
@@ -1533,15 +1533,15 @@
        them; Active, Paused and Past stay on the record, which asks for
        billing, a Client ID or a reason. */
     propose_client_stage: {
-      title: 'Move stage', go: 'Move',
+      title: 'Change stage', go: 'Change',
       card: function (a) {
-        if (!may('clients', 'work') || !may('clients.leads', 'work')) return Promise.reject(new Error('You do not have permission to move a lead\'s stage. Please ask an admin.'));
-        if (LEAD_STAGES.indexOf(a.stage) < 0) return Promise.reject(new Error('Only Lead, Contacted or Proposal sent can be set here. Change any other stage on the client\'s record.'));
+        if (!may('clients', 'work') || !may('clients.leads', 'work')) return Promise.reject(new Error('You do not have permission to change a lead\'s stage. Please ask an admin.'));
+        if (LEAD_STAGES.indexOf(a.stage) < 0) return Promise.reject(new Error('Only Lead, Contacted or Proposal sent can be set here. Open the client to change any other stage.'));
         return db.from('clients').select('id, name, slug, stage, stage_since').eq('id', a.client_id).maybeSingle().then(function (r) {
           if (r.error) throw r.error;
           if (!r.data) throw new Error('That client could not be found.');
           var c = r.data, was = c.stage || 'lead';
-          if (LEAD_STAGES.indexOf(was) < 0) throw new Error(c.name + ' is ' + STAGE_WORD[was] + '. Change its stage on the client\'s record.');
+          if (LEAD_STAGES.indexOf(was) < 0) throw new Error(c.name + ' is ' + STAGE_WORD[was] + '. Open the client to change it.');
           if (was === a.stage) throw new Error(c.name + ' is already ' + STAGE_WORD[was] + '.');
           a._client = c; a._was = was;
           return [['Client', c.name], ['Stage', STAGE_WORD[was] + ' → ' + STAGE_WORD[a.stage]]];

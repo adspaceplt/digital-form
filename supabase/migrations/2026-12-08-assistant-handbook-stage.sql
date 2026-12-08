@@ -8,8 +8,8 @@
 --
 -- WHAT IT CHANGES
 --   * `handbook_texts` (new): a Handbook version's words, read from its file
---     in the admin's browser as it is added; read at `is_team()`, as
---     `handbook_versions`; RLS on, no write policy.
+--     in the admin's browser as it is added; read at `is_team()` while the
+--     Handbook module is on, as `handbook_versions`; RLS on, no write policy.
 --   * `handbook_text_set(uuid, text, integer)` (new): writes them, at
 --     `team.handbook` Work, as every Handbook write.
 --   * `activity_section()`: `assistant.client` (a client's stage moved
@@ -30,7 +30,8 @@
 /* A Handbook version's words, read from its file as it is added
    (2026-12-08; QR: the Assistant answers from a document's contents), so
    the Assistant quotes the passage a question asks about, not the title.
-   Read under the Handbook's own access (`is_team()`, as `handbook_versions`);
+   Read under the Handbook's own access (`is_team()` while its module is on,
+   as `handbook_versions`);
    written only by `handbook_text_set`, at the Handbook's adding level
    (`team.handbook`), never by the table. Gone with its version. */
 create table if not exists public.handbook_texts (
@@ -44,7 +45,7 @@ create index if not exists handbook_texts_doc_idx on public.handbook_texts (doc_
 alter table public.handbook_texts enable row level security;
 revoke all on public.handbook_texts from anon;
 drop policy if exists handbook_texts_read on public.handbook_texts;
-create policy handbook_texts_read on public.handbook_texts for select to authenticated using (public.is_team());
+create policy handbook_texts_read on public.handbook_texts for select to authenticated using (public.is_team() and public.module_on('handbook'));
 
 create or replace function public.handbook_text_set(p_version uuid, p_body text, p_pages integer)
 returns jsonb

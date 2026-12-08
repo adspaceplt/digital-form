@@ -52,6 +52,7 @@
     drive_assets: 'id client_id drive_id url mime_type width height bytes created_at poster_url',
     handbook_docs: 'id title category summary link_url current_version archived_at created_at created_by updated_at required created_by_id',
     handbook_versions: 'id doc_id version_no file_path file_name file_size mime note created_at created_by created_by_id',
+    handbook_texts: 'version_id doc_id body pages created_at',
     link_qrs: 'code slug label active revoked_at created_by created_at created_by_id',
     links: 'slug target_url title active created_by created_at updated_at client_id campaign_id created_by_id',
     link_clicks: 'slug code day n',
@@ -274,6 +275,7 @@
     portal_invoice_contacts: 'p_client',
     get_review_feed: 'p_passcode p_token',
     handbook_add_version: 'p_note p_size p_doc p_mime p_name p_path',
+    handbook_text_set: 'p_version p_body p_pages',
     handbook_required_set: 'p_id p_on',
     handbook_opened: 'p_doc',
     handbook_ack: 'p_doc',
@@ -1664,6 +1666,7 @@
     ops_engagements: { r: 'team' },
     handbook_docs: { r: 'team@handbook' },
     handbook_versions: { r: 'team@handbook' },
+    handbook_texts: { r: 'team@handbook' },
     ops_workflows: { r: 'ops:view' },
     ops_workflow_stages: { r: 'ops:view' },
     ops_task_templates: { r: 'ops:view' },
@@ -24261,6 +24264,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
         persist();
         return Promise.resolve({ data: { ok: true, id: hbDoc.id }, error: null });
       }
+
+      if (name === 'handbook_text_set') {
+        var hvT = (DB.handbook_versions || []).filter(function (v) { return v.id === args.p_version; })[0];
+        if (!hvT) return hbNo('not-found');
+        if (!String(args.p_body || '').trim()) return hbNo('empty');
+        DB.handbook_texts = (DB.handbook_texts || []).filter(function (t) { return t.version_id !== hvT.id; });
+        DB.handbook_texts.push({ version_id: hvT.id, doc_id: hvT.doc_id, body: String(args.p_body).slice(0, 500000),
+          pages: args.p_pages > 0 ? args.p_pages : null, created_at: hbNow });
+        persist();
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }
       if (!hbDoc) return hbNo('not-found');
       if (name === 'handbook_add_version') {
         if (String(args.p_path || '').indexOf(hbDoc.id + '/') !== 0) return hbNo('bad-path');
@@ -24285,6 +24299,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (String(args.p_title || '').trim().toLowerCase() !== hbDoc.title.trim().toLowerCase()) return hbNo('mismatch');
         var hvs = DB.handbook_versions.filter(function (v) { return v.doc_id === hbDoc.id; });
         DB.handbook_versions = DB.handbook_versions.filter(function (v) { return v.doc_id !== hbDoc.id; });
+        DB.handbook_texts = (DB.handbook_texts || []).filter(function (t) { return t.doc_id !== hbDoc.id; });
         DB.handbook_docs = DB.handbook_docs.filter(function (x) { return x.id !== hbDoc.id; });
         hbLog('handbook.deleted', hbDoc.title, hvs.length + (hvs.length === 1 ? ' version' : ' versions'));
         persist();
