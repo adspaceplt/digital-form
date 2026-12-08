@@ -226,8 +226,9 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   link, no opener, the tab shut on a refusal (the Handbook, a candidate's CV
   and documents, an HR document's sealed copy; 2026-11-19: Documents held a
   fourth copy, `tests/pwapdf.js`).
-- `ADspaceAPI.live(topic, {key, onPing, onPresence, onState})` (`js/api.js`)
-  is the one way a page listens to Supabase Realtime: a private channel
+- `ADspaceAdmin.live(topic, {key, onPing, onPresence, onState})` (`js/admin.js`,
+  the console's alone: no client page carries its weight) is the one way a
+  page listens to Supabase Realtime, through `js/api.js`'s one client: a private channel
   whose policy on `realtime.messages` decides who joins, a ping (`changed`)
   carrying what moved and who and never a value (the page reads the record
   again through its own function), presence while it is open; answers

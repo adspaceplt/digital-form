@@ -524,39 +524,7 @@
     }).catch(() => null);
   }
 
-  /* A record's live channel: private, a ping and presence, never a value (docs/rules/mechanisms.md). */
-  function live(topic, o) {
-    if (!client || typeof client.channel !== 'function') return null;
-    o = o || {};
-    const ch = client.channel(topic, { config: { private: true, broadcast: { self: false }, presence: { key: String(o.key || '') } } });
-    let joined = false, gone = false, want = null;
-    if (o.onPing) ch.on('broadcast', { event: 'changed' }, (m) => { if (!gone) o.onPing((m && m.payload) || {}); });
-    if (o.onPresence) ch.on('presence', { event: 'sync' }, () => { if (!gone) o.onPresence(ch.presenceState() || {}); });
-    const auth = client.realtime && typeof client.realtime.setAuth === 'function'
-      ? Promise.resolve().then(() => client.realtime.setAuth()).catch(() => null) : Promise.resolve();
-    auth.then(() => {
-      if (gone) return;
-      ch.subscribe((status) => {
-        joined = status === 'SUBSCRIBED';
-        if (joined && want) Promise.resolve(ch.track(want)).catch(() => null);
-        if (o.onState) o.onState(status);
-      });
-    });
-    return {
-      track(meta) {
-        want = meta;
-        return joined ? Promise.resolve(ch.track(meta)).catch(() => null) : Promise.resolve(null);
-      },
-      close() {
-        if (gone) return;
-        gone = true;
-        try { client.removeChannel(ch); } catch (e) { /* already closed */ }
-      }
-    };
-  }
-
   window.ADspaceAPI = {
-    live,
     readPages,
     openStored,
     fileOf,

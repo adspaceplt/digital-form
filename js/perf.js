@@ -1754,7 +1754,7 @@
 
   function avatarOf(name) { return window.ADspaceState && window.ADspaceState.avatar ? window.ADspaceState.avatar(name) : ''; }
   function openLive(r) {
-    var A = window.ADspaceAPI, m = me();
+    var A = window.ADspaceAdmin, m = me();
     if (!r || st.mode !== 'manage' || !A || !A.live || !m || !m.id) return;
     var topic = 'perf:' + r.team_member_id + ':' + String(r.period).slice(0, 7);
     if (chan && chanKey === topic) return;
