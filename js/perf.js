@@ -443,8 +443,8 @@
       if (g.error) { showLock(g); return; }
       if (!g.code_set) { showLock({ error: 'no-code' }); return; }
       if (g.locked_until) { showLock({ error: 'locked', until: g.locked_until }); return; }
-      if (!token) { showLock(null); return; }
-      loadView();
+      if (!token) { showLock(null); if (readDraft()) msg('perfLockMsg', LOCK_LINE, 'warn'); return; }
+      if (!restoreDraft()) loadView();
     });
   }
 
@@ -475,12 +475,14 @@
     var kept = false;
     if (window.ADspaceSheet && window.ADspaceSheet.isOpen($('perfSheet')) && st.mode === 'manage') {
       kept = keepDraft();
+      keepOnClose = true;
       window.ADspaceSheet.close();
+      keepOnClose = false;
     }
     st.month = null; st.flex = null; st.quarter = null; st.periodData = null; st.com = null;
     if (!$('teamPerfPane').hidden) {
       showLock(d);
-      if (kept || readDraft()) msg('perfLockMsg', 'Locked after 15 minutes without use. Enter the master code to go back to your unsaved changes.', 'warn');
+      if (kept || readDraft()) msg('perfLockMsg', LOCK_LINE, 'warn');
     }
   }
 
@@ -496,17 +498,36 @@
   var DRAFT_KEY = 'adspace-perf-draft';
   var TOUCH_MS = 4 * 60 * 1000, WARN_MS = 2 * 60 * 1000, DRAFT_MS = 60 * 60 * 1000;
   var sheetEdited = false, touching = false, warned = false;
-  var WARN_LINE = 'Locks in 2 minutes without use. Keep working to stay unlocked.';
+  var WARN_LINE = 'Locks in ' + WARN_MS / 60000 + ' minutes due to inactivity. Keep working to stay unlocked.';
+  var LOCK_LINE = 'Locked after ' + UNLOCK_MS / 60000 + ' minutes of inactivity. Enter the master code to continue with your unsaved changes.';
+  var keepOnClose = false;
   function draftFields() {
     return Array.prototype.filter.call($('pvBody').querySelectorAll('input[id], textarea[id], select[id]'), function (el) {
       /* A ladder's letter and step follow its score; the score alone is kept. */
       return !/^pvS_.*[LP]$/.test(el.id) && !el.hasAttribute('data-nodraft') && (el.type || '') !== 'file';
     });
   }
-  function keepDraft() {
-    if (!sheetEdited || !st.rec) return false;
+  function fieldVals() {
     var vals = {};
     draftFields().forEach(function (el) { vals[el.id] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; });
+    return vals;
+  }
+  /* Puts typed values back into the review as drawn; answers how many. */
+  function putVals(vals) {
+    var back = 0;
+    Object.keys(vals).forEach(function (id) {
+      var el = $(id);
+      if (!el || !$('pvBody').contains(el) || el.disabled || el.readOnly) return;
+      back++;
+      if (el.type === 'checkbox') el.checked = vals[id] === '1'; else el.value = vals[id];
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      if (!/^pvS_/.test(id)) el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    return back;
+  }
+  function keepDraft() {
+    if (!sheetEdited || !st.rec) return false;
+    var vals = fieldVals();
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ member: st.rec.team_member_id, period: st.rec.period,
         rev: st.rec.id ? st.rec.rev : 0, at: Date.now(), vals: vals }));
@@ -529,21 +550,12 @@
     st.period = String(d.period).slice(0, 10);
     loadView();
     openReview(d.member, null, function () {
-      var back = 0;
       dropDraft();
       /* Saved by somebody else meanwhile: theirs stands, never overwritten. */
       if ((st.rec && st.rec.id ? st.rec.rev : 0) !== (d.rev || 0)) { msg('pvMsg', SAID.stale, 'warn'); return; }
-      Object.keys(d.vals).forEach(function (id) {
-        var el = $(id);
-        if (!el || !$('pvBody').contains(el) || el.disabled || el.readOnly) return;
-        back++;
-        if (el.type === 'checkbox') el.checked = d.vals[id] === '1'; else el.value = d.vals[id];
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        if (!/^pvS_/.test(id)) el.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      if (!back) return;
+      if (!putVals(d.vals)) return;
       sheetEdited = true;
-      msg('pvMsg', 'Your unsaved changes are back. Save to keep them.', 'warn');
+      msg('pvMsg', 'Your unsaved changes are shown again. Save to keep them.', 'warn');
     });
     if (bridge.setUrl) bridge.setUrl();
     return true;
@@ -555,7 +567,8 @@
      unlock is extended where it has gone four minutes unused. */
   function onUse(e) {
     if (!e.isTrusted || !inPerf(e.target)) return;
-    if ((e.type === 'input' || e.type === 'change') && e.target.closest('#perfSheet') && st.mode === 'manage') sheetEdited = true;
+    /* Kept as it is typed, so a reload or a lock loses none of it. */
+    if ((e.type === 'input' || e.type === 'change') && e.target.closest('#perfSheet') && st.mode === 'manage') { sheetEdited = true; keepDraft(); }
     if (!token || touching || Date.now() - lastUse < TOUCH_MS) return;
     touching = true;
     call('perf_settings_read', { p_token: token }, function () { touching = false; });
@@ -921,6 +934,7 @@
   function showSheet(opener) {
     sheetDirty = false;
     sheetEdited = false;
+    painted = '';
     checksFor = {};
     $('pvTitle').textContent = '';
     $('pvCtx').hidden = true;
@@ -933,6 +947,8 @@
       opener: opener,
       onClose: function () {
         var dirty = sheetDirty;
+        /* Closed by the person: what they left unsaved is theirs to leave. */
+        if (!keepOnClose) dropDraft();
         st.rec = null; st.editing = null;
         if (dirty && st.mode === 'manage' && token) loadMonth();
       }
@@ -998,9 +1014,17 @@
     }
   }
 
+  /* The review last drawn, by its record and version. */
+  var painted = '';
   function paintSheet() {
     var r = st.rec;
     if (!r) return;
+    /* The same draft drawn again (an issue's form opened, an issue logged or
+       voided) keeps what was typed in it and not yet saved (QR, 2026-12-08);
+       a save, or somebody else's version, draws what is stored. */
+    var key = [r.team_member_id, r.period, r.id ? r.rev : 0].join('|');
+    var typed = manage() && sheetEdited && painted === key && r.status === 'draft' && $('pvBody') ? fieldVals() : null;
+    painted = key;
     var res = r.result || {};
     var m = r.member || {};
     $('pvTitle').textContent = manage() ? (m.name || '') : r.month;
@@ -1041,6 +1065,7 @@
     if ($('pvHist') && window.ADspaceRecords) window.ADspaceRecords.paint($('pvHist'), historyItems(r));
     wireSheet(r);
     if (manage()) { wireRecCard(); loadRecsFor(r); }
+    if (typed) { putVals(typed); sheetEdited = true; keepDraft(); }
   }
 
   function card(title, inner, act, id) {
@@ -1547,6 +1572,7 @@
     }
     sheetDirty = true;
     sheetEdited = false;
+    dropDraft();
     if (!keep) st.editing = null;
     st.rec = d;
     window.ADspaceSheet.clean();
