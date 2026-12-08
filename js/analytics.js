@@ -1193,7 +1193,7 @@
        is read as the whole. */
     var nopay = document.createElement('p');
     nopay.className = 'anl-own cash-nopay';
-    nopay.textContent = d.bank ? 'Excludes payroll.' : 'Excludes payroll. Bank balance not connected: closing cash starts at nil.';
+    nopay.textContent = d.bank ? 'Excludes payroll.' : 'Excludes payroll. Closing cash starts at ' + whole(0) + ', as no bank balance is linked.';
     page.appendChild(nopay);
     if (!d.all) {
       var own = document.createElement('p');
@@ -1234,8 +1234,8 @@
         return { label: CK.date(w.start, { year: false }), long: (i ? 'Week of ' : 'This week, from ') + CK.date(w.start), values: [n(w.in), n(w.out)] };
       }),
       empty: 'Nothing due or expected.'
-    }, 'Invoiced and expected', 'Open invoices move by each client\'s average days late. Billing and costs recurring ' +
-      rec + ' months in a row are expected again.');
+    }, 'Invoiced and expected', 'Open invoices are forecast at each client\'s average days late; amounts billed or paid ' +
+      rec + ' months in a row are forecast to recur.');
     var AGE = ['Not yet due', '1 to 30 days', '31 to 60 days', '61 to 90 days', 'Over 90 days'];
     var by = d.ageing_by || [];
     var ageRows = ages.map(function (a, i) {
@@ -1274,7 +1274,7 @@
     var gw = document.createElement('div');
     gw.className = 'chartgrid anl-wide';
     B.week.appendChild(gw);
-    card(gw, 'weekly', 'Week by week', d.bank ? '' : 'Closing from nil', '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-weeks"><thead><tr><th scope="col">Week</th>' +
+    card(gw, 'weekly', 'Week by week', '', '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-weeks"><thead><tr><th scope="col">Week</th>' +
       '<th scope="col" class="is-end">In</th><th scope="col" class="is-end">Out</th><th scope="col" class="is-end cash-net">Net</th>' +
       '<th scope="col" class="is-end">Closing</th></tr></thead><tbody>' + rowsW + laterRow + '</tbody></table></div>');
 
@@ -1285,7 +1285,7 @@
     gs.className = 'chartgrid anl-wide';
     B.week.appendChild(gs);
     var med = d.late_median;
-    var sc = card(gs, 'slowest', 'Slowest payers', 'Last 12 months, average' + (med != null ? ' · median client ' + days(n(med)) + ' late' : ''),
+    var sc = card(gs, 'slowest', 'Slowest payers', 'Average, last 12 months' + (med != null ? ' · Median ' + days(n(med)) + ' late' : ''),
       slow.length ? '<div class="chart-tblwrap"><table class="chart-tbl ovw-tbl cash-slow"><thead><tr><th scope="col">Client</th>' +
       '<th scope="col" class="is-end">Days late</th><th scope="col" class="is-end cash-share">Paid late</th>' +
       '<th scope="col" class="is-end">Overdue</th><th scope="col" class="cash-risk">Risk</th></tr></thead><tbody>' +
@@ -1313,7 +1313,7 @@
         return { label: CK.MON[Number(k.slice(5, 7)) - 1], long: i === D.length - 1 ? 'Today' : 'End of ' + monthLong(k), values: [n(x.dso)] };
       }),
       empty: 'No invoices in 12 months.'
-    }, 'Each month end', 'Unpaid at the month end over the 90 days\' invoicing before it, times 90.');
+    }, 'Each month end', 'Unpaid invoices at month end ÷ the previous 90 days\' invoicing × 90.');
     chart(g3, 'paid', 'Last 12 months', {
       kind: 'columns', fmt: whole,
       series: [{ label: 'Money in' }, { label: 'Money out', tone: 'mute' }],

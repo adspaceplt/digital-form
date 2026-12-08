@@ -275,8 +275,8 @@ begin
         when 'asset_deduct_months' then 'Salary deduction, maximum months' when 'asset_deduct_max' then 'Salary deduction, maximum per month'
         when 'asset_check_month' then 'Yearly check month' when 'asset_check_days' then 'Yearly check, days to answer'
         when 'leave_notice_days' then 'Leave notice'
-        when 'cash_recurring_months' then 'Cash flow, recurring after' when 'cash_risk_days' then 'Cash flow, slow payer from'
-        when 'cash_risk_late_pct' then 'Cash flow, share paid late from' when 'cash_risk_top' then 'Cash flow, payers marked in red'
+        when 'cash_recurring_months' then 'Cash flow: recurring after' when 'cash_risk_days' then 'Cash flow: high risk from average days late'
+        when 'cash_risk_late_pct' then 'Cash flow: high risk from share paid late' when 'cash_risk_top' then 'Cash flow: high-risk payers highlighted'
         else 'Report due' end;
       v_pre := case when v_k in ('fx_sgd', 'asset_deduct_max') then public.agency('currency_sign') || ' ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then public.agency('currency_sign') || ' ' else '' end;
       v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'team_mail_urgent_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'
@@ -293,7 +293,7 @@ begin
         when v_k in ('outstation_office_lat', 'outstation_office_lng') then ''
         when v_k = 'asset_deduct_months' then ' months'
         when v_k = 'cash_recurring_months' then ' months in a row'
-        when v_k = 'cash_risk_days' then ' days late'
+        when v_k = 'cash_risk_days' then ' days'
         when v_k = 'cash_risk_top' then ' payers'
         when v_k = 'asset_check_month' then ''
         when v_k in ('health_keep_months', 'hiring_pool_months', 'hiring_keep_months', 'feedback_quiet_months', 'health_leaver_months', 'outstation_keep_months', 'activity_routine_months', 'activity_keep_months', 'voice_keep_months') then ' months'

@@ -7381,7 +7381,7 @@
     wa_repeat_hours: [null, '', 'hours', '0 turns this off.'],
     quote_wa_day: [null, '', '', '0 turns this off.'],
     analytics_change_pct: [null, '', '%'], analytics_churn_pct: [null, '', '%'],
-    cash_recurring_months: [null, '', 'months in a row'], cash_risk_days: [null, '', 'days late'], cash_risk_late_pct: [null, '', '%'], cash_risk_top: [null, '', 'payers'],
+    cash_recurring_months: [null, '', 'months in a row'], cash_risk_days: [null, '', 'days'], cash_risk_late_pct: [null, '', '%'], cash_risk_top: [null, '', 'payers'],
     fx_sgd: [null, '', '', '', 'decimal']
   };
   function setLabel(k) { return k[1]; }
@@ -7582,10 +7582,10 @@
     analytics: { title: 'Analytics', keys: [['analytics_from', 'Count leads and clients from', 'month', '', 'Counts from', monthOfSetting],
       ['analytics_change_pct', 'Minimum change to report', 'chg', '', 'Change counted from', pctOf],
       ['analytics_churn_pct', 'Quarterly churn alert', 'churn', '', 'Churn alert', pctOf],
-      ['cash_recurring_months', 'Cash flow: recurring after (months in a row)', 'recur', '', 'Recurring after', function (v) { return v + ' months'; }],
-      ['cash_risk_days', 'Cash flow: slow payer from (average days late)', 'days', '', 'Slow payer from', function (v) { return v + ' days late'; }],
-      ['cash_risk_late_pct', 'Cash flow: slow payer from (share paid late)', 'churn', '', 'Paid late from', pctOf],
-      ['cash_risk_top', 'Cash flow: payers marked in red', 'rtop', '', 'Marked in red', function (v) { return 'up to ' + v; }]] }
+      ['cash_recurring_months', 'Cash flow: recurring after', 'recur', '', 'Recurring after', function (v) { return v + ' months in a row'; }],
+      ['cash_risk_days', 'Cash flow: high risk from average days late', 'days', '', 'High risk from', function (v) { return v + ' days late'; }],
+      ['cash_risk_late_pct', 'Cash flow: high risk from share paid late', 'churn', '', 'High risk from', function (v) { return v + '% paid late'; }],
+      ['cash_risk_top', 'Cash flow: high-risk payers highlighted', 'rtop', '', 'Highlighted', function (v) { return 'up to ' + v; }]] }
   };
   /* A figure in words, as the Settings row says it ("SST 6%"): the key's
      own short name and format where the Settings page gives them (k[4],
