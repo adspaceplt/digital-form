@@ -4863,5 +4863,6 @@ returns numeric language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.voice_setting(text, numeric) from public, anon, authenticated;
 
-select public.functions_tidy();
 -- END OF ONE COPY PER SETTING
+
+select public.functions_tidy();
