@@ -14,13 +14,14 @@
 -- WHAT IT CHANGES
 --   * `app_setting_must(key, at)` and `perf_setting_must(key, at)`: the
 --     figure in force, as `app_setting` / `perf_setting` read it; a key
---     with no row refuses, "A setting is not set up yet. Please contact an
+--     with no row refuses, "This feature is not available yet. Please contact an
 --     admin." (detail `not-set-up`, hint the key), never a number typed in
 --     its place. Closed to every caller (helpers).
 --   * Every function that typed a fallback reads the must form instead;
 --     nothing else in them moves.
---   * `voice_setting(text, numeric)` is dropped: its callers read
---     `app_setting_must`.
+--   * `voice_setting(text, numeric)` no longer reads its second argument
+--     (the typed figure): its callers read `app_setting_must`, and it stays
+--     only for an older band replayed over this one.
 -- NOT CHANGED: `app_setting` and `perf_setting` still answer null for a
 -- key with no row (`term_18_23` unset takes 12's; `fx_sgd` unset is no
 -- rate); the schema's first-run seeds keep their figures (a seed is a new
@@ -40,7 +41,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare v_val numeric := public.app_setting(p_key, p_at);
 begin
   if v_val is null then
-    raise exception 'A setting is not set up yet. Please contact an admin.'
+    raise exception 'This feature is not available yet. Please contact an admin.'
       using errcode = 'P0001', detail = 'not-set-up', hint = p_key;
   end if;
   return v_val;
@@ -54,7 +55,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare v_val numeric := public.perf_setting(p_key, p_at);
 begin
   if v_val is null then
-    raise exception 'A setting is not set up yet. Please contact an admin.'
+    raise exception 'This feature is not available yet. Please contact an admin.'
       using errcode = 'P0001', detail = 'not-set-up', hint = p_key;
   end if;
   return v_val;
@@ -4854,7 +4855,13 @@ begin
                                  order by e.created_at desc limit 100) e), '[]'::jsonb));
 end $$;
 
-drop function if exists public.voice_setting(text, numeric);
+/* Kept for an older band replayed over this one: the figure is the
+   setting's row, the second argument never read. */
+create or replace function public.voice_setting(p_key text, p_default numeric)
+returns numeric language sql stable security definer set search_path = public as $$
+  select public.app_setting_must(p_key, null)
+$$;
+revoke all on function public.voice_setting(text, numeric) from public, anon, authenticated;
 
 select public.functions_tidy();
 -- END OF ONE COPY PER SETTING

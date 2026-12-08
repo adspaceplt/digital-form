@@ -86,6 +86,16 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   the seed lives in the private tests repository (`prompts/`), never in
   this public one (`tests/promptstore.js`). Tool and schema descriptions
   stay with the code that reads their answers.
+- A bank, a country and an employment type are the database's lists
+  (`banks`, `countries` by ISO code, `employment_types`; RLS on, no grant),
+  read by every page through `ADspaceAPI.lists()` (`reference_lists()`,
+  open to anon, read once a page; `payout` the payout banks' words), never
+  typed in a script, a function or a check: a record links by the row's id
+  (`suppliers.bank_id`, `creator_pay_requests.bank_id`,
+  `personnel_records.employment_type_id`, an employee record's country
+  code and bank id), a hiring document keeps its type's words in its terms
+  as made, and a failed read is the page's failure, never an empty list
+  (audit release 6, 2026-12-08).
 - `js/api.js` is the only Supabase client. Demo content is only for a copy
   with no database configured: a configured page whose database library
   failed to load reads Unable to load and records nothing, and a review
@@ -222,6 +232,14 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   was typed (2026-11-18, the user: one portal showed 60120000001,
   0120000002 and +60 12-000 0003); a `tel:` link dials `+{waNumber}`. The
   stored value keeps what was typed; no page draws it raw (`tests/phones.js`).
+- A platform is a key of `platforms`, Settings' one list (Work, Platforms;
+  PLATFORMS, 2026-12-08, audit release 5): `ADspaceAPI.platforms()` reads it
+  once a visit (the console beside me()), `platformWord(v, lang)`,
+  `platformKey(v)` and `platformList(kind, held)` read it; no script types a
+  platform's name or a list of them (rednote is `xhs`). The database writes
+  a name or an alias as its key (`platform_held`) and refuses another word
+  (`bad-platform`); a booking's platforms are rows of
+  `campaign_option_platforms` (`tests/platforms.js`, `tests/platformssql.js`).
 - `ADspaceAPI.openStored(bucket, path, secs)` (`js/api.js`) is the one way
   a file kept in Supabase Storage opens: the tab at the press, a signed
   link, no opener, the tab shut on a refusal (the Handbook, a candidate's CV
