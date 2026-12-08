@@ -282,8 +282,11 @@
         if (state.open !== id) return;
         var e = q.data || {};
         state.interviews = q.error || e.error ? null : (e.rows || []);
-        return Promise.all([rpc('hiring_outcome_of', { p_id: id }), rpc('hiring_sheets_of', { p_id: id })]).then(function (pair) {
+        return Promise.all([rpc('hiring_outcome_of', { p_id: id }), rpc('hiring_sheets_of', { p_id: id }), rpc('hiring_following', {})]).then(function (pair) {
           if (state.open !== id) return;
+          /* Follow (ROLES AND ACCESS, 2026-12-09): a colleague at Hiring who
+             is not this candidate's Owner or panel hears of them by choice. */
+          state.following = Array.isArray(pair[2].data) && pair[2].data.indexOf(id) > -1;
           var o = pair[0], od = o.data || {}, sd = pair[1].data || {};
           state.outcome = o.error || od.error ? null : od;
           /* The interview sheets; a read that fails is said in its pane and
@@ -316,7 +319,10 @@
     var c = state.rec, rec = $('hirRec'), role = state.role, keeps = role === 'admin' || role === 'owner', hr = role === 'admin';
     if (!paneOk(state.pane)) state.pane = 'overview';
     var removed = !!c.removed_at;
-    var menu = (hr && !removed ? '<button class="kmenu-item" data-g="2" type="button" data-h="edit" role="menuitem">Edit</button>' +
+    var meId = window.ADspaceAdmin && window.ADspaceAdmin.me && (window.ADspaceAdmin.me() || {}).id;
+    var onIt = state.people.some(function (p) { return p.team_member_id === meId || p.id === meId; });
+    var follow = hr && !removed && !onIt ? '<button class="kmenu-item" data-g="4" type="button" data-h="follow" role="menuitem">' + (state.following ? 'Unfollow' : 'Follow') + '</button>' : '';
+    var menu = follow + (hr && !removed ? '<button class="kmenu-item" data-g="2" type="button" data-h="edit" role="menuitem">Edit</button>' +
         '<button class="kmenu-item" data-g="5" type="button" data-h="reset" role="menuitem">Reset link</button>' +
         /* HR closes a candidate who stopped answering, by hand alone (QR,
            7 Dec 2026): never closed by itself. */
@@ -1972,6 +1978,15 @@
     });
     on('back', function () { state.open = null; state.rec = null; state.pane = 'overview'; setUrl(); paint(); });
     on('edit', function () { openSheet(c); });
+    on('follow', function () {
+      var to = !state.following;
+      rpc('hiring_follow_set', { p_candidate: c.id, p_on: to }).then(function (r) {
+        if (r.error || (r.data || {}).error) { msg('hirRecMsg', said(r), 'err'); return; }
+        state.following = to;
+        paintRec();
+        msg('hirRecMsg', to ? 'You will be told of every step for ' + c.name + '.' : 'You will no longer be told of ' + c.name + '\'s steps.', 'ok');
+      });
+    });
     on('copy', function (b) { if (window.ADspaceCopy) window.ADspaceCopy.to(b, $('hirLink').value); });
     on('cvfile', function (b) { openCv(b); });
     on('reset', function () {
