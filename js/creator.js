@@ -1126,15 +1126,15 @@
   var addrShown = false;
   /* 'address' asks the billing address alone, on the set approved. */
   var payMode = '';
-  var BANKS = ['Maybank', 'CIMB', 'Hong Leong Bank', 'RHB', 'BSN', 'UOB', 'OCBC', 'AmBank', 'Bank Islam', 'Public Bank',
-    'Alliance Bank', 'Standard Chartered Bank', 'Touch N Go Digital', '[SG] DBS/POSB', '[SG] OCBC', '[SG] UOB', '[SG] CIMB',
-    '[SG] Maybank', '[SG] Bank of China'];
+  /* The payout banks of the one list (`ADspaceAPI.lists`), read with the form. */
+  var BANKS = [];
   var METHODS = { MYR: ['bank', 'duitnow', 'tng'], SGD: ['bank', 'paynow'] };
   function loadPay() {
     if (!db || !code) return Promise.resolve();
-    return db.rpc('creator_pay_form', { p_code: code }).then(function (r) {
-      var d = r.data;
-      pay = !r.error && d && d.ok ? d : null;
+    return Promise.all([db.rpc('creator_pay_form', { p_code: code }), API.lists().catch(function () { return null; })]).then(function (both) {
+      var r = both[0], d = r.data;
+      if (both[1]) BANKS = both[1].banks.filter(function (b) { return b.word; });
+      pay = !r.error && d && d.ok && both[1] ? d : null;
       paintPay();
     }).catch(function () { pay = null; paintPay(); });
   }
@@ -1237,7 +1237,7 @@
     };
     var methods = METHODS[v.currency] || METHODS.MYR;
     if (methods.indexOf(v.method) < 0) v.method = methods[0];
-    var banks = BANKS.filter(function (b) { return (v.currency === 'SGD') === (b.indexOf('[SG]') === 0); });
+    var banks = BANKS.filter(function (b) { return (v.currency === 'SGD') === (b.country === 'SG'); }).map(function (b) { return b.word; });
     $('payFields').innerHTML =
       '<section class="fsec"><h4 class="fsec-h">' + esc(T0.payHeads.billing) + '</h4>' +
         field('bill_kind', T0.payBilling, '<select class="select" id="pf_bill_kind" data-k="bill_kind" data-seg data-seg-value aria-required="true">' +

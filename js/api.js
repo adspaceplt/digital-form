@@ -524,7 +524,25 @@
     }).catch(() => null);
   }
 
+  /* The reference lists, read once a page (docs/rules/mechanisms.md). */
+  let listsRead = null;
+  function lists() {
+    if (!listsRead) {
+      listsRead = Promise.resolve().then(() => {
+        if (!client) throw new Error('unread');
+        return client.rpc('reference_lists');
+      }).then((r) => {
+        if (!r || r.error || !r.data || !Array.isArray(r.data.banks)) throw (r && r.error) || new Error('unread');
+        const d = r.data;
+        d.payout = d.banks.filter((b) => b.word).map((b) => b.word);
+        return d;
+      }).catch((e) => { listsRead = null; throw e; });
+    }
+    return listsRead;
+  }
+
   window.ADspaceAPI = {
+    lists,
     readPages,
     openStored,
     fileOf,

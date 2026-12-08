@@ -29,12 +29,6 @@
      between paragraphs; nothing under the bottom margin (72pt). */
   var LH = 12.5, PARA = 12.5, BODY = 11, FLOOR = 76;
 
-  var TYPE = {
-    permanent: ['Permanent | Regular | Full-Time', 'FULL-TIME'],
-    contract: ['Contract | Full-Time', 'CONTRACT'],
-    intern: ['Internship', 'INTERNSHIP'],
-    part_time: ['Part-Time', 'PART-TIME']
-  };
   var ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen',
     'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
   var TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
@@ -72,7 +66,7 @@
   function titleOf(doc) {
     var t = doc.terms || {};
     return (doc.kind === 'contract' ? 'EMPLOYMENT CONTRACT' : 'EMPLOYMENT OFFER') + ' FOR THE POSITION OF ' +
-      String(t.position || '').toUpperCase() + ' (' + (TYPE[t.type] || TYPE.permanent)[1] + ')';
+      String(t.position || '').toUpperCase() + ' (' + (t.type_mark || '') + ')';
   }
   function fileName(doc) {
     return String(doc.serial || 'PREVIEW').replace(/\//g, '-') + ' ' + (doc.kind === 'contract' ? 'Employment Contract' : 'Employment Offer') + '.pdf';
@@ -103,7 +97,7 @@
      paragraphs; items read [a], [b] … as the template does. */
   function clauses(doc, pay) {
     var t = doc.terms || {}, type = t.type || 'permanent', months = Number(t.probation_months) || 0, D = DOCS(), w = doc.wording;
-    var position = String(t.position || '').toUpperCase() + ' (' + (TYPE[type] || TYPE.permanent)[1] + ')';
+    var position = String(t.position || '').toUpperCase() + ' (' + (t.type_mark || '') + ')';
     var vals = { 'agency name': AGENCY.trading_name, position: position, duties: String(t.duties || ''), start: t.start ? D.letterDate(t.start) : '',
       end: t.end ? D.letterDate(t.end) : '', place: t.place || '', probation: months ? NUM[months] + ' (' + months + ') month' + (months === 1 ? '' : 's') : '' };
     if (pay && pay.basic) { vals.salary = rm(pay.basic); vals['salary in words'] = ringgit(pay.basic); }
@@ -123,10 +117,11 @@
     clause('hr.contract.place', { lead: [say(w, t.place ? 'hr.contract.place-named' : 'hr.contract.place-office', vals)] });
     if (months) clause('hr.contract.probation', { lead: type === 'intern' ? [say(w, 'hr.contract.probation-intern', vals)] : [] });
     clause('hr.contract.salary', { lead: [say(w, pay && pay.basic ? (months && pay.probation ? 'hr.contract.salary-probation' : 'hr.contract.salary-basic') : 'hr.contract.salary-unset', vals)] });
-    /* Internship and Part-time carry no statutory contributions (the user,
+    /* A type the list holds without statutory contributions (`statutory`:
+       Internship and Part-time; the user,
        2026-11-20: "intern and part time contracts, all no statutories epf,
        socso eis"); a full-time contract's deduction is unchanged. */
-    clause(type === 'intern' || type === 'part_time' ? 'hr.contract.deductions-no-statutory' : 'hr.contract.deductions');
+    clause(t.statutory === false ? 'hr.contract.deductions-no-statutory' : 'hr.contract.deductions');
     ['rest-days', 'annual-leave', 'sick-leave', 'absence', 'parental-leave', 'notice', 'breach', 'conflict', 'confidentiality',
       'non-compete', 'policies', 'compensation', 'changes'].forEach(function (k) { clause('hr.contract.' + k); });
     return { position: position, list: C, vals: vals };
@@ -179,7 +174,7 @@
           var wv = { 'agency name': AGENCY.trading_name };
           paras(doc.wording, 'hr.offer.lead', wv).forEach(function (s) { para(s); });
           var months = Number(t.probation_months) || 0;
-          var facts = [['Employment', (TYPE[t.type] || TYPE.permanent)[0]], ['Position', t.position || ''], ['Job scope', t.scope || '']];
+          var facts = [['Employment', t.type_doc || ''], ['Position', t.position || ''], ['Job scope', t.scope || '']];
           if (months) facts.push(['Probation', months + ' month' + (months === 1 ? '' : 's') + ' (' + monthOf(t.start, 0) + ' to ' + monthOf(t.start, months - 1) + ')']);
           facts.push(['Commencement', t.start ? D.letterDate(t.start) : '']);
           if (t.end) facts.push(['End of contract', D.letterDate(t.end)]);
