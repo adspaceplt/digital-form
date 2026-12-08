@@ -2,7 +2,9 @@
  * card.js — the public namecard page (/card/?k=…). It reads one colleague's
  * card through `namecard_get` (granted to anon: name, position, mobile and
  * email, for an active colleague only) and draws it with ADspaceCard. A key
- * nobody holds, or a colleague stood down, is the portal's own cover.
+ * nobody holds, or a colleague stood down, is the portal's own cover; a
+ * former colleague's key says they have left and names the agency's own
+ * contact from the profile, nothing else of theirs (2026-12-08).
  */
 (function () {
   var AGENCY = window.ADspaceAgency || {};
@@ -37,6 +39,26 @@
   if (ORG.website) document.getElementById('ncCoverSite').href = 'https://' + String(ORG.website).replace(/^https?:\/\//, '');
   var GONE = 'This namecard is no longer available.';
   function gone() { cover(W.notFound, GONE, true); }
+  /* {Name} is no longer with {agency} (QR, 2026-12-08), then the agency's
+     email and phone as the profile holds them, as links. */
+  function former(d) {
+    var a = d.agency || {};
+    var name = a.name || AGENCY.trading_name;
+    cover(d.name + ' is no longer with ' + name + '.', '', true);
+    var p = document.getElementById('ncCoverText');
+    var ways = [];
+    if (a.email) ways.push(['mailto:' + a.email, a.email]);
+    if (a.phone) ways.push(['tel:+' + String(a.phone).replace(/\D/g, ''), window.ADspaceCard ? window.ADspaceCard.phone(a.phone) : a.phone]);
+    p.textContent = ways.length ? 'For any enquiry, please contact ' + name + ' at ' : '';
+    ways.forEach(function (w, i) {
+      if (i) p.appendChild(document.createTextNode(' or '));
+      var l = document.createElement('a');
+      l.href = w[0]; l.textContent = w[1];
+      p.appendChild(l);
+    });
+    if (ways.length) p.appendChild(document.createTextNode('.'));
+    if (a.website) document.getElementById('ncCoverSite').href = 'https://' + String(a.website).replace(/^https?:\/\//, '');
+  }
 
   /* A demo key holds a 0, which no real key does (js/demo.js). */
   var demo = window.ADspaceDemo && window.ADspaceDemo.on;
@@ -46,6 +68,7 @@
     var d = r.data;
     if (r.error || !d) { cover(W.failTitle, W.failText); return; }
     if (d.error) { gone(); return; }
+    if (d.former) { former(d); return; }
     /* {name} • eNamecard by the agency (the user, 2026-10-03), in the tab and
        for any reader that takes the title after the page has run. */
     document.title = d.name + ' • eNamecard by ' + AGENCY.trading_name;

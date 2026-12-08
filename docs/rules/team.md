@@ -6,16 +6,17 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Members sit under their group. Your own row shows the neutral `You` chip.
 - A member row reads the initials, the name with the Employee ID beside it (`.team-eid`,
   mute; still searched), then department and position (and Until), then the
-  email; the state column names only the exception: Inactive, Access
-  expired, Removed, or Card off for somebody still working. A Passkeys
+  email; the state column names only the exception: Former, No access,
+  Access expired, or Card off for somebody still working. A Passkeys
   column reads each colleague's count (`team_passkeys`, counts alone, Team
   at View): None by the amber dot, the count by the green, a shared
   (`system`) account Email sign-in by the grey; the head's line adds N
   without a passkey, the bar a Passkey filter (All, No passkey); on a
-  phone it stands under the state, on the address's line. Inactive,
-  expired and removed colleagues leave their group's card for one Inactive
-  card after the groups, shut until opened (opened for the row a stand-down
-  or Delete moves there). A success line under the bar goes after 8
+  phone it stands under the state, on the address's line. Colleagues with
+  no access (expired included) leave their group's card for one No access
+  card, and former colleagues for one Former card, after the groups, each
+  shut until opened (opened for the row a stand-down, Set as Former or
+  Delete moves there). A success line under the bar goes after 8
   seconds; a refusal or a warning stays until the next act.
 - A colleague is a record of their own (`member=`, `mtab=`; the user,
   2026-10-18: "build it similar as client individual section"): the
@@ -94,8 +95,27 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `system` a run that signed anybody out (`n devices signed out after 30
   days unused`), a `job_beats` beat (`session-idle`) every run, and a failed
   run raises so `jobs_watch` names it.
-- Set inactive / Set active sits in the record's ⋯ (never on your own record). Send
+- Turn off access / Turn on access sits in the record's ⋯ (never on your own record). Send
   invitation asks first.
+- A colleague's status is one of Active, No access (still employed, sign-in
+  off; Access expired where their date ran out) and Former (QR, 2026-12-08:
+  one record a person, never a second record), read from their one row:
+  `left_on` set is Former and the day they left (a removal stamps it),
+  else `active` (`team_members_former_off`: a Former colleague is never
+  active; `2026-12-08-former-colleagues.sql`). Set as Former (the ⋯, Team
+  Full Access, never one's own row or a system account) hands their work
+  over as Turn off access does, asks Leaving date (today at most) and calls
+  `team_member_set_former` (`own`, `system-account`, `future-date`,
+  `last-admin`); its way back is Reinstate (`team_member_reinstate`, asks
+  nothing: Active with a sign-in email and a date not passed, else No
+  access; a removal cleared by it alone; `not-former`, `erased`, `taken`
+  with its field); each filed `team.changed`. Leaving date is on Overview's
+  Employment, its pen through the same function; with a sign-in `left_on`
+  never moves by a direct write (`former`). Add member's Status (Active /
+  Former) adds a past employee as Former: Leaving date in the place of the
+  sign-in email, no invitation and no login. A former colleague is never in
+  a work picker (`choosable`); an HR letter may name one (`letterable`,
+  `docs/rules/documents.md`). Status words: `ADspaceWords.line.former`.
 - Add member, Set access expiry, a member's values and Set inactive are
   Team Full Access (`team_admin`); a user group and Add group an admin's
   alone; Send invitation is
@@ -254,7 +274,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     alphabet), made by trigger and never changed, so a printed QR keeps
     working; the card answers only while the colleague is active and their
     card is on (`card_on`, Team's sheet; off answers the cover, and the
-    same address works again once on);
+    same address works again once on); a Former colleague's key and short
+    link answer `{name} is no longer with {agency}.` and the agency's email
+    and phone from the profile (`namecard_get` `former`, their name and
+    `agency()` alone: no position, mobile, email or short link in the
+    payload; an erased or system row not found; `formersql`, `former`);
   - `namecard_get(p_key)` (anon) answers name, position, mobile, the
     sign-in email (`2026-10-03-namecard-login-email.sql`; whatever its
     domain, interns' personal addresses included; `card_email` is unread)

@@ -161,7 +161,7 @@
      existing document say so with Try again in place of an empty picker
      (DOC-1, 2026-10-22). */
   function loadPeople(then) {
-    var MEM = 'id, name, email, staff_code, designation, active';
+    var MEM = 'id, name, email, staff_code, designation, active, left_on';
     Promise.all([
       /* The registered name and the billing address are Billing's columns,
          answered to Documents at Work by `client_billing()`. */
@@ -194,7 +194,7 @@
      every client and its billing (DOC-5, 2026-10-22). */
   function loadMembers(then) {
     if (state.members.length) { then(); return; }
-    db.from('team_members').select('id, name, email, staff_code, designation, active').order('name').then(function (r) {
+    db.from('team_members').select('id, name, email, staff_code, designation, active, left_on').order('name').then(function (r) {
       if (!r.error) state.members = r.data || [];
       then();
     }).catch(function () { then(); });
@@ -774,8 +774,10 @@
   }
   function fillMembers() {
     var sel = $('docMember');
-    sel.innerHTML = '<option value="">Choose a colleague</option>' + (window.ADspaceAdmin && window.ADspaceAdmin.choosable ? window.ADspaceAdmin.choosable(state.members) : state.members).sort(F.byStaff).map(function (m) {
-      return '<option value="' + esc(m.id) + '">' + esc(F.named(m.staff_code, m.name)) + '</option>';
+    /* An HR letter may name a former colleague (QR, 2026-12-08), never a
+       system account (`letterable`). */
+    sel.innerHTML = '<option value="">Choose a colleague</option>' + (window.ADspaceAdmin && window.ADspaceAdmin.letterable ? window.ADspaceAdmin.letterable(state.members) : state.members).sort(F.byStaff).map(function (m) {
+      return '<option value="' + esc(m.id) + '">' + esc(F.named(m.staff_code, m.name) + (m.left_on ? ' · ' + window.ADspaceWords.line.former : '')) + '</option>';
     }).join('');
   }
 
