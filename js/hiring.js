@@ -1131,7 +1131,7 @@
     var fields = [
       { name: 'email', label: 'Company email', type: 'email', placeholder: 'email@' + window.ADSPACE_CONFIG.examples.domain },
       { name: 'staff', label: 'Employee ID', placeholder: 'AD001', half: true },
-      { name: 'role', label: 'User group', choices: [['', 'Choose a group']].concat(roles), value: '' },
+      { name: 'role', label: 'Role', choices: [['', 'Choose a role']].concat(roles), value: '' },
       { name: 'dept', label: 'Department', choices: [['', 'Choose a department']].concat(depts), value: '', half: true },
       { name: 'pos', label: 'Position', choices: posChoices(positions, t.position_id || c.position_id), value: t.position_id || c.position_id || '' },
       { name: 'day', label: 'First day', type: 'date', value: t.start || '', half: true },
