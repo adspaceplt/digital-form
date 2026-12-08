@@ -3525,7 +3525,7 @@
     return cellGroup(r) ? Object.assign({}, r.jobs, x.access_plus || {}) : {};
   }
   function dutyWords(list) {
-    return listWords((list || []).map(function (k) { return (JOBS.filter(function (j) { return j[0] === k; })[0] || [k, k])[1]; }));
+    return (list || []).map(function (k) { return (JOBS.filter(function (j) { return j[0] === k; })[0] || [k, k])[1]; }).join(', ');
   }
   function hoDays(h) {
     var C = window.ADspaceClock;
