@@ -124,6 +124,13 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
 - A trigger that calls a function closed to `authenticated` is security
   definer itself (2026-11-09: the creator and campaign ID triggers called
   `id_take` as the colleague, so adding either failed).
+- A record a page hears live is never opened to the browser for it:
+  Realtime is a private broadcast channel, pinged by a trigger through
+  `realtime.send` (guarded by `to_regprocedure`, a failure caught), whose
+  policies on `realtime.messages` ask a security-definer function of the
+  topic and the caller; the ping names what moved, never a value
+  (`perf_reviews_live`, `perf_live_for`, 2026-12-08). `postgres_changes`
+  would need a select grant and policy on the table itself.
 - Every `ops_`/`perf_` write goes through a security-definer function. The
   tables carry a select policy only, or no policy at all (`perf_`).
 - Supabase grants EXECUTE on every new function to `anon` and

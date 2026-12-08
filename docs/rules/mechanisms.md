@@ -226,6 +226,14 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   link, no opener, the tab shut on a refusal (the Handbook, a candidate's CV
   and documents, an HR document's sealed copy; 2026-11-19: Documents held a
   fourth copy, `tests/pwapdf.js`).
+- `ADspaceAdmin.live(topic, {key, onPing, onPresence, onState})` (`js/admin.js`,
+  the console's alone: no client page carries its weight) is the one way a
+  page listens to Supabase Realtime, through `js/api.js`'s one client: a private channel
+  whose policy on `realtime.messages` decides who joins, a ping (`changed`)
+  carrying what moved and who and never a value (the page reads the record
+  again through its own function), presence while it is open; answers
+  `{track(meta), close()}`. The stand-in fakes it under the same shape
+  (`stub2.js`, `__rtOut`, `__rtIn`). First use: Performance (2026-12-08).
 - `js/copy.js` says Copied one way. The fallback is `execCommand('copy')` over
   an off-screen textarea. Words the server makes at the press are copied by
   `later(btn, promise)`, the write begun inside the press (a ClipboardItem

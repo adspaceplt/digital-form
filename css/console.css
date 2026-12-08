@@ -5089,6 +5089,20 @@ button.team-row { width: 100%; font: inherit; color: inherit; text-align: left; 
 .perf-lad-steps[hidden] { display: none; }
 .perf-lad-total { margin-top: 12px; }
 .perf-cat .perf-evidence { grid-column: 1 / -1; resize: none; min-height: var(--ctl-h); padding-block: 9px; line-height: 1.45; font-size: 13px; }
+/* Reviewing together (2026-12-08): a field's line under it says who else
+   types in it and whether it is saved; the head names who else has the
+   review open, a disc each. A state is its words in ink (mute, red where
+   refused), never a coloured box. */
+.perf-flive { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 18px; font-size: 12.5px; color: var(--ink-mute); }
+.perf-flive[hidden] { display: none; }
+.perf-cat .perf-flive { grid-column: 1 / -1; }
+.perf-flive.is-open { padding: 8px 10px; background: var(--sunk); border-radius: var(--radius-sm); }
+.perf-fstate { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.perf-fstate.is-err { color: var(--err); }
+.perf-fstate.is-warn { color: var(--ink); }
+.perf-facts { display: inline-flex; gap: 12px; }
+.perf-typing, .perf-people { display: inline-flex; align-items: center; gap: 2px; }
+.perf-people[hidden] { display: none; }
 /* A suggestion is pressed, so it clears the control floor; the negative
    block margin keeps its footprint the line of text it reads as, the device
    the rate card's ⋯ uses. */
