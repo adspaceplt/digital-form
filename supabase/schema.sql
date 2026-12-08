@@ -102397,6 +102397,7 @@ declare
   v_m   public.team_members;
   v_on  boolean;
   v_ends timestamptz;
+  v_idx text;
 begin
   if me.id is null or not public.allowed('team', 'manage') then return jsonb_build_object('error', 'denied'); end if;
   select * into v_m from public.team_members x where x.id = p_member for update;
@@ -102404,20 +102405,6 @@ begin
   if coalesce(v_m.system, false) then return jsonb_build_object('error', 'system-account'); end if;
   if v_m.left_on is null then return jsonb_build_object('error', 'not-former'); end if;
   if v_m.erased_at is not null then return jsonb_build_object('error', 'erased'); end if;
-  if v_m.removed_at is not null then
-    if exists (select 1 from public.team_members x where x.id <> v_m.id and x.removed_at is null
-                 and lower(x.name) = lower(v_m.name)) then
-      return jsonb_build_object('error', 'taken', 'field', 'name');
-    end if;
-    if v_m.email is not null and exists (select 1 from public.team_members x where x.id <> v_m.id and x.removed_at is null
-                 and lower(x.email) = lower(v_m.email)) then
-      return jsonb_build_object('error', 'taken', 'field', 'email');
-    end if;
-    if coalesce(v_m.staff_code, '') <> '' and exists (select 1 from public.team_members x where x.id <> v_m.id
-                 and x.removed_at is null and x.staff_code = v_m.staff_code) then
-      return jsonb_build_object('error', 'taken', 'field', 'staff_code');
-    end if;
-  end if;
   v_ends := public.team_access_ends(v_m.access_until, v_m.access_until_time);
   v_on := v_m.email is not null and (v_ends is null or v_ends > now());
   perform set_config('adspace.former', 'on', true);
@@ -102426,10 +102413,20 @@ begin
     update public.team_members x
        set left_on = null, removed_at = null, active = v_on
      where x.id = p_member;
-  exception when others then
-    perform set_config('adspace.former', 'off', true);
-    perform set_config('adspace.reinstate', 'off', true);
-    return jsonb_build_object('error', case when sqlerrm in ('super-only', 'admin-only', 'removed', 'former') then sqlerrm else 'denied' end);
+  exception
+    /* A removed colleague's name, email or Employee ID another colleague
+       now holds: the live index says which (REMOVED COLLEAGUES FREE THEIR
+       DETAILS). */
+    when unique_violation then
+      get stacked diagnostics v_idx = constraint_name;
+      perform set_config('adspace.former', 'off', true);
+      perform set_config('adspace.reinstate', 'off', true);
+      return jsonb_build_object('error', 'taken', 'field',
+        case when v_idx like '%staff_code%' then 'staff_code' when v_idx like '%email%' then 'email' else 'name' end);
+    when others then
+      perform set_config('adspace.former', 'off', true);
+      perform set_config('adspace.reinstate', 'off', true);
+      return jsonb_build_object('error', case when sqlerrm in ('super-only', 'admin-only', 'removed', 'former') then sqlerrm else 'denied' end);
   end;
   perform set_config('adspace.former', 'off', true);
   perform set_config('adspace.reinstate', 'off', true);

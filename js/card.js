@@ -3,8 +3,7 @@
  * card through `namecard_get` (granted to anon: name, position, mobile and
  * email, for an active colleague only) and draws it with ADspaceCard. A key
  * nobody holds, or a colleague stood down, is the portal's own cover; a
- * former colleague's key says they have left and names the agency's own
- * contact from the profile, nothing else of theirs (2026-12-08).
+ * former colleague's, the agency's contact (2026-12-08).
  */
 (function () {
   var AGENCY = window.ADspaceAgency || {};
@@ -39,8 +38,7 @@
   if (ORG.website) document.getElementById('ncCoverSite').href = 'https://' + String(ORG.website).replace(/^https?:\/\//, '');
   var GONE = 'This namecard is no longer available.';
   function gone() { cover(W.notFound, GONE, true); }
-  /* {Name} is no longer with {agency} (QR, 2026-12-08), then the agency's
-     email and phone as the profile holds them, as links. */
+  /* QR, 2026-12-08: the agency's email and phone, each a link kept whole. */
   function former(d) {
     var a = d.agency || {};
     var name = a.name || AGENCY.trading_name;
@@ -53,7 +51,7 @@
     ways.forEach(function (w, i) {
       if (i) p.appendChild(document.createTextNode(' or '));
       var l = document.createElement('a');
-      l.href = w[0]; l.textContent = w[1];
+      l.href = w[0]; l.textContent = w[1]; l.style.whiteSpace = 'nowrap';
       p.appendChild(l);
     });
     if (ways.length) p.appendChild(document.createTextNode('.'));

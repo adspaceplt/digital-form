@@ -924,7 +924,7 @@
         window.ADspaceConfirm.ask({
           title: 'Turn off access',
           body: m.name + ' will not be able to sign in until their access is turned on '
-              + 'again here. Their record, their name on past work and everything '
+              + 'again here. Their details, their name on past work and everything '
               + 'they signed stay as they are.'
               + (fields.length ? ' Choose who takes each kind of their work.' : ''),
           go: 'Turn off access',
@@ -965,10 +965,10 @@
      hands it, and Reinstate is the way back. */
   var FORMER_SAID = {
     own: 'You cannot set yourself as Former. Please ask another admin.',
-    'not-former': 'This colleague is not Former. The list has been read again.',
+    'not-former': 'This colleague is not Former. The latest version is now shown.',
     erased: 'Their personal details were deleted, so they cannot be reinstated.',
     'future-date': 'Choose today or an earlier date.',
-    'not-found': 'This colleague is no longer on the list. The list has been read again.',
+    'not-found': 'This colleague is no longer on the list. The latest version is now shown.',
     denied: 'You do not have permission to change colleagues. Please ask an admin.',
     former: 'Reinstate this colleague first.',
     taken: { name: 'That name is already on the list. Rename the other colleague first.',
@@ -996,7 +996,7 @@
       window.ADspaceConfirm.ask({
         title: 'Set as Former',
         body: m.name + ' will not be able to sign in, and their namecard will say they have left. '
-            + 'Their record, HR letters, their name on past work and everything they signed stay as they are.'
+            + 'Their details, HR letters, their name on past work and everything they signed stay as they are.'
             + (fields.length ? ' Choose who takes each kind of their work.' : ''),
         go: 'Set as Former',
         tone: 'warn',
