@@ -31,7 +31,8 @@
 --   * `team_member_place` and `access_cell_set` read the list: an active
 --     level, its name in the group's name and the Activity line.
 --   * `hiring_values`, `hiring_save`, `hiring_add`, `hiring_doc_terms` and
---     `hiring_make_colleague` take `position_id`, the name written from it.
+--     `hiring_make_colleague` take `position_id`, the name written from it;
+--     `hiring_row` answers it.
 --   * `positions_list()`, `levels_list()` (the team), each row with how many
 --     records hold it; `position_save`, `position_set_active`,
 --     `position_move`, `position_delete`, and the same for levels, an
@@ -121,23 +122,9 @@ begin
   end if;
 end $$;
 
-alter table public.team_members add column if not exists position_id uuid;
-alter table public.hiring_candidates add column if not exists position_id uuid;
-alter table public.hiring_docs add column if not exists position_id uuid;
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'team_members_position_id_fkey') then
-    alter table public.team_members add constraint team_members_position_id_fkey
-      foreign key (position_id) references public.positions(id) on delete restrict;
-  end if;
-  if not exists (select 1 from pg_constraint where conname = 'hiring_candidates_position_id_fkey') then
-    alter table public.hiring_candidates add constraint hiring_candidates_position_id_fkey
-      foreign key (position_id) references public.positions(id) on delete restrict;
-  end if;
-  if not exists (select 1 from pg_constraint where conname = 'hiring_docs_position_id_fkey') then
-    alter table public.hiring_docs add constraint hiring_docs_position_id_fkey
-      foreign key (position_id) references public.positions(id) on delete restrict;
-  end if;
-end $$;
+alter table public.team_members add column if not exists position_id uuid references public.positions(id) on delete restrict;
+alter table public.hiring_candidates add column if not exists position_id uuid references public.positions(id) on delete restrict;
+alter table public.hiring_docs add column if not exists position_id uuid references public.positions(id) on delete restrict;
 create index if not exists team_members_position_idx on public.team_members (position_id);
 create index if not exists hiring_candidates_position_idx on public.hiring_candidates (position_id);
 create index if not exists hiring_docs_position_idx on public.hiring_docs (position_id);
@@ -422,9 +409,9 @@ begin
   exception when unique_violation then return jsonb_build_object('error', 'taken');
   end;
   update public.team_roles r
-     set name = coalesce((select d.name from public.departments d where d.key = r.department), r.department) || ' · ' || v_name
+     set name = left(r.name, char_length(r.name) - char_length(v_old.name)) || v_name
    where r.level = v_old.key and r.jobs is not null and not coalesce(r.is_admin, false)
-     and r.name = coalesce((select d.name from public.departments d where d.key = r.department), r.department) || ' · ' || v_old.name;
+     and right(r.name, char_length(v_old.name) + 3) = ' · ' || v_old.name;
   insert into public.activity_log (actor, action, subject, detail)
   values (v_me.name, 'team.changed', 'Levels', 'Name: ' || v_old.name || ' → ' || v_name);
   return jsonb_build_object('ok', true, 'id', v_old.id);
@@ -965,6 +952,20 @@ begin
 end $$;
 revoke all on function public.access_cell_set(text, text, text, text) from public, anon, authenticated;
 grant execute on function public.access_cell_set(text, text, text, text) to authenticated;
+
+create or replace function public.hiring_row(c public.hiring_candidates, p_role text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', c.id, 'name', c.name, 'position', c.position, 'position_id', c.position_id, 'source', c.source, 'stage', c.stage,
+    'created_at', c.created_at, 'request_ref', c.request_ref, 'last_step_at', c.last_step_at, 'removed_at', c.removed_at, 'role', p_role,
+    'owners', coalesce((select jsonb_agg(t.name order by t.name) from public.hiring_people p
+                         join public.team_members t on t.id = p.team_member_id
+                        where p.candidate_id = c.id and p.role = 'owner'), '[]'::jsonb))
+    || coalesce((select jsonb_build_object('step', s->>'step', 'step_at', s->'at') from public.hiring_step(c.id) s
+                  where s is not null
+                    and ((p_role = 'admin' and (public.hiring_hr() or s->>'step' in ('picked', 'none')))
+                         or (p_role = 'owner' and s->>'step' in ('picked', 'none')))), '{}'::jsonb);
+$$;
+revoke all on function public.hiring_row(public.hiring_candidates, text) from public, anon, authenticated;
 
 -- END OF POSITIONS AND LEVELS ------------------------------------------------
 select public.functions_tidy();

@@ -10454,10 +10454,7 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
   .agrid thead th:first-child { width: auto; }
   .agrid th[scope="row"] { width: 55%; }
   .agrid th, .agrid td { padding-left: 4px; padding-right: 4px; }
-  .agrid-wrap[data-lv="intern"] [data-lv]:not([data-lv="intern"]),
-  .agrid-wrap[data-lv="executive"] [data-lv]:not([data-lv="executive"]),
-  .agrid-wrap[data-lv="lead"] [data-lv]:not([data-lv="lead"]),
-  .agrid-wrap[data-lv="director"] [data-lv]:not([data-lv="director"]) { display: none; }
+  .agrid-wrap [data-lv].is-lv-other { display: none; }
   .agrid-band th { padding-left: 4px; }
 }
 
