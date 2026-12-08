@@ -133,6 +133,15 @@
       return st.members;
     }).catch(function () { st.members = []; return st.members; });
   }
+  /* The colleagues an HR letter may name (QR, 2026-12-08): a former one
+     included, never a system account (`letterable`); the signers stay
+     `choosable`. */
+  function peopleRead() {
+    return Promise.resolve(db.from('team_members').select('id, name, designation, staff_code, active, left_on').order('name')).then(function (r) {
+      var all = (r && !r.error && r.data) || [];
+      return admin().letterable ? admin().letterable(all) : all;
+    }).catch(function () { return []; });
+  }
   function read() {
     return Promise.all([db.rpc('doc_templates_list'), db.rpc('id_formats_list')]).then(function (r) {
       var d = r[0].data || {};
@@ -702,7 +711,8 @@
     return items.slice(0, -1).join(zh ? '、' : ', ') + (zh ? '和' : ' and ') + items[items.length - 1];
   }
   function memberOf(id) { return nd.members.filter(function (m) { return m.id === id; })[0]; }
-  function ndMember() { return isHr(ndTpl()) ? memberOf($('ndMember').value) : null; }
+  function personOf(id) { return (nd.people || []).filter(function (m) { return m.id === id; })[0]; }
+  function ndMember() { return isHr(ndTpl()) ? personOf($('ndMember').value) : null; }
   function ndShape() {
     var t = ndTpl();
     if (!t) return;
@@ -900,10 +910,12 @@
     return Promise.all([
       mod ? API.readPages(function () { return db.from('clients').select('id, name, client_code, stage').order('name').order('id'); })
         .then(function (r) { return r.error ? [] : API.withBilling(r.data || []).then(function () { return r.data || []; }); }) : Promise.resolve([]),
-      membersRead()
+      membersRead(),
+      peopleRead()
     ]).then(function (r) {
       nd.clients = r[0] || [];
       nd.members = r[1] || [];
+      nd.people = r[2] || [];
     });
   }
   /* A select settled by the opener reads as its chosen option's words. */
@@ -940,10 +952,10 @@
       $('ndClient').innerHTML = '<option value="">No client</option>' + cl.map(function (c) {
         return '<option value="' + esc(c.id) + '">' + esc(F && F.named ? F.named(c.client_code, c.name) : c.name) + '</option>';
       }).join('');
-      var people = nd.members.slice()
+      var people = (nd.people || []).slice()
         .sort(function (a, b) { return String(a.staff_code || '~').localeCompare(String(b.staff_code || '~')); });
       $('ndMember').innerHTML = '<option value="">Choose a colleague</option>' + people.map(function (m) {
-        return '<option value="' + esc(m.id) + '">' + esc(F && F.named ? F.named(m.staff_code, m.name) : m.name) + '</option>';
+        return '<option value="' + esc(m.id) + '">' + esc((F && F.named ? F.named(m.staff_code, m.name) : m.name) + (m.left_on ? ' · ' + W.line.former : '')) + '</option>';
       }).join('');
       $('ndMember').value = o.member || '';
       $('ndShare').checked = true;
