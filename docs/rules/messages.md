@@ -516,8 +516,14 @@ Moved from DESIGN.md §4 on 2026-11-23.
 
 - Team email reminders (2026-12-05, the user's approved mockup #1749;
   `2026-12-05-team-email-reminders.sql`, `team-mail`): a colleague is
-  emailed what waits on them (`team_mail_detect`, as them: to acknowledge,
-  to approve, Morning watch's items, their unread notifications), once a
+  emailed what waits on them (`team_mail_detect`, as them: Urgent first, a
+  report of a client they are in charge of not sent by its due day; to
+  acknowledge; to approve, a due date, a recognition, a supplier, a delete
+  request; tasks, Morning watch's, an asset past its day back, the yearly
+  check, last month's self-rating, a scorecard owed (the candidate's own
+  people alone), a signed document not sealed (who issued it); each at its
+  module and access; then their unread notifications;
+  `2026-12-09-reports-sent-by-due.sql`), once a
   working day at `team_mail_at` while anything waits, and one urgent email
   an item for anything to acknowledge left unopened past
   `team_mail_urgent_hours`, on working days within working hours. Sent to
