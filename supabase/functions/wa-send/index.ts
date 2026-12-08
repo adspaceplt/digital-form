@@ -30,6 +30,11 @@
  *                              (`wa_send_begin`: `sending` while the same
  *                              message is on its way, `recent` unless `again`
  *                              is true), sent, and closed (`wa_send_done`).
+ *                              An overdue reminder (`overdue`, with
+ *                              `overdue: { contact, invoices }`) asks
+ *                              bukku-sync again as the caller at the press:
+ *                              the invoices and the amount are Bukku's then,
+ *                              and nothing goes once none is overdue.
  *
  * Secrets: WHATSAPP_PHONE_ID (the Phone number ID), WHATSAPP_WABA_ID (the
  *          WhatsApp Business Account ID, whose templates are read),
@@ -217,6 +222,39 @@ function linkOf(t: Shape, p: Record<string, any>, home: string): string {
   return base && full.indexOf(base) === 0 && full.length > base.length ? full.slice(base.length) : '';
 }
 
+/* Where an overdue reminder's template takes the invoices and the amount:
+   a named variable by its name, else the third and the fourth (the
+   greeting, the client, the invoices, the amount). -1 where it has none. */
+export function overdueSlots(t: { body_vars: string[] }): { invoices: number; amount: number } {
+  const vars = t.body_vars || [];
+  const named = vars.some((v) => !/^\d+$/.test(v));
+  if (named) {
+    return { invoices: vars.findIndex((v) => /invoice/i.test(v)),
+      amount: vars.findIndex((v) => /amount|total|balance|outstanding/i.test(v)) };
+  }
+  return { invoices: vars.indexOf('3'), amount: vars.indexOf('4') };
+}
+
+/* The invoices still overdue, read from Bukku again by bukku-sync as the
+   caller (the scope and the client's own company are its). */
+async function stillOverdue(auth: string, contact: number, invoices: unknown[], client: string): Promise<Record<string, any>> {
+  const ids = invoices.map(Number).filter((n) => n > 0);
+  if (!(contact > 0) || !ids.length || ids.length > 50) return { error: 'bad-request' };
+  try {
+    const r = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/bukku-sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: auth, apikey: Deno.env.get('SUPABASE_ANON_KEY') || '' },
+      body: JSON.stringify({ action: 'overdue', contact, invoices: ids, client }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const d = await r.json().catch(() => ({}));
+    if (d && d.ok === true && d.invoices && d.amount) return d;
+    return { error: (d && d.error) || 'bukku-failed', paid: d && d.paid, voided: d && d.voided, not_due: d && d.not_due };
+  } catch (_) {
+    return { error: 'bukku-failed' };
+  }
+}
+
 /* The database's own wake alone (the third audit, item 17): wa_kick and the
    outbox-drain job send the wake secret kept in app_secrets, asked of the
    database here; any other caller is refused before the queue is touched. */
@@ -402,6 +440,21 @@ Deno.serve(async (req) => {
 
     const given = (body.values || {}) as Record<string, any>;
     const values = t.body_vars.map((v) => String(given[v] == null ? '' : given[v]).trim());
+    /* An overdue reminder (2026-12-08): the invoices and the amount are
+       Bukku's at this press, never the page's. Each invoice is read again
+       as the caller (`bukku-sync` `overdue`), one paid, voided or not yet
+       due since is left out, and nothing goes once none is overdue. */
+    let left: Record<string, unknown> = {};
+    if (purpose === 'overdue') {
+      const at = overdueSlots(t);
+      if (at.invoices < 0 || at.amount < 0) return json({ error: 'wa-overdue-template' }, 200, origin);
+      const od = (body.overdue || {}) as Record<string, any>;
+      const owed = await stillOverdue(auth, Number(od.contact), Array.isArray(od.invoices) ? od.invoices : [], String(ref || ''));
+      if (owed.error) return json(owed, 200, origin);
+      left = { paid: owed.paid || [], voided: owed.voided || [], not_due: owed.not_due || [] };
+      values[at.invoices] = String(owed.invoices || '');
+      values[at.amount] = String(owed.amount || '');
+    }
     const headerValue = String(body.header_value || '').trim();
     if (values.some((v) => !v) || (t.header_var && !headerValue)) return json({ error: 'wa-params-missing' }, 200, origin);
     const buttonValue = linkOf(t, p, await site());
@@ -448,7 +501,7 @@ Deno.serve(async (req) => {
     if (!out.ok) console.error('wa-send: refused', purpose, out.error);
     const filed = await record(out.ok, out.id || null, out.error || null);
     if (filed.error) console.error('wa-send: not filed', filed.error.message);
-    return out.ok ? json({ ok: true, to: p.name || null }, 200, origin)
+    return out.ok ? json({ ok: true, to: p.name || null, ...left }, 200, origin)
       : json({ error: out.unknown ? 'wa-unknown' : named(out.error) }, 200, origin);
   }
 
