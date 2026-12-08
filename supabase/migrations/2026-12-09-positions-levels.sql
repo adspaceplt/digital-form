@@ -42,7 +42,9 @@
 --     onto the access groups named after it. A level a colleague stands at
 --     is never set inactive; a level a group holds is never deleted.
 --
--- ORDER: this file, then the pages. An old tab still types the words; the
+-- ORDER: after 2026-12-08-reference-lists.sql (whose `hiring_doc_terms` and
+-- `hiring_make_colleague` this file restates, carrying both changes), then
+-- the pages. An old tab still types the words; the
 -- record is then unlinked, as before. Safe to run twice.
 --
 -- ROLLBACK:
@@ -674,6 +676,7 @@ declare
   v_type text := coalesce(t->>'type', '');
   v_prob int; v_reply int; v_start date; v_end date;
   v_txt text;
+  e public.employment_types;
   v_pid uuid;
 begin
   -- A position of the list (POSITIONS AND LEVELS, 2026-12-08): its name is
@@ -687,7 +690,8 @@ begin
     t := t || jsonb_build_object('position', (select x.name from public.positions x where x.id = v_pid));
   end if;
   if char_length(btrim(coalesce(t->>'position', ''))) not between 2 and 80 then return jsonb_build_object('error', 'bad-position'); end if;
-  if v_type not in ('permanent', 'contract', 'intern', 'part_time') then return jsonb_build_object('error', 'bad-type'); end if;
+  select * into e from public.employment_types x where x.key = v_type and x.offered and x.active;
+  if e.id is null then return jsonb_build_object('error', 'bad-type'); end if;
   begin
     v_prob := coalesce(nullif(t->>'probation_months', ''), '0')::int;
     v_reply := coalesce(nullif(t->>'reply_days', ''), case when p_kind = 'offer' then '3' else '7' end)::int;
@@ -698,8 +702,8 @@ begin
   if v_prob < 0 or v_prob > 12 then return jsonb_build_object('error', 'bad-probation'); end if;
   if v_reply < 1 or v_reply > 14 then return jsonb_build_object('error', 'bad-reply'); end if;
   if v_start is null or v_start < date '2023-08-14' or v_start > date '2099-12-31' then return jsonb_build_object('error', 'bad-start'); end if;
-  if v_type in ('contract', 'intern') and (v_end is null or v_end <= v_start) then return jsonb_build_object('error', 'bad-end'); end if;
-  if v_type not in ('contract', 'intern') then v_end := null; end if;
+  if e.needs_end and (v_end is null or v_end <= v_start) then return jsonb_build_object('error', 'bad-end'); end if;
+  if not e.needs_end then v_end := null; end if;
   foreach v_txt in array array['scope', 'duties', 'place'] loop
     if char_length(coalesce(t->>v_txt, '')) > (case v_txt when 'duties' then 2000 else 300 end) then
       return jsonb_build_object('error', 'too-long', 'field', v_txt);
@@ -709,6 +713,9 @@ begin
   if p_kind = 'contract' and char_length(btrim(coalesce(t->>'duties', ''))) < 2 then return jsonb_build_object('error', 'bad-duties'); end if;
   return jsonb_build_object('ok', true, 'terms', jsonb_strip_nulls(jsonb_build_object(
     'position', btrim(t->>'position'), 'position_id', v_pid, 'type', v_type, 'probation_months', v_prob, 'reply_days', v_reply,
+    -- the type's words as the document is made, kept with it
+    'type_name', e.name, 'type_word', e.candidate_word, 'type_doc', e.doc_word, 'type_mark', e.doc_mark,
+    'statutory', e.statutory,
     'start', v_start, 'end', v_end,
     'scope', nullif(btrim(coalesce(t->>'scope', '')), ''), 'duties', nullif(btrim(coalesce(t->>'duties', '')), ''),
     'place', nullif(btrim(coalesce(t->>'place', '')), ''))));
@@ -732,6 +739,7 @@ declare
   v_dm uuid;
   v_mobile text;
   v_type text;
+  v_et public.employment_types;
   v_id uuid;
 begin
   if me.id is null or not public.ops_granted('team.hiring', 'manage') then return jsonb_build_object('error', 'denied'); end if;
@@ -784,11 +792,10 @@ begin
     when raise_exception or insufficient_privilege then return jsonb_build_object('error', 'refused', 'reason', sqlerrm);
   end;
   v_type := ctr.terms->>'type';
-  insert into public.personnel_records (team_member_id, join_date, employee_status, employee_type, probation_months,
+  select * into v_et from public.employment_types e where e.key = v_type;
+  insert into public.personnel_records (team_member_id, join_date, employment_type_id, employee_status, employee_type, probation_months,
                                         contract_end, superior_id, updated_by)
-  values (v_id, v_day,
-    case v_type when 'permanent' then 'Permanent' when 'contract' then 'Contract' when 'intern' then 'Interns' when 'part_time' then 'Part time' end,
-    case v_type when 'permanent' then 'FT' when 'part_time' then 'PT' else 'CT' end,
+  values (v_id, v_day, v_et.id, v_et.ac_status, v_et.ac_type,
     coalesce(nullif(ctr.terms->>'probation_months', '')::int, 0),
     nullif(ctr.terms->>'end', '')::date, v_dm, me.id)
   on conflict (team_member_id) do nothing;

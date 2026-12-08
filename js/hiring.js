@@ -1058,7 +1058,6 @@
   var DOC_WORD = { offer: 'Employment Offer', contract: 'Employment Contract' };
   var DOC_STATE = { draft: ['Draft', 'is-off'], sent: ['Sent', 'is-warn'], withdrawn: ['Withdrawn', 'is-off'], declined: ['Declined', 'is-off'],
     signed: ['Signed', 'is-warn'], confirmed: ['Confirmed', 'is-ok'], void: ['Void', 'is-off'] };
-  var EMP_TYPE = { permanent: 'Permanent', contract: 'Contract', intern: 'Internship', part_time: 'Part-time' };
   var DOC_SAID = {
     'not-offer': 'Choose Proceed on the Scores tab first.', 'offer-first': 'Confirm the Employment Offer first.',
     'exists': 'This candidate already has this document. Open the existing one.', 'not-draft': 'This document has been sent and can no longer be edited.',
@@ -1234,7 +1233,7 @@
         '<span class="hir-iv-ctl"><span class="chip-state ' + label[1] + '">' + esc(label[0]) + '</span>' + menu + '</span></div>' +
       '<dl class="ovfacts">' +
         (state.rec && state.rec.request_ref ? fact('Application', esc(state.rec.request_ref)) : '') +
-        fact('Position', esc(t.position || '')) + fact('Employment', esc(EMP_TYPE[t.type] || '')) +
+        fact('Position', esc(t.position || '')) + fact('Employment', esc(t.type_name || '')) +
         fact('Commencement', esc(day(t.start))) + (t.end ? fact('End of contract', esc(day(t.end))) : '') +
         fact('Probation', t.probation_months ? esc(t.probation_months) + ' month' + (t.probation_months === 1 ? '' : 's') : 'None') +
         fact('Salary', d.pay_set ? 'Set' : '', d.pay_set ? '' : 'is-warn') +
@@ -1252,17 +1251,20 @@
         (d.void_note ? fact('Void', esc(d.void_note)) : '') +
       '</dl>' + (acts ? '<div class="hir-iv-acts">' + acts + '</div>' : '') + '</div>';
   }
+  /* The employment types offered at hiring: the one list (`ADspaceAPI.lists`). */
   function docSheet(d, kind) {
-    window.ADspaceAdmin.jobLists().then(function (j) { docAsk(d, kind, j.positions); },
-      function () { msg('hirRecMsg', 'The positions could not be loaded. Please try again.', 'err'); });
+    Promise.all([API.lists(), window.ADspaceAdmin.jobLists()]).then(function (x) {
+      docSheetWith(d, kind, x[0].employment_types.filter(function (e) { return e.offered; }), x[1].positions);
+    }).catch(function () { msg('hirRecMsg', 'The employment types or positions could not be loaded. Please try again.', 'err'); });
   }
-  function docAsk(d, kind, positions) {
+  function docSheetWith(d, kind, types, positions) {
+    var needsEnd = function (key) { return types.some(function (e) { return e.key === key && e.needs_end; }); };
     var c = state.rec, k = d ? d.kind : kind, t = (d && d.terms) || {};
     var last = (state.docs || []).filter(function (x) { return x.kind === 'offer' && x.terms; })[0];
     if (!d && k === 'contract' && last) t = Object.assign({}, last.terms, { reply_days: 7 });
     var f = [
       { name: 'position', label: 'Position', choices: posChoices(positions, t.position_id || c.position_id), value: t.position_id || (t.position ? '' : c.position_id) || '' },
-      { name: 'type', label: 'Employment', choices: [['permanent', 'Permanent'], ['contract', 'Contract'], ['intern', 'Internship'], ['part_time', 'Part-time']], value: t.type || 'permanent' },
+      { name: 'type', label: 'Employment', choices: types.map(function (e) { return [e.key, e.name]; }), value: t.type || (types[0] && types[0].key) },
       { name: 'start', label: 'Commencement', type: 'date', value: t.start || '', half: true, required: true },
       { name: 'end', label: 'End of contract', type: 'date', value: t.end || '', required: false, note: 'Contract and internship only.' },
       { name: 'probation', label: 'Probation (months)', type: 'number', value: t.probation_months == null ? 3 : t.probation_months, half: true },
@@ -1277,7 +1279,7 @@
       check: function (v) {
         if (!v.position) return 'Choose a position.';
         if (!v.start) return DOC_SAID['bad-start'];
-        if ((v.type === 'contract' || v.type === 'intern') && (!v.end || v.end <= v.start)) return DOC_SAID['bad-end'];
+        if (needsEnd(v.type) && (!v.end || v.end <= v.start)) return DOC_SAID['bad-end'];
         return '';
       } },
     function (v) {
