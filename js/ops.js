@@ -915,15 +915,23 @@
      time, then held to every word: never cut before it is matched. */
   var FIND_FILLER = { the: 1, a: 1, an: 1, task: 1, tasks: 1, for: 1, of: 1, on: 1, my: 1, to: 1, and: 1, about: 1,
     with: 1, in: 1, find: 1, show: 1, me: 1, please: 1, all: 1 };
-  var FIND_ALIAS = [['xhs', 'rednote', 'xiaohongshu', '小红书', 'red note'], ['ig', 'instagram'], ['fb', 'facebook'],
-    ['tt', 'tiktok', 'tik tok'], ['yt', 'youtube']];
+  /* A platform's names: its key, its words and its aliases, from Settings'
+     one list (PLATFORMS, 2026-12-08). */
+  function findAlias() {
+    return window.ADspaceAPI.platformList(null).map(function (p) {
+        return [p.key, String(p.name).toLowerCase()].concat(p.name_zh ? [p.name_zh] : [])
+          .concat((p.aliases || []).map(function (a) { return String(a).toLowerCase(); }))
+          .filter(function (w, i, all) { return all.indexOf(w) === i; });
+      });
+  }
   function findWords(text) {
     var all = String(text || '').toLowerCase().replace(/["\\%*,()_]/g, ' ').split(/\s+/).filter(Boolean);
     var kept = all.filter(function (w) { return !FIND_FILLER[w] && (w.length > 1 || /\d/.test(w)); });
     return kept.length ? kept : all.filter(function (w) { return w.length > 1; });
   }
   function findNames(w) {
-    for (var i = 0; i < FIND_ALIAS.length; i++) if (FIND_ALIAS[i].indexOf(w) >= 0) return FIND_ALIAS[i];
+    var al = findAlias();
+    for (var i = 0; i < al.length; i++) if (al[i].indexOf(w) >= 0) return al[i];
     return [w];
   }
   function findHas(hay, n) {
@@ -3770,8 +3778,7 @@
       /* Linked on several accounts (2026-11-06): each account and its day,
          earliest first; one post reads as before. */
       var all = (d.posts && d.posts.length) ? d.posts : [p];
-      var PLAT = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', xhs: 'rednote', rednote: 'rednote' };
-      var acct = function (x) { return x.platform === 'other' ? (x.platform_name || x.account_name || 'Other account') : (PLAT[x.platform] || x.platform_name || x.platform || ''); };
+      var acct = function (x) { return x.platform === 'other' ? (x.platform_name || x.account_name || 'Other account') : (x.platform ? window.ADspaceAPI.platformWord(x.platform) : x.platform_name || ''); };
       var posted = all.length > 1
         ? all.map(function (x) { return acct(x) + ' ' + niceDate(x.posted_on + 'T04:00:00Z'); }).join(' · ')
         : 'Posted ' + niceDate(p.posted_on + 'T04:00:00Z');
