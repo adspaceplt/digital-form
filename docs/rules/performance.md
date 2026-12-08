@@ -53,7 +53,21 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Management is two locks: `team.performance` (granted) plus the master code
   (bcrypt in `app_secrets`, set only in the SQL editor with
   `perf_code_reset`).
-  - An unlock lasts 15 minutes from last use.
+  - An unlock lasts 15 minutes from last use. A person's own typing,
+    pressing or scrolling in Performance is use: it extends the unlock
+    (`perf_settings_read`, at most once in four minutes), so nobody is
+    locked mid review while working; an open review says Locks in 2
+    minutes without use. two minutes before it would end unused, and the
+    page asks the database at the end, so the lock comes on screen, never
+    at the next Save (QR, 2026-12-08).
+  - A lock never discards a review's typing: what was typed and not saved
+    is kept for the tab (`sessionStorage` `adspace-perf-draft`, an hour)
+    and, once the master code is entered again, the same review reopens
+    with it (Your unsaved changes are back. Save to keep them.); one saved
+    by somebody else meanwhile is shown as theirs, never overwritten. A
+    refused save is never read as saved (`tests/perfui.js`).
+  - A review not yet begun is saved as version 0, so one a colleague began
+    meanwhile is refused as stale, never overwritten.
   - Five wrong tries lock the person out for 15 minutes.
   - Nobody acts on their own review.
 - A member's page always asks for a fresh proof (`perf_guarded()` true;

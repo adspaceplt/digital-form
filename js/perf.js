@@ -291,7 +291,11 @@
      unlocked, closing the tab ends it here, and the database ends it after
      15 idle minutes whatever this page holds. */
   var TOKEN_KEY = 'adspace-perf-token';
+  var UNLOCK_MS = 15 * 60 * 1000;
   var token = null;
+  /* When the database last extended the unlock: every call that carries the
+     token and is answered extends it to 15 minutes from then. */
+  var lastUse = 0;
   function readToken() {
     try {
       var t = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null');
@@ -301,8 +305,9 @@
   }
   function keepToken(t) {
     token = t || null;
+    if (t) lastUse = Date.now();
     try {
-      if (t) sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token: t, until: Date.now() + 15 * 60 * 1000 }));
+      if (t) sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ token: t, until: Date.now() + UNLOCK_MS }));
       else sessionStorage.removeItem(TOKEN_KEY);
     } catch (e) {}
   }
@@ -316,7 +321,10 @@
         var d = r.data || {};
         if (args && args.p_token) {
           if (d.error === 'code-needed' || d.error === 'no-code') { lockedOut(d); back(d); return; }
-          if (!d.error) keepToken(args.p_token);
+          if (!d.error) {
+            keepToken(args.p_token);
+            if (warned) { warned = false; if ($('pvMsg') && $('pvMsg').textContent === WARN_LINE) msg('pvMsg', ''); }
+          }
         }
         back(d);
       /* .then(ok).catch(bad): a throw inside the answer's own handling is
@@ -464,12 +472,110 @@
      record is never left on the screen after the database stopped serving it. */
   function lockedOut(d) {
     keepToken(null);
+    var kept = false;
     if (window.ADspaceSheet && window.ADspaceSheet.isOpen($('perfSheet')) && st.mode === 'manage') {
+      kept = keepDraft();
       window.ADspaceSheet.close();
     }
     st.month = null; st.flex = null; st.quarter = null; st.periodData = null; st.com = null;
-    if (!$('teamPerfPane').hidden) showLock(d);
+    if (!$('teamPerfPane').hidden) {
+      showLock(d);
+      if (kept || readDraft()) msg('perfLockMsg', 'Locked after 15 minutes without use. Enter the master code to go back to your unsaved changes.', 'warn');
+    }
   }
+
+  /* ---- Work in a review outlives the lock (QR, 2026-12-08) ----------------
+     The unlock ends 15 minutes after the database last served it, and typing
+     in a review asks nothing of the database, so a long review locked under
+     the person and the Save that followed closed the sheet with every score
+     typed. Now a person's own typing, pressing or scrolling in Performance
+     extends the unlock (never more than once in four minutes); two minutes
+     before it would end unused, the open review says so; and if it ends all
+     the same, what was typed and not saved is kept for this tab and put back
+     in the same review once the master code is entered again. */
+  var DRAFT_KEY = 'adspace-perf-draft';
+  var TOUCH_MS = 4 * 60 * 1000, WARN_MS = 2 * 60 * 1000, DRAFT_MS = 60 * 60 * 1000;
+  var sheetEdited = false, touching = false, warned = false;
+  var WARN_LINE = 'Locks in 2 minutes without use. Keep working to stay unlocked.';
+  function draftFields() {
+    return Array.prototype.filter.call($('pvBody').querySelectorAll('input[id], textarea[id], select[id]'), function (el) {
+      /* A ladder's letter and step follow its score; the score alone is kept. */
+      return !/^pvS_.*[LP]$/.test(el.id) && !el.hasAttribute('data-nodraft') && (el.type || '') !== 'file';
+    });
+  }
+  function keepDraft() {
+    if (!sheetEdited || !st.rec) return false;
+    var vals = {};
+    draftFields().forEach(function (el) { vals[el.id] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value; });
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ member: st.rec.team_member_id, period: st.rec.period,
+        rev: st.rec.id ? st.rec.rev : 0, at: Date.now(), vals: vals }));
+    } catch (e) { return false; }
+    return true;
+  }
+  function readDraft() {
+    try {
+      var d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+      if (d && d.member && d.period && Date.now() - d.at < DRAFT_MS) return d;
+    } catch (e) {}
+    dropDraft();
+    return null;
+  }
+  function dropDraft() { try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+  /* After the unlock: the review the draft came from, opened with it. */
+  function restoreDraft() {
+    var d = readDraft();
+    if (!d) return false;
+    st.period = String(d.period).slice(0, 10);
+    loadView();
+    openReview(d.member, null, function () {
+      var back = 0;
+      dropDraft();
+      /* Saved by somebody else meanwhile: theirs stands, never overwritten. */
+      if ((st.rec && st.rec.id ? st.rec.rev : 0) !== (d.rev || 0)) { msg('pvMsg', SAID.stale, 'warn'); return; }
+      Object.keys(d.vals).forEach(function (id) {
+        var el = $(id);
+        if (!el || !$('pvBody').contains(el) || el.disabled || el.readOnly) return;
+        back++;
+        if (el.type === 'checkbox') el.checked = d.vals[id] === '1'; else el.value = d.vals[id];
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        if (!/^pvS_/.test(id)) el.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      if (!back) return;
+      sheetEdited = true;
+      msg('pvMsg', 'Your unsaved changes are back. Save to keep them.', 'warn');
+    });
+    if (bridge.setUrl) bridge.setUrl();
+    return true;
+  }
+  function inPerf(el) {
+    return !!(el && el.closest && (el.closest('#perfSheet') || el.closest('#teamPerfPane')));
+  }
+  /* A person's own act in Performance: the review is marked edited, and the
+     unlock is extended where it has gone four minutes unused. */
+  function onUse(e) {
+    if (!e.isTrusted || !inPerf(e.target)) return;
+    if ((e.type === 'input' || e.type === 'change') && e.target.closest('#perfSheet') && st.mode === 'manage') sheetEdited = true;
+    if (!token || touching || Date.now() - lastUse < TOUCH_MS) return;
+    touching = true;
+    call('perf_settings_read', { p_token: token }, function () { touching = false; });
+  }
+  ['input', 'change', 'keydown', 'pointerdown', 'wheel'].forEach(function (k) {
+    document.addEventListener(k, onUse, { capture: true, passive: true });
+  });
+  /* Two minutes before an unused unlock ends, the open review says so; at the
+     end, the database is asked, so the lock comes while the person is here
+     and their typing is kept, never at the next Save. */
+  setInterval(function () {
+    if (!token) return;
+    var idle = Date.now() - lastUse;
+    var open = window.ADspaceSheet && window.ADspaceSheet.isOpen($('perfSheet')) && st.mode === 'manage';
+    if (idle >= UNLOCK_MS) {
+      if (open && !touching) { touching = true; call('perf_settings_read', { p_token: token }, function () { touching = false; }); }
+      return;
+    }
+    if (open && idle >= UNLOCK_MS - WARN_MS && !warned) { warned = true; msg('pvMsg', WARN_LINE, 'warn'); }
+  }, 20000);
 
   $('perfLockForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -482,12 +588,13 @@
       if (d.error) { msg('perfLockMsg', said(d), 'err'); return; }
       keepToken(d.token);
       msg('perfLockMsg', '');
-      loadView();
+      if (!restoreDraft()) loadView();
     });
   });
 
   $('perfLockBtn').addEventListener('click', function () {
     if (!$('perfLockBtn').classList.contains('is-open')) { if (!$('perfLockForm').hidden) $('perfCode').focus(); return; }
+    dropDraft();
     lock(function () { showLock(null); msg('perfLockMsg', 'Locked.', ''); });
   });
   function lock(then) {
@@ -773,7 +880,7 @@
   });
 
   // ---- One review, in the sheet --------------------------------------------------------
-  function openReview(memberId, opener) {
+  function openReview(memberId, opener, then) {
     st.mode = 'manage';
     st.editing = null;
     showSheet(opener);
@@ -787,6 +894,7 @@
       }
       st.rec = d;
       paintSheet();
+      if (then) then();
     });
   }
   function reread(then) {
@@ -812,6 +920,7 @@
   var sheetDirty = false;
   function showSheet(opener) {
     sheetDirty = false;
+    sheetEdited = false;
     checksFor = {};
     $('pvTitle').textContent = '';
     $('pvCtx').hidden = true;
@@ -1437,6 +1546,7 @@
       return false;
     }
     sheetDirty = true;
+    sheetEdited = false;
     if (!keep) st.editing = null;
     st.rec = d;
     window.ADspaceSheet.clean();
@@ -1447,7 +1557,10 @@
   function save(then) {
     var r = st.rec;
     call('perf_save', { p_token: token, p_member: r.team_member_id, p_period: r.period,
-                        p_payload: gather(), p_rev: r.id ? r.rev : null }, function (d) {
+                        /* A review not yet begun is sent as version 0, so a
+                           colleague who began it meanwhile is never
+                           overwritten: the save is refused as stale. */
+                        p_payload: gather(), p_rev: r.id ? r.rev : 0 }, function (d) {
       if (then) { if (d.error) after(d); else { st.rec = d; then(d); } return; }
       after(d, 'Saved.');
     });
