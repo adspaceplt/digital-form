@@ -2514,7 +2514,7 @@
   }
   function cell(html, key) { return '<span class="rw-c' + (key ? ' rw-key' : '') + '">' + html + '</span>'; }
   /* A cell holding a figure, a grade or a reward: hidden with the eye. */
-  function fig(html, key) { return '<span class="rw-c perf-fig' + (key ? ' rw-key' : '') + '">' + html + '</span>'; }
+  function figCell(html, key) { return '<span class="rw-c perf-fig' + (key ? ' rw-key' : '') + '">' + html + '</span>'; }
   function money0(n) { return Number(n) > 0 ? esc(rm(n)) : dash(); }
 
   /* The history of a quarter, a period or the commissions. */
@@ -2626,9 +2626,9 @@
           var has = p.final != null;
           var el = row('rwf-row', [
             whoCell(p, p.breach ? 'Level 3 or 4 issue' : ''),
-            fig(has ? esc(num(p.final)) : dash()),
-            fig(gradeCell(p.grade)),
-            fig(has ? chip(p.eligible ? 'Eligible' : 'Not eligible', p.eligible ? 'is-ok' : 'is-off') : dash(), true)
+            figCell(has ? esc(num(p.final)) : dash()),
+            figCell(gradeCell(p.grade)),
+            figCell(has ? chip(p.eligible ? 'Eligible' : 'Not eligible', p.eligible ? 'is-ok' : 'is-off') : dash(), true)
           ], [has ? num(p.final) : 'Not final', p.grade ? gradeWord(p.grade) : '']);
           return el;
         });
@@ -2712,12 +2712,12 @@
           var short = p.average != null ? [months < 3 ? months + ' of 3' : '', finals < months ? (finals ? finals + ' final' : 'Not final') : '']
             .filter(Boolean).join(' · ') : '';
           return row('rwq-row', [
-            fig(p.rank == null ? dash() : esc(String(p.rank))),
+            figCell(p.rank == null ? dash() : esc(String(p.rank))),
             whoCell(p, sub),
-            fig(p.average == null ? dash() : esc(num(p.average)) + (short ? '<small class="rw-why">' + esc(short) + '</small>' : '')),
-            fig(gradeCell(p.grade)),
-            fig(esc(elig)),
-            fig(money0(p.prize) + (live && Number(p.prize) > 0 ? '<small class="rw-why">Leading</small>' : ''), true)
+            figCell(p.average == null ? dash() : esc(num(p.average)) + (short ? '<small class="rw-why">' + esc(short) + '</small>' : '')),
+            figCell(gradeCell(p.grade)),
+            figCell(esc(elig)),
+            figCell(money0(p.prize) + (live && Number(p.prize) > 0 ? '<small class="rw-why">Leading</small>' : ''), true)
           ], [p.rank == null ? '' : 'Rank ' + p.rank, p.average == null ? '' : num(p.average) + (months < 3 ? ' over ' + months + ' of 3 months' : '') +
               (finals < months ? ', ' + (finals ? finals + ' final' : 'not final') : ''),
               open ? open + ' not final' : '', p.grade ? gradeWord(p.grade) : '', elig]);
@@ -2743,10 +2743,10 @@
             : whoCell({ name: x.name || deptWord(x.department) }, sub);
           var el = row('rwd-row', [
             name,
-            fig(x.entered ? esc(num(x.total)) : dash()),
-            fig(gradeCell(x.grade)),
+            figCell(x.entered ? esc(num(x.total)) : dash()),
+            figCell(gradeCell(x.grade)),
             cell(x.entered ? esc(x.critical ? 'Yes' : 'No') : dash()),
-            fig(money0(x.share), true)
+            figCell(money0(x.share), true)
           ], [x.entered ? num(x.total) + ' of 100' : '', x.grade ? gradeWord(x.grade) : '', x.critical ? 'Critical issue' : '']);
           var ob = el.querySelector('.rw-open');
           if (ob) ob.addEventListener('click', function () { openDept(x.department, ob); });
@@ -2946,12 +2946,12 @@
           var elig = p.eligible ? '' : ruled(WHY[(p.reasons || [])[0]], d.rules) || 'Not eligible';
           return row('rwp-row', [
             whoCell(p, elig),
-            fig(esc(String(p.months_b || 0)) + '<small> of ' + esc(String(p.months || 0)) + '</small>'),
-            fig(p.average == null ? dash() : esc(num(p.average))),
-            fig(gradeCell(p.grade)),
-            fig(p.units ? esc(num(p.units)) : dash()),
-            fig(money0(p.bonus), true),
-            fig(money0(p.trip))
+            figCell(esc(String(p.months_b || 0)) + '<small> of ' + esc(String(p.months || 0)) + '</small>'),
+            figCell(p.average == null ? dash() : esc(num(p.average))),
+            figCell(gradeCell(p.grade)),
+            figCell(p.units ? esc(num(p.units)) : dash()),
+            figCell(money0(p.bonus), true),
+            figCell(money0(p.trip))
           ], [p.average == null ? '' : num(p.average), p.grade ? gradeWord(p.grade) : '', p.units ? num(p.units) + (Number(p.units) === 1 ? ' share' : ' shares') : '', Number(p.trip) > 0 ? 'Trip ' + rm(p.trip) : '']);
         });
         return t;
@@ -3294,9 +3294,9 @@
     var el = row('rwc-row has-act', [
       whoCell(c, sub),
       cell(esc(dateWord(c.month).replace(/^\d+ /, ''))),
-      fig(esc(rm(c.net_profit))),
-      fig(esc(num(c.pct)) + '%'),
-      fig(esc(rm(c.amount))),
+      figCell(esc(rm(c.net_profit))),
+      figCell(esc(num(c.pct)) + '%'),
+      figCell(esc(rm(c.amount))),
       cell(chip(s[0], s[1]) + (c.reason ? '<small class="rw-why">' + esc(ruled(COM_WHY[c.reason], c)) + '</small>' : ''), true)
     ], [dateWord(c.month).replace(/^\d+ /, ''), rm(c.amount)]);
     if (may('team.performance', 'work')) {
@@ -3458,10 +3458,10 @@
       var dep = dp ? (dp.won ? (deptWord(dp.department) || '') + ' won' + (Number(dshare) > 0 ? ' · ' + rm(dshare) : '') : (deptWord(dp.department) || '') + ' did not win') : '—';
       return row('rwmq-row', [
         whoCell({ name: x.word }, me.months ? me.months + (me.months === 1 ? ' final month' : ' final months') : ''),
-        fig(me.average == null ? dash() : esc(num(me.average))),
-        fig(gradeCell(me.grade)),
-        fig(esc(ind), true),
-        fig(esc(dep))
+        figCell(me.average == null ? dash() : esc(num(me.average))),
+        figCell(gradeCell(me.grade)),
+        figCell(esc(ind), true),
+        figCell(esc(dep))
       ], [me.average == null ? '' : num(me.average), me.grade ? gradeWord(me.grade) : '', dp && dp.won ? dep : '']);
     });
     add('periods', 'Bonus and trip', d.periods, ['Period', 'Months at B', 'Shares', 'Bonus', 'Trip'], 'rwmp-row', function (x) {
@@ -3469,17 +3469,17 @@
       var elig = me.eligible ? '' : ruled(WHY[(me.reasons || [])[0]], x.rules) || 'Not eligible';
       return row('rwmp-row', [
         whoCell({ name: x.word }, elig),
-        fig(esc(String(me.months_b || 0)) + '<small> of ' + esc(String(me.months || 0)) + '</small>'),
-        fig(me.units ? esc(num(me.units)) : dash()),
-        fig(money0(me.bonus), true),
-        fig(x.trip_open ? money0(me.trip) : esc('Not open'))
+        figCell(esc(String(me.months_b || 0)) + '<small> of ' + esc(String(me.months || 0)) + '</small>'),
+        figCell(me.units ? esc(num(me.units)) : dash()),
+        figCell(money0(me.bonus), true),
+        figCell(x.trip_open ? money0(me.trip) : esc('Not open'))
       ], [me.units ? num(me.units) + (Number(me.units) === 1 ? ' share' : ' shares') : '', x.trip_open && Number(me.trip) > 0 ? 'Trip ' + rm(me.trip) : '']);
     });
     add('flex', 'Flexible hours', d.flex, ['Month', 'Team', 'You'], 'rwmf-row', function (x) {
       return row('rwmf-row', [
         whoCell({ name: x.next_month }, 'From ' + x.month),
         cell(chip(x.unlocked ? 'Unlocked' : 'Not unlocked', x.unlocked ? 'is-ok' : 'is-off')),
-        fig(x.unlocked ? chip(x.eligible ? 'Eligible' : 'Not eligible', x.eligible ? 'is-ok' : 'is-off') : dash(), true)
+        figCell(x.unlocked ? chip(x.eligible ? 'Eligible' : 'Not eligible', x.eligible ? 'is-ok' : 'is-off') : dash(), true)
       ], [x.unlocked ? 'Unlocked' : 'Not unlocked'], true);
     });
     add('commission', 'Growth commission', d.commissions, ['Deal', 'Net profit', 'Rate', 'Commission', 'State'], 'rwmc-row', function (c) {
@@ -3487,9 +3487,9 @@
       var sub = [dateWord(c.month).replace(/^\d+ /, ''), c.client].filter(Boolean).join(' · ');
       return row('rwmc-row', [
         whoCell({ name: c.description }, sub),
-        fig(esc(rm(c.net_profit))),
-        fig(esc(num(c.pct)) + '%'),
-        fig(esc(rm(c.amount))),
+        figCell(esc(rm(c.net_profit))),
+        figCell(esc(num(c.pct)) + '%'),
+        figCell(esc(rm(c.amount))),
         cell(chip(s[0], s[1]) + (c.reason ? '<small class="rw-why">' + esc(ruled(COM_WHY[c.reason], c)) + '</small>' : ''), true)
       ], [rm(c.amount)]);
     });
