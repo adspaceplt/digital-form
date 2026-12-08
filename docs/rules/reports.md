@@ -166,6 +166,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     who published it (trigger `sm_reports_published_notice`, once a move to
     published; `2026-11-03-report-published-notice.sql`). The client is not
     told: that stays Mark as sent.
+  - Sent by the due day (QR, 2026-12-09): a month's report is sent by the
+    client's Person in charge by `report_due_days` after its period (the
+    7th); past it, not started, a draft, or published and not marked as
+    sent is late (`sm_reports_owed_items` `late`, `unsent`), urgent in
+    Morning watch and the daily email; In review and Confirmed are not.
   - Mark as sent (Reports at Work; `sm_report_sent`, `sm_reports.sent_on` /
     `sent_by`): one date, today by default, never after today nor before
     the period (`bad-date`); filed from and to. The head's Sent fact is the

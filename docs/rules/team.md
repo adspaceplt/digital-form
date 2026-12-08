@@ -145,7 +145,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   - Employee ID (`staff_code`, `^[A-Z0-9]{3,8}$`);
   - department, from the Departments list (below; a segment while four
     choices or fewer, else the select, `ADspaceForm.segFit`);
-  - Position (`designation`);
+  - Position, a row of Settings › People › Positions by its id (`position_id`), its name stamped beside it as `designation` (`position_stamp`; words written apart unlink it), a select of the active ones and the one held, words no position holds shown as typed until one is chosen (`ADspaceAdmin.positionOptions`);
   - `capacity_minutes_week` (entered as hours);
   - Access until (`access_until`, a day in Malaysia, with an optional time
     `access_until_time`, five-minute steps, offered only once a day is set;

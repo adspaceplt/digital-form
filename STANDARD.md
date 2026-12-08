@@ -125,8 +125,9 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   {name} (read only), 4 `campaigns.rate` (the client's price on a booking
   at Lead and above), 5 the drops (`can_*`, `clients.reports`,
   `perf_people.department`), and retiring the empty Intern and Team groups.
-- Overdue reminders on WhatsApp (a template of our own, sent by hand beside
-  the email): mocked up and approved, held. The email reminders are built.
+- Overdue reminders on WhatsApp: built (2026-12-08, `docs/rules/messages.md`);
+  waiting on QR to submit `invoice_payment_overdue` in WhatsApp Manager
+  (`docs/WHATSAPP-SETUP.md`) and choose it in Settings once Meta approves.
 - A supplier's approval email sent by itself on Approve: held until the
   portal's flows are settled; Approve asks
   and the sheet sends at its Send.
