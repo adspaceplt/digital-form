@@ -4685,6 +4685,9 @@ function cardSlugFree(name, self, email) {
 
     task_remind_hours: 3, task_start_days: 2,
 
+    ai_price_image: 0.07, quote_reply_days: 2, quote_details_days: 3, quote_details_close_days: 7,
+    activity_window_days: 7, activity_routine_months: 3, activity_keep_months: 36, jobs_keep_days: 7, send_undo_seconds: 60,
+
     task_past_days: 30,
 
     stage_back_days: 7,
