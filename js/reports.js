@@ -4786,7 +4786,7 @@
      TikTok's. A row names its platform; a row that names none is Meta's. */
   var AD_PLATS = [['meta', 'Meta'], ['tiktok', 'TikTok']];
   function adPlat(a) { return a && a.platform === 'tiktok' ? 'tiktok' : 'meta'; }
-  function adPlatWord(k) { return k === 'tiktok' ? 'TikTok' : 'Meta'; }
+  function adPlatWord(k) { return window.ADspaceAPI.platformWord(k === 'tiktok' ? 'tiktok' : 'meta'); }
   /* Ad accounts (2026-11-17, Example Employment: two ad accounts, Step 1 holding the
      first one's figures alone). Each ad account's own reach, impressions
      and amount spent sit in `ads_totals.accounts`, by its Account ID with

@@ -204,7 +204,7 @@
       y -= S(2) + 2;
       text([v.month_word, group.length > 1 ? group.length + ' scripts' : v.kind_word].filter(Boolean).join(' · '), M, y, small, book, mute);
       y -= S(3);
-      [[L('Video #'), V(nos), L('Platform'), V(v.platform)],
+      [[L('Video #'), V(nos), L('Platform'), V(v.platform && window.ADspaceAPI ? window.ADspaceAPI.platformWord(v.platform) : v.platform)],
        [L('Client/Brand'), V((v.clients || {}).name), L('Language'), V(v.language === 'Malay' ? 'Bahasa Melayu' : v.language)],
        [L('Shooting Date & Time'), V(v.when), L('Venue'), V(v.venue)],
        [L('Est. Shooting Duration'), V(v.duration), L('Cast Members/Talent'), V(v.cast_names)]]
