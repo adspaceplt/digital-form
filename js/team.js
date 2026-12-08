@@ -711,16 +711,18 @@
       return [r.slug, r.name, mine];
     });
     groups.push(['none', 'No group', rows.filter(function (m) { return !placed[m.id]; })]);
-    /* Inactive, expired and removed colleagues leave their group's card and
-       count for one card after the groups, shut until opened (TEAM-5,
-       2026-10-14), as Clients folds Past and Short Links Paused. */
+    /* Colleagues with no access, then former colleagues, leave their
+       group's card and count for a card each after the groups, shut until
+       opened (TEAM-5, 2026-10-14; FORMER COLLEAGUES, 2026-12-08), as
+       Clients folds Past and Short Links Paused. */
     groups.forEach(function (g) { g[2] = g[2].filter(function (m) { return m.active; }); });
-    groups.push(['off', 'Inactive', rows.filter(function (m) { return !m.active; })]);
+    groups.push(['off', 'No access', rows.filter(function (m) { return !m.active && !isFormer(m); })]);
+    groups.push(['former', window.ADspaceWords.line.former, rows.filter(isFormer)]);
     groups.forEach(function (g) {
       if (!g[2].length) return;
       box.appendChild(GRP.section({
         route: 'team', key: g[0], name: g[1], count: g[2].length,
-        shut: !filtered && GRP.shut('team', g[0], g[0] === 'off'),
+        shut: !filtered && GRP.shut('team', g[0], g[0] === 'off' || g[0] === 'former'),
         table: function () {
           var table = GRP.table('team-row' + (state.pk ? ' has-pk' : ''), state.pk ? ['Person', 'Sign-in email', 'Passkeys', '', ''] : ['Person', 'Sign-in email', '', '']);
           /* The members table keeps its own row grid and header rule. */
@@ -779,8 +781,16 @@
     var post = [deptName(m.department_id), m.designation].filter(Boolean).join(', ');
     /* The day access ends, where one is set (TEAM ACCESS EXPIRY). */
     var until = m.active && m.access_until ? 'Until ' + untilWord(m.access_until, m.access_until_time) : '';
-    return [post, until].filter(Boolean).join(' · ');
+    /* The day a former colleague left (FORMER COLLEAGUES, 2026-12-08). */
+    var left = isFormer(m) && m.left_on ? 'Left ' + dayWord(m.left_on) : '';
+    return [post, until, left].filter(Boolean).join(' · ');
   }
+  /* A colleague's status is one of three (QR, 2026-12-08), read from their
+     one row on every draw: Active, No access (still employed, sign-in off;
+     Access expired where their date ran out) and Former (`left_on`, a
+     removal included). */
+  function isFormer(m) { return Boolean(m && (m.left_on || m.removed_at)); }
+  function stateWord(m) { return isFormer(m) ? window.ADspaceWords.line.former : !m.active ? (m.expired_at ? 'Access expired' : 'No access') : ''; }
   /* The database's refusals, in the team's words. */
   var ADMIN_ONLY = 'Only an admin can make a colleague admin, change an admin, or turn an admin tool on or off. Please ask an admin.';
   function teamSaid(e) {
@@ -788,6 +798,8 @@
     if (/own-expiry/.test(t)) return 'You cannot change your own access date. Please ask another admin.';
     if (/expired-date/.test(t)) return 'Set Access until to today or a later date first.';
     if (/past-date/.test(t)) return 'Choose today or a later date.';
+    if (/future-date/.test(t)) return 'Choose today or an earlier date.';
+    if (/^former$|^former\b/.test(t)) return 'Reinstate this colleague first.';
     if (/system-account/.test(t)) return 'The super admin account cannot be changed or removed.';
     if (/super-only/.test(t)) return 'Only the super admin can make or remove an admin. Please ask the super admin.';
     if (/admin-only/.test(t)) return /own group/.test(String(e && e.hint || '')) ? 'Only an admin can change your own group. Please ask an admin.' : ADMIN_ONLY;
@@ -850,9 +862,9 @@
       /* Passkeys (2026-12-02): a column at a desk; on a phone the word joins
          the address's line (laws.md: a column folds into the meta). */
       (state.pk ? '<span class="team-pk" data-pk="' + esc(pkWord(m)) + '">' + pkCell(m) + '</span>' : '') +
-      /* The exception only: Inactive, Access expired, or a card turned off
-         for somebody still working. */
-      '<span class="team-state">' + (!m.active ? '<span class="tone is-off">' + (m.removed_at ? 'Removed' : m.expired_at ? 'Access expired' : 'Inactive') + '</span>'
+      /* The exception only: Former, No access, Access expired, or a card
+         turned off for somebody still working. */
+      '<span class="team-state">' + (!m.active ? '<span class="tone is-off">' + stateWord(m) + '</span>'
         /* A request to reach the console from abroad, waiting on an admin. */
         : abroadWaiting(m.id) ? '<span class="tone is-warn">Overseas request</span>'
         : m.card_on === false ? '<span class="tone is-off">Namecard hidden</span>' : '') + '</span>' +
@@ -881,7 +893,11 @@
               (may('team.invite', 'work') && m.active && m.email && !sysRow ? menuItem('invite', 'Send invitation') : '') +
               /* Access that ended on its date comes back from the Access until
                  pen, so the ⋯ offers no Extend access beside it (TEAM2-8). */
-              (self || !manage || !standCan || m.removed_at || (!m.active && m.expired_at) ? '' : menuItem('state', m.active ? 'Set inactive' : 'Set active')) +
+              (self || !manage || !standCan || isFormer(m) || (!m.active && m.expired_at) ? '' : menuItem('state', m.active ? 'Turn off access' : 'Turn on access')) +
+              /* Former and its way back, Reinstate (QR, 2026-12-08): one
+                 record a person, never a second one. */
+              (self || !manage || !standCan || isFormer(m) ? '' : menuItem('former', 'Set as Former')) +
+              (self || !manage || !standCan || !isFormer(m) || m.erased_at ? '' : menuItem('reinstate', 'Reinstate')) +
               /* Delete (2026-10-14): their work handed over kind by kind,
                  their data kept or their personal details deleted. Once
                  removed, Delete is the permanent one, an admin's (the user,
@@ -902,7 +918,7 @@
       /* Setting somebody active again asks nothing: it is the way back from
          this, and the way back never asks. */
       if (!m.active) { saveMember(m, { active: true }); return; }
-      if (window.ADspaceGroup) window.ADspaceGroup.keep('team', 'off', false);   // the row moves into Inactive: keep it in sight
+      if (window.ADspaceGroup) window.ADspaceGroup.keep('team', 'off', false);   // the row moves into No access: keep it in sight
       /* Somebody who is stood down may still be the person in charge of
          clients and open campaigns, and a client whose person in charge
          cannot sign in is a client nobody is looking after. So the same sheet
@@ -915,12 +931,12 @@
       heldBy(m, function (own, held) {
         var fields = handFields(m, own, held);
         window.ADspaceConfirm.ask({
-          title: 'Set inactive',
-          body: m.name + ' will lose access to every section until they are set active '
-              + 'again here. Their record, their name on past work and everything '
+          title: 'Turn off access',
+          body: m.name + ' will not be able to sign in until their access is turned on '
+              + 'again here. Their details, their name on past work and everything '
               + 'they signed stay as they are.'
               + (fields.length ? ' Choose who takes each kind of their work.' : ''),
-          go: 'Set inactive',
+          go: 'Turn off access',
           tone: 'warn',
           fields: fields.length ? fields : null
         }, function (v) {
@@ -934,19 +950,87 @@
                the way to it (2026-10-27, TEAM-4: "Saved." alone). */
             saveMember(m, { active: false }, function () {
               var kept = keptWord(own, held, v, m.name);
-              var line = m.name + ' set inactive.' + (moved ? ' ' + moved : '') + (kept ? ' ' + kept : '');
+              var line = m.name + '\'s access is turned off.' + (moved ? ' ' + moved : '') + (kept ? ' ' + kept : '');
               if (kept) workMsg(m, line, 'ok'); else msg('teamMsg', line, 'ok');
             });
           });
         });
       });
     });
+    var fmr = el.querySelector('[data-a="former"]');
+    if (fmr) fmr.addEventListener('click', function () { shutMenus(); setFormer(m); });
+    var rst = el.querySelector('[data-a="reinstate"]');
+    if (rst) rst.addEventListener('click', function () { shutMenus(); reinstate(m); });
     var rmv = el.querySelector('[data-a="remove"]');
     if (rmv) rmv.addEventListener('click', function () { shutMenus(); removeMember(m); });
     var prg = el.querySelector('[data-a="purge"]');
     if (prg) prg.addEventListener('click', function () { shutMenus(); purgeMember(m); });
     var inv = el.querySelector('[data-a="invite"]');
     if (inv) inv.addEventListener('click', function () { reinvite(m); });
+  }
+
+  /* Former (QR, 2026-12-08): the colleague left on the day given and keeps
+     their one record; their work is handed over first, as Turn off access
+     hands it, and Reinstate is the way back. */
+  var FORMER_SAID = {
+    own: 'You cannot set yourself as Former. Please ask another admin.',
+    'not-former': 'This colleague is not Former. The latest version is now shown.',
+    erased: 'Their personal details were deleted, so they cannot be reinstated.',
+    'future-date': 'Choose today or an earlier date.',
+    'not-found': 'This colleague is no longer on the list. The latest version is now shown.',
+    denied: 'You do not have permission to change colleagues. Please ask an admin.',
+    former: 'Reinstate this colleague first.',
+    taken: { name: 'That name is already on the list. Rename the other colleague first.',
+             email: 'That email is already on the list. Change the other colleague\'s email first.',
+             staff_code: 'That Employee ID is already on the list. Change the other colleague\'s Employee ID first.' }
+  };
+  function formerSaid(r, where) {
+    var d = (r && r.data) || {};
+    var e = r && r.error;
+    var t = e ? (/function|schema cache/i.test(e.message || '') ? 'This feature is not available yet. Please contact an admin.' : teamSaid(e))
+      : d.error === 'taken' ? (FORMER_SAID.taken[d.field] || clashSaid({ message: 'duplicate' }))
+      : FORMER_SAID[d.error] || teamSaid(d.error);
+    load(function () { msg(where || 'teamMsg', t, 'err'); });
+  }
+  function formerCall(fn, args, then) {
+    db.rpc(fn, args).then(function (r) {
+      if (r.error || (r.data && r.data.error)) { formerSaid(r, rec.id ? 'mrecMsg' : 'teamMsg'); return; }
+      then(r.data || {});
+    }).catch(function () { msg(rec.id ? 'mrecMsg' : 'teamMsg', 'Not saved. Please try again.', 'err'); });
+  }
+  function setFormer(m) {
+    if (window.ADspaceGroup) window.ADspaceGroup.keep('team', 'former', false);
+    heldBy(m, function (own, held) {
+      var fields = handFields(m, own, held);
+      window.ADspaceConfirm.ask({
+        title: 'Set as Former',
+        body: m.name + ' will not be able to sign in, and their namecard will say they have left. '
+            + 'Their details, HR letters, their name on past work and everything they signed stay as they are.'
+            + (fields.length ? ' Choose who takes each kind of their work.' : ''),
+        go: 'Set as Former',
+        tone: 'warn',
+        fields: [{ name: 'left', label: 'Leaving date', type: 'date', max: todayMy(), value: todayMy(), required: true }].concat(fields),
+        check: function (v) { return v.left && v.left > todayMy() ? FORMER_SAID['future-date'] : null; }
+      }, function (v) {
+        v = v && typeof v === 'object' ? v : {};
+        Promise.resolve(handTo(m, own, v, true)).then(function (moved) {
+          if (moved === false) return;
+          formerCall('team_member_set_former', { p_member: m.id, p_left: v.left || todayMy() }, function () {
+            var kept = keptWord(own, held, v, m.name);
+            var line = m.name + ' is now Former.' + (moved ? ' ' + moved : '') + (kept ? ' ' + kept : '');
+            load(function () { if (kept) workMsg(m, line, 'ok'); else msg(rec.id ? 'mrecMsg' : 'teamMsg', line, 'ok'); });
+          });
+        });
+      });
+    });
+  }
+  /* The way back never asks. */
+  function reinstate(m) {
+    formerCall('team_member_reinstate', { p_member: m.id }, function (d) {
+      load(function () {
+        msg(rec.id ? 'mrecMsg' : 'teamMsg', m.name + ' is reinstated' + (d.active ? '.' : ' with no access. Turn on their access when they return to work.'), 'ok');
+      });
+    });
   }
 
   /* A colleague or a group is written only over the row as it was read
@@ -1184,7 +1268,7 @@
           /* Work left with them is said, with the way to hand it over
              (TEAM-3, 2026-10-14): a removed colleague signs in no more. */
           var kept = keptWord(own, held, v, m.name);
-          if (window.ADspaceGroup) window.ADspaceGroup.keep('team', 'off', false);
+          if (window.ADspaceGroup) window.ADspaceGroup.keep('team', 'former', false);   // a removal is Former: keep the row in sight
           var done = v.data === 'erase' ? 'Removed. Their personal details were deleted.' : 'Removed. Their data is kept.';
           load(function () { if (kept) workMsg(m, done + ' ' + kept, 'warn'); else msg('teamMsg', done, 'ok'); });
           return '';
@@ -2575,8 +2659,10 @@
     memberOpener = opener || null;
     $('tmTitle').textContent = 'Add member';
     $('tmSave').textContent = 'Add member';
-    ['tmName', 'tmEmail', 'tmStaff', 'tmUntil', 'tmUntilTime', 'tmMobile'].forEach(function (id) { $(id).value = ''; });
+    ['tmName', 'tmEmail', 'tmStaff', 'tmUntil', 'tmUntilTime', 'tmMobile', 'tmLeft'].forEach(function (id) { $(id).value = ''; });
     $('tmDesig').innerHTML = window.ADspaceAdmin.positionOptions(state.jobs && state.jobs.positions, null, '', 'Not set');
+    $('tmStatus').value = 'active';
+    $('tmLeft').max = todayMy();
     $('tmEmail').readOnly = false;
     fillDept('');
     $('tmUntilRow').hidden = false;
@@ -2588,6 +2674,7 @@
     $('tmInvite').checked = false;
     $('tmInviteLine').hidden = !may('team.invite', 'work');
     fillRolePick(); $('tmRole').value = 'account'; paintRoleSum();
+    paintStatus();
     msg('tmMsg', '');
     window.ADspaceSheet.show($('teamAddBox'), {
       opener: memberOpener,
@@ -2595,6 +2682,18 @@
     });
   }
   $('teamAdd').addEventListener('click', function () { openMemberBox(this); });
+  /* Former: the day they left in the place of the sign-in email, and
+     nothing that signs in or invites (QR, 2026-12-08). */
+  function paintStatus() {
+    var former = $('tmStatus').value === 'former';
+    if (window.ADspaceForm && window.ADspaceForm.segFit) window.ADspaceForm.segFit($('tmStatus'));
+    $('tmEmailWrap').hidden = former;
+    $('tmLeftWrap').hidden = !former;
+    $('tmUntilRow').hidden = former;
+    $('tmInviteLine').hidden = former || !may('team.invite', 'work');
+    if (former && !$('tmLeft').value) $('tmLeft').value = todayMy();
+  }
+  $('tmStatus').addEventListener('change', paintStatus);
   ['input', 'change'].forEach(function (ev) {
     $('tmUntil').addEventListener(ev, function () {
       $('tmUntilTimeBox').hidden = !this.value;
@@ -2687,17 +2786,22 @@
     var staff = ($('tmStaff').value || '').trim().toUpperCase();
     var posId = $('tmDesig').value || null;
     var focusIn = function (id) { if (window.ADspaceForm && window.ADspaceForm.reveal) window.ADspaceForm.reveal($(id)); $(id).focus(); };
+    var former = $('tmStatus').value === 'former';
+    var left = former ? ($('tmLeft').value || '') : '';
     if (!name) { msg('tmMsg', 'Enter a name.', 'err'); $('tmName').focus(); return; }
-    if (!ADspaceWords.emailOk(email)) { msg('tmMsg', 'Enter a valid email address.', 'err'); $('tmEmail').focus(); return; }
+    if (former && !left) { msg('tmMsg', 'Choose the leaving date.', 'err'); $('tmLeft').focus(); return; }
+    if (former && left > todayMy()) { msg('tmMsg', 'Choose today or an earlier date.', 'err'); $('tmLeft').focus(); return; }
+    if (former) email = '';
+    else if (!ADspaceWords.emailOk(email)) { msg('tmMsg', 'Enter a valid email address.', 'err'); $('tmEmail').focus(); return; }
     if (!role) { msg('tmMsg', 'Choose a user group.', 'err'); $('tmRole').focus(); return; }
     /* The HR serial is built from it, so it is letters and digits only. */
     if (staff && !/^[A-Z0-9]{3,8}$/.test(staff)) { msg('tmMsg', 'Enter an Employee ID of 3 to 8 letters or digits.', 'err'); $('tmStaff').focus(); return; }
     var mobile = ($('tmMobile').value || '').trim();
     var mobDigits = mobile.replace(/\D/g, '').length;
     if (mobile && (mobDigits < 8 || mobDigits > 15)) { msg('tmMsg', 'Enter a mobile number of 8 to 15 digits.', 'err'); focusIn('tmMobile'); return; }
-    var fields = { name: name, email: email, role: role, staff_code: staff || null, position_id: posId, designation: posId ? posName(posId) : null,
+    var fields = { name: name, email: email || null, role: role, staff_code: staff || null, position_id: posId, designation: posId ? posName(posId) : null,
                    department_id: $('tmDept').value || null, mobile: mobile || null };
-    var until = $('tmUntil').value || null;
+    var until = former ? null : ($('tmUntil').value || null);
     var untilTime = until ? ($('tmUntilTime').value || null) : null;
     if (until && !aheadMy(until, untilTime)) {
       msg('tmMsg', until < todayMy() ? 'Choose today or a later date.' : 'Choose a later time.', 'err');
@@ -2705,9 +2809,9 @@
     }
     fields.access_until = until;
     fields.access_until_time = untilTime;
-    var invite = may('team.invite', 'work') && $('tmInvite').checked;
+    var invite = !former && may('team.invite', 'work') && $('tmInvite').checked;
     var btn = $('tmSave'); btn.disabled = true;
-    db.from('team_members').insert(Object.assign({ active: true }, fields)).select('id')
+    db.from('team_members').insert(Object.assign(former ? { active: false, left_on: left } : { active: true }, fields)).select('id')
       .then(function (r) {
         btn.disabled = false;
         if (r.error) {
@@ -2715,7 +2819,7 @@
           return;
         }
         var id = r.data && r.data[0] && r.data[0].id;
-        log('team.added', name, email + ' · ' + roleName(role));
+        log('team.added', name, former ? 'Former · left ' + dayWord(left) + ' · ' + roleName(role) : email + ' · ' + roleName(role));
         if (window.ADspaceSheet.clean) window.ADspaceSheet.clean();
         shutMemberBox();
         /* The new colleague's record opens, where everything else is set
@@ -2822,7 +2926,7 @@
     paintRec();
   }
   function stateChip(m) {
-    if (!m.active) return '<span class="chip-state is-off">' + (m.removed_at ? 'Removed' : m.expired_at ? 'Access expired' : 'Inactive') + '</span>';
+    if (!m.active) return '<span class="chip-state is-off">' + stateWord(m) + '</span>';
     return '<span class="chip-state is-ok">Active</span>';
   }
   function fact(label, value) {
@@ -2998,6 +3102,7 @@
   /* What a typed value must be, in the sheet's own words; null when fine. */
   function badValue(k, v) {
     if (k === 'name' && !v) return 'Enter a name.';
+    if (k === 'left_on' && (!v || v > todayMy())) return !v ? 'Choose the leaving date.' : 'Choose today or an earlier date.';
     if (k === 'email' && !ADspaceWords.emailOk(v)) return 'Enter a valid email address.';
     if (k === 'staff_code' && v && !/^[A-Z0-9]{3,8}$/.test(v)) return 'Enter an Employee ID of 3 to 8 letters or digits.';
     if (k === 'capacity_minutes_week' && v !== '' && !(parseFloat(v) >= 0 && parseFloat(v) <= 80)) return 'Enter a weekly capacity from 0 to 80 hours.';
@@ -3056,6 +3161,9 @@
       (state.grid ? accessGroup(m, edit) : '') +
       group('Employment', '<dl class="ovfacts">' +
         word('staff_code', 'Employee ID', m.staff_code) +
+        /* A former colleague's leaving day, moved through the function
+           that set it (FORMER COLLEAGUES, 2026-12-08). */
+        (isFormer(m) && m.left_on ? word('left_on', 'Leaving date', dayWord(m.left_on), !self && may('team', 'manage') && !m.system) : '') +
         pick('department_id', 'Department', [['', 'Not set']].concat(deptChoices(m.department_id)), m.department_id || '', deptName(m.department_id)) +
         positionPick(m, pick) +
         word('capacity_minutes_week', 'Weekly capacity', hoursWord(m.capacity_minutes_week)) + '</dl>') +
@@ -3087,17 +3195,22 @@
       };
       pen.addEventListener('click', function () {
         var raw = k === 'capacity_minutes_week' ? (m[k] == null ? '' : String(Math.round(m[k] / 6) / 10))
-          : k === 'access_until' ? (m.access_until || '') : String(m[k] == null ? '' : m[k]);
+          : k === 'access_until' || k === 'left_on' ? (m[k] || '') : String(m[k] == null ? '' : m[k]);
         val.textContent = raw;
         window.ADspaceAsk.rename(val, pen, {
-          value: raw, type: k === 'access_until' ? 'date' : k === 'capacity_minutes_week' ? 'number' : 'text',
+          value: raw, type: k === 'access_until' || k === 'left_on' ? 'date' : k === 'capacity_minutes_week' ? 'number' : 'text',
           code: k === 'staff_code', label: pen.getAttribute('aria-label').replace(/^Edit /, ''),
-          allowEmpty: ['name', 'email'].indexOf(k) < 0,
+          allowEmpty: ['name', 'email', 'left_on'].indexOf(k) < 0,
           /* A value refused keeps its field open, the refusal under it
              (2026-10-20, TEAM-4). */
           check: function (v) { return badValue(k, norm(v)) || taken(k, norm(v), m) || ''; },
           save: function (v) {
             v = norm(v);
+            if (k === 'left_on') {
+              if (v === (m.left_on || '')) { paneOverview(m, host); return; }
+              formerCall('team_member_set_former', { p_member: m.id, p_left: v }, function () { load(function () { msg('mrecMsg', 'Saved.', 'ok'); }); });
+              return;
+            }
             var f = {};
             if (k === 'capacity_minutes_week') f[k] = v === '' ? null : Math.round(parseFloat(v) * 60);
             /* A new day for access that ended runs to its end: the old

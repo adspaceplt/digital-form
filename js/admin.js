@@ -975,6 +975,12 @@
   function choosable(list) {
     return (list || []).filter(function (m) { return m && !isSystem(m) && m.active !== false && !m.removed_at; });
   }
+  /* Who an HR letter may name (QR, 2026-12-08): every colleague, a former
+     one included (a service or release letter names somebody who left),
+     never a system account. No work picker reads it. */
+  function letterable(list) {
+    return (list || []).filter(function (m) { return m && !isSystem(m); });
+  }
   /* Who is offered for My Work (2026-10-15, the user: contract staff on
      sales take no tasks; 2026-10-18: a colleague at View can do nothing
      with a task). Only a colleague whose group holds My Work at Work or
@@ -7950,6 +7956,7 @@
     glyph: sectionGlyph,
     isSystem: isSystem,
     choosable: choosable,
+    letterable: letterable,
     /* MODULES AND PLAN LIMITS: whether a module is on; the System account's
        own read of the modules and limits (null for anyone else); and a
        fresh read after a switch, the rail and every control redrawn. */
