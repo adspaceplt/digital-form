@@ -57,8 +57,9 @@
      PDF; the type is chosen when a report is started. */
   /* `seg` is the segment's word: the whole name did not fit a phone's
      segment ("just cut short", the user, 2026-09-28). */
-  var TYPES = [{ key: 'social', name: 'Social Media Accounts Report', seg: 'Accounts Report' },
-               { key: 'ads', name: 'Social Media Advertising Report', seg: 'Advertising Report' }];
+  var TYPES = ['social', 'ads'].map(function (k) {
+    return { key: k, name: window.ADspaceWords.en.reportKind[k], seg: window.ADspaceWords.en.reportShort[k] };
+  });
   var TYPE_WORD = {};
   TYPES.forEach(function (t) { TYPE_WORD[t.key] = t.name; });
   /* An account's platform is Settings' one list (PLATFORMS, 2026-12-08),
