@@ -812,7 +812,7 @@
     });
   }
   /* What the sheet typed that the colleague's record lacks (the NRIC, the
-     join date), saved to the record at Issue while Save to record is
+     join date), saved to the record at Issue while Save to Personnel is
      ticked, so it is typed once (QR, 2026-12-09). Drawn only where the
      viewer may write Personnel; the save is Personnel's own. */
   function ndKeeps(t, v) {
@@ -997,7 +997,7 @@
       ndKeep(v.member, keep).then(function (kept) {
         var warn = d.shareFail || !kept;
         if (done) done(d.serial + (d.repeat ? ' was already issued.' : ' issued.') + (d.shareFail ? ' Not shared. Share it from its ⋯.' : '') +
-          (kept ? '' : ' Not saved to the record. Add it in Personnel.'), warn ? 'warn' : 'ok');
+          (kept ? '' : ' Not saved to Personnel. Please enter it there.'), warn ? 'warn' : 'ok');
         /* Once issued, the document's record: its next step and its track. */
         record({ id: d.id, done: done });
       });
