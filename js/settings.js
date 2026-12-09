@@ -883,14 +883,14 @@
       ['office', 'Office', ['hours', 'holidays']],
       ['accounting', 'Accounting', ['tax', 'taxcodes', 'bukku', 'posacct']]]],
     ['portal', 'Portal', [['general', 'Switches', ['portalai', 'portalemail', 'portalwa']],
-      ['access', 'Security and privacy', ['delreq', 'idle', 'actkeep', 'demo'], ['reveal']],
+      ['access', 'Security and privacy', ['idle', 'actkeep', 'demo'], ['reveal']],
       ['pages', 'Pages and notices', ['pages', 'build', 'announce', 'notice']],
       ['usage', 'Usage', ['usage', 'aiuse'], ['prices']]]],
     /* Messages: what is sent, then every email's and WhatsApp's wording
        with the mailboxes replies go to. */
     ['messages', 'Messages', [['auto', 'Sending', ['automail', 'autowa', 'clientmailon', 'clientwaon', 'quotewa'], ['resend', 'sendundo']],
       ['wording', 'Wording', ['mailboxes', 'mail', 'whatsapp', 'meetmsg']]]],
-    ['work', 'Work', [['mywork', 'My Work', ['due', 'nudge', 'timely', 'tasktpl', 'outstation']],
+    ['work', 'Work', [['mywork', 'My Work', ['due', 'nudge', 'timely', 'outstation']],
       ['reports', 'Reports', ['platforms', 'meta', 'postlinks', 'bench']],
       /* Morning watch watches clients (no contact, content waiting). */
       ['clients', 'Clients', ['followup', 'feedback', 'industries', 'watch', 'analytics'], ['details']],
@@ -899,9 +899,9 @@
        read from Team's script, then Add role; first on the page. */
     ['people', 'People', [['roles', 'Roles and access', ROLE_IDS],
       ['organisation', 'Organisation', ['depts', 'positions']],
-      ['hiring', 'Hiring', ['hiring', 'hirsources', 'scorecards', 'voice', 'voicesets', 'welcomekit']],
+      ['hiring', 'Hiring', ['hiring', 'hirsources', 'voice', 'welcomekit']],
       ['hr', 'HR', ['perf-months', 'leavenotice', 'healthcheck', 'autocount']],
-      ['assets', 'Assets', ['asttypes', 'astloans', 'astpay', 'astdecide', 'astqr']]]],
+      ['assets', 'Assets', ['asttypes', 'astloans', 'astpay', 'astdecide']]]],
     /* Documents keeps no letter, HR document or type of its own: each is
        a standard document under Document templates (item 10, 2026-12-05). */
     ['templates', 'Templates', [['documents', 'Documents', ['doctpl', 'tpl-quotation-terms', 'wording', 'astterms']],
@@ -936,6 +936,23 @@
      names: the card that holds its rows now. */
   var OLD_CARD = { country: 'identity', numbering: 'identity', colleagues: 'auto', emails: 'wording', whatsapp: 'wording', platforms: 'reports',
     jobs: 'organisation', voice: 'hiring', performance: 'hr', damage: 'assets' };
+  /* A working tool that left Settings for its section (the Settings
+     review R3, QR 2026-12-09): an address naming its row (`open=`) goes
+     to that section and opens it there; Delete requests opens its queue,
+     the rail's own mark. */
+  var TOOL_HOME = { tasktpl: 'work', scorecards: 'team&tab=hiring', voicesets: 'team&tab=hiring', astqr: 'team&tab=assets', delreq: '' };
+  function toolHome(id) {
+    var A = window.ADspaceAdmin;
+    if (id === 'delreq') { if (window.ADspaceDelReq) window.ADspaceDelReq.open(); return; }
+    var home = TOOL_HOME[id], sec = home.split('&')[0];
+    history.replaceState(null, '', '/admin/?s=' + home);
+    if (A && A.show) A.show(sec === 'work' ? 'work' : sec);
+    var tries = 0;
+    (function again() {
+      if (bridge.openTool && bridge.openTool(id, null)) return;
+      if (++tries < 40) setTimeout(again, 250);
+    })();
+  }
   var OLD_ROW = { prefixes: 'numbers', numbering: 'numbers', tripno: 'numbers', ids: 'numbers', quoteno: 'numbers', docno: 'numbers', payno: 'numbers',
     astno: 'numbers', dmgno: 'numbers', teammail: 'nudge', healthkeep: 'actkeep', astcheck: 'astloans', 'ag-reg': 'ag-names', 'ag-map': 'ag-address', 'ag-icons': 'ag-wordmark', 'ag-mail': 'ag-wordmark',
     'ag-money': 'ag-country', 'ag-tax': 'ag-country', posmeth: 'posacct', leftout: 'bukku', abroadays: 'idle', dbplan: 'usage',
@@ -3992,6 +4009,7 @@
     /* A row named by the address (`open=`, the Dashboard's Deploy key
        row) takes the focus once its page is drawn. */
     wantRow = new URLSearchParams(location.search).get('open') || '';
+    if (Object.prototype.hasOwnProperty.call(TOOL_HOME, wantRow)) { var tool = wantRow; wantRow = ''; toolHome(tool); return; }
     var M = window.ADspaceMoney;
     paint();
     if (wantRow) focusRow(wantRow);
