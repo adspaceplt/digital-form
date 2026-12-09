@@ -524,26 +524,22 @@
     }).catch(() => null);
   }
 
-  /* The platforms (PLATFORMS, 2026-12-08): Settings' one list, read once a
-     visit through `platforms_list`, the one copy every page reads.
+  /* The platforms (PLATFORMS, 2026-12-08; by key, 2026-12-09): Settings'
+     one list, read once a visit with the reference lists (`reference_lists`,
+     open to a page signed out too), the one copy every page reads.
      `platforms()` answers a promise of the rows (`true` reads again, after
-     Settings changed it); `platformKey`, `platformWord` and `platformList`
-     read what was last fetched. A value the list does not hold (an older
-     row, a typed name) reads as it was written. */
-  let platRows = null, platAsk = null;
+     Settings changed it); `platformKey`, `platformWord`, `platformList` and
+     `platformGlyph` read what was last fetched. A value the list does not
+     hold (an older row, a typed name) reads as it was written. */
+  let platRows = null;
   function platforms(again) {
     if (platRows && !again) return Promise.resolve(platRows);
-    if (platAsk && !again) return platAsk;
-    platAsk = Promise.resolve().then(() => {
-      if (!client) return { data: [] };
-      return client.rpc('platforms_list');
-    }).then((r) => {
-      if (r.error || !Array.isArray(r.data)) throw r.error || new Error('platforms');
-      platRows = r.data;
-      platAsk = null;
+    if (again) listsRead = null;
+    return lists().then((d) => {
+      if (!Array.isArray(d.platforms)) throw new Error('platforms');
+      platRows = d.platforms;
       return platRows;
-    }).catch((e) => { platAsk = null; throw e; });
-    return platAsk;
+    });
   }
   function platformRow(v) {
     const s = String(v == null ? '' : v).trim().toLowerCase();
@@ -561,6 +557,8 @@
   /* The platforms offered: active, of a kind (`social`, `ads`) where one
      is named, in Settings' order; `held` keys stay offered on the record
      that holds them while set inactive. */
+  /* The glyph a platform is drawn with (`ADspaceIcons`), by key, name or alias. */
+  function platformGlyph(v) { const p = platformRow(v); return p ? (p.glyph || '') : ''; }
   function platformList(kind, held) {
     const keep = [].concat(held || []);
     return (platRows || []).filter((p) => (!kind || p[kind]) && (p.active || keep.indexOf(p.key) > -1));
@@ -589,6 +587,7 @@
     platformKey,
     platformWord,
     platformList,
+    platformGlyph,
     readPages,
     openStored,
     fileOf,

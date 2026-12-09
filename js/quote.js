@@ -91,7 +91,7 @@
         secContact: 'Contact person', secBiz: 'Business registration', secBrand: 'Brand', secStart: 'Commencement',
         kind: 'Registering as', kinds: [['company', 'Company'], ['soleprop', 'Sole / Partnership']],
         brn: 'Business Registration No.', brnPh: '12 digits', legal: 'Registered Company Name', site: 'Website', noSite: 'No website',
-        plat: 'Platform', plats: [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['xhs', 'rednote']],
+        plat: 'Platform',
         handle: 'Social media account', comments: 'Comments',
         say: { brn: window.ADspaceWords.en.brnBad,
           toSole: 'This number is registered to a sole proprietorship or partnership, not a company.',
@@ -211,7 +211,7 @@
       },
       lostT: 'Quotation not found', lostP: 'Please check the link, or request a new quotation.',
       offT: window.ADspaceWords.en.failTitle, offP: 'Please refresh the page, or contact ' + AGENCY.trading_name + ' on WhatsApp.',
-      plat: { meta: 'Facebook and Instagram', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' },
+      metaPlat: 'Facebook and Instagram',
       lang3: { en: 'English', zh: '中文', ms: 'Bahasa Melayu' }
     },
     zh: {
@@ -378,7 +378,7 @@
       },
       lostT: '找不到报价', lostP: '请检查链接，或申请新的报价。',
       offT: window.ADspaceWords.zh.failTitle, offP: '请刷新页面，或通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
-      plat: { meta: 'Facebook 与 Instagram', tiktok: 'TikTok', rednote: '小红书', linkedin: 'LinkedIn' },
+      metaPlat: 'Facebook 与 Instagram',
       lang3: { en: 'English', zh: '中文', ms: '马来文' }
     }
   };  /* A form in steps says its step, Back, Continue, Start and What to expect
@@ -779,7 +779,7 @@
   function platsHtml() {
     var I = window.ADspaceIcons;
     return '<div class="qs-chips qs-two qs-plats">' + CAT.platforms.map(function (k) {
-      return chip('plat', k, S.platforms.indexOf(k) >= 0, t().plat[k] || k, I && I.mark ? I.mark(k) : '');
+      return chip('plat', k, S.platforms.indexOf(k) >= 0, platW(k), I && I.mark ? I.mark(k) : '');
     }).join('') + '</div>';
   }
   function paintPlan() {
@@ -890,6 +890,12 @@
   var GROUPS = ['registration', 'industry', 'online', 'commence'];
   var FIELD_IDS = ['qsKind', 'qsBrn', 'qsLegal', 'qsInd', 'qsSite', 'qsNoSite', 'qsPlat', 'qsHandle', 'qsStart', 'qsStartOn'];
   function pair(a, b) { return '<div class="qs-duo">' + a + b + '</div>'; }
+  /* A platform's word: Settings' one list (`ADspaceAPI`) in the page's
+     language, by key, a name or an older key (rednote) read as its key;
+     Meta's management reads as the two it covers. */
+  function platW(k) { return API.platformKey(k) === 'meta' ? t().metaPlat : API.platformWord(k, lang); }
+  /* The platforms a social media account is given on (`quote_intake_check`). */
+  function handlePlats() { return ['instagram', 'facebook', 'tiktok', 'xhs'].map(function (k) { return [k, platW(k)]; }); }
   function opts(list, cur) {
     return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
   }
@@ -908,7 +914,7 @@
     return '<div id="qsSiteBox"' + (c.no_site ? ' hidden' : '') + '>' +
       field('qsSite', k.site, false, '<input class="input" id="qsSite" type="url" inputmode="url" autocomplete="url" placeholder="' + window.ADSPACE_CONFIG.examples.domain + '" value="' + esc(c.website) + '">') + '</div>' +
       '<label class="qs-consent"><input type="checkbox" id="qsNoSite"' + (c.no_site ? ' checked' : '') + '>' + MARK + '<span class="qs-text">' + esc(k.noSite) + '</span></label>' +
-      pair(field('qsPlat', k.plat, false, '<select class="select" id="qsPlat">' + opts(k.plats, c.platform || 'instagram') + '</select>'),
+      pair(field('qsPlat', k.plat, false, '<select class="select" id="qsPlat">' + opts(handlePlats(), c.platform || 'instagram') + '</select>'),
         field('qsHandle', k.handle, false, '<input class="input" id="qsHandle" autocomplete="off" autocapitalize="none" placeholder="@' + AGENCY.trading_name.toLowerCase() + '" value="' + esc(c.handle) + '">'));
   }
   function commenceHtml(c) {
@@ -1256,7 +1262,7 @@
       var m = (plan.mix || [])[Number(sel.mix) || 0];
       out.push(['pieces', f(w.piecesN, { n: plan.contents }) + (m ? (lang === 'zh' ? '：' : '; ') + mixShort(m) : '')]);
     }
-    if ((sel.platforms || []).length) out.push(['device', sel.platforms.map(function (k) { return w.plat[k] || k; }).join(lang === 'zh' ? '、' : ', ')]);
+    if ((sel.platforms || []).length) out.push(['device', sel.platforms.map(platW).join(lang === 'zh' ? '、' : ', ')]);
     if (sel.budget != null && (!plan || Number(sel.budget) !== 0 || plan.ad_budget)) out.push(['planads', w.need.ads[0]]);
     var named = function (slug) {
       var all = CAT ? [].concat(CAT.contents || [], CAT.files || [], CAT.verify || [], CAT.koc || []) : [];
@@ -1503,7 +1509,7 @@
     h += sec(w.platsH, '<div class="qs-chips qs-two qs-plats">' + CAT.platforms.map(function (k) {
       var on = CH.sel.platforms.indexOf(k) >= 0;
       return '<label class="qs-chip' + (on ? ' is-on' : '') + '"><input type="checkbox" name="chplat" value="' + esc(k) + '"' + (on ? ' checked' : '') + '><span class="qs-text">' +
-        '<span class="qs-lead-mark">' + (I && I.mark ? I.mark(k) : '') + '</span><span class="qs-chip-w">' + esc(w.plat[k] || k) + '</span>' +
+        '<span class="qs-lead-mark">' + (I && I.mark ? I.mark(k) : '') + '</span><span class="qs-chip-w">' + esc(platW(k)) + '</span>' +
         (notes[k] ? '<small class="qs-price" data-chnote="' + esc(k) + '">' + esc(notes[k]) + '</small>' : '') + '</span>' + MARK + '</label>';
     }).join('') + '</div>');
     h += '<div class="qs-xbox" id="qsChFilesBox">' + chFilesHtml() + '</div>';
@@ -2011,7 +2017,7 @@
     var c = x.cat || CAT || {}, w = t();
     var find = function (list) { return (list || []).filter(function (o) { return o.slug === x.slug; })[0]; };
     if (x.kind === 'plan' || x.kind === 'mix') { var p = find(c.plans); return p ? f(w.plan, { p: p.plan }) : ''; }
-    if (x.kind === 'platform') return w.plat[x.slug] || '';
+    if (x.kind === 'platform') return platW(x.slug);
     if (x.kind === 'term') return x.slug || '';
     var o = find(c.contents) || (x.kind === 'once' || x.kind === 'cap' ? find(c.verify) || find(c.files) || find(c.koc) : null);
     return !o ? '' : o.kind ? contentName(o) : (lang === 'zh' && FILE_ZH[o.name]) || o.name;
@@ -2034,7 +2040,7 @@
   function prune() {
     if (!CAT) return;
     if (S.plan && !planOf()) S.plan = null;
-    S.platforms = S.platforms.filter(function (k) { return CAT.platforms.indexOf(k) >= 0; });
+    S.platforms = S.platforms.map(API.platformKey).filter(function (k) { return CAT.platforms.indexOf(k) >= 0; });
     var p = planOf();
     if (p) {
       var ok = extrasOf(p).map(function (c) { return c.slug; });
@@ -2534,7 +2540,7 @@
     // A plan with ads carries its own budget: not Advertising asked.
     var sp = CAT && sel.plan ? CAT.plans.filter(function (x) { return x.slug === sel.plan; })[0] : null;
     S.need = { social: Boolean(sel.plan), ads: sel.budget != null && !(sp && sp.ads), content: false, koc: false, verify: false };
-    S.plan = sel.plan || null; S.mix = Number(sel.mix) || 0; S.platforms = (sel.platforms || ['meta']).slice(); S.extra = sel.extra || {};
+    S.plan = sel.plan || null; S.mix = Number(sel.mix) || 0; S.platforms = (sel.platforms || ['meta']).map(API.platformKey); S.extra = sel.extra || {};
     S.langs = (sel.langs || ['en']).slice(); S.translate = Boolean(sel.translate) && S.langs.length > 1; S.budget = sel.budget == null ? null : Number(sel.budget);
     S.term = TERMS.indexOf(Number(sel.term)) >= 0 ? Number(sel.term) : 12; S.once = {}; S.files = {}; S.koc = ''; S.kol = false; S.verify = [];
     (sel.once || []).forEach(function (o) {
@@ -2558,7 +2564,7 @@
     }).catch(function () {});
     /* The figures a page prints (Contact within) are read before the first
        paint, so a signed quotation never shows the default first. */
-    var figs = MON.load ? MON.load() : Promise.resolve();
+    var figs = Promise.all([MON.load ? MON.load() : null, API.platforms().catch(function () { return []; })]);
     db.rpc('quote_catalogue').then(function (r) { return figs.then(function () { return r; }, function () { return r; }); }).then(function (r) {
       var d = r && r.data;
       if (r.error || !d || d.error) { paint.off = true; CAT = null; paint(); return; }

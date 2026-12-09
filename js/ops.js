@@ -1355,7 +1355,7 @@
           rows.push({ key: 'rep:' + r.id, section: 'reports', at: r.submitted_at, late: late, client: r.client_id,
             age: late ? lateWord(due) : '',
             title: r.brand_name || (r.clients && r.clients.name) || 'Client', state: 'Pending review',
-            meta: [r.kind === 'ads' ? 'Advertising Report' : 'Accounts Report', wholeMonth(r.period_start, r.period_end) ? CK.month(r.period_start)
+            meta: [REPORT_WORD[r.kind] || REPORT_WORD.social, wholeMonth(r.period_start, r.period_end) ? CK.month(r.period_start)
               : (SM && SM.periodWord ? SM.periodWord(r.period_start, r.period_end) : '')].filter(Boolean).join(' · '),
             url: '/admin/?s=reports&report=' + encodeURIComponent(r.id) });
         });
@@ -3778,8 +3778,8 @@
      before, Start report makes it on the month's own span (a month starting
      on the 16th runs to the 15th), as New report in Reports does. */
   var REPORT_KIND = { report_social: 'social', report_ads: 'ads' };
-  var REPORT_WORD = { social: 'Accounts Report', ads: 'Advertising Report' };
-  var REPORT_STATE = { draft: 'Draft', review: 'In review', confirmed: 'Confirmed', published: 'Published' };
+  var REPORT_WORD = window.ADspaceWords.en.reportShort;
+  var REPORT_STATE = window.ADspaceWords.line.reportState;
   var REPORT_SAID = {
     'month-gate': 'Its month in My Work does not include this report.',
     'denied': 'You do not have permission to start this report. Please ask an admin.',
