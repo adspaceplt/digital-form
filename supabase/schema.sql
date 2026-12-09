@@ -7054,6 +7054,11 @@ begin
   end if;
 end $$;
 
+-- Re-run guard (departments by id, 2026-12-09): the review sheet's department,
+-- dropped by 2026-12-09-departments-by-id.sql below, stands again for the
+-- move that follows, which reads it; that file drops it again.
+alter table public.perf_people add column if not exists department text;
+
 /* (1) What the review sheet held moves to the team row, once. */
 update public.team_members t
    set department = coalesce(t.department, pp.department),
@@ -93916,7 +93921,38 @@ create policy campaign_option_platforms_read on public.campaign_option_platforms
 
 /* A booking's platforms as keys, each once, in the order given; a word the
    list does not hold is refused. */
+create or replace function public.campaign_options_platforms()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_keys text[] := '{}';
+  v_s text; v_k text;
+begin
+  if tg_op = 'UPDATE' and new.platforms is not distinct from old.platforms then return new; end if;
+  foreach v_s in array string_to_array(coalesce(new.platforms, ''), ',') loop
+    if btrim(v_s) = '' then continue; end if;
+    v_k := public.platform_key(v_s);
+    if v_k is null then raise exception 'bad-platform' using errcode = '23514'; end if;
+    if not v_k = any (v_keys) then v_keys := v_keys || v_k; end if;
+  end loop;
+  new.platforms := array_to_string(v_keys, ', ');
+  return new;
+end $$;
+revoke all on function public.campaign_options_platforms() from public, anon, authenticated;
 
+create or replace function public.campaign_options_platforms_sync()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' and new.platforms is not distinct from old.platforms then return null; end if;
+  delete from public.campaign_option_platforms c where c.option_id = new.id;
+  insert into public.campaign_option_platforms (option_id, platform, position)
+  select new.id, btrim(s), n from unnest(string_to_array(coalesce(new.platforms, ''), ',')) with ordinality u(s, n)
+   where btrim(s) <> ''
+  on conflict do nothing;
+  return null;
+end $$;
+revoke all on function public.campaign_options_platforms_sync() from public, anon, authenticated;
 
 drop trigger if exists campaign_options_platforms on public.campaign_options;
 create trigger campaign_options_platforms before insert or update on public.campaign_options
