@@ -35,7 +35,7 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     confirmed, and keeps that number for life: an edit after issue is its
     next revision, kept in its history, never -R1 (QR, 2026-12-08;
     `docs/rules/services.md`; the `request` row of `id_formats`, set in
-    Settings, Work: Numbering, Request and quotation numbers).
+    Settings, Agency, Identity: Numbers and references, Request and quotation numbers).
   - a document from a template `ADP/{prefix}{YYMM}-{n}` in its series
     (Letters `LTR`, Internal forms `INT`, Documents `DOC`; `id_formats`
     `doc_letter`, `doc_internal`, `doc_standard`, 3 to 6 digits, Settings,
@@ -45,9 +45,9 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     WO-2612-C01), no sequence of its
     own, so the two always match, one a quotation (`work_order_ref`; the
     user, 2026-12-04: "WO-{quotation serial}");
-  - an asset `AST-0001` (`id_formats` `asset`, 4 digits, 2 to 6, a running count, the next number above every one in use, its separator Hyphen or None, `id_ref_next`; Settings, Work: Numbering, Asset numbers; `docs/rules/assets.md`; the user's approved mockups, 2026-12-05);
-  - a payment link at /pos `ADP/{prefix}{YYMM}-{n}` (`id_formats` `payment`, PAY, 4 digits, 3 to 6, counted a month, taken at creation; Settings, Work: Numbering, Payment numbers; `docs/rules/payments.md`);
-  - the house heads are settings (D1, QR 2026-12-07): `ADP` (`id_formats` `portal`), `ADHR` (`hr`) and a quotation's `QT` (`quote`), Settings, Agency: Identity, Reference prefixes (Numbering's card holds eight rows), read where a reference is made by `ref_head(kind)` and on a page by `ADspaceAdmin.refHeads(rows)` from `id_formats_list`, never typed; what reads or checks a reference reads any head of 1 to 6 capitals, so one already issued keeps its form (`2026-12-07-reference-prefixes.sql`, `possql`, `reqrefsql`);
+  - an asset `AST-0001` (`id_formats` `asset`, 4 digits, 2 to 6, a running count, the next number above every one in use, its separator Hyphen or None, `id_ref_next`; Settings, Agency, Identity: Numbers and references, Asset numbers; `docs/rules/assets.md`; the user's approved mockups, 2026-12-05);
+  - a payment link at /pos `ADP/{prefix}{YYMM}-{n}` (`id_formats` `payment`, PAY, 4 digits, 3 to 6, counted a month, taken at creation; Settings, Agency, Identity: Numbers and references, Payment numbers; `docs/rules/payments.md`);
+  - the house heads are settings (D1, QR 2026-12-07): `ADP` (`id_formats` `portal`), `ADHR` (`hr`) and a quotation's `QT` (`quote`), Settings, Agency, Identity: Numbers and references, Reference prefixes, read where a reference is made by `ref_head(kind)` and on a page by `ADspaceAdmin.refHeads(rows)` from `id_formats_list`, never typed; what reads or checks a reference reads any head of 1 to 6 capitals, so one already issued keeps its form (`2026-12-07-reference-prefixes.sql`, `possql`, `reqrefsql`);
   - A new reference follows the house scheme (the user, 2026-11-26):
     the shortest prefix is the top of the structure and the longer ones
     hang under it. `ADP` names what the ADspace Digital Portal issued;

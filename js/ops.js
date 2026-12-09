@@ -1370,8 +1370,8 @@
       return r.error || !r.data || r.data.error ? { error: r.error || r.data } : { data: r.data.rows || [] };
     }), 'Hiring').then(function (list) {
       (list || []).forEach(function (c) {
-        rows.push({ key: 'hir:' + c.id, section: 'team', at: c.at, title: c.name, state: HIR.STEP[c.step] || '',
-          meta: c.position, url: '/admin/?s=team&tab=hiring&candidate=' + encodeURIComponent(c.id) });
+        rows.push({ key: 'hir:' + c.id, section: 'hiring', at: c.at, title: c.name, state: HIR.STEP[c.step] || '',
+          meta: c.position, url: '/admin/?s=hiring&candidate=' + encodeURIComponent(c.id) });
       });
     }));
     /* A Delete pressed at Edit waits on an admin (js/delreq.js): each
