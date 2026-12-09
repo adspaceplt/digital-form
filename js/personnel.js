@@ -283,9 +283,7 @@
   // ---- Reading a record --------------------------------------------------------------
   /* The record read first: a group a section, each answer as a fact; a
      required answer missing reads Not set in warn. */
-  /* A fact the colleague's Profile already says above (their email, their
-     mobile) is said once: the record's own copy is drawn only where it
-     differs (QR, 2026-12-09). The edit sheet keeps every field. */
+  /* Said once on Profile: drawn only where it differs (2026-12-09). */
   function sameAs(k, v, shown) {
     if (!shown || v == null || v === '' || shown[k] == null) return false;
     if (k === 'email') return String(v).trim().toLowerCase() === String(shown.email).trim().toLowerCase();
@@ -426,15 +424,13 @@
       '<button class="btn btn-sm" type="button" data-p="salary">View</button>');
   }
 
-  // ---- Team: a colleague's Personnel tab ---------------------------------------------
+  // ---- Team: a colleague's employee record, a part of Profile ---------------------------------------------
   var team = { m: null, host: null, rec: null, live: null, probation: null, people: [], shown: null };
   function paneTeam(m, host, live, people, shown) {
     team.people = people || [];
     team.m = m; team.host = host; team.live = live; team.shown = shown || null;
     if (!team.rec || team.rec.member !== m.id) team.rec = null;
     host.innerHTML = '<div class="panel mrec-card prs-card" data-trace><div class="msg" id="prsMsg"></div><div id="prsBox"></div></div>';
-    /* Drawn at once from the record as last read, so a save above it never
-       empties it while it is read again. */
     if (!team.rec) UI.skeleton($('prsBox'), 4); else paintTeam();
     var lists = refs();
     call('personnel_get', { p_member: m.id }, function (d) { lists.then(function (ok) {

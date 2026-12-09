@@ -2757,11 +2757,7 @@
      Documents, Health, each drawn only where its section is readable. The list stays the way in; Back returns to it. */
   var rec = { id: null, pane: 'overview', seq: 0 };
   var BACK = window.ADspaceIcons.glyph('back');  /* the one way back every record draws (`.backlink`) */
-  /* One Profile (QR, 2026-12-09: "so many tabs … too complex"): what
-     Overview, Personnel and Onboarding held as three tabs is one pane, each
-     part drawn only where it is readable. The key stays `overview`, so a
-     link without `mtab=` still opens it; `mtab=personnel` and
-     `mtab=onboarding` open Profile at that part. */
+  /* One Profile (QR, 2026-12-09): docs/rules/team.md. */
   var PANES = [['overview', 'Profile'], ['work', 'Work'], ['documents', 'Documents'], ['health', 'Health']];
   var REC_PARTS = ['personnel', 'onboarding'];
   function partOk(k) {
@@ -2902,10 +2898,7 @@
     if (rec.pane === 'health') return paneHealth(m, host, live);
     paneProfile(m, host, live);
   }
-  /* Profile: the colleague's own facts, then the employee record and the
-     Onboarding Checklist as parts under them, each its own card, read and
-     refused on its own. A fact the facts above say is not said again in the
-     record (`shown`). */
+  /* Each part its own card, read and refused alone; `shown` is said once. */
   function paneProfile(m, host, live) {
     var parts = REC_PARTS.filter(partOk);
     host.innerHTML = '<div class="mrec-profile"><div id="mrecOv"></div>' +
