@@ -456,7 +456,7 @@
     periodNote: function (n) { return n + ' months of the monthly fee, plus one-time fees. Advertising budget not included.'; },
     bukkuPart: function (r, l) {
       var n = function (k) { return k + (k === 1 ? ' entry is' : ' entries are'); };
-      return (!l ? 'Earlier months are still to be read from Bukku.' : (r ? 'Read ' + n(r).replace(/ (is|are)$/, '') + ' from Bukku. ' : '') + n(l) + ' still to be read' + (r ? '' : ' from Bukku') + '.') + ' Please try again to read the rest.';
+      return (!l ? 'Earlier months are still to be read from Bukku.' : (r ? 'Read ' + n(r).replace(/ (is|are)$/, '') + ' from Bukku. ' : '') + n(l) + ' still to be read' + (r ? '' : ' from Bukku') + '.') + ' Please try again.';
     },
     checked: function (n, zh) { n = Math.floor(Number(n)); return zh ? '已核验' + n + '次' : n === 1 ? 'Checked once' : 'Checked ' + n + ' times'; },
     /* A sign-in's code step, the console's and the client portal's alike

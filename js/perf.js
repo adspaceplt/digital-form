@@ -1297,7 +1297,7 @@
     var out = k === 'timeline' ? Number(f.left_out) || 0 : 0;
     var outLine = out ? '<p class="perf-quiet">' + out + (out === 1 ? ' deadline not counted: the task was entered after it.'
       : ' deadlines not counted: each task was entered after its deadline.') + '</p>' : '';
-    if (!n) return '<p class="perf-quiet">My Work: No data</p>' + outLine;
+    if (!n) return '<p class="perf-quiet">No tasks in My Work this month.</p>' + outLine;
     /* One line in a half-width column; the whole sentence is its name. */
     words = OPS_WORDS[k][n === 1 ? 0 : 1];
     return '<button class="linkbtn perf-use" type="button" data-rate="' + k + '" data-v="' + Math.round(ok / n * 1000) / 10 + '"' +
