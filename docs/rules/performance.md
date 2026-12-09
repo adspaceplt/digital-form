@@ -202,13 +202,24 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - The review sheet reads Rates behind the scores above Scores (the user,
   2026-10-11: the rates suggest the points): each rate a percentage
   management types, and Save works out each category's suggested points
-  from them (`perf_calc` `suggested`), never the score. Two carry what My
-  Work knows (`perf_ops_rate`, `2026-10-11-review-my-work-figures.sql`), a
-  press making it the rate: On-time posting, the content tasks the
-  colleague owns whose post date fell in the month (MYT) and has passed, and
-  how many went live by its day; Timeline adherence, the tasks they own
-  that reached their review in the month, and how many by every deadline
-  they had (My Work's late rule).
+  from them (`perf_calc` `suggested`), never the score. Three carry what My
+  Work knows, a press making it the rate, each counted only on the time
+  the colleague held the task (its owner rows, assigned to ended; one rule
+  for everyone, strictly, no grace day; HELD TIME, QR, 2026-12-09,
+  `2026-12-09-performance-held-time.sql`, `perf_ops_rate`): On-time
+  posting, posts on a workflow with Live whose post day (MYT) fell in the
+  month and has passed, that they held before it went live (else by the
+  end of its day), met where live (Live or past it) by its day or handed
+  on before it with every deadline of the month they held on it met;
+  Timeline adherence, every first draft (met at internal review or
+  beyond), final and priority deadline (at client review or beyond) on a
+  workflow with a client review whose day fell in the month and passed,
+  charged to whoever held the task when it was met on time, else when its
+  day ended, and nobody's where nobody held it then; Response within SLA,
+  every internal review and revision visit that ended in the month,
+  charged to whoever held it as it began, met within `sla_internal_review_hours`
+  (72) or `sla_revision_hours` (48), Performance settings from a quarter
+  (Months, Response limits). Nothing counted reads My Work: No data, never 0.
   Client satisfaction carries the month's client feedback the same way
   (`perf_ops_rate` `satisfaction`, `2026-11-27-feedback-satisfaction-rate.sql`):
   the account manager question of the answers submitted in the month (MYT)
