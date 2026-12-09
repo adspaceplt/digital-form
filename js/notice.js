@@ -3,7 +3,7 @@
  * in-app notifications to all members, or to specific team member(s)").
  * Team: Notices (`team.notice`, granted: an admin's by itself, any other
  * group's once set) opens the list from the account menu: every notice sent,
- * newest first, whom it went to and how many have read it, with Withdraw
+ * newest first, whom it went to and how many have read it, with Edit, Withdraw
  * (asked; it leaves every bell) and Restore (never asks); a withdrawn one's
  * ⋯ holds Delete (asked, no restore). New opens the
  * second sheet: To (All colleagues, Selected colleagues), the colleagues
@@ -30,7 +30,8 @@
     'bad-body': 'Enter a message of 1,000 characters at most.',
     'no-one': 'Choose at least one colleague.',
     'not-found': 'This notice no longer exists.',
-    live: 'Withdraw the notice before it is deleted.'
+    live: 'Withdraw the notice before it is deleted.',
+    withdrawn: 'This notice was withdrawn. Restore it to edit it.'
   };
   function said(e, d) {
     if (!e) return 'This could not be completed. Please try again.';
@@ -108,7 +109,8 @@
                 '<div class="kmenu" data-menu hidden role="menu">' +
                   '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="delete" data-need="team.notice:manage">Delete</button>' +
                 '</div></span>'
-            : '<button class="btn btn-sm btn-warn" type="button" data-a="withdraw">Withdraw</button>') + '</div></div>';
+            : '<button class="btn btn-sm" type="button" data-a="edit">Edit</button>' +
+              '<button class="btn btn-sm btn-warn" type="button" data-a="withdraw">Withdraw</button>') + '</div></div>';
       }).join('') + '</div>';
       if (window.ADspaceAdmin && window.ADspaceAdmin.clamp) window.ADspaceAdmin.clamp(box);
       Array.prototype.forEach.call(box.querySelectorAll('.ntc-row'), function (rw) {
@@ -118,6 +120,8 @@
           window.ADspaceConfirm.ask({ title: 'Withdraw this notice?', body: 'It will be removed from every bell at once. A notification already on a phone stays there.', go: 'Withdraw', tone: 'warn' },
             function () { end(n, false); });
         });
+        var ed = rw.querySelector('[data-a="edit"]');
+        if (ed) ed.addEventListener('click', function () { openNew(n); });
         var rs = rw.querySelector('[data-a="restore"]');
         if (rs) rs.addEventListener('click', function () { end(n, true); });
         var mb = rw.querySelector('[data-a="menu"]'), mn = rw.querySelector('[data-menu]');
@@ -171,7 +175,7 @@
       '<div class="sheet-body">' +
         /* Four fields: one group, no section heads (DESIGN.md: sections from
            six fields). */
-        '<div class="row"><div><label class="field-label" for="ntcTo">Send to</label>' +
+        '<div class="row" id="ntcToRow"><div><label class="field-label" for="ntcTo">Send to</label>' +
           '<select class="select" id="ntcTo" data-seg data-seg-value><option value="all">All colleagues</option><option value="some">Selected colleagues</option></select></div></div>' +
         '<div class="row" id="ntcPick" hidden><div><span class="field-label" id="ntcPeopleL">Choose colleagues</span>' +
           '<div class="meta-accs ntc-people" id="ntcPeople" role="group" aria-labelledby="ntcPeopleL"></div></div></div>' +
@@ -226,17 +230,25 @@
       return people;
     });
   }
-  function openNew() {
+  /* New, or a live notice's Edit (EVERY RECORD HAS ITS MENU): the same
+     sheet, its title and message alone, changed in every bell holding it. */
+  var editing = null;
+  function openNew(n) {
     composeSheet();
     var F = window.ADspaceForm;
+    editing = n || null;
+    $('ntcNewH').textContent = editing ? 'Edit notice' : 'New notice';
+    $('ntcSend').textContent = editing ? 'Save' : 'Send';
+    $('ntcToRow').hidden = !!editing;
     $('ntcTo').value = 'all';
     $('ntcTo').dispatchEvent(new Event('change'));
-    $('ntcTitle').value = '';
-    $('ntcBody').value = '';
+    $('ntcTitle').value = editing ? editing.title || '' : '';
+    $('ntcBody').value = editing ? editing.body || '' : '';
     $('ntcPeople').innerHTML = '';
     newMsg('');
-    $('ntcSend').disabled = true;
     window.ADspaceSheet.show(compose, { opener: opener });
+    if (editing) { $('ntcPick').hidden = true; $('ntcCount').textContent = ''; $('ntcSend').disabled = false; return; }
+    $('ntcSend').disabled = true;
     readPeople().then(function () {
       $('ntcPeople').innerHTML = people.map(function (m) {
         return '<label class="tickline"><input type="checkbox" data-id="' + esc(m.id) + '"> <span>' +
@@ -267,6 +279,21 @@
       return;
     }
     btn.disabled = true;
+    if (editing) {
+      btn.textContent = 'Saving…';
+      db().rpc('team_notice_edit', { p_id: editing.id, p_title: title, p_body: body || null }).then(function (r) {
+        var d = (r && r.data) || {};
+        btn.disabled = false; btn.textContent = 'Save';
+        if ((r && r.error) || d.error) { newMsg(said(r.error || d.error, d), 'err'); return; }
+        backToList();
+        msg('Saved.', 'ok');
+        load();
+      }).catch(function (e) {
+        btn.disabled = false; btn.textContent = 'Save';
+        newMsg(said(e), 'err');
+      });
+      return;
+    }
     btn.textContent = 'Sending…';
     db().rpc('team_notice_send', { p_title: title, p_body: body || null, p_to: to }).then(function (r) {
       var d = (r && r.data) || {};
