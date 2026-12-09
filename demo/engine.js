@@ -374,6 +374,8 @@
     voice_set_add: 'p_name p_suggest p_set', voice_set_rename: 'p_id p_name', voice_set_remove: 'p_id p_undo',
     voice_sets_read: '', voice_set_save: 'p_id p_set p_from p_suggest',
 
+    voice_set_scorecard: 'p_id p_scorecard',
+
     voice_warmup_read: '', voice_warmup_save: 'p_set p_from', voice_usage: '', voice_settings_set: 'p_values p_agent',
     voice_mail_prepare: 'p_screen', voice_mail_done: 'p_screen p_status p_error', voice_recording_key: 'p_screen',
     hiring_outcome_of: 'p_id', hiring_score_save: 'p_id p_scores p_recommend p_note', hiring_score_remove: 'p_id',
@@ -873,8 +875,9 @@
       var vSet = { opening: 'Hello, thank you for joining this short screening. It takes about ten minutes.',
         rules: 'You are a polite screening interviewer. Call next_question for each question in turn, ask it, ask its follow-up where one is given, then call record_answer with a short note and a rating from 1 to 5 against the guidance. Never tell the candidate a rating.',
         tone: 'Warm, plain and unhurried.', limit: 10,
-        questions: [{ q: 'Tell me about a piece of work you made recently.', follow: 'What would you change about it now?', good: 'Names a real piece of work, their own part in it and a lesson.' },
-          { q: 'How do you plan a week of posts?', follow: '', good: 'A calendar, deadlines before each post and a review step.' }],
+
+        questions: [{ q: 'Tell me about a piece of work you made recently.', follow: 'What would you change about it now?', good: 'Names a real piece of work, their own part in it and a lesson.', criterion: 'Relevant skills' },
+          { q: 'How do you plan a week of posts?', follow: '', good: 'A calendar, deadlines before each post and a review step.', criterion: 'Experience' }],
         english: { fluency: 30, clarity: 30, grammar: 20, comprehension: 20 } };
       DB.templates.push({ id: 'tp-voice-std-1', key: 'voice.vs-std', kind: 'voice', language: 'en', version: 1, subject: 'Standard', body: JSON.stringify(Object.assign({}, vSet, { tone: 'Warm.' })),
         status: 'live', effective_from: '2026-11-01', sample: false, published_by_id: 't0' });
@@ -22653,7 +22656,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return eOk({ assets: JSON.parse(JSON.stringify(aOut)), updated_at: eNow });
     }
 
-    if (/^hiring_/.test(name) || /^voice_(screens_of|screen_send|screen_cancel|sets_read|set_save|set_add|set_rename|set_remove|warmup_read|warmup_save|usage|settings_set|mail_prepare|mail_done|recording_key)$/.test(name) ||
+    if (/^hiring_/.test(name) || /^voice_(screens_of|screen_send|screen_cancel|sets_read|set_save|set_add|set_rename|set_remove|set_scorecard|warmup_read|warmup_save|usage|settings_set|mail_prepare|mail_done|recording_key)$/.test(name) ||
         /^careers_(read|pick|none|pool|doc_open|doc_read|doc_answer)$/.test(name)) {
       var hOk = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d || {}), error: null }); };
       var hNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
@@ -23156,6 +23159,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!dx) return hNo('not-found');
         if (dx.standard) return hNo('standard');
         DB.hiring_scorecards = DB.hiring_scorecards.filter(function (x) { return x !== dx; });
+
+        (DB.voice_sets || []).forEach(function (v) { if (v.scorecard_id === dx.id) v.scorecard_id = null; });
         return hOk({});
       }
 
@@ -23183,7 +23188,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (ps2.tone != null && (typeof ps2.tone !== 'string' || ps2.tone.length > 300)) return 'bad-tone';
           if (typeof ps2.limit !== 'number' || ps2.limit < 3 || ps2.limit > 30 || ps2.limit !== Math.floor(ps2.limit)) return 'bad-limit';
           if (!qs || qs.length < 1 || qs.length > 10) return 'bad-questions';
-          if (qs.some(function (q) { return !q || !str(q.q) || str(q.q).length < 5 || str(q.q).length > 500 || (q.follow && String(q.follow).length > 500) || (q.good && String(q.good).length > 1000); })) return 'bad-question';
+          if (qs.some(function (q) { return !q || !str(q.q) || str(q.q).length < 5 || str(q.q).length > 500 || (q.follow && String(q.follow).length > 500) || (q.good && String(q.good).length > 1000) ||
+            (q.criterion != null && (typeof q.criterion !== 'string' || q.criterion.length > 60)); })) return 'bad-question';
           var wk = ['fluency', 'clarity', 'grammar', 'comprehension'];
           if (Object.keys(en).length !== 4 || wk.some(function (k) { return typeof en[k] !== 'number' || en[k] < 0 || en[k] > 100 || en[k] !== Math.floor(en[k]); }) ||
               wk.reduce(function (a, k) { return a + en[k]; }, 0) !== 100) return 'bad-weights';
@@ -23192,7 +23198,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var vNorm = function (ps2) {
           var str = function (v) { return typeof v === 'string' ? v.trim() : ''; };
           return { opening: str(ps2.opening), rules: str(ps2.rules), tone: str(ps2.tone), limit: ps2.limit,
-            questions: ps2.questions.map(function (q) { return { q: str(q.q), follow: String(q.follow || '').trim(), good: String(q.good || '').trim() }; }),
+            questions: ps2.questions.map(function (q) { var o = { q: str(q.q), follow: String(q.follow || '').trim(), good: String(q.good || '').trim() };
+              if (str(q.criterion)) o.criterion = str(q.criterion); return o; }),
             english: { fluency: ps2.english.fluency, clarity: ps2.english.clarity, grammar: ps2.english.grammar, comprehension: ps2.english.comprehension } };
         };
 
@@ -23283,15 +23290,29 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var vpos = {}; DB.hiring_scorecards.filter(function (x) { return !x.standard; }).map(function (x) { return x.position; })
             .concat((DB.hiring_candidates || []).filter(function (c) { return !c.removed_at; }).map(function (c) { return c.position; }))
             .forEach(function (p) { var t = String(p || '').trim(); if (t && !vpos[t.toLowerCase()]) vpos[t.toLowerCase()] = t; });
+          var vcardOf = function (id) { var k = DB.hiring_scorecards.filter(function (x) { return x.id === id; })[0];
+            return k ? { id: k.id, position: k.position, standard: !!k.standard, criteria: k.criteria.slice() } : null; };
           return hOk({ today: vToday, positions: Object.keys(vpos).sort().map(function (k) { return vpos[k]; }),
+            scorecards: DB.hiring_scorecards.slice().sort(function (a, b) { return (b.standard - a.standard) || a.position.toLowerCase().localeCompare(b.position.toLowerCase()); })
+              .map(function (k) { return { id: k.id, position: k.position, standard: !!k.standard }; }),
             sets: vLive().slice().sort(function (a, b) { return (b.standard - a.standard) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); }).map(function (v) {
               var f = vInForce('voice.' + v.id);
               var p = DB.templates.filter(function (x) { return x.key === 'voice.' + v.id && x.status === 'live' && x.effective_from > vToday; }).sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : -1; })[0];
               return JSON.parse(JSON.stringify({ id: v.id, name: v.name, standard: !!v.standard, suggest: v.suggest || [],
                 used: DB.hiring_screens.filter(function (x) { return x.set_id === v.id; }).length,
+                scorecard: v.scorecard_id ? vcardOf(v.scorecard_id) : null,
                 live: f ? { id: f.id, version: f.version, from: f.effective_from, set: JSON.parse(f.body), by: hName(f.published_by_id) || null } : null,
                 planned: p ? { id: p.id, version: p.version, from: p.effective_from, set: JSON.parse(p.body) } : null }));
             }) });
+        }
+        if (name === 'voice_set_scorecard') {
+          if (!hAdmin) return hNo('denied');
+          var lsv = vLive().filter(function (x) { return x.id === args.p_id; })[0];
+          if (!lsv) return hNo('not-found');
+          if (args.p_scorecard && !DB.hiring_scorecards.some(function (x) { return x.id === args.p_scorecard; })) return hNo('not-found');
+          if ((lsv.scorecard_id || null) === (args.p_scorecard || null)) return hOk({ same: true });
+          lsv.scorecard_id = args.p_scorecard || null;
+          return hOk({});
         }
         if (name === 'voice_set_add') {
           if (!hAdmin) return hNo('denied');
@@ -23688,7 +23709,21 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'hiring_outcome_of') {
         if (!hr || !hc) return hNo('not-found');
         var card = hCard(hc.position), oSeen = hSeen(hc, hr);
-        return hOk({ role: hr, locked: !oSeen, scorecard: { position: card.position, criteria: card.criteria.slice(), standard: card.standard },
+
+        var oVoice = {};
+        var oScr = (DB.hiring_screens || []).filter(function (h) {
+          var v = (DB.voice_sets || []).filter(function (x) { return x.id === h.set_id; })[0];
+          return h.candidate_id === hc.id && v && v.scorecard_id === card.id && h.state !== 'cancelled' &&
+            (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === h.id && a.rating != null; });
+        }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; })[0];
+        if (oScr) {
+          var oT = (DB.templates || []).filter(function (t) { return t.id === oScr.template_id; })[0];
+          ((oT ? JSON.parse(oT.body) : {}).questions || []).forEach(function (q, i) {
+            var a = DB.hiring_screen_answers.filter(function (x) { return x.screen_id === oScr.id && x.position === i + 1 && x.rating != null; })[0];
+            if (a && q.criterion && card.criteria.indexOf(q.criterion) >= 0) (oVoice[q.criterion] = oVoice[q.criterion] || []).push({ q: i + 1, rating: a.rating });
+          });
+        }
+        return hOk({ role: hr, locked: !oSeen, voice: oVoice, scorecard: { position: card.position, criteria: card.criteria.slice(), standard: card.standard },
           scores: DB.hiring_scores.filter(function (x) { return x.candidate_id === hc.id && (oSeen || x.team_member_id === hMe.id); }).map(function (x) {
             var vs = Object.keys(x.scores).map(function (k) { return Number(x.scores[k]); });
             return { id: x.team_member_id, name: hName(x.team_member_id), mine: x.team_member_id === hMe.id, scores: JSON.parse(JSON.stringify(x.scores)),
