@@ -58,7 +58,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | supplier-mail: New email, Send again | Client, supplier, other | `team_emails` | Email |
   | supplier-mail: feedback request, and an open one sent again on its own link (`request`) | Client | `feedback_requests` | Email |
   | supplier-mail: the Undo send queue's drain | as queued | its sender's own log | Email |
-  | bukku-sync: invoice email, overdue reminder | Client | `invoice_emails` | Email |
+  | bukku-sync: invoice email, overdue reminder (by hand, or by itself: `auto-remind`, pg_cron `invoice-remind`) | Client | `invoice_emails` | Email |
   | hiring-mail: every step email, by hand or on its schedule; a document code | Candidate | `system_emails` | Email |
   | creator-mail: the creator emails (queue, pg_cron) | Creator | `creator_emails` | Email |
   | quote-request: a quotation's signing code | Client, prospect | `quote_sign_codes` | Email (Code sent, never the code) |
@@ -68,7 +68,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | team-mail: a colleague's daily reminder and urgent reminder (pg_cron `team-mail`, `team_mails`) | Colleague | `system_emails` `team_digest`, `team_urgent` | Email |
   | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
   | Supabase: a sign-in code (console, client portal, My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |
-  | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule, an overdue invoice reminder by hand) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
+  | wa-send: every WhatsApp, by hand or queued (reminders, booking, quotation ready, payment details changed, the Assistant's schedule, an overdue invoice reminder by hand or by itself) | Client, creator, colleague, prospect | `wa_outbox` | WhatsApp |
   | Copied for WhatsApp: feedback request, Ask for details, billing details form, a meeting's message (a month, a call or visit, the Assistant), Morning watch's suggestion | Client, prospect | `wa_copies` | WhatsApp (Copied) |
 
   What the portal sends by itself names itself in every history and log
@@ -409,6 +409,24 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   due since (named on the review) and refuses `nothing-overdue` once none is,
   so nothing goes for a paid invoice and a page's values are never the
   message's. The template's words for WhatsApp Manager: `docs/WHATSAPP-SETUP.md`.
+- The overdue reminder by itself (`2026-12-09-overdue-reminders-automatic.sql`;
+  QR, 9 Dec, the simplicity audit's item 2): each working morning at 10:00
+  (pg_cron `invoice-remind`, `invoice_auto_kick`, the wake secret) bukku-sync
+  `auto-remind` reads every linked contact's invoices from Bukku and reminds
+  once each instalment past its date since the last working day, not
+  stopped (`invoice_auto_stops`) and not yet reminded (`invoice_auto_sent`),
+  one message a company: on WhatsApp (queued in `wa_outbox` as the portal's,
+  `created_by` system) where Automatic WhatsApp and the overdue template
+  (four variables) are on and the billing contact (`invoice_recipient_for`
+  `contact_id`) has a number, else by email (`invoice_mail_begin` with no
+  actor: the billing contact, the finance email copied) where Automatic
+  emails are on; no setting of its own. A hand reminder within
+  `wa_repeat_hours` counts as it. A failed send is not tried again: it reads
+  Not sent in Messages and the job's beat. Stopped or resumed from the
+  invoice's ⋯ on the client's Billing (Billing Work, bukku-sync `stop`,
+  filed `client.billing`), the row marked Reminders stopped. Settings marks
+  every template the portal sends by itself with a grey Automatic chip
+  (WhatsApp templates `AUTO`, Email templates `auto`).
 - Introduce representative (`representative`, `2026-11-11-representative-on-whatsapp.sql`,
   its SQL Editor part; the user, 2026-11-11): a lead's ⋯ (Lead, Contacted,
   Proposal sent, its Sales by set, Messages at Work and Clients: Leads at

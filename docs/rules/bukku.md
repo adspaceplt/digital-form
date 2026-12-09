@@ -240,6 +240,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   2026-12-08): `bukku-sync` `overdue` is the email's read again
   (`stillOwed`, one for both), answering the numbers and the amount for
   the client's own company alone and sending nothing.
+- The overdue reminder sent by itself, once an instalment, and stopped from an invoice's ⋯ on Billing (bukku-sync `auto-remind`, `stop`; `owedRows` the one read for the lists and the run, `mailOwed` the one email): `docs/rules/messages.md`.
 - Payments (`js/payments.js`, `2026-11-19-payment-patterns.sql`; the user,
   2026-11-19: each client's and entity's payment patterns, "act like you are
   those CFO metrics … estimate and predicts the payments inwards outwards"):

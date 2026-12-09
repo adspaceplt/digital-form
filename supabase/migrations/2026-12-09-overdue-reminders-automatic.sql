@@ -490,3 +490,4 @@ begin
 end $$;
 
 -- END OF OVERDUE REMINDERS AUTOMATIC ----------------------------------------
+select public.functions_tidy();
