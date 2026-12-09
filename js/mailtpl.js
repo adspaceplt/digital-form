@@ -82,8 +82,7 @@
   var RECS = ['clients', 'suppliers', 'creators', 'candidates', 'codes', 'team'];
   /* A colleague's reminders (TEAM EMAIL REMINDERS, 2026-12-05). */
   var TM_WORD = { digest: 'Daily reminder', urgent: 'Urgent reminder' };
-  /* What the portal sends by itself, marked Automatic in the list (QR,
-     2026-12-09): the candidate emails hiring-mail's drain sends. */
+  /* Sent by itself: an Automatic chip (2026-12-09). */
   var HM_AUTO = ['expired', 'pool', 'not', 'missed', 'screen_reminder', 'screen_expired'];
 
   /* One read of a list; a refusal or a missing function is null, so a

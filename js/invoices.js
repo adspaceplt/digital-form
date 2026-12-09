@@ -701,13 +701,11 @@
     var cos = [];
     rows.forEach(function (l) { if (cos.indexOf(l.contact) < 0) cos.push(l.contact); });
     var mail = d.send && may('send.email', 'work');
-    /* The automatic overdue reminder (2026-12-09): stopped or resumed for
-       one invoice from its ⋯, at Billing Work while it goes by itself;
-       Send invoice joins that ⋯ (never a ⋯ of one item beside an act). */
+    /* Stop reminders (2026-12-09); Send invoice joins its ⋯. */
     var stops = !!(d.send && d.auto);
     var rowHtml = function (l) {
       var e = lastFor(l.id), s = e ? statusOf(e) : null, id = esc(String(l.id));
-      var acts = stops ? '<span class="od-act team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="' + esc('More for ' + l.number) + '" aria-expanded="false">' +
+      var acts = stops ? '<span class="od-act team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="' + esc('More actions for ' + l.number) + '" aria-expanded="false">' +
           window.ADspaceIcons.svg('more') + '</button><div class="kmenu" data-menu hidden role="menu">' +
           window.ADspaceMenu.items([[], [], mail ? [{ a: 'send', label: 'Send invoice', attrs: 'data-gate="email" data-id="' + id + '"' }] : [], [],
             [{ a: 'stop', label: l.stopped ? 'Resume reminders' : 'Stop reminders', attrs: 'data-id="' + id + '"' }]]) + '</div></span>'

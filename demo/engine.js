@@ -411,7 +411,7 @@
     meeting_message_get: '', meeting_message_save: 'p_body', template_fields_all: '',
     code_email_template_get: '', code_email_template_save: 'p_subject p_body p_foot',
     feedback_email_templates_get: '', feedback_email_template_save: 'p_kind p_lang p_subject p_body p_button',
-    invoice_scope: '', invoice_reminders: 'p_contacts', invoice_email_template_get: '',
+    invoice_scope: '', invoice_reminders: 'p_contacts', invoice_email_template_get: '', invoice_auto_state: 'p_ids',
     payment_analysis: 'p_currency', bukku_docs_take: 'p_kind p_rows p_back_to', supplier_bills: 'p_supplier p_paid_from p_doc',
     payments_cash_flow: 'p_currency', payments_owed: 'p_source p_currency', payments_left_out_read: '', payments_left_out_set: 'p_accounts',
     invoice_email_template_save: 'p_subject_one p_subject_many p_body p_legal p_disclaimer',
@@ -21740,7 +21740,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var ivOk = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d || {}), error: null }); };
       var ivNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
       if (window.__refuseRpc && window.__refuseRpc[name]) return ivNo(window.__refuseRpc[name]);
-      if (name === 'invoice_email_begin' || name === 'invoice_send_begin' || name === 'invoice_mail_begin' || name === 'invoice_email_done' || name === 'invoice_recipient' || name === 'invoice_money')
+      if (name === 'invoice_email_begin' || name === 'invoice_send_begin' || name === 'invoice_mail_begin' || name === 'invoice_email_done' || name === 'invoice_recipient' || name === 'invoice_money' ||
+          /^invoice_auto_(scope|take|done|stop|kick)$/.test(name) || name === 'invoice_links')
         return Promise.resolve({ data: null, error: { code: '42501', message: 'permission denied for function ' + name } });
       var ivMe = opsMe();
       DB.invoice_emails = DB.invoice_emails || [];
@@ -21814,6 +21815,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
         if (!opsAllowed('clients.contacts', 'view')) opt0 = opt0.filter(function (o) { return o.billing || o.finance; });
         return ivOk({ to: rr0.email || null, cc: rr0.cc || null, options: opt0 });
+      }
+
+      if (name === 'invoice_auto_state') {
+        DB.invoice_auto_stops = DB.invoice_auto_stops || [];
+        var aw = appSet('auto_whatsapp_on', appToday());
+        var ids0 = (args.p_ids || []).map(Number);
+        return ivOk({ auto: autoMail() || (portalOn('whatsapp_on') && (aw == null || Number(aw) === 1)),
+          stopped: DB.invoice_auto_stops.filter(function (x) { return ids0.indexOf(Number(x.doc_id)) > -1; }).map(function (x) { return x.doc_id; }) });
       }
       if (name === 'invoice_reminders') {
         var want = (args.p_contacts || []).map(Number);
@@ -27331,7 +27340,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             }).sort(function (a, b) { return b.date.localeCompare(a.date) || b.number.localeCompare(a.number); });
             return bkR({ ok: true, invoices: piOut });
           }
-          if (bkb.action === 'invoices' || bkb.action === 'remind' || bkb.action === 'deliver' || bkb.action === 'overdue') {
+          if (bkb.action === 'invoices' || bkb.action === 'remind' || bkb.action === 'deliver' || bkb.action === 'overdue' || bkb.action === 'stop') {
             var ivT = appToday();
             var ivAdd = function (n) { var d = new Date(Date.parse(ivT + 'T00:00:00Z') + n * 864e5); return d.toISOString().slice(0, 10); };
             var ivAll = window.__bukkuInvoices = window.__bukkuInvoices || ivSeed(ivAdd);
@@ -27384,8 +27393,31 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 out.sort(function (a, b) { return b.days - a.days || (a.number < b.number ? -1 : 1); });
                 var cs = out.map(function (l) { return l.contact; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
                 return rpc('invoice_reminders', { p_contacts: cs }).then(function (rr) {
-                  return { data: { ok: true, today: ivT, send: sc.send === true, all: sc.all === true, rows: out, reminders: (rr.data && rr.data.rows) || [] }, error: null };
+                  return rpc('invoice_auto_state', { p_ids: out.map(function (l) { return l.id; }) }).then(function (au) {
+                    var stp = (au.data && au.data.stopped) || [];
+                    out.forEach(function (l) { if (stp.indexOf(l.id) > -1) l.stopped = true; });
+                    return { data: { ok: true, today: ivT, send: sc.send === true, all: sc.all === true, rows: out, auto: !!(au.data && au.data.auto),
+                      reminders: (rr.data && rr.data.rows) || [] }, error: null };
+                  });
                 });
+              }
+
+              if (bkb.action === 'stop') {
+                if (sc.send !== true) return bkR({ error: 'denied' });
+                var sInv = ivAll.filter(function (x) { return x.id === Number(bkb.invoice); })[0];
+                var sLk = sInv && links[sInv.contact_id];
+                if (!sLk || !(sLk.client === bkb.client || (sLk.clients || []).indexOf(bkb.client) > -1)) return bkR({ error: 'not-found' });
+                DB.invoice_auto_stops = DB.invoice_auto_stops || [];
+                var had = DB.invoice_auto_stops.filter(function (x) { return x.doc_id === sInv.id; })[0];
+                var stopIt = bkb.stop !== false;
+                if (stopIt && !had) DB.invoice_auto_stops.push({ doc_id: sInv.id, client_id: bkb.client, number: sInv.number, stopped_by: (opsMe() || {}).id, stopped_at: new Date().toISOString() });
+                if (!stopIt && had) DB.invoice_auto_stops = DB.invoice_auto_stops.filter(function (x) { return x !== had; });
+                if (stopIt !== !!had) {
+                  var sCl = DB.clients.filter(function (x) { return x.id === bkb.client; })[0] || {};
+                  logAct('client.billing', sCl.name, 'Reminders ' + (stopIt ? 'stopped' : 'resumed') + ' · Invoice ' + sInv.number, sCl.id);
+                }
+                persist();
+                return bkR({ ok: true, stopped: stopIt });
               }
               if (bkb.action === 'overdue') window.__invOverdueAsked = JSON.parse(JSON.stringify(bkb));
               else window.__invAsked = JSON.parse(JSON.stringify(bkb));

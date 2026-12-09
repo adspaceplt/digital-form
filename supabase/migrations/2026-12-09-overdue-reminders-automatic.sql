@@ -453,7 +453,7 @@ begin
   if n > 0 then
     insert into public.activity_log (actor, action, subject, detail, client_id, actor_id)
     values (me.name, 'client.billing', c.name,
-            'Automatic reminder ' || case when coalesce(p_stop, true) then 'stopped' else 'resumed' end || ' · Invoice ' || p_number, c.id, me.id);
+            'Reminders ' || case when coalesce(p_stop, true) then 'stopped' else 'resumed' end || ' · Invoice ' || p_number, c.id, me.id);
   end if;
   return jsonb_build_object('ok', true, 'stopped', coalesce(p_stop, true));
 end $$;
