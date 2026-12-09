@@ -1532,7 +1532,7 @@
         window.ADspaceConfirm.ask({
           title: 'Change role?', go: 'Change',
           body: m.name + ' moves from ' + fromWord + ' to ' + word + ' and takes its access.' +
-            (Object.keys(m.access_plus || {}).length ? ' Changes the new role already includes will be removed.' : '')
+            (Object.keys(m.access_plus || {}).length ? ' Any change the new role already includes will be removed.' : '')
         }, function () {
           call(v).then(function (q) {
             var a = q && q.data;
@@ -3693,7 +3693,7 @@
         if (sensOpens(key, was, to)) {
           window.ADspaceConfirm.ask({
             title: 'Give access to sensitive data?', go: 'Give access', wait: true,
-            body: (n ? listWords(who.map(function (m) { return m.name; })) : 'Anyone given ' + r.name) + ' will see ' + SENSITIVE[key] + '. This will be recorded in the Activity record.',
+            body: (n ? listWords(who.map(function (m) { return m.name; })) : 'Everyone in ' + r.name) + ' will see ' + SENSITIVE[key] + '. This will be recorded in the Activity record.',
             fields: [{ name: 'c', label: 'Type CONFIRM to continue', match: 'CONFIRM', required: true }]
           }, function () { return go(); });
           return;
