@@ -1513,7 +1513,7 @@
         '<small>' + esc(r.name + ' holds ' + JOB_LV_WORD[(r.jobs || {})[k] || 'none']) + '</small></span>' +
         (exAdd ? '<button class="btn btn-sm btn-quiet" type="button" data-agex-off="' + esc(k) + '">Remove</button>' : '') + '</div>';
     }).join('');
-    var ex = cell ? '<div class="agex"><h5 class="agex-h">Exceptions' + (exKeys.length ? ' <span class="tab-n">' + exKeys.length + '</span>' : '') + '</h5>' +
+    var ex = cell ? '<div class="agex"><h5 class="agex-h">Changed from role' + (exKeys.length ? ' <span class="tab-n">' + exKeys.length + '</span>' : '') + '</h5>' +
       (exRows || '<p class="agex-none">None. ' + esc(m.name || 'This colleague') + ' has the role\'s access.</p>') + '</div>' : '';
     var act = exAdd ? '<button class="btn btn-sm btn-quiet" type="button" data-agex-add>' + window.ADspaceIcons.glyph('plus') + 'Add change</button>' : '';
     return group('What ' + (m.name || 'this colleague') + ' can do', '<ul class="agsays">' + says.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
@@ -1532,7 +1532,7 @@
         window.ADspaceConfirm.ask({
           title: 'Change role?', go: 'Change',
           body: m.name + ' moves from ' + fromWord + ' to ' + word + ' and takes its access.' +
-            (Object.keys(m.access_plus || {}).length ? ' Exceptions the new role already includes will be removed.' : '')
+            (Object.keys(m.access_plus || {}).length ? ' Changes the new role already includes will be removed.' : '')
         }, function () {
           call(v).then(function (q) {
             var a = q && q.data;
@@ -1577,7 +1577,7 @@
         setEx(k, null).then(function (err) {
           if (err) { msg('mrecMsg', err, 'err'); return; }
           load(function () {
-            undoHere('Exception removed: ' + j[1] + '.', function () { setEx(k, back, function () { load(); }); }, $('mrecMsg'));
+            undoHere('Change removed: ' + j[1] + '.', function () { setEx(k, back, function () { load(); }); }, $('mrecMsg'));
           });
         });
       });
