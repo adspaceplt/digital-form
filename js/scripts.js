@@ -35,7 +35,14 @@
   KINDS.forEach(function (k) { KIND_WORD[k[0]] = k[1]; });
   var CONTEXT_WORD = { products: 'Products and context', story: 'Hook and story' };
   var SCENE_WORD = { scenes: 'Visual', products: 'Scene', story: 'Scene' };
-  var PLATFORMS = ['Instagram', 'TikTok', 'Facebook', 'rednote', 'YouTube'];
+  /* A script's platform is a key of Settings' one list (`ADspaceAPI`):
+     those for accounts and posts, Other aside; the one a script holds kept
+     while set inactive. */
+  function platformKeys(held) {
+    return window.ADspaceAPI.platformList('social', held ? [held] : []).map(function (p) { return p.key; })
+      .filter(function (k) { return k !== 'other' || k === held; });
+  }
+  function platWord(k) { return k ? window.ADspaceAPI.platformWord(k) : ''; }
   var LANGS = ['English', 'Chinese', 'Malay', 'English and Chinese'];
   /* The stored word stays; the page says Bahasa Melayu, as Write caption does. */
   function langWord(v) { return v === 'Malay' ? 'Bahasa Melayu' : v; }
@@ -428,7 +435,7 @@
 
   function facts(s) {
     var f = [];
-    f.push(['Platform', s.platform || '']);
+    f.push(['Platform', platWord(s.platform)]);
     f.push(['Language', langWord(s.language) || '']);
     f.push(['Aspect ratio', s.aspect || '']);
     f.push(['Video length', lengthWord(s.length_seconds)]);
@@ -1526,7 +1533,7 @@
     $('vsKind').dispatchEvent(new Event('change', { bubbles: true }));
     $('vsTitle').value = s.title || '';
     $('vsRef').value = s.reference_url || '';
-    fillSelect($('vsPlatform'), PLATFORMS, s.platform);
+    fillSelect($('vsPlatform'), platformKeys(s.platform), s.platform, platWord);
     fillSelect($('vsLang'), LANGS, s.language, langWord);
     $('vsDate').value = s.shoot_on || '';
     $('vsTime').value = s.shoot_time ? String(s.shoot_time).slice(0, 5) : '';
@@ -1837,7 +1844,7 @@
       var fields = [];
       if (!$('vsLength').value) fields.push({ name: 'length', label: 'Video length', choices: LENGTHS, seg: true,
         value: keep('adspace-script-length:' + noteKey) || '30' });
-      if (plat === 'rednote') fields.push({ name: 'safe', label: 'rednote Safe Mode', tick: true, value: false });
+      if (plat === 'xhs') fields.push({ name: 'safe', label: platWord('xhs') + ' Safe Mode', tick: true, value: false });
       fields.push({ name: 'notes', label: 'Notes for the script', rows: 4, required: false,
         placeholder: 'What the video is for, the product or offer, the call to action',
         value: keep('adspace-script-notes:' + noteKey) });
@@ -1873,7 +1880,7 @@
           script_id: id, kind: kind, title: $('vsTitle').value.trim(), platform: plat, language: $('vsLang').value,
           length: length, aspect: $('vsAspect').value, venue: $('vsVenue').value.trim(), brief: briefIn(),
           cast: $('vsCast').value.split(/[,，;\n]+/).filter(function (x) { return x.trim(); }).length,
-          notes: notes, safe: plat === 'rednote' && v.safe === 'on',
+          notes: notes, safe: plat === 'xhs' && v.safe === 'on',
           current: { context: CONTEXT_WORD[kind] ? cur.context : '', vo: kind === 'story' ? cur.vo : '',
                      scenes: cur.scenes.map(function (x) {
                        var o = sceneIn(x);

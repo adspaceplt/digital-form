@@ -233,13 +233,22 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   0120000002 and +60 12-000 0003); a `tel:` link dials `+{waNumber}`. The
   stored value keeps what was typed; no page draws it raw (`tests/phones.js`).
 - A platform is a key of `platforms`, Settings' one list (Work, Platforms;
-  PLATFORMS, 2026-12-08, audit release 5): `ADspaceAPI.platforms()` reads it
-  once a visit (the console beside me()), `platformWord(v, lang)`,
-  `platformKey(v)` and `platformList(kind, held)` read it; no script types a
-  platform's name or a list of them (rednote is `xhs`). The database writes
-  a name or an alias as its key (`platform_held`) and refuses another word
+  PLATFORMS, 2026-12-08, audit release 5; by key, 5b, 2026-12-09):
+  `ADspaceAPI.platforms()` reads it once a visit through `reference_lists`
+  (client pages too, signed out), `platformWord(v, lang)`, `platformKey(v)`,
+  `platformList(kind, held)` and `platformGlyph(v)` read it, a client page
+  reading it before it draws; an edge function reads it through
+  `_shared/platforms.ts`, a function through `platform_key`,
+  `platform_name` and `platform_pos`; no script types a platform's name or
+  a list of them (rednote is `xhs`; an issued card or quotation holding
+  `rednote` is read as `xhs`). The database writes a name or an alias as its
+  key (`platform_held`, `services_spec_platform`) and refuses another word
   (`bad-platform`); a booking's platforms are rows of
-  `campaign_option_platforms` (`tests/platforms.js`, `tests/platformssql.js`).
+  `campaign_option_platforms`, written by `campaign_option_platforms_set`
+  alone (`tests/platforms.js`, `tests/platformssql.js`). Drawn per key and
+  kept in code: a platform's mark (`ADspaceIcons.mark`), a report chart's
+  colour, the four a profile link or a prospect's account is read for, a
+  placement's mockup.
 - `ADspaceAPI.openStored(bucket, path, secs)` (`js/api.js`) is the one way
   a file kept in Supabase Storage opens: the tab at the press, a signed
   link, no opener, the tab shut on a refusal (the Handbook, a candidate's CV

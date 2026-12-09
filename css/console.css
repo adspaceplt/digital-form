@@ -10460,33 +10460,23 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .acct-remind .select { width: 100%; }
 .popcard.is-dock.acct-menu .acct-remind-word { font-size: 15px; gap: 12px; }
 .popcard.is-dock.acct-menu .acct-remind-word svg { width: 17px; height: 17px; }
-/* ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): Team › Access.
-   The department grid, a job a row and a level a column, a select a cell
-   for an admin; on a phone one level at a time, chosen by its strip. A
-   colleague's Access group reads their access in sentences, the facts and
-   any exception led by + or −. */
-.agrid-part { margin-bottom: 16px; }
-.agrid-part .viewhead { margin-top: 0; }
-.agrid-lvhost { display: none; }
-/* The strips' own 12px under them is the step to what follows, so the
-   blocks under the head sit one distance apart (uxaudit `stack`). */
-.agrid-wrap { margin-top: 0; }
-.agrid { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
-.agrid th, .agrid td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line-soft); }
-.agrid thead th { border-top: 0; padding: 12px 12px 8px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
-.agrid thead th:first-child { width: 34%; }
-.agrid th small, .agrid th[scope="row"] small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ink-mute); }
-.agrid th[scope="row"] { font-weight: 400; }
-.agrid th[scope="row"] b { font-weight: 500; color: var(--ink); }
-.agrid .agrid-sel { width: 100%; }
-.agrid-v { display: inline-block; padding-top: 6px; font-weight: 500; }
-.agrid-v.is-none { font-weight: 400; color: var(--ink-mute); }
-.agrid-band th { padding-top: 16px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
-/* The first and last cells at the part's inset, in line with its head
-   and its strip, at every width. */
-.agrid tr > :first-child { padding-left: 15px; }
-.agrid tr > :last-child { padding-right: 15px; }
-.agrid-sets-h { margin-top: 24px; }
+/* ROLES AND ACCESS (2026-12-09): a colleague's access read in sentences,
+   the facts and any change from their role led by + or −; a role's sheet,
+   a module a row with its level at the right; Hand over duties on the
+   record's rail. */
+.rolesh-who { margin: 0 0 4px; font-size: 13.5px; color: var(--ink-soft); }
+.rolesh-row { display: grid; grid-template-columns: minmax(0, 1fr) 136px; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+.rolesh .fsec-h + .rolesh-row { border-top: 0; }
+.rolesh-name { display: block; min-width: 0; font-size: 14px; }
+.rolesh-name b { display: block; font-weight: 500; }
+.rolesh-name b .chip { margin-left: 6px; }
+.rolesh-name small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-mute); }
+.rolesh-v { font-size: 13.5px; font-weight: 500; }
+.rolesh-v.is-none { font-weight: 400; color: var(--ink-mute); }
+.hand-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.hand-row { display: grid; gap: 2px; justify-items: start; font-size: 13.5px; }
+.hand-what { font-size: 12.5px; color: var(--ink-mute); }
+.hand-row > .btn { margin-top: 4px; }
 .agsays { margin: 0 0 12px; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
 .agsays li + li { margin-top: 6px; }
 .agex { margin-top: 12px; }
@@ -10495,14 +10485,6 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .agex-row small { display: block; font-size: 12.5px; color: var(--ink-mute); }
 .agex-sign { font-weight: 600; }
 .agex-none { margin: 0; font-size: 13.5px; color: var(--ink-mute); }
-@media (max-width: 640px) {
-  .agrid-lvhost { display: block; }
-  .agrid { table-layout: auto; }
-  .agrid thead th:first-child { width: auto; }
-  .agrid th[scope="row"] { width: 55%; }
-  .agrid th, .agrid td { padding-left: 4px; padding-right: 4px; }
-  .agrid-wrap [data-lv].is-lv-other { display: none; }
-  .agrid-band th { padding-left: 4px; }
 }
 
 

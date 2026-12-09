@@ -90,7 +90,6 @@
       replacement: 'Replacement',
       viewProfile: 'View profile',
       viewOn: function (platform) { return 'View ' + platform + ' profile'; },
-      platform: { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' },
       full: 'All creators selected',
       fullLine: 'To select another creator, please remove one from your selection.',
       confirm: 'Submit selection',
@@ -209,7 +208,6 @@
       replacement: '替补',
       viewProfile: '查看主页',
       viewOn: function (platform) { return '查看' + platform + '主页'; },
-      platform: { xhs: '小红书', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' },
       full: '名额已满',
       fullLine: '如需选择其他创作者，请先取消一位已选的创作者。',
       confirm: '提交选择',
@@ -406,7 +404,9 @@
       });
     }
     /* SST is a setting (js/money.js): read beside the campaign, never after it. */
-    var rates = MON.load ? MON.load() : Promise.resolve();
+    /* The platforms are Settings' one list (`ADspaceAPI.platforms`), read
+       beside it too; a refused read leaves each platform as it is held. */
+    var rates = Promise.all([MON.load ? MON.load() : null, API.platforms().catch(function () { return []; })]);
     return db.rpc('get_campaign', { p_token: TOKEN, p_passcode: passcode })
       .then(function (r) { return rates.then(function () { return r; }); }).then(function (r) {
       /* A client page never shows a database message (audit, 2026-10-03). */
@@ -1305,7 +1305,7 @@
       card.className = 'cs-card' + (pick === 'selected' ? ' is-on' : '') + (pick === 'backup' ? ' is-backup' : '');
 
       var links = (o.profiles || []).map(function (p) {
-        var name = t().platform[p.platform] || platLabel(p.platform);
+        var name = platWord(p.platform);
         var href = absUrl(p.url);
         if (!href) return '';
         return '<a class="plink" href="' + esc(href) + '" target="_blank" rel="noopener" aria-label="' + esc(t().viewOn(name)) + '">' +
@@ -1362,28 +1362,19 @@
     remember(options.map(function (o) { return o.id; }));
   }
 
-  function platLabel(p) {
-    return { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' }[p] || p;
-  }
-  /* A placement is stored by its printed name ("rednote", "Instagram") and
-     older rows by the key; both read as the key, so both find their word. */
-  function platKey(p) {
-    var k = { rednote: 'xhs', xiaohongshu: 'xhs', instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook', xhs: 'xhs' };
-    return k[String(p || '').trim().toLowerCase()] || p;
-  }
-  function platWord(p) { var k = platKey(p); return t().platform[k] || platLabel(k); }
+  /* A platform by its key, its word in the reader's language: Settings'
+     one list (`ADspaceAPI`), a name or an older spelling read as its key. */
+  function platKey(p) { return API.platformKey(p); }
+  function platWord(p) { return API.platformWord(p, lang); }
 
   /* What the creator is booked to post on, which is not the same list as the
      profiles they can be looked up on: one fee covers the platforms agreed for
      it, and another creator charges for a second. Read in the reader's own
      language, the way the profile buttons on the same row already are. */
   function platsOf(o) {
-    // The console stores the placement by its printed name ("rednote, Instagram"),
-    // and older rows carry the key, so both resolve to the same word.
-    // Matched without case, because older rows hold what was typed ("RedNote").
-    var key = { rednote: 'xhs', xhs: 'xhs', xiaohongshu: 'xhs', instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook' };
+    // A booking's platforms are keys, comma joined (`get_campaign`).
     return String(o.platforms || '').split(',').map(function (s) { return s.trim(); })
-      .filter(Boolean).map(function (p) { var k = key[p.toLowerCase()] || p; return t().platform[k] || p; });
+      .filter(Boolean).map(platWord);
   }
 
   function redraw() { paintCards(); paintProgress(); save(); }

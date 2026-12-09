@@ -61,9 +61,9 @@
     return MONTHS[Number(String(period).slice(5, 7)) - 1] + ' ' + String(period).slice(0, 4);
   }
 
-  var TYPE = { social: 'Accounts Report', ads: 'Advertising Report' };
-  var STATUS = { draft: ['Draft', 'is-off'], review: ['In review', 'is-warn'],
-                 confirmed: ['Confirmed', 'is-warn'], published: ['Published', 'is-ok'] };
+  var TYPE = W.en.reportShort;
+  var STATUS = { draft: [W.line.reportState.draft, 'is-off'], review: [W.line.reportState.review, 'is-warn'],
+                 confirmed: [W.line.reportState.confirmed, 'is-warn'], published: [W.line.reportState.published, 'is-ok'] };
   var CHEV = window.ADspaceIcons.glyph('chevron');
   var FILE = window.ADspaceIcons.glyph('file');
   /* What each block is called where its read is refused. */
