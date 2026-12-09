@@ -691,6 +691,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     its pen (`data-a="meet"`, Set meeting while none), the invoice's number
     a `.linkbtn` in ink, Check again and Show quiet, the meeting in ink,
     never green; the message to the client set off by the card's hairline.
+- An active client's next month is made by itself on its start day from
+  the month before (not cancelled), as that month's manager, its plan
+  alone (posts planned, reports, start day, covering service line):
+  `ops_months_roll()`, first thing in the nightly `ops_recurring_daily`
+  (`2026-12-09-months-roll-on.sql`; simplicity audit #1). A client whose
+  months stopped is never rolled on; New month stays for a month by hand.
 - New month never edits a month held: it offers only the months the client
   does not hold and sends `new: true`, which `ops_engagement_upsert` refuses
   `exists` (2026-10-22, WRK-1), opening on this month, else the next one
@@ -731,17 +737,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     twice the same act; each piece's own `owner_id`, `priority_level` and
     `task_type` stand over the payload's shared ones
     (`2026-10-12-pieces-of-their-own.sql`).
-  - Every piece's line carries three dates, typed by whoever plans it and
-    never worked out (`2026-10-06-three-dates-a-post.sql`,
-    `dates_as_given`: no template offsets): Draft due (ready for AQC
-    review), Due date (for client review) and Post date, each required
-    (the user, 2026-10-09: "to curb delays";
-    `2026-10-09-piece-dates-required.sql`): a line missing one is refused
-    on the page and by `ops_create_pieces` (`dates-required` with the
-    `piece`, "Post 2 needs its Draft due, Due date and Post date."), and
-    nothing is made; a date further back than `task_past_days` (30, 0 to
-    365; Settings, My Work: Due dates; `2026-11-10-task-dates-in-the-past.sql`,
-    the setting saved by its SQL Editor part; the user's team, 2026-11-10:
+  - Every piece's line carries three dates, Draft due (ready for AQC
+    review), Due date (for client review) and Post date, none required: a
+    blank Draft due or Due date is worked out by `ops_create_pieces` from the
+    format's template offsets (business days back from the post date, else
+    on from today), a typed date stands, a worked-out date that would break
+    the order is left blank (`2026-12-09-months-roll-on.sql`; simplicity
+    audit #6). A typed date further back than `task_past_days` (30, 0 to
+    365; Settings, My Work: Due dates; `2026-11-10-task-dates-in-the-past.sql`;
     last week's work is keyed in afterwards), a draft due after the due date,
     or a post date before it is refused on its line. A task made before keeps
     what it has (Not set where blank); Add task, templates, copies, repeats
