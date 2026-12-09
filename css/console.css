@@ -10465,6 +10465,14 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 @media (max-width: 760px) {
   .dtpl-split { grid-template-columns: minmax(0, 1fr); }
   .dtpl-preview { position: static; }
+  /* The template's preview right under the text it previews, after
+     Content, never after Numbering at the end (QR, 2026-12-09, #1779):
+     the steps and the preview one column, the preview spaced as a step. */
+  .dtpl-edit { gap: 0; }
+  .dtpl-edit > .dtpl-form { display: contents; }
+  .dtpl-edit > .dtpl-form > .fsec { min-width: 0; }
+  .dtpl-edit > .dtpl-form > .fsec:nth-of-type(n+3) { order: 2; }
+  .dtpl-edit > .dtpl-preview { order: 1; min-width: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line-soft); }
   .nd-prevbtn { display: inline-flex; }
   .nd-preview { display: none; }
   .nd-previewing .dtpl-form { display: none; }
