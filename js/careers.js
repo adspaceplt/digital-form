@@ -512,7 +512,7 @@
       if (d.error || !d.ok) { cover(W.notFound, W.contactAdspace); return; }
       if (!both[1]) throw new Error('consent-lines');
       if (d.screen && d.screen.state !== 'done') {
-        return window.ADspaceChrome.need('voice').then(function () { return ADspaceScreening.paint(d, reach, load); });
+        return window.ADspaceChrome.need('voice', true).then(function () { return ADspaceScreening.paint(d, reach, load); });
       }
       if (d.stage === 'received' && !d.interview && !d.missed && !(d.docs && d.docs.length) && !decision(d)) { paintReceived(d); return; }
       paint(d);

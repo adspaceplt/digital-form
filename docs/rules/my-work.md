@@ -299,8 +299,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   - One picker, Assign to, on the card and the step sheet alike (the user,
     2026-10-11: no switch, no tick box): its first choice keeps it with
     whoever has it (Me (name) for the reader's own; `__keep`), chosen on
-    the owner's own steps; a hand-off opens on the person it usually goes
-    to, else Choose a person.
+    the owner's own steps; a hand-off (internal review, client review)
+    opens on the task's person in charge (the open month's manager, else
+    the task's manager, else its creator; `handOffTo`, QR, 2026-12-09),
+    never blank, kept with its holder where that is them.
   - The step sheet's act reads Move: its head names where it goes, so the
     label keeps one line in a phone's half.
   - `ops_transition_task` takes `p_assignee` and `p_skip_reason`.

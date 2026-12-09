@@ -99,7 +99,7 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   `2026-11-29-voice-due-and-written-limit.sql`) is built on its draft PR,
   waiting on the user's go; the optional scorecard link (a set referencing
   a scorecard, a question a criterion, an advisory line on the scorecard)
-  is approved and not built. The reminder, the closed email and the
+  is built (`2026-12-09-voice-scorecard-link.sql`). The reminder, the closed email and the
   request reference in every candidate email
   (`2026-11-30-voice-reminders.sql`, #1653) are live. Release 3 (recording
   by consent, declining it, retry in place of written answers on a
