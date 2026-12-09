@@ -56,7 +56,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | supplier-mail: supplier approved, details request, document | Supplier | `supplier_emails` | Email |
   | supplier-mail: quotation, Letter of Offer, client letter, Ask for details | Client | `client_emails` | Email |
   | supplier-mail: New email, Send again | Client, supplier, other | `team_emails` | Email |
-  | supplier-mail: feedback request | Client | `feedback_requests` | Email |
+  | supplier-mail: feedback request, and an open one sent again on its own link (`request`) | Client | `feedback_requests` | Email |
   | supplier-mail: the Undo send queue's drain | as queued | its sender's own log | Email |
   | bukku-sync: invoice email, overdue reminder | Client | `invoice_emails` | Email |
   | hiring-mail: every step email, by hand or on its schedule; a document code | Candidate | `system_emails` | Email |
