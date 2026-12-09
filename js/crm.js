@@ -3390,23 +3390,14 @@
     }
     moveStage(c, to, null);
   });
-  /* The next AC number across every client, read from the database (a
-     colleague who sees their own clients alone cannot count the rest);
-     where it cannot answer, the clients this page holds. */
+  /* The next Client ID in its series (Settings, Reference prefixes),
+     read from the database across every client (a colleague who sees
+     their own clients alone cannot count the rest); none offered where it
+     cannot answer. */
   function nextClientCode(then) {
-    var local = function () {
-      var n = 0, w = 3;
-      (state.clients || []).forEach(function (x) {
-        var m = /^AC(\d+)$/.exec(x.client_code || '');
-        if (m && Number(m[1]) >= n) { n = Number(m[1]); w = Math.max(3, m[1].length); }
-      });
-      var d = String(n + 1);
-      while (d.length < w) d = '0' + d;
-      return 'AC' + d;
-    };
     db.rpc('client_code_next').then(function (r) {
-      then(r && !r.error && typeof r.data === 'string' ? r.data : local());
-    }).catch(function () { then(local()); });
+      then(r && !r.error && typeof r.data === 'string' ? r.data : '');
+    }).catch(function () { then(''); });
   }
   function askCode(c, then) {
     nextClientCode(function (next) {
@@ -3963,7 +3954,8 @@
     'main': 'The primary billing entity cannot be removed. Make another entity primary first.',
     'needs-update': 'This feature is not available yet. Please contact an admin.',
     'held': 'These details are now managed in Bukku, and the latest are shown. Make your changes again, then save.',
-    'brn-taken': 'An entity with this Business Registration No. already exists. Add that entity instead.'
+    'brn-taken': 'An entity with this Business Registration No. already exists. Add that entity instead.',
+    'name-taken': 'An entity with this Registered Company Name already exists. Add that entity instead.'
   };
   function entSaid(r) {
     if (r.error) return /function|schema cache/i.test(r.error.message || '') ? 'This feature is not available yet. Please contact an admin.' : r.error.message;
@@ -5624,7 +5616,7 @@
     }).then(function (r) {
       $('crmBillSave').disabled = false;
       /* A BRN another entity holds (`clients_entity_sync`, 2026-11-04). */
-      if (r.error) { msg('crmBillMsg', r.error.hint === 'brn-taken' ? ENT_SAID['brn-taken'] : r.error.message, 'err'); return; }
+      if (r.error) { msg('crmBillMsg', ENT_SAID[r.error.hint] || r.error.message, 'err'); return; }
       if (!toBukku && !(r.data || []).length) {
         /* Moved since it was read (or refused, which reads alike): the
            sheet opens again on the latest version, the move still asked. */
