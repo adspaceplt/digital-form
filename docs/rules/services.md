@@ -380,7 +380,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   budget, platforms, extra content, languages and bilingual content;
   Package: its builder, `#qbPkgBox`; Items: the one-time items), the rate
   per additional content piece of a package, Extras (Add one-time item,
-  Custom items with Renew service lines and Add custom item) and the
+  Custom items with Renew service lines, drawn only where the client holds
+  a confirmed line to renew, and Add custom item) and the
   brand's own Advertising budget (the user, 2026-11-26: "ad budget per
   brand"). Add brand opens a new card ready to fill, its name in focus.
   Under the brands the quotation's own part (`#qbQuote`: Term, Date,
@@ -390,8 +391,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   and kept as a quotation without brands, as before brands existed; two or
   more, or one named otherwise, as `brands`. A package's figures are changed in
   its builder alone, never in the lines (`ownLine`, as a custom line's in
-  Advanced); every line's name and description are changed in the lines
-  (Rename, Edit description), a package's or custom line's written back to
+  Advanced); every line's name and description are changed from its one ⋯
+  (Rename, Edit description, Use Rate Card, Move up, Move down; BUILD
+  QUOTE, FEWER BUTTONS, QR 2026-12-09): beside the Summary its ⋯ is the
+  Summary's, the lines drawing no button of their own; under a finger or a
+  narrow sheet the line's own, in a column at the row's end; a package's or custom line's written back to
   the line itself (`ownSet`: the package's name and its ticked inclusions,
   its contents listed fixed over them; a custom line's name and points), its
   place in the order following its new key. At a
@@ -456,7 +460,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   applies, Monthly incl. SST, One-time incl. SST; Monthly excl. SST left out
   where it equals the subtotal), one mute line counting the Add-on Rates
   ticked (3 add-on rates listed; No items. while none is priced), and a ⋯
-  on each of the open brand's lines (`.team-act`; Edit for a custom line,
+  on each of the open brand's lines (`.team-act`; Rename and Edit or Add
+  description first, Use Rate Card where the line's words are its own; Edit for a custom line,
   opening its row on the card; Change tax code, asked in a sheet from
   `taxOpts`, the lines' one list; Move up; Move down; Remove for a custom
   line or a one-time item, red and last); it repaints as the brands
