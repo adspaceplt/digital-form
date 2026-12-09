@@ -11,7 +11,7 @@
 -- booking's price drawn at `campaigns.rate` alone).
 --
 -- WHAT
---   * A part `campaigns.rate` (Client price on a booking), a tab of
+--   * A part `campaigns.rate` (Client rate on a booking), a tab of
 --     Creators: written by the Billing and invoices module (`client_money`)
 --     at None, View and Edit (Manage writes Edit). Every role of modules
 --     is written afresh; a fixed set holds no Creators.
@@ -89,12 +89,12 @@ begin
   if tg_op = 'INSERT' then
     new.rate := public.campaign_option_list_rate(new.campaign_id, new.creator_id);
     if new.rate is null or new.rate <= 0 then
-      raise exception 'This creator has no client rate yet.' using errcode = 'P0001', hint = 'rate-unset';
+      raise exception 'This creator has no client rate. Set the rate in the Creators List.' using errcode = 'P0001', hint = 'rate-unset';
     end if;
     return new;
   end if;
   if new.rate is distinct from old.rate then
-    raise exception 'You do not have permission to change the client price. Please ask an admin.'
+    raise exception 'You do not have permission to change the client rate. Please ask an admin.'
       using errcode = '42501', hint = 'rate-denied';
   end if;
   return new;
@@ -265,7 +265,7 @@ begin
    where m.removed_at is null;
 
   insert into public.access_keys (key, tier, label, holds)
-  values ('campaigns.rate', 'tab', 'Client price on a booking', '')
+  values ('campaigns.rate', 'tab', 'Client rate on a booking', '')
   on conflict (key) do update set tier = excluded.tier, label = excluded.label, holds = excluded.holds;
   update public.access_job_keys
      set keys = keys || jsonb_build_object('campaigns.rate', case level when 'manage' then 'work' else level end)

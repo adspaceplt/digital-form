@@ -254,10 +254,10 @@
     });
   }
   var RATE_SAID = {
-    denied: 'You do not have permission to change the client price. Please ask an admin.',
-    agreed: 'The client has agreed to this price, so it cannot change.',
+    denied: 'You do not have permission to change the client rate. Please ask an admin.',
+    agreed: 'The client has agreed to this rate, so it cannot be changed.',
     'bad-rate': 'Enter a rate above zero.',
-    'not-found': 'This booking is no longer here. Refresh to see the latest.'
+    'not-found': 'This booking no longer exists. Refresh the page.'
   };
   function showTab(name) {
     // The Creators List is a part of the section and may be shut to a group.

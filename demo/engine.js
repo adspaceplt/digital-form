@@ -2110,7 +2110,7 @@
           !opsAllowed('campaigns.rate', 'work') &&
           (DB.campaign_options || []).some(function (r) { return String(r[f]) === String(v) && Number(r.rate) !== Number(pending.rate); })) {
         rows = [];
-        api.__err = { code: '42501', message: 'You do not have permission to change the client price. Please ask an admin.', hint: 'rate-denied' };
+        api.__err = { code: '42501', message: 'You do not have permission to change the client rate. Please ask an admin.', hint: 'rate-denied' };
         return api;
       }
 
@@ -2585,7 +2585,7 @@
 
         if (!err && table === 'campaign_options' && !opsAllowed('campaigns.rate', 'work')) {
           x.rate = optionListRate(x.campaign_id, x.creator_id);
-          if (!(x.rate > 0)) err = { code: 'P0001', message: 'This creator has no client rate yet.', hint: 'rate-unset' };
+          if (!(x.rate > 0)) err = { code: 'P0001', message: 'This creator has no client rate. Set the rate in the Creators List.', hint: 'rate-unset' };
         }
         if (!err && table === 'team_roles' && scopeClash(x)) err = { code: 'P0001', message: 'scope-activity' };
         if (!err && salesByRefused(table, null, x)) err = { code: '42501', message: 'Sales by is set at Clients Full Access.', hint: 'sales-by' };
