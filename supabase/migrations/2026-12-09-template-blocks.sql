@@ -184,8 +184,26 @@ insert into public.templates (key, kind, language, version, subject, body, statu
 select v.key, v.kind, x.language, x.version, x.subject, x.body, 'live', (now() at time zone public.agency_tz())::date
   from public.templates v
  cross join (values
-   ('en', 2, 'EMPLOYMENT ACKNOWLEDGEMENT', E'Dear Sir/Madam,\n\nWe are writing to formally confirm the employment status of {name} (NRIC {nric}), {!last day}who holds the position of {role} at {agency legal name}. {first name} has been an integral part of our team since {join date}.{/last day}{?last day}who was employed as {role} at {agency legal name} from {join date} to {last day}.{/last day}{?responsibilities}\n\n{!last day}In this role, {first name}''s responsibilities include:{/last day}{?last day}{first name}''s responsibilities included:{/last day}\n{responsibilities}{/responsibilities}\n\nShould you require any additional verification or information regarding {first name}''s employment status, please do not hesitate to contact us directly.\n\nThank you for your attention to this matter.'),
-   ('zh', 1, '雇佣证明', E'敬启者：\n\n兹证明{name}（身份证号码 {nric}）的雇佣情况。{!last day}{name}现任{agency legal name}{role}一职，自{join date}起一直是我们团队的重要成员。{/last day}{?last day}{name}于{join date}至{last day}期间受雇于{agency legal name}，担任{role}一职。{/last day}{?responsibilities}\n\n{!last day}{name}在此职位上的职责包括：{/last day}{?last day}{name}在职期间的职责包括：{/last day}\n{responsibilities}{/responsibilities}\n\n如需进一步核实或了解{name}的雇佣情况，请直接与我们联系。\n\n感谢您的关注。')
+   ('en', 2, 'EMPLOYMENT ACKNOWLEDGEMENT', $tb$Dear Sir/Madam,
+
+We are writing to formally confirm the employment status of {name} (NRIC {nric}), {!last day}who holds the position of {role} at {agency legal name}. {first name} has been an integral part of our team since {join date}.{/last day}{?last day}who was employed as {role} at {agency legal name} from {join date} to {last day}.{/last day}{?responsibilities}
+
+{!last day}In this role, {first name}'s responsibilities include:{/last day}{?last day}{first name}'s responsibilities included:{/last day}
+{responsibilities}{/responsibilities}
+
+Should you require any additional verification or information regarding {first name}'s employment status, please do not hesitate to contact us directly.
+
+Thank you for your attention to this matter.$tb$),
+   ('zh', 1, '雇佣证明', $tb$敬启者：
+
+兹证明{name}（身份证号码 {nric}）的雇佣情况。{!last day}{name}现任{agency legal name}{role}一职，自{join date}起一直是我们团队的重要成员。{/last day}{?last day}{name}于{join date}至{last day}期间受雇于{agency legal name}，担任{role}一职。{/last day}{?responsibilities}
+
+{!last day}{name}在此职位上的职责包括：{/last day}{?last day}{name}在职期间的职责包括：{/last day}
+{responsibilities}{/responsibilities}
+
+如需进一步核实或了解{name}的雇佣情况，请直接与我们联系。
+
+感谢您的关注。$tb$)
  ) as x (language, version, subject, body)
  where v.key = 'document.type.employment_acknowledgement' and v.language = 'en' and v.version = 1
    and not exists (select 1 from public.templates y where y.key = v.key and y.language = x.language and y.version = x.version);
