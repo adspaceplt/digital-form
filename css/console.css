@@ -10510,7 +10510,6 @@ body.is-plain .topbar, :root[data-boot="out"] .topbar {
 .agex-row small { display: block; font-size: 12.5px; color: var(--ink-mute); }
 .agex-sign { font-weight: 600; }
 .agex-none { margin: 0; font-size: 13.5px; color: var(--ink-mute); }
-}
 
 
 /* A block of words read in a list, cut on a line with Show more under it
