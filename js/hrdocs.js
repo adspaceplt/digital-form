@@ -236,7 +236,7 @@
             try { pn.page.drawSvgPath(s.signature, { x: M + 72 + (boxW - 300 * sc) / 2, y: y + 6, scale: sc, borderColor: pn.ink, borderWidth: 1.6 / sc }); } catch (e) { /* the box stays as signed below */ }
           }
           y -= boxH + 4;
-          [['Print Name:', s ? s.name || '' : ''], ['NRIC or Passport Number:', s ? s.id_no || '' : ''], ['Date:', s && (rec.at || s.on) ? D.letterDate(rec.at || s.on) : '']].forEach(function (r) {
+          [['Print Name:', s ? s.name || '' : ''], ['NRIC or Passport Number:', s ? window.ADspaceWords.nric(s.id_no || '') : ''], ['Date:', s && (rec.at || s.on) ? D.letterDate(rec.at || s.on) : '']].forEach(function (r) {
             text(r[0], M, y, BODY); if (r[1]) text(r[1], M + 140, y, BODY); y -= LH;
           });
         }

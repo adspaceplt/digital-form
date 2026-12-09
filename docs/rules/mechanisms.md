@@ -296,6 +296,7 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   prospect chooses platforms (/quote/): single colour in ink, never a brand
   colour fill, the cut-outs in the card's ground (`.ic-cut`), Meta drawn as
   Facebook and Instagram together (the user, 2026-11-24).
+- A Malaysian NRIC reads XXXXXX-XX-XXXX wherever it is shown or printed through `ADspaceWords.nric` (12 digits alone; a passport, a Singapore NRIC or a masked number stays as given; never on a BRN, which is 12 digits too, so a field holding either formats by its kind); a box taking one carries `data-nric` (`js/form.js` lays it out as typed and on leaving), or `data-shape="######-##-####"` where it takes an NRIC alone. Stored as typed (`tests/nric.js`).
 - `js/words.js` holds every word two pages share (covers, statuses, actions) in
   English and Chinese, plus the tones (`W.TONE`, `W.tone`). A department is never a word here: its name is the Departments list's (`ADspaceAdmin.deptName`).
   - Pages merge with `ADspaceWords.of({en, zh})`; `/review/` takes

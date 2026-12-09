@@ -267,6 +267,7 @@
     var w = String(l).split(' ');
     return /^[A-Z]{2}/.test(l) || (w[1] && /^[A-Z]/.test(w[1])) ? l : l.charAt(0).toLowerCase() + l.slice(1);
   }
+  var NRIC = { nric: 1, spouse_ic: 1 };
   function valueWord(f, v) {
     if (v === undefined || v === null || v === '') return '';
     var kind = f[3];
@@ -275,6 +276,7 @@
     if (kind === 'mo') return monthWord(v);
     if (kind.indexOf('m:') === 0) return (v || []).join(', ');
     if (kind.indexOf('l:') === 0) return listWord(kind, v);
+    if (NRIC[f[1]]) return window.ADspaceWords.nric(v);
     return String(v);
   }
 
@@ -352,7 +354,7 @@
           b.disabled = false;
           if (d.error) { msg(line, said(d)); return; }
           msg(line, '');
-          var real = d.value != null ? String(d.value) : valueWord(field(k), (rec.data || {})[k]);
+          var real = valueWord(field(k), d.value != null ? d.value : (rec.data || {})[k]);
           setShown(b, real);
           var secs = revealSeconds();
           if (secs) shownTimers.push(setTimeout(function () { if (b.isConnected) setShown(b, null); }, secs * 1000));
@@ -565,7 +567,7 @@
     return '<div' + (wide ? ' class="span-all"' : '') + '>' + lab + (Number(max) > 120
       ? '<textarea class="input" id="' + id + '" rows="2" maxlength="' + max + '" data-k="' + k + '"' + ar + '>' + esc(val) + '</textarea>'
       : '<input class="input" id="' + id + '" maxlength="' + max + '" data-k="' + k + '" value="' + esc(val) + '"' + ar +
-        (/mobile|phone/.test(k) ? ' type="tel" inputmode="tel"' : /email/.test(k) ? ' type="email" inputmode="email"' : '') + '>') + '</div>';
+        (/mobile|phone/.test(k) ? ' type="tel" inputmode="tel"' : /email/.test(k) ? ' type="email" inputmode="email"' : '') + (NRIC[k] ? ' data-nric' : '') + '>') + '</div>';
   }
   /* A hidden number the sheet holds only as its last four: shown masked,
      Show asks `personnel_revealed` (filed) and opens it to edit; never
@@ -573,7 +575,7 @@
   function maskedInput(f, tail) {
     var k = f[1], id = 'prs_' + k;
     return '<div><label class="field-label" for="' + id + '">' + esc(f[2]) + '</label><div class="prs-secret-edit">' +
-      '<input class="input" id="' + id + '" data-k="' + k + '" data-masked data-nodraft readonly value="' + esc(masked(tail)) + '">' +
+      '<input class="input" id="' + id + '" data-k="' + k + '" data-masked data-nodraft' + (NRIC[k] ? ' data-nric' : '') + ' readonly value="' + esc(masked(tail)) + '">' +
       '<button class="btn btn-sm" type="button" data-reveal="' + k + '" aria-label="Show ' + esc(f[2]) + '">Show</button></div></div>';
   }
   function formBody(data) {
@@ -624,7 +626,7 @@
           b.disabled = false;
           if (d.error) { msg('prsSheetMsg', said(d)); return; }
           msg('prsSheetMsg', '');
-          inp.value = d.value == null ? '' : String(d.value);
+          inp.value = d.value == null ? '' : NRIC[k] ? window.ADspaceWords.nric(d.value) : String(d.value);
           inp.removeAttribute('readonly'); inp.removeAttribute('data-masked');
           b.hidden = true; inp.focus();
         });
