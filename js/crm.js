@@ -3125,7 +3125,8 @@
     var s = r.response;
     if (s && s.band === 'low' && !s.task_done) return ['Follow-up open', 'is-danger'];
     if (s) return ['Answered', 'is-ok'];
-    if (r.mail_status === 'failed') return ['Not sent', 'is-off'];
+    /* A send again that failed leaves a request emailed before as it was. */
+    if (r.mail_status === 'failed' && !r.mailed_at) return ['Not sent', 'is-off'];
     if (r.closed_reason === 'withdrawn') return ['Withdrawn', 'is-off'];
     if (r.closed_reason === 'replaced') return ['Closed', 'is-off'];
     return [r.opened_at ? 'Opened' : r.channel === 'whatsapp' ? 'Copied' : 'Sent', 'is-warn'];
@@ -3241,11 +3242,67 @@
           '<span>' + esc(niceDate(q.created_at)) + '</span><span>' + (s ? esc(niceDate(s.submitted_at)) : '<span class="mute">\u2014</span>') + '</span>' +
           '<span class="pr-state"><span class="chip-state ' + st[1] + '">' + esc(st[0]) + '</span></span>' +
           '<span class="pr-end fbc-score' + (s && s.band === 'low' ? ' is-late' : '') + '">' + (s ? esc(fbScore(s)) : '<span class="mute">\u2014</span>') + '</span>' +
-          '</summary>' + (s ? fbAnswers(q, s) : '') + '</details>';
+          '</summary>' + (s ? fbAnswers(q, s) : q.key ? fbOpen(q) : '') + '</details>';
       }).join('') + '</div>';
     Array.prototype.forEach.call(box.querySelectorAll('[data-fb="task"]'), function (b) {
       b.addEventListener('click', function () { followUp(b.getAttribute('data-r'), b); });
     });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-fbl]'), function (b) {
+      b.addEventListener('click', function (e) { e.preventDefault(); fbLinkAct(b.getAttribute('data-fbl'), b.closest('[data-id]').getAttribute('data-id'), b); });
+    });
+  }
+  /* An open request keeps its link on the record until answered or closed
+     (LINKS STAY ON THE RECORD, QR 2026-12-08). Withdraw is a button: a ⋯
+     never holds one item. */
+  function fbUrl(key) { return location.origin + '/feedback/?k=' + encodeURIComponent(key); }
+  function fbOpen(q) {
+    var url = fbUrl(q.key);
+    return '<div class="fbc-read fbc-open"><div class="linkbox">' +
+      '<input class="input readfield" readonly aria-label="Feedback link" value="' + esc(url) + '">' +
+      '<button class="btn btn-icon" type="button" data-fbl="copy">' + window.ADspaceIcons.glyph('copy') + '<span>Copy link</span></button>' +
+      '<button class="btn btn-icon" type="button" data-fbl="copymsg">' + window.ADspaceIcons.glyph('copy') + '<span>Copy message</span></button>' +
+      '<button class="btn btn-icon" type="button" data-fbl="mail" data-gate="email">' + (q.mailed_at ? 'Send again' : 'Send email') + '</button>' +
+      '<button class="btn" type="button" data-fbl="withdraw">Withdraw</button></div></div>';
+  }
+  function fbLinkAct(a, id, b) {
+    var q = (fbRows || []).filter(function (x) { return x.id === id; })[0], c = state.client;
+    if (!q || !q.key || !c) return;
+    if (a === 'copy') { window.ADspaceCopy.to(b, fbUrl(q.key)); return; }
+    if (a === 'copymsg') {
+      var words = db.rpc('feedback_mail_words', { p_client: c.id, p_kind: q.kind, p_channel: 'whatsapp', p_contact: q.contact_id || null, p_key: q.key })
+        .then(function (r) { var d = r.data || {}; if (r.error || d.error) throw new Error(d.error || 'no-words'); return d.text; });
+      window.ADspaceAdmin.waCopyAsk({ words: words, note: { purpose: 'feedback', client: c.id } });
+      return;
+    }
+    if (a === 'mail') {
+      window.ADspaceConfirm.ask({ title: q.mailed_at ? 'Send again?' : 'Send email?', go: 'Send', wait: true, gate: 'email',
+        body: 'This link will be emailed to ' + (q.to_name || 'the primary contact') + '.' }, function () {
+        return db.functions.invoke('supplier-mail', { body: { feedback: true, request: q.id } }).then(function (r) {
+          var d = r.data || {};
+          if (r.error) return FB_SAID['not-sent'];
+          if (d.error) return FB_SAID[d.error] || (d.error === 'closed' ? 'This request is closed. Refresh the page.' : d.error === 'needs-update' ? ADspaceWords.line.notYet : FB_SAID['not-sent']);
+          var who = d.to_name || d.to || 'the primary contact';
+          msg('crmFbMsg', d.queued ? '' : 'Sent to ' + who + '.', 'ok');
+          if (d.queued) window.ADspaceAdmin.mailUndo(d.queued, who, $('crmFbMsg'), function () { loadFeedback(); });
+          loadFeedback();
+          return '';
+        }).catch(function () { return FB_SAID['not-sent']; });
+      });
+      return;
+    }
+    if (a === 'withdraw') {
+      window.ADspaceConfirm.ask({ title: 'Withdraw request?', go: 'Withdraw', tone: 'warn', wait: true,
+        body: 'The link will stop accepting answers.' }, function () {
+        return db.rpc('feedback_withdraw', { p_id: q.id }).then(function (r) {
+          var d = r.data || {};
+          if (r.error) return /function|schema cache/i.test(r.error.message) ? ADspaceWords.line.notYet : 'Not saved. Please try again.';
+          if (d.error) return d.error === 'closed' ? 'This request is closed. Refresh the page.' : d.error === 'denied' ? FB_SAID.denied : 'Not saved. Please try again.';
+          loadFeedback();
+          msg('crmFbMsg', 'Request withdrawn.', 'ok');
+          return '';
+        }).catch(function () { return 'Not saved. Please try again.'; });
+      });
+    }
   }
   function fbAnswers(q, s) {
     var body = (s.answers || []).map(function (a) {

@@ -70,6 +70,22 @@ mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
   Withdrawn or Closed; a row opens its answers read only, and a low one
   offers Create follow-up task (My Work at Work), linked by
   `feedback_followup`. Its rows are the phone row on a narrow pane.
+- An open request keeps its link on the record until it is answered or
+  closed (LINKS STAY ON THE RECORD, QR 2026-12-08;
+  `2026-12-09-feedback-link-stays.sql`): its row unfolds to the address,
+  Copy link, Copy message (`feedback_mail_words` on its own key, through
+  `ADspaceAdmin.waCopyAsk`, purpose `feedback`), Send email or Send again
+  once emailed (`supplier-mail` `{ feedback: true, request }`,
+  `feedback_mail_again`: the same request and key, to its contact else the
+  primary with an address, the colleague its sender from then, a copied one
+  then both; `closed`, `sending`, `no-contact`) and Withdraw
+  (`feedback_withdraw`), asked first; who sent it and to whom read from
+  `sent_by` and `contact_id`, the stamped names standing in. The key reaches the record
+  (`feedback_client` `key`) at Clients Work in scope alone: the link
+  answers as the client. A send again that fails or is cancelled leaves a
+  request emailed before open, its first email's time kept; a first email
+  alone that fails is withdrawn as before (`tests/feedbacklinksql.js`,
+  `feedbackui`).
 - Settings, Clients: Client feedback holds `feedback_quiet_months` (1 to
   24), the months since a client was last asked before the Dashboard counts it.
 - Once sent, the link draws the shared received page (DESIGN.md §4,
