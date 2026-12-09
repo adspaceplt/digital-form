@@ -535,7 +535,7 @@
         biz && { id: 'idle', name: 'Sign-in and devices', kind: 'edit',
           meta: num('session_idle_days') == null ? '' : parts([num('session_idle_days') === 0 ? 'Signed in until signed out'
             : 'Signed out after ' + plural(num('session_idle_days'), 'day', 'days') + ' unused']
-            .concat(num('abroad_days') == null ? [] : ['Overseas up to ' + plural(num('abroad_days'), 'day', 'days')])) },
+            .concat(num('abroad_days') == null ? [] : ['Overseas approval up to ' + plural(num('abroad_days'), 'day', 'days')])) },
         /* Hidden personal details (2026-11-25): a value shown on an
            employee record is hidden again after this long. */
         biz && { id: 'reveal', name: 'Hidden personal details', kind: 'edit',
@@ -766,8 +766,8 @@
       ['Damage and loss', [biz && { id: 'astpay', name: 'Charges and deductions', kind: 'edit',
           meta: num('asset_pay_wear') == null ? '' : parts(['Fair wear ' + num('asset_pay_wear') + '%', 'Accident ' + num('asset_pay_accident') + '%',
             'Negligence ' + num('asset_pay_negligence') + '%', 'Loss ' + num('asset_pay_loss') + '%']
-            .concat(num('asset_dispute_days') == null ? [] : ['Dispute ' + plural(Number(num('asset_dispute_days')), 'day', 'days')])
-            .concat(num('asset_deduct_max') == null ? [] : ['At most ' + AGENCY.currency_sign + ' ' + Number(num('asset_deduct_max')).toFixed(2) + ' per month'])) },
+            .concat(num('asset_dispute_days') == null ? [] : ['Dispute window ' + plural(Number(num('asset_dispute_days')), 'day', 'days')])
+            .concat(num('asset_deduct_max') == null ? [] : ['Salary deduction at most ' + AGENCY.currency_sign + ' ' + Number(num('asset_deduct_max')).toFixed(2) + ' per month'])) },
         /* One switch, acting at the press (the Settings train, 2026-12-06,
            item 15: a sheet holding one switch was a press too many). */
         biz && num('asset_decide_two') != null && { id: 'astdecide', name: 'HR recommendation first', kind: 'switch', on: Number(num('asset_decide_two')) === 1,
