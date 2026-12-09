@@ -92,7 +92,9 @@ returns jsonb language sql immutable set search_path = public as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'added', (select jsonb_agg(nl.label) from nl where not exists (select 1 from ol where ol.k = nl.k)),
     'removed', (select jsonb_agg(ol.label) from ol where not exists (select 1 from nl where nl.k = ol.k)),
-    'changed', (select jsonb_agg(jsonb_build_object('label', nl.label, 'was', ol.amt, 'is', nl.amt))
+    'changed', (select jsonb_agg(jsonb_build_object('label', nl.label, 'was', ol.amt, 'is', nl.amt,
+                  'months', case when ol.months is distinct from nl.months then jsonb_build_object('was', ol.months, 'is', nl.months) end,
+                  'qty', case when ol.qty is distinct from nl.qty then jsonb_build_object('was', ol.qty, 'is', nl.qty) end))
                   from nl join ol on ol.k = nl.k
                  where ol.amt is distinct from nl.amt or ol.qty is distinct from nl.qty or ol.months is distinct from nl.months),
     'month', case when (o #>> '{totals,month,incl}') is distinct from (n #>> '{totals,month,incl}')
