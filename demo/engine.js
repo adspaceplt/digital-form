@@ -347,7 +347,7 @@
     client_details_state: 'p_client',
     client_details_read: 'p_key',
     request_ref_find: 'p_q',
-    feedback_request: 'p_client p_kind p_again p_channel', feedback_wa_copy: 'p_client p_kind p_again', feedback_withdraw: 'p_id', feedback_mail_begin: 'p_client p_kind p_again', feedback_mail_words: 'p_client p_kind p_channel p_contact p_key', feedback_mail_done: 'p_id p_status p_provider p_error', feedback_read: 'p_key', feedback_submit: 'p_key p_answers',
+    feedback_request: 'p_client p_kind p_again p_channel', feedback_wa_copy: 'p_client p_kind p_again', feedback_withdraw: 'p_id', feedback_mail_again: 'p_id', feedback_mail_begin: 'p_client p_kind p_again', feedback_mail_words: 'p_client p_kind p_channel p_contact p_key', feedback_mail_done: 'p_id p_status p_provider p_error', feedback_read: 'p_key', feedback_submit: 'p_key p_answers',
     portal_feedback: 'p_client', feedback_client: 'p_client', feedback_followup: 'p_response p_task', feedback_figures: 'p_from p_to',
     client_checklist: 'p_client p_kind',
     client_checklist_set: 'p_client p_kind p_item p_state p_note p_value',
@@ -733,7 +733,7 @@
     id_formats_list: '', id_format_set: 'p_kind p_prefix p_width p_next p_pattern', campaign_job_ref: 'p_option',
     creator_pay_form: 'p_code', creator_pay_submit: 'p_code p_values', creator_pay_address: 'p_code p_address', creator_pay_list: 'p_creator', creator_pay_states: '',
     creator_pay_decide: 'p_id p_ok p_note', creator_pay_add: 'p_creator p_values', creator_email_templates_get: '', creator_email_templates_save: 'p_rows', creator_email_again: 'p_id',
-    creator_bills_list: 'p_creator', creator_totals: 'p_creator', creator_payments_queue: 'p_paid_from', campaign_creator_bills: 'p_campaign', creator_earlier_job_set: 'p_option p_ref',
+    creator_bills_list: 'p_creator', creator_totals: 'p_creator', campaign_option_rates: 'p_campaign', campaign_option_rate_set: 'p_option p_rate', creator_payments_queue: 'p_paid_from', campaign_creator_bills: 'p_campaign', creator_earlier_job_set: 'p_option p_ref',
     creator_fee_set: 'p_option p_amount', creator_standard_fee_set: 'p_creator p_amount', creator_bill_prep: 'p_option', creator_bill_done: 'p_option p_number', creator_bill_made: 'p_option p_number', bukku_send_sent: 'p_kind p_id p_code p_contact',
     bukku_bill_account_set: 'p_account p_name', bukku_bill_set: 'p_sku p_class p_account p_account_code p_name',
     bukku_invoice_set: 'p_budget_code', bukku_campaign_model_set: 'p_number', campaign_invoice_prep: 'p_campaign p_mode',
@@ -1856,6 +1856,9 @@
         api.__err = { code: '42501', message: 'permission denied for table clients' };
       }
 
+      if (table === 'campaign_options' && /(^|[\s,])(\*|rate)\s*(,|$)/.test(sel)) {
+        api.__err = { code: '42501', message: 'permission denied for table campaign_options' };
+      }
       if (table === 'quotations' && /^\s*\*\s*$/.test(sel)) {
         api.__err = { code: '42501', message: 'permission denied for table quotations' };
       }
@@ -2100,6 +2103,14 @@
       }
       if (mode === 'update' && window.__refuseUpdate && window.__refuseUpdate[table]) {
         rows = [];
+        return api;
+      }
+
+      if (mode === 'update' && table === 'campaign_options' && pending && 'rate' in pending && !api.__eqd &&
+          !opsAllowed('campaigns.rate', 'work') &&
+          (DB.campaign_options || []).some(function (r) { return String(r[f]) === String(v) && Number(r.rate) !== Number(pending.rate); })) {
+        rows = [];
+        api.__err = { code: '42501', message: 'You do not have permission to change the client price. Please ask an admin.', hint: 'rate-denied' };
         return api;
       }
 
@@ -2571,6 +2582,11 @@
           err = { code: '42501', message: 'You do not have permission to change the campaign invoice. Please ask an admin.' };
         if (!err && table === 'campaign_deliverables' && (x.hidden_at != null || x.hidden_by != null))
           err = { code: 'P0001', message: 'hide-function', hint: 'Hide and Restore go through campaign_file_hide.' };
+
+        if (!err && table === 'campaign_options' && !opsAllowed('campaigns.rate', 'work')) {
+          x.rate = optionListRate(x.campaign_id, x.creator_id);
+          if (!(x.rate > 0)) err = { code: 'P0001', message: 'This creator has no client rate yet.', hint: 'rate-unset' };
+        }
         if (!err && table === 'team_roles' && scopeClash(x)) err = { code: 'P0001', message: 'scope-activity' };
         if (!err && salesByRefused(table, null, x)) err = { code: '42501', message: 'Sales by is set at Clients Full Access.', hint: 'sales-by' };
         if (!err && adminGuard(table, null, x)) err = { code: '42501', message: guardWord };
@@ -5557,7 +5573,7 @@ function cardSlugFree(name, self, email) {
       return Object.keys(by).sort().map(function (k) { return by[k]; });
     };
     var billed = null;
-    if (opsAllowed('campaigns.campaigns', 'view')) {
+    if (opsAllowed('campaigns.campaigns', 'view') && opsAllowed('campaigns.rate', 'view')) {
       billed = group((DB.campaign_options || []).filter(function (o) {
         if (o.creator_id !== creator || BOOKED_OUT.indexOf(o.state) > -1) return false;
         var m = (DB.campaigns || []).filter(function (x) { return x.id === o.campaign_id; })[0];
@@ -5587,7 +5603,7 @@ function cardSlugFree(name, self, email) {
     var fcur = function (o) { return feeOf(o).currency; }, famt = function (o) { return feeOf(o).amount; };
     var agreed = pay ? group(booked, fcur, famt, 'bookings') : null;
     var owed = pay ? group(booked.filter(function (o) { return !paidOpt(o); }), fcur, famt, 'bookings') : null;
-    var margin = pay && opsAllowed('campaigns.campaigns', 'view') && opsGranted('team.perfadmin', 'work') ? group(booked.filter(function (o) { return cliCur(o) === feeOf(o).currency; }), fcur,
+    var margin = pay && opsAllowed('campaigns.campaigns', 'view') && opsAllowed('campaigns.rate', 'view') && opsGranted('team.perfadmin', 'work') ? group(booked.filter(function (o) { return cliCur(o) === feeOf(o).currency; }), fcur,
       function (o) { return Number(o.rate) - Number(feeOf(o).amount); }, 'bookings') : null;
     return { ok: true, pay: pay, billed: billed, agreed: agreed, owed: owed, margin: margin, paid: paid, earlier: earlier };
   }
@@ -5686,6 +5702,18 @@ function cardSlugFree(name, self, email) {
     return r ? Number(r.value) : null;
   }
   function appToday() { return new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10); }
+
+  function optionListRate(campaignId, creatorId) {
+    var cr = (DB.creators || []).filter(function (c) { return c.id === creatorId; })[0];
+    if (!cr || cr.client_rate == null || !opsAllowed('campaigns.creators', 'view')) return null;
+    var cm = (DB.campaigns || []).filter(function (c) { return c.id === campaignId; })[0];
+    var cl = cm && (DB.clients || []).filter(function (c) { return c.id === cm.client_id; })[0];
+    if (cl && String(cl.market || 'MY').toUpperCase() === 'SG' && cl.bill_sgd) {
+      var fx = Number(appSet('fx_sgd', new Date().toISOString().slice(0, 10))) || 0;
+      return fx ? Math.round(Number(cr.client_rate) / fx * 100) / 100 : null;
+    }
+    return Number(cr.client_rate);
+  }
   function appSettingsRpc(name, a) {
     appDb();
     var m = opsMe(), team = !!m, admin = opsGranted('team.settings', 'work');
@@ -7415,7 +7443,7 @@ function cardSlugFree(name, self, email) {
   }
   function sendOk(channel) { var m = opsMe(); return Boolean(m) && manualOn(channel) && swOf(m, channel + '_on'); }
 
-  var AG_JOB_KEYS = {"clients":{"none":{"clients":"none","whatsapp":"none"},"view":{"clients":"view","whatsapp":"none"},"work":{"clients":"work","whatsapp":"none"},"manage":{"clients":"manage","whatsapp":"manage"}},"sales":{"none":{"clients.leads":"none","clients.past":"none","clients.quotes":"none","clients.services":"none","clients.requests":"none","clients.documents":"none","services":"none"},"view":{"clients.leads":"view","clients.past":"view","clients.quotes":"view","clients.services":"view","clients.requests":"view","clients.documents":"view","services":"view"},"work":{"clients.leads":"work","clients.past":"work","clients.quotes":"work","clients.services":"work","clients.requests":"work","clients.documents":"work","services":"view"},"manage":{"clients.leads":"work","clients.past":"work","clients.quotes":"manage","clients.services":"manage","clients.requests":"manage","clients.documents":"manage","services":"manage"}},"content":{"none":{"ops":"none","review":"none","scripts":"none","links":"none"},"view":{"ops":"view","review":"view","scripts":"view","links":"view"},"work":{"ops":"work","review":"work","scripts":"work","links":"work","ops.all":"view"},"manage":{"ops":"manage","review":"manage","scripts":"manage","links":"manage","ops.all":"view","ops.reports":"view","ops.time":"manage","ops.workflows":"work","ops.override":"work"}},"reports":{"none":{"reports":"none"},"view":{"reports":"view"},"work":{"reports":"work","reports.whitelabel":"work"},"manage":{"reports":"manage","reports.whitelabel":"work","reports.transfer":"work"}},"creators":{"none":{"campaigns":"none"},"view":{"campaigns":"view"},"work":{"campaigns":"work"},"manage":{"campaigns":"manage"}},"documents":{"none":{"register":"none"},"view":{"register":"view"},"work":{"register":"work"},"manage":{"register":"manage"}},"client_money":{"none":{"clients.billing":"none","campaigns.finance":"none"},"view":{"clients.billing":"view","campaigns.finance":"view"},"work":{"clients.billing":"work","campaigns.finance":"work"},"manage":{"clients.billing":"manage","campaigns.finance":"manage"}},"payments":{"none":{"suppliers":"none"},"view":{"suppliers":"view"},"work":{"suppliers":"work"},"manage":{"suppliers":"manage"}},"people":{"none":{"register.hr":"none","team.performance":"none","team.personnel":"none","ops.outstation":"none"},"view":{"register.hr":"view","ops.outstation":"view"},"work":{"register.hr":"work","ops.outstation":"view"},"manage":{"register.hr":"manage","team.performance":"manage","team.personnel":"work","ops.outstation":"view"}},"hiring":{"none":{"team.hiring":"none"},"view":{"team.hiring":"none"},"work":{"team.hiring":"work"},"manage":{"team.hiring":"manage"}},"assets":{"none":{"team.scan":"none"},"view":{"team.scan":"none"},"work":{"team.scan":"work"},"manage":{"team.scan":"work"}},"team_admin":{"none":{"team":"none","activity":"none","overview":"none","analytics":"none"},"view":{"team":"view","activity":"view"},"work":{"team":"work","activity":"view","team.announce":"work","team.notice":"work"},"manage":{"team":"manage","activity":"view","team.announce":"work","team.notice":"work","team.invite":"work","team.sessions":"work","team.handbook":"work","team.analytics":"work"}},"settings":{"none":{},"view":{},"work":{},"manage":{"team.settings":"work","team.upgrade":"work","team.perfadmin":"work","ops.numbering":"work","register.types":"work","reports.meta":"work","reports.ai":"work","clients.vic":"work","campaigns.files_delete":"work"}}};
+  var AG_JOB_KEYS = {"clients":{"none":{"clients":"none","whatsapp":"none"},"view":{"clients":"view","whatsapp":"none"},"work":{"clients":"work","whatsapp":"none"},"manage":{"clients":"manage","whatsapp":"manage"}},"sales":{"none":{"clients.leads":"none","clients.past":"none","clients.quotes":"none","clients.services":"none","clients.requests":"none","clients.documents":"none","services":"none"},"view":{"clients.leads":"view","clients.past":"view","clients.quotes":"view","clients.services":"view","clients.requests":"view","clients.documents":"view","services":"view"},"work":{"clients.leads":"work","clients.past":"work","clients.quotes":"work","clients.services":"work","clients.requests":"work","clients.documents":"work","services":"view"},"manage":{"clients.leads":"work","clients.past":"work","clients.quotes":"manage","clients.services":"manage","clients.requests":"manage","clients.documents":"manage","services":"manage"}},"content":{"none":{"ops":"none","review":"none","scripts":"none","links":"none"},"view":{"ops":"view","review":"view","scripts":"view","links":"view"},"work":{"ops":"work","review":"work","scripts":"work","links":"work","ops.all":"view"},"manage":{"ops":"manage","review":"manage","scripts":"manage","links":"manage","ops.all":"view","ops.reports":"view","ops.time":"manage","ops.workflows":"work","ops.override":"work"}},"reports":{"none":{"reports":"none"},"view":{"reports":"view"},"work":{"reports":"work","reports.whitelabel":"work"},"manage":{"reports":"manage","reports.whitelabel":"work","reports.transfer":"work"}},"creators":{"none":{"campaigns":"none"},"view":{"campaigns":"view"},"work":{"campaigns":"work"},"manage":{"campaigns":"manage"}},"documents":{"none":{"register":"none"},"view":{"register":"view"},"work":{"register":"work"},"manage":{"register":"manage"}},"client_money":{"none":{"clients.billing":"none","campaigns.finance":"none","campaigns.rate":"none"},"view":{"clients.billing":"view","campaigns.finance":"view","campaigns.rate":"view"},"work":{"clients.billing":"work","campaigns.finance":"work","campaigns.rate":"work"},"manage":{"clients.billing":"manage","campaigns.finance":"manage","campaigns.rate":"work"}},"payments":{"none":{"suppliers":"none"},"view":{"suppliers":"view"},"work":{"suppliers":"work"},"manage":{"suppliers":"manage"}},"people":{"none":{"register.hr":"none","team.performance":"none","team.personnel":"none","ops.outstation":"none"},"view":{"register.hr":"view","ops.outstation":"view"},"work":{"register.hr":"work","ops.outstation":"view"},"manage":{"register.hr":"manage","team.performance":"manage","team.personnel":"work","ops.outstation":"view"}},"hiring":{"none":{"team.hiring":"none"},"view":{"team.hiring":"none"},"work":{"team.hiring":"work"},"manage":{"team.hiring":"manage"}},"assets":{"none":{"team.scan":"none"},"view":{"team.scan":"none"},"work":{"team.scan":"work"},"manage":{"team.scan":"work"}},"team_admin":{"none":{"team":"none","activity":"none","overview":"none","analytics":"none"},"view":{"team":"view","activity":"view"},"work":{"team":"work","activity":"view","team.announce":"work","team.notice":"work"},"manage":{"team":"manage","activity":"view","team.announce":"work","team.notice":"work","team.invite":"work","team.sessions":"work","team.handbook":"work","team.analytics":"work"}},"settings":{"none":{},"view":{},"work":{},"manage":{"team.settings":"work","team.upgrade":"work","team.perfadmin":"work","ops.numbering":"work","register.types":"work","reports.meta":"work","reports.ai":"work","clients.vic":"work","campaigns.files_delete":"work"}}};
 
   (function () {
     var cells = DB.access_grid || [];
@@ -16323,6 +16351,30 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
       return Promise.resolve({ data: JSON.parse(JSON.stringify(opsMe() ? creatorPaymentsQueue((args || {}).p_paid_from) : { error: 'denied' })), error: null });
     }
+
+    if (name === 'campaign_option_rates') {
+      if (!opsMe() || !opsAllowed('campaigns.campaigns', 'view') || !opsAllowed('campaigns.rate', 'view'))
+        return Promise.resolve({ data: { error: 'denied' }, error: null });
+      var rts = {};
+      (DB.campaign_options || []).forEach(function (o) {
+        if (args.p_campaign && o.campaign_id !== args.p_campaign) return;
+        if (SCOPE_KIND.campaign_options && !scopeOk('campaign_options', o, 'view')) return;
+        rts[o.id] = o.rate;
+      });
+      return Promise.resolve({ data: JSON.parse(JSON.stringify({ ok: true, rates: rts })), error: null });
+    }
+    if (name === 'campaign_option_rate_set') {
+      if (!opsMe() || !opsAllowed('campaigns.campaigns', 'work') || !opsAllowed('campaigns.rate', 'work'))
+        return Promise.resolve({ data: { error: 'denied' }, error: null });
+      var rv = Number(args.p_rate);
+      if (!(rv > 0) || rv > 1000000) return Promise.resolve({ data: { error: 'bad-rate' }, error: null });
+      var ro = (DB.campaign_options || []).filter(function (o) { return o.id === args.p_option; })[0];
+      if (!ro || (SCOPE_KIND.campaign_options && !scopeOk('campaign_options', ro, 'work'))) return Promise.resolve({ data: { error: 'not-found' }, error: null });
+      if (['option', 'shortlisted', 'backup'].indexOf(ro.state) < 0) return Promise.resolve({ data: { error: 'agreed' }, error: null });
+      var rWas = ro.rate;
+      ro.rate = Math.round(rv * 100) / 100;
+      return Promise.resolve({ data: { ok: true, rate: ro.rate, was: rWas }, error: null });
+    }
     if (name === 'creator_totals') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
       return Promise.resolve({ data: JSON.parse(JSON.stringify(opsMe() ? creatorTotals((args || {}).p_creator) : { error: 'denied' })), error: null });
@@ -17028,9 +17080,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).map(function (r) {
             var s = DB.feedback_responses.filter(function (x) { return x.request_id === r.id; })[0];
             var t = s && s.followup_task_id && (DB.ops_tasks || []).filter(function (x) { return x.id === s.followup_task_id; })[0];
-            return { id: r.id, kind: r.kind, created_at: r.created_at, sent_by: r.sent_by_name, to_name: r.sent_to_name, to_email: r.sent_to_email,
+            var fbBy = (DB.team_members || []).filter(function (m) { return m.id === r.sent_by; })[0];
+            var fbTo = (DB.client_contacts || []).filter(function (k) { return k.id === r.contact_id; })[0];
+            return { id: r.id, kind: r.kind, created_at: r.created_at, sent_by: fbBy ? fbBy.name : r.sent_by_name, to_name: fbTo ? fbTo.name : r.sent_to_name, to_email: r.sent_to_email,
               manager: r.manager_name, channel: r.channel || 'email', opened_at: r.opened_at || null, answered_at: r.answered_at || null, closed_at: r.closed_at || null,
-              closed_reason: r.closed_reason || null,
+              closed_reason: r.closed_reason || null, contact_id: r.contact_id || null, mailed_at: r.mailed_at || null, mail_status: r.mail_status || null,
+
+              key: !r.closed_at && !r.answered_at && opsAllowed('clients', 'work') && scopeSeen(args.p_client, 'work') ? r.access_key : null,
               response: s ? { id: s.id, score: s.score, band: s.band, submitted_at: s.submitted_at, by: s.contact_name, request_ref: s.request_ref || null, max: fbLead(s.kind).max,
                 manager_score: fbSees(s.manager_id) ? s.manager_score : null, answers: fbAnswers(s, r.manager_name, fbSees(s.manager_id)),
                 task_id: s.followup_task_id || null, task_done: t ? !!t.completed_at : null } : null };
@@ -17146,10 +17202,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (['sent', 'failed', 'unknown'].indexOf(args.p_status) < 0) return fbNo('bad-status');
         var md = DB.feedback_requests.filter(function (r) { return r.id === args.p_id && r.sent_by === fme.id && r.mail_status === 'sending'; })[0];
         if (!md) return fbNo('not-found');
-        md.mail_status = args.p_status; md.mail_provider = args.p_provider || null; md.mailed_at = args.p_status === 'sent' ? fbNow : null;
+        var mdWas = md.mailed_at || null;
+        md.mail_status = args.p_status; md.mail_provider = args.p_provider || null; md.mailed_at = args.p_status === 'sent' ? fbNow : mdWas;
 
         if (args.p_status === 'failed' && md.channel === 'both') md.channel = 'whatsapp';
-        else if (args.p_status === 'failed' && !md.closed_at) { md.closed_at = fbNow; md.closed_reason = 'withdrawn'; }
+        else if (args.p_status === 'failed' && !md.closed_at && !mdWas) { md.closed_at = fbNow; md.closed_reason = 'withdrawn'; }
         var mdc = DB.clients.filter(function (c) { return c.id === md.client_id; })[0] || {};
         DB.activity_log.unshift({ id: nid('al'), actor: fme.name, action: 'client.edited', subject: mdc.name || 'Client',
           detail: fbKword(md.kind) + ({ sent: ' emailed to ', unknown: ' emailed, not confirmed, to ', failed: ' not emailed to ' })[args.p_status] + md.sent_to_email, created_at: fbNow });
@@ -17196,6 +17253,29 @@ function opsCodeRange(cid, period, ty, src, seq) {
           };
           q.mail_status = 'sending'; q.mail_subject = fill(ft.subject).slice(0, 200); persist();
           return { data: Object.assign({}, r, { subject: fill(ft.subject).slice(0, 200), body: fill(ft.body), button: fill(ft.button), lang: zh ? 'zh' : 'en' }), error: null };
+        });
+      }
+
+      if (name === 'feedback_mail_again') {
+        if (!opsAllowed('clients', 'work')) return fbNo('denied');
+        if (typeof sendOk === 'function' && !sendOk('email')) return fbNo('send-off');
+        if (Number(appSet('client_email_on', fbNow.slice(0, 10)) || 0) !== 1) return fbNo('email-off');
+        var ag = DB.feedback_requests.filter(function (r) { return r.id === args.p_id; })[0];
+        if (!ag || !scopeSeen(ag.client_id, 'work')) return fbNo('not-found');
+        if (ag.closed_at || ag.answered_at) return fbNo('closed');
+        if (ag.mail_status === 'sending' || ag.mail_status === 'queued') return fbNo('sending');
+        var hasMail = function (k) { return k && !k.archived_at && String(k.email || '').trim(); };
+        var agk = (DB.client_contacts || []).filter(function (k) { return k.id === ag.contact_id && k.client_id === ag.client_id && hasMail(k); })[0] ||
+          (DB.client_contacts || []).filter(function (k) { return k.client_id === ag.client_id && k.is_primary && hasMail(k); })[0];
+        if (!agk) return fbNo('no-contact');
+        return rpc('feedback_mail_words', { p_client: ag.client_id, p_kind: ag.kind, p_channel: 'email', p_contact: agk.id, p_key: ag.access_key }).then(function (wr) {
+          var w = wr.data || {};
+          if (w.error) return { data: w, error: null };
+          ag.mail_status = 'sending'; ag.mail_subject = w.subject; ag.sent_by = fme.id; ag.contact_id = agk.id;
+          ag.sent_to_email = String(agk.email).trim(); if (ag.channel === 'whatsapp') ag.channel = 'both';
+          persist();
+          return { data: { ok: true, id: ag.id, key: ag.access_key, kind: ag.kind, to_name: agk.name, to_email: ag.sent_to_email, again: !!ag.mailed_at,
+            subject: w.subject, body: w.body, button: w.button, lang: 'en' }, error: null };
         });
       }
       if (name === 'feedback_withdraw') {
@@ -27432,6 +27512,20 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var st = window.__mailFail === 'not-confirmed' ? 'unknown' : window.__mailFail ? 'failed' : 'sent';
             return rpc('client_email_done', { p_id: b.id, p_status: st, p_provider: st === 'sent' ? 're_' + b.id : null, p_error: null }).then(function () {
               return { data: st === 'sent' ? { ok: true, id: b.id, to: b.to_email, to_name: b.to_name } : { error: window.__mailFail }, error: null };
+            });
+          });
+        }
+        if (name === 'supplier-mail' && opts && opts.body && opts.body.feedback === true && opts.body.request) {
+
+          var fra = opts.body;
+          window.__fbMailAgain = { request: fra.request };
+          if (window.__mailOff) return Promise.resolve({ data: { error: 'mail-not-set-up' }, error: null });
+          return rpc('feedback_mail_again', { p_id: fra.request }).then(function (r) {
+            var b = r.data || {};
+            if (b.error) return { data: b, error: null };
+            var st = window.__mailFail === 'not-confirmed' ? 'unknown' : window.__mailFail ? 'failed' : 'sent';
+            return rpc('feedback_mail_done', { p_id: b.id, p_status: st, p_provider: st === 'sent' ? 're_' + b.id + '_' + Date.now() : null, p_error: null }).then(function () {
+              return { data: st === 'sent' ? { ok: true, id: b.id, to: b.to_email, to_name: b.to_name, again: b.again } : { error: window.__mailFail }, error: null };
             });
           });
         }
