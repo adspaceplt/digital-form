@@ -54,6 +54,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   valid`, validated where no row points at nothing (2026-11-28, release 4;
   `idguard` counts the columns without one). A polymorphic id, a uuid array
   and an id a recorded decision keeps past its parent hold none.
+- A text copy kept beside an id (`clients.industry`, `client_services.tax_code`) is a snapshot its stamp writes from the id alone, its column comment starting `derived:`; a value naming no row is refused or stored as not set, never kept as words linked to nothing (audit 1 release 7, 2026-12-09). A record's key to a list keyed by area references it by a generated area column (`clients.source_area`), never a trigger alone.
 - A value that names the agency (its names, registration, address, domains, files) is read by `agency(key)` (`agency_profile`; the General mailbox as `email`), never typed in a function or its seed (`docs/rules/mechanisms.md`; release 6, 2026-11-28). Stored words keep its fields (AGENCY WORDING, 2026-11-30): a new wording table joins the band's list (its trigger and conversion), its senders fill with `agency_fill`, and `tests/agencytracesql.js` builds a new company's database and fails on any trace of this install.
 - A function's home currency is the profile's: `agency('currency')` for the code, `agency('currency_sign')` for the sign, never RM or MYR typed (SGD stays a market; a creator's MYR payment rails in `creator_pay_check` alone); a function reading them is stable, never immutable (release 4, B2b, 2026-12-07; `tests/countrysql.js`).
 - A generator of a unique code (`public_request_ref`) meets every code of a tier once in an order drawn each call (the month's held codes read once into a set), a full tier passed to the next (a random first code, a random step prime to the count) and answers no free number only once every code of the last tier is held; never a capped random retry, which refuses while codes stand free (2026-11-28, 2026-11-29, `reqrefsql`).
@@ -193,6 +194,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   it opens on its first figure at a desk and on its card under a finger
   (`ADspaceConfirm.ask` `focus`, SET2-6), and AI prices has its Settings
   row alone, never a button in AI usage (SET2-5).
+- A function reads a business figure through `app_setting_must(key, at)` or `perf_setting_must(key, at)`, never a number beside it (`coalesce(app_setting(…), n)`): a key with no row refuses, This feature is not available yet. Please contact an admin. (detail `not-set-up`, hint the key); `app_setting` alone stays where unset has a meaning of its own (`term_18_23`, `fx_sgd`); `tests/settingroute.js` restates a function another release brought back with a fallback (ONE COPY PER SETTING, 2026-12-08; `settingsql`).
 - Row level security is stated one `alter table … enable row level security`
   line per table, never in a `do $$` loop.
 - A trigger that stamps a column's change fires `before update` and compares

@@ -145,10 +145,11 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
     `adspace-settings`, and a screen holding a figure from it (Build quote's
     S$ rate) prices again on it (2026-11-26, F4; `tests/sgd.js`) and `setting(key, at)` answers them;
     the console waits for it beside `me()`, and asks it again with the rest when `me()` needed a fresh session (2026-12-02: read before it, the team's figures were missing), the client portal beside
-    `get_portal`, the selection page beside `get_campaign`. `FIRST` is used
-    only where the read fails, and is the one copy of a default (no page
-    keeps its own); a failed read is not kept, so the next `load()` asks
-    again. A figure is read at the day it applies to, as the database reads
+    `get_portal`, the selection page beside `get_campaign`. The settings
+    row is the one copy (ONE COPY PER SETTING, 2026-12-08): a key with no
+    row answers null, the seed's row standing in for an earlier day as
+    `app_setting` reads it, and no page types a figure in its place; a
+    failed read is not kept, so the next `load()` asks again. A figure is read at the day it applies to, as the database reads
     it (a report's deadline at its period's end).
 - `js/decide.js` records a client decision.
   - The name grows out of Approve (`.namebox`), key `adspace_reviewer`.

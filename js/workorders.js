@@ -65,11 +65,6 @@
     else bits.push('One-time');
     return bits.join(' · ');
   }
-  function contactLine(k) {
-    if (!k) return '';
-    return [window.ADspaceWords.person ? window.ADspaceWords.person(k.salutation, k.name) : k.name, k.role,
-      k.phone ? window.ADspaceAPI.phoneWord(k.phone) : '', k.email].filter(Boolean).join(' · ');
-  }
   function fileName(w, ctx) {
     if (w.preview) return 'Work Order preview ' + ((ctx.client && ctx.client.name) || '') + '.pdf';
     return String(w.ref).replace(/\//g, '-') + ' Work Order ' + ((ctx.client && ctx.client.name) || '') + '.pdf';
@@ -258,8 +253,14 @@
 
   /* The PDF: the internal letterhead (ALP: FOR INTERNAL USE in the head,
      PRIVATE & CONFIDENTIAL in the foot), the title opening the first page,
-     the facts, the scope of works and the arrangements; DRAFT over every
-     page of a draft. No amount is drawn: the record holds none. */
+     then drawn as the Social Media Report and the performance record are
+     (the user, 2026-12-08: the upgrade of the work order): one scale, 10pt
+     times √φ step by step (S), white cells under a #f2f2f2 title row, the
+     grid in the same grey. The facts two pairs a row; the scope of works
+     No. · Service · Quantity · Term, a line's inclusions as points under
+     its name, lines named for an account (@handle · …) grouped under it;
+     the arrangements a label beside its words. DRAFT over every page of a
+     draft. No amount is drawn: the record holds none. */
   function draw(w, ctx) {
     var D = window.ADspaceDocs;
     return D.lib().then(function (PDF) {
@@ -274,73 +275,126 @@
       }).then(function (bytes) { return new Blob([bytes], { type: 'application/pdf' }); });
     });
   }
+  /* A line's term as the PDF names it: Monthly, its months; else One-time. */
+  function termOf(l) {
+    if (l.basis !== 'month') return 'One-time';
+    return l.months ? 'Monthly, ' + l.months + (Number(l.months) === 1 ? ' month' : ' months') : 'Monthly';
+  }
+  /* A line named for an account (`@handle · …`): the handle and the rest. */
+  function accountOf(l) {
+    var m = /^(@\S+) · (.*)$/.exec(l.label || '');
+    return m ? [m[1], m[2]] : ['', l.label || ''];
+  }
   function layout(pdf, PDF, fonts, w, ctx) {
     var D = window.ADspaceDocs;
     var pn = D.pen(PDF, fonts, null, { kind: 'workorder', title: 'Work Order', ref: w.preview ? '' : w.ref });
-    var W = pn.W, H = pn.H, M = pn.M, R = pn.R, FULL = R - M, FLOOR = pn.BOT + 4;
-    var ink = pn.ink, dark = pn.strong, fill = pn.shade, edge = pn.line;
+    var M = pn.M, CW = pn.R - pn.M, FLOOR = pn.BOT + 4;
+    var PHI = 1.6180339887, S = function (k) { return 10 * Math.pow(PHI, k / 2); };
+    var g = function (v) { return PDF.rgb(v, v, v); };
+    var INK = pn.ink, DARK = pn.strong, HEAD = g(0.949), PAPER = g(1);
     var book = fonts.font, med = fonts.med || fonts.bold;
-    var page, y, pages = [];
-    var text = function (s, x, yy, size, f, color) { if (s != null && s !== '') page.drawText(pn.safe(s), { x: x, y: yy, size: size, font: f || book, color: color || ink }); };
-    var wrap = function (s, max, size, f) {
-      var out = [];
-      String(s == null ? '' : s).split('\n').forEach(function (para) {
-        var got = pn.wrap(para, max, size, f || book);
-        out = out.concat(got.length ? got : ['']);
+    var SZ = S(0), LH = S(1), PADX = S(-2), ROW = S(3), BLOCK = S(4), UNDER = S(1), GAP = S(-3), HANG = S(1);
+    var y, pages = [];
+    var newPage = function () { pn.page = pdf.addPage([pn.W, pn.H]); pages.push(pn.page); y = pn.head(); };
+    var need = function (h) { if (y - h < FLOOR) { newPage(); return true; } return false; };
+    var rect = function (x, yy, ww, hh, fill) { pn.page.drawRectangle({ x: x, y: yy, width: ww, height: hh, color: fill, borderColor: HEAD, borderWidth: 0.75 }); };
+    var wrap = function (s, max, f) {
+      return String(s == null ? '' : s).split('\n').reduce(function (o, part) { var got = pn.wrap(part, max, SZ, f); return o.concat(got.length ? got : ['']); }, []);
+    };
+    /* A cell: words, or { t, f, color, fill, align, span, items, note }; its
+       lines, each a point's first line marked to carry its bullet. */
+    var cellOf = function (c, cw) {
+      c = c && typeof c === 'object' ? c : { t: c == null ? '' : String(c) };
+      var out = [], inner = cw - PADX * 2, f = c.f || book;
+      if (c.t != null && c.t !== '') wrap(c.t, inner, f).forEach(function (s) { out.push({ s: s, f: f, color: c.color || INK }); });
+      (c.items || []).forEach(function (it, i) {
+        if (!i && out.length) out.push({ gap: GAP });
+        wrap(it, inner - HANG, book).forEach(function (s, k) { out.push({ s: s, f: book, color: INK, x: HANG, point: !k }); });
       });
-      return out.length ? out : [''];
+      if (c.note) { out.push({ gap: GAP }); wrap('Note: ' + c.note, inner, book).forEach(function (s) { out.push({ s: s, f: book, color: INK }); }); }
+      return { ls: out, fill: c.fill, align: c.align, span: c.span || 1 };
     };
-    var rect = function (x, yy, ww, hh, bg) { page.drawRectangle({ x: x, y: yy, width: ww, height: hh, color: bg || undefined, borderColor: edge, borderWidth: 0.8 }); };
-    var newPage = function () { page = pdf.addPage([W, H]); pages.push(page); pn.page = page; y = pn.head() + 8; };
-    var room = function (hh) { if (y - hh < FLOOR) { newPage(); return true; } return false; };
-    var SZ = 9, LH = 12.5, LW = FULL * 0.3;
-    var factRow = function (label, value) {
-      var lines = wrap(value || '', FULL - LW - 12, SZ);
-      var hh = Math.max(1, lines.length) * LH + 9;
-      room(hh);
-      rect(M, y - hh, LW, hh, fill); rect(M + LW, y - hh, FULL - LW, hh);
-      text(label, M + 6, y - 13, SZ, book, dark);
-      lines.forEach(function (l, k) { text(l, M + LW + 6, y - 13 - k * LH, SZ); });
-      y -= hh;
+    var linesH = function (ls) { return ls.reduce(function (t, l) { return t + (l.gap || LH); }, 0); };
+    /* One table: cols [{ w, align }]; head labels or null; rows arrays of
+       cells, or { band } across every column. A row is as tall as its
+       tallest cell; one that will not fit starts the next page under the
+       head again. */
+    var table = function (cols, head, rows) {
+      var xs = []; cols.reduce(function (x, c, i) { xs[i] = x; return x + c.w; }, M);
+      var spanW = function (ci, n) { var t = 0; for (var k = 0; k < n; k++) t += cols[ci + k].w; return t; };
+      var cellsOf = function (row) { var ci = 0; return row.map(function (c) { var n = (c && c.span) || 1, cell = cellOf(c, spanW(ci, n)); ci += n; return cell; }); };
+      var hOf = function (cells) { return Math.max(ROW, Math.max.apply(null, cells.map(function (c) { return linesH(c.ls); })) + ROW - LH); };
+      var drawRow = function (cells, h, fillAll) {
+        var ci = 0;
+        cells.forEach(function (c) {
+          var x = xs[ci], cw = spanW(ci, c.span), align = c.align || cols[ci].align || 'left';
+          ci += c.span;
+          rect(x, y - h, cw, h, c.fill || fillAll || PAPER);
+          var by = y - (ROW - LH) / 2 - (LH + SZ * 0.72) / 2;
+          c.ls.forEach(function (l) {
+            if (l.gap) { by -= l.gap; return; }
+            var lw = pn.width(l.s, SZ, l.f), lx = x + PADX + (l.x || 0);
+            if (align === 'right') lx = x + cw - PADX - lw; else if (align === 'center') lx = x + (cw - lw) / 2;
+            if (l.point) pn.text('•', x + PADX + 1, by, SZ, book, INK);
+            pn.text(l.s, lx, by, SZ, l.f, l.color);
+            by -= LH;
+          });
+        });
+        y -= h;
+      };
+      var hc = head ? cellsOf(head.map(function (t) { return { t: t, f: med, color: DARK }; })) : null;
+      var hh = hc ? hOf(hc) : 0;
+      rows.forEach(function (row, ri) {
+        if (row.band) row = [{ t: row.band, f: med, color: DARK, span: cols.length, align: 'left' }];
+        var cells = cellsOf(row), h = hOf(cells);
+        if (ri === 0) { need(hh + h); if (hc) drawRow(hc, hh, HEAD); }
+        else if (need(h) && hc) drawRow(hc, hh, HEAD);
+        drawRow(cells, h);
+      });
     };
-    var heading = function (s) { room(48); y -= 14; text(s, M, y - 10, 10.5, med, dark); y -= 18; };
+    /* A section's head keeps its first rows with it. */
+    var heading = function (s) { need(BLOCK + UNDER + ROW * 3); y -= BLOCK; pn.text(s, M, y, S(1), med, DARK); y -= UNDER; };
+    var label = function (s) { return { t: s, fill: HEAD, color: DARK }; };
     var q = quoteOf(ctx, w), st = w.preview ? ['Preview'] : STATE[w.status] || STATE.draft;
     var qref = w.preview ? w.quote_ref : q ? q.ref : '';
+    var state = st[0] + (w.status === 'issued' && w.issued_at ? ', ' + day(w.issued_at) : w.status === 'completed' && w.completed_at ? ', ' + day(w.completed_at) : '');
+    var contact = function (k) {
+      if (!k) return 'Not set';
+      var nm = window.ADspaceWords.person ? window.ADspaceWords.person(k.salutation, k.name) : k.name;
+      return [k.role ? nm + ', ' + k.role : nm, k.phone ? window.ADspaceAPI.phoneWord(k.phone) : '', k.email].filter(Boolean).join('\n');
+    };
 
     newPage();
-    if (!w.preview) factRow('Reference', w.ref);
-    factRow('Client', (ctx.client && ctx.client.name) || '');
-    if (qref) factRow('Quotation', qref);
-    factRow('Period', period(w));
-    factRow('Status', st[0] + (w.status === 'issued' && w.issued_at ? ', ' + day(w.issued_at) : w.status === 'completed' && w.completed_at ? ', ' + day(w.completed_at) : ''));
+    /* The facts, two pairs a row, the label cells shaded (the performance
+       record's proportion: a label over φ of its value). */
+    var lw = CW / (2 * (1 + PHI)), vw = CW / 2 - lw;
+    var facts = w.preview ? [['Status', state]] : [['Reference', w.ref], ['Status', state]];
+    facts.push(['Client', (ctx.client && ctx.client.name) || '']);
+    if (qref) facts.push(['Quotation', qref]);
+    facts.push(['Period', period(w)], ['Person in charge', w.lead_name || 'Not set']);
+    var frows = [];
+    for (var i = 0; i < facts.length; i += 2) {
+      var a = facts[i], b = facts[i + 1];
+      frows.push(b ? [label(a[0]), a[1], label(b[0]), b[1]] : [label(a[0]), { t: a[1], span: 3 }]);
+    }
+    table([{ w: lw }, { w: vw }, { w: lw }, { w: vw }], null, frows);
 
     heading('Scope of works');
-    var cols = [FULL * 0.06, FULL * 0.44, FULL * 0.5], cx = [M, M + cols[0], M + cols[0] + cols[1]];
-    var tableHead = function () {
-      ['No.', 'Service', 'Details'].forEach(function (t, i) { rect(cx[i], y - 20, cols[i], 20, fill); text(t, cx[i] + 6, y - 13.5, SZ, book, dark); });
-      y -= 20;
-    };
-    room(60); tableHead();
-    (w.scope || []).filter(function (l) { return l.included !== false; }).forEach(function (l, n) {
-      var l1 = wrap(l.label, cols[1] - 12, SZ, med);
-      var det = [lineMeta(l)].concat(l.detail || []).concat(l.note ? ['Note: ' + l.note] : []);
-      var l2 = [];
-      det.forEach(function (d) { l2 = l2.concat(wrap(d, cols[2] - 12, SZ)); });
-      var hh = Math.max(l1.length, l2.length, 1) * LH + 9;
-      if (room(hh)) tableHead();
-      for (var k = 0; k < 3; k++) rect(cx[k], y - hh, cols[k], hh);
-      text(String(n + 1), cx[0] + 6, y - 13, SZ);
-      l1.forEach(function (s, j) { text(s, cx[1] + 6, y - 13 - j * LH, SZ, med, dark); });
-      l2.forEach(function (s, j) { text(s, cx[2] + 6, y - 13 - j * LH, SZ); });
-      y -= hh;
+    var lines = (w.scope || []).filter(function (l) { return l.included !== false; });
+    var grouped = lines.some(function (l) { return accountOf(l)[0]; }), last = null, rows = [];
+    lines.forEach(function (l, n) {
+      var ac = accountOf(l);
+      if (grouped && ac[0] !== last) { rows.push({ band: ac[0] || 'Other services' }); last = ac[0]; }
+      rows.push([String(n + 1), { t: ac[1], f: med, color: DARK, items: l.detail || [], note: l.note }, String(l.qty || 1), termOf(l)]);
     });
+    var nw = S(5), qw = S(6), tw = S(8) + S(3);
+    table([{ w: nw, align: 'center' }, { w: CW - nw - qw - tw }, { w: qw, align: 'center' }, { w: tw }], ['No.', 'Service', 'Quantity', 'Term'], rows);
 
     heading('Arrangements');
-    factRow('Person in charge', w.lead_name || 'Not set');
-    factRow('Client contact', contactLine(w.contact) || 'Not set');
-    factRow('Schedule', w.schedule || 'Not set');
-    factRow('Delivery and materials', w.delivery || 'Not set');
-    if (w.notes) factRow('Notes', w.notes);
+    var aw = CW / (1 + PHI) / PHI;
+    var arr = [['Client contact', contact(w.contact)], ['Schedule', w.schedule || 'Not set'], ['Delivery and materials', w.delivery || 'Not set']];
+    if (w.notes) arr.push(['Notes', w.notes]);
+    table([{ w: aw }, { w: CW - aw }], null, arr.map(function (r) { return [label(r[0]), r[1]]; }));
 
     if (w.preview || w.status === 'draft') pages.forEach(function (pg) { D.watermark(pg, w.preview ? 'PREVIEW' : 'DRAFT', book); });
     D.letterFoot(pn, pages, w.preview ? '' : w.ref);
