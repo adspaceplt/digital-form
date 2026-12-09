@@ -432,7 +432,17 @@
       });
       /* During a reconnect there is no call to end: the reconnect sees
          `ended` and calls no more. */
-      go('vsEnd', function () { this.disabled = true; VS.ended = true; if (VS.ctl) VS.ctl.end(); });
+      /* End asks first (QR, 9 Dec): the call cannot be started again, and
+         a press meant for Mute ended it. Keep talking leaves the call as
+         it was, the microphone's state included; the call ending by
+         itself meanwhile takes the question down (vsFinished). */
+      go('vsEnd', function () {
+        var b = this;
+        window.ADspaceConfirm.ask({ title: 'End the screening?', body: 'You will not be able to start it again.',
+          go: 'End', tone: 'danger', cancel: 'Keep talking' }, function () {
+          b.disabled = true; VS.ended = true; if (VS.ctl) VS.ctl.end();
+        });
+      });
     } else if (view === 'written') {
       go('vsBegin', function () {
         var b = this; b.disabled = true;
@@ -522,7 +532,10 @@
         } } });
     });
   }
-  function vsDone() { if (window.ADspaceVoice) window.ADspaceVoice.release(); VS.stream = null; }
+  function vsDone() {
+    if (window.ADspaceVoice) window.ADspaceVoice.release(); VS.stream = null;
+    if (window.ADspaceConfirm) window.ADspaceConfirm.close();
+  }
   /* A call ended (by the agent, its limit or End call): done here at once.
      The page reads it open again until the call's result arrives, a
      refresh then offering the call left (`again`). */
