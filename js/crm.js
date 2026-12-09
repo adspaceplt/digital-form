@@ -3258,15 +3258,14 @@
   function fbUrl(key) { return location.origin + '/feedback/?k=' + encodeURIComponent(key); }
   function fbOpen(q) {
     var url = fbUrl(q.key);
-    return '<div class="fbread fbc-read fbc-open"><div class="readgroup-head"><h4 class="fsec-h">Link</h4>' +
-      '<span class="dform-acts team-act"><button class="kmenu-btn" type="button" data-fbl="menu" aria-label="More actions" aria-expanded="false">' + DOTS + '</button>' +
-      '<div class="kmenu" data-fbl-menu hidden><button class="kmenu-item" data-g="5" type="button" data-fbl="withdraw" role="menuitem">Withdraw</button></div></span></div>' +
-      '<div class="rec-linktools"><div class="linkbox">' +
+    return '<div class="fbc-read fbc-open"><div class="linkbox">' +
       '<input class="input readfield" readonly aria-label="Feedback link" value="' + esc(url) + '">' +
       '<button class="btn btn-icon" type="button" data-fbl="copy">' + window.ADspaceIcons.glyph('copy') + '<span>Copy link</span></button>' +
       '<button class="btn btn-icon" type="button" data-fbl="copymsg">' + window.ADspaceIcons.glyph('copy') + '<span>Copy message</span></button>' +
-      '<button class="btn btn-icon" type="button" data-fbl="mail" data-gate="email">' + (q.mailed_at ? 'Send again' : 'Send by email') + '</button>' +
-      '</div></div><div class="msg" data-fbl-msg></div></div>';
+      '<button class="btn btn-icon" type="button" data-fbl="mail" data-gate="email">' + (q.mailed_at ? 'Send again' : 'Send email') + '</button>' +
+      '<span class="team-act"><button class="kmenu-btn" type="button" data-fbl="menu" aria-label="More actions" aria-expanded="false">' + DOTS + '</button>' +
+      '<div class="kmenu" data-fbl-menu hidden><button class="kmenu-item" data-g="5" type="button" data-fbl="withdraw" role="menuitem">Withdraw</button></div></span>' +
+      '</div><div class="msg" data-fbl-msg></div></div>';
   }
   function fbLinkAct(a, id, b) {
     var q = (fbRows || []).filter(function (x) { return x.id === id; })[0], c = state.client;
@@ -3287,14 +3286,17 @@
       return;
     }
     if (a === 'mail') {
-      window.ADspaceConfirm.ask({ title: q.mailed_at ? 'Send again?' : 'Send by email?', go: 'Send', wait: true, gate: 'email',
-        body: (FB_KIND[q.kind] || 'The request') + ' will be emailed with this link' + (q.to_name ? ' to ' + q.to_name : ' to the primary contact') + '.' }, function () {
+      window.ADspaceConfirm.ask({ title: q.mailed_at ? 'Send again?' : 'Send email?', go: 'Send', wait: true, gate: 'email',
+        body: 'This link will be emailed to ' + (q.to_name || 'the primary contact') + '.' }, function () {
         return db.functions.invoke('supplier-mail', { body: { feedback: true, request: q.id } }).then(function (r) {
           var d = r.data || {};
           if (r.error) return FB_SAID['not-sent'];
           if (d.error) return FB_SAID[d.error] || (d.error === 'closed' ? 'This request is closed. Refresh the page.' : d.error === 'needs-update' ? ADspaceWords.line.notYet : FB_SAID['not-sent']);
+          /* As Request feedback says it: Sent, else its Undo while it waits. */
+          var who = d.to_name || d.to || 'the primary contact';
+          msg('crmFbMsg', d.queued ? '' : 'Sent to ' + who + '.', 'ok');
+          if (d.queued) window.ADspaceAdmin.mailUndo(d.queued, who, $('crmFbMsg'), function () { loadFeedback(); });
           loadFeedback();
-          msg('crmFbMsg', (d.queued ? 'Queued to ' : 'Emailed to ') + (d.to_name || d.to || 'the client') + '.', 'ok');
           return '';
         }).catch(function () { return FB_SAID['not-sent']; });
       });
@@ -3307,7 +3309,7 @@
         return db.rpc('feedback_withdraw', { p_id: q.id }).then(function (r) {
           var d = r.data || {};
           if (r.error) return /function|schema cache/i.test(r.error.message) ? ADspaceWords.line.notYet : 'Not saved. Please try again.';
-          if (d.error) return d.error === 'closed' ? 'This request is already closed.' : d.error === 'denied' ? FB_SAID.denied : 'Not saved. Please try again.';
+          if (d.error) return d.error === 'closed' ? 'This request is closed. Refresh the page.' : d.error === 'denied' ? FB_SAID.denied : 'Not saved. Please try again.';
           loadFeedback();
           msg('crmFbMsg', 'Request withdrawn.', 'ok');
           return '';
