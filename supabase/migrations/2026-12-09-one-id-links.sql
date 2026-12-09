@@ -89,3 +89,5 @@ comment on column public.sm_report_audits.by_name is 'history: the name as it wa
 comment on column public.wa_outbox.to_name is 'history: the name the message went to';
 
 -- END OF ONE ID, OTHERS LINK TO IT
+
+select public.functions_tidy();
