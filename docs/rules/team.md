@@ -112,7 +112,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   with its field); each filed `team.changed`. Leaving date is on Overview's
   Employment, its pen through the same function; with a sign-in `left_on`
   never moves by a direct write (`former`). Add member's Status (Active /
-  Former) adds a past employee as Former: Leaving date in the place of the
+  Former) adds a past employee as Former (More details open on Position, which it asks for: an HR letter reads it): Leaving date in the place of the
   sign-in email, no invitation and no login. A former colleague is never in
   a work picker (`choosable`); an HR letter may name one (`letterable`,
   `docs/rules/documents.md`). Status words: `ADspaceWords.line.former`.
