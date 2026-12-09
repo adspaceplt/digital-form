@@ -1574,8 +1574,8 @@
 
   /* A document not yet issued or confirmed carries one mark over every
      page, whatever drew it (QR, 2026-12-09): one wording, one function. */
-  var DRAFT_MARK = 'DRAFT (INTERNAL USE ONLY)';
-  function draftMark(pages, font) { (pages || []).forEach(function (pg) { watermark(pg, DRAFT_MARK, font); }); }
+  var DRAFT_MARK = { draft: 'DRAFT (INTERNAL USE ONLY)', preview: 'PREVIEW' };
+  function draftMark(pages, font, kind) { (pages || []).forEach(function (pg) { watermark(pg, DRAFT_MARK[kind] || DRAFT_MARK.draft, font); }); }
 
   /* Hand the person a file under its own name (the user, 2026-10-07: "when
      saving / exporting to iphone, the pdf will become unknown.pdf"; "the

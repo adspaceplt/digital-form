@@ -2539,7 +2539,7 @@ body.is-plain .topbar { background: var(--chrome); }
   .askfields.has-third > .askentry.is-third { grid-column: 1 / -1; }
   /* A segment of words takes the row whole on a phone: two options in half
      a row wrap unevenly (QR, 2026-12-09: Paid by on the damage decision). */
-  .askfields.has-half > .askentry.is-half:is(:has(.seg), :has(.seg) + .is-half, :has(+ .is-half .seg)) { grid-column: 1 / -1; }
+  .askfields.has-half > .askentry.is-half:is(:has(.seg), .is-half:has(.seg) + .is-half, :has(+ .is-half .seg)) { grid-column: 1 / -1; }
 }
 /* Fields side by side stand on the row's top (DESIGN.md §5, a row aligns
    to the top): labels on one line, fields on one line, a note under its
