@@ -380,7 +380,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   budget, platforms, extra content, languages and bilingual content;
   Package: its builder, `#qbPkgBox`; Items: the one-time items), the rate
   per additional content piece of a package, Extras (Add one-time item,
-  Custom items with Renew service lines and Add custom item) and the
+  Custom items with Renew service lines, drawn only where the client holds
+  a confirmed line to renew, and Add custom item) and the
   brand's own Advertising budget (the user, 2026-11-26: "ad budget per
   brand"). Add brand opens a new card ready to fill, its name in focus.
   Under the brands the quotation's own part (`#qbQuote`: Term, Date,
@@ -390,8 +391,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   and kept as a quotation without brands, as before brands existed; two or
   more, or one named otherwise, as `brands`. A package's figures are changed in
   its builder alone, never in the lines (`ownLine`, as a custom line's in
-  Advanced); every line's name and description are changed in the lines
-  (Rename, Edit description), a package's or custom line's written back to
+  Advanced); every line's name and description are changed from its one ⋯
+  (Rename, Edit description, Use Rate Card, Move up, Move down; BUILD
+  QUOTE, FEWER BUTTONS, QR 2026-12-09): beside the Summary its ⋯ is the
+  Summary's, the lines drawing no button of their own; under a finger or a
+  narrow sheet the line's own, in a column at the row's end; a package's or custom line's written back to
   the line itself (`ownSet`: the package's name and its ticked inclusions,
   its contents listed fixed over them; a custom line's name and points), its
   place in the order following its new key. At a
@@ -456,7 +460,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   applies, Monthly incl. SST, One-time incl. SST; Monthly excl. SST left out
   where it equals the subtotal), one mute line counting the Add-on Rates
   ticked (3 add-on rates listed; No items. while none is priced), and a ⋯
-  on each of the open brand's lines (`.team-act`; Edit for a custom line,
+  on each of the open brand's lines (`.team-act`; Rename and Edit or Add
+  description first, Use Rate Card where the line's words are its own; Edit for a custom line,
   opening its row on the card; Change tax code, asked in a sheet from
   `taxOpts`, the lines' one list; Move up; Move down; Remove for a custom
   line or a one-time item, red and last); it repaints as the brands
@@ -617,8 +622,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   by `quote_reply_by`, the team told `quote.changes`), Accept and sign
   waits (`quote_sign_open` refuses `changes`) and Withdraw request clears
   it; the console row reads Changes requested, Reply by its day, and Adjust
-  and send opens Build quote on the prospect's changes, its revision the
-  link's next quotation (`2026-11-25-quotation-changes-requested.sql`). A
+  and send opens Build quote on the prospect's changes, saved into the
+  quotation as its next revision, which answers the request
+  (`2026-11-25-quotation-changes-requested.sql`; one number, below). A
   quotation holds at least one priced line: items quoted on request alone
   (a KOL campaign, a custom creator list) are refused on the page before
   the details are asked and by `quotation_make` (`nothing-priced`, no lead
@@ -661,7 +667,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   namecard shows the mobile, else the office's); never the Person in charge
   standing in. Unassigned, inactive, removed or a system account, no person
   is named and every step offers the office's Chat on WhatsApp. The link shows the latest
-  revision (`quotations.replaces`, `quote_shown`: Revised on {d}. It
+  version: the quotation itself, revised in place (one number, below), and
+  a link of a family made before 2026-12-08 its last quotation
+  (`quotations.replaces`, `quote_shown`: Revised on {d}. It
   replaces {ref}.). The link follows the prospect to the client portal
   (`2026-10-26-quotation-to-client-portal.sql`): `quote_website_read`
   answers one `stage` (quote, ready, billing with the client's open
@@ -690,8 +698,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   stop at `quote_wa_day` Quotation ready messages a day (MYT, `quote_wa_allowed`,
   `wa-limit`; Publish and a team's quotation are not held; 2026-11-10). On the lead's Services a website quotation reads Ready to
   proceed · Contact by {day}, offers Adjust and send (Build quote on its
-  selection, saved as its revision through `quotation_replace`, then the
-  WhatsApp composer) and in its ⋯ Do not contact / Allow
+  selection, saved into it as its next revision) and in its ⋯ Do not contact / Allow
   contact (`quotation_set`, a website quotation's alone; no reminder
   while marked); a revised one reads Revised · By {ref}. A KOL campaign
   and a custom KOC list are quoted on request.
@@ -837,8 +844,29 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Quotations at Work, in scope; priced again from the live card into the
   same row, its reference and link kept, a team's re-dated; `sent`,
   `signed`, `revised`, `not-proceeding`, `removed`; filed `{ref} edited ·
-  RM a → RM b`), as often as needed; once sent out, Edit opens with
-  Create quotation and makes the next quotation (`quotation_replace`).
+  RM a → RM b`), as often as needed; once issued, each Save is its next
+  revision (one number, below).
+- A quotation keeps one number for life (QR, 2026-12-08;
+  `2026-12-09-quotation-one-number.sql`): once issued (a team's confirmed,
+  a website one sent) Edit and Adjust and send save into it (`Save
+  revision`), sent or not, never a copy the client sees and never -R1;
+  its reference, row, link and Document ID stay, a team's date becomes the
+  save's, its validity runs from it and a change request is answered.
+  Each saved edit is one entry in its history (`quotation_versions`, R0
+  the quotation as issued, kept at the first revision, then R1, R2: who,
+  when, what changed by `quote_version_summary`), filed `{ref} revised ·
+  R{n} · RM a → RM b`; its row reads `· R{n}` after its date and its ⋯
+  offers Show versions (`quotation_history`, Clients: Quotations at View:
+  Issued and each R newest first, the latest Current, what changed, and
+  Download of its PDF as it was, drawn from the version's own lines,
+  totals, date and reference). The list, a send, Download and the link act
+  on the latest alone; /verify/ finds it by any reference or Document ID
+  a version bore. A signed quotation is refused (`signed`), and one a
+  Letter of Offer or service lines came from (`letter`, `lines`). Every
+  old -R family was folded into its base serial
+  (`2026-12-09-quotation-revisions-folded.sql`): its earlier rows renamed
+  `{base}/R{k}` with `merged_into`, never deleted, never listed nor
+  issued; the old -R references kept.
 - A team's quotation is a draft until a colleague confirms it (the user,
   2026-11-26: "only preview and edit and confirm (before confirm it uses
   XXXX-DRAFT …) until it is confirmed, everything holds at the
@@ -852,12 +880,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   gives it the month's `quote_ref`. A website request takes
   `ADP/REQ{YYMM}-{AAA}` (`quote_request_ref`, consonants from a strong
   source, a short deny list, never a count; kept as `request_ref`) and its
-  ADP/QT reference at Send quotation. A revision after Sent (Edit,
-  `quotation_replace`) is a draft naming what it revises (`revises`); at
-  Confirm it takes the family's next `-Rn` under its first quotation
-  (`quote_revision_ref`, the kept references counted) and only then
-  revises it, so the prospect never meets a draft; earlier revisions keep
-  their serials. Every quotation made before 2026-11-26 counts as
+  ADP/QT reference at Send quotation; an issued quotation keeps it for
+  life (one number, above). Every quotation made before 2026-11-26 counts as
   confirmed.
 - A quotation is issued once it is confirmed, and is sent once it reaches
   the client (the user, 2026-11-26: "issued means created, only when
@@ -928,7 +952,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Undo and Restore; Delete only a removed one never issued, at Full
   control, its reference typed back. Its reference is `WO-` and its
   quotation's serial (`work_order_ref`: ADP/QT2612-C01 gives WO-2612-C01,
-  a revision ADP/QT2611-C02-R1 WO-2611-C02-R1; the user, 2026-12-04:
+  the user, 2026-12-04:
   "WO-{quotation serial}"), taken at Create. Listed under Quotations
   in the Services pane (`#crmWorkOrders`, the quotation rows' shape:
   reference over From {quotation}, the period, the state, one act: Issue
