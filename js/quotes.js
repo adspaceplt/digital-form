@@ -2897,7 +2897,8 @@
     }).catch(function () { if (B) paint([]); });
   }
   /* Renew lines: the client's confirmed lines, ticked into custom lines
-     that confirm the same line for its new term on approval. */
+     that become a line of their own for the new term on approval, naming
+     the line they continue (2026-12-09). */
   /* A renewal starts the day after the line's period ends (ADspaceClock's
      periodEnd, one copy; 2026-11-12: 31 Jan for a month rolled to 3 Mar). */
   function renewFrom(day, n) {
@@ -2909,13 +2910,15 @@
     if (!c) return;
     box.hidden = false;
     box.innerHTML = '<p class="qb-cusnote">Loading…</p>';
-    B.ctx.db.from('client_services').select('id, label, qty, rate, tenure, start_on, detail, term_adjust, state, archived_at')
+    B.ctx.db.from('client_services').select('id, label, qty, rate, tenure, start_on, detail, term_adjust, state, archived_at, renews_id')
       .eq('client_id', c.id).eq('state', 'confirmed').is('archived_at', null).order('created_at')
       .then(function (r) {
         if (!B) return;
         if (r.error) { box.innerHTML = '<p class="msg err">' + esc(said(r.error)) + '</p>'; return; }
         var taken = Array.prototype.map.call(document.querySelectorAll('#qbCusRows [data-renews]'), function (x) { return x.getAttribute('data-renews'); });
-        var L = (r.data || []).filter(function (l) { return taken.indexOf(l.id) < 0; });
+        /* A line already continued by a renewal is renewed no more: its renewal is. */
+        var done = (r.data || []).map(function (l) { return l.renews_id; });
+        var L = (r.data || []).filter(function (l) { return taken.indexOf(l.id) < 0 && done.indexOf(l.id) < 0; });
         B.renewable = L;
         if (!L.length) { box.innerHTML = '<p class="qb-cusnote">No confirmed service lines to renew.</p><div class="qb-renew-foot"><button class="btn btn-quiet btn-sm" type="button" data-a="shut">Close</button></div>'; return; }
         box.innerHTML = L.map(function (l) {

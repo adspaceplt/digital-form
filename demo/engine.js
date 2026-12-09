@@ -7638,7 +7638,7 @@ function cardSlugFree(name, self, email) {
     var lines = q.lines || [], monthly = lines.some(function (l) { return l.basis === 'month'; });
     var svcStart = (DB.client_services || []).filter(function (s) { return s.quotation_id === q.id && !s.archived_at && /^\d{4}-\d{2}-\d{2}$/.test(String(s.start_on || '')); })
       .map(function (s) { return s.start_on; }).sort()[0];
-    var start = q.commence_on || svcStart || (q.reviewed_at ? new Date(Date.parse(q.reviewed_at) + 8 * 3600e3).toISOString().slice(0, 10) : kualaDay());
+    var start = svcStart || q.commence_on || (q.reviewed_at ? new Date(Date.parse(q.reviewed_at) + 8 * 3600e3).toISOString().slice(0, 10) : kualaDay());
     var term = monthly ? Math.max(1, Number((q.totals || {}).term) || lines.reduce(function (m, l) { return Math.max(m, Number(l.months) || 0); }, 0) || 1) : 0;
     var end = start;
     if (term) { var e = new Date(start + 'T00:00:00Z'); e.setUTCMonth(e.getUTCMonth() + term); e.setUTCDate(e.getUTCDate() - 1); end = e.toISOString().slice(0, 10); }
@@ -8664,8 +8664,8 @@ function cardSlugFree(name, self, email) {
       return { ok: true, quotation: q.ref, ref: woRef(q.ref), scope: woScope(q), period_start: start, period_end: end, lead_id: lead ? lead.id : null, contact_id: k0 ? k0.id : null };
     }
     var pl = a.p_payload || {};
-    var s0 = String(pl.period_start || ''), e0 = String(pl.period_end || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(s0) || !/^\d{4}-\d{2}-\d{2}$/.test(e0) || e0 < s0) return { error: 'bad-period' };
+
+    var perQ = woPeriod(q), s0 = perQ[0], e0 = perQ[1];
     var txt = function (k) { return String(pl[k] || '').trim() || null; };
     var longK = ['schedule', 'delivery', 'notes'].filter(function (k) { return (txt(k) || '').length > 2000; })[0];
     if (longK) return { error: 'too-long', field: longK, max: 2000 };
@@ -18297,7 +18297,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var qtClientExtras = function (cid, lines, sel) {
         for (var i = 0; i < lines.length; i++) {
           var l = lines[i];
-          if (l.renews && !DB.client_services.some(function (x) { return x.id === l.renews && x.client_id === cid && !x.archived_at && x.state === 'confirmed'; }))
+          if (l.renews && (!DB.client_services.some(function (x) { return x.id === l.renews && x.client_id === cid && !x.archived_at && x.state === 'confirmed'; }) ||
+              DB.client_services.some(function (x) { return x.renews_id === l.renews && !x.archived_at; })))
             return { error: 'bad-renewal', line: l.label };
         }
         if (!sel || !sel.entity) return {};
@@ -19289,10 +19290,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
           sq2.lines.forEach(function (l) {
             if (!l.renews) return;
             var sv = DB.client_services.filter(function (x) { return x.id === l.renews && x.client_id === sq2.client_id && !x.archived_at; })[0];
-            if (!sv) return;
-            Object.assign(sv, { qty: l.qty, rate: l.rate, state: 'confirmed', tenure: l.basis === 'month' ? (l.months || sq2.totals.term) : 1,
-              term_adjust: l.basis === 'month', term_pct: l.basis === 'month' ? sq2.totals.term_pct : 0, start_on: l.start || sv.start_on,
-              quotation_id: sq2.id, note: 'Renewed by quotation ' + sq2.ref, detail: (l.detail || []).join('\n') || sv.detail });
+            if (!sv || DB.client_services.some(function (x) { return x.renews_id === sv.id && !x.archived_at; })) return;
+            DB.client_services.push({ id: nid('cs'), client_id: sv.client_id, service_slug: sv.service_slug, label: sv.label, qty: l.qty, rate: l.rate, unit: sv.unit,
+              state: 'confirmed', note: 'Renewed by quotation ' + sq2.ref, tenure: l.basis === 'month' ? (l.months || sq2.totals.term) : 1,
+              term_adjust: l.basis === 'month', term_pct: l.basis === 'month' ? sq2.totals.term_pct : 0, start_on: l.start || null,
+              detail: (l.detail || []).join('\n') || sv.detail, quotation_id: sq2.id, tax_code: l.tax_code || sv.tax_code || null,
+              renews_id: sv.id, created_at: qtNow.toISOString(), archived_at: null });
             renewed++;
           });
           if (have.length) have.forEach(function (l) { l.state = 'confirmed'; });
