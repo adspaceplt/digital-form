@@ -212,20 +212,6 @@ window.ADspaceAgency.alias(window.ADSPACE_CONFIG.s3, { mediaCookieDomain: 'short
 window.ADspaceAgency.alias(window.ADSPACE_CONFIG, { brandLogo: 'wordmark_url', agencyName: 'trading_name',
   serviceTermsUrl: 'service_terms_url', supportEmail: 'email', accountEmail: 'email', linkHost: 'link_domain' });
 
-/* Built and never used: each feature's entry point is hidden until somebody
-   asks for it (simplicity audit, QR 2026-12-09). Nothing is deleted and what
-   already exists still shows; taking a key off this list brings its entry
-   back. A suite that walks one sets `window.__unhide` before the page loads. */
-window.ADspaceHidden = window.__unhide ? {} : {
-  workorder: 1,     // Create and Preview work order, a quotation's ⋯
-  requests: 1,      // Request change on the client portal
-  feedback: 1,      // Request feedback, a client's ⋯ and Feedback part
-  recognition: 1,   // My records › Recognition
-  commission: 1,    // Team › Performance › Commission
-  perfquery: 1,     // Raise a query on a shared review
-  assetops: 1,      // an asset's Assign, Report damage, Send for repair; Loans, Deductions, Scan
-  hrdocs: 1,        // a candidate's Offer tab
-  salary: 1,        // a colleague's Salary in Personnel, none set
-  readreceipts: 1,  // the Handbook's Mark required
-  onboarding: 1     // a colleague's Onboarding tab and the Welcome Kit
-};
+/* Hidden until asked for: docs/rules/mechanisms.md. */
+window.ADspaceHidden = window.__unhide ? {} : { workorder: 1, requests: 1, feedback: 1, recognition: 1, commission: 1, perfquery: 1,
+  assetops: 1, hrdocs: 1, salary: 1, readreceipts: 1, onboarding: 1 };

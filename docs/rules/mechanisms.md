@@ -13,6 +13,15 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   and the database is unchanged. Taking a key off the list brings it
   back. A suite that walks a hidden feature sets `window.__unhide` before
   the page loads; `tests/hidden.js` holds each entry hidden.
+  The keys: `workorder` (Create and Preview work order), `requests` (the
+  client portal's Request change and a line's ⋯), `feedback` (Request
+  feedback), `recognition` (My records › Recognition), `commission`
+  (Performance › Commission), `perfquery` (Raise a query), `assetops`
+  (an asset's Assign, Report damage, Send for repair; Loans, Deductions,
+  Scan, the QR sheet and Damage and loss settings), `hrdocs` (a
+  candidate's Offer tab), `salary` (Personnel's Salary, none set),
+  `readreceipts` (Mark required), `onboarding` (a colleague's Onboarding
+  tab, the Welcome Kit and its setting).
 - Stored words name the agency by its fields, never its values (AGENCY
   WORDING, 2026-11-30): {agency}, {agency legal name}, {agency registration
   no}, {agency tax no}, {agency address}, {agency phone}, {agency email}
