@@ -535,6 +535,9 @@
         <button class="navitem" data-section="team" type="button" hidden>
           <svg class="sec sec-int" aria-hidden="true" data-ic="team"></svg><span>Team</span>
         </button>
+        <button class="navitem" data-section="hiring" type="button" hidden>
+          <svg class="sec sec-int" aria-hidden="true" data-ic="hiring"></svg><span>Hiring</span>
+        </button>
       </div>
     </nav>
 
@@ -4287,6 +4290,31 @@
         </section>
     </div>
 
+    <div class="console-body" id="sectionHiring" hidden>
+      <!-- Hiring (js/hiring.js): its own section since HIRING SECTION
+           (2026-12-09; QR), at the granted part `team.hiring` or for a
+           colleague on a live candidate; a candidate opens in place
+           (`candidate=`), as a colleague does. -->
+      <div id="teamHiringPane">
+        <div class="cmdbar" id="hirBar">
+          <span class="cmdbar-find">
+            <svg aria-hidden="true" data-ic="search"></svg>
+            <input class="input input-sm" id="hirFind" type="search" placeholder="Search name or position" aria-label="Search candidates" autocomplete="off">
+          </span>
+          <span class="cmdbar-end">
+            <span class="cmdbar-quiet"><span class="cmdbar-count" id="hirCount"></span></span>
+            <span class="cmdbar-acts">
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="people:hiring" data-need="team.settings:work">Settings</button>
+              <button class="btn btn-sm btn-primary" id="hirAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add candidate</button>
+            </span>
+          </span>
+        </div>
+        <div class="msg" id="hirMsg"></div>
+        <div id="hirList"></div>
+        <div id="hirRec" hidden></div>
+      </div>
+    </div>
+
     <div class="console-body" id="sectionTeam" data-swipe="teamTabs" hidden>
       <!-- Members and groups are one job and the monthly reviews another, gated
            apart: a group given Team does not read anybody's scores, and a
@@ -4295,9 +4323,8 @@
       <div class="tabline">
         <div class="tabrow" id="teamTabs" role="tablist" hidden>
           <button class="tab is-on" id="teamTabMembers" data-tab="members" type="button" role="tab">Members</button>
-          <button class="tab" id="teamTabHiring" data-tab="hiring" type="button" role="tab" hidden>Hiring</button>
-          <button class="tab" id="teamTabAssets" data-tab="assets" type="button" role="tab" hidden>Assets</button>
           <button class="tab" id="teamTabPerf" data-module="performance" data-tab="performance" type="button" role="tab">Performance</button>
+          <button class="tab" id="teamTabAssets" data-tab="assets" type="button" role="tab" hidden>Assets</button>
           <button class="tab tab-health" id="teamTabHealth" data-module="health" data-tab="health" type="button" role="tab" hidden><svg class="health-mark" aria-hidden="true" data-ic="pulse"></svg>Health</button>
         </div>
         <!-- The lock's state, at the row's right end and outside the strip, so
@@ -4436,27 +4463,6 @@
       <!-- ---- Groups: one set of switches per group, members inherit. A tab
            of its own (Team audit, 2026-10-03): under the members list a phone
            scrolled past everybody to reach a group. ---- -->
-      <!-- Hiring (2026-11-16, js/hiring.js): Team's tab for candidates, at the
-           granted part `team.hiring` or for a colleague on a candidate; a
-           candidate opens in place (`candidate=`), as a colleague does. -->
-      <div id="teamHiringPane" hidden>
-        <div class="cmdbar" id="hirBar">
-          <span class="cmdbar-find">
-            <svg aria-hidden="true" data-ic="search"></svg>
-            <input class="input input-sm" id="hirFind" type="search" placeholder="Search name or position" aria-label="Search candidates" autocomplete="off">
-          </span>
-          <span class="cmdbar-end">
-            <span class="cmdbar-quiet"><span class="cmdbar-count" id="hirCount"></span></span>
-            <span class="cmdbar-acts">
-              <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="people:hiring" data-need="team.settings:work">Settings</button>
-              <button class="btn btn-sm btn-primary" id="hirAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add candidate</button>
-            </span>
-          </span>
-        </div>
-        <div class="msg" id="hirMsg"></div>
-        <div id="hirList"></div>
-        <div id="hirRec" hidden></div>
-      </div>
       <!-- Assets (js/assets.js, 2026-12-05): the Register and, since
            release 1b, the Loans of shared equipment. -->
       <div id="teamAssetsPane" hidden>
@@ -7700,7 +7706,7 @@ raya-2026        https://example.com/raya"></textarea>
   "scriptpdf": {"src": "/js/scriptpdf.js?v=dev", "uses": ["documents"]},
   "ratecardpdf": {"src": "/js/ratecardpdf.js?v=dev", "uses": ["documents"]},
   "campaigns": {"src": "/js/campaigns.js?v=dev", "uses": ["bukku"]},
-  "perf": {"src": "/js/perf.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl", "letters", "hiring", "seal", "team", "health", "personnel", "assets"]},
+  "perf": {"src": "/js/perf.js?v=dev", "first": ["tpl"], "uses": ["documents", "tpl", "letters", "seal", "team", "health", "personnel", "assets"]},
   "health": {"src": "/js/health.js?v=dev", "uses": ["perf"]},
   "xlsx": {"src": "/js/xlsx.js?v=dev"},
   "personnel": {"src": "/js/personnel.js?v=dev", "first": ["tpl"], "uses": ["documents", "hrforms", "perf", "xlsx", "tpl", "settings"]},
