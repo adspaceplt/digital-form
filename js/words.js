@@ -412,20 +412,10 @@
   W.emailOk = function (v) {
     return /^[^\s@,;:<>"'()\[\]\\]+@[^\s@,;:<>"'()\[\]\\]+\.[a-z]{2,}$/i.test(String(v == null ? '' : v).trim());
   };
-  /* The one reading of a Malaysian NRIC (QR, 2026-12-09): twelve digits,
-     with or without dashes or spaces, read XXXXXX-XX-XXXX; anything else (a
-     passport, a Singapore NRIC, a masked number) stays exactly as given. */
+  /* A Malaysian NRIC reads 900101-01-1234; anything else as given. */
   W.nric = function (v) {
     var s = v == null ? '' : String(v), d = s.replace(/[\s-]+/g, '');
-    return /^\d{12}$/.test(d) ? d.slice(0, 6) + '-' + d.slice(6, 8) + '-' + d.slice(8) : s;
-  };
-  /* A box that takes an NRIC or a passport (`data-nric`): digits alone are
-     laid out 6-2-4 as typed; a letter leaves the box as typed. */
-  W.nricTyped = function (v) {
-    var s = String(v == null ? '' : v);
-    if (!/^[\d\s-]*$/.test(s)) return s;
-    var d = s.replace(/\D/g, '').slice(0, 12);
-    return d.length > 8 ? d.slice(0, 6) + '-' + d.slice(6, 8) + '-' + d.slice(8) : d.length > 6 ? d.slice(0, 6) + '-' + d.slice(6) : d;
+    return /^\d{12}$/.test(d) ? d.replace(/(\d{6})(\d\d)/, '$1-$2-') : s;
   };
   /* One BRN rule, `brn_check`'s twin: '', 'bad' or 'kind'. */
   W.brnDigits = function (v) { return String(v == null ? '' : v).replace(/[\s-]+/g, '').toUpperCase(); };

@@ -566,7 +566,7 @@
     var wide = Number(max) > 100;
     return '<div' + (wide ? ' class="span-all"' : '') + '>' + lab + (Number(max) > 120
       ? '<textarea class="input" id="' + id + '" rows="2" maxlength="' + max + '" data-k="' + k + '"' + ar + '>' + esc(val) + '</textarea>'
-      : '<input class="input" id="' + id + '" maxlength="' + max + '" data-k="' + k + '" value="' + esc(val) + '"' + ar +
+      : '<input class="input" id="' + id + '" maxlength="' + max + '" data-k="' + k + '" value="' + esc(NRIC[k] ? window.ADspaceWords.nric(val) : val) + '"' + ar +
         (/mobile|phone/.test(k) ? ' type="tel" inputmode="tel"' : /email/.test(k) ? ' type="email" inputmode="email"' : '') + (NRIC[k] ? ' data-nric' : '') + '>') + '</div>';
   }
   /* A hidden number the sheet holds only as its last four: shown masked,
