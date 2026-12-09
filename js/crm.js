@@ -5685,7 +5685,7 @@
       /* Billing is its own part, so the record names what changed and never
          the values: somebody reading Clients activity may not read Billing. */
       var what = changed(was, patch, BILLING.map(function (f) { return [f[1], f[2]]; })
-        .concat([['sst_applies', 'SST applies']]), { names: true });
+        .concat([['sst_applies', AGENCY.tax_label + ' applies']]), { names: true });
       /* The currency is no secret: it is filed from and to. */
       if ('bill_sgd' in patch && patch.bill_sgd !== was.bill_sgd) {
         what = [what, 'Bill in: ' + (was.bill_sgd ? 'S$' : AGENCY.currency_sign) + ' → ' + (patch.bill_sgd ? 'S$' : AGENCY.currency_sign)].filter(Boolean).join(' · ');
@@ -5694,7 +5694,7 @@
       if (!toBukku) log('client.billing', state.client, [what, still.length ? still.length + ' fields still needed' : 'complete']
         .filter(Boolean).join(' · '));
       else if ('sst_applies' in patch && patch.sst_applies !== was.sst_applies || 'bill_sgd' in patch && patch.bill_sgd !== was.bill_sgd) {
-        log('client.billing', state.client, [changed(was, patch, [['sst_applies', 'SST applies']], { names: true }),
+        log('client.billing', state.client, [changed(was, patch, [['sst_applies', AGENCY.tax_label + ' applies']], { names: true }),
           'bill_sgd' in patch && patch.bill_sgd !== was.bill_sgd ? 'Bill in: ' + (was.bill_sgd ? 'S$' : AGENCY.currency_sign) + ' → ' + (patch.bill_sgd ? 'S$' : AGENCY.currency_sign) : '']
           .filter(Boolean).join(' · '));
       }
@@ -8137,8 +8137,9 @@
     if (typeof v === 'number' || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v))) return String(Number(v));
     return JSON.stringify(v);
   }
-  var SVC_TERMS = [['sst_pct', 'SST'], ['term_1_3', 'Under 3 months'], ['term_4_5', '3-month commitment'], ['term_6_11', '6-month commitment'],
-    ['term_12_23', '12-month commitment'], ['term_18_23', '18-month commitment'], ['term_24', '24-month commitment']];
+  /* Each named as Settings names it (QR, 2026-12-09: a saved setting reads the same everywhere). */
+  var SVC_TERMS = [['sst_pct', AGENCY.tax_label], ['term_1_3', 'Under 3 months'], ['term_4_5', '3 to 5 months'], ['term_6_11', '6 to 11 months'],
+    ['term_12_23', '12 to 17 months'], ['term_18_23', '18 to 23 months'], ['term_24', '24 months']];
   function pctWord(v) { return v == null || v === '' ? 'not set' : Number(v) + '%'; }
   var SVC_CMP = ['category', 'name', 'rate', 'unit', 'active', 'note', 'detail', 'min_months', 'spec'];
   /* A line's place is its rank in its category, never the figure: a line
@@ -8420,7 +8421,7 @@
         table: function () {
           /* Words have no price: the row is the block and its pen, the
              Changed tag after its name (2026-10-22, SVC2-8). */
-          var table = GRP.table('svc-row cat-row rcw-row', ['Wording', '']);
+          var table = GRP.table('svc-row cat-row rcw-row', null);
           blocks.forEach(function (b) { table.appendChild(wordRow(b, d)); });
           return table;
         }
@@ -8879,7 +8880,7 @@
       box.appendChild(GRP.section({
         route: 'services', key: 'review-words', name: 'Wording', count: blocks.length, shut: false,
         table: function () {
-          var table = GRP.table('svc-row cat-row rcw-row', ['Wording', '']);
+          var table = GRP.table('svc-row cat-row rcw-row', null);
           blocks.forEach(function (b) { table.appendChild(wordRow(b, d, true)); });
           return table;
         }

@@ -1654,6 +1654,7 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
 .viewhead + .msg:not(:empty) { margin-bottom: 12px; }
 .cmdbar + .msg { margin-top: 0; }
 .cmdbar + .msg:not(:empty) { margin-bottom: 12px; }
+.sheet-body > .msg:first-child:not(:empty) { margin-top: 0; margin-bottom: 12px; }
 .msg.err { color: var(--err); }
 .msg.ok  { color: var(--ok); }
 .msg.mute { color: var(--ink-mute); }
@@ -2533,7 +2534,10 @@ body.is-plain .topbar { background: var(--chrome); }
 .askfields.has-third > .askentry.is-third { grid-column: span 2; }
 /* A phone takes a third whole: three across leaves no room for a label
    (unslop 2, AutoCount HRMS). */
-@media (max-width: 560px) { .askfields.has-third > .askentry.is-third { grid-column: 1 / -1; } }
+@media (max-width: 560px) {
+  .askfields.has-third > .askentry.is-third { grid-column: 1 / -1; }
+  .askfields.has-half > .askentry.is-half:is(:has(.seg), .is-half:has(.seg) + .is-half, :has(+ .is-half .seg)) { grid-column: 1 / -1; }
+}
 /* Fields side by side stand on the row's top (DESIGN.md §5, a row aligns
    to the top): labels on one line, fields on one line, a note under its
    own field never moving the other (2026-11-25, the numbering sheets drew

@@ -2439,8 +2439,15 @@
         recs.forEach(function (r, i) { r.__code = a[2][i] || ''; });
         var p = D.pen(PDF, a[0], a[1], { kind: 'perf' });
         p.pageCodes = [];
-        recs.forEach(function (r) { drawRecord(pdf, p, r); });
+        /* A record not yet final carries the draft mark (QR, 2026-12-09). */
+        var marks = [];
+        recs.forEach(function (r) {
+          var from = pdf.getPageCount();
+          drawRecord(pdf, p, r);
+          if (r.status && r.status !== 'final') marks = marks.concat(pdf.getPages().slice(from));
+        });
         var pages = pdf.getPages();
+        D.draftMark(marks, a[0].font);
         pages.forEach(function (pg, i) { p.page = pg; p.foot(i, pages.length, p.pageCodes[i] || ''); });
         return pdf.save();
       }).then(function (bytes) {

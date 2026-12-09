@@ -3,6 +3,7 @@
 
 Moved whole from `DESIGN.md` §2 Typography, which keeps a one-line pointer here; read whole before drawing or changing any PDF.
 
+- A PDF of a document not yet issued, confirmed or final carries `ADspaceDocs.draftMark` over every page (DRAFT (INTERNAL USE ONLY) for a saved draft, PREVIEW for a preview of a work order before its quotation is approved), its words held there alone; no drawer types a mark of its own (QR, 2026-12-09).
 - Print: the company's Word templates (`docs/templates/`; the user,
   2026-11-20: "please take note of the header and footer. it should remain
   in place", "yes align all to the templates"), drawn by the one pen

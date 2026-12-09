@@ -393,7 +393,7 @@
     if (w.notes) arr.push(['Notes', w.notes]);
     table([{ w: aw }, { w: CW - aw }], null, arr.map(function (r) { return [label(r[0]), r[1]]; }));
 
-    if (w.preview || w.status === 'draft') pages.forEach(function (pg) { D.watermark(pg, w.preview ? 'PREVIEW' : 'DRAFT', book); });
+    if (w.preview || w.status === 'draft') D.draftMark(pages, book, w.preview ? 'preview' : 'draft');
     D.letterFoot(pn, pages, w.preview ? '' : w.ref);
   }
 

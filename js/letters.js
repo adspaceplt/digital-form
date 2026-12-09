@@ -358,7 +358,7 @@
       DOCS.letterFoot(drawn.pn, drawn.pages, doc.serial, '', extra ? drawn.pages.length + extra : 0);
       /* A Preview is a draft, and says so over every page (the user,
          2026-10-06), as a report not yet confirmed does. */
-      if (doc.draft) drawn.pages.forEach(function (pg) { DOCS.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', fonts.font); });
+      if (doc.draft) DOCS.draftMark(drawn.pages, fonts.font);
       /* The reference in the file's title: an email of the letter is
          checked against it (supplier-mail, as wa-send checks a quotation). */
       DOCS.meta(pdf, String(doc.serial || ''), String(doc.kind || 'Letter'));
@@ -436,7 +436,7 @@
       }
       var extra = opts && opts.seal && window.ADspaceSealPdf ? window.ADspaceSealPdf.pagesFor(PDF, fonts, opts.seal) : 0;
       DOCS.letterFoot(pn, pages, doc.serial, '', extra ? pages.length + extra : 0);
-      if (doc.draft) pages.forEach(function (pg) { DOCS.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', font); });
+      if (doc.draft) DOCS.draftMark(pages, font);
       DOCS.meta(pdf, String(doc.serial || ''), String(doc.kind || 'Document'));
       return { pdf: pdf, PDF: PDF, fonts: fonts, logo: logo, pages: pages };
     });
@@ -596,7 +596,7 @@
         }));
 
       DOCS.letterFoot(pn, pages, doc.serial);
-      if (doc.draft) pages.forEach(function (pg) { DOCS.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', font); });
+      if (doc.draft) DOCS.draftMark(pages, font);
       /* The reference in the file's title, which supplier-mail checks. */
       DOCS.meta(pdf, String(doc.serial || ''), String(doc.kind || 'Supplier Service Agreement'));
       return pdf.save();

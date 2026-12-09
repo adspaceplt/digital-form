@@ -105,7 +105,7 @@
       consent: 'I consent to ' + AGENCY.trading_name + ' keeping these details to prepare my quotation and to contact me about it.',
       fullBrand: 'Incomplete requests may not receive a quotation.',
       freeMail: 'A work email address is recommended.',
-      waBad: 'Enter a Malaysia or Singapore WhatsApp number.',
+      waBad: window.ADspaceWords.en.badWhatsapp,
       req: { name: 'Enter your name.', email: 'Enter a valid email address.', brand: 'Enter your brand name.', commence: 'Choose when you plan to commence.', startOn: 'Choose a preferred start date from today onwards.', consent: window.ADspaceWords.en.tickToContinue },
       make: 'View quotation',
       /* What changed since the page read the Rate Card (QUOTATION PREFLIGHT, 2026-11-25). */
@@ -169,7 +169,7 @@
       perMonth: '{a} per month', plusMonth: '+{a} per month', incl: 'Included', each: '{a} each', eachMonth: '{a} each per month',
       err: {
         captcha: window.ADspaceWords.en.captcha, limit: 'You have reached the daily limit of five quotations. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
-        'bad-whatsapp': 'Enter a Malaysia or Singapore WhatsApp number.', 'bad-email': 'Enter a valid email address.',
+        'bad-whatsapp': window.ADspaceWords.en.badWhatsapp, 'bad-email': 'Enter a valid email address.',
         'bad-name': 'Enter your name only, without a web address.', 'bad-brand': 'Enter the brand name only, without a web address.', 'bad-commence': 'Choose when you plan to commence.', 'bad-start-date': 'Choose a preferred start date from today onwards.',
         'bad-industry': 'The industry you selected is no longer offered. Please select your industry again.',
         expired: 'This quotation has expired. Please request a new quotation.', 'not-proceeding': 'This quotation has been cancelled. Please request a new quotation.', 'not-sent': AGENCY.trading_name + ' will review this quotation and send it to you on WhatsApp.', unavailable: 'Online quotations are not available at the moment. Please contact ' + AGENCY.trading_name + ' on WhatsApp.',
@@ -274,7 +274,7 @@
       consent: '本人同意 ' + AGENCY.trading_name + ' 保存以上资料，以便准备报价并就此与本人联系。',
       fullBrand: '资料不完整的申请可能无法获得报价。',
       freeMail: '建议使用工作邮箱。',
-      waBad: '请输入马来西亚或新加坡的 WhatsApp 号码。',
+      waBad: window.ADspaceWords.zh.badWhatsapp,
       req: { name: '请填写姓名。', email: '请填写有效的邮箱地址。', brand: '请填写品牌。', commence: '请选择计划开始时间。', startOn: '请选择今天或之后的期望开始日期。', consent: window.ADspaceWords.zh.tickToContinue },
       make: '查看报价',
       pf: {
@@ -337,7 +337,7 @@
       perMonth: '每月 {a}', plusMonth: '每月另加 {a}', incl: '已包含', each: '每项 {a}', eachMonth: '每项每月 {a}',
       err: {
         captcha: window.ADspaceWords.zh.captcha, limit: '此联系方式今日已获取五份报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
-        'bad-whatsapp': '请输入马来西亚或新加坡的 WhatsApp 号码。', 'bad-email': '请填写有效的邮箱地址。',
+        'bad-whatsapp': window.ADspaceWords.zh.badWhatsapp, 'bad-email': '请填写有效的邮箱地址。',
         'bad-name': '请只填写姓名，不要包含网址。', 'bad-brand': '请只填写品牌名称，不要包含网址。', 'bad-commence': '请选择计划开始时间。', 'bad-start-date': '请选择今天或之后的期望开始日期。',
         'bad-industry': '您选择的行业已不再提供，请重新选择行业。',
         expired: '本报价已过期，请申请新的报价。', 'not-proceeding': '本报价已取消，请申请新的报价。', 'not-sent': AGENCY.trading_name + ' 将审核本报价，并通过 WhatsApp 发送给您。', unavailable: '目前暂不提供在线报价，请通过 WhatsApp 联系 ' + AGENCY.trading_name + '。',
@@ -1901,15 +1901,17 @@
      signed (`quote_reply_days`; 2026-12-07, A2), never a typed two. */
   function replyIn(q) {
     var s = q.signed || {}, n = MON.setting('quote_reply_days', s.at ? window.ADspaceClock.day(s.at) : undefined);
+    /* Settings not read: the line is left out, never "within null". */
+    if (n == null || n === '') return '';
     return f(t().sg.doneP, { n: lang === 'zh' ? n : n + (n === 1 ? ' working day' : ' working days') });
   }
   function acceptedHtml(q) {
-    if (q.reviewed) return confirmedHtml(q) + '<p>' + esc(replyIn(q)) + '</p>';
+    if (q.reviewed) return confirmedHtml(q) + (replyIn(q) ? '<p>' + esc(replyIn(q)) + '</p>' : '');
     var w = t().sg, s = q.signed || {}, who = s.signer || {}, C = window.ADspaceClock;
     var name = who.name ? who.name + (who.designation ? (lang === 'zh' ? '（' + who.designation + '）' : ', ' + who.designation) : '') : '';
     return '<p class="qs-sstate"><span class="chip-state is-warn">' + esc(w.waitT) + '</span></p>' +
       (name && s.at ? '<p class="qs-sline">' + esc(f(w.waitP, { n: name, d: lang === 'zh' ? day(C.day(s.at)) : day(C.day(s.at), true),
-        t: C.clock(s.at, { sec: true, zh: lang === 'zh' }) })) + '</p>' : '') + '<p>' + esc(replyIn(q)) + '</p>';
+        t: C.clock(s.at, { sec: true, zh: lang === 'zh' }) })) + '</p>' : '') + (replyIn(q) ? '<p>' + esc(replyIn(q)) + '</p>' : '');
   }
   /* Welcome's head already reads Confirmed, so its card says it once
      (`quiet`). */
