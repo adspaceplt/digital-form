@@ -4,7 +4,7 @@
 Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the lines only SQL meets. The page-side lines stay loaded.
 
 - A column added to a table a page reads through column grants
-  (`clients`, `team_members`, `quotations`) is granted in the same file
+  (`clients`, `team_members`, `quotations`, `campaign_options`: every column but `rate`) is granted in the same file
   (2026-11-06: `quotations.sent_out_at` without its grant refused the
   whole Quotations list; `tests/sql.js` reads the list's columns against
   the schema's grants).
@@ -58,6 +58,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
 - A value that names the agency (its names, registration, address, domains, files) is read by `agency(key)` (`agency_profile`; the General mailbox as `email`), never typed in a function or its seed (`docs/rules/mechanisms.md`; release 6, 2026-11-28). Stored words keep its fields (AGENCY WORDING, 2026-11-30): a new wording table joins the band's list (its trigger and conversion), its senders fill with `agency_fill`, and `tests/agencytracesql.js` builds a new company's database and fails on any trace of this install.
 - A function's home currency is the profile's: `agency('currency')` for the code, `agency('currency_sign')` for the sign, never RM or MYR typed (SGD stays a market; a creator's MYR payment rails in `creator_pay_check` alone); a function reading them is stable, never immutable (release 4, B2b, 2026-12-07; `tests/countrysql.js`).
 - A generator of a unique code (`public_request_ref`) meets every code of a tier once in an order drawn each call (the month's held codes read once into a set), a full tier passed to the next (a random first code, a random step prime to the count) and answers no free number only once every code of the last tier is held; never a capped random retry, which refuses while codes stand free (2026-11-28, 2026-11-29, `reqrefsql`).
+- A natural key a person reads as one thing (a name in a list, a registered company name, a code, an external system's id) is held by a unique index on its trimmed, case-free form, partial where a blank or a soft remove stands, and the write path refuses it in words before the index meets it (`billing_entity_name_guard`, `name-taken`); a person's name and a shared mailbox are no key (audit 2 release 11, 2026-12-09).
 - A value that depends on a change is stamped by a trigger, never by a page. A
   trigger never forces a column back to its old value.
 - Two releases restating one function merge in turn: the later one's

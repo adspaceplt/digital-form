@@ -173,7 +173,7 @@
     activity_section: 'p_action',
     ai_check_claim: 'p_report',
     client_open_tasks: 'p_client',
-    client_code_next: '',
+    client_code_next: '', supplier_code_next: '',
     client_last_activity: '',
     client_vic_set: 'p_client p_on p_note p_since',
     client_test_set: 'p_client p_on',
@@ -733,7 +733,7 @@
     id_formats_list: '', id_format_set: 'p_kind p_prefix p_width p_next p_pattern', campaign_job_ref: 'p_option',
     creator_pay_form: 'p_code', creator_pay_submit: 'p_code p_values', creator_pay_address: 'p_code p_address', creator_pay_list: 'p_creator', creator_pay_states: '',
     creator_pay_decide: 'p_id p_ok p_note', creator_pay_add: 'p_creator p_values', creator_email_templates_get: '', creator_email_templates_save: 'p_rows', creator_email_again: 'p_id',
-    creator_bills_list: 'p_creator', creator_totals: 'p_creator', creator_payments_queue: 'p_paid_from', campaign_creator_bills: 'p_campaign', creator_earlier_job_set: 'p_option p_ref',
+    creator_bills_list: 'p_creator', creator_totals: 'p_creator', campaign_option_rates: 'p_campaign', campaign_option_rate_set: 'p_option p_rate', creator_payments_queue: 'p_paid_from', campaign_creator_bills: 'p_campaign', creator_earlier_job_set: 'p_option p_ref',
     creator_fee_set: 'p_option p_amount', creator_standard_fee_set: 'p_creator p_amount', creator_bill_prep: 'p_option', creator_bill_done: 'p_option p_number', creator_bill_made: 'p_option p_number', bukku_send_sent: 'p_kind p_id p_code p_contact',
     bukku_bill_account_set: 'p_account p_name', bukku_bill_set: 'p_sku p_class p_account p_account_code p_name',
     bukku_invoice_set: 'p_budget_code', bukku_campaign_model_set: 'p_number', campaign_invoice_prep: 'p_campaign p_mode',
@@ -1856,6 +1856,9 @@
         api.__err = { code: '42501', message: 'permission denied for table clients' };
       }
 
+      if (table === 'campaign_options' && /(^|[\s,])(\*|rate)\s*(,|$)/.test(sel)) {
+        api.__err = { code: '42501', message: 'permission denied for table campaign_options' };
+      }
       if (table === 'quotations' && /^\s*\*\s*$/.test(sel)) {
         api.__err = { code: '42501', message: 'permission denied for table quotations' };
       }
@@ -2103,6 +2106,14 @@
         return api;
       }
 
+      if (mode === 'update' && table === 'campaign_options' && pending && 'rate' in pending && !api.__eqd &&
+          !opsAllowed('campaigns.rate', 'work') &&
+          (DB.campaign_options || []).some(function (r) { return String(r[f]) === String(v) && Number(r.rate) !== Number(pending.rate); })) {
+        rows = [];
+        api.__err = { code: '42501', message: 'You do not have permission to change the client rate. Please ask an admin.', hint: 'rate-denied' };
+        return api;
+      }
+
       if (mode === 'update' && api.__eqd) {
         if (!api.__before || !api.__before.length) { rows = []; return api; }
         api.__before = api.__before.filter(function (pair) {
@@ -2266,6 +2277,10 @@
                 String(e.company_no || '').replace(/\D/g, '') === String(pending.company_no).replace(/\D/g, ''); }))
               blocked = 'brn-taken';
           }
+
+          if (!blocked && table === 'clients' && pending && pending.client_code && pending.client_code !== r.client_code &&
+              new RegExp('^' + idFormats().supplier.prefix + '[0-9]+$').test(pending.client_code))
+            blocked = idFormats().supplier.prefix + ' is the Supplier ID prefix. Enter a Client ID.';
 
           if (table === 'clients' && pending && pending.client_code &&
               DB.clients.some(function (o) { return o.id !== r.id && o.client_code === pending.client_code; }))
@@ -2571,6 +2586,11 @@
           err = { code: '42501', message: 'You do not have permission to change the campaign invoice. Please ask an admin.' };
         if (!err && table === 'campaign_deliverables' && (x.hidden_at != null || x.hidden_by != null))
           err = { code: 'P0001', message: 'hide-function', hint: 'Hide and Restore go through campaign_file_hide.' };
+
+        if (!err && table === 'campaign_options' && !opsAllowed('campaigns.rate', 'work')) {
+          x.rate = optionListRate(x.campaign_id, x.creator_id);
+          if (!(x.rate > 0)) err = { code: 'P0001', message: 'This creator has no client rate. Set the rate in the Creators List.', hint: 'rate-unset' };
+        }
         if (!err && table === 'team_roles' && scopeClash(x)) err = { code: 'P0001', message: 'scope-activity' };
         if (!err && salesByRefused(table, null, x)) err = { code: '42501', message: 'Sales by is set at Clients Full Access.', hint: 'sales-by' };
         if (!err && adminGuard(table, null, x)) err = { code: '42501', message: guardWord };
@@ -5573,7 +5593,7 @@ function cardSlugFree(name, self, email) {
       return Object.keys(by).sort().map(function (k) { return by[k]; });
     };
     var billed = null;
-    if (opsAllowed('campaigns.campaigns', 'view')) {
+    if (opsAllowed('campaigns.campaigns', 'view') && opsAllowed('campaigns.rate', 'view')) {
       billed = group((DB.campaign_options || []).filter(function (o) {
         if (o.creator_id !== creator || BOOKED_OUT.indexOf(o.state) > -1) return false;
         var m = (DB.campaigns || []).filter(function (x) { return x.id === o.campaign_id; })[0];
@@ -5603,7 +5623,7 @@ function cardSlugFree(name, self, email) {
     var fcur = function (o) { return feeOf(o).currency; }, famt = function (o) { return feeOf(o).amount; };
     var agreed = pay ? group(booked, fcur, famt, 'bookings') : null;
     var owed = pay ? group(booked.filter(function (o) { return !paidOpt(o); }), fcur, famt, 'bookings') : null;
-    var margin = pay && opsAllowed('campaigns.campaigns', 'view') && opsGranted('team.perfadmin', 'work') ? group(booked.filter(function (o) { return cliCur(o) === feeOf(o).currency; }), fcur,
+    var margin = pay && opsAllowed('campaigns.campaigns', 'view') && opsAllowed('campaigns.rate', 'view') && opsGranted('team.perfadmin', 'work') ? group(booked.filter(function (o) { return cliCur(o) === feeOf(o).currency; }), fcur,
       function (o) { return Number(o.rate) - Number(feeOf(o).amount); }, 'bookings') : null;
     return { ok: true, pay: pay, billed: billed, agreed: agreed, owed: owed, margin: margin, paid: paid, earlier: earlier };
   }
@@ -5702,6 +5722,18 @@ function cardSlugFree(name, self, email) {
     return r ? Number(r.value) : null;
   }
   function appToday() { return new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10); }
+
+  function optionListRate(campaignId, creatorId) {
+    var cr = (DB.creators || []).filter(function (c) { return c.id === creatorId; })[0];
+    if (!cr || cr.client_rate == null || !opsAllowed('campaigns.creators', 'view')) return null;
+    var cm = (DB.campaigns || []).filter(function (c) { return c.id === campaignId; })[0];
+    var cl = cm && (DB.clients || []).filter(function (c) { return c.id === cm.client_id; })[0];
+    if (cl && String(cl.market || 'MY').toUpperCase() === 'SG' && cl.bill_sgd) {
+      var fx = Number(appSet('fx_sgd', new Date().toISOString().slice(0, 10))) || 0;
+      return fx ? Math.round(Number(cr.client_rate) / fx * 100) / 100 : null;
+    }
+    return Number(cr.client_rate);
+  }
   function appSettingsRpc(name, a) {
     appDb();
     var m = opsMe(), team = !!m, admin = opsGranted('team.settings', 'work');
@@ -7431,7 +7463,7 @@ function cardSlugFree(name, self, email) {
   }
   function sendOk(channel) { var m = opsMe(); return Boolean(m) && manualOn(channel) && swOf(m, channel + '_on'); }
 
-  var AG_JOB_KEYS = {"clients":{"none":{"clients":"none","whatsapp":"none"},"view":{"clients":"view","whatsapp":"none"},"work":{"clients":"work","whatsapp":"none"},"manage":{"clients":"manage","whatsapp":"manage"}},"sales":{"none":{"clients.leads":"none","clients.past":"none","clients.quotes":"none","clients.services":"none","clients.requests":"none","clients.documents":"none","services":"none"},"view":{"clients.leads":"view","clients.past":"view","clients.quotes":"view","clients.services":"view","clients.requests":"view","clients.documents":"view","services":"view"},"work":{"clients.leads":"work","clients.past":"work","clients.quotes":"work","clients.services":"work","clients.requests":"work","clients.documents":"work","services":"view"},"manage":{"clients.leads":"work","clients.past":"work","clients.quotes":"manage","clients.services":"manage","clients.requests":"manage","clients.documents":"manage","services":"manage"}},"content":{"none":{"ops":"none","review":"none","scripts":"none","links":"none"},"view":{"ops":"view","review":"view","scripts":"view","links":"view"},"work":{"ops":"work","review":"work","scripts":"work","links":"work","ops.all":"view"},"manage":{"ops":"manage","review":"manage","scripts":"manage","links":"manage","ops.all":"view","ops.reports":"view","ops.time":"manage","ops.workflows":"work","ops.override":"work"}},"reports":{"none":{"reports":"none"},"view":{"reports":"view"},"work":{"reports":"work","reports.whitelabel":"work"},"manage":{"reports":"manage","reports.whitelabel":"work","reports.transfer":"work"}},"creators":{"none":{"campaigns":"none"},"view":{"campaigns":"view"},"work":{"campaigns":"work"},"manage":{"campaigns":"manage"}},"documents":{"none":{"register":"none"},"view":{"register":"view"},"work":{"register":"work"},"manage":{"register":"manage"}},"client_money":{"none":{"clients.billing":"none","campaigns.finance":"none"},"view":{"clients.billing":"view","campaigns.finance":"view"},"work":{"clients.billing":"work","campaigns.finance":"work"},"manage":{"clients.billing":"manage","campaigns.finance":"manage"}},"payments":{"none":{"suppliers":"none"},"view":{"suppliers":"view"},"work":{"suppliers":"work"},"manage":{"suppliers":"manage"}},"people":{"none":{"register.hr":"none","team.performance":"none","team.personnel":"none","ops.outstation":"none"},"view":{"register.hr":"view","ops.outstation":"view"},"work":{"register.hr":"work","ops.outstation":"view"},"manage":{"register.hr":"manage","team.performance":"manage","team.personnel":"work","ops.outstation":"view"}},"hiring":{"none":{"team.hiring":"none"},"view":{"team.hiring":"none"},"work":{"team.hiring":"work"},"manage":{"team.hiring":"manage"}},"assets":{"none":{"team.scan":"none"},"view":{"team.scan":"none"},"work":{"team.scan":"work"},"manage":{"team.scan":"work"}},"team_admin":{"none":{"team":"none","activity":"none","overview":"none","analytics":"none"},"view":{"team":"view","activity":"view"},"work":{"team":"work","activity":"view","team.announce":"work","team.notice":"work"},"manage":{"team":"manage","activity":"view","team.announce":"work","team.notice":"work","team.invite":"work","team.sessions":"work","team.handbook":"work","team.analytics":"work"}},"settings":{"none":{},"view":{},"work":{},"manage":{"team.settings":"work","team.upgrade":"work","team.perfadmin":"work","ops.numbering":"work","register.types":"work","reports.meta":"work","reports.ai":"work","clients.vic":"work","campaigns.files_delete":"work"}}};
+  var AG_JOB_KEYS = {"clients":{"none":{"clients":"none","whatsapp":"none"},"view":{"clients":"view","whatsapp":"none"},"work":{"clients":"work","whatsapp":"none"},"manage":{"clients":"manage","whatsapp":"manage"}},"sales":{"none":{"clients.leads":"none","clients.past":"none","clients.quotes":"none","clients.services":"none","clients.requests":"none","clients.documents":"none","services":"none"},"view":{"clients.leads":"view","clients.past":"view","clients.quotes":"view","clients.services":"view","clients.requests":"view","clients.documents":"view","services":"view"},"work":{"clients.leads":"work","clients.past":"work","clients.quotes":"work","clients.services":"work","clients.requests":"work","clients.documents":"work","services":"view"},"manage":{"clients.leads":"work","clients.past":"work","clients.quotes":"manage","clients.services":"manage","clients.requests":"manage","clients.documents":"manage","services":"manage"}},"content":{"none":{"ops":"none","review":"none","scripts":"none","links":"none"},"view":{"ops":"view","review":"view","scripts":"view","links":"view"},"work":{"ops":"work","review":"work","scripts":"work","links":"work","ops.all":"view"},"manage":{"ops":"manage","review":"manage","scripts":"manage","links":"manage","ops.all":"view","ops.reports":"view","ops.time":"manage","ops.workflows":"work","ops.override":"work"}},"reports":{"none":{"reports":"none"},"view":{"reports":"view"},"work":{"reports":"work","reports.whitelabel":"work"},"manage":{"reports":"manage","reports.whitelabel":"work","reports.transfer":"work"}},"creators":{"none":{"campaigns":"none"},"view":{"campaigns":"view"},"work":{"campaigns":"work"},"manage":{"campaigns":"manage"}},"documents":{"none":{"register":"none"},"view":{"register":"view"},"work":{"register":"work"},"manage":{"register":"manage"}},"client_money":{"none":{"clients.billing":"none","campaigns.finance":"none","campaigns.rate":"none"},"view":{"clients.billing":"view","campaigns.finance":"view","campaigns.rate":"view"},"work":{"clients.billing":"work","campaigns.finance":"work","campaigns.rate":"work"},"manage":{"clients.billing":"manage","campaigns.finance":"manage","campaigns.rate":"work"}},"payments":{"none":{"suppliers":"none"},"view":{"suppliers":"view"},"work":{"suppliers":"work"},"manage":{"suppliers":"manage"}},"people":{"none":{"register.hr":"none","team.performance":"none","team.personnel":"none","ops.outstation":"none"},"view":{"register.hr":"view","ops.outstation":"view"},"work":{"register.hr":"work","ops.outstation":"view"},"manage":{"register.hr":"manage","team.performance":"manage","team.personnel":"work","ops.outstation":"view"}},"hiring":{"none":{"team.hiring":"none"},"view":{"team.hiring":"none"},"work":{"team.hiring":"work"},"manage":{"team.hiring":"manage"}},"assets":{"none":{"team.scan":"none"},"view":{"team.scan":"none"},"work":{"team.scan":"work"},"manage":{"team.scan":"work"}},"team_admin":{"none":{"team":"none","activity":"none","overview":"none","analytics":"none"},"view":{"team":"view","activity":"view"},"work":{"team":"work","activity":"view","team.announce":"work","team.notice":"work"},"manage":{"team":"manage","activity":"view","team.announce":"work","team.notice":"work","team.invite":"work","team.sessions":"work","team.handbook":"work","team.analytics":"work"}},"settings":{"none":{},"view":{},"work":{},"manage":{"team.settings":"work","team.upgrade":"work","team.perfadmin":"work","ops.numbering":"work","register.types":"work","reports.meta":"work","reports.ai":"work","clients.vic":"work","campaigns.files_delete":"work"}}};
 
   (function () {
     var cells = DB.access_grid || [];
@@ -8708,13 +8740,16 @@ function cardSlugFree(name, self, email) {
       if (!DB.id_formats.portal) DB.id_formats.portal = { prefix: 'ADP', width: 2, next_no: 1 };
       if (!DB.id_formats.hr) DB.id_formats.hr = { prefix: 'ADHR', width: 2, next_no: 1 };
       if (!DB.id_formats.quote) DB.id_formats.quote = { prefix: 'QT', width: 2, next_no: 1 };
+      if (!DB.id_formats.client) DB.id_formats.client = { prefix: 'AC', width: 3, next_no: 1 };
+      if (!DB.id_formats.supplier) DB.id_formats.supplier = { prefix: 'AS', width: 3, next_no: 1 };
       return DB.id_formats;
     }
     DB.id_formats = { creator: { prefix: 'ADC', width: 4, next_no: 1, pattern: '{creator}/R{nnn}' }, campaign: { prefix: 'CC', width: 3, next_no: 1 }, job: { pattern: '{creator}/{campaign}' }, trip: { prefix: 'OS', width: 2, next_no: 1 },
       request: { prefix: 'REQ', width: 3, next_no: 1 },
       doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 },
       payment: { prefix: 'PAY', width: 4, next_no: 1 }, asset: { prefix: 'AST', width: 4, next_no: 1 }, damage: { prefix: 'DMG', width: 4, next_no: 1 },
-      portal: { prefix: 'ADP', width: 2, next_no: 1 }, hr: { prefix: 'ADHR', width: 2, next_no: 1 }, quote: { prefix: 'QT', width: 2, next_no: 1 } };
+      portal: { prefix: 'ADP', width: 2, next_no: 1 }, hr: { prefix: 'ADHR', width: 2, next_no: 1 }, quote: { prefix: 'QT', width: 2, next_no: 1 },
+      client: { prefix: 'AC', width: 3, next_no: 1 }, supplier: { prefix: 'AS', width: 3, next_no: 1 } };
     idBackfill();
     return DB.id_formats;
   }
@@ -10669,15 +10704,16 @@ function opsCodeRange(cid, period, ty, src, seq) {
       });
     }
 
-    if (name === 'client_code_next') {
-      if (!opsMe() || !opsAllowed('clients', 'work')) return { __raise: 'denied' };
-      var ccN = 0, ccW = 3;
-      DB.clients.forEach(function (c) {
-        var m = /^AC(\d+)$/.exec(c.client_code || '');
-        if (m && Number(m[1]) >= ccN) { ccN = Number(m[1]); ccW = Math.max(3, m[1].length); }
+    if (name === 'client_code_next' || name === 'supplier_code_next') {
+      var ccSup = name === 'supplier_code_next';
+      if (!opsMe() || !opsAllowed(ccSup ? 'suppliers' : 'clients', 'work')) return { __raise: 'denied' };
+      var ccF = idFormats()[ccSup ? 'supplier' : 'client'], ccN = 0, ccW = ccF.width;
+      (ccSup ? DB.suppliers || [] : DB.clients).forEach(function (c) {
+        var m = new RegExp('^' + ccF.prefix + '(\\d+)$').exec(String((ccSup ? c.code : c.client_code) || '').toUpperCase());
+        if (m && Number(m[1]) >= ccN) { ccN = Number(m[1]); ccW = Math.max(ccF.width, m[1].length); }
       });
       var ccD = String(ccN + 1); while (ccD.length < ccW) ccD = '0' + ccD;
-      return 'AC' + ccD;
+      return ccF.prefix + ccD;
     }
     if (name === 'client_open_tasks') {
       if (!opsMe() || !opsAllowed('clients', 'view') || !scopeSeen(args.p_client, 'view')) return 0;
@@ -14849,7 +14885,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (dfr) return Promise.resolve({ data: null, error: { message: dfr } });
       var da = args || {}, dOut;
       idFormats();
-      if (name === 'id_formats_list') dOut = opsMe() ? ['portal', 'hr', 'quote', 'creator', 'campaign', 'job', 'trip', 'request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
+      if (name === 'id_formats_list') dOut = opsMe() ? ['portal', 'hr', 'quote', 'client', 'supplier', 'creator', 'campaign', 'job', 'trip', 'request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
         var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : k === 'payment' ? posRefNext() : (f.next_no || null);
@@ -14861,9 +14897,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
         dOut = dO && opsMe() ? DB.id_formats.job.pattern.replace('{creator}', (dC && dC.creator_code) || '').replace('{campaign}', (dM && dM.campaign_code) || '') : null;
       } else if (!opsGranted('team.settings', 'work')) dOut = { error: 'denied' };
       else {
-        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference', asset: 'Asset reference', damage: 'Damage report reference', portal: 'Portal references', hr: 'HR references', quote: 'Quotation references'})[da.p_kind];
+        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference', asset: 'Asset reference', damage: 'Damage report reference', portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs'})[da.p_kind];
+
+        var dTk = String(da.p_prefix || '').trim().toUpperCase();
+        var dTaken = dTk && Object.keys(DB.id_formats).filter(function (k) { return k !== da.p_kind && String(DB.id_formats[k].prefix || '').toUpperCase() === dTk; })[0];
         if (!dF) dOut = { error: 'not-found' };
-        else if (da.p_kind === 'portal' || da.p_kind === 'hr' || da.p_kind === 'quote') {
+        else if (da.p_kind !== 'job' && dTaken) dOut = { error: 'prefix-taken', kind: dTaken };
+        else if (da.p_kind === 'portal' || da.p_kind === 'hr' || da.p_kind === 'quote' || da.p_kind === 'client' || da.p_kind === 'supplier') {
           var dH = String(da.p_prefix || '').trim().toUpperCase();
           if (!/^[A-Z]{1,6}$/.test(dH)) dOut = { error: 'bad-prefix' };
           else { if (dH !== dF.prefix) { logAct('team.changed', 'Reference prefixes', dW + ': ' + dF.prefix + ' → ' + dH); dF.prefix = dH; } dOut = { ok: true }; }
@@ -15712,7 +15752,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       persist();
       return Promise.resolve({ data: sout, error: null });
     }
-    if (/^ops_|^morning_watch_|^client_open_tasks$|^client_code_next$|^client_vic_set$|^client_test_set$|^client_portal_access_set$|^vic_clients$|^team_rows$|^team_passkeys$|^passkey_reminder$|^passkey_reminder_off$|^team_task_takers$|^team_pickable$/.test(name)) {
+    if (/^ops_|^morning_watch_|^client_open_tasks$|^client_code_next$|^supplier_code_next$|^client_vic_set$|^client_test_set$|^client_portal_access_set$|^vic_clients$|^team_rows$|^team_passkeys$|^passkey_reminder$|^passkey_reminder_off$|^team_task_takers$|^team_pickable$/.test(name)) {
       var out = opsRpc(name, args);
       if (out && out.__raise) return Promise.resolve({ data: null, error: { code: 'P0001', message: out.__raise } });
       if (out !== null) return Promise.resolve({ data: out, error: null });
@@ -16338,6 +16378,30 @@ function opsCodeRange(cid, period, ty, src, seq) {
     if (name === 'creator_payments_queue') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
       return Promise.resolve({ data: JSON.parse(JSON.stringify(opsMe() ? creatorPaymentsQueue((args || {}).p_paid_from) : { error: 'denied' })), error: null });
+    }
+
+    if (name === 'campaign_option_rates') {
+      if (!opsMe() || !opsAllowed('campaigns.campaigns', 'view') || !opsAllowed('campaigns.rate', 'view'))
+        return Promise.resolve({ data: { error: 'denied' }, error: null });
+      var rts = {};
+      (DB.campaign_options || []).forEach(function (o) {
+        if (args.p_campaign && o.campaign_id !== args.p_campaign) return;
+        if (SCOPE_KIND.campaign_options && !scopeOk('campaign_options', o, 'view')) return;
+        rts[o.id] = o.rate;
+      });
+      return Promise.resolve({ data: JSON.parse(JSON.stringify({ ok: true, rates: rts })), error: null });
+    }
+    if (name === 'campaign_option_rate_set') {
+      if (!opsMe() || !opsAllowed('campaigns.campaigns', 'work') || !opsAllowed('campaigns.rate', 'work'))
+        return Promise.resolve({ data: { error: 'denied' }, error: null });
+      var rv = Number(args.p_rate);
+      if (!(rv > 0) || rv > 1000000) return Promise.resolve({ data: { error: 'bad-rate' }, error: null });
+      var ro = (DB.campaign_options || []).filter(function (o) { return o.id === args.p_option; })[0];
+      if (!ro || (SCOPE_KIND.campaign_options && !scopeOk('campaign_options', ro, 'work'))) return Promise.resolve({ data: { error: 'not-found' }, error: null });
+      if (['option', 'shortlisted', 'backup'].indexOf(ro.state) < 0) return Promise.resolve({ data: { error: 'agreed' }, error: null });
+      var rWas = ro.rate;
+      ro.rate = Math.round(rv * 100) / 100;
+      return Promise.resolve({ data: { ok: true, rate: ro.rate, was: rWas }, error: null });
     }
     if (name === 'creator_totals') {
       if (window.__refuseRpc && window.__refuseRpc[name]) return Promise.resolve({ data: { error: window.__refuseRpc[name] }, error: null });
@@ -24490,6 +24554,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (cn && (cn.length < 2 || cn.length > 160)) return spNo('bad-name');
         var held = DB.suppliers.filter(function (x) { return String(x.code).toUpperCase() === cc; })[0];
         if (held) return spNo('code-taken', { name: held.name });
+
+        var ccl = idFormats().client.prefix;
+        if (new RegExp('^' + ccl + '[0-9]+$').test(cc)) return Promise.resolve({ data: null, error: { code: '23514', message: ccl + ' is the Client ID prefix. Enter a Supplier ID.', hint: 'code-kind' } });
         var ns = { id: nid('sup'), code: cc, name: cn || null, kind: null, currency: 'MYR', status: 'pending', created_at: spNow.toISOString(), created_by: spMe.id, updated_at: spNow.toISOString() };
         DB.suppliers.push(ns);
         DB.activity_log.unshift({ id: nid('al'), actor: spMe.name, action: 'supplier.added', subject: cn || cc, detail: cc, created_at: spNow.toISOString() });
