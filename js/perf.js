@@ -287,10 +287,10 @@
   }
 
   // ---- The unlock ----------------------------------------------------------------
-  /* The token the master code produced, for this tab only and never longer
-     than the database keeps it: a reload inside the 15 minutes stays
-     unlocked, closing the tab ends it here, and the database ends it after
-     15 idle minutes whatever this page holds. */
+  /* The token the master code produced, for this tab only: the open tab
+     keeps it alive for the whole session (simplicity audit #8, QR
+     2026-12-09), closing the tab ends it here, and the database ends it 15
+     minutes after the tab last asked (a device asleep, a tab frozen). */
   var TOKEN_KEY = 'adspace-perf-token';
   var UNLOCK_MS = 15 * 60 * 1000;
   var token = null;
@@ -320,10 +320,7 @@
         var d = r.data || {};
         if (args && args.p_token) {
           if (d.error === 'code-needed' || d.error === 'no-code') { lockedOut(d); back(d); return; }
-          if (!d.error) {
-            keepToken(args.p_token);
-            if (warned) { warned = false; if ($('pvMsg') && $('pvMsg').textContent === WARN_LINE) msg('pvMsg', ''); }
-          }
+          if (!d.error) keepToken(args.p_token);
         }
         back(d);
       /* .then(ok).catch(bad): a throw inside the answer's own handling is
@@ -485,9 +482,8 @@
 
   /* Typing in a review outlives the lock (QR, 2026-12-08; docs/rules/performance.md). */
   var DRAFT_KEY = 'adspace-perf-draft';
-  var TOUCH_MS = 4 * 60 * 1000, WARN_MS = 2 * 60 * 1000, DRAFT_MS = 60 * 60 * 1000;
-  var sheetEdited = false, touching = false, warned = false;
-  var WARN_LINE = 'Locks in ' + WARN_MS / 60000 + ' minutes due to inactivity. Keep working to stay unlocked.';
+  var TOUCH_MS = 4 * 60 * 1000, DRAFT_MS = 60 * 60 * 1000;
+  var sheetEdited = false, touching = false;
   var LOCK_LINE = 'Locked after ' + UNLOCK_MS / 60000 + ' minutes of inactivity. Enter the master code to continue with your unsaved changes.';
   var keepOnClose = false;
   function draftFields() {
@@ -570,28 +566,23 @@
   function inPerf(el) {
     return !!(el && el.closest && (el.closest('#perfSheet') || el.closest('#teamPerfPane')));
   }
-  /* A person's own act extends an unlock four minutes unused. */
+  /* Typing in a review is kept for the tab as it is typed. */
   function onUse(e) {
     if (!e.isTrusted || !inPerf(e.target)) return;
     if ((e.type === 'input' || e.type === 'change') && e.target.closest('#perfSheet') && st.mode === 'manage') { sheetEdited = true; keepDraft(); }
-    if (!token || touching || Date.now() - lastUse < TOUCH_MS) return;
-    touching = true;
-    call('perf_settings_read', { p_token: token }, function () { touching = false; });
+    touch();
   }
   ['input', 'change', 'keydown', 'pointerdown', 'wheel'].forEach(function (k) {
     document.addEventListener(k, onUse, { capture: true, passive: true });
   });
-  /* Warned before the end; at the end the lock comes on screen, never at Save. */
-  setInterval(function () {
-    if (!token) return;
-    var idle = Date.now() - lastUse;
-    var open = window.ADspaceSheet && window.ADspaceSheet.isOpen($('perfSheet')) && st.mode === 'manage';
-    if (idle >= UNLOCK_MS) {
-      if (open && !touching) { touching = true; call('perf_settings_read', { p_token: token }, function () { touching = false; }); }
-      return;
-    }
-    if (open && idle >= UNLOCK_MS - WARN_MS && !warned) { warned = true; msg('pvMsg', WARN_LINE, 'warn'); }
-  }, 20000);
+  /* The open tab keeps the unlock for the session, used or not: asked
+     again at most once in four minutes. */
+  function touch() {
+    if (!token || touching || Date.now() - lastUse < TOUCH_MS) return;
+    touching = true;
+    call('perf_settings_read', { p_token: token }, function () { touching = false; });
+  }
+  setInterval(touch, 20000);
 
   $('perfLockForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1297,7 +1288,7 @@
     var out = k === 'timeline' ? Number(f.left_out) || 0 : 0;
     var outLine = out ? '<p class="perf-quiet">' + out + (out === 1 ? ' deadline not counted: the task was entered after it.'
       : ' deadlines not counted: each task was entered after its deadline.') + '</p>' : '';
-    if (!n) return '<p class="perf-quiet">My Work: No data</p>' + outLine;
+    if (!n) return '<p class="perf-quiet">No tasks in My Work this month.</p>' + outLine;
     /* One line in a half-width column; the whole sentence is its name. */
     words = OPS_WORDS[k][n === 1 ? 0 : 1];
     return '<button class="linkbtn perf-use" type="button" data-rate="' + k + '" data-v="' + Math.round(ok / n * 1000) / 10 + '"' +

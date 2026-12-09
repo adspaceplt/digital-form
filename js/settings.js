@@ -356,7 +356,7 @@
     posacct: function () {
       return both(db.rpc('pos_account').then(function (r) {
         if (r.error) throw r.error;
-        return (r.data && r.data.name) || 'Account not chosen';
+        return (r.data && r.data.name) || 'Not set';
       }), db.rpc('pos_methods').then(function (r) {
         if (r.error) throw r.error;
         var on = (r.data && r.data.methods) || [];
@@ -531,7 +531,7 @@
            entries are kept, and the automatic runs' history. */
         /* Data kept (the Settings review R2, QR 2026-12-09): every
            retention period, one sheet. */
-        biz && { id: 'actkeep', name: 'Data kept', kind: 'edit',
+        biz && { id: 'actkeep', name: 'Data retention', kind: 'edit',
           meta: num('activity_window_days') == null ? '' : parts(['Activity ' + span(num('activity_routine_months')) + ' and ' + span(num('activity_keep_months'))]
             .concat(num('health_keep_months') == null ? [] : ['Health check-ins ' + span(num('health_keep_months')), 'Leavers\' health data ' + span(num('health_leaver_months'))])
             .concat(num('hiring_keep_months') == null ? [] : ['Candidates ' + span(num('hiring_keep_months'))])
@@ -752,8 +752,8 @@
          equipment's two timings, one sheet. */
       ['Shared equipment', [biz && { id: 'astloans', name: 'Loans and yearly check', kind: 'edit',
           meta: num('asset_loan_days') == null ? '' : parts([Number(num('asset_loan_days')) ? 'Overdue after ' + plural(num('asset_loan_days'), 'day', 'days') : 'No overdue notices']
-            .concat(num('asset_check_month') == null ? [] : [Number(num('asset_check_month')) ? 'Yearly check in ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
-              ', ' + plural(Number(num('asset_check_days')), 'day', 'days') + ' to answer' : 'Yearly check off'])) },
+            .concat(num('asset_check_month') == null ? [] : [Number(num('asset_check_month')) ? 'Yearly check: ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
+              ', ' + plural(Number(num('asset_check_days')), 'day', 'days') + ' to answer' : 'No yearly check'])) },
         may('team.assets') && W.ADspaceAssets && { id: 'astqr', name: 'Print QR sheet', kind: 'open', meta: '',
           open: function (btn) { W.ADspaceAssets.openQr(btn); } }]],
       /* Damage and loss, and the yearly check (release 2, 2026-12-06). */
@@ -763,7 +763,7 @@
           meta: num('asset_pay_wear') == null ? '' : parts(['Fair wear ' + num('asset_pay_wear') + '%', 'Accident ' + num('asset_pay_accident') + '%',
             'Negligence ' + num('asset_pay_negligence') + '%', 'Loss ' + num('asset_pay_loss') + '%']
             .concat(num('asset_dispute_days') == null ? [] : ['Dispute window ' + plural(Number(num('asset_dispute_days')), 'day', 'days')])
-            .concat(num('asset_deduct_max') == null ? [] : ['Salary deduction at most ' + AGENCY.currency_sign + ' ' + Number(num('asset_deduct_max')).toFixed(2) + ' per month'])) },
+            .concat(num('asset_deduct_max') == null ? [] : ['Salary deduction up to ' + AGENCY.currency_sign + ' ' + Number(num('asset_deduct_max')).toFixed(2) + ' per month'])) },
         /* One switch, acting at the press (the Settings train, 2026-12-06,
            item 15: a sheet holding one switch was a press too many). */
         biz && num('asset_decide_two') != null && { id: 'astdecide', name: 'HR recommendation first', kind: 'switch', on: Number(num('asset_decide_two')) === 1,
@@ -2523,7 +2523,7 @@
     denied: window.ADspaceWords.line.noSettings, 'bad-name': 'Enter a name of 2 to 40 characters.',
     taken: 'A department with this name already exists.', 'criteria-needed': 'Enter all five criteria to include this department in the prize.',
     'bad-criteria': 'Enter all five criteria, each of 2 to 60 characters.', 'not-found': 'This department no longer exists.',
-    'in-use': 'This department is still in use and cannot be deleted.',
+    'in-use': 'This department is still in use, so it cannot be deleted. Set it inactive instead.',
     'admin-only': 'This department has levels in Team › Access. Please ask an admin to delete it.'
   };
   function depSaid(r) {
@@ -2884,7 +2884,7 @@
      (offered to nobody, still naming its old records) and, once no record
      holds it, deleted. As Sources. */
   var plat = { rows: null, err: null };
-  var PLAT_KIND = [['social', 'Accounts and posts'], ['ads', 'Advertising'], ['both', 'Both']];
+  var PLAT_KIND = [['social', 'Social media'], ['ads', 'Advertising'], ['both', 'Both']];
   var PLAT_SAID = {
     denied: window.ADspaceWords.line.noSettings, 'bad-name': 'Enter a name of 40 characters at most.',
     'bad-name-zh': 'Enter a Chinese name of 40 characters at most.', 'bad-kind': 'Choose what the platform is used for.',
@@ -2915,7 +2915,7 @@
       });
     });
   }
-  function platKindWord(x) { return x.social && x.ads ? 'Both' : x.ads ? 'Advertising' : 'Accounts and posts'; }
+  function platKindWord(x) { return x.social && x.ads ? 'Both' : x.ads ? 'Advertising' : 'Social media'; }
   function paintPlat() {
     var box = $('platList');
     if (!box) return;

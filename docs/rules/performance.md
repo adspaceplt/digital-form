@@ -53,13 +53,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Management is two locks: `team.performance` (granted) plus the master code
   (bcrypt in `app_secrets`, set only in the SQL editor with
   `perf_code_reset`).
-  - An unlock lasts 15 minutes from last use. A person's own typing,
-    pressing or scrolling in Performance is use: it extends the unlock
-    (`perf_settings_read`, at most once in four minutes), so nobody is
-    locked mid review while working; an open review says Locks in 2
-    minutes due to inactivity. two minutes before it would end unused, and the
-    page asks the database at the end, so the lock comes on screen, never
-    at a save (QR, 2026-12-08).
+  - An unlock lasts the browser tab's session (simplicity audit #8, QR
+    2026-12-09): the open tab asks the database at most once in four
+    minutes, used or not (`perf_settings_read`), so the code is asked once
+    a session; the database still ends it 15 minutes after the tab last
+    asked (a device asleep, a tab frozen, the tab closed), and the lock
+    then comes on screen, never at a save.
   - A lock, a reload or a repaint never discards a review's typing: each
     field not yet saved, refused or changed by somebody else is kept for
     the tab with the value it was typed over (`sessionStorage`

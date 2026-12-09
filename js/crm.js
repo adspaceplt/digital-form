@@ -3956,8 +3956,8 @@
     'main': 'The primary billing entity cannot be removed. Make another entity primary first.',
     'needs-update': 'This feature is not available yet. Please contact an admin.',
     'held': 'These details are now managed in Bukku, and the latest are shown. Make your changes again, then save.',
-    'brn-taken': 'An entity with this Business Registration No. already exists. Add that entity instead.',
-    'name-taken': 'An entity with this Registered Company Name already exists. Add that entity instead.'
+    'brn-taken': 'An entity with this Business Registration No. already exists. Choose that entity instead.',
+    'name-taken': 'An entity with this Registered Company Name already exists. Choose that entity instead.'
   };
   function entSaid(r) {
     if (r.error) return /function|schema cache/i.test(r.error.message || '') ? 'This feature is not available yet. Please contact an admin.' : r.error.message;

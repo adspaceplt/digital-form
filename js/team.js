@@ -930,7 +930,7 @@
         window.ADspaceConfirm.ask({
           title: 'Turn off access',
           body: m.name + ' will not be able to sign in until their access is turned on '
-              + 'again here. Their details, their name on past work and everything '
+              + 'again. Their details, their name on past work and everything '
               + 'they signed stay as they are.'
               + (fields.length ? ' Choose who takes each kind of their work.' : ''),
           go: 'Turn off access',
@@ -1532,7 +1532,7 @@
         window.ADspaceConfirm.ask({
           title: 'Change role?', go: 'Change',
           body: m.name + ' moves from ' + fromWord + ' to ' + word + ' and takes its access.' +
-            (Object.keys(m.access_plus || {}).length ? ' Changes the new role already holds will be removed.' : '')
+            (Object.keys(m.access_plus || {}).length ? ' Any change the new role already includes will be removed.' : '')
         }, function () {
           call(v).then(function (q) {
             var a = q && q.data;
@@ -3618,12 +3618,12 @@
     var mates = (window.ADspaceAdmin && window.ADspaceAdmin.choosable ? window.ADspaceAdmin.choosable(state.rows) : state.rows)
       .filter(function (x) { return x.id !== m.id && x.active && !x.system && !x.removed_at && cellGroup(roleOf(x)); });
     var duties = JOBS.filter(function (j) { return (RANK[mine[j[0]] || 'none'] || 0) > 0; });
-    if (!mates.length || !duties.length) { msg('mrecMsg', !duties.length ? m.name + ' holds no module to hand over.' : 'No colleague can take these duties.', 'err'); return; }
+    if (!mates.length || !duties.length) { msg('mrecMsg', !duties.length ? m.name + ' has no access to hand over.' : 'No colleague can take these duties.', 'err'); return; }
     var fields = [
       { name: 'to', label: 'To', required: true, choices: [['', 'Choose a colleague']].concat(mates.map(function (x) { return [x.id, x.name]; })) },
       { name: 'from', label: 'From', type: 'date', value: today, min: today, required: true, half: true },
       { name: 'until', label: 'Until', type: 'date', min: today, required: false, half: true },
-      { name: 'open', tick: true, label: 'Until I end it' }
+      { name: 'open', tick: true, label: 'No end date' }
     ].concat(duties.map(function (j, n) {
       return { name: 'd_' + j[0], tick: true, value: !SENSITIVE[j[0]], head: n ? '' : 'Duties',
         label: j[1] + ' (' + JOB_LV_WORD[mine[j[0]]] + ')' + (SENSITIVE[j[0]] ? ': ' + SENSITIVE[j[0]] : '') };
@@ -3632,7 +3632,7 @@
       var picked = duties.filter(function (j) { return v['d_' + j[0]] === 'on'; }).map(function (j) { return j[0]; });
       if (!picked.length) return AG_SAID['no-duties'];
       var open = v.open === 'on';
-      if (!open && !v.until) return 'Choose the last day, or tick Until I end it.';
+      if (!open && !v.until) return 'Choose the last day.';
       if (!open && v.until < v.from) return AG_SAID['bad-dates'];
       var to = state.rows.filter(function (x) { return x.id === v.to; })[0];
       var theirs = jobsOfMember(to);
@@ -3650,8 +3650,8 @@
       /* A sensitive module opens to them: named first, CONFIRM typed. */
       setTimeout(function () {
         window.ADspaceConfirm.ask({
-          title: 'Hand over sensitive duties?', go: 'Hand over', wait: true,
-          body: to.name + ' will see ' + listWords(opens.map(function (k) { return SENSITIVE[k]; })) + '. This is filed in the Activity record.',
+          title: 'Hand over access to sensitive data?', go: 'Hand over', wait: true,
+          body: to.name + ' will see ' + listWords(opens.map(function (k) { return SENSITIVE[k]; })) + '. This will be recorded in the Activity record.',
           fields: [{ name: 'c', label: 'Type CONFIRM to continue', match: 'CONFIRM', required: true }]
         }, function () { return send(); });
       }, 0);
@@ -3729,8 +3729,8 @@
         var n = who.length;
         if (sensOpens(key, was, to)) {
           window.ADspaceConfirm.ask({
-            title: 'Open sensitive data?', go: 'Change', wait: true,
-            body: (n ? listWords(who.map(function (m) { return m.name; })) : 'Anyone given ' + r.name) + ' will see ' + SENSITIVE[key] + '. This is filed in the Activity record.',
+            title: 'Give access to sensitive data?', go: 'Give access', wait: true,
+            body: (n ? listWords(who.map(function (m) { return m.name; })) : 'Everyone in ' + r.name) + ' will see ' + SENSITIVE[key] + '. This will be recorded in the Activity record.',
             fields: [{ name: 'c', label: 'Type CONFIRM to continue', match: 'CONFIRM', required: true }]
           }, function () { return go(); });
           return;
