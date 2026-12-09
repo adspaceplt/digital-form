@@ -134,8 +134,8 @@
       st.reading = false;
       b.disabled = false;
       if (d.error) { msg.textContent = said(d); msg.className = 'msg err'; return; }
-      msg.textContent = d.more ? 'Read from Bukku. Earlier months were not read. Please try again.' : 'Read from Bukku.';
-      msg.className = 'msg ok';
+      msg.textContent = d.more ? window.ADspaceWords.line.bukkuPart(d.read || 0, d.left || 0) : 'Read from Bukku.';
+      msg.className = d.more ? 'msg' : 'msg ok';
       load();
     });
   }

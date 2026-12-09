@@ -470,7 +470,8 @@
     }, function () { return { error: 'failed' }; }).then(function (d) {
       bills.reading = false; btn.disabled = false;
       if (d.error) { msg(msgId, billSaid(d), 'err'); return; }
-      msg(msgId, d.more ? 'Read from Bukku. Some bills are still to be read. Please try again.' : 'Read from Bukku.', 'ok');
+      if (d.more) msg(msgId, window.ADspaceWords.line.bukkuPart(d.read || 0, d.left || 0), '');
+      else msg(msgId, 'Read from Bukku.', 'ok');
       done();
     });
   }
