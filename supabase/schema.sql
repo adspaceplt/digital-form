@@ -1039,7 +1039,7 @@ begin
      fixture, a first run) stands. The duties handed over raise a module
      to the giver's level, never lower one (ROLES AND ACCESS, 2026-12-09). */
   j := to_jsonb(r) -> 'jobs';
-  h := case when to_regclass('public.access_handovers') is null or new.id is null then '{}'::jsonb
+  h := case when to_regprocedure('public.access_handover_jobs(uuid)') is null or new.id is null then '{}'::jsonb
             else public.access_handover_jobs(new.id) end;
   if jsonb_typeof(j) = 'object' and not coalesce(r.is_admin, false)
      and (coalesce(to_jsonb(new) -> 'access_plus', '{}'::jsonb) <> '{}'::jsonb or h <> '{}'::jsonb) then
@@ -96878,6 +96878,28 @@ do $$ begin
   end if;
 end $$;
 
+create or replace function public.team_roles_grid_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare g public.access_grid;
+begin
+  if new.jobs is null or coalesce(new.is_admin, false) then return new; end if;
+  select * into g from public.access_grid x where x.id = new.grid_cell;
+  if g.id is null
+     or new.level is distinct from g.level
+     or new.jobs is distinct from g.jobs
+     or coalesce(new.ai_on, false) is distinct from g.ai_on
+     or coalesce(new.email_on, false) is distinct from g.email_on
+     or coalesce(new.whatsapp_on, false) is distinct from g.whatsapp_on
+     or coalesce(new.client_scope, 'all') is distinct from g.client_scope
+     or new.access is distinct from public.access_compose(new.jobs)
+     or coalesce(new.sensitive_on, false) is distinct from
+        (coalesce(new.jobs ->> 'client_money', 'none') <> 'none' or coalesce(new.jobs ->> 'payments', 'none') <> 'none') then
+    raise exception 'grid-held' using errcode = '42501',
+      hint = 'This group is a level of a department. Change it in Team › Access.';
+  end if;
+  return new;
+end $$;
+revoke all on function public.team_roles_grid_guard() from public, anon, authenticated;
 drop trigger if exists team_roles_grid_guard on public.team_roles;
 create trigger team_roles_grid_guard before insert or update on public.team_roles
   for each row execute function public.team_roles_grid_guard();
@@ -103699,8 +103721,9 @@ create trigger team_role_defaults before insert or update on public.team_members
   for each row execute function public.team_role_defaults();
 
 -- 4. A role's modules are its own; its access is written from them.
+/* The grid's guard is taken off its table; the function stays for the
+   earlier bands that make the trigger before this one runs. */
 drop trigger if exists team_roles_grid_guard on public.team_roles;
-drop function if exists public.team_roles_grid_guard();
 
 create or replace function public.team_roles_jobs_compose()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -103715,6 +103738,9 @@ revoke all on function public.team_roles_jobs_compose() from public, anon, authe
 drop trigger if exists team_roles_jobs_compose on public.team_roles;
 create trigger team_roles_jobs_compose before insert or update on public.team_roles
   for each row execute function public.team_roles_jobs_compose();
+
+/* Two roles never share a name (the merge above leaves none shared). */
+create unique index if not exists team_roles_name_key on public.team_roles ((lower(btrim(name))));
 
 /* One module, tool or Clients they see of one role, by an admin. */
 create or replace function public.access_role_set(p_slug text, p_key text, p_value text)
@@ -103788,9 +103814,6 @@ declare
 begin
   if me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
   if v_name = '' or length(v_name) > 60 then return jsonb_build_object('error', 'bad-name'); end if;
-  if exists (select 1 from public.team_roles x where lower(x.name) = lower(v_name)) then
-    return jsonb_build_object('error', 'taken');
-  end if;
   if p_from is not null then
     select * into f from public.team_roles x where x.slug = p_from and x.jobs is not null and not coalesce(x.is_admin, false);
     if f.slug is null then return jsonb_build_object('error', 'not-found'); end if;
@@ -103800,16 +103823,45 @@ begin
   if exists (select 1 from public.team_roles x where x.slug = v_slug) then
     v_slug := v_slug || '-' || substr(md5(random()::text), 1, 4);
   end if;
-  insert into public.team_roles (slug, name, position, jobs, ai_on, email_on, whatsapp_on, client_scope)
-  values (v_slug, v_name, coalesce((select max(x.position) from public.team_roles x), 0) + 1,
-          coalesce(f.jobs, '{"clients": "none", "sales": "none", "content": "none", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "hiring": "none", "assets": "none", "team_admin": "none", "settings": "none"}'::jsonb),
-          coalesce(f.ai_on, false), coalesce(f.email_on, false), coalesce(f.whatsapp_on, false), coalesce(f.client_scope, 'all'));
+  begin
+    insert into public.team_roles (slug, name, position, jobs, ai_on, email_on, whatsapp_on, client_scope)
+    values (v_slug, v_name, coalesce((select max(x.position) from public.team_roles x), 0) + 1,
+            coalesce(f.jobs, '{"clients": "none", "sales": "none", "content": "none", "reports": "none", "creators": "none", "documents": "none", "client_money": "none", "payments": "none", "people": "none", "hiring": "none", "assets": "none", "team_admin": "none", "settings": "none"}'::jsonb),
+            coalesce(f.ai_on, false), coalesce(f.email_on, false), coalesce(f.whatsapp_on, false), coalesce(f.client_scope, 'all'));
+  exception when unique_violation then
+    return jsonb_build_object('error', 'taken');
+  end;
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'team.group_changed', v_name, 'Role added' || coalesce(' from ' || f.name, ''));
   return jsonb_build_object('ok', true, 'slug', v_slug);
 end $$;
 revoke all on function public.access_role_add(text, text) from public, anon, authenticated;
 grant execute on function public.access_role_add(text, text) to authenticated;
+
+/* A role renamed, by an admin; two roles never share a name. */
+create or replace function public.access_role_rename(p_slug text, p_name text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  r public.team_roles;
+  v_name text := btrim(coalesce(p_name, ''));
+begin
+  if me.id is null or not public.allowed('admin') then return jsonb_build_object('error', 'admin-only'); end if;
+  if v_name = '' or length(v_name) > 60 then return jsonb_build_object('error', 'bad-name'); end if;
+  select * into r from public.team_roles x where x.slug = p_slug for update;
+  if r.slug is null then return jsonb_build_object('error', 'not-found'); end if;
+  if r.name = v_name then return jsonb_build_object('ok', true, 'same', true); end if;
+  begin
+    update public.team_roles x set name = v_name, updated_at = now() where x.slug = r.slug;
+  exception when unique_violation then
+    return jsonb_build_object('error', 'taken');
+  end;
+  insert into public.activity_log (actor, action, subject, detail)
+  values (me.name, 'team.group_changed', v_name, 'Name: ' || r.name || ' → ' || v_name);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.access_role_rename(text, text) from public, anon, authenticated;
+grant execute on function public.access_role_rename(text, text) to authenticated;
 
 /* The grid is no longer edited: an old tab is told where access is now. */
 create or replace function public.access_cell_set(p_department uuid, p_level text, p_key text, p_value text)

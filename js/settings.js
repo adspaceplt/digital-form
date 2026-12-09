@@ -1007,7 +1007,8 @@
         : '<button class="btn btn-sm" type="button" data-a="' + r.id + '" aria-label="Open ' + esc(r.name) + '">Open' + CHEV + '</button>';
     return '<div class="stg-row" data-row="' + r.id + '">' +
       '<div class="stg-what"><p class="stg-name">' + (r.mark || esc(r.name)) + '</p>' +
-        (r.meta ? '<p class="stg-meta">' + esc(r.meta) + '</p>' : '') +
+        /* Delete requests waiting read in red on every paint (fillLine's rule). */
+        (r.meta ? '<p class="stg-meta' + (r.id === 'delreq' && /^\d+ waiting$/.test(r.meta) ? ' is-err' : '') + '">' + esc(r.meta) + '</p>' : '') +
         (next ? '<p class="stg-meta stg-next">' + esc(next) + '</p>' : '') +
         (said && said.row === r.id ? '<p class="msg stg-said' + (said.tone ? ' ' + said.tone : '') + '" role="status">' + esc(said.text) + '</p>' : '') + '</div>' +
       '<div class="stg-ctl">' + ctl + '</div></div>';

@@ -755,6 +755,9 @@
     access_grid_read: '', access_cell_set: 'p_department p_level p_key p_value',
     team_member_place: 'p_member p_department p_level p_set', team_member_exception_set: 'p_member p_job p_level',
     team_member_reports_set: 'p_member p_to',
+    access_role_set: 'p_slug p_key p_value', access_role_add: 'p_name p_from', access_role_rename: 'p_slug p_name',
+    access_handover_start: 'p_from p_to p_duties p_starts p_ends', access_handover_end: 'p_id', access_handovers_read: 'p_member',
+    hiring_follow_set: 'p_candidate p_on', hiring_following: '',
     public_holiday_save: 'p_day p_name p_was',
     public_holiday_delete: 'p_day',
     quote_website_read: 'p_key',
@@ -7373,6 +7376,21 @@ function cardSlugFree(name, self, email) {
   function sendOk(channel) { var m = opsMe(); return Boolean(m) && manualOn(channel) && swOf(m, channel + '_on'); }
 
   var AG_JOB_KEYS = {"clients":{"none":{"clients":"none","whatsapp":"none"},"view":{"clients":"view","whatsapp":"none"},"work":{"clients":"work","whatsapp":"none"},"manage":{"clients":"manage","whatsapp":"manage"}},"sales":{"none":{"clients.leads":"none","clients.past":"none","clients.quotes":"none","clients.services":"none","clients.requests":"none","clients.documents":"none","services":"none"},"view":{"clients.leads":"view","clients.past":"view","clients.quotes":"view","clients.services":"view","clients.requests":"view","clients.documents":"view","services":"view"},"work":{"clients.leads":"work","clients.past":"work","clients.quotes":"work","clients.services":"work","clients.requests":"work","clients.documents":"work","services":"view"},"manage":{"clients.leads":"work","clients.past":"work","clients.quotes":"manage","clients.services":"manage","clients.requests":"manage","clients.documents":"manage","services":"manage"}},"content":{"none":{"ops":"none","review":"none","scripts":"none","links":"none"},"view":{"ops":"view","review":"view","scripts":"view","links":"view"},"work":{"ops":"work","review":"work","scripts":"work","links":"work","ops.all":"view"},"manage":{"ops":"manage","review":"manage","scripts":"manage","links":"manage","ops.all":"view","ops.reports":"view","ops.time":"manage","ops.workflows":"work","ops.override":"work"}},"reports":{"none":{"reports":"none"},"view":{"reports":"view"},"work":{"reports":"work","reports.whitelabel":"work"},"manage":{"reports":"manage","reports.whitelabel":"work","reports.transfer":"work"}},"creators":{"none":{"campaigns":"none"},"view":{"campaigns":"view"},"work":{"campaigns":"work"},"manage":{"campaigns":"manage"}},"documents":{"none":{"register":"none"},"view":{"register":"view"},"work":{"register":"work"},"manage":{"register":"manage"}},"client_money":{"none":{"clients.billing":"none","campaigns.finance":"none"},"view":{"clients.billing":"view","campaigns.finance":"view"},"work":{"clients.billing":"work","campaigns.finance":"work"},"manage":{"clients.billing":"manage","campaigns.finance":"manage"}},"payments":{"none":{"suppliers":"none"},"view":{"suppliers":"view"},"work":{"suppliers":"work"},"manage":{"suppliers":"manage"}},"people":{"none":{"register.hr":"none","team.performance":"none","team.personnel":"none","ops.outstation":"none"},"view":{"register.hr":"view","ops.outstation":"view"},"work":{"register.hr":"work","ops.outstation":"view"},"manage":{"register.hr":"manage","team.performance":"manage","team.personnel":"work","ops.outstation":"view"}},"hiring":{"none":{"team.hiring":"none"},"view":{"team.hiring":"none"},"work":{"team.hiring":"work"},"manage":{"team.hiring":"manage"}},"assets":{"none":{"team.scan":"none"},"view":{"team.scan":"none"},"work":{"team.scan":"work"},"manage":{"team.scan":"work"}},"team_admin":{"none":{"team":"none","activity":"none","overview":"none","analytics":"none"},"view":{"team":"view","activity":"view"},"work":{"team":"work","activity":"view","team.announce":"work","team.notice":"work"},"manage":{"team":"manage","activity":"view","team.announce":"work","team.notice":"work","team.invite":"work","team.sessions":"work","team.handbook":"work","team.analytics":"work"}},"settings":{"none":{},"view":{},"work":{},"manage":{"team.settings":"work","team.upgrade":"work","team.perfadmin":"work","ops.numbering":"work","register.types":"work","reports.meta":"work","reports.ai":"work","clients.vic":"work","campaigns.files_delete":"work"}}};
+
+  (function () {
+    var cells = DB.access_grid || [];
+    [['creative-intern', 'Intern', 'g-creative-intern'], ['creative-executive', 'Executive', 'g-creative-executive'],
+     ['creative-lead', 'Head of Department', 'g-creative-lead']].forEach(function (x, n) {
+      if (DB.team_roles.some(function (r) { return r.slug === x[0]; })) return;
+      var c = cells.filter(function (g) { return g.id === x[2]; })[0];
+      if (!c) return;
+      var acc = {};
+      Object.keys(AG_JOB_KEYS).forEach(function (j) { var k = AG_JOB_KEYS[j][c.jobs[j] || 'none'] || {}; Object.keys(k).forEach(function (y) { acc[y] = k[y]; }); });
+      DB.team_roles.push({ slug: x[0], name: x[1], is_admin: false, position: 10 + n, level: c.level, jobs: JSON.parse(JSON.stringify(c.jobs)), access: acc,
+        sensitive_on: (c.jobs.client_money || 'none') !== 'none' || (c.jobs.payments || 'none') !== 'none',
+        ai_on: c.ai_on, email_on: c.email_on, whatsapp_on: c.whatsapp_on, client_scope: c.client_scope });
+    });
+  })();
   var GRANTED_KEYS = { 'ops.all': 1, 'ops.reports': 1, 'ops.workflows': 1, 'ops.time': 1, 'ops.numbering': 1, 'ops.override': 1,
     'team.performance': 1, 'team.perfadmin': 1, 'team.settings': 1, 'team.upgrade': 1, 'team.invite': 1, 'team.handbook': 1,
     'team.announce': 1, 'team.notice': 1, 'team.analytics': 1, 'team.personnel': 1, 'team.hiring': 1, 'team.sessions': 1, 'team.scan': 1, 'ops.outstation': 1, 'reports.whitelabel': 1,
@@ -14885,7 +14903,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: iOut, error: null });
     }
 
-    if (['access_grid_read', 'access_cell_set', 'team_member_place', 'team_member_exception_set', 'team_member_reports_set'].indexOf(name) > -1) {
+    if (['access_grid_read', 'access_cell_set', 'team_member_place', 'team_member_exception_set', 'team_member_reports_set',
+         'access_role_set', 'access_role_add', 'access_role_rename', 'access_handover_start', 'access_handover_end', 'access_handovers_read'].indexOf(name) > -1) {
 
       return (function () {
       var ag0 = window.__refuseRpc && window.__refuseRpc[name];
@@ -14896,7 +14915,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var LVS = (DB.levels || []).filter(function (l) { return l.active; }).map(function (l) { return l.key; });
       var lvName = function (k) { return ((DB.levels || []).filter(function (l) { return l.key === k; })[0] || { name: k }).name; };
       var JW = { clients: 'Clients', sales: 'Sales', content: 'Content and review', reports: 'Reports and ads', creators: 'Creators', documents: 'Documents',
-        client_money: 'Client money', payments: 'Supplier and creator payments', people: 'People', hiring: 'Hiring', assets: 'Assets', team_admin: 'Team admin', settings: 'Settings',
+        client_money: 'Billing and invoices', payments: 'Supplier and creator payments', people: 'People', hiring: 'Hiring', assets: 'Assets', team_admin: 'Team admin', settings: 'Settings',
         ai_on: 'Use AI', email_on: 'Send email', whatsapp_on: 'Send WhatsApp', client_scope: 'Clients they see' };
       var VW = { none: 'None', view: 'View', work: 'Edit', manage: 'Manage', on: 'On', off: 'Off', all: 'All clients', own: 'Own clients only' };
       var compose = function (jobs) {
@@ -14905,10 +14924,28 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return out;
       };
       var sens = function (jobs) { return (jobs.client_money || 'none') !== 'none' || (jobs.payments || 'none') !== 'none'; };
+      var RK = ['none', 'view', 'work', 'manage'];
+      var todayMy = function () { return window.ADspaceClock ? window.ADspaceClock.today() : new Date().toISOString().slice(0, 10); };
+      DB.access_handovers = DB.access_handovers || [];
+
+      var handed = function (mid) {
+        var out = {}, t = todayMy();
+        DB.access_handovers.forEach(function (h) {
+          if (h.to_id !== mid || h.ended_at || h.starts_on > t || (h.ends_on && h.ends_on < t)) return;
+          var gv = DB.team_members.filter(function (x) { return x.id === h.from_id; })[0];
+          var gr = gv && DB.team_roles.filter(function (r) { return r.slug === gv.role; })[0];
+          (h.duties || []).forEach(function (d) {
+            var lv = gr && (gr.is_admin || gr.slug === 'admin') ? 'manage' : (Object.assign({}, (gr && gr.jobs) || {}, gv.access_plus || {})[d] || 'none');
+            if (RK.indexOf(lv) > RK.indexOf(out[d] || 'none')) out[d] = lv;
+          });
+        });
+        return out;
+      };
       var restamp = function (m) {
         var g = DB.team_roles.filter(function (r) { return r.slug === m.role; })[0];
         if (!g) return;
         var jobs = g.jobs && !g.is_admin ? Object.assign({}, g.jobs, m.access_plus || {}) : null;
+        if (jobs) { var hj = handed(m.id); Object.keys(hj).forEach(function (d) { if (RK.indexOf(hj[d]) > RK.indexOf(jobs[d] || 'none')) jobs[d] = hj[d]; }); }
         m.access = jobs ? compose(jobs) : JSON.parse(JSON.stringify(g.access || {}));
         m.is_admin = Boolean(g.is_admin || g.slug === 'admin');
         m.client_scope = g.client_scope || 'all';
@@ -14926,38 +14963,87 @@ function opsCodeRange(cid, period, ty, src, seq) {
       DB.access_grid = DB.access_grid || [];
 
       var cellJson = function (c) { var o = JSON.parse(JSON.stringify(c)); o.department = o.department_id; delete o.department_id; return o; };
+      var who = function (id) { return DB.team_members.filter(function (x) { return x.id === id; })[0]; };
       if (name === 'access_grid_read') agOut = opsAllowed('team', 'view') ? DB.access_grid.map(cellJson) : null;
+      else if (name === 'access_handovers_read') {
+        var tH = todayMy();
+        agOut = !opsAllowed('team', 'view') ? { error: 'denied' } : { ok: true, rows: DB.access_handovers.filter(function (h) { return h.from_id === agA.p_member || h.to_id === agA.p_member; })
+          .map(function (h) { return Object.assign({}, h, { from: (who(h.from_id) || {}).name, to: (who(h.to_id) || {}).name,
+            state: h.ended_at || (h.ends_on && h.ends_on < tH) ? 'ended' : h.starts_on > tH ? 'planned' : 'running' }); }) };
+      }
       else if (['team_member_place', 'team_member_reports_set'].indexOf(name) > -1 && !opsAllowed('team', 'manage')) agOut = { error: 'denied' };
       else if (['team_member_place', 'team_member_reports_set'].indexOf(name) < 0 && !isAdmin) agOut = { error: 'admin-only' };
-      else if (name === 'access_cell_set') {
-        var k = agA.p_key, v = agA.p_value, d = dept(agA.p_department);
-        if (LVS.indexOf(agA.p_level) < 0) agOut = { error: 'bad-level' };
-        else if (!d) agOut = { error: 'not-found' };
-        else if (JOBS.indexOf(k) > -1 ? (['none', 'view', 'work', 'manage'].indexOf(v) < 0 || (k === 'settings' && ['none', 'manage'].indexOf(v) < 0) || (k === 'hiring' && ['none', 'work', 'manage'].indexOf(v) < 0))
-          : ['ai_on', 'email_on', 'whatsapp_on'].indexOf(k) > -1 ? ['on', 'off'].indexOf(v) < 0
-          : k === 'client_scope' ? ['all', 'own'].indexOf(v) < 0 : true) agOut = { error: JOBS.concat(['ai_on', 'email_on', 'whatsapp_on', 'client_scope']).indexOf(k) < 0 ? 'bad-key' : 'bad-value' };
+      else if (name === 'access_cell_set') agOut = { error: 'moved' };
+      else if (name === 'access_role_set') {
+        var rk = agA.p_key, rv = agA.p_value, rr = DB.team_roles.filter(function (r) { return r.slug === agA.p_slug; })[0];
+        if (JOBS.indexOf(rk) > -1 ? (RK.indexOf(rv) < 0 || (rk === 'settings' && ['none', 'manage'].indexOf(rv) < 0) || (rk === 'hiring' && ['none', 'work', 'manage'].indexOf(rv) < 0))
+          : ['ai_on', 'email_on', 'whatsapp_on'].indexOf(rk) > -1 ? ['on', 'off'].indexOf(rv) < 0
+          : rk === 'client_scope' ? ['all', 'own'].indexOf(rv) < 0 : true) agOut = { error: JOBS.concat(['ai_on', 'email_on', 'whatsapp_on', 'client_scope']).indexOf(rk) < 0 ? 'bad-key' : 'bad-value' };
+        else if (!rr) agOut = { error: 'not-found' };
+        else if (!rr.jobs || rr.is_admin) agOut = { error: 'fixed' };
         else {
-          var c = DB.access_grid.filter(function (x) { return x.department_id === d.id && x.level === agA.p_level; })[0];
-          if (!c) { c = { id: 'g-' + d.key + '-' + agA.p_level, department_id: d.id, level: agA.p_level, jobs: {}, ai_on: false, email_on: false, whatsapp_on: false, client_scope: 'all' }; JOBS.forEach(function (j) { c.jobs[j] = 'none'; }); DB.access_grid.push(c); }
-          var was = k === 'client_scope' ? c.client_scope : k.slice(-3) === '_on' ? (c[k] ? 'on' : 'off') : (c.jobs[k] || 'none');
-          if (was === v) agOut = { ok: true, same: true };
+          var rwas = rk === 'client_scope' ? (rr.client_scope || 'all') : rk.slice(-3) === '_on' ? (rr[rk] ? 'on' : 'off') : (rr.jobs[rk] || 'none');
+          var rnx = JSON.parse(JSON.stringify(rr));
+          if (rk === 'client_scope') rnx.client_scope = rv; else if (rk.slice(-3) === '_on') rnx[rk] = rv === 'on'; else rnx.jobs[rk] = rv;
+          if (rwas === rv) agOut = { ok: true, same: true };
+          else if (clash(rnx.client_scope, rnx.jobs)) agOut = { error: 'scope-activity' };
           else {
-            var nx = JSON.parse(JSON.stringify(c));
-            if (k === 'client_scope') nx.client_scope = v; else if (k.slice(-3) === '_on') nx[k] = v === 'on'; else nx.jobs[k] = v;
-            var groups = DB.team_roles.filter(function (r) { return r.jobs && !r.is_admin && r.grid_cell === c.id; });
-            if (groups.length && clash(nx.client_scope, nx.jobs)) agOut = { error: 'scope-activity' };
-            else {
-              Object.assign(c, nx);
-              groups.forEach(function (r) {
-                r.jobs = JSON.parse(JSON.stringify(c.jobs)); r.access = compose(c.jobs); r.sensitive_on = sens(c.jobs);
-                ['ai_on', 'email_on', 'whatsapp_on', 'client_scope'].forEach(function (x) { r[x] = c[x]; });
-                r.updated_at = new Date().toISOString();
-                DB.team_members.forEach(function (m) { if (m.role === r.slug) restamp(m); });
-              });
-              logAct('team.group_changed', d.name + ' · ' + lvName(agA.p_level), JW[k] + ': ' + VW[was] + ' → ' + VW[v]);
-              agOut = { ok: true, groups: groups.length, cell: cellJson(c) };
-            }
+            Object.assign(rr, rnx); rr.access = compose(rr.jobs); rr.sensitive_on = sens(rr.jobs); rr.updated_at = new Date().toISOString();
+            DB.team_members.forEach(function (m) { if (m.role === rr.slug) restamp(m); });
+            logAct('team.group_changed', rr.name, JW[rk] + ': ' + VW[rwas] + ' → ' + VW[rv]);
+            agOut = { ok: true, members: DB.team_members.filter(function (m) { return m.role === rr.slug && !m.removed_at; }).length,
+              role: { slug: rr.slug, name: rr.name, jobs: rr.jobs, ai_on: rr.ai_on, email_on: rr.email_on, whatsapp_on: rr.whatsapp_on, client_scope: rr.client_scope } };
           }
+        }
+      } else if (name === 'access_role_add') {
+        var nm = String(agA.p_name || '').trim(), fr = agA.p_from ? DB.team_roles.filter(function (r) { return r.slug === agA.p_from && r.jobs && !r.is_admin; })[0] : null;
+        if (!nm || nm.length > 60) agOut = { error: 'bad-name' };
+        else if (DB.team_roles.some(function (r) { return String(r.name).toLowerCase() === nm.toLowerCase(); })) agOut = { error: 'taken' };
+        else if (agA.p_from && !fr) agOut = { error: 'not-found' };
+        else {
+          var sl = nm.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'role';
+          if (DB.team_roles.some(function (r) { return r.slug === sl; })) sl += '-' + Math.random().toString(16).slice(2, 6);
+          var jb = fr ? JSON.parse(JSON.stringify(fr.jobs)) : {};
+          if (!fr) JOBS.forEach(function (x) { jb[x] = 'none'; });
+          DB.team_roles.push({ slug: sl, name: nm, is_admin: false, position: DB.team_roles.length + 1, jobs: jb, access: compose(jb), sensitive_on: sens(jb),
+            ai_on: fr ? fr.ai_on : false, email_on: fr ? fr.email_on : false, whatsapp_on: fr ? fr.whatsapp_on : false, client_scope: fr ? fr.client_scope : 'all', updated_at: new Date().toISOString() });
+          logAct('team.group_changed', nm, 'Role added' + (fr ? ' from ' + fr.name : ''));
+          agOut = { ok: true, slug: sl };
+        }
+      } else if (name === 'access_role_rename') {
+        var rn = String(agA.p_name || '').trim(), rr2 = DB.team_roles.filter(function (r) { return r.slug === agA.p_slug; })[0];
+        if (!rn || rn.length > 60) agOut = { error: 'bad-name' };
+        else if (!rr2) agOut = { error: 'not-found' };
+        else if (DB.team_roles.some(function (r) { return r.slug !== rr2.slug && String(r.name).trim().toLowerCase() === rn.toLowerCase(); })) agOut = { error: 'taken' };
+        else { var was0 = rr2.name; rr2.name = rn; logAct('team.group_changed', rn, 'Name: ' + was0 + ' → ' + rn); agOut = { ok: true }; }
+      } else if (name === 'access_handover_start') {
+        var hf = who(agA.p_from), ht = who(agA.p_to), du = (agA.p_duties || []).filter(function (d, i, a) { return a.indexOf(d) === i; });
+        var htr = ht && DB.team_roles.filter(function (r) { return r.slug === ht.role; })[0];
+        var okm = function (x) { return x && x.active !== false && !x.removed_at && !x.system; };
+        if (!agA.p_from || agA.p_from === agA.p_to) agOut = { error: 'same' };
+        else if (!okm(hf) || !okm(ht)) agOut = { error: 'not-found' };
+        else if (!du.length) agOut = { error: 'no-duties' };
+        else if (du.some(function (d) { return JOBS.indexOf(d) < 0; })) agOut = { error: 'bad-key' };
+        else if (!agA.p_starts || agA.p_starts < todayMy()) agOut = { error: 'past' };
+        else if (agA.p_ends && agA.p_ends < agA.p_starts) agOut = { error: 'bad-dates' };
+        else if (!htr || !htr.jobs || htr.is_admin) agOut = { error: 'fixed' };
+        else {
+          var hid = 'ho-' + (DB.access_handovers.length + 1) + '-' + Date.now().toString(36);
+          DB.access_handovers.push({ id: hid, from_id: hf.id, to_id: ht.id, duties: du.sort(), starts_on: agA.p_starts, ends_on: agA.p_ends || null,
+            ended_at: null, made_by: agMe.name, created_at: new Date().toISOString() });
+          restamp(ht);
+          logAct('team.changed', hf.name, 'Duties handed over to ' + ht.name + ': ' + du.map(function (d) { return JW[d]; }).join(', '));
+          agOut = { ok: true, id: hid };
+        }
+      } else if (name === 'access_handover_end') {
+        var hx = DB.access_handovers.filter(function (h) { return h.id === agA.p_id; })[0];
+        if (!hx) agOut = { error: 'not-found' };
+        else if (hx.ended_at) agOut = { ok: true, same: true };
+        else {
+          hx.ended_at = new Date().toISOString(); hx.ended_by = agMe.name;
+          if (who(hx.to_id)) restamp(who(hx.to_id));
+          logAct('team.changed', (who(hx.from_id) || {}).name, 'Handover to ' + (who(hx.to_id) || {}).name + ' ended');
+          agOut = { ok: true };
         }
       } else {
         var m = DB.team_members.filter(function (x) { return x.id === agA.p_member && !x.removed_at; })[0];
@@ -14966,9 +15052,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
         else if (name === 'team_member_place') {
           var r1;
           if (agA.p_set) {
-            r1 = DB.team_roles.filter(function (r) { return r.slug === agA.p_set && !r.jobs; })[0];
+            r1 = DB.team_roles.filter(function (r) { return r.slug === agA.p_set; })[0];
             if (!r1) agOut = { error: 'not-found' };
-          } else if (LVS.indexOf(agA.p_level) < 0) agOut = { error: 'bad-level' };
+          } else if (true) agOut = { error: 'moved' };
+          else if (LVS.indexOf(agA.p_level) < 0) agOut = { error: 'bad-level' };
           else if (!dept(agA.p_department)) agOut = { error: 'not-found' };
           else {
             var cell = DB.access_grid.filter(function (x) { return x.department_id === agA.p_department && x.level === agA.p_level; })[0];
@@ -14990,13 +15077,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
             else if (adminGuard('team_members', m, Object.assign({}, m, { role: r1.slug }))) agOut = { error: guardWord };
             else {
               var plus = {};
-              if (r1.jobs) Object.keys(m.access_plus || {}).forEach(function (j) { if (m.access_plus[j] !== (r1.jobs[j] || 'none')) plus[j] = m.access_plus[j]; });
+              if (r1.jobs && !r1.is_admin) Object.keys(m.access_plus || {}).forEach(function (j) { if (m.access_plus[j] !== (r1.jobs[j] || 'none')) plus[j] = m.access_plus[j]; });
               if (Object.keys(plus).length && clash(r1.client_scope, Object.assign({}, r1.jobs, plus))) agOut = { error: 'scope-activity' };
               else {
 
                 m.role = r1.slug; m.access_plus = plus;
                 restamp(m);
-                logAct('team.changed', m.name, 'Access: ' + (g0 ? g0.name : 'None') + ' → ' + r1.name);
+                logAct('team.changed', m.name, 'Role: ' + (g0 ? g0.name : 'None') + ' → ' + r1.name);
                 agOut = { ok: true, role: r1.slug };
               }
             }
@@ -22927,6 +23014,19 @@ function opsCodeRange(cid, period, ty, src, seq) {
             DB.hiring_people.some(function (p) { return p.candidate_id === c.id && p.team_member_id === hMe.id && p.role === 'owner'; }));
         }).map(function (c) { var st = hStep(c); return { id: c.id, name: c.name, position: c.position, step: st.step, at: st.at }; })
           .sort(function (a, b) { return String(a.at) < String(b.at) ? -1 : 1; }) });
+      }
+
+      if (name === 'hiring_following') {
+        var hfMe = opsMe();
+        return Promise.resolve({ data: (DB.hiring_follows || []).filter(function (f) { return hfMe && f.team_member_id === hfMe.id; }).map(function (f) { return f.candidate_id; }), error: null });
+      }
+      if (name === 'hiring_follow_set') {
+        var hsMe = opsMe();
+        if (!hsMe || !opsGranted('team.hiring', 'work')) return hNo('denied');
+        if (!hFind(args.p_candidate)) return hNo('not-found');
+        DB.hiring_follows = (DB.hiring_follows || []).filter(function (f) { return !(f.candidate_id === args.p_candidate && f.team_member_id === hsMe.id); });
+        if (args.p_on) DB.hiring_follows.push({ candidate_id: args.p_candidate, team_member_id: hsMe.id, created_at: hNowIso });
+        return hOk({ following: Boolean(args.p_on) });
       }
       if (name === 'hiring_list') {
         return hOk({ admin: hAdmin, hr: hHr, rows: DB.hiring_candidates.slice().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })
