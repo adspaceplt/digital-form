@@ -4645,6 +4645,8 @@ function cardSlugFree(name, self, email) {
     remind_before_days: 3, remind_again_days: 3,
     target_posting: 95, target_timeline: 90, target_satisfaction: 90, target_pacing: 10, target_sla: 90,
 
+    sla_internal_review_hours: 72, sla_revision_hours: 48,
+
     rec_points: 1, rec_cap: 3, rec_confirm: 1 };
   function rwDb() {
     ['perf_dept_scores', 'perf_rewards', 'perf_company', 'perf_commissions'].forEach(function (k) { if (!DB[k]) DB[k] = []; });
@@ -4664,7 +4666,7 @@ function cardSlugFree(name, self, email) {
     return r ? Number(r.value) : null;
   }
   var APP_SEED = { verify_code_from: 20261120, plan_db_mb: 500, plan_db_alert_pct: 80, asset_loan_days: 3, asset_pay_wear: 100, asset_pay_accident: 100, asset_pay_negligence: 100, asset_pay_loss: 100, asset_decide_two: 1, asset_dispute_days: 7,
-    asset_deduct_months: 12, asset_deduct_max: 500, asset_check_month: 12, asset_check_days: 30, leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
+    asset_deduct_months: 12, asset_deduct_max: 500, asset_check_month: 12, asset_check_days: 30, leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, watch_client_wait_before_post_days: 2, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
     term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10, report_due_days: 7, revision_due_days: 1, ai_price_in: 4, ai_price_out: 20, ai_price_search: 10,
 
     meta_checks: 1, reach_allowance_pct: 0.5,
@@ -5694,7 +5696,7 @@ function cardSlugFree(name, self, email) {
           (k === 'asset_deduct_months' && (v < 1 || v > 24 || v % 1)) || (k === 'asset_deduct_max' && (v < 0 || v > 10000)) || (k === 'asset_check_month' && (v < 0 || v > 12 || v % 1)) ||
           (k === 'asset_check_days' && (v < 7 || v > 90 || v % 1)) || (k === 'team_mail_at' && (v < 600 || v > 1100 || v % 1 || [0, 30].indexOf(v % 100) < 0)) ||
           (k === 'team_mail_urgent_hours' && (v < 1 || v > 168 || v % 1)) || (k === 'team_mail_default' && [0, 1, 2].indexOf(v) < 0) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
-          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_wrap_s' && (v < 15 || v > 120 || v % 1)) || (k === 'voice_close_s' && (v < 5 || v > 60 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
+          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'watch_client_wait_before_post_days' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_wrap_s' && (v < 15 || v > 120 || v % 1)) || (k === 'voice_close_s' && (v < 5 || v > 60 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
           (k === 'analytics_change_pct' && (v < 1 || v > 50 || v % 1)) ||
@@ -6217,7 +6219,8 @@ function cardSlugFree(name, self, email) {
           (k === 'dispute_days' && (v < 1 || v > 30 || v !== Math.trunc(v))) ||
           ((k === 'remind_before_days' || k === 'remind_again_days') && (v > 14 || v !== Math.trunc(v))) ||
           (k === 'ded_vic' && (v < 1 || v > 10)) || (k === 'rec_confirm' && v !== 0 && v !== 1) ||
-          (/^target_/.test(k) && (v < 1 || v > 100))) return { error: 'bad-value', key: k };
+          (/^target_/.test(k) && (v < 1 || v > 100)) ||
+          (/^sla_.*_hours$/.test(k) && (v < 1 || v > 720 || v !== Math.trunc(v)))) return { error: 'bad-value', key: k };
     }
     var band = function (x) { return x in vals ? vals[x] : rwSet(x, from); };
     if (!(band('grade_a') > band('grade_b') && band('grade_b') > band('grade_c') && band('grade_c') > band('grade_d') && band('grade_d') > 0)) return { error: 'bad-order' };
@@ -7477,7 +7480,7 @@ function cardSlugFree(name, self, email) {
   }
   var WATCH_KIND = { task_late: ['ops', 'ops', 'view'], task_today: ['ops', 'ops', 'view'], lead_followup: ['clients', 'clients.leads', 'view'],
     next_action: ['clients', 'clients.calls', 'view'], client_quiet: ['clients', 'clients', 'view'], set_waiting: ['review', 'review.sets', 'view'],
-    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'work'] };
+    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'work'], post_waiting: ['ops', 'ops', 'view'] };
   function watchKindOk(kind) {
     var k = WATCH_KIND[kind];
     return !!k && moduleOn(k[0]) && (k[0] !== 'bukku' || moduleOn('clients')) && opsAllowed(k[1], k[2]);
