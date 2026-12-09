@@ -243,8 +243,9 @@ Moved to `docs/rules/copy.md` (Copy and How copy is drafted), printed on the fir
   - **Work**: My Work, Content Review, Video Scripts, Reports, Messages
     (Messages last; its WhatsApp and Email tabs).
   - **Partners**: Clients, Creators, Suppliers.
-  - **Company**: Documents, Services, Short Links, Team (Hiring is Team's
-    tab).
+  - **Company**: Documents, Services, Short Links, Team, Hiring (its own
+    section, drawn at Hiring access or a place on a live candidate; under
+    More on a phone unless arranged onto the tab bar).
   - A colleague may arrange their own order within each group (Arrange
     sections), which the tab bar follows; everything else keeps this one.
   - The desk rail never scrolls for a full admin from 720px high (the user,
