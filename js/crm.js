@@ -249,7 +249,7 @@
     if (on) m.innerHTML = 'Could not load the industries. <button class="linkbtn" type="button" id="crmIndRetry">Try again</button>';
   }
   var LANG_WORD = { en: 'English', zh: '中文' };
-  var KIND_WORD = W.en.touchKind;
+  var KIND_WORD = W.line.touchKind;
 
   /* A stage set ahead (CLIENT STAGE AHEAD, 2026-11-24; the user: "if some
      client has told us to end for the following month, so we could mark it

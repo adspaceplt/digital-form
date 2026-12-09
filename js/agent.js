@@ -71,11 +71,11 @@
   function saidOf(code) { return SAID[code] || 'The Assistant could not answer. Try again.'; }
   var REASON = { client_request: 'Client request', scope_change: 'Scope change', capacity: 'Internal capacity',
                  pending_assets: 'Pending assets', pending_confirmation: 'Pending confirmation', correction: 'Incorrect date listed' };
-  var KIND = W.en.touchKind;
+  var KIND = W.line.touchKind;
   var PRIORITY = { urgent: 1, high: 2, medium: 4, normal: 3 };
   var PRIORITY_WORD = { 1: 'Urgent', 2: 'High', 3: 'Normal', 4: 'Medium', 5: 'Normal' };
   var STAGE = W.en.stage;
-  var REPORT_STATE = W.en.reportState;
+  var REPORT_STATE = W.line.reportState;
   var REPORT_KIND = W.en.reportShort;
   var CHANNEL = window.ADspaceWords.line.meetChannel;
   var CAMP_STATE = { draft: 'Draft', open: 'Open for selection', production: 'In production', completed: 'Completed' };
@@ -487,7 +487,7 @@
     return k && API.platformList(null, [k]).some(function (p) { return p.key === k; }) ? k : null;
   }
   var DOC_FAMILY = { quote_cover: 'Quotation Cover', client: 'Client letter', hr: 'HR Letter', other: 'Other document' };
-  var HB_CAT = W.en.hbCat;
+  var HB_CAT = W.line.hbCat;
   var MAIL_STATE = { queued: 'Queued', cancelled: 'Cancelled', sending: 'Sending', sent: 'Sent', delivered: 'Delivered', opened: 'Opened', bounced: 'Bounced',
     complained: 'Marked as spam', failed: 'Not sent', unknown: 'Not confirmed' };
   var WA_PURPOSE = { report: 'Report', feedback: 'Feedback request', creator: 'Booking', approval: 'Approval reminder', reminder: 'Reminder',

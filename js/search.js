@@ -65,9 +65,9 @@
   }
   function has(text, q) { return String(text || '').toLowerCase().indexOf(String(q).toLowerCase()) > -1; }
   var SUP_STATE = { pending: 'Pending', active: 'Active', inactive: 'Inactive' };
-  var HB_CAT = W.hbCat;
-  var REPORT_STATE = W.reportState;
-  var TOUCH_WORD = W.touchKind;
+  var HB_CAT = window.ADspaceWords.line.hbCat;
+  var REPORT_STATE = window.ADspaceWords.line.reportState;
+  var TOUCH_WORD = window.ADspaceWords.line.touchKind;
   /* A section's records are found by their client too (2026-10-14; the
      user: "searching AC182 … only shows me client directory"): the clients
      whose name or code match, read once a query and shared by every
