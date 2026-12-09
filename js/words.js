@@ -452,13 +452,9 @@
     periodTotal: function (n, incl) { return 'Total for ' + n + ' months' + (incl ? ' incl. ' + AGENCY.tax_label : ''); },
     periodAll: function (incl) { return incl ? 'Total incl. ' + AGENCY.tax_label : 'Total'; },
     periodNote: function (n) { return n + ' months of the monthly fee, plus one-time fees. Advertising budget not included.'; },
-    /* A Read from Bukku that ran out of time (2026-12-09): Suppliers'
-       and Clients' Payments alike; the next press carries on. */
-    bukkuPart: function (read, left) {
-      var n = function (k) { return k + (k === 1 ? ' entry' : ' entries'); };
-      return (!left ? 'Earlier months are still to be read from Bukku.'
-        : (read ? 'Read ' + n(read) + ' from Bukku. ' + n(left) + (left === 1 ? ' is' : ' are') + ' still to be read.'
-          : n(left) + (left === 1 ? ' is' : ' are') + ' still to be read from Bukku.')) + ' Please try again to read the rest.';
+    bukkuPart: function (r, l) {
+      var n = function (k) { return k + (k === 1 ? ' entry is' : ' entries are'); };
+      return (!l ? 'Earlier months are still to be read from Bukku.' : (r ? 'Read ' + n(r).replace(/ (is|are)$/, '') + ' from Bukku. ' : '') + n(l) + ' still to be read' + (r ? '' : ' from Bukku') + '.') + ' Please try again to read the rest.';
     },
     checked: function (n, zh) { n = Math.floor(Number(n)); return zh ? '已核验' + n + '次' : n === 1 ? 'Checked once' : 'Checked ' + n + ' times'; },
     /* A sign-in's code step, the console's and the client portal's alike
