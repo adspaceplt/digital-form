@@ -34,7 +34,7 @@
   var SIGN_SECS = 60;
   var MAX_BYTES = 50 * 1024 * 1024;
   var CATS = ['handbook', 'sop', 'policy', 'template', 'other']
-    .map(function (k) { return [k, window.ADspaceWords.en.hbCat[k]]; });
+    .map(function (k) { return [k, window.ADspaceWords.line.hbCat[k]]; });
   var CAT_WORD = {};
   CATS.forEach(function (c) { CAT_WORD[c[0]] = c[1]; });
   var DOTS = window.ADspaceIcons.glyph('more');

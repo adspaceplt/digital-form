@@ -117,12 +117,9 @@
       lead: 'Lead', contacted: 'Contacted', proposal: 'Proposal sent',
       active: 'Active', paused: 'Paused', past: 'Past'
     },
-    /* Console words (English alone), audit 1 release 8. */
+    /* A report's name and its short name, said once (audit 1, release 8). */
     reportKind: { social: 'Social Media Accounts Report', ads: 'Social Media Advertising Report' },
     reportShort: { social: 'Accounts Report', ads: 'Advertising Report' },
-    reportState: { draft: 'Draft', review: 'In review', confirmed: 'Confirmed', published: 'Published' },
-    touchKind: { call: 'Call', visit: 'Site visit', meeting: 'Meeting', whatsapp: 'WhatsApp', email: 'Email', note: 'Note' },
-    hbCat: { handbook: 'Employee Handbook', sop: 'SOPs', policy: 'Policies', template: 'Templates and forms', other: 'Other' },
     rqState: {
       requested: 'Requested', reviewing: 'Reviewing', approved: 'Approved',
       declined: 'Declined', applied: 'Applied', withdrawn: 'Withdrawn'

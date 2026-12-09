@@ -62,8 +62,8 @@
   }
 
   var TYPE = W.en.reportShort;
-  var STATUS = { draft: [W.en.reportState.draft, 'is-off'], review: [W.en.reportState.review, 'is-warn'],
-                 confirmed: [W.en.reportState.confirmed, 'is-warn'], published: [W.en.reportState.published, 'is-ok'] };
+  var STATUS = { draft: [W.line.reportState.draft, 'is-off'], review: [W.line.reportState.review, 'is-warn'],
+                 confirmed: [W.line.reportState.confirmed, 'is-warn'], published: [W.line.reportState.published, 'is-ok'] };
   var CHEV = window.ADspaceIcons.glyph('chevron');
   var FILE = window.ADspaceIcons.glyph('file');
   /* What each block is called where its read is refused. */

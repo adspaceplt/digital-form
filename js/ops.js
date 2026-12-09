@@ -3739,7 +3739,7 @@
      on the 16th runs to the 15th), as New report in Reports does. */
   var REPORT_KIND = { report_social: 'social', report_ads: 'ads' };
   var REPORT_WORD = window.ADspaceWords.en.reportShort;
-  var REPORT_STATE = window.ADspaceWords.en.reportState;
+  var REPORT_STATE = window.ADspaceWords.line.reportState;
   var REPORT_SAID = {
     'month-gate': 'Its month in My Work does not include this report.',
     'denied': 'You do not have permission to start this report. Please ask an admin.',
