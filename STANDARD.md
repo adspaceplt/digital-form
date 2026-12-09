@@ -121,9 +121,9 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
 - A payment page, /pos (the user, 2026-12-04): built (`docs/rules/payments.md`). Waiting on the live sandbox check: one link paid with HitPay's test card, read Paid, its Bukku draft and receipt; then live mode and one RM1 FPX payment refunded. Not built: Tap to Pay (HitPay's own app), a number pad of the page's own (a phone's decimal keypad stands in).
 - Access by department and level (QR, 2026-12-06; #1768): releases 1 (the
   grid's data) and 2 (Team › Access: the grid, a colleague's place,
-  exceptions, Reports to) built; queued, each its own release: 3 View as
-  {name} (read only), 4 `campaigns.rate` (the client's price on a booking
-  at Lead and above), 5 the drops (`can_*`, `clients.reports`,
+  exceptions, Reports to) built, and 4 `campaigns.rate` (the client's price
+  on a booking, Billing and invoices; access release C); queued, each its own release: 3 View as
+  {name} (read only), 5 the drops (`can_*`, `clients.reports`,
   `perf_people.department`), and retiring the empty Intern and Team groups.
 - Overdue reminders on WhatsApp: built (2026-12-08, `docs/rules/messages.md`);
   waiting on QR to submit `invoice_payment_overdue` in WhatsApp Manager
