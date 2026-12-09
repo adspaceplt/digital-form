@@ -52291,9 +52291,18 @@ $$;
 revoke all on function public.verify_names(text[]) from public, anon, authenticated;
 
 
-/* Wrong names a reference were counted here across every connection
-   (`verify_name_tries`) until the count moved to one connection's
-   (`verify_name_caller_tries`); dropped by VERIFY NAME TRIES DROPPED below. */
+/* Wrong names a reference, wherever they come from: five in a day lock
+   the name for that reference for 24 hours (a name can be guessed, a
+   Document ID cannot). Dropped by VERIFY NAME TRIES DROPPED below, once
+   the count moved to one connection's (`verify_name_caller_tries`). */
+create table if not exists public.verify_name_tries (
+  serial       text primary key,
+  n            integer not null default 0,
+  since        timestamptz not null default now(),
+  locked_until timestamptz
+);
+alter table public.verify_name_tries enable row level security;
+revoke all on public.verify_name_tries from public, anon, authenticated;
 
 /* The minutes a reference's name stays locked, 0 where it is open. */
 
