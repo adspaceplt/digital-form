@@ -222,6 +222,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Former one included and marked `· Former` (a service or release letter
   names somebody who left; QR, 2026-12-08), never a system account; the
   signers stay `choosable` (`former`).
+- A template's optional part is `{?field}…{/field}` (kept where the field has a value) or `{!field}…{/field}` (where it has none), `template_blocks` in the database and `ADspaceTpl.blocks` on the page; a field that opens a part may be left empty at issue, and a paragraph that does sits behind Include {field}, off, each line printed as a point. Create document prefills a date field named `join date` from Personnel and `last day` from the day the colleague left, both changeable (QR, 2026-12-09; `empack`).
 - An HR letter is shared with the colleague it names
   (`2026-10-06-hr-letters-shared.sql`, `documents.shared_at` / `shared_by`):
   Issue's Share with {first name} tick (`#docShare`) is on by default and
