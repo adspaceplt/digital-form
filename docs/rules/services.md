@@ -799,8 +799,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   S$., the user, 2026-11-24). Its Advanced switch adds
   custom lines (`quote_custom`, priced by `quote_totals`, a quotation of them
   alone through `quote_base`), each with a start printed as its period; Renew
-  lines (a client's confirmed lines, each `renews` its line, confirmed for the
-  new term on approval and never added twice); Bill to (a billing entity,
+  lines (a client's confirmed lines not yet continued, each `renews` its
+  line; on approval a new confirmed line of the renewing quotation for the
+  new term, `renews_id` naming the line it continues, the line renewed kept
+  with its quotation, dates, rate and tenure; one live continuation a line,
+  `client_services_renews_one`, refused `bad-renewal` at the quote; the
+  Dashboard's committed monthly value counts a line's renewal in its place
+  once it starts; `renewsql`); Bill to (a billing entity,
   held as printed, `quote_client_extras`, the cover's To); and the quotation's
   own terms, ten at most. A Rate Card one-time item may be quoted Monthly (a
   number in its Months bills it monthly, empty or 0 keeps it one-time, as a
@@ -945,8 +950,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (`work_order_label`), the quantity, basis, months and the inclusions
   naming none; the page sends only which lines stay and a note on each;
   words typed with an amount are refused `has-amount`
-  (`work_order_priced`). Its period opens on the preferred start (else the
-  lines' start, else the approval day) over the term; its person in
+  (`work_order_priced`). Its period is the quotation's one start, read
+  only: the lines' start as the invoice cycles read it (`quotation_start`;
+  else the preferred start, else the approval day) over the term, stored by
+  `work_order_save` (a typed period ignored) and moved with a line's start
+  while live (`work_order_period_follow`; 2026-12-09); a line's start is a
+  full day alone (`client_services_start_on_day`). Its person in
   charge is the client's, its contact the primary, each changeable. Draft,
   Issued (Undo back to Draft), Completed (Reopen); Remove soft with
   Undo and Restore; Delete only a removed one never issued, at Full
