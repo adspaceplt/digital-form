@@ -182,7 +182,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     (`ops_tasks.priority_at`, stamped by trigger `ops_tasks_priority_at` on
     creation and on every change of level): Urgent 24 hours, High 48,
     Medium 72 (Business settings `priority_{urgent,high,medium}_hours`, as
-    at the day it was set; the Settings page's Priority deadlines). Only
+    at the day it was set; the Settings page's Deadlines). Only
     whoever created the task, My Work Manage or an admin changes it
     (`ops_update_task`, `priority-not-yours`;
     `2026-10-18-priority-set-by-whoever-set-the-task.sql`); Normal
@@ -299,8 +299,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   - One picker, Assign to, on the card and the step sheet alike (the user,
     2026-10-11: no switch, no tick box): its first choice keeps it with
     whoever has it (Me (name) for the reader's own; `__keep`), chosen on
-    the owner's own steps; a hand-off opens on the person it usually goes
-    to, else Choose a person.
+    the owner's own steps; a hand-off (internal review, client review)
+    opens on the task's person in charge (the open month's manager, else
+    the task's manager, else its creator; `handOffTo`, QR, 2026-12-09),
+    never blank, kept with its holder where that is them.
   - The step sheet's act reads Move: its head names where it goes, so the
     label keeps one line in a phone's half.
   - `ops_transition_task` takes `p_assignee` and `p_skip_reason`.

@@ -21,7 +21,7 @@
     batches: 'id client_id title note published created_at published_at period engagement_id',
     campaign_confirmations: 'id campaign_id kind person source note created_at idem snapshot campaign_title client_id',
     campaign_deliverables: 'id option_id url name kind bytes round uploaded_at removed_at hidden_at hidden_by hidden_by_id',
-    campaign_options: 'id campaign_id creator_id rate platforms position is_replacement state drop_reason goodwill added_at visit_date visit_time visit_location visit_pic visit_pic_phone tracking_no draft_url revision_round planned_publish confirmed_at confirmed_by notes draft_caption submitted_at changes_by submission_due creator_rating qc_second_wanted completed_at released_round earlier_job posted_on pay_by changes_by_id confirmed_by_id',
+    campaign_options: 'id campaign_id creator_id rate position is_replacement state drop_reason goodwill added_at visit_date visit_time visit_location visit_pic visit_pic_phone tracking_no draft_url revision_round planned_publish confirmed_at confirmed_by notes draft_caption submitted_at changes_by submission_due creator_rating qc_second_wanted completed_at released_round earlier_job posted_on pay_by changes_by_id confirmed_by_id',
     campaigns: 'id client_id title title_zh invoice_no slots deadline owner owner_id push_format deliverable brief brief_zh state access_token passcode created_by created_at updated_at invoice_url invoice_uploaded_at purpose purpose_zh backups_open state_log selection_closed_at moved_token campaign_code bukku_invoice_id invoice_claimed_at invoice_claimed_by created_by_id engagement_id',
     client_contacts: 'id client_id salutation name role phone email whatsapp lang is_primary notes created_at archived_at portal_access portal_login_at',
     client_document_deletions: 'id document_id number client_id actor reason service_ids deleted_at actor_id',
@@ -375,6 +375,8 @@
     voice_set_add: 'p_name p_suggest p_set', voice_set_rename: 'p_id p_name', voice_set_remove: 'p_id p_undo',
     voice_sets_read: '', voice_set_save: 'p_id p_set p_from p_suggest',
 
+    voice_set_scorecard: 'p_id p_scorecard',
+
     voice_warmup_read: '', voice_warmup_save: 'p_set p_from', voice_usage: '', voice_settings_set: 'p_values p_agent',
     voice_mail_prepare: 'p_screen', voice_mail_done: 'p_screen p_status p_error', voice_recording_key: 'p_screen',
     hiring_outcome_of: 'p_id', hiring_score_save: 'p_id p_scores p_recommend p_note', hiring_score_remove: 'p_id',
@@ -722,7 +724,7 @@
     quote_catalogue: '', quote_preflight: 'p_sel p_seen p_key', quote_website_preview: 'p_key p_sel', quote_change_request: 'p_key p_sel',
     public_holidays_between: 'p_from p_to',
     departments_list: '',
-    platforms_list: '', platform_save: 'p_key p_name p_name_zh p_kind', platform_set_active: 'p_key p_on', platform_move: 'p_key p_step', platform_delete: 'p_key',
+    campaign_option_platforms_set: 'p_option p_keys', platforms_list: '', platform_save: 'p_key p_name p_name_zh p_kind', platform_set_active: 'p_key p_on', platform_move: 'p_key p_step', platform_delete: 'p_key',
     sources_list: 'p_area', source_save: 'p_area p_key p_name', source_set_active: 'p_area p_key p_on', source_move: 'p_area p_key p_step', source_delete: 'p_area p_key',
     positions_list: '', position_save: 'p_id p_name', position_set_active: 'p_id p_on', position_move: 'p_id p_step', position_delete: 'p_id',
     levels_list: '', level_save: 'p_id p_name', level_set_active: 'p_id p_on', level_move: 'p_id p_step', level_delete: 'p_id',
@@ -874,8 +876,9 @@
       var vSet = { opening: 'Hello, thank you for joining this short screening. It takes about ten minutes.',
         rules: 'You are a polite screening interviewer. Call next_question for each question in turn, ask it, ask its follow-up where one is given, then call record_answer with a short note and a rating from 1 to 5 against the guidance. Never tell the candidate a rating.',
         tone: 'Warm, plain and unhurried.', limit: 10,
-        questions: [{ q: 'Tell me about a piece of work you made recently.', follow: 'What would you change about it now?', good: 'Names a real piece of work, their own part in it and a lesson.' },
-          { q: 'How do you plan a week of posts?', follow: '', good: 'A calendar, deadlines before each post and a review step.' }],
+
+        questions: [{ q: 'Tell me about a piece of work you made recently.', follow: 'What would you change about it now?', good: 'Names a real piece of work, their own part in it and a lesson.', criterion: 'Relevant skills' },
+          { q: 'How do you plan a week of posts?', follow: '', good: 'A calendar, deadlines before each post and a review step.', criterion: 'Experience' }],
         english: { fluency: 30, clarity: 30, grammar: 20, comprehension: 20 } };
       DB.templates.push({ id: 'tp-voice-std-1', key: 'voice.vs-std', kind: 'voice', language: 'en', version: 1, subject: 'Standard', body: JSON.stringify(Object.assign({}, vSet, { tone: 'Warm.' })),
         status: 'live', effective_from: '2026-11-01', sample: false, published_by_id: 't0' });
@@ -1254,7 +1257,7 @@
   }
 
   var PLAT_COL = { creator_profiles: 'platform', option_posts: 'platform', posts: 'platform', post_versions: 'platform',
-    sm_report_ads: 'platform', sm_report_platforms: 'platform', clients: 'restricted_platform' };
+    sm_report_ads: 'platform', sm_report_platforms: 'platform', clients: 'restricted_platform', video_scripts: 'platform' };
   function platKeyStub(v) {
     var w = String(v == null ? '' : v).trim().toLowerCase();
     if (!w) return null;
@@ -1271,24 +1274,40 @@
       if (!k) return 'bad-platform';
       patch[col] = k;
     }
-    if (table === 'campaign_options' && 'platforms' in patch) {
-      var keys = [];
-      var bad = String(patch.platforms || '').split(',').some(function (x) {
-        if (!x.trim()) return false;
-        var k2 = platKeyStub(x);
-        if (!k2) return true;
-        if (keys.indexOf(k2) < 0) keys.push(k2);
-        return false;
-      });
-      if (bad) return 'bad-platform';
-      patch.platforms = keys.join(', ');
+
+    if (table === 'services' && patch.spec && patch.spec.platform != null) {
+      var sk = platKeyStub(patch.spec.platform);
+      if (!sk) return 'bad-platform';
+      patch.spec = Object.assign({}, patch.spec, { platform: sk });
     }
     return '';
   }
-  function optionPlatsSync(o) {
-    DB.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id !== o.id; })
-      .concat(String(o.platforms || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
-        .map(function (k, i) { return { option_id: o.id, platform: k, position: i + 1 }; }));
+
+  function platNameStub(v) { var k = platKeyStub(v); var p = (DB.platforms || []).filter(function (x) { return x.key === k; })[0]; return p ? p.name : null; }
+
+  function cardPlatPos(svcs, v) {
+    var k = platKeyStub(v);
+    var hit = (svcs || []).filter(function (x) { return x.spec && x.spec.role === 'platform' && platKeyStub(x.spec.platform) === k && x.position != null; })
+      .sort(function (a, b) { return a.position - b.position; })[0];
+    return hit ? Number(hit.position) : 1000 + platPosStub(v);
+  }
+  function platPosStub(v) { var k = platKeyStub(v); var p = (DB.platforms || []).filter(function (x) { return x.key === k; })[0]; return p ? p.position : 1000; }
+
+  function optionPlatsOf(o) {
+    optionPlatsLegacy();
+    return (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id === o.id; })
+      .sort(function (a, b) { return a.position - b.position; }).map(function (x) { return x.platform; }).join(', ');
+  }
+
+  function optionPlatsLegacy() {
+    (DB.campaign_options || []).forEach(function (o) {
+      if (!('platforms' in o)) return;
+      var keys = [];
+      String(o.platforms || '').split(',').forEach(function (x) { var k = platKeyStub(x) || x.trim(); if (k && keys.indexOf(k) < 0) keys.push(k); });
+      DB.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id !== o.id; })
+        .concat(keys.map(function (k, i) { return { option_id: o.id, platform: k, position: i + 1 }; }));
+      delete o.platforms;
+    });
   }
   function stageClock(table, row, patch) {
 
@@ -1517,6 +1536,10 @@
       if (table === 'campaign_options' && /campaigns\s*\(/.test(sel)) {
         var cp = DB.campaigns.filter(function (c) { return c.id === r.campaign_id; })[0];
         o.campaigns = cp ? pick(cp, sel.match(/campaigns\s*\(([^)]*)\)/)[1]) : null;
+      }
+      if (table === 'campaign_options' && embedCols(sel, 'campaign_option_platforms') != null) {
+        o.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id === r.id; })
+          .sort(function (a, b) { return a.position - b.position; }).map(function (x) { return pick(x, embedCols(sel, 'campaign_option_platforms')); });
       }
       if (table === 'campaign_options' && /(^|[\s,])creators\s*\(/.test(sel)) {
         var cr = DB.creators.filter(function (c) { return c.id === r.creator_id; })[0];
@@ -1794,6 +1817,7 @@
     });
 
     if (table === 'creators' || table === 'campaigns' || table === 'campaign_options') idBackfill();
+    if (table === 'campaign_options' || table === 'campaign_option_platforms') optionPlatsLegacy();
 
     if (table === 'clients') clientsStageDue();
 
@@ -2036,7 +2060,7 @@
           rows = []; api.__err = { code: '42501', message: 'You do not have permission to change the Person in charge. Please ask an admin.', hint: 'owner-change' }; return api;
         }
         if (platformHeld(table, pending)) { rows = []; api.__err = { code: '23514', message: 'bad-platform' }; return api; }
-        inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); if (table === 'campaign_options' && 'platforms' in pending) optionPlatsSync(r); });
+        inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); });
         rows = inHit;
         return api;
       }
@@ -6284,7 +6308,11 @@ function cardSlugFree(name, self, email) {
     return { banks: DB.banks.filter(function (b) { return b.active; }).map(function (b) { return { id: b.id, word: b.word, country: b.country, payroll_name: b.payroll_name, payroll_sort: b.payroll_sort }; }),
       countries: DB.countries.map(function (c) { return { code: c.code, name: c.name }; }),
       employment_types: DB.employment_types.filter(function (e) { return e.active; }).map(function (e) { return { id: e.id, key: e.key, name: e.name,
-        candidate_word: e.candidate_word, ac_status: e.ac_status, ac_type: e.ac_type, offered: e.offered, needs_end: e.needs_end }; }) };
+        candidate_word: e.candidate_word, ac_status: e.ac_status, ac_type: e.ac_type, offered: e.offered, needs_end: e.needs_end }; }),
+
+      platforms: (DB.platforms || []).slice().sort(function (x, y) { return (x.position - y.position) || (x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1); })
+        .map(function (p) { return { key: p.key, name: p.name, name_zh: p.name_zh || null, glyph: p.glyph || null, aliases: (p.aliases || []).slice(),
+          social: !!p.social, ads: !!p.ads, active: p.active !== false }; }) };
   }
   function prsClean(d) {
     var F = prsFields(), out = {};
@@ -13319,7 +13347,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var crAsked = name === 'sm_report_create_for' && a.p_on_request === true;
       if (!crAsked && !crBrand && kind === 'social' && a.p_start >= '2026-10-01' && smNoContent(a.p_client, a.p_end)) return { __raise: 'no-content' };
       if (!crAsked && !smMonthGate(a.p_client, kind, a.p_start, a.p_end, crBrand)) return { __raise: 'month-gate' };
-      var nr = { id: nid('smr'), client_id: a.p_client, kind: kind, title: 'Social Media Report', period_start: a.p_start, period_end: a.p_end,
+      var nr = { id: nid('smr'), client_id: a.p_client, kind: kind, title: 'Social Media Accounts Report', period_start: a.p_start, period_end: a.p_end,
         headline: null, intro: null, insights: {}, rank_metric: 'views', status: 'draft', version_no: 1, return_note: null,
         submitted_by: null, submitted_at: null, confirmed_by: null, confirmed_at: null, created_by: me.id, created_at: now, updated_at: now,
         brand_id: crBrand, brand_name: crB ? crB.name : null, label_client: crB ? a.p_client : null, on_request: crAsked };
@@ -15077,6 +15105,26 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: trOut, error: null });
     }
 
+    if (name === 'campaign_option_platforms_set') {
+      var cr0 = window.__refuseRpc && window.__refuseRpc[name];
+      if (cr0) return Promise.resolve({ data: null, error: { message: cr0 } });
+      var ca = args || {}, cOut;
+      optionPlatsLegacy();
+      if (!opsAllowed('campaigns.campaigns', 'work')) cOut = { error: 'denied' };
+      else if (!DB.campaign_options.some(function (o) { return o.id === ca.p_option; })) cOut = { error: 'not-found' };
+      else {
+        var ck = [], cBad = false;
+        (ca.p_keys || []).forEach(function (x) { if (!String(x || '').trim()) return; var k = platKeyStub(x); if (!k) cBad = true; else if (ck.indexOf(k) < 0) ck.push(k); });
+        if (cBad) cOut = { error: 'bad-platform' };
+        else {
+          DB.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id !== ca.p_option; })
+            .concat(ck.map(function (k, i) { return { option_id: ca.p_option, platform: k, position: i + 1 }; }));
+          cOut = { ok: true, platforms: ck };
+        }
+      }
+      return Promise.resolve({ data: cOut, error: null });
+    }
+
     if (name === 'platforms_list' || name === 'platform_save' || name === 'platform_set_active' || name === 'platform_move' || name === 'platform_delete') {
       var pr = window.__refuseRpc && window.__refuseRpc[name];
       if (pr) return Promise.resolve({ data: null, error: { message: pr } });
@@ -15889,7 +15937,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       ['facebook', 'instagram', 'tiktok', 'xhs'].forEach(function (pl) {
         var g = before.filter(function (x) { return x.platform === pl && !after.some(function (y) { return y.url === x.url; }); });
         var c = after.filter(function (x) { return x.platform === pl && !before.some(function (y) { return y.url === x.url; }); });
-        var w = { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' }[pl];
+        var w = platNameStub(pl) || pl;
         if (g.length === 1 && c.length === 1) said.push(w + ': ' + g[0].url + ' \u2192 ' + c[0].url);
         else { g.forEach(function (x) { said.push(w + ' removed: ' + x.url); }); c.forEach(function (x) { said.push(w + ' added: ' + x.url); }); }
       });
@@ -16434,7 +16482,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           id: o.id, campaign: cc.title, campaign_zh: cc.title_zh, brand: cl.name,
           brief: cc.brief, brief_zh: cc.brief_zh, deliverable: cc.deliverable,
 
-          push_format: cc.push_format, platforms: o.platforms, state: o.state,
+          push_format: cc.push_format, platforms: optionPlatsOf(o), state: o.state,
           visit_date: o.visit_date, visit_time: o.visit_time,
           visit_location: o.visit_location, visit_pic: o.visit_pic,
           visit_pic_phone: o.visit_pic_phone, tracking_no: o.tracking_no,
@@ -16525,9 +16573,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var oP = DB.campaign_options.filter(function (o) { return o.id === args.p_option; })[0];
       if (!cP || cP.active === false || !oP || oP.creator_id !== cP.id) return Promise.resolve({ data: { error: 'not-found' }, error: null });
       if (['scheduled', 'posted'].indexOf(oP.state) < 0) return Promise.resolve({ data: { error: 'closed' }, error: null });
-      var pk = function (x) { var k = { rednote: 'xhs', xiaohongshu: 'xhs', xhs: 'xhs' }; x = String(x || '').trim().toLowerCase(); return k[x] || x; };
-      var plat = String(oP.platforms || '').split(',').map(function (x) { return x.trim(); })
-        .filter(function (x) { return x && pk(x) === pk(args.p_platform); })[0];
+      var pk = function (x) { return platKeyStub(x) || String(x || '').trim().toLowerCase(); };
+      var plat = optionPlatsOf(oP).split(',').map(function (x) { return x.trim(); })
+        .filter(function (x) { return x && x === pk(args.p_platform); })[0];
       if (!plat) return Promise.resolve({ data: { error: 'platform' }, error: null });
       var url = String(args.p_url || '').trim() || null;
       var hosts = { xhs: ['xiaohongshu.com', 'xhslink.com'], instagram: ['instagram.com'], tiktok: ['tiktok.com'], facebook: ['facebook.com', 'fb.watch', 'fb.com'] };
@@ -16729,7 +16777,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         mine = mine.filter(function (d) { return !d.hidden_at; });
         return {
           id: o.id, name: cr.name, followers: cr.followers, rate: o.rate,
-          platforms: o.platforms, state: shown, is_replacement: o.is_replacement,
+          platforms: optionPlatsOf(o), state: shown, is_replacement: o.is_replacement,
           visit_date: o.visit_date, visit_time: o.visit_time,
           visit_location: o.visit_location, visit_pic: o.visit_pic,
           visit_pic_phone: o.visit_pic_phone, tracking_no: o.tracking_no,
@@ -17705,8 +17753,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         });
         var by = function (slug) { return svc.filter(function (x) { return x.slug === slug; })[0]; };
         var role = function (r) { return svc.filter(function (x) { return x.spec && x.spec.role === r; }); };
-        var fee = function (p) { var x = role('platform').filter(function (y) { return y.spec.platform === p; })[0]; return x ? x : null; };
-        var NM = { meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' }, LN = { en: 'English', zh: 'Chinese', ms: 'Malay' };
+        var fee = function (p) { var x = role('platform').filter(function (y) { return platKeyStub(y.spec.platform) === p; })[0]; return x ? x : null; };
+        var NM = { get: platNameStub }, LN = { en: 'English', zh: 'Chinese', ms: 'Malay' };
         var rmw = function (n) { return 'RM ' + Number(n).toLocaleString('en-MY'); };
         var adsCost = function (b) {
           if (!(b > 0)) return 0;
@@ -17721,9 +17769,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!/^[0-9]{1,2}$/.test(String(sel.term == null ? '' : sel.term))) return { error: 'bad-term' };
         var term = Number(sel.term); if ([1, 3, 6, 12, 18, 24].indexOf(term) < 0) return { error: 'bad-term' };
         var meta = fee('meta') ? Number(fee('meta').rate) : 0;
-        var order = ['meta', 'tiktok', 'rednote', 'linkedin'];
-        var plats = order.filter(function (p) { return (sel.platforms || []).indexOf(p) > -1 && fee(p); })
-          .sort(function (a, b) { return Number(fee(a).rate) - Number(fee(b).rate) || order.indexOf(a) - order.indexOf(b); });
+        var plats = (sel.platforms || []).map(platKeyStub).filter(function (p, i, a) { return p && a.indexOf(p) === i && fee(p); })
+          .sort(function (a, b) { return Number(fee(a).rate) - Number(fee(b).rate) || cardPlatPos(svc, a) - cardPlatPos(svc, b); });
         var lines = [], req = [], cover = 0, hints = {};
         var L = function (o) { o.detail = o.detail || []; lines.push(o); };
         if (sel.plan) {
@@ -17746,11 +17793,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var det = [contents + ' content pieces per month: ' + words.join(' and ') + (mix.reel ? ', up to 60 seconds each' : '')];
           if (cover > 0) det.push('Advertising budget coverage up to ' + rmw(cover) + ' per month');
           det = det.concat(String(text[cover > 0 ? 'plans_ads_included' : 'plans_included'] || '').split('\n')).filter(function (d) { return d.trim(); });
-          var names = inn.map(function (p) { return NM[p]; });
+          var names = inn.map(function (p) { return NM.get(p); });
           L({ slug: plan.slug, kind: 'plan', basis: 'month', label: 'Social Media Services · Plan ' + sp.plan + ' (' +
             (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) + ')', detail: det, qty: 1, rate: Number(plan.rate) });
-          inn.forEach(function (p) { var f = fee(p); if (Number(f.rate) > meta) L({ slug: f.slug, kind: 'platform_in', basis: 'month', label: NM[p] + ' within the plan', qty: 1, rate: Number(f.rate) - meta }); });
-          plats.slice(slots).forEach(function (p) { var f = fee(p); L({ slug: f.slug, kind: 'platform', basis: 'month', label: 'Additional platform · ' + NM[p], qty: 1, rate: Number(f.rate) }); });
+          inn.forEach(function (p) { var f = fee(p); if (Number(f.rate) > meta) L({ slug: f.slug, kind: 'platform_in', basis: 'month', label: NM.get(p) + ' within the plan', qty: 1, rate: Number(f.rate) - meta }); });
+          plats.slice(slots).forEach(function (p) { var f = fee(p); L({ slug: f.slug, kind: 'platform', basis: 'month', label: 'Additional platform · ' + NM.get(p), qty: 1, rate: Number(f.rate) }); });
           var tot = contents;
           var ex = sel.extra && typeof sel.extra === 'object' ? sel.extra : {};
           var bad = false;
@@ -17769,7 +17816,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             langs.slice(1).forEach(function (l) { L({ slug: tr.slug, kind: 'translation', basis: 'month', label: 'Translation into ' + LN[l] + ', per content piece', qty: tot, rate: Number(tr.rate) }); });
           }
         } else {
-          plats.forEach(function (p) { var f = fee(p); L({ slug: f.slug, kind: 'platform', basis: 'month', label: 'Account management · ' + NM[p], qty: 1, rate: Number(f.rate) }); });
+          plats.forEach(function (p) { var f = fee(p); L({ slug: f.slug, kind: 'platform', basis: 'month', label: 'Account management · ' + NM.get(p), qty: 1, rate: Number(f.rate) }); });
         }
         if (!/^-?[0-9]{1,7}$/.test(String(sel.budget == null ? 0 : sel.budget))) return { error: 'bad-budget' };
         var budget = Number(sel.budget || 0);
@@ -18122,7 +18169,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           (wsel0.extra && typeof wsel0.extra === 'object' && Object.keys(wsel0.extra).length > 10)) return { error: 'bad-selection' };
         var wsel = {};
         ['mix', 'plan', 'term', 'budget'].forEach(function (k) { if (wsel0[k] != null && typeof wsel0[k] !== 'object') wsel[k] = wsel0[k]; });
-        if (Array.isArray(wsel0.platforms)) wsel.platforms = wsel0.platforms.filter(function (v, i, a) { return ['meta', 'tiktok', 'rednote', 'linkedin'].indexOf(v) >= 0 && a.indexOf(v) === i; });
+        if (Array.isArray(wsel0.platforms)) wsel.platforms = wsel0.platforms.map(platKeyStub).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort();
         if (Array.isArray(wsel0.langs)) wsel.langs = wsel0.langs.filter(function (v, i, a) { return ['en', 'zh', 'ms'].indexOf(v) >= 0 && a.indexOf(v) === i; });
         if (wsel0.translate === true && (wsel.langs || []).length > 1) wsel.translate = true;
         if (wsel0.extra && typeof wsel0.extra === 'object') wsel.extra = JSON.parse(JSON.stringify(wsel0.extra));
@@ -18143,8 +18190,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (!pl || !pl.spec || pl.spec.role !== 'plan' || pl.rate == null) out.push({ kind: 'plan', slug: sel.plan });
           else if (/^[0-9]{1,2}$/.test(String(sel.mix == null ? '' : sel.mix)) && Number(sel.mix) >= (Array.isArray(pl.spec.mix) ? pl.spec.mix.length : 1)) out.push({ kind: 'mix', slug: sel.plan });
         }
-        (Array.isArray(sel.platforms) ? sel.platforms : []).filter(function (v, i, a) { return ['meta', 'tiktok', 'rednote', 'linkedin'].indexOf(v) >= 0 && a.indexOf(v) === i; })
-          .forEach(function (k) { if (!svc.some(function (x) { return x.spec && x.spec.role === 'platform' && x.spec.platform === k && x.rate != null && x.active !== false; })) out.push({ kind: 'platform', slug: k }); });
+        (Array.isArray(sel.platforms) ? sel.platforms : []).map(platKeyStub).filter(function (v, i, a) { return v && a.indexOf(v) === i; })
+          .forEach(function (k) { if (!svc.some(function (x) { return x.spec && x.spec.role === 'platform' && platKeyStub(x.spec.platform) === k && x.rate != null && x.active !== false; })) out.push({ kind: 'platform', slug: k }); });
         if (sel.extra && typeof sel.extra === 'object') Object.keys(sel.extra).sort().forEach(function (k) {
           if (String(sel.extra[k] == null ? '0' : sel.extra[k]) === '0') return;
           var x = one(k); if (!x || !x.spec || x.spec.role !== 'content' || x.rate == null) out.push({ kind: 'extra', slug: k });
@@ -18177,7 +18224,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!qtCard) return qtOk({ error: 'no-card' });
         var cs = (qtCard.snapshot.services || []).filter(function (x) { return x.active !== false && x.spec; });
         var on = function (r) { return cs.filter(function (x) { return x.spec.role === r && x.rate != null; }); };
-        var pOrder = ['meta', 'tiktok', 'rednote', 'linkedin'];
         return qtOk(JSON.parse(JSON.stringify({ version: qtCard.version, valid_days: Number(appSet('quote_valid_days', qtToday) || 30),
           plans: on('plan').sort(function (a, b) { return a.spec.plan < b.spec.plan ? -1 : 1; }).map(function (x) {
             var txt = (qtCard.snapshot.text || {})[x.spec.ad_budget > 0 ? 'plans_ads_included' : 'plans_included'] || '';
@@ -18187,11 +18233,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
           terms: [6, 12, 24],
           files: cs.filter(function (x) { return x.spec.role === 'addon' && qtWebOnce(x) && x.rate != null; }).sort(function (a, b) { return a.rate - b.rate; })
             .map(function (x) { return { slug: x.slug, name: x.name, covers: qtCovers(x) }; }),
-          platforms: on('platform').map(function (x) { return x.spec.platform; }).sort(function (a, b) { return pOrder.indexOf(a) - pOrder.indexOf(b); }),
+          platforms: on('platform').map(function (x) { return platKeyStub(x.spec.platform) || x.spec.platform; }).sort(function (a, b) { return cardPlatPos(cs, a) - cardPlatPos(cs, b); }),
           contents: on('content').sort(function (a, b) { return a.rate - b.rate; }).map(function (x) { return { slug: x.slug, name: x.name, kind: x.spec.kind, piece: qtPiece(x.spec.kind) }; }),
           budgets: on('ads').concat(on('booster')).map(function (x) { return x.spec.budget; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; }),
           verify: on('verify').map(function (x) { return { slug: x.slug, name: x.name,
-            platform: x.spec.platform || ['meta', 'tiktok', 'rednote', 'linkedin'].filter(function (k) { return new RegExp('\\b' + { meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' }[k] + '\\b', 'i').test(x.name); })[0] || null }; }),
+            platform: platKeyStub(x.spec.platform) || on('platform').map(function (m) { return m.spec.platform; })
+              .sort(function (a, b) { return cardPlatPos(cs, a) - cardPlatPos(cs, b); })
+              .filter(function (k) { var n = platNameStub(k); return n && new RegExp('\\b' + n + '\\b', 'i').test(x.name); }).map(platKeyStub)[0] || null }; }),
           koc: cs.filter(function (x) { return x.spec.role === 'koc'; }).sort(function (a, b) { return (a.spec.creators || 1e9) - (b.spec.creators || 1e9); })
             .map(function (x) { return { slug: x.slug, name: x.name, creators: x.spec.creators || null }; }),
           kol: (cs.filter(function (x) { return x.spec.role === 'kol'; })[0] || {}).slug || null,
@@ -18556,7 +18604,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if ('mix' in p) { if (!/^[0-9]$/.test(String(p.mix))) return { error: 'bad-selection' }; v.mix = String(p.mix); }
         if ('platforms' in p) {
           if (!Array.isArray(p.platforms)) return { error: 'bad-selection' };
-          v.platforms = p.platforms.filter(function (x, i, a) { return ['meta', 'tiktok', 'rednote', 'linkedin'].indexOf(x) >= 0 && a.indexOf(x) === i; });
+          v.platforms = p.platforms.map(platKeyStub).filter(function (x, i, a) { return x && a.indexOf(x) === i; })
+            .sort(function (a, b) { return cardPlatPos((snap && snap.services) || [], a) - cardPlatPos((snap && snap.services) || [], b); });
         }
         if ('extra' in p) {
           if (!p.extra || typeof p.extra !== 'object' || Object.keys(p.extra).length > 10) return { error: 'bad-extra' };
@@ -18615,7 +18664,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             once: pp.totals.once, term_rows: pp.totals.term_rows, currency: (pq.totals || {}).currency, fx: (pq.totals || {}).fx, layout: (pq.totals || {}).layout,
             ads: (pq.totals || {}).ads, ads_total: (pq.totals || {}).ads_total },
           card: { plans: psv.filter(function (x) { return x.spec.role === 'plan'; }).reduce(function (o, x) { o[x.slug] = Number(x.rate); return o; }, {}),
-            platforms: psv.filter(function (x) { return x.spec.role === 'platform'; }).reduce(function (o, x) { o[x.spec.platform] = Number(x.rate); return o; }, {}),
+            platforms: psv.filter(function (x) { return x.spec.role === 'platform'; }).reduce(function (o, x) { o[platKeyStub(x.spec.platform) || x.spec.platform] = Number(x.rate); return o; }, {}),
             files: psv.filter(function (x) { return x.spec.role === 'addon' && qtWebOnce(x); }).sort(function (a, b) { return a.rate - b.rate; })
               .map(function (x) { return { slug: x.slug, name: x.name, rate: Number(x.rate) }; }),
             terms: pterms.map(function (m) { return { months: m, pct: Number(qtTermPct(pset, m) || 0) }; }) },
@@ -18666,7 +18715,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!cc) return qtOk({ error: 'no-card' });
         var csel = qsChangeSel(cq.selection, args.p_sel, cc.snap);
         if (csel.error) return qtOk(csel);
-        var cNorm = function (x) { var y = JSON.parse(JSON.stringify(x || {})); y.platforms = (y.platforms || []).slice().sort(); return JSON.stringify(Object.keys(y).sort().reduce(function (o, k) { o[k] = y[k]; return o; }, {})); };
+        var cNorm = function (x) { var y = JSON.parse(JSON.stringify(x || {})); y.platforms = (y.platforms || []).map(function (k) { return platKeyStub(k) || k; }).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort(); return JSON.stringify(Object.keys(y).sort().reduce(function (o, k) { o[k] = y[k]; return o; }, {})); };
         if (cNorm(csel) === cNorm(cq.selection)) return qtOk({ error: 'unchanged' });
         var cp = qtFxOut(qtCompose(cc.snap, csel, cq.source !== 'website'), cc.fx);
         if (cp.error) return qtOk({ error: cp.error });
@@ -21616,7 +21665,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var mo = (e.freq || 'monthly') === 'monthly', n = Math.max(1, Number(e.months || 1));
             if ((mo && cyc <= n) || (!mo && cyc === 1)) {
               var u = Math.round(Number(e.budget != null ? e.budget : e.amount || 0) * 100) / 100;
-              if (u > 0) out.push({ label: qtLineLabel(tot, { brand: e.brand, label: 'Advertising budget · ' + ({ meta: 'Meta', tiktok: 'TikTok', google: 'Google', xhs: 'rednote', rednote: 'rednote' }[String(e.platform || '').toLowerCase()] || 'Other') }), qty: 1, unit: u, sst: 0 });
+              if (u > 0) out.push({ label: qtLineLabel(tot, { brand: e.brand, label: 'Advertising budget · ' + (platNameStub(e.platform) || (e.platform ? String(e.platform).charAt(0).toUpperCase() + String(e.platform).slice(1).toLowerCase() : 'Other')) }), qty: 1, unit: u, sst: 0 });
             }
           });
           return out;
@@ -22654,7 +22703,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return eOk({ assets: JSON.parse(JSON.stringify(aOut)), updated_at: eNow });
     }
 
-    if (/^hiring_/.test(name) || /^voice_(screens_of|screen_send|screen_cancel|sets_read|set_save|set_add|set_rename|set_remove|warmup_read|warmup_save|usage|settings_set|mail_prepare|mail_done|recording_key)$/.test(name) ||
+    if (/^hiring_/.test(name) || /^voice_(screens_of|screen_send|screen_cancel|sets_read|set_save|set_add|set_rename|set_remove|set_scorecard|warmup_read|warmup_save|usage|settings_set|mail_prepare|mail_done|recording_key)$/.test(name) ||
         /^careers_(read|pick|none|pool|doc_open|doc_read|doc_answer)$/.test(name)) {
       var hOk = function (d) { persist(); return Promise.resolve({ data: Object.assign({ ok: true }, d || {}), error: null }); };
       var hNo = function (e, more) { return Promise.resolve({ data: Object.assign({ error: e }, more || {}), error: null }); };
@@ -23169,6 +23218,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!dx) return hNo('not-found');
         if (dx.standard) return hNo('standard');
         DB.hiring_scorecards = DB.hiring_scorecards.filter(function (x) { return x !== dx; });
+
+        (DB.voice_sets || []).forEach(function (v) { if (v.scorecard_id === dx.id) v.scorecard_id = null; });
         return hOk({});
       }
 
@@ -23207,7 +23258,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (ps2.tone != null && (typeof ps2.tone !== 'string' || ps2.tone.length > 300)) return 'bad-tone';
           if (typeof ps2.limit !== 'number' || ps2.limit < 3 || ps2.limit > 30 || ps2.limit !== Math.floor(ps2.limit)) return 'bad-limit';
           if (!qs || qs.length < 1 || qs.length > 10) return 'bad-questions';
-          if (qs.some(function (q) { return !q || !str(q.q) || str(q.q).length < 5 || str(q.q).length > 500 || (q.follow && String(q.follow).length > 500) || (q.good && String(q.good).length > 1000); })) return 'bad-question';
+          if (qs.some(function (q) { return !q || !str(q.q) || str(q.q).length < 5 || str(q.q).length > 500 || (q.follow && String(q.follow).length > 500) || (q.good && String(q.good).length > 1000) ||
+            (q.criterion != null && (typeof q.criterion !== 'string' || q.criterion.length > 60)); })) return 'bad-question';
           var wk = ['fluency', 'clarity', 'grammar', 'comprehension'];
           if (Object.keys(en).length !== 4 || wk.some(function (k) { return typeof en[k] !== 'number' || en[k] < 0 || en[k] > 100 || en[k] !== Math.floor(en[k]); }) ||
               wk.reduce(function (a, k) { return a + en[k]; }, 0) !== 100) return 'bad-weights';
@@ -23216,7 +23268,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var vNorm = function (ps2) {
           var str = function (v) { return typeof v === 'string' ? v.trim() : ''; };
           return { opening: str(ps2.opening), rules: str(ps2.rules), tone: str(ps2.tone), limit: ps2.limit,
-            questions: ps2.questions.map(function (q) { return { q: str(q.q), follow: String(q.follow || '').trim(), good: String(q.good || '').trim() }; }),
+            questions: ps2.questions.map(function (q) { var o = { q: str(q.q), follow: String(q.follow || '').trim(), good: String(q.good || '').trim() };
+              if (str(q.criterion)) o.criterion = str(q.criterion); return o; }),
             english: { fluency: ps2.english.fluency, clarity: ps2.english.clarity, grammar: ps2.english.grammar, comprehension: ps2.english.comprehension } };
         };
 
@@ -23306,16 +23359,30 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (name === 'voice_sets_read') {
           if (!hAdmin) return hNo('denied');
           var vOrd = function (a, b) { return (a.sort - b.sort) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); };
+          var vcardOf = function (id) { var k = DB.hiring_scorecards.filter(function (x) { return x.id === id; })[0];
+            return k ? { id: k.id, position: hCardWord(k), standard: !!k.standard, criteria: k.criteria.slice() } : null; };
           return hOk({ today: vToday, positions: (DB.positions || []).slice().sort(vOrd).map(function (q) { return { id: q.id, name: q.name, active: q.active !== false }; }),
+            scorecards: DB.hiring_scorecards.slice().sort(function (a, b) { return (b.standard - a.standard) || hCardWord(a).toLowerCase().localeCompare(hCardWord(b).toLowerCase()); })
+              .map(function (k) { return { id: k.id, position: hCardWord(k), standard: !!k.standard }; }),
             sets: vLive().slice().sort(function (a, b) { return (b.standard - a.standard) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); }).map(function (v) {
               var f = vInForce('voice.' + v.id);
               var p = DB.templates.filter(function (x) { return x.key === 'voice.' + v.id && x.status === 'live' && x.effective_from > vToday; }).sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : -1; })[0];
               return JSON.parse(JSON.stringify({ id: v.id, name: v.name, standard: !!v.standard,
                 suggest: (DB.positions || []).filter(function (q) { return vLinks(v.id).indexOf(q.id) > -1; }).sort(vOrd).map(function (q) { return { id: q.id, name: q.name }; }),
                 used: DB.hiring_screens.filter(function (x) { return x.set_id === v.id; }).length,
+                scorecard: v.scorecard_id ? vcardOf(v.scorecard_id) : null,
                 live: f ? { id: f.id, version: f.version, from: f.effective_from, set: JSON.parse(f.body), by: hName(f.published_by_id) || null } : null,
                 planned: p ? { id: p.id, version: p.version, from: p.effective_from, set: JSON.parse(p.body) } : null }));
             }) });
+        }
+        if (name === 'voice_set_scorecard') {
+          if (!hAdmin) return hNo('denied');
+          var lsv = vLive().filter(function (x) { return x.id === args.p_id; })[0];
+          if (!lsv) return hNo('not-found');
+          if (args.p_scorecard && !DB.hiring_scorecards.some(function (x) { return x.id === args.p_scorecard; })) return hNo('not-found');
+          if ((lsv.scorecard_id || null) === (args.p_scorecard || null)) return hOk({ same: true });
+          lsv.scorecard_id = args.p_scorecard || null;
+          return hOk({});
         }
         if (name === 'voice_set_add') {
           if (!hAdmin) return hNo('denied');
@@ -23713,7 +23780,21 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'hiring_outcome_of') {
         if (!hr || !hc) return hNo('not-found');
         var card = hCard(hc.position_id), oSeen = hSeen(hc, hr);
-        return hOk({ role: hr, locked: !oSeen, scorecard: { position: hCardWord(card), criteria: card.criteria.slice(), standard: card.standard },
+
+        var oVoice = {};
+        var oScr = (DB.hiring_screens || []).filter(function (h) {
+          var v = (DB.voice_sets || []).filter(function (x) { return x.id === h.set_id; })[0];
+          return h.candidate_id === hc.id && v && v.scorecard_id === card.id && h.state !== 'cancelled' &&
+            (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === h.id && a.rating != null; });
+        }).sort(function (a, b) { return a.sent_at < b.sent_at ? 1 : -1; })[0];
+        if (oScr) {
+          var oT = (DB.templates || []).filter(function (t) { return t.id === oScr.template_id; })[0];
+          ((oT ? JSON.parse(oT.body) : {}).questions || []).forEach(function (q, i) {
+            var a = DB.hiring_screen_answers.filter(function (x) { return x.screen_id === oScr.id && x.position === i + 1 && x.rating != null; })[0];
+            if (a && q.criterion && card.criteria.indexOf(q.criterion) >= 0) (oVoice[q.criterion] = oVoice[q.criterion] || []).push({ q: i + 1, rating: a.rating });
+          });
+        }
+        return hOk({ role: hr, locked: !oSeen, voice: oVoice, scorecard: { position: hCardWord(card), criteria: card.criteria.slice(), standard: card.standard },
           scores: DB.hiring_scores.filter(function (x) { return x.candidate_id === hc.id && (oSeen || x.team_member_id === hMe.id); }).map(function (x) {
             var vs = Object.keys(x.scores).map(function (k) { return Number(x.scores[k]); });
             return { id: x.team_member_id, name: hName(x.team_member_id), mine: x.team_member_id === hMe.id, scores: JSON.parse(JSON.stringify(x.scores)),

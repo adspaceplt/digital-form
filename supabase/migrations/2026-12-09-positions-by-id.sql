@@ -23,7 +23,7 @@
 --     uuid[], jsonb)` and `voice_set_save(uuid, jsonb, date, uuid[])` take
 --     ids; `voice_set_suggested` matches the candidate's `position_id`;
 --     `voice_sets_read` answers each set's positions and the list's as
---     {id, name}; `voice_set_remove`'s restore asks the links again.
+--     {id, name} (VOICE SCORECARD LINK's scorecard kept, named by the list); `voice_set_remove`'s restore asks the links again.
 --   * Today's words become ids where they are a position's exact name, as
 --     the positions release linked its records; a word that matches no position is raised as a notice and
 --     left (a scorecard keeps it; a set's suggestion goes with the column).
@@ -186,6 +186,7 @@ declare
   c public.hiring_candidates;
   s public.hiring_scorecards;
   v_seen boolean;
+  v_voice jsonb;
 begin
   if v_role is null then return jsonb_build_object('error', 'not-found'); end if;
   /* An Interviewer reads the others' scores once their own is saved
@@ -193,7 +194,24 @@ begin
   v_seen := v_role in ('admin', 'owner') or exists (select 1 from public.hiring_scores y where y.candidate_id = p_id and y.team_member_id = me.id);
   select * into c from public.hiring_candidates where id = p_id;
   s := public.hiring_scorecard_for(c.position_id);
-  return jsonb_build_object('ok', true, 'role', v_role, 'locked', not v_seen,
+  /* The voice screening's ratings beside each criterion its questions
+     inform: the latest screening rated through a set linked to this
+     scorecard, every reader on the candidate (as voice_screens_of);
+     advisory, never a score (VOICE SCORECARD LINK). */
+  select coalesce(jsonb_object_agg(m.crit, m.items), '{}'::jsonb) into v_voice
+    from (select q.q ->> 'criterion' as crit,
+                 jsonb_agg(jsonb_build_object('q', q.o, 'rating', a.rating) order by q.o) as items
+            from (select h.id, h.template_id from public.hiring_screens h
+                    join public.voice_sets v on v.id = h.set_id
+                   where h.candidate_id = c.id and v.scorecard_id = s.id and h.state <> 'cancelled'
+                     and exists (select 1 from public.hiring_screen_answers x where x.screen_id = h.id and x.rating is not null)
+                   order by h.sent_at desc limit 1) h
+            join public.templates t on t.id = h.template_id
+            cross join lateral jsonb_array_elements(t.body::jsonb -> 'questions') with ordinality as q (q, o)
+            join public.hiring_screen_answers a on a.screen_id = h.id and a.position = q.o and a.rating is not null
+           where q.q ->> 'criterion' in (select jsonb_array_elements_text(s.criteria))
+           group by q.q ->> 'criterion') m;
+  return jsonb_build_object('ok', true, 'role', v_role, 'locked', not v_seen, 'voice', v_voice,
     'scorecard', jsonb_build_object('position', coalesce((select p.name from public.positions p where p.id = s.position_id), s.position),
       'criteria', s.criteria, 'standard', s.standard),
     'scores', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'mine', t.id = me.id, 'scores', x.scores,
@@ -271,6 +289,8 @@ begin
                                    from public.voice_set_positions l join public.positions q on q.id = l.position_id
                                   where l.set_id = v.id), '[]'::jsonb),
              'used', (select count(*) from public.hiring_screens s where s.set_id = v.id),
+             'scorecard', (select jsonb_build_object('id', k.id, 'position', coalesce(q.name, k.position), 'standard', k.standard, 'criteria', k.criteria)
+                             from public.hiring_scorecards k left join public.positions q on q.id = k.position_id where k.id = v.scorecard_id),
              'live', case when f.id is not null then jsonb_build_object('id', f.id, 'version', f.version, 'from', f.effective_from,
                         'set', f.body::jsonb, 'by', (select m.name from public.team_members m where m.id = f.published_by_id)) end,
              'planned', (select jsonb_build_object('id', p.id, 'version', p.version, 'from', p.effective_from, 'set', p.body::jsonb)
@@ -283,7 +303,11 @@ begin
      where v.removed_at is null), '[]'::jsonb),
     /* The positions of the list a set may be suggested for. */
     'positions', coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'name', q.name, 'active', q.active) order by q.sort, lower(q.name))
-                             from public.positions q), '[]'::jsonb));
+                             from public.positions q), '[]'::jsonb),
+    /* The scorecards a set may inform (VOICE SCORECARD LINK). */
+    'scorecards', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'position', coalesce(q.name, k.position), 'standard', k.standard)
+        order by k.standard desc, lower(coalesce(q.name, k.position)))
+        from public.hiring_scorecards k left join public.positions q on q.id = k.position_id), '[]'::jsonb));
 end $$;
 revoke all on function public.voice_sets_read() from public, anon;
 grant execute on function public.voice_sets_read() to authenticated;

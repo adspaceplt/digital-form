@@ -88,7 +88,7 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
      `BUKKU_TOKEN` Supabase secret.
   4. The Activity record's quotation sessions: a city on a live
      quotation link's visit is still to be seen once.
-- Platforms, one list (audit release 5, 2026-12-08): the list, its Settings sheet, the keys and the console's scripts built; next release (5b): `video_scripts.platform`, the client pages' copies, the edge functions and the quotation catalogue's keys read the list, then `campaign_options.platforms` is dropped for its rows.
+- Platforms, one list (audit release 5, 2026-12-08; 5b, 2026-12-09): built; every page, edge function and the catalogue read it by key, `campaign_options.platforms` dropped for its rows.
 - Voice screening for candidates: release 1 (tables, the three functions,
   the console's part, the sets, Usage and plan), release 2 (the candidate's
   /careers/ screens, `js/voice.js`, the screening email,
@@ -99,7 +99,7 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   `2026-11-29-voice-due-and-written-limit.sql`) is built on its draft PR,
   waiting on the user's go; the optional scorecard link (a set referencing
   a scorecard, a question a criterion, an advisory line on the scorecard)
-  is approved and not built. The reminder, the closed email and the
+  is built (`2026-12-09-voice-scorecard-link.sql`). The reminder, the closed email and the
   request reference in every candidate email
   (`2026-11-30-voice-reminders.sql`, #1653) are live. Release 3 (recording
   by consent, declining it, retry in place of written answers on a
