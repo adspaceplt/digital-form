@@ -6452,7 +6452,7 @@
      answers what refused it, else null. */
   var PLAT_SAID = {
     denied: 'You do not have permission to change a booking. Please ask an admin.',
-    'bad-platform': 'A platform ticked is no longer offered. Tick the platforms again.',
+    'bad-platform': 'One of the chosen platforms is no longer offered. Choose the platforms again.',
     'not-found': 'Not saved. The booking was removed.'
   };
   function setPlats(id, keys) {
