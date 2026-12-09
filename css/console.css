@@ -10027,6 +10027,8 @@ button.ovw-tr:focus-visible { outline: 2px solid var(--action-ring); outline-off
 .fbc-row:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -2px; }
 @media (hover: hover) { .fbc-item > .fbc-row:hover { background: var(--sunk); } }
 .fbc-read { padding: 4px 15px 16px; }
+/* An open request's link and its acts on one line, each at its own height (2026-12-09). */
+.fbc-open .linkbox { align-items: center; }
 .fbc-by { margin: 0; font-size: 13px; color: var(--ink-mute); }
 .fbc-acts { display: flex; justify-content: flex-start; }
 .is-narrow .fbc-row .pr-main small { display: block; }
