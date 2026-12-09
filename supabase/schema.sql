@@ -102702,7 +102702,9 @@ select public.functions_tidy();
 --
 -- WHAT:
 --   * `platform_name(text)`: a key, a name or an alias as the list's name,
---     else null; `platform_pos(text)`: its place in the list (1000 for none).
+--     else null; `platform_pos(text)`: its place in the list (1000 for none);
+--     `quote_plat_pos(snap, text)`: its management line's place on a Rate
+--     Card, else after the card's, in the list's order.
 --   * `reference_lists()` answers `platforms` (key, name, 中文, glyph,
 --     aliases, kinds, active), so a page signed out reads the list too.
 --   * `video_scripts.platform` holds a key: the live names written as keys,
@@ -102712,7 +102714,7 @@ select public.functions_tidy();
 --     `rednote` to `xhs`; `service_spec_ok` no longer types the four. An
 --     issued card or quotation keeps what it holds: every quote function
 --     reads a platform through `platform_key` (rednote is xhs), its order
---     through `platform_pos` and its name through `platform_name`
+--     through `quote_plat_pos` and its name through `platform_name`
 --     (`quote_price`, `quote_web_changes`, `quote_website_sel`,
 --     `quote_change_sel`, `quote_change_request`, `quote_catalogue`,
 --     `quote_website_preview`), as do `quotation_cycle_lines` and
@@ -102740,7 +102742,8 @@ select public.functions_tidy();
 --   update public.services set spec = jsonb_set(spec, '{platform}', '"rednote"') where spec->>'platform' = 'xhs';
 --   alter table public.campaign_options alter column platforms drop default;
 --   drop function if exists public.campaign_option_platforms_set(uuid, text[]),
---     public.services_spec_platform(), public.platform_name(text), public.platform_pos(text);
+--     public.services_spec_platform(), public.platform_name(text), public.platform_pos(text),
+--     public.quote_plat_pos(jsonb, text);
 
 create or replace function public.platform_name(p text)
 returns text
@@ -102756,6 +102759,20 @@ language sql stable security definer set search_path = public as $$
   select coalesce((select p2.position from public.platforms p2 where p2.key = public.platform_key(p)), 1000)
 $$;
 revoke all on function public.platform_pos(text) from public, anon, authenticated;
+
+/* A platform's place on a Rate Card: its management line's place on the
+   card, so the card orders its own platforms; else after them, in the
+   list's order. */
+create or replace function public.quote_plat_pos(p_snap jsonb, p text)
+returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce((select (s->>'position')::int from jsonb_array_elements(coalesce(p_snap->'services', '[]'::jsonb)) s
+                    where s->'spec'->>'role' = 'platform' and public.platform_key(s->'spec'->>'platform') = public.platform_key(p)
+                      and coalesce(s->>'position', '') ~ '^-?[0-9]{1,9}$'
+                    order by (s->>'position')::int limit 1),
+                  1000 + public.platform_pos(p))
+$$;
+revoke all on function public.quote_plat_pos(jsonb, text) from public, anon, authenticated;
 
 create or replace function public.reference_lists()
 returns jsonb language sql stable security definer set search_path = public as $$
@@ -102851,7 +102868,7 @@ begin
     from (select x.p, x.o, (select (s->>'rate')::numeric from jsonb_array_elements(v_svc) s
                              where s->'spec'->>'role' = 'platform' and public.platform_key(s->'spec'->>'platform') = x.p
                                and coalesce((s->>'active')::boolean, true) limit 1) f
-            from (select distinct on (k) k as p, public.platform_pos(k) o
+            from (select distinct on (k) k as p, public.quote_plat_pos(p_snap, k) o
                     from (select public.platform_key(v) k from jsonb_array_elements_text(coalesce(p_sel->'platforms', '[]'::jsonb)) v) v
                    where k is not null) x) y
    where f is not null;
@@ -103188,7 +103205,7 @@ begin
   end if;
   if p_sel ? 'platforms' then
     if jsonb_typeof(p_sel->'platforms') <> 'array' then return jsonb_build_object('error', 'bad-selection'); end if;
-    v := v || jsonb_build_object('platforms', coalesce((select jsonb_agg(x order by public.platform_pos(x))
+    v := v || jsonb_build_object('platforms', coalesce((select jsonb_agg(x order by public.quote_plat_pos(p_snap, x))
                                                           from (select distinct public.platform_key(y) x from jsonb_array_elements_text(p_sel->'platforms') y
                                                                  where public.platform_key(y) is not null) d), '[]'::jsonb));
   end if;
@@ -103342,7 +103359,7 @@ begin
       from jsonb_array_elements(v_svc) s
      where s->'spec'->>'role' = 'plan' and s->>'rate' is not null and coalesce((s->>'active')::boolean, true)), '[]'::jsonb),
     'platforms', coalesce((select jsonb_agg(public.post_platform_key(s->'spec'->>'platform')
-        order by public.platform_pos(s->'spec'->>'platform'))
+        order by public.quote_plat_pos(v_card->'snapshot', s->'spec'->>'platform'))
       from jsonb_array_elements(v_svc) s
      where s->'spec'->>'role' = 'platform' and s->>'rate' is not null and coalesce((s->>'active')::boolean, true)), '[]'::jsonb),
     'contents', coalesce((select jsonb_agg(jsonb_build_object('slug', s->>'slug', 'name', s->>'name', 'kind', s->'spec'->>'kind',
@@ -103360,7 +103377,7 @@ begin
                              (select public.platform_key(m->'spec'->>'platform') from jsonb_array_elements(v_svc) m
                                where m->'spec'->>'role' = 'platform'
                                  and s->>'name' ~* ('\m' || public.platform_name(m->'spec'->>'platform') || '\M')
-                               order by public.platform_pos(m->'spec'->>'platform') limit 1))))
+                               order by public.quote_plat_pos(v_card->'snapshot', m->'spec'->>'platform') limit 1))))
       from jsonb_array_elements(v_svc) s
      where s->'spec'->>'role' = 'verify' and s->>'rate' is not null and coalesce((s->>'active')::boolean, true)), '[]'::jsonb),
     'koc', coalesce((select jsonb_agg(jsonb_build_object('slug', s->>'slug', 'name', s->>'name',
