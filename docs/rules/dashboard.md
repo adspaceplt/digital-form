@@ -57,7 +57,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   clients they are person in charge of (Reports at Work; late past the due
   day while not started, a draft, or published and not sent, said Not
   sent; never in review or confirmed; `sm_reports_owed_items`, QR,
-  2026-12-09), each first and never cut; then seven at most, late first. Each kind asks
+  2026-12-09), each first and never cut; a post still waiting on the
+  client (client review or waiting) within `watch_client_wait_before_post_days`
+  (2) working days of its post day, or past it, for the task's person in
+  charge (the open month's manager, else the task's, else its creator;
+  `post_waiting`, QR, 2026-12-09), ahead of them, in the team's daily email
+  too; then seven at most, late first. Each kind asks
   its module and section as it is found and again as the card reads it
   (`morning_watch_kind_ok`), so a module off or access taken away hides it.
   Stored once a working morning from `watch_at` (pg_cron `morning-watch`,
@@ -79,6 +84,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   you today.; a refused read is `failLine` with Try again; Morning watch
   off, AI off for the colleague or a database before the release draws no
   card (`tests/watch.js`, `tests/watchsql.js`).
+- Today asks, in the row of a task of theirs whose first draft (before
+  internal review) or due date (at internal review, before client review)
+  fell on the last working day, Was this handed over yesterday? (QR,
+  2026-12-09): Yes, yesterday opens the task's step sheet dated that day
+  (`ADspaceOps.stepOn`, `ops_transition_task_on`, inside `stage_back_days`),
+  so the metrics read the hand-over on time; Not yet leaves it late, asked
+  once a task a day for the tab (`sessionStorage`).
 - Team (`pg=team`; an older `pg=detail` opens it): the Summary below,
   offered where the group's Team dashboard is On and one of its cards is
   allowed (`teamOk()`: `teamAny()`), each card
