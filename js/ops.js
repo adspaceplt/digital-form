@@ -7106,9 +7106,9 @@
       fld('piece-desc', 'desc', 'Content description', '<textarea class="input" rows="1" data-oneline placeholder="Content Post" autocomplete="off"></textarea>') +
       fld('piece-fmt', 'fmt', 'Format', sel('ntFormat')) +
       fld('piece-week', 'week', 'Week', sel('ntWeek')) +
-      fld('piece-draft', 'draft', 'Draft due', '<input class="input" type="date" aria-required="true">') +
-      fld('piece-due', 'due', 'Due date', '<input class="input" type="date" aria-required="true">') +
-      fld('piece-post', 'post', 'Post date', '<input class="input" type="date" aria-required="true">') +
+      fld('piece-draft', 'draft', 'Draft due', '<input class="input" type="date">') +
+      fld('piece-due', 'due', 'Due date', '<input class="input" type="date">') +
+      fld('piece-post', 'post', 'Post date', '<input class="input" type="date">') +
       fld('piece-owner', 'owner', 'Assigned to', sel('ntOwner')) +
       fld('piece-pri', 'pri', 'Priority', sel('ntPriority')) +
       fld('piece-type', 'type', 'Task type', sel('ntType')) +
@@ -7174,8 +7174,8 @@
     var rows = ntRows();
     var pieces = rows.map(function (row) {
       var v = ntRowVals(row);
-      /* Each piece's dates are the ones typed on its line, and a date left
-         blank stays without one (the user, 2026-10-05 and 06). */
+      /* Each piece's dates are the ones typed on its line; a blank one is
+         worked out from its template's offsets by the database. */
       var at = function (d) { return d ? d + 'T00:00:00Z' : null; };
       /* Each post its own person, priority and type (2026-10-12). */
       var p = { content_desc: String(v.desc || '').trim() || null, deliverable_type: v.fmt || null,
@@ -7206,14 +7206,10 @@
     var floorDay = CK.addDays(CK.today(), -pastDays);
     var DATE_WORD = { draft: 'Draft due', due: 'Due date', post: 'Post date' };
     for (var ri = 0; ri < rows.length; ri++) {
+      /* A date left blank is worked out from the format's template by
+         `ops_create_pieces`, never refused (simplicity audit #6,
+         2026-12-09); one typed is held to the floor and the order. */
       var rv = ntRowVals(rows[ri]), bad = null, said2 = '';
-      /* Every post its three dates (the user, 2026-10-09: "to curb
-         delays"); the first one missing is named and focused. */
-      ['draft', 'due', 'post'].some(function (k) {
-        if (!rv[k]) { bad = k; said2 = said('dates-required', null, { piece: rows.length > 1 ? ri + 1 : null }); return true; }
-        return false;
-      });
-      if (bad) { msg('ntMsg', said2, 'err'); rows[ri].querySelector('.piece-' + bad + ' input').focus(); return; }
       ['draft', 'due', 'post'].some(function (k) {
         if (rv[k] && rv[k] < floorDay) {
           bad = k;
