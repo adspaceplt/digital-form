@@ -21,7 +21,7 @@
     batches: 'id client_id title note published created_at published_at period engagement_id',
     campaign_confirmations: 'id campaign_id kind person source note created_at idem snapshot campaign_title client_id',
     campaign_deliverables: 'id option_id url name kind bytes round uploaded_at removed_at hidden_at hidden_by hidden_by_id',
-    campaign_options: 'id campaign_id creator_id rate position is_replacement state drop_reason goodwill added_at visit_date visit_time visit_location visit_pic visit_pic_phone tracking_no draft_url revision_round planned_publish confirmed_at confirmed_by notes draft_caption submitted_at changes_by submission_due creator_rating qc_second_wanted completed_at released_round earlier_job posted_on pay_by changes_by_id confirmed_by_id',
+    campaign_options: 'id campaign_id creator_id rate platforms position is_replacement state drop_reason goodwill added_at visit_date visit_time visit_location visit_pic visit_pic_phone tracking_no draft_url revision_round planned_publish confirmed_at confirmed_by notes draft_caption submitted_at changes_by submission_due creator_rating qc_second_wanted completed_at released_round earlier_job posted_on pay_by changes_by_id confirmed_by_id',
     campaigns: 'id client_id title title_zh invoice_no slots deadline owner owner_id push_format deliverable brief brief_zh state access_token passcode created_by created_at updated_at invoice_url invoice_uploaded_at purpose purpose_zh backups_open state_log selection_closed_at moved_token campaign_code bukku_invoice_id invoice_claimed_at invoice_claimed_by created_by_id engagement_id',
     client_contacts: 'id client_id salutation name role phone email whatsapp lang is_primary notes created_at archived_at portal_access portal_login_at',
     client_document_deletions: 'id document_id number client_id actor reason service_ids deleted_at actor_id',
@@ -722,7 +722,7 @@
     quote_catalogue: '', quote_preflight: 'p_sel p_seen p_key', quote_website_preview: 'p_key p_sel', quote_change_request: 'p_key p_sel',
     public_holidays_between: 'p_from p_to',
     departments_list: '',
-    campaign_option_platforms_set: 'p_option p_keys', platforms_list: '', platform_save: 'p_key p_name p_name_zh p_kind', platform_set_active: 'p_key p_on', platform_move: 'p_key p_step', platform_delete: 'p_key',
+    platforms_list: '', platform_save: 'p_key p_name p_name_zh p_kind', platform_set_active: 'p_key p_on', platform_move: 'p_key p_step', platform_delete: 'p_key',
     sources_list: 'p_area', source_save: 'p_area p_key p_name', source_set_active: 'p_area p_key p_on', source_move: 'p_area p_key p_step', source_delete: 'p_area p_key',
     positions_list: '', position_save: 'p_id p_name', position_set_active: 'p_id p_on', position_move: 'p_id p_step', position_delete: 'p_id',
     levels_list: '', level_save: 'p_id p_name', level_set_active: 'p_id p_on', level_move: 'p_id p_step', level_delete: 'p_id',
@@ -1254,7 +1254,7 @@
   }
 
   var PLAT_COL = { creator_profiles: 'platform', option_posts: 'platform', posts: 'platform', post_versions: 'platform',
-    sm_report_ads: 'platform', sm_report_platforms: 'platform', clients: 'restricted_platform', video_scripts: 'platform' };
+    sm_report_ads: 'platform', sm_report_platforms: 'platform', clients: 'restricted_platform' };
   function platKeyStub(v) {
     var w = String(v == null ? '' : v).trim().toLowerCase();
     if (!w) return null;
@@ -1271,40 +1271,24 @@
       if (!k) return 'bad-platform';
       patch[col] = k;
     }
-
-    if (table === 'services' && patch.spec && patch.spec.platform != null) {
-      var sk = platKeyStub(patch.spec.platform);
-      if (!sk) return 'bad-platform';
-      patch.spec = Object.assign({}, patch.spec, { platform: sk });
+    if (table === 'campaign_options' && 'platforms' in patch) {
+      var keys = [];
+      var bad = String(patch.platforms || '').split(',').some(function (x) {
+        if (!x.trim()) return false;
+        var k2 = platKeyStub(x);
+        if (!k2) return true;
+        if (keys.indexOf(k2) < 0) keys.push(k2);
+        return false;
+      });
+      if (bad) return 'bad-platform';
+      patch.platforms = keys.join(', ');
     }
     return '';
   }
-
-  function platNameStub(v) { var k = platKeyStub(v); var p = (DB.platforms || []).filter(function (x) { return x.key === k; })[0]; return p ? p.name : null; }
-
-  function cardPlatPos(svcs, v) {
-    var k = platKeyStub(v);
-    var hit = (svcs || []).filter(function (x) { return x.spec && x.spec.role === 'platform' && platKeyStub(x.spec.platform) === k && x.position != null; })
-      .sort(function (a, b) { return a.position - b.position; })[0];
-    return hit ? Number(hit.position) : 1000 + platPosStub(v);
-  }
-  function platPosStub(v) { var k = platKeyStub(v); var p = (DB.platforms || []).filter(function (x) { return x.key === k; })[0]; return p ? p.position : 1000; }
-
-  function optionPlatsOf(o) {
-    optionPlatsLegacy();
-    return (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id === o.id; })
-      .sort(function (a, b) { return a.position - b.position; }).map(function (x) { return x.platform; }).join(', ');
-  }
-
-  function optionPlatsLegacy() {
-    (DB.campaign_options || []).forEach(function (o) {
-      if (!('platforms' in o)) return;
-      var keys = [];
-      String(o.platforms || '').split(',').forEach(function (x) { var k = platKeyStub(x) || x.trim(); if (k && keys.indexOf(k) < 0) keys.push(k); });
-      DB.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id !== o.id; })
-        .concat(keys.map(function (k, i) { return { option_id: o.id, platform: k, position: i + 1 }; }));
-      delete o.platforms;
-    });
+  function optionPlatsSync(o) {
+    DB.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id !== o.id; })
+      .concat(String(o.platforms || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean)
+        .map(function (k, i) { return { option_id: o.id, platform: k, position: i + 1 }; }));
   }
   function stageClock(table, row, patch) {
 
@@ -1533,10 +1517,6 @@
       if (table === 'campaign_options' && /campaigns\s*\(/.test(sel)) {
         var cp = DB.campaigns.filter(function (c) { return c.id === r.campaign_id; })[0];
         o.campaigns = cp ? pick(cp, sel.match(/campaigns\s*\(([^)]*)\)/)[1]) : null;
-      }
-      if (table === 'campaign_options' && embedCols(sel, 'campaign_option_platforms') != null) {
-        o.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id === r.id; })
-          .sort(function (a, b) { return a.position - b.position; }).map(function (x) { return pick(x, embedCols(sel, 'campaign_option_platforms')); });
       }
       if (table === 'campaign_options' && /(^|[\s,])creators\s*\(/.test(sel)) {
         var cr = DB.creators.filter(function (c) { return c.id === r.creator_id; })[0];
@@ -1814,7 +1794,6 @@
     });
 
     if (table === 'creators' || table === 'campaigns' || table === 'campaign_options') idBackfill();
-    if (table === 'campaign_options' || table === 'campaign_option_platforms') optionPlatsLegacy();
 
     if (table === 'clients') clientsStageDue();
 
@@ -2057,7 +2036,7 @@
           rows = []; api.__err = { code: '42501', message: 'You do not have permission to change the Person in charge. Please ask an admin.', hint: 'owner-change' }; return api;
         }
         if (platformHeld(table, pending)) { rows = []; api.__err = { code: '23514', message: 'bad-platform' }; return api; }
-        inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); });
+        inHit.forEach(function (r) { stageClock(table, r, pending); Object.assign(r, withOwner(table, r, pending)); if (table === 'campaign_options' && 'platforms' in pending) optionPlatsSync(r); });
         rows = inHit;
         return api;
       }
@@ -4667,6 +4646,8 @@ function cardSlugFree(name, self, email) {
     remind_before_days: 3, remind_again_days: 3,
     target_posting: 95, target_timeline: 90, target_satisfaction: 90, target_pacing: 10, target_sla: 90,
 
+    sla_internal_review_hours: 72, sla_revision_hours: 48,
+
     rec_points: 1, rec_cap: 3, rec_confirm: 1 };
   function rwDb() {
     ['perf_dept_scores', 'perf_rewards', 'perf_company', 'perf_commissions'].forEach(function (k) { if (!DB[k]) DB[k] = []; });
@@ -4686,7 +4667,7 @@ function cardSlugFree(name, self, email) {
     return r ? Number(r.value) : null;
   }
   var APP_SEED = { verify_code_from: 20261120, plan_db_mb: 500, plan_db_alert_pct: 80, asset_loan_days: 3, asset_pay_wear: 100, asset_pay_accident: 100, asset_pay_negligence: 100, asset_pay_loss: 100, asset_decide_two: 1, asset_dispute_days: 7,
-    asset_deduct_months: 12, asset_deduct_max: 500, asset_check_month: 12, asset_check_days: 30, leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
+    asset_deduct_months: 12, asset_deduct_max: 500, asset_check_month: 12, asset_check_days: 30, leave_notice_days: 7, team_mail_on: 1, team_mail_at: 830, team_mail_urgent_hours: 24, team_mail_default: 2, watch_on: 1, watch_at: 741, watch_quiet_days: 14, watch_wait_days: 3, watch_refresh_day: 3, watch_client_wait_before_post_days: 2, timely_pct: 85, timely_late_days: 1, lead_followup_hours: 48, proposal_followup_days: 21, sst_pct: 8, term_1_3: 25, term_4_5: 15,
     term_6_11: 0, term_12_23: -5, term_18_23: -5, term_24: -10, report_due_days: 7, revision_due_days: 1, ai_price_in: 4, ai_price_out: 20, ai_price_search: 10,
 
     meta_checks: 1, reach_allowance_pct: 0.5,
@@ -5716,7 +5697,7 @@ function cardSlugFree(name, self, email) {
           (k === 'asset_deduct_months' && (v < 1 || v > 24 || v % 1)) || (k === 'asset_deduct_max' && (v < 0 || v > 10000)) || (k === 'asset_check_month' && (v < 0 || v > 12 || v % 1)) ||
           (k === 'asset_check_days' && (v < 7 || v > 90 || v % 1)) || (k === 'team_mail_at' && (v < 600 || v > 1100 || v % 1 || [0, 30].indexOf(v % 100) < 0)) ||
           (k === 'team_mail_urgent_hours' && (v < 1 || v > 168 || v % 1)) || (k === 'team_mail_default' && [0, 1, 2].indexOf(v) < 0) || (k === 'watch_at' && (v < 500 || v > 1159 || v % 1 || [11, 41].indexOf(v % 100) < 0)) ||
-          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_wrap_s' && (v < 15 || v > 120 || v % 1)) || (k === 'voice_close_s' && (v < 5 || v > 60 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
+          (k === 'watch_quiet_days' && (v < 3 || v > 90 || v % 1)) || (k === 'watch_wait_days' && (v < 1 || v > 30 || v % 1)) || (k === 'watch_refresh_day' && (v < 0 || v > 10 || v % 1)) || (k === 'watch_client_wait_before_post_days' && (v < 0 || v > 10 || v % 1)) || (k === 'leave_notice_days' && (v < 0 || v > 60 || v % 1)) || (k === 'voice_remind_days' && (v < 1 || v > 6 || v % 1)) || (k === 'voice_wrap_s' && (v < 15 || v > 120 || v % 1)) || (k === 'voice_close_s' && (v < 5 || v > 60 || v % 1)) || (k === 'voice_written_minutes' && (v < 5 || v > 120 || v % 1)) ||
           (k === 'hiring_pool_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_quiet_months' && (v < 1 || v > 24 || v % 1)) || (k === 'feedback_reuse_minutes' && (v < 0 || v > 120 || v % 1)) || (k === 'hiring_keep_months' && (v < 1 || v > 36 || v % 1)) ||
           (k === 'analytics_from' && (v < 202308 || v > 209912 || v % 1 || v % 100 < 1 || v % 100 > 12)) ||
           (k === 'analytics_change_pct' && (v < 1 || v > 50 || v % 1)) ||
@@ -6239,7 +6220,8 @@ function cardSlugFree(name, self, email) {
           (k === 'dispute_days' && (v < 1 || v > 30 || v !== Math.trunc(v))) ||
           ((k === 'remind_before_days' || k === 'remind_again_days') && (v > 14 || v !== Math.trunc(v))) ||
           (k === 'ded_vic' && (v < 1 || v > 10)) || (k === 'rec_confirm' && v !== 0 && v !== 1) ||
-          (/^target_/.test(k) && (v < 1 || v > 100))) return { error: 'bad-value', key: k };
+          (/^target_/.test(k) && (v < 1 || v > 100)) ||
+          (/^sla_.*_hours$/.test(k) && (v < 1 || v > 720 || v !== Math.trunc(v)))) return { error: 'bad-value', key: k };
     }
     var band = function (x) { return x in vals ? vals[x] : rwSet(x, from); };
     if (!(band('grade_a') > band('grade_b') && band('grade_b') > band('grade_c') && band('grade_c') > band('grade_d') && band('grade_d') > 0)) return { error: 'bad-order' };
@@ -6302,11 +6284,7 @@ function cardSlugFree(name, self, email) {
     return { banks: DB.banks.filter(function (b) { return b.active; }).map(function (b) { return { id: b.id, word: b.word, country: b.country, payroll_name: b.payroll_name, payroll_sort: b.payroll_sort }; }),
       countries: DB.countries.map(function (c) { return { code: c.code, name: c.name }; }),
       employment_types: DB.employment_types.filter(function (e) { return e.active; }).map(function (e) { return { id: e.id, key: e.key, name: e.name,
-        candidate_word: e.candidate_word, ac_status: e.ac_status, ac_type: e.ac_type, offered: e.offered, needs_end: e.needs_end }; }),
-
-      platforms: (DB.platforms || []).slice().sort(function (x, y) { return (x.position - y.position) || (x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1); })
-        .map(function (p) { return { key: p.key, name: p.name, name_zh: p.name_zh || null, glyph: p.glyph || null, aliases: (p.aliases || []).slice(),
-          social: !!p.social, ads: !!p.ads, active: p.active !== false }; }) };
+        candidate_word: e.candidate_word, ac_status: e.ac_status, ac_type: e.ac_type, offered: e.offered, needs_end: e.needs_end }; }) };
   }
   function prsClean(d) {
     var F = prsFields(), out = {};
@@ -7503,7 +7481,7 @@ function cardSlugFree(name, self, email) {
   }
   var WATCH_KIND = { task_late: ['ops', 'ops', 'view'], task_today: ['ops', 'ops', 'view'], lead_followup: ['clients', 'clients.leads', 'view'],
     next_action: ['clients', 'clients.calls', 'view'], client_quiet: ['clients', 'clients', 'view'], set_waiting: ['review', 'review.sets', 'view'],
-    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'work'] };
+    invoice_overdue: ['bukku', 'clients.billing', 'manage'], report_late: ['reports', 'reports', 'work'], post_waiting: ['ops', 'ops', 'view'] };
   function watchKindOk(kind) {
     var k = WATCH_KIND[kind];
     return !!k && moduleOn(k[0]) && (k[0] !== 'bukku' || moduleOn('clients')) && opsAllowed(k[1], k[2]);
@@ -15099,26 +15077,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
       return Promise.resolve({ data: trOut, error: null });
     }
 
-    if (name === 'campaign_option_platforms_set') {
-      var cr0 = window.__refuseRpc && window.__refuseRpc[name];
-      if (cr0) return Promise.resolve({ data: null, error: { message: cr0 } });
-      var ca = args || {}, cOut;
-      optionPlatsLegacy();
-      if (!opsAllowed('campaigns.campaigns', 'work')) cOut = { error: 'denied' };
-      else if (!DB.campaign_options.some(function (o) { return o.id === ca.p_option; })) cOut = { error: 'not-found' };
-      else {
-        var ck = [], cBad = false;
-        (ca.p_keys || []).forEach(function (x) { if (!String(x || '').trim()) return; var k = platKeyStub(x); if (!k) cBad = true; else if (ck.indexOf(k) < 0) ck.push(k); });
-        if (cBad) cOut = { error: 'bad-platform' };
-        else {
-          DB.campaign_option_platforms = (DB.campaign_option_platforms || []).filter(function (x) { return x.option_id !== ca.p_option; })
-            .concat(ck.map(function (k, i) { return { option_id: ca.p_option, platform: k, position: i + 1 }; }));
-          cOut = { ok: true, platforms: ck };
-        }
-      }
-      return Promise.resolve({ data: cOut, error: null });
-    }
-
     if (name === 'platforms_list' || name === 'platform_save' || name === 'platform_set_active' || name === 'platform_move' || name === 'platform_delete') {
       var pr = window.__refuseRpc && window.__refuseRpc[name];
       if (pr) return Promise.resolve({ data: null, error: { message: pr } });
@@ -15931,7 +15889,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       ['facebook', 'instagram', 'tiktok', 'xhs'].forEach(function (pl) {
         var g = before.filter(function (x) { return x.platform === pl && !after.some(function (y) { return y.url === x.url; }); });
         var c = after.filter(function (x) { return x.platform === pl && !before.some(function (y) { return y.url === x.url; }); });
-        var w = platNameStub(pl) || pl;
+        var w = { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' }[pl];
         if (g.length === 1 && c.length === 1) said.push(w + ': ' + g[0].url + ' \u2192 ' + c[0].url);
         else { g.forEach(function (x) { said.push(w + ' removed: ' + x.url); }); c.forEach(function (x) { said.push(w + ' added: ' + x.url); }); }
       });
@@ -16476,7 +16434,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           id: o.id, campaign: cc.title, campaign_zh: cc.title_zh, brand: cl.name,
           brief: cc.brief, brief_zh: cc.brief_zh, deliverable: cc.deliverable,
 
-          push_format: cc.push_format, platforms: optionPlatsOf(o), state: o.state,
+          push_format: cc.push_format, platforms: o.platforms, state: o.state,
           visit_date: o.visit_date, visit_time: o.visit_time,
           visit_location: o.visit_location, visit_pic: o.visit_pic,
           visit_pic_phone: o.visit_pic_phone, tracking_no: o.tracking_no,
@@ -16567,9 +16525,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var oP = DB.campaign_options.filter(function (o) { return o.id === args.p_option; })[0];
       if (!cP || cP.active === false || !oP || oP.creator_id !== cP.id) return Promise.resolve({ data: { error: 'not-found' }, error: null });
       if (['scheduled', 'posted'].indexOf(oP.state) < 0) return Promise.resolve({ data: { error: 'closed' }, error: null });
-      var pk = function (x) { return platKeyStub(x) || String(x || '').trim().toLowerCase(); };
-      var plat = optionPlatsOf(oP).split(',').map(function (x) { return x.trim(); })
-        .filter(function (x) { return x && x === pk(args.p_platform); })[0];
+      var pk = function (x) { var k = { rednote: 'xhs', xiaohongshu: 'xhs', xhs: 'xhs' }; x = String(x || '').trim().toLowerCase(); return k[x] || x; };
+      var plat = String(oP.platforms || '').split(',').map(function (x) { return x.trim(); })
+        .filter(function (x) { return x && pk(x) === pk(args.p_platform); })[0];
       if (!plat) return Promise.resolve({ data: { error: 'platform' }, error: null });
       var url = String(args.p_url || '').trim() || null;
       var hosts = { xhs: ['xiaohongshu.com', 'xhslink.com'], instagram: ['instagram.com'], tiktok: ['tiktok.com'], facebook: ['facebook.com', 'fb.watch', 'fb.com'] };
@@ -16771,7 +16729,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         mine = mine.filter(function (d) { return !d.hidden_at; });
         return {
           id: o.id, name: cr.name, followers: cr.followers, rate: o.rate,
-          platforms: optionPlatsOf(o), state: shown, is_replacement: o.is_replacement,
+          platforms: o.platforms, state: shown, is_replacement: o.is_replacement,
           visit_date: o.visit_date, visit_time: o.visit_time,
           visit_location: o.visit_location, visit_pic: o.visit_pic,
           visit_pic_phone: o.visit_pic_phone, tracking_no: o.tracking_no,
@@ -17747,8 +17705,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         });
         var by = function (slug) { return svc.filter(function (x) { return x.slug === slug; })[0]; };
         var role = function (r) { return svc.filter(function (x) { return x.spec && x.spec.role === r; }); };
-        var fee = function (p) { var x = role('platform').filter(function (y) { return platKeyStub(y.spec.platform) === p; })[0]; return x ? x : null; };
-        var NM = { get: platNameStub }, LN = { en: 'English', zh: 'Chinese', ms: 'Malay' };
+        var fee = function (p) { var x = role('platform').filter(function (y) { return y.spec.platform === p; })[0]; return x ? x : null; };
+        var NM = { meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' }, LN = { en: 'English', zh: 'Chinese', ms: 'Malay' };
         var rmw = function (n) { return 'RM ' + Number(n).toLocaleString('en-MY'); };
         var adsCost = function (b) {
           if (!(b > 0)) return 0;
@@ -17763,8 +17721,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!/^[0-9]{1,2}$/.test(String(sel.term == null ? '' : sel.term))) return { error: 'bad-term' };
         var term = Number(sel.term); if ([1, 3, 6, 12, 18, 24].indexOf(term) < 0) return { error: 'bad-term' };
         var meta = fee('meta') ? Number(fee('meta').rate) : 0;
-        var plats = (sel.platforms || []).map(platKeyStub).filter(function (p, i, a) { return p && a.indexOf(p) === i && fee(p); })
-          .sort(function (a, b) { return Number(fee(a).rate) - Number(fee(b).rate) || cardPlatPos(svc, a) - cardPlatPos(svc, b); });
+        var order = ['meta', 'tiktok', 'rednote', 'linkedin'];
+        var plats = order.filter(function (p) { return (sel.platforms || []).indexOf(p) > -1 && fee(p); })
+          .sort(function (a, b) { return Number(fee(a).rate) - Number(fee(b).rate) || order.indexOf(a) - order.indexOf(b); });
         var lines = [], req = [], cover = 0, hints = {};
         var L = function (o) { o.detail = o.detail || []; lines.push(o); };
         if (sel.plan) {
@@ -17787,11 +17746,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var det = [contents + ' content pieces per month: ' + words.join(' and ') + (mix.reel ? ', up to 60 seconds each' : '')];
           if (cover > 0) det.push('Advertising budget coverage up to ' + rmw(cover) + ' per month');
           det = det.concat(String(text[cover > 0 ? 'plans_ads_included' : 'plans_included'] || '').split('\n')).filter(function (d) { return d.trim(); });
-          var names = inn.map(function (p) { return NM.get(p); });
+          var names = inn.map(function (p) { return NM[p]; });
           L({ slug: plan.slug, kind: 'plan', basis: 'month', label: 'Social Media Services · Plan ' + sp.plan + ' (' +
             (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) + ')', detail: det, qty: 1, rate: Number(plan.rate) });
-          inn.forEach(function (p) { var f = fee(p); if (Number(f.rate) > meta) L({ slug: f.slug, kind: 'platform_in', basis: 'month', label: NM.get(p) + ' within the plan', qty: 1, rate: Number(f.rate) - meta }); });
-          plats.slice(slots).forEach(function (p) { var f = fee(p); L({ slug: f.slug, kind: 'platform', basis: 'month', label: 'Additional platform · ' + NM.get(p), qty: 1, rate: Number(f.rate) }); });
+          inn.forEach(function (p) { var f = fee(p); if (Number(f.rate) > meta) L({ slug: f.slug, kind: 'platform_in', basis: 'month', label: NM[p] + ' within the plan', qty: 1, rate: Number(f.rate) - meta }); });
+          plats.slice(slots).forEach(function (p) { var f = fee(p); L({ slug: f.slug, kind: 'platform', basis: 'month', label: 'Additional platform · ' + NM[p], qty: 1, rate: Number(f.rate) }); });
           var tot = contents;
           var ex = sel.extra && typeof sel.extra === 'object' ? sel.extra : {};
           var bad = false;
@@ -17810,7 +17769,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             langs.slice(1).forEach(function (l) { L({ slug: tr.slug, kind: 'translation', basis: 'month', label: 'Translation into ' + LN[l] + ', per content piece', qty: tot, rate: Number(tr.rate) }); });
           }
         } else {
-          plats.forEach(function (p) { var f = fee(p); L({ slug: f.slug, kind: 'platform', basis: 'month', label: 'Account management · ' + NM.get(p), qty: 1, rate: Number(f.rate) }); });
+          plats.forEach(function (p) { var f = fee(p); L({ slug: f.slug, kind: 'platform', basis: 'month', label: 'Account management · ' + NM[p], qty: 1, rate: Number(f.rate) }); });
         }
         if (!/^-?[0-9]{1,7}$/.test(String(sel.budget == null ? 0 : sel.budget))) return { error: 'bad-budget' };
         var budget = Number(sel.budget || 0);
@@ -18163,7 +18122,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           (wsel0.extra && typeof wsel0.extra === 'object' && Object.keys(wsel0.extra).length > 10)) return { error: 'bad-selection' };
         var wsel = {};
         ['mix', 'plan', 'term', 'budget'].forEach(function (k) { if (wsel0[k] != null && typeof wsel0[k] !== 'object') wsel[k] = wsel0[k]; });
-        if (Array.isArray(wsel0.platforms)) wsel.platforms = wsel0.platforms.map(platKeyStub).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort();
+        if (Array.isArray(wsel0.platforms)) wsel.platforms = wsel0.platforms.filter(function (v, i, a) { return ['meta', 'tiktok', 'rednote', 'linkedin'].indexOf(v) >= 0 && a.indexOf(v) === i; });
         if (Array.isArray(wsel0.langs)) wsel.langs = wsel0.langs.filter(function (v, i, a) { return ['en', 'zh', 'ms'].indexOf(v) >= 0 && a.indexOf(v) === i; });
         if (wsel0.translate === true && (wsel.langs || []).length > 1) wsel.translate = true;
         if (wsel0.extra && typeof wsel0.extra === 'object') wsel.extra = JSON.parse(JSON.stringify(wsel0.extra));
@@ -18184,8 +18143,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (!pl || !pl.spec || pl.spec.role !== 'plan' || pl.rate == null) out.push({ kind: 'plan', slug: sel.plan });
           else if (/^[0-9]{1,2}$/.test(String(sel.mix == null ? '' : sel.mix)) && Number(sel.mix) >= (Array.isArray(pl.spec.mix) ? pl.spec.mix.length : 1)) out.push({ kind: 'mix', slug: sel.plan });
         }
-        (Array.isArray(sel.platforms) ? sel.platforms : []).map(platKeyStub).filter(function (v, i, a) { return v && a.indexOf(v) === i; })
-          .forEach(function (k) { if (!svc.some(function (x) { return x.spec && x.spec.role === 'platform' && platKeyStub(x.spec.platform) === k && x.rate != null && x.active !== false; })) out.push({ kind: 'platform', slug: k }); });
+        (Array.isArray(sel.platforms) ? sel.platforms : []).filter(function (v, i, a) { return ['meta', 'tiktok', 'rednote', 'linkedin'].indexOf(v) >= 0 && a.indexOf(v) === i; })
+          .forEach(function (k) { if (!svc.some(function (x) { return x.spec && x.spec.role === 'platform' && x.spec.platform === k && x.rate != null && x.active !== false; })) out.push({ kind: 'platform', slug: k }); });
         if (sel.extra && typeof sel.extra === 'object') Object.keys(sel.extra).sort().forEach(function (k) {
           if (String(sel.extra[k] == null ? '0' : sel.extra[k]) === '0') return;
           var x = one(k); if (!x || !x.spec || x.spec.role !== 'content' || x.rate == null) out.push({ kind: 'extra', slug: k });
@@ -18218,6 +18177,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!qtCard) return qtOk({ error: 'no-card' });
         var cs = (qtCard.snapshot.services || []).filter(function (x) { return x.active !== false && x.spec; });
         var on = function (r) { return cs.filter(function (x) { return x.spec.role === r && x.rate != null; }); };
+        var pOrder = ['meta', 'tiktok', 'rednote', 'linkedin'];
         return qtOk(JSON.parse(JSON.stringify({ version: qtCard.version, valid_days: Number(appSet('quote_valid_days', qtToday) || 30),
           plans: on('plan').sort(function (a, b) { return a.spec.plan < b.spec.plan ? -1 : 1; }).map(function (x) {
             var txt = (qtCard.snapshot.text || {})[x.spec.ad_budget > 0 ? 'plans_ads_included' : 'plans_included'] || '';
@@ -18227,13 +18187,11 @@ function opsCodeRange(cid, period, ty, src, seq) {
           terms: [6, 12, 24],
           files: cs.filter(function (x) { return x.spec.role === 'addon' && qtWebOnce(x) && x.rate != null; }).sort(function (a, b) { return a.rate - b.rate; })
             .map(function (x) { return { slug: x.slug, name: x.name, covers: qtCovers(x) }; }),
-          platforms: on('platform').map(function (x) { return platKeyStub(x.spec.platform) || x.spec.platform; }).sort(function (a, b) { return cardPlatPos(cs, a) - cardPlatPos(cs, b); }),
+          platforms: on('platform').map(function (x) { return x.spec.platform; }).sort(function (a, b) { return pOrder.indexOf(a) - pOrder.indexOf(b); }),
           contents: on('content').sort(function (a, b) { return a.rate - b.rate; }).map(function (x) { return { slug: x.slug, name: x.name, kind: x.spec.kind, piece: qtPiece(x.spec.kind) }; }),
           budgets: on('ads').concat(on('booster')).map(function (x) { return x.spec.budget; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; }),
           verify: on('verify').map(function (x) { return { slug: x.slug, name: x.name,
-            platform: platKeyStub(x.spec.platform) || on('platform').map(function (m) { return m.spec.platform; })
-              .sort(function (a, b) { return cardPlatPos(cs, a) - cardPlatPos(cs, b); })
-              .filter(function (k) { var n = platNameStub(k); return n && new RegExp('\\b' + n + '\\b', 'i').test(x.name); }).map(platKeyStub)[0] || null }; }),
+            platform: x.spec.platform || ['meta', 'tiktok', 'rednote', 'linkedin'].filter(function (k) { return new RegExp('\\b' + { meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' }[k] + '\\b', 'i').test(x.name); })[0] || null }; }),
           koc: cs.filter(function (x) { return x.spec.role === 'koc'; }).sort(function (a, b) { return (a.spec.creators || 1e9) - (b.spec.creators || 1e9); })
             .map(function (x) { return { slug: x.slug, name: x.name, creators: x.spec.creators || null }; }),
           kol: (cs.filter(function (x) { return x.spec.role === 'kol'; })[0] || {}).slug || null,
@@ -18598,8 +18556,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if ('mix' in p) { if (!/^[0-9]$/.test(String(p.mix))) return { error: 'bad-selection' }; v.mix = String(p.mix); }
         if ('platforms' in p) {
           if (!Array.isArray(p.platforms)) return { error: 'bad-selection' };
-          v.platforms = p.platforms.map(platKeyStub).filter(function (x, i, a) { return x && a.indexOf(x) === i; })
-            .sort(function (a, b) { return cardPlatPos((snap && snap.services) || [], a) - cardPlatPos((snap && snap.services) || [], b); });
+          v.platforms = p.platforms.filter(function (x, i, a) { return ['meta', 'tiktok', 'rednote', 'linkedin'].indexOf(x) >= 0 && a.indexOf(x) === i; });
         }
         if ('extra' in p) {
           if (!p.extra || typeof p.extra !== 'object' || Object.keys(p.extra).length > 10) return { error: 'bad-extra' };
@@ -18658,7 +18615,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             once: pp.totals.once, term_rows: pp.totals.term_rows, currency: (pq.totals || {}).currency, fx: (pq.totals || {}).fx, layout: (pq.totals || {}).layout,
             ads: (pq.totals || {}).ads, ads_total: (pq.totals || {}).ads_total },
           card: { plans: psv.filter(function (x) { return x.spec.role === 'plan'; }).reduce(function (o, x) { o[x.slug] = Number(x.rate); return o; }, {}),
-            platforms: psv.filter(function (x) { return x.spec.role === 'platform'; }).reduce(function (o, x) { o[platKeyStub(x.spec.platform) || x.spec.platform] = Number(x.rate); return o; }, {}),
+            platforms: psv.filter(function (x) { return x.spec.role === 'platform'; }).reduce(function (o, x) { o[x.spec.platform] = Number(x.rate); return o; }, {}),
             files: psv.filter(function (x) { return x.spec.role === 'addon' && qtWebOnce(x); }).sort(function (a, b) { return a.rate - b.rate; })
               .map(function (x) { return { slug: x.slug, name: x.name, rate: Number(x.rate) }; }),
             terms: pterms.map(function (m) { return { months: m, pct: Number(qtTermPct(pset, m) || 0) }; }) },
@@ -18709,7 +18666,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (!cc) return qtOk({ error: 'no-card' });
         var csel = qsChangeSel(cq.selection, args.p_sel, cc.snap);
         if (csel.error) return qtOk(csel);
-        var cNorm = function (x) { var y = JSON.parse(JSON.stringify(x || {})); y.platforms = (y.platforms || []).map(function (k) { return platKeyStub(k) || k; }).filter(function (k, i, a) { return a.indexOf(k) === i; }).sort(); return JSON.stringify(Object.keys(y).sort().reduce(function (o, k) { o[k] = y[k]; return o; }, {})); };
+        var cNorm = function (x) { var y = JSON.parse(JSON.stringify(x || {})); y.platforms = (y.platforms || []).slice().sort(); return JSON.stringify(Object.keys(y).sort().reduce(function (o, k) { o[k] = y[k]; return o; }, {})); };
         if (cNorm(csel) === cNorm(cq.selection)) return qtOk({ error: 'unchanged' });
         var cp = qtFxOut(qtCompose(cc.snap, csel, cq.source !== 'website'), cc.fx);
         if (cp.error) return qtOk({ error: cp.error });
@@ -21659,7 +21616,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var mo = (e.freq || 'monthly') === 'monthly', n = Math.max(1, Number(e.months || 1));
             if ((mo && cyc <= n) || (!mo && cyc === 1)) {
               var u = Math.round(Number(e.budget != null ? e.budget : e.amount || 0) * 100) / 100;
-              if (u > 0) out.push({ label: qtLineLabel(tot, { brand: e.brand, label: 'Advertising budget · ' + (platNameStub(e.platform) || (e.platform ? String(e.platform).charAt(0).toUpperCase() + String(e.platform).slice(1).toLowerCase() : 'Other')) }), qty: 1, unit: u, sst: 0 });
+              if (u > 0) out.push({ label: qtLineLabel(tot, { brand: e.brand, label: 'Advertising budget · ' + ({ meta: 'Meta', tiktok: 'TikTok', google: 'Google', xhs: 'rednote', rednote: 'rednote' }[String(e.platform || '').toLowerCase()] || 'Other') }), qty: 1, unit: u, sst: 0 });
             }
           });
           return out;
