@@ -675,8 +675,7 @@
           var row = document.createElement('div');
           row.className = 'svc-row doc-row' + fc;
           row.innerHTML =
-            /* The report's own name, as its cover and file print it: the first
-               kind was stored as Social Media Report (2026-09-27). */
+            /* The report's own name, as its cover and file print it. */
             led('reports', '<b>' + esc(monthOf(v.period_start, v.period_end)) + '</b><small>' +
               parts([SMR && SMR.titleOf ? SMR.titleOf(v) : v.title, niceDate(v.published_at)]) + '</small>') +
             '<span class="svc-rate svc-amt">' + esc('v' + v.version_no) + '</span>' +
