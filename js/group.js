@@ -143,6 +143,8 @@
   function table(rowClass, heads, extraClass) {
     var t = document.createElement('div');
     t.className = 'crm-table softpanel' + (extraClass ? ' ' + extraClass : '');
+    /* A list whose group names what its rows hold takes no head of its own. */
+    if (!heads || !heads.length) return t;
     var h = document.createElement('div');
     h.className = 'crm-head ' + rowClass;
     h.innerHTML = heads.map(function (x) {

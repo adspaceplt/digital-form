@@ -243,7 +243,7 @@
         how().forEach(function (h) { wrap(h, R - M, 8.5, font).forEach(function (ln) { need(11); text(ln, M, y, 8.5, font, mute); y -= 11; }); });
 
         D.letterFoot(pn, pages, doc.serial || 'PREVIEW', '', opts.extraPages ? pages.length + opts.extraPages : 0);
-        if (opts.draft) pages.forEach(function (pg) { D.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', fonts.font); });
+        if (opts.draft) D.draftMark(pages, fonts.font);
         D.meta(pdf, String(doc.serial || 'PREVIEW'), contract ? 'Employment Contract' : 'Employment Offer');
         return { pdf: pdf, pages: pages, fonts: fonts, logo: logo, PDF: PDF };
       });

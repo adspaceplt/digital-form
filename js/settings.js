@@ -1051,6 +1051,7 @@
       if (sw && (sw.getAttribute('aria-checked') === 'true') === on) sw.click();
     }, row);
   }
+  function narrowRows() { return Boolean(window.matchMedia && window.ADSPACE_TABBAR && window.matchMedia(window.ADSPACE_TABBAR).matches); }
   function rowHtml(r) {
     var next = nextLine(r.id);
     var ctl = r.kind === 'switch'
@@ -1062,6 +1063,10 @@
         ? '<button class="btn btn-sm" type="button" data-a="' + r.id + '">' + esc(r.act) + '</button>'
       : r.kind === 'lock'
         ? '<span class="stg-lock" role="img" aria-label="' + esc(r.name) + ': locked">' + LOCK + '</span>'
+      /* On a phone a row's Edit is its pen alone, as every list's is, so
+         the row's name and line keep the width (QR, 2026-12-09). */
+      : r.kind === 'edit' && narrowRows()
+        ? '<button class="iconbtn" type="button" data-a="' + r.id + '" aria-label="Edit ' + esc(r.name) + '" title="Edit">' + PEN + '</button>'
       : r.kind === 'edit'
         ? '<button class="btn btn-sm" type="button" data-a="' + r.id + '" aria-label="Edit ' + esc(r.name) + '">' + PEN + 'Edit</button>'
         : '<button class="btn btn-sm" type="button" data-a="' + r.id + '" aria-label="Open ' + esc(r.name) + '">Open' + CHEV + '</button>';

@@ -842,7 +842,7 @@
 
     // The foot on every page; a preview is a draft over every page.
     docs.letterFoot(pn, pages, q.ref, '', opts.extraPages ? pages.length + opts.extraPages : 0);
-    if (opts.draft) pages.forEach(function (pg) { docs.watermark(pg, 'DRAFT (INTERNAL USE ONLY)', fonts.font); });
+    if (opts.draft) docs.draftMark(pages, fonts.font);
     return { page: formPage, boxes: boxes };
   }
 
