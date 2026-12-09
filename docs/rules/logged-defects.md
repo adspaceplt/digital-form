@@ -176,3 +176,5 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   loaded while the release's affected suites ran, twice, and passed alone
   at once; the same load-time cause as the Analytics and Settings entries
   above. Held here until it ships.
+- 2026-12-09 (MYT), the affected run on `claude/perf-held-time` with main 760c3e37 merged in, in code the release does not touch (each fails on main alone): `policies` ("every table whose policies ask a level is in the map: handbook_texts", #1829), `idguard` ("lower(name) = lower(…): schema.sql department_save(text, text, boolean, jsonb) 0 → 1") and `guardself` with it, `weight` ("careers within its budget of 286.1 KB: 0.1 KB over"). Held here until each ships.
+- 2026-12-09 (MYT), the affected run on `claude/perf-held-time` after tests main merged in, in code the release does not touch (no PDF changed): `pdfreal` ("it names its reference, client, quotation, period and state, the lines kept with their notes, and the arrangements", the Work Order PDF). Held here until it ships.
