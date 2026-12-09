@@ -221,10 +221,10 @@
   }
 
   // ---- Words ------------------------------------------------------------------
-  var PLATFORM_WORD = {
-    facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', rednote: 'rednote', xhs: 'rednote',
-    youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', threads: 'Threads', wechat: 'WeChat', other: 'Other'
-  };
+  /* A platform's word and key: Settings' one list (`ADspaceAPI`, read
+     before a report is drawn), a key it does not hold as written. */
+  function platformWord(k) { var A = window.ADspaceAPI; return A && A.platformWord ? A.platformWord(k) : String(k || ''); }
+  function platformKey(k) { var A = window.ADspaceAPI; return A && A.platformKey ? A.platformKey(k) : String(k || ''); }
   /* A chart's platforms in their own colours (the user, 2026-10-06: greys
      side by side could not be told apart; the brand is monochrome, the
      platforms are not). Facebook and Instagram reported together take
@@ -240,7 +240,7 @@
   var PLAT_COLOR = {
     facebook: '#4F84C4' /* Marina 17-4041 */, instagram: '#FF6F61' /* Living Coral 16-1546 */,
     meta: '#6667AB' /* Very Peri 17-3938 */,
-    tiktok: '#939597' /* Ultimate Gray 17-5104 */, rednote: '#BF1932' /* True Red 19-1664 */, xhs: '#BF1932',
+    tiktok: '#939597' /* Ultimate Gray 17-5104 */, xhs: '#BF1932' /* True Red 19-1664 */,
     youtube: '#9B1B30' /* Chili Pepper 19-1557 */, linkedin: '#0F4C81' /* Classic Blue 19-4052 */,
     x: '#939597', threads: '#939597', wechat: '#88B04B' /* Greenery 15-0343 */
   };
@@ -250,10 +250,10 @@
     var used = {}, extra = 0;
     return groups.map(function (g) {
       var plats = {};
-      (g.accounts || []).forEach(function (a) { plats[a.platform] = true; });
+      (g.accounts || []).forEach(function (a) { plats[platformKey(a.platform)] = true; });
       var first = g.accounts[0] || {};
       var c = plats.facebook && plats.instagram ? PLAT_COLOR.meta :
-        first.platform === 'other' ? NAME_COLOR[String(first.platform_name || '').trim().toLowerCase()] : PLAT_COLOR[first.platform];
+        first.platform === 'other' ? NAME_COLOR[String(first.platform_name || '').trim().toLowerCase()] : PLAT_COLOR[platformKey(first.platform)];
       while (!c || used[c]) { c = MORE_COLOR[extra % MORE_COLOR.length]; extra++; if (extra > MORE_COLOR.length * 2) break; }
       used[c] = true;
       return c;
@@ -269,7 +269,7 @@
     own = RENAMED[own] || own;
     if (own) return own;
     if (a.platform === 'other' && String(a.account_name || '').trim()) return String(a.account_name).trim();
-    return PLATFORM_WORD[a.platform] || a.platform || '';
+    return platformWord(a.platform);
   }
   var NAME_COLOR = { douyin: '#111111', '抖音': '#111111', pinterest: '#E60023', '大众点评': '#FF6633' };
   var TYPE_WORD = {
@@ -538,7 +538,7 @@
      never added across platforms and their results are not the same kind. */
   var AD_PLATS = [['meta', 'Meta'], ['tiktok', 'TikTok']];
   function adPlat(a) { return a && a.platform === 'tiktok' ? 'tiktok' : 'meta'; }
-  function adPlatWord(k) { return k === 'tiktok' ? 'TikTok' : 'Meta'; }
+  function adPlatWord(k) { return platformWord(k === 'tiktok' ? 'tiktok' : 'meta'); }
   function adsModel(snap) {
     var rep = snap.report || {};
     var T0 = rep.ads_totals || {};
@@ -2369,7 +2369,7 @@
 
   window.ADspaceSmReport = {
     render: render, model: model, topOf: topOf, fileName: fileName, periodWord: periodWord, titleOf: titleOf, resultWord: resultWord, perThousand: perThousand, cprOf: cprOf, roasOf: roasOf, roasWord: roasWord, shortResult: shortResult, adName: adName,
-    engOf: engOf, growthOf: growthOf, fmt: fmt, PLATFORM_WORD: PLATFORM_WORD, platWord: platWord, TYPE_WORD: TYPE_WORD, METRIC_WORD: METRIC_WORD, METRICS: METRICS,
+    engOf: engOf, growthOf: growthOf, fmt: fmt, platWord: platWord, TYPE_WORD: TYPE_WORD, METRIC_WORD: METRIC_WORD, METRICS: METRICS,
     AD_PLATS: AD_PLATS, adPlat: adPlat, adPlatWord: adPlatWord, pointTree: pointTree,
     thumbsFor: thumbsFor, thumbSeed: thumbSeed, isThumbKey: isThumbKey
   };
