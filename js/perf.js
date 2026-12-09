@@ -1145,7 +1145,7 @@
       if (r.status === 'released' && open) {
         title = 'Your review is ready';
         /* Raise a query is hidden until asked for (js/config.js ADspaceHidden). */
-        line = ADspaceHidden.perfquery ? 'Acknowledge it by ' + dUntil + '. It becomes final then.'
+        line = ADspaceHidden.perfquery ? 'Acknowledge it by ' + dUntil + '. It will become final then.'
           : 'Acknowledge it, or raise a query on any part of it by ' + dUntil + '. With no query by then, it becomes final.';
         acts = '<button class="btn btn-sm btn-go" id="pvAck" type="button">Acknowledge</button>' +
                (ADspaceHidden.perfquery ? '' : '<button class="btn btn-sm" id="pvDisputeGo" type="button">Raise a query</button>');
