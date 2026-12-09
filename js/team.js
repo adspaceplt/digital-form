@@ -1603,11 +1603,11 @@
 
   /* A group's refusals in the team's words (A USER GROUP DELETED, 2026-11-17). */
   var GROUP_DEL_SAID = {
-    'admin-only': 'Only an admin can delete a user group. Please ask an admin.',
-    'super-only': 'Only the super admin can delete an admin group or move colleagues into one. Please ask the super admin.',
-    fixed: 'The Admin group cannot be deleted.',
+    'admin-only': 'Only an admin can delete a role. Please ask an admin.',
+    'super-only': 'Only the super admin can delete an admin role or move colleagues into one. Please ask the super admin.',
+    fixed: 'The Director role cannot be deleted.',
     'not-found': 'This group no longer exists.',
-    'no-target': 'Choose a group for its members.',
+    'no-target': 'Choose a role for its colleagues.',
     'last-admin': 'This is the last admin with access. Make another colleague admin first.'
   };
 
@@ -3656,7 +3656,7 @@
         return row(t[1], '', lv(t[0], r[t[0]] ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], t[1]));
       }).join('') +
       row('Clients they see', '', lv('client_scope', r.client_scope === 'own' ? 'own' : 'all', [['all', SCOPE_WORD.all], ['own', SCOPE_WORD.own]], 'Clients they see'))
-        : '<ul class="agsays"><li>' + esc(roleSumText(r)) + '</li></ul>');
+        : '<ul class="agsays"><li>' + esc(roleSumText(r).replace(/^This group/, r.name)) + '</li></ul>');
     $('roleRename').hidden = $('roleDelete').hidden = !(amAdmin() && !adminGroup(r));
     $('roleFixedEdit').hidden = !(amAdmin() && !cellGroup(r) && !adminGroup(r));
     Array.prototype.forEach.call(box.querySelectorAll('select[data-role-key]'), function (sel) {
@@ -3715,7 +3715,7 @@
       window.ADspaceConfirm.ask({
         title: 'Add role', go: 'Add', wait: true, opener: opener,
         fields: [{ name: 'name', label: 'Name', required: true },
-          { name: 'from', label: 'Start from', choices: [['', 'No access']].concat(from.map(function (r) { return [r.slug, r.name]; })) }]
+          { name: 'from', label: 'Start from', required: false, choices: [['', 'No access']].concat(from.map(function (r) { return [r.slug, r.name]; })) }]
       }, function (v) {
         return Promise.resolve(db.rpc('access_role_add', { p_name: v.name, p_from: v.from || null })).then(function (q) {
           var a = q && q.data;
