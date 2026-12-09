@@ -1378,24 +1378,28 @@
      Bukku's change log. Each saved edit after issue is an entry, R{n}, its
      day and colleague and what changed, with its PDF as it was; Issued is
      the quotation as it first went out. The versions list is Reports'. */
+  /* What changed, as HTML: a figure and a short part hold together on a
+     narrow screen (`.nb`), a line's long name wraps. */
   function changeWords(sm, q) {
     if (!sm) return '';
     var cur = curOf(q) + ' ', out = [];
-    var money = function (v) { return v == null ? 'none' : cur + rm(v); };
-    (sm.added || []).forEach(function (l) { out.push('Added ' + l); });
-    (sm.removed || []).forEach(function (l) { out.push('Removed ' + l); });
+    var nb = function (t) { return '<span class="nb">' + esc(t) + '</span>'; };
+    var money = function (v) { return nb(v == null ? 'none' : cur + rm(v)); };
+    var move = function (a, b) { return a + ' → ' + b; };
+    (sm.added || []).forEach(function (l) { out.push(esc('Added ' + l)); });
+    (sm.removed || []).forEach(function (l) { out.push(esc('Removed ' + l)); });
     /* A line's amount where it moved, else its months or quantity; months
        moved by the term alone are said once, as the term. */
     (sm.changed || []).forEach(function (c) {
-      if (c.was !== c.is) out.push(c.label + ' ' + money(c.was) + ' → ' + money(c.is));
-      else if (c.qty) out.push(c.label + ' quantity ' + c.qty.was + ' → ' + c.qty.is);
-      else if (c.months && !sm.term) out.push(c.label + ' ' + c.months.was + ' → ' + c.months.is + ' months');
+      if (c.was !== c.is) out.push(esc(c.label) + ' ' + move(money(c.was), money(c.is)));
+      else if (c.qty) out.push(esc(c.label) + ' ' + nb('quantity ' + c.qty.was + ' → ' + c.qty.is));
+      else if (c.months && !sm.term) out.push(esc(c.label) + ' ' + nb(c.months.was + ' → ' + c.months.is + ' months'));
     });
-    if (sm.month) out.push('Monthly ' + money(sm.month.was) + ' → ' + money(sm.month.is));
-    if (sm.once) out.push('One-time ' + money(sm.once.was) + ' → ' + money(sm.once.is));
-    if (sm.term) out.push('Term ' + (sm.term.was || 'none') + ' → ' + (sm.term.is || 'none') + ' months');
-    if (sm.terms) out.push('Terms changed');
-    if (sm.valid && sm.valid.is) out.push('Valid until ' + window.ADspaceClock.date(sm.valid.is));
+    if (sm.month) out.push(nb('Monthly') + ' ' + move(money(sm.month.was), money(sm.month.is)));
+    if (sm.once) out.push(nb('One-time') + ' ' + move(money(sm.once.was), money(sm.once.is)));
+    if (sm.term) out.push(nb('Term ' + (sm.term.was || 'none') + ' → ' + (sm.term.is || 'none') + ' months'));
+    if (sm.terms) out.push(nb('Terms changed'));
+    if (sm.valid && sm.valid.is) out.push(nb('Valid until ' + window.ADspaceClock.date(sm.valid.is)));
     return out.join(' · ');
   }
   var HIST = null;
@@ -1429,7 +1433,7 @@
         var ch = changeWords(v.summary, q);
         return '<div class="rp-vrow" data-n="' + esc(v.n) + '">' +
           '<span class="rp-name"><b>' + (v.n ? 'R' + esc(v.n) : 'Issued') + '</b><small>' + meta.join(' · ') + '</small>' +
-          (ch ? '<small>' + esc(ch) + '</small>' : '') + '</span>' +
+          (ch ? '<small>' + ch + '</small>' : '') + '</span>' +
           '<span class="rp-vact"><button class="btn btn-sm" type="button" data-a="vpdf">' + window.ADspaceIcons.glyph('file') + 'Download</button></span></div>';
       }).join('');
       Array.prototype.forEach.call(list.querySelectorAll('[data-a="vpdf"]'), function (b) {
