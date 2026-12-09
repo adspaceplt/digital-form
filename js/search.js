@@ -513,7 +513,7 @@
           id: 'candidate-' + c.id, name: c.name, code: '',
           meta: [c.position, c.request_ref],
           open: function () {
-            var url = '/admin/?s=team&tab=hiring&candidate=' + encodeURIComponent(c.id);
+            var url = '/admin/?s=hiring&candidate=' + encodeURIComponent(c.id);
             history.replaceState(null, '', url);
             go(url, 'team');
             /* Team opens on the tab last used; a candidate is on Hiring. */
