@@ -503,8 +503,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   refused row queued afresh when the sheet's setting is saved; Google asked
   with a 20-second limit); nothing
   claimed while `GOOGLE_SHEETS_REFRESH_TOKEN` is unset
-  (`docs/GOOGLE-SHEETS-SETUP.md`). Settings, Clients: Creator payments sheet
-  (`team.settings`; `creator_sheet_get`, `creator_sheet_set`: a Sheets link
+  (`docs/GOOGLE-SHEETS-SETUP.md`). Settings, Work, Creators: Creator payments, the sheet's
+  last part under its days (`team.settings`; `creator_sheet_get`, `creator_sheet_set`: a Sheets link
   read for its ID, `bad-sheet`, `bad-tab`; filed under Creator payments
   sheet), whose save asks `creator-mail` `check` (as the colleague) how
   many headers will be filled. The pay sheet reads each set's Creator payments sheet

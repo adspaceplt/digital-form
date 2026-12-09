@@ -468,11 +468,21 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   default), 1 to 10 questions in order each with an optional follow-up and
   good-answer guidance, and the four English weights adding to 100
   (`voice_set_check`); each save a new dated version (`voice_set_save`),
-  each screening recording the version it used (`template_id`). The seed
+  each screening recording the version it used (`template_id`). A set may
+  inform one interview scorecard (`voice_sets.scorecard_id`, on delete set
+  null; Link scorecard in its ⋯, `voice_set_scorecard`), each question one
+  of its criteria (`criterion`, kept only where chosen); the score sheet then
+  reads under each criterion the latest screening's ratings on its
+  questions (Voice screening: 4/5 on Q2; `hiring_outcome_of` `voice`),
+  advice only, never a score (VOICE SCORECARD LINK, QR, 9 Dec). The seed
   is the tests repository's (`seed/voice-sets.json`), never the schema's.
   The agent takes no client override (all off, Text only included: the
   browser cannot skip the voice, the English assessment or the declaration
   rule); the browser holds the signed link and the call's token alone.
+- End call on /careers/ asks first (QR, 9 Dec): End the screening?, End in
+  red, Keep talking the way back to the call untouched (`js/confirm.js`,
+  lazy with `js/voice.js`); a call that ends by itself takes the question
+  down. No Pause (`voicecand`).
   The edge functions: `voice-start` (anon by the page's key; the signed
   link minted server-side), `voice-tool` (the agent's `get_screening`,
   the set's words server-side, `next_question` and `record_answer`, by

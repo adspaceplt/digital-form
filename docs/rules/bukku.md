@@ -268,7 +268,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (`/banking/expenses`, kind `expense`, paid on its date), each with the
   account Bukku names (`category`, `categoryOf`) (CASH FLOW, 2026-12-01).
   Payroll never enters the portal: its accounts are left out at the read
-  (Settings, Accounting: Accounts left out of the portal, Manage;
+  (Settings, Accounting, Bukku: its sheet's last part, Accounts left out of the portal, Manage;
   `payments_left_out`, app_settings `bukku_left_out:{id}`, the chart's
   payroll names until saved; a payroll line dropped before anything is
   kept or logged, a document of payroll alone never kept, what was kept

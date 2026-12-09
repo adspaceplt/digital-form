@@ -62,8 +62,8 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
 - Fee and net are HitPay's (`fees` on the succeeded payment); none reported
   leaves the net blank, never guessed.
 - Ways to pay: HitPay's API lists none of a business's methods, so the ones
-  switched on are Settings, Accounting, Payment methods
-  (`bukku_settings.pay_methods`, `pos_methods`, `pos_methods_set`; none set
+  switched on are Settings, Accounting, Payments (its second part, beside
+  the account; `bukku_settings.pay_methods`, `pos_methods`, `pos_methods_set`; none set
   is all three). New payment offers only those, `pos_open` refuses any other
   (`method-off`), and Undo asks HitPay only for those still on. A 422 on
   `payment_methods.{n}` switches that method off by the service role
