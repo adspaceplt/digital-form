@@ -952,7 +952,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   in the Services pane (`#crmWorkOrders`, the quotation rows' shape:
   reference over From {quotation}, the period, the state, one act: Issue
   on a draft, else Preview PDF; Mark completed and Reopen in its ⋯);
-  its PDF the internal template (ALP), DRAFT over a draft
+  its PDF the internal template (ALP), DRAFT over a draft, drawn in the
+  report's φ scale (white cells under a #f2f2f2 title row): the facts two
+  pairs a row (Person in charge among them), the scope No. · Service ·
+  Quantity · Term with a line's inclusions as points under its name and
+  lines named for an account (`@handle · …`) grouped under it, the
+  arrangements a label beside its words (QR, 2026-12-08)
   (`tests/workorders.js`, `workordersql.js`, `pdfreal`).
 
 ## Components
