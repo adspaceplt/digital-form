@@ -38,6 +38,9 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
   colleague; a request HitPay will not delete was paid meanwhile and is not
   cancelled. Undo opens it again under the same reference with a fresh
   HitPay link (`reopen`), before payment alone.
+- A cancelled or expired link's ⋯ holds Remove (`pos_remove`): it leaves
+  `pos_list`, Undo brings it back, and `pos_check` refuses every act on it;
+  a waiting or paid link is never removed.
 - On paid: an invoice's payment goes to Bukku as a draft (`/sales/payments`,
   `link_items` to the invoice, `deposit_items` into the account Settings,
   Accounting, Payments deposited to names, `bukku_settings.pay_account`),

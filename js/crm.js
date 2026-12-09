@@ -4935,7 +4935,7 @@
       if ((q && q.error) || d.error) { msg('crmBrandNote', brandSaid(q, d), 'err'); return; }
       msg('crmBrandNote', '');
       loadBrands(c);
-      var host = $('crmWlBrands');
+      var host = $('crmWlBrands') && $('crmWlBrands').querySelector('[data-m="list"]');
       if (!back && host) window.ADspaceAdmin.undoHere(b.name + ' removed.', function () { brandRemove(c, b, true); }, host);
     }).catch(function (e) { msg('crmBrandNote', (e && e.message) || 'Not saved.', 'err'); });
   }

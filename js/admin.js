@@ -9531,7 +9531,7 @@
     wireLinkMenu(row);
   }
   function linkMenu(host, l, at) {
-    host.insertAdjacentHTML('beforeend', '<span class="team-act">' + linkMenuHtml(l.active === false) + '</span>');
+    host.insertAdjacentHTML('beforeend', '<span class="team-act pr-act">' + linkMenuHtml(l.active === false) + '</span>');
     wireLinkActs(host, l, at || null);
   }
 
