@@ -7054,6 +7054,11 @@ begin
   end if;
 end $$;
 
+-- Re-run guard (departments by id, 2026-12-09): the review sheet's department,
+-- dropped by 2026-12-09-departments-by-id.sql below, stands again for the
+-- move that follows, which reads it; that file drops it again.
+alter table public.perf_people add column if not exists department text;
+
 /* (1) What the review sheet held moves to the team row, once. */
 update public.team_members t
    set department = coalesce(t.department, pp.department),
@@ -88152,7 +88157,9 @@ grant execute on function public.quotation_invoice_prep(uuid, integer, text) to 
 create or replace function public.creator_totals(p_creator uuid)
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
-declare v_pay boolean := public.ops_granted('campaigns.pay', 'view'); v_camp boolean := public.allowed('campaigns.campaigns', 'view');
+declare v_pay boolean := public.ops_granted('campaigns.pay', 'view');
+        -- What clients were billed is the client's price: `campaigns.rate` too.
+        v_camp boolean := public.allowed('campaigns.campaigns', 'view') and public.allowed('campaigns.rate', 'view');
         v_admin boolean := public.perf_is_admin();
 begin
   if (public.ops_me()).id is null or not public.allowed('campaigns.creators', 'view') then return jsonb_build_object('error', 'denied'); end if;
@@ -93914,7 +93921,38 @@ create policy campaign_option_platforms_read on public.campaign_option_platforms
 
 /* A booking's platforms as keys, each once, in the order given; a word the
    list does not hold is refused. */
+create or replace function public.campaign_options_platforms()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_keys text[] := '{}';
+  v_s text; v_k text;
+begin
+  if tg_op = 'UPDATE' and new.platforms is not distinct from old.platforms then return new; end if;
+  foreach v_s in array string_to_array(coalesce(new.platforms, ''), ',') loop
+    if btrim(v_s) = '' then continue; end if;
+    v_k := public.platform_key(v_s);
+    if v_k is null then raise exception 'bad-platform' using errcode = '23514'; end if;
+    if not v_k = any (v_keys) then v_keys := v_keys || v_k; end if;
+  end loop;
+  new.platforms := array_to_string(v_keys, ', ');
+  return new;
+end $$;
+revoke all on function public.campaign_options_platforms() from public, anon, authenticated;
 
+create or replace function public.campaign_options_platforms_sync()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' and new.platforms is not distinct from old.platforms then return null; end if;
+  delete from public.campaign_option_platforms c where c.option_id = new.id;
+  insert into public.campaign_option_platforms (option_id, platform, position)
+  select new.id, btrim(s), n from unnest(string_to_array(coalesce(new.platforms, ''), ',')) with ordinality u(s, n)
+   where btrim(s) <> ''
+  on conflict do nothing;
+  return null;
+end $$;
+revoke all on function public.campaign_options_platforms_sync() from public, anon, authenticated;
 
 drop trigger if exists campaign_options_platforms on public.campaign_options;
 create trigger campaign_options_platforms before insert or update on public.campaign_options
@@ -105348,6 +105386,158 @@ create unique index if not exists assets_serial_uidx
   on public.assets (upper(btrim(serial))) where btrim(coalesce(serial, '')) <> '';
 
 -- END OF UNIQUE KEYS AND CODES BY KIND
+
+-- ============================================================================
+-- THE CLIENT'S PRICE ON A BOOKING, SET AND WITHHELD BY THE SERVER (2026-12-09)
+-- ============================================================================
+-- BOOKING RATE (2026-12-09-booking-rate-server-side.sql)
+
+/* The creator's list price for a booking, in the client's billing
+   currency: S$ at `fx_sgd` for a Singapore client billed in S$ (null where
+   the rate is unset), as the page's `rateFromList` reads it. */
+create or replace function public.campaign_option_list_rate(p_campaign uuid, p_creator uuid)
+returns numeric language sql stable security definer set search_path = public as $$
+  select case
+           when public.client_bill_market(cl.market, cl.bill_sgd) = 'SG'
+             then round(cr.client_rate / nullif(public.app_setting('fx_sgd', (now() at time zone public.agency_tz())::date), 0), 2)
+           else cr.client_rate end
+    from public.creators cr
+    left join public.campaigns cm on cm.id = p_campaign
+    left join public.clients cl on cl.id = cm.client_id
+   where cr.id = p_creator and public.allowed('campaigns.creators', 'view')
+$$;
+/* Kept by `authenticated`: the guard below runs as the caller. */
+revoke all on function public.campaign_option_list_rate(uuid, uuid) from public, anon;
+grant execute on function public.campaign_option_list_rate(uuid, uuid) to authenticated;
+
+/* A browser's write of the price: below `campaigns.rate` Edit an insert
+   takes the list price and an update of it is refused. Security invoker,
+   so a write made inside a security definer function (current_user its
+   owner) is that function's to ask. */
+create or replace function public.campaign_options_rate_guard()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user <> 'authenticated' then return new; end if;
+  if public.allowed('campaigns.rate', 'work') then return new; end if;
+  if tg_op = 'INSERT' then
+    new.rate := public.campaign_option_list_rate(new.campaign_id, new.creator_id);
+    if new.rate is null or new.rate <= 0 then
+      raise exception 'This creator has no client rate. Set the rate in the Creators List.' using errcode = 'P0001', hint = 'rate-unset';
+    end if;
+    return new;
+  end if;
+  if new.rate is distinct from old.rate then
+    raise exception 'You do not have permission to change the client rate. Please ask an admin.'
+      using errcode = '42501', hint = 'rate-denied';
+  end if;
+  return new;
+end $$;
+revoke all on function public.campaign_options_rate_guard() from public, anon;
+drop trigger if exists campaign_options_rate_guard on public.campaign_options;
+create trigger campaign_options_rate_guard before insert or update on public.campaign_options
+  for each row execute function public.campaign_options_rate_guard();
+
+/* The client's price on each booking of a campaign (every campaign where
+   null), in the caller's client scope; `denied` below `campaigns.rate`
+   View. */
+create or replace function public.campaign_option_rates(p_campaign uuid default null)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  v_free boolean;
+begin
+  if me.id is null or not public.allowed('campaigns.campaigns', 'view') or not public.allowed('campaigns.rate', 'view') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  v_free := public.client_scope_free('view');
+  return jsonb_build_object('ok', true, 'rates', coalesce((
+    select jsonb_object_agg(o.id::text, o.rate)
+      from public.campaign_options o
+     where (p_campaign is null or o.campaign_id = p_campaign)
+       and (v_free or public.client_scope_ok('campaign', o.campaign_id, 'view'))), '{}'::jsonb));
+end $$;
+revoke all on function public.campaign_option_rates(uuid) from public, anon;
+grant execute on function public.campaign_option_rates(uuid) to authenticated;
+
+/* Sets the client's price on one booking: `campaigns.rate` Edit, Campaigns
+   at Edit, the client in the caller's scope. */
+create or replace function public.campaign_option_rate_set(p_option uuid, p_rate numeric)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me public.team_members := public.ops_me();
+  o public.campaign_options;
+begin
+  if me.id is null or not public.allowed('campaigns.campaigns', 'work') or not public.allowed('campaigns.rate', 'work') then
+    return jsonb_build_object('error', 'denied');
+  end if;
+  if p_rate is null or p_rate <= 0 or p_rate > 1000000 then return jsonb_build_object('error', 'bad-rate'); end if;
+  select * into o from public.campaign_options where id = p_option for update;
+  if o.id is null or not (public.client_scope_free('work') or public.client_scope_ok('campaign', o.campaign_id, 'work')) then
+    return jsonb_build_object('error', 'not-found');
+  end if;
+  /* Once the client has agreed at a price, that price stands. */
+  if o.state not in ('option', 'shortlisted', 'backup') then return jsonb_build_object('error', 'agreed'); end if;
+  update public.campaign_options set rate = round(p_rate, 2) where id = o.id;
+  return jsonb_build_object('ok', true, 'rate', round(p_rate, 2), 'was', o.rate);
+end $$;
+revoke all on function public.campaign_option_rate_set(uuid, numeric) from public, anon;
+grant execute on function public.campaign_option_rate_set(uuid, numeric) to authenticated;
+
+/* The column withheld from a browser: every other column granted. */
+do $$
+declare cols text;
+begin
+  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into cols
+    from information_schema.columns
+   where table_schema = 'public' and table_name = 'campaign_options' and column_name <> 'rate';
+  revoke select on table public.campaign_options from anon, authenticated;
+  execute format('grant select (%s) on table public.campaign_options to authenticated', cols);
+end $$;
+
+/* The part, its module, and every role and colleague written afresh;
+   only `campaigns.rate` may move. */
+do $$
+declare
+  v_before jsonb;
+  v_after jsonb;
+  v_diff text;
+begin
+  select coalesce(jsonb_object_agg(m.id::text || '|' || k.key || '|' || l.lv, public.allowed_of(m.id, k.key, l.lv)), '{}'::jsonb)
+    into v_before
+    from public.team_members m
+    cross join (select distinct e.key from public.team_members x cross join lateral jsonb_object_keys(coalesce(x.access, '{}'::jsonb)) e(key)
+                union select a.key from public.access_keys a) k
+    cross join (values ('view'), ('work'), ('manage')) l(lv)
+   where m.removed_at is null;
+
+  insert into public.access_keys (key, tier, label, holds)
+  values ('campaigns.rate', 'tab', 'Client rate on a booking', '')
+  on conflict (key) do update set tier = excluded.tier, label = excluded.label, holds = excluded.holds;
+  update public.access_job_keys
+     set keys = keys || jsonb_build_object('campaigns.rate', case level when 'manage' then 'work' else level end)
+   where job = 'client_money';
+
+  update public.team_roles set jobs = jobs where jobs is not null and not coalesce(is_admin, false);
+  update public.team_members m set access_plus = m.access_plus where m.access_plus <> '{}'::jsonb;
+
+  select coalesce(jsonb_object_agg(m.id::text || '|' || k.key || '|' || l.lv, public.allowed_of(m.id, k.key, l.lv)), '{}'::jsonb)
+    into v_after
+    from public.team_members m
+    cross join (select distinct e.key from public.team_members x cross join lateral jsonb_object_keys(coalesce(x.access, '{}'::jsonb)) e(key)
+                union select a.key from public.access_keys a) k
+    cross join (values ('view'), ('work'), ('manage')) l(lv)
+   where m.removed_at is null;
+  select string_agg(a.key, ', ') into v_diff
+    from jsonb_each(v_after) a
+   where (v_before -> a.key) is distinct from a.value
+     and a.key not like '%|campaigns.rate|%';
+  if v_diff is null then
+    select string_agg(b.key, ', ') into v_diff from jsonb_each(v_before) b where not (v_after ? b.key);
+  end if;
+  if v_diff is not null then
+    raise exception 'rate-moved' using detail = left(v_diff, 2000);
+  end if;
+end $$;
 
 select public.functions_tidy();
 
