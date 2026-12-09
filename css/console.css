@@ -9655,6 +9655,8 @@ svg.sec {
 .ovw-today-what small .is-late { color: var(--err); }
 .ovw-today-acts { display: flex; gap: 8px; justify-content: flex-end; }
 .ovw-today-acts .btn { flex: 0 0 auto; min-width: 88px; }
+.ovw-today-ask { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+.ovw-today-ask span { margin-right: 4px; }
 .is-narrow .ovw-today-row { grid-template-columns: 28px minmax(0, 1fr); }
 .is-narrow .ovw-today-acts { grid-column: 2; justify-content: flex-start; }
 .ovw-today .msg { margin: 8px 0 0; }
