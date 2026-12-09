@@ -3739,10 +3739,9 @@
     }, function (v) {
       var name = String(v.name || '').trim();
       if (!name || name.length > 60) return AG_SAID['bad-name'];
-      if (state.roles.some(function (x) { return x.slug !== r.slug && x.name.toLowerCase() === name.toLowerCase(); })) return AG_SAID.taken;
-      return Promise.resolve(db.from('team_roles').update({ name: name }).eq('slug', r.slug).select('slug')).then(function (q) {
-        if (q.error) return teamSaid(q.error);
-        if (!q.data || !q.data.length) return 'Not saved. The database refused the request.';
+      return Promise.resolve(db.rpc('access_role_rename', { p_slug: r.slug, p_name: name })).then(function (q) {
+        var a = q && q.data;
+        if (q.error || !a || a.error) return agFail(q);
         load(function () { paintRoleSheet(); if (window.ADspaceSettings && window.ADspaceSettings.rolesChanged) window.ADspaceSettings.rolesChanged(); });
         return '';
       }).catch(function () { return 'Not saved. Please try again.'; });
