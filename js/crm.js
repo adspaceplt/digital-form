@@ -3251,10 +3251,9 @@
       b.addEventListener('click', function (e) { e.preventDefault(); fbLinkAct(b.getAttribute('data-fbl'), b.closest('[data-id]').getAttribute('data-id'), b); });
     });
   }
-  /* An open request keeps its link on the record until it is answered or
-     closed (LINKS STAY ON THE RECORD, QR 2026-12-08): the address, Copy
-     link, Copy message, Send by email (Send again once emailed), and
-     Withdraw in its ⋯, as the Request from client link keeps its own. */
+  /* An open request keeps its link on the record until answered or closed
+     (LINKS STAY ON THE RECORD, QR 2026-12-08). Withdraw is a button: a ⋯
+     never holds one item. */
   function fbUrl(key) { return location.origin + '/feedback/?k=' + encodeURIComponent(key); }
   function fbOpen(q) {
     var url = fbUrl(q.key);
@@ -3263,21 +3262,11 @@
       '<button class="btn btn-icon" type="button" data-fbl="copy">' + window.ADspaceIcons.glyph('copy') + '<span>Copy link</span></button>' +
       '<button class="btn btn-icon" type="button" data-fbl="copymsg">' + window.ADspaceIcons.glyph('copy') + '<span>Copy message</span></button>' +
       '<button class="btn btn-icon" type="button" data-fbl="mail" data-gate="email">' + (q.mailed_at ? 'Send again' : 'Send email') + '</button>' +
-      '<span class="team-act"><button class="kmenu-btn" type="button" data-fbl="menu" aria-label="More actions" aria-expanded="false">' + DOTS + '</button>' +
-      '<div class="kmenu" data-fbl-menu hidden><button class="kmenu-item" data-g="5" type="button" data-fbl="withdraw" role="menuitem">Withdraw</button></div></span>' +
-      '</div><div class="msg" data-fbl-msg></div></div>';
+      '<button class="btn" type="button" data-fbl="withdraw">Withdraw</button></div></div>';
   }
   function fbLinkAct(a, id, b) {
     var q = (fbRows || []).filter(function (x) { return x.id === id; })[0], c = state.client;
     if (!q || !q.key || !c) return;
-    var host = b.closest('.fbc-open'), say = function (t, k) { var m = host && host.querySelector('[data-fbl-msg]'); if (m) { m.textContent = t || ''; m.className = 'msg' + (k ? ' ' + k : ''); } };
-    if (a === 'menu') {
-      var menu = b.parentNode.querySelector('[data-fbl-menu]'), open = menu.hidden;
-      Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (m) { m.hidden = true; });
-      menu.hidden = !open; b.setAttribute('aria-expanded', String(open));
-      if (open) window.ADspaceMenu.place(b, menu);
-      return;
-    }
     if (a === 'copy') { window.ADspaceCopy.to(b, fbUrl(q.key)); return; }
     if (a === 'copymsg') {
       var words = db.rpc('feedback_mail_words', { p_client: c.id, p_kind: q.kind, p_channel: 'whatsapp', p_contact: q.contact_id || null, p_key: q.key })
@@ -3292,7 +3281,6 @@
           var d = r.data || {};
           if (r.error) return FB_SAID['not-sent'];
           if (d.error) return FB_SAID[d.error] || (d.error === 'closed' ? 'This request is closed. Refresh the page.' : d.error === 'needs-update' ? ADspaceWords.line.notYet : FB_SAID['not-sent']);
-          /* As Request feedback says it: Sent, else its Undo while it waits. */
           var who = d.to_name || d.to || 'the primary contact';
           msg('crmFbMsg', d.queued ? '' : 'Sent to ' + who + '.', 'ok');
           if (d.queued) window.ADspaceAdmin.mailUndo(d.queued, who, $('crmFbMsg'), function () { loadFeedback(); });
@@ -3303,7 +3291,6 @@
       return;
     }
     if (a === 'withdraw') {
-      b.closest('[data-fbl-menu]').hidden = true;
       window.ADspaceConfirm.ask({ title: 'Withdraw request?', go: 'Withdraw', tone: 'warn', wait: true,
         body: 'The link will stop accepting answers.' }, function () {
         return db.rpc('feedback_withdraw', { p_id: q.id }).then(function (r) {
