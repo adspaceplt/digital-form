@@ -7054,6 +7054,11 @@ begin
   end if;
 end $$;
 
+-- Re-run guard (departments by id, 2026-12-09): the review sheet's department,
+-- dropped by 2026-12-09-departments-by-id.sql below, stands again for the
+-- move that follows, which reads it; that file drops it again.
+alter table public.perf_people add column if not exists department text;
+
 /* (1) What the review sheet held moves to the team row, once. */
 update public.team_members t
    set department = coalesce(t.department, pp.department),
@@ -94339,8 +94344,6 @@ create policy campaign_option_platforms_read on public.campaign_option_platforms
 
 /* A booking's platforms as keys, each once, in the order given; a word the
    list does not hold is refused. */
-
-
 drop trigger if exists campaign_options_platforms on public.campaign_options;
 create trigger campaign_options_platforms before insert or update on public.campaign_options
   for each row execute function public.campaign_options_platforms();
