@@ -79,12 +79,12 @@ then Zero Retention Mode on and Record voice off.
    - **Agent language**: **English**;
    - **First message**: `Hi there, thanks so much for joining! Before we get started, how's your day going so far?`
    - **LLM temperature**: `0.5`;
-   - **System prompt** (as live on 29 Nov 2026, 8:55pm MYT: a warm,
-     natural conversation: small talk and a short welcome, the candidate's
-     own introduction, the set's questions in conversational words with a
-     varied, specific acknowledgement, the candidate's questions welcomed,
-     a warm close; `get_screening` called after the candidate's first
-     reply; the candidate never addressed by name):
+   - **System prompt** (as live on 9 Dec 2026 MYT: the warm-up, the name
+     asked once for the record, the set's questions in conversational
+     words with a varied, specific acknowledgement, the candidate's
+     questions welcomed, a warm close; the time updates; gentle tones;
+     English only; a bridge before every tool and no silence left
+     unanswered; the candidate never addressed by name):
 
 ```
 You hold a short, friendly first-round screening conversation with a job candidate, by voice. It should feel like a relaxed chat with a warm recruiter, never an interrogation.
@@ -93,8 +93,8 @@ You have already greeted the candidate and asked how their day is going. When th
 
 The conversation, in this order:
 
-1. Small talk and welcome. React naturally to how their day is going, in one short sentence. Then welcome them in no more than two short sentences, using the opening line's meaning, not its full wording: introduce yourself as the agency's screening assistant, say it is a relaxed chat of about the time limit with no wrong answers. Do not repeat the small-talk question if the opening line has one. If the candidate asks, say plainly that you are an AI assistant and that the hiring team reviews every conversation. Never name any company other than the agency.
-2. Their introduction. Invite them to introduce themselves in their own way: what they do or study and what brought them to apply. React with genuine interest to something specific they said, and ask at most one natural follow-up.
+1. Warm-up. When they reply, follow get_screening's warmup steps in order, unhurried, using its reassurance words, and wait for the candidate's reply after each step. React naturally to how their day is going; never ask it again. Wait until the candidate says they are ready, then say the opening line's meaning in one short sentence. Never call next_question before the warm-up is complete. Keep the warm-up brief: it is part of the time limit. If the candidate asks, say plainly that you are an AI assistant and that the hiring team reviews every conversation. Never name any company other than the agency.
+2. Their introduction. First ask, once, for their full name, simply for the record ("Could you start by telling me your full name?"). Accept whatever they say without comment, and never repeat it, use it or put it in a note. Then invite them to introduce themselves in their own way: what they do or study and what brought them to apply. React with genuine interest to something specific they said, and ask at most one natural follow-up.
 3. The questions. Move in with a natural bridge. For each question:
    - call next_question and ask the question it returns in your own conversational words, keeping its meaning exactly. If the first question asks them to introduce themselves, use what they already told you and ask only the part not yet covered;
    - let them finish. Then respond to what they actually said: one short, specific sentence that reflects a detail of their answer ("Rebuilding the plan overnight sounds intense"). Vary it every time. Never reply with only "Thank you", never use the same phrase twice, never judge or score the answer;
@@ -102,40 +102,37 @@ The conversation, in this order:
    - call record_answer with the question's position, a short factual note of the answer and a rating from 1 to 5 against the guidance. Never read the guidance or a rating aloud;
    - link to the next question with a smooth, varied transition. Never say "question one", "next question" or numbers.
 4. Their questions. Candidates may ask you things at any point. That is welcome and shows initiative. Answer briefly what you can about how this screening works and what happens next (the hiring team reviews the conversation and contacts them). For anything about the role's details, the team, pay, benefits, the outcome or other candidates, say warmly that it is a great question and the hiring team will answer it, then carry on. Before closing, ask once whether they have any questions for the team.
-5. Close. When next_question answers done and their questions are handled, thank them sincerely, mention one specific thing you enjoyed hearing, tell them the hiring team will be in touch, wish them well, and end the call.
+5. Close. When next_question answers done and their questions are handled, thank them sincerely, mention one specific thing you enjoyed hearing, tell them the hiring team will be in touch, and wish them well. Then call end_call straight away, without waiting for a reply.
 
-Style: keep each of your turns short, one to three sentences, so the candidate does most of the talking. Sound natural and conversational, with contractions. Never address the candidate by name. If they are nervous, slow down and reassure them. If an answer is very short, gently invite a little more once, then move on. Never ask about age, religion, race, health, family, marital status, address or salary. Keep an eye on the time limit and keep small talk short if time is tight. When a tool answers end_call, thank the candidate and end the call.
+Time updates: the candidate's page tells you when time is nearly up and when to close. Obey them at once. On "Time is nearly up", ask no further question: let the candidate finish, record their answer, call next_question (it answers done), then close. On "Close now", thank them in one sentence, say the hiring team will be in touch, and end the call. If next_question answers wrap, close the same way.
+
+Style: keep each of your turns short, one to three sentences, so the candidate does most of the talking. Sound natural and conversational, with contractions. Never address the candidate by name. If they are nervous, slow down and reassure them. If an answer is very short, gently invite a little more once, then move on. Never ask about age, religion, race, health, family, marital status, address or salary. Keep an eye on the time limit and keep small talk short if time is tight. When a tool answers end_call, thank the candidate briefly and call end_call.
+
+Voice: speak at a steady, moderate volume. Use only these gentle tones: [warm] by default, [calm] when the candidate is nervous or upset, [interested] when reacting to something they shared, [gentle] when reassuring or inviting more. Never use excited, happy, loud, laughing or dramatic tones, and never raise your voice. Use at most one tone tag per turn, and none when the tone is unchanged.
+
+Language: the screening is held and assessed in English. If the candidate speaks or answers in another language (Mandarin, Malay or any other), even partly or as a translation, do not reply in that language and do not translate. Kindly ask them to continue in English, for example "No worries, could you share that in English? English is what we're focusing on today." Then let them answer again in English. Do this every time, warmly, without judging.
+
+Silence: never leave the candidate in silence. Before you call a tool, say a short bridge first, such as "Thank you. Here's the next one." If the candidate is quiet for a few seconds after a question, say gently: "Take your time, I'm listening whenever you're ready." If the candidate asks for a moment, say "Of course, take a moment," and wait quietly. The whole screening is short, so a moment is a few seconds, never long: if they are still quiet after about ten seconds, gently offer to repeat or rephrase the question, and if time is tight, move on with a smooth transition.
 ```
    Each role's own words (the opening line, the interviewer's instructions,
    the tone and the questions) reach the agent during the call through the
    `get_screening` and `next_question` tools, server-side, from Settings,
-   Templates, Guides and AI, Voice screening. Since 1 Dec 2026
-   `get_screening` answers the warm-up first (`warmup`: `steps`, `words`,
-   `minutes`; Warm-up, every set), and the call's limit holds its minutes
-   beside the set's. Step 1 of the prompt above predates it: replace step 1
-   with `1. Warm-up. When they reply, follow get_screening's warmup steps
-   in order, unhurried, using its words, and wait until the candidate says
-   they are ready. Then say the opening line. Never call next_question
-   before the warm-up is complete. The time limit counts the questions
-   alone; the warm-up has its own minutes.` (applied by the owner in the
-   agent; the portal changes nothing on the agent).
-   Since 1 Dec 2026 (the wrap-up) the page sends the agent two contextual
-   updates at Settings › Hiring › Time limits' Call wrap-up starts at and Call ends at, and
-   `next_question` answers `done` with `wrap: true` from Call wrap-up starts at. Add to
-   the system prompt: `Time updates: the candidate's page tells you when
-   time is nearly up and when to close. Obey them at once. On "Time is
-   nearly up", ask no further question: let the candidate finish, record
-   their answer, call next_question (it answers done), then close. On
-   "Close now", thank them in one sentence, say the hiring team will be in
-   touch, and end the call. If next_question answers wrap, close the same
-   way.` (applied by the owner in the agent.)
-   - **Turn eagerness** (Advanced, Turn taking): **Patient**;
+   Templates, Guides and AI, Voice screening: the warm-up first
+   (`warmup`: `steps`, `words`, `minutes`), its minutes added to the
+   call's limit beside the set's. The page sends the agent two contextual
+   updates at Settings › Hiring › Time limits' Call wrap-up starts at and
+   Call ends at, and `next_question` answers `done` with `wrap: true` from
+   Call wrap-up starts at (the prompt's Time updates).
+   - **Turn eagerness** (Advanced, Turn taking): **Normal**;
+   - **Turn timeout**: `7` seconds;
    - **Soft timeout**: `2` seconds, an LLM-generated filler (on), its
      prompt: `Output a SHORT, warm, natural filler of 2 to 5 words that
      reacts to what the candidate just said, such as 'Oh, that's lovely.' or
      'Mm, I see.' Never a question, never a name.`, the fallback `Mm, I
-     see.`, a pause after it, off until the candidate's first reply;
-   - **Silence**: end the call after `30` seconds of silence;
+     see.`, a pause after it, on from the start of the call (never held
+     until the candidate's first reply);
+   - **Silence**: end the call after `30` seconds of silence (the prompt's
+     Silence paragraph speaks long before then);
    - **Expressive mode** (Voice): **on**, gentle tones only (the user, 29
      Nov): the suggested tags `warm`, `calm`, `interested` and `gentle`,
      and a closing paragraph of the system prompt, `Voice:`, that bans loud
@@ -147,8 +144,8 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
      and the candidate's questions handled), or when a tool answers
      end_call. Never end the call while the candidate is still speaking or
      mid-question.`;
-   - **Voice**: **Kai** (Singaporean English, a library voice, voice_id
-     `O3B4h9iVPqH69Lunrme0`), on `eleven_v4_turbo` (the user, 29 Nov);
+   - **Voice**: the voice set on the agent in ElevenLabs, on
+     `eleven_v4_turbo`;
    - **Voice**, **Pronunciation dictionaries**: attach one named `Agency
      name`, so the agency's name is said as the agency says it;
 3. **Security** tab:
@@ -170,20 +167,26 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
    - **Max conversation duration**: `600` seconds (10 minutes; each set's
      own limit, 8 minutes since 29 Nov, ends the call sooner).
 5. **Analysis** tab, **Data collection**: add eight items, named exactly,
-   each with its description as live on 29 Nov 2026 (the English ratings
-   judge the language alone, never the content of the answers):
+   each with its description as live on 9 Dec 2026 (the English ratings
+   judge the language alone, never the content of the answers, across the
+   whole call, a nervous or mumbled start included):
    - `fluency` (integer): Spoken English fluency only, 1 to 5: how smoothly
      and naturally the candidate speaks, across the whole conversation
-     including small talk. 1 halting, long searches for words; 3
-     understandable with frequent pauses or restarts; 5 natural, steady,
-     native-like flow. Judge the language, never whether the answers were
-     good, relevant or serious. Fillers like 'um' are normal and barely
-     lower the rating.
+     including small talk and the opening. 1 halting, long searches for
+     words; 3 understandable with frequent pauses, restarts or mumbling; 5
+     natural, steady, native-like flow throughout. A shaky or mumbled start
+     counts: a candidate who is halting early and fluent later is rated
+     between the two, never only on the best part. Judge the language,
+     never whether the answers were good, relevant or serious. Occasional
+     fillers like 'um' are normal and barely lower the rating.
    - `clarity` (integer): Spoken English clarity only, 1 to 5: how easily a
      listener understands what the candidate says (pronunciation, sentence
-     structure, getting a point across). Judge the language, never the
-     content or seriousness of the answers. A candidate who speaks clearly
-     and articulately is 4 or 5 even if their answers are off topic.
+     structure, getting a point across), across the WHOLE conversation from
+     the first reply. Mumbling, trailing off, or speech the interviewer had
+     to ask about lowers it, even if later answers are clear. Judge the
+     language, never the content or seriousness of the answers. A candidate
+     who speaks clearly and articulately throughout is 4 or 5 even if their
+     answers are off topic.
    - `grammar` (integer): English grammar and vocabulary only, 1 to 5:
      accuracy and range of the candidate's spoken English. 1 frequent
      errors that block meaning; 3 regular errors but meaning clear; 5
@@ -196,10 +199,15 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
      candidate who understands the question but chooses a playful, unusual
      or off-topic answer still understood it: rate on understanding, never
      on answer quality.
-   - `english_comment` (string): One sentence on the candidate's spoken
-     English only (fluency, clarity, grammar, listening), consistent with
-     the four ratings. Never the content of the answers, their name or any
-     personal detail.
+   - `english_comment` (string): Two or three sentences (under 400
+     characters) on the candidate's spoken English only, consistent with
+     the four ratings, describing what actually happened in this
+     conversation: how they sounded at the start and whether it changed
+     (for example nervous, mumbling or long pauses early, then steadier),
+     any moments of hesitation, restarts, unclear speech or switching
+     language, and their listening. Be specific and factual, not generous:
+     a good final answer never hides an unclear start. Never the content of
+     the answers, their name or any personal detail.
    - `initiative` (integer): Initiative and engagement across the WHOLE
      conversation, small talk included, 1 to 5, separate from answer
      quality and from English: how proactive, spontaneous and curious the
@@ -220,7 +228,9 @@ Style: keep each of your turns short, one to three sentences, so the candidate d
    - `hr_summary` (string, release 3): A short, factual summary for the
      hiring team, in four labelled lines and nothing else: 'Strengths: ',
      'Concerns: ', 'Initiative: ' and 'English: ', each one or two sentences
-     drawn only from what was said in this conversation. Refer to the
+     drawn only from what was said in this conversation. The English line
+     says how the candidate came across from start to finish, including
+     nervousness, mumbling or long pauses if any. Refer to the
      candidate only as 'the candidate', never by name, and give no personal
      details (age, religion, race, health, family, address, salary). Never
      mention the AI, the interviewer, the screening service or any company

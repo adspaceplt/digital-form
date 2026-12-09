@@ -2403,6 +2403,14 @@
         if (b) AG.ask(b.textContent);
       });
     }
+    /* "Not yet" is asked once a task a day, kept for the tab. */
+    function handedAsked(id, set) {
+      var k = 'adspace-handed-' + CK.today() + '-' + id;
+      try {
+        if (set) { sessionStorage.setItem(k, '1'); return true; }
+        return sessionStorage.getItem(k) === '1';
+      } catch (e) { return false; }
+    }
     /* Today: one list of what needs the colleague, late first, then what
        waits on their decision, then what is due today; each row its act. */
     function today(col, d, extra) {
@@ -2415,7 +2423,8 @@
         if (!t.late && t.days !== 0 && !t.urgent) return;
         items.push({ group: t.late || t.urgent ? 'late' : 'today', kind: 'task', title: t.code ? t.code + ' ' + t.name : t.name,
           meta: [t.client || 'Internal', t.stage], late: t.late, lateWord: t.late ? t.lateWord : t.urgent ? 'Urgent delivery' : t.deadline,
-          sec: 'work', url: '/admin/?s=work&open=' + encodeURIComponent(t.id), go: 'work', act: 'Open', ring: ringOf(t) });
+          sec: 'work', url: '/admin/?s=work&open=' + encodeURIComponent(t.id), go: 'work', act: 'Open', ring: ringOf(t),
+          id: t.id, handed: t.handed && !handedAsked(t.id) ? t.handed : null });
       });
       extra.forEach(function (x) { x.group = x.late ? 'late' : 'today'; items.push(x); });
       /* What waits on the colleague's decision is its own card under Today
@@ -2452,7 +2461,12 @@
               '<button class="ovw-today-what" type="button" data-a="open"><b>' + esc(x.title) + '</b><small>' +
                 x.meta.filter(Boolean).map(function (m) { return '<span class="nb">' + esc(m) + '</span>'; }).join(' · ') +
                 (x.lateWord ? ' · <span class="nb' + (x.late || x.lateWord === 'Urgent delivery' ? ' is-late' : '') + '">' + esc(x.lateWord) + '</span>' : '') + '</small></button>' +
-              '<span class="ovw-today-acts">' + acts + '</span></div>';
+              '<span class="ovw-today-acts">' + acts + '</span>' +
+              /* A hand-over done yesterday but entered today is dated
+                 yesterday, so it counts on time (QR, 2026-12-09). */
+              (x.handed ? '<div class="ovw-today-ask"><span>Was this handed over yesterday?</span>' +
+                '<button class="btn btn-sm" type="button" data-a="handed-yes">Yes, yesterday</button>' +
+                '<button class="btn btn-sm" type="button" data-a="handed-no">Not yet</button></div>' : '') + '</div>';
           }).join('');
         }).join('');
         card.innerHTML = head + chips + '<div class="ovw-today-list">' + (html || '<p class="emptyline">No entries.</p>') + '</div>' +
@@ -2468,6 +2482,12 @@
         var x = items[Number(row.getAttribute('data-i'))];
         if (!x) return;
         var a = b.getAttribute('data-a');
+        if (a === 'handed-no') { handedAsked(x.id, true); x.handed = null; paint(); return; }
+        if (a === 'handed-yes') {
+          var O = window.ADspaceOps;
+          if (O && O.stepOn) O.stepOn(x.id, x.handed.key, x.handed.day, function () { handedAsked(x.id, true); redraw(); });
+          return;
+        }
         if (a === 'open') {
           if (x.open) { x.open(); return; }
           go(x.url, x.go || x.sec);
@@ -2485,7 +2505,7 @@
        said with Try again; a database before the release, or Morning watch
        off for the colleague, draws no card. */
     var WATCH_SEC = { task_late: 'work', task_today: 'work', lead_followup: 'clients', next_action: 'clients', client_quiet: 'clients',
-      set_waiting: 'review', invoice_overdue: 'clients', report_late: 'reports' };
+      set_waiting: 'review', invoice_overdue: 'clients', report_late: 'reports', post_waiting: 'work' };
     var WATCH_ACT = { move: ['Move', 'propose_next_stage'], extension: ['Request extension', 'propose_due_date'],
       done: ['Mark done', 'propose_followup_done'], message: ['Copy message', null] };
     function watchWhy(i) {
@@ -2498,6 +2518,8 @@
         case 'set_waiting': return ['Waiting on the client ' + daysWord(d) + (i.posts ? ' · ' + (i.decided || 0) + ' of ' + i.posts + ' decided' : ''), false];
         case 'invoice_overdue': return [daysWord(d) + ' overdue', true];
         case 'report_late': return [(i.unsent ? 'Not sent · ' : '') + (d ? 'Late ' + daysWord(d) : 'Late'), true];
+        /* A post still with the client near its day (QR, 2026-12-09). */
+        case 'post_waiting': return ['Waiting on the client · Post date ' + dateWord(i.due), true];
       }
       return ['', false];
     }
