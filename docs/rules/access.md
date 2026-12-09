@@ -76,8 +76,7 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
     `may-delete` at Full control, `bad-kind`, `bad-reason`, `already`,
     `too-many` past 30 a day, `not-found` outside client scope), the record
     left and every admin told (`delete.request`), Undo where it happened
-    withdrawing it. An admin decides in Settings, Access and security: Delete requests,
-    or from its own mark at the rail's foot (`#delReqOpen`, an admin's
+    withdrawing it. An admin decides from its own mark at the rail's foot (`#delReqOpen`, an admin's
     alone, after Settings'; in More's foot on a phone), which carries the
     red dot while any request waits (More too), the Settings row reading
     n waiting in red; the count is `delete_requests_list` read with the
