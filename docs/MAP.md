@@ -34,46 +34,83 @@ End state: one codebase, one agency per install, never multi-tenant.
 
 ## B. Business chain
 
-Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD `ca7f5d0` (2026-11-27).
+Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD `67a102c3` (2026-12-09); the previous check was `ca7f5d0` (2026-11-27).
 
-**Lead and client are one row.** `clients.stage` defaults to `'lead'` (schema.sql:39; comment :37 "Leads live on the same list as billing clients"). Stages lead/contacted/proposal map to `clients.leads` access (js/crm.js:75-76). No `leads` table. A website `/quote/` request still lands on a `clients` row (`quotations.client_id not null`, :45603).
+**Lead and client are one row.** `clients.stage` defaults to `'lead'` (schema.sql:46). Stages lead/contacted/proposal map to `clients.leads` access (js/crm.js). No `leads` table. A website `/quote/` request still lands on a `clients` row (`quotations.client_id not null`, :19694).
+
+**States.** LINKED: a uuid (or a list key) held by a foreign key. LINKED (no FK): a uuid with no constraint. EXTERNAL: Bukku's own id, which no FK can hold. VIA MONTH: no direct key; both records hold the same `engagement_id`. SOFT: matched by a name, a date or a month. NOT LINKED: nothing.
 
 | Arrow | State | Mechanism | Evidence (file:line) | Note / on hold |
 |---|---|---|---|---|
-| Lead → Client | LINKED (same row) | `clients.stage` moves | schema.sql:39; js/crm.js:75 | No conversion step. The record just changes stage |
-| Client → Quotation | LINKED | `quotations.client_id` FK | schema.sql:45600-45603, :45623; js/quotes.js:253 | — |
-| Quotation → Service line | LINKED | `client_services.quotation_id` FK, written by `quotation_offer` / `quotation_review` | schema.sql:45646; :160225 (offer, insert :160249); :166575 (review, insert :166664); js/quotes.js:258; js/documents.js:75 | Lines can also be added by hand with `quotation_id` null |
-| Service line → Month | SOFT | No key. New month lists the months a confirmed line covers (`start_on` + `tenure`) and labels the rest "No service line". It refuses nothing | js/ops.js:8256-8299; `ops_engagements` has no service-line column (schema.sql:6948-6970) | The closed loop is on hold (STANDARD §24; docs/rules/services.md) |
-| Client → Month | LINKED | `ops_engagements.client_id` FK; `period` text `YYYY-MM`, unique (client_id, period) | schema.sql:6948-6966, :6971 | — |
-| Month → Content Review | LINKED (set, 2026-11-28; task) | Set: `batches.engagement_id` FK, `batches.period` kept for display and naming the month (`month_link_follow`). Task: `ops_tasks.batch_id` FK, `ops_task_links.post_id` (`ops_link_post`), trigger `ops_post_follow`; the task carries `engagement_id` | schema.sql:41884 (batches.period); :4437 (batch_id); :106780; :106871; :109528; :6974; js/ops.js:4215; js/review.js:226 | — |
-| Month → Video Scripts | LINKED | `video_scripts.engagement_id` FK (+ `period` text) | schema.sql:38459, :38461; js/scripts.js:682 | — |
-| Month → Creator campaigns | LINKED (2026-11-28) | `campaigns.engagement_id` FK, chosen in the campaign sheet (Content month); before, only a task carried both `campaign_id` and `engagement_id` | schema.sql:823-845, :4436 | — |
-| Month → Report | LINKED (task and report row, 2026-11-28) | `ops_engagement_sync_reports` makes report tasks (`source_type 'report_social'/'report_ads'`, `engagement_id`). The `sm_reports` row holds `engagement_id`, its first day's month, stamped by `month_link_follow` | schema.sql:30136-30210, :25643; :12108-12139 (unique client/kind/period); js/ops.js:3776, :3802 | — |
-| Content Review → Report | LINKED (no FK constraint) | `sm_report_post_links` (post_id, report_id, task_id), set by `sm_report_post_link` | schema.sql:97099-97116; :123665 | The uuid columns declare no `references` |
-| Video Scripts → Report | NOT LINKED | — | — | — |
-| Creator campaigns → Report | NOT LINKED | — | — | — |
-| Report → Invoice (Bukku) | NOT LINKED | — | — | Covered by the closed loop, which is on hold |
-| Quotation → Work order | LINKED (2026-12-04) | `work_orders.quotation_id` FK (cascade), `client_id` FK; made only from a quotation signed and approved (`work_order_ready`), one live a quotation | supabase/migrations/2026-12-04-work-orders.sql; js/workorders.js | Internal alone: no link, no email, no amount |
-| Quotation → Invoice (Bukku) | LINKED | `quotation_invoices` (quotation_id FK, cycle, kind, `bukku_id`); create or `quotation_invoice_link` | schema.sql:124112-124126; :166355; js/quotes.js:1655-1660; supabase/functions/bukku-sync/index.ts:1906 | **STANDARD §24 still calls this "on hold". The code says it is built (2026-11-27-quotation-invoice-link.sql)** |
-| Campaign → Invoice (Bukku) | LINKED | `campaigns.bukku_invoice_id` | schema.sql:159167 | — |
-| Client → Bukku contact/docs | LINKED (polymorphic) | `bukku_links (kind, record_id)` → `contact_id`; `bukku_docs.contact_id` | schema.sql:68365-68374; :132191-132206 | `record_id` has no FK |
-| Invoice → Client feedback | NOT LINKED | Feedback is keyed on client only (`feedback_requests.client_id`, `manager_id`) | schema.sql:147075-147094 | — |
-| Client feedback → Performance | SOFT (computed, offered) | `perf_ops_rate` averages `feedback_responses` by `manager_id` + MYT month. The rate is offered and never written (`perf_reviews.r_satisfaction` is still typed) | schema.sql:167101; js/perf.js:1102-1104 | Queued item, **now built** (af8b7b5, #1578) |
-| Client feedback → Dashboard / client record | LINKED (read) | The newest score shows on Overview; the Team tab already counted clients not asked | js/crm.js (af8b7b5); docs/DECISIONS.md:12238 | Queued item, **now built** |
-| Content Review → My Work | LINKED | Same post link as above. The client's note is read under the task at Revision (Client) | js/ops.js:3631; docs/rules/my-work.md:460-484 | Queued item, **now built** (8feedbc, #1566) |
-| Creator booking → Bukku bill | LINKED | `creator_bills.option_id` FK; on Completed, `createbill` with `auto` runs after `creator_bill_auto_ok` (setting `creator_bill_on_completed`) | schema.sql:103411-103423; :166838; js/campaigns.js:6300 | Queued item, **now built** (3994242, #1575) |
-| Short Links → client record | LINKED | `links.client_id`, `links.campaign_id` FK; `link_hit` counts visits | schema.sql:167742-167743; :167777; workers/links/worker.js:337 | Queued item, **now built** (e1d07b9, #1581); the Worker is deployed (ca7f5d0) |
-| Asset register → Onboarding, My records | LINKED (2026-12-05) | `asset_assignments.asset_id`, `member_id` FK (set null, the name kept); Onboarding and My records read the register (`onboarding_assets_of`, `assets_mine`) | supabase/migrations/2026-12-05-assets-release-1.sql | Loans by QR sheet next; damage and deductions release 2 |
-| Outstation → My Work | NOT LINKED | `outstation_stops.client_id`, `touch_id` only; no task key | schema.sql:142630-142648 | On hold |
+| Lead → Client | LINKED (same row) | `clients.stage` moves | schema.sql:46 | No conversion step |
+| Client → Quotation | LINKED | `quotations.client_id` FK | schema.sql:19694 | — |
+| Quotation → its versions | LINKED (2026-12-08) | `quotation_versions.quotation_id` FK (cascade), one row a saved edit (R0…Rn); `quotations.merged_into` FK to the quotation an old -Rn row folded into; `revision`, `revised_at` | schema.sql:104571-104592, :104599-104600; migrations 2026-12-09-quotation-one-number.sql, -revisions-folded.sql | One number for life; old -Rn refs kept in `quotation_refs_kept` |
+| Quotation → Service line | LINKED | `client_services.quotation_id` FK, written by `quotation_offer` / `quotation_review` | schema.sql:19740; :70405 | Lines can be added by hand with `quotation_id` null |
+| Quotation renews a Service line | LINKED (no FK) | A quotation line's `renews` holds the line's uuid inside `lines` jsonb, checked against the client's confirmed lines; on review the line takes the new `tenure`, `start_on` and **`quotation_id = q.id`** | schema.sql:40705-40707, :43020, :61188-61196 | The line leaves its first quotation (see Gaps, risk 1) |
+| Service line → Month | LINKED (2026-11-28) | `ops_engagements.service_line_id` FK (set null); chosen in New month; backfilled by date overlap (`start_on` + `tenure`) | schema.sql:66030, :66233; js/ops.js:7873, :8369-8385 | A month may still hold none; nothing is refused (closed loop on hold) |
+| Client → Month | LINKED | `ops_engagements.client_id` FK; `period` text `YYYY-MM`, unique (client_id, period) | schema.sql:4152-4175 | — |
+| Month → Content Review set | LINKED (2026-11-28) | `batches.engagement_id` FK; `month_link_follow` copies the month's `period` onto the set, or finds the month by client + period when none is chosen | schema.sql:66032, :66048-66085 | The fallback is a date match |
+| Month → Video Scripts | LINKED | `video_scripts.engagement_id` FK (set null) + its own `period` | schema.sql:16957-16959, :68597 | `period` is not held to the month (Gaps) |
+| Month → Creator campaigns | LINKED (2026-11-28) | `campaigns.engagement_id` FK, chosen in the campaign sheet; cleared when the client changes | schema.sql:66034, :66076 | — |
+| Month → Report | LINKED (2026-11-28) | `sm_reports.engagement_id` FK, stamped by `month_link_follow` from `to_char(period_start,'YYYY-MM')` on every write; a mismatch is refused (`month-client`) | schema.sql:66036, :66061-66071 | Stamped by date match, then held |
+| Content Review → Report | LINKED (FK since 2026-11-28) | `sm_report_post_links` (post_id, report_id, task_id), each an FK; `sm_report_post_link` | schema.sql:35753, :61555-61598; :69171 | Was uuid with no FK on 27 Nov |
+| Video Scripts → Report | VIA MONTH | Both hold `engagement_id` | — | No direct key |
+| Creator campaigns → Report | VIA MONTH | Both hold `engagement_id` | — | No direct key |
+| Report → Invoice (Bukku) | NOT LINKED | — | — | Closed loop, on hold |
+| Quotation → Work order | LINKED (2026-12-04) | `work_orders.quotation_id` FK (cascade), `client_id` FK; period from `work_order_period(q)` | schema.sql:80634-80650, :80759-80775 | Internal only |
+| Quotation → Invoice (Bukku) | LINKED + EXTERNAL | `quotation_invoices` (quotation_id FK, `cycle` int, kind, `bukku_id` bigint); cycles from `quotation_start` | schema.sql:44756-44770, :44775-44781; :88415, :88662 | — |
+| Campaign → Invoice (Bukku) | EXTERNAL | `campaigns.bukku_invoice_id` bigint | schema.sql:57478, :57500 | — |
+| Client → Bukku contact/docs | LINKED (no FK, polymorphic) | `bukku_links (kind, record_id)` → `contact_id`; `bukku_docs.contact_id` | schema.sql:26619 | `record_id` has no FK |
+| Client → /pos payment → Invoice | LINKED + EXTERNAL (2026-12-04) | `pos_payments.client_id` FK; invoice by `invoice_doc_id` bigint and `invoice_no` text | schema.sql:80147-80160 | Paid only by HitPay's signed webhook |
+| Invoice → Client feedback | NOT LINKED | `feedback_requests.client_id`, `manager_id` only | schema.sql:53532-53550 | — |
+| Client feedback → Performance | SOFT | `perf_ops_rate(p_member, p_period)` averages answers by `manager_id` + MYT month; offered, the review's rate written by hand | schema.sql:101135; migrations/2026-12-08-performance-live-review.sql | Month match |
+| Client feedback → Dashboard / client record | LINKED (read) | Newest score on Overview by `client_id` | js/crm.js | — |
+| Content Review → My Work | LINKED | `ops_tasks.batch_id`, `ops_task_links.post_id`, `ops_post_follow` | js/ops.js | — |
+| Creator booking → Bukku bill | LINKED | `creator_bills.option_id` FK; auto on Completed (`creator_bill_auto_ok`) | schema.sql:38061 | — |
+| Short Links → client record | LINKED | `links.client_id`, `links.campaign_id` FK | schema.sql:60773-60774 | — |
+| Asset register → Onboarding, My records | LINKED (2026-12-05) | `asset_assignments.asset_id`, `member_id` FK | schema.sql:82520 | — |
+| Department → colleague, scores, grid, handbook | LINKED (2026-12-09) | `department_id` FK (restrict) on `team_members`, `perf_dept_scores`, `access_grid`, `handbook_docs`; `team_members.department` and `perf_people.department` dropped | schema.sql:95004-95014, :95074-95075 | — |
+| Position → colleague, candidate, HR doc, scorecard, voice set | LINKED (2026-12-09) | `position_id` FK on `team_members`, `hiring_candidates`, `hiring_docs` (restrict), `hiring_scorecards` (set null); `voice_set_positions` (cascade) | schema.sql:93436, :93487-93489, :104185-104190 | Was `lower(position)` text match |
+| Voice set → Scorecard | LINKED (2026-12-09) | `voice_sets.scorecard_id` FK (set null); a question's `criterion` is a name in jsonb | schema.sql:103348 | Criterion by name (SOFT inside the link) |
+| Role → colleague | LINKED (by slug) | `team_members.role` FK to `team_roles.slug`; `reports_to` slug FK (on update cascade) | schema.sql:1389-1391, :45156 | Key is a slug, not a uuid |
+| Colleague → colleague (hand over duties) | LINKED (2026-12-09) | `access_handovers.from_id`, `to_id` FK (cascade); `starts_on`, `ends_on` | schema.sql:103528-103540 | — |
+| Platform → script, booking, service | LINKED (by key, 2026-12-09) | `video_scripts.platform` FK to `platforms.key`; `campaign_option_platforms.platform` FK (restrict); a service's `spec.platform` key checked by `services_spec_platform` (jsonb, no FK) | schema.sql:102136-102139, :94326-94331 | Quotation snapshots read through `platform_key` |
+| Source → client, candidate | LINKED (by key, 2026-12-09) | `(source_area, source)` FK to `sources (area, key)`, restrict | schema.sql:102011-102016; migrations/2026-12-09-derived-copies-and-source-keys.sql | Was trigger only |
+| Outstation → My Work | NOT LINKED | `outstation_stops.client_id`, `touch_id` only | schema.sql:51862 | On hold |
 | Meta reports → Analytics | NOT LINKED | js/analytics.js has 0 `sm_report` references | — | On hold |
 
-**Gaps**
-- Service line → Month is the weakest link: the month only reads the line's dates, and no key ties a month to a line.
-- Report → Invoice is not linked, and neither is Invoice → feedback. Neither is planned before the closed loop.
-- The month owns its report task and its report row (`sm_reports.engagement_id`, 2026-11-28).
-- Creator campaigns and Content Review sets reach the month only through tasks. Neither record carries a month key; the set carries only a `period` string.
-- Polymorphic keys without an FK: `bukku_links.record_id` and the three ids on `sm_report_post_links`.
-- STANDARD.md §24 is stale. All four "approved and queued" links are built (DECISIONS.md:12230-12243), and quotation → Bukku invoices is built too, although the file still lists it as on hold.
+**Counts (36 arrows).** LINKED by FK or key 25; LINKED with no FK 2; EXTERNAL (Bukku id) 2; VIA MONTH 2; SOFT 1; NOT LINKED 4. On 27 Nov, of 14 chain arrows: 4 FK, 1 uuid no FK, 4 soft, 5 not linked.
+
+**Dates: where each business date lives**
+
+| Date | Where | Status |
+|---|---|---|
+| A service line's start | `client_services.start_on` **text** (`YYYY-MM-DD`, older `YYYY-MM`) | One source, copied from the quotation line's `start` at offer and renewal. Two formats; readers disagree on which they accept (`quotation_start` takes both, `work_order_period` only the full date) |
+| A service line's length | `client_services.tenure` | Copy of the quotation line's `months` / `totals.term` at offer; `quotation_cycles` re-reads the quotation, not the line, so a hand-edited tenure and the invoice cycles can disagree |
+| A quotation's preferred start | `quotations.commence_on`; `clients.commence_on` | Copy: the client's value was copied once onto its latest website quotation; the client column stays, read by nothing, for a later drop. **Two copies** |
+| A quotation's start for invoices | `quotation_start(q)` = earliest line `start_on` | Derived, not stored |
+| A quotation's start for its work order | `work_order_period(q)` = `commence_on`, else line `start_on`, else review day | Derived, then **stored** as `work_orders.period_start/end` and editable. Can disagree with the invoice cycles' start |
+| Invoice cycle | `quotation_invoices.cycle` int | No date stored; dated from `quotation_start` at read |
+| A quotation's date | `quotations.issued_at` (moves to the last edit), `revised_at`, `valid_until`; each version's own in `quotation_versions` | `revised_at` is a copy of the latest version; the versions are the history |
+| The month | `ops_engagements.period` text `YYYY-MM` | One source |
+| A set's month | `batches.period` | Copy of the month's when `engagement_id` is set (held by the trigger); else the month is found by client + period (date match) |
+| A script's month | `video_scripts.period` | Copy, from the month or a typed code period at create; **not held** to `engagement_id` |
+| A report's period | `sm_reports.period_start/end` dates | One source; the month is matched by `to_char(period_start,'YYYY-MM')` and then held |
+| Feedback month for Performance | `feedback_responses` answered day in MYT | Matched by month and `manager_id` |
+| Join date | `personnel_records.join_date` | One source; confirmation date derived (`personnel_confirm_date`) |
+| Leaving | `team_members.left_on` date (Former), `inactive_at` timestamptz (retention), `active` flag | **Three marks of one fact** that can disagree |
+| Hand over | `access_handovers.starts_on/ends_on` | One source |
+
+**Gaps (soft or unlinked, by risk)**
+1. A renewal re-points `client_services.quotation_id` to the renewing quotation (schema.sql:61193). The first quotation's `quotation_start` and invoice cycles no longer see the line; an invoice cycle not yet made there can meet `no-start`. The line's `start_on`, rate and tenure are overwritten in place, so months already tied to it by `service_line_id` fall outside its new dates and the old term is kept only as a note.
+2. One quotation, two starts: the work order reads `commence_on` first, the invoices read the lines' `start_on`. The stored work-order period can drift from both.
+3. `client_services.start_on` is text in two formats, filtered by regex in every reader; a `YYYY-MM` line is dropped by some readers and kept by others.
+4. `video_scripts.period` beside `engagement_id` with no trigger: the code's month and the linked month can disagree.
+5. Leaving is three fields (`left_on`, `inactive_at`, `active`).
+6. Months matched by date: a set with no month chosen, every report's month, the service-line backfill, feedback → Performance.
+7. Bukku links by Bukku id: `campaigns.bukku_invoice_id`, `quotation_invoices.bukku_id`, `pos_payments.invoice_doc_id`; `bukku_links.record_id` polymorphic with no FK.
+8. By name inside a link: a voice question's `criterion`; a service's `spec.platform` key in jsonb (checked, no FK); `clients.commence_on` copy.
+9. Not linked: Report → Invoice, Invoice → feedback, Outstation → My Work, Meta reports → Analytics (the last two on hold, the first two with the closed loop).
 
 ## E. Country-specific logic
 
