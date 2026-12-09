@@ -30,7 +30,7 @@
     'bad-body': 'Enter a message of 1,000 characters at most.',
     'no-one': 'Choose at least one colleague.',
     'not-found': 'This notice no longer exists.',
-    live: 'Withdraw the notice before it is deleted.',
+    live: 'Withdraw this notice before deleting it.',
     withdrawn: 'This notice was withdrawn. Restore it to edit it.'
   };
   function said(e, d) {

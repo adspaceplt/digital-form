@@ -4924,7 +4924,7 @@
   };
   function brandSaid(q, d) {
     if (q && q.error) return /function|schema cache/i.test(q.error.message || '') ? window.ADspaceWords.line.notYet : (q.error.message || 'Not saved.');
-    if (d.error === 'in-use') return 'This brand is named by ' + (d.reports === 1 ? '1 report' : d.reports + ' reports') + ', so it cannot be deleted. Remove it instead.';
+    if (d.error === 'in-use') return 'This brand is used in ' + (d.reports === 1 ? '1 report' : d.reports + ' reports') + ', so it cannot be deleted. Remove it instead.';
     return BRAND_SAID[d.error] || 'Not saved. Please try again.';
   }
   /* Remove hides the brand from the record and New report; its reports keep
