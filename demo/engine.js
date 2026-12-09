@@ -1280,6 +1280,13 @@
   }
 
   function platNameStub(v) { var k = platKeyStub(v); var p = (DB.platforms || []).filter(function (x) { return x.key === k; })[0]; return p ? p.name : null; }
+
+  function cardPlatPos(svcs, v) {
+    var k = platKeyStub(v);
+    var hit = (svcs || []).filter(function (x) { return x.spec && x.spec.role === 'platform' && platKeyStub(x.spec.platform) === k && x.position != null; })
+      .sort(function (a, b) { return a.position - b.position; })[0];
+    return hit ? Number(hit.position) : 1000 + platPosStub(v);
+  }
   function platPosStub(v) { var k = platKeyStub(v); var p = (DB.platforms || []).filter(function (x) { return x.key === k; })[0]; return p ? p.position : 1000; }
 
   function optionPlatsOf(o) {
@@ -17756,7 +17763,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var term = Number(sel.term); if ([1, 3, 6, 12, 18, 24].indexOf(term) < 0) return { error: 'bad-term' };
         var meta = fee('meta') ? Number(fee('meta').rate) : 0;
         var plats = (sel.platforms || []).map(platKeyStub).filter(function (p, i, a) { return p && a.indexOf(p) === i && fee(p); })
-          .sort(function (a, b) { return Number(fee(a).rate) - Number(fee(b).rate) || platPosStub(a) - platPosStub(b); });
+          .sort(function (a, b) { return Number(fee(a).rate) - Number(fee(b).rate) || cardPlatPos(svc, a) - cardPlatPos(svc, b); });
         var lines = [], req = [], cover = 0, hints = {};
         var L = function (o) { o.detail = o.detail || []; lines.push(o); };
         if (sel.plan) {
@@ -18219,12 +18226,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
           terms: [6, 12, 24],
           files: cs.filter(function (x) { return x.spec.role === 'addon' && qtWebOnce(x) && x.rate != null; }).sort(function (a, b) { return a.rate - b.rate; })
             .map(function (x) { return { slug: x.slug, name: x.name, covers: qtCovers(x) }; }),
-          platforms: on('platform').map(function (x) { return platKeyStub(x.spec.platform) || x.spec.platform; }).sort(function (a, b) { return platPosStub(a) - platPosStub(b); }),
+          platforms: on('platform').map(function (x) { return platKeyStub(x.spec.platform) || x.spec.platform; }).sort(function (a, b) { return cardPlatPos(cs, a) - cardPlatPos(cs, b); }),
           contents: on('content').sort(function (a, b) { return a.rate - b.rate; }).map(function (x) { return { slug: x.slug, name: x.name, kind: x.spec.kind, piece: qtPiece(x.spec.kind) }; }),
           budgets: on('ads').concat(on('booster')).map(function (x) { return x.spec.budget; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; }),
           verify: on('verify').map(function (x) { return { slug: x.slug, name: x.name,
             platform: platKeyStub(x.spec.platform) || on('platform').map(function (m) { return m.spec.platform; })
-              .sort(function (a, b) { return platPosStub(a) - platPosStub(b); })
+              .sort(function (a, b) { return cardPlatPos(cs, a) - cardPlatPos(cs, b); })
               .filter(function (k) { var n = platNameStub(k); return n && new RegExp('\\b' + n + '\\b', 'i').test(x.name); }).map(platKeyStub)[0] || null }; }),
           koc: cs.filter(function (x) { return x.spec.role === 'koc'; }).sort(function (a, b) { return (a.spec.creators || 1e9) - (b.spec.creators || 1e9); })
             .map(function (x) { return { slug: x.slug, name: x.name, creators: x.spec.creators || null }; }),
@@ -18591,7 +18598,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if ('platforms' in p) {
           if (!Array.isArray(p.platforms)) return { error: 'bad-selection' };
           v.platforms = p.platforms.map(platKeyStub).filter(function (x, i, a) { return x && a.indexOf(x) === i; })
-            .sort(function (a, b) { return platPosStub(a) - platPosStub(b); });
+            .sort(function (a, b) { return cardPlatPos((snap && snap.services) || [], a) - cardPlatPos((snap && snap.services) || [], b); });
         }
         if ('extra' in p) {
           if (!p.extra || typeof p.extra !== 'object' || Object.keys(p.extra).length > 10) return { error: 'bad-extra' };

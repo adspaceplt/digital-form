@@ -1944,16 +1944,15 @@
     var f = svcs(B.card, 'platform').filter(function (x) { return A.platformKey(x.spec.platform) === k; })[0];
     return f ? Number(f.rate) : 0;
   }
-  /* The platforms a plan is managed on: the card's own, by key (an issued
-     card may hold an older key, read as its key), named and ordered by
-     Settings' one list; drawn again only when the card's set changes, the
-     ticks kept. */
+  /* The platforms a plan is managed on: the card's own, in the card's
+     order, by key (an issued card may hold an older key, read as its key),
+     named by Settings' one list; drawn again only when the card's set
+     changes, the ticks kept. */
   function drawPlats() {
     var A = window.ADspaceAPI, box = $('qbPlats');
     var keys = [];
-    svcs(B.card, 'platform').forEach(function (x) { var k = A.platformKey(x.spec.platform); if (keys.indexOf(k) < 0) keys.push(k); });
-    var order = A.platformList(null, keys).map(function (p) { return p.key; });
-    keys.sort(function (a, b) { return (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999); });
+    svcs(B.card, 'platform').slice().sort(function (a, b) { return (Number(a.position) || 0) - (Number(b.position) || 0); })
+      .forEach(function (x) { var k = A.platformKey(x.spec.platform); if (keys.indexOf(k) < 0) keys.push(k); });
     if (box.getAttribute('data-keys') === keys.join(',')) return;
     var on = Array.prototype.filter.call(box.querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
     box.innerHTML = keys.map(function (k) {
