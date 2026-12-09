@@ -3197,13 +3197,11 @@
      Task templates on My Work's ⋯, Interview scorecards and Voice
      questions on Hiring's, Print QR sheet on Assets'; each the sheet it
      opened from Settings, drawn by its `data-need`. */
-  var TOOLS = {
-    tasktpl: function () { return window.ADspaceOps && window.ADspaceOps.openTemplates; },
-    scorecards: function () { return window.ADspaceHiring && window.ADspaceHiring.openScorecards; },
-    voicesets: function () { return window.ADspaceHiring && window.ADspaceHiring.openVoiceSets; },
-    astqr: function () { return window.ADspaceAssets && window.ADspaceAssets.openQr; }
-  };
-  function openTool(key, opener) { var f = TOOLS[key] && TOOLS[key](); if (f) f(opener); return Boolean(f); }
+  /* Each tool's script names it here as it loads (`ADspaceAdmin.tool`), so
+     the shell names no script fetched on demand. */
+  var TOOLS = {};
+  function tool(key, fn) { TOOLS[key] = fn; }
+  function openTool(key, opener) { var f = TOOLS[key]; if (f) f(opener); return Boolean(f); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-tool]');
     if (!b || b.disabled) return;
@@ -7987,7 +7985,7 @@
     counts: counts,
     /* My Work's count of what waits on this colleague, for the tab bar's dot. */
     waiting: function (n) { tabWaiting = Number(n) || 0; paintTabDot(); },
-    delReqWaiting: function (n) { setDelReq(n); }, openTool: openTool,
+    delReqWaiting: function (n) { setDelReq(n); }, openTool: openTool, tool: tool,
     /* The Creators List's payment details standing, for the rail's count. */
     payStates: setPayWaiting,
     payWaiting: readPayWaiting,
