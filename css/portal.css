@@ -1654,7 +1654,6 @@ textarea.input-sm[data-oneline] { padding-block: calc((var(--ctl-h-sm) - 2px - 1
 .viewhead + .msg:not(:empty) { margin-bottom: 12px; }
 .cmdbar + .msg { margin-top: 0; }
 .cmdbar + .msg:not(:empty) { margin-bottom: 12px; }
-/* A line leading a sheet stands 12 over what follows it, never on a table's head. */
 .sheet-body > .msg:first-child:not(:empty) { margin-top: 0; margin-bottom: 12px; }
 .msg.err { color: var(--err); }
 .msg.ok  { color: var(--ok); }
@@ -2537,8 +2536,6 @@ body.is-plain .topbar { background: var(--chrome); }
    (unslop 2, AutoCount HRMS). */
 @media (max-width: 560px) {
   .askfields.has-third > .askentry.is-third { grid-column: 1 / -1; }
-  /* A segment of words takes the row whole on a phone: two options in half
-     a row wrap unevenly (QR, 2026-12-09: Paid by on the damage decision). */
   .askfields.has-half > .askentry.is-half:is(:has(.seg), .is-half:has(.seg) + .is-half, :has(+ .is-half .seg)) { grid-column: 1 / -1; }
 }
 /* Fields side by side stand on the row's top (DESIGN.md §5, a row aligns
