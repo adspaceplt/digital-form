@@ -7638,7 +7638,7 @@
        retention period one sheet, each part under its heading: the
        Activity record's, health data's (2026-10-18), candidates' and
        trips'. */
-    actkeep: { title: 'Data kept', keys: [['activity_window_days', 'Activity lists show the last', 'actw', 'Activity', 'Lists show', per('day')],
+    actkeep: { title: 'Data retention', keys: [['activity_window_days', 'Activity lists show the last', 'actw', 'Activity', 'Lists show', per('day')],
       ['activity_routine_months', 'Routine activity kept for', 'actr', 'Activity', 'Routine activity', per('month')],
       ['activity_keep_months', 'Important activity kept for', 'actk', 'Activity', 'Important activity', per('month')],
       ['jobs_keep_days', 'Automatic run history kept for', 'jobk', 'Activity', 'Automatic runs', per('day')],

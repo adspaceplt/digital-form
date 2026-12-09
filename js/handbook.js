@@ -82,7 +82,7 @@
     'not-found': 'This file is no longer in the Handbook.',
     'not-opened': 'Open the file before acknowledging it.',
     mismatch: 'That does not match. Type the title exactly as shown.',
-    'bad-department': 'Choose a department from the list.'
+    'bad-department': 'Choose a department.'
   };
   /* A file's department (DEPARTMENTS BY ID, 2026-12-08): all, or one
      department from the one list kept in Settings, by its id. A required

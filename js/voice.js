@@ -439,7 +439,7 @@
       go('vsEnd', function () {
         var b = this;
         window.ADspaceConfirm.ask({ title: 'End the screening?', body: 'You will not be able to start it again.',
-          go: 'End', tone: 'danger', cancel: 'Keep talking' }, function () {
+          go: 'End', tone: 'danger', cancel: 'Continue' }, function () {
           b.disabled = true; VS.ended = true; if (VS.ctl) VS.ctl.end();
         });
       });
