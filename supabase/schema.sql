@@ -103810,3 +103810,5 @@ update public.sm_reports set title = 'Social Media Accounts Report'
 alter table public.sm_reports enable trigger sm_reports_guard;
 
 -- END OF ONE REPORT NAME
+
+select public.functions_tidy();
