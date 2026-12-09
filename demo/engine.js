@@ -173,7 +173,7 @@
     activity_section: 'p_action',
     ai_check_claim: 'p_report',
     client_open_tasks: 'p_client',
-    client_code_next: '',
+    client_code_next: '', supplier_code_next: '',
     client_last_activity: '',
     client_vic_set: 'p_client p_on p_note p_since',
     client_test_set: 'p_client p_on',
@@ -2266,6 +2266,10 @@
                 String(e.company_no || '').replace(/\D/g, '') === String(pending.company_no).replace(/\D/g, ''); }))
               blocked = 'brn-taken';
           }
+
+          if (!blocked && table === 'clients' && pending && pending.client_code && pending.client_code !== r.client_code &&
+              new RegExp('^' + idFormats().supplier.prefix + '[0-9]+$').test(pending.client_code))
+            blocked = idFormats().supplier.prefix + ' is the Supplier ID prefix. Enter a Client ID.';
 
           if (table === 'clients' && pending && pending.client_code &&
               DB.clients.some(function (o) { return o.id !== r.id && o.client_code === pending.client_code; }))
@@ -8692,13 +8696,16 @@ function cardSlugFree(name, self, email) {
       if (!DB.id_formats.portal) DB.id_formats.portal = { prefix: 'ADP', width: 2, next_no: 1 };
       if (!DB.id_formats.hr) DB.id_formats.hr = { prefix: 'ADHR', width: 2, next_no: 1 };
       if (!DB.id_formats.quote) DB.id_formats.quote = { prefix: 'QT', width: 2, next_no: 1 };
+      if (!DB.id_formats.client) DB.id_formats.client = { prefix: 'AC', width: 3, next_no: 1 };
+      if (!DB.id_formats.supplier) DB.id_formats.supplier = { prefix: 'AS', width: 3, next_no: 1 };
       return DB.id_formats;
     }
     DB.id_formats = { creator: { prefix: 'ADC', width: 4, next_no: 1, pattern: '{creator}/R{nnn}' }, campaign: { prefix: 'CC', width: 3, next_no: 1 }, job: { pattern: '{creator}/{campaign}' }, trip: { prefix: 'OS', width: 2, next_no: 1 },
       request: { prefix: 'REQ', width: 3, next_no: 1 },
       doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 },
       payment: { prefix: 'PAY', width: 4, next_no: 1 }, asset: { prefix: 'AST', width: 4, next_no: 1 }, damage: { prefix: 'DMG', width: 4, next_no: 1 },
-      portal: { prefix: 'ADP', width: 2, next_no: 1 }, hr: { prefix: 'ADHR', width: 2, next_no: 1 }, quote: { prefix: 'QT', width: 2, next_no: 1 } };
+      portal: { prefix: 'ADP', width: 2, next_no: 1 }, hr: { prefix: 'ADHR', width: 2, next_no: 1 }, quote: { prefix: 'QT', width: 2, next_no: 1 },
+      client: { prefix: 'AC', width: 3, next_no: 1 }, supplier: { prefix: 'AS', width: 3, next_no: 1 } };
     idBackfill();
     return DB.id_formats;
   }
@@ -10653,15 +10660,16 @@ function opsCodeRange(cid, period, ty, src, seq) {
       });
     }
 
-    if (name === 'client_code_next') {
-      if (!opsMe() || !opsAllowed('clients', 'work')) return { __raise: 'denied' };
-      var ccN = 0, ccW = 3;
-      DB.clients.forEach(function (c) {
-        var m = /^AC(\d+)$/.exec(c.client_code || '');
-        if (m && Number(m[1]) >= ccN) { ccN = Number(m[1]); ccW = Math.max(3, m[1].length); }
+    if (name === 'client_code_next' || name === 'supplier_code_next') {
+      var ccSup = name === 'supplier_code_next';
+      if (!opsMe() || !opsAllowed(ccSup ? 'suppliers' : 'clients', 'work')) return { __raise: 'denied' };
+      var ccF = idFormats()[ccSup ? 'supplier' : 'client'], ccN = 0, ccW = ccF.width;
+      (ccSup ? DB.suppliers || [] : DB.clients).forEach(function (c) {
+        var m = new RegExp('^' + ccF.prefix + '(\\d+)$').exec(String((ccSup ? c.code : c.client_code) || '').toUpperCase());
+        if (m && Number(m[1]) >= ccN) { ccN = Number(m[1]); ccW = Math.max(ccF.width, m[1].length); }
       });
       var ccD = String(ccN + 1); while (ccD.length < ccW) ccD = '0' + ccD;
-      return 'AC' + ccD;
+      return ccF.prefix + ccD;
     }
     if (name === 'client_open_tasks') {
       if (!opsMe() || !opsAllowed('clients', 'view') || !scopeSeen(args.p_client, 'view')) return 0;
@@ -14833,7 +14841,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (dfr) return Promise.resolve({ data: null, error: { message: dfr } });
       var da = args || {}, dOut;
       idFormats();
-      if (name === 'id_formats_list') dOut = opsMe() ? ['portal', 'hr', 'quote', 'creator', 'campaign', 'job', 'trip', 'request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
+      if (name === 'id_formats_list') dOut = opsMe() ? ['portal', 'hr', 'quote', 'client', 'supplier', 'creator', 'campaign', 'job', 'trip', 'request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
         var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : k === 'payment' ? posRefNext() : (f.next_no || null);
@@ -14845,9 +14853,13 @@ function opsCodeRange(cid, period, ty, src, seq) {
         dOut = dO && opsMe() ? DB.id_formats.job.pattern.replace('{creator}', (dC && dC.creator_code) || '').replace('{campaign}', (dM && dM.campaign_code) || '') : null;
       } else if (!opsGranted('team.settings', 'work')) dOut = { error: 'denied' };
       else {
-        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference', asset: 'Asset reference', damage: 'Damage report reference', portal: 'Portal references', hr: 'HR references', quote: 'Quotation references'})[da.p_kind];
+        var dF = DB.id_formats[da.p_kind], dW = ({ creator: 'Creator ID', campaign: 'Campaign ID', job: 'Job reference', trip: 'Outstation trip number', request: 'Request number', revision: 'Quotation revision', doc_letter: 'Letters', doc_internal: 'Internal forms', doc_standard: 'Standard documents' , payment: 'Payment reference', asset: 'Asset reference', damage: 'Damage report reference', portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs'})[da.p_kind];
+
+        var dTk = String(da.p_prefix || '').trim().toUpperCase();
+        var dTaken = dTk && Object.keys(DB.id_formats).filter(function (k) { return k !== da.p_kind && String(DB.id_formats[k].prefix || '').toUpperCase() === dTk; })[0];
         if (!dF) dOut = { error: 'not-found' };
-        else if (da.p_kind === 'portal' || da.p_kind === 'hr' || da.p_kind === 'quote') {
+        else if (da.p_kind !== 'job' && dTaken) dOut = { error: 'prefix-taken', kind: dTaken };
+        else if (da.p_kind === 'portal' || da.p_kind === 'hr' || da.p_kind === 'quote' || da.p_kind === 'client' || da.p_kind === 'supplier') {
           var dH = String(da.p_prefix || '').trim().toUpperCase();
           if (!/^[A-Z]{1,6}$/.test(dH)) dOut = { error: 'bad-prefix' };
           else { if (dH !== dF.prefix) { logAct('team.changed', 'Reference prefixes', dW + ': ' + dF.prefix + ' → ' + dH); dF.prefix = dH; } dOut = { ok: true }; }
@@ -15696,7 +15708,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       persist();
       return Promise.resolve({ data: sout, error: null });
     }
-    if (/^ops_|^morning_watch_|^client_open_tasks$|^client_code_next$|^client_vic_set$|^client_test_set$|^client_portal_access_set$|^vic_clients$|^team_rows$|^team_passkeys$|^passkey_reminder$|^passkey_reminder_off$|^team_task_takers$|^team_pickable$/.test(name)) {
+    if (/^ops_|^morning_watch_|^client_open_tasks$|^client_code_next$|^supplier_code_next$|^client_vic_set$|^client_test_set$|^client_portal_access_set$|^vic_clients$|^team_rows$|^team_passkeys$|^passkey_reminder$|^passkey_reminder_off$|^team_task_takers$|^team_pickable$/.test(name)) {
       var out = opsRpc(name, args);
       if (out && out.__raise) return Promise.resolve({ data: null, error: { code: 'P0001', message: out.__raise } });
       if (out !== null) return Promise.resolve({ data: out, error: null });
@@ -24474,6 +24486,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (cn && (cn.length < 2 || cn.length > 160)) return spNo('bad-name');
         var held = DB.suppliers.filter(function (x) { return String(x.code).toUpperCase() === cc; })[0];
         if (held) return spNo('code-taken', { name: held.name });
+
+        var ccl = idFormats().client.prefix;
+        if (new RegExp('^' + ccl + '[0-9]+$').test(cc)) return Promise.resolve({ data: null, error: { code: '23514', message: ccl + ' is the Client ID prefix. Enter a Supplier ID.', hint: 'code-kind' } });
         var ns = { id: nid('sup'), code: cc, name: cn || null, kind: null, currency: 'MYR', status: 'pending', created_at: spNow.toISOString(), created_by: spMe.id, updated_at: spNow.toISOString() };
         DB.suppliers.push(ns);
         DB.activity_log.unshift({ id: nid('al'), actor: spMe.name, action: 'supplier.added', subject: cn || cc, detail: cc, created_at: spNow.toISOString() });
