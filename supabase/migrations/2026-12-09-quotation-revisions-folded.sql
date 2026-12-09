@@ -20,7 +20,7 @@
 --     and, holding no link of its own, the first quotation's link key.
 --   * the old -R references are kept (`quotation_refs_kept`), so no
 --     document takes one again.
--- ORDER: after 2026-12-08-quotation-one-number.sql and the pages. Safe to
+-- ORDER: after 2026-12-09-quotation-one-number.sql and the pages. Safe to
 -- run twice (a family once folded no longer reads -R).
 -- ROLLBACK: for each folded family, from its `quotation_versions` rows: the
 -- latest's ref back to its last version's ref, revision 0, revised_at null;
