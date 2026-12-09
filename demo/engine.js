@@ -7,7 +7,7 @@
     morning_watch: 'id team_member_id day items state prompt_version press_id refreshes made_at drafted_at',
     ai_drafts: 'id report_id team_member_id outcome created_at client_id kind period_start period_end purpose result basis version_no brand_id batch_id input_tokens output_tokens model script_id web_searches agent_steps',
     brand_analyses: 'id client_id version analysis sources basis hypothesis model press_id created_by created_at confirmed_by confirmed_at',
-    client_brands: 'id client_id name active logo created_at updated_at',
+    client_brands: 'id client_id name active logo created_at updated_at removed_at removed_by',
 
     work_orders: 'id client_id quotation_id ref status scope period_start period_end schedule lead_id lead_name contact_id contact delivery notes made_by made_by_id updated_by updated_by_id issued_at issued_by issued_by_id completed_at completed_by completed_by_id removed_at removed_by removed_by_id created_at updated_at',
     meta_links: 'id client_id brand_id ad_accounts page instagram updated_at updated_by updated_by_id',
@@ -532,6 +532,7 @@
     perf_commission_add: 'p_payload p_token',
     perf_commission_json: 'c',
     perf_commission_remove: 'p_id p_token',
+    perf_commission_edit: 'p_id p_payload p_token',
     perf_commission_restore: 'p_id p_token',
     perf_commissions: 'p_token',
     perf_company_set: 'p_payload p_token p_from',
@@ -703,6 +704,8 @@
     meta_links_save: 'p_client p_brand p_ad_accounts p_page p_instagram',
     client_brand_save: 'p_id p_client p_name p_active',
     client_brand_logo: 'p_id p_logo',
+    client_brand_remove: 'p_id p_restore',
+    client_brand_delete: 'p_id p_name',
     announcement_now: 'p_audience',
     announcements_list: '',
     announcement_save: 'p_id p_audience p_tone p_body_en p_body_zh p_link p_starts p_ends',
@@ -769,7 +772,7 @@
     quote_email_templates_get: '', quote_email_template_save: 'p_kind p_lang p_subject p_body p_button',
 
     pos_open: 'p', pos_list: 'p_range p_q', pos_get: 'p_id', pos_invoices: 'p_q', pos_clients: '', pos_check: 'p_id p_act',
-    pos_cancel: 'p_id', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name', pos_methods: '', pos_methods_set: 'p_methods',
+    pos_cancel: 'p_id', pos_remove: 'p_id p_restore', pos_payer_email: 'p_id p_email', pos_account: '', pos_account_set: 'p_id p_name', pos_methods: '', pos_methods_set: 'p_methods',
     pos_email_templates_get: '', pos_email_template_save: 'p_kind p_subject p_body p_button',
     docsign_email_templates_get: '', docsign_email_template_save: 'p_kind p_subject p_body p_button',
 
@@ -800,6 +803,7 @@
     team_notices_list: '',
     team_notice_withdraw: 'p_id p_restore',
     team_notice_delete: 'p_id',
+    team_notice_edit: 'p_id p_title p_body',
     sm_report_reviewers: 'p_id',
     sm_report_unpublish: 'p_id p_reason',
     submit_review: 'p_passcode p_caption p_note p_reviewer p_post_id p_token p_caption_zh p_decision',
@@ -6008,7 +6012,7 @@ function cardSlugFree(name, self, email) {
   }
   var RW_NAMES = ['perf_quarter', 'perf_dept_save', 'perf_quarter_confirm', 'perf_quarter_reopen', 'perf_flex', 'perf_period',
     'perf_company_set', 'perf_period_confirm', 'perf_period_reopen', 'perf_commissions', 'perf_commission_add',
-    'perf_commission_remove', 'perf_commission_restore', 'perf_rewards_mine', 'perf_settings_read', 'perf_settings_set'];
+    'perf_commission_remove', 'perf_commission_restore', 'perf_commission_edit', 'perf_rewards_mine', 'perf_settings_read', 'perf_settings_set'];
   function perfRewardsRpc(name, a) {
     rwDb();
     var m = opsMe(), now = new Date().toISOString(), err, q, rw, out;
@@ -6192,7 +6196,7 @@ function cardSlugFree(name, self, email) {
         members: DB.team_members.filter(function (t) { return t.active && t.id !== m.id; })
           .map(function (t) { return { id: t.id, name: t.name, staff_code: t.staff_code || null }; })
           .sort(function (x, y) { return x.name < y.name ? -1 : 1; }),
-        events: rwEvents(['commission_added', 'commission_removed', 'commission_restored'], null)
+        events: rwEvents(['commission_added', 'commission_edited', 'commission_removed', 'commission_restored'], null)
       };
     }
     if (name === 'perf_commission_add') {
@@ -6210,6 +6214,28 @@ function cardSlugFree(name, self, email) {
       DB.perf_commissions.push(nc);
       perfLog(null, mem.id, 'commission_added', { commission: nc.id, month: nc.month, net_profit: nc.net_profit, pct: nc.pct });
       return rwCommission(nc);
+    }
+
+    if (name === 'perf_commission_edit') {
+      var ce = DB.perf_commissions.filter(function (c) { return c.id === a.p_id && !c.removed_at; })[0];
+      if (!ce) return { error: 'not-found' };
+      if (ce.team_member_id === m.id) return { error: 'own-review' };
+      var cq = a.p_payload || {};
+      var cmem = DB.team_members.filter(function (t) { return t.id === cq.team_member_id && (t.id === ce.team_member_id || teamChoosable(t.id)); })[0];
+      if (!cmem) return { error: 'bad-member' };
+      if (cmem.id === m.id) return { error: 'own-review' };
+      if (cq.client_id && !(DB.clients || []).some(function (c) { return c.id === cq.client_id; })) return { error: 'bad-client' };
+      if (!String(cq.description || '').trim()) return { error: 'description-needed' };
+      if (!/^\d{4}-\d{2}-01$/.test(cq.month || '') || cq.month < '2026-06-01' || cq.month > rwToday().slice(0, 8) + '01') return { error: 'bad-month' };
+      if (typeof cq.net_profit !== 'number' || cq.net_profit < 0 || Math.round(cq.net_profit * 100) / 100 !== cq.net_profit) return { error: 'bad-amount' };
+      if (typeof cq.pct !== 'number' || cq.pct <= 0 || cq.pct > 100 || Math.round(cq.pct * 100) / 100 !== cq.pct) return { error: 'bad-pct' };
+      var cNew = { team_member_id: cmem.id, client_id: cq.client_id || null, description: String(cq.description).trim(),
+        month: cq.month, net_profit: cq.net_profit, pct: cq.pct };
+      if (Object.keys(cNew).some(function (k) { return ce[k] !== cNew[k]; })) {
+        Object.assign(ce, cNew);
+        perfLog(null, ce.team_member_id, 'commission_edited', { commission: ce.id, month: ce.month, net_profit: ce.net_profit, pct: ce.pct });
+      }
+      return rwCommission(ce);
     }
     if (name === 'perf_commission_remove' || name === 'perf_commission_restore') {
       var cm = DB.perf_commissions.filter(function (c) { return c.id === a.p_id; })[0];
@@ -12935,7 +12961,30 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (!me || !(smCan('view') || opsAccess(me).admin || RANK[opsAccess(me).map.clients || 'none'] >= RANK.view)) return { error: 'denied' };
       return { brands: (DB.client_brands || []).filter(function (x) { return x.client_id === a.p_client; })
         .sort(function (x, y) { return (y.active ? 1 : 0) - (x.active ? 1 : 0) || x.name.toLowerCase().localeCompare(y.name.toLowerCase()); })
-        .map(function (x) { return { id: x.id, name: x.name, active: x.active, logo: x.logo || 'partner' }; }) };
+        .map(function (x) { return { id: x.id, name: x.name, active: x.active && !x.removed_at, logo: x.logo || 'partner', removed: !!x.removed_at }; }) };
+    }
+
+    if (name === 'client_brand_remove' || name === 'client_brand_delete') {
+      if (!me || !opsGranted('reports.whitelabel', name === 'client_brand_delete' ? 'manage' : 'work')) return { error: 'denied' };
+      var crB = (DB.client_brands || []).filter(function (x) { return x.id === a.p_id; })[0];
+      if (!crB) return { error: 'not-found' };
+      var crC = (DB.clients || []).filter(function (c) { return c.id === crB.client_id; })[0] || {};
+      var crLog = function (d) { DB.activity_log.unshift({ id: nid('al'), actor: me.name || me.email, action: 'client.brand', subject: crC.name, detail: d, created_at: now }); };
+      if (name === 'client_brand_delete') {
+        if (String(a.p_name || '').trim().toLowerCase() !== crB.name.trim().toLowerCase()) return { error: 'mismatch' };
+        var crN = (DB.sm_reports || []).filter(function (r) { return r.brand_id === crB.id; }).length;
+        if (crN) return { error: 'in-use', reports: crN };
+        DB.client_brands = DB.client_brands.filter(function (x) { return x !== crB; });
+        DB.meta_links = (DB.meta_links || []).filter(function (l) { return l.brand_id !== crB.id; });
+        crLog('White label brand deleted: ' + crB.name);
+        return { ok: true };
+      }
+      var crBack = !!a.p_restore;
+      if (!!crB.removed_at === !crBack) return { ok: true };
+      if (crBack && DB.client_brands.some(function (x) { return x !== crB && x.client_id === crB.client_id && !x.removed_at && x.name.trim().toLowerCase() === crB.name.trim().toLowerCase(); })) return { error: 'taken' };
+      crB.removed_at = crBack ? null : now; crB.removed_by = crBack ? null : me.id; crB.updated_at = now;
+      crLog('White label brand ' + (crBack ? 'restored: ' : 'removed: ') + crB.name);
+      return { ok: true };
     }
 
     if (name === 'meta_links_list') {
@@ -12989,15 +13038,22 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var cbN = String(a.p_name == null ? '' : a.p_name).trim();
       if (!cbN || cbN.length > 120) return { error: 'bad-name' };
       DB.client_brands = DB.client_brands || [];
-      if (DB.client_brands.some(function (x) { return x.client_id === a.p_client && x.name.trim().toLowerCase() === cbN.toLowerCase() && x.id !== a.p_id; })) return { error: 'taken' };
+      var cbSame = DB.client_brands.filter(function (x) { return x.client_id === a.p_client && x.name.trim().toLowerCase() === cbN.toLowerCase() && x.id !== a.p_id; })[0];
+      if (cbSame && (!cbSame.removed_at || a.p_id)) return { error: 'taken' };
       var cbActive = a.p_active == null ? true : Boolean(a.p_active);
       var cbLog = function (d) { DB.activity_log.unshift({ id: nid('al'), actor: me.name || me.email, action: 'client.brand', subject: cbC.name, detail: d, created_at: now }); };
+
+      if (cbSame) {
+        cbSame.removed_at = null; cbSame.removed_by = null; cbSame.name = cbN; cbSame.active = cbActive; cbSame.updated_at = now;
+        cbLog('White label brand restored: ' + cbN);
+        return { ok: true, id: cbSame.id };
+      }
       if (!a.p_id) {
         var cbRow = { id: nid('cb'), client_id: a.p_client, name: cbN, active: cbActive, logo: 'partner', created_at: now, updated_at: now };
         DB.client_brands.push(cbRow); cbLog('White label brand added: ' + cbN);
         return { ok: true, id: cbRow.id };
       }
-      var cb = DB.client_brands.filter(function (x) { return x.id === a.p_id && x.client_id === a.p_client; })[0];
+      var cb = DB.client_brands.filter(function (x) { return x.id === a.p_id && x.client_id === a.p_client && !x.removed_at; })[0];
       if (!cb) return { error: 'not-found' };
       if (cb.name === cbN && cb.active === cbActive) return { ok: true, id: cb.id };
       var cbBits = [];
@@ -15680,7 +15736,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       persist();
       return Promise.resolve({ data: asOut, error: null });
     }
-    if (/^sm_report_|^sm_client_reports$|^sm_reports_owed$|^client_brands?_(list|save|logo)$|^meta_links_(list|save)$|^ai_draft_(left|usage|set_limit|tokens)$|^ai_caption_(left|claim)$|^ai_uses_left$|^ai_script_(left|claim)$|^ai_picture_(left|claim)$|^ai_agent_(left|claim|turn|tokens)$|^ai_next_(left|claim)$|^video_script_(picture|frame)$|^ai_check_(last|left)$|^portal_reports?$/.test(name)) {
+    if (/^sm_report_|^sm_client_reports$|^sm_reports_owed$|^client_brands?_(list|save|logo|remove|delete)$|^meta_links_(list|save)$|^ai_draft_(left|usage|set_limit|tokens)$|^ai_caption_(left|claim)$|^ai_uses_left$|^ai_script_(left|claim)$|^ai_picture_(left|claim)$|^ai_agent_(left|claim|turn|tokens)$|^ai_next_(left|claim)$|^video_script_(picture|frame)$|^ai_check_(last|left)$|^portal_reports?$/.test(name)) {
       var sr = window.__refuseRpc && window.__refuseRpc[name];
       if (sr) return Promise.resolve({ data: { error: sr }, error: null });
       var smWas = (DB.sm_reports || []).filter(function (x) { return x.id === (args || {}).p_id; }).map(function (x) { return x.status + '|' + (x.sent_on || ''); })[0];
@@ -19790,6 +19846,20 @@ function opsCodeRange(cid, period, ty, src, seq) {
               .map(function (m) { return m.name; }).sort() };
         }) });
       }
+
+      if (name === 'team_notice_edit') {
+        var ntE = DB.team_notices.filter(function (x) { return x.id === args.p_id; })[0];
+        var ntET = String(args.p_title || '').trim(), ntEB = String(args.p_body || '').trim() || null;
+        if (!ntET || ntET.length > 120) return ntOk({ error: 'bad-title' });
+        if (ntEB && ntEB.length > 1000) return ntOk({ error: 'bad-body' });
+        if (!ntE) return ntOk({ error: 'not-found' });
+        if (ntE.withdrawn_at) return ntOk({ error: 'withdrawn' });
+        if (ntE.title === ntET && (ntE.body || null) === ntEB) return ntOk({ ok: true });
+        ntE.title = ntET; ntE.body = ntEB;
+        DB.ops_notifications.forEach(function (o) { if (o.notice_id === ntE.id) { o.title = ntET; o.body = ntEB; } });
+        ntLog('Edited: ' + ntET);
+        return ntOk({ ok: true });
+      }
       if (name === 'team_notice_withdraw') {
         var ntR = DB.team_notices.filter(function (x) { return x.id === args.p_id; })[0];
         if (!ntR) return ntOk({ error: 'not-found' });
@@ -21349,7 +21419,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var psWeek = psDay - (((psNow.getUTCDay() + 6) % 7) * 864e5);
         var psFrom = psA.p_range === 'all' ? -Infinity : psA.p_range === 'week' ? psWeek : psDay;
         var psQ = String(psA.p_q || '').trim().toLowerCase();
-        var psList = psRows.filter(function (x) { return Date.parse(x.created_at) >= psFrom &&
+        var psList = psRows.filter(function (x) { return !x.removed_at && Date.parse(x.created_at) >= psFrom &&
           (!psQ || [x.ref, x.client, x.payer_name, x.payer_email, x.invoice_no, x.by].join(' ').toLowerCase().indexOf(psQ) >= 0); })
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
         var psPaidToday = psRows.filter(function (x) { return x.status === 'paid' && Date.parse(x.paid_at) >= psDay; });
@@ -21367,7 +21437,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'pos_get') return Promise.resolve({ data: { ok: true, payment: posRow(psOne) }, error: null });
       if (name === 'pos_check') {
         var psAct = psA.p_act;
-        if ((psAct === 'cancel' || psAct === 'email') && psSt !== 'waiting' || psAct === 'reopen' && psSt !== 'cancelled' ||
+        if (psOne.removed_at || (psAct === 'cancel' || psAct === 'email') && psSt !== 'waiting' || psAct === 'reopen' && psSt !== 'cancelled' ||
             psAct === 'receipt' && psSt !== 'paid' || psAct === 'retry' && !(psSt === 'paid' && /^(failed|pending)$/.test(psOne.bukku))) {
           return Promise.resolve({ data: { error: 'state', payment: posRow(psOne) }, error: null });
         }
@@ -21377,6 +21447,22 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (psSt !== 'waiting') return Promise.resolve({ data: { error: 'state', payment: posRow(psOne) }, error: null });
         psOne.status = 'cancelled'; psOne.cancelled_at = new Date().toISOString(); psOne.url = null;
         logAct('client.billing', psOne.client || psOne.payer_name || 'Walk-in', 'Payment link ' + psOne.ref + ' cancelled', psOne.client_id);
+        persist();
+        return Promise.resolve({ data: { ok: true, payment: posRow(psOne) }, error: null });
+      }
+
+      if (name === 'pos_remove') {
+        if (psA.p_restore) {
+          if (psOne.removed_at) {
+            psOne.removed_at = null;
+            logAct('client.billing', psOne.client || psOne.payer_name || 'Walk-in', 'Payment link ' + psOne.ref + ' restored', psOne.client_id);
+          }
+        } else {
+          if (psOne.removed_at) return Promise.resolve({ data: { ok: true }, error: null });
+          if (psSt !== 'cancelled' && psSt !== 'expired') return Promise.resolve({ data: { error: 'state', payment: posRow(psOne) }, error: null });
+          psOne.removed_at = new Date().toISOString();
+          logAct('client.billing', psOne.client || psOne.payer_name || 'Walk-in', 'Payment link ' + psOne.ref + ' removed', psOne.client_id);
+        }
         persist();
         return Promise.resolve({ data: { ok: true, payment: posRow(psOne) }, error: null });
       }
@@ -22295,6 +22381,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         'rpc:hiring_scorecard_delete': ['team.hiring', 'p_id', 'Interview scorecard', 'hiring_scorecards', 'id', 'position'],
         'rpc:ops_template_delete': ['ops.workflows', 'p_id', 'Task template', 'ops_task_templates', 'id', 'name'],
         'rpc:team_notice_delete': ['team.notice', 'p_id', 'Notice', 'team_notices', 'id', 'title'],
+        'rpc:client_brand_delete': ['reports.whitelabel', 'p_id', 'White label brand', 'client_brands', 'id', 'name'],
         'table:batches': ['review.sets', 'id', 'Content set', 'batches', 'id', 'title'],
         'table:posts': ['review.sets', 'id', 'Post', 'posts', 'id', 'title'],
         'table:campaigns': ['campaigns.campaigns', 'id', 'Campaign', 'campaigns', 'id', 'title'],
