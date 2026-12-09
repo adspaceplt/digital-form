@@ -811,6 +811,47 @@
       ndPaint();
     });
   }
+  /* What the sheet typed that the colleague's record lacks (the NRIC, the
+     join date), saved to the record at Issue while Save to record is
+     ticked, so it is typed once (QR, 2026-12-09). Drawn only where the
+     viewer may write Personnel; the save is Personnel's own. */
+  function ndKeeps(t, v) {
+    var mb = v && v.member, held = mb && nd.nric[mb.id];
+    if (!mb || !held || !may('team.personnel', 'work')) return null;
+    var nric = held.held ? '' : v.nric || '';
+    var join = !held.join && t && holds(t, 'join date') && v.own ? v.own['join date'] || '' : '';
+    return nric || join ? { nric: nric, join: join } : null;
+  }
+  function ndKeepRow() {
+    var t = ndTpl(), mb = ndMember();
+    $('ndKeepRow').hidden = !(t && mb && ndKeeps(t, ndValues()));
+  }
+  function ndKeep(mb, keep) {
+    if (!keep || $('ndKeepRow').hidden || !$('ndKeep').checked) return Promise.resolve(true);
+    var fail = function (r) { return !r || r.error || (r.data && r.data.error); };
+    return Promise.resolve(db.rpc('personnel_get', { p_member: mb.id })).then(function (r) {
+      if (fail(r)) return false;
+      var d = r.data, data = {}, k;
+      for (k in d.data || {}) data[k] = d.data[k];
+      var steps = Promise.resolve(true);
+      if (keep.nric) steps = steps.then(function (ok) {
+        if (!ok) return false;
+        data.nric = keep.nric;
+        return Promise.resolve(db.rpc('personnel_save', { p_member: mb.id, p_data: data, p_expected: d.updated_at || null })).then(function (s) { return !fail(s); });
+      });
+      if (keep.join) steps = steps.then(function (ok) {
+        if (!ok) return false;
+        return Promise.resolve(db.rpc('personnel_terms_set', { p_member: mb.id, p_join: keep.join, p_status: d.employee_status || null,
+          p_type: d.employee_type || null, p_probation: d.probation_months == null ? null : d.probation_months,
+          p_contract_end: d.contract_end || null, p_superior: d.superior_id || null })).then(function (s) { return !fail(s); });
+      });
+      return steps.then(function (ok) {
+        var h = nd.nric[mb.id] || {};
+        if (ok) nd.nric[mb.id] = { held: Boolean(h.held || keep.nric), ends: keep.nric ? keep.nric.slice(-4) : h.ends || '', join: keep.join || h.join || '' };
+        return ok;
+      });
+    }).catch(function () { return false; });
+  }
   function clientOf(id) { return (nd.clients || []).filter(function (c) { return c.id === id; })[0]; }
   /* The recipient from the client record: its registered name, billing
      address and main contact with their email, each changeable; a line
@@ -895,6 +936,7 @@
     clearTimeout(nd.paintT);
     var host = $('ndPaper');
     if (!host || $('ndSheet').hidden) return;
+    ndKeepRow();
     if (ND_STEP.matches && !$('ndBody').classList.contains('nd-previewing')) return;
     nd.paintT = setTimeout(function () {
       var g = ndGather(false), L = window.ADspaceLetters, D = window.ADspaceDocs;
@@ -925,7 +967,7 @@
   function ndIssue() {
     var g = ndGather(true);
     if (!g) return;
-    var go = $('ndGo'), v = g.v;
+    var go = $('ndGo'), v = g.v, keep = ndKeeps(g.t, v);
     nd.idem = nd.idem || window.ADspaceDocs.idemKey();
     go.disabled = true; go.textContent = 'Issuing…';
     db.rpc('doc_template_issue', {
@@ -952,9 +994,13 @@
       var done = nd.done;
       window.ADspaceSheet.clean();
       window.ADspaceSheet.close();
-      if (done) done(d.serial + (d.repeat ? ' was already issued.' : ' issued.') + (d.shareFail ? ' Not shared. Share it from its ⋯.' : ''), d.shareFail ? 'warn' : 'ok');
-      /* Once issued, the document's record: its next step and its track. */
-      record({ id: d.id, done: done });
+      ndKeep(v.member, keep).then(function (kept) {
+        var warn = d.shareFail || !kept;
+        if (done) done(d.serial + (d.repeat ? ' was already issued.' : ' issued.') + (d.shareFail ? ' Not shared. Share it from its ⋯.' : '') +
+          (kept ? '' : ' Not saved to the record. Add it in Personnel.'), warn ? 'warn' : 'ok');
+        /* Once issued, the document's record: its next step and its track. */
+        record({ id: d.id, done: done });
+      });
     }).catch(function () { go.disabled = false; go.textContent = 'Issue'; msg('ndMsg', 'Not issued. Please try again.'); });
   }
   function ndPeople() {
@@ -1011,7 +1057,7 @@
         return '<option value="' + esc(m.id) + '">' + esc((F && F.named ? F.named(m.staff_code, m.name) : m.name) + (m.left_on ? ' · ' + W.line.former : '')) + '</option>';
       }).join('');
       $('ndMember').value = o.member || '';
-      $('ndShare').checked = true;
+      $('ndShare').checked = true; $('ndKeep').checked = true;
       if (o.client) $('ndClient').value = o.client;
       if (o.tpl) $('ndTpl').value = o.tpl;
       /* What the opener handed in (a template picked, a client's or a
