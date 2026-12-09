@@ -2223,4 +2223,6 @@
   };
   if ($('teamAssetsPane') && !$('teamAssetsPane').hidden) enter();
   if ($('mineAssets') && !$('mineAssets').hidden) enterMine();
+  /* Team › Assets' ⋯ › Print QR sheet (the Settings review R3). */
+  if (window.ADspaceAdmin && window.ADspaceAdmin.tool) window.ADspaceAdmin.tool('astqr', openQr);
 })();

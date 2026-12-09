@@ -9819,4 +9819,6 @@
   };
   if (bridge.opsReady) bridge.opsReady();
   if (bridge.me && bridge.me()) signedIn();
+  /* My Work's ⋯ › Task templates (the Settings review R3). */
+  if (window.ADspaceAdmin && window.ADspaceAdmin.tool) window.ADspaceAdmin.tool('tasktpl', function () { openTpl(); });
 })();

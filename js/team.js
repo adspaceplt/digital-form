@@ -1400,7 +1400,7 @@
      default where duties are handed over, and named before a role or a
      hand-over opens it (Type CONFIRM). */
   var SENSITIVE = {
-    client_money: 'client billing details, invoice amounts, payments and payment links',
+    client_money: 'client billing details, invoice amounts, the client\'s price on a creator booking, payments and payment links',
     payments: 'supplier and creator bank details and NRIC numbers',
     people: 'salaries, NRIC numbers and performance reviews',
     hiring: 'offers, contracts and salaries, at Manage',
