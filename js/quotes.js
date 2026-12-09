@@ -474,7 +474,7 @@
              every step to the second, and its seal once confirmed. */
           if (q.signed_at && !q.removed_at) items.unshift('<button class="kmenu-item" data-g="1" data-a="record" type="button" role="menuitem">Show document record</button>');
           /* Every revision kept, each with its PDF as it was (2026-12-08). */
-          if (q.revision) items.push('<button class="kmenu-item" data-g="1" data-a="history" data-spill="2" type="button" role="menuitem">Show history</button>');
+          if (q.revision) items.push('<button class="kmenu-item" data-g="1" data-a="history" data-spill="2" type="button" role="menuitem">Show versions</button>');
           /* A confirmed quotation (signed and approved) makes the team's
              work order, one while none stands (WORK ORDERS, 2026-12-04). */
           if (maySet && ctx.workOrder && Array.isArray(ctx.workOrders) && !q.removed_at && q.reviewed_at && q.status !== 'not_proceeding' &&
@@ -1398,7 +1398,7 @@
       HIST = document.createElement('div');
       HIST.className = 'sheet'; HIST.id = 'qtHistSheet'; HIST.hidden = true;
       HIST.innerHTML = '<div class="sheet-card formsheet" data-narrow="560" role="dialog" aria-modal="true" aria-labelledby="qtHistTitle">' +
-        '<div class="sheet-head"><div class="qb-headtext"><h3 id="qtHistTitle">History</h3><p class="qb-for" id="qtHistFor"></p></div>' +
+        '<div class="sheet-head"><div class="qb-headtext"><h3 id="qtHistTitle">Versions</h3><p class="qb-for" id="qtHistFor"></p></div>' +
         '<button class="iconbtn" type="button" data-a="x" aria-label="Close">' + window.ADspaceIcons.glyph('x') + '</button></div>' +
         '<div class="sheet-body"><div class="rp-vlist" id="qtHistList"></div><div class="msg" id="qtHistMsg"></div></div>' +
         '<div class="sheet-foot"><button class="btn btn-quiet" type="button" data-a="x">Close</button></div></div>';
@@ -4102,7 +4102,7 @@
              letters count too, as the database holds them): its figures
              stand (audit 2026-11-08, 3). */
           if (!r.error && (d.error === 'lines' || d.error === 'letter')) {
-            $('qbMsg').textContent = (d.error === 'lines' ? 'Service lines were created from ' : 'A Letter of Offer was issued from ') + ed.ref + ', so it cannot be edited.';
+            $('qbMsg').textContent = (d.error === 'lines' ? 'Service lines were created from ' : 'A Letter of Offer was issued from ') + ed.ref + ', so it cannot be edited. Create a new quotation instead.';
             $('qbMsg').className = 'msg err';
             return;
           }

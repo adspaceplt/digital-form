@@ -103973,7 +103973,7 @@ begin
            sent_out_at = coalesce(h.sent_out_at, (select max(x.sent_out_at) from public.quotations x where x.id = any (v_chain)))
      where id = h.id;
     insert into public.activity_log (actor, action, subject, detail)
-    values ('System', 'client.quotation', h.brand, h.ref || ' → ' || v_root || ' · one number, R0 to R' || (v_len - 1) || ' in its history');
+    values ('System', 'client.quotation', h.brand, h.ref || ' → ' || v_root || ' · Earlier versions kept in its history.');
   end loop;
 end $fold$;
 

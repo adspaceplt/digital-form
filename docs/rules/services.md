@@ -851,7 +851,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   the quotation as issued, kept at the first revision, then R1, R2: who,
   when, what changed by `quote_version_summary`), filed `{ref} revised ·
   R{n} · RM a → RM b`; its row reads `· R{n}` after its date and its ⋯
-  offers Show history (`quotation_history`, Clients: Quotations at View:
+  offers Show versions (`quotation_history`, Clients: Quotations at View:
   Issued and each R newest first, the latest Current, what changed, and
   Download of its PDF as it was, drawn from the version's own lines,
   totals, date and reference). The list, a send, Download and the link act
