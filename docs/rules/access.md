@@ -338,7 +338,7 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
     group but an admin's (`2026-10-10-letters-held-to-their-lines.sql`).
   - No preset below Admin opens Team, HR letters or performance reviews,
     their history included (`activity.team`, `activity.hr` shut; S5).
-- Team's strip reads Members, Hiring, Assets, Performance and Health (an admin's alone), each drawn only where readable, the strip only where two tabs show; access is Settings › People › Roles and access.
+- Team's strip reads Members, Performance, Assets and Health (an admin's alone; Hiring is its own section, `docs/rules/hiring.md`), each drawn only where readable, the strip only where two tabs show; access is Settings › People › Roles and access.
 - The Admin group has no ⋯ and cannot be deleted. A group is deleted by
   `team_role_delete(p_slug, p_to)` (`2026-11-17-group-delete.sql`; the user,
   2026-11-17: "delete options for every create"): an admin's (`admin-only`),

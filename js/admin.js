@@ -1735,7 +1735,10 @@
        reviews. Either opens the route; the tab strip shows what is held. */
     /* Hiring is Team's tab (2026-11-16, the user): the granted part, or a
        place on a candidate (Owner, Interviewer), read once beside me(). */
-    if (name === 'team') return may('team', 'view') || may('team.performance', 'view') || hiringOk();
+    if (name === 'team') return may('team', 'view') || may('team.performance', 'view') || may('team.assets', 'view');
+    /* Hiring is its own section again (HIRING SECTION, 2026-12-09; QR): the
+       granted part, or a place on a live candidate. */
+    if (name === 'hiring') return hiringOk();
     /* Everybody on the team has a record of their own to read. */
     if (name === 'mine') return Boolean(me && me.id);
     /* Settings (2026-10-10): any colleague holding one of its granted parts. */
@@ -2541,6 +2544,7 @@
     reports: 'Reports',
     services: 'Services',
     team: 'Team',
+    hiring: 'Hiring',
     handbook: 'Handbook',
     noaccess: 'No access',
     mine: 'My records',
@@ -2573,7 +2577,8 @@
     suppliers: 'The suppliers ' + AGENCY.trading_name + ' pays, and the details each one submitted.',
     reports:   'Client reports, from first draft to the version the client reads.',
     services:  'The Rate Card every quotation is priced from.',
-    team:      'Team members, user groups and what each group may open.',
+    team:      'Colleagues, their reviews, the company\'s assets and health check-ins.',
+    hiring:    'Candidates, from application to their first day.',
     handbook:  'The Employee Handbook, SOPs, policies and templates the team works by.',
     noaccess:  'The sections your account can open.',
     mine:      'Your own reviews, recognitions, HR Letters and health check-ins.',
@@ -2758,7 +2763,7 @@
       return document.querySelector('#mineHealthBox [data-a="agree"]') ? 'mine.health' : 'mine.checkin';
     }
     if (section === 'team' && q.get('tab') === 'health') return 'team.health';
-    if (section === 'team' && q.get('tab') === 'hiring') return q.get('candidate') ? '' : 'team.hiring';
+    if (section === 'hiring') return q.get('candidate') ? '' : 'team.hiring';
     if (section === 'reports') {
       var on = document.querySelector('#rhEdit:not([hidden]) .rp-step.is-on');
       if (!on) return q.get('report') ? '' : 'reports';
@@ -2890,7 +2895,7 @@
      no section meets No access, which says to ask an admin; the Handbook
      is a mark at the rail's foot, never a section's floor (2026-11-11). */
   function firstAllowed() {
-    var order = ['overview', 'work', 'review', 'scripts', 'reports', 'whatsapp', 'clients', 'campaigns', 'suppliers', 'register', 'services', 'links', 'team'];
+    var order = ['overview', 'work', 'review', 'scripts', 'reports', 'whatsapp', 'clients', 'campaigns', 'suppliers', 'register', 'services', 'links', 'team', 'hiring'];
     for (var i = 0; i < order.length; i++) if (sectionAllowed(order[i])) return order[i];
     return 'noaccess';
   }
@@ -2964,7 +2969,7 @@
         m('team.performance', 'view') && 'perf'].filter(Boolean), false],
       analytics: [['analytics'], true],
       clients: [['crm'], true], services: [['crm'], true],
-      team: [['team', 'perf'], true], mine: [['perf'], true],
+      team: [['team', 'perf'], true], hiring: [['hiring'], true], mine: [['perf'], true],
       reports: [['reports'], true], register: [['register'], true],
       suppliers: [['suppliers'], true], handbook: [['handbook'], true],
       settings: [['settings'], true], scripts: [['scripts'], true],
@@ -3035,6 +3040,7 @@
     $('sectionReports').hidden   = name !== 'reports';
     $('sectionServices').hidden  = name !== 'services';
     $('sectionTeam').hidden      = name !== 'team';
+    $('sectionHiring').hidden    = name !== 'hiring';
     $('sectionMine').hidden      = name !== 'mine';
     $('sectionHandbook').hidden  = name !== 'handbook';
     $('sectionNoAccess').hidden  = name !== 'noaccess';
@@ -3098,6 +3104,12 @@
     if (name === 'team') {
       if (!window.ADspaceTeam || !window.ADspacePerf) { enterLater = 'team'; return; }
       window.ADspacePerf.enterTeam();
+      setUrl();
+      return;
+    }
+    if (name === 'hiring') {
+      if (!window.ADspaceHiring) { enterLater = 'hiring'; return; }
+      window.ADspaceHiring.enter();
       setUrl();
       return;
     }
@@ -3330,6 +3342,9 @@
     } else if (section === 'overview' && window.ADspaceOverview && window.ADspaceOverview.urlState) {
       var ov = window.ADspaceOverview.urlState();
       Object.keys(ov).forEach(function (k) { if (ov[k]) q.push(k + '=' + encodeURIComponent(ov[k])); });
+    } else if (section === 'hiring' && window.ADspaceHiring) {
+      var hi = window.ADspaceHiring.urlState();
+      Object.keys(hi).forEach(function (k) { if (hi[k]) q.push(k + '=' + encodeURIComponent(hi[k])); });
     } else if (section === 'team' && window.ADspacePerf) {
       var pf = window.ADspacePerf.urlState();
       Object.keys(pf).forEach(function (k) { if (pf[k]) q.push(k + '=' + encodeURIComponent(pf[k])); });
@@ -3415,12 +3430,13 @@
        stays inside it (2026-09-28). */
     var where = params.get('s') || (params.get('client') ? 'clients' : firstAllowed());
     if (where === 'dashboard') where = 'overview';
-    /* Hiring was a section of its own for its first release (2026-11-16):
-       an address or a notice from then opens Team's Hiring tab. */
-    if (where === 'hiring') {
-      where = 'team';
-      var hc = params.get('candidate');
-      history.replaceState(null, '', '?s=team&tab=hiring' + (hc ? '&candidate=' + encodeURIComponent(hc) : ''));
+    /* Hiring is its own section (HIRING SECTION, 2026-12-09): an address or
+       a notice from its time as Team's tab opens it, its candidate and pane
+       kept. */
+    if (where === 'team' && params.get('tab') === 'hiring') {
+      where = 'hiring';
+      var hc = params.get('candidate'), ht = params.get('ctab');
+      history.replaceState(null, '', '?s=hiring' + (hc ? '&candidate=' + encodeURIComponent(hc) : '') + (hc && ht ? '&ctab=' + encodeURIComponent(ht) : ''));
     }
     if (!SECTION_TITLE[where]) where = firstAllowed();
 
