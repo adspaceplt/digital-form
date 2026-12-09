@@ -106,7 +106,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   began more than `health_keep_months` (24) ago, and the check-ins,
   agreement, log and talks of a colleague no longer active who was removed
   or whose access expired more than `health_leaver_months` (6) ago; both
-  Business settings (Settings, Access and security: Health data kept, `team.settings`;
+  Business settings (Settings, Portal, Security and privacy: Data kept, `team.settings`;
   6 to 120 and 1 to 60 months).
 
 ## Components

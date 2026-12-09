@@ -359,7 +359,6 @@
         }, 0);
       }
       if (q.get('tab') === 'health') st.tab = 'health';
-      if (q.get('tab') === 'hiring') st.tab = 'hiring';
       if (q.get('tab') === 'assets') st.tab = 'assets';
       if (/^\d{4}-\d{2}$/.test(q.get('m') || '')) st.period = q.get('m') + '-01';
       /* The rewards views (2026-09-28) and the quarter or period they show. */
@@ -374,19 +373,15 @@
     /* Team: Health is an admin's alone, behind the master code
        (2026-10-18, Team audit 11). */
     var canHealth = Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin());
-    /* Hiring (2026-11-16): the granted part, or a place on a candidate. */
-    var canHiring = Boolean(bridge.hiringOk && bridge.hiringOk());
     /* Assets (COMPANY ASSETS, 2026-12-05): Team › Assets at View. */
     var canAssets = may('team.assets', 'view');
-    if (!canHiring && st.tab === 'hiring') st.tab = 'members';
     if (!canAssets && st.tab === 'assets') st.tab = 'members';
     if (!canPerf && st.tab === 'performance') st.tab = 'members';
     if (!canHealth && st.tab === 'health') st.tab = 'members';
-    if (!canMembers && st.tab === 'members') st.tab = canHiring ? 'hiring' : canPerf ? 'performance' : 'health';
+    if (!canMembers && st.tab === 'members') st.tab = canAssets ? 'assets' : canPerf ? 'performance' : 'health';
     /* Members and Groups are one permission, Performance another and Health
        a third; the strip draws whenever there is more than one tab. */
-    $('teamTabs').hidden = (canMembers ? 1 : 0) + (canHiring ? 1 : 0) + (canAssets ? 1 : 0) + (canPerf ? 1 : 0) + (canHealth ? 1 : 0) < 2;
-    $('teamTabHiring').hidden = !canHiring;
+    $('teamTabs').hidden = (canMembers ? 1 : 0) + (canAssets ? 1 : 0) + (canPerf ? 1 : 0) + (canHealth ? 1 : 0) < 2;
     $('teamTabAssets').hidden = !canAssets;
     $('teamTabMembers').hidden = !canMembers;
     $('teamTabPerf').hidden = !canPerf;
@@ -397,15 +392,12 @@
       b.setAttribute('aria-selected', String(on));
     });
     $('teamMembersPane').hidden = st.tab !== 'members';
-    $('teamHiringPane').hidden = st.tab !== 'hiring';
     $('teamAssetsPane').hidden = st.tab !== 'assets';
-    if (st.tab !== 'hiring') $('sectionTeam').classList.remove('is-candidate');
     $('teamPerfPane').hidden = st.tab !== 'performance';
     $('teamHealthPane').hidden = st.tab !== 'health';
     $('perfTools').hidden = st.tab !== 'performance';
     if (st.tab === 'members') { if (window.ADspaceTeam) window.ADspaceTeam.enter(); }
     else if (st.tab === 'health') { if (window.ADspaceHealth) window.ADspaceHealth.enterTeam(); }
-    else if (st.tab === 'hiring') { if (window.ADspaceHiring) window.ADspaceHiring.enter(); }
     else if (st.tab === 'assets') { if (window.ADspaceAssets) window.ADspaceAssets.enter(); else if (bridge.need) bridge.need('assets').then(function () { if (window.ADspaceAssets && st.tab === 'assets') window.ADspaceAssets.enter(); }); }
     else enterPerf();
   }
@@ -4189,11 +4181,6 @@
       if (st.tab === 'assets') {
         var as = window.ADspaceAssets ? window.ADspaceAssets.urlState() : {};
         return { tab: 'assets', aview: as.aview || '', asset: as.asset || '', report: as.report || '' };
-      }
-      if (st.tab === 'hiring') {
-        /* The tab first, then the candidate and its pane, as the address reads. */
-        var hs = window.ADspaceHiring ? window.ADspaceHiring.urlState() : {};
-        return { tab: 'hiring', candidate: hs.candidate || '', ctab: hs.ctab || '' };
       }
       /* Members: a colleague's record rides in the address (js/team.js). */
       if (st.tab !== 'performance') return window.ADspaceTeam && window.ADspaceTeam.urlState ? window.ADspaceTeam.urlState() : {};
