@@ -27012,7 +27012,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
               DB.bukku_doc_marks = (DB.bukku_doc_marks || []).filter(function (m) { return m.kind !== 'bill'; });
               DB.bukku_doc_marks.push({ kind: 'bill', back_to: null, read_at: new Date().toISOString() });
               persist();
-              return { data: { ok: true, kept: kept, more: false }, error: null };
+
+              var pt = window.__bukkuPartial;
+              if (pt) return { data: { ok: true, kept: kept, more: true, read: pt.read, left: pt.left }, error: null };
+              return { data: { ok: true, kept: kept, more: false, read: kept, left: 0 }, error: null };
             });
           }
           if (bkb.action === 'chart') {
