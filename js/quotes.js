@@ -1384,7 +1384,13 @@
     var money = function (v) { return v == null ? 'none' : cur + rm(v); };
     (sm.added || []).forEach(function (l) { out.push('Added ' + l); });
     (sm.removed || []).forEach(function (l) { out.push('Removed ' + l); });
-    (sm.changed || []).forEach(function (c) { out.push(c.label + ' ' + money(c.was) + ' → ' + money(c.is)); });
+    /* A line's amount where it moved, else its months or quantity; months
+       moved by the term alone are said once, as the term. */
+    (sm.changed || []).forEach(function (c) {
+      if (c.was !== c.is) out.push(c.label + ' ' + money(c.was) + ' → ' + money(c.is));
+      else if (c.qty) out.push(c.label + ' quantity ' + c.qty.was + ' → ' + c.qty.is);
+      else if (c.months && !sm.term) out.push(c.label + ' ' + c.months.was + ' → ' + c.months.is + ' months');
+    });
     if (sm.month) out.push('Monthly ' + money(sm.month.was) + ' → ' + money(sm.month.is));
     if (sm.once) out.push('One-time ' + money(sm.once.was) + ' → ' + money(sm.once.is));
     if (sm.term) out.push('Term ' + (sm.term.was || 'none') + ' → ' + (sm.term.is || 'none') + ' months');
