@@ -145,12 +145,6 @@
     if (q.proceed_at) return ['Ready to proceed', 'is-warn', 'Contact by ' + window.ADspaceClock.date(window.ADspaceClock.day(q.proceed_due)).replace(/ \d{4}$/, '')];
     return ['Valid until ' + window.ADspaceClock.date(q.valid_until).replace(/ \d{4}$/, ''), 'is-live'];
   }
-  /* QUOTATION EDITED UNTIL SENT (2026-11-06; the user: "Quotation is a
-     serious one so it must be accurate"): a quotation is edited in place,
-     its number and link kept, until the portal sends it out (released, its
-     link given, a WhatsApp or an email); after that Edit makes its next
-     revision. Download never locks it. */
-  function sentOut(q) { return Boolean(q.sent_out_at || q.released_at); }
   /* A team's quotation is a draft until a colleague confirms it (the user,
      2026-11-26): it reads ADP/QT{YYMM}-DRAFT, offers Preview PDF, Edit,
      Confirm quotation and Remove, and goes nowhere until then; the
