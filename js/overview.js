@@ -1925,7 +1925,7 @@
 
   /* Delivery against the due date: its words and figures, one copy for
      the Dashboard and Analytics. */
-  var TL_KIND = { content: 'Content task', task: 'Everyday task', ads: 'Advertising Report', social: 'Social Media Report' };
+  var TL_KIND = { content: 'Content task', task: 'Everyday task', ads: W.reportShort.ads, social: W.reportShort.social };
   function tlNum(v) { return v == null || v === '' || isNaN(Number(v)) ? null : Number(v); }
   function tlDays(v) { v = Math.round(Number(v) * 10) / 10; return v === 1 ? '1 day' : v + ' days'; }
   function tlLate(n) { return n === 1 ? '1 day late' : n + ' days late'; }
@@ -2294,7 +2294,7 @@
           .eq('status', 'published').is('sent_on', null).eq('submitted_by', me.id);
       }).then(rows).then(function (list) {
           return (list || []).map(function (r) {
-            return { kind: 'report', title: (r.kind === 'ads' ? 'Advertising Report' : 'Accounts Report') + ' · ' + (SM && SM.periodWord ? SM.periodWord(r.period_start, r.period_end) : r.period_start),
+            return { kind: 'report', title: (W.reportShort[r.kind] || W.reportShort.social) + ' · ' + (SM && SM.periodWord ? SM.periodWord(r.period_start, r.period_end) : r.period_start),
               meta: [r.brand_name || (r.clients && r.clients.name) || '', 'Published, not sent'], sec: 'reports',
               url: '/admin/?s=reports&report=' + encodeURIComponent(r.id), go: 'reports', act: 'Open' };
           });
