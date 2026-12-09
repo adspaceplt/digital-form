@@ -1963,7 +1963,8 @@
   var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs' };
   function headsWord(h) {
     var t = window.ADspaceClock.today(), ym = String(t).slice(2, 4) + String(t).slice(5, 7);
-    return [h.portal + '/' + h.quote + ym + '-A01', h.portal + '/REQ' + ym + '-BCD · ' + h.hr + '/OFR' + ym + '001'].concat(h.client ? [h.client + '001 · ' + h.supplier + '001'] : []);
+    return [h.portal + '/' + h.quote + ym + '-A01', h.portal + '/REQ' + ym + '-BCD · ' + h.hr + '/OFR' + ym + '001' +
+      (h.client ? ' · ' + h.client + '001 · ' + h.supplier + '001' : '')];
   }
   function openPrefixes() {
     db.rpc('id_formats_list').then(function (r) {
