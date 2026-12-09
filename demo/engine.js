@@ -34,6 +34,7 @@
     departments: 'id key name active in_prize criteria position updated_at updated_by ac_code',
     sources: 'area key name active position updated_at updated_by',
     positions: 'id name active sort updated_at updated_by',
+    voice_set_positions: 'set_id position_id',
     levels: 'id key name active sort updated_at updated_by',
     platforms: 'key name name_zh glyph aliases social ads active position updated_at updated_by',
     campaign_option_platforms: 'option_id platform position',
@@ -367,7 +368,7 @@
     hiring_busy_may: '', hiring_mail_prepare: 'p_interview p_kind', hiring_mail_gate: 'p_kinds', hiring_email_templates_get: '', hiring_email_templates_save: 'p_rows', hiring_mail_done: 'p_interview p_kind p_status p_error',
     hiring_interview_held: 'p_interview p_decide_by', hiring_interview_missed: 'p_interview p_next', hiring_interview_missed_undo: 'p_interview', hiring_decide_by_change: 'p_interview p_decide_by p_note', hiring_decide_by_suggest: '',
     careers_pick: 'p_key p_slot', careers_none: 'p_key p_note', careers_pool: 'p_key p_yes',
-    hiring_scorecards_list: '', hiring_scorecard_save: 'p_id p_position p_criteria', hiring_scorecard_delete: 'p_id',
+    hiring_scorecards_list: '', hiring_scorecard_save: 'p_id p_position_id p_criteria', hiring_scorecard_delete: 'p_id',
 
     voice_screens_of: 'p_candidate', voice_screen_send: 'p_candidate p_set p_due', voice_screen_cancel: 'p_id p_undo',
 
@@ -23294,10 +23295,19 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
 
       DB.hiring_scorecards = DB.hiring_scorecards || []; DB.hiring_scores = DB.hiring_scores || []; DB.hiring_sheets = DB.hiring_sheets || []; DB.hiring_files_gone = DB.hiring_files_gone || [];
-      var hCard = function (pos) { var p2 = String(pos || '').trim().toLowerCase(); return DB.hiring_scorecards.filter(function (x) { return x.position.toLowerCase() === p2; })[0] || DB.hiring_scorecards.filter(function (x) { return x.standard; })[0]; };
+
+      DB.hiring_scorecards.forEach(function (x) {
+        if (x.standard || 'position_id' in x) return;
+        var hp0 = (DB.positions || []).filter(function (q) { return q.name.toLowerCase() === String(x.position || '').trim().toLowerCase(); })[0];
+        x.position_id = hp0 ? hp0.id : null;
+      });
+      var hPosName = function (id) { var q = (DB.positions || []).filter(function (y) { return y.id === id; })[0]; return q ? q.name : null; };
+      var hCard = function (posId) { return (posId && DB.hiring_scorecards.filter(function (x) { return x.position_id === posId; })[0]) || DB.hiring_scorecards.filter(function (x) { return x.standard; })[0]; };
+      var hCardWord = function (x) { return (x.position_id && hPosName(x.position_id)) || x.position; };
       if (name === 'hiring_scorecards_list') {
         if (!hAdmin) return hNo('denied');
-        return hOk({ rows: DB.hiring_scorecards.slice().sort(function (a, b) { return (b.standard - a.standard) || a.position.toLowerCase().localeCompare(b.position.toLowerCase()); }).map(function (x) { return JSON.parse(JSON.stringify(x)); }) });
+        return hOk({ rows: DB.hiring_scorecards.slice().sort(function (a, b) { return (b.standard - a.standard) || hCardWord(a).toLowerCase().localeCompare(hCardWord(b).toLowerCase()); })
+          .map(function (x) { return JSON.parse(JSON.stringify(Object.assign({}, x, { position: hCardWord(x), position_id: x.position_id || null }))); }) });
       }
       if (name === 'hiring_scorecard_save') {
         if (!hAdmin) return hNo('denied');
@@ -23306,11 +23316,14 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (cr.length < 3 || cr.length > 8 || cr.some(function (x) { return x.length < 2 || x.length > 60; }) || lc.some(function (x, i) { return lc.indexOf(x) !== i; })) return hNo('bad-criteria');
         var ex = args.p_id ? DB.hiring_scorecards.filter(function (x) { return x.id === args.p_id; })[0] : null;
         if (args.p_id && !ex) return hNo('not-found');
-        var ps = ex && ex.standard ? ex.position : String(args.p_position || '').trim().replace(/\s+/g, ' ');
-        if (ps.length < 2 || ps.length > 80) return hNo('bad-position');
-        if (DB.hiring_scorecards.some(function (x) { return x.position.toLowerCase() === ps.toLowerCase() && (!ex || x.id !== ex.id); })) return hNo('taken');
-        if (ex) { ex.position = ps; ex.criteria = cr; ex.updated_at = hNowIso; }
-        else { ex = { id: nid('hsc'), position: ps, criteria: cr, standard: false, updated_at: hNowIso }; DB.hiring_scorecards.push(ex); }
+        var hpo = null;
+        if (!(ex && ex.standard)) {
+          hpo = (DB.positions || []).filter(function (q) { return q.id === args.p_position_id && (q.active || (ex && ex.position_id === q.id)); })[0];
+          if (!hpo) return hNo('bad-position');
+          if (DB.hiring_scorecards.some(function (x) { return x.position_id === hpo.id && (!ex || x.id !== ex.id); })) return hNo('taken');
+        }
+        if (ex) { if (hpo) { ex.position = hpo.name; ex.position_id = hpo.id; } ex.criteria = cr; ex.updated_at = hNowIso; }
+        else { ex = { id: nid('hsc'), position: hpo.name, position_id: hpo.id, criteria: cr, standard: false, updated_at: hNowIso }; DB.hiring_scorecards.push(ex); }
         return hOk({ id: ex.id });
       }
       if (name === 'hiring_scorecard_delete') {
@@ -23334,9 +23347,20 @@ function opsCodeRange(cid, period, ty, src, seq) {
           .sort(function (a, b) { return (a.effective_from < b.effective_from ? 1 : a.effective_from > b.effective_from ? -1 : b.version - a.version); })[0] || null; };
         DB.voice_sets = DB.voice_sets || [];
         var vLive = function () { return DB.voice_sets.filter(function (x) { return !x.removed_at; }); };
+
+        DB.voice_set_positions = DB.voice_set_positions || [];
+        DB.voice_sets.forEach(function (v) {
+          if (!('suggest' in v)) return;
+          (v.suggest || []).forEach(function (w) {
+            var q = (DB.positions || []).filter(function (y) { return y.name.toLowerCase() === String(w).trim().toLowerCase(); })[0];
+            if (q && !DB.voice_set_positions.some(function (l) { return l.set_id === v.id && l.position_id === q.id; })) DB.voice_set_positions.push({ set_id: v.id, position_id: q.id });
+          });
+          delete v.suggest;
+        });
+        var vLinks = function (id) { return DB.voice_set_positions.filter(function (l) { return l.set_id === id; }).map(function (l) { return l.position_id; }); };
+        var vPut = function (id, ids) { DB.voice_set_positions = DB.voice_set_positions.filter(function (l) { return l.set_id !== id; }).concat(ids.map(function (x) { return { set_id: id, position_id: x }; })); };
         var vSuggested = function (c) {
-          var pos = String(c.position || '').trim().toLowerCase();
-          var hit = vLive().filter(function (v) { return vInForce('voice.' + v.id) && (v.suggest || []).some(function (y) { return String(y).trim().toLowerCase() === pos; }); })[0]
+          var hit = vLive().filter(function (v) { return vInForce('voice.' + v.id) && c.position_id && vLinks(v.id).indexOf(c.position_id) > -1; })[0]
             || vLive().filter(function (v) { return v.standard && vInForce('voice.' + v.id); })[0];
           return hit ? hit.id : null;
         };
@@ -23364,11 +23388,12 @@ function opsCodeRange(cid, period, ty, src, seq) {
         };
 
         var vSuggest = function (id, list) {
-          var seen = {}, out = [];
-          (list || []).forEach(function (y) { var t = String(y || '').trim(); if (t && !seen[t.toLowerCase()]) { seen[t.toLowerCase()] = 1; out.push(t); } });
-          if (out.length > 20 || out.some(function (t) { return t.length < 2 || t.length > 80; })) return { error: 'bad-suggest' };
+          var out = [];
+          (list || []).forEach(function (y) { if (y && out.indexOf(y) < 0) out.push(y); });
+          var held = id ? vLinks(id) : [];
+          if (out.length > 20 || out.some(function (x) { return !(DB.positions || []).some(function (q) { return q.id === x && (q.active || held.indexOf(x) > -1); }); })) return { error: 'bad-suggest' };
           var clash = null;
-          vLive().forEach(function (v) { if (v.id === id || clash) return; out.forEach(function (t) { if ((v.suggest || []).some(function (y) { return String(y).trim().toLowerCase() === t.toLowerCase(); })) clash = { set: v.name, position: t }; }); });
+          vLive().forEach(function (v) { if (v.id === id || clash) return; out.forEach(function (x) { if (!clash && vLinks(v.id).indexOf(x) > -1) clash = { set: v.name, position: hPosName(x) }; }); });
           if (clash) return Object.assign({ error: 'suggest-taken' }, clash);
           return { list: out };
         };
@@ -23447,18 +23472,17 @@ function opsCodeRange(cid, period, ty, src, seq) {
         }
         if (name === 'voice_sets_read') {
           if (!hAdmin) return hNo('denied');
-          var vpos = {}; DB.hiring_scorecards.filter(function (x) { return !x.standard; }).map(function (x) { return x.position; })
-            .concat((DB.hiring_candidates || []).filter(function (c) { return !c.removed_at; }).map(function (c) { return c.position; }))
-            .forEach(function (p) { var t = String(p || '').trim(); if (t && !vpos[t.toLowerCase()]) vpos[t.toLowerCase()] = t; });
+          var vOrd = function (a, b) { return (a.sort - b.sort) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); };
           var vcardOf = function (id) { var k = DB.hiring_scorecards.filter(function (x) { return x.id === id; })[0];
-            return k ? { id: k.id, position: k.position, standard: !!k.standard, criteria: k.criteria.slice() } : null; };
-          return hOk({ today: vToday, positions: Object.keys(vpos).sort().map(function (k) { return vpos[k]; }),
-            scorecards: DB.hiring_scorecards.slice().sort(function (a, b) { return (b.standard - a.standard) || a.position.toLowerCase().localeCompare(b.position.toLowerCase()); })
-              .map(function (k) { return { id: k.id, position: k.position, standard: !!k.standard }; }),
+            return k ? { id: k.id, position: hCardWord(k), standard: !!k.standard, criteria: k.criteria.slice() } : null; };
+          return hOk({ today: vToday, positions: (DB.positions || []).slice().sort(vOrd).map(function (q) { return { id: q.id, name: q.name, active: q.active !== false }; }),
+            scorecards: DB.hiring_scorecards.slice().sort(function (a, b) { return (b.standard - a.standard) || hCardWord(a).toLowerCase().localeCompare(hCardWord(b).toLowerCase()); })
+              .map(function (k) { return { id: k.id, position: hCardWord(k), standard: !!k.standard }; }),
             sets: vLive().slice().sort(function (a, b) { return (b.standard - a.standard) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); }).map(function (v) {
               var f = vInForce('voice.' + v.id);
               var p = DB.templates.filter(function (x) { return x.key === 'voice.' + v.id && x.status === 'live' && x.effective_from > vToday; }).sort(function (a, b) { return a.effective_from < b.effective_from ? 1 : -1; })[0];
-              return JSON.parse(JSON.stringify({ id: v.id, name: v.name, standard: !!v.standard, suggest: v.suggest || [],
+              return JSON.parse(JSON.stringify({ id: v.id, name: v.name, standard: !!v.standard,
+                suggest: (DB.positions || []).filter(function (q) { return vLinks(v.id).indexOf(q.id) > -1; }).sort(vOrd).map(function (q) { return { id: q.id, name: q.name }; }),
                 used: DB.hiring_screens.filter(function (x) { return x.set_id === v.id; }).length,
                 scorecard: v.scorecard_id ? vcardOf(v.scorecard_id) : null,
                 live: f ? { id: f.id, version: f.version, from: f.effective_from, set: JSON.parse(f.body), by: hName(f.published_by_id) || null } : null,
@@ -23482,7 +23506,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (vNameTaken(null, anm)) return hNo('set-name-taken');
           var asg = vSuggest(null, args.p_suggest); if (asg.error) return hNo(asg.error, asg);
           var aid = nid('vs');
-          DB.voice_sets.push({ id: aid, name: anm, standard: false, suggest: asg.list, removed_at: null, created_by_id: hMe.id });
+          DB.voice_sets.push({ id: aid, name: anm, standard: false, removed_at: null, created_by_id: hMe.id });
+          vPut(aid, asg.list);
           DB.templates.push({ id: nid('tp'), key: 'voice.' + aid, kind: 'voice', language: 'en', version: 1, subject: anm, body: JSON.stringify(vNorm(args.p_set)), status: 'live', effective_from: vToday,
             sample: false, created_by_id: hMe.id, published_by_id: hMe.id, published_at: new Date().toISOString() });
           return hOk({ id: aid, version: 1, from: vToday });
@@ -23504,7 +23529,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             DB.templates.push({ id: vid, key: vkey, kind: 'voice', language: 'en', version: vver, subject: vsc.name, body: JSON.stringify(vbody), status: 'live', effective_from: args.p_from,
               sample: false, created_by_id: hMe.id, published_by_id: hMe.id, published_at: new Date().toISOString() });
           }
-          vsc.suggest = ssg.list;
+          vPut(vsc.id, ssg.list);
           return hOk({ id: vid, version: vver, from: vnew ? args.p_from : null, same: !vnew });
         }
         if (name === 'voice_warmup_read') {
@@ -23551,7 +23576,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
           if (args.p_undo) {
             if (!mv.removed_at) return hOk({ same: true });
             if (vNameTaken(mv.id, mv.name)) return hNo('set-name-taken');
-            var usg = vSuggest(mv.id, mv.suggest); if (usg.error) return hNo(usg.error, usg);
+            var usg = vSuggest(mv.id, vLinks(mv.id)); if (usg.error) return hNo(usg.error, usg);
             mv.removed_at = null; return hOk({});
           }
           mv.removed_at = mv.removed_at || new Date().toISOString();
@@ -23868,7 +23893,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       };
       if (name === 'hiring_outcome_of') {
         if (!hr || !hc) return hNo('not-found');
-        var card = hCard(hc.position), oSeen = hSeen(hc, hr);
+        var card = hCard(hc.position_id), oSeen = hSeen(hc, hr);
 
         var oVoice = {};
         var oScr = (DB.hiring_screens || []).filter(function (h) {
@@ -23883,7 +23908,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (a && q.criterion && card.criteria.indexOf(q.criterion) >= 0) (oVoice[q.criterion] = oVoice[q.criterion] || []).push({ q: i + 1, rating: a.rating });
           });
         }
-        return hOk({ role: hr, locked: !oSeen, voice: oVoice, scorecard: { position: card.position, criteria: card.criteria.slice(), standard: card.standard },
+        return hOk({ role: hr, locked: !oSeen, voice: oVoice, scorecard: { position: hCardWord(card), criteria: card.criteria.slice(), standard: card.standard },
           scores: DB.hiring_scores.filter(function (x) { return x.candidate_id === hc.id && (oSeen || x.team_member_id === hMe.id); }).map(function (x) {
             var vs = Object.keys(x.scores).map(function (k) { return Number(x.scores[k]); });
             return { id: x.team_member_id, name: hName(x.team_member_id), mine: x.team_member_id === hMe.id, scores: JSON.parse(JSON.stringify(x.scores)),
@@ -23899,7 +23924,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (hc.stage === 'hired' || hc.stage === 'closed') return hNo('closed');
         if (['proceed', 'pool', 'not'].indexOf(args.p_recommend) < 0) return hNo('bad-recommend');
         if (String(args.p_note || '').length > 1000) return hNo('too-long');
-        var card2 = hCard(hc.position), clean = {}, miss = null;
+        var card2 = hCard(hc.position_id), clean = {}, miss = null;
         card2.criteria.forEach(function (k) { var v = (args.p_scores || {})[k]; if ([1, 2, 3, 4, 5].indexOf(v) < 0) miss = miss || k; else clean[k] = v; });
         if (miss) return hNo('incomplete', { criterion: miss });
         var mineS = DB.hiring_scores.filter(function (x) { return x.candidate_id === hc.id && x.team_member_id === hMe.id; })[0];
