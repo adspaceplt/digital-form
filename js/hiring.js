@@ -128,7 +128,7 @@
     return PANES.filter(function (x) { return (x[0] !== 'offer' || (role === 'admin' && hrFull())) && (x[0] !== 'activity' || role !== 'interviews'); });
   }
   function paneOk(k) { return panesFor(state.role).some(function (x) { return x[0] === k; }); }
-  /* Team's tab (`tab=hiring`): a candidate rides as `candidate=`, its pane as
+  /* Its own section (`s=hiring`): a candidate rides as `candidate=`, its pane as
      `ctab=` (Overview left out), as a colleague's does as `member=` and `mtab=`. */
   function urlState() { return { candidate: state.open || '', ctab: state.open && state.pane !== 'overview' ? state.pane : '' }; }
   function setUrl() { if (bridge.setUrl) bridge.setUrl(); }
@@ -146,7 +146,7 @@
     $('hirSheetClose').addEventListener('click', shutSheet);
     $('hirSheetGo').addEventListener('click', saveSheet);
     window.addEventListener('popstate', function () {
-      if ($('teamHiringPane') && !$('teamHiringPane').hidden) enter();
+      if ($('sectionHiring') && !$('sectionHiring').hidden) enter();
     });
     document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('#hirRec .team-act')) shutMenus(); });
   }
@@ -207,7 +207,7 @@
   function paint() {
     var box = $('hirList');
     $('hirRec').hidden = true; box.hidden = false; $('hirBar').hidden = false;
-    $('sectionTeam').classList.remove('is-candidate');
+    $('sectionHiring').classList.remove('is-candidate');
     if (!state.rows) return;
     var all = state.rows, rows = all.filter(matches);
     $('hirCount').textContent = !all.length ? '' : rows.length === all.length
@@ -261,7 +261,7 @@
     var rec = $('hirRec');
     $('hirList').hidden = true; $('hirBar').hidden = true; rec.hidden = false;
     /* Team's strip steps away while a candidate is open, as for a colleague. */
-    $('sectionTeam').classList.add('is-candidate');
+    $('sectionHiring').classList.add('is-candidate');
     if (!state.rec || state.rec.id !== id) UI.skeleton(rec, 4);
     /* The voice screening is read again with the record (its Send follows the stage). */
     state.voiceFor = null;
@@ -1186,13 +1186,11 @@
     var h = state.hire || {}, id = h.member && h.member.id;
     if (!id) return;
     state.open = null; state.rec = null; state.pane = 'overview';
-    $('hirRec').hidden = true; $('sectionTeam').classList.remove('is-candidate');
-    /* Members first: its tab writes the address, which then names the
-       colleague, as search opens one. */
-    var tab = document.querySelector('#teamTabs .tab[data-tab="members"]');
-    if (tab && !tab.classList.contains('is-on')) tab.click();
+    $('hirRec').hidden = true; $('sectionHiring').classList.remove('is-candidate');
+    /* The new colleague's record, in Team (HIRING SECTION, 2026-12-09). */
     history.pushState(null, '', '/admin/?s=team&member=' + encodeURIComponent(id));
-    if (window.ADspaceTeam) { window.ADspaceTeam.fromUrl(); window.ADspaceTeam.enter(); }
+    if (window.ADspaceTeam && window.ADspaceTeam.fromUrl) window.ADspaceTeam.fromUrl();
+    if (bridge.show) bridge.show('team');
     window.ADspaceChrome.scrollTo(0);
   }
   function docsPane(c, can) {
@@ -2623,6 +2621,6 @@
   }
 
   window.ADspaceHiring = { enter: enter, urlState: urlState, openScorecards: openScorecards, openVoiceSets: openVoiceSets, voiceSetsLine: voiceSetsLine, STEP: STEP };
-  /* Team opened on Hiring before this script arrived. */
-  if ($('teamHiringPane') && !$('teamHiringPane').hidden) enter();
+  /* The section opened before this script arrived enters it now. */
+  if (bridge.hiringReady) bridge.hiringReady({ enter: enter, urlState: urlState });
 })();

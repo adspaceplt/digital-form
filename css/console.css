@@ -8998,11 +8998,15 @@ svg.sec {
 .sidebar-brand { padding-bottom: 8px; }
 .sidebar { padding-top: 12px; }
 .sidebar .sidebar-foot { margin-top: 4px; padding-top: 8px; }
-/* A window under 760px tall (the user, 2026-11-22: "Ok all") takes 36px
-   rows, the tile 6px from each edge, so a full admin's rail stands whole at
-   720; a finger's rail keeps its 40px rows. */
-@media (max-height: 759px) and (pointer: fine) {
+/* A short window takes shorter rows so a full admin's rail stands whole
+   (the user, 2026-11-22: "Ok all"; Hiring's row added, 2026-12-09): 36px
+   under 820px tall, 34px (a desk control's height) under 760; a finger's
+   rail keeps its 40px rows. */
+@media (max-height: 819px) and (pointer: fine) {
   .sidebar .navitem { padding-block: 6px; }
+}
+@media (max-height: 759px) and (pointer: fine) {
+  .sidebar .navitem { padding-block: 5px; }
 }
 /* A 32px tile where a row leads with its section (Waiting for you,
    Engagements, the bell): the tile is the glyph's own ground. */
@@ -10048,6 +10052,8 @@ button.ovw-tr:focus-visible { outline: 2px solid var(--action-ring); outline-off
 .fbc-row:focus-visible { outline: 2px solid var(--action-ring); outline-offset: -2px; }
 @media (hover: hover) { .fbc-item > .fbc-row:hover { background: var(--sunk); } }
 .fbc-read { padding: 4px 15px 16px; }
+/* An open request's link and its acts on one line, each at its own height (2026-12-09). */
+.fbc-open .linkbox { align-items: center; }
 .fbc-by { margin: 0; font-size: 13px; color: var(--ink-mute); }
 .fbc-acts { display: flex; justify-content: flex-start; }
 .is-narrow .fbc-row .pr-main small { display: block; }

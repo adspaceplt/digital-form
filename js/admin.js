@@ -1735,7 +1735,10 @@
        reviews. Either opens the route; the tab strip shows what is held. */
     /* Hiring is Team's tab (2026-11-16, the user): the granted part, or a
        place on a candidate (Owner, Interviewer), read once beside me(). */
-    if (name === 'team') return may('team', 'view') || may('team.performance', 'view') || hiringOk();
+    if (name === 'team') return may('team', 'view') || may('team.performance', 'view') || may('team.assets', 'view');
+    /* Hiring is its own section again (HIRING SECTION, 2026-12-09; QR): the
+       granted part, or a place on a live candidate. */
+    if (name === 'hiring') return hiringOk();
     /* Everybody on the team has a record of their own to read. */
     if (name === 'mine') return Boolean(me && me.id);
     /* Settings (2026-10-10): any colleague holding one of its granted parts. */
@@ -2541,6 +2544,7 @@
     reports: 'Reports',
     services: 'Services',
     team: 'Team',
+    hiring: 'Hiring',
     handbook: 'Handbook',
     noaccess: 'No access',
     mine: 'My records',
@@ -2573,7 +2577,8 @@
     suppliers: 'The suppliers ' + AGENCY.trading_name + ' pays, and the details each one submitted.',
     reports:   'Client reports, from first draft to the version the client reads.',
     services:  'The Rate Card every quotation is priced from.',
-    team:      'Team members, user groups and what each group may open.',
+    team:      'Colleagues, their reviews, the company\'s assets and health check-ins.',
+    hiring:    'Candidates, from application to their first day.',
     handbook:  'The Employee Handbook, SOPs, policies and templates the team works by.',
     noaccess:  'The sections your account can open.',
     mine:      'Your own reviews, recognitions, HR Letters and health check-ins.',
@@ -2758,7 +2763,7 @@
       return document.querySelector('#mineHealthBox [data-a="agree"]') ? 'mine.health' : 'mine.checkin';
     }
     if (section === 'team' && q.get('tab') === 'health') return 'team.health';
-    if (section === 'team' && q.get('tab') === 'hiring') return q.get('candidate') ? '' : 'team.hiring';
+    if (section === 'hiring') return q.get('candidate') ? '' : 'team.hiring';
     if (section === 'reports') {
       var on = document.querySelector('#rhEdit:not([hidden]) .rp-step.is-on');
       if (!on) return q.get('report') ? '' : 'reports';
@@ -2890,7 +2895,7 @@
      no section meets No access, which says to ask an admin; the Handbook
      is a mark at the rail's foot, never a section's floor (2026-11-11). */
   function firstAllowed() {
-    var order = ['overview', 'work', 'review', 'scripts', 'reports', 'whatsapp', 'clients', 'campaigns', 'suppliers', 'register', 'services', 'links', 'team'];
+    var order = ['overview', 'work', 'review', 'scripts', 'reports', 'whatsapp', 'clients', 'campaigns', 'suppliers', 'register', 'services', 'links', 'team', 'hiring'];
     for (var i = 0; i < order.length; i++) if (sectionAllowed(order[i])) return order[i];
     return 'noaccess';
   }
@@ -2964,7 +2969,7 @@
         m('team.performance', 'view') && 'perf'].filter(Boolean), false],
       analytics: [['analytics'], true],
       clients: [['crm'], true], services: [['crm'], true],
-      team: [['team', 'perf'], true], mine: [['perf'], true],
+      team: [['team', 'perf'], true], hiring: [['hiring'], true], mine: [['perf'], true],
       reports: [['reports'], true], register: [['register'], true],
       suppliers: [['suppliers'], true], handbook: [['handbook'], true],
       settings: [['settings'], true], scripts: [['scripts'], true],
@@ -3015,7 +3020,19 @@
     return false;
   }
 
+  /* An address from Hiring's time as Team's tab (a notice, a bookmark, a
+     page's link) opens Hiring, its candidate and pane kept, whoever opens
+     it (HIRING SECTION, 2026-12-09). */
+  var hiringHook = null;
+  function hiringAddress(name) {
+    var q = new URLSearchParams(location.search);
+    if (name !== 'team' || q.get('tab') !== 'hiring') return name;
+    var hc = q.get('candidate'), ht = q.get('ctab');
+    history.replaceState(null, '', '/admin/?s=hiring' + (hc ? '&candidate=' + encodeURIComponent(hc) : '') + (hc && ht ? '&ctab=' + encodeURIComponent(ht) : ''));
+    return 'hiring';
+  }
   function showSection(name) {
+    name = hiringAddress(name);
     if (!SECTION_TITLE[name]) name = 'clients';
     if (meLoaded && !sectionAllowed(name)) name = firstAllowed();
     if (hbGated()) name = 'handbook';
@@ -3035,6 +3052,7 @@
     $('sectionReports').hidden   = name !== 'reports';
     $('sectionServices').hidden  = name !== 'services';
     $('sectionTeam').hidden      = name !== 'team';
+    $('sectionHiring').hidden    = name !== 'hiring';
     $('sectionMine').hidden      = name !== 'mine';
     $('sectionHandbook').hidden  = name !== 'handbook';
     $('sectionNoAccess').hidden  = name !== 'noaccess';
@@ -3098,6 +3116,13 @@
     if (name === 'team') {
       if (!window.ADspaceTeam || !window.ADspacePerf) { enterLater = 'team'; return; }
       window.ADspacePerf.enterTeam();
+      setUrl();
+      return;
+    }
+    if (name === 'hiring') {
+      /* Hiring's script hands in its entry when it loads (`hiringReady`). */
+      if (!hiringHook) { enterLater = 'hiring'; return; }
+      hiringHook.enter();
       setUrl();
       return;
     }
@@ -3330,6 +3355,9 @@
     } else if (section === 'overview' && window.ADspaceOverview && window.ADspaceOverview.urlState) {
       var ov = window.ADspaceOverview.urlState();
       Object.keys(ov).forEach(function (k) { if (ov[k]) q.push(k + '=' + encodeURIComponent(ov[k])); });
+    } else if (section === 'hiring' && hiringHook) {
+      var hi = hiringHook.urlState();
+      Object.keys(hi).forEach(function (k) { if (hi[k]) q.push(k + '=' + encodeURIComponent(hi[k])); });
     } else if (section === 'team' && window.ADspacePerf) {
       var pf = window.ADspacePerf.urlState();
       Object.keys(pf).forEach(function (k) { if (pf[k]) q.push(k + '=' + encodeURIComponent(pf[k])); });
@@ -3415,12 +3443,13 @@
        stays inside it (2026-09-28). */
     var where = params.get('s') || (params.get('client') ? 'clients' : firstAllowed());
     if (where === 'dashboard') where = 'overview';
-    /* Hiring was a section of its own for its first release (2026-11-16):
-       an address or a notice from then opens Team's Hiring tab. */
-    if (where === 'hiring') {
-      where = 'team';
-      var hc = params.get('candidate');
-      history.replaceState(null, '', '?s=team&tab=hiring' + (hc ? '&candidate=' + encodeURIComponent(hc) : ''));
+    /* Hiring is its own section (HIRING SECTION, 2026-12-09): an address or
+       a notice from its time as Team's tab opens it, its candidate and pane
+       kept. */
+    if (where === 'team' && params.get('tab') === 'hiring') {
+      where = 'hiring';
+      var hc = params.get('candidate'), ht = params.get('ctab');
+      history.replaceState(null, '', '?s=hiring' + (hc ? '&candidate=' + encodeURIComponent(hc) : '') + (hc && ht ? '&ctab=' + encodeURIComponent(ht) : ''));
     }
     if (!SECTION_TITLE[where]) where = firstAllowed();
 
@@ -7257,8 +7286,9 @@
     return out;
   }
   /* A choice that takes its row whole: the weekend's segment and the
-     lunch under it, the week's two times side by side above them. */
-  var SET_WHOLE = { weekend: true, lunch: true, onoff: true };
+     lunch under it, the week's two times side by side above them; the
+     voice reminder, whose unit (days before Complete by) a half row cut. */
+  var SET_WHOLE = { weekend: true, lunch: true, onoff: true, vrem: true };
   /* Morning watch's time: the half hours of the morning, each at a jittered
      minute (:11, :41) so the morning run never meets the hour's rush. */
   function watchChoices() {
@@ -7468,24 +7498,21 @@
       /* A post still with the client this close to its day is urgent for
          its person in charge (QR, 2026-12-09). */
       ['watch_client_wait_before_post_days', 'Post waiting on the client from', 'wref', '', 'Post waiting on the client from', per('working day')]] },
-    /* Team email reminders (2026-12-05): the daily email at its time on
-       working days, the urgent one after its hours, each colleague's
-       default choice. */
-    teammail: { title: 'Team email reminders', keys: [['team_mail_on', 'Team email reminders', 'onoff', '', 'Team email reminders', function (v) { return Number(v) ? 'on' : 'off'; }],
-      ['team_mail_at', 'Time on working days', 'tclock', '', 'At', clockOfSetting],
-      ['team_mail_urgent_hours', 'Urgent email after', 'urgh', '', 'Urgent email after', per('hour')],
-      ['team_mail_default', 'Default for each colleague', 'tmdef', '', 'Default', tmdefWord]] },
     /* Shared equipment loans (COMPANY ASSETS 1B, 2026-12-05): a loan out
        longer than this tells the colleague and HR; 0 tells no one. */
-    astloans: { title: 'Loans', keys: [['asset_loan_days', 'Overdue after', 'loand', '', 'Overdue after', per('day')]],
-      notes: { asset_loan_days: '0 turns this off.' } },
+    /* Loans and yearly check (the Settings review R2): the shared
+       equipment's two timings, one sheet. */
+    astloans: { title: 'Loans and yearly check', keys: [['asset_loan_days', 'Overdue after', 'loand', 'Loans', 'Overdue after', per('day')],
+      ['asset_check_month', 'Opens in month', 'chkm', 'Yearly check', 'Opens in month', function (v) { return Number(v) ? window.ADspaceClock.LONG[Number(v) - 1] : 'never'; }],
+      ['asset_check_days', 'Days to answer', 'chkd', 'Yearly check', 'Days to answer', per('day')]],
+      notes: { asset_loan_days: '0 turns this off.', asset_check_month: '0 turns this off.' } },
     /* Damage and loss (COMPANY ASSETS 2, 2026-12-06): what the colleague
        pays by cause, capped at the current value; who decides; the dispute
        window; the salary deduction's limits; the yearly check. */
     /* Charges and deductions (the Settings review R1): what the colleague
        pays by cause, the dispute window and the salary deduction's limits,
        one sheet. */
-    astpay: { title: 'Charges and deductions', keys: [['asset_pay_wear', 'Fair wear', 'pcti', 'Colleague pays, by cause', 'Fair wear', pctOf],
+    astpay: { title: 'Damage and loss', keys: [['asset_pay_wear', 'Fair wear', 'pcti', 'Colleague pays, by cause', 'Fair wear', pctOf],
       ['asset_pay_accident', 'Accident', 'pcti', 'Colleague pays, by cause', 'Accident', pctOf],
       ['asset_pay_negligence', 'Negligence', 'pcti', 'Colleague pays, by cause', 'Negligence', pctOf],
       ['asset_pay_loss', 'Loss', 'pcti', 'Colleague pays, by cause', 'Loss', pctOf],
@@ -7494,11 +7521,12 @@
       ['asset_deduct_max', 'Maximum per month', 'rm', 'Salary deduction', 'Maximum per month', function (v) { return AGENCY.currency_sign + ' ' + v; }]],
       notes: { asset_pay_loss: 'Percentage of the cost, up to the current value.',
         asset_deduct_max: 'Never above half of monthly wages with every other deduction (Employment Act 1955). That limit cannot be raised.' } },
-    astcheck: { title: 'Yearly check', keys: [['asset_check_month', 'Opens in month', 'chkm', '', 'Opens in month', function (v) { return Number(v) ? window.ADspaceClock.LONG[Number(v) - 1] : 'never'; }],
-      ['asset_check_days', 'Days to answer', 'chkd', '', 'Days to answer', per('day')]],
-      notes: { asset_check_month: '0 turns this off.' } },
-    nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
-      ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
+    nudge: { title: 'Reminders', keys: [['task_remind_hours', 'Reminder every', 'every', 'Tasks', 'Every', per('hour')],
+      ['task_start_days', 'Reminder for tasks not started', 'ahead', 'Tasks', 'Not started', per('day')],
+      ['team_mail_on', 'Team email reminders', 'onoff', 'Team email', 'Team email reminders', function (v) { return Number(v) ? 'on' : 'off'; }],
+      ['team_mail_at', 'Time on working days', 'tclock', 'Team email', 'At', clockOfSetting],
+      ['team_mail_urgent_hours', 'Urgent email after', 'urgh', 'Team email', 'Urgent email after', per('hour')],
+      ['team_mail_default', 'Default for each colleague', 'tmdef', 'Team email', 'Default', tmdefWord]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input tokens', function (v) { return 'US$ ' + v + ' per million'; }],
       ['ai_price_out', 'Output price per million tokens', 'usd', '', 'Output tokens', function (v) { return 'US$ ' + v + ' per million'; }],
       ['ai_price_search', 'Price per 1,000 web searches', 'usd', '', 'Web searches', function (v) { return 'US$ ' + v + ' per 1,000'; }],
@@ -7543,7 +7571,6 @@
          pin heading). */
       ['outstation_office_radius_m', 'Office radius', 'orad', 'Office pin', 'Office radius', function (v) { return v + ' m'; }],
       ['outstation_accuracy_m', 'Location accuracy', 'accm', 'Trips', 'Location within', function (v) { return v + ' m'; }],
-      ['outstation_keep_months', 'Trips kept for', 'keep', 'Trips', 'Kept', per('month')],
       ['outstation_remind_hours', 'Reminder for open trips', 'remh', 'Trips', 'Reminder every', function (v) { return setPlural(v, 'hour', 'hours'); }]],
       /* The office pin from where the colleague stands (the Settings
          review, 2026-11-26): a quiet button under the longitude. */
@@ -7571,9 +7598,7 @@
     hiring: { title: 'Time limits', keys: [['hiring_invite_days', 'Interview times at most', 'inv', '', 'Interview times within', per('day')],
       ['hiring_reply_days', 'Interview reply time', 'inv', '', 'Interview reply time', per('day')],
       ['hiring_decision_days', 'Decision due after the interview', 'away', '', 'Decision time', per('working day')],
-      ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')],
-      ['hiring_pool_months', 'Talent pool kept for', 'months', '', 'Talent pool kept', per('month')],
-      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]] },
+      ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')]] },
     /* Voice screening's timings, on its one card (the Settings train,
        2026-12-06, item 12), out of Hiring's Time limits. */
     voicetime: { title: 'Voice screening timings', keys: [['voice_complete_days', 'Complete within', 'away', '', 'Complete within', per('day')],
@@ -7590,15 +7615,22 @@
       ['health_task_hours', 'Default hours per task', 'taskh', '', 'Per task', per('hour')],
       ['health_remind_days', 'Check-in reminder after', 'hcrem', '', 'Reminder', per('day')],
       ['health_alert', 'Heavy workload notice', 'onoff', '', 'Heavy workload notice', function (v) { return Number(v) ? 'on' : 'off'; }]] },
-    healthkeep: { title: 'Health data kept', keys: [['health_keep_months', 'Check-ins kept for', 'keep', '', 'Check-ins', per('month')],
-      ['health_leaver_months', 'Leavers\' health data kept for', 'leave', '', 'Leavers', per('month')]] },
     /* The Activity record's lists and how long it keeps a routine entry and
        an important one, and the automatic runs' history (ACTIVITY KEPT BY
        KIND, 2026-11-28). */
-    actkeep: { title: 'Activity history', keys: [['activity_window_days', 'Activity lists show the last', 'actw', '', 'Lists show', per('day')],
-      ['activity_routine_months', 'Routine activity kept for', 'actr', '', 'Routine activity', per('month')],
-      ['activity_keep_months', 'Important activity kept for', 'actk', '', 'Important activity', per('month')],
-      ['jobs_keep_days', 'Automatic run history kept for', 'jobk', '', 'Automatic runs', per('day')]],
+    /* Data kept (the Settings review R2, QR 2026-12-09; PDPA 2010): every
+       retention period one sheet, each part under its heading: the
+       Activity record's, health data's (2026-10-18), candidates' and
+       trips'. */
+    actkeep: { title: 'Data kept', keys: [['activity_window_days', 'Activity lists show the last', 'actw', 'Activity', 'Lists show', per('day')],
+      ['activity_routine_months', 'Routine activity kept for', 'actr', 'Activity', 'Routine activity', per('month')],
+      ['activity_keep_months', 'Important activity kept for', 'actk', 'Activity', 'Important activity', per('month')],
+      ['jobs_keep_days', 'Automatic run history kept for', 'jobk', 'Activity', 'Automatic runs', per('day')],
+      ['health_keep_months', 'Check-ins kept for', 'keep', 'Health', 'Check-ins', per('month')],
+      ['health_leaver_months', 'Leavers\' health data kept for', 'leave', 'Health', 'Leavers', per('month')],
+      ['hiring_pool_months', 'Talent pool kept for', 'months', 'Candidates', 'Talent pool kept', per('month')],
+      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', 'Candidates', 'Closed candidates kept', per('month')],
+      ['outstation_keep_months', 'Trips kept for', 'keep', 'Trips', 'Trips kept', per('month')]],
       notes: { activity_routine_months: 'Saves, stage moves, messages sent, links opened and other everyday steps.',
         activity_keep_months: 'Everything else, including money, documents, deletions, access, Settings and client decisions.' } },
     /* How long an email a colleague's act queued waits for Undo
@@ -8069,6 +8101,12 @@
       if (enterLater !== 'clients' || section !== 'clients') return;
       enterLater = '';
       window.ADspaceCRM.enter();
+    },
+    hiringReady: function (hook) {
+      hiringHook = hook;
+      if (enterLater !== 'hiring' || section !== 'hiring') return;
+      enterLater = '';
+      hook.enter();
     },
     teamReady: function () {
       if (enterLater !== 'team' || section !== 'team' || !window.ADspacePerf) return;
