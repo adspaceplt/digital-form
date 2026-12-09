@@ -216,6 +216,7 @@
       if (d.error) { st.err = d; st.rows = null; paint(); return; }
       st.err = null;
       st.rows = d.rows || [];
+      st.auto = d.auto === true;
       st.rem = d.reminders || [];
       /* Sending also asks Send email (GROUP SWITCHES, 2026-11-17). */
       st.send = d.send === true && may('send.email', 'work');
@@ -322,7 +323,7 @@
       '<span class="inv-days">' + esc(plural(l.days, 'day', 'days')) + '<span class="inv-word"> overdue</span></span>' +
       '<span class="inv-last"><span class="inv-state">' + (e ? '<span class="chip-state chip ' + s[1] + '">' + esc(s[0] + ' ' + C.date(e.at).replace(/ \d{4}$/, '')) + '</span>' +
           (e.status === 'bounced' && l.client ? '<button class="linkbtn inv-fix" type="button">Open contacts</button>' : '')
-        : '<span class="muted">Not reminded</span>') + '</span>' +
+        : '<span class="muted">Not reminded</span>') + (st.auto && l.stopped ? '<span class="chip">Reminders stopped</span>' : '') + '</span>' +
         (l.link ? '<a class="linkbtn inv-open" href="' + esc(l.link) + '" target="_blank" rel="noopener">Open in Bukku' + OUT + '</a>' : '') + '</span>';
     var box = row.querySelector('input');
     if (box) box.addEventListener('change', function () { if (box.checked) st.pick[l.id] = true; else delete st.pick[l.id]; row.classList.toggle('is-picked', box.checked); paintBulk(shown()); });
@@ -699,20 +700,31 @@
        should be shown as well"), the most overdue first. */
     var cos = [];
     rows.forEach(function (l) { if (cos.indexOf(l.contact) < 0) cos.push(l.contact); });
+    var mail = d.send && may('send.email', 'work');
+    /* The automatic overdue reminder (2026-12-09): stopped or resumed for
+       one invoice from its ⋯, at Billing Work while it goes by itself;
+       Send invoice joins that ⋯ (never a ⋯ of one item beside an act). */
+    var stops = !!(d.send && d.auto);
     var rowHtml = function (l) {
-      var e = lastFor(l.id), s = e ? statusOf(e) : null;
+      var e = lastFor(l.id), s = e ? statusOf(e) : null, id = esc(String(l.id));
+      var acts = stops ? '<span class="od-act team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="' + esc('More for ' + l.number) + '" aria-expanded="false">' +
+          window.ADspaceIcons.svg('more') + '</button><div class="kmenu" data-menu hidden role="menu">' +
+          window.ADspaceMenu.items([[], [], mail ? [{ a: 'send', label: 'Send invoice', attrs: 'data-gate="email" data-id="' + id + '"' }] : [], [],
+            [{ a: 'stop', label: l.stopped ? 'Resume reminders' : 'Stop reminders', attrs: 'data-id="' + id + '"' }]]) + '</div></span>'
+        /* Each unpaid invoice sent by email, due or not (2026-11-04). */
+        : mail ? '<span class="od-act"><button class="btn btn-sm" type="button" data-a="send" data-gate="email" data-id="' + id + '" aria-label="' + esc('Send invoice ' + l.number) + '">Send invoice</button></span>' : '';
       return '<div class="od-crow"><span class="od-who"><b>' + esc(window.ADspaceWords.line.docNo(l.number, l.ref_no)) + (l.part ? ' · ' + esc(partWord(l.part)) : '') + '</b>' +
         '<small>Due ' + esc(day(l.due)) + (l.days > 0 ? ' · <span class="od-late">' + esc(plural(l.days, 'day', 'days')) + ' overdue</span>' : ' · Not due') + '</small></span>' +
         '<span class="od-amt">' + esc(money(l.amount, l.currency)) + '</span>' +
-        '<span class="od-st">' + (e ? '<span class="chip-state chip ' + s[1] + '">' + esc(s[0] + ' ' + C.date(e.at).replace(/ \d{4}$/, '')) + '</span>' : '') + '</span>' +
-        /* Each unpaid invoice sent by email, due or not (2026-11-04). */
-        (d.send && may('send.email', 'work') ? '<span class="od-act"><button class="btn btn-sm" type="button" data-a="send" data-gate="email" data-id="' + esc(String(l.id)) + '" aria-label="' + esc('Send invoice ' + l.number) + '">Send invoice</button></span>' : '') + '</div>';
+        '<span class="od-st">' + (e ? '<span class="chip-state chip ' + s[1] + '">' + esc(s[0] + ' ' + C.date(e.at).replace(/ \d{4}$/, '')) + '</span>' : '') +
+          (d.auto && l.stopped ? '<span class="chip">Reminders stopped</span>' : '') + '</span>' +
+        acts + '</div>';
     };
     var body = cos.length > 1 ? cos.map(function (k) {
       var mine = rows.filter(function (l) { return l.contact === k; });
       return '<p class="od-co">' + esc(companyOf(mine[0]) || 'Bukku contact') + '</p><div class="od-mini">' + mine.map(rowHtml).join('') + '</div>';
     }).join('') : '<div class="od-mini">' + rows.map(rowHtml).join('') + '</div>';
-    host.classList.toggle('od-sends', !!d.send && may('send.email', 'work'));
+    host.classList.toggle('od-sends', !!mail || stops);
     host.innerHTML = '<div class="readgroup-head"><h4 class="fsec-h">Unpaid invoices</h4>' +
       (d.send && may('send.email', 'work') && late.length ? '<button class="btn btn-sm" type="button" data-a="remind" data-gate="email">Send reminder</button>' : '') + '</div>' +
       (rows.length ? body : '<p class="muted od-none">No unpaid invoices.</p>') +
@@ -722,13 +734,38 @@
           var s = statusOf(e);
           return '<div class="r"><span class="w">' + esc(when(e.at)) + '</span><span class="c">' + esc(kindWord(e) + ' · ' + (e.invoices || []).map(function (x) { return x.number; }).join(', ')) + '</span>' +
             '<span class="b">' + esc(e.by || 'Not known') + '</span><span><span class="chip-state chip ' + s[1] + '">' + esc(s[0]) + '</span></span></div>';
-        }).join('') + '</div>' : '');
+        }).join('') + '</div>' : '') + '<p class="msg" data-od-msg></p>';
     var b = host.querySelector('[data-a="remind"]');
     if (b) b.addEventListener('click', function () {
       review(b, late.slice(), function () { clientGroup(host, client, true); }, rem, client.id);
     });
+    Array.prototype.forEach.call(host.querySelectorAll('.od-crow [data-a="menu"]'), function (mb) {
+      var m = mb.parentNode.querySelector('[data-menu]');
+      mb.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var shut = m.hidden;
+        Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (x) { x.hidden = true; });
+        m.hidden = !shut; mb.setAttribute('aria-expanded', String(shut));
+        if (shut) { window.ADspaceMenu.tidy(m); window.ADspaceMenu.place(mb, m); }
+      });
+    });
+    Array.prototype.forEach.call(host.querySelectorAll('[data-a="stop"]'), function (sb) {
+      sb.addEventListener('click', function () {
+        var l = rows.filter(function (x) { return String(x.id) === sb.getAttribute('data-id'); })[0];
+        if (!l) return;
+        sb.closest('[data-menu]').hidden = true;
+        var line = host.querySelector('[data-od-msg]');
+        line.textContent = ''; line.className = 'msg';
+        call({ action: 'stop', invoice: l.id, client: client.id, stop: !l.stopped }).then(function (r) {
+          if (r.error || !r.ok) { line.textContent = said(r); line.className = 'msg err'; return; }
+          l.stopped = r.stopped === true;
+          paintClient(host, client, d);
+        });
+      });
+    });
     Array.prototype.forEach.call(host.querySelectorAll('[data-a="send"]'), function (sb) {
       sb.addEventListener('click', function () {
+        if (sb.closest('[data-menu]')) sb.closest('[data-menu]').hidden = true;
         var l = rows.filter(function (x) { return String(x.id) === sb.getAttribute('data-id'); })[0];
         /* An invoice is sent whole: its balance, as Bukku's deliver reads it,
            never the instalment past its date a reminder names. */

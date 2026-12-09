@@ -82,6 +82,9 @@
   var RECS = ['clients', 'suppliers', 'creators', 'candidates', 'codes', 'team'];
   /* A colleague's reminders (TEAM EMAIL REMINDERS, 2026-12-05). */
   var TM_WORD = { digest: 'Daily reminder', urgent: 'Urgent reminder' };
+  /* What the portal sends by itself, marked Automatic in the list (QR,
+     2026-12-09): the candidate emails hiring-mail's drain sends. */
+  var HM_AUTO = ['expired', 'pool', 'not', 'missed', 'screen_reminder', 'screen_expired'];
 
   /* One read of a list; a refusal or a missing function is null, so a
      recipient whose part the reader may not open is left out. */
@@ -152,7 +155,7 @@
       [[a[2], 'overdue', 'Overdue reminder', 'invoice_email_template_save'], [a[3], 'invoice', 'Invoice email', 'invoice_send_template_save']].forEach(function (x) {
         var t = x[0];
         if (!t) return;
-        out.push({ id: 'invoice:' + x[1], rec: 'clients', sec: 'Invoices', name: x[2], kind: 'invoice', two: true,
+        out.push({ id: 'invoice:' + x[1], rec: 'clients', sec: 'Invoices', name: x[2], kind: 'invoice', two: true, auto: x[1] === 'overdue',
           subject: t.subject_one, subject2: t.subject_many, body: t.body, legal: t.legal || '', disclaimer: t.disclaimer || '',
           save: function (v) {
             return saveWith(x[3], { p_subject_one: v.subject, p_subject_many: v.subject2, p_body: v.body, p_legal: v.legal, p_disclaimer: v.disclaimer });
@@ -166,7 +169,7 @@
       /* A payment's link and receipt (PAYMENTS AT /POS, 2026-12-04): the
          link's button its own, the receipt none. */
       ((a[11] && a[11].rows) || []).forEach(function (t) {
-        out.push({ id: 'pos:' + t.kind, rec: 'clients', sec: 'Payments', name: t.kind === 'link' ? 'Payment link' : 'Payment receipt', kind: 'pos',
+        out.push({ id: 'pos:' + t.kind, rec: 'clients', sec: 'Payments', name: t.kind === 'link' ? 'Payment link' : 'Payment receipt', kind: 'pos', auto: t.kind === 'receipt',
           btn: t.kind === 'link', subject: t.subject, body: t.body, button: t.button || '',
           save: function (v) { return saveWith('pos_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: t.kind === 'link' ? v.button : null }); } });
       });
@@ -178,7 +181,7 @@
           save: function (v) { return saveWith('docsign_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: v.button }); } });
       });
       ((a[13] && a[13].rows) || []).forEach(function (t) {
-        out.push({ id: 'team:' + t.kind, rec: 'team', sec: 'Reminders', name: TM_WORD[t.kind] || t.kind, kind: 'team',
+        out.push({ id: 'team:' + t.kind, rec: 'team', sec: 'Reminders', name: TM_WORD[t.kind] || t.kind, kind: 'team', auto: true,
           btn: true, subject: t.subject, body: t.body, button: t.button || '',
           save: function (v) { return saveWith('team_email_template_save', { p_kind: t.kind, p_subject: v.subject, p_body: v.body, p_button: v.button }); } });
       });
@@ -195,7 +198,7 @@
       ((a[6] && a[6].rows) || []).forEach(function (t) {
         var booking = /^(request|posted|paid)$/.test(t.purpose);
         out.push({ id: 'creator:' + t.purpose, rec: 'creators', sec: booking ? 'Payments' : 'Payment details', name: CM_WORD[t.purpose] || t.purpose,
-          kind: booking ? 'creator-booking' : 'creator-details', sw: true, on: Boolean(t.on), to: t.purpose === 'review', toEmail: t.to_email || '',
+          kind: booking ? 'creator-booking' : 'creator-details', sw: true, auto: true, on: Boolean(t.on), to: t.purpose === 'review', toEmail: t.to_email || '',
           subject: t.subject, body: t.body,
           save: function (v) {
             return saveWith('creator_email_templates_save', { p_rows: [{ purpose: t.purpose, on: v.on, subject: v.subject, body: v.body,
@@ -206,7 +209,7 @@
         out.push({ id: 'candidate:' + t.kind, rec: 'candidates', sec: /^(doc|doc_again|confirmed|expired)$/.test(t.kind) ? 'Offers and contracts'
             : /^screen/.test(t.kind) ? 'Voice screening' : 'Interviews and outcomes',
           /* The screening's invitation: by hand, no switch. */
-          name: HM_WORD[t.kind] || t.kind, kind: 'candidate', sw: t.kind !== 'screen', on: t.kind === 'screen' || Boolean(t.on), subject: t.subject, body: t.body,
+          name: HM_WORD[t.kind] || t.kind, kind: 'candidate', sw: t.kind !== 'screen', auto: HM_AUTO.indexOf(t.kind) > -1, on: t.kind === 'screen' || Boolean(t.on), subject: t.subject, body: t.body,
           save: function (v) { return saveWith('hiring_email_templates_save', { p_rows: [{ kind: t.kind, on: t.kind === 'screen' ? true : v.on, subject: v.subject, body: v.body }] }); } });
       });
       if (a[7]) {
@@ -288,7 +291,7 @@
   function rowHtml(i) {
     var meta = i.sw && !i.on ? 'Off' : i.langs && i.langs.length > 1 ? langLine(i) : i.langs ? ((i.text || {}).en || {}).subject : i.subject;
     return '<div class="stg-row mt-row" data-id="' + esc(i.id) + '">' +
-      '<div class="stg-what"><p class="stg-name">' + esc(i.name) + '</p><p class="stg-meta mt-subj">' + esc(meta) + '</p></div>' +
+      '<div class="stg-what"><p class="stg-name">' + esc(i.name) + (i.auto ? ' <span class="chip">Automatic</span>' : '') + '</p><p class="stg-meta mt-subj">' + esc(meta) + '</p></div>' +
       '<div class="stg-ctl">' +
         (i.kind === 'free' ? '<span class="team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="More actions for ' + esc(i.name) + '" aria-expanded="false">' + DOTS + '</button>' +
           '<div class="kmenu" data-menu hidden role="menu"><button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="delete">Delete</button></div></span>' : '') +

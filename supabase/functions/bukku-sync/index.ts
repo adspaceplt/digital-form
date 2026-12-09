@@ -661,6 +661,63 @@ async function billingAction(action: string, kind: string, id: string, body: Rec
     differs: t.held ? [] : ch.map((f) => ({ field: f, portal: portal[f] ?? null, bukku: (vals as any)[f] ?? null })) }, 200, origin);
 }
 
+/* The automatic overdue reminder (2026-12-09; QR: "Reminder goes by
+   itself on the overdue day … a colleague can stop it"), the database's
+   wake alone, once each working morning (`invoice_auto_kick`). Every
+   invoice a linked contact owes is read from Bukku now, so a paid one is
+   never named; one past its date since the last working day, not stopped
+   and not yet reminded goes once, a message a company: on WhatsApp where
+   Automatic WhatsApp and the overdue template are on and the billing
+   contact has a number (`invoice_auto_take`, queued in Messages), else by
+   email where Automatic emails are on (the colleague's own email, no
+   actor). Each goes once; a hand reminder sent within the repeat window
+   counts as it. */
+async function autoRemind(req: Request, origin: string | null): Promise<Response> {
+  const svc = svcDb();
+  const ok = await svc.rpc('wake_secret_ok', { p_given: req.headers.get('x-adspace-wake') || '' });
+  if (ok.error || ok.data !== true) return json({ error: 'unauthorised' }, 401, origin);
+  const sc = await svc.rpc('invoice_auto_scope');
+  if (sc.error) return json({ error: 'needs-update' }, 200, origin);
+  const scope = sc.data || {};
+  if (!scope.on) { await svc.rpc('job_beat', { p_job: 'invoice-remind', p_ok: true, p_detail: 'off' }); return json({ ok: true, off: true }, 200, origin); }
+  const links = new Map<number, any>();
+  for (const l of scope.links || []) links.set(Number(l.contact), l);
+  const today = todayMY(), since = String(scope.since || today);
+  let rows: any[] = [];
+  try { rows = links.size ? await owedRows(null, (c) => links.has(c), links, today) : []; }
+  catch (e) {
+    await svc.rpc('job_beat', { p_job: 'invoice-remind', p_ok: false, p_detail: e instanceof BukkuError ? e.code : 'failed' });
+    throw e;
+  }
+  const fresh = rows.filter((l) => l.days > 0 && l.due >= since && l.client);
+  const by = new Map<number, any[]>();
+  for (const l of fresh) { if (!by.has(l.contact)) by.set(l.contact, []); by.get(l.contact)!.push(l); }
+  let wa = 0, mail = 0, bad = 0;
+  for (const [contact, mine] of by) {
+    const client = String(links.get(contact).client);
+    const lines = mine.slice().sort((a, b) => a.due.localeCompare(b.due) || a.number.localeCompare(b.number));
+    const t = await svc.rpc('invoice_auto_take', { p_client: client, p_contact: contact,
+      p_ids: lines.map((l) => ({ id: l.id, due: l.due, number: l.number })), p_amount: owedWord(lines) });
+    const got = (t.data || {}) as Record<string, any>;
+    if (t.error || got.error) { bad++; console.error('bukku-sync: automatic reminder', contact, t.error ? t.error.message : got.error); continue; }
+    if (got.channel === 'whatsapp') { wa++; continue; }
+    if (got.channel !== 'email') continue;
+    const keep = new Set((got.ids || []).map(Number));
+    const send = lines.filter((l) => keep.has(l.id));
+    if (!send.length) continue;
+    const out = await mailOwed({ deliver: false, actor: null, client, contact, lines: send, to: null, ccs: null, cc: true,
+      subject: '', body: '', again: false });
+    /* Sent, or a colleague reminded the client within the window: either
+       way this invoice has had its reminder. */
+    if (out.ok || out.error === 'recent') {
+      await svc.rpc('invoice_auto_done', { p_client: client, p_ids: send.map((l) => ({ id: l.id, due: l.due })), p_channel: 'email' });
+      if (out.ok) mail++;
+    } else { bad++; console.error('bukku-sync: automatic reminder email', contact, out.error); }
+  }
+  await svc.rpc('job_beat', { p_job: 'invoice-remind', p_ok: !bad, p_detail: wa + ' on WhatsApp, ' + mail + ' by email' + (bad ? ', ' + bad + ' not sent' : '') });
+  return json({ ok: true, whatsapp: wa, email: mail, failed: bad }, 200, origin);
+}
+
 /* The nightly run (pg_cron at 00:30 MYT), 100 seconds in all. Creators'
    bills and the months' invoices go first, each with its share of the time,
    then every held link is read again, the oldest first, in what is left:
@@ -1830,6 +1887,42 @@ export function owedWord(lines: any[]): string {
     .map((c) => money(by[c], c)).join(' and ');
 }
 
+/* Every invoice a contact in reach still owes, read from Bukku: the
+   overdue part, and with `want` (one client's Billing) its unpaid invoices
+   not yet due as well. One read for the lists and the automatic reminder. */
+async function owedRows(want: Set<number> | null, mayContact: (c: number) => boolean, links: Map<number, any>, today: string): Promise<any[]> {
+  const all = (await unpaid(want ? Array.from(want) : undefined)).filter((inv) => {
+    const c = Number(inv.contact_id);
+    return want ? want.has(c) : mayContact(c);
+  });
+  /* Bukku's own payment term where an invoice carries no instalments (2026-12-01). */
+  await withBukkuTerms(all);
+  const first = all.map((inv) => overdueOf(inv, today));
+  const whole = await manyInvoices(all.filter((_, i) => first[i] === undefined).map((inv) => Number(inv.id)));
+  const out: any[] = [];
+  let w = 0;
+  for (let i = 0; i < all.length; i++) {
+    const inv = all[i];
+    const c = Number(inv.contact_id);
+    let od = first[i];
+    let src = inv;
+    if (od === undefined) {
+      src = whole[w++];
+      od = src ? overdueOf({ ...inv, ...src }, today) : null;
+      if (od === undefined) od = overdueWhole({ ...inv, ...src }, today);
+    }
+    if (!od && want && src) od = dueOf({ ...inv, ...src });
+    if (!od) continue;
+    const l = lineOf({ ...inv, ...src, contact_email: inv.contact_email, short_link: inv.short_link || src.short_link }, od, today);
+    const link = links.get(c);
+    if (link) Object.assign(l, { client: link.client, client_name: link.name, client_code: link.code, client_slug: link.slug, to: link.to,
+      company: link.company || null });
+    else l.contact_email = l.contact_email || '';
+    out.push(l);
+  }
+  return out;
+}
+
 async function invoiceAction(action: string, body: Record<string, any>, db: any, origin: string | null): Promise<Response> {
   const sc = await db.rpc('invoice_scope');
   if (sc.error) return json({ error: 'needs-update' }, 200, origin);
@@ -1851,40 +1944,32 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
     /* A colleague who sees no linked client and not every contact reads
        nothing from Bukku (review 2026-10-29, 12). */
     if (!want && !links.size && scope.all !== true) return json({ ok: true, today, send: scope.send === true, all: false, rows: [], reminders: [] }, 200, origin);
-    const all = (await unpaid(want ? Array.from(want) : undefined)).filter((inv) => {
-      const c = Number(inv.contact_id);
-      return want ? want.has(c) : mayContact(c);
-    });
-    /* Bukku's own payment term where an invoice carries no instalments (2026-12-01). */
-    await withBukkuTerms(all);
-    const first = all.map((inv) => overdueOf(inv, today));
-    const whole = await manyInvoices(all.filter((_, i) => first[i] === undefined).map((inv) => Number(inv.id)));
-    const out: any[] = [];
-    let w = 0;
-    for (let i = 0; i < all.length; i++) {
-      const inv = all[i];
-      const c = Number(inv.contact_id);
-      let od = first[i];
-      let src = inv;
-      if (od === undefined) {
-        src = whole[w++];
-        od = src ? overdueOf({ ...inv, ...src }, today) : null;
-        if (od === undefined) od = overdueWhole({ ...inv, ...src }, today);
-      }
-      if (!od && want && src) od = dueOf({ ...inv, ...src });
-      if (!od) continue;
-      const l = lineOf({ ...inv, ...src, contact_email: inv.contact_email, short_link: inv.short_link || src.short_link }, od, today);
-      const link = links.get(c);
-      if (link) Object.assign(l, { client: link.client, client_name: link.name, client_code: link.code, client_slug: link.slug, to: link.to,
-        company: link.company || null });
-      else l.contact_email = l.contact_email || '';
-      out.push(l);
-    }
+    const out = await owedRows(want, mayContact, links, today);
     out.sort((a, b) => b.days - a.days || a.number.localeCompare(b.number));
     const contacts = Array.from(new Set(out.map((l) => l.contact)));
     const rem = contacts.length ? await db.rpc('invoice_reminders', { p_contacts: contacts }) : { data: { rows: [] } };
+    /* The automatic reminder (2026-12-09): whether it goes, and each
+       invoice a colleague stopped it for. */
+    const au = await db.rpc('invoice_auto_state', { p_ids: out.map((l) => l.id) });
+    const stopped = new Set(((au.data && au.data.stopped) || []).map(Number));
+    for (const l of out) if (stopped.has(l.id)) l.stopped = true;
     return json({ ok: true, today, send: scope.send === true, all: scope.all === true, rows: out,
-      reminders: (rem.data && rem.data.rows) || [] }, 200, origin);
+      auto: !!(au.data && au.data.auto), reminders: (rem.data && rem.data.rows) || [] }, 200, origin);
+  }
+
+  /* An invoice's automatic reminder stopped, or resumed, from its ⋯
+     (2026-12-09): at Billing Work, for an invoice of a company billing
+     the client named, read from Bukku again. */
+  if (action === 'stop') {
+    if (scope.send !== true) return json({ error: 'denied' }, 200, origin);
+    const id = Number(body.invoice), client = String(body.client || '');
+    if (!(id > 0) || !/^[0-9a-f-]{36}$/i.test(client)) return json({ error: 'bad-request' }, 400, origin);
+    const inv = (await manyInvoices([id]))[0];
+    if (!inv || !billsFor(links.get(Number(inv.contact_id)), client)) return json({ error: 'not-found' }, 200, origin);
+    const r = await svcDb().rpc('invoice_auto_stop', { p_invoice: id, p_number: String(inv.number || id), p_client: client,
+      p_actor: scope.me && scope.me.id, p_stop: body.stop !== false });
+    if (r.error) return json({ error: 'needs-update' }, 200, origin);
+    return json(r.data || { error: 'failed' }, 200, origin);
   }
 
   // action === 'remind', or 'deliver': an unpaid invoice sent by email
@@ -1914,23 +1999,35 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
   /* Filed under the client it was sent from, where that client's company
      it is; else the one the contact is filed under. */
   const fromClient = link && /^[0-9a-f-]{36}$/i.test(String(body.client || '')) && billsFor(link, String(body.client)) ? String(body.client) : null;
-  const bc = await bukku('GET', `/contacts/${contact}`).then((r) => (r && r.contact) || null).catch(() => null);
-  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   /* To and Copy as chosen on the sheet (2026-11-04), held by the database
      to the client's own contacts and finance email; none chosen, as before. */
   const pickTo = typeof body.to === 'string' && body.to.trim() ? body.to.trim().slice(0, 254) : null;
   const pickCc = Array.isArray(body.ccs) ? body.ccs.filter((x: unknown) => typeof x === 'string').slice(0, 6).map((x: string) => x.trim().slice(0, 254)) : null;
+  const out = await mailOwed({ deliver, actor: scope.me && scope.me.id, client: fromClient || (link ? link.client : null), contact, lines,
+    to: pickTo, ccs: pickCc, cc: body.cc !== false, subject: String(body.subject || ''), body: String(body.body || ''), again: body.again === true });
+  return json({ ...out, ...left }, 200, origin);
+}
+
+/* One email of what a contact owes (a reminder, or an invoice): filed
+   first by the service role (`invoice_mail_begin`; no actor is the
+   portal's own automatic reminder), queued for Undo send, else sent at
+   once and closed. Shared by a colleague's send and the automatic one. */
+async function mailOwed(o: { deliver: boolean; actor: string | null; client: string | null; contact: number; lines: any[];
+  to: string | null; ccs: string[] | null; cc: boolean; subject: string; body: string; again: boolean }): Promise<Record<string, any>> {
+  const { deliver, contact, lines } = o;
+  const bc = await bukku('GET', `/contacts/${contact}`).then((r) => (r && r.contact) || null).catch(() => null);
+  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const begun = await svc.rpc('invoice_mail_begin', {
-    p_purpose: deliver ? 'invoice' : 'reminder', p_to: pickTo, p_ccs: pickCc,
-    p_actor: scope.me && scope.me.id, p_client: fromClient || (link ? link.client : null), p_contact: contact,
+    p_purpose: deliver ? 'invoice' : 'reminder', p_to: o.to, p_ccs: o.ccs,
+    p_actor: o.actor, p_client: o.client, p_contact: contact,
     p_name: String((bc && (bc.legal_name || bc.other_name)) || lines[0].contact_name || ''),
     p_email: String((bc && mailOf(bc)) || lines[0].contact_email || ''),
     p_invoices: lines.map((l) => ({ id: l.id, number: l.number, date: l.date, due: l.due, amount: l.amount, currency: l.currency,
       link: l.link, part: l.part })),
-    p_cc: body.cc !== false, p_subject: String(body.subject || ''), p_body: String(body.body || ''), p_again: body.again === true });
-  if (begun.error) return json({ error: 'needs-update' }, 200, origin);
+    p_cc: o.cc, p_subject: o.subject, p_body: o.body, p_again: o.again });
+  if (begun.error) return { error: 'needs-update' };
   const b = begun.data || {};
-  if (b.error) return json({ ...b, ...left }, 200, origin);
+  if (b.error) return b;
   const { html } = await renderMail('invoice', deliver ? 'invoice' : 'reminder',
     { subject: String(b.subject || ''), body: String(b.body || ''), legal: String(b.legal || ''), disclaimer: String(b.disclaimer || '') }, { lines });
   const text = String(b.body || '').replace(/\{\s*invoices\s*\}/i, lines.map((l) => l.number + '  ' + money(l.amount, l.currency) +
@@ -1943,13 +2040,13 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
   /* Undo send (2026-11-28): queued, going once its minute passes. */
   const q = await queue({ source: 'invoice', log_id: String(b.id), msg, idem: String(b.id), to_name: String((bc && (bc.legal_name || bc.other_name)) || lines[0].contact_name || ''),
     what: (deliver ? 'Invoice ' : 'Overdue reminder ') + lines.map((l) => l.number).join(', ') });
-  if (q) return json({ ok: true, id: b.id, to: b.to, cc: b.cc || null, queued: q, ...left }, 200, origin);
+  if (q) return { ok: true, id: b.id, to: b.to, cc: b.cc || null, queued: q };
   const sent = await resend(msg, String(b.id), secret('RESEND_API_KEY'));
   const done = await svc.rpc('invoice_email_done', { p_id: b.id, p_status: sent.status, p_provider: sent.provider || null, p_error: sent.error || null });
   if (done.error) console.error('bukku-sync: reminder not closed', done.error.message);
   if (sent.status !== 'sent') console.error('bukku-sync: ' + (deliver ? 'invoice email' : 'reminder'), sent.status, sent.error);
-  return json(sent.status === 'sent' ? { ok: true, id: b.id, to: b.to, cc: b.cc || null, ...left }
-    : { error: sent.status === 'unknown' ? 'not-confirmed' : 'not-sent', ...left }, 200, origin);
+  return sent.status === 'sent' ? { ok: true, id: b.id, to: b.to, cc: b.cc || null }
+    : { error: sent.status === 'unknown' ? 'not-confirmed' : 'not-sent' };
 }
 
 /* Why a Bukku contact is offered for a record, or '' where it is not: the
@@ -2018,6 +2115,10 @@ Deno.serve(async (req) => {
     try { return await matchCreators(req, origin); }
     catch (e) { console.error('bukku-sync: match-creators', String((e as Error).message || e));
       return json({ error: e instanceof BukkuError ? e.code : 'failed' }, 200, origin); }
+  }
+  if (action === 'auto-remind') {
+    try { return await autoRemind(req, origin); }
+    catch (e) { console.error('bukku-sync: automatic reminders failed', String((e as Error).message || e)); return json({ error: 'failed' }, 200, origin); }
   }
   if (action === 'nightly') {
     try { return await nightly(req, origin); }
@@ -2331,7 +2432,7 @@ Deno.serve(async (req) => {
       const url = billWeb(secret('BUKKU_SUBDOMAIN'), id);
       return url ? json({ ok: true, url }, 200, origin) : json({ error: 'not-found' }, 200, origin);
     }
-    if (action === 'invoices' || action === 'remind' || action === 'deliver' || action === 'overdue') return await invoiceAction(action, body, db, origin);
+    if (action === 'invoices' || action === 'remind' || action === 'deliver' || action === 'overdue' || action === 'stop') return await invoiceAction(action, body, db, origin);
     /* Payments' Read from Bukku (2026-11-19): asked as the caller first
        (`payment_analysis`: Clients: Billing at Full control), then the
        history read for 25 seconds, kept by the service role. */

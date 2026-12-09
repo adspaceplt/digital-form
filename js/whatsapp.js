@@ -41,9 +41,12 @@
     offer: ['Letter of Offer to client', 'Sent from a Letter of Offer\'s ⋯ on the client\'s Documents, its PDF as the header document. Details: the greeting (salutation and name), the client, the letter\'s reference.'],
     representative: ['Representative to lead', 'Sent from a lead\'s ⋯ (Introduce representative), or chosen in New message, to a lead whose Sales by is set. Details: the greeting (salutation and name), the brand, the Sales by colleague\'s name. Its link button (https://' + AGENCY.link_domain + '/{{1}}) opens their namecard.'],
     creator_changed: ['Payment details changed', 'Sent by the portal when a creator\'s payment details are changed on the creator page, to the creator\'s previous WhatsApp number. Details: the creator\'s name, the date of the change.'],
-    overdue: ['Overdue invoice reminder', 'Sent by hand from Overdue invoices. Details: greeting, client, invoices, amount overdue, each checked in Bukku when sent.'],
+    overdue: ['Overdue invoice reminder', 'Sent by the portal on the first working morning an invoice is past its date, to the billing contact, and by hand from Overdue invoices. Details: greeting, client, invoices, amount overdue, each checked in Bukku when sent.'],
     quote_ready: ['Quotation ready', 'Sent by the portal when a colleague sends a quotation from the Quotation portal (Send quotation), to the prospect\'s WhatsApp. Details: the greeting (salutation and name), the brand, the quotation\'s reference. Its link button (https://' + AGENCY.portal_domain + '/quote/?q={{1}}) opens the quotation.']
   };
+  /* What the portal sends by itself, marked Automatic in Settings (QR,
+     2026-12-09: "a small chip stating automatic"). */
+  var AUTO = { reminder: 1, creator: 1, creator_changed: 1, overdue: 1 };
   /* A purpose whose message carries a record's PDF as its Document header. */
   var DOC = { report: 1, quotation: 1, offer: 1 };
   /* What each message in the list was. */
@@ -952,7 +955,7 @@
     row.className = 'wat-row' + (live ? '' : ' is-off');
     row.setAttribute('data-p', t.purpose);
     row.innerHTML =
-      '<span class="wat-name"><b>' + esc(w[0]) + '</b>' +
+      '<span class="wat-name"><b>' + esc(w[0]) + (AUTO[t.purpose] ? ' <span class="chip">Automatic</span>' : '') + '</b>' +
         /* A line of parts wraps between its parts, never inside one
            (ux-audit WA-2, 2026-10-14). */
         '<small>' + (t.name ? [t.name, t.lang, CATEGORY[t.category], plural(t.params, 'variable')].filter(Boolean)
