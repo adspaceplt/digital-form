@@ -8979,9 +8979,9 @@ svg.sec {
 .sidebar .sidebar-foot { margin-top: 4px; padding-top: 8px; }
 /* A short window takes shorter rows so a full admin's rail stands whole
    (the user, 2026-11-22: "Ok all"; Hiring's row added, 2026-12-09): 36px
-   under 800px tall, 34px (a desk control's height) under 760; a finger's
+   under 820px tall, 34px (a desk control's height) under 760; a finger's
    rail keeps its 40px rows. */
-@media (max-height: 799px) and (pointer: fine) {
+@media (max-height: 819px) and (pointer: fine) {
   .sidebar .navitem { padding-block: 6px; }
 }
 @media (max-height: 759px) and (pointer: fine) {
