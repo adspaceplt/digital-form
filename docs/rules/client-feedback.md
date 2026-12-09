@@ -74,12 +74,13 @@ mockups as version 3, "go feedback"). One place per fact, as CLAUDE.md §0.
   closed (LINKS STAY ON THE RECORD, QR 2026-12-08;
   `2026-12-09-feedback-link-stays.sql`): its row unfolds to the address,
   Copy link, Copy message (`feedback_mail_words` on its own key, through
-  `ADspaceAdmin.waCopyAsk`, purpose `feedback`), Send by email or Send again
+  `ADspaceAdmin.waCopyAsk`, purpose `feedback`), Send email or Send again
   once emailed (`supplier-mail` `{ feedback: true, request }`,
   `feedback_mail_again`: the same request and key, to its contact else the
   primary with an address, the colleague its sender from then, a copied one
-  then both; `closed`, `sending`, `no-contact`) and Withdraw in its ⋯
-  (`feedback_withdraw`), asked first. The key reaches the record
+  then both; `closed`, `sending`, `no-contact`) and Withdraw
+  (`feedback_withdraw`), asked first; who sent it and to whom read from
+  `sent_by` and `contact_id`, the stamped names standing in. The key reaches the record
   (`feedback_client` `key`) at Clients Work in scope alone: the link
   answers as the client. A send again that fails or is cancelled leaves a
   request emailed before open, its first email's time kept; a first email

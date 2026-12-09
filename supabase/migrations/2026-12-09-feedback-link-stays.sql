@@ -38,8 +38,13 @@ begin
   if not public.client_seen(p_client, 'view') then return jsonb_build_object('error', 'not-found'); end if;
   return jsonb_build_object('ok', true, 'requests', coalesce((
     select jsonb_agg(jsonb_build_object(
-             'id', r.id, 'kind', r.kind, 'created_at', r.created_at, 'sent_by', r.sent_by_name,
-             'to_name', r.sent_to_name, 'to_email', r.sent_to_email, 'manager', r.manager_name,
+             -- Who sent it and to whom are read from their ids, a send again
+             -- moving the ids alone; the names stamped at the request stand in
+             -- for a colleague or contact since removed.
+             'id', r.id, 'kind', r.kind, 'created_at', r.created_at,
+             'sent_by', coalesce((select m.name from public.team_members m where m.id = r.sent_by), r.sent_by_name),
+             'to_name', coalesce((select k.name from public.client_contacts k where k.id = r.contact_id), r.sent_to_name),
+             'to_email', r.sent_to_email, 'manager', r.manager_name,
              'channel', r.channel, 'contact_id', r.contact_id, 'mailed_at', r.mailed_at, 'mail_status', r.mail_status,
              -- An open request's link stays on the record for whoever may
              -- send it (LINKS STAY ON THE RECORD, QR 2026-12-08).
@@ -97,8 +102,7 @@ begin
   if w ? 'error' then return w; end if;
   update public.feedback_requests x
      set mail_status = 'sending', mail_subject = w->>'subject', mail_error = null,
-         sent_by = me.id, sent_by_name = me.name, contact_id = v_ct.id,
-         sent_to_name = v_ct.name, sent_to_email = btrim(v_ct.email),
+         sent_by = me.id, contact_id = v_ct.id, sent_to_email = btrim(v_ct.email),
          channel = case when x.channel = 'whatsapp' then 'both' else x.channel end
    where x.id = q.id;
   return jsonb_build_object('ok', true, 'id', q.id, 'key', q.access_key, 'kind', q.kind,
