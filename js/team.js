@@ -2763,7 +2763,7 @@
      link without `mtab=` still opens it; `mtab=personnel` and
      `mtab=onboarding` open Profile at that part. */
   var PANES = [['overview', 'Profile'], ['work', 'Work'], ['documents', 'Documents'], ['health', 'Health']];
-  var PARTS = ['personnel', 'onboarding'];
+  var REC_PARTS = ['personnel', 'onboarding'];
   function partOk(k) {
     /* The employee record (2026-11-16): the granted part alone. */
     if (k === 'personnel') return may('team.personnel', 'work') && Boolean(window.ADspacePersonnel);
@@ -2774,7 +2774,7 @@
   }
   /* A pane from the address: a part's old tab opens Profile at that part. */
   function paneFrom(t) {
-    rec.part = PARTS.indexOf(t) > -1 ? t : null;
+    rec.part = REC_PARTS.indexOf(t) > -1 ? t : null;
     return PANES.some(function (x) { return x[0] === t; }) ? t : 'overview';
   }
   function paneOk(k) {
@@ -2907,7 +2907,7 @@
      refused on its own. A fact the facts above say is not said again in the
      record (`shown`). */
   function paneProfile(m, host, live) {
-    var parts = PARTS.filter(partOk);
+    var parts = REC_PARTS.filter(partOk);
     host.innerHTML = '<div class="mrec-profile"><div id="mrecOv"></div>' +
       parts.map(function (k) { return '<div class="mrec-part" id="mrecPart-' + k + '" data-part="' + k + '"></div>'; }).join('') + '</div>';
     paneOverview(m, $('mrecOv'));

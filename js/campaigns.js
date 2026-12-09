@@ -149,7 +149,6 @@
   /* Each platform's word, the boxes and the filters: Settings' one list
      (PLATFORMS, 2026-12-08), through ADspaceAPI, read before a list is
      drawn. A booking, a post and a profile hold the key. */
-  var API = window.ADspaceAPI;
   function platWord(p) { return API.platformWord(p); }
   function boxPlats(held) { return API.platformList('social', held).filter(function (p) { return p.key !== 'other'; }); }
   function plats() {

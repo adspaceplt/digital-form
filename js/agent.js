@@ -1166,7 +1166,6 @@
     var ws = q.split(/\s+/);
     return list.filter(function (x) { var w = String(words(x) || '').toLowerCase(); return ws.every(function (y) { return w.indexOf(y) > -1; }); });
   }
-  var LEAD_STAGES = ['lead', 'contacted', 'proposal'];
   var STAGE_WORD = W.en.stage;
   var EDIT_TITLE = { title: 'Change title', brief: 'Change brief', priority: 'Change priority' };
   var EDIT_WORD = { title: 'title', brief: 'brief', priority: 'priority' };
