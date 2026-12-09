@@ -105867,10 +105867,10 @@ select public.functions_tidy();
 -- WHAT IT CHANGES
 --   * `app_settings_set` (restated from PERFORMANCE ON HELD TIME,
 --     2026-12-09-performance-held-time.sql): `sst_pct` filed under
---     agency('tax_label'); the terms under their ranges (3 to 5 months,
---     6 to 11 months, 12 to 17 months, 18 to 23 months, 24 months); Cash
---     flow: high risk from invoices paid late; Morning watch, post awaiting
---     client approval from. Nothing else in it moves.
+--     agency('tax_label'); each term as Term discount and its range (Term
+--     discount, 3 to 5 months, and so on); Cash flow: high risk from share
+--     of invoices paid late; Morning watch, post waiting on the client.
+--     Nothing else in it moves.
 --   * `privacy_retention` (restated from ONE COPY PER SETTING,
 --     2026-12-09-one-copy-per-setting.sql): the key reads
 --     `verify_name_caller_tries_removed`. Nothing reads the result but the
@@ -106059,8 +106059,8 @@ begin
       end if;
       v_name := case v_k when 'lead_followup_hours' then 'Lead follow-up limit' when 'proposal_followup_days' then 'Proposal follow-up limit'
         when 'vic_lead_followup_hours' then 'VIC lead follow-up limit' when 'vic_proposal_followup_days' then 'VIC proposal follow-up limit'
-        when 'sst_pct' then public.agency('tax_label') when 'term_1_3' then 'Under 3 months' when 'term_4_5' then '3 to 5 months'
-        when 'term_6_11' then '6 to 11 months' when 'term_12_23' then '12 to 17 months' when 'term_18_23' then '18 to 23 months' when 'term_24' then '24 months'
+        when 'sst_pct' then public.agency('tax_label') when 'term_1_3' then 'Term discount, under 3 months' when 'term_4_5' then 'Term discount, 3 to 5 months'
+        when 'term_6_11' then 'Term discount, 6 to 11 months' when 'term_12_23' then 'Term discount, 12 to 17 months' when 'term_18_23' then 'Term discount, 18 to 23 months' when 'term_24' then 'Term discount, 24 months'
         when 'revision_due_days' then 'Revision due' when 'ai_price_in' then 'AI input price per million tokens'
         when 'ai_price_out' then 'AI output price per million tokens' when 'ai_price_search' then 'AI web search price per thousand searches' when 'ai_price_image' then 'AI price per scene picture' when 'meta_checks' then 'Meta checks' when 'client_email_on' then 'Send by email' when 'report_post_links' then 'Posts linked to tasks' when 'creator_bill_on_completed' then 'Bill creators on Completed'
         when 'approval_reminder_days' then 'Approval reminder' when 'reach_allowance_pct' then 'Reach allowance'
@@ -106113,7 +106113,7 @@ begin
         when 'watch_on' then 'Morning watch' when 'watch_at' then 'Morning watch time'
         when 'watch_quiet_days' then 'Morning watch, client with no contact after' when 'watch_wait_days' then 'Morning watch, content set waiting after'
         when 'watch_refresh_day' then 'Morning watch refreshes per day'
-        when 'watch_client_wait_before_post_days' then 'Morning watch, post awaiting client approval from'
+        when 'watch_client_wait_before_post_days' then 'Morning watch, post waiting on the client'
         when 'team_mail_on' then 'Team email reminders' when 'team_mail_at' then 'Team email reminders time'
         when 'team_mail_urgent_hours' then 'Urgent team email after' when 'team_mail_default' then 'Team email reminders default'
         when 'asset_loan_days' then 'Loans overdue after'
@@ -106124,7 +106124,7 @@ begin
         when 'asset_check_month' then 'Yearly check month' when 'asset_check_days' then 'Yearly check, days to answer'
         when 'leave_notice_days' then 'Leave notice'
         when 'cash_recurring_months' then 'Cash flow: recurring after' when 'cash_risk_days' then 'Cash flow: high risk from average days late'
-        when 'cash_risk_late_pct' then 'Cash flow: high risk from invoices paid late' when 'cash_risk_top' then 'Cash flow: high-risk payers highlighted'
+        when 'cash_risk_late_pct' then 'Cash flow: high risk from share of invoices paid late' when 'cash_risk_top' then 'Cash flow: high-risk payers highlighted'
         else 'Report due' end;
       v_pre := case when v_k in ('fx_sgd', 'asset_deduct_max') then public.agency('currency_sign') || ' ' when v_k like 'ai_price_%' then 'US$' when v_k like 'bench_%' and v_k not in ('bench_cpl_rise', 'bench_reels_share', 'bench_ad_spend_pct') then public.agency('currency_sign') || ' ' else '' end;
       v_unit := case when v_k = 'fx_sgd' then ' per S$1' when v_k in ('lead_followup_hours', 'vic_lead_followup_hours', 'task_remind_hours', 'team_mail_urgent_hours', 'wa_repeat_hours', 'abroad_remind_hours', 'health_cap_default', 'health_task_hours') or v_k like 'priority_%_hours' then ' hours'

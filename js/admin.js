@@ -7513,7 +7513,7 @@
       ['watch_refresh_day', 'Refreshes per colleague per day', 'wref', '', 'Refreshes', function (v) { return v + ' per day'; }],
       /* A post still with the client this close to its day is urgent for
          its person in charge (QR, 2026-12-09). */
-      ['watch_client_wait_before_post_days', 'Post awaiting client approval from', 'wref', '', 'Post awaiting client approval from', per('working day')]] },
+      ['watch_client_wait_before_post_days', 'Post waiting on the client before its post date', 'wref', '', 'Post waiting on the client', function (v) { return setPlural(v, 'working day', 'working days') + ' before the post date'; }]] },
     /* Shared equipment loans (COMPANY ASSETS 1B, 2026-12-05): a loan out
        longer than this tells the colleague and HR; 0 tells no one. */
     /* Loans and yearly check (the Settings review R2): the shared
@@ -7679,7 +7679,7 @@
       ['analytics_churn_pct', 'Quarterly churn alert', 'churn', '', 'Churn alert', pctOf],
       ['cash_recurring_months', 'Cash flow: recurring after', 'recur', '', 'Recurring after', function (v) { return v + ' months in a row'; }],
       ['cash_risk_days', 'Cash flow: high risk from average days late', 'days', '', 'High risk from', function (v) { return v + ' days late'; }],
-      ['cash_risk_late_pct', 'Cash flow: high risk from invoices paid late', 'churn', '', 'High risk from', function (v) { return v + '% paid late'; }],
+      ['cash_risk_late_pct', 'Cash flow: high risk from share of invoices paid late', 'churn', '', 'High risk from', function (v) { return v + '% paid late'; }],
       ['cash_risk_top', 'Cash flow: high-risk payers highlighted', 'rtop', '', 'Highlighted', function (v) { return 'up to ' + v; }]] }
   };
   /* A figure in words, as the Settings row says it ("SST 6%"): the key's
