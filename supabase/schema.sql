@@ -63187,7 +63187,7 @@ begin
   end if;
   /* A code naming no tax code prices as none (a line's rate is read by its
      id), so it is stored as not set, never as words linked to nothing. */
-  select * into v from public.tax_codes t where t.code = btrim(new.tax_code);
+  select * into v from public.tax_codes t where t.code = nullif(btrim(coalesce(new.tax_code, '')), '');
   new.tax_code_id := v.id;
   new.tax_code := v.code;
   return new;
