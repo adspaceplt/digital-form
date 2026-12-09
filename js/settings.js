@@ -188,15 +188,16 @@
         return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote]) : '';
       });
     },
-    /* Request and quotation numbers: the next request's shape and a revision's
-       suffix, as the database gives them. */
+    /* Request and quotation numbers: the next request's shape, as the
+       database gives it; a quotation keeps one number for life, so no
+       revision suffix (QR, 2026-12-08). */
     quoteno: function () {
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('quoteno');
         seeHeads(r.data);
         var by = {};
         r.data.forEach(function (f) { by[f.kind] = f; });
-        return by.request && by.revision ? parts(['Next request ' + reqWord(by.request), 'Revision ' + revWord(by.revision)]) : '';
+        return by.request ? parts(['Next request ' + reqWord(by.request)]) : '';
       });
     },
     /* What each Sources row holds (2026-12-07): how many are offered, and
@@ -1802,25 +1803,19 @@
   var HEADS = { portal: '', hr: '', quote: '' };
   function seeHeads(rows) { HEADS = window.ADspaceAdmin.refHeads(rows); return HEADS; }
   /* A request's number, every public submission's ({portal}/{prefix}{YYMM}-{letters}, the letters
-     random, never a count) and a revision's suffix under its family
-     ({quotation}-{prefix}{n}); neither holds a next number of its own. */
+     random, never a count); it holds no next number of its own. */
   var REQ_EG = 'BCDFGH';
   function reqWord(f) {
     var t = window.ADspaceClock.today(), w = Math.max(3, Math.min(6, Number(f.width) || 3));
     return HEADS.portal + '/' + (f.prefix || '') + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + REQ_EG.slice(0, w);
   }
-  function revWord(f) {
-    var w = Math.max(1, Math.min(3, Number(f.width) || 1)), n = '1';
-    while (n.length < w) n = '0' + n;
-    return '-' + (f.prefix || 'R') + n;
-  }
-  var QNO_SAID = { 'bad-width-request': 'Enter a number of letters from 3 to 6.', 'bad-width-revision': 'Enter a number of digits from 1 to 3.' };
+  var QNO_SAID = { 'bad-width-request': 'Enter a number of letters from 3 to 6.' };
   function openQuoteNo() {
     db.rpc('id_formats_list').then(function (r) {
       var by = {};
       seeHeads((r && r.data) || []);
       ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
-      if (r.error || !by.request || !by.revision) {
+      if (r.error || !by.request) {
         rowSay('quoteno')(r.error && /function|schema cache/i.test(r.error.message) || !by.request ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
         return;
       }
@@ -1832,21 +1827,18 @@
         title: 'Request and quotation numbers', go: 'Save', wait: true,
         fields: [
           { name: 'request_prefix', label: 'Prefix', head: 'Request', half: true, value: by.request.prefix || '', required: true },
-          { name: 'request_width', label: 'Letters', half: true, value: String(by.request.width || ''), required: true },
-          { name: 'revision_prefix', label: 'Prefix', head: 'Quotation revision', half: true, value: by.revision.prefix || '', required: true },
-          { name: 'revision_width', label: 'Digits', half: true, value: String(by.revision.width || ''), required: true }],
+          { name: 'request_width', label: 'Letters', half: true, value: String(by.request.width || ''), required: true }],
         /* One Next: preview, as every numbering sheet's. */
         preview: function (get) {
-          return ['Next:', reqWord(typed(get, 'request')), 'Revision: ' + revWord(typed(get, 'revision'))];
+          return ['Next:', reqWord(typed(get, 'request'))];
         },
         check: function (v) {
-          if (!/^[A-Za-z]{1,6}$/.test(String(v.request_prefix || '').trim()) || !/^[A-Za-z]{1,6}$/.test(String(v.revision_prefix || '').trim())) return IDS_SAID['bad-prefix'];
+          if (!/^[A-Za-z]{1,6}$/.test(String(v.request_prefix || '').trim())) return IDS_SAID['bad-prefix'];
           if (!/^[3-6]$/.test(String(v.request_width || '').trim())) return QNO_SAID['bad-width-request'];
-          if (!/^[1-3]$/.test(String(v.revision_width || '').trim())) return QNO_SAID['bad-width-revision'];
           return '';
         }
       }, function (v) {
-        var steps = ['request', 'revision'].filter(function (k) {
+        var steps = ['request'].filter(function (k) {
           return String(v[k + '_prefix']).trim().toUpperCase() !== by[k].prefix || Number(v[k + '_width']) !== Number(by[k].width);
         });
         function one(i) {
