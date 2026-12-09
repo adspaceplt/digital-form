@@ -13315,7 +13315,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var crAsked = name === 'sm_report_create_for' && a.p_on_request === true;
       if (!crAsked && !crBrand && kind === 'social' && a.p_start >= '2026-10-01' && smNoContent(a.p_client, a.p_end)) return { __raise: 'no-content' };
       if (!crAsked && !smMonthGate(a.p_client, kind, a.p_start, a.p_end, crBrand)) return { __raise: 'month-gate' };
-      var nr = { id: nid('smr'), client_id: a.p_client, kind: kind, title: 'Social Media Report', period_start: a.p_start, period_end: a.p_end,
+      var nr = { id: nid('smr'), client_id: a.p_client, kind: kind, title: 'Social Media Accounts Report', period_start: a.p_start, period_end: a.p_end,
         headline: null, intro: null, insights: {}, rank_metric: 'views', status: 'draft', version_no: 1, return_note: null,
         submitted_by: null, submitted_at: null, confirmed_by: null, confirmed_at: null, created_by: me.id, created_at: now, updated_at: now,
         brand_id: crBrand, brand_name: crB ? crB.name : null, label_client: crB ? a.p_client : null, on_request: crAsked };

@@ -117,9 +117,7 @@
       lead: 'Lead', contacted: 'Contacted', proposal: 'Proposal sent',
       active: 'Active', paused: 'Paused', past: 'Past'
     },
-    /* A report's name, its short name (a segment, a task, a row), where it
-       stands, a touch's kind and a Handbook category: each said once here
-       (audit 1, release 8). */
+    /* Console words (English alone), audit 1 release 8. */
     reportKind: { social: 'Social Media Accounts Report', ads: 'Social Media Advertising Report' },
     reportShort: { social: 'Accounts Report', ads: 'Advertising Report' },
     reportState: { draft: 'Draft', review: 'In review', confirmed: 'Confirmed', published: 'Published' },
@@ -263,9 +261,6 @@
     },
     reportKind: { social: '社交媒体账号报告', ads: '社交媒体广告报告' },
     reportShort: { social: '账号报告', ads: '广告报告' },
-    reportState: { draft: '草稿', review: '审核中', confirmed: '已确认', published: '已发布' },
-    touchKind: { call: '电话', visit: '实地拜访', meeting: '会议', whatsapp: 'WhatsApp', email: '电子邮件', note: '备注' },
-    hbCat: { handbook: '员工手册', sop: '标准作业程序', policy: '政策', template: '模板和表格', other: '其他' },
     rqState: {
       requested: '已提交', reviewing: '审核中', approved: '已批准',
       declined: '未批准', applied: '已生效', withdrawn: '已撤回'
