@@ -697,6 +697,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   `ops_months_roll()`, first thing in the nightly `ops_recurring_daily`
   (`2026-12-09-months-roll-on.sql`; simplicity audit #1). A client whose
   months stopped is never rolled on; New month stays for a month by hand.
+  The roll copies the plan only, never a task: everyday and report tasks
+  never; copying the month's posts is held (QR, 2026-12-09).
 - New month never edits a month held: it offers only the months the client
   does not hold and sends `new: true`, which `ops_engagement_upsert` refuses
   `exists` (2026-10-22, WRK-1), opening on this month, else the next one
