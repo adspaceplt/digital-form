@@ -951,10 +951,11 @@
   /* The System account signed in (multi-company release 1, 2026-11-30):
      the one who sees and changes Settings › System. */
   /* A reference's house heads as Settings › Agency › Identity holds them
-     (Reference prefixes: `id_formats` `portal` ADP, `hr` ADHR, `quote` QT),
-     from `id_formats_list`'s rows; a head not read is ''. */
+     (Reference prefixes: `id_formats` `portal` ADP, `hr` ADHR, `quote` QT,
+     `client` AC, `supplier` AS), from `id_formats_list`'s rows; a head not
+     read is ''. */
   function refHeads(rows) {
-    var o = { portal: '', hr: '', quote: '' };
+    var o = { portal: '', hr: '', quote: '', client: '', supplier: '' };
     (Array.isArray(rows) ? rows : []).forEach(function (f) { if (f && o[f.kind] === '' && f.prefix) o[f.kind] = String(f.prefix); });
     return o;
   }
