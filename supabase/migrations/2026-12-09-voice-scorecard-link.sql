@@ -177,7 +177,7 @@ begin
   update public.voice_sets set scorecard_id = p_scorecard, updated_at = now() where id = v.id;
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'team.changed', 'Templates', 'Voice screening: ' || v.name
-          || coalesce(' informs the ' || case when k.standard then 'Standard' else k.position end || ' scorecard', ' informs no scorecard'));
+          || coalesce(' linked to the ' || case when k.standard then 'Standard' else k.position end || ' scorecard', ' unlinked from its scorecard'));
   return jsonb_build_object('ok', true);
 end $$;
 revoke all on function public.voice_set_scorecard(uuid, uuid) from public, anon;
