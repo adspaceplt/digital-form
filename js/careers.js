@@ -205,6 +205,10 @@
     confirmed: function () { return ['Confirmed', 'is-ok']; },
     declined: function () { return ['Declined', 'is-off']; }
   };
+  /* An NRIC reads XXXXXX-XX-XXXX once typed; a passport stays as typed. */
+  document.addEventListener('focusout', function (e) {
+    if (e.target && e.target.id === 'crIdNo') e.target.value = window.ADspaceWords.nric(e.target.value.trim());
+  });
   var DOCSAID = {
     wrong: 'The code is incorrect. Please try again.',
     locked: 'This code can no longer be used. Please request a new code.',
@@ -383,7 +387,7 @@
     if (a === 'decline' && $('crDeclineBox').hidden) { $('crDeclineBox').hidden = false; btn.textContent = 'Decline offer'; return; }
     var pl = { name: ($('crName').value || '').trim(), agree: $('crAgree') && $('crAgree').checked, device: deviceOf() };
     if (a === 'decline') pl = { note: ($('crDecline').value || '').trim() };
-    else if (a === 'sign') { pl.id_no = ($('crIdNo').value || '').trim().toUpperCase(); pl.signature = SIG.path; }
+    else if (a === 'sign') { pl.id_no = $('crIdNo').value = window.ADspaceWords.nric(($('crIdNo').value || '').trim().toUpperCase()); pl.signature = SIG.path; }
     if (a !== 'decline') {
       if (pl.name.length < 2) { docSay(DOCSAID['bad-name']); $('crName').focus(); return; }
       if (a === 'sign' && !/^([0-9]{6}-[0-9]{2}-[0-9]{4}|[A-Z0-9]{6,20})$/.test(pl.id_no)) { docSay(DOCSAID['bad-id']); $('crIdNo').focus(); return; }

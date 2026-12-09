@@ -831,7 +831,7 @@
     };
     var mb = ndMember(), zh = t && t.language === 'zh';
     if (mb) { v.member = mb; v.name = mb.name; v['first name'] = String(mb.name || '').trim().split(' ')[0]; v.role = mb.designation || ''; }
-    if (mb) v.nric = $('ndNric').value.replace(/\s/g, '').toUpperCase();
+    if (mb) v.nric = window.ADspaceWords.nric($('ndNric').value.replace(/\s/g, '').toUpperCase());
     /* As the database writes it: Dear Ms Aina Rahman, else Dear Sir/Madam, */
     v.greeting = zh ? (v.attention ? '尊敬的' + v.attention + '：' : '尊敬的先生/女士：') : 'Dear ' + (v.attention || 'Sir/Madam') + ',';
     if (t) Object.keys(v.own).forEach(function (k) {

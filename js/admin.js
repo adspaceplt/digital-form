@@ -10028,4 +10028,28 @@
   window.ADspaceMenu.onScroll(shutMenus);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shutMenus(); });
   window.ADspaceAdmin.shutMenus = shutMenus;
+
+  /* A box that takes an NRIC or a passport (`data-nric`): digits alone are
+     laid out 900101-01-1234 as typed and on leaving, a letter left as typed
+     (QR, 2026-12-09). */
+  function nricFix(el, whole) {
+    var v = el.value, next = v;
+    if (whole) next = window.ADspaceWords.nric(v.trim());
+    else if (/^[\d\s-]*$/.test(v)) {
+      var d = v.replace(/\D/g, '').slice(0, 12);
+      next = d.length > 8 ? d.slice(0, 6) + '-' + d.slice(6, 8) + '-' + d.slice(8) : d.length > 6 ? d.slice(0, 6) + '-' + d.slice(6) : d;
+    }
+    if (next === v) return;
+    var end = el.selectionStart == null || el.selectionStart === v.length;
+    el.value = next;
+    try { if (end && document.activeElement === el) el.setSelectionRange(next.length, next.length); } catch (e) {}
+  }
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (el && el.matches && el.matches('input[data-nric]') && !e.isComposing && !/^delete/.test(e.inputType || '')) nricFix(el, false);
+  }, true);
+  document.addEventListener('focusout', function (e) {
+    var el = e.target;
+    if (el && el.matches && el.matches('input[data-nric]')) nricFix(el, true);
+  }, true);
 })();
