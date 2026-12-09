@@ -243,13 +243,14 @@ Moved to `docs/rules/copy.md` (Copy and How copy is drafted), printed on the fir
   - **Work**: My Work, Content Review, Video Scripts, Reports, Messages
     (Messages last; its WhatsApp and Email tabs).
   - **Partners**: Clients, Creators, Suppliers.
-  - **Company**: Documents, Services, Short Links, Team (Hiring is Team's
-    tab).
+  - **Company**: Documents, Services, Short Links, Team, Hiring (its own
+    section, drawn at Hiring access or a place on a live candidate; under
+    More on a phone unless arranged onto the tab bar).
   - A colleague may arrange their own order within each group (Arrange
     sections), which the tab bar follows; everything else keeps this one.
   - The desk rail never scrolls for a full admin from 720px high (the user,
-    2026-11-22): rows 40px and touching (36px under 760px tall, a mouse's
-    rail; a finger's keeps 40), groups 8px apart, a label one 16px line 4px
+    2026-11-22): rows 40px and touching (36px under 820px tall and 34px under
+    760px, a mouse's rail; a finger's keeps 40), groups 8px apart, a label one 16px line 4px
     over its rows (`tests/rail.js`).
   - The Handbook is a mark at the rail's foot before Settings'.
   - The Activity record is a mark at the rail's foot, last of the row
