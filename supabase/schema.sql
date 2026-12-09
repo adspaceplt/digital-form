@@ -1039,8 +1039,12 @@ begin
      fixture, a first run) stands. The duties handed over raise a module
      to the giver's level, never lower one (ROLES AND ACCESS, 2026-12-09). */
   j := to_jsonb(r) -> 'jobs';
-  h := case when to_regprocedure('public.access_handover_jobs(uuid)') is null or new.id is null then '{}'::jsonb
-            else public.access_handover_jobs(new.id) end;
+  /* Called by name at run time: a database built in parts (a suite's,
+     a first run) may not hold it yet. */
+  h := '{}'::jsonb;
+  if new.id is not null and to_regprocedure('public.access_handover_jobs(uuid)') is not null then
+    execute 'select public.access_handover_jobs($1)' into h using new.id;
+  end if;
   if jsonb_typeof(j) = 'object' and not coalesce(r.is_admin, false)
      and (coalesce(to_jsonb(new) -> 'access_plus', '{}'::jsonb) <> '{}'::jsonb or h <> '{}'::jsonb) then
     j := j || coalesce(to_jsonb(new) -> 'access_plus', '{}'::jsonb);
