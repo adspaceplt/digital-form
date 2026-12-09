@@ -89,7 +89,7 @@
     'bad-due': 'Choose a Complete by date from today to the day the candidate\'s link expires.',
     'not-live': 'A voice screening cannot be sent to a closed or hired candidate. Reopen the application first.',
     'pick-set': 'Choose a set of questions.', 'bad-set-name': 'Enter a name of 2 to 80 characters.',
-    'set-name-taken': 'A set already has this name. Enter another name.', 'bad-suggest': 'Enter up to 20 positions, each 2 to 80 characters.',
+    'set-name-taken': 'A set already has this name. Enter another name.', 'bad-suggest': 'Choose up to 20 positions.',
     'standard-set': 'The Standard set cannot be removed.',
     'bad-opening': 'Enter an opening line of 5 to 500 characters.', 'bad-rules': 'Enter interviewer instructions of 20 to 6,000 characters.',
     'bad-tone': 'Enter a tone of up to 300 characters.', 'bad-limit': 'Enter a time limit of 3 to 30 minutes.',
@@ -2304,15 +2304,27 @@
           '</span></div>';
       }).join('');
   }
+  /* A scorecard's position is one of Settings' positions, by its id
+     (POSITIONS BY ID, 2026-12-09): the active ones and the one it holds. */
   function hscAsk(r) {
+    if (r && r.standard) { hscAskWith(r, []); return; }
+    window.ADspaceAdmin.jobLists().then(function (L) { hscAskWith(r, L.positions || []); },
+      function () { hscMsg('The positions could not be loaded. Please try again.', 'err'); });
+  }
+  function hscAskWith(r, positions) {
+    var held = r ? r.position_id : null;
+    var choices = [['', 'Choose a position']].concat(positions.filter(function (x) { return x.active || x.id === held; })
+      .map(function (x) { return [x.id, x.name]; }));
     window.ADspaceConfirm.ask({ title: r ? 'Edit ' + r.position : 'Add scorecard', go: r ? 'Save' : 'Add scorecard', wait: true,
-      fields: (r && r.standard ? [] : [{ name: 'pos', label: 'Position', value: r ? r.position : '', placeholder: 'Graphic Designer' }]).concat([
+      fields: (r && r.standard ? [] : [{ name: 'pos', label: 'Position', choices: choices, value: held || '' }]).concat([
                { name: 'crit', label: 'Criteria', rows: 6, value: r ? (r.criteria || []).join('\n') : '', placeholder: 'One per line', note: '3 to 8 criteria, each scored 1 to 5.' }]) },
     function (v) {
       var crit = String(v.crit || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
-      return rpc('hiring_scorecard_save', { p_id: r ? r.id : null, p_position: r && r.standard ? r.position : String(v.pos || '').trim(), p_criteria: crit }).then(function (x) {
+      if (!(r && r.standard) && !v.pos) return 'Choose a position.';
+      return rpc('hiring_scorecard_save', { p_id: r ? r.id : null, p_position_id: r && r.standard ? null : v.pos, p_criteria: crit }).then(function (x) {
         var d = x.data || {};
         if (d.error === 'taken') return 'This position already has a scorecard. Edit it instead.';
+        if (d.error === 'bad-position') return 'Choose a position.';
         if (x.error || d.error) return said(x);
         hscMsg('Saved.', 'ok'); hscRead();
         return '';
@@ -2385,7 +2397,7 @@
         var l = r.live, n = l ? (l.set.questions || []).length : 0;
         var meta = (l ? [n + (n === 1 ? ' question' : ' questions'), l.set.limit + ' minutes', 'Version ' + l.version + ' from ' + day(l.from)]
             : r.planned ? [] : ['Not set up']).concat(r.planned ? ['Version ' + r.planned.version + ' from ' + day(r.planned.from)] : [])
-          .concat((r.suggest || []).length ? ['Suggested for ' + r.suggest.join(', ')] : []);
+          .concat((r.suggest || []).length ? ['Suggested for ' + r.suggest.map(function (x) { return x.name; }).join(', ')] : []);
         return '<div class="ind-row is-hsc" data-id="' + esc(r.id) + '"><span class="ind-name hsc-pos">' + esc(r.name) + '</span>' +
           '<span class="hsc-crit">' + esc(meta.join(' · ')) + '</span>' +
           '<span class="ind-acts"><button class="iconbtn" type="button" data-k="edit" aria-label="Edit ' + esc(r.name) + '" title="Edit">' + PEN + '</button>' +
@@ -2443,10 +2455,16 @@
     var src = r ? (r.live || r.planned) : (std && (std.live || std.planned));
     var base = (r && r.planned && !copy ? r.planned.set : src && src.set) || {};
     var qs = (base.questions || []).slice(0, HVS_MAX), w = base.english || {}, edit = r && !copy;
+    /* Suggested for: Settings' positions by id (POSITIONS BY ID,
+       2026-12-09), a tick each, the active ones and those the set holds. */
+    var heldIds = edit ? (r.suggest || []).map(function (x) { return x.id; }) : [];
+    var offer = hvs.positions.filter(function (x) { return x.active || heldIds.indexOf(x.id) > -1; });
     var slots = Math.min(HVS_MAX, qs.length + 1), fields = (edit ? [] : [
-      { name: 'name', label: 'Name', value: copy ? r.name + ' (copy)' : '', placeholder: 'Video Editor', head: 'The set' }]).concat([
-      { name: 'suggest', label: 'Suggested for', rows: 2, required: false, value: edit ? (r.suggest || []).join('\n') : '',
-        placeholder: hvs.positions.slice(0, 2).join('\n') || 'Video Editor', note: 'One position per line.', head: edit ? 'The set' : '' },
+      { name: 'name', label: 'Name', value: copy ? r.name + ' (copy)' : '', placeholder: 'Video Editor', head: 'The set' }])
+      .concat(offer.map(function (x, n) {
+        return { name: 'sp' + n, label: x.name, tick: true, half: true, value: heldIds.indexOf(x.id) > -1, head: n === 0 ? 'Suggested for' : '' };
+      }))
+      .concat([
       { name: 'opening', label: 'Opening line', rows: 2, value: base.opening || '', head: 'The call' },
       { name: 'tone', label: 'Tone', value: base.tone || '', required: false },
       { name: 'limit', label: 'Time limit', inputMode: 'numeric', unit: 'minutes', half: true, value: String(base.limit || 10) }])
@@ -2469,7 +2487,7 @@
         if (qt) set.questions.push({ q: qt, follow: String(v['f' + j] || '').trim(), good: String(v['g' + j] || '').trim() });
       }
       VS_ENG.forEach(function (k) { set.english[k[0]] = Number(String(v['w_' + k[0]] || '').trim()); });
-      var sug = String(v.suggest || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+      var sug = offer.filter(function (x, n) { return v['sp' + n] === 'on'; }).map(function (x) { return x.id; });
       var call = edit ? rpc('voice_set_save', { p_id: r.id, p_set: set, p_from: v.from, p_suggest: sug })
         : rpc('voice_set_add', { p_name: String(v.name || '').trim(), p_suggest: sug, p_set: set });
       return call.then(function (x) {

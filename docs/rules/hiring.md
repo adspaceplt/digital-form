@@ -264,8 +264,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   is saved.
 - Scores and the decision (step C): everyone on a candidate scores them on
   the Scores tab against their position's scorecard (`hiring_scorecards`,
-  3 to 8 criteria, one a position, Standard for any other and never
-  deleted; `hiring_scorecard_save` / `_delete` the part's), each criterion
+  3 to 8 criteria, one a position by its id, chosen from Settings'
+  positions and matched by the candidate's `position_id`, never words
+  (`position_id`, on delete set null: a deleted position's card keeps its
+  words and matches nobody); Standard for any other and never deleted;
+  `hiring_scorecard_save` / `_delete` the part's), each criterion
   1 to 5 with a recommendation and a note (`hiring_score_save`, one a
   colleague, `incomplete` naming the criterion; Remove with Undo); the tab
   reads every score, its total and each criterion's average
@@ -457,8 +460,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   Templates: Guides and AI, Voice screening (the part's) holds Add set, edit,
   Duplicate, Rename and Remove with Undo (soft; never deleted, a past
   screening keeping its version), the Standard the default and never
-  removed; a set may be suggested for positions as typed (`suggest`, one set
-  a position, `suggest-taken`), a suggestion only. HR chooses the set at Send
+  removed; a set may be suggested for Settings' positions, ticked by id
+  (`voice_set_positions`, one live set a position, `suggest-taken`), a
+  suggestion only. HR chooses the set at Send
   screening: the set suggested for the candidate's position, else the
   Standard, preselected (`voice_set_suggested`), any other set selectable;
   the choice is recorded (`hiring_screens.set_id`) and Send refuses no set
