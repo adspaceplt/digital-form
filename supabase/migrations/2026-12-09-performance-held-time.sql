@@ -22,14 +22,15 @@
 --     colleague given a task past a deadline by its holder is measured on
 --     passing it on within the step's limit. Client satisfaction is unchanged.
 --   * Needs you today and the team's daily email (`morning_watch_detect`,
---     `morning_watch_kind_ok`, `team_mail_detect`, restated from REPORTS
---     SENT BY THEIR DUE DAY, 2026-12-09-reports-sent-by-due.sql): a post still
+--     restated from ONE COPY PER SETTING, 2026-12-09-one-copy-per-setting.sql;
+--     `morning_watch_kind_ok`, `team_mail_detect`, from REPORTS SENT BY THEIR
+--     DUE DAY, 2026-12-09-reports-sent-by-due.sql): a post still
 --     waiting on the client (client review or waiting) within
 --     `watch_client_wait_before_post_days` (2, an app setting) working days
 --     of its post day, or past it, is urgent for the task's person in charge
 --     (kind `post_waiting`), leading, never cut by the seven.
---   * `app_settings_set` (restated from CASH FLOW,
---     2026-12-08-cash-flow-forecast.sql): takes that setting, a whole 0 to 10,
+--   * `app_settings_set` (restated from ONE COPY PER SETTING,
+--     2026-12-09-one-copy-per-setting.sql): takes that setting, a whole 0 to 10,
 --     filed as Morning watch, post waiting on the client from.
 -- ORDER: this file, then the pages (an older page ignores `sla` and never
 --   sends the two keys; an older Dashboard draws `post_waiting` with no
@@ -38,9 +39,10 @@
 -- ROLLBACK: run `perf_settings_set` as schema.sql stood before this file
 --   (RATE TARGETS IN PERFORMANCE SETTINGS, 2026-12-07-rate-targets-in-settings.sql)
 --   and `perf_ops_rate` as it stood (FEEDBACK SATISFACTION RATE,
---   2026-11-27-feedback-satisfaction-rate.sql), the three watch functions as
---   2026-12-09-reports-sent-by-due.sql left them, `app_settings_set` as
---   2026-12-08-cash-flow-forecast.sql left it, then
+--   2026-11-27-feedback-satisfaction-rate.sql), `morning_watch_kind_ok` and
+--   `team_mail_detect` as 2026-12-09-reports-sent-by-due.sql left them,
+--   `morning_watch_detect` and `app_settings_set` as
+--   2026-12-09-one-copy-per-setting.sql left them, then
 --   delete from public.app_settings where key = 'watch_client_wait_before_post_days';
 --   delete from public.perf_settings where key in ('sla_internal_review_hours', 'sla_revision_hours');
 -- ===========================================================================
