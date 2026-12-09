@@ -117,6 +117,9 @@
       lead: 'Lead', contacted: 'Contacted', proposal: 'Proposal sent',
       active: 'Active', paused: 'Paused', past: 'Past'
     },
+    /* A report's name and its short name, said once (audit 1, release 8). */
+    reportKind: { social: 'Social Media Accounts Report', ads: 'Social Media Advertising Report' },
+    reportShort: { social: 'Accounts Report', ads: 'Advertising Report' },
     rqState: {
       requested: 'Requested', reviewing: 'Reviewing', approved: 'Approved',
       declined: 'Declined', applied: 'Applied', withdrawn: 'Withdrawn'
@@ -253,6 +256,8 @@
       lead: '潜在客户', contacted: '已联系', proposal: '已发提案',
       active: '合作中', paused: '已暂停', past: '已结束'
     },
+    reportKind: { social: '社交媒体账号报告', ads: '社交媒体广告报告' },
+    reportShort: { social: '账号报告', ads: '广告报告' },
     rqState: {
       requested: '已提交', reviewing: '审核中', approved: '已批准',
       declined: '未批准', applied: '已生效', withdrawn: '已撤回'

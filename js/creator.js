@@ -299,12 +299,11 @@
 
   // The console stores the placement by its printed name; older rows carry the key
   // or what was typed ("RedNote"), so the name is matched without case.
-  var PLAT_KEY = { rednote: 'xhs', xhs: 'xhs', xiaohongshu: 'xhs', instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook' };
-  var PLAT = { en: { xhs: 'rednote', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' },
-               zh: { xhs: '小红书', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' } };
+  /* A platform's word in the reader's language: Settings' one list
+     (`ADspaceAPI`), by key, a name or an older spelling read as its key. */
+  function platWord(p) { return API.platformWord(p, lang); }
   function platsOf(s) {
-    return String(s || '').split(',').map(function (x) { return x.trim(); })
-      .filter(Boolean).map(function (p) { var k = PLAT_KEY[p.toLowerCase()] || p; return PLAT[lang][k] || p; });
+    return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).map(platWord);
   }
 
   // ---- Covers ---------------------------------------------------------------
@@ -345,7 +344,10 @@
      (2026-10-14, ux-audit CREATOR-2). */
   function load(c, typed) {
     if (!db) { cover(t().failTitle, t().failText); return Promise.resolve(); }
-    return db.rpc('get_creator', { p_code: c }).then(function (r) {
+    /* The platforms' words (`ADspaceAPI.platforms`) are read beside it; a
+       refused read leaves each platform as it is held. */
+    var plats = API.platforms().catch(function () { return []; });
+    return db.rpc('get_creator', { p_code: c }).then(function (r) { return plats.then(function () { return r; }); }).then(function (r) {
       var d = r.data;
       if (r.error || !d) { cover(t().failTitle, t().failText); return; }
       if (d.error === 'inactive') { forget(); cover(t().standDown, t().standDownText); return; }
@@ -530,6 +532,8 @@
      the one table the team edits too; the database reads every link and
      files every change, so there is no approval round and nothing to drift.
      Never the fee: the rate on a booking is the client's price. */
+  /* The platforms a profile link is read for (`profile_of`), by key, in
+     the order the page asks for them; their words are the list's. */
   var PLAT_ORDER = ['xhs', 'instagram', 'tiktok', 'facebook'];
   var PLACEHOLDER = {
     xhs: 'https://www.xiaohongshu.com/user/profile/…',
@@ -552,7 +556,7 @@
   /* A handle is shown where it reads as a name; rednote keeps a profile id in
      that field, which says nothing to anybody. */
   function linkWord(p) {
-    var name = PLAT[lang][p.platform] || p.platform;
+    var name = platWord(p.platform);
     var h = p.handle && p.handle.length <= 18 && p.platform !== 'xhs' ? (p.platform === 'tiktok' ? '@' : '') + p.handle : '';
     return name + (h ? ' ' + h : '');
   }
@@ -581,7 +585,7 @@
       if (!mine.length) mine = [{ url: '' }];
       return mine.map(function (p, i) {
         var id = 'lk_' + pl + '_' + i;
-        return '<div class="row"><div><label class="field-label" for="' + id + '">' + esc(PLAT[lang][pl]) + '</label>' +
+        return '<div class="row"><div><label class="field-label" for="' + id + '">' + esc(platWord(pl)) + '</label>' +
           '<textarea class="input" id="' + id + '" data-plat="' + pl + '" rows="1" data-oneline inputmode="url" autocapitalize="off" ' +
           'autocomplete="off" spellcheck="false" maxlength="300" placeholder="' + esc(PLACEHOLDER[pl]) + '">' + esc(p.url || '') + '</textarea></div></div>';
       }).join('');
@@ -874,10 +878,7 @@
   function postsDue(s) { return ['scheduled', 'posted', 'completed'].indexOf(s) > -1; }
   var HOSTS = { xhs: ['xiaohongshu.com', 'xhslink.com'], instagram: ['instagram.com'],
                 tiktok: ['tiktok.com'], facebook: ['facebook.com', 'fb.watch', 'fb.com'] };
-  function platKeyOf(p) {
-    var k = { rednote: 'xhs', xiaohongshu: 'xhs', xhs: 'xhs', instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook' };
-    return k[String(p || '').trim().toLowerCase()] || String(p || '').trim().toLowerCase();
-  }
+  function platKeyOf(p) { return API.platformKey(p).toLowerCase(); }
   function postLinkOk(plat, url) {
     var m = /^https:\/\/([^\/?#]+)/i.exec(url || '');
     if (!m || /\s/.test(url) || /[@:]/.test(m[1])) return false;

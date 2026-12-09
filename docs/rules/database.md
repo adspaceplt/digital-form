@@ -194,6 +194,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   it opens on its first figure at a desk and on its card under a finger
   (`ADspaceConfirm.ask` `focus`, SET2-6), and AI prices has its Settings
   row alone, never a button in AI usage (SET2-5).
+- This install's values (a price, a prize, a rate, a threshold, agency wording) are written live through the connector (`app_settings_set`, a template publish, the Settings screen), never typed into a migration or `schema.sql`, which the public repo shows: a migration making a new key seeds only a neutral first value (off, zero, empty) a new company can keep, and the release states the live value for the coordinator to set (audit 1 release 9, 2026-12-09).
 - A function reads a business figure through `app_setting_must(key, at)` or `perf_setting_must(key, at)`, never a number beside it (`coalesce(app_setting(…), n)`): a key with no row refuses, This feature is not available yet. Please contact an admin. (detail `not-set-up`, hint the key); `app_setting` alone stays where unset has a meaning of its own (`term_18_23`, `fx_sgd`); `tests/settingroute.js` restates a function another release brought back with a fallback (ONE COPY PER SETTING, 2026-12-08; `settingsql`).
 - Row level security is stated one `alter table … enable row level security`
   line per table, never in a `do $$` loop.

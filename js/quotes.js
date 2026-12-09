@@ -1940,8 +1940,26 @@
     return c ? c.slug : null;
   }
   function feeOf(p) {
-    var f = svcs(B.card, 'platform').filter(function (x) { return x.spec.platform === p; })[0];
+    var A = window.ADspaceAPI, k = A.platformKey(p);
+    var f = svcs(B.card, 'platform').filter(function (x) { return A.platformKey(x.spec.platform) === k; })[0];
     return f ? Number(f.rate) : 0;
+  }
+  /* The platforms a plan is managed on: the card's own, in the card's
+     order, by key (an issued card may hold an older key, read as its key),
+     named by Settings' one list; drawn again only when the card's set
+     changes, the ticks kept. */
+  function drawPlats() {
+    var A = window.ADspaceAPI, box = $('qbPlats');
+    var keys = [];
+    svcs(B.card, 'platform').slice().sort(function (a, b) { return (Number(a.position) || 0) - (Number(b.position) || 0); })
+      .forEach(function (x) { var k = A.platformKey(x.spec.platform); if (keys.indexOf(k) < 0) keys.push(k); });
+    if (box.getAttribute('data-keys') === keys.join(',')) return;
+    var on = Array.prototype.filter.call(box.querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+    box.innerHTML = keys.map(function (k) {
+      return '<label class="tickline"><input type="checkbox" value="' + esc(k) + '"' + (on.indexOf(k) > -1 ? ' checked' : '') + '> <span>' +
+        esc(A.platformWord(k)) + ' <small class="qb-rate"></small></span></label>';
+    }).join('');
+    box.setAttribute('data-keys', keys.join(','));
   }
   function planOf() {
     return svcs(B.card, 'plan').filter(function (x) { return x.slug === B.plan; })[0] || null;
@@ -2093,8 +2111,10 @@
     $('qbAds').dispatchEvent(new Event('input'));
     paintPlans();
     mixFor(Number(s.mix) || 0);
+    drawPlats();
+    var held = (s.platforms || []).map(window.ADspaceAPI.platformKey);
     Array.prototype.forEach.call(document.querySelectorAll('#qbPlats input'), function (i) {
-      i.checked = (s.platforms || []).indexOf(i.value) > -1;
+      i.checked = held.indexOf(i.value) > -1;
     });
     $('qbGraphic').value = String((s.extra || {})[extraSlug('graphic')] || 0);
     $('qbReel').value = String((s.extra || {})[extraSlug('reel')] || 0);
@@ -2179,8 +2199,7 @@
      marked Editing. */
   function brandMeta(b) {
     var p = b.plan && svcs(B.card, 'plan').filter(function (x) { return x.slug === b.plan; })[0];
-    var NAMES = { meta: 'Meta', tiktok: 'TikTok', rednote: 'rednote', linkedin: 'LinkedIn' };
-    var pl = (b.platforms || []).map(function (x) { return NAMES[x] || x; });
+    var pl = (b.platforms || []).map(function (x) { return window.ADspaceAPI.platformWord(x); });
     var bits = [];
     if ((b.packages || []).length) bits.push(String(b.packages[0].name || 'Package'));
     if (p) bits.push('Plan ' + p.spec.plan);
@@ -2502,6 +2521,7 @@
   /* What cannot apply is hidden: the content, the extras and the languages
      need a plan. Beside each platform, what ticking it adds. */
   function sync() {
+    drawPlats();
     var p = planOf();
     $('qbMixRow').hidden = !p || (p.spec.mix || []).length < 2;
     $('qbExtras').hidden = !p;
@@ -2600,7 +2620,7 @@
     };
     var once = r.freq === 'once';
     return '<div class="qb-adrow" data-ad' + (r.auto ? ' data-auto' : '') + '>' +
-      '<select class="select qb-adplat" data-nofind aria-label="Platform">' + opt(MON.AD_PLATFORMS, r.platform || 'meta') + '</select>' +
+      '<select class="select qb-adplat" data-nofind aria-label="Platform">' + opt(MON.adPlatforms(r.platform || 'meta'), r.platform || 'meta') + '</select>' +
       '<input class="input qb-adbud" type="text" inputmode="decimal" data-noenter data-nodraft aria-label="Budget (' + CUR + ')" placeholder="Budget (' + CUR + ')" value="' + esc(r.budget ? rm(r.budget) : '') + '">' +
       /* Months empty or 0 is One-time (2026-11-12, the user: no extra
          selection for a simple action). */

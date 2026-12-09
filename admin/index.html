@@ -148,6 +148,9 @@
     meetPending: 'Google is still creating the Google Meet link. Please try again in a minute.',
     meetChannel: { onsite: 'On site', google_meet: 'Google Meet', zoom: 'Zoom', other: 'Other' },
     updated: 'Updated',
+    reportState: { draft: 'Draft', review: 'In review', confirmed: 'Confirmed', published: 'Published' },
+    touchKind: { call: 'Call', visit: 'Site visit', meeting: 'Meeting', whatsapp: 'WhatsApp', email: 'Email', note: 'Note' },
+    hbCat: { handbook: 'Employee Handbook', sop: 'SOPs', policy: 'Policies', template: 'Templates and forms', other: 'Other' },
     /* A colleague who left (FORMER COLLEAGUES, 2026-12-08): Team's status and
        an HR letter's colleague say it alike. */
     former: 'Former',
@@ -1855,12 +1858,7 @@
               <section class="fsec qb-sec qb-for-plan">
                 <h4 class="fsec-h">Platforms and content</h4>
                 <div><span class="field-label" id="qbPlatsLabel">Choose platforms</span>
-                    <div class="tickrow" id="qbPlats" role="group" aria-labelledby="qbPlatsLabel">
-                      <label class="tickline"><input type="checkbox" value="meta"> <span>Meta <small class="qb-rate"></small></span></label>
-                      <label class="tickline"><input type="checkbox" value="tiktok"> <span>TikTok <small class="qb-rate"></small></span></label>
-                      <label class="tickline"><input type="checkbox" value="rednote"> <span>rednote <small class="qb-rate"></small></span></label>
-                      <label class="tickline"><input type="checkbox" value="linkedin"> <span>LinkedIn <small class="qb-rate"></small></span></label>
-                    </div></div>
+                    <div class="tickrow" id="qbPlats" role="group" aria-labelledby="qbPlatsLabel"></div></div>
                 <div class="row fgrid qb-pc">
                 <div id="qbExtras"><span class="field-label">Additional content pieces per month</span>
                   <div class="qb-step"><button class="iconbtn qb-stepbtn" type="button" data-step="-1" data-for="qbGraphic" aria-label="One fewer graphic (static)"><svg aria-hidden="true" data-ic="minus"></svg></button><input class="qb-stepval" id="qbGraphic" type="number" min="0" max="99" step="1" inputmode="numeric" value="0" aria-label="Graphic (Static)"><button class="iconbtn qb-stepbtn" type="button" data-step="1" data-for="qbGraphic" aria-label="One more graphic (static)"><svg aria-hidden="true" data-ic="plus"></svg></button><span class="qb-stepname">Graphic (Static) <small class="qb-rate" data-rate-for="qbGraphic"></small></span></div>
@@ -4297,7 +4295,6 @@
       <div class="tabline">
         <div class="tabrow" id="teamTabs" role="tablist" hidden>
           <button class="tab is-on" id="teamTabMembers" data-tab="members" type="button" role="tab">Members</button>
-          <button class="tab" id="teamTabGroups" data-tab="groups" type="button" role="tab">Access</button>
           <button class="tab" id="teamTabHiring" data-tab="hiring" type="button" role="tab" hidden>Hiring</button>
           <button class="tab" id="teamTabAssets" data-tab="assets" type="button" role="tab" hidden>Assets</button>
           <button class="tab" id="teamTabPerf" data-module="performance" data-tab="performance" type="button" role="tab">Performance</button>
@@ -4380,7 +4377,7 @@
                 <input class="input" id="tmEmail" autocomplete="off" aria-required="true" type="email" placeholder="email@%agency.short_domain%"></div>
               <div id="tmLeftWrap" hidden><label class="field-label" for="tmLeft">Leaving date</label>
                 <input class="input" id="tmLeft" type="date" aria-required="true"></div>
-              <div><label class="field-label" for="tmRole">User group</label>
+              <div><label class="field-label" for="tmRole">Role</label>
                 <select class="select" id="tmRole" aria-required="true" aria-describedby="tmRoleSum"></select>
                 <!-- What the group chosen may do, as its row in Groups reads. -->
                 <p class="permpreset-sum" id="tmRoleSum"></p></div>
@@ -4562,21 +4559,10 @@
         </div>
         <div id="astRec" hidden></div>
       </div>
+      <!-- ROLES AND ACCESS (2026-12-09): Team's Access tab moved to Settings ›
+           People › Roles and access; a role's sheet and a fixed set's sheet
+           open from there (js/team.js). -->
       <div id="teamGroupsPane" hidden>
-      <!-- The tab names the list, so the pane opens on its bar as Members
-           does: the count and the one action, no heading saying Groups twice. -->
-      <div class="cmdbar">
-        <span class="cmdbar-end">
-          <span class="cmdbar-quiet">
-            <span class="cmdbar-count" id="groupCount"></span>
-          </span>
-          <span class="cmdbar-acts">
-            <!-- The primary at the bar's right edge (2026-10-20, TEAM-10). -->
-            <button class="btn btn-sm" id="groupCompare" type="button" data-rare data-g="1">Compare groups</button>
-            <button class="btn btn-sm btn-primary" id="groupAdd" data-need="team:manage" type="button"><svg aria-hidden="true" data-ic="plus"></svg>Add group</button>
-          </span>
-        </span>
-      </div>
       <div class="sheet" id="groupAddBox" hidden>
         <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="grTitle">
           <div class="sheet-head">
@@ -4633,20 +4619,23 @@
           </div>
         </div>
       </div>
-      <!-- ACCESS BY DEPARTMENT AND LEVEL, release 2 (2026-12-06): a
-           colleague's access is their Department and Level, the cell's
-           thirteen jobs each None, View, Edit or Manage. The cell is edited
-           here alone; the groups below are Admin and the fixed sets. -->
-      <section class="rec-part agrid-part" id="accessGridPart" hidden>
-        <div class="viewhead"><h2>Levels by department</h2></div>
-        <div id="agridDeptHost"></div>
-        <div id="agridLvHost" class="agrid-lvhost"></div>
-        <div class="msg" id="agridMsg"></div>
-        <div class="agrid-wrap" id="accessGrid"></div>
-      </section>
-      <div class="viewhead agrid-sets-h" id="groupListHead" hidden><h2>Admin and fixed sets</h2></div>
-      <div class="msg" id="groupMsg" style="margin:0 0 10px"></div>
-      <div class="team-table softpanel" id="groupList"></div>
+      <div class="sheet" id="roleSheet" hidden>
+        <div class="sheet-card formsheet" role="dialog" aria-modal="true" aria-labelledby="roleTitle">
+          <div class="sheet-head">
+            <h3 id="roleTitle">Role</h3>
+            <button class="iconbtn" id="roleClose" type="button" aria-label="Close"><svg aria-hidden="true" data-ic="x"></svg></button>
+          </div>
+          <div class="sheet-body" data-narrow="540">
+            <div class="msg" id="roleMsg" role="status"></div>
+            <div class="rolesh" id="roleBody"></div>
+          </div>
+          <div class="sheet-foot">
+            <button class="btn btn-sm" id="roleFixedEdit" type="button" hidden>Edit access</button>
+            <button class="btn btn-sm" id="roleRename" type="button" hidden>Rename</button>
+            <button class="btn btn-sm btn-danger" id="roleDelete" type="button" data-g="6" hidden>Delete</button>
+          </div>
+        </div>
+      </div>
       </div>
 
       <!-- ---- Performance reviews: everybody's month, behind the master code.
@@ -5982,10 +5971,7 @@
                 <option value="addon">Add-on</option>
               </select></div>
             <div class="span-2" data-role="platform"><label class="field-label" for="svcPlatform">Platform</label>
-              <select class="select" id="svcPlatform">
-                <option value="meta">Meta</option><option value="tiktok">TikTok</option>
-                <option value="rednote">rednote</option><option value="linkedin">LinkedIn</option>
-              </select></div>
+              <select class="select" id="svcPlatform"></select></div>
             <div class="span-2" data-role="content"><label class="field-label" for="svcKind">Format</label>
               <select class="select" id="svcKind">
                 <option value="graphic">Static graphic</option><option value="gif">GIF</option>
@@ -7703,7 +7689,7 @@ raya-2026        https://example.com/raya"></textarea>
   "checklists": {"src": "/js/checklists.js?v=dev", "uses": ["documents"]},
   "crm": {"src": "/js/crm.js?v=dev", "first": ["documents", "engage"], "uses": ["documents", "register", "bukku", "invoices", "payments", "engage", "quotes", "workorders", "checklists", "sales", "ratecardpdf"]},
   "sales": {"src": "/js/sales.js?v=dev"},
-  "team": {"src": "/js/team.js?v=dev", "uses": ["register", "onboard", "perf", "health", "personnel"]},
+  "team": {"src": "/js/team.js?v=dev", "uses": ["register", "onboard", "perf", "health", "personnel", "settings"]},
   "assets": {"src": "/js/assets.js?v=dev", "uses": ["documents", "perf", "settings"]},
   "namecard": {"src": "/js/namecard.js?v=dev"},
   "onboard": {"src": "/js/onboard.js?v=dev", "uses": ["bukku", "hrforms", "assets"]},
@@ -7720,7 +7706,7 @@ raya-2026        https://example.com/raya"></textarea>
   "personnel": {"src": "/js/personnel.js?v=dev", "first": ["tpl"], "uses": ["documents", "hrforms", "perf", "xlsx", "tpl", "settings"]},
   "analytics": {"src": "/js/analytics.js?v=dev", "uses": ["documents", "sales"]},
   "outstation": {"src": "/js/outstation.js?v=dev"},
-  "settings": {"src": "/js/settings.js?v=dev", "uses": ["reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl", "assets"]},
+  "settings": {"src": "/js/settings.js?v=dev", "uses": ["team", "reports", "register", "hiring", "bukku", "crm", "onboard", "perf", "personnel", "tplstore", "doctpl", "assets"]},
   "tplstore": {"src": "/js/tplstore.js?v=dev"},
   "doctpl": {"src": "/js/doctpl.js?v=dev", "first": ["documents", "letters", "tpl", "rich"], "uses": ["documents", "letters", "tpl", "register", "seal", "tplstore", "rich"]},
   "screencheck": {"src": "/js/screencheck.js?v=dev"}

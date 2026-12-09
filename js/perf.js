@@ -349,7 +349,15 @@
       st.urlRead = true;
       var q = new URLSearchParams(location.search);
       if (q.get('tab') === 'performance') st.tab = 'performance';
-      if (q.get('tab') === 'groups') st.tab = 'groups';
+      /* Access moved to Settings › People › Roles and access (ROLES AND
+         ACCESS, 2026-12-09): an admin's old address opens it; anyone
+         else's lands on Members. */
+      if (q.get('tab') === 'groups' && window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()) {
+        setTimeout(function () {
+          history.replaceState(null, '', '/admin/?s=settings&tab=people&card=roles');
+          window.ADspaceAdmin.show('settings');
+        }, 0);
+      }
       if (q.get('tab') === 'health') st.tab = 'health';
       if (q.get('tab') === 'hiring') st.tab = 'hiring';
       if (q.get('tab') === 'assets') st.tab = 'assets';
@@ -374,14 +382,13 @@
     if (!canAssets && st.tab === 'assets') st.tab = 'members';
     if (!canPerf && st.tab === 'performance') st.tab = 'members';
     if (!canHealth && st.tab === 'health') st.tab = 'members';
-    if (!canMembers && (st.tab === 'members' || st.tab === 'groups')) st.tab = canHiring ? 'hiring' : canPerf ? 'performance' : 'health';
+    if (!canMembers && st.tab === 'members') st.tab = canHiring ? 'hiring' : canPerf ? 'performance' : 'health';
     /* Members and Groups are one permission, Performance another and Health
        a third; the strip draws whenever there is more than one tab. */
-    $('teamTabs').hidden = (canMembers ? 2 : 0) + (canHiring ? 1 : 0) + (canAssets ? 1 : 0) + (canPerf ? 1 : 0) + (canHealth ? 1 : 0) < 2;
+    $('teamTabs').hidden = (canMembers ? 1 : 0) + (canHiring ? 1 : 0) + (canAssets ? 1 : 0) + (canPerf ? 1 : 0) + (canHealth ? 1 : 0) < 2;
     $('teamTabHiring').hidden = !canHiring;
     $('teamTabAssets').hidden = !canAssets;
     $('teamTabMembers').hidden = !canMembers;
-    $('teamTabGroups').hidden = !canMembers;
     $('teamTabPerf').hidden = !canPerf;
     $('teamTabHealth').hidden = !canHealth;
     Array.prototype.forEach.call(document.querySelectorAll('#teamTabs .tab'), function (b) {
@@ -390,14 +397,13 @@
       b.setAttribute('aria-selected', String(on));
     });
     $('teamMembersPane').hidden = st.tab !== 'members';
-    $('teamGroupsPane').hidden = st.tab !== 'groups';
     $('teamHiringPane').hidden = st.tab !== 'hiring';
     $('teamAssetsPane').hidden = st.tab !== 'assets';
     if (st.tab !== 'hiring') $('sectionTeam').classList.remove('is-candidate');
     $('teamPerfPane').hidden = st.tab !== 'performance';
     $('teamHealthPane').hidden = st.tab !== 'health';
     $('perfTools').hidden = st.tab !== 'performance';
-    if (st.tab === 'members' || st.tab === 'groups') { if (window.ADspaceTeam) window.ADspaceTeam.enter(); }
+    if (st.tab === 'members') { if (window.ADspaceTeam) window.ADspaceTeam.enter(); }
     else if (st.tab === 'health') { if (window.ADspaceHealth) window.ADspaceHealth.enterTeam(); }
     else if (st.tab === 'hiring') { if (window.ADspaceHiring) window.ADspaceHiring.enter(); }
     else if (st.tab === 'assets') { if (window.ADspaceAssets) window.ADspaceAssets.enter(); else if (bridge.need) bridge.need('assets').then(function () { if (window.ADspaceAssets && st.tab === 'assets') window.ADspaceAssets.enter(); }); }
@@ -4179,7 +4185,6 @@
     VIEWS: RW_VIEWS,
     said: said,
     urlState: function () {
-      if (st.tab === 'groups') return { tab: 'groups' };
       if (st.tab === 'health') return { tab: 'health' };
       if (st.tab === 'assets') {
         var as = window.ADspaceAssets ? window.ADspaceAssets.urlState() : {};
