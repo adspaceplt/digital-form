@@ -26,8 +26,15 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   place of the list and the Team strip, Back returns; the head is the
   name (no disc), Employee ID and post (the group and department are
   Overview's; TEAM-1, 2026-10-22), the state and the one ⋯
-  of every act on a colleague (`memberMenu`, `wireActs`); panes Overview
-  (Sign-in and access, Employment, Namecard, each value changed where it
+  of every act on a colleague (`memberMenu`, `wireActs`); panes Profile
+  (key `overview`; QR, 2026-12-09: one tab for what Overview, Personnel
+  and Onboarding held: the Overview's facts, then the employee record and
+  the Onboarding Checklist as cards under them (`paneProfile`,
+  `#mrecPart-{personnel,onboarding}`), each drawn and refused on its own;
+  `mtab=personnel` and `mtab=onboarding` open Profile at that part; the
+  record's Email and Mobile drawn only where they differ from the facts
+  above, its Reports to never, the Access part's being the one; the
+  Overview's own facts: Sign-in and access, Employment, Namecard, each value changed where it
   is read at Team Full Access: a word or a date its pen, a choice a
   select drawn as the value, saved alone through `patchMember`, refused
   in place as the sheet refuses, a name, email or Employee ID another

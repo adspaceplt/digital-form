@@ -7936,6 +7936,10 @@ button.ast-holdbtn:focus-visible { outline: 2px solid var(--action-ring); outlin
 #teamMsg:empty { display: none; }
 .mrec-tabs { margin-bottom: 12px; }
 .mrec-card { padding: 18px 20px; }
+/* Profile's parts (the colleague's facts, the employee record, the Onboarding
+   Checklist) are cards of one record, 16px apart as a record's parts are. */
+.mrec-profile { display: grid; gap: 16px; min-width: 0; }
+.mrec-profile > * { min-width: 0; }
 .mrec-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 #mrecMsg:empty { display: none; }
 /* The acts stay in the group's head at its right edge, beside the title,

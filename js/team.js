@@ -503,7 +503,7 @@
       }
       state.abroad = d.rows || []; state.abDays = d.days; state.abToday = d.today;
       paintMembers();
-      if (rec.id === m.id && rec.pane === 'overview') paneOverview(m, $('mrecPane'));
+      if (rec.id === m.id && rec.pane === 'overview' && $('mrecOv')) paneOverview(m, $('mrecOv'));
       msg('mrecMsg', text, 'ok');
       return '';
     };
@@ -2753,20 +2753,33 @@
   /* The user, 2026-10-18: a colleague holds as many functions as a client,
      so they are a record of their own as a client is (`member=`): the head
      (the mark, the name, Employee ID and group, the state, the row's own ⋯),
-     then a pane at a time (`mtab=`, Overview left out): Overview, Work,
-     Documents, Performance, Health, each drawn only where its section is
-     readable. The list stays the way in; Back returns to it. */
+     then a pane at a time (`mtab=`, Profile left out): Profile, Work,
+     Documents, Health, each drawn only where its section is readable. The list stays the way in; Back returns to it. */
   var rec = { id: null, pane: 'overview', seq: 0 };
   var BACK = window.ADspaceIcons.glyph('back');  /* the one way back every record draws (`.backlink`) */
-  var PANES = [['overview', 'Overview'], ['work', 'Work'], ['personnel', 'Personnel'], ['onboarding', 'Onboarding'], ['documents', 'Documents'], ['health', 'Health']];
-  function paneOk(k) {
-    if (k === 'work') return may('team', 'manage');
-    if (k === 'documents') return may('register.hr', 'view');
+  /* One Profile (QR, 2026-12-09: "so many tabs … too complex"): what
+     Overview, Personnel and Onboarding held as three tabs is one pane, each
+     part drawn only where it is readable. The key stays `overview`, so a
+     link without `mtab=` still opens it; `mtab=personnel` and
+     `mtab=onboarding` open Profile at that part. */
+  var PANES = [['overview', 'Profile'], ['work', 'Work'], ['documents', 'Documents'], ['health', 'Health']];
+  var PARTS = ['personnel', 'onboarding'];
+  function partOk(k) {
     /* The employee record (2026-11-16): the granted part alone. */
     if (k === 'personnel') return may('team.personnel', 'work') && Boolean(window.ADspacePersonnel);
     /* Onboarding (2026-11-17, release H2 step E1): Personnel, or Hiring at
        Manage (2026-12-07). */
     if (k === 'onboarding') return (may('team.personnel', 'work') || may('team.hiring', 'manage')) && Boolean(window.ADspaceOnboard);
+    return false;
+  }
+  /* A pane from the address: a part's old tab opens Profile at that part. */
+  function paneFrom(t) {
+    rec.part = PARTS.indexOf(t) > -1 ? t : null;
+    return PANES.some(function (x) { return x[0] === t; }) ? t : 'overview';
+  }
+  function paneOk(k) {
+    if (k === 'work') return may('team', 'manage');
+    if (k === 'documents') return may('register.hr', 'view');
     if (k === 'health') return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()) && modOn('health');
     return true;
   }
@@ -2774,7 +2787,7 @@
     var q = new URLSearchParams(location.search);
     rec.id = q.get('member') || null;
     var t = q.get('mtab');
-    if (t && PANES.some(function (x) { return x[0] === t; })) rec.pane = t;
+    if (t) rec.pane = paneFrom(t);
   })();
   function recUrl() {
     var o = {};
@@ -2786,7 +2799,7 @@
     /* What the list said stays with the list (2026-10-27, TEAM-8). */
     var lm = $('teamMsg');
     if (lm && lm.className.indexOf('err') < 0) { lm.textContent = ''; lm.className = 'msg'; }
-    rec.id = id; rec.pane = pane || 'overview'; rec.work = null;
+    rec.id = id; rec.pane = paneFrom(pane || 'overview'); rec.work = null;
     pushUrl();
     paintRec();
     window.ADspaceChrome.scrollTo(0);
@@ -2886,10 +2899,34 @@
     var live = function () { return seq === rec.seq && $('mrecPane') === host; };
     if (rec.pane === 'work') return paneWork(m, host, live);
     if (rec.pane === 'documents') return paneDocs(m, host, live);
-    if (rec.pane === 'personnel') return window.ADspacePersonnel.paneTeam(m, host, live, state.rows || []);
-    if (rec.pane === 'onboarding') return window.ADspaceOnboard.paneTeam(m, host, live);
     if (rec.pane === 'health') return paneHealth(m, host, live);
-    paneOverview(m, host);
+    paneProfile(m, host, live);
+  }
+  /* Profile: the colleague's own facts, then the employee record and the
+     Onboarding Checklist as parts under them, each its own card, read and
+     refused on its own. A fact the facts above say is not said again in the
+     record (`shown`). */
+  function paneProfile(m, host, live) {
+    var parts = PARTS.filter(partOk);
+    host.innerHTML = '<div class="mrec-profile"><div id="mrecOv"></div>' +
+      parts.map(function (k) { return '<div class="mrec-part" id="mrecPart-' + k + '" data-part="' + k + '"></div>'; }).join('') + '</div>';
+    paneOverview(m, $('mrecOv'));
+    var sub = function (k) {
+      var el = $('mrecPart-' + k);
+      return { el: el, live: function () { return live() && $('mrecPart-' + k) === el; } };
+    };
+    if (parts.indexOf('personnel') > -1) {
+      var p = sub('personnel');
+      window.ADspacePersonnel.paneTeam(m, p.el, p.live, state.rows || [], { email: m.email, mobile: m.mobile, reportsTo: true });
+    }
+    if (parts.indexOf('onboarding') > -1) {
+      var o = sub('onboarding');
+      window.ADspaceOnboard.paneTeam(m, o.el, o.live);
+    }
+    /* Opened at a part (its old tab's address, a notice): that part first. */
+    var at = rec.part && $('mrecPart-' + rec.part);
+    rec.part = null;
+    if (at && at.scrollIntoView) setTimeout(function () { if (at.isConnected) at.scrollIntoView({ block: 'start' }); }, 0);
   }
   function group(title, inner, act) {
     return '<section class="readgroup"><div class="readgroup-head"><h4 class="fsec-h">' + esc(title) + '</h4>' + (act || '') + '</div>' + inner + '</section>';
@@ -3802,7 +3839,7 @@
     fromUrl: function () {
       var q = new URLSearchParams(location.search), id = q.get('member') || null, t = q.get('mtab') || 'overview';
       if (id === rec.id && t === rec.pane) return;
-      rec.id = id; rec.pane = PANES.some(function (x) { return x[0] === t; }) ? t : 'overview';
+      rec.id = id; rec.pane = paneFrom(t);
       /* Before the colleagues are read (search opening a record from
          another section) the read paints it; painting now would find no
          row and let go of it. */
