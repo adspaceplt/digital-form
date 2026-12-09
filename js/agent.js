@@ -2050,7 +2050,7 @@
     creator_payments: ['/admin/?s=campaigns&tab=payments', 'campaigns', 'campaigns.creators'],
     reports: ['/admin/?s=reports', 'reports'], whatsapp: ['/admin/?s=whatsapp', 'whatsapp'], email_log: ['/admin/?s=whatsapp&tab=email', 'whatsapp'],
     documents: ['/admin/?s=register', 'register'], suppliers: ['/admin/?s=suppliers', 'suppliers'], short_links: ['/admin/?s=links', 'links'],
-    services: ['/admin/?s=services', 'services'], team: ['/admin/?s=team', 'team'], hiring: ['/admin/?s=team&tab=hiring', 'team'],
+    services: ['/admin/?s=services', 'services'], team: ['/admin/?s=team', 'team'], hiring: ['/admin/?s=hiring', 'hiring'],
     handbook: ['/admin/?s=handbook', 'handbook'], settings: ['/admin/?s=settings', 'settings'], my_records: ['/admin/?s=mine', 'mine'],
     activity_record: [null, 'activity']
   };
