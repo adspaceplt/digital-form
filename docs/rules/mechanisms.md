@@ -13,8 +13,9 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
   and the database is unchanged. Taking a key off the list brings it
   back. A suite that walks a hidden feature sets `window.__unhide` before
   the page loads; `tests/hidden.js` holds each entry hidden.
-  The keys: `workorder` (Create and Preview work order), `requests` (the
-  client portal's Request change and a line's ⋯), `feedback` (Request
+  The keys: `workorder` (Create and Preview work order, the Work orders part
+  while none), `requests` (the client portal's Request change and a
+  line's ⋯, the client's Requests part while none), `feedback` (Request
   feedback), `recognition` (My records › Recognition), `commission`
   (Performance › Commission), `perfquery` (Raise a query), `assetops`
   (an asset's Assign, Report damage, Send for repair; Loans, Deductions,

@@ -7018,6 +7018,8 @@
     if (got.off) { host.hidden = true; return; }
     if (got.err) { failLine(host, WO.WORD, got.err.message || String(got.err), function () { loadWorkOrders(); }); host.hidden = false; return; }
     WO.paint(host, woCtx(), got.rows);
+    /* Hidden until asked for (js/config.js ADspaceHidden): drawn only once one exists. */
+    if (ADspaceHidden.workorder && !(got.rows || []).length) host.hidden = true;
   }
   /* After a work order's own act: it and the quotations' offers again. */
   function loadWorkOrders(done) {
@@ -7549,7 +7551,8 @@
         if (r.error || state.client.id !== id) { wrap.hidden = true; return; }
         state.requests = r.data || [];
         partN('crmRequestList', state.requests.length);
-        wrap.hidden = !state.requests.length && !anyPortal && !mayAdd;
+        /* Hidden until asked for (js/config.js ADspaceHidden): drawn only once one stands. */
+        wrap.hidden = !state.requests.length && (ADspaceHidden.requests || (!anyPortal && !mayAdd));
         if (wrap.hidden) return;
         box.innerHTML = '';
         if (!state.requests.length) { box.innerHTML = '<div class="empty">No requests.</div>'; return; }
