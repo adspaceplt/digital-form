@@ -2620,6 +2620,8 @@
     });
   }
 
+  /* Hiring's ⋯ › Interview scorecards and Voice questions (the Settings review R3). */
+  if (window.ADspaceAdmin && window.ADspaceAdmin.tool) { window.ADspaceAdmin.tool('scorecards', openScorecards); window.ADspaceAdmin.tool('voicesets', openVoiceSets); }
   window.ADspaceHiring = { enter: enter, urlState: urlState, openScorecards: openScorecards, openVoiceSets: openVoiceSets, voiceSetsLine: voiceSetsLine, STEP: STEP };
   /* The section opened before this script arrived enters it now. */
   if (bridge.hiringReady) bridge.hiringReady({ enter: enter, urlState: urlState });
