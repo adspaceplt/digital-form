@@ -32,7 +32,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   Work's ⋯, no Document types on Documents, no Templates tab in WhatsApp,
   no Wording tab in Services; a working tool is its section's, never a
   Settings row (the Settings review R3, QR 2026-12-09): Task templates on
-  My Work's ⋯, Interview scorecards and Voice questions on Hiring's, Print
+  My Work's ⋯, Interview scorecards and Voice questions on Hiring's (its own section since #1852), Print
   QR sheet on Team › Assets' (each a `data-tool` button, one handler in
   `js/admin.js`, drawn by its `data-need`), Delete requests the rail's own
   mark; an old Settings address naming one (`open=`, `TOOL_HOME`) goes to

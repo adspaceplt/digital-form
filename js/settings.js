@@ -940,7 +940,7 @@
      review R3, QR 2026-12-09): an address naming its row (`open=`) goes
      to that section and opens it there; Delete requests opens its queue,
      the rail's own mark. */
-  var TOOL_HOME = { tasktpl: 'work', scorecards: 'team&tab=hiring', voicesets: 'team&tab=hiring', astqr: 'team&tab=assets', delreq: '' };
+  var TOOL_HOME = { tasktpl: 'work', scorecards: 'hiring', voicesets: 'hiring', astqr: 'team&tab=assets', delreq: '' };
   function toolHome(id) {
     var A = window.ADspaceAdmin;
     if (id === 'delreq') { if (window.ADspaceDelReq) window.ADspaceDelReq.open(); return; }
