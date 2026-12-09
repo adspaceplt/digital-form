@@ -291,7 +291,7 @@
     var COLS = 'id, ref, client_id, brand, status, source, issued_at, valid_until, contact, signed_at, signed, reviewed_at, reviewed_by, ' +
       'submitted_at, reviewer_name, returned_at, returned_by, reviewed_by_id, returned_by_id, removed_at, sent_out_at, released_at, replaces, sealed_at, declined_at, withdrawn_at, withdrawn_on, confirmed_at';
     window.ADspaceAPI.readPages(function () {
-      return db.from('quotations').select(COLS).order('issued_at', { ascending: false });
+      return db.from('quotations').select(COLS).is('merged_into', null).order('issued_at', { ascending: false });
     }).then(function (r) {
       var all = (!r.error && r.data) || [];
       var revised = {};

@@ -544,7 +544,7 @@
       if (!may('clients.quotes')) return Promise.resolve(noAccess('quotations', 'Clients'));
       var q = db.from('quotations').select('id, ref, client_id, brand, totals, status, source, issued_at, valid_until, removed_at, requested_at, ' +
         'proceed_at, proceed_due, replaces, released_at, reply_due, signed_at, submitted_at, reviewed_at, returned_at, declined_at, withdrawn_at, withdrawn_on, clients(name)')
-        .is('removed_at', null);
+        .is('removed_at', null).is('merged_into', null);
       if (a.client_id) q = q.eq('client_id', a.client_id);
       return q.order('issued_at', { ascending: false }).limit(40).then(rows).then(function (list) {
         return fetched(['quotes']).then(function () { return list; });

@@ -184,15 +184,16 @@
         return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote]) : '';
       });
     },
-    /* Request and quotation numbers: the next request's shape and a revision's
-       suffix, as the database gives them. */
+    /* Request and quotation numbers: the next request's shape, as the
+       database gives it; a quotation keeps one number for life, so no
+       revision suffix (QR, 2026-12-08). */
     quoteno: function () {
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('quoteno');
         seeHeads(r.data);
         var by = {};
         r.data.forEach(function (f) { by[f.kind] = f; });
-        return by.request && by.revision ? parts(['Next request ' + reqWord(by.request), 'Revision ' + revWord(by.revision)]) : '';
+        return by.request ? parts(['Next request ' + reqWord(by.request)]) : '';
       });
     },
     /* What each Sources row holds (2026-12-07): how many are offered, and
@@ -440,11 +441,7 @@
           meta: num('watch_on') == null ? '' : num('watch_on') !== 1 ? 'Off'
             : parts(['On', 'Working days at ' + (bridge.clockWord ? bridge.clockWord(num('watch_at')) : num('watch_at')),
               'No contact after ' + plural(num('watch_quiet_days'), 'day', 'days'), 'Content set waiting after ' + plural(num('watch_wait_days'), 'day', 'days')]) },
-        /* Team email reminders (2026-12-05): Settings, Messages. */
-        biz && { id: 'teammail', name: 'Team email reminders', kind: 'edit',
-          meta: num('team_mail_on') == null ? '' : num('team_mail_on') !== 1 ? 'Off'
-            : parts(['Working days at ' + (bridge.clockWord ? bridge.clockWord(num('team_mail_at')) : num('team_mail_at')),
-              'Urgent email after ' + plural(num('team_mail_urgent_hours'), 'hour', 'hours'), 'Default: ' + remindWord(num('team_mail_default'))]) },
+        /* User groups became Roles and access, Settings › People (#1843). */
         false]],
       ['Pages and notices', [
         /* Page availability (2026-10-29): Upgrade mode a page at a time. */
@@ -532,10 +529,13 @@
         /* Activity history (ACTIVITY KEPT BY KIND, 2026-11-28): what the
            Activity lists show first, how long routine and important
            entries are kept, and the automatic runs' history. */
-        biz && { id: 'actkeep', name: 'Activity history', kind: 'edit',
-          meta: num('activity_window_days') == null ? '' : parts(['Lists show ' + plural(num('activity_window_days'), 'day', 'days'),
-            'Routine ' + span(num('activity_routine_months')),
-            'Important ' + span(num('activity_keep_months'))]) },
+        /* Data kept (the Settings review R2, QR 2026-12-09): every
+           retention period, one sheet. */
+        biz && { id: 'actkeep', name: 'Data kept', kind: 'edit',
+          meta: num('activity_window_days') == null ? '' : parts(['Activity ' + span(num('activity_routine_months')) + ' and ' + span(num('activity_keep_months'))]
+            .concat(num('health_keep_months') == null ? [] : ['Health check-ins ' + span(num('health_keep_months')), 'Leavers\' health data ' + span(num('health_leaver_months'))])
+            .concat(num('hiring_keep_months') == null ? [] : ['Candidates ' + span(num('hiring_keep_months'))])
+            .concat(num('outstation_keep_months') == null ? [] : ['Trips ' + span(num('outstation_keep_months'))])) },
         /* Delete requests (2026-11-17): a Delete pressed at Edit waits
            here for an admin (js/delreq.js). */
         W.ADspaceAdmin && W.ADspaceAdmin.isAdmin && W.ADspaceAdmin.isAdmin() && W.ADspaceDelReq &&
@@ -544,9 +544,6 @@
         /* Health check-ins (2026-11-22): weekly near capacity, else monthly. */
         biz && { id: 'healthcheck', name: 'Health check-ins', kind: 'edit',
           meta: num('health_near_pct') == null ? '' : 'Weekly from ' + num('health_near_pct') + '% of capacity · Monthly below it' },
-        biz && { id: 'healthkeep', name: 'Health data kept', kind: 'edit',
-          meta: num('health_keep_months') == null ? '' : parts(['Check-ins ' + plural(num('health_keep_months'), 'month', 'months'),
-            'Leavers ' + plural(num('health_leaver_months'), 'month', 'months')]) },
         /* The agreement a colleague signs before a check-in (release 15). */
         biz && { id: 'healthwd', name: 'Health agreement', kind: 'open', meta: line('healthwd'), open: function (btn) { openWd('health', btn); } }]]]);
     var rep = num('report_due_days'), rev = num('revision_due_days');
@@ -562,10 +559,13 @@
           .concat(num('approval_reminder_days') == null ? [] : ['Approval reminder ' + plural(num('approval_reminder_days'), 'day', 'days')])
           .concat(num('task_past_days') == null ? [] : [(num('task_past_days') === 0 ? 'No past dates' : 'Past dates ' + plural(num('task_past_days'), 'day', 'days'))])
           .concat(num('stage_back_days') == null ? [] : [(num('stage_back_days') === 0 ? 'Stage moves today only' : 'Stage moves up to ' + plural(num('stage_back_days'), 'day', 'days') + ' back')])) },
-      biz && { id: 'nudge', name: 'Task reminders', kind: 'edit',
-        meta: num('task_remind_hours') == null ? '' : num('task_remind_hours') === 0 ? 'Off'
-          : parts(['Every ' + plural(num('task_remind_hours'), 'hour', 'hours') + ' on weekdays',
-            num('task_start_days') === 0 ? 'No reminder for tasks not started' : 'Not started ' + plural(num('task_start_days'), 'day', 'days') + ' ahead']) },
+      /* Reminders (the Settings review R2): the task reminders and the
+         team's email of them (2026-12-05), one sheet. */
+      biz && { id: 'nudge', name: 'Reminders', kind: 'edit',
+        meta: num('task_remind_hours') == null ? '' : parts([num('task_remind_hours') === 0 ? 'Tasks off' : 'Tasks every ' + plural(num('task_remind_hours'), 'hour', 'hours') + ' on weekdays']
+          .concat(num('team_mail_on') == null ? [] : num('team_mail_on') !== 1 ? ['Team email off']
+            : ['Team email at ' + (bridge.clockWord ? bridge.clockWord(num('team_mail_at')) : num('team_mail_at')),
+              'Urgent email after ' + plural(num('team_mail_urgent_hours'), 'hour', 'hours'), 'Default: ' + remindWord(num('team_mail_default'))])) },
       biz && { id: 'timely', name: 'Delivery targets', kind: 'edit',
         meta: num('timely_pct') == null ? '' : parts(['On time or early ' + num('timely_pct') + '%',
           'Average lateness at most ' + plural(num('timely_late_days'), 'day', 'days')]) }]],
@@ -573,7 +573,6 @@
       /* OUTSTATION RECORD (2026-11-23). */
       biz && { id: 'outstation', name: 'Outstation', kind: 'edit',
         meta: num('outstation_accuracy_m') == null ? '' : parts(['Location within ' + num('outstation_accuracy_m') + ' m',
-          'Trips kept ' + plural(num('outstation_keep_months'), 'month', 'months'),
           'Office radius ' + num('outstation_office_radius_m') + ' m',
           'Reminder for open trips every ' + plural(num('outstation_remind_hours'), 'hour', 'hours')]) }]]]);
     var meta = num('meta_checks') === 1;
@@ -726,9 +725,7 @@
           meta: num('hiring_invite_days') == null ? '' : parts(['Interview times within ' + plural(num('hiring_invite_days'), 'day', 'days'),
             'Interview reply time ' + plural(num('hiring_reply_days'), 'day', 'days'),
             'Decision time ' + plural(num('hiring_decision_days'), 'working day', 'working days'),
-            'Candidate link open ' + plural(num('hiring_link_days'), 'day', 'days'),
-            'Talent pool kept ' + plural(num('hiring_pool_months'), 'month', 'months'),
-            'Closed candidates kept ' + plural(num('hiring_keep_months'), 'month', 'months')].filter(Boolean)) },
+            'Candidate link open ' + plural(num('hiring_link_days'), 'day', 'days')].filter(Boolean)) },
         biz && { id: 'hirsources', name: 'Candidate sources', kind: 'open', meta: line('hirsources'), open: function (btn) { openSrc('hiring', btn); } },
         may('team.hiring') && { id: 'scorecards', name: 'Interview scorecards', kind: 'open', meta: line('scorecards'),
           open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openScorecards) W.ADspaceHiring.openScorecards(btn); } }]],
@@ -751,14 +748,18 @@
           open: function (btn) { openStore('asset-terms', 'Asset terms', btn, 'astterms'); } }]],
       /* Shared equipment (release 1b): when a loan is overdue, and the A4
          QR sheet an equipment area. */
-      ['Shared equipment', [biz && { id: 'astloans', name: 'Loans', kind: 'edit',
-          meta: num('asset_loan_days') == null ? '' : Number(num('asset_loan_days')) ? 'Overdue after ' + plural(num('asset_loan_days'), 'day', 'days') : 'No overdue notices' },
+      /* Loans and yearly check (the Settings review R2): the shared
+         equipment's two timings, one sheet. */
+      ['Shared equipment', [biz && { id: 'astloans', name: 'Loans and yearly check', kind: 'edit',
+          meta: num('asset_loan_days') == null ? '' : parts([Number(num('asset_loan_days')) ? 'Overdue after ' + plural(num('asset_loan_days'), 'day', 'days') : 'No overdue notices']
+            .concat(num('asset_check_month') == null ? [] : [Number(num('asset_check_month')) ? 'Yearly check in ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
+              ', ' + plural(Number(num('asset_check_days')), 'day', 'days') + ' to answer' : 'Yearly check off'])) },
         may('team.assets') && W.ADspaceAssets && { id: 'astqr', name: 'Print QR sheet', kind: 'open', meta: '',
           open: function (btn) { W.ADspaceAssets.openQr(btn); } }]],
       /* Damage and loss, and the yearly check (release 2, 2026-12-06). */
       /* What the colleague pays by cause, the dispute window and the
          salary deduction's limits, one sheet (the Settings review R1). */
-      ['Damage and loss', [biz && { id: 'astpay', name: 'Charges and deductions', kind: 'edit',
+      ['Damage and loss', [biz && { id: 'astpay', name: 'Damage and loss', kind: 'edit',
           meta: num('asset_pay_wear') == null ? '' : parts(['Fair wear ' + num('asset_pay_wear') + '%', 'Accident ' + num('asset_pay_accident') + '%',
             'Negligence ' + num('asset_pay_negligence') + '%', 'Loss ' + num('asset_pay_loss') + '%']
             .concat(num('asset_dispute_days') == null ? [] : ['Dispute window ' + plural(Number(num('asset_dispute_days')), 'day', 'days')])
@@ -767,10 +768,7 @@
            item 15: a sheet holding one switch was a press too many). */
         biz && num('asset_decide_two') != null && { id: 'astdecide', name: 'HR recommendation first', kind: 'switch', on: Number(num('asset_decide_two')) === 1,
           meta: Number(num('asset_decide_two')) ? 'HR recommends, then an admin decides' : 'An admin decides',
-          open: function (sw) { flipFigure(sw, 'astdecide', 'asset_decide_two'); } },
-        biz && { id: 'astcheck', name: 'Yearly check', kind: 'edit',
-          meta: num('asset_check_month') == null ? '' : Number(num('asset_check_month')) ? 'Every ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
-            ' · ' + plural(Number(num('asset_check_days')), 'day', 'days') + ' to answer' : 'Off' }]]]);
+          open: function (sw) { flipFigure(sw, 'astdecide', 'asset_decide_two'); } }]]]);
     /* Templates: the wording that is no message (the overnight review,
        2026-11-10: the emails and WhatsApp went to Messages). */
     add('templates', 'Templates', 'register', [['Documents and tasks', [
@@ -808,9 +806,51 @@
        System account's alone, re-checked by the database. */
     add('systempool', 'System', '', [['', sysRows()]]);
     add('voicepool', 'Templates', '', [['', [may('team.hiring') &&
-      { id: 'voicesets', name: 'Questions', kind: 'open', meta: line('voicesets'),
+      { id: 'voicesets', name: 'Voice questions', kind: 'open', meta: line('voicesets'),
         open: function (btn) { if (W.ADspaceHiring && W.ADspaceHiring.openVoiceSets) W.ADspaceHiring.openVoiceSets(btn); } }]]]);
+    /* Numbers and references (the Settings review R2, QR 2026-12-09):
+       the prefixes and every number format, each set once, one row whose
+       sheet lists them, each opening the sheet it opened before. */
+    var nums = numRows(out);
+    if (nums.length) add('numpool', 'Agency', '', [['', [{ id: 'numbers', name: 'Numbers and references', kind: 'open',
+      meta: parts(nums.map(function (r) { return NUM_WORD[r.id]; })), find: nums.map(function (r) { return r.name; }).join(' '),
+      open: function (btn) { openNumbers(btn); } }]]]);
     return out;
+  }
+  /* The rows Numbers and references lists, as this colleague may meet
+     them, a module switched off taking its own. */
+  var NUM_IDS = ['prefixes', 'numbering', 'tripno', 'ids', 'quoteno', 'docno', 'payno', 'astno', 'dmgno'];
+  var NUM_WORD = { prefixes: 'Prefixes', numbering: 'Task', tripno: 'Trip', ids: 'Creator and campaign', quoteno: 'Quotation',
+    docno: 'Document', payno: 'Payment', astno: 'Asset', dmgno: 'Damage report' };
+  function numRows(list) {
+    var by = {};
+    list.forEach(function (g) { g.rows.forEach(function (r) { by[r.id] = r; }); });
+    return NUM_IDS.map(function (id) { return by[id]; }).filter(function (r) { return r && rowOn(r); });
+  }
+  function numOpen() { var x = $('numSheet'); return x && !x.hidden; }
+  function openNumbers(opener) {
+    var box = $('numList');
+    if (!box) return;
+    numMsg('');
+    var rows = numRows(pool());
+    box.innerHTML = '<div class="stg-card">' + rows.map(rowHtml).join('') + '</div>';
+    if (!box.__wired) {
+      box.__wired = true;
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-a]');
+        if (b && !b.disabled) { numMsg(''); press(b.getAttribute('data-a'), b); }
+      });
+      $('numClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
+      $('numDone').addEventListener('click', function () { window.ADspaceSheet.close(); });
+    }
+    window.ADspaceSheet.show($('numSheet'), { opener: opener });
+    rows.forEach(function (r) { if (READ[r.id]) readLine(r.id); });
+  }
+  function numMsg(text, tone) {
+    var m = $('numMsg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'msg' + (tone ? ' ' + tone : '');
   }
 
   /* Settings' arrangement (the Settings train, QR, 2026-12-06): seven
@@ -835,42 +875,37 @@
     }).catch(function () {});
   }
   var LAYOUT = [
-    ['agency', 'Agency', [['identity', 'Identity', ['ag-names', 'ag-address', 'ag-phone', 'prefixes']],
+    /* The Settings review R2 (QR, 2026-12-09): each page's cards as the
+       review laid them out, every card five rows or fewer once R3 sends
+       the working tools back to their sections. */
+    ['agency', 'Agency', [['identity', 'Identity', ['ag-names', 'ag-address', 'ag-phone', 'ag-country', 'numbers']],
       ['brand', 'Brand', ['ag-wordmark', 'ag-web', 'ag-chop'], ['ag-fonts']],
-      ['country', 'Country', ['ag-country']],
-      ['office', 'Office', ['hours', 'holidays', 'leavenotice', 'depts']],
+      ['office', 'Office', ['hours', 'holidays']],
       ['accounting', 'Accounting', ['tax', 'taxcodes', 'bukku', 'posacct']]]],
-    ['portal', 'Portal', [['general', 'Portal switches', ['portalai', 'portalemail', 'portalwa', 'watch']],
-      ['access', 'Access, sign-in and data retention', ['delreq', 'demo', 'idle', 'actkeep', 'healthkeep'], ['reveal']],      ['pages', 'Pages and notices', ['pages', 'build', 'announce', 'notice']],
-      ['usage', 'Usage and plan', ['usage', 'aiuse'], ['prices']]]],
-    /* Messages (QR's change 1): what is sent and when, then every email's
-       and WhatsApp's wording, with the mailboxes replies go to. */
-    ['messages', 'Messages', [['auto', 'Sent by the portal', ['automail', 'autowa', 'quotewa'], ['resend', 'sendundo']],
-      ['colleagues', 'Sent by and to colleagues', ['clientmailon', 'clientwaon', 'teammail']],
-      ['emails', 'Email', ['mailboxes', 'mail']],
-      ['whatsapp', 'WhatsApp', ['whatsapp', 'meetmsg']]]],
-    /* One Numbering card (QR's change 2): every number the portal gives. */
+    ['portal', 'Portal', [['general', 'Switches', ['portalai', 'portalemail', 'portalwa']],
+      ['access', 'Security and privacy', ['delreq', 'idle', 'actkeep', 'demo'], ['reveal']],
+      ['pages', 'Pages and notices', ['pages', 'build', 'announce', 'notice']],
+      ['usage', 'Usage', ['usage', 'aiuse'], ['prices']]]],
+    /* Messages: what is sent, then every email's and WhatsApp's wording
+       with the mailboxes replies go to. */
+    ['messages', 'Messages', [['auto', 'Sending', ['automail', 'autowa', 'clientmailon', 'clientwaon', 'quotewa'], ['resend', 'sendundo']],
+      ['wording', 'Wording', ['mailboxes', 'mail', 'whatsapp', 'meetmsg']]]],
     ['work', 'Work', [['mywork', 'My Work', ['due', 'nudge', 'timely', 'tasktpl', 'outstation']],
-      ['platforms', 'Platforms', ['platforms']],
-      ['reports', 'Reports', ['meta', 'postlinks', 'bench']],
-      ['clients', 'Clients', ['industries', 'followup', 'feedback', 'analytics'], ['details']],
-      ['creators', 'Creators', ['creatorpay', 'billdone']],
-      ['numbering', 'Numbering', ['numbering', 'tripno', 'ids', 'quoteno', 'docno', 'payno', 'astno', 'dmgno']]]],
+      ['reports', 'Reports', ['platforms', 'meta', 'postlinks', 'bench']],
+      /* Morning watch watches clients (no contact, content waiting). */
+      ['clients', 'Clients', ['followup', 'feedback', 'industries', 'watch', 'analytics'], ['details']],
+      ['creators', 'Creators', ['creatorpay', 'billdone']]]],
     /* Roles and access (ROLES AND ACCESS, 2026-12-09): one row a role,
        read from Team's script, then Add role; first on the page. */
     ['people', 'People', [['roles', 'Roles and access', ROLE_IDS],
-      ['jobs', 'Positions and levels', ['positions']],      ['hiring', 'Hiring', ['hiring', 'hirsources', 'scorecards']],
-      /* Voice screening in one card (item 12): its minutes against the
-         plan's limit, its timings and its questions. */
-      ['voice', 'Voice screening', ['voice', 'voicesets']],
-      ['performance', 'Performance', ['perf-months']],
-      ['hr', 'HR and health', ['autocount', 'healthcheck']],
-      ['assets', 'Assets', ['asttypes', 'astterms', 'astloans', 'astqr']],
-      ['damage', 'Damage and loss', ['astpay', 'astdecide', 'astcheck']]]],
+      ['organisation', 'Organisation', ['depts', 'positions']],
+      ['hiring', 'Hiring', ['hiring', 'hirsources', 'scorecards', 'voice', 'voicesets', 'welcomekit']],
+      ['hr', 'HR', ['perf-months', 'leavenotice', 'healthcheck', 'autocount']],
+      ['assets', 'Assets', ['asttypes', 'astloans', 'astpay', 'astdecide', 'astqr']]]],
     /* Documents keeps no letter, HR document or type of its own: each is
        a standard document under Document templates (item 10, 2026-12-05). */
-    ['templates', 'Templates', [['documents', 'Documents', ['doctpl', 'tpl-quotation-terms', 'wording']],
-      ['forms', 'Forms and consent', ['fbq', 'cklist', 'healthwd', 'tpl-consent', 'welcomekit']],
+    ['templates', 'Templates', [['documents', 'Documents', ['doctpl', 'tpl-quotation-terms', 'wording', 'astterms']],
+      ['forms', 'Forms and consent', ['fbq', 'cklist', 'healthwd', 'tpl-consent']],
       ['guides', 'Guides and AI', ['tpl-guide', 'tpl-performance', 'tpl-ad-report', 'tpl-ai-prompt']]]],
     /* What the System account alone sees and changes (multi-company
        releases 1 and 2): drawn for nobody else, admins included. Always
@@ -881,23 +916,28 @@
       ['plan', 'Plan limits', ['lim-voice_minutes_month', 'lim-agent_questions_month', 'lim-active_colleagues']]]]
   ];
   /* What each page holds, under its name in a phone's list of pages. */
-  var PAGE_SUM = { agency: 'Identity, brand, country, office, accounting', portal: 'Switches, access, pages and notices, usage',
-    messages: 'What is sent, email and WhatsApp wording', work: 'My Work, reports, clients, creators, numbering',
-    people: 'Roles and access, positions and levels, hiring, voice screening, performance, HR, assets', templates: 'Documents, forms and consent, guides and AI',
+  var PAGE_SUM = { agency: 'Identity, brand, office, accounting', portal: 'Switches, security and privacy, pages and notices, usage',
+    messages: 'Sending and wording', work: 'My Work, reports, clients, creators',
+    people: 'Roles and access, organisation, hiring, HR, assets', templates: 'Documents, forms and consent, guides and AI',
     system: 'Web addresses, features, plan limits' };
   /* An address from before lands on the page that holds what it did, the
      card scrolled into view: every page of 2026-11-29 (now a card) and
      every group before it (2026-12-06). */
   var OLD_TAB = { office: ['agency', 'office'], accounting: ['agency', 'accounting'], money: ['agency', 'accounting'], company: ['agency', 'office'],
     general: ['portal', 'general'], access: ['portal', 'access'], usage: ['portal', 'usage'], ai: ['portal', 'usage'],
-    emails: ['messages', 'emails'], whatsapp: ['messages', 'whatsapp'],
-    reports: ['work', 'reports'], clients: ['work', 'clients'], partners: ['work', 'clients'], creators: ['work', 'creators'], numbering: ['work', 'numbering'],
-    hiring: ['people', 'hiring'], performance: ['people', 'performance'], hr: ['people', 'hr'], assets: ['people', 'assets'],
+    emails: ['messages', 'wording'], whatsapp: ['messages', 'wording'],
+    reports: ['work', 'reports'], clients: ['work', 'clients'], partners: ['work', 'clients'], creators: ['work', 'creators'], numbering: ['agency', 'identity'],
+    hiring: ['people', 'hiring'], performance: ['people', 'hr'], hr: ['people', 'hr'], assets: ['people', 'assets'],
     documents: ['templates', 'documents'], forms: ['templates', 'forms'], guides: ['templates', 'guides'],
     modules: ['system', 'modules'], plan: ['system', 'plan'] };
   /* A row merged into another (the Settings review R1, 2026-12-09): an
      address naming it (`open=`) lands on the row that holds it now. */
-  var OLD_ROW = { 'ag-reg': 'ag-names', 'ag-map': 'ag-address', 'ag-icons': 'ag-wordmark', 'ag-mail': 'ag-wordmark',
+  /* A card of before the Settings review R2 (QR, 2026-12-09) a `card=`
+     names: the card that holds its rows now. */
+  var OLD_CARD = { country: 'identity', numbering: 'identity', colleagues: 'auto', emails: 'wording', whatsapp: 'wording', platforms: 'reports',
+    jobs: 'organisation', voice: 'hiring', performance: 'hr', damage: 'assets' };
+  var OLD_ROW = { prefixes: 'numbers', numbering: 'numbers', tripno: 'numbers', ids: 'numbers', quoteno: 'numbers', docno: 'numbers', payno: 'numbers',
+    astno: 'numbers', dmgno: 'numbers', teammail: 'nudge', healthkeep: 'actkeep', astcheck: 'astloans', 'ag-reg': 'ag-names', 'ag-map': 'ag-address', 'ag-icons': 'ag-wordmark', 'ag-mail': 'ag-wordmark',
     'ag-money': 'ag-country', 'ag-tax': 'ag-country', posmeth: 'posacct', leftout: 'bukku', abroadays: 'idle', dbplan: 'usage',
     'mail-clients': 'mail', 'mail-suppliers': 'mail', 'mail-creators': 'mail', 'mail-candidates': 'mail', 'mail-codes': 'mail', 'mail-team': 'mail',
     priority: 'due', reach: 'bench', clisources: 'industries', crsheet: 'creatorpay', levels: 'positions', voicetime: 'voice',
@@ -978,7 +1018,10 @@
   /* What a press said, kept on its row through a repaint (audit SET-2). */
   var said = null;
   function rowSay(id) {
-    return function (text, tone) { said = text ? { row: id, text: text, tone: tone || '' } : null; paint(); };
+    return function (text, tone) {
+      if (NUM_IDS.indexOf(id) >= 0 && numOpen()) { numMsg(text, tone); return; }
+      said = text ? { row: id, text: text, tone: tone || '' } : null; paint();
+    };
   }
   /* A switch acts at the press and offers its way back where it happened
      (the overnight review, 2026-11-10): under its own row, never after the
@@ -1034,6 +1077,7 @@
     chosen = q.get('tab') || '';
     wantCard = q.get('card') || '';
     if (OLD_TAB[chosen]) { wantCard = wantCard || OLD_TAB[chosen][1]; chosen = OLD_TAB[chosen][0]; }
+    wantCard = OLD_CARD[wantCard] || wantCard;
   }
   function showCard(key) {
     var c = key && document.getElementById('stgC-' + key);
@@ -1086,7 +1130,7 @@
     var q = norm(query).split(' ').filter(Boolean), out = [];
     list.forEach(function (g) {
       g.rows.forEach(function (r) {
-        var hay = norm([r.name, g.name, r.part || '', r.meta === ' ' ? '' : r.meta, lines[r.id] || ''].join(' '));
+        var hay = norm([r.name, g.name, r.part || '', r.meta === ' ' ? '' : r.meta, lines[r.id] || '', r.find || ''].join(' '));
         if (q.every(function (w) { return hay.indexOf(w) >= 0; })) out.push({ g: g, r: r });
       });
     });
@@ -1415,6 +1459,7 @@
   function rowOf(id) {
     var hit = null;
     groups().forEach(function (g) { g.rows.forEach(function (r) { if (r.id === id) hit = r; }); });
+    if (!hit) pool().forEach(function (g) { g.rows.forEach(function (r) { if (r.id === id && rowOn(r)) hit = r; }); });
     return hit;
   }
 
@@ -1855,25 +1900,19 @@
   var HEADS = { portal: '', hr: '', quote: '' };
   function seeHeads(rows) { HEADS = window.ADspaceAdmin.refHeads(rows); return HEADS; }
   /* A request's number, every public submission's ({portal}/{prefix}{YYMM}-{letters}, the letters
-     random, never a count) and a revision's suffix under its family
-     ({quotation}-{prefix}{n}); neither holds a next number of its own. */
+     random, never a count); it holds no next number of its own. */
   var REQ_EG = 'BCDFGH';
   function reqWord(f) {
     var t = window.ADspaceClock.today(), w = Math.max(3, Math.min(6, Number(f.width) || 3));
     return HEADS.portal + '/' + (f.prefix || '') + String(t).slice(2, 4) + String(t).slice(5, 7) + '-' + REQ_EG.slice(0, w);
   }
-  function revWord(f) {
-    var w = Math.max(1, Math.min(3, Number(f.width) || 1)), n = '1';
-    while (n.length < w) n = '0' + n;
-    return '-' + (f.prefix || 'R') + n;
-  }
-  var QNO_SAID = { 'bad-width-request': 'Enter a number of letters from 3 to 6.', 'bad-width-revision': 'Enter a number of digits from 1 to 3.' };
+  var QNO_SAID = { 'bad-width-request': 'Enter a number of letters from 3 to 6.' };
   function openQuoteNo() {
     db.rpc('id_formats_list').then(function (r) {
       var by = {};
       seeHeads((r && r.data) || []);
       ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
-      if (r.error || !by.request || !by.revision) {
+      if (r.error || !by.request) {
         rowSay('quoteno')(r.error && /function|schema cache/i.test(r.error.message) || !by.request ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
         return;
       }
@@ -1885,21 +1924,18 @@
         title: 'Request and quotation numbers', go: 'Save', wait: true,
         fields: [
           { name: 'request_prefix', label: 'Prefix', head: 'Request', half: true, value: by.request.prefix || '', required: true },
-          { name: 'request_width', label: 'Letters', half: true, value: String(by.request.width || ''), required: true },
-          { name: 'revision_prefix', label: 'Prefix', head: 'Quotation revision', half: true, value: by.revision.prefix || '', required: true },
-          { name: 'revision_width', label: 'Digits', half: true, value: String(by.revision.width || ''), required: true }],
+          { name: 'request_width', label: 'Letters', half: true, value: String(by.request.width || ''), required: true }],
         /* One Next: preview, as every numbering sheet's. */
         preview: function (get) {
-          return ['Next:', reqWord(typed(get, 'request')), 'Revision: ' + revWord(typed(get, 'revision'))];
+          return ['Next:', reqWord(typed(get, 'request'))];
         },
         check: function (v) {
-          if (!/^[A-Za-z]{1,6}$/.test(String(v.request_prefix || '').trim()) || !/^[A-Za-z]{1,6}$/.test(String(v.revision_prefix || '').trim())) return IDS_SAID['bad-prefix'];
+          if (!/^[A-Za-z]{1,6}$/.test(String(v.request_prefix || '').trim())) return IDS_SAID['bad-prefix'];
           if (!/^[3-6]$/.test(String(v.request_width || '').trim())) return QNO_SAID['bad-width-request'];
-          if (!/^[1-3]$/.test(String(v.revision_width || '').trim())) return QNO_SAID['bad-width-revision'];
           return '';
         }
       }, function (v) {
-        var steps = ['request', 'revision'].filter(function (k) {
+        var steps = ['request'].filter(function (k) {
           return String(v[k + '_prefix']).trim().toUpperCase() !== by[k].prefix || Number(v[k + '_width']) !== Number(by[k].width);
         });
         function one(i) {
