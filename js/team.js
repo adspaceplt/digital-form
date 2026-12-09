@@ -1400,7 +1400,7 @@
      default where duties are handed over, and named before a role or a
      hand-over opens it (Type CONFIRM). */
   var SENSITIVE = {
-    client_money: 'client billing details, invoice amounts, payments and payment links',
+    client_money: 'client billing details, invoice amounts, the client\'s price on a creator booking, payments and payment links',
     payments: 'supplier and creator bank details and NRIC numbers',
     people: 'salaries, NRIC numbers and performance reviews',
     hiring: 'offers, contracts and salaries, at Manage',
@@ -2558,6 +2558,11 @@
     $('tmUntilRow').hidden = former;
     $('tmInviteLine').hidden = former || !may('team.invite', 'work');
     if (former && !$('tmLeft').value) $('tmLeft').value = todayMy();
+    /* A former colleague is added to be named in an HR letter, which reads
+       their position: More details opens on it, and it is asked for (QR,
+       2026-12-09: the role was left behind the fold). */
+    if (former) $('tmMore').open = true;
+    $('tmDesig').setAttribute('aria-required', String(former));
   }
   $('tmStatus').addEventListener('change', paintStatus);
   ['input', 'change'].forEach(function (ev) {

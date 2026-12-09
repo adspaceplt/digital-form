@@ -588,23 +588,17 @@
   }
 
   // ---- New supplier ---------------------------------------------------------
-  /* The next free AS number, written as wide as the IDs already are
-     (AS0126, then AS0127), offered and the team's to change. */
-  function nextCode() {
-    var n = 0, w = 4;
-    (state.rows || []).forEach(function (s) {
-      var m = /^AS(\d+)$/i.exec(s.code || '');
-      if (m && Number(m[1]) >= n) { n = Number(m[1]); w = Math.max(3, m[1].length); }
-    });
-    var x = String(n + 1);
-    while (x.length < w) x = '0' + x;
-    return 'AS' + x;
-  }
+  /* The next Supplier ID, counted by the database. */
   function create() {
+    rpc('supplier_code_next').then(function (r) {
+      askCreate(r && !r.error && typeof r.data === 'string' ? r.data : '');
+    });
+  }
+  function askCreate(next) {
     window.ADspaceConfirm.ask({
       title: 'New supplier', go: 'Create link', wait: true,
       /* The supplier names itself on its own form. */
-      fields: [{ name: 'code', label: 'Supplier ID', value: nextCode(), required: true }]
+      fields: [{ name: 'code', label: 'Supplier ID', value: next, required: true }]
     }, function (v) {
       return rpc('supplier_create', { p_code: v.code, p_name: null }).then(function (r) {
         var d = r.data || {};

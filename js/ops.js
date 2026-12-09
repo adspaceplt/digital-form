@@ -8389,8 +8389,13 @@
         if (r.error || engFor !== id || (engEditing || null) !== (e || null)) return;
         var lines = (r.data || []).filter(function (l) { return (l.state === 'confirmed' && !l.archived_at) || l.id === keep; });
         if (!lines.length) return;
+        /* A name two lines share (a line and its renewal, 2026-12-09) says
+           the month each starts. */
+        var named = {};
+        lines.forEach(function (l) { named[l.label] = (named[l.label] || 0) + 1; });
         $('engLine').innerHTML = '<option value="">None</option>' + lines.map(function (l) {
-          return '<option value="' + esc(l.id) + '">' + esc(l.label) + '</option>';
+          var from = named[l.label] > 1 && l.start_on ? ' · from ' + monthWord(String(l.start_on).slice(0, 7)) : '';
+          return '<option value="' + esc(l.id) + '">' + esc(l.label + from) + '</option>';
         }).join('');
         $('engLine').value = keep;
         $('engLineRow').hidden = false;

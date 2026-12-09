@@ -31,7 +31,6 @@
     exists: 'This quotation already has a work order.',
     'removed-exists': 'This quotation\'s work order was removed. Restore it from the removed work orders.',
     'has-amount': 'Remove the amounts. A work order does not show prices.',
-    'bad-period': 'Choose an end date on or after the start date.',
     'no-lines': 'Keep at least one service.',
     'bad-lead': 'Choose an active colleague.',
     'bad-contact': 'Choose a current contact.',
@@ -217,8 +216,7 @@
       if (p.lead_id && !team.some(function (m) { return m[0] === p.lead_id; })) team.unshift([p.lead_id, (w && w.lead_name) || 'Former colleague']);
       var people = contacts.map(function (k) { return [k.id, window.ADspaceWords.person(k.salutation, k.name) + (k.role ? ' · ' + k.role : '')]; });
       if (p.contact_id && !people.some(function (k) { return k[0] === p.contact_id; })) people.unshift([p.contact_id, (w && w.contact && w.contact.name) || 'Former contact']);
-      fields.push({ head: 'Period', name: 'start', label: 'Starts', type: 'date', half: true, required: true, value: p.period_start || '' });
-      fields.push({ name: 'end', label: 'Ends', type: 'date', half: true, required: true, value: p.period_end || '' });
+      fields.push({ head: 'Period', line: period(p) });
       fields.push({ head: 'Arrangements', name: 'lead', label: 'Person in charge', choices: [['', 'Not set']].concat(team), value: p.lead_id || '', required: false });
       fields.push({ name: 'contact', label: 'Client contact', choices: [['', 'Not set']].concat(people), value: p.contact_id || '', required: false });
       fields.push({ name: 'schedule', label: 'Schedule', rows: 3, value: (w && w.schedule) || '', required: false });
@@ -229,13 +227,12 @@
         body: q ? 'From ' + q.ref + '.' : '',
         fields: fields, go: w ? 'Save' : 'Create', wait: true, opener: opener,
         check: function (v) {
-          if (v.start && v.end && v.end < v.start) return SAID['bad-period'];
           if (!lines.some(function (l) { return v['l' + l.i] === 'on'; })) return SAID['no-lines'];
           return '';
         }
       }, function (v) {
         var pl = {
-          period_start: v.start, period_end: v.end, lead_id: v.lead || null, contact_id: v.contact || null,
+          lead_id: v.lead || null, contact_id: v.contact || null,
           schedule: v.schedule || '', delivery: v.delivery || '', notes: v.notes || '',
           lines: lines.map(function (l) { return { i: l.i, included: v['l' + l.i] === 'on', note: v['n' + l.i] || '' }; })
         };

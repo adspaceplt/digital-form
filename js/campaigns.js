@@ -226,6 +226,39 @@
      (2026-10-14, audit CAMP-1: at View the card drew Save, Release and
      editable fields the database refused). */
   function mayWork() { return mayPart('campaigns.campaigns', 'work'); }
+  /* The client's price on a booking (`campaigns.rate`, ACCESS RELEASE C,
+     2026-12-09): withheld from the table, read through
+     `campaign_option_rates` and set through `campaign_option_rate_set`;
+     below it a new booking takes the creator's list price in the database. */
+  function mayRate(level) { return mayPart('campaigns.rate', level || 'view'); }
+  var OPT_COLS = 'id, campaign_id, creator_id, position, is_replacement, state, drop_reason, goodwill, added_at, ' +
+    'visit_date, visit_time, visit_location, visit_pic, visit_pic_phone, tracking_no, draft_url, revision_round, ' +
+    'planned_publish, confirmed_at, confirmed_by, notes, draft_caption, submitted_at, changes_by, submission_due, ' +
+    'creator_rating, qc_second_wanted, completed_at, released_round, earlier_job, posted_on, pay_by, changes_by_id, confirmed_by_id';
+  /* Each booking's price by its id (one campaign's, or every campaign's);
+     null where the reader may not see it, `failed` where the read failed. */
+  function readRates(campaignId) {
+    if (!mayRate('view')) return Promise.resolve({ rates: null });
+    return db.rpc('campaign_option_rates', { p_campaign: campaignId || null }).then(function (r) {
+      var d = (r && r.data) || {};
+      return r.error || d.error ? { failed: true, rates: null } : { rates: d.rates || {} };
+    }).catch(function () { return { failed: true, rates: null }; });
+  }
+  /* A booking's price in words, nothing where it is withheld. */
+  function rateText(o) { return o && o.rate != null ? money(o.rate) : ''; }
+  function rateSet(id, rate) {
+    return db.rpc('campaign_option_rate_set', { p_option: id, p_rate: rate }).then(function (r) {
+      var d = (r && r.data) || {};
+      if (r.error) return r.error.message;
+      return d.error ? (RATE_SAID[d.error] || W.line.notSaved) : null;
+    });
+  }
+  var RATE_SAID = {
+    denied: 'You do not have permission to change the client rate. Please ask an admin.',
+    agreed: 'The client has agreed to this rate, so it cannot be changed.',
+    'bad-rate': 'Enter a rate above zero.',
+    'not-found': 'This booking no longer exists. Refresh the page.'
+  };
   function showTab(name) {
     // The Creators List is a part of the section and may be shut to a group.
     if ((name === 'roster' || name === 'payments') && !mayPart('campaigns.creators', 'view')) name = 'campaigns';
@@ -2375,22 +2408,25 @@
            dropped read is said, never drawn as amounts left blank. */
         Promise.all([
           window.ADspaceAPI.readPages(function () {
-            return db.from('campaign_options').select('id, campaign_id, rate, state').order('id');
+            return db.from('campaign_options').select('id, campaign_id, state').order('id');
           }),
           window.ADspaceAPI.readPages(function () {
             return db.from('campaign_confirmations').select('id, campaign_id, created_at, kind').eq('kind', 'client').order('id');
-          })
+          }),
+          readRates(null)
         ]).then(function (a) {
-          var q = a[0], k = a[1];
-          if (q.error || k.error) {
-            UI.failLine(box, 'Campaign amounts', (q.error || k.error).message, loadCampaigns);
+          var q = a[0], k = a[1], rt = a[2];
+          if (q.error || k.error || rt.failed) {
+            UI.failLine(box, 'Campaign amounts', q.error || k.error ? (q.error || k.error).message : '', loadCampaigns);
             return;
           }
-          campSums = {}; campBooked = {};
+          /* Below `campaigns.rate` the amounts are withheld: no column of
+             figures, never a dash read as nothing charged. */
+          campSums = { withheld: !rt.rates }; campBooked = {};
           (q.data || []).forEach(function (o) {
             if (BOOKED.indexOf(o.state) > -1) campBooked[o.campaign_id] = (campBooked[o.campaign_id] || 0) + 1;
-            if (CHARGED.indexOf(o.state) < 0) return;
-            campSums[o.campaign_id] = (campSums[o.campaign_id] || 0) + Number(o.rate || 0);
+            if (!rt.rates || CHARGED.indexOf(o.state) < 0) return;
+            campSums[o.campaign_id] = (campSums[o.campaign_id] || 0) + Number(rt.rates[o.id] || 0);
           });
           var byCamp = {};
           ((k && k.data) || []).forEach(function (x) { (byCamp[x.campaign_id] = byCamp[x.campaign_id] || []).push(x); });
@@ -2470,7 +2506,7 @@
              own 13.5px and set the word AMOUNT three sizes above every other
              heading beside it. */
           var table = GRP.table('camp-row',
-            ['Campaign', 'Client', 'Booked', { text: 'Amount', cls: 'is-end' }, { text: W.line.updated, cls: 'is-end' }, ''], 'crm-register');
+            ['Campaign', 'Client', 'Booked', { text: campSums.withheld ? '' : 'Amount', cls: 'is-end' }, { text: W.line.updated, cls: 'is-end' }, ''], 'crm-register');
           GRP.more(table, inMonth, 30, 'campaigns', function (c) { return campRow(c, campSums); });
           return table;
         }
@@ -2527,7 +2563,7 @@
          currency sign alone is a fragment that reads like a broken field:
          the cell's missing value is the mute dash. */
       '<span class="crm-c svc-rate">' + (amount ? esc(amount)
-        : '<span class="muted">\u2014</span>') + '</span>' +
+        : sums.withheld ? '' : '<span class="muted">\u2014</span>') + '</span>' +
       /* The tab above names the state, so the row says when the campaign
          last changed (2026-10-10), as a report row does. */
       '<span class="crm-c crm-c-stage camp-c-upd">' + esc(updWord(c.updated_at || c.created_at)) + '</span>' +
@@ -3275,8 +3311,16 @@
   }
 
   function loadOptions() {
-    db.from('campaign_options').select('*, campaign_option_platforms(platform, position), creators(name, access_code, creator_code, creator_profiles(platform, url))')
-      .eq('campaign_id', state.campaign.id).order('position').then(function (r) {
+    var campId = state.campaign.id;
+    Promise.all([
+      db.from('campaign_options').select(OPT_COLS + ', campaign_option_platforms(platform, position), creators(name, access_code, creator_code, creator_profiles(platform, url))')
+        .eq('campaign_id', campId).order('position'),
+      readRates(campId)
+    ]).then(function (a) {
+        var r = a[0], rt = a[1];
+        if (!r.error && rt.failed) r = { data: null, error: { message: '' } };
+        /* Each booking's price where the reader may see it, else null. */
+        if (!r.error) (r.data || []).forEach(function (o) { o.rate = rt.rates && rt.rates[o.id] != null ? Number(rt.rates[o.id]) : null; });
         return new Promise(function (res) { readJobPattern(function () { res(r); }); });
       }).then(function (r) {
         /* A failed read is never drawn as no creators (review J9). */
@@ -3902,7 +3946,7 @@
       el.innerHTML =
         '<span class="pick-who"><b>' + esc((o.creators || {}).name || '') + '</b></span>' +
         '<span class="pick-plat">' + esc(platformsOf(o).map(platWord).join(' · ')) + '</span>' +
-        '<span class="svc-rate">' + esc(money(o.rate)) + '</span>' +
+        '<span class="svc-rate">' + esc(rateText(o)) + '</span>' +
         '<span class="pick-state"><span class="tone ' + esc(w[1] || '') + '">' + esc(w[0]) + '</span></span>';
       t.appendChild(el);
     };
@@ -4238,7 +4282,7 @@
         '<span class="ovname">' + esc((o.creators || {}).name || '') + '</span>' +
         '<span class="ovdim">' + esc(platformsOf(o).map(platWord).join(' · ') || '—') + '</span>' +
         '<span><span class="tone ' + esc(w[1] || 'tone-plain') + '">' + esc(w[0]) + '</span></span>' +
-        '<span class="ovamt">' + esc(money(o.rate)) + '</span></div>';
+        '<span class="ovamt">' + esc(rateText(o)) + '</span></div>';
     }).join('');
     var more = live.length > 8
       ? '<p class="ovmore">' + (live.length - 8) + ' more in Creators.</p>' : '';
@@ -4338,8 +4382,10 @@
        sits under the figures it is the sum of. */
     var finance = $('campFinanceTotal');
     if (finance) {
-      finance.hidden = !chosen.length;
-      campMoneyTotal = chosen.length ? total : null;
+      /* Withheld below `campaigns.rate`: no total of prices not read. */
+      var priced = chosen.length && mayRate('view');
+      finance.hidden = !priced;
+      campMoneyTotal = priced ? total : null;
       paintCampMoney();
     }
 
@@ -4502,10 +4548,9 @@
       var plats = readBoxes(ed);
       if (!rate || rate <= 0) { cardSay(o, 'Enter a rate above zero.', 'err'); input.focus(); return; }
       if (!plats.length) { cardSay(o, 'Tick at least one platform.', 'err'); return; }
-      db.from('campaign_options').update({ rate: rate })
-        .eq('id', o.id).select('id').then(function (r) {
-          if (r.error) { cardSay(o, r.error.message, 'err'); return; }
-          if (!(r.data || []).length) { cardSay(o, 'Not saved. The database refused the request.', 'err'); return; }
+      /* The price is set by the database (`campaign_option_rate_set`). */
+      (rate === Number(o.rate) ? Promise.resolve(null) : rateSet(o.id, rate)).then(function (said) {
+          if (said) { cardSay(o, said, 'err'); return; }
           return setPlats(o.id, plats).then(function (fault) {
           if (fault) { cardSay(o, fault, 'err'); loadOptions(); return; }
           log('campaign.rate', logOf(), ((o.creators || {}).name || 'A creator') + ' · ' +
@@ -4551,10 +4596,10 @@
       log('campaign.unoffered', logOf(), name + ' · removed');
       loadOptions();
       undoBar(name + ' removed.', function () {
-        db.from('campaign_options').insert({
-          id: o.id, campaign_id: o.campaign_id, creator_id: o.creator_id, rate: o.rate,
-          state: o.state, position: o.position
-        }).select('id').then(function (u) {
+        /* Below `campaigns.rate` the database puts the list price back. */
+        var back = { id: o.id, campaign_id: o.campaign_id, creator_id: o.creator_id, state: o.state, position: o.position };
+        if (mayRate('work') && o.rate != null) back.rate = o.rate;
+        db.from('campaign_options').insert(back).select('id').then(function (u) {
           if (u.error || !(u.data || []).length) {
             cardSay(o, 'Not restored. The database refused the request.', 'err');
             return;
@@ -4640,6 +4685,7 @@
       var r = Number(addPick[id].rate || 0);
       if (r > 0) total += r; else priced = false;
     });
+    if (!mayRate('work')) priced = false;
     $('optionCount').textContent = !ids.length ? ''
       : ids.length + ' selected' + (priced ? ' · ' + money(total) : '');
     $('optionAdd').textContent = !ids.length ? 'Add creators'
@@ -4762,11 +4808,13 @@
   function pickMore(c, p) {
     var more = document.createElement('div');
     more.className = 'ac-more';
-    more.innerHTML =
+    /* Below `campaigns.rate` Edit the booking takes the list price, set by
+       the database: no field for it. */
+    more.innerHTML = (!mayRate('work') ? '' :
       '<div class="ac-ratefield"><span class="field-label">Client rate</span>' +
         '<span class="slugfield"><span class="slugfield-pre">' + esc(MON.sign(mkt())) + '</span>' +
         '<input class="input input-sm is-pre pickrate" type="number" inputmode="decimal" min="0" step="10" data-nodraft ' +
-        'aria-label="Client rate for ' + esc(c.name) + ' on this campaign" placeholder="360" value="' + esc(p.rate) + '"></span></div>' +
+        'aria-label="Client rate for ' + esc(c.name) + ' on this campaign" placeholder="360" value="' + esc(p.rate) + '"></span></div>') +
       '<div class="ac-platfield"><span class="field-label">Platforms</span>' + platformBoxes(p.plats, true) + '</div>';
     var have = {};
     (c.creator_profiles || []).forEach(function (pr) { have[API.platformKey(pr.platform)] = true; });
@@ -4784,7 +4832,7 @@
       });
     };
     askLinks();
-    more.querySelector('.pickrate').addEventListener('input', function () { p.rate = this.value; paintSum(); });
+    if (more.querySelector('.pickrate')) more.querySelector('.pickrate').addEventListener('input', function () { p.rate = this.value; paintSum(); });
     Array.prototype.forEach.call(more.querySelectorAll('.pbox-tick input'), function (b) {
       b.setAttribute('data-nodraft', '');
       b.addEventListener('change', function () { p.plats = readBoxes(more); askLinks(); });
@@ -4840,7 +4888,11 @@
     for (var i = 0; i < list.length; i++) {
       var x = list[i];
       if (!x.plats.length) { rowRefuse(x.c.id, 'Tick a platform for ' + x.c.name + ' to post on.', '.pbox-tick input'); return; }
-      if (!x.rate || x.rate <= 0) { rowRefuse(x.c.id, 'Set the client rate for ' + x.c.name + '.', '.pickrate'); return; }
+      if (!x.rate || x.rate <= 0) {
+        rowRefuse(x.c.id, mayRate('work') ? 'Set the client rate for ' + x.c.name + '.'
+          : 'Set the client rate for ' + x.c.name + ' in the Creators List.', '.pickrate');
+        return;
+      }
       var bad = x.links.filter(function (u) { return !readProfile(u); });
       if (bad.length) { rowRefuse(x.c.id, 'Not a profile link for ' + x.c.name + ': ' + bad[0], '.pbox-link:not([disabled])'); return; }
       if (x.o && !reofferable(x.o)) { rowRefuse(x.c.id, x.c.name + ' is already in this campaign.', '.ac-tick'); return; }
@@ -4853,9 +4905,13 @@
     var fresh = list.filter(function (x) { return !x.o; });
     var again = list.filter(function (x) { return x.o; });
     var pos = state.options.length;
+    /* Below `campaigns.rate` Edit no price is sent: the database writes the
+       list price. */
+    var priced = mayRate('work');
     var rows = fresh.map(function (x, i) {
-      return { campaign_id: state.campaign.id, creator_id: x.c.id, rate: x.rate,
-               state: 'option', position: pos + i };
+      var row = { campaign_id: state.campaign.id, creator_id: x.c.id, state: 'option', position: pos + i };
+      if (priced) row.rate = x.rate;
+      return row;
     });
     var insert = rows.length
       ? db.from('campaign_options').insert(rows).select('id, creator_id')
@@ -4884,12 +4940,17 @@
       var was = [];
       return Promise.all(again.map(function (x) {
         return db.from('campaign_options')
-          .update({ state: 'option', rate: x.rate, drop_reason: null, position: pos + rows.length + again.indexOf(x) })
+          .update({ state: 'option', drop_reason: null, position: pos + rows.length + again.indexOf(x) })
           .eq('id', x.o.id).select('id').then(function (u) {
             if (u.error || !(u.data || []).length) return x.c.name;
             was.push({ id: x.o.id, state: x.o.state, drop_reason: x.o.drop_reason || null, rate: x.o.rate, platforms: platformsOf(x.o) });
             log('campaign.reinstated', logOf(), x.c.name + ' · offered again');
-            return setPlats(x.o.id, x.plats).then(function (fault) { if (fault) platFaults.push(x.c.name + ': ' + fault); return null; });
+            /* The new price, once the booking is offered again. */
+            var priceIt = priced && Number(x.rate) !== Number(x.o.rate) ? rateSet(x.o.id, x.rate) : Promise.resolve(null);
+            return priceIt.then(function (said) {
+              if (said) platFaults.push(x.c.name + ': ' + said);
+              return setPlats(x.o.id, x.plats);
+            }).then(function (fault) { if (fault) platFaults.push(x.c.name + ': ' + fault); return null; });
           });
       })).then(function (refused) {
         refused = refused.filter(Boolean);
@@ -4940,8 +5001,13 @@
       if (r.error || (r.data || []).length !== ids.length) refused = true;
       else if (ids.length) log('campaign.unoffered', logOf(), (names || []).join(', ') + ' · undone');
       return Promise.all(was.map(function (w) {
-        return db.from('campaign_options').update({ state: w.state, drop_reason: w.drop_reason, rate: w.rate })
-          .eq('id', w.id).select('id').then(function (q) {
+        /* The price back first, while the booking is still offered
+           (`campaign_option_rate_set` refuses one agreed). */
+        var priceBack = mayRate('work') && w.rate != null ? rateSet(w.id, w.rate) : Promise.resolve(null);
+        return priceBack.then(function (said) {
+          if (said) return { error: { message: said } };
+          return db.from('campaign_options').update({ state: w.state, drop_reason: w.drop_reason }).eq('id', w.id).select('id');
+        }).then(function (q) {
             if (q.error || !(q.data || []).length) return q;
             return setPlats(w.id, w.platforms).then(function (fault) { return fault ? { error: { message: fault } } : q; });
           });
@@ -5338,11 +5404,12 @@
       '<div class="kstep kstep-terms' + (agreed ? ' is-done' : '') + '">' +
         '<span class="kstep-mark" aria-hidden="true">' + (agreed ? TICK : '') + '</span>' +
         '<span class="kstep-label">Terms</span>' +
-        '<span class="kstep-sum"><b>' + esc(money(o.rate)) + '</b>' +
+        '<span class="kstep-sum">' + (o.rate != null ? '<b>' + esc(rateText(o)) + '</b>' : '') +
           (plats ? '<span>' + esc(plats) + '</span>' : '') +
           (jobRef(o) ? '<span>Job reference <button class="serial-copy" type="button" data-a="copyjob" aria-label="Copy ' +
             esc(jobRef(o)) + '">' + esc(jobRef(o)) + '</button></span>' : '') + '</span>' +
-        (canEdit ? '<button class="btn btn-sm btn-quiet" data-a="rate" type="button">Edit</button>'
+        /* The terms are the client's price: edited at `campaigns.rate` alone. */
+        (canEdit && mayRate('work') ? '<button class="btn btn-sm btn-quiet" data-a="rate" type="button">Edit</button>'
                  : agreed ? '<span class="kstep-note">Agreed</span>' : '') +
       '</div>' +
       /* An option's own answer line; a booking's is under its actions. */
@@ -6688,8 +6755,9 @@
         tallyCell('Impressions', imp.toLocaleString()) +
         tallyCell('Engagements', eng.toLocaleString()) +
         tallyCell('Views', vie.toLocaleString()) +
-        tallyCell('Spend', money(spend)) +
-        (eng ? tallyCell('Cost per engagement', money2(spend / eng)) : '');
+        /* Spend is the client's prices: withheld below `campaigns.rate`. */
+        (mayRate('view') ? tallyCell('Spend', money(spend)) +
+          (eng ? tallyCell('Cost per engagement', money2(spend / eng)) : '') : '');
     });
   }
 
@@ -6975,7 +7043,7 @@
       (picked.length === 1 ? ' creator' : ' creators');
     $('lockList').innerHTML = picked.map(function (o) {
       return '<div class="act"><span class="act-subject">' + esc((o.creators || {}).name || '') +
-        '</span><span class="muted act-when">' + money(o.rate) + '</span></div>';
+        '</span><span class="muted act-when">' + esc(rateText(o)) + '</span></div>';
     }).join('');
     $('lockPerson').value = '';
     lockKey = null;

@@ -181,7 +181,7 @@
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('prefixes');
         var h = seeHeads(r.data);
-        return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote]) : '';
+        return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote, 'Client ' + h.client, 'Supplier ' + h.supplier]) : '';
       });
     },
     /* Request and quotation numbers: the next request's shape, as the
@@ -1841,7 +1841,7 @@
     return f.prefix + n;
   }
   var IDS_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-separator': 'Choose a separator.',
-    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'bad-width': 'Choose 2 to 6 digits.',
+    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'prefix-taken': 'This prefix is already in use. Choose another prefix.', 'bad-width': 'Choose 2 to 6 digits.',
     'bad-next': 'Enter a next number of 1 or more.', 'bad-pattern': 'Enter a job reference of up to 40 characters that includes {creator} and {campaign}.',
     'bad-request-pattern': 'Enter a payment details reference of up to 40 characters that includes {creator} and {nnn}.' };
   /* ---- Creator payments sheet (2026-11-09) ----------------------------------
@@ -1973,20 +1973,18 @@
       });
     }).catch(function () { rowSay('quoteno')('Could not load. Refresh the page.', 'err'); });
   }
-  /* Reference prefixes (D1, QR 2026-12-07): the portal's head (ADP/), HR's
-     (ADHR/) and a quotation's prefix (QT), each its `id_formats` row; a
-     reference already issued keeps its own. */
-  var HEAD_KINDS = ['portal', 'hr', 'quote'];
-  var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references' };
+  /* Reference prefixes: each an `id_formats` row; one issued keeps its own. */
+  var HEAD_KINDS = ['portal', 'hr', 'quote', 'client', 'supplier'];
+  var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs' };
   function headsWord(h) {
     var t = window.ADspaceClock.today(), ym = String(t).slice(2, 4) + String(t).slice(5, 7);
-    return [h.portal + '/' + h.quote + ym + '-A01', h.portal + '/REQ' + ym + '-BCD · ' + h.hr + '/OFR' + ym + '001'];
+    return [h.portal + '/' + h.quote + ym + '-A01', h.portal + '/REQ' + ym + '-BCD · ' + h.hr + '/OFR' + ym + '001 · ' + h.client + '001 · ' + h.supplier + '001'];
   }
   function openPrefixes() {
     db.rpc('id_formats_list').then(function (r) {
       var by = {};
       ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
-      if (r.error || !by.portal || !by.hr || !by.quote) {
+      if (r.error || !by.portal || !by.hr || !by.quote || !by.client || !by.supplier) {
         rowSay('prefixes')(r.error && /function|schema cache/i.test(r.error.message) || !by.portal ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
         return;
       }

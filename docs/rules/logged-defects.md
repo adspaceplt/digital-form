@@ -50,10 +50,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   read a third send the same day as still allowed (`a2` true). Run inside
   the 00:00 to 08:00 MYT window; likely the day counted on UTC's
   calendar. Held here until it ships.
-- 2026-11-26, `sql` (the received page's centring, which touches no
-  function): "the schema's last wa_compose_prepare is this one, refusing
-  feedback to a lead…" fails since F8 (#1504) redefined
-  `wa_compose_prepare` after that band. Held here until it ships.
 - 2026-11-27, `quotesite` (the ad budget hotfix): a /quote/ start date
   before today is refused twice, `js/form.js`'s date note ("Choose a date
   from …") under the field and `#qsStartOnMsg` ("Choose a preferred start
@@ -176,6 +172,8 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   loaded while the release's affected suites ran, twice, and passed alone
   at once; the same load-time cause as the Analytics and Settings entries
   above. Held here until it ships.
+- 2026-12-09 (MYT), `weight` on `claude/schema-rerun-fix` with main 1e16bc1 merged in, in code the release does not touch (its only page change takes one stray brace off `css/console.css`): the console reads 1433.4 KB against 1433.0 KB, `verify` and `scan` 231.6 KB against 231.5 KB, from main's #1850 and #1851. No budget is raised here (QR's). Held here until it ships.
+- 2026-12-09 (MYT), the affected runs on `claude/employment-ack-former` and `claude/nric-format` (each with main 82a4561 merged in; neither touches Settings): `adminparts` ("with AI usage, Page availability, Business figures and Task numbering") and `depts` ("Settings has Departments under Agency, Office"), failing the same on main alone after Settings R2 and R3 moved its cards. Held here until each ships.
 - 2026-12-09 (MYT), the affected run on `claude/perf-held-time` with main 760c3e37 merged in, in code the release does not touch (each fails on main alone): `policies` ("every table whose policies ask a level is in the map: handbook_texts", #1829), `idguard` ("lower(name) = lower(…): schema.sql department_save(text, text, boolean, jsonb) 0 → 1") and `guardself` with it, `weight` ("careers within its budget of 286.1 KB: 0.1 KB over"). Held here until each ships.
 - 2026-12-09 (MYT), the affected run on `claude/perf-held-time` after tests main merged in, in code the release does not touch (no PDF changed): `pdfreal` ("it names its reference, client, quotation, period and state, the lines kept with their notes, and the arrangements", the Work Order PDF). Held here until it ships.
 - 2026-12-09 (MYT), the affected run on `claude/nric-format` (main 999c48f, no schema change on the branch): `auditfix` and `presssql` ("the schema runs again with no new error: 4 left": `column pp.department does not exist` at schema.sql:7063/7065, the `department` drop of Access release 5, and `campaign_options_platforms()` / `campaign_options_platforms_sync()` named after they were dropped at 94346/94349, Platforms release 5b). Held here until it ships.
