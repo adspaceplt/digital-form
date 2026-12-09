@@ -2622,6 +2622,8 @@
     });
   }
 
+  /* Hiring's ⋯ › Interview scorecards and Voice questions (the Settings review R3). */
+  if (window.ADspaceAdmin && window.ADspaceAdmin.tool) { window.ADspaceAdmin.tool('scorecards', openScorecards); window.ADspaceAdmin.tool('voicesets', openVoiceSets); }
   window.ADspaceHiring = { enter: enter, urlState: urlState, openScorecards: openScorecards, openVoiceSets: openVoiceSets, voiceSetsLine: voiceSetsLine, STEP: STEP };
   /* Team opened on Hiring before this script arrived. */
   if ($('teamHiringPane') && !$('teamHiringPane').hidden) enter();
