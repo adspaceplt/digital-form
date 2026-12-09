@@ -103626,8 +103626,8 @@ select public.functions_tidy();
 --     ids; `voice_set_suggested` matches the candidate's `position_id`;
 --     `voice_sets_read` answers each set's positions and the list's as
 --     {id, name}; `voice_set_remove`'s restore asks the links again.
---   * Today's words become ids where they are a position's exact name (any
---     case); a word that matches no position is raised as a notice and
+--   * Today's words become ids where they are a position's exact name, as
+--     the positions release linked its records; a word that matches no position is raised as a notice and
 --     left (a scorecard keeps it; a set's suggestion goes with the column).
 --     Live on 2026-12-09: only the Standard scorecard, no suggestion.
 --   * `voice_sets.suggest` goes once nothing reads it.
@@ -103658,7 +103658,7 @@ revoke all on table public.voice_set_positions from public, anon, authenticated;
 -- Today's words as ids, where they are a position's exact name.
 update public.hiring_scorecards s set position_id = p.id
   from public.positions p
- where s.position_id is null and not s.standard and lower(p.name) = lower(btrim(s.position))
+ where s.position_id is null and not s.standard and p.name = btrim(s.position)
    and not exists (select 1 from public.hiring_scorecards x where x.position_id = p.id);
 do $$
 declare r record;
@@ -103669,10 +103669,10 @@ begin
   if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'voice_sets' and column_name = 'suggest') then
     execute $q$insert into public.voice_set_positions (set_id, position_id)
       select v.id, p.id from public.voice_sets v cross join unnest(v.suggest) w
-        join public.positions p on lower(p.name) = lower(btrim(w))
+        join public.positions p on p.name = btrim(w)
       on conflict do nothing$q$;
     for r in execute $q$select v.name, btrim(w) w from public.voice_sets v cross join unnest(v.suggest) w
-              where not exists (select 1 from public.positions p where lower(p.name) = lower(btrim(w)))$q$ loop
+              where not exists (select 1 from public.positions p where p.name = btrim(w))$q$ loop
       raise notice 'positions-by-id: voice set % suggested for %, which matches no position', r.name, r.w;
     end loop;
   end if;
