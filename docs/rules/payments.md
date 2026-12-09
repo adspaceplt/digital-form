@@ -58,7 +58,7 @@ Rules for this area (the user approved the mockup and said "go /pos", 2026-12-04
   seconds (`pos_get`) and turns into the green tick, Payment received. Thank you. (中文 under it), with
   the method, time and reference, without a reload.
 - The reference is `ADP/{prefix}{YYMM}-{n}` (`id_formats` `payment`, PAY, 4
-  digits, counted a month; Settings, Numbering, Payment numbers).
+  digits, counted a month; Settings, Agency, Identity: Numbers and references, Payment numbers).
 - Fee and net are HitPay's (`fees` on the succeeded payment); none reported
   leaves the net blank, never guessed.
 - Ways to pay: HitPay's API lists none of a business's methods, so the ones
