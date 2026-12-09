@@ -221,7 +221,7 @@
   function firstIncl(t) { return sum2(t.month.incl, t.once && t.once.incl); }
   function headline(q) {
     var m = monthly(q);
-    var incl = MON.sstOf(q.lines, (q.totals || {}).sst_pct).on ? ' incl. SST' : '';
+    var incl = MON.sstOf(q.lines, (q.totals || {}).sst_pct).on ? ' incl. ' + TAXN : '';
     if (m != null) return ownMonths(q.lines, q.totals) ? [curOf(q) + ' ' + rm(firstIncl(q.totals)), 'First month' + incl]
       : [curOf(q) + ' ' + rm(m), 'Monthly' + incl];
     var o = q.totals && q.totals.once;

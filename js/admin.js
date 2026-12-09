@@ -7357,7 +7357,7 @@
   /* Tax and terms, one list for the Services bar and the Settings page:
      eight figures read as three sections (2026-10-14, audit SET-4). The
      details form's days are the Settings page's Clients group (SET-9). */
-  var TAX_KEYS = [['sst_pct', 'SST', 'pct', 'Tax and validity'],
+  var TAX_KEYS = [['sst_pct', AGENCY.tax_label, 'pct', 'Tax and validity'],
     ['quote_valid_days', 'Quotation valid for', 'quote', 'Tax and validity'],
     /* A term takes the longest commitment it has reached (the user,
        2026-11-17): under 3 months, then 3, 6, 12, 18 and 24 months. */
@@ -7391,7 +7391,7 @@
   function setSigned(n) { return (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n) + '%'; }
   function per(u) { return function (v) { return setPlural(v, u, u + 's'); }; }
   function pctOf(v) { return v + '%'; }
-  var SET_TAX_WORD = { sst_pct: ['SST', pctOf], quote_valid_days: ['Quotation valid', per('day')], quote_reply_days: ['Contact within', per('working day')],
+  var SET_TAX_WORD = { sst_pct: [AGENCY.tax_label, pctOf], quote_valid_days: ['Quotation valid', per('day')], quote_reply_days: ['Contact within', per('working day')],
     quote_details_days: ['Details reply within', per('working day')], quote_details_close_days: ['Close after Reply by', per('day')],
     term_1_3: ['Under 3 months', setSigned], term_4_5: ['3 to 5 months', setSigned], term_6_11: ['6 to 11 months', setSigned],
     term_12_23: ['12 to 17 months', setSigned], term_18_23: ['18 to 23 months', setSigned], term_24: ['24 months', setSigned],

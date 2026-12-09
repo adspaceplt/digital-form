@@ -1468,7 +1468,7 @@
       var signPage = page;
       pages.forEach(function (pg, i) { page = pg; pn.page = pg; foot(i, pages.length); });
       /* A preview is no letter: every page says so (2026-10-31). */
-      if (doc.draft) pages.forEach(function (pg) { watermark(pg, 'DRAFT (INTERNAL USE ONLY)', font); });
+      if (doc.draft) draftMark(pages, font);
 
       /* The fields are added last, once the page they belong to is settled.
          Their appearance font is Helvetica rather than the letter's own face:
@@ -1571,6 +1571,11 @@
       }
     }
   }
+
+  /* A document not yet issued or confirmed carries one mark over every
+     page, whatever drew it (QR, 2026-12-09): one wording, one function. */
+  var DRAFT_MARK = { draft: 'DRAFT (INTERNAL USE ONLY)', preview: 'PREVIEW' };
+  function draftMark(pages, font, kind) { (pages || []).forEach(function (pg) { watermark(pg, DRAFT_MARK[kind] || DRAFT_MARK.draft, font); }); }
 
   /* Hand the person a file under its own name (the user, 2026-10-07: "when
      saving / exporting to iphone, the pdf will become unknown.pdf"; "the
@@ -1852,7 +1857,7 @@
     setSigned: setSigned, verify: verify, mapOf: mapOf,
     liveDoc: liveDoc, letterState: letterState, idemKey: idemKey,
     // What js/letters.js draws with, so there is one letterhead.
-    pen: pen, chopImage: chopImage, codeOf: codeOf, codeWord: codeWord, withCode: withCode, TEMPLATE: TEMPLATE, templateOf: templateOf, INTERNAL: INTERNAL, verifyLine: verifyLine, PAGE: G, embedFonts: embedFonts, embedLogo: embedLogo, letterDate: letterDate, refDate: refDate, TITLE: TITLE, watermark: watermark,
+    pen: pen, chopImage: chopImage, codeOf: codeOf, codeWord: codeWord, withCode: withCode, TEMPLATE: TEMPLATE, templateOf: templateOf, INTERNAL: INTERNAL, verifyLine: verifyLine, PAGE: G, embedFonts: embedFonts, embedLogo: embedLogo, letterDate: letterDate, refDate: refDate, TITLE: TITLE, watermark: watermark, draftMark: draftMark,
     letterPages: letterPages, letterFoot: letterFoot, bodyBlocks: bodyBlocks, bodyRows: bodyRows, bodyRow: bodyRow, paintPages: paintPages, pdfText: pdfText, CJK: CJK, formFields: formFields, meta: meta, letterLangs: letterLangs,
     logoWarn: function () { return logoWarn; }
   };

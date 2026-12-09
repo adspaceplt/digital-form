@@ -412,6 +412,7 @@
        Employee ID: To, Attention and Address would print nothing. */
     var hr = isHr({ family: mg.editing && mg.editing.family, use_section: $('dtplUse').value });
     ['dtplToWrap', 'dtplAttnWrap', 'dtplAddrWrap'].forEach(function (id) { $(id).hidden = hr; });
+    paintFieldButtons();
     $('dtplClientPart').hidden = internal;
     $('dtplSealRow').hidden = internal;
     if (internal) { setOn('dtplClientSigns', false); setOn('dtplSealed', false); }
@@ -472,8 +473,21 @@
   }
   /* The buttons that put a field at the caret: the document's own, then
      the template's fields filled at issue. */
+  /* Only a field the document fills is offered (QR, 2026-12-09): the
+     colleague's name, role and NRIC on an HR document alone; the client's
+     company on any other; To, Attention and Address on a letter to a
+     recipient alone, as doc_template_issue fills them. */
+  var HR_ONLY = ['name', 'first name', 'role', 'nric'], RCPT_ONLY = ['recipient name', 'attention', 'address'];
+  function fillsField(f) {
+    var hr = isHr({ family: mg.editing && mg.editing.family, use_section: $('dtplUse').value });
+    var rcpt = !hr && $('dtplFormat').value === 'letter' && isOn('dtplRcptOn');
+    if (HR_ONLY.indexOf(f) > -1) return hr;
+    if (f === 'company') return !hr;
+    if (RCPT_ONLY.indexOf(f) > -1) return rcpt;
+    return true;
+  }
   function paintFieldButtons() {
-    $('dtplFields').innerHTML = st.fields.concat(mg.own.map(function (f) { return f.name; })).map(function (f) {
+    $('dtplFields').innerHTML = st.fields.filter(fillsField).concat(mg.own.map(function (f) { return f.name; })).map(function (f) {
       return '<button class="btn btn-sm" type="button" data-field="' + esc(f) + '">{' + esc(f) + '}</button>';
     }).join('');
   }
