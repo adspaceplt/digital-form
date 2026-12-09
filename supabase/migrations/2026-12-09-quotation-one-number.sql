@@ -54,7 +54,7 @@ create table if not exists public.quotation_versions (
   doc_code     text,
   brand        text,
   version      text,
-  version_id   uuid,
+  version_id   uuid references public.rate_card_versions(id) on delete restrict,
   selection    jsonb,
   lines        jsonb,
   totals       jsonb,

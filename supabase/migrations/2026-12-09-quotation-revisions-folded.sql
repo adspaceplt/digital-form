@@ -87,3 +87,5 @@ begin
 end $fold$;
 
 -- END OF EVERY -R QUOTATION FOLDED
+
+select public.functions_tidy();
