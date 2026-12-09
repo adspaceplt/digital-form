@@ -396,10 +396,39 @@ async function manualMail(req: Request, body: Record<string, any>, origin: strin
    then closed (a failed send withdraws the request). */
 const PORTAL = async () => (Deno.env.get('PORTAL_URL') || portalUrl(await agencyProfile())).replace(/\/+$/, '');
 async function feedbackMail(req: Request, body: Record<string, any>, origin: string | null, uuid: RegExp): Promise<Response> {
-  const client = String(body.client || ''), kind = String(body.kind || '');
-  if (!uuid.test(client) || !['quick', 'review'].includes(kind)) return json({ error: 'bad-request' }, 400, origin);
+  const client = String(body.client || ''), kind = String(body.kind || ''), request = String(body.request || '');
+  /* An open request emailed (again) on its own link (LINKS STAY ON THE
+     RECORD, QR 2026-12-08): the same request, never a new one. */
+  if (request) {
+    if (!uuid.test(request)) return json({ error: 'bad-request' }, 400, origin);
+  } else if (!uuid.test(client) || !['quick', 'review'].includes(kind)) return json({ error: 'bad-request' }, 400, origin);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+  if (request) {
+    const ag = await db.rpc('feedback_mail_again', { p_id: request });
+    if (ag.error) return json({ error: 'needs-update' }, 200, origin);
+    const a = (ag.data || {}) as Record<string, any>;
+    if (a.error) return json(a, 200, origin);
+    const k = String(a.kind || '');
+    const aurl = (await PORTAL()) + '/feedback/?k=' + encodeURIComponent(String(a.key || ''));
+    const ar = await renderMail('feedback', k, { subject: String(a.subject || ''), body: String(a.body || ''), button: String(a.button || '') }, { url: aurl });
+    const awho = await sender('clients');
+    const amsg: Record<string, unknown> = {
+      from: awho.from, to: [String(a.to_email || '')], reply_to: awho.reply_to,
+      subject: String(a.subject || ''), html: ar.html, text: String(a.body || '') + '\n\n' + aurl
+    };
+    /* Each send its own key: the queue never takes a second send of one
+       request for the first. */
+    const aidem = String(a.id) + ':' + Date.now();
+    const aq = await queue({ source: 'feedback', log_id: String(a.id), msg: amsg, idem: aidem, to_name: String(a.to_name || ''), what: k === 'quick' ? 'Service rating' : 'Performance review' });
+    if (aq) return json({ ok: true, id: a.id, queued: aq, to: a.to_email, to_name: a.to_name, again: a.again === true }, 200, origin);
+    const sent = await resend(amsg, aidem, secret('RESEND_API_KEY'));
+    const adone = await db.rpc('feedback_mail_done', { p_id: a.id, p_status: sent.status, p_provider: sent.provider || null, p_error: sent.error || null });
+    if (adone.error) console.error('supplier-mail: feedback email not closed', adone.error.message);
+    if (sent.status !== 'sent') console.error('supplier-mail:', sent.status, sent.error);
+    return json(sent.status === 'sent' ? { ok: true, id: a.id, to: a.to_email, to_name: a.to_name, again: a.again === true }
+      : { error: sent.status === 'unknown' ? 'not-confirmed' : 'not-sent' }, 200, origin);
+  }
   if (body.preview === true) {
     const r = await db.rpc('feedback_mail_words', { p_client: client, p_kind: kind, p_channel: 'email', p_contact: null, p_key: null });
     if (r.error) return json({ error: 'needs-update' }, 200, origin);
