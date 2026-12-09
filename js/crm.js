@@ -5143,7 +5143,7 @@
        which the function keeps with it, else the latest quotation's monthly
        advertising budget. A refused read of quotations offers nothing. */
     Promise.all([db.rpc('ai_analysis_left'),
-      db.from('quotations').select('ref, selection, status').eq('client_id', c.id).is('removed_at', null)
+      db.from('quotations').select('ref, selection, status').eq('client_id', c.id).is('removed_at', null).is('merged_into', null)
         .order('issued_at', { ascending: false }).limit(5).then(function (r) {
           return (r && !r.error && (r.data || []).filter(function (x) { return x.status !== 'not_proceeding'; })[0]) || null;
         }, function () { return null; })
