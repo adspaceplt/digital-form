@@ -251,6 +251,7 @@ Moved from `CLAUDE.md` §1 on 2026-11-23. Read whole before changing a suite or 
   a crash at its quotation step; the user: "It crashes don't mean that you
   could compromise the walks and checks").
 - `SKIP` is not a pass.
+- A failure is logged as load only after it is run alone once with its detail printed: `xmashost`'s Find, logged twice as timing, failed alone on a page race (2026-12-09).
 - If port 8899 is not up, the gate starts the local server itself:
   `setsid nohup node tests/serve.js 8899 >/dev/null 2>&1 &` (http-server's
   answers with the pages' script integrity taken off, so the stand-in loads;
