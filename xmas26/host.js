@@ -233,32 +233,33 @@
     window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
   });
   function placePill() { if (!$('newPill').hidden) $('newPill').style.top = (stripBottom() + 12) + 'px'; }
-  /* The next 60, read as the reader nears the end: one read at a time. */
-  function nearEnd() {
-    if (done || more || reading || !items.length || !$('moreRetry').hidden) return;
-    if ($('moreRow').getBoundingClientRect().top > window.innerHeight + 800) return;
-    more = true; $('moreText').textContent = 'Loading…';
-    var g = gen;
-    rpc('host', { p_filter: filter, p_page: pages }).then(function (d) {
-      if (g !== gen) return;
-      var list = d.drawings || [], have = byId(items.concat(held));
-      items = items.concat(list.filter(function (x) { return !have[x.id]; }));
-      pages++;
-      if (list.length < 60) done = true;
-    }).catch(function () { if (g === gen) $('moreRetry').hidden = false; }).then(function () {
-      more = false; if (data) drawItems();
-    });
-  }
-  /* Find by number: in All, reading 60 more at a time until it is loaded. */
+  /* The next 60, one read at a time, shared by the scroll and Find: two
+     reads of the same page at once moved the page count twice, skipped a
+     page, and Find named a drawing that exists as missing. */
+  var pending = null;
   function readMore() {
     if (done) return Promise.resolve(false);
+    if (pending) return pending;
     var g = gen;
-    return rpc('host', { p_filter: filter, p_page: pages }).then(function (d) {
+    more = true;
+    pending = rpc('host', { p_filter: filter, p_page: pages }).then(function (d) {
+      pending = null; more = false;
       if (g !== gen) return false;
       var list = d.drawings || [], have = byId(items.concat(held));
       items = items.concat(list.filter(function (x) { return !have[x.id]; }));
       pages++; if (list.length < 60) done = true;
       return true;
+    }).catch(function (e) { pending = null; more = false; throw e; });
+    return pending;
+  }
+  /* Read as the reader nears the end. */
+  function nearEnd() {
+    if (done || more || reading || !items.length || !$('moreRetry').hidden) return;
+    if ($('moreRow').getBoundingClientRect().top > window.innerHeight + 800) return;
+    $('moreText').textContent = 'Loading…';
+    var g = gen;
+    readMore().catch(function () { if (g === gen) $('moreRetry').hidden = false; }).then(function () {
+      if (data) drawItems();
     });
   }
   $('findForm').addEventListener('submit', function (e) {
