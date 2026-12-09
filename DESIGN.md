@@ -249,8 +249,8 @@ Moved to `docs/rules/copy.md` (Copy and How copy is drafted), printed on the fir
   - A colleague may arrange their own order within each group (Arrange
     sections), which the tab bar follows; everything else keeps this one.
   - The desk rail never scrolls for a full admin from 720px high (the user,
-    2026-11-22): rows 40px and touching (36px under 760px tall, a mouse's
-    rail; a finger's keeps 40), groups 8px apart, a label one 16px line 4px
+    2026-11-22): rows 40px and touching (36px under 800px tall and 34px under
+    760px, a mouse's rail; a finger's keeps 40), groups 8px apart, a label one 16px line 4px
     over its rows (`tests/rail.js`).
   - The Handbook is a mark at the rail's foot before Settings'.
   - The Activity record is a mark at the rail's foot, last of the row

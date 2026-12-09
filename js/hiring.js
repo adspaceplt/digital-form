@@ -1189,7 +1189,8 @@
     $('hirRec').hidden = true; $('sectionHiring').classList.remove('is-candidate');
     /* The new colleague's record, in Team (HIRING SECTION, 2026-12-09). */
     history.pushState(null, '', '/admin/?s=team&member=' + encodeURIComponent(id));
-    if (bridge.restore) bridge.restore();
+    if (window.ADspaceTeam && window.ADspaceTeam.fromUrl) window.ADspaceTeam.fromUrl();
+    if (bridge.show) bridge.show('team');
     window.ADspaceChrome.scrollTo(0);
   }
   function docsPane(c, can) {
