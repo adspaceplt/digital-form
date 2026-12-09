@@ -181,7 +181,7 @@
       return db.rpc('id_formats_list').then(function (r) {
         if (r.error || !Array.isArray(r.data)) throw r.error || new Error('prefixes');
         var h = seeHeads(r.data);
-        return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote]) : '';
+        return h.portal ? parts(['Portal ' + h.portal, 'HR ' + h.hr, 'Quotation ' + h.quote].concat(h.client ? ['Client ' + h.client, 'Supplier ' + h.supplier] : [])) : '';
       });
     },
     /* Request and quotation numbers: the next request's shape, as the
@@ -883,14 +883,14 @@
       ['office', 'Office', ['hours', 'holidays']],
       ['accounting', 'Accounting', ['tax', 'taxcodes', 'bukku', 'posacct']]]],
     ['portal', 'Portal', [['general', 'Switches', ['portalai', 'portalemail', 'portalwa']],
-      ['access', 'Security and privacy', ['delreq', 'idle', 'actkeep', 'demo'], ['reveal']],
+      ['access', 'Security and privacy', ['idle', 'actkeep', 'demo'], ['reveal']],
       ['pages', 'Pages and notices', ['pages', 'build', 'announce', 'notice']],
       ['usage', 'Usage', ['usage', 'aiuse'], ['prices']]]],
     /* Messages: what is sent, then every email's and WhatsApp's wording
        with the mailboxes replies go to. */
     ['messages', 'Messages', [['auto', 'Sending', ['automail', 'autowa', 'clientmailon', 'clientwaon', 'quotewa'], ['resend', 'sendundo']],
       ['wording', 'Wording', ['mailboxes', 'mail', 'whatsapp', 'meetmsg']]]],
-    ['work', 'Work', [['mywork', 'My Work', ['due', 'nudge', 'timely', 'tasktpl', 'outstation']],
+    ['work', 'Work', [['mywork', 'My Work', ['due', 'nudge', 'timely', 'outstation']],
       ['reports', 'Reports', ['platforms', 'meta', 'postlinks', 'bench']],
       /* Morning watch watches clients (no contact, content waiting). */
       ['clients', 'Clients', ['followup', 'feedback', 'industries', 'watch', 'analytics'], ['details']],
@@ -899,9 +899,9 @@
        read from Team's script, then Add role; first on the page. */
     ['people', 'People', [['roles', 'Roles and access', ROLE_IDS],
       ['organisation', 'Organisation', ['depts', 'positions']],
-      ['hiring', 'Hiring', ['hiring', 'hirsources', 'scorecards', 'voice', 'voicesets', 'welcomekit']],
+      ['hiring', 'Hiring', ['hiring', 'hirsources', 'voice', 'welcomekit']],
       ['hr', 'HR', ['perf-months', 'leavenotice', 'healthcheck', 'autocount']],
-      ['assets', 'Assets', ['asttypes', 'astloans', 'astpay', 'astdecide', 'astqr']]]],
+      ['assets', 'Assets', ['asttypes', 'astloans', 'astpay', 'astdecide']]]],
     /* Documents keeps no letter, HR document or type of its own: each is
        a standard document under Document templates (item 10, 2026-12-05). */
     ['templates', 'Templates', [['documents', 'Documents', ['doctpl', 'tpl-quotation-terms', 'wording', 'astterms']],
@@ -936,6 +936,23 @@
      names: the card that holds its rows now. */
   var OLD_CARD = { country: 'identity', numbering: 'identity', colleagues: 'auto', emails: 'wording', whatsapp: 'wording', platforms: 'reports',
     jobs: 'organisation', voice: 'hiring', performance: 'hr', damage: 'assets' };
+  /* A working tool that left Settings for its section (the Settings
+     review R3, QR 2026-12-09): an address naming its row (`open=`) goes
+     to that section and opens it there; Delete requests opens its queue,
+     the rail's own mark. */
+  var TOOL_HOME = { tasktpl: 'work', scorecards: 'hiring', voicesets: 'hiring', astqr: 'team&tab=assets', delreq: '' };
+  function toolHome(id) {
+    var A = window.ADspaceAdmin;
+    if (id === 'delreq') { if (window.ADspaceDelReq) window.ADspaceDelReq.open(); return; }
+    var home = TOOL_HOME[id], sec = home.split('&')[0];
+    history.replaceState(null, '', '/admin/?s=' + home);
+    if (A && A.show) A.show(sec === 'work' ? 'work' : sec);
+    var tries = 0;
+    (function again() {
+      if (bridge.openTool && bridge.openTool(id, null)) return;
+      if (++tries < 40) setTimeout(again, 250);
+    })();
+  }
   var OLD_ROW = { prefixes: 'numbers', numbering: 'numbers', tripno: 'numbers', ids: 'numbers', quoteno: 'numbers', docno: 'numbers', payno: 'numbers',
     astno: 'numbers', dmgno: 'numbers', teammail: 'nudge', healthkeep: 'actkeep', astcheck: 'astloans', 'ag-reg': 'ag-names', 'ag-map': 'ag-address', 'ag-icons': 'ag-wordmark', 'ag-mail': 'ag-wordmark',
     'ag-money': 'ag-country', 'ag-tax': 'ag-country', posmeth: 'posacct', leftout: 'bukku', abroadays: 'idle', dbplan: 'usage',
@@ -1824,7 +1841,7 @@
     return f.prefix + n;
   }
   var IDS_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-separator': 'Choose a separator.',
-    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'bad-width': 'Choose 2 to 6 digits.',
+    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'prefix-taken': 'This prefix is already in use. Choose another prefix.', 'bad-width': 'Choose 2 to 6 digits.',
     'bad-next': 'Enter a next number of 1 or more.', 'bad-pattern': 'Enter a job reference of up to 40 characters that includes {creator} and {campaign}.',
     'bad-request-pattern': 'Enter a payment details reference of up to 40 characters that includes {creator} and {nnn}.' };
   /* ---- Creator payments sheet (2026-11-09) ----------------------------------
@@ -1959,17 +1976,18 @@
   /* Reference prefixes (D1, QR 2026-12-07): the portal's head (ADP/), HR's
      (ADHR/) and a quotation's prefix (QT), each its `id_formats` row; a
      reference already issued keeps its own. */
-  var HEAD_KINDS = ['portal', 'hr', 'quote'];
-  var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references' };
+  var HEAD_KINDS = ['portal', 'hr', 'quote', 'client', 'supplier'];
+  var HEAD_LABEL = { portal: 'Portal references', hr: 'HR references', quote: 'Quotation references', client: 'Client IDs', supplier: 'Supplier IDs' };
   function headsWord(h) {
     var t = window.ADspaceClock.today(), ym = String(t).slice(2, 4) + String(t).slice(5, 7);
-    return [h.portal + '/' + h.quote + ym + '-A01', h.portal + '/REQ' + ym + '-BCD · ' + h.hr + '/OFR' + ym + '001'];
+    return [h.portal + '/' + h.quote + ym + '-A01', h.portal + '/REQ' + ym + '-BCD · ' + h.hr + '/OFR' + ym + '001' +
+      (h.client ? ' · ' + h.client + '001 · ' + h.supplier + '001' : '')];
   }
   function openPrefixes() {
     db.rpc('id_formats_list').then(function (r) {
       var by = {};
       ((r && r.data) || []).forEach(function (f) { by[f.kind] = f; });
-      if (r.error || !by.portal || !by.hr || !by.quote) {
+      if (r.error || !by.portal || !by.hr || !by.quote || !by.client || !by.supplier) {
         rowSay('prefixes')(r.error && /function|schema cache/i.test(r.error.message) || !by.portal ? window.ADspaceWords.line.notYet : 'Could not load. Refresh the page.', 'err');
         return;
       }
@@ -3992,6 +4010,7 @@
     /* A row named by the address (`open=`, the Dashboard's Deploy key
        row) takes the focus once its page is drawn. */
     wantRow = new URLSearchParams(location.search).get('open') || '';
+    if (Object.prototype.hasOwnProperty.call(TOOL_HOME, wantRow)) { var tool = wantRow; wantRow = ''; toolHome(tool); return; }
     var M = window.ADspaceMoney;
     paint();
     if (wantRow) focusRow(wantRow);

@@ -3202,9 +3202,9 @@
             </span>
             <span class="cmdbar-acts">
               <!-- Choosing several tasks to act on, behind one ⋯ at every
-                   width (New month too on a phone's Months). The templates,
-                   the task numbering and the due dates are Settings' alone
-                   (2026-10-29). -->
+                   width (New month too on a phone's Months); Task templates,
+                   a working tool, here alone (the Settings review R3,
+                   2026-12-09); the numbering and due dates are Settings'. -->
               <span class="kmenu-wrap work-more" id="workMoreWrap" hidden>
                 <button class="kmenu-btn btn-sm work-more-btn" id="workMoreBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More actions">
                   <svg aria-hidden="true" data-ic="more"></svg>
@@ -3212,6 +3212,7 @@
                 <div class="kmenu" id="workMore" hidden role="menu">
                   <button class="kmenu-item" data-g="2" data-a="newmonth" type="button" role="menuitem" data-need="ops:work" hidden>New month</button>
                   <button class="kmenu-item" data-g="2" data-a="select" type="button" role="menuitem" data-need="ops:manage">Select tasks</button>
+                  <button class="kmenu-item" data-g="1" data-tool="tasktpl" type="button" role="menuitem" data-need="ops.workflows:work">Task templates</button>
                 </div>
               </span>
               <button class="btn btn-sm btn-primary" id="workNew" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg><span class="btn-word">Add task</span></button>
@@ -4305,6 +4306,8 @@
           <span class="cmdbar-end">
             <span class="cmdbar-quiet"><span class="cmdbar-count" id="hirCount"></span></span>
             <span class="cmdbar-acts">
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-tool="scorecards" data-need="team.hiring:work">Interview scorecards</button>
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-tool="voicesets" data-need="team.hiring:work">Voice questions</button>
               <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="people:hiring" data-need="team.settings:work">Settings</button>
               <button class="btn btn-sm btn-primary" id="hirAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add candidate</button>
             </span>
@@ -4497,6 +4500,7 @@
               <button class="iconbtn btn-sm figs-eye" type="button" aria-pressed="false" aria-label="Hide figures" title="Hide figures"></button>
               <button class="btn btn-sm" id="astSelect" type="button" data-need="team.assets:manage" data-rare data-g="1">Select</button>
               <button class="btn btn-sm" id="astBills" type="button" data-need="team.assets:manage" data-rare data-g="2" hidden>Match Bukku bills</button>
+              <button class="btn btn-sm" type="button" data-rare data-g="1" data-tool="astqr" data-need="team.assets:work">Print QR sheet</button>
               <button class="btn btn-sm" type="button" data-rare data-g="1" data-set-card="people:assets" data-need="team.settings:work">Settings</button>
               <button class="btn btn-sm btn-primary" id="astAdd" type="button" hidden><svg aria-hidden="true" data-ic="plus"></svg>Add asset</button>
             </span>

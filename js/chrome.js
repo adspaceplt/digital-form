@@ -267,17 +267,24 @@
     var mine = lazyAsked[k] = Promise.resolve().then(function () {
       return Promise.all((LAZY[k].first || []).filter(function (d) { return LAZY[d] && d !== k; }).map(lazyOne));
     }).then(function () {
-      return new Promise(function (ok, bad) {
-        var el = document.createElement('script');
-        el.src = LAZY[k].src;
-        el.async = false;
-        el.onload = function () { lazyRan[k] = true; ok(); };
-        el.onerror = function () {
-          if (el.parentNode) el.parentNode.removeChild(el);
-          bad(new Error('Failed to fetch ' + k));
-        };
-        document.body.appendChild(el);
-      });
+      /* A script that did not arrive is asked for once more before the
+         section says the connection failed (2026-12-09: Settings, which
+         fetches eleven, failed twice under load on one lost request). */
+      var load = function (again) {
+        return new Promise(function (ok, bad) {
+          var el = document.createElement('script');
+          el.src = LAZY[k].src;
+          el.async = false;
+          el.onload = function () { lazyRan[k] = true; ok(); };
+          el.onerror = function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+            if (again) { setTimeout(function () { load(false).then(ok, bad); }, 400); return; }
+            bad(new Error('Failed to fetch ' + k));
+          };
+          document.body.appendChild(el);
+        });
+      };
+      return load(true);
     });
     mine.catch(function () { if (lazyAsked[k] === mine) delete lazyAsked[k]; });
     return mine;
