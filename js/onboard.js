@@ -243,7 +243,7 @@
     team.m = m; team.host = host; team.live = live;
     if (!team.rec || team.rec.member !== m.id) team.rec = null;
     host.innerHTML = '<div class="panel mrec-card onb-card"><div class="msg" id="onbMsg"></div><div id="onbBox"></div></div>';
-    if (!team.rec) UI.skeleton($('onbBox'), 4);
+    if (!team.rec) UI.skeleton($('onbBox'), 4); else paint();
     rpc('onboarding_get', { p_member: m.id }).then(function (r) {
       if (!live()) return;
       var d = r.data || {};

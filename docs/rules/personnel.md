@@ -15,7 +15,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   nowhere until a save); a saved value always wins; Full Name as per NRIC is
   never prefilled from the portal name.
 - `team.personnel` is a granted part (an admin tool, Manage alone) under
-  Team: a colleague's record draws a Personnel tab only there; the
+  Team: a colleague's Profile draws the employee record as a part only
+  there (`paneTeam(m, host, live, people, shown)`, `shown` the facts the
+  Profile says above it, never drawn twice; 2026-12-09); the
   colleague fills their own in My records, behind `perf_mine_gate()`,
   declared by the consent tick and their typed name (`personnel_save_mine`:
   `incomplete` with `missing`, `no-consent`, `bad-name`). Request employee

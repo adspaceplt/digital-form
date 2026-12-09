@@ -674,8 +674,8 @@
       if (f.type === 'date') {
         return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '"' + req + '>' + esc(label) + '</label>' +
           '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" type="date">' +
-          /* The join date saved to Personnel: its tick under its field. */
-          (f.name === 'join date' ? '<label class="tickline" id="ndKeepJoinRow" hidden><input type="checkbox" id="ndKeepJoin" checked> <span>Save to Personnel</span></label>' : '') +
+          /* The join date saved to the employee record on Profile: its tick under its field. */
+          (f.name === 'join date' ? '<label class="tickline" id="ndKeepJoinRow" hidden><input type="checkbox" id="ndKeepJoin" checked> <span>' + esc(W.line.saveToProfile) + '</span></label>' : '') +
           '</div></div>';
       }
       if (f.type === 'paragraph') {
@@ -815,7 +815,7 @@
     });
   }
   /* What the sheet typed that the colleague's record lacks (the NRIC, the
-     join date), saved to the record at Issue while Save to Personnel is
+     join date), saved to the record at Issue while Save to Profile is
      ticked, so it is typed once (QR, 2026-12-09). Drawn only where the
      viewer may write Personnel; the save is Personnel's own. */
   function ndKeeps(t, v) {
@@ -829,6 +829,7 @@
   function ndKeepRow() {
     var t = ndTpl(), mb = ndMember(), k = t && mb ? ndKeeps(t, ndValues()) : null, j = $('ndKeepJoinRow');
     $('ndKeepRow').hidden = !(k && k.nric);
+    $('ndKeepRow').querySelector('[data-line]').textContent = W.line.saveToProfile;
     if (j) j.hidden = !(k && k.join);
   }
   function ndKept(keep) {
@@ -1009,7 +1010,7 @@
       ndKeep(v.member, keep).then(function (kept) {
         var warn = d.shareFail || !kept;
         if (done) done(d.serial + (d.repeat ? ' was already issued.' : ' issued.') + (d.shareFail ? ' Not shared. Share it from its ⋯.' : '') +
-          (kept ? '' : ' Not saved to Personnel. Please enter it there.'), warn ? 'warn' : 'ok');
+          (kept ? '' : ' ' + W.line.notSavedToProfile), warn ? 'warn' : 'ok');
         /* Once issued, the document's record: its next step and its track. */
         record({ id: d.id, done: done });
       });

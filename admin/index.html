@@ -154,6 +154,8 @@
     /* A colleague who left (FORMER COLLEAGUES, 2026-12-08): Team's status and
        an HR letter's colleague say it alike. */
     former: 'Former',
+    saveToProfile: 'Save to Profile',
+    notSavedToProfile: 'Not saved to the colleague\'s Profile. Please add it on their Profile.',
     /* Team email reminders (2026-12-05): a colleague's three choices, in
        the account menu and as Settings' default for each colleague. */
     mailRemind: [['nopush', 'Only without phone notifications'], ['on', 'On'], ['off', 'Off']],
@@ -7173,7 +7175,7 @@ raya-2026        https://example.com/raya"></textarea>
               <select class="select" id="ndMember" aria-required="true"></select></div>
             <div id="ndNricWrap" hidden><label class="field-label" for="ndNric">NRIC</label>
               <input class="input" id="ndNric" maxlength="20" data-nric autocomplete="off" spellcheck="false">
-              <label class="tickline" id="ndKeepRow" hidden><input type="checkbox" id="ndKeep" checked> <span>Save to Personnel</span></label></div>
+              <label class="tickline" id="ndKeepRow" hidden><input type="checkbox" id="ndKeep" checked> <span data-line="saveToProfile"></span></label></div>
           </div>
           <label class="tickline" id="ndShareRow" hidden><input type="checkbox" id="ndShare" checked> <span id="ndShareWord">Share with the colleague</span></label>
         </section>
