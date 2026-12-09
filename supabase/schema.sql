@@ -103773,7 +103773,7 @@ begin
         'days', greatest(v_today - (t.publish_at at time zone public.agency_tz())::date, 0),
         'open', jsonb_build_object('kind', 'task', 'id', t.id)))
       from public.ops_tasks t
-      join public.ops_workflow_stages s on s.workflow_id = t.workflow_id and s.key = t.stage_key
+      join public.ops_workflow_stages s on s.id = t.stage_id
       left join public.ops_engagements e on e.id = t.engagement_id
       left join public.clients c on c.id = t.client_id
      where s.stage_group in ('client_review', 'waiting') and t.publish_at is not null and t.live_at is null
