@@ -1824,7 +1824,7 @@
     return f.prefix + n;
   }
   var IDS_SAID = { denied: window.ADspaceWords.line.noSettings, 'bad-separator': 'Choose a separator.',
-    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'prefix-taken': 'Another number already uses this prefix. Choose another prefix.', 'bad-width': 'Choose 2 to 6 digits.',
+    'bad-prefix': 'Enter a prefix of 1 to 6 capital letters.', 'prefix-taken': 'This prefix is already in use. Choose another prefix.', 'bad-width': 'Choose 2 to 6 digits.',
     'bad-next': 'Enter a next number of 1 or more.', 'bad-pattern': 'Enter a job reference of up to 40 characters that includes {creator} and {campaign}.',
     'bad-request-pattern': 'Enter a payment details reference of up to 40 characters that includes {creator} and {nnn}.' };
   /* ---- Creator payments sheet (2026-11-09) ----------------------------------

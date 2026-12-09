@@ -105021,8 +105021,8 @@ begin
   if v_code is null or v_code is not distinct from v_was or coalesce(v_other, '') = '' then return new; end if;
   if v_code ~ ('^' || v_other || '[0-9]+$') then
     raise exception '%', case when tg_table_name = 'clients'
-      then v_other || ' numbers are Supplier IDs. Use a Client ID.'
-      else v_other || ' numbers are Client IDs. Use a Supplier ID.' end
+      then v_other || ' is the Supplier ID prefix. Enter a Client ID.'
+      else v_other || ' is the Client ID prefix. Enter a Supplier ID.' end
       using errcode = '23514', hint = 'code-kind';
   end if;
   return new;
