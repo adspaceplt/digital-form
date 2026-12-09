@@ -3390,10 +3390,7 @@
     }
     moveStage(c, to, null);
   });
-  /* The next Client ID in its series (Settings, Reference prefixes),
-     read from the database across every client (a colleague who sees
-     their own clients alone cannot count the rest); none offered where it
-     cannot answer. */
+  /* The next Client ID, counted by the database across every client. */
   function nextClientCode(then) {
     db.rpc('client_code_next').then(function (r) {
       then(r && !r.error && typeof r.data === 'string' ? r.data : '');

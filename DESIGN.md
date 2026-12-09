@@ -265,7 +265,19 @@ Moved to `docs/rules/copy.md` (Copy and How copy is drafted), printed on the fir
      a stated `on delete`; a name, email, code or number is display only,
      never a key. A person is found by their account (`auth.uid()`), a
      colleague by `team_members.id`; a "by whom" field keeps the id beside
-     the name it shows.
+     the name it shows. One id, others link to it, as global > parent >
+     child is for the screen (QR, 2026-12-08): a global list, setting or
+     template is one row with one uuid; a parent links to it by that id; a
+     child record links and never copies; a key a person reads as one thing
+     (a code, a registered name) is held unique by the database, per kind.
+     A copy beside an id stands only as one of five exceptions, each said
+     by its column's comment: an issued document's as-issued copy
+     (`snapshot:`); a log's name as it was, or a recorded decision's id
+     past its parent (`history:`); another system's id, stored once and
+     unique (`external:`); a short fixed value set the code relies on, a
+     check constraint (only a list the agency edits is a table); a cache
+     its stamp writes from the id (`derived:`). A "by whom" name
+     `whom_ids` stamps is the first layer's own pair.
   2. Agency: every agency value (name, legal details, domains, mailboxes,
      numbering, tax, country) is read from the agency profile through its
      one read path, never typed.

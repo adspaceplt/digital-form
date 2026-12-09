@@ -250,6 +250,10 @@ is empty and only shrinks (`--write` refuses to add).
 - An agency value, agency wording or a lookup by name is never added in
   code: `brandguard`, `contentguard` and `idguard` hold their baselines,
   which only shrink (`docs/MAP.md` §F).
+- A new id or reference column holds its foreign key, and a name is never
+  copied beside an id, but as one of DESIGN.md §7 layer 1's five
+  exceptions marked by its column comment: `idguard` and `copyguard` hold
+  their baselines, which only shrink.
 - A word table holds one key a word: a new field's label takes a key of
   its own, grepped in the table first.
 - A function's name is declared once in its script: a second declaration

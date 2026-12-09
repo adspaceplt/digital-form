@@ -46,7 +46,7 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 | Client → Quotation | LINKED | `quotations.client_id` FK | schema.sql:19694 | — |
 | Quotation → its versions | LINKED (2026-12-08) | `quotation_versions.quotation_id` FK (cascade), one row a saved edit (R0…Rn); `quotations.merged_into` FK to the quotation an old -Rn row folded into; `revision`, `revised_at` | schema.sql:104571-104592, :104599-104600; migrations 2026-12-09-quotation-one-number.sql, -revisions-folded.sql | One number for life; old -Rn refs kept in `quotation_refs_kept` |
 | Quotation → Service line | LINKED | `client_services.quotation_id` FK, written by `quotation_offer` / `quotation_review` | schema.sql:19740; :70405 | Lines can be added by hand with `quotation_id` null |
-| Quotation renews a Service line | LINKED (no FK) | A quotation line's `renews` holds the line's uuid inside `lines` jsonb, checked against the client's confirmed lines; on review the line takes the new `tenure`, `start_on` and **`quotation_id = q.id`** | schema.sql:40705-40707, :43020, :61188-61196 | The line leaves its first quotation (see Gaps, risk 1) |
+| Quotation renews a Service line | LINKED (2026-12-09) | A quotation line's `renews` names the line in `lines` jsonb, checked against the client's confirmed lines not yet continued; on review a new line of the renewing quotation, `client_services.renews_id` FK (set null), one live continuation a line | `quotation_review`, `quote_client_extras` | The line renewed keeps its quotation, dates, rate and tenure |
 | Service line → Month | LINKED (2026-11-28) | `ops_engagements.service_line_id` FK (set null); chosen in New month; backfilled by date overlap (`start_on` + `tenure`) | schema.sql:66030, :66233; js/ops.js:7873, :8369-8385 | A month may still hold none; nothing is refused (closed loop on hold) |
 | Client → Month | LINKED | `ops_engagements.client_id` FK; `period` text `YYYY-MM`, unique (client_id, period) | schema.sql:4152-4175 | — |
 | Month → Content Review set | LINKED (2026-11-28) | `batches.engagement_id` FK; `month_link_follow` copies the month's `period` onto the set, or finds the month by client + period when none is chosen | schema.sql:66032, :66048-66085 | The fallback is a date match |
@@ -85,11 +85,11 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 
 | Date | Where | Status |
 |---|---|---|
-| A service line's start | `client_services.start_on` **text** (`YYYY-MM-DD`, older `YYYY-MM`) | One source, copied from the quotation line's `start` at offer and renewal. Two formats; readers disagree on which they accept (`quotation_start` takes both, `work_order_period` only the full date) |
+| A service line's start | `client_services.start_on` text, a full day alone (`client_services_start_on_day`, 2026-12-09) | One source, copied from the quotation line's `start` at offer and renewal |
 | A service line's length | `client_services.tenure` | Copy of the quotation line's `months` / `totals.term` at offer; `quotation_cycles` re-reads the quotation, not the line, so a hand-edited tenure and the invoice cycles can disagree |
 | A quotation's preferred start | `quotations.commence_on`; `clients.commence_on` | Copy: the client's value was copied once onto its latest website quotation; the client column stays, read by nothing, for a later drop. **Two copies** |
 | A quotation's start for invoices | `quotation_start(q)` = earliest line `start_on` | Derived, not stored |
-| A quotation's start for its work order | `work_order_period(q)` = `commence_on`, else line `start_on`, else review day | Derived, then **stored** as `work_orders.period_start/end` and editable. Can disagree with the invoice cycles' start |
+| A quotation's start for its work order | `work_order_period(q)` = `quotation_start`, else `commence_on`, else review day | Derived; stored as `work_orders.period_start/end` by `work_order_save` and kept on it by `work_order_period_follow` (2026-12-09); read only |
 | Invoice cycle | `quotation_invoices.cycle` int | No date stored; dated from `quotation_start` at read |
 | A quotation's date | `quotations.issued_at` (moves to the last edit), `revised_at`, `valid_until`; each version's own in `quotation_versions` | `revised_at` is a copy of the latest version; the versions are the history |
 | The month | `ops_engagements.period` text `YYYY-MM` | One source |
@@ -102,9 +102,9 @@ Schema lines are `supabase/schema.sql` (last definition cited). Checked at HEAD 
 | Hand over | `access_handovers.starts_on/ends_on` | One source |
 
 **Gaps (soft or unlinked, by risk)**
-1. A renewal re-points `client_services.quotation_id` to the renewing quotation (schema.sql:61193). The first quotation's `quotation_start` and invoice cycles no longer see the line; an invoice cycle not yet made there can meet `no-start`. The line's `start_on`, rate and tenure are overwritten in place, so months already tied to it by `service_line_id` fall outside its new dates and the old term is kept only as a note.
-2. One quotation, two starts: the work order reads `commence_on` first, the invoices read the lines' `start_on`. The stored work-order period can drift from both.
-3. `client_services.start_on` is text in two formats, filtered by regex in every reader; a `YYYY-MM` line is dropped by some readers and kept by others.
+1. Closed 2026-12-09: a renewal is a new line naming the line it continues (`renews_id`); the line renewed keeps its quotation and dates.
+2. Closed 2026-12-09: one start a quotation, the lines', read by the work order and the invoices alike.
+3. Closed 2026-12-09: a line's start is a full day alone.
 4. `video_scripts.period` beside `engagement_id` with no trigger: the code's month and the linked month can disagree.
 5. Leaving is three fields (`left_on`, `inactive_at`, `active`).
 6. Months matched by date: a set with no month chosen, every report's month, the service-line backfill, feedback → Performance.
