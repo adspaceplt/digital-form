@@ -832,12 +832,34 @@
     if (el.value) fix();
   }
 
+  /* A box that takes an NRIC or a passport (`data-nric`): an NRIC is laid
+     out XXXXXX-XX-XXXX as typed and on leaving (`ADspaceWords.nric`), a
+     passport left as typed (QR, 2026-12-09). */
+  function nricFix(el, whole) {
+    var W = window.ADspaceWords, v = el.value, next = whole ? W.nric(v.trim()) : W.nricTyped(v);
+    if (next === v) return;
+    var end = el.selectionStart == null || el.selectionStart === v.length;
+    el.value = next;
+    try { if (end && document.activeElement === el) el.setSelectionRange(next.length, next.length); } catch (e) {}
+  }
+  /* Listened for on the document, so a box drawn later is held too. */
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (el && el.matches && el.matches('input[data-nric]') && !e.isComposing && !/^delete/.test(e.inputType || '')) nricFix(el, false);
+  }, true);
+  document.addEventListener('focusout', function (e) {
+    var el = e.target;
+    if (el && el.matches && el.matches('input[data-nric]')) nricFix(el, true);
+  }, true);
+  function holdNric(el) { if (el.value) nricFix(el, true); }
+
   function scan(root) {
     Array.prototype.forEach.call((root || document).querySelectorAll('input[type="date"], input[type="month"], input[type="datetime-local"]'), floor);
     Array.prototype.forEach.call((root || document).querySelectorAll('input[type="date"]'), dmy);
     Array.prototype.forEach.call((root || document).querySelectorAll('[aria-required="true"]'), req);
     Array.prototype.forEach.call((root || document).querySelectorAll('input[data-hint]'), hint);
     Array.prototype.forEach.call((root || document).querySelectorAll('input[data-shape]'), holdShape);
+    Array.prototype.forEach.call((root || document).querySelectorAll('input[data-nric]'), holdNric);
     Array.prototype.forEach.call((root || document).querySelectorAll('select[data-seg]'), upgrade);
     Array.prototype.forEach.call((root || document).querySelectorAll('details.fmore'), fold);
     /* Every strip slides: the view strips, a record's panes and a route's

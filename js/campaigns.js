@@ -1123,7 +1123,7 @@
           (cur.decided_at ? fact(cur.status === 'declined' ? 'Declined' : 'Approved', day(cur.decided_at) + (cur.decided_by ? ' by ' + cur.decided_by : '')) : '') +
           fact('Reason', cur.status === 'declined' ? cur.note : '') +
           fact('Billing as', PAY_KIND[cur.bill_kind]) +
-          fact(cur.bill_kind === 'brn' ? 'Business Registration No.' : cur.bill_kind === 'passport' ? 'Passport No.' : 'NRIC No.', cur.id_no || 'Ending ' + cur.id_end) +
+          fact(cur.bill_kind === 'brn' ? 'Business Registration No.' : cur.bill_kind === 'passport' ? 'Passport No.' : 'NRIC No.', (cur.bill_kind === 'brn' || cur.bill_kind === 'passport' ? cur.id_no : window.ADspaceWords.nric(cur.id_no || '')) || 'Ending ' + cur.id_end) +
           fact('Legal name', cur.legal_name) +
           fact('TIN', cur.tin) +
           (cur.address ? fact('Billing address', cur.address) :
@@ -1893,7 +1893,7 @@
           cur.changes.map(esc).join('<br>') + '</dd></div></dl></section>' : '') +
         '<section class="fsec"><h4 class="fsec-h">Billing</h4><dl class="ovfacts">' +
           fact('Billing as', PAY_KIND[cur.bill_kind]) +
-          fact(cur.bill_kind === 'brn' ? 'Business Registration No.' : cur.bill_kind === 'passport' ? 'Passport No.' : 'NRIC No.', cur.id_no || 'Ending ' + cur.id_end) +
+          fact(cur.bill_kind === 'brn' ? 'Business Registration No.' : cur.bill_kind === 'passport' ? 'Passport No.' : 'NRIC No.', (cur.bill_kind === 'brn' || cur.bill_kind === 'passport' ? cur.id_no : window.ADspaceWords.nric(cur.id_no || '')) || 'Ending ' + cur.id_end) +
           fact('Legal name', cur.legal_name, was && was.legal_name !== cur.legal_name) +
           fact('TIN', cur.tin) + fact('Billing address', cur.address, was && was.address !== cur.address) + '</dl></section>' +
         '<section class="fsec"><h4 class="fsec-h">Payment</h4><dl class="ovfacts">' +
