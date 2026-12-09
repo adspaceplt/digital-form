@@ -2558,6 +2558,11 @@
     $('tmUntilRow').hidden = former;
     $('tmInviteLine').hidden = former || !may('team.invite', 'work');
     if (former && !$('tmLeft').value) $('tmLeft').value = todayMy();
+    /* A former colleague is added to be named in an HR letter, which reads
+       their position: More details opens on it, and it is asked for (QR,
+       2026-12-09: the role was left behind the fold). */
+    if (former) $('tmMore').open = true;
+    $('tmDesig').setAttribute('aria-required', String(former));
   }
   $('tmStatus').addEventListener('change', paintStatus);
   ['input', 'change'].forEach(function (ev) {
