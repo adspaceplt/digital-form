@@ -572,7 +572,7 @@
   function voiceSaid(o, k) {
     var v = (o.voice || {})[k];
     if (!v || !v.length) return '';
-    return 'Voice screening: ' + v.map(function (x) { return x.rating + '/5 on Q' + x.q; }).join(', ');
+    return 'Voice screening: ' + v.map(function (x) { return 'question ' + x.q + ', ' + x.rating + ' of 5'; }).join(', ');
   }
   function score() {
     var c = state.rec, o = state.outcome, sh = $('hivSheet');

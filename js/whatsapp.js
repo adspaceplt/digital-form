@@ -108,7 +108,7 @@
     'bad-file': 'The PDF could not be attached. Please try again.',
     'needs-update': window.ADspaceWords.line.notYet,
     'nothing-overdue': 'These invoices are no longer overdue in Bukku. Nothing was sent.',
-    'wa-overdue-template': 'This template does not include the invoices and the amount. Choose another template in Settings, WhatsApp templates.',
+    'wa-overdue-template': 'This template does not include the invoices and the amount. Choose another template in Settings › WhatsApp templates.',
     'bukku-not-set-up': window.ADspaceWords.line.bukkuNotSetUp,
     'bukku-token': window.ADspaceWords.line.bukkuDown,
     'bukku-unreachable': window.ADspaceWords.line.bukkuNoAnswer,
