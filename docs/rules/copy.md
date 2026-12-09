@@ -284,3 +284,4 @@ screenshotted, and the push names any line it could not settle.
 13. **A second reader.** The writer's own read is not the check: before
    merge the `/copy-review` skill hands the change's new words, with this
    section alone, to a reader who did not write them (CLAUDE.md §1).
+- A label that names a group of data says what it holds in everyday words, never an invented category: Billing and invoices (client billing details, invoice amounts, payments and payment links), never Client money; Billing and bank details, never Sensitive details (QR, 8 Dec 2026; `tests/words.js` RETIRED). The copy review reads every such label.

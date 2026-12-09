@@ -28,6 +28,7 @@
  * names it; a non-2xx is kept for a malformed request.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { platformsOf, platformRow, platformWord } from '../_shared/platforms.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
@@ -35,8 +36,8 @@ import { prompts, promptRefusal } from '../_shared/prompts.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
-/* The placements Content Review offers (js/admin.js PLACEMENTS). */
-const PLATFORM: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', xhs: 'rednote' };
+/* The placements Content Review offers (js/admin.js PLACEMENTS): the
+   platform by its key, named by Settings' one list (`_shared/platforms.ts`). */
 const FORMAT: Record<string, string> = {
   feed: 'feed post', carousel: 'carousel', reel: 'short video (Reels)', story: 'Story', multi: 'multi-photo post', note: 'post'
 };
@@ -73,7 +74,6 @@ Deno.serve(async (req) => {
   const setId = String(body && body.set_id || '');
   if (!/^[0-9a-f-]{36}$/i.test(setId)) return json({ error: 'bad-request' }, 400, origin);
   const [platKey, fmtKey] = String(body && body.placement || 'instagram:feed').split(':');
-  const platform = PLATFORM[platKey] || 'Instagram';
   const format = FORMAT[fmtKey] || 'post';
   /* One caption a post (2026-10-10), in one of four languages; an older
      page's English with its Chinese tick reads as English and Chinese. */
@@ -90,6 +90,9 @@ Deno.serve(async (req) => {
 
   const may = await db.rpc('allowed', { p_section: 'review.sets', p_level: 'work' });
   if (may.error || may.data !== true) return json({ error: 'denied' }, 200, origin);
+  /* A cover is no platform: it is written as Instagram's, as before. */
+  const plats = await platformsOf(db);
+  const platform = platformWord(plats, platformRow(plats, platKey) ? platKey : 'instagram');
   /* Its prompts from the template store, before a press is counted. */
   let P: Record<string, string>;
   try { P = await prompts(db, [SYSTEM, SAFE]); }

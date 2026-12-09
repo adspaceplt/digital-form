@@ -1526,7 +1526,7 @@
     if (key === 'team.analytics' && !analyticsOn()) return 0;
     var acc = me.access || {};
     /* Client billing, creator payments and supplier bank details answer
-       only where Sensitive details is on; the two payment parts follow
+       only where Billing and bank details is on; the two payment parts follow
        their section. */
     if (SENSITIVE[key] && !me.sensitive_on) return 0;
     var lv = acc[key];
@@ -3713,9 +3713,9 @@
     'team.edited':           ['Team member edited', '', 'team'],
     'team.invited':          ['Invitation sent', '', 'team'],
     'team.revealed':         ['Personal detail shown', '', 'team'],
-    'team.group_added':      ['User group added', 'is-ok', 'team'],
-    'team.group_changed':    ['User group changed', 'is-warn', 'team'],
-    'team.group_removed':    ['User group removed', 'is-danger', 'team'],
+    'team.group_added':      ['Role added', 'is-ok', 'team'],
+    'team.group_changed':    ['Role changed', 'is-warn', 'team'],
+    'team.group_removed':    ['Role removed', 'is-danger', 'team'],
     /* Company assets (2026-12-05): each act on the register, under Team. */
     'asset.added':           ['Asset added', 'is-ok', 'team'],
     'asset.edited':          ['Asset edited', '', 'team'],
@@ -5019,7 +5019,7 @@
         { name: 'lang', label: 'Caption language', choices: CAP_LANGS,
           value: ['en', 'ms', 'zh'].indexOf(pre.lang) > -1 ? pre.lang : 'en' }
       ];
-      if (plat === 'xhs') fields.push({ name: 'safe', label: 'rednote safe mode', tick: true, value: false });
+      if (plat === 'xhs') fields.push({ name: 'safe', label: window.ADspaceAPI.platformWord('xhs') + ' Safe Mode', tick: true, value: false });
       fields.push({ name: 'notes', label: 'Notes for the caption', rows: 3, required: false,
         placeholder: 'What the post is about, the offer, the call to action',
         value: capNotes(o.notesKey) || pre.brief });
@@ -7445,16 +7445,18 @@
        2026-11-26). */
     tax: { title: 'Tax and terms', keys: TAX_KEYS.map(function (k) { return k.concat(SET_TAX_WORD[k[0]]); }),
       notes: { term_24: 'A positive figure adds to the price. A negative figure is a discount.' } },
-    due: { title: 'Due dates', keys: [['report_due_days', 'Report due', 'due', '', 'Report', per('day')],
-      ['revision_due_days', 'Client revision due', 'due', '', 'Revision', per('working day')],
-      ['approval_reminder_days', 'Approval reminder after', 'due', '', 'Approval reminder', per('day')],
+    /* Deadlines (the Settings review R1, QR 2026-12-09): the due dates
+       and the priority deadlines, one sheet, each part under its heading. */
+    due: { title: 'Deadlines', keys: [['report_due_days', 'Report due', 'due', 'Due dates', 'Report', per('day')],
+      ['revision_due_days', 'Client revision due', 'due', 'Due dates', 'Revision', per('working day')],
+      ['approval_reminder_days', 'Approval reminder after', 'due', 'Due dates', 'Approval reminder', per('day')],
       /* How far back a new task's dates may go (2026-11-10). */
-      ['task_past_days', 'Past dates on new tasks', 'back', '', 'Past dates', per('day')],
+      ['task_past_days', 'Past dates on new tasks', 'back', 'Due dates', 'Past dates', per('day')],
       /* How far back a stage move may be dated (2026-11-19). */
-      ['stage_back_days', 'Past dates on stage moves', 'sback', '', 'Past dates on stage moves', per('day')]] },
-    priority: { title: 'Priority deadlines', keys: [['priority_urgent_hours', 'Urgent', 'hours', '', 'Urgent', per('hour')],
-      ['priority_high_hours', 'High', 'hours', '', 'High', per('hour')],
-      ['priority_medium_hours', 'Medium', 'hours', '', 'Medium', per('hour')]] },
+      ['stage_back_days', 'Past dates on stage moves', 'sback', 'Due dates', 'Past dates on stage moves', per('day')],
+      ['priority_urgent_hours', 'Urgent', 'hours', 'Priority deadlines', 'Urgent', per('hour')],
+      ['priority_high_hours', 'High', 'hours', 'Priority deadlines', 'High', per('hour')],
+      ['priority_medium_hours', 'Medium', 'hours', 'Priority deadlines', 'Medium', per('hour')]] },
     /* Morning watch (2026-12-01): the Dashboard's Needs you today, found
        each working morning at its time; a client with no contact and a
        content set waiting on the client join it after their days. */
@@ -7480,15 +7482,18 @@
     /* Damage and loss (COMPANY ASSETS 2, 2026-12-06): what the colleague
        pays by cause, capped at the current value; who decides; the dispute
        window; the salary deduction's limits; the yearly check. */
-    astpay: { title: 'Colleague pays, by cause', keys: [['asset_pay_wear', 'Fair wear', 'pcti', '', 'Fair wear', pctOf],
-      ['asset_pay_accident', 'Accident', 'pcti', '', 'Accident', pctOf],
-      ['asset_pay_negligence', 'Negligence', 'pcti', '', 'Negligence', pctOf],
-      ['asset_pay_loss', 'Loss', 'pcti', '', 'Loss', pctOf]],
-      notes: { asset_pay_loss: 'Percentage of the cost, up to the current value.' } },
-    astdispute: { title: 'Dispute window', keys: [['asset_dispute_days', 'From the decision', 'dispw', '', 'Dispute window', per('day')]] },
-    astdeduct: { title: 'Salary deduction', keys: [['asset_deduct_months', 'Maximum months', 'dmon', '', 'Maximum months', per('month')],
-      ['asset_deduct_max', 'Maximum per month', 'rm', '', 'Maximum per month', function (v) { return AGENCY.currency_sign + ' ' + v; }]],
-      notes: { asset_deduct_max: 'Never above half of monthly wages with every other deduction (Employment Act 1955). That limit cannot be raised.' } },
+    /* Charges and deductions (the Settings review R1): what the colleague
+       pays by cause, the dispute window and the salary deduction's limits,
+       one sheet. */
+    astpay: { title: 'Charges and deductions', keys: [['asset_pay_wear', 'Fair wear', 'pcti', 'Colleague pays, by cause', 'Fair wear', pctOf],
+      ['asset_pay_accident', 'Accident', 'pcti', 'Colleague pays, by cause', 'Accident', pctOf],
+      ['asset_pay_negligence', 'Negligence', 'pcti', 'Colleague pays, by cause', 'Negligence', pctOf],
+      ['asset_pay_loss', 'Loss', 'pcti', 'Colleague pays, by cause', 'Loss', pctOf],
+      ['asset_dispute_days', 'From the decision', 'dispw', 'Dispute window', 'Dispute window', per('day')],
+      ['asset_deduct_months', 'Maximum months', 'dmon', 'Salary deduction', 'Maximum months', per('month')],
+      ['asset_deduct_max', 'Maximum per month', 'rm', 'Salary deduction', 'Maximum per month', function (v) { return AGENCY.currency_sign + ' ' + v; }]],
+      notes: { asset_pay_loss: 'Percentage of the cost, up to the current value.',
+        asset_deduct_max: 'Never above half of monthly wages with every other deduction (Employment Act 1955). That limit cannot be raised.' } },
     astcheck: { title: 'Yearly check', keys: [['asset_check_month', 'Opens in month', 'chkm', '', 'Opens in month', function (v) { return Number(v) ? window.ADspaceClock.LONG[Number(v) - 1] : 'never'; }],
       ['asset_check_days', 'Days to answer', 'chkd', '', 'Days to answer', per('day')]],
       notes: { asset_check_month: '0 turns this off.' } },
@@ -7502,10 +7507,12 @@
     /* The database plan Usage measures against (2026-12-07: shown, never editable). */
     dbplan: { title: 'Database plan', keys: [['plan_db_mb', 'Size', 'dbmb', '', 'Database plan', function (v) { return v + ' MB'; }],
       ['plan_db_alert_pct', 'Alert at', 'dbal', '', 'Alert at', pctOf]] },
-    reach: { title: 'Reach allowance', keys: [['reach_allowance_pct', 'Allowed difference from Meta\'s reach', 'allow', '', 'Reach within', pctOf]] },
     /* The Meta Malaysia benchmarks the Brand analysis weighs a budget
        against (2026-10-15, the client analysis playbook). */
+    /* The reach allowance the report audit reads with the benchmarks
+       (the Settings review R1): its own heading in the one sheet. */
     bench: { title: 'Ad benchmarks', keys: [
+      ['reach_allowance_pct', 'Allowed difference from Meta\'s reach', 'allow', 'Reach', 'Reach within', pctOf],
       ['bench_cpr_low', 'Tier 1 from', 'rm', 'Property cost per result', 'Tier 1 from ' + AGENCY.currency_sign, String],
       ['bench_cpr_mid', 'Tier 2 from', 'rm', 'Property cost per result', 'Tier 2 from ' + AGENCY.currency_sign, String],
       ['bench_cpr_high', 'Tier 3 from', 'rm', 'Property cost per result', 'Tier 3 from ' + AGENCY.currency_sign, String],
@@ -7525,8 +7532,6 @@
     /* How long health data is kept (2026-10-18, Team audit 12): PDPA 2010. */
     /* The longest an overseas approval runs, and how often a waiting request
        reminds the admins (2026-10-24). */
-    abroadays: { title: 'Overseas approval', keys: [['abroad_days', 'Longest approval period', 'away', '', 'Up to', per('day')],
-      ['abroad_remind_hours', 'Reminder every', 'every', '', 'Reminder every', per('hour')]] },
     /* A colleague's sign-in unused this long is signed out each night
        (2026-11-20, `team_sessions_idle_end`). */
     /* OUTSTATION RECORD (2026-11-23): the office every trip starts and
@@ -7554,7 +7559,12 @@
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
       }] } },
     leavenotice: { title: 'Leave notice', keys: [['leave_notice_days', 'Apply for leave at least', 'leave', '', 'Leave notice', function (v) { return setPlural(v, 'day', 'days') + ' ahead'; }]] },
-    idle: { title: 'Signed-in devices', keys: [['session_idle_days', 'Signed out after', 'idle', '', 'After', function (v) { return setPlural(v, 'day', 'days') + ' unused'; }]] },
+    /* Sign-in and devices (the Settings review R1): how long an unused
+       sign-in lasts, and the longest an overseas approval runs and how
+       often a waiting request reminds the admins (2026-10-24). */
+    idle: { title: 'Sign-in and devices', keys: [['session_idle_days', 'Signed out after', 'idle', 'Signed-in devices', 'After', function (v) { return setPlural(v, 'day', 'days') + ' unused'; }],
+      ['abroad_days', 'Longest approval period', 'away', 'Overseas approval', 'Up to', per('day')],
+      ['abroad_remind_hours', 'Reminder every', 'every', 'Overseas approval', 'Reminder every', per('hour')]] },
     /* Hidden personal details (2026-11-25): how long a value shown on an
        employee record stays shown (js/personnel.js). */
     reveal: { title: 'Hidden personal details', keys: [['reveal_seconds', 'Hidden again after', 'reveal', '', 'Hidden again after', function (v) { return setPlural(v, 'second', 'seconds'); }]] },
@@ -7663,7 +7673,15 @@
     /* Every figure here is dated in app_settings, so each sheet asks the
        day it applies from (the Settings review, 2026-11-26: From read as
        a sender). */
-    var fields = [{ name: 'from', label: 'Applies from', type: 'date', value: day, min: day, required: true }].concat(spec.keys.map(function (k) {
+    /* A part saved by its own function rides in the same sheet (the
+       Settings review R1, 2026-12-09: Voice screening's settings with its
+       timings, Creator payments with its sheet): `more.fields` before the
+       figures (`at: 'start'`, Applies from then heading the figures under
+       `more.head`) or after them, `more.check` and `more.save` its own. */
+    var more = spec.more || null;
+    var dated = { name: 'from', label: 'Applies from', type: 'date', value: day, min: day, required: true };
+    if (more && more.at === 'start' && more.head) dated.head = more.head;
+    var fields = [dated].concat(spec.keys.map(function (k) {
       var s = k[3] || '', at = seen[s] = (seen[s] || 0) + 1, n = runs[s];
       /* A named section of three short figures runs three across, so the
          sheet fits a phone (2026-10-15, ux-audit SET-10). */
@@ -7693,8 +7711,9 @@
       prev = s;
       return f;
     }));
+    if (more) fields = more.at === 'start' ? more.fields.concat(fields) : fields.concat(more.fields);
     window.ADspaceConfirm.ask({
-      title: spec.title, go: 'Save', fields: fields, focus: spec.keys[0] && spec.keys[0][0], wait: true,
+      title: spec.title, go: 'Save', fields: fields, focus: more && more.at === 'start' ? undefined : spec.keys[0] && spec.keys[0][0], wait: true,
       /* Each figure the person has not touched shows the value in force on
          the From day, so a day with a planned change opens on that change
          (2026-10-20, SET-1). */
@@ -7721,7 +7740,7 @@
             return setName(k) + ': enter ' + (b[2] ? 'a whole number from ' : '') + setRange(k) + '.';
           }
         }
-        return spec.check ? spec.check(v) : '';
+        return (spec.check && spec.check(v)) || (more && more.check ? more.check(v) : '');
       }
     }, function (v) {
       var vals = {};
@@ -7734,7 +7753,17 @@
         if (x === '' || (at != null && Number(x) === Number(at))) return;
         vals[k[0]] = Number(x);
       });
-      if (!Object.keys(vals).length) { if (spec.msg) msg(spec.msg, 'No change.', 'mute'); return Promise.resolve(''); }
+      /* The part saved by its own function answers null for no change,
+         '' once saved, or its refusal, said in the sheet. */
+      var rest = function (figs) {
+        return (more ? Promise.resolve(more.save(v)) : Promise.resolve(null)).then(function (e) {
+          if (e) return e;
+          if (!figs && e == null) { if (spec.msg) msg(spec.msg, 'No change.', 'mute'); return ''; }
+          if (!figs) { if (spec.msg) msg(spec.msg, 'Saved.', 'ok'); if (spec.done) spec.done(); }
+          return figs ? figs() : '';
+        });
+      };
+      if (!Object.keys(vals).length) return rest(null);
       /* A save that only puts back the figures in force before a planned
          change withdraws it, and says so (2026-10-27, SET-8). */
       var withdrawn = Object.keys(vals).every(function (key) {
@@ -7755,10 +7784,13 @@
         /* Saved: a failed read of the figures afterwards never reads as a
            failed save. */
         return MON.load(true).catch(function () {}).then(function () {
-          var word = ADspaceClock.date(v.from);
-          if (spec.msg) msg(spec.msg, withdrawn ? 'Planned change withdrawn.' : 'Saved. Applies from ' + word + '.', 'ok');
-          if (spec.done) spec.done();
-          return '';
+          var after = function () {
+            var word = ADspaceClock.date(v.from);
+            if (spec.msg) msg(spec.msg, withdrawn ? 'Planned change withdrawn.' : 'Saved. Applies from ' + word + '.', 'ok');
+            if (spec.done) spec.done();
+            return '';
+          };
+          return rest(after);
         });
       }).catch(function (e) { return String((e && e.message) || e); });
     });

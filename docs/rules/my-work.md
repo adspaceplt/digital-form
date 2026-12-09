@@ -182,7 +182,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     (`ops_tasks.priority_at`, stamped by trigger `ops_tasks_priority_at` on
     creation and on every change of level): Urgent 24 hours, High 48,
     Medium 72 (Business settings `priority_{urgent,high,medium}_hours`, as
-    at the day it was set; the Settings page's Priority deadlines). Only
+    at the day it was set; the Settings page's Deadlines). Only
     whoever created the task, My Work Manage or an admin changes it
     (`ops_update_task`, `priority-not-yours`;
     `2026-10-18-priority-set-by-whoever-set-the-task.sql`); Normal
