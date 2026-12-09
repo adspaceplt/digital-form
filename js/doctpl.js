@@ -673,7 +673,10 @@
       }
       if (f.type === 'date') {
         return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '"' + req + '>' + esc(label) + '</label>' +
-          '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" type="date"></div></div>';
+          '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" type="date">' +
+          /* The join date saved to Personnel: its tick under its field. */
+          (f.name === 'join date' ? '<label class="tickline" id="ndKeepJoinRow" hidden><input type="checkbox" id="ndKeepJoin" checked> <span>Save to Personnel</span></label>' : '') +
+          '</div></div>';
       }
       if (f.type === 'paragraph') {
         return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '"' + req + '>' + esc(label) + '</label>' +
@@ -822,12 +825,21 @@
     var join = !held.join && t && holds(t, 'join date') && v.own ? v.own['join date'] || '' : '';
     return nric || join ? { nric: nric, join: join } : null;
   }
+  /* Each tick sits under the field it saves (QR, 2026-12-09). */
   function ndKeepRow() {
-    var t = ndTpl(), mb = ndMember();
-    $('ndKeepRow').hidden = !(t && mb && ndKeeps(t, ndValues()));
+    var t = ndTpl(), mb = ndMember(), k = t && mb ? ndKeeps(t, ndValues()) : null, j = $('ndKeepJoinRow');
+    $('ndKeepRow').hidden = !(k && k.nric);
+    if (j) j.hidden = !(k && k.join);
+  }
+  function ndKept(keep) {
+    var j = $('ndKeepJoinRow');
+    if (!keep) return null;
+    keep = { nric: !$('ndKeepRow').hidden && $('ndKeep').checked ? keep.nric : '',
+      join: j && !j.hidden && $('ndKeepJoin').checked ? keep.join : '' };
+    return keep.nric || keep.join ? keep : null;
   }
   function ndKeep(mb, keep) {
-    if (!keep || $('ndKeepRow').hidden || !$('ndKeep').checked) return Promise.resolve(true);
+    if (!keep) return Promise.resolve(true);
     var fail = function (r) { return !r || r.error || (r.data && r.data.error); };
     return Promise.resolve(db.rpc('personnel_get', { p_member: mb.id })).then(function (r) {
       if (fail(r)) return false;
@@ -967,7 +979,7 @@
   function ndIssue() {
     var g = ndGather(true);
     if (!g) return;
-    var go = $('ndGo'), v = g.v, keep = ndKeeps(g.t, v);
+    var go = $('ndGo'), v = g.v, keep = ndKept(ndKeeps(g.t, v));
     nd.idem = nd.idem || window.ADspaceDocs.idemKey();
     go.disabled = true; go.textContent = 'Issuing…';
     db.rpc('doc_template_issue', {
