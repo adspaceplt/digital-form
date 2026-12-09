@@ -64331,6 +64331,111 @@ language sql immutable set search_path = public as $$
     '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;') $$;
 revoke all on function public.template_esc(text) from public, anon, authenticated;
 
+/* A text's optional parts resolved from its values: {?field}…{/field} kept
+   where the field has a value, {!field}…{/field} where it has none. */
+create or replace function public.template_blocks(p_text text, p_values jsonb) returns text
+language plpgsql immutable set search_path = public as $$
+declare
+  v_src   text := coalesce(p_text, '');
+  v_out   text := '';
+  v_at    int;
+  v_open  text;
+  v_neg   boolean;
+  v_name  text;
+  v_pos   int;
+  v_i     int;
+  v_close text;
+  v_end   int;
+  v_clen  int;
+  v_has   boolean;
+begin
+  loop
+    v_at := regexp_instr(v_src, '\{\s*[?!][^{}]*\}');
+    exit when v_at = 0;
+    v_open := substr(v_src, v_at, regexp_instr(v_src, '\{\s*[?!][^{}]*\}', 1, 1, 1) - v_at);
+    v_neg := substr(btrim(substr(v_open, 2)), 1, 1) = '!';
+    v_name := public.template_norm(regexp_replace(v_open, '^\{\s*[?!]|\}$', '', 'g'));
+    v_out := v_out || left(v_src, v_at - 1);
+    v_src := substr(v_src, v_at + length(v_open));
+    v_pos := 1; v_end := 0; v_clen := 0;
+    loop
+      v_i := regexp_instr(v_src, '\{\s*/[^{}]*\}', v_pos);
+      exit when v_i = 0;
+      v_close := substr(v_src, v_i, regexp_instr(v_src, '\{\s*/[^{}]*\}', v_pos, 1, 1) - v_i);
+      if public.template_norm(regexp_replace(v_close, '^\{\s*/|\}$', '', 'g')) = v_name then
+        v_end := v_i; v_clen := length(v_close); exit;
+      end if;
+      v_pos := v_i + length(v_close);
+    end loop;
+    continue when v_end = 0;
+    v_has := btrim(coalesce(p_values ->> v_name, '')) <> '';
+    if v_has <> v_neg then
+      v_src := left(v_src, v_end - 1) || substr(v_src, v_end + v_clen);
+    else
+      v_src := substr(v_src, v_end + v_clen);
+    end if;
+  end loop;
+  return regexp_replace(v_out || v_src, '\{\s*/[^{}]*\}', '', 'g');
+end $$;
+revoke all on function public.template_blocks(text, jsonb) from public, anon, authenticated;
+
+/* A text filled from its values: its optional parts resolved, then plain
+   and escaped, every field with no value kept as {field} and named in
+   missing. */
+create or replace function public.template_fill(p_text text, p_values jsonb) returns jsonb
+language plpgsql immutable set search_path = public as $$
+declare
+  v_src   text := public.template_blocks(p_text, p_values);
+  v_parts text[] := regexp_split_to_array(v_src, '\{[^{}]*\}');
+  v_names text[];
+  v_i int;
+  v_n text;
+  v_v text;
+  v_t text := '';
+  v_h text := '';
+  v_miss text[] := '{}'::text[];
+begin
+  select coalesce(array_agg(x.m[1] order by x.o), '{}'::text[]) into v_names
+    from regexp_matches(v_src, '\{([^{}]*)\}', 'g') with ordinality as x (m, o);
+  for v_i in 1 .. coalesce(array_length(v_parts, 1), 0) loop
+    v_t := v_t || v_parts[v_i];
+    v_h := v_h || public.template_esc(v_parts[v_i]);
+    if v_i <= coalesce(array_length(v_names, 1), 0) then
+      v_n := public.template_norm(v_names[v_i]);
+      v_v := coalesce(p_values ->> v_n, '');
+      if btrim(v_v) <> '' then
+        v_t := v_t || v_v;
+        v_h := v_h || public.template_esc(v_v);
+      else
+        v_t := v_t || '{' || v_n || '}';
+        v_h := v_h || public.template_esc('{' || v_n || '}');
+        if not (v_n = any (v_miss)) then v_miss := v_miss || v_n; end if;
+      end if;
+    end if;
+  end loop;
+  return jsonb_build_object('text', v_t, 'html', v_h, 'missing', to_jsonb(v_miss));
+end $$;
+revoke all on function public.template_fill(text, jsonb) from public, anon, authenticated;
+
+/* The placeholders a text names, each once, in the order first met; a
+   block's marker names its field. */
+create or replace function public.template_names(p_text text) returns text[]
+language sql immutable set search_path = public as $$
+  select coalesce(array_agg(y.n order by y.f), '{}'::text[])
+    from (select public.template_norm(x.m[1]) as n, min(x.o) as f
+            from regexp_matches(coalesce(p_text, ''), '\{\s*[?!/]?([^{}]*)\}', 'g') with ordinality as x (m, o)
+           group by 1) y $$;
+revoke all on function public.template_names(text) from public, anon, authenticated;
+
+create or replace function public.template_check(p_text text, p_kind text) returns jsonb
+language sql immutable set search_path = public as $$
+  select jsonb_build_object('error', 'unknown-field', 'field', '{' || m[1] || '}',
+           'fields', to_jsonb(public.template_fields(p_kind)))
+    from regexp_matches(coalesce(p_text, ''), '\{\s*[?!/]?\s*([^{}]*?)\s*\}', 'g') as m
+   where lower(regexp_replace(m[1], '\s+', ' ', 'g')) <> all (coalesce(public.template_fields(p_kind), '{}'::text[]))
+   limit 1 $$;
+revoke all on function public.template_check(text, text) from public, anon, authenticated;
+
 /* A text filled from its values: plain and escaped, every field with no
    value kept as {field} and named in missing. */
 
@@ -105135,111 +105240,6 @@ revoke all on function public.mail_queue_settle(public.mail_queue, text, text, t
 
 -- TEMPLATE BLOCKS -------------------------------------------------------------
 
-/* A text's optional parts resolved from its values: {?field}…{/field} kept
-   where the field has a value, {!field}…{/field} where it has none. */
-create or replace function public.template_blocks(p_text text, p_values jsonb) returns text
-language plpgsql immutable set search_path = public as $$
-declare
-  v_src   text := coalesce(p_text, '');
-  v_out   text := '';
-  v_at    int;
-  v_open  text;
-  v_neg   boolean;
-  v_name  text;
-  v_pos   int;
-  v_i     int;
-  v_close text;
-  v_end   int;
-  v_clen  int;
-  v_has   boolean;
-begin
-  loop
-    v_at := regexp_instr(v_src, '\{\s*[?!][^{}]*\}');
-    exit when v_at = 0;
-    v_open := substr(v_src, v_at, regexp_instr(v_src, '\{\s*[?!][^{}]*\}', 1, 1, 1) - v_at);
-    v_neg := substr(btrim(substr(v_open, 2)), 1, 1) = '!';
-    v_name := public.template_norm(regexp_replace(v_open, '^\{\s*[?!]|\}$', '', 'g'));
-    v_out := v_out || left(v_src, v_at - 1);
-    v_src := substr(v_src, v_at + length(v_open));
-    v_pos := 1; v_end := 0; v_clen := 0;
-    loop
-      v_i := regexp_instr(v_src, '\{\s*/[^{}]*\}', v_pos);
-      exit when v_i = 0;
-      v_close := substr(v_src, v_i, regexp_instr(v_src, '\{\s*/[^{}]*\}', v_pos, 1, 1) - v_i);
-      if public.template_norm(regexp_replace(v_close, '^\{\s*/|\}$', '', 'g')) = v_name then
-        v_end := v_i; v_clen := length(v_close); exit;
-      end if;
-      v_pos := v_i + length(v_close);
-    end loop;
-    continue when v_end = 0;
-    v_has := btrim(coalesce(p_values ->> v_name, '')) <> '';
-    if v_has <> v_neg then
-      v_src := left(v_src, v_end - 1) || substr(v_src, v_end + v_clen);
-    else
-      v_src := substr(v_src, v_end + v_clen);
-    end if;
-  end loop;
-  return regexp_replace(v_out || v_src, '\{\s*/[^{}]*\}', '', 'g');
-end $$;
-revoke all on function public.template_blocks(text, jsonb) from public, anon, authenticated;
-
-/* A text filled from its values: its optional parts resolved, then plain
-   and escaped, every field with no value kept as {field} and named in
-   missing. */
-create or replace function public.template_fill(p_text text, p_values jsonb) returns jsonb
-language plpgsql immutable set search_path = public as $$
-declare
-  v_src   text := public.template_blocks(p_text, p_values);
-  v_parts text[] := regexp_split_to_array(v_src, '\{[^{}]*\}');
-  v_names text[];
-  v_i int;
-  v_n text;
-  v_v text;
-  v_t text := '';
-  v_h text := '';
-  v_miss text[] := '{}'::text[];
-begin
-  select coalesce(array_agg(x.m[1] order by x.o), '{}'::text[]) into v_names
-    from regexp_matches(v_src, '\{([^{}]*)\}', 'g') with ordinality as x (m, o);
-  for v_i in 1 .. coalesce(array_length(v_parts, 1), 0) loop
-    v_t := v_t || v_parts[v_i];
-    v_h := v_h || public.template_esc(v_parts[v_i]);
-    if v_i <= coalesce(array_length(v_names, 1), 0) then
-      v_n := public.template_norm(v_names[v_i]);
-      v_v := coalesce(p_values ->> v_n, '');
-      if btrim(v_v) <> '' then
-        v_t := v_t || v_v;
-        v_h := v_h || public.template_esc(v_v);
-      else
-        v_t := v_t || '{' || v_n || '}';
-        v_h := v_h || public.template_esc('{' || v_n || '}');
-        if not (v_n = any (v_miss)) then v_miss := v_miss || v_n; end if;
-      end if;
-    end if;
-  end loop;
-  return jsonb_build_object('text', v_t, 'html', v_h, 'missing', to_jsonb(v_miss));
-end $$;
-revoke all on function public.template_fill(text, jsonb) from public, anon, authenticated;
-
-/* The placeholders a text names, each once, in the order first met; a
-   block's marker names its field. */
-create or replace function public.template_names(p_text text) returns text[]
-language sql immutable set search_path = public as $$
-  select coalesce(array_agg(y.n order by y.f), '{}'::text[])
-    from (select public.template_norm(x.m[1]) as n, min(x.o) as f
-            from regexp_matches(coalesce(p_text, ''), '\{\s*[?!/]?([^{}]*)\}', 'g') with ordinality as x (m, o)
-           group by 1) y $$;
-revoke all on function public.template_names(text) from public, anon, authenticated;
-
-create or replace function public.template_check(p_text text, p_kind text) returns jsonb
-language sql immutable set search_path = public as $$
-  select jsonb_build_object('error', 'unknown-field', 'field', '{' || m[1] || '}',
-           'fields', to_jsonb(public.template_fields(p_kind)))
-    from regexp_matches(coalesce(p_text, ''), '\{\s*[?!/]?\s*([^{}]*?)\s*\}', 'g') as m
-   where lower(regexp_replace(m[1], '\s+', ' ', 'g')) <> all (coalesce(public.template_fields(p_kind), '{}'::text[]))
-   limit 1 $$;
-revoke all on function public.template_check(text, text) from public, anon, authenticated;
-
 /* A template's words checked against the document's fields and its own. */
 create or replace function public.doc_template_check(p_text text, p_own text[])
 returns jsonb
@@ -105278,8 +105278,26 @@ insert into public.templates (key, kind, language, version, subject, body, statu
 select v.key, v.kind, x.language, x.version, x.subject, x.body, 'live', (now() at time zone public.agency_tz())::date
   from public.templates v
  cross join (values
-   ('en', 2, 'EMPLOYMENT ACKNOWLEDGEMENT', E'Dear Sir/Madam,\n\nWe are writing to formally confirm the employment status of {name} (NRIC {nric}), {!last day}who holds the position of {role} at {agency legal name}. {first name} has been an integral part of our team since {join date}.{/last day}{?last day}who was employed as {role} at {agency legal name} from {join date} to {last day}.{/last day}{?responsibilities}\n\n{!last day}In this role, {first name}''s responsibilities include:{/last day}{?last day}{first name}''s responsibilities included:{/last day}\n{responsibilities}{/responsibilities}\n\nShould you require any additional verification or information regarding {first name}''s employment status, please do not hesitate to contact us directly.\n\nThank you for your attention to this matter.'),
-   ('zh', 1, '雇佣证明', E'敬启者：\n\n兹证明{name}（身份证号码 {nric}）的雇佣情况。{!last day}{name}现任{agency legal name}{role}一职，自{join date}起一直是我们团队的重要成员。{/last day}{?last day}{name}于{join date}至{last day}期间受雇于{agency legal name}，担任{role}一职。{/last day}{?responsibilities}\n\n{!last day}{name}在此职位上的职责包括：{/last day}{?last day}{name}在职期间的职责包括：{/last day}\n{responsibilities}{/responsibilities}\n\n如需进一步核实或了解{name}的雇佣情况，请直接与我们联系。\n\n感谢您的关注。')
+   ('en', 2, 'EMPLOYMENT ACKNOWLEDGEMENT', $tb$Dear Sir/Madam,
+
+We are writing to formally confirm the employment status of {name} (NRIC {nric}), {!last day}who holds the position of {role} at {agency legal name}. {first name} has been an integral part of our team since {join date}.{/last day}{?last day}who was employed as {role} at {agency legal name} from {join date} to {last day}.{/last day}{?responsibilities}
+
+{!last day}In this role, {first name}'s responsibilities include:{/last day}{?last day}{first name}'s responsibilities included:{/last day}
+{responsibilities}{/responsibilities}
+
+Should you require any additional verification or information regarding {first name}'s employment status, please do not hesitate to contact us directly.
+
+Thank you for your attention to this matter.$tb$),
+   ('zh', 1, '雇佣证明', $tb$敬启者：
+
+兹证明{name}（身份证号码 {nric}）的雇佣情况。{!last day}{name}现任{agency legal name}{role}一职，自{join date}起一直是我们团队的重要成员。{/last day}{?last day}{name}于{join date}至{last day}期间受雇于{agency legal name}，担任{role}一职。{/last day}{?responsibilities}
+
+{!last day}{name}在此职位上的职责包括：{/last day}{?last day}{name}在职期间的职责包括：{/last day}
+{responsibilities}{/responsibilities}
+
+如需进一步核实或了解{name}的雇佣情况，请直接与我们联系。
+
+感谢您的关注。$tb$)
  ) as x (language, version, subject, body)
  where v.key = 'document.type.employment_acknowledgement' and v.language = 'en' and v.version = 1
    and not exists (select 1 from public.templates y where y.key = v.key and y.language = x.language and y.version = x.version);

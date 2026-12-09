@@ -347,7 +347,7 @@
     client_details_state: 'p_client',
     client_details_read: 'p_key',
     request_ref_find: 'p_q',
-    feedback_request: 'p_client p_kind p_again p_channel', feedback_wa_copy: 'p_client p_kind p_again', feedback_withdraw: 'p_id', feedback_mail_again: 'p_id', feedback_mail_begin: 'p_client p_kind p_again', feedback_mail_words: 'p_client p_kind p_channel p_contact p_key', feedback_mail_done: 'p_id p_status p_provider p_error', feedback_read: 'p_key', feedback_submit: 'p_key p_answers',
+    feedback_request: 'p_client p_kind p_again p_channel', feedback_wa_copy: 'p_client p_kind p_again', feedback_withdraw: 'p_id', feedback_mail_begin: 'p_client p_kind p_again', feedback_mail_words: 'p_client p_kind p_channel p_contact p_key', feedback_mail_done: 'p_id p_status p_provider p_error', feedback_read: 'p_key', feedback_submit: 'p_key p_answers',
     portal_feedback: 'p_client', feedback_client: 'p_client', feedback_followup: 'p_response p_task', feedback_figures: 'p_from p_to',
     client_checklist: 'p_client p_kind',
     client_checklist_set: 'p_client p_kind p_item p_state p_note p_value',
@@ -3099,16 +3099,31 @@ function cardSlugFree(name, self, email) {
     return null;
   }
   function docTplCheck(text, own) {
-    var all = DOC_FIELDS.concat(DOC_AGENCY).concat(own || []), m, re = /\{\s*([^{}]*?)\s*\}/g;
+    var all = DOC_FIELDS.concat(DOC_AGENCY).concat(own || []), m, re = /\{\s*[?!\/]?\s*([^{}]*?)\s*\}/g;
     while ((m = re.exec(text))) {
       var k = m[1].toLowerCase().replace(/\s+/g, ' ');
       if (all.indexOf(k) < 0) return { error: 'unknown-field', field: '{' + m[1] + '}', fields: all };
     }
     return null;
   }
+
+  function tplBlocks(text, vals) {
+    var src = String(text || ''), out = '', m, OPEN = /\{\s*([?!])([^{}]*)\}/, CLOSE = /\{\s*\/([^{}]*)\}/g;
+    var nm = function (x) { return String(x).toLowerCase().replace(/\s+/g, ' ').trim(); };
+    while ((m = OPEN.exec(src))) {
+      var neg = m[1] === '!', name = nm(m[2]), c, end = -1, clen = 0;
+      out += src.slice(0, m.index); src = src.slice(m.index + m[0].length);
+      CLOSE.lastIndex = 0;
+      while ((c = CLOSE.exec(src))) { if (nm(c[1]) === name) { end = c.index; clen = c[0].length; break; } }
+      if (end < 0) continue;
+      var has = String(vals[name] == null ? '' : vals[name]).trim() !== '';
+      src = has !== neg ? src.slice(0, end) + src.slice(end + clen) : src.slice(end + clen);
+    }
+    return (out + src).replace(CLOSE, '');
+  }
   function docTplFill(text, vals) {
     var miss = null;
-    var out = String(text || '').replace(/\{([^{}]*)\}/g, function (all, k) {
+    var out = tplBlocks(text, vals).replace(/\{([^{}]*)\}/g, function (all, k) {
       k = k.toLowerCase().replace(/\s+/g, ' ').trim();
       var v = vals[k];
       if (v == null || !String(v).trim()) { if (!miss) miss = k; return '{' + k + '}'; }
@@ -3261,8 +3276,9 @@ function cardSlugFree(name, self, email) {
     }
     if (name === 'doc_member_nric') {
       if (!me || !regMay('hr', 'work')) return { error: 'denied' };
-      var nv = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === a.p_member; })[0] || {}).data || {}).nric || '').trim();
-      return { ok: true, held: Boolean(nv), ends: nv.length > 4 ? nv.slice(-4) : '' };
+      var nrec = (DB.personnel_records || []).filter(function (x) { return x.team_member_id === a.p_member; })[0] || {};
+      var nv = String((nrec.data || {}).nric || '').trim();
+      return { ok: true, held: Boolean(nv), ends: nv.length > 4 ? nv.slice(-4) : '', join_date: nrec.join_date || null };
     }
     if (name === 'doc_template_issue') {
       if (!me) return { error: 'denied' };
@@ -9048,7 +9064,7 @@ function cardSlugFree(name, self, email) {
     return done('failed').then(function () { return { data: { ok: true, skipped: g.auto ? 'template-off' : 'auto-off' }, error: null }; });
   }
   function tplCheck(text, kind) {
-    var re = /\{\s*([^{}]*?)\s*\}/g, m, list = TPL_FIELDS[kind] || [];
+    var re = /\{\s*[?!\/]?\s*([^{}]*?)\s*\}/g, m, list = TPL_FIELDS[kind] || [];
     while ((m = re.exec(String(text || '')))) {
       if (list.indexOf(m[1].toLowerCase().replace(/\s+/g, ' ')) < 0) return { error: 'unknown-field', field: '{' + m[1] + '}', fields: list.slice() };
     }
@@ -15875,7 +15891,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (name === 'campaign_revert_approval') return Promise.resolve({ data: revertApproval(args), error: null });
 
-    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_types_on_template$|^doc_access_set$|^doc_(record|sign_paper|sign_revert|seal|file_may|file_key|sign_read|sign_finish)$/.test(name)) {
+    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_types_on_template$|^doc_access_set$|^doc_member_nric$|^doc_(record|sign_paper|sign_revert|seal|file_may|file_key|sign_read|sign_finish)$/.test(name)) {
       var dtR = window.__refuseRpc && window.__refuseRpc[name];
       if (dtR) return Promise.resolve({ data: null, error: { message: dtR } });
       return Promise.resolve({ data: docTpl(name, args || {}), error: null });
@@ -17028,13 +17044,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).map(function (r) {
             var s = DB.feedback_responses.filter(function (x) { return x.request_id === r.id; })[0];
             var t = s && s.followup_task_id && (DB.ops_tasks || []).filter(function (x) { return x.id === s.followup_task_id; })[0];
-            var fbBy = (DB.team_members || []).filter(function (m) { return m.id === r.sent_by; })[0];
-            var fbTo = (DB.client_contacts || []).filter(function (k) { return k.id === r.contact_id; })[0];
-            return { id: r.id, kind: r.kind, created_at: r.created_at, sent_by: fbBy ? fbBy.name : r.sent_by_name, to_name: fbTo ? fbTo.name : r.sent_to_name, to_email: r.sent_to_email,
+            return { id: r.id, kind: r.kind, created_at: r.created_at, sent_by: r.sent_by_name, to_name: r.sent_to_name, to_email: r.sent_to_email,
               manager: r.manager_name, channel: r.channel || 'email', opened_at: r.opened_at || null, answered_at: r.answered_at || null, closed_at: r.closed_at || null,
-              closed_reason: r.closed_reason || null, contact_id: r.contact_id || null, mailed_at: r.mailed_at || null, mail_status: r.mail_status || null,
-
-              key: !r.closed_at && !r.answered_at && opsAllowed('clients', 'work') && scopeSeen(args.p_client, 'work') ? r.access_key : null,
+              closed_reason: r.closed_reason || null,
               response: s ? { id: s.id, score: s.score, band: s.band, submitted_at: s.submitted_at, by: s.contact_name, request_ref: s.request_ref || null, max: fbLead(s.kind).max,
                 manager_score: fbSees(s.manager_id) ? s.manager_score : null, answers: fbAnswers(s, r.manager_name, fbSees(s.manager_id)),
                 task_id: s.followup_task_id || null, task_done: t ? !!t.completed_at : null } : null };
@@ -17150,11 +17162,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (['sent', 'failed', 'unknown'].indexOf(args.p_status) < 0) return fbNo('bad-status');
         var md = DB.feedback_requests.filter(function (r) { return r.id === args.p_id && r.sent_by === fme.id && r.mail_status === 'sending'; })[0];
         if (!md) return fbNo('not-found');
-        var mdWas = md.mailed_at || null;
-        md.mail_status = args.p_status; md.mail_provider = args.p_provider || null; md.mailed_at = args.p_status === 'sent' ? fbNow : mdWas;
+        md.mail_status = args.p_status; md.mail_provider = args.p_provider || null; md.mailed_at = args.p_status === 'sent' ? fbNow : null;
 
         if (args.p_status === 'failed' && md.channel === 'both') md.channel = 'whatsapp';
-        else if (args.p_status === 'failed' && !md.closed_at && !mdWas) { md.closed_at = fbNow; md.closed_reason = 'withdrawn'; }
+        else if (args.p_status === 'failed' && !md.closed_at) { md.closed_at = fbNow; md.closed_reason = 'withdrawn'; }
         var mdc = DB.clients.filter(function (c) { return c.id === md.client_id; })[0] || {};
         DB.activity_log.unshift({ id: nid('al'), actor: fme.name, action: 'client.edited', subject: mdc.name || 'Client',
           detail: fbKword(md.kind) + ({ sent: ' emailed to ', unknown: ' emailed, not confirmed, to ', failed: ' not emailed to ' })[args.p_status] + md.sent_to_email, created_at: fbNow });
@@ -17201,29 +17212,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
           };
           q.mail_status = 'sending'; q.mail_subject = fill(ft.subject).slice(0, 200); persist();
           return { data: Object.assign({}, r, { subject: fill(ft.subject).slice(0, 200), body: fill(ft.body), button: fill(ft.button), lang: zh ? 'zh' : 'en' }), error: null };
-        });
-      }
-
-      if (name === 'feedback_mail_again') {
-        if (!opsAllowed('clients', 'work')) return fbNo('denied');
-        if (typeof sendOk === 'function' && !sendOk('email')) return fbNo('send-off');
-        if (Number(appSet('client_email_on', fbNow.slice(0, 10)) || 0) !== 1) return fbNo('email-off');
-        var ag = DB.feedback_requests.filter(function (r) { return r.id === args.p_id; })[0];
-        if (!ag || !scopeSeen(ag.client_id, 'work')) return fbNo('not-found');
-        if (ag.closed_at || ag.answered_at) return fbNo('closed');
-        if (ag.mail_status === 'sending' || ag.mail_status === 'queued') return fbNo('sending');
-        var hasMail = function (k) { return k && !k.archived_at && String(k.email || '').trim(); };
-        var agk = (DB.client_contacts || []).filter(function (k) { return k.id === ag.contact_id && k.client_id === ag.client_id && hasMail(k); })[0] ||
-          (DB.client_contacts || []).filter(function (k) { return k.client_id === ag.client_id && k.is_primary && hasMail(k); })[0];
-        if (!agk) return fbNo('no-contact');
-        return rpc('feedback_mail_words', { p_client: ag.client_id, p_kind: ag.kind, p_channel: 'email', p_contact: agk.id, p_key: ag.access_key }).then(function (wr) {
-          var w = wr.data || {};
-          if (w.error) return { data: w, error: null };
-          ag.mail_status = 'sending'; ag.mail_subject = w.subject; ag.sent_by = fme.id; ag.contact_id = agk.id;
-          ag.sent_to_email = String(agk.email).trim(); if (ag.channel === 'whatsapp') ag.channel = 'both';
-          persist();
-          return { data: { ok: true, id: ag.id, key: ag.access_key, kind: ag.kind, to_name: agk.name, to_email: ag.sent_to_email, again: !!ag.mailed_at,
-            subject: w.subject, body: w.body, button: w.button, lang: 'en' }, error: null };
         });
       }
       if (name === 'feedback_withdraw') {
@@ -27460,20 +27448,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
             var st = window.__mailFail === 'not-confirmed' ? 'unknown' : window.__mailFail ? 'failed' : 'sent';
             return rpc('client_email_done', { p_id: b.id, p_status: st, p_provider: st === 'sent' ? 're_' + b.id : null, p_error: null }).then(function () {
               return { data: st === 'sent' ? { ok: true, id: b.id, to: b.to_email, to_name: b.to_name } : { error: window.__mailFail }, error: null };
-            });
-          });
-        }
-        if (name === 'supplier-mail' && opts && opts.body && opts.body.feedback === true && opts.body.request) {
-
-          var fra = opts.body;
-          window.__fbMailAgain = { request: fra.request };
-          if (window.__mailOff) return Promise.resolve({ data: { error: 'mail-not-set-up' }, error: null });
-          return rpc('feedback_mail_again', { p_id: fra.request }).then(function (r) {
-            var b = r.data || {};
-            if (b.error) return { data: b, error: null };
-            var st = window.__mailFail === 'not-confirmed' ? 'unknown' : window.__mailFail ? 'failed' : 'sent';
-            return rpc('feedback_mail_done', { p_id: b.id, p_status: st, p_provider: st === 'sent' ? 're_' + b.id + '_' + Date.now() : null, p_error: null }).then(function () {
-              return { data: st === 'sent' ? { ok: true, id: b.id, to: b.to_email, to_name: b.to_name, again: b.again } : { error: window.__mailFail }, error: null };
             });
           });
         }
