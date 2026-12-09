@@ -50,10 +50,6 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   read a third send the same day as still allowed (`a2` true). Run inside
   the 00:00 to 08:00 MYT window; likely the day counted on UTC's
   calendar. Held here until it ships.
-- 2026-11-26, `sql` (the received page's centring, which touches no
-  function): "the schema's last wa_compose_prepare is this one, refusing
-  feedback to a lead…" fails since F8 (#1504) redefined
-  `wa_compose_prepare` after that band. Held here until it ships.
 - 2026-11-27, `quotesite` (the ad budget hotfix): a /quote/ start date
   before today is refused twice, `js/form.js`'s date note ("Choose a date
   from …") under the field and `#qsStartOnMsg` ("Choose a preferred start
@@ -176,8 +172,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   loaded while the release's affected suites ran, twice, and passed alone
   at once; the same load-time cause as the Analytics and Settings entries
   above. Held here until it ships.
-- 2026-12-09 (MYT), the affected run on `claude/perf-held-time` with main 760c3e37 merged in, in code the release does not touch (each fails on main alone): `policies` ("every table whose policies ask a level is in the map: handbook_texts", #1829), `idguard` ("lower(name) = lower(…): schema.sql department_save(text, text, boolean, jsonb) 0 → 1") and `guardself` with it, `weight` ("careers within its budget of 286.1 KB: 0.1 KB over"). Held here until each ships.
-- 2026-12-09 (MYT), the affected run on `claude/perf-held-time` after tests main merged in, in code the release does not touch (no PDF changed): `pdfreal` ("it names its reference, client, quotation, period and state, the lines kept with their notes, and the arrangements", the Work Order PDF). Held here until it ships.
-- 2026-12-09 (MYT), the affected run on `claude/hiring-section`, in code the release does not touch (each fails on main 07fc3b0 alone): `hiringe` ("Settings lists the Welcome Kit with its sections": the row reads "Welcome Kit · 3 sections · Open" since Settings R2 moved it to People › Hiring), `watch` ("a long drafted message shows three whole lines, cut on a line, with Show more under it": 4.02 lines, no Show more), `auditfix` ("the schema runs again with no new error": 4 left, `campaign_options_platforms()` missing on a second run since platforms 5b, beside the two `department` errors standing before). Held here until each ships.
-- 2026-12-09 (MYT), the affected run on `claude/links-stay-on-record` with main 07fc3b0 merged in, in code the release does not touch (each fails the same on main 07fc3b0 alone): `newcompanysql` and `agencytracesql` (a new company's build stops at `create trigger campaign_options_platforms`: `function public.campaign_options_platforms() does not exist`, platforms release 5b dropping the functions while an earlier band's trigger lines stay), `retentionsql` and `auditfix` ("the schema runs again with no new error: 4 left": the same two triggers and `pp.department` / `department` does not exist, the access release's drop). Held here until each ships.
-- 2026-12-09 (MYT), `weight` on `claude/links-stay-on-record` after main f4189d5 (#1852, Hiring its own section) merged in, the same on main f4189d5 alone: the console's measure throws "page.evaluate: Execution context was destroyed, most likely because of a navigation" at sign-in (`weight.js:89`), so no page is weighed. This release's console weight passed on 07fc3b0 within the budget QR approved. Held here until it ships.
+- 2026-12-09 (MYT), `weight` on `claude/schema-rerun-fix` with main 1e16bc1 merged in, in code the release does not touch (its only page change takes one stray brace off `css/console.css`): the console reads 1433.4 KB against 1433.0 KB, `verify` and `scan` 231.6 KB against 231.5 KB, from main's #1850 and #1851. No budget is raised here (QR's). Held here until it ships.
