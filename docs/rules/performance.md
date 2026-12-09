@@ -142,7 +142,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   every function takes and answers the id. `departments_list()` (the team)
   is read once beside `me()` (`ADspaceAdmin.depts`, `deptName(id)`,
   `deptOf(id)`; no words stand in for a failed read; a quarter confirmed
-  before 2026-12-08 keeps the key, found by either). Settings, Office: Departments (`team.settings`):
+  before 2026-12-08 keeps the key, found by either). Settings, People, Organisation: Departments (`team.settings`):
   Add department, Edit (Name, In the department prize, its five criteria,
   each 2 to 60; `department_save`: `bad-name`, `taken`, `criteria-needed`,
   `bad-criteria`), the ⋯ Set inactive / Set active (never asks; offered to

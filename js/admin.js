@@ -7257,8 +7257,9 @@
     return out;
   }
   /* A choice that takes its row whole: the weekend's segment and the
-     lunch under it, the week's two times side by side above them. */
-  var SET_WHOLE = { weekend: true, lunch: true, onoff: true };
+     lunch under it, the week's two times side by side above them; the
+     voice reminder, whose unit (days before Complete by) a half row cut. */
+  var SET_WHOLE = { weekend: true, lunch: true, onoff: true, vrem: true };
   /* Morning watch's time: the half hours of the morning, each at a jittered
      minute (:11, :41) so the morning run never meets the hour's rush. */
   function watchChoices() {
@@ -7468,24 +7469,21 @@
       /* A post still with the client this close to its day is urgent for
          its person in charge (QR, 2026-12-09). */
       ['watch_client_wait_before_post_days', 'Post waiting on the client from', 'wref', '', 'Post waiting on the client from', per('working day')]] },
-    /* Team email reminders (2026-12-05): the daily email at its time on
-       working days, the urgent one after its hours, each colleague's
-       default choice. */
-    teammail: { title: 'Team email reminders', keys: [['team_mail_on', 'Team email reminders', 'onoff', '', 'Team email reminders', function (v) { return Number(v) ? 'on' : 'off'; }],
-      ['team_mail_at', 'Time on working days', 'tclock', '', 'At', clockOfSetting],
-      ['team_mail_urgent_hours', 'Urgent email after', 'urgh', '', 'Urgent email after', per('hour')],
-      ['team_mail_default', 'Default for each colleague', 'tmdef', '', 'Default', tmdefWord]] },
     /* Shared equipment loans (COMPANY ASSETS 1B, 2026-12-05): a loan out
        longer than this tells the colleague and HR; 0 tells no one. */
-    astloans: { title: 'Loans', keys: [['asset_loan_days', 'Overdue after', 'loand', '', 'Overdue after', per('day')]],
-      notes: { asset_loan_days: '0 turns this off.' } },
+    /* Loans and yearly check (the Settings review R2): the shared
+       equipment's two timings, one sheet. */
+    astloans: { title: 'Loans and yearly check', keys: [['asset_loan_days', 'Overdue after', 'loand', 'Loans', 'Overdue after', per('day')],
+      ['asset_check_month', 'Opens in month', 'chkm', 'Yearly check', 'Opens in month', function (v) { return Number(v) ? window.ADspaceClock.LONG[Number(v) - 1] : 'never'; }],
+      ['asset_check_days', 'Days to answer', 'chkd', 'Yearly check', 'Days to answer', per('day')]],
+      notes: { asset_loan_days: '0 turns this off.', asset_check_month: '0 turns this off.' } },
     /* Damage and loss (COMPANY ASSETS 2, 2026-12-06): what the colleague
        pays by cause, capped at the current value; who decides; the dispute
        window; the salary deduction's limits; the yearly check. */
     /* Charges and deductions (the Settings review R1): what the colleague
        pays by cause, the dispute window and the salary deduction's limits,
        one sheet. */
-    astpay: { title: 'Charges and deductions', keys: [['asset_pay_wear', 'Fair wear', 'pcti', 'Colleague pays, by cause', 'Fair wear', pctOf],
+    astpay: { title: 'Damage and loss', keys: [['asset_pay_wear', 'Fair wear', 'pcti', 'Colleague pays, by cause', 'Fair wear', pctOf],
       ['asset_pay_accident', 'Accident', 'pcti', 'Colleague pays, by cause', 'Accident', pctOf],
       ['asset_pay_negligence', 'Negligence', 'pcti', 'Colleague pays, by cause', 'Negligence', pctOf],
       ['asset_pay_loss', 'Loss', 'pcti', 'Colleague pays, by cause', 'Loss', pctOf],
@@ -7494,11 +7492,12 @@
       ['asset_deduct_max', 'Maximum per month', 'rm', 'Salary deduction', 'Maximum per month', function (v) { return AGENCY.currency_sign + ' ' + v; }]],
       notes: { asset_pay_loss: 'Percentage of the cost, up to the current value.',
         asset_deduct_max: 'Never above half of monthly wages with every other deduction (Employment Act 1955). That limit cannot be raised.' } },
-    astcheck: { title: 'Yearly check', keys: [['asset_check_month', 'Opens in month', 'chkm', '', 'Opens in month', function (v) { return Number(v) ? window.ADspaceClock.LONG[Number(v) - 1] : 'never'; }],
-      ['asset_check_days', 'Days to answer', 'chkd', '', 'Days to answer', per('day')]],
-      notes: { asset_check_month: '0 turns this off.' } },
-    nudge: { title: 'Task reminders', keys: [['task_remind_hours', 'Reminder every', 'every', '', 'Every', per('hour')],
-      ['task_start_days', 'Reminder for tasks not started', 'ahead', '', 'Not started', per('day')]] },
+    nudge: { title: 'Reminders', keys: [['task_remind_hours', 'Reminder every', 'every', 'Tasks', 'Every', per('hour')],
+      ['task_start_days', 'Reminder for tasks not started', 'ahead', 'Tasks', 'Not started', per('day')],
+      ['team_mail_on', 'Team email reminders', 'onoff', 'Team email', 'Team email reminders', function (v) { return Number(v) ? 'on' : 'off'; }],
+      ['team_mail_at', 'Time on working days', 'tclock', 'Team email', 'At', clockOfSetting],
+      ['team_mail_urgent_hours', 'Urgent email after', 'urgh', 'Team email', 'Urgent email after', per('hour')],
+      ['team_mail_default', 'Default for each colleague', 'tmdef', 'Team email', 'Default', tmdefWord]] },
     prices: { title: 'AI prices', keys: [['ai_price_in', 'Input price per million tokens', 'usd', '', 'Input tokens', function (v) { return 'US$ ' + v + ' per million'; }],
       ['ai_price_out', 'Output price per million tokens', 'usd', '', 'Output tokens', function (v) { return 'US$ ' + v + ' per million'; }],
       ['ai_price_search', 'Price per 1,000 web searches', 'usd', '', 'Web searches', function (v) { return 'US$ ' + v + ' per 1,000'; }],
@@ -7543,7 +7542,6 @@
          pin heading). */
       ['outstation_office_radius_m', 'Office radius', 'orad', 'Office pin', 'Office radius', function (v) { return v + ' m'; }],
       ['outstation_accuracy_m', 'Location accuracy', 'accm', 'Trips', 'Location within', function (v) { return v + ' m'; }],
-      ['outstation_keep_months', 'Trips kept for', 'keep', 'Trips', 'Kept', per('month')],
       ['outstation_remind_hours', 'Reminder for open trips', 'remh', 'Trips', 'Reminder every', function (v) { return setPlural(v, 'hour', 'hours'); }]],
       /* The office pin from where the colleague stands (the Settings
          review, 2026-11-26): a quiet button under the longitude. */
@@ -7571,9 +7569,7 @@
     hiring: { title: 'Time limits', keys: [['hiring_invite_days', 'Interview times at most', 'inv', '', 'Interview times within', per('day')],
       ['hiring_reply_days', 'Interview reply time', 'inv', '', 'Interview reply time', per('day')],
       ['hiring_decision_days', 'Decision due after the interview', 'away', '', 'Decision time', per('working day')],
-      ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')],
-      ['hiring_pool_months', 'Talent pool kept for', 'months', '', 'Talent pool kept', per('month')],
-      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', '', 'Closed candidates kept', per('month')]] },
+      ['hiring_link_days', 'Candidate link open', 'link', '', 'Candidate link open', per('day')]] },
     /* Voice screening's timings, on its one card (the Settings train,
        2026-12-06, item 12), out of Hiring's Time limits. */
     voicetime: { title: 'Voice screening timings', keys: [['voice_complete_days', 'Complete within', 'away', '', 'Complete within', per('day')],
@@ -7590,15 +7586,22 @@
       ['health_task_hours', 'Default hours per task', 'taskh', '', 'Per task', per('hour')],
       ['health_remind_days', 'Check-in reminder after', 'hcrem', '', 'Reminder', per('day')],
       ['health_alert', 'Heavy workload notice', 'onoff', '', 'Heavy workload notice', function (v) { return Number(v) ? 'on' : 'off'; }]] },
-    healthkeep: { title: 'Health data kept', keys: [['health_keep_months', 'Check-ins kept for', 'keep', '', 'Check-ins', per('month')],
-      ['health_leaver_months', 'Leavers\' health data kept for', 'leave', '', 'Leavers', per('month')]] },
     /* The Activity record's lists and how long it keeps a routine entry and
        an important one, and the automatic runs' history (ACTIVITY KEPT BY
        KIND, 2026-11-28). */
-    actkeep: { title: 'Activity history', keys: [['activity_window_days', 'Activity lists show the last', 'actw', '', 'Lists show', per('day')],
-      ['activity_routine_months', 'Routine activity kept for', 'actr', '', 'Routine activity', per('month')],
-      ['activity_keep_months', 'Important activity kept for', 'actk', '', 'Important activity', per('month')],
-      ['jobs_keep_days', 'Automatic run history kept for', 'jobk', '', 'Automatic runs', per('day')]],
+    /* Data kept (the Settings review R2, QR 2026-12-09; PDPA 2010): every
+       retention period one sheet, each part under its heading: the
+       Activity record's, health data's (2026-10-18), candidates' and
+       trips'. */
+    actkeep: { title: 'Data kept', keys: [['activity_window_days', 'Activity lists show the last', 'actw', 'Activity', 'Lists show', per('day')],
+      ['activity_routine_months', 'Routine activity kept for', 'actr', 'Activity', 'Routine activity', per('month')],
+      ['activity_keep_months', 'Important activity kept for', 'actk', 'Activity', 'Important activity', per('month')],
+      ['jobs_keep_days', 'Automatic run history kept for', 'jobk', 'Activity', 'Automatic runs', per('day')],
+      ['health_keep_months', 'Check-ins kept for', 'keep', 'Health', 'Check-ins', per('month')],
+      ['health_leaver_months', 'Leavers\' health data kept for', 'leave', 'Health', 'Leavers', per('month')],
+      ['hiring_pool_months', 'Talent pool kept for', 'months', 'Candidates', 'Talent pool kept', per('month')],
+      ['hiring_keep_months', 'Closed candidates kept for', 'keepc', 'Candidates', 'Closed candidates kept', per('month')],
+      ['outstation_keep_months', 'Trips kept for', 'keep', 'Trips', 'Trips kept', per('month')]],
       notes: { activity_routine_months: 'Saves, stage moves, messages sent, links opened and other everyday steps.',
         activity_keep_months: 'Everything else, including money, documents, deletions, access, Settings and client decisions.' } },
     /* How long an email a colleague's act queued waits for Undo
