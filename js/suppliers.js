@@ -588,9 +588,7 @@
   }
 
   // ---- New supplier ---------------------------------------------------------
-  /* The next free Supplier ID in its series (Settings, Reference prefixes),
-     as the database counts it across every supplier, offered and the
-     team's to change; none offered where it cannot answer. */
+  /* The next Supplier ID, counted by the database. */
   function create() {
     rpc('supplier_code_next').then(function (r) {
       askCreate(r && !r.error && typeof r.data === 'string' ? r.data : '');
