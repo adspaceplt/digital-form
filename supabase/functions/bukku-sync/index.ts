@@ -1721,25 +1721,29 @@ export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: nu
   }
   if (fresh.size) kept += await take(Array.from(fresh.values()));
   /* Read whole what is not yet known (an owing invoice's open instalments
-     too), or stopped owing, twenty-four a run. */
+     too), or stopped owing, and a bill's or an expense's account a list
+     did not name: every one while the run has time, the one read longest
+     ago first, so a press carries on past what the last one read (READ
+     EVERY BILL, 2026-12-09: twenty-four a run left 646 paid bills waiting
+     and every press answered that some were still to be read). */
   const held: any[] = [];
   for (let at = 0; at < 20000; at += 1000) {
-    const r = await svc.from('bukku_docs').select('doc_id, balance, paid_on, due_date, open_terms, category').eq('kind', kind).eq('gone', false)
+    const r = await svc.from('bukku_docs').select('doc_id, balance, paid_on, due_date, open_terms, category, read_at').eq('kind', kind).eq('gone', false)
       .gte('doc_date', from).order('doc_id', { ascending: true }).range(at, at + 999);
     if (r.error) return { error: 'needs-update' };
     held.push(...(r.data || []));
     if ((r.data || []).length < 1000) break;
   }
-  const settle = held.filter((h) => kind !== 'expense' && (h.due_date == null || (Number(h.balance) <= 0 && !h.paid_on) ||
+  const settle = held.filter((h) => (kind !== 'expense' && (h.due_date == null || (Number(h.balance) <= 0 && !h.paid_on) ||
     (kind === 'invoice' && Number(h.balance) > 0 && h.open_terms == null) ||
-    (Number(h.balance) > 0 && (kind === 'bill' ? !fresh.has(Number(h.doc_id)) : !owing.has(Number(h.doc_id))))))
-    .slice(0, 24);
-  /* An expense or a bill whose account a list did not name, read whole,
-     eight a run after the rest. */
-  if (kind !== 'invoice') settle.push(...held.filter((h) => h.category == null && !settle.includes(h)).slice(0, 8));
+    (Number(h.balance) > 0 && (kind === 'bill' ? !fresh.has(Number(h.doc_id)) : !owing.has(Number(h.doc_id)))))) ||
+    (kind !== 'invoice' && h.category == null))
+    .sort((a, b) => String(a.read_at || '').localeCompare(String(b.read_at || '')) || Number(a.doc_id) - Number(b.doc_id));
   const base = DOC_PATH[kind] + '/';
   const whole: any[] = [], gone: number[] = [], dropped: number[] = [];
+  let read = 0;
   for (let i = 0; i < settle.length && Date.now() < until; i += 4) {
+    read = Math.min(settle.length, i + 4);
     const got = await Promise.all(settle.slice(i, i + 4).map((h) => bukku('GET', base + Number(h.doc_id))
       .then((r: any) => ({ h, x: (r && r.transaction) || null }))
       .catch((e: unknown) => { if (e instanceof BukkuError && e.status === 404) return { h, x: null }; throw e; })));
@@ -1779,8 +1783,11 @@ export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: nu
     kept += await take(got.rows.map((x) => docOf2(x)).filter(Boolean), start);
     back = start; months++;
   }
-  return { ok: true, kept, settled: whole.length + gone.length, back_to: back,
-    more: !back || back > from || settle.length >= 24 };
+  /* `read` the documents read whole this run, `left` those still waiting;
+     more while any wait, a list was cut short, or a month is still unread. */
+  const waiting = settle.length - read;
+  return { ok: true, kept, settled: whole.length + gone.length, back_to: back, read, left: waiting,
+    more: waiting > 0 || !listed.done || !recent.done || !back || back > from };
 }
 
 /* A contact counts for a client where it is the client's own, or its
@@ -2339,7 +2346,8 @@ Deno.serve(async (req) => {
       if (bill.error) return json({ error: bill.error }, 200, origin);
       const exp = await payHistory('expense', at + 25000);
       if (exp.error) return json({ error: exp.error }, 200, origin);
-      return json({ ok: true, kept: (inv.kept || 0) + (bill.kept || 0) + (exp.kept || 0), more: !!(inv.more || bill.more || exp.more) }, 200, origin);
+      return json({ ok: true, kept: (inv.kept || 0) + (bill.kept || 0) + (exp.kept || 0), more: !!(inv.more || bill.more || exp.more),
+        read: (inv.read || 0) + (bill.read || 0) + (exp.read || 0), left: (inv.left || 0) + (bill.left || 0) + (exp.left || 0) }, 200, origin);
     }
     /* Suppliers' Payments view's Read from Bukku (SUPPLIER BILLS,
        2026-11-22): asked as the caller (`supplier_bills`, Suppliers Work),
@@ -2352,7 +2360,7 @@ Deno.serve(async (req) => {
       if (!may.data || may.data.work !== true) return json({ error: 'denied' }, 200, origin);
       const bill = await payHistory('bill', Date.now() + 25000);
       if (bill.error) return json({ error: bill.error }, 200, origin);
-      return json({ ok: true, kept: bill.kept || 0, more: !!bill.more }, 200, origin);
+      return json({ ok: true, kept: bill.kept || 0, more: !!bill.more, read: bill.read || 0, left: bill.left || 0 }, 200, origin);
     }
     /* Team › Assets' Match Bukku bills (2026-12-06): asked as the caller
        (`asset_bill_gate`, Full control), then the bills not yet held read

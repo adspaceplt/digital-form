@@ -254,8 +254,11 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   run (to 80 seconds, after the months' invoices; a failure is the beat's
   detail) and Read from Bukku (25 seconds, asked as the caller first), each
   reading the last 62 days and every invoice owing, then whole the ones
-  whose due date or paid day is not known or that stopped owing (24 a run;
-  one Bukku no longer holds marked gone, never deleted), then one month
+  whose due date or paid day is not known or that stopped owing (every one
+  while the run has time, the one read longest ago first, never a fixed
+  count; a run out of time answers `read` and `left`, said as
+  `ADspaceWords.line.bukkuPart`, and the next press carries on; one Bukku
+  no longer holds marked gone, never deleted), then one month
   further back until 24 months are held; nothing is written to Bukku. A due
   date is the last instalment's, else Bukku's own (2026-12-01, the user:
   "Bukku has a due date. Is it possible through API?"; `withBukkuTerms`,
