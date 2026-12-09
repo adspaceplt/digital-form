@@ -125,7 +125,8 @@
      offer, contract or salary. */
   function hrFull() { return state.role === 'admin' && state.hr === true; }
   function panesFor(role) {
-    return PANES.filter(function (x) { return (x[0] !== 'offer' || (role === 'admin' && hrFull())) && (x[0] !== 'activity' || role !== 'interviews'); });
+    /* The Offer tab is hidden until asked for (js/config.js ADspaceHidden). */
+    return PANES.filter(function (x) { return (x[0] !== 'offer' || (role === 'admin' && hrFull() && !window.ADspaceHidden.hrdocs)) && (x[0] !== 'activity' || role !== 'interviews'); });
   }
   function paneOk(k) { return panesFor(state.role).some(function (x) { return x[0] === k; }); }
   /* Its own section (`s=hiring`): a candidate rides as `candidate=`, its pane as

@@ -3,6 +3,16 @@
 
 Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is the one copy of its mechanism: no page keeps its own.
 
+- A feature built and never used is hidden at its entry points until
+  somebody asks for it (simplicity audit, QR 2026-12-09): one list,
+  `window.ADspaceHidden` in `js/config.js`, a key a feature. Its script
+  reads the key where it draws the entry (a tab, a ⋯ item, a button, a
+  Settings row, a deep link), and the console's access rule hides any
+  element marked `data-hidden="{key}"`. What already exists still shows
+  (a required file, a salary set, a work order made); nothing is deleted
+  and the database is unchanged. Taking a key off the list brings it
+  back. A suite that walks a hidden feature sets `window.__unhide` before
+  the page loads; `tests/hidden.js` holds each entry hidden.
 - Stored words name the agency by its fields, never its values (AGENCY
   WORDING, 2026-11-30): {agency}, {agency legal name}, {agency registration
   no}, {agency tax no}, {agency address}, {agency phone}, {agency email}

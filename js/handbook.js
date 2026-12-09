@@ -250,7 +250,8 @@
     if (admin && d.required && !d.archived_at) items += '<button class="kmenu-item" data-g="1" data-a="acks" type="button" role="menuitem">Show who acknowledged</button>';
     if (admin) {
       items += '<button class="kmenu-item" data-g="2" data-a="edit" type="button" role="menuitem">Edit</button>';
-      if (!d.archived_at) items += '<button class="kmenu-item" data-g="4" data-a="req" type="button" role="menuitem">' + (d.required ? 'Mark optional' : 'Mark required') + '</button>';
+      /* Mark required is hidden until asked for (js/config.js ADspaceHidden). */
+      if (!d.archived_at && (d.required || !window.ADspaceHidden.readreceipts)) items += '<button class="kmenu-item" data-g="4" data-a="req" type="button" role="menuitem">' + (d.required ? 'Mark optional' : 'Mark required') + '</button>';
       if (!d.link_url) items += '<button class="kmenu-item" data-g="2" data-a="newver" type="button" role="menuitem">New version</button>';
       items += d.archived_at
         ? '<button class="kmenu-item" data-g="5" data-a="restore" type="button" role="menuitem">Restore</button>'

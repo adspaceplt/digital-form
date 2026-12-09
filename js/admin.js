@@ -1809,6 +1809,9 @@
        its marked places with it. */
     if (!moduleOn('bukku')) rules.push('[data-gate~="bukku"]');
     Object.keys(MODS.on).forEach(function (m) { if (!moduleOn(m)) rules.push('[data-module="' + m + '"]'); });
+    /* A feature hidden until asked for (js/config.js ADspaceHidden) takes
+       its marked entry points with it. */
+    Object.keys(window.ADspaceHidden || {}).forEach(function (k) { rules.push('[data-hidden="' + k + '"]'); });
     var sheet = document.getElementById('accessHide');
     if (!sheet) { sheet = document.createElement('style'); sheet.id = 'accessHide'; document.head.appendChild(sheet); }
     sheet.textContent = rules.length ? rules.join(',\n') + ' { display: none !important; }' : '';
@@ -2917,7 +2920,7 @@
     var wk = db.rpc('welcome_kit_mine').then(function (r) {
       var gone = r.error && (r.error.code === 'PGRST202' || r.error.code === '42883');
       if (r.error && !gone) hbFailed = true;
-      wkDue = !r.error && r.data && r.data.due ? r.data.kit : null;
+      wkDue = !r.error && r.data && r.data.due && !(window.ADspaceHidden || {}).onboarding ? r.data.kit : null;
     }, function () { hbFailed = true; wkDue = null; });
     return Promise.all([hb, wk]);
   }

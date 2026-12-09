@@ -2766,7 +2766,8 @@
     if (k === 'personnel') return may('team.personnel', 'work') && Boolean(window.ADspacePersonnel);
     /* Onboarding (2026-11-17, release H2 step E1): Personnel, or Hiring at
        Manage (2026-12-07). */
-    if (k === 'onboarding') return (may('team.personnel', 'work') || may('team.hiring', 'manage')) && Boolean(window.ADspaceOnboard);
+    /* Onboarding is hidden until asked for (js/config.js ADspaceHidden). */
+    if (k === 'onboarding') return !window.ADspaceHidden.onboarding && (may('team.personnel', 'work') || may('team.hiring', 'manage')) && Boolean(window.ADspaceOnboard);
     if (k === 'health') return Boolean(window.ADspaceAdmin && window.ADspaceAdmin.isAdmin && window.ADspaceAdmin.isAdmin()) && modOn('health');
     return true;
   }

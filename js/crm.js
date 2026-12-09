@@ -1404,7 +1404,7 @@
     /* FEEDBACK COPIED FOR WHATSAPP (2026-11-27): or copied for the
        client's WhatsApp group, where this colleague may send WhatsApp by
        hand (`feedback_wa_copy`). */
-    state.fbMay = bandKey(c.stage) !== 'clients.leads' && canWork && mayPart('clients', 'work') &&
+    state.fbMay = !ADspaceHidden.feedback && bandKey(c.stage) !== 'clients.leads' && canWork && mayPart('clients', 'work') &&
       (!bridge.may || bridge.may('send.email') || bridge.may('send.whatsapp'));
     paintFbAct();
     if (state.fbMay) $('crmClientMenuWrap').hidden = false;
@@ -6963,8 +6963,8 @@
       /* Work orders (WORK ORDERS, 2026-12-04): an approved quotation's ⋯
          offers Create work order while none stands for it. */
       workOrders: state.workOrders || null,
-      workOrder: function (q, opener) { if (window.ADspaceWorkOrders) window.ADspaceWorkOrders.open(woCtx(), q, null, opener); },
-      workOrderPreview: function (q) { if (window.ADspaceWorkOrders) window.ADspaceWorkOrders.preview(woCtx(), q); },
+      workOrder: ADspaceHidden.workorder ? null : function (q, opener) { if (window.ADspaceWorkOrders) window.ADspaceWorkOrders.open(woCtx(), q, null, opener); },
+      workOrderPreview: ADspaceHidden.workorder ? null : function (q) { if (window.ADspaceWorkOrders) window.ADspaceWorkOrders.preview(woCtx(), q); },
       /* A quotation approved fills Billing and confirms its lines
          (QUOTATION SIGNING, 2026-10-31): both are read again. */
       refresh: function (done) {

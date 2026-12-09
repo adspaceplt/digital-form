@@ -653,7 +653,7 @@
       <!-- Scan (2026-12-06, QR): /scan/ in Scan mode, from a phone or a
            tablet alone, for a colleague holding Scan shared equipment
            (`team.scan`); js/admin.js `paintScan` draws it. -->
-      <a class="headlink headscan" id="scanOpen" href="/scan/" hidden aria-label="Scan" title="Scan">
+      <a class="headlink headscan" id="scanOpen" data-hidden="assetops" href="/scan/" hidden aria-label="Scan" title="Scan">
         <svg aria-hidden="true" data-ic="qr"></svg><span class="headlink-word">Scan</span>
       </a>
       <!-- ===== Console search (js/search.js) =====
@@ -4472,8 +4472,8 @@
       <div id="teamAssetsPane" hidden>
         <div class="actstrip perf-views" id="astViewsBox"><span class="cmdbar-views actviews" id="astViews" role="group" aria-label="View">
           <button class="acttab btn-sm is-on" data-av="register" type="button" aria-pressed="true">Register</button>
-          <button class="acttab btn-sm" data-av="loans" type="button" aria-pressed="false">Loans</button>
-          <button class="acttab btn-sm" data-av="deductions" type="button" aria-pressed="false">Deductions</button>
+          <button class="acttab btn-sm" data-av="loans" data-hidden="assetops" type="button" aria-pressed="false">Loans</button>
+          <button class="acttab btn-sm" data-av="deductions" data-hidden="assetops" type="button" aria-pressed="false">Deductions</button>
           <button class="acttab btn-sm" data-av="check" type="button" aria-pressed="false">Yearly check</button>
         </span></div>
         <div id="astRegView">
@@ -4678,7 +4678,7 @@
             <button class="acttab btn-sm is-on" data-pv="months" type="button" aria-pressed="true">Months</button>
             <button class="acttab btn-sm" data-pv="quarters" type="button" aria-pressed="false">Quarters</button>
             <button class="acttab btn-sm" data-pv="company" type="button" aria-pressed="false">Bonus and trip</button>
-            <button class="acttab btn-sm" data-pv="commission" type="button" aria-pressed="false">Commission</button>
+            <button class="acttab btn-sm" data-pv="commission" data-hidden="commission" type="button" aria-pressed="false">Commission</button>
           </span></div>
           <div id="perfMonths">
           <div class="cmdbar">
@@ -5640,7 +5640,7 @@
       <div id="mineOpen" data-swipe="mineViews" hidden>
         <div class="actstrip perf-views"><span class="cmdbar-views actviews" id="mineViews" role="group" aria-label="View">
           <button class="acttab btn-sm is-on" data-module="performance" data-mv="reviews" type="button" aria-pressed="true">Reviews</button>
-          <button class="acttab btn-sm" data-module="performance" data-mv="recognition" type="button" aria-pressed="false">Recognition</button>
+          <button class="acttab btn-sm" data-module="performance" data-mv="recognition" data-hidden="recognition" type="button" aria-pressed="false">Recognition</button>
           <button class="acttab btn-sm" data-mv="letters" type="button" aria-pressed="false">Letters</button>
           <button class="acttab btn-sm" data-module="personnel" data-mv="personnel" type="button" aria-pressed="false">Personnel</button>
           <button class="acttab btn-sm" data-mv="assets" type="button" aria-pressed="false">Assets</button>

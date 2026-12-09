@@ -360,7 +360,7 @@
       if (/^\d{4}-\d{2}$/.test(q.get('m') || '')) st.period = q.get('m') + '-01';
       /* The rewards views (2026-09-28) and the quarter or period they show. */
       var pv = q.get('view'), qq = q.get('q');
-      if (pv === 'quarters' || pv === 'company' || pv === 'commission') st.pv = pv;
+      if (pv === 'quarters' || pv === 'company' || (pv === 'commission' && !ADspaceHidden.commission)) st.pv = pv;
       if (/^\d{4}-(01|04|07|10)$/.test(qq || '') && qq + '-01' >= FIRST_QUARTER) {
         if (st.pv === 'quarters') st.q = qq + '-01';
         if (st.pv === 'company') st.pf = halfOf(qq + '-01');
@@ -1144,9 +1144,11 @@
     } else {
       if (r.status === 'released' && open) {
         title = 'Your review is ready';
-        line = 'Acknowledge it, or raise a query on any part of it by ' + dUntil + '. With no query by then, it becomes final.';
+        /* Raise a query is hidden until asked for (js/config.js ADspaceHidden). */
+        line = ADspaceHidden.perfquery ? 'Acknowledge it by ' + dUntil + '. It becomes final then.'
+          : 'Acknowledge it, or raise a query on any part of it by ' + dUntil + '. With no query by then, it becomes final.';
         acts = '<button class="btn btn-sm btn-go" id="pvAck" type="button">Acknowledge</button>' +
-               '<button class="btn btn-sm" id="pvDisputeGo" type="button">Raise a query</button>';
+               (ADspaceHidden.perfquery ? '' : '<button class="btn btn-sm" id="pvDisputeGo" type="button">Raise a query</button>');
       } else if (r.status === 'released') {
         title = 'Your review is ready';
         line = 'The time to raise a query has passed.';
@@ -3325,7 +3327,8 @@
      padlock (the user, 2026-10-07), in four parts that match the views:
      each label states the rule in the team's words, a score out of 100. A
      field is [key, label, kind, the name the change log gives it]. */
-  var RW_VIEWS = [['months', 'Months'], ['quarters', 'Quarters'], ['company', 'Bonus and trip'], ['commission', 'Commission']];
+  var RW_VIEWS = [['months', 'Months'], ['quarters', 'Quarters'], ['company', 'Bonus and trip'], ['commission', 'Commission']]
+    .filter(function (v) { return v[0] !== 'commission' || !ADspaceHidden.commission; });
   var RW_SET = [
     ['Score needed for each grade (out of 100)', [['grade_a', 'A · Distinction', 'score', 'Grade A from'],
       ['grade_b', 'B · Strong', 'score', 'Grade B from'], ['grade_c', 'C · Baseline', 'score', 'Grade C from'],
@@ -3914,7 +3917,7 @@
   // The colleague's own --------------------------------------------------------------------
   function mvFromUrl() {
     var v = new URLSearchParams(location.search).get('view');
-    return v === 'recognition' || v === 'letters' || v === 'health' || v === 'personnel' || v === 'assets' ? v : 'reviews';
+    return (v === 'recognition' && !ADspaceHidden.recognition) || v === 'letters' || v === 'health' || v === 'personnel' || v === 'assets' ? v : 'reviews';
   }
   var MV = { reviews: 'mineReviews', recognition: 'mineRecog', letters: 'mineLetters',
              personnel: 'minePersonnel', assets: 'mineAssets', health: 'mineHealth' };

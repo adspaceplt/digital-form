@@ -446,7 +446,7 @@
       '<button class="btn btn-sm" type="button" data-p="edit">' + PEN + 'Edit</button></div>';
     box.innerHTML = '<div class="readgroups">' +
       statusGroup(rec, true, acts) +
-      termsGroup(rec, true) + salaryGroup(rec) + filesGroup(rec, true) + readSections(rec) + '</div>';
+      termsGroup(rec, true) + (window.ADspaceHidden.salary && !rec.salary_set ? '' : salaryGroup(rec)) + filesGroup(rec, true) + readSections(rec) + '</div>';
     wire(box, rec, m.id);
     wireEyes(box, rec, m.id, 'prsMsg');
   }

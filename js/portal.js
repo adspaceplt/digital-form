@@ -1386,7 +1386,7 @@
         row.className = 'svc-row csv-row';
         var sub = [parts([unitWord(l.unit), unitWord(MON.termNote(l.tenure, l.term_adjust, l.term_pct))]), termWord(l), l.note ? esc(l.note) : '']
           .filter(Boolean).join(' · ');
-        var items = l.state === 'confirmed' ? [['upgrade', w.upgrade], ['downgrade', w.downgrade], ['cancel', w.cancel]] : [];
+        var items = l.state === 'confirmed' && !ADspaceHidden.requests ? [['upgrade', w.upgrade], ['downgrade', w.downgrade], ['cancel', w.cancel]] : [];
         row.innerHTML =
           led('services', '<b>' + parts([l.label]) + '</b>' + (sub ? '<small>' + sub + '</small>' : '')) +
           /* One phrase that never breaks, "1 × RM 2,830.00 × 6 months", in a
@@ -1634,6 +1634,8 @@
     $('reqSheet').hidden = true; req = null;
   }
   $('ovRequest').addEventListener('click', function () { openRequest('details', null, true); });
+  /* Hidden until asked for (js/config.js ADspaceHidden). */
+  if (ADspaceHidden.requests) { $('ovRequest').hidden = true; GUIDE.steps = GUIDE.steps.filter(function (x) { return x.at !== '#ovRequest'; }); }
   $('reqCancel').addEventListener('click', shutRequest);
   $('reqClose').addEventListener('click', shutRequest);
   $('reqGo').addEventListener('click', function () {

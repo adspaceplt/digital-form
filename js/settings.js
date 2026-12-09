@@ -736,7 +736,7 @@
       ['Positions and levels', [
         admin() && { id: 'positions', name: 'Positions and levels', kind: 'open', meta: line('positions'), open: function (btn) { openSrc('positions', btn); } }]],
       ['New colleagues', [
-        biz && W.ADspaceOnboard && { id: 'welcomekit', name: 'Welcome Kit', kind: 'open', meta: line('welcomekit'),
+        !W.ADspaceHidden.onboarding && biz && W.ADspaceOnboard && { id: 'welcomekit', name: 'Welcome Kit', kind: 'open', meta: line('welcomekit'),
           open: function (btn) { W.ADspaceOnboard.openKit(btn); } }]]]);
     /* Assets (COMPANY ASSETS, 2026-12-05): the types and their useful
        life, and the asset terms a colleague acknowledges (a template,
@@ -754,19 +754,19 @@
           meta: num('asset_loan_days') == null ? '' : parts([Number(num('asset_loan_days')) ? 'Overdue after ' + plural(num('asset_loan_days'), 'day', 'days') : 'No overdue notices']
             .concat(num('asset_check_month') == null ? [] : [Number(num('asset_check_month')) ? 'Yearly check: ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
               ', ' + plural(Number(num('asset_check_days')), 'day', 'days') + ' to answer' : 'No yearly check'])) },
-        may('team.assets') && W.ADspaceAssets && { id: 'astqr', name: 'Print QR sheet', kind: 'open', meta: '',
+        !W.ADspaceHidden.assetops && may('team.assets') && W.ADspaceAssets && { id: 'astqr', name: 'Print QR sheet', kind: 'open', meta: '',
           open: function (btn) { W.ADspaceAssets.openQr(btn); } }]],
       /* Damage and loss, and the yearly check (release 2, 2026-12-06). */
       /* What the colleague pays by cause, the dispute window and the
          salary deduction's limits, one sheet (the Settings review R1). */
-      ['Damage and loss', [biz && { id: 'astpay', name: 'Damage and loss', kind: 'edit',
+      ['Damage and loss', [!W.ADspaceHidden.assetops && biz && { id: 'astpay', name: 'Damage and loss', kind: 'edit',
           meta: num('asset_pay_wear') == null ? '' : parts(['Fair wear ' + num('asset_pay_wear') + '%', 'Accident ' + num('asset_pay_accident') + '%',
             'Negligence ' + num('asset_pay_negligence') + '%', 'Loss ' + num('asset_pay_loss') + '%']
             .concat(num('asset_dispute_days') == null ? [] : ['Dispute window ' + plural(Number(num('asset_dispute_days')), 'day', 'days')])
             .concat(num('asset_deduct_max') == null ? [] : ['Salary deduction up to ' + AGENCY.currency_sign + ' ' + Number(num('asset_deduct_max')).toFixed(2) + ' per month'])) },
         /* One switch, acting at the press (the Settings train, 2026-12-06,
            item 15: a sheet holding one switch was a press too many). */
-        biz && num('asset_decide_two') != null && { id: 'astdecide', name: 'HR recommendation first', kind: 'switch', on: Number(num('asset_decide_two')) === 1,
+        !W.ADspaceHidden.assetops && biz && num('asset_decide_two') != null && { id: 'astdecide', name: 'HR recommendation first', kind: 'switch', on: Number(num('asset_decide_two')) === 1,
           meta: Number(num('asset_decide_two')) ? 'HR recommends, then an admin decides' : 'An admin decides',
           open: function (sw) { flipFigure(sw, 'astdecide', 'asset_decide_two'); } }]]]);
     /* Templates: the wording that is no message (the overnight review,

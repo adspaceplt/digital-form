@@ -157,7 +157,11 @@
 
   var st = { rows: null, types: [], people: [], suppliers: [], terms: null, find: '', fstate: '', fheld: '',
              open: null, rec: null, picking: false, picked: {}, wired: false, view: 'register', reports: [], report: null, rep: null, decideTwo: true };
-  var VIEWS = ['register', 'loans', 'deductions', 'check', 'bills'];
+  /* Loans, deductions and an asset's assign, damage report and repair are
+     hidden until asked for (js/config.js ADspaceHidden); the register,
+     disposal, the yearly check and what already exists still show. */
+  var HIDE = !!(window.ADspaceHidden || {}).assetops;
+  var VIEWS = HIDE ? ['register', 'check', 'bills'] : ['register', 'loans', 'deductions', 'check', 'bills'];
   function viewOf(v) { return VIEWS.indexOf(v) > -1 ? v : 'register'; }
   function hideViews() {
     ['astViewsBox', 'astRegView', 'astLoanView', 'astDedView', 'astChkView', 'astBillView', 'astList', 'astBar', 'astTallies', 'astBulk'].forEach(function (k) { if ($(k)) $(k).hidden = true; });
@@ -731,7 +735,7 @@
       '') + '</p>' +
       (may('work') ? '<button class="btn btn-primary ast-next" type="button" data-a="fixed">Mark repaired</button>' : '');
     if (!may('work')) return '';
-    if (a.state === 'available') return '<p class="railnote">Available to assign.</p><button class="btn btn-primary ast-next" type="button" data-a="assign">' + PLUS + 'Assign</button>';
+    if (a.state === 'available') return HIDE ? '' : '<p class="railnote">Available to assign.</p><button class="btn btn-primary ast-next" type="button" data-a="assign">' + PLUS + 'Assign</button>';
     if (a.holder && !a.holder.acked_at) return '<p class="railnote">Waiting for ' + esc(a.holder.name) + ' to acknowledge it in My records.</p>';
     if (a.holder) return '<p class="railnote">Assigned to ' + esc(a.holder.name) + (a.holder.due_back ? ' until ' + esc(day(a.holder.due_back)) : '') + '.</p>';
     return '';
@@ -739,12 +743,12 @@
   function paintRec() {
     var d = st.rec, a = d.row, rec = $('astRec'), work = may('work');
     var menu = (work ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="edit">Edit</button>' +
-        (a.state === 'available' ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="assign">Assign</button>'
+        (a.state === 'available' ? (HIDE ? '' : '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="assign">Assign</button>')
           : a.state === 'disposed' || (!a.holder && !a.loan) ? ''
           : a.loan ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="loanback">Mark returned</button>'
           : '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="return">Return asset</button>') : '') +
-      (work && a.state !== 'disposed' ? '<button class="kmenu-item" data-g="4" type="button" role="menuitem" data-a="report">Report damage</button>' : '') +
-      (work && a.state !== 'disposed' && a.state !== 'in_repair' && !a.loan ? '<button class="kmenu-item" data-g="4" type="button" role="menuitem" data-a="repair">Send for repair</button>' : '') +
+      (work && !HIDE && a.state !== 'disposed' ? '<button class="kmenu-item" data-g="4" type="button" role="menuitem" data-a="report">Report damage</button>' : '') +
+      (work && !HIDE && a.state !== 'disposed' && a.state !== 'in_repair' && !a.loan ? '<button class="kmenu-item" data-g="4" type="button" role="menuitem" data-a="repair">Send for repair</button>' : '') +
       (work && a.state === 'disposed' ? '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-a="unbin">Revert disposal</button>' : '') +
       (work && !a.holder && !a.loan && a.state !== 'disposed' && a.state !== 'in_repair' ? '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-a="dispose">Dispose</button>' : '') +
       (!a.used && may('manage') ? '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="delete" data-need="team.assets:manage">Delete</button>' : '');
@@ -762,7 +766,7 @@
     var holders = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Assignments</h2>' +
         (d.assignments.length ? '<span class="tab-n">' + d.assignments.length + '</span>' : '') + '</div>' +
         (work && !a.loan ? open ? '<button class="btn btn-sm btn-quiet" type="button" data-a="return">' + RET + 'Return asset</button>'
-          : a.state === 'available' ? '<button class="btn btn-sm btn-quiet" type="button" data-a="assign">' + PLUS + 'Assign</button>' : '' : '') + '</div>' +
+          : a.state === 'available' && !HIDE ? '<button class="btn btn-sm btn-quiet" type="button" data-a="assign">' + PLUS + 'Assign</button>' : '' : '') + '</div>' +
         (d.assignments.length ? '<div class="ast-holds">' + d.assignments.map(holderRow).join('') + '</div>' : '<p class="empty">Not assigned yet.</p>') + '</section>';
     var loans = d.loans || [];
     var scans = a.grp === 'gear' || loans.length ? '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Scan history</h2>' +
@@ -782,7 +786,7 @@
           [a.ref, a.type, a.holder ? 'Assigned to ' + a.holder.name : a.loan ? 'With ' + a.loan.name : ''].filter(Boolean).map(function (x) { return '<span class="nb">' + esc(x) + '</span>'; }).join(' · ') + '</p></div>' +
         '<div class="rec-ctl">' + chip(a) + (menu ? '<span class="team-act"><button class="kmenu-btn" type="button" data-a="menu" aria-label="More actions" aria-expanded="false">' + DOTS +
           '</button><div class="kmenu" hidden role="menu">' + menu + '</div></span>' : '') + '</div></div></section>' +
-      '<div class="rec ast-body"><div class="rec-panes"><div class="msg" id="astRecMsg"></div><div class="rec-pane">' + details + holders + recParts(d, a, work) + scans + hist + '</div></div>' +
+      '<div class="rec ast-body"><div class="rec-panes"><div class="msg" id="astRecMsg"></div><div class="rec-pane">' + details + (HIDE && !d.assignments.length ? '' : holders) + recParts(d, a, work) + scans + hist + '</div></div>' +
       '<aside class="rec-rail" aria-label="Asset value">' + value + (next ? '<div class="railblock"><h3 class="railtitle">Next step</h3>' + next + '</div>' : '') + '</aside></div>';
     if (window.ADspaceRecords) window.ADspaceRecords.paint($('astLog'), history(d), { empty: 'No entries.' });
     if (window.ADspaceActs && window.ADspaceActs.scan) window.ADspaceActs.scan(rec);
@@ -1762,7 +1766,7 @@
     var canReport = held.length || (d.loans || []).length;
     box.innerHTML = '<div class="ast-mine">' + first + asks +
       part('Your assets', held, function (h) { return mineRow(h, !h.acked_at); }, 'No assets.',
-        (canReport ? '<button class="btn btn-sm btn-quiet" type="button" data-m="report">' + I.glyph('alert') + 'Report damage</button>' : '') +
+        (canReport && !HIDE ? '<button class="btn btn-sm btn-quiet" type="button" data-m="report">' + I.glyph('alert') + 'Report damage</button>' : '') +
         (terms.version ? '<button class="btn btn-sm btn-quiet" type="button" data-m="read">' + FILE + 'Asset terms</button>' : '')) +
       (reps.length ? part('Damage and loss', reps, mineReport, '') : '') +
       ((d.loans || []).length ? part('On loan', d.loans, mineLoan, '') : '') +
