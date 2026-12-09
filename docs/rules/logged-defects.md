@@ -173,3 +173,4 @@ demo quotation's ADspace lines (2026-11-20) fixed 2026-11-21.
   at once; the same load-time cause as the Analytics and Settings entries
   above. Held here until it ships.
 - 2026-12-09 (MYT), `weight` on `claude/schema-rerun-fix` with main 1e16bc1 merged in, in code the release does not touch (its only page change takes one stray brace off `css/console.css`): the console reads 1433.4 KB against 1433.0 KB, `verify` and `scan` 231.6 KB against 231.5 KB, from main's #1850 and #1851. No budget is raised here (QR's). Held here until it ships.
+- 2026-12-09 (MYT), the affected runs on `claude/employment-ack-former` and `claude/nric-format` (each with main 82a4561 merged in; neither touches Settings): `adminparts` ("with AI usage, Page availability, Business figures and Task numbering") and `depts` ("Settings has Departments under Agency, Office"), failing the same on main alone after Settings R2 and R3 moved its cards. Held here until each ships.

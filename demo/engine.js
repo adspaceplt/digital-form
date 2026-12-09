@@ -3119,16 +3119,31 @@ function cardSlugFree(name, self, email) {
     return null;
   }
   function docTplCheck(text, own) {
-    var all = DOC_FIELDS.concat(DOC_AGENCY).concat(own || []), m, re = /\{\s*([^{}]*?)\s*\}/g;
+    var all = DOC_FIELDS.concat(DOC_AGENCY).concat(own || []), m, re = /\{\s*[?!\/]?\s*([^{}]*?)\s*\}/g;
     while ((m = re.exec(text))) {
       var k = m[1].toLowerCase().replace(/\s+/g, ' ');
       if (all.indexOf(k) < 0) return { error: 'unknown-field', field: '{' + m[1] + '}', fields: all };
     }
     return null;
   }
+
+  function tplBlocks(text, vals) {
+    var src = String(text || ''), out = '', m, OPEN = /\{\s*([?!])([^{}]*)\}/, CLOSE = /\{\s*\/([^{}]*)\}/g;
+    var nm = function (x) { return String(x).toLowerCase().replace(/\s+/g, ' ').trim(); };
+    while ((m = OPEN.exec(src))) {
+      var neg = m[1] === '!', name = nm(m[2]), c, end = -1, clen = 0;
+      out += src.slice(0, m.index); src = src.slice(m.index + m[0].length);
+      CLOSE.lastIndex = 0;
+      while ((c = CLOSE.exec(src))) { if (nm(c[1]) === name) { end = c.index; clen = c[0].length; break; } }
+      if (end < 0) continue;
+      var has = String(vals[name] == null ? '' : vals[name]).trim() !== '';
+      src = has !== neg ? src.slice(0, end) + src.slice(end + clen) : src.slice(end + clen);
+    }
+    return (out + src).replace(CLOSE, '');
+  }
   function docTplFill(text, vals) {
     var miss = null;
-    var out = String(text || '').replace(/\{([^{}]*)\}/g, function (all, k) {
+    var out = tplBlocks(text, vals).replace(/\{([^{}]*)\}/g, function (all, k) {
       k = k.toLowerCase().replace(/\s+/g, ' ').trim();
       var v = vals[k];
       if (v == null || !String(v).trim()) { if (!miss) miss = k; return '{' + k + '}'; }
@@ -3281,8 +3296,9 @@ function cardSlugFree(name, self, email) {
     }
     if (name === 'doc_member_nric') {
       if (!me || !regMay('hr', 'work')) return { error: 'denied' };
-      var nv = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === a.p_member; })[0] || {}).data || {}).nric || '').trim();
-      return { ok: true, held: Boolean(nv), ends: nv.length > 4 ? nv.slice(-4) : '' };
+      var nrec = (DB.personnel_records || []).filter(function (x) { return x.team_member_id === a.p_member; })[0] || {};
+      var nv = String((nrec.data || {}).nric || '').trim();
+      return { ok: true, held: Boolean(nv), ends: nv.length > 4 ? nv.slice(-4) : '', join_date: nrec.join_date || null };
     }
     if (name === 'doc_template_issue') {
       if (!me) return { error: 'denied' };
@@ -9083,7 +9099,7 @@ function cardSlugFree(name, self, email) {
     return done('failed').then(function () { return { data: { ok: true, skipped: g.auto ? 'template-off' : 'auto-off' }, error: null }; });
   }
   function tplCheck(text, kind) {
-    var re = /\{\s*([^{}]*?)\s*\}/g, m, list = TPL_FIELDS[kind] || [];
+    var re = /\{\s*[?!\/]?\s*([^{}]*?)\s*\}/g, m, list = TPL_FIELDS[kind] || [];
     while ((m = re.exec(String(text || '')))) {
       if (list.indexOf(m[1].toLowerCase().replace(/\s+/g, ' ')) < 0) return { error: 'unknown-field', field: '{' + m[1] + '}', fields: list.slice() };
     }
@@ -15915,7 +15931,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
     }
     if (name === 'campaign_revert_approval') return Promise.resolve({ data: revertApproval(args), error: null });
 
-    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_types_on_template$|^doc_access_set$|^doc_(record|sign_paper|sign_revert|seal|file_may|file_key|sign_read|sign_finish)$/.test(name)) {
+    if (/^doc_template(s_list|_save|_remove|_issue)$|^doc_types_on_template$|^doc_access_set$|^doc_member_nric$|^doc_(record|sign_paper|sign_revert|seal|file_may|file_key|sign_read|sign_finish)$/.test(name)) {
       var dtR = window.__refuseRpc && window.__refuseRpc[name];
       if (dtR) return Promise.resolve({ data: null, error: { message: dtR } });
       return Promise.resolve({ data: docTpl(name, args || {}), error: null });

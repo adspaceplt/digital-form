@@ -9,13 +9,35 @@
 (function () {
   'use strict';
   var W = function () { return window.ADspaceWords; };
-  var FIELD = /\{([^{}]*)\}/g;
+  /* A placeholder, or a block's marker naming its field ({?f}, {!f}, {/f}). */
+  var FIELD = /\{\s*[?!\/]?([^{}]*)\}/g;
 
   function norm(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); }
 
+  /* A text's optional parts, `template_blocks`' twin: {?field}…{/field}
+     kept where the field has a value, {!field}…{/field} where it has none;
+     blocks of different fields nest (QR, 2026-12-09). */
+  var OPEN = /\{\s*([?!])([^{}]*)\}/, CLOSE = /\{\s*\/([^{}]*)\}/g;
+  function blocks(text, vals) {
+    var src = String(text == null ? '' : text), out = '', m;
+    while ((m = OPEN.exec(src))) {
+      var neg = m[1] === '!', name = norm(m[2]);
+      out += src.slice(0, m.index);
+      src = src.slice(m.index + m[0].length);
+      CLOSE.lastIndex = 0;
+      var c, end = -1, clen = 0;
+      while ((c = CLOSE.exec(src))) { if (norm(c[1]) === name) { end = c.index; clen = c[0].length; break; } }
+      if (end < 0) continue;
+      var has = String(vals[name] == null ? '' : vals[name]).trim() !== '';
+      src = has !== neg ? src.slice(0, end) + src.slice(end + clen) : src.slice(end + clen);
+    }
+    return (out + src).replace(CLOSE, '');
+  }
+
   function fill(text, values) {
-    var src = String(text == null ? '' : text), vals = {}, plain = '', html = '', missing = [], last = 0, m;
+    var vals = {}, plain = '', html = '', missing = [], last = 0, m;
     Object.keys(values || {}).forEach(function (k) { vals[norm(k)] = values[k]; });
+    var src = blocks(text, vals);
     FIELD.lastIndex = 0;
     while ((m = FIELD.exec(src))) {
       var lit = src.slice(last, m.index), k = norm(m[1]);
@@ -106,5 +128,5 @@
     return sets[k];
   }
 
-  window.ADspaceTpl = { field: FIELD, norm: norm, fill: fill, texts: texts, lines: lines, line: line, set: set };
+  window.ADspaceTpl = { field: FIELD, norm: norm, blocks: blocks, fill: fill, texts: texts, lines: lines, line: line, set: set };
 })();
