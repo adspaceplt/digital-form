@@ -51,7 +51,7 @@ Moved whole from `CLAUDE.md` §3 Git and delivery, which keeps a one-line pointe
   A function that imports `../_shared/` is sent with that file in the same
   call (`wa-send`, `supplier-mail`: `_shared/pdfref.ts`; `supplier-mail`,
   `bukku-sync`, `team-mail`: `_shared/mail.ts`, the one email layout and Resend send (`team-mail` with `_shared/agency.ts`); every sender of a template family (`bukku-sync`, `supplier-mail`, `team-mail`, `creator-mail`, `hiring-mail`, `doc-sign`, `pay-create`, `pay-hook`) and `mail-preview`: `_shared/mailrender.ts`, the one renderer of each email, with `mail.ts` and `agency.ts`; `pay-create`, `pay-hook`: `_shared/pos.ts` and `_shared/mail.ts`, `agency.ts`; the eight AI
-  functions: `_shared/prompts.ts`, the one read of their prompts; every function a
+  functions: `_shared/prompts.ts`, the one read of their prompts; `script-draft`, `caption-draft`, `report-draft`: `_shared/platforms.ts`, the one read of the platforms; every function a
   browser calls: `_shared/cors.ts`, the one list of origins and the one
   answer's headers, `tests/mailfn.js`; every function acting for one
   module: `_shared/module.ts`, the switch, `tests/modulefn.js`), and both
