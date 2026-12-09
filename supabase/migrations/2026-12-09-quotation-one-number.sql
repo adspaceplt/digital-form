@@ -12,7 +12,7 @@
 --     row a version of an issued quotation, its content as it stood.
 --   * `quotations.revision`, `revised_at` (the latest version's number and
 --     time) and `merged_into` (an old -Rn quotation folded into the one it
---     revised, 2026-12-08-quotation-revisions-folded.sql), each granted.
+--     revised, 2026-12-09-quotation-revisions-folded.sql), each granted.
 --   * `quote_version_summary(o, n)`, `quote_version_add(...)` (helpers,
 --     closed): what changed between two versions; one version kept.
 --   * `quotation_edit`: an issued quotation (a team's confirmed, a website
@@ -31,7 +31,7 @@
 -- quotation it would revise is saved in place; its Adjust and send, after
 -- making a draft, meets a missing `quotation_replace` and names the draft
 -- as not recorded as a revision), then the pages, then
--- 2026-12-08-quotation-revisions-folded.sql. Safe to run twice.
+-- 2026-12-09-quotation-revisions-folded.sql. Safe to run twice.
 -- ROLLBACK: run `quotation_edit` from 2026-12-09-one-copy-per-setting.sql,
 -- `quotation_confirm` and `quotation_replace` and `quote_revision_ref` from
 -- 2026-11-28-country-profile.sql and 2026-11-26-quotations-confirmed.sql
