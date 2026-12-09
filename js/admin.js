@@ -3020,7 +3020,18 @@
     return false;
   }
 
+  /* An address from Hiring's time as Team's tab (a notice, a bookmark, a
+     page's link) opens Hiring, its candidate and pane kept, whoever opens
+     it (HIRING SECTION, 2026-12-09). */
+  function hiringAddress(name) {
+    var q = new URLSearchParams(location.search);
+    if (name !== 'team' || q.get('tab') !== 'hiring') return name;
+    var hc = q.get('candidate'), ht = q.get('ctab');
+    history.replaceState(null, '', '/admin/?s=hiring' + (hc ? '&candidate=' + encodeURIComponent(hc) : '') + (hc && ht ? '&ctab=' + encodeURIComponent(ht) : ''));
+    return 'hiring';
+  }
   function showSection(name) {
+    name = hiringAddress(name);
     if (!SECTION_TITLE[name]) name = 'clients';
     if (meLoaded && !sectionAllowed(name)) name = firstAllowed();
     if (hbGated()) name = 'handbook';

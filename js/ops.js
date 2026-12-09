@@ -1370,7 +1370,7 @@
       return r.error || !r.data || r.data.error ? { error: r.error || r.data } : { data: r.data.rows || [] };
     }), 'Hiring').then(function (list) {
       (list || []).forEach(function (c) {
-        rows.push({ key: 'hir:' + c.id, section: 'team', at: c.at, title: c.name, state: HIR.STEP[c.step] || '',
+        rows.push({ key: 'hir:' + c.id, section: 'hiring', at: c.at, title: c.name, state: HIR.STEP[c.step] || '',
           meta: c.position, url: '/admin/?s=hiring&candidate=' + encodeURIComponent(c.id) });
       });
     }));
