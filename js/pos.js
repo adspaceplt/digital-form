@@ -304,6 +304,9 @@
       g2.push(['email', p.payer_email ? 'Resend link' : 'Email link']);
       g3.push(['cancel', 'Cancel link']);
     }
+    /* A link that can no longer be paid leaves the list (EVERY RECORD HAS
+       ITS MENU); Undo brings it back. */
+    if (p.state === 'cancelled' || p.state === 'expired') g3.push(['remove', 'Remove']);
     if (p.state === 'paid') {
       if (p.payer_email) g2.push(['receipt', 'Resend receipt']);
       if (p.bukku === 'failed' || p.bukku === 'pending') g2.push(['retry', 'Record in Bukku again']);
@@ -346,6 +349,7 @@
       else if (a === 'copy') copyLink(b, p);
       else if (a === 'email') emailLink(p, 'posMsg');
       else if (a === 'cancel') cancel(p);
+      else if (a === 'remove') remove(p, false);
       else if (a === 'receipt') simple({ action: 'receipt', id: p.id }, 'Receipt sent.');
       else if (a === 'retry') simple({ action: 'retry', id: p.id }, 'Recorded in Bukku.');
     });
@@ -402,6 +406,14 @@
         });
         return '';
       });
+    });
+  }
+  function remove(p, back) {
+    msg('posMsg', '');
+    return rpc('pos_remove', { p_id: p.id, p_restore: back }).then(function (d) {
+      if (d.error) { msg('posMsg', said(d.error, d)); return load(); }
+      if (!back) undoBar('Link ' + p.ref + ' removed.', function () { remove(p, true); });
+      return load();
     });
   }
   function undoBar(text, undo) {

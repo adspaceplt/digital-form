@@ -3176,7 +3176,7 @@
     if (!c || !mayPart('links', 'view')) return;
     var forId = c.id;
     var from = window.ADspaceClock.addDays(window.ADspaceClock.today(), -29);
-    db.from('links').select('slug, target_url, title, active, campaign_id, campaigns(title)').eq('client_id', c.id).order('slug').then(function (r) {
+    db.from('links').select('slug, target_url, title, active, client_id, campaign_id, campaigns(title)').eq('client_id', c.id).order('slug').then(function (r) {
       if (!state.client || state.client.id !== forId) return;
       if (r.error) throw r.error;
       var rows = r.data || [];
@@ -3206,12 +3206,17 @@
     if (!box || !rows.length) return;
     var host = AGENCY.link_domain;
     box.innerHTML = '<div class="crm-table lkc-table"><div class="lkc-row crm-head prow"><span class="pr-main">Short link</span>' +
-      '<span class="pr-end">Visits in 30 days</span></div>' + rows.map(function (l) {
-        return '<div class="lkc-row prow' + (l.active === false ? ' is-off' : '') + '">' +
+      '<span class="pr-end">Visits in 30 days</span><span></span></div>' + rows.map(function (l, i) {
+        return '<div class="lkc-row prow' + (l.active === false ? ' is-off' : '') + '" data-i="' + i + '">' +
           '<span class="pr-main"><b>' + esc(host + '/' + l.slug) + (l.active === false ? ' <span class="tone is-off">Paused</span>' : '') + '</b>' +
             '<small>' + esc([l.title || l.target_url || '', l.campaigns && l.campaigns.title].filter(Boolean).join(' \u00b7 ')) + '</small></span>' +
           '<span class="pr-end">' + esc(String(l.clicks)) + '</span></div>';
       }).join('') + '</div>';
+    /* Each row's ⋯ is the Short Links section's own (EVERY RECORD HAS ITS
+       MENU), answering here. */
+    Array.prototype.forEach.call(box.querySelectorAll('.lkc-row[data-i]'), function (rw) {
+      window.ADspaceAdmin.linkMenu(rw, rows[Number(rw.getAttribute('data-i'))], { msg: 'crmLinkMsg', done: loadShortLinks });
+    });
   }
 
   function loadFeedback() {
@@ -4829,7 +4834,8 @@
   });
   /* The brands a white-label client is serviced for (2026-10-07): each its
      own report a month, picked on New report and in a report's White label.
-     Added and renamed here, stood down, never removed. */
+     Added, renamed, stood down and removed here; deleted where no report
+     names it. */
   var brandSeq = 0;
   function loadBrands(c) {
     var host = $('crmWlBrands');
@@ -4840,7 +4846,7 @@
       if (seq !== brandSeq || state.client !== c) return;
       var d = (q && q.data) || {};
       if ((q && q.error) || d.error) { list.innerHTML = '<p class="msg err">Brands could not be loaded.</p>'; return; }
-      var bs = d.brands || [];
+      var bs = (d.brands || []).filter(function (b) { return !b.removed; });
       list.innerHTML = (bs.length ? '' : '<p class="wl-none">No brands.</p>');
       bs.forEach(function (b) {
         var row = document.createElement('div');
@@ -4856,7 +4862,11 @@
               (can ? '<button class="kmenu-item" data-g="2" data-a="rename" type="button" role="menuitem">Rename</button>' : '') +
               (canMeta ? '<button class="kmenu-item" data-g="2" data-a="meta" data-gate="meta" type="button" role="menuitem">Edit Meta accounts</button>' : '') +
               (can ? '<button class="kmenu-item" data-g="2" data-a="logo" type="button" role="menuitem">' + (own ? 'Use ' + esc(c.name) + ' logo' : 'Use ' + AGENCY.trading_name + ' logo') + '</button>' +
-              '<button class="kmenu-item" data-g="5" data-a="state" type="button" role="menuitem">' + (b.active ? 'Set inactive' : 'Set active') + '</button>' : '') +
+              '<button class="kmenu-item" data-g="5" data-a="state" type="button" role="menuitem">' + (b.active ? 'Set inactive' : 'Set active') + '</button>' +
+              /* Remove hides the brand and keeps its reports; Delete is for
+                 a brand no report names (EVERY RECORD HAS ITS MENU). */
+              '<button class="kmenu-item is-danger" data-g="6" data-a="remove" type="button" role="menuitem">Remove</button>' +
+              '<button class="kmenu-item is-danger" data-g="6" data-a="delete" data-need="reports.whitelabel:manage" type="button" role="menuitem">Delete</button>' : '') +
             '</div></span>' : '');
         list.appendChild(row);
         if (!can && !canMeta) return;
@@ -4883,6 +4893,8 @@
           if (!b.active) { go(); return; }
           window.ADspaceConfirm.ask({ title: 'Set ' + b.name + ' inactive?', body: 'It will no longer be offered for new reports. Its reports are kept.', go: 'Set inactive', tone: 'warn' }, go);
         });
+        row.querySelector('[data-a="remove"]').addEventListener('click', function () { brandRemove(c, b, false); });
+        row.querySelector('[data-a="delete"]').addEventListener('click', function () { brandDelete(c, b); });
       });
       if (can) {
         var add = document.createElement('button');
@@ -4892,6 +4904,46 @@
         list.appendChild(add);
       }
     }).catch(function () { if (seq === brandSeq) list.innerHTML = '<p class="msg err">Brands could not be loaded.</p>'; });
+  }
+  var BRAND_SAID = {
+    denied: 'You do not have permission to change white label settings. Please ask an admin.',
+    'not-found': 'This brand no longer exists.',
+    taken: 'A brand of this name already exists.',
+    mismatch: 'The name does not match.'
+  };
+  function brandSaid(q, d) {
+    if (q && q.error) return /function|schema cache/i.test(q.error.message || '') ? window.ADspaceWords.line.notYet : (q.error.message || 'Not saved.');
+    if (d.error === 'in-use') return 'This brand is used in ' + (d.reports === 1 ? '1 report' : d.reports + ' reports') + ', so it cannot be deleted. Remove it instead.';
+    return BRAND_SAID[d.error] || 'Not saved. Please try again.';
+  }
+  /* Remove hides the brand from the record and New report; its reports keep
+     it. The way back is drawn where it went. */
+  function brandRemove(c, b, back) {
+    db.rpc('client_brand_remove', { p_id: b.id, p_restore: back }).then(function (q) {
+      var d = (q && q.data) || {};
+      if ((q && q.error) || d.error) { msg('crmBrandNote', brandSaid(q, d), 'err'); return; }
+      msg('crmBrandNote', '');
+      loadBrands(c);
+      var host = $('crmWlBrands') && $('crmWlBrands').querySelector('[data-m="list"]');
+      if (!back && host) window.ADspaceAdmin.undoHere(b.name + ' removed.', function () { brandRemove(c, b, true); }, host);
+    }).catch(function (e) { msg('crmBrandNote', (e && e.message) || 'Not saved.', 'err'); });
+  }
+  function brandDelete(c, b) {
+    window.ADspaceConfirm.ask({
+      title: 'Delete',
+      body: b.name + ' and its Meta accounts will be deleted. This cannot be undone.',
+      go: 'Delete', tone: 'danger', wait: true,
+      fields: [{ name: 'name', label: 'Type the brand name to confirm', placeholder: b.name, match: String(b.name || '').trim(),
+        need: 'Type the brand name to confirm.', mismatch: 'The name does not match.' }]
+    }, function (v) {
+      return db.rpc('client_brand_delete', { p_id: b.id, p_name: v.name }).then(function (q) {
+        var d = (q && q.data) || {};
+        if ((q && q.error) || d.error) return brandSaid(q, d);
+        msg('crmBrandNote', 'Deleted.', 'ok');
+        loadBrands(c);
+        return '';
+      });
+    });
   }
   /* META (2026-10-08): the ad accounts, Page and Instagram account a
      client's reports are read from by Import from Meta, picked from what
