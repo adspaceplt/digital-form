@@ -149,8 +149,6 @@
     dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="m9.5 14 1.8 1.8 3.4-3.6"/>',
     store: '<path d="M3 9.5 12 4l9 5.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M9.5 20v-5h5v5"/>',
-    /* Team and Hiring (HIRING SECTION, 2026-12-09; QR's choice): Team a
-       clipboard holding a person, Hiring a magnifier over a person. */
     team: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><circle cx="12" cy="11" r="2.5"/><path d="M8 18a4 4 0 0 1 8 0"/>',
     hiring: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/><circle cx="10" cy="8.5" r="2"/><path d="M6.5 13.5a3.6 3.6 0 0 1 7 0"/>',
     route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8.5a3.5 3.5 0 0 0 0-7h-9a3.5 3.5 0 0 1 0-7H16"/>',

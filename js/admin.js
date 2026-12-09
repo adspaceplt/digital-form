@@ -3023,6 +3023,7 @@
   /* An address from Hiring's time as Team's tab (a notice, a bookmark, a
      page's link) opens Hiring, its candidate and pane kept, whoever opens
      it (HIRING SECTION, 2026-12-09). */
+  var hiringHook = null;
   function hiringAddress(name) {
     var q = new URLSearchParams(location.search);
     if (name !== 'team' || q.get('tab') !== 'hiring') return name;
@@ -3119,8 +3120,9 @@
       return;
     }
     if (name === 'hiring') {
-      if (!window.ADspaceHiring) { enterLater = 'hiring'; return; }
-      window.ADspaceHiring.enter();
+      /* Hiring's script hands in its entry when it loads (`hiringReady`). */
+      if (!hiringHook) { enterLater = 'hiring'; return; }
+      hiringHook.enter();
       setUrl();
       return;
     }
@@ -3353,8 +3355,8 @@
     } else if (section === 'overview' && window.ADspaceOverview && window.ADspaceOverview.urlState) {
       var ov = window.ADspaceOverview.urlState();
       Object.keys(ov).forEach(function (k) { if (ov[k]) q.push(k + '=' + encodeURIComponent(ov[k])); });
-    } else if (section === 'hiring' && window.ADspaceHiring) {
-      var hi = window.ADspaceHiring.urlState();
+    } else if (section === 'hiring' && hiringHook) {
+      var hi = hiringHook.urlState();
       Object.keys(hi).forEach(function (k) { if (hi[k]) q.push(k + '=' + encodeURIComponent(hi[k])); });
     } else if (section === 'team' && window.ADspacePerf) {
       var pf = window.ADspacePerf.urlState();
@@ -8099,6 +8101,12 @@
       if (enterLater !== 'clients' || section !== 'clients') return;
       enterLater = '';
       window.ADspaceCRM.enter();
+    },
+    hiringReady: function (hook) {
+      hiringHook = hook;
+      if (enterLater !== 'hiring' || section !== 'hiring') return;
+      enterLater = '';
+      hook.enter();
     },
     teamReady: function () {
       if (enterLater !== 'team' || section !== 'team' || !window.ADspacePerf) return;
