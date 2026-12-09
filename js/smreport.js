@@ -1051,7 +1051,7 @@
       return draw(PDF, pdf, fonts, logo, clientLogo, sh, mdl, thumbs, warn, opts).then(function (pages) {
         return sh.ready().then(function () {
           ZH = false;
-          window.ADspaceDocs.meta(pdf, fileName({ report: rep }), rep.kind === 'ads' ? 'Social Media Advertising Report' : 'Social Media Accounts Report');
+          window.ADspaceDocs.meta(pdf, fileName({ report: rep }), window.ADspaceWords.en.reportKind[rep.kind === 'ads' ? 'ads' : 'social']);
           return pdf.save({ useObjectStreams: true }).then(function (bytes) {
             return { bytes: bytes, pages: pages, warnings: warnings };
           });
@@ -2349,14 +2349,12 @@
     return Promise.resolve(n);
   }
 
-  /* The report's name as the cover and the file print it. The first kind was
-     stored as `Social Media Report` and is named Social Media Accounts Report
-     since the builder took a second kind (2026-09-25), so the stored default
-     reads as the new name; a title the team typed is kept. */
+  /* The report's name as the cover and the file print it: the title stored,
+     else its kind's name (audit 1, release 8: every stored title holds the
+     one name). */
   function titleOf(rep) {
     var t = String((rep && rep.title) || '').trim();
-    if (rep && rep.kind === 'ads') return t || 'Social Media Advertising Report';
-    return !t || t === 'Social Media Report' ? 'Social Media Accounts Report' : t;
+    return t || window.ADspaceWords.en.reportKind[rep && rep.kind === 'ads' ? 'ads' : 'social'];
   }
 
   /* A file named the way the team would name it by hand: the client, the

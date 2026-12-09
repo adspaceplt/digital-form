@@ -65,9 +65,9 @@
   }
   function has(text, q) { return String(text || '').toLowerCase().indexOf(String(q).toLowerCase()) > -1; }
   var SUP_STATE = { pending: 'Pending', active: 'Active', inactive: 'Inactive' };
-  var HB_CAT = { handbook: 'Employee Handbook', sop: 'SOPs', policy: 'Policies', template: 'Templates and forms', other: 'Other' };
-  var REPORT_STATE = { draft: 'Draft', review: 'In review', confirmed: 'Confirmed', published: 'Published' };
-  var TOUCH_WORD = { call: 'Call', visit: 'Visit', meeting: 'Meeting', whatsapp: 'WhatsApp', email: 'Email', note: 'Note' };
+  var HB_CAT = W.hbCat;
+  var REPORT_STATE = W.reportState;
+  var TOUCH_WORD = W.touchKind;
   /* A section's records are found by their client too (2026-10-14; the
      user: "searching AC182 … only shows me client directory"): the clients
      whose name or code match, read once a query and shared by every
@@ -270,7 +270,7 @@
         var c = r.clients || {};
         return {
           id: 'report-' + r.id, name: r.brand_name || c.name || '', code: r.brand_name ? '' : c.client_code,
-          meta: [(r.kind === 'ads' ? 'Advertising Report' : 'Accounts Report') + ' · ' + dayOf(r.period_start) + ' to ' + dayOf(r.period_end),
+          meta: [(W.reportShort[r.kind] || W.reportShort.social) + ' · ' + dayOf(r.period_start) + ' to ' + dayOf(r.period_end),
             REPORT_STATE[r.status] || ''],
           open: function () { go('/admin/?s=reports&report=' + encodeURIComponent(r.id), 'reports'); }
         };

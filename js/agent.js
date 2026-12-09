@@ -71,12 +71,12 @@
   function saidOf(code) { return SAID[code] || 'The Assistant could not answer. Try again.'; }
   var REASON = { client_request: 'Client request', scope_change: 'Scope change', capacity: 'Internal capacity',
                  pending_assets: 'Pending assets', pending_confirmation: 'Pending confirmation', correction: 'Incorrect date listed' };
-  var KIND = { call: 'Call', visit: 'Site visit', meeting: 'Meeting', whatsapp: 'WhatsApp', email: 'Email', note: 'Note' };
+  var KIND = W.en.touchKind;
   var PRIORITY = { urgent: 1, high: 2, medium: 4, normal: 3 };
   var PRIORITY_WORD = { 1: 'Urgent', 2: 'High', 3: 'Normal', 4: 'Medium', 5: 'Normal' };
-  var STAGE = { lead: 'Lead', contacted: 'Contacted', proposal: 'Proposal sent', active: 'Active', paused: 'Paused', past: 'Past' };
-  var REPORT_STATE = { draft: 'Draft', review: 'In review', confirmed: 'Confirmed', published: 'Published' };
-  var REPORT_KIND = { social: 'Accounts Report', ads: 'Advertising Report' };
+  var STAGE = W.en.stage;
+  var REPORT_STATE = W.en.reportState;
+  var REPORT_KIND = W.en.reportShort;
   var CHANNEL = window.ADspaceWords.line.meetChannel;
   var CAMP_STATE = { draft: 'Draft', open: 'Open for selection', production: 'In production', completed: 'Completed' };
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
@@ -487,7 +487,7 @@
     return k && API.platformList(null, [k]).some(function (p) { return p.key === k; }) ? k : null;
   }
   var DOC_FAMILY = { quote_cover: 'Quotation Cover', client: 'Client letter', hr: 'HR Letter', other: 'Other document' };
-  var HB_CAT = { handbook: 'Employee Handbook', sop: 'SOPs', policy: 'Policies', template: 'Templates and forms', other: 'Other' };
+  var HB_CAT = W.en.hbCat;
   var MAIL_STATE = { queued: 'Queued', cancelled: 'Cancelled', sending: 'Sending', sent: 'Sent', delivered: 'Delivered', opened: 'Opened', bounced: 'Bounced',
     complained: 'Marked as spam', failed: 'Not sent', unknown: 'Not confirmed' };
   var WA_PURPOSE = { report: 'Report', feedback: 'Feedback request', creator: 'Booking', approval: 'Approval reminder', reminder: 'Reminder',
