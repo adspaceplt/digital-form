@@ -2860,7 +2860,7 @@
   /* The history of a quarter, a period or the commissions. */
   var RW_EVENT = { dept_scored: 'Department scores saved', quarter_confirmed: 'Confirmed', quarter_reopened: 'Reopened',
     company_set: 'Company figures saved', period_confirmed: 'Confirmed', period_reopened: 'Reopened',
-    commission_added: 'Commission added', commission_removed: 'Commission removed', commission_restored: 'Commission restored' };
+    commission_added: 'Commission added', commission_edited: 'Commission edited', commission_removed: 'Commission removed', commission_restored: 'Commission restored' };
   function eventWord(e) {
     var d = e.detail || {}, w = RW_EVENT[e.kind] || e.kind;
     if (e.kind === 'dept_scored') {
@@ -3648,7 +3648,8 @@
       el.insertAdjacentHTML('beforeend', '<span class="team-act">' +
         '<button class="kmenu-btn" data-a="menu" type="button" aria-label="More actions" aria-expanded="false">' +
         window.ADspaceIcons.glyph('more') + '</button>' +
-        '<div class="kmenu" data-menu hidden><button class="kmenu-item is-danger" data-g="6" data-a="remove" type="button" role="menuitem">Remove</button></div></span>');
+        '<div class="kmenu" data-menu hidden><button class="kmenu-item" data-g="2" data-a="edit" type="button" role="menuitem">Edit</button>' +
+        '<button class="kmenu-item is-danger" data-g="6" data-a="remove" type="button" role="menuitem">Remove</button></div></span>');
       var btn = el.querySelector('[data-a="menu"]'), menu = el.querySelector('[data-menu]');
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -3657,6 +3658,10 @@
         menu.hidden = !open;
         btn.setAttribute('aria-expanded', String(open));
         if (open) window.ADspaceMenu.place(btn, menu);
+      });
+      el.querySelector('[data-a="edit"]').addEventListener('click', function () {
+        shutComMenus();
+        openCommission(btn, c);
       });
       el.querySelector('[data-a="remove"]').addEventListener('click', function () {
         shutComMenus();
@@ -3710,9 +3715,14 @@
     clearTimeout(comUndoTimer);
     comUndoTimer = setTimeout(shut, 8000);
   }
-  function openCommission(opener) {
+  /* Add entry, or an entry's Edit (EVERY RECORD HAS ITS MENU): one sheet,
+     the entry's values in it. */
+  var comEditing = null;
+  function openCommission(opener, c) {
     var d = st.com || {}, F = window.ADspaceForm;
     var A = window.ADspaceAdmin, members = (A && A.choosable ? A.choosable(d.members) : (d.members || [])).slice().sort(F.byStaff);
+    comEditing = c || null;
+    if (c && !members.some(function (m) { return m.id === c.team_member_id; })) members.push({ id: c.team_member_id, name: c.name, staff_code: c.staff_code });
     $('rwMWho').innerHTML = '<option value="">Choose</option>' + members.map(function (m) {
       return '<option value="' + esc(m.id) + '">' + esc(F.named(m.staff_code, m.name)) + '</option>';
     }).join('');
@@ -3720,7 +3730,9 @@
     $('rwMClient').innerHTML = '<option value="">No client</option>' + clients.map(function (c) {
       return '<option value="' + esc(c.id) + '">' + esc(F.named(c.client_code, c.name)) + '</option>';
     }).join('');
-    $('rwMDesc').value = ''; $('rwMNet').value = ''; $('rwMPct').value = '';
+    $('rwMDesc').value = c ? c.description || '' : ''; $('rwMNet').value = c ? String(c.net_profit) : ''; $('rwMPct').value = c ? String(Number(c.pct)) : '';
+    $('rwMWho').value = c ? c.team_member_id : ''; $('rwMClient').value = c ? c.client_id || '' : '';
+    $('rwMTitle').textContent = c ? 'Edit entry' : 'Add entry';
     /* The month invoiced, named (September 2026) from June 2026 to this
        month, newest first: Safari at a desk drew a month field as YYYY-MM
        (the user, 2026-10-09). */
@@ -3729,7 +3741,7 @@
     $('rwMMonth').innerHTML = mo.map(function (k) {
       return '<option value="' + k + '">' + esc(['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(k.slice(5, 7)) - 1] + ' ' + k.slice(0, 4)) + '</option>';
     }).join('');
-    $('rwMMonth').value = (last < '2026-06-01' ? thisMonth() : last).slice(0, 7);
+    $('rwMMonth').value = c ? String(c.month).slice(0, 7) : (last < '2026-06-01' ? thisMonth() : last).slice(0, 7);
     if (window.ADspaceForm && window.ADspaceForm.paint) window.ADspaceForm.paint($('rwMMonth'));
     comAmount();
     msg('rwMMsg', '');
@@ -3743,8 +3755,8 @@
   $('rwMPct').addEventListener('input', comAmount);
   $('rwCAdd').addEventListener('click', function () {
     var b = this;
-    if (st.com) { openCommission(b); return; }
-    call('perf_commissions', { p_token: token }, function (d) { if (!d.error) { st.com = d; openCommission(b); } });
+    if (st.com) { openCommission(b, null); return; }
+    call('perf_commissions', { p_token: token }, function (d) { if (!d.error) { st.com = d; openCommission(b, null); } });
   });
   $('rwMClose').addEventListener('click', function () { window.ADspaceSheet.close(); });
   $('rwMCancel').addEventListener('click', function () { window.ADspaceSheet.close(); });
@@ -3758,9 +3770,12 @@
     var pct = String($('rwMPct').value).replace(/[%\s]/g, '');
     if (!/^\d+(\.\d{1,2})?$/.test(pct) || Number(pct) <= 0 || Number(pct) > 100) { need('rwMPct', RW_SAID['bad-pct']); return; }
     var b = this; b.disabled = true;
-    call('perf_commission_add', { p_token: token, p_payload: { team_member_id: $('rwMWho').value,
+    var payload = { team_member_id: $('rwMWho').value,
       client_id: $('rwMClient').value || null, description: $('rwMDesc').value.trim(),
-      month: $('rwMMonth').value + '-01', net_profit: net, pct: Number(pct) } }, function (d) {
+      month: $('rwMMonth').value + '-01', net_profit: net, pct: Number(pct) };
+    var editing = comEditing;
+    call(editing ? 'perf_commission_edit' : 'perf_commission_add', editing ? { p_token: token, p_id: editing.id, p_payload: payload }
+      : { p_token: token, p_payload: payload }, function (d) {
       b.disabled = false;
       if (d.error) {
         msg('rwMMsg', rwSaid(d), 'err');
@@ -3770,7 +3785,7 @@
       }
       window.ADspaceSheet.clean();
       window.ADspaceSheet.close();
-      msg('rwCMsg', 'Added.', 'ok');
+      msg('rwCMsg', editing ? 'Saved.' : 'Added.', 'ok');
       loadCommission();
     });
   });

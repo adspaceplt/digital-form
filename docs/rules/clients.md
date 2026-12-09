@@ -547,6 +547,13 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   counted, as every run that reached the model is) and answers `ambiguous` with up to five candidates; the page asks Choose
   the brand and runs again with `choice`, which the model analyses alone
   (the user, 2026-11-22: never guess the brand).
+- A white-label brand's ⋯ ends with Remove (`client_brand_remove`, White
+  label at Work: off the record and New report, its reports keep it, Undo
+  in the brands card; adding its name again brings it back) and Delete
+  (`client_brand_delete`, at Manage, a `delete_kinds` row, the name typed
+  back, refused `in-use` while a report names it, its Meta links with it).
+- A client's Short links rows carry the Short Links section's own ⋯
+  (`ADspaceAdmin.linkMenu`, answering in `#crmLinkMsg`), never a copy.
 - Meta links (`2026-10-08-meta-links.sql`, `meta_links`, RLS on, no
   policy, no grant): a client, and each white-label brand, links ad accounts
   (up to 20), one Facebook Page and one Instagram account, each Meta's id and

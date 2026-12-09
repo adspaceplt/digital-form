@@ -8001,6 +8001,7 @@
     figsEye: figsEye,
     figsHidden: figsHidden,
     undoHere: undoHere,
+    linkMenu: linkMenu,
     mailUndo: mailUndo,
     mailCancel: mailCancel,
     waCopy: waCopy,
@@ -9191,7 +9192,7 @@
   function hostLink(h) {
     return '<a class="plink" href="https://' + esc(h) + '" target="_blank" rel="noopener">' + esc(h) + '</a>';
   }
-  var links = [];
+  var links = [], linksRead = false, linksWait = [];
   /* Every colleague's namecard slug answers on the links host too, so the
      list shows them beside the links, taken (the user, 2026-10-07: which
      slugs are in use). Null where the read failed. */
@@ -9243,6 +9244,7 @@
       if (--left) return;
       if (failed) {
         links = [];
+        if (linksWait.splice(0).length) msg(listMsg(), 'Could not load the links. Please try again.', 'err');
         box.innerHTML = '<div class="softpanel"><div class="errline">' +
           '<b>Could not load the links.</b><span>' + esc(failed) + '</span>' +
           '<button class="btn btn-sm" data-a="retry" type="button">Try again</button>' +
@@ -9252,6 +9254,8 @@
         return;
       }
       paintLinks();
+      linksRead = true;
+      linksWait.splice(0).forEach(function (f) { f(); });
     };
     db.from('links').select('*, clients(name), campaigns(title)').order('slug').then(function (r) {
       if (r.error) failed = r.error.message; else links = r.data || [];
@@ -9497,43 +9501,59 @@
           '<a class="iconbtn" data-a="open" href="' + esc(shortUrl(l.slug)) + '" target="_blank" rel="noopener" title="Open" aria-label="Open">' +
             window.ADspaceIcons.glyph('out') + '</a>' +
           iconBtn('qr',   'qr',   'QR codes') +
-          /* Every item here changes the link, so the ⋯ is drawn at Work, as
-             each item is (a View group was offered Edit, audit 2026-10-03). */
-          '<button class="kmenu-btn" data-a="menu" data-need="links:work" type="button" aria-label="More actions" aria-expanded="false">' + DOTS + '</button>' +
-          '<div class="kmenu" data-menu hidden>' +
-            '<button class="kmenu-item" data-g="2" data-a="edit" data-need="links:work" type="button" role="menuitem">Edit</button>' +
-            /* Live is a lifecycle flag flipped once in the life of a row, so
-               it is a chip on the row and an item here, never a field in the
-               form and never a select on every line — the shape a rate card
-               line and a colleague already take. It was neither for months:
-               the register banded Live and Paused and the delete sheet said
-               "pause it instead", with nothing anywhere that could. */
-            '<button class="kmenu-item" data-g="5" data-a="live" data-need="links:work" type="button" role="menuitem">' +
-              (off ? 'Resume' : 'Pause') + '</button>' +
-            '<button class="kmenu-item is-danger" data-g="6" data-a="del" data-need="links:manage" type="button" role="menuitem">Delete</button>' +
-          '</div>' +
+          linkMenuHtml(off) +
         '</span>';
 
       row.querySelector('[data-a="copy"]').addEventListener('click', function (e) {
         window.ADspaceCopy.to(e.currentTarget, shortUrl(l.slug));
       });
       row.querySelector('[data-a="qr"]').addEventListener('click', function () { openQr(l); });
-      row.querySelector('[data-a="edit"]').addEventListener('click', function () {
-        shutLinkMenus(); editLink(l);
-      });
-      row.querySelector('[data-a="live"]').addEventListener('click', function () {
-        shutLinkMenus(); setLinkLive(l, off);
-      });
-      row.querySelector('[data-a="del"]').addEventListener('click', function () {
-        shutLinkMenus(); removeLink(l);
-      });
-      wireLinkMenu(row);
+      wireLinkActs(row, l, null);
       return row;
+  }
+  /* A link's ⋯, the one copy: the Short Links list and a client record's
+     Short links part draw it (EVERY RECORD HAS ITS MENU). */
+  function linkMenuHtml(off) {
+    /* Every item here changes the link, so the ⋯ is drawn at Work, as
+       each item is (a View group was offered Edit, audit 2026-10-03). */
+    return '<button class="kmenu-btn" data-a="menu" data-need="links:work" type="button" aria-label="More actions" aria-expanded="false">' + DOTS + '</button>' +
+      '<div class="kmenu" data-menu hidden>' +
+        '<button class="kmenu-item" data-g="2" data-a="edit" data-need="links:work" type="button" role="menuitem">Edit</button>' +
+        /* Live is a lifecycle flag flipped once in the life of a row, so
+           it is a chip on the row and an item here, never a field in the
+           form and never a select on every line — the shape a rate card
+           line and a colleague already take. It was neither for months:
+           the register banded Live and Paused and the delete sheet said
+           "pause it instead", with nothing anywhere that could. */
+        '<button class="kmenu-item" data-g="5" data-a="live" data-need="links:work" type="button" role="menuitem">' +
+          (off ? 'Resume' : 'Pause') + '</button>' +
+        '<button class="kmenu-item is-danger" data-g="6" data-a="del" data-need="links:manage" type="button" role="menuitem">Delete</button>' +
+      '</div>';
+  }
+  /* `at` is where a link's acts answer outside the Short Links list: its
+     message line (`msg`), and `done` once the link changed. */
+  var linkAt = null;
+  function listMsg() { return (linkAt && linkAt.msg) || 'linkListMsg'; }
+  function linkChanged() { loadLinks(); if (linkAt && linkAt.done) linkAt.done(); }
+  function wireLinkActs(row, l, at) {
+    var off = l.active === false;
+    var go = function (fn) { return function () { shutLinkMenus(); linkAt = at; fn(); }; };
+    row.querySelector('[data-a="edit"]').addEventListener('click', go(function () {
+      /* The clash check reads every link: Edit waits for the list. */
+      if (linksRead) editLink(l); else { linksWait.push(function () { editLink(l); }); loadLinks(); }
+    }));
+    row.querySelector('[data-a="live"]').addEventListener('click', go(function () { setLinkLive(l, off); }));
+    row.querySelector('[data-a="del"]').addEventListener('click', go(function () { removeLink(l); }));
+    wireLinkMenu(row);
+  }
+  function linkMenu(host, l, at) {
+    host.insertAdjacentHTML('beforeend', '<span class="team-act pr-act">' + linkMenuHtml(l.active === false) + '</span>');
+    wireLinkActs(host, l, at || null);
   }
 
   function shutLinkMenus() {
-    Array.prototype.forEach.call(document.querySelectorAll('#linkList .kmenu'), function (m) { m.hidden = true; });
-    Array.prototype.forEach.call(document.querySelectorAll('#linkList .kmenu-btn'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('#linkList .kmenu, #crmShortLinks .kmenu'), function (m) { m.hidden = true; });
+    Array.prototype.forEach.call(document.querySelectorAll('#linkList .kmenu-btn, #crmShortLinks .kmenu-btn'), function (b) {
       b.setAttribute('aria-expanded', 'false');
     });
   }
@@ -9550,12 +9570,13 @@
     });
   }
   document.addEventListener('click', function (e) {
-    if (!e.target.closest || !e.target.closest('#linkList .kmenu, #linkList .kmenu-btn')) shutLinkMenus();
+    if (!e.target.closest || !e.target.closest('#linkList .kmenu, #linkList .kmenu-btn, #crmShortLinks .kmenu, #crmShortLinks .kmenu-btn')) shutLinkMenus();
   });
   window.ADspaceMenu.onScroll(shutLinkMenus);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shutLinkMenus(); });
 
   function openLinkForm(link, opener) {
+    if (!link) linkAt = null;
     editingSlug = link ? link.slug : null;
     $('linkFormTitle').textContent = link ? 'Edit short link' : 'Add link';
     $('saveLink').textContent = link ? 'Save' : 'Add link';  // a new record's sheet reads as the bar (2026-11-03)
@@ -9623,10 +9644,10 @@
       field: { label: 'Type the short link to confirm', placeholder: l.slug, match: l.slug, need: 'Type the short link to confirm.', mismatch: 'The short link does not match.' }
     }, function () {
       db.from('links').delete().eq('slug', l.slug).select('slug').then(function (r) {
-        if (r.error) { msg('linkListMsg', r.error.message, 'err'); return; }
-        if (!(r.data || []).length) { msg('linkListMsg', 'Not deleted. The database refused the request.', 'err'); return; }
+        if (r.error) { msg(listMsg(), r.error.message, 'err'); return; }
+        if (!(r.data || []).length) { msg(listMsg(), 'Not deleted. The database refused the request.', 'err'); return; }
         logAction('shortlink.deleted', '/' + l.slug, l.target_url || '');
-        loadLinks();
+        linkChanged();
       });
     });
   }
@@ -9641,9 +9662,9 @@
     var run = function () {
       db.from('links').update({ active: !!live }).eq('slug', l.slug).select('slug')
         .then(function (r) {
-          if (r.error) { msg('linkListMsg', r.error.message, 'err'); return; }
+          if (r.error) { msg(listMsg(), r.error.message, 'err'); return; }
           if (!r.data || !r.data.length) {
-            msg('linkListMsg', 'Not saved. The database refused the request.', 'err');
+            msg(listMsg(), 'Not saved. The database refused the request.', 'err');
             return;
           }
           /* `shortlink.updated`, not a tag of its own: pausing is a change to
@@ -9661,10 +9682,11 @@
           window.ADspaceGroup.keep('links', live ? 'live' : 'paused', false);
           /* An earlier act's line (… added.) gives way to this one
              (2026-10-20, LNK-1). */
-          msg('linkListMsg', '');
-          loadLinks();
+          var at = linkAt;
+          msg(listMsg(), '');
+          linkChanged();
           /* The way back where it happened (ux-audit LNK-7, 2026-10-14). */
-          if (!live) undoHere('/' + l.slug + ' paused.', function () { setLinkLive(l, true); }, $('linkListMsg'));
+          if (!live) undoHere('/' + l.slug + ' paused.', function () { linkAt = at; setLinkLive(l, true); }, $(listMsg()));
         });
     };
     if (live) { run(); return; }
@@ -9747,16 +9769,16 @@
         /* The old address goes once the new one stands; a refusal leaves
            both live, so it is said rather than left (audit, 2026-10-03). */
         db.from('links').delete().eq('slug', was).select('slug').then(function (d) {
-          loadLinks();
-          if (d.error || !(d.data || []).length) msg('linkListMsg', 'Not deleted. The database refused the request.', 'err');
-        }).catch(function () { loadLinks(); });
+          linkChanged();
+          if (d.error || !(d.data || []).length) msg(listMsg(), 'Not deleted. The database refused the request.', 'err');
+        }).catch(function () { linkChanged(); });
       } else {
-        loadLinks();
+        linkChanged();
       }
       logAction(was ? 'shortlink.updated' : 'shortlink.created', '/' + slug, target);
       shutLinkForm();
       /* The result where the list is (ux-audit LNK-6, 2026-10-14). */
-      msg('linkListMsg', '/' + slug + (was ? ' saved.' : ' added.'), 'ok');
+      msg(listMsg(), '/' + slug + (was ? ' saved.' : ' added.'), 'ok');
     }).catch(function () {
       go.disabled = false;
       msg('linkMsg', 'Not saved. The connection was lost. Please try again.', 'err');
