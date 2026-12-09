@@ -159,6 +159,9 @@
   function isDraft(q) { return !!q && !q.confirmed_at && q.source !== 'website'; }
   function refOf(q) { return isDraft(q) ? dref(q.ref) : q.ref; }
   function dref(r) { return String(r || '').replace(/-DRAFT-[A-Z]+$/, '-DRAFT'); }
+  /* Issued: a team's quotation once confirmed, a website one once sent; an
+     edit then saves as its next revision (2026-12-08). */
+  function issued(q) { return !!q && (q.source === 'website' ? !!q.released_at : !!q.confirmed_at); }
   function editable(q) {
     return !q.removed_at && !q.signed_at && !q.reviewed_at && q.status !== 'not_proceeding' && !q._revised;
   }
@@ -235,7 +238,7 @@
     'signed_at, signed, submitted_at, submitted_by, reviewer_id, reviewer_name, reviewed_at, reviewed_by, reviewed_role, returned_at, return_note, returned_by, sign_history, sent_out_at, ' +
     'sealed_at, seal_sha, seal_pages_sha, sealed_by, signed_words, declined_at, decline_reason, withdrawn_at, withdrawn_on, withdrawn_reason, withdrawn_by, commence_on, change_request, change_requested_at, ' +
     'confirmed_at, confirmed_by, revises, request_ref, removed_by_id, reviewed_by_id, returned_by_id, ' +
-    'details_ask, details_asked_at, details_asked_by, details_due, details_at, details, not_quoted, match, match_taken';
+    'details_ask, details_asked_at, details_asked_by, details_due, details_at, details, not_quoted, match, match_taken, revision, revised_at, merged_into';
   /* Two short lines (2026-10-26, the user: "too many info"): what it is, then
      where it came from and when. */
   function metaOf(q) {
@@ -251,7 +254,10 @@
   }
   function fromOf(q) {
     /* The Rate Card version it was priced on, held from the press that made it (QUOTATION PREFLIGHT, 2026-11-25). */
+    /* An issued quotation keeps one number; its latest revision reads beside
+       its date (A QUOTATION KEEPS ONE NUMBER, QR 2026-12-08). */
     return (q.source === 'website' ? 'Website' : q.made_by || 'The team') + ' · ' + window.ADspaceClock.date(q.issued_at) +
+      (q.revision ? ' · R' + q.revision : '') +
       (q.version ? ' · Rate Card v.' + q.version : '') + (q._revises ? ' · revises ' + q._revises : '');
   }
   /* The day the client asked to start, kept on the quotation it asked on
@@ -269,7 +275,9 @@
     ctx.db.from('quotations').select(COLS).eq('client_id', ctx.client.id).order('issued_at', { ascending: false })
       .then(function (r) {
         if (r.error) { done(null, r.error); return; }
-        var rows = r.data || [];
+        /* An old -R quotation folded into its one number is its history,
+           never a row of its own (2026-12-08). */
+        var rows = (r.data || []).filter(function (q) { return !q.merged_into; });
         rows.forEach(function (q) {
           q._lines = (ctx.services || []).filter(function (l) { return l.quotation_id === q.id; }).map(function (l) { return l.id; });
           var by = rows.filter(function (x) { return x.replaces === q.id && !x.removed_at; })[0];
@@ -465,6 +473,8 @@
           /* The signed document's record (SIGNED DOCUMENT SEAL, 2026-11-17):
              every step to the second, and its seal once confirmed. */
           if (q.signed_at && !q.removed_at) items.unshift('<button class="kmenu-item" data-g="1" data-a="record" type="button" role="menuitem">Show document record</button>');
+          /* Every revision kept, each with its PDF as it was (2026-12-08). */
+          if (q.revision) items.push('<button class="kmenu-item" data-g="1" data-a="history" data-spill="2" type="button" role="menuitem">Show versions</button>');
           /* A confirmed quotation (signed and approved) makes the team's
              work order, one while none stands (WORK ORDERS, 2026-12-04). */
           if (maySet && ctx.workOrder && Array.isArray(ctx.workOrders) && !q.removed_at && q.reviewed_at && q.status !== 'not_proceeding' &&
@@ -891,13 +901,12 @@
     }
     if (a === 'confirm') {
       window.ADspaceConfirm.ask({ title: 'Confirm quotation?',
-        body: (q.revises ? 'This quotation will receive the next revision number' : 'This quotation will receive its reference number') +
+        body: 'This quotation will receive its reference number' +
           '. It can then be sent to the client. A confirmed quotation cannot be returned to a draft.',
         go: 'Confirm quotation', wait: true }, function () {
         return ctx.db.rpc('quotation_confirm', { p_id: q.id }).then(function (r) {
           var d = r.data || {};
           if (r.error) return said(r.error);
-          if (d.error === 'revised') return 'The quotation it revises has since been revised as ' + d.ref + '. Remove this draft, or edit ' + d.ref + ' instead.';
           if (d.error) return said(d.error);
           ctx.reload(function () { ctx.msg('qtMsg', d.ref + ' confirmed.', 'ok'); });
           return '';
@@ -982,10 +991,11 @@
     if (a === 'notquote') { notQuote(q, ctx); return; }
     if (a === 'reopen') { reopen(q, ctx, false); return; }
     if (a === 'brand' || a === 'keeplead') { takeMatch(q, ctx, a === 'brand' ? 'brand' : 'lead'); return; }
-    if (a === 'adjust') { build(ctx, q.change_requested_at && q.change_request && q.change_request.selection ? q.change_request.selection : q.selection, btn, q); return; }
-    /* A quotation a letter or service lines came from keeps its figures:
-       Edit makes its revision, as once sent out (2026-11-07). */
-    if (a === 'edit') { if (sentOut(q) || (q._lines || []).length) build(ctx, q.selection, btn, q); else build(ctx, q.selection, btn, null, q); return; }
+    /* One number for life (QR, 2026-12-08): Edit and Adjust and send save
+       into the quotation itself; once issued, as its next revision. */
+    if (a === 'adjust') { build(ctx, q.change_requested_at && q.change_request && q.change_request.selection ? q.change_request.selection : q.selection, btn, null, q); return; }
+    if (a === 'edit') { build(ctx, q.selection, btn, null, q); return; }
+    if (a === 'history') { history(q, ctx, btn); return; }
     if (a === 'delete') { remove(q, ctx); return; }
     if (a === 'workorder') { ctx.workOrder(q, btn); return; }
     if (a === 'wopreview') { ctx.workOrderPreview(q); return; }
@@ -1362,6 +1372,93 @@
       if (tab) try { tab.close(); } catch (x) {}
       sheetMsg(msgId, said(e) || 'The PDF could not be generated.', 'err');
     });
+  }
+
+  /* A QUOTATION KEEPS ONE NUMBER (QR, 2026-12-08): its history, as
+     Bukku's change log. Each saved edit after issue is an entry, R{n}, its
+     day and colleague and what changed, with its PDF as it was; Issued is
+     the quotation as it first went out. The versions list is Reports'. */
+  /* What changed, as HTML: a figure and a short part hold together on a
+     narrow screen (`.nb`), a line's long name wraps. */
+  function changeWords(sm, q) {
+    if (!sm) return '';
+    var cur = curOf(q) + ' ', out = [];
+    var nb = function (t) { return '<span class="nb">' + esc(t) + '</span>'; };
+    var money = function (v) { return nb(v == null ? 'none' : cur + rm(v)); };
+    var move = function (a, b) { return a + ' → ' + b; };
+    (sm.added || []).forEach(function (l) { out.push(esc('Added ' + l)); });
+    (sm.removed || []).forEach(function (l) { out.push(esc('Removed ' + l)); });
+    /* A line's amount where it moved, else its months or quantity; months
+       moved by the term alone are said once, as the term. */
+    (sm.changed || []).forEach(function (c) {
+      if (c.was !== c.is) out.push(esc(c.label) + ' ' + move(money(c.was), money(c.is)));
+      else if (c.qty) out.push(esc(c.label) + ' ' + nb('quantity ' + c.qty.was + ' → ' + c.qty.is));
+      else if (c.months && !sm.term) out.push(esc(c.label) + ' ' + nb(c.months.was + ' → ' + c.months.is + ' months'));
+    });
+    if (sm.month) out.push(nb('Monthly') + ' ' + move(money(sm.month.was), money(sm.month.is)));
+    if (sm.once) out.push(nb('One-time') + ' ' + move(money(sm.once.was), money(sm.once.is)));
+    if (sm.term) out.push(nb('Term ' + (sm.term.was || 'none') + ' → ' + (sm.term.is || 'none') + ' months'));
+    if (sm.terms) out.push(nb('Terms changed'));
+    if (sm.valid && sm.valid.is) out.push(nb('Valid until ' + window.ADspaceClock.date(sm.valid.is)));
+    return out.join(' · ');
+  }
+  var HIST = null;
+  function history(q, ctx, opener) {
+    if (!HIST) {
+      HIST = document.createElement('div');
+      HIST.className = 'sheet'; HIST.id = 'qtHistSheet'; HIST.hidden = true;
+      HIST.innerHTML = '<div class="sheet-card formsheet" data-narrow="560" role="dialog" aria-modal="true" aria-labelledby="qtHistTitle">' +
+        '<div class="sheet-head"><div class="qb-headtext"><h3 id="qtHistTitle">Versions</h3><p class="qb-for" id="qtHistFor"></p></div>' +
+        '<button class="iconbtn" type="button" data-a="x" aria-label="Close">' + window.ADspaceIcons.glyph('x') + '</button></div>' +
+        '<div class="sheet-body"><div class="rp-vlist" id="qtHistList"></div><div class="msg" id="qtHistMsg"></div></div>' +
+        '<div class="sheet-foot"><button class="btn btn-quiet" type="button" data-a="x">Close</button></div></div>';
+      document.body.appendChild(HIST);
+      Array.prototype.forEach.call(HIST.querySelectorAll('[data-a="x"]'), function (b) { b.addEventListener('click', function () { window.ADspaceSheet.close(); }); });
+    }
+    var list = $('qtHistList');
+    $('qtHistFor').textContent = q.ref + ' · ' + q.brand;
+    list.innerHTML = '';
+    sheetMsg('qtHistMsg', 'Loading…');
+    window.ADspaceSheet.show(HIST, { opener: opener || null });
+    ctx.db.rpc('quotation_history', { p_id: q.id }).then(function (r) {
+      var d = r.data || {};
+      if (r.error || d.error) { sheetMsg('qtHistMsg', said(r.error || d.error), 'err'); return; }
+      sheetMsg('qtHistMsg', '');
+      var rows = d.rows || [];
+      var nb = function (t) { return '<span class="nb">' + esc(t) + '</span>'; };
+      list.innerHTML = rows.map(function (v, i) {
+        var meta = [nb(when(v.saved_at)) + (v.saved_by ? ' ' + nb('by ' + window.ADspaceAdmin.whoIs(v.saved_by_id, v.saved_by)) : '')];
+        if (v.ref !== q.ref) meta.push(nb(v.ref));
+        if (i === 0) meta.push(nb('Current'));
+        var ch = changeWords(v.summary, q);
+        return '<div class="rp-vrow" data-n="' + esc(v.n) + '">' +
+          '<span class="rp-name"><b>' + (v.n ? 'R' + esc(v.n) : 'Issued') + '</b><small>' + meta.join(' · ') + '</small>' +
+          (ch ? '<small>' + ch + '</small>' : '') + '</span>' +
+          '<span class="rp-vact"><button class="btn btn-sm" type="button" data-a="vpdf">' + window.ADspaceIcons.glyph('file') + 'Download</button></span></div>';
+      }).join('');
+      Array.prototype.forEach.call(list.querySelectorAll('[data-a="vpdf"]'), function (b) {
+        b.addEventListener('click', function () {
+          var v = rows.filter(function (x) { return String(x.n) === b.closest('[data-n]').getAttribute('data-n'); })[0];
+          if (!v || !window.ADspaceQuotePdf) return;
+          var tab = window.ADspaceDocs && window.ADspaceDocs.tabFor ? window.ADspaceDocs.tabFor() : null;
+          /* The PDF as it was: the quotation drawn from the version's own
+             lines, totals, date and reference. */
+          var vq = Object.assign({}, q, { ref: v.ref, doc_code: v.doc_code || q.doc_code, brand: v.brand || q.brand, version: v.version,
+            selection: v.selection, lines: v.lines, totals: v.totals, issued_at: v.issued_at, valid_until: v.valid_until,
+            made_by: v.made_by, made_by_id: v.made_by_id });
+          var name = window.ADspaceQuotePdf.fileName(vq).replace(/\.pdf$/, (v.n ? ' R' + v.n : ' Issued') + '.pdf');
+          b.disabled = true;
+          drawPdf(vq, ctx).then(function (blob) {
+            b.disabled = false;
+            window.ADspaceDocs.save(blob, name, tab);
+          }).catch(function (e) {
+            b.disabled = false;
+            if (tab) try { tab.close(); } catch (x) {}
+            sheetMsg('qtHistMsg', said(e) || 'The PDF could not be generated.', 'err');
+          });
+        });
+      });
+    }).catch(function (e) { sheetMsg('qtHistMsg', said(e), 'err'); });
   }
 
   /* Check and submit. */
@@ -1973,9 +2070,9 @@
        (`quotation_edit`, 2026-11-06). */
     /* The title reads as the button that opened it (Edit, or Adjust and
        send); only its commit says whether it saves or makes the next. */
-    $('qbTitle').textContent = editing ? 'Edit ' + editing.ref
+    $('qbTitle').textContent = editing ? (opener && /^Adjust/.test(String(opener.textContent || '').trim()) ? 'Adjust ' : 'Edit ') + refOf(editing)
       : revises ? (opener && /^Adjust/.test(String(opener.textContent || '').trim()) ? 'Adjust ' : 'Edit ') + revises.ref : 'Build quote';
-    $('qbSave').textContent = editing ? 'Save' : 'Create quotation';
+    $('qbSave').textContent = editing ? (issued(editing) ? 'Save revision' : 'Save') : 'Create quotation';
     /* `edits`: a line's quantity, rate and months the team typed, by the
        line's key (2026-10-15, the user: "fully customised for the rates qty
        and months"); priced and kept by the database as typed. */
@@ -2724,6 +2821,9 @@
   function advLoad(sel) {
     $('qbTerms').value = (sel.terms || []).join('\n');
     $('qbRenewBox').hidden = true; $('qbRenewBox').innerHTML = '';
+    /* Renew service lines only where the client holds a confirmed line
+       to renew (QR, 2026-12-08: fewer buttons; progressive disclosure). */
+    $('qbRenew').hidden = !(B.ctx.services || []).some(function (l) { return l.state === 'confirmed' && !l.archived_at; });
     B.entity = sel.entity || '';
     $('qbMore').open = Boolean((sel.terms || []).length || sel.title || sel.cardPicked);
     billTo();
@@ -3142,8 +3242,6 @@
     if (t.once && !own) out.push(CUR + ' ' + acct(t.once.incl) + ' one-time');
     return out.length ? out.join(' · ') + (MON.sstOf(d.lines, t.sst_pct).on ? ' incl. SST' : '') : '';
   }
-  var UP = window.ADspaceIcons.glyph('chevup');
-  var DOWN = window.ADspaceIcons.glyph('chevdown');
   /* The lines and the totals as the quotation will keep them. */
   /* A line written in the sheet itself (a custom line in More details, a
      package in its builder) takes its figures there, never in the lines;
@@ -3211,7 +3309,7 @@
     var names = (B && B.sent ? B.sent.map(function (i) { return B.brands[i]; }) : null) || t.brands || null, many = Boolean(names && names.length > 1 && rows.some(function (l) { return l.brand != null; }));
     var lastBrand = null;
     var out = '<div class="crm-table qb-table"><div class="crm-head svc-row qb-row"><span class="qb-name">Item</span>' + (hasTax ? '<span class="qb-taxc">Tax</span>' : '') + '<span class="svc-rate qb-qty">Qty</span>' +
-      '<span class="svc-rate qb-rate">Rate (' + CUR + ')</span><span class="svc-rate qb-mo">Months</span><span class="svc-rate qb-amt">Subtotal (' + CUR + ')</span></div>' +
+      '<span class="svc-rate qb-rate">Rate (' + CUR + ')</span><span class="svc-rate qb-mo">Months</span><span class="svc-rate qb-amt">Subtotal (' + CUR + ')</span>' + (B ? '<span class="qb-actc"></span>' : '') + '</div>' +
       rows.map(function (l) {
         var bk = l.brand == null ? '' : String(l.brand), id = lineId(l.brand, l.key);
         var bhead = '';
@@ -3260,8 +3358,21 @@
         var edited = !ownLine(l) && (l.list_label != null || l.list_detail != null || l.list_rate != null);
         var grp = B && B.sent ? rows.filter(function (x) { return x.brand === l.brand; }) : rows;
         var at = grp.indexOf(l);
-        var move = B ? '<button type="button" class="iconbtn qb-move" data-move="-1" data-key="' + esc(l.key || '') + '" aria-label="' + esc('Move up, ' + l.label) + '"' + (at === 0 ? ' disabled' : '') + '>' + UP + '</button>' +
-          '<button type="button" class="iconbtn qb-move" data-move="1" data-key="' + esc(l.key || '') + '" aria-label="' + esc('Move down, ' + l.label) + '"' + (at === grp.length - 1 ? ' disabled' : '') + '>' + DOWN + '</button>' : '';
+        /* A line's own acts are one ⋯ (QR, 2026-12-08: Build quote held too
+           many buttons): Rename, the description, the Rate Card's words
+           back, and its place; a move it cannot make is not offered. */
+        var lineItem = function (cls, word, attrs) {
+          return '<button class="kmenu-item ' + cls + '" type="button" role="menuitem" data-key="' + esc(l.key || '') + '"' + (attrs || '') + '>' + esc(word) + '</button>';
+        };
+        var lineMenu = function (typedN, own2) {
+          var items = [lineItem('qb-name-edit', 'Rename', ' data-g="1"'),
+            lineItem('qb-desc-edit', typedN ? 'Edit description' : 'Add description', ' data-g="1"')];
+          if (own2) items.push(lineItem('qb-desc-card', 'Use Rate Card', ' data-g="1"'));
+          if (at > 0) items.push(lineItem('qb-move', 'Move up', ' data-g="2" data-move="-1"'));
+          if (at > -1 && at < grp.length - 1) items.push(lineItem('qb-move', 'Move down', ' data-g="2" data-move="1"'));
+          return '<span class="team-act qb-lineact"><button class="kmenu-btn qb-linemenu" type="button" aria-label="' + esc('More actions, ' + l.label) + '" aria-expanded="false">' + DOTS + '</button>' +
+            '<div class="kmenu" data-menu hidden>' + items.join('') + '</div></span>';
+        };
         var desc = '';
         /* A package's contents are its services, set in its builder; its
            inclusions are the points typed here (ownSet). */
@@ -3274,10 +3385,7 @@
               '<textarea class="textarea qb-desc" rows="' + Math.max(2, typed.length) + '" data-nodraft aria-label="' + esc('Description, ' + l.label) + '" placeholder="One point per line">' + esc(typed.join('\n')) + '</textarea>' +
               '<div class="qb-desc-acts"><button type="button" class="btn btn-quiet btn-sm qb-desc-cancel">Cancel</button><button type="button" class="btn btn-sm qb-desc-done">Done</button></div>' :
               (incl.length ? '<ul class="incl">' + incl.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-              '<div class="qb-desc-acts">' + (edited ? '<span class="qb-desc-own">Changed</span>' : '') +
-                '<button type="button" class="btn btn-sm qb-name-edit">' + (window.ADspaceActs ? window.ADspaceActs.glyph('pen') : '') + 'Rename</button>' +
-                '<button type="button" class="btn btn-sm qb-desc-edit">' + (window.ADspaceActs ? window.ADspaceActs.glyph(typed.length ? 'pen' : 'plus') : '') + (typed.length ? 'Edit description' : 'Add description') + '</button>' +
-                (own && !ownLine(l) ? '<button type="button" class="btn btn-sm qb-desc-card">Use Rate Card</button>' : '') + '<span class="qb-moves">' + move + '</span></div>') +
+              (edited ? '<div class="qb-desc-acts"><span class="qb-desc-own">Changed</span></div>' : '')) +
             '</div>';
         } else if (incl.length) {
           desc = '<div class="qb-incl" data-key="' + esc(l.key || '') + '"><ul class="incl">' + incl.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
@@ -3304,7 +3412,9 @@
             (l.basis === 'month' ? box('months', l.months || (d.totals || {}).term, 'qb-moval' + (flex ? ' qb-flex' : ''), 'numeric', 'Months') :
               flex ? box('months', '', 'qb-moval qb-flex', 'numeric', 'Months, empty for one-time').replace('value=""', 'value="" placeholder="One-time"') :
               '<span class="qb-once">One-time</span>') + '</span>' +
-          '<span class="svc-rate qb-amt">' + esc(l.in_plan ? 'In plan' : rm(l.amount)) + '</span></div>';
+          '<span class="svc-rate qb-amt">' + esc(l.in_plan ? 'In plan' : rm(l.amount)) + '</span>' +
+          /* Its ⋯ at the row's end, beside the subtotal, as every list row's. */
+          (B ? '<span class="qb-actc">' + (B.descKey === id || naming ? '' : lineMenu(typed.length, own && !ownLine(l))) + '</span>' : '') + '</div>';
       }).join('') + '</div>';
     /* SST said as the Letter of Offer says it (ADspaceMoney.sstApplies);
        the rows are ADspaceMoney.quoteRows', one copy (QT-4). */
@@ -3515,6 +3625,12 @@
       var ours = B && onBoard(l.brand) && (!B.sent || l.brand === boardAt());
       var mine = ours && board.indexOf(l.key) > -1, at = ours ? board.indexOf(l.key) : -1, items = [];
       if (mine) {
+        /* The line's own acts, one ⋯ a line (QR, 2026-12-08): the lines'
+           own ⋯ gives way to this one beside the Summary. */
+        var own3 = $('qbLines') && $('qbLines').querySelector('.qb-lineact .kmenu-item[data-key="' + String(l.key || '').replace(/["\\]/g, '\\$&') + '"]');
+        if (own3) Array.prototype.forEach.call(own3.parentNode.querySelectorAll('.qb-name-edit, .qb-desc-edit, .qb-desc-card'), function (x) {
+          items.push([x.classList.contains('qb-name-edit') ? 'rename' : x.classList.contains('qb-desc-edit') ? 'desc' : 'card', 1, x.textContent]);
+        });
         if (l.kind === 'custom') items.push(['edit', 2, 'Edit']);
         if (taxOpts(l, t)) items.push(['tax', 2, 'Change tax code']);
         if (at > 0) items.push(['up', 2, 'Move up']);
@@ -3578,6 +3694,12 @@
       var tmp = keys[i]; keys[i] = keys[j]; keys[j] = tmp;
       B.order = keys;
       preview();
+      return;
+    }
+    if (a === 'rename' || a === 'desc' || a === 'card') {
+      var mi = Array.prototype.filter.call($('qbLines').querySelectorAll('.qb-lineact .kmenu-item.qb-' + (a === 'rename' ? 'name-edit' : a === 'desc' ? 'desc-edit' : 'desc-card')),
+        function (x) { return x.getAttribute('data-key') === key; })[0];
+      if (mi) { mi.click(); var row = $('qbLines').querySelector('.qb-name-in, .qb-desc'); if (row) row.scrollIntoView({ block: 'center' }); }
       return;
     }
     var cus = l.kind === 'custom' ? document.querySelectorAll('#qbCusRows [data-cus]')[Number(String(key).split('|')[1]) - 1] : null;
@@ -3836,6 +3958,16 @@
     /* A line renamed, or moved, for this quotation (2026-11-16). */
     $('qbLines').addEventListener('click', function (e) {
       if (!B) return;
+      var lb = e.target.closest('.qb-linemenu');
+      if (lb) {
+        var lm = lb.parentNode.querySelector('[data-menu]'), lo = lm.hidden;
+        Array.prototype.forEach.call(document.querySelectorAll('.kmenu'), function (m) { m.hidden = true; });
+        lm.hidden = !lo; lb.setAttribute('aria-expanded', String(lo));
+        if (lo) window.ADspaceMenu.place(lb, lm);
+        return;
+      }
+      var li = e.target.closest('.qb-lineact .kmenu-item');
+      if (li) li.closest('[data-menu]').hidden = true;
       var mv = e.target.closest('.qb-move');
       if (mv) {
         var mb = brandOf(mv), keys = linesAt(mb).map(function (l) { return l.key; });
@@ -3848,7 +3980,7 @@
       }
       var nk = e.target.closest('.qb-name-edit');
       if (nk) {
-        B.nameKey = lineId(brandOf(nk), nk.closest('.qb-incl').getAttribute('data-key')); B.descKey = null;
+        B.nameKey = lineId(brandOf(nk), nk.getAttribute('data-key') || nk.closest('.qb-incl').getAttribute('data-key')); B.descKey = null;
         $('qbLines').innerHTML = table(B.priced);
         var ni = $('qbLines').querySelector('.qb-name-in');
         if (ni) { ni.focus(); ni.select(); }
@@ -3879,7 +4011,7 @@
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); B.nameKey = null; $('qbLines').innerHTML = table(B.priced); }
     });
     $('qbLines').addEventListener('click', function (e) {
-      var w = e.target.closest('.qb-incl[data-key]');
+      var w = e.target.closest('.qb-incl[data-key]') || e.target.closest('.qb-lineact .kmenu-item[data-key]');
       if (!w || !B) return;
       var k = w.getAttribute('data-key'), wb = brandOf(w);
       if (e.target.closest('.qb-desc-edit')) {
@@ -4032,22 +4164,18 @@
           var d = r.data || {};
           go.disabled = false; if (B) B.saving = false;
           /* Lines or a letter came from it (removed lines and voided
-             letters count too, as the database holds them): the same sheet
-             becomes its revision, kept as typed, Save making the next
-             quotation (audit 2026-11-08, 3). */
+             letters count too, as the database holds them): its figures
+             stand (audit 2026-11-08, 3). */
           if (!r.error && (d.error === 'lines' || d.error === 'letter')) {
-            B.revises = ed; B.editing = null;
-            $('qbSave').textContent = 'Create quotation';
-            $('qbMsg').textContent = (d.error === 'lines' ? 'Service lines were created from ' : 'A Letter of Offer was issued from ') + ed.ref +
-              ', so it cannot be edited. Create quotation will create a revised quotation.';
-            $('qbMsg').className = 'msg warn';
+            $('qbMsg').textContent = (d.error === 'lines' ? 'Service lines were created from ' : 'A Letter of Offer was issued from ') + ed.ref + ', so it cannot be edited. Create a new quotation instead.';
+            $('qbMsg').className = 'msg err';
             return;
           }
           if (r.error || d.error) { $('qbMsg').textContent = said(r.error || d.error); $('qbMsg').className = 'msg err'; return; }
           var ctx = B.ctx;
           window.ADspaceSheet.close();
           B = null;
-          ctx.reload(function () { ctx.msg('qtMsg', refOf(ed) + ' saved.', 'ok'); markNew(refOf(ed)); });
+          ctx.reload(function () { ctx.msg('qtMsg', refOf(ed) + (d.revision ? ' saved as R' + d.revision + '.' : ' saved.'), 'ok'); markNew(refOf(ed)); });
         }).catch(function (e) { go.disabled = false; if (B) B.saving = false; $('qbMsg').textContent = said(e); $('qbMsg').className = 'msg err'; });
         return;
       }
@@ -4104,20 +4232,11 @@
         var d = r.data || {};
         go.disabled = false; if (B) B.saving = false;
         if (r.error || d.error) { $('qbMsg').textContent = said(r.error || d.error); $('qbMsg').className = 'msg err'; return; }
-        var ctx = B.ctx, revises = B.revises, opener = B.opener;
+        var ctx = B.ctx;
         B.made = true;
         window.ADspaceSheet.close();
         B = null;
-        if (!revises) { ctx.reload(function () { ctx.msg('qtMsg', 'Draft saved.', 'ok'); markNew(dref(d.ref)); }); return; }
-        ctx.db.rpc('quotation_replace', { p_new: d.id, p_old: revises.id }).then(function (r2) {
-          var e2 = (r2 && r2.error) || (r2 && r2.data && r2.data.error);
-          ctx.reload(function (rows) {
-            if (e2) { ctx.msg('qtMsg', 'Draft saved. It is not recorded as a revision of ' + revises.ref + ' (' + said(e2) + '). Remove it and edit ' + revises.ref + ' again.', 'err'); return; }
-            /* The revision is a draft: confirmed, it takes the next -Rn under
-               its family and revises the earlier then (2026-11-26). */
-            ctx.msg('qtMsg', 'Draft revision saved.', 'ok'); markNew(dref(d.ref));
-          });
-        }).catch(function (e) { ctx.reload(function () { ctx.msg('qtMsg', said(e), 'err'); }); });
+        ctx.reload(function () { ctx.msg('qtMsg', 'Draft saved.', 'ok'); markNew(dref(d.ref)); });
       }).catch(function (e) { go.disabled = false; if (B) B.saving = false; $('qbMsg').textContent = said(e); $('qbMsg').className = 'msg err'; });
     }
   }

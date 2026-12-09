@@ -7355,6 +7355,24 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
   .qb-row:not(:has(> .qb-taxc)) { grid-template-columns: minmax(0, 1fr) 64px 112px 84px 112px; grid-template-areas: "name qty rate mo amt"; }
   .qb-row:has(> .qb-incl):not(:has(> .qb-taxc)) { grid-template-areas: "name qty rate mo amt" "incl incl incl incl incl"; }
 }
+/* In Build quote a line's acts are one ⋯ in a column of its own at the
+   row's end, beside the subtotal (QR, 2026-12-08: too many buttons). */
+.qb-row:has(> .qb-actc) { grid-template-columns: minmax(0, 1fr) 84px 64px 112px 84px 112px var(--ctl-h); grid-template-areas: "name tax qty rate mo amt act"; }
+.qb-row:has(> .qb-actc):has(> .qb-incl) { grid-template-areas: "name tax qty rate mo amt act" "incl incl incl incl incl incl incl"; }
+@media (min-width: 561px) {
+  .qb-row:has(> .qb-actc):not(:has(> .qb-taxc)) { grid-template-columns: minmax(0, 1fr) 64px 112px 84px 112px var(--ctl-h); grid-template-areas: "name qty rate mo amt act"; }
+  .qb-row:has(> .qb-actc):has(> .qb-incl):not(:has(> .qb-taxc)) { grid-template-areas: "name qty rate mo amt act" "incl incl incl incl incl incl"; }
+}
+.qb-row > .qb-actc { grid-area: act; display: flex; justify-content: flex-end; }
+/* Beside the Summary a line's ⋯ is the Summary's own: the lines keep
+   their columns. */
+@media (min-width: 761px) {
+  .qb-card.has-side .qb-row > .qb-actc { display: none; }
+  .qb-card.has-side .qb-row:has(> .qb-actc) { grid-template-columns: minmax(0, 1fr) 84px 64px 112px 84px 112px; grid-template-areas: "name tax qty rate mo amt"; }
+  .qb-card.has-side .qb-row:has(> .qb-actc):has(> .qb-incl) { grid-template-areas: "name tax qty rate mo amt" "incl incl incl incl incl incl"; }
+  .qb-card.has-side .qb-row:has(> .qb-actc):not(:has(> .qb-taxc)) { grid-template-columns: minmax(0, 1fr) 64px 112px 84px 112px; grid-template-areas: "name qty rate mo amt"; }
+  .qb-card.has-side .qb-row:has(> .qb-actc):has(> .qb-incl):not(:has(> .qb-taxc)) { grid-template-areas: "name qty rate mo amt" "incl incl incl incl incl"; }
+}
 /* The points keep the name's reading width; the line's actions run the
    row's, Move up and Move down at its right edge (2026-11-16). */
 .qb-incl > .incl { max-width: 560px; }
@@ -7364,9 +7382,6 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
 .qb-incl .qb-desc-acts > .btn { min-width: 0; }
 .qb-incl .qb-desc-own { padding-left: 0; }
 .qb-incl .qb-desc-own { font-size: 12px; color: var(--ink-mute); }
-/* Move up and Move down at the actions' right end (2026-11-16). */
-.qb-incl .qb-moves { display: inline-flex; gap: 2px; margin-left: auto; }
-.qb-incl .qb-moves .iconbtn[disabled] { opacity: .35; }
 .qb-name .qb-name-in { width: 100%; }
 .qb-name .qb-desc-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-top: 4px; }
 .qb-incl .qb-desc { width: 100%; margin-top: 4px; }
@@ -7445,6 +7460,12 @@ button.eml-row:focus-visible { outline: 2px solid var(--action-ring); outline-of
   .qb-row:has(> .qb-incl) { grid-template-areas: "name name amt amt" "incl incl incl incl" "tax qty rate mo"; }
   .qb-row:has(> .qb-incl):not(:has(> .qb-taxc:not(:empty))) { grid-template-areas: "name name amt amt" "incl incl incl incl" "qty qty rate mo"; }
   .qb-row > .qb-incl { margin-top: -4px; }
+  /* The ⋯ beside the subtotal, in the last column. */
+  .qb-row:has(> .qb-actc) { grid-template-columns: minmax(0, 1.1fr) 40px minmax(0, 1fr) 44px; grid-template-areas: "name name amt act" "tax qty rate mo"; }
+  .qb-row:has(> .qb-actc):not(:has(> .qb-taxc:not(:empty))) { grid-template-areas: "name name amt act" "qty qty rate mo"; }
+  .qb-row:has(> .qb-actc):has(> .qb-incl) { grid-template-areas: "name name amt act" "incl incl incl incl" "tax qty rate mo"; }
+  .qb-row:has(> .qb-actc):has(> .qb-incl):not(:has(> .qb-taxc:not(:empty))) { grid-template-areas: "name name amt act" "incl incl incl incl" "qty qty rate mo"; }
+  .qb-row > .qb-actc { align-self: start; }
   /* A name being changed takes the line's width, Cancel and Done equal
      halves under it (2026-11-16). */
   .qb-row:has(.qb-name-in) > .qb-name { grid-column: 1 / -1; }
