@@ -46,7 +46,7 @@
     client_detail_forms: 'id client_id access_key created_at created_by expires_at voided_at submitted_at answers used_at used_by',
     suppliers: 'id code name kind brn nric tin sst_no phone address contact_name designation email mobile payment_term currency payee_name bank_name bank_account finance_email swift bank_address status created_at created_by updated_at approved_at approved_by client_id bank_id',
     supplier_forms: 'id supplier_id access_key created_at created_by expires_at voided_at submitted_at answers used_at used_by purpose',
-    quotations: 'id ref client_id brand version version_id selection lines totals status source issued_at valid_until made_by made_by_id submitted_by_id contact access_key requested_at idem removed_at removed_by proceed_at proceed_due proceed_start proceed_decider proceed_reminded_at replaces no_contact_at no_contact_by released_at released_by reply_due review_reminded_at signed_at signed submitted_at submitted_by reviewer_id reviewer_name reviewed_at reviewed_by reviewed_role returned_at return_note returned_by sign_history sent_out_at seal_key seal_sha seal_pages_sha sealed_at sealed_by declined_at decline_reason withdrawn_at withdrawn_on withdrawn_reason withdrawn_by withdrawn_lines doc_code commence_on confirmed_by_id details_asked_by_id no_contact_by_id released_by_id removed_by_id returned_by_id reviewed_by_id sealed_by_id withdrawn_by_id',
+    quotations: 'id ref client_id brand version version_id selection lines totals status source issued_at valid_until made_by made_by_id submitted_by_id contact access_key requested_at idem removed_at removed_by proceed_at proceed_due proceed_start proceed_decider proceed_reminded_at replaces no_contact_at no_contact_by released_at released_by reply_due review_reminded_at signed_at signed submitted_at submitted_by reviewer_id reviewer_name reviewed_at reviewed_by reviewed_role returned_at return_note returned_by sign_history sent_out_at seal_key seal_sha seal_pages_sha sealed_at sealed_by declined_at decline_reason withdrawn_at withdrawn_on withdrawn_reason withdrawn_by withdrawn_lines doc_code commence_on confirmed_by_id details_asked_by_id no_contact_by_id released_by_id removed_by_id returned_by_id reviewed_by_id sealed_by_id withdrawn_by_id revision revised_at merged_into',
     client_touches: 'id client_id kind happened_at by_whom contact_name summary next_action next_at created_at archived_at done_at updated_at meet_at meet_minutes meet_link meet_event_id by_whom_id',
     clients: 'id name logo_url access_token passcode active created_at drive_folder handle_ig handle_fb handle_tiktok handle_xhs stage industry industry_id owner owner_id market sst_applies company_no sst_no billing_address website source brand_notes updated_at legal_name company_no_old tin bill_contact bill_contact_email bill_contact_phone finance_email phone social_ig social_fb social_tiktok social_xhs review_hidden deal_value deal_note bill_contact_id slug stage_since stage_log commence client_code moved_token stage_reason stage_note white_label report_logo script_key brief restricted_platform restricted_since restricted_note vic_at vic_by vic_note bill_sgd sales_by owner_id commence_on portal_kept_at portal_kept_by stage_next stage_next_on stage_next_reason stage_next_note is_test',
     creator_profile_changes: 'id creator_id source actor before after restored_from created_at actor_id',
@@ -788,7 +788,7 @@
     quotation_resign: 'p_id',
     quote_proceed: 'p_key p_start p_decider',
     quote_website_create: 'p_sel p_contact p_idem',
-    quotation_replace: 'p_new p_old',
+    quotation_history: 'p_id',
     quotation_edit: 'p_id p_sel',
     quotation_lines_start: 'p_id p_start',
     quotation_send: 'p_id',
@@ -3731,8 +3731,14 @@ function cardSlugFree(name, self, email) {
           ['replaced', by ? mday(by.issued_at) : null], ['voided', mday(o.voided_at)]]) };
     }
 
-    var qt = (DB.quotations || []).filter(function (x) { return x.ref && same(x.ref) && x.confirmed_at !== null; })
+    var qt = (DB.quotations || []).filter(function (x) { return x.ref && same(x.ref) && x.confirmed_at !== null && !x.merged_into; })
       .sort(function (x, y) { return String(y.issued_at || '').localeCompare(String(x.issued_at || '')); })[0];
+
+    if (!qt) {
+      var qvr = (DB.quotation_versions || []).filter(function (v) { return v.ref && same(v.ref); }).sort(function (x, y) { return y.n - x.n; })
+        .map(function (v) { return (DB.quotations || []).filter(function (x) { return x.id === v.quotation_id && x.confirmed_at !== null && !x.merged_into; })[0]; }).filter(Boolean)[0];
+      if (qvr) qt = qvr;
+    }
     if (qt) {
       var rev = (DB.quotations || []).filter(function (r) { return r.replaces === qt.id && !r.removed_at; })
         .map(function (r) { return mday(r.issued_at); }).sort()[0] || null;
@@ -3786,7 +3792,9 @@ function cardSlugFree(name, self, email) {
           steps: steps([['issued', mday(rv.published_at)], ['replaced', rnext], ['withdrawn', mday(rv.withdrawn_at)]]) };
       }
 
-      var vq = (DB.quotations || []).filter(function (x) { return x.ref && x.doc_code === vc && x.confirmed_at !== null; })[0];
+      var vq = (DB.quotations || []).filter(function (x) { return x.ref && x.doc_code === vc && x.confirmed_at !== null && !x.merged_into; })[0];
+      if (!vq) vq = (DB.quotation_versions || []).filter(function (v) { return v.doc_code === vc; }).sort(function (x, y) { return y.n - x.n; })
+        .map(function (v) { return (DB.quotations || []).filter(function (x) { return x.id === v.quotation_id && x.confirmed_at !== null && !x.merged_into; })[0]; }).filter(Boolean)[0];
       if (vq) { var fq = verifyFind(vq.ref); if (fq) { fq.serial = vser; fq.by_code = true; return fq; } }
       var vs = (DB.video_scripts || []).filter(function (x) { return x.doc_code === vc && x.shared_at; })[0];
       if (vs) return { src: 'script', id: vs.id, serial: vser, by_code: true, kind: 'Video Script',
@@ -8687,7 +8695,7 @@ function cardSlugFree(name, self, email) {
       return DB.id_formats;
     }
     DB.id_formats = { creator: { prefix: 'ADC', width: 4, next_no: 1, pattern: '{creator}/R{nnn}' }, campaign: { prefix: 'CC', width: 3, next_no: 1 }, job: { pattern: '{creator}/{campaign}' }, trip: { prefix: 'OS', width: 2, next_no: 1 },
-      request: { prefix: 'REQ', width: 3, next_no: 1 }, revision: { prefix: 'R', width: 1, next_no: 1 },
+      request: { prefix: 'REQ', width: 3, next_no: 1 },
       doc_letter: { prefix: 'LTR', width: 4, next_no: 1 }, doc_internal: { prefix: 'INT', width: 4, next_no: 1 }, doc_standard: { prefix: 'DOC', width: 4, next_no: 1 },
       payment: { prefix: 'PAY', width: 4, next_no: 1 }, asset: { prefix: 'AST', width: 4, next_no: 1 }, damage: { prefix: 'DMG', width: 4, next_no: 1 },
       portal: { prefix: 'ADP', width: 2, next_no: 1 }, hr: { prefix: 'ADHR', width: 2, next_no: 1 }, quote: { prefix: 'QT', width: 2, next_no: 1 } };
@@ -14825,7 +14833,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (dfr) return Promise.resolve({ data: null, error: { message: dfr } });
       var da = args || {}, dOut;
       idFormats();
-      if (name === 'id_formats_list') dOut = opsMe() ? ['portal', 'hr', 'quote', 'creator', 'campaign', 'job', 'trip', 'request', 'revision', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
+      if (name === 'id_formats_list') dOut = opsMe() ? ['portal', 'hr', 'quote', 'creator', 'campaign', 'job', 'trip', 'request', 'doc_letter', 'doc_internal', 'doc_standard', 'payment', 'asset', 'damage'].map(function (k) { var f = DB.id_formats[k];
 
         var dTm = new Date(Date.now() + 8 * 36e5).toISOString().slice(2, 7).replace('-', '');
         var dNx = k === 'trip' ? ((((DB.__ost || {}).refs) || {})[dTm] || 0) + 1 : DOC_SERIES[k] ? docSeriesNext(k) : k === 'payment' ? posRefNext() : (f.next_no || null);
@@ -17804,27 +17812,36 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return head + (n < 10 ? '0' : '') + n;
       };
 
-      var qtIssued = function (q) { return q && q.confirmed_at !== null; };
+      var qtIssued = function (q) { return q && q.confirmed_at !== null && !q.merged_into; };
       var qtLetters = function (n) { var A = 'BCDFGHJKLMNPQRSTVWXZ', o = ''; while (o.length < n) o += A.charAt(Math.floor(Math.random() * 20)); return o; };
       var qtYm = function () { return qtToday.slice(2, 4) + qtToday.slice(5, 7); };
       var qtDraftRef = function () { var r; do { r = refHead('portal') + '/' + refHead('quote') + qtYm() + '-DRAFT-' + qtLetters(4); } while (DB.quotations.some(function (q) { return q.ref === r; })); return r; };
       var qtRequestRef = function () { return publicReqRef(); };
-      var qtRevisionRef = function (ofId) {
-        var at = DB.quotations.filter(function (q) { return q.id === ofId; })[0], seen = {};
-        if (at && at.confirmed_at === null) return null;
-        while (at && at.replaces && !seen[at.id]) {
-          seen[at.id] = 1;
-          var up = DB.quotations.filter(function (q) { return q.id === at.replaces; })[0];
-          if (!up || up.confirmed_at === null || seen[up.id]) break;
-          at = up;
-        }
-        if (!at) return null;
-        var f = (idFormats().revision) || { prefix: 'R', width: 1 }, pre = '-' + (f.prefix || 'R'), root = at.ref;
-        var top = DB.quotations.map(function (q) { return q.ref; }).concat((DB.quotation_refs_kept || []).map(function (k) { return k.ref; }))
-          .filter(function (r) { return r.indexOf(root + pre) === 0 && /^[0-9]{1,6}$/.test(r.slice(root.length + pre.length)); })
-          .reduce(function (m, r) { return Math.max(m, Number(r.slice(root.length + pre.length))); }, 0);
-        var n = String(top + 1); while (n.length < (f.width || 1)) n = '0' + n;
-        return root + pre + n;
+
+      var qtVersion = function (q, n, at, by, byId, summary) {
+        return { id: nid('qv'), quotation_id: q.id, n: n, ref: q.ref, doc_code: q.doc_code || null, brand: q.brand, version: q.version, version_id: q.version_id || null,
+          selection: JSON.parse(JSON.stringify(q.selection || null)), lines: JSON.parse(JSON.stringify(q.lines || null)), totals: JSON.parse(JSON.stringify(q.totals || null)),
+          issued_at: q.issued_at, valid_until: q.valid_until, made_by: q.made_by, made_by_id: q.made_by_id || null,
+          saved_at: at || new Date().toISOString(), saved_by: by || null, saved_by_id: byId || null, summary: summary };
+      };
+      var qtVersionSummary = function (o, n) {
+        var key = function (l) { return l.key || l.label; };
+        var ol = Array.isArray(o.lines) ? o.lines : [], nl = Array.isArray(n.lines) ? n.lines : [];
+        var has = function (list, k) { return list.filter(function (l) { return key(l) === k; })[0]; };
+        var out = {};
+        var add = nl.filter(function (l) { return !has(ol, key(l)); }).map(function (l) { return l.label; });
+        var rem = ol.filter(function (l) { return !has(nl, key(l)); }).map(function (l) { return l.label; });
+        var chg = [];
+        nl.forEach(function (l) { var w = has(ol, key(l)); if (w && (Number(w.amount) !== Number(l.amount) || String(w.qty) !== String(l.qty) || String(w.months) !== String(l.months))) { var cc = { label: l.label, was: Number(w.amount), is: Number(l.amount) }; if (String(w.months) !== String(l.months)) cc.months = { was: String(w.months), is: String(l.months) }; if (String(w.qty) !== String(l.qty)) cc.qty = { was: String(w.qty), is: String(l.qty) }; chg.push(cc); } });
+        if (add.length) out.added = add; if (rem.length) out.removed = rem; if (chg.length) out.changed = chg;
+        var t = function (q, a, b) { var x = q.totals && q.totals[a]; return x && b ? (x[b] == null ? null : Number(x[b])) : (x == null ? null : x); };
+        if (t(o, 'month', 'incl') !== t(n, 'month', 'incl')) out.month = { was: t(o, 'month', 'incl'), is: t(n, 'month', 'incl') };
+        if (t(o, 'once', 'incl') !== t(n, 'once', 'incl')) out.once = { was: t(o, 'once', 'incl'), is: t(n, 'once', 'incl') };
+        if (String(t(o, 'term')) !== String(t(n, 'term'))) out.term = { was: t(o, 'term') == null ? null : String(t(o, 'term')), is: t(n, 'term') == null ? null : String(t(n, 'term')) };
+        if (JSON.stringify(t(o, 'terms')) !== JSON.stringify(t(n, 'terms'))) out.terms = true;
+        if (o.valid_until !== n.valid_until) out.valid = { was: o.valid_until, is: n.valid_until };
+        Object.keys(out).forEach(function (k) { if (out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) && out[k].was == null && out[k].is == null) delete out[k]; });
+        return out;
       };
 
       var qtTermPct = function (set, term) {
@@ -19435,7 +19452,15 @@ function opsCodeRange(cid, period, ty, src, seq) {
           (qpr.adjusted ? ' · ' + qpr.adjusted + (qpr.adjusted === 1 ? ' service changed' : ' services changed') : ''));
         return qtOk({ ok: true, id: qrow.id, ref: qrow.ref, key: null });
       }
-      var qq = DB.quotations.filter(function (q) { return q.id === (name === 'quotation_replace' ? args.p_new : args.p_id); })[0];
+      if (name === 'quotation_history') {
+        var qhq = DB.quotations.filter(function (q) { return q.id === args.p_id; })[0];
+        var qhc = qhq && DB.clients.filter(function (c) { return c.id === qhq.client_id; })[0];
+        if (!qtMe || !opsAllowed('clients.quotes', 'view')) return qtOk({ error: 'denied' });
+        if (!qhq || (qhc && !scopeRowOk(qhc.stage, qhc.owner, qhc.owner_id, 'view', qhc.sales_by))) return qtOk({ error: 'not-found' });
+        return qtOk({ ok: true, rows: (DB.quotation_versions || []).filter(function (v) { return v.quotation_id === qhq.id; })
+          .sort(function (x, y) { return y.n - x.n; }).map(function (v) { var o = Object.assign({}, v); delete o.id; delete o.quotation_id; return o; }) });
+      }
+      var qq = DB.quotations.filter(function (q) { return q.id === args.p_id; })[0];
       var qcl = qq && DB.clients.filter(function (c) { return c.id === qq.client_id; })[0];
       if (!qq || (qcl && !scopeRowOk(qcl.stage, qcl.owner, qcl.owner_id, 'work', qcl.sales_by))) return qtOk({ error: 'not-found' });
 
@@ -19451,7 +19476,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (qq.signed_at || qq.reviewed_at) return qtOk({ error: 'signed' });
         if (qq.status === 'not_proceeding') return qtOk({ error: 'not-proceeding' });
         if (DB.quotations.some(function (x) { return x.replaces === qq.id && !x.removed_at; })) return qtOk({ error: 'revised' });
-        if (qq.sent_out_at || qq.released_at) return qtOk({ error: 'sent' });
+
+        var qeRev = qq.source === 'console' ? qtIssued(qq) : !!qq.released_at;
+        var qeOldRow = JSON.parse(JSON.stringify(qq));
         var qen = (DB.client_services || []).filter(function (l) { return l.quotation_id === qq.id; }).length;
         if (qen) return qtOk({ error: 'lines', count: qen });
         var qed = (DB.client_documents || []).filter(function (d) { return (d.lines || []).some(function (l) { return l && l.quotation_id === qq.id; }); })[0];
@@ -19472,51 +19499,38 @@ function opsCodeRange(cid, period, ty, src, seq) {
         qq.lines = qe.lines; qq.totals = Object.assign({}, qe.totals, { on_request: qe.on_request }, qex);
 
         if (qeSel.valid != null && qeSel.valid !== '' && [14, 30, 45, 60, 90].indexOf(Number(qeSel.valid)) < 0) return qtOk({ error: 'bad-valid' });
-        var qeFrom = qq.source !== 'console' && qq.released_at ? new Date(qq.released_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }) : qtToday;
-        var qev = new Date(qeFrom + 'T00:00:00Z'); qev.setUTCDate(qev.getUTCDate() + (Number(qeSel.valid) || Number(appSet('quote_valid_days', qtToday) || 30)));
+        var qev = new Date(qtToday + 'T00:00:00Z'); qev.setUTCDate(qev.getUTCDate() + (Number(qeSel.valid) || Number(appSet('quote_valid_days', qtToday) || 30)));
         qq.valid_until = qev.toISOString().slice(0, 10);
         if (qq.source === 'console') qq.issued_at = qtNow.toISOString();
 
         var qeOld = qq.ref;
-        if (qq.source === 'console' && !new RegExp('^[A-Z]{1,6}/[A-Z]{1,6}' + qtToday.slice(2, 4) + qtToday.slice(5, 7) + '-').test(qq.ref)) {
-          DB.quotation_refs_kept = DB.quotation_refs_kept || [];
-          if (qtIssued(qq) && !DB.quotation_refs_kept.some(function (k) { return k.ref === qeOld; })) DB.quotation_refs_kept.push({ ref: qeOld, deleted_at: new Date().toISOString(), deleted_by: qtMe ? qtMe.name : null });
-          qq.ref = !qtIssued(qq) ? qtDraftRef() : qtNextRef(refHead('portal') + '/' + refHead('quote') + qtToday.slice(2, 4) + qtToday.slice(5, 7) + '-' + (String(qq.brand).replace(/[^A-Za-z]/g, '').charAt(0) || 'X').toUpperCase());
+        if (qq.source === 'console' && !qtIssued(qq) && !new RegExp('^[A-Z]{1,6}/[A-Z]{1,6}' + qtToday.slice(2, 4) + qtToday.slice(5, 7) + '-').test(qq.ref)) {
+          qq.ref = qtDraftRef();
+        }
+        if (qeRev) {
+          qq.change_request = null; qq.change_requested_at = null;
+          DB.quotation_versions = DB.quotation_versions || [];
+          var qeMine = DB.quotation_versions.filter(function (v) { return v.quotation_id === qq.id; });
+          if (!qeMine.length) DB.quotation_versions.push(qtVersion(qeOldRow, 0, qeOldRow.confirmed_at || qeOldRow.released_at || qeOldRow.issued_at, qeOldRow.confirmed_by || qeOldRow.released_by || qeOldRow.made_by, qeOldRow.confirmed_by_id || qeOldRow.made_by_id || null, null));
+          var qeN = DB.quotation_versions.filter(function (v) { return v.quotation_id === qq.id; }).reduce(function (m, v) { return Math.max(m, v.n); }, 0) + 1;
+          DB.quotation_versions.push(qtVersion(qq, qeN, qtNow.toISOString(), qtMe ? qtMe.name : null, qtMe ? qtMe.id : null, qtVersionSummary(qeOldRow, qq)));
+          qq.revision = qeN; qq.revised_at = qtNow.toISOString();
         }
         var m2 = function (v) { return v == null ? 'not set' : cur + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-        qtLog(qq.brand, (qeOld !== qq.ref ? qeOld + ' → ' : '') + qq.ref + ' edited · ' + m2(qeWas) + ' → ' + m2(fig(qq.totals)) + ' · rate card v.' + qq.version +
+        qtLog(qq.brand, (qeOld !== qq.ref ? qeOld + ' → ' : '') + qq.ref + (qeRev ? ' revised · R' + qq.revision + ' · ' : ' edited · ') + m2(qeWas) + ' → ' + m2(fig(qq.totals)) + ' · rate card v.' + qq.version +
           (qe.adjusted ? ' · ' + qe.adjusted + (qe.adjusted === 1 ? ' service changed' : ' services changed') : ''));
-        return qtOk({ ok: true, id: qq.id, ref: qq.ref });
+        return qtOk({ ok: true, id: qq.id, ref: qq.ref, revision: qq.revision || 0 });
       }
       if (name === 'quotation_confirm') {
         if (qq.removed_at) return qtOk({ error: 'not-found' });
         if (qtIssued(qq)) return qtOk({ ok: true, same: true, ref: qq.ref });
         if (qq.source !== 'console') return qtOk({ error: 'website' });
         if (qq.status === 'not_proceeding') return qtOk({ error: 'not-proceeding' });
-        var qco = qq.revises && DB.quotations.filter(function (x) { return x.id === qq.revises; })[0];
-        if (qco && !qco.removed_at) {
-          if (qco.signed_at || qco.reviewed_at) return qtOk({ error: 'signed' });
-          var qcBy = DB.quotations.filter(function (x) { return x.replaces === qco.id && !x.removed_at && x.id !== qq.id; })[0];
-          if (qcBy) return qtOk({ error: 'revised', ref: qcBy.ref });
-          qq.ref = qco.confirmed_at === null ? qtNextRef(refHead('portal') + '/' + refHead('quote') + qtYm() + '-' + (String(qq.brand).replace(/[^A-Za-z]/g, '').charAt(0) || 'X').toUpperCase()) : qtRevisionRef(qco.id); qq.replaces = qco.id;
-          qtLog(qq.brand, qq.ref + ' confirmed · revises ' + qco.ref);
-        } else {
-          qq.ref = qtNextRef(refHead('portal') + '/' + refHead('quote') + String(qq.issued_at || qtNow.toISOString()).slice(2, 4) + String(qq.issued_at || qtNow.toISOString()).slice(5, 7) + '-' + (String(qq.brand).replace(/[^A-Za-z]/g, '').charAt(0) || 'X').toUpperCase());
-          qtLog(qq.brand, qq.ref + ' confirmed');
-        }
+
+        qq.ref = qtNextRef(refHead('portal') + '/' + refHead('quote') + String(qq.issued_at || qtNow.toISOString()).slice(2, 4) + String(qq.issued_at || qtNow.toISOString()).slice(5, 7) + '-' + (String(qq.brand).replace(/[^A-Za-z]/g, '').charAt(0) || 'X').toUpperCase());
+        qtLog(qq.brand, qq.ref + ' confirmed');
         qq.confirmed_at = qtNow.toISOString(); qq.confirmed_by = qtMe.name; qq.revises = null;
         return qtOk({ ok: true, ref: qq.ref });
-      }
-      if (name === 'quotation_replace') {
-        var qold = DB.quotations.filter(function (q) { return q.id === args.p_old; })[0];
-        if (!qold || qold.client_id !== qq.client_id || qold.id === qq.id || qq.removed_at || qold.removed_at) return qtOk({ error: 'not-found' });
-        if (qq.source !== 'console' || qq.replaces) return qtOk({ error: 'bad-quotation' });
-        if (qold.signed_at || qold.reviewed_at) return qtOk({ error: 'signed' });
-        if (!qtIssued(qold) && qold.source === 'console') return qtOk({ error: 'not-confirmed' });
-        if (!qtIssued(qq)) { qq.revises = qold.id; return qtOk({ ok: true, draft: true }); }
-        qq.replaces = qold.id;
-        qtLog(qq.brand, qq.ref + ' revises ' + qold.ref);
-        return qtOk({ ok: true });
       }
 
       var qtWaAllowed = function () {
