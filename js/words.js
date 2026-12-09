@@ -412,6 +412,11 @@
   W.emailOk = function (v) {
     return /^[^\s@,;:<>"'()\[\]\\]+@[^\s@,;:<>"'()\[\]\\]+\.[a-z]{2,}$/i.test(String(v == null ? '' : v).trim());
   };
+  /* A Malaysian NRIC reads 900101-01-1234; anything else as given. */
+  W.nric = function (v) {
+    var s = v == null ? '' : String(v), d = s.replace(/[\s-]+/g, '');
+    return /^\d{12}$/.test(d) ? d.replace(/(\d{6})(\d\d)/, '$1-$2-') : s;
+  };
   /* One BRN rule, `brn_check`'s twin: '', 'bad' or 'kind'. */
   W.brnDigits = function (v) { return String(v == null ? '' : v).replace(/[\s-]+/g, '').toUpperCase(); };
   W.brnCheck = function (v, market, kind) {

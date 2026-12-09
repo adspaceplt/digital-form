@@ -647,6 +647,7 @@
     if (k === 'currency') return v === 'SGD' ? 'SGD / S$' : v === AGENCY.currency ? AGENCY.currency + ' / ' + AGENCY.currency_sign : '';
     if (k === 'bank_name') return window.ADspaceWords.bank(v);
     if (k === 'phone' || k === 'mobile') return window.ADspaceAPI.phoneWord(v);
+    if (k === 'nric') return window.ADspaceWords.nric(v == null ? '' : v);
     return v == null ? '' : String(v);
   }
   function factsOf(s, items) {

@@ -1030,7 +1030,7 @@
   function scaSeed(t, sp) {
     var d = (t && t.schedule) || {};
     $('docScaName').value = sp ? String(sp.name || '').toUpperCase() : '';
-    $('docScaId').value = sp ? (sp.brn || sp.nric || '') : '';
+    $('docScaId').value = sp ? (sp.brn || window.ADspaceWords.nric(sp.nric || '')) : '';
     $('docScaAddr').value = sp ? (sp.address || '') : '';
     $('docScaContact').value = sp ? (sp.contact_name || '') : '';
     /* The agreement starts on its date until another is chosen (2026-10-20, DOC-2). */

@@ -620,7 +620,12 @@
   var nd = { clients: null, members: [], contact: null, idem: '', done: null, seq: 0, opened: null, lists: {}, nric: {} };
   function ndTpl() { return byId($('ndTpl').value); }
   function words(t) { return [t.format === 'letter' && t.recipient === false ? '' : [t.to_line, t.attention_line, t.address_line].join('\n'), t.date_line, t.subject, t.body, t.closing_line || ''].join('\n'); }
-  function holds(t, f) { return new RegExp('\\{\\s*' + f.replace(/ /g, '\\s+') + '\\s*\\}', 'i').test(words(t)); }
+  function holds(t, f) { return new RegExp('\\{\\s*[?!/]?\\s*' + f.replace(/ /g, '\\s+') + '\\s*\\}', 'i').test(words(t)); }
+  /* A field that opens an optional part ({?f}…{/f} or {!f}…{/f}) may be
+     left empty: the part is left out (QR, 2026-12-09). */
+  function optional(t, f) { return new RegExp('\\{\\s*[?!]\\s*' + f.replace(/ /g, '\\s+') + '\\s*\\}', 'i').test(words(t)); }
+  /* An optional passage asked at issue sits behind its switch, off. */
+  function switched(t, f) { return f.type === 'paragraph' && optional(t, f.name); }
   /* A field filled at issue: a line of text, or a list typed an item at a
      time (Enter or a comma adds it, × takes it off). */
   function ownId(i) { return 'ndOwn' + i; }
@@ -640,21 +645,27 @@
     nd.lists = {};
     $('ndOwn').innerHTML = own.map(function (f, i) {
       var label = f.name.charAt(0).toUpperCase() + f.name.slice(1);
+      var req = optional(t, f.name) ? '' : ' aria-required="true"';
+      if (switched(t, f)) {
+        return '<div class="row"><label class="tickline"><input type="checkbox" data-opt="' + esc(f.name) + '" data-nodraft> Include ' + esc(f.name) + '</label></div>' +
+          '<div class="row" data-optbox="' + esc(f.name) + '" hidden><div><label class="field-label" for="' + ownId(i) + '">' + esc(label) + '</label>' +
+          '<textarea class="textarea" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" rows="5" maxlength="6000" placeholder="' + esc(f.hint || '') + '"></textarea></div></div>';
+      }
       if (f.type === 'list') {
         nd.lists[f.name] = [];
-        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
+        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '"' + req + '>' + esc(label) + '</label>' +
           '<div class="dtpl-listbox" data-list="' + esc(f.name) + '"><span class="dtpl-items"></span>' +
           '<input class="dtpl-listin" id="' + ownId(i) + '" maxlength="80" placeholder="' + esc(f.hint || 'Add') + '"></div></div></div>';
       }
       if (f.type === 'date') {
-        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
+        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '"' + req + '>' + esc(label) + '</label>' +
           '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" type="date"></div></div>';
       }
       if (f.type === 'paragraph') {
-        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
+        return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '"' + req + '>' + esc(label) + '</label>' +
           '<textarea class="textarea" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" rows="5" maxlength="6000" placeholder="' + esc(f.hint || '') + '"></textarea></div></div>';
       }
-      return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '" aria-required="true">' + esc(label) + '</label>' +
+      return '<div class="row"><div><label class="field-label" for="' + ownId(i) + '"' + req + '>' + esc(label) + '</label>' +
         '<input class="input" id="' + ownId(i) + '" data-own="' + esc(f.name) + '" maxlength="400" placeholder="' + esc(f.hint || '') + '"></div></div>';
     }).join('');
     /* A paragraph asked at issue is a body box: the rich text toolbar (item m). */
@@ -699,10 +710,19 @@
         out[f.name] = (nd.lists[f.name] || []).concat(left ? [left] : []);
       } else {
         var el = document.querySelector('#ndOwn [data-own="' + f.name.replace(/"/g, '') + '"]');
-        out[f.name] = el ? (f.type === 'paragraph' ? el.value.replace(/\r/g, '').trim() : el.value.trim()) : '';
+        var sw = switched(t, f) && document.querySelector('#ndOwn [data-opt="' + f.name.replace(/"/g, '') + '"]');
+        out[f.name] = !el || (sw && !sw.checked) ? '' : f.type === 'paragraph' ? el.value.replace(/\r/g, '').trim() : el.value.trim();
+        /* An optional passage is a list: a line a point (QR, 2026-12-09). */
+        if (sw && out[f.name]) out[f.name] = items(out[f.name]);
       }
     });
     return out;
+  }
+  /* Lines as a letter's list: each line a point (`•`), a line already a
+     point kept, blank lines dropped. */
+  function items(text) {
+    return String(text || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean)
+      .map(function (l) { return /^(\d{1,3}[.)]|[-•])\s+/.test(l) ? l : '• ' + l; }).join('\n');
   }
   /* A list read as words, as the database writes it: a, b and c. */
   function listWords(items, zh) {
@@ -742,6 +762,7 @@
     $('ndRef').textContent = t.series === 'type' ? typeRef(t, t.family === 'hr' ? mb && mb.staff_code : cl && cl.client_code, $('ndDate').value || today())
       : nx ? nx + ' (next in ' + W.line.docSeries[t.series] + ')' : W.line.docSeries[t.series] || '';
     paintOwnFields(t);
+    ndPrefill(t, mb);
     $('ndContent').hidden = $('ndSubjectWrap').hidden && $('ndOwnPart').hidden;
     $('ndSigning').hidden = $('ndSignerWrap').hidden && $('ndSignerFixed').hidden && $('ndClientSigns').hidden;
     ndPaint();
@@ -754,9 +775,27 @@
     Promise.resolve(db.rpc('doc_member_nric', { p_member: mb.id })).then(function (r) {
       var d = r && r.data || {};
       if (r.error || d.error) return;
-      nd.nric[mb.id] = { held: Boolean(d.held), ends: d.ends || '' };
-      if (ndMember() === mb) put(nd.nric[mb.id]);
+      nd.nric[mb.id] = { held: Boolean(d.held), ends: d.ends || '', join: d.join_date || '' };
+      if (ndMember() === mb) { put(nd.nric[mb.id]); ndPrefill(ndTpl(), mb); }
     }).catch(function () {});
+  }
+  /* The dates the colleague's record holds, put in the letter's own date
+     fields of the same name and changeable: Join date from Personnel, Last
+     day from the day they left (QR, 2026-12-09). A date typed over is
+     kept; another colleague's is replaced. */
+  function ndPrefill(t, mb) {
+    if (!t) return;
+    var held = mb && nd.nric[mb.id];
+    var from = { 'join date': held ? held.join || '' : '', 'last day': mb ? mb.left_on || '' : '' };
+    nd.seeded = nd.seeded || {};
+    Object.keys(from).forEach(function (k) {
+      var f = (t.issue_fields || []).filter(function (x) { return x.name === k && x.type === 'date'; })[0];
+      var el = f && $('ndOwn').querySelector('input[data-own="' + k + '"]');
+      if (!el || (el.value && el.value !== nd.seeded[k])) return;
+      if (el.value === from[k]) return;
+      el.value = from[k]; nd.seeded[k] = from[k];
+      ndPaint();
+    });
   }
   function clientOf(id) { return (nd.clients || []).filter(function (c) { return c.id === id; })[0]; }
   /* The recipient from the client record: its registered name, billing
@@ -792,7 +831,7 @@
     };
     var mb = ndMember(), zh = t && t.language === 'zh';
     if (mb) { v.member = mb; v.name = mb.name; v['first name'] = String(mb.name || '').trim().split(' ')[0]; v.role = mb.designation || ''; }
-    if (mb) v.nric = $('ndNric').value.replace(/\s/g, '').toUpperCase();
+    if (mb) v.nric = window.ADspaceWords.nric($('ndNric').value.replace(/\s/g, '').toUpperCase());
     /* As the database writes it: Dear Ms Aina Rahman, else Dear Sir/Madam, */
     v.greeting = zh ? (v.attention ? '尊敬的' + v.attention + '：' : '尊敬的先生/女士：') : 'Dear ' + (v.attention || 'Sir/Madam') + ',';
     if (t) Object.keys(v.own).forEach(function (k) {
@@ -808,7 +847,7 @@
     ['recipient name', 'attention', 'company', 'address', 'subject', 'signer name', 'signer title', 'name', 'first name', 'role']
       .concat((t.issue_fields || []).map(function (f) { return f.name; })).some(function (f) {
         if (f === 'attention' && attnAlone(t)) return false;
-        if (holds(t, f) && !String(v[f] || '').trim()) { miss = f; return true; }
+        if (holds(t, f) && !optional(t, f) && !String(v[f] || '').trim()) { miss = f; return true; }
         return false;
       });
     return miss;
@@ -1410,6 +1449,16 @@
         var box = inp.closest('[data-list]'), name = box.getAttribute('data-list');
         if ((nd.lists[name] || []).length) { nd.lists[name].pop(); paintItems(box); }
       }
+    });
+    /* An optional passage's switch shows its box and draws the letter with
+       or without it. */
+    on('ndOwn', 'change', function (e) {
+      var sw = e.target.closest && e.target.closest('[data-opt]');
+      if (!sw) return;
+      var box = $('ndOwn').querySelector('[data-optbox="' + sw.getAttribute('data-opt').replace(/"/g, '') + '"]');
+      if (box) box.hidden = !sw.checked;
+      if (sw.checked && box) { var ta = box.querySelector('textarea'); if (ta) ta.focus(); }
+      ndPaint();
     });
     on('ndOwn', 'focusout', function (e) { var inp = e.target.closest && e.target.closest('.dtpl-listin'); if (inp) listAdd(inp); });
     on('ndOwn', 'click', function (e) {
