@@ -2621,6 +2621,6 @@
   }
 
   window.ADspaceHiring = { enter: enter, urlState: urlState, openScorecards: openScorecards, openVoiceSets: openVoiceSets, voiceSetsLine: voiceSetsLine, STEP: STEP };
-  /* Team opened on Hiring before this script arrived. */
-  if ($('sectionHiring') && !$('sectionHiring').hidden) enter();
+  /* The section opened before this script arrived enters it now. */
+  if (bridge.hiringReady) bridge.hiringReady({ enter: enter, urlState: urlState });
 })();
