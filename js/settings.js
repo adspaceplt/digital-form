@@ -532,7 +532,7 @@
            retention period, one sheet. */
         biz && { id: 'actkeep', name: 'Data kept', kind: 'edit',
           meta: num('activity_window_days') == null ? '' : parts(['Activity ' + span(num('activity_routine_months')) + ' and ' + span(num('activity_keep_months'))]
-            .concat(num('health_keep_months') == null ? [] : ['Health check-ins ' + span(num('health_keep_months')), 'Leavers ' + span(num('health_leaver_months'))])
+            .concat(num('health_keep_months') == null ? [] : ['Health check-ins ' + span(num('health_keep_months')), 'Leavers\' health data ' + span(num('health_leaver_months'))])
             .concat(num('hiring_keep_months') == null ? [] : ['Candidates ' + span(num('hiring_keep_months'))])
             .concat(num('outstation_keep_months') == null ? [] : ['Trips ' + span(num('outstation_keep_months'))])) },
         /* Delete requests (2026-11-17): a Delete pressed at Edit waits
@@ -751,7 +751,7 @@
          equipment's two timings, one sheet. */
       ['Shared equipment', [biz && { id: 'astloans', name: 'Loans and yearly check', kind: 'edit',
           meta: num('asset_loan_days') == null ? '' : parts([Number(num('asset_loan_days')) ? 'Overdue after ' + plural(num('asset_loan_days'), 'day', 'days') : 'No overdue notices']
-            .concat(num('asset_check_month') == null ? [] : [Number(num('asset_check_month')) ? 'Yearly check every ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
+            .concat(num('asset_check_month') == null ? [] : [Number(num('asset_check_month')) ? 'Yearly check in ' + window.ADspaceClock.LONG[Number(num('asset_check_month')) - 1] +
               ', ' + plural(Number(num('asset_check_days')), 'day', 'days') + ' to answer' : 'Yearly check off'])) },
         may('team.assets') && W.ADspaceAssets && { id: 'astqr', name: 'Print QR sheet', kind: 'open', meta: '',
           open: function (btn) { W.ADspaceAssets.openQr(btn); } }]],
