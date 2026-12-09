@@ -135,7 +135,7 @@
       b.disabled = false;
       if (d.error) { msg.textContent = said(d); msg.className = 'msg err'; return; }
       msg.textContent = d.more ? window.ADspaceWords.line.bukkuPart(d.read || 0, d.left || 0) : 'Read from Bukku.';
-      msg.className = 'msg ok';
+      msg.className = d.more ? 'msg' : 'msg ok';
       load();
     });
   }

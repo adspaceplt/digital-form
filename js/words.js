@@ -455,8 +455,10 @@
     /* A Read from Bukku that ran out of time (2026-12-09): Suppliers'
        and Clients' Payments alike; the next press carries on. */
     bukkuPart: function (read, left) {
-      return !left ? 'Earlier months are still to read from Bukku. Please try again.'
-        : (read ? 'Read ' + read + ' from Bukku. ' : '') + left + ' still to read' + (read ? '' : ' from Bukku') + '. Please try again.';
+      var n = function (k) { return k + (k === 1 ? ' entry' : ' entries'); };
+      return (!left ? 'Earlier months are still to be read from Bukku.'
+        : (read ? 'Read ' + n(read) + ' from Bukku. ' + n(left) + (left === 1 ? ' is' : ' are') + ' still to be read.'
+          : n(left) + (left === 1 ? ' is' : ' are') + ' still to be read from Bukku.')) + ' Please try again to read the rest.';
     },
     checked: function (n, zh) { n = Math.floor(Number(n)); return zh ? '已核验' + n + '次' : n === 1 ? 'Checked once' : 'Checked ' + n + ' times'; },
     /* A sign-in's code step, the console's and the client portal's alike
