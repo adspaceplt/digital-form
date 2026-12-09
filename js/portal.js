@@ -657,9 +657,11 @@
       if (refused(r)) { tabShown('reports', false); failCard('ovRep', 'ovRepBox', 'ovRepGo'); return; }
       var list = (!r.error && r.data && r.data.reports) || [];
       /* A report to list fetches js/smreport.js (and js/documents.js) first:
-         its words and its Download; a fetch refused draws it as before,
+         its words and its Download, and the platforms' words
+         (`ADspaceAPI.platforms`); a fetch refused draws it as before,
          with no Download. */
-      return (list.length ? need(['smreport']).catch(function () {}) : Promise.resolve()).then(function () {
+      return (list.length ? Promise.all([need(['smreport']).catch(function () {}),
+        window.ADspaceAPI.platforms().catch(function () {})]) : Promise.resolve()).then(function () {
         if (stale(c)) return;
         SMR = window.ADspaceSmReport;
         tabShown('reports', list.length > 0);
@@ -673,8 +675,7 @@
           var row = document.createElement('div');
           row.className = 'svc-row doc-row' + fc;
           row.innerHTML =
-            /* The report's own name, as its cover and file print it: the first
-               kind was stored as Social Media Report (2026-09-27). */
+            /* The report's own name, as its cover and file print it. */
             led('reports', '<b>' + esc(monthOf(v.period_start, v.period_end)) + '</b><small>' +
               parts([SMR && SMR.titleOf ? SMR.titleOf(v) : v.title, niceDate(v.published_at)]) + '</small>') +
             '<span class="svc-rate svc-amt">' + esc('v' + v.version_no) + '</span>' +

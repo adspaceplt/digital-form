@@ -504,11 +504,16 @@
     return (n ? n + '-month ' : '') + 'term ' + (off ? 'discount' : 'surcharge') + ' (' + p + '%)';
   }
   /* The advertising budget's platforms (2026-11-12): the client's money
-     paid to the platform on their behalf, never a service line. */
-  var AD_PLATFORMS = [['meta', 'Meta'], ['tiktok', 'TikTok'], ['google', 'Google'], ['xhs', 'rednote'], ['youtube', 'YouTube'], ['linkedin', 'LinkedIn']];
+     paid to the platform on their behalf, never a service line. They are
+     Settings' one list, those used for advertising (`ADspaceAPI`), as
+     [key, word] in its order; `held` stays offered while set inactive. */
+  function adPlatforms(held) {
+    var A = window.ADspaceAPI;
+    return (A && A.platformList ? A.platformList('ads', held ? [held] : []) : []).map(function (p) { return [p.key, p.name]; });
+  }
   function adWord(k) {
-    var hit = AD_PLATFORMS.filter(function (x) { return x[0] === k; })[0];
-    return hit ? hit[1] : String(k || '');
+    var A = window.ADspaceAPI;
+    return A && A.platformWord ? A.platformWord(k) : String(k || '');
   }
   /* Payment terms cover the whole quotation, NET 7 unless chosen. A term
      of 30 days or more is approved inside the team before the quotation is
@@ -519,7 +524,7 @@
   window.ADspaceMoney = {
     termLine: termLine,
     sstCode: sstCode,
-    AD_PLATFORMS: AD_PLATFORMS,
+    adPlatforms: adPlatforms,
     adWord: adWord,
     PAY_DAYS: PAY_DAYS,
     planFold: planFold,

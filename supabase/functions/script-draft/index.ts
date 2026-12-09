@@ -54,14 +54,15 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
+import { platformsOf, platformRow } from '../_shared/platforms.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
-/* The kinds, platforms and languages the editor offers (js/scripts.js). */
+/* The kinds and languages the editor offers (js/scripts.js); its platforms
+   are Settings' one list (`_shared/platforms.ts`). */
 const KIND: Record<string, string> = {
   scenes: 'Detailed scenes', products: 'Products and scenes', story: 'Story and voice-over'
 };
-const PLATFORMS = ['Instagram', 'TikTok', 'Facebook', 'rednote', 'YouTube'];
 const LANGS = ['English', 'Chinese', 'Malay', 'English and Chinese'];
 const LENGTHS = [15, 30, 60, 120];
 const ASPECTS = ['9:16', '1:1', '16:9'];
@@ -152,12 +153,8 @@ Deno.serve(async (req) => {
   const scriptId = String(body && body.script_id || '');
   if (!/^[0-9a-f-]{36}$/i.test(scriptId)) return json({ error: 'bad-request' }, 400, origin);
   const kind = KIND[String(body && body.kind || '')] ? String(body.kind) : 'scenes';
-  const platform = PLATFORMS.includes(String(body && body.platform || '')) ? String(body.platform) : 'Instagram';
   const language = LANGS.includes(String(body && body.language || '')) ? String(body.language) : 'English';
   const seconds = LENGTHS.includes(Number(body && body.length)) ? Number(body.length) : 30;
-  const aspect = ASPECTS.includes(String(body && body.aspect || '')) ? String(body.aspect)
-    : (platform === 'Facebook' ? '1:1' : '9:16');
-  const safe = platform === 'rednote' && !!(body && body.safe);
   const notes = text(body && body.notes, 3000);
   const title = text(body && body.title, 200);
   const venue = text(body && body.venue, 200);
@@ -172,6 +169,15 @@ Deno.serve(async (req) => {
 
   const may = await db.rpc('allowed', { p_section: 'scripts', p_level: 'work' });
   if (may.error || may.data !== true) return json({ error: 'denied' }, 200, origin);
+  /* The platform by its key (a tab from before sends its name): one of the
+     list's for accounts and posts, else Instagram's; its word in the prompt. */
+  const plats = await platformsOf(db);
+  const sent = platformRow(plats, body && body.platform);
+  const platKey = sent && sent.social ? sent.key : 'instagram';
+  const platform = (platformRow(plats, platKey) || { name: platKey }).name;
+  const aspect = ASPECTS.includes(String(body && body.aspect || '')) ? String(body.aspect)
+    : (platKey === 'facebook' ? '1:1' : '9:16');
+  const safe = platKey === 'xhs' && !!(body && body.safe);
   /* Its prompts from the template store, before a press is counted. */
   let P: Record<string, string>;
   try { P = await prompts(db, [SYSTEM, SAFE, REVIEW]); }
@@ -194,8 +200,8 @@ Deno.serve(async (req) => {
   if (rd.error) return json({ error: String(rd.error) }, 200, origin);
   if (Array.isArray(rd.missing) && rd.missing.length) return json({ error: 'no-brief', missing: rd.missing }, 200, origin);
   if (rd.analysis !== true) return json({ error: 'no-analysis' }, 200, origin);
-  const ownHandle = String(c[({ Instagram: 'handle_ig', TikTok: 'handle_tiktok', Facebook: 'handle_fb', rednote: 'handle_xhs' } as
-    Record<string, string>)[platform] || ''] || '').trim().replace(/^@/, '');
+  const ownHandle = String(c[({ instagram: 'handle_ig', tiktok: 'handle_tiktok', facebook: 'handle_fb', xhs: 'handle_xhs' } as
+    Record<string, string>)[platKey] || ''] || '').trim().replace(/^@/, '');
   /* The month's other scripts for this client (scripts-by-month). */
   const sibs = await db.from('video_scripts').select('code, title')
     .eq('client_id', vid.data.client_id as string).eq('period', vid.data.period as string).neq('id', scriptId).order('seq');
