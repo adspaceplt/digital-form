@@ -49,6 +49,7 @@
  * caller itself.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { platformsOf, platformWord } from '../_shared/platforms.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
@@ -231,7 +232,6 @@ const LABEL: Record<string, string> = {
   performed_well: 'Key findings', underperformed: 'Areas to improve', next_actions: 'Next steps'
 };
 const PLAT: [string, string][] = [['summary', 'Summary line'], ['worked', 'What worked'], ['improve', 'Areas to improve'], ['actions', 'Focus for next month']];
-const PLAT_WORD: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', xhs: 'rednote', rednote: 'rednote' };
 
 /* The check itself: the parts read against the figures, the findings as
    the model gives them (ref, quote, issue, fix), or null where no answer
@@ -290,8 +290,10 @@ async function runCheck(db: any, id: string, kind: string, r: Record<string, unk
     const ps = await db.from('sm_report_posts').select('id, title, posted_on, platform_id, notable').eq('report_id', id).not('notable', 'is', null).order('position', { ascending: true });
     if (pf.error || ps.error) return json({ error: 'not-found' }, 200, origin);
     const platName: Record<string, string> = {};
+    /* An account's platform named by Settings' one list (`_shared/platforms.ts`). */
+    const plats = await platformsOf(db);
     (pf.data as Record<string, unknown>[]).forEach((p) => {
-      const name = String(p.group_label || PLAT_WORD[String(p.platform)] || p.platform || 'Platform');
+      const name = String(p.group_label || (p.platform ? platformWord(plats, p.platform) : '') || 'Platform');
       platName[String(p.id)] = name;
       PLAT.forEach(([k, w]) => add('p:' + p.id + ':' + k, name + ' · ' + w, p[k]));
     });

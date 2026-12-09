@@ -5019,7 +5019,7 @@
         { name: 'lang', label: 'Caption language', choices: CAP_LANGS,
           value: ['en', 'ms', 'zh'].indexOf(pre.lang) > -1 ? pre.lang : 'en' }
       ];
-      if (plat === 'xhs') fields.push({ name: 'safe', label: 'rednote safe mode', tick: true, value: false });
+      if (plat === 'xhs') fields.push({ name: 'safe', label: window.ADspaceAPI.platformWord('xhs') + ' Safe Mode', tick: true, value: false });
       fields.push({ name: 'notes', label: 'Notes for the caption', rows: 3, required: false,
         placeholder: 'What the post is about, the offer, the call to action',
         value: capNotes(o.notesKey) || pre.brief });
