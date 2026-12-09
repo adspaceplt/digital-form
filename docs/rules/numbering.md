@@ -32,16 +32,17 @@ Moved whole from `DESIGN.md` §7 Architecture, which keeps a one-line pointer he
     holding one), the reference on its received page as `received()`'s
     `reqRef` line, on its record, in its Activity entry and in
     `request_ref_find`; a team's quotation reads `ADP/QT{YYMM}-DRAFT` until
-    confirmed; a revision after Sent is numbered under its family's first
-    quotation, `ADP/QT2611-C02-R1`, `-R2`, never a new serial (the `request`
-    and `revision` rows of `id_formats`, set in Settings, Work: Numbering, Request and quotation numbers).
+    confirmed, and keeps that number for life: an edit after issue is its
+    next revision, kept in its history, never -R1 (QR, 2026-12-08;
+    `docs/rules/services.md`; the `request` row of `id_formats`, set in
+    Settings, Work: Numbering, Request and quotation numbers).
   - a document from a template `ADP/{prefix}{YYMM}-{n}` in its series
     (Letters `LTR`, Internal forms `INT`, Documents `DOC`; `id_formats`
     `doc_letter`, `doc_internal`, `doc_standard`, 3 to 6 digits, Settings,
     Work: Numbering, Document numbers), counted a month, taken only at
     Issue (`doc_series_ref`; 2026-12-02);
   - a work order `WO-` and its quotation's serial (ADP/QT2612-C01 gives
-    WO-2612-C01; a revision's its own, WO-2611-C02-R1), no sequence of its
+    WO-2612-C01), no sequence of its
     own, so the two always match, one a quotation (`work_order_ref`; the
     user, 2026-12-04: "WO-{quotation serial}");
   - an asset `AST-0001` (`id_formats` `asset`, 4 digits, 2 to 6, a running count, the next number above every one in use, its separator Hyphen or None, `id_ref_next`; Settings, Work: Numbering, Asset numbers; `docs/rules/assets.md`; the user's approved mockups, 2026-12-05);
