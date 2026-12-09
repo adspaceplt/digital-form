@@ -269,7 +269,7 @@
     lines: function () {
       return once('lines', function () {
         return API.readPages(function () {
-          return db.from('client_services').select('id, client_id, qty, rate, tenure, start_on, term_adjust, term_pct, state, archived_at').order('id');
+          return db.from('client_services').select('id, client_id, qty, rate, tenure, start_on, term_adjust, term_pct, state, archived_at, renews_id').order('id');
         }).then(rows).then(function (l) { return l || []; });
       });
     },

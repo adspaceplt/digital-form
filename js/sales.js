@@ -210,8 +210,12 @@
   }
   function money(clients, lines, f) {
     var byClient = {}, today = window.ADspaceClock.today();
+    /* A line whose renewal has started gives way to it (2026-12-09): the
+       renewal is a line of its own, the line renewed kept as it stood. */
+    var given = {};
+    lines.forEach(function (l) { if (l.renews_id && monthly(l, today)) given[l.renews_id] = true; });
     lines.forEach(function (l) {
-      if (!monthly(l, today)) return;
+      if (!monthly(l, today) || given[l.id]) return;
       var v = Number(l.qty || 0) * (MON ? MON.rateFor(l.rate, l.tenure, l.term_adjust, l.term_pct) : Number(l.rate || 0));
       byClient[l.client_id] = (byClient[l.client_id] || 0) + v;
     });
