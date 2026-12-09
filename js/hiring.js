@@ -566,6 +566,14 @@
     });
     return iv.saving;
   }
+  /* The voice screening's ratings on the questions that inform a criterion
+     (VOICE SCORECARD LINK): Voice screening: 4/5 on Q2. Advice beside the
+     score, never the score. */
+  function voiceSaid(o, k) {
+    var v = (o.voice || {})[k];
+    if (!v || !v.length) return '';
+    return 'Voice screening: ' + v.map(function (x) { return x.rating + '/5 on Q' + x.q; }).join(', ');
+  }
   function score() {
     var c = state.rec, o = state.outcome, sh = $('hivSheet');
     if (!sh || !o || !state.sheets) return;
@@ -594,8 +602,11 @@
       (crit.length ? '<section class="qcard"><h3 class="qcard-title">Scores</h3><p class="hir-card-line">' +
         esc((o.scorecard.standard ? 'Standard scorecard' : o.scorecard.position + ' scorecard') + ' · 1 is weak and 5 is strong') + '</p><div class="iv-fields">' +
         crit.map(function (k, n) {
-          return '<div class="field"><label class="field-label" for="hivC' + n + '">' + esc(k) + '</label><select class="select" id="hivC' + n + '" data-c="' + esc(k) + '" data-seg data-seg-value>' +
-            opts(5, mine.scores ? mine.scores[k] : '', '–') + '</select></div>';
+          var vsay = voiceSaid(o, k);
+          return '<div class="field"><label class="field-label" for="hivC' + n + '">' + esc(k) + '</label><select class="select" id="hivC' + n + '" data-c="' + esc(k) + '" data-seg data-seg-value' +
+            (vsay ? ' aria-describedby="hivC' + n + 'V"' : '') + '>' +
+            opts(5, mine.scores ? mine.scores[k] : '', '–') + '</select>' +
+            (vsay ? '<p class="iv-note" id="hivC' + n + 'V">' + esc(vsay) + '</p>' : '') + '</div>';
         }).join('') +
         '<div class="field"><label class="field-label" for="hivRec">Recommendation</label><select class="select" id="hivRec" data-seg data-seg-value>' +
           [['proceed', 'Proceed'], ['pool', 'Talent pool'], ['not', 'Do not proceed']].map(function (x) {
@@ -2376,7 +2387,24 @@
 
   /* ---- Voice screening sets (Settings › Templates; release 2b): each its
      own record, never a scorecard's (docs/rules/hiring.md). */
-  var hvs = { rows: null, err: null, wired: false, today: '', positions: [] };
+  var hvs = { rows: null, err: null, wired: false, today: '', positions: [], cards: [] };
+  /* VOICE SCORECARD LINK (QR, 9 Dec): a set may inform one interview
+     scorecard, each question one of its criteria; the scorecard then reads
+     the screening's ratings beside each criterion as advice. */
+  function hvsCardName(k) { return k.standard ? 'Standard' : k.position; }
+  function hvsCard(r) {
+    var now = r.scorecard ? r.scorecard.id : '';
+    window.ADspaceConfirm.ask({ title: 'Link scorecard', go: 'Save', wait: true,
+      field: { name: 'card', label: 'Scorecard', required: false, value: now,
+        choices: [['', 'None']].concat(hvs.cards.map(function (k) { return [k.id, hvsCardName(k)]; })) } }, function (v) {
+      var id = (v && typeof v === 'object' ? v.card : v) || null;
+      return rpc('voice_set_scorecard', { p_id: r.id, p_scorecard: id }).then(function (x) {
+        if (x.error || (x.data || {}).error) return said(x);
+        hvsMsg('Saved.', 'ok'); hvsRead();
+        return '';
+      });
+    });
+  }
   function hvsMsg(t, k) { msg('hvsMsg', t, k); }
   function hvsRead() {
     hvsWarmRead();
@@ -2386,6 +2414,7 @@
       hvs.err = r.error || d.error ? r : null;
       hvs.today = d.today || window.ADspaceClock.today();
       hvs.positions = d.positions || [];
+      hvs.cards = d.scorecards || [];
       hvsPaint();
     });
   }
@@ -2400,7 +2429,8 @@
         var l = r.live, n = l ? (l.set.questions || []).length : 0;
         var meta = (l ? [n + (n === 1 ? ' question' : ' questions'), l.set.limit + ' minutes', 'Version ' + l.version + ' from ' + day(l.from)]
             : r.planned ? [] : ['Not set up']).concat(r.planned ? ['Version ' + r.planned.version + ' from ' + day(r.planned.from)] : [])
-          .concat((r.suggest || []).length ? ['Suggested for ' + r.suggest.join(', ')] : []);
+          .concat((r.suggest || []).length ? ['Suggested for ' + r.suggest.join(', ')] : [])
+          .concat(r.scorecard ? [hvsCardName(r.scorecard) + ' scorecard'] : []);
         return '<div class="ind-row is-hsc" data-id="' + esc(r.id) + '"><span class="ind-name hsc-pos">' + esc(r.name) + '</span>' +
           '<span class="hsc-crit">' + esc(meta.join(' · ')) + '</span>' +
           '<span class="ind-acts"><button class="iconbtn" type="button" data-k="edit" aria-label="Edit ' + esc(r.name) + '" title="Edit">' + PEN + '</button>' +
@@ -2408,6 +2438,7 @@
             '<div class="kmenu" hidden role="menu">' +
               '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-k="copy">Duplicate</button>' +
               '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-k="rename">Rename</button>' +
+              '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-k="card">Link scorecard</button>' +
               (r.standard ? '' : '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-k="remove">Remove</button>') +
             '</div></span></span></div>';
       }).join('');
@@ -2458,6 +2489,7 @@
     var src = r ? (r.live || r.planned) : (std && (std.live || std.planned));
     var base = (r && r.planned && !copy ? r.planned.set : src && src.set) || {};
     var qs = (base.questions || []).slice(0, HVS_MAX), w = base.english || {}, edit = r && !copy;
+    var crit = r && r.scorecard ? (r.scorecard.criteria || []) : [];
     var slots = Math.min(HVS_MAX, qs.length + 1), fields = (edit ? [] : [
       { name: 'name', label: 'Name', value: copy ? r.name + ' (copy)' : '', placeholder: 'Video Editor', head: 'The set' }]).concat([
       { name: 'suggest', label: 'Suggested for', rows: 2, required: false, value: edit ? (r.suggest || []).join('\n') : '',
@@ -2472,6 +2504,8 @@
       fields.push({ name: 'q' + i, label: 'Question', rows: 2, value: q.q || '', required: i === 0, head: 'Question ' + (i + 1) });
       fields.push({ name: 'f' + i, label: 'Follow-up', value: q.follow || '', required: false });
       fields.push({ name: 'g' + i, label: 'Expected answer', rows: 2, value: q.good || '', required: false });
+      if (crit.length) fields.push({ name: 'c' + i, label: 'Scorecard criterion', required: false, value: crit.indexOf(q.criterion) >= 0 ? q.criterion : '',
+        choices: [['', 'None']].concat(crit.map(function (k) { return [k, k]; })) });
     }
     VS_ENG.forEach(function (k, n) {
       fields.push({ name: 'w_' + k[0], label: k[1], inputMode: 'numeric', unit: '%', half: true, value: String(w[k[0]] == null ? 25 : w[k[0]]), head: n === 0 ? 'English weights' : '' });
@@ -2481,7 +2515,7 @@
         limit: Number(String(v.limit || '').trim()), questions: [], english: {} };
       for (var j = 0; j < slots; j++) {
         var qt = String(v['q' + j] || '').trim();
-        if (qt) set.questions.push({ q: qt, follow: String(v['f' + j] || '').trim(), good: String(v['g' + j] || '').trim() });
+        if (qt) set.questions.push({ q: qt, follow: String(v['f' + j] || '').trim(), good: String(v['g' + j] || '').trim(), criterion: String(v['c' + j] || '') });
       }
       VS_ENG.forEach(function (k) { set.english[k[0]] = Number(String(v['w_' + k[0]] || '').trim()); });
       var sug = String(v.suggest || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -2491,8 +2525,12 @@
         var d = x.data || {};
         if (d.error === 'past') return 'Choose an Applies from date of today or later.';
         if (x.error || d.error) return said(x);
-        hvsMsg(edit ? 'Saved.' : 'Set added.', 'ok'); hvsRead();
-        return '';
+        /* A copy informs the scorecard its original does. */
+        var linked = copy && r.scorecard ? rpc('voice_set_scorecard', { p_id: d.id, p_scorecard: r.scorecard.id }) : Promise.resolve(null);
+        return linked.then(function () {
+          hvsMsg(edit ? 'Saved.' : 'Set added.', 'ok'); hvsRead();
+          return '';
+        });
       });
     });
   }
@@ -2548,6 +2586,7 @@
         if (k === 'edit') hvsAsk(r);
         if (k === 'copy') hvsAsk(r, true);
         if (k === 'rename') hvsRename(r);
+        if (k === 'card') hvsCard(r);
         if (k === 'remove') hvsRemove(r);
       });
     }

@@ -1275,11 +1275,16 @@
     if (v == null) return x[1];
     return x[0] === 'pacing' ? x[1] + ', target ' + num(v) + '% or under' : x[1] + ', target ' + num(v) + '%';
   }
-  /* What My Work already knows beside the two delivery rates (2026-10-11):
-     posts live by their post date, and tasks at their review by their
-     deadline, whichever came first. Pressed, it becomes the rate; never a
-     score. */
-  var HINT_MOD = { satisfaction: 'clients', posting: 'ops', timeline: 'ops' };
+  /* What My Work already knows beside three rates, each counted only on the
+     time the colleague held the task (HELD TIME, 2026-12-09): posts live by
+     their post date, deadlines met by their day, and review and revision
+     steps ended within their limit. Pressed, it becomes the rate; never a
+     score. Nothing counted reads No data, never 0. */
+  var HINT_MOD = { satisfaction: 'clients', posting: 'ops', timeline: 'ops', sla: 'ops' };
+  var OPS_N = { posting: ['due', 'on_time'], timeline: ['reached', 'met'], sla: ['visits', 'met'] };
+  var OPS_WORDS = { posting: [' post went live by its post date', ' posts went live by their post date'],
+                    timeline: [' deadline met', ' deadlines met'],
+                    sla: [' review or revision done within its limit', ' reviews and revisions done within their limit'] };
   function opsHint(k, ops) {
     var f = ops && ops[k], n, ok, words;
     if (HINT_MOD[k] && !modOn(HINT_MOD[k])) return '';
@@ -1292,16 +1297,19 @@
       return '<button class="linkbtn perf-use" type="button" data-rate="satisfaction" data-v="' + esc(String(f.rate)) + '"' +
         ' aria-label="' + esc(words + '. Use as the rate.') + '">' + esc(words) + '</button>';
     }
-    if (!f || (k !== 'posting' && k !== 'timeline')) return '';
-    n = Number(k === 'posting' ? f.due : f.reached) || 0;
-    ok = Number(k === 'posting' ? f.on_time : f.met) || 0;
-    if (!n) return '';
+    if (!f || !OPS_N[k]) return '';
+    n = Number(f[OPS_N[k][0]]) || 0;
+    ok = Number(f[OPS_N[k][1]]) || 0;
+    /* Deadlines that fell before the task was entered count for nobody;
+       their number is said, never hidden (QR, 2026-12-09). */
+    var out = k === 'timeline' ? Number(f.left_out) || 0 : 0;
+    var outLine = out ? '<p class="perf-quiet">' + out + (out === 1 ? ' deadline not counted: the task was entered after it.'
+      : ' deadlines not counted: each task was entered after its deadline.') + '</p>' : '';
+    if (!n) return '<p class="perf-quiet">My Work: No data</p>' + outLine;
     /* One line in a half-width column; the whole sentence is its name. */
-    words = k === 'posting'
-      ? (n === 1 ? ' post went live by its post date' : ' posts went live by their post date')
-      : (n === 1 ? ' task reached review by its deadline' : ' tasks reached review by their deadline');
+    words = OPS_WORDS[k][n === 1 ? 0 : 1];
     return '<button class="linkbtn perf-use" type="button" data-rate="' + k + '" data-v="' + Math.round(ok / n * 1000) / 10 + '"' +
-      ' aria-label="' + esc('My Work: ' + ok + ' of ' + n + ' on time. ' + ok + ' of ' + n + words + '. Use as the rate.') + '">My Work: ' + ok + ' of ' + n + ' on time</button>';
+      ' aria-label="' + esc('My Work: ' + ok + ' of ' + n + words + '. Use as the rate.') + '">My Work: ' + ok + ' of ' + n + ' on time</button>' + outLine;
   }
   function rateForm(r) {
     var ads = r.member && r.member.runs_ads;
@@ -3351,6 +3359,10 @@
       ['target_satisfaction', 'Client satisfaction', 'target', 'Client satisfaction target'],
       ['target_pacing', 'Budget pacing variance', 'target', 'Budget pacing variance target'],
       ['target_sla', 'Response within SLA', 'target', 'Response within SLA target']], 'fgrid-3', 'months'],
+    /* How long a review or a revision may take before it counts as late in
+       Response within SLA (2026-12-09). */
+    ['Response limits (hours)', [['sla_internal_review_hours', 'Internal review', 'hours', 'Internal review limit'],
+      ['sla_revision_hours', 'Revision', 'hours', 'Revision limit']], 'fgrid', 'months'],
     ['Reminders (0 turns this off)', [['remind_before_days', 'Days before a health check-in closes', 'remind', 'Health check-in reminder, days before it closes'],
       ['remind_again_days', 'Days after the 1st of the month to remind again', 'remind', 'Second self-rating reminder, days after the 1st of the month']], 'fgrid', 'months'],
     ['Quarterly prizes', [['prize_individual', 'Top scorer of the quarter (' + AGENCY.currency_sign + ')', 'money', 'Top scorer prize'],
@@ -3375,6 +3387,7 @@
     if (kind === 'money') return rm(v);
     if (kind === 'pct' || kind === 'target') return Number(v) + '%';
     if (kind === 'days') return Number(v) + (Number(v) === 1 ? ' day' : ' days');
+    if (kind === 'hours') return Number(v) + (Number(v) === 1 ? ' hour' : ' hours');
     if (kind === 'remind') return Number(v) === 0 ? 'None' : Number(v) + (Number(v) === 1 ? ' day' : ' days');
     if (kind === 'points') return Number(v) + (Number(v) === 1 ? ' point' : ' points');
     if (kind === 'times') return '×' + Number(v);
@@ -3382,7 +3395,7 @@
     return String(Number(v));
   }
   /* A label read back without its unit, which the value then carries. */
-  function bare(label) { return String(label).replace(new RegExp(' \\((' + MONEY.signRe() + '|%|out of 100|of 6|% of profit)\\)$'), ''); }
+  function bare(label) { return String(label).replace(new RegExp(' \\((' + MONEY.signRe() + '|%|out of 100|of 6|% of profit|hours)\\)$'), ''); }
   function setAt(key, from) {
     var rows = ((rwSet.data && rwSet.data.settings) || []).filter(function (r) { return r.key === key; });
     var on = rows.filter(function (r) { return r.from <= from; });
@@ -3497,7 +3510,7 @@
       if (isNaN(v) || (kind === 'count' && (v > 6 || v % 1)) || ((kind === 'score' || kind === 'pct' || kind === 'points') && v > 100) ||
           (kind === 'units' && v > 10) || (kind === 'days' && (v < 1 || v > 30 || v % 1)) ||
           (kind === 'remind' && (v > 14 || v % 1)) || (kind === 'times' && (v < 1 || v > 10)) || (kind === 'onoff' && v > 1) ||
-          (kind === 'target' && (v < 1 || v > 100))) { bad = el; return; }
+          (kind === 'target' && (v < 1 || v > 100)) || (kind === 'hours' && (v < 1 || v > 720 || v % 1))) { bad = el; return; }
       if (String(v) !== String(Number(el.getAttribute('data-was')))) vals[k] = v;
     });
     if (bad) {
@@ -3506,7 +3519,7 @@
       msg('rwSMsg', setName(f[0]) + ': enter ' + ({ money: 'an amount in ' + AGENCY.currency_sign + ', to the cent.', score: 'a score from 0 to 100.',
         pct: 'a percentage from 0 to 100.', target: 'a percentage from 1 to 100.', count: 'a whole number from 0 to 6.', units: 'a number from 0 to 10.',
         points: 'points from 0 to 100.', days: 'a whole number of days from 1 to 30.',
-        remind: 'a whole number of days from 0 to 14.' }[f[2]]), 'err');
+        remind: 'a whole number of days from 0 to 14.', hours: 'a whole number of hours from 1 to 720.' }[f[2]]), 'err');
       bad.focus(); return;
     }
     if (!Object.keys(vals).length) { msg('rwSMsg', 'No change.', 'ok'); return; }
