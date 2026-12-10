@@ -384,8 +384,9 @@ Moved from `CLAUDE.md` §2, One copy of each mechanism, on 2026-11-23. Each is t
 - `js/qr.js` (`ADspaceQR`, KEYS AND LIBRARIES, 2026-12-10) is the one QR
   code maker: `draw(box, text, size, o)` paints one image, `modules(text,
   level)` answers the grid a PDF draws as squares (the sealed Record page,
-  the equipment sheet, the Christmas board). It runs qrcode-generator 2.0.4
-  (jsDelivr, pinned by hash beside it on every page that draws a code),
+  the equipment sheet, the Christmas board). It fetches qrcode-generator
+  2.0.4 itself on the first code (jsDelivr, pinned by hash; `load()`, which
+  `ADspaceDocs.lib()` waits for), so a page carries no QR library tag,
   UTF-8, the smallest grid that holds the text at M (H for a short link's
   code and the review page's); no page calls the library itself
   (`tests/qrlibs.js`). /scan/'s camera reader stays jsQR 1.4.0 and every

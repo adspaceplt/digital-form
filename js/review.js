@@ -1334,7 +1334,7 @@
   $('qrBtn').addEventListener('click', function () {
     var target = $('qrTarget');
     if (!target.hasChildNodes() && window.ADspaceQR) {
-      window.ADspaceQR.draw(target, location.href, 190, { dark: '#1a1a1a', light: '#ffffff', level: 'H' });
+      window.ADspaceQR.draw(target, location.href, 190, { dark: '#1a1a1a', light: '#ffffff', level: 'H' }).catch(function () {});
     }
     $('qrModal').classList.add('is-open');
   });

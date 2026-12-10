@@ -528,7 +528,7 @@
   function qr(box, url, size) {
     box.innerHTML = '';
     if (!url || !window.ADspaceQR) return;
-    window.ADspaceQR.draw(box, url, size, { dark: '#1a1a1a', light: '#ffffff' });
+    window.ADspaceQR.draw(box, url, size, { dark: '#1a1a1a', light: '#ffffff' }).catch(function () {});
   }
   function linkSheet(p, opener) {
     st.open = p;

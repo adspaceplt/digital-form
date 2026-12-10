@@ -1,24 +1,50 @@
 /* The one QR code maker (KEYS AND LIBRARIES, 2026-12-10).
  *
  * Every QR a page draws or prints is made here, from qrcode-generator
- * (kazuhikoarase, maintained; pinned and hashed on each page that loads
- * it, beside this file). The text is encoded as UTF-8 bytes in the smallest
- * grid that holds it at the level asked (M by default, H where a code is
- * printed small); the code holds exactly the text given.
+ * (kazuhikoarase, maintained), fetched once on the first code a visit makes
+ * and pinned by the hash of the file the CDN serves (tests/sql.js), so a
+ * page carries this file alone until a code is shown. The text is encoded
+ * as UTF-8 bytes in the smallest grid that holds it at the level asked (M
+ * by default, H where a code is printed small); the code holds exactly the
+ * text given.
  *
- *   ADspaceQR.ready()                    the library is on the page
+ *   ADspaceQR.load()                     the library, fetched once: a
+ *                                        promise; a failed fetch is asked
+ *                                        again on the next call
  *   ADspaceQR.modules(text, level)       the grid, rows of true (dark) and
- *                                        false, for a PDF to draw as squares;
- *                                        null where it cannot be made
- *   ADspaceQR.draw(box, text, size, o)   empties the box and draws the code
- *                                        in it as one image of size × size
- *                                        CSS pixels, no quiet zone (the box
- *                                        pads it); o.level, o.dark, o.light.
- *                                        Answers the image, or null.
+ *                                        false, for a PDF to draw as squares
+ *                                        (after load(); ADspaceDocs.lib()
+ *                                        waits for it); null where it cannot
+ *                                        be made
+ *   ADspaceQR.draw(box, text, size, o)   empties the box at once, then draws
+ *                                        the code in it as one image of
+ *                                        size × size CSS pixels, no quiet
+ *                                        zone (the box pads it); o.level,
+ *                                        o.dark, o.light. A promise of the
+ *                                        image (null where a later draw took
+ *                                        the box), refused where the library
+ *                                        did not arrive.
  */
 (function () {
   'use strict';
   var LEVELS = { L: 1, M: 1, Q: 1, H: 1 };
+  var LIB = ['https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js', 'sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA'];
+  var wait = null;
+
+  function load() {
+    if (window.qrcode) return Promise.resolve(true);
+    if (wait) return wait;
+    wait = new Promise(function (ok, bad) {
+      var s = document.createElement('script');
+      if (LIB[1]) { s.integrity = LIB[1]; s.crossOrigin = 'anonymous'; }
+      s.src = LIB[0];
+      s.onload = function () { if (window.qrcode) ok(true); else bad(new Error('qr')); };
+      s.onerror = function () { s.remove(); bad(new Error('qr')); };
+      document.head.appendChild(s);
+    });
+    wait.catch(function () { wait = null; });
+    return wait;
+  }
 
   function make(text, level) {
     var Q = window.qrcode;
@@ -47,8 +73,13 @@
   /* Drawn at the device's pixel ratio on whole pixels, each module's edges
      rounded so the code fills the square exactly and stays sharp. */
   function draw(box, text, size, o) {
-    o = o || {};
-    if (box) box.innerHTML = '';
+    if (!box) return Promise.resolve(null);
+    var turn = {};
+    box.innerHTML = '';
+    box.__qrTurn = turn;
+    return load().then(function () { return box.__qrTurn === turn ? paint(box, text, size, o || {}) : null; });
+  }
+  function paint(box, text, size, o) {
     var m = modules(text, o.level);
     if (!box || !m) return null;
     var css = Math.max(1, Math.round(size || 0));
@@ -78,7 +109,7 @@
   }
 
   window.ADspaceQR = {
-    ready: function () { return !!window.qrcode; },
+    load: load,
     modules: modules,
     draw: draw
   };

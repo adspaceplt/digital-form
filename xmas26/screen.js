@@ -166,7 +166,7 @@
   $('mark').innerHTML = X.wordmarkImg('sc-logo');
   $('rmark').innerHTML = X.wordmarkImg('sc-logo');
   $('url').textContent = X.page;
-  try {
+  if (window.ADspaceQR) window.ADspaceQR.load().then(function () {
     /* One picture with its own light ground: a TV's forced dark mode
        recolours a page's boxes and grounds, never an image. */
     var m = window.ADspaceQR.modules('https://' + X.page + '/', 'M'),
@@ -175,7 +175,7 @@
     /* The card's margin and corners are the picture's own: 12 and 20 of its 160. */
     var u = n / 136, q = (12 * u).toFixed(3), w = (160 * u).toFixed(3);
     $('qr').innerHTML = '<img alt="" src="data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-' + q + ' -' + q + ' ' + w + ' ' + w + '"><rect x="-' + q + '" y="-' + q + '" width="' + w + '" height="' + w + '" rx="' + (20 * u).toFixed(3) + '" fill="#fbf6ec"/><path shape-rendering="crispEdges" fill="#1a1a1a" d="' + cells + '"/></svg>') + '">';
-  } catch (e) { /* the address under it still reads */ }
+  }).catch(function () { /* the address under it still reads */ });
 
   var now = function () { return Date.now() + offset; };
   var p2 = function (n) { return n < 10 ? '0' + n : '' + n; };

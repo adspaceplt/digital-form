@@ -143,7 +143,7 @@
       q('turnword').textContent = state.back ? 'Front' : 'Contact details';
       q('qr').setAttribute('aria-pressed', String(state.qr && !state.back));
       if (state.qr && !state.back && !q('qrbox').hasChildNodes() && window.ADspaceQR) {
-        window.ADspaceQR.draw(q('qrbox'), link(key), 384, { dark: '#1a1a1a', light: '#ffffff' });
+        window.ADspaceQR.draw(q('qrbox'), link(key), 384, { dark: '#1a1a1a', light: '#ffffff' }).catch(function () {});
       }
     }
     /* The lockup in golden proportion to the card it is on: the wordmark
