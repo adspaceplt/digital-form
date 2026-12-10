@@ -709,7 +709,8 @@ async function billingAction(action: string, kind: string, id: string, body: Rec
     differs: t.held ? [] : ch.map((f) => ({ field: f, portal: portal[f] ?? null, bukku: (vals as any)[f] ?? null })) }, 200, origin);
 }
 
-/* The nightly run (pg_cron at 00:30 MYT), 100 seconds in all. Creators'
+/* The nightly run (pg_cron at 00:30 MYT, again each hour to 06:30 while
+   not complete), 100 seconds in all. Creators'
    bills and the months' invoices go first, each with its share of the time,
    then every held link is read again, the oldest first, in what is left:
    at a few hundred links the reads took the whole run and the bills and
@@ -792,8 +793,10 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
   }
   const bad = stop || (list.error || due.error || mdue.error ? 'the database did not answer' : '') ||
     (history ? 'the payment history was not saved' : '');
+  /* Partly read is its own flag: the hourly job tries a night again to
+     06:30 while its beat is failed or partly read (BUKKU NIGHTLY RETRIED). */
   await svc.rpc('job_beat', { p_job: 'bukku-nightly', p_ok: !bad,
-    p_detail: bad || (busy ? 'Partly read; Bukku asked the portal to slow down' : null) });
+    p_detail: bad || (busy ? 'Partly read; Bukku asked the portal to slow down' : null), p_partly: !bad && busy });
   if (list.error) return json({ error: 'needs-update' }, 200, origin);
   return json({ ok: true, read, failed, left: rows.length - read - failed, bills, months, history: history || 'ok', partly: busy }, 200, origin);
   } finally { pace.cap = capWas; }
