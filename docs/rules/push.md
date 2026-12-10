@@ -47,3 +47,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
     named; neither shows a button that cannot work.
 - Signing out of the console, and Forget this device on the creator's page,
   stop the device's notifications first.
+- A device ends when its link stops opening for it, by whatever path:
+  a selection key reset, a passcode set or changed, a client moved to Past,
+  a creator's code reset or set inactive (`campaigns_push_end`,
+  `clients_push_end`, `creators_push_end`; `tests/linkresetsql.js`); the
+  holder still holding the link turns notifications on again.
