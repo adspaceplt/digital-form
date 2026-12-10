@@ -13039,6 +13039,10 @@ Low findings of the audit closed in one release (`2026-12-10-security-lows-g.sql
 - Already held: a creator's code reset and deactivation end their devices (#1879), now also tested through `reset_creator_code`.
 - Left for QR: a shorter media pass, and a scoped colleague's pass per client folder (two live colleagues see their own clients; each change moves which files open, and the pass broke twice before).
 
+### 2026-12-10 · Supplier emails on templates (audit 2 release 13.1; QR, 10 Dec)
+
+QR approved release 13 on 10 Dec ("Ok both"; https://claude.ai/artifact/9HrdG9JbSTp8aVwBpeG494): every email family's words move into the one versioned store, `templates`, one family a release, storage only, every screen unchanged; an extra field (a button, fine print, a legal note) its own key; the old tables dropped last (13.11). The supplier family goes first, on the client family's pattern of 2026-11-28: `2026-12-10-supplier-emails-on-templates.sql` copies the three emails once as `supplier.<purpose>` version 1, live from the day each was last saved, and restates `supplier_email_templates_list`, `supplier_email_template_save` and `supplier_email_prepare` to read the version in force today. A save now adds a version rather than overwriting, so every earlier wording is kept with who saved it; it still turns the agency's own name into its field, as the old table's trigger did. supplier-mail calls the same function and is not redeployed. Held by `supplieremailtplsql`.
+
 ### 2026-12-10 · One count of wrong link keys and codes (Key tries)
 
 From the whole-portal audit of 10 Dec, group E lows (QR approved). One limiter, `key_try` on `key_tries`, replaces per-function counting for every signed-out key.
