@@ -10049,6 +10049,34 @@
   });
   window.ADspaceMenu.onScroll(shutMenus);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') shutMenus(); });
+  /* The emailed code asked again of the person signed in, for an act that
+     needs a fresh proof (an HR form's download, adding a passkey): sent to
+     their sign-in address, typed back, the session proved again. Resolves
+     null once proved, 'cancelled', or the words to show. */
+  function reprove(email, why) {
+    var db = window.ADspaceAPI && window.ADspaceAPI.client;
+    return new Promise(function (resolve) {
+      if (!db || !email) { resolve('Not sent. Please try again in a minute.'); return; }
+      db.auth.signInWithOtp({ email: email, options: { shouldCreateUser: false } }).then(function (r) {
+        if (r && r.error) { resolve('Not sent. Please try again in a minute.'); return; }
+        var settled = false;
+        window.ADspaceConfirm.ask({
+          title: 'Verification code', go: 'Verify', wait: true,
+          body: 'A code was sent to ' + email + '. ' + why,
+          field: { label: 'Code', code: true, need: 'Enter the code from the email.' },
+          no: function () { if (!settled) resolve('cancelled'); }
+        }, function (v) {
+          var code = String(v || '').replace(/\D/g, '');
+          if (code.length !== window.ADspaceOtp.digits()) return Promise.resolve('Enter the code from the email.');
+          return db.auth.verifyOtp({ email: email, token: code, type: 'email' }).then(function (x) {
+            if (x && x.error) return 'The code is incorrect or has expired. Please request a new code.';
+            settled = true; resolve(null); return '';
+          });
+        });
+      }).catch(function () { resolve('Not sent. Please try again in a minute.'); });
+    });
+  }
+  window.ADspaceAdmin.reprove = reprove;
   window.ADspaceAdmin.shutMenus = shutMenus;
 
   /* A box that takes an NRIC or a passport (`data-nric`): digits alone are

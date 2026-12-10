@@ -332,13 +332,17 @@
 
   /* A passkey is added only on a sign-in that proved an emailed code in
      the last fifteen minutes: otherwise the code is sent and asked here
-     first (`ADspaceOtp.reprove`), so a device signed in long ago adds none. */
+     first (`ADspaceAdmin.reprove`), so a device signed in long ago adds none. */
   function proved() {
-    return Promise.resolve(API.emailedFresh ? API.emailedFresh() : false).then(function (yes) {
-      if (yes) return null;
+    return Promise.resolve(API.claims ? API.claims() : {}).then(function (c) {
+      var since = Math.floor(Date.now() / 1000) - 900;
+      var fresh = Array.isArray(c.amr) && c.amr.some(function (a) {
+        return a && (a.method === 'otp' || a.method === 'magiclink') && +a.timestamp >= since;
+      });
+      if (fresh) return null;
       return db.auth.getSession().then(function (r) {
         var email = r && r.data && r.data.session && r.data.session.user && r.data.session.user.email;
-        return window.ADspaceOtp.reprove(email, 'Enter it to add a passkey.');
+        return window.ADspaceAdmin.reprove(email, 'Enter it to add a passkey.');
       });
     });
   }

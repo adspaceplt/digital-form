@@ -42,12 +42,16 @@
 
 create or replace function public.request_country()
 returns text
-language sql stable set search_path = public as $$
-  select upper(left(coalesce(
+language plpgsql stable set search_path = public as $$
+declare
+  h json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json;
+begin
+  /* The relayed country is asked only beside the relay header, so a
+     browser's call reads Cloudflare's header and nothing more. */
+  return upper(left(coalesce(
            case when nullif(h ->> 'x-adspace-relay', '') is not null then public.request_relayed('country') end,
-           nullif(btrim(h ->> 'cf-ipcountry'), ''), ''), 2))
-  from (select coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json as h) r
-$$;
+           nullif(btrim(h ->> 'cf-ipcountry'), ''), ''), 2));
+end $$;
 revoke all on function public.request_country() from public, anon, authenticated;
 
 create or replace function public.team_admin_guard()
@@ -164,7 +168,7 @@ begin
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'team.changed', 'Signed-in devices',
           m.name || ' was signed out on ' || v_dev || ' (' || left(p_session::text, 6) || ')'
-          || case when v_pk > 0 then ', and their passkeys removed.' else '.' end);
+          || case when v_pk > 0 then ', and their passkeys were removed.' else '.' end);
   return jsonb_build_object('ok', true, 'passkeys', v_pk);
 end $$;
 revoke all on function public.team_session_end(uuid, uuid) from public, anon, authenticated;
@@ -193,7 +197,7 @@ begin
   insert into public.activity_log (actor, action, subject, detail)
   values (me.name, 'team.changed', 'Signed-in devices',
           m.name || ' was signed out on ' || v_n || case when v_n = 1 then ' device' else ' devices' end
-          || case when v_pk > 0 then ', and their passkeys removed.' else '.' end);
+          || case when v_pk > 0 then ', and their passkeys were removed.' else '.' end);
   return jsonb_build_object('ok', true, 'ended', v_n, 'passkeys', v_pk);
 end $$;
 revoke all on function public.team_sessions_end_all(uuid) from public, anon, authenticated;

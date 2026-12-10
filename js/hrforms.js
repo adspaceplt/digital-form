@@ -47,8 +47,8 @@
       return r.data || {};
     });
   }
-  /* The emailed code, as My records' lock asks it (`ADspaceOtp.reprove`). */
-  function askCode(email) { return window.ADspaceOtp.reprove(email, 'Enter it to download the form.'); }
+  /* The emailed code, as My records' lock asks it (`ADspaceAdmin.reprove`). */
+  function askCode(email) { return window.ADspaceAdmin.reprove(email, 'Enter it to download the form.'); }
 
   function draw(form, kind) {
     var D = window.ADspaceDocs;

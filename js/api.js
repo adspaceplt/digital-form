@@ -381,13 +381,6 @@
       return JSON.parse(json) || {};
     } catch (e) { return {}; }
   }
-  /* Whether this sign-in proved an emailed code or link within the last
-     fifteen minutes: a passkey is added only after one. */
-  async function emailedFresh() {
-    const amr = (await claims()).amr;
-    const since = Math.floor(Date.now() / 1000) - 900;
-    return Array.isArray(amr) && amr.some((a) => a && (a.method === 'otp' || a.method === 'magiclink') && +a.timestamp >= since);
-  }
   async function sessionCode() { return sessionShort(await sessionId()); }
 
   /* The key in a client's review link and a campaign's selection link: eight
@@ -618,7 +611,7 @@
     sessionShort,
     sessionCode,
     sessionId,
-    emailedFresh,
+    claims,
     configured,
     client,
     CLIENT_COLS,
