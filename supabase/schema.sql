@@ -107243,7 +107243,7 @@ begin
         when v_k = 'plan_db_mb' then ' MB'
         when v_k in ('work_lunch_min', 'voice_month_minutes', 'voice_wait_minutes', 'voice_written_minutes', 'feedback_reuse_minutes') then ' minutes'
         when v_k in ('reveal_seconds', 'send_undo_seconds') then ' seconds'
-        when v_k = 'key_tries_max' then ' invalid links or codes'
+        when v_k = 'key_tries_max' then ' attempts'
         when v_k = 'key_tries_minutes' then ' minutes'
         when v_k in ('voice_wrap_s', 'voice_close_s') then ' seconds left'
         when v_k in ('outstation_accuracy_m', 'outstation_office_radius_m') then ' m'
