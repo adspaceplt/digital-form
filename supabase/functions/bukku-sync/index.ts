@@ -10,7 +10,11 @@
  *   POST { action: 'find', kind, id }         the linked contact, else the
  *                                             contacts that may be it (the
  *                                             same BRN, else the same name),
- *                                             and the next contact code.
+ *                                             and the next contact code;
+ *                                             with `q`, the contacts holding
+ *                                             what was typed (20 at most,
+ *                                             2026-12-10), each held by
+ *                                             another record said `taken`.
  *   POST { action: 'preview', kind, id, contact }
  *                                             what changes in that contact
  *                                             (none: a new one), field by
@@ -1993,6 +1997,52 @@ async function jobContacts(jobs: string[]): Promise<Map<number, string>> {
   return out;
 }
 
+/* Search Bukku contacts (2026-12-10, QR: a colleague's Bukku name is not
+   the portal's, and the sheet offered only its own matches): every word
+   typed found anywhere in the legal name, other name, contact code,
+   registration no., emails or phones, case aside; a registration no. or
+   code typed in another shape, and a phone typed with its leading 0, found
+   too. The code typed whole first, then names opening with it, then the
+   rest, live before archived within each, A to Z. */
+export function contactHits(list: any[], q: string): any[] {
+  const low = (v: unknown) => String(v ?? '').toLowerCase();
+  const toks = low(q).split(/\s+/).filter(Boolean);
+  const qd = digits(q), qn = String(q).replace(/[^0-9]/g, '');
+  const qp = qn.startsWith('0') ? '60' + qn.slice(1) : qn;
+  if (!toks.length) return [];
+  const hit = (c: any) => {
+    const mails = listOf(c, 'emails', 'email'), phones = listOf(c, 'phones', 'phone_no');
+    const hay = [c.legal_name, c.other_name, c.display_name, c.contact_code, c.reg_no, c.old_reg_no].concat(mails, phones).map(low).join('\n');
+    if (toks.every((t) => hay.includes(t))) return true;
+    if (qd.length >= 4 && [c.reg_no, c.old_reg_no, c.contact_code].some((v) => digits(v).includes(qd))) return true;
+    return qn.length >= 6 && phones.some((ph) => { const d = ph.replace(/[^0-9]/g, ''); return d.includes(qn) || d.includes(qp); });
+  };
+  const rank = (c: any) => (digits(c.contact_code) === qd && qd ? 0 : low(c.legal_name).startsWith(low(q).trim()) ? 2 : 4) + (c.is_archived ? 1 : 0);
+  return list.filter((c) => c && c.id && hit(c))
+    .sort((a, b) => rank(a) - rank(b) || String(a.legal_name || '').localeCompare(String(b.legal_name || '')));
+}
+/* Every contact, read once a minute for the search typed in the sheet:
+   each key typed never reads Bukku whole again. */
+let contactsKept: { at: number; read: Promise<any[]> } | null = null;
+function keptContacts(): Promise<any[]> {
+  if (contactsKept && Date.now() - contactsKept.at < 60000) return contactsKept.read;
+  const read = allContacts();
+  contactsKept = { at: Date.now(), read };
+  read.catch(() => { if (contactsKept && contactsKept.read === read) contactsKept = null; });
+  return read;
+}
+/* The contacts another portal record already holds, each with whose
+   (`bukku_contacts_held`, as the caller; the name only to one who sees
+   every client): said on the row and never pickable, as the send refuses
+   them `taken`. A database without it marks none, the send still refusing. */
+async function markHeld(db: any, kind: string, id: string, rows: any[]): Promise<any[]> {
+  if (!rows.length) return rows;
+  const h = await db.rpc('bukku_contacts_held', { p_kind: kind, p_id: id, p_contacts: rows.map((r) => Number(r.id)) });
+  if (h.error || !h.data || h.data.error) return rows;
+  const by = new Map<number, string | null>(((h.data.held || []) as any[]).map((x) => [Number(x.contact), x.by == null ? null : String(x.by)]));
+  return rows.map((r) => by.has(Number(r.id)) ? Object.assign({}, r, { taken: true, by: by.get(Number(r.id)) }) : r);
+}
+
 function matchOf(p: Prep, c: any): string {
   const reg = digits(p.reg_no), name = words(p.legal_name), other = words(p.other_name);
   return reg && digits(c.reg_no) === reg ? 'brn'
@@ -2495,6 +2545,19 @@ Deno.serve(async (req) => {
     if (!p.field_id && kind !== 'member') return json({ error: 'no-field' }, 200, origin);
 
     if (action === 'find') {
+      /* Typed in the sheet (2026-12-10): a name alone reaches a contact
+         only for one who sees every client (review 2026-11-24), so the
+         search is theirs; a linked record searches nothing. */
+      const q = typeof body.q === 'string' ? body.q.trim().slice(0, 80) : '';
+      if (q) {
+        if (p.contact_id) return json({ error: 'linked' }, 200, origin);
+        if (!(await everyClient())) return json({ error: 'denied' }, 200, origin);
+        if (q.length < 2) return json({ ok: true, results: [], more: false }, 200, origin);
+        const hits = contactHits(await keptContacts(), q);
+        const rows = hits.slice(0, 20).map((c) => ({ id: c.id, code: c.contact_code, name: c.legal_name, other: c.other_name || null,
+          reg_no: c.reg_no || null, types: c.types || [], archived: !!c.is_archived, why: 'search' }));
+        return json({ ok: true, results: await markHeld(db, kind, id, rows), more: hits.length > 20 }, 200, origin);
+      }
       if (p.contact_id) {
         /* Only a contact Bukku says is gone reads as unlinked: a timeout or
            a 5xx is an error, never "not linked" (the Bukku review, 2026-11-25). */
@@ -2538,7 +2601,8 @@ Deno.serve(async (req) => {
       }
       const rank: Record<string, number> = { job: 0, brn: 1, name: 2, similar: 3 };
       found.sort((a, b) => rank[a.why] - rank[b.why]);
-      return json({ ok: true, candidates: found.slice(0, 5), next_code: nextCode(all, p.legal_name), details: (p as any).details !== false }, 200, origin);
+      return json({ ok: true, candidates: await markHeld(db, kind, id, found.slice(0, 5)), next_code: nextCode(all, p.legal_name),
+        details: (p as any).details !== false, search: await everyClient() }, 200, origin);
     }
 
     const contact = body.contact == null || body.contact === '' ? null : Number(body.contact);

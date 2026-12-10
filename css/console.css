@@ -8109,6 +8109,12 @@ button.ast-holdbtn:focus-visible { outline: 2px solid var(--action-ring); outlin
 .is-tight .bk-band:not(:has(> .bk-acts .btn)) > .bk-acts { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
 .bk-cand { display: flex; align-items: center; }
 .bk-cand b { font-weight: 600; }
+/* Search Bukku contacts (2026-12-10): the box over the choices, each group under its label. */
+.bk-find { margin-bottom: 12px; }
+.bk-picks-h { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-mute); }
+.bk-picks-h:first-child { margin-top: 0; }
+.bk-picks-note { margin: 4px 0 0; font-size: 12.5px; }
+.bk-cand:has(input:disabled) { cursor: default; }
 .bk-note { margin: 8px 0 0; font-size: 13px; }
 .bk-table { display: grid; font-size: 13px; }
 .bk-tr { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
