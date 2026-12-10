@@ -95,7 +95,7 @@
  *
  * Every question is asked as the caller (`hiring_mail_prepare`, the part or
  * the candidate's Owner); the address, the words' facts and the link are the
- * database's, never the page's. The outcome is filed by `hiring_mail_done`.
+ * database's, never the page's. The outcome is filed by `hiring_mail_done`, as the service role.
  * Sent through Resend in the portal's one layout (_shared/mail.ts), from
  * Careers' sender, replying to its company mailbox (`mail_sender('careers')`,
  * Settings, Messages: Reply-to mailboxes; never a colleague's own address),
@@ -402,6 +402,14 @@ Deno.serve(async (req) => {
   const tk = templateOf(m);
   const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   await withRef(svc, m, id);
+  /* The candidate's link key is read here as the service role, never
+     answered to the colleague's prepare; a preview carries none. */
+  if (b.preview === true) m.key = '';
+  else if (!m.key) {
+    const k = await svc.rpc('hiring_mail_key', { p_id: id });
+    if (k.error || typeof k.data !== 'string' || !k.data) return json({ error: 'not-found' }, 200, origin);
+    m.key = k.data;
+  }
   const gate = await db.rpc('hiring_mail_gate', { p_kinds: [tk] });
   const g = (gate.data || {}) as Record<string, any>, tpl = g.tpl && g.tpl[tk];
   if (gate.error || g.error || !tpl) return json({ error: gate.error ? 'needs-update' : g.error || 'needs-update' }, 200, origin);
@@ -415,11 +423,13 @@ Deno.serve(async (req) => {
     return json({ ok: true, preview: { subject: w.subject, to: m.to, to_name: m.name || null, html } }, 200, origin);
   }
   const off = byHand ? '' : offOf(g, tpl, tk);
-  const done = (st: string, err: string | null) => isDoc ? db.rpc('hiring_doc_mail_done', { p_doc: id, p_status: st, p_error: err })
-    : isConfirmed ? db.rpc('hiring_confirmed_mail_done', { p_doc: id, p_status: st, p_error: err })
-    : outcome ? db.rpc('hiring_outcome_mail_done', { p_id: id, p_status: st, p_error: err })
-    : isScreen ? db.rpc('voice_mail_done', { p_screen: id, p_status: st, p_error: err })
-    : db.rpc('hiring_mail_done', { p_interview: id, p_kind: kind, p_status: st, p_error: err });
+  /* The outcome is filed as the service role once the prepare above passed
+     as the colleague; the database asks the step again. */
+  const done = (st: string, err: string | null) => isDoc ? svc.rpc('hiring_doc_mail_done', { p_doc: id, p_status: st, p_error: err })
+    : isConfirmed ? svc.rpc('hiring_confirmed_mail_done', { p_doc: id, p_status: st, p_error: err })
+    : outcome ? svc.rpc('hiring_outcome_mail_done', { p_id: id, p_status: st, p_error: err })
+    : isScreen ? svc.rpc('voice_mail_done', { p_screen: id, p_status: st, p_error: err })
+    : svc.rpc('hiring_mail_done', { p_interview: id, p_kind: kind, p_status: st, p_error: err });
   if (off) {
     await fileSent({ kind: 'hiring_' + (outcome ? m.kind : kind), ref: id, to: m.to, to_name: m.name, subject: w.subject,
       body: w.body.replace('{invoices}', PAGE() + '…'), reference: m.ref || m.request_ref || m.position, by: callerEmail(auth), status: 'failed', error: off });

@@ -121,6 +121,8 @@
     'not-accepted': 'Record a payment once the colleague has accepted the decision.',
     'not-latest': 'Undo the latest payment first.',
     'own-report': 'This damage report is about you. Ask another colleague to act on it.',
+    'own': 'This asset is assigned to you. Ask another colleague to receive it back.',
+    'own-recommendation': 'You recommended this decision. Ask another admin to decide.',
     'bad-file': 'A file is no longer available. Remove it and add it again.'
   };
   /* A report about the reader is settled by someone else (`own-report`):
@@ -744,11 +746,14 @@
   }
   function paintRec() {
     var d = st.rec, a = d.row, rec = $('astRec'), work = may('work');
+    /* An asset is received back by someone other than its holder, Full
+       control aside (`own`). */
+    var mineHeld = Boolean(a.holder && a.holder.member_id && a.holder.member_id === selfId() && !may('manage'));
     var menu = (work ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="edit">Edit</button>' +
         (a.state === 'available' ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="assign">Assign</button>'
           : a.state === 'disposed' || (!a.holder && !a.loan) ? ''
           : a.loan ? '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="loanback">Mark returned</button>'
-          : '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="return">Return asset</button>') : '') +
+          : mineHeld ? '' : '<button class="kmenu-item" data-g="3" type="button" role="menuitem" data-a="return">Return asset</button>') : '') +
       (work && a.state !== 'disposed' ? '<button class="kmenu-item" data-g="4" type="button" role="menuitem" data-a="report">Report damage</button>' : '') +
       (work && a.state !== 'disposed' && a.state !== 'in_repair' && !a.loan ? '<button class="kmenu-item" data-g="4" type="button" role="menuitem" data-a="repair">Send for repair</button>' : '') +
       (work && a.state === 'disposed' ? '<button class="kmenu-item" data-g="5" type="button" role="menuitem" data-a="unbin">Revert disposal</button>' : '') +
@@ -767,7 +772,7 @@
           (work ? '<button class="btn btn-sm btn-quiet" type="button" data-a="addfile">' + PLUS + 'Add receipt or photo</button>' : '') + '</div></section>';
     var holders = '<section class="rec-part ast-part"><div class="viewhead"><div class="headmark"><h2>Assignments</h2>' +
         (d.assignments.length ? '<span class="tab-n">' + d.assignments.length + '</span>' : '') + '</div>' +
-        (work && !a.loan ? open ? '<button class="btn btn-sm btn-quiet" type="button" data-a="return">' + RET + 'Return asset</button>'
+        (work && !a.loan ? open ? (mineHeld ? '' : '<button class="btn btn-sm btn-quiet" type="button" data-a="return">' + RET + 'Return asset</button>')
           : a.state === 'available' ? '<button class="btn btn-sm btn-quiet" type="button" data-a="assign">' + PLUS + 'Assign</button>' : '' : '') + '</div>' +
         (d.assignments.length ? '<div class="ast-holds">' + d.assignments.map(holderRow).join('') + '</div>' : '<p class="empty">Not assigned yet.</p>') + '</section>';
     var loans = d.loans || [];
@@ -1045,8 +1050,10 @@
     var d = st.rep, r = d.row, a = d.asset || {}, rec = $('astRec'), self = !!r.member_id && r.member_id === selfId();
     var work = may('work'), boss = may('manage'), settle = work && !self, decide = boss && !self;
     var undecided = !r.final, two = d.decide_two;
+    /* Two steps are two colleagues: who recommended does not decide. */
+    if (two && r.rec && r.rec.by_id && r.rec.by_id === selfId()) decide = false;
     var paid = (r.lines || []).some(function (l) { return l.done_at; });
-    var menu = (work && undecided ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="redit">Edit</button>' : '') +
+    var menu = (work && undecided && (!self || boss) ? '<button class="kmenu-item" data-g="2" type="button" role="menuitem" data-a="redit">Edit</button>' : '') +
       (boss && r.state === 'reported' && !(r.rounds || []).length && !(d.repairs || []).length ?
         '<button class="kmenu-item is-danger" data-g="6" type="button" role="menuitem" data-a="rdel" data-need="team.assets:manage">Delete</button>' : '');
     var files = (d.files || []).filter(function (f) { return !f.removed_at; });
@@ -1087,7 +1094,7 @@
     var next = '';
     if (undecided && two && !r.rec && settle) next = '<p class="railnote">HR will recommend what happens next.</p><button class="btn btn-primary ast-next" type="button" data-a="recommend">Recommend</button>';
     else if (undecided && (r.rec || !two) && decide) next = '<p class="railnote">' + (r.rec ? 'HR has recommended. Confirm or change it.' : 'Decide what happens next.') + '</p><button class="btn btn-primary ast-next" type="button" data-a="decide">Decide</button>';
-    else if (undecided && r.rec) next = '<p class="railnote">Waiting for an admin to decide.</p>';
+    else if (undecided && r.rec) next = '<p class="railnote">' + (boss && !self ? 'Waiting for another admin to decide.' : 'Waiting for an admin to decide.') + '</p>';
     var side = owed + (next ? '<div class="railblock"><h3 class="railtitle">Next step</h3>' + next + '</div>' : '') +
       '<div class="railblock"><h3 class="railtitle">Asset</h3><dl class="railmoney"><div><dt>Reference</dt><dd>' + esc(a.ref || '') + '</dd></div>' +
       '<div><dt>Current value</dt><dd>' + (a.value != null ? esc(money(a.value, true)) : '—') + '</dd></div>' +
@@ -1428,13 +1435,11 @@
   }
   var DED_HEAD = ['Employee ID', 'Name', 'Reference', 'Instalment', 'Amount (' + AGENCY.currency_sign + ')'];
   function dedCopy(btn) {
-    var payroll = [DED_HEAD].concat(dedRows()).map(function (r) { return r.join('\t'); }).join('\n');
+    var payroll = [DED_HEAD].concat(dedRows()).map(function (r) { return r.map(window.ADspaceWords.cell).join('\t'); }).join('\n');
     window.ADspaceCopy.to(btn, payroll);
   }
   function dedDown() {
-    var csv = [DED_HEAD].concat(dedRows()).map(function (r) {
-      return r.map(function (v) { var s = String(v); if (/^[=+\-@]/.test(s)) s = '\'' + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');
-    }).join('\r\n');
+    var csv = [DED_HEAD].concat(dedRows()).map(window.ADspaceWords.csvRow).join('\r\n');
     var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

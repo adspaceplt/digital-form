@@ -231,9 +231,10 @@
           need(boxH + LH * 4);
           text('Signatory:', M, y, BODY);
           pn.page.drawRectangle({ x: M + 72, y: y - boxH + 10, width: boxW, height: boxH, borderColor: PDF.rgb(0.85, 0.85, 0.85), borderWidth: 0.6 });
-          if (s && s.signature && /^[MLQCZmlqcz0-9 .,-]+$/.test(s.signature)) {
+          if (s && s.signature && window.ADspaceSeal.sigPath(s.signature)) {
             var sc = Math.min((boxW - 16) / 300, (boxH - 8) / 100);
-            try { pn.page.drawSvgPath(s.signature, { x: M + 72 + (boxW - 300 * sc) / 2, y: y + 6, scale: sc, borderColor: pn.ink, borderWidth: 1.6 / sc }); } catch (e) { /* the box stays as signed below */ }
+            window.ADspaceSeal.drawSig(pn.PDF || window.PDFLib, pn.page, s.signature, { x: M + 72 + (boxW - 300 * sc) / 2, y: y + 6, scale: sc, borderColor: pn.ink, borderWidth: 1.6 / sc },
+              { x: M + 72, y: y - boxH + 10, w: boxW, h: boxH });
           }
           y -= boxH + 4;
           [['Print Name:', s ? s.name || '' : ''], ['NRIC or Passport Number:', s ? window.ADspaceWords.nric(s.id_no || '') : ''], ['Date:', s && (rec.at || s.on) ? D.letterDate(rec.at || s.on) : '']].forEach(function (r) {

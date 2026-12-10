@@ -415,6 +415,19 @@
   /* The one reading of an email address typed anywhere (2026-10-27, the
      user: "every email box"): a name, @, a host and a top-level domain of
      two letters or more, with no space, comma, quote, bracket or second @. */
+  /* One cell of every export a spreadsheet opens (a CSV download, a copy
+     for payroll): a tab or a line break read as a space, and a value that
+     would start a formula (=, +, -, @ after any leading space) led by a
+     quote, so it is read as words. */
+  W.cell = function (v) {
+    var s = String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ');
+    return /^\s*[=+\-@]/.test(s) ? '\'' + s : s;
+  };
+  /* A row of a CSV file: each cell as above, quoted where it holds a comma
+     or a quote. */
+  W.csvRow = function (r) {
+    return r.map(function (v) { var s = W.cell(v); return /[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',');
+  };
   W.emailOk = function (v) {
     return /^[^\s@,;:<>"'()\[\]\\]+@[^\s@,;:<>"'()\[\]\\]+\.[a-z]{2,}$/i.test(String(v == null ? '' : v).trim());
   };
