@@ -15,6 +15,7 @@ below was seen only under a full run's load or at one hour of the day, so a
 single quiet run cannot clear it; the day's full gate reads each again.
 
 - `voicemailsql` "the later band that restates its functions runs after it" and `feedbackwasql` "the later band that restates it runs after it" (found 2026-12-11 on main 261211.fe4f): replaying AGENCY WORDING meets `health_wordings`, dropped by HEALTH WORDINGS DROPPED (r15.2), which the fixtures do not make again (as `SF.retiredTables` does for the email template tables).
+- `ops` "a post with only its post date is made…" and "a date typed stands…" answered `no-tasks` once under r16b's affected run (2026-12-11), passing alone twice with every detail printed.
 - Load-time stalls, each passing alone at once: `demo` at 390 reading
   Analytics, Settings, Documents or Handbook could not be loaded (2026-11-21
   to 2026-12-08); `crm` "the Clients list's Last seen" and "a written next
