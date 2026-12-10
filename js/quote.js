@@ -206,7 +206,8 @@
           agree: 'Tick the box to confirm you are authorised to sign.', code: 'Enter the six-digit code.',
           wrong: 'The code is incorrect. {n} attempts remaining.', wrong1: 'The code is incorrect. 1 attempt remaining.',
           locked: 'Too many incorrect attempts. Please send a new code.', expired: 'This code has expired. Please send a new code.',
-          noCode: 'Please send a new code.', tooMany: window.ADspaceWords.en.codesMany
+          noCode: 'Please send a new code.', tooMany: window.ADspaceWords.en.codesMany,
+          changed: 'This quotation has been updated. Please review it and sign again.'
         }
       },
       lostT: 'Quotation not found', lostP: 'Please check the link, or request a new quotation.',
@@ -373,7 +374,8 @@
           agree: '请勾选，确认您获授权签署。', code: '请输入六位数验证码。',
           wrong: '验证码不正确，还可尝试{n}次。', wrong1: '验证码不正确，还可尝试1次。',
           locked: '错误次数过多，请重新发送验证码。', expired: '验证码已过期，请重新发送。',
-          noCode: '请重新发送验证码。', tooMany: window.ADspaceWords.zh.codesMany
+          noCode: '请重新发送验证码。', tooMany: window.ADspaceWords.zh.codesMany,
+          changed: '此报价已更新，请查看后重新签署。'
         }
       },
       lostT: '找不到报价', lostP: '请检查链接，或申请新的报价。',
@@ -1802,7 +1804,7 @@
   function signGone(code) { return ['not-found', 'closed', 'unsent', 'signed', 'expired'].indexOf(code) >= 0; }
   function signRefused(code, d) {
     var w = t().sg.say;
-    if (signGone(code)) { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); }); return; }
+    if (signGone(code) || code === 'changed') { SG = null; read(qKey(), function () { window.ADspaceChrome.underHead($('qsSide')); if (code === 'changed') say('qsSideMsg', w.changed); }); return; }
     var at = SG_SAY[code];
     if (at) {
       if (SG.step !== at[0]) signShow(at[0]);
@@ -1823,7 +1825,8 @@
       signature: SG.mode === 'type' ? { type: 'typed', text: SG.text } : { type: 'drawn', path: SG.path }, agree: true,
       /* The device as this browser reports it, kept with the signature
          (SIGNED DOCUMENT SEAL, 2026-11-17). */
-      device: window.ADspaceSeal ? window.ADspaceSeal.device() : undefined };
+      device: window.ADspaceSeal ? window.ADspaceSeal.device() : undefined,
+      figures: Q && Q.figures || undefined };
   }
   /* The code goes to the billing contact's email, made by the server; the
      page is told where it went. Send again rests a minute after each. */

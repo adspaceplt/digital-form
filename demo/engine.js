@@ -3313,7 +3313,8 @@ function cardSlugFree(name, self, email) {
       if (!me || !regMay('hr', 'work')) return { error: 'denied' };
       var nrec = (DB.personnel_records || []).filter(function (x) { return x.team_member_id === a.p_member; })[0] || {};
       var nv = String((nrec.data || {}).nric || '').trim();
-      return { ok: true, held: Boolean(nv), ends: nv.length > 4 ? nv.slice(-4) : '', join_date: nrec.join_date || null };
+      var nmay = opsAllowed('team.personnel', 'work');
+      return { ok: true, held: nmay && Boolean(nv), ends: nmay && nv.length > 4 ? nv.slice(-4) : '', join_date: nrec.join_date || null };
     }
     if (name === 'doc_template_issue') {
       if (!me) return { error: 'denied' };
@@ -3334,7 +3335,8 @@ function cardSlugFree(name, self, email) {
       var nric0 = '';
       if (mb0) {
         nric0 = String((a.p_values || {}).nric || '').replace(/\s/g, '').toUpperCase();
-        if (!nric0) nric0 = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === mb0.id; })[0] || {}).data || {}).nric || '').replace(/\s/g, '').toUpperCase();
+
+        if (!nric0 && opsAllowed('team.personnel', 'work')) nric0 = String((((DB.personnel_records || []).filter(function (x) { return x.team_member_id === mb0.id; })[0] || {}).data || {}).nric || '').replace(/\s/g, '').toUpperCase();
         if (!nric0) return { error: 'no-nric' };
         if (/^\d{6}-?\d{2}-?\d{4}$/.test(nric0)) nric0 = nric0.replace(/^(\d{6})-?(\d{2})-?(\d{4})$/, '$1-$2-$3');
         else if (!/^[A-Z][A-Z0-9]{5,14}$/.test(nric0)) return { error: 'bad-nric' };
@@ -7649,6 +7651,8 @@ function cardSlugFree(name, self, email) {
     if (!m || moduleOn(m)) return null;
     return name === 'handbook_due' ? { ok: true, due: [] } : { error: 'module-off' };
   }
+
+  function qsFigures(q) { return q ? JSON.stringify([q.lines || null, q.totals || null, q.valid_until || null]) : null; }
   function opsAllowed(key, level) {
     if (!moduleOn(moduleOf(key))) return false;
     var m = opsMe(); if (!m) return false;
@@ -16286,7 +16290,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     if (/^creator_sheet_/.test(name)) {
       var csA = args || {}, csOut;
-      DB.creator_sheet_settings = DB.creator_sheet_settings || { on_send: true, spreadsheet_id: '1UDXqCkUZQ-cyfB5j7dEvf2p7fmJZeIYZiWL6_byi-HA', tab: null };
+      DB.creator_sheet_settings = DB.creator_sheet_settings || { on_send: true, spreadsheet_id: 'SHEET_ID_EXAMPLE_0000000000000000000000', tab: null };
       DB.creator_sheet_rows = DB.creator_sheet_rows || [];
       var csS = DB.creator_sheet_settings;
       if (name === 'creator_sheet_claim' || name === 'creator_sheet_done') return Promise.resolve({ data: null, error: { code: '42501', message: 'permission denied for function ' + name } });
@@ -19025,6 +19029,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
       }
       if (name === 'quote_sign_code') {
         var scq = qsByKey(args.p_key);
+        if (scq) { var scs = qsShown(scq); if (scs && args.p_payload && 'figures' in args.p_payload && args.p_payload.figures !== qsFigures(scs)) return qtOk({ error: 'changed' }); }
         if (!scq) return qtOk({ error: 'not-found' });
         var sco = qsOpen(scq);
         if (sco.error) return qtOk({ error: sco.error });
@@ -19040,7 +19045,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var scIp = window.__callerIp || null;
         if (scIp && DB.quote_sign_codes.filter(function (r) { return r.caller_ip === scIp && new Date(r.created_at).getTime() > hour; }).length >= 10) return qtOk({ error: 'too-many' });
         var code = String(100000 + Math.floor(Math.random() * 900000));
-        DB.quote_sign_codes.push({ id: nid('sc'), quotation_id: sco.q.id, code: code, email: c2.contact.email, tries: 0, used_at: null, caller_ip: scIp,
+        DB.quote_sign_codes.push({ id: nid('sc'), quotation_id: sco.q.id, code: code, email: c2.contact.email, tries: 0, used_at: null, caller_ip: scIp, figures: qsFigures(sco.q),
           created_at: qtNow.toISOString(), expires_at: new Date(qtNow.getTime() + 15 * 60e3).toISOString(),
           payload: { company: c1.company, contact: c2.contact, signer: c3.signer, signature: c3.signature, device: sealDevice(pl.device) } });
 
@@ -19061,6 +19066,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var sfr = (DB.quote_sign_codes || []).filter(function (r) { return r.quotation_id === sfo.q.id && !r.used_at; })
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
         if (!sfr) return qtOk({ error: 'no-code' });
+
+        if (sfr.figures !== qsFigures(sfo.q)) { sfr.used_at = qtNow.toISOString(); return qtOk({ error: 'changed' }); }
         if (new Date(sfr.expires_at) <= qtNow) return qtOk({ error: 'code-expired' });
         if (sfr.tries >= 5) return qtOk({ error: 'locked' });
         if (String(args.p_code || '').replace(/\s+/g, '') !== sfr.code) { sfr.tries++; return qtOk({ error: 'wrong', left: Math.max(0, 5 - sfr.tries) }); }
@@ -19474,7 +19481,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
             fx_sgd: !wUnsent && !wHeld && wqc && wqc.market === 'SG' && (wsh.totals || {}).currency !== 'SGD'
               ? (Number(appSet('fx_sgd', new Date(Date.parse(wsh.issued_at) + 8 * 3600e3).toISOString().slice(0, 10))) || null) : null,
             valid_until: wUnsent ? null : wsh.valid_until, lines: wUnsent ? null : wsh.lines,
-            totals: wUnsent ? null : wsh.totals, reply_due: wstage === 'review' ? wsh.reply_due : null, selection: wq.selection,
+            totals: wUnsent ? null : wsh.totals,
+
+            figures: wUnsent ? null : qsFigures(wsh), reply_due: wstage === 'review' ? wsh.reply_due : null, selection: wq.selection,
             details_at: wstage === 'review' ? wsh.details_at || null : null,
             ask: wstage === 'details' ? (function () {
               var fl = (wsh.details_ask || {}).fields || [], k = wsh.contact || {}, kn = {}, put = function (g, keys) { if (fl.indexOf(g) >= 0) keys.forEach(function (x) { if (k[x] != null) kn[x] = k[x]; }); };

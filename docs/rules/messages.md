@@ -68,7 +68,7 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   | quote-request: a quotation's signing code | Client, prospect | `quote_sign_codes` | Email (Code sent, never the code) |
   | invite-member: an invitation (Resend or Supabase) | Colleague, client | `system_emails` | Email |
   | pay-create: a payment link emailed by hand; pay-hook: the receipt once paid (`docs/rules/payments.md`) | Client, walk-in payer | `system_emails` `pos_link`, `pos_receipt` | Email |
-  | doc-sign: a document's request to sign (Send for signature) and its signed copy (Email signed copy), each by hand; the signing code (`docs/rules/documents.md`) | Client | `system_emails` `doc_sign_request`, `doc_sign_copy`; the code as quote-request's, unfiled | Email |
+  | doc-sign: a document's request to sign (Send for signature) and its signed copy (Email signed copy), each by hand; the signing code (`docs/rules/documents.md`) | Client | `system_emails` `doc_sign_request`, `doc_sign_copy`, `ref_id` the document: the Email log reads it as its document is read (its family's register, its client in scope), one filed without it at HR's register too; the code as quote-request's, unfiled | Email |
   | team-mail: a colleague's daily reminder and urgent reminder (pg_cron `team-mail`, `team_mails`) | Colleague | `system_emails` `team_digest`, `team_urgent` | Email |
   | xmas2026: the Christmas 2026 thank-you receipts, by hand from /xmas26/host/ (and an admin's preview) | Guest | `system_emails` `xmas_thanks` (no address) | Email |
   | Supabase: a sign-in code (console, client portal, My records, HR forms) | Colleague, client | `system_emails` `auth_code` | Email |

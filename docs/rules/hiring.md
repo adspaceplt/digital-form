@@ -329,7 +329,12 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   having promised it), and the confirmed copy is drawn once
   behind the master code with its Record of this Document
   (`ADspaceHrDocs.seal`, `js/seal.js`), stored at
-  `{candidate}/sealed-{document}.pdf` and kept with its SHA-256
+  `{candidate}/sealed-{document}.pdf` and kept with its SHA-256; an offer's
+  or a contract's signed copy (Mark signed) is uploaded as
+  `{candidate}/hr-{ms}-signed-{kind}.pdf`, and `hiring_file_ok` refuses
+  Hiring at Edit, read and remove alike, the `sealed-` and `hr-` prefixes
+  and any path a document names, now or in its `history` (SECURITY
+  MEDIUMS D, 2026-12-10; `securitydsql`)
   (`hiring_doc_seal`), never drawn again. The PDF (`js/hrdocs.js`) is the
   user's templates in substance, their typos and grammar put right,
   ADspace in place of we and our, the candidate greeted by their whole

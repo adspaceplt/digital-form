@@ -13003,6 +13003,16 @@ Four Medium findings of the whole-portal audit of 10 Dec (QR approved fixing the
 - Guarantee: a record's Bukku contact (Link only, Send, a send's made contact) and a campaign's Bukku invoice are stored only as `bukku-sync` offered them to that colleague for that record (or the record's own contact, or by one who sees every client). Cause: the storing functions trusted the id the call named; the check lived in `bukku-sync` alone.
 - Guarantee: a supplier that is also a client is sent, linked and unlinked only by a colleague who may act on that client's Bukku link. Cause: `bukku_may` asked Suppliers alone for a supplier, though it shares the client's contact.
 - #1877's search is kept: a colleague who sees every client may still pick any contact; the database now holds the rule `bukku-sync` applies for everyone else.
+
 ### 2026-12-10 · Creators, Messages and client feedback hold to their record's access (Security mediums C)
 
 From the whole-portal audit of 10 Dec (QR approved the mediums as releases by area). Guarantees: a creator's link is reset at Creators Work alone, and a WhatsApp booking (which carries it) needs Creators read; a feedback answer is filed by the client alone, a signed-in colleague refused on /feedback/ while the link stays copyable and resendable; Messages keeps a copied message's words and shows its live link (feedback, details form, quotation) only to a colleague who may hand that link out; every colleague's name a script joins into markup is escaped (`tests/whoesc.js`). Cause: each function checked the section above the record's own part. A report's delete was found already held to client access by `client_scope_removal`, so nothing changed there. `2026-12-10-security-mediums-c.sql`; `tests/secmedcsql.js`.
+
+### 2026-12-10 · Security mediums D: HR, Documents and Services (whole-portal audit of 10 Dec; QR's go)
+
+Five Medium findings of the audit closed in one release (`2026-12-10-security-mediums-d.sql`, held by `tests/securitydsql.js`, the page by `quotesite`):
+- A quotation is signed only at the figures its link showed. Cause: since revisions keep one id (8 Dec), the code and the finish no longer saw a revision.
+- A document's signing email in Messages' Email log is read as its document is. Cause: the log guessed the family from the missing client; the email now keeps its document's id, earlier rows given it where one document alone holds the serial.
+- An HR letter takes a colleague's NRIC from Personnel only for Personnel at Work, filed as a reveal. Cause: the issue read the hidden field with HR letters' access alone.
+- An offer's or a contract's signed copy is read and removed by HR alone, sent back or not. Cause: the file check matched only a document's current paths, and the scan shared the CV's name pattern.
+- No install's spreadsheet id is seeded in the public schema; the live row keeps its value, set through Settings. Cause: an early seed typed this install's value.
