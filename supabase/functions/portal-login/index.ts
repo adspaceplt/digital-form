@@ -18,7 +18,7 @@
  *
  * Deploy:  supabase functions deploy portal-login
  *
- * Secrets: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by the
+ * Secrets: SUPABASE_URL and the secret key (`_shared/keys.ts`) are provided by the
  * platform. Nothing else is needed.
  *
  * Verify JWT is on: the sign-in page calls it through supabase-js with the
@@ -50,6 +50,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { allowedOrigins, cors, json, portalOrigins } from '../_shared/cors.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 /* An email compared as itself, never as a pattern: `_` and `%` in an
    address are letters here, not wildcards (audit P2, 2026-10-10). */
@@ -119,7 +120,7 @@ async function held(req: Request, admin: any, found: boolean): Promise<boolean> 
   if (!/^[0-9A-Fa-f.:]{3,45}$/.test(ip)) return false;
   const { data: rs } = await admin.from('app_secrets').select('value').eq('key', 'ip_relay_secret').maybeSingle();
   if (!rs || !rs.value) return false;
-  const relay = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  const relay = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), {
     global: { headers: { 'x-adspace-ip': ip, 'x-adspace-relay': String(rs.value) } }
   });
   const { data, error } = await relay.rpc('key_try', { p_scope: 'sign-in', p_found: found });
@@ -139,7 +140,7 @@ async function work(req: Request, body: Body, send: string | null, origin: strin
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return noSend();
 
   const admin = createClient(
-    Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    Deno.env.get('SUPABASE_URL')!, secretKey()
   );
 
   /* The one question that decides it, asked of the database rather than of
@@ -189,7 +190,7 @@ async function work(req: Request, body: Body, send: string | null, origin: strin
      portal answers, else the portal's own). Its answer is logged, never
      passed on, but for a token it refused. */
   const at = origin && allowedOrigins().includes(origin) ? origin : (portalOrigins()[0] || '');
-  const pub = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  const pub = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(), {
     auth: { persistSession: false, autoRefreshToken: false }
   });
   const { error: otpError } = await pub.auth.signInWithOtp({

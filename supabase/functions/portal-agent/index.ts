@@ -24,7 +24,7 @@
  * and an email or number typed into a question is masked here.
  *
  * Secrets: ANTHROPIC_API_KEY, AGENT_MODEL (unset, claude-opus-5-5), plus
- * the platform's SUPABASE_URL and SUPABASE_ANON_KEY. Deploy with Verify JWT
+ * the platform's SUPABASE_URL and the publishable key (`_shared/keys.ts`). Deploy with Verify JWT
  * off, as every console function.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
@@ -32,6 +32,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey } from '../_shared/keys.ts';
 
 /* The answer once ready, the connection held open by a space every few
    seconds meanwhile (JSON allows leading whitespace). */
@@ -355,7 +356,7 @@ Deno.serve(async (req) => {
   const messages = clean(body.messages);
   if (!messages || sizeOf(messages) > MAX_CHARS) return json({ error: 'bad-request' }, 400, origin);
 
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
 
   /* The modules switched off, as the page reads them (the caller's own

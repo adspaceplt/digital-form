@@ -163,8 +163,8 @@
  *          BUKKU_SUBDOMAIN (the part before .bukku.my), optionally
  *          BUKKU_API (unset: https://api.bukku.my; the staging server for a
  *          test account), RESEND_API_KEY for a reminder, plus the
- *          platform's SUPABASE_URL, SUPABASE_ANON_KEY and
- *          SUPABASE_SERVICE_ROLE_KEY.
+ *          platform's SUPABASE_URL, the publishable key (`_shared/keys.ts`) and
+ *          the secret key (`_shared/keys.ts`).
  *
  * Verify JWT is off, as every portal function that checks its caller
  * itself: the database answers as the caller. A refusal the person can act
@@ -177,6 +177,7 @@ import { resend, sender, queue, callerId } from '../_shared/mail.ts';
 import { renderMail, money, day, invoiceTable, partWord } from '../_shared/mailrender.ts';
 import { agencyProfile, homeCode, zoneDay } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 /* The invoice table and an instalment's words, read by the suites here. */
 export { invoiceTable, partWord };
 
@@ -634,7 +635,7 @@ export async function hashOf(v: Record<string, unknown>): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-const svcDb = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const svcDb = () => createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
 /* The caller's colleague id, read as the caller: what a service-role call
    files for them (SECURITY LOWS F). */
 // deno-lint-ignore no-explicit-any
@@ -1981,7 +1982,7 @@ async function invoiceAction(action: string, body: Record<string, any>, db: any,
      it is; else the one the contact is filed under. */
   const fromClient = link && /^[0-9a-f-]{36}$/i.test(String(body.client || '')) && billsFor(link, String(body.client)) ? String(body.client) : null;
   const bc = await bukku('GET', `/contacts/${contact}`).then((r) => (r && r.contact) || null).catch(() => null);
-  const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const svc = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
   /* To and Copy as chosen on the sheet (2026-11-04), held by the database
      to the client's own contacts and finance email; none chosen, as before. */
   const pickTo = typeof body.to === 'string' && body.to.trim() ? body.to.trim().slice(0, 254) : null;
@@ -2135,7 +2136,7 @@ Deno.serve(async (req) => {
     try { return await nightly(req, origin); }
     catch (e) { console.error('bukku-sync: nightly failed', String((e as Error).message || e)); return json({ error: 'failed' }, 200, origin); }
   }
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   /* What this function offers a colleague for one record, once its own
      checks pass (BUKKU LINKS OFFERED, 2026-12-10): the database stores a

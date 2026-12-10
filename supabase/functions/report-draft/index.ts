@@ -38,7 +38,7 @@
  *
  * Secrets: ANTHROPIC_API_KEY and REPORT_DRAFT_MODEL (the model id), set in
  *          the Supabase dashboard (docs/REPORT-DRAFT-SETUP.md), plus the
- *          platform's SUPABASE_URL and SUPABASE_ANON_KEY.
+ *          platform's SUPABASE_URL and the publishable key (`_shared/keys.ts`).
  *
  * A refusal the person can act on (not set up, not allowed, not a draft,
  * nothing to write about) answers 200 with { error }, so the page names it;
@@ -56,6 +56,7 @@ import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { agencyProfile, homeCode, homeSign } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';
+import { publicKey, secretKey } from '../_shared/keys.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 
@@ -315,7 +316,7 @@ async function runCheck(db: any, id: string, kind: string, r: Record<string, unk
   /* The check is kept by this function alone, through the service role
      (SECURITY LOWS G, 2026-12-10): the press is the one the caller's own
      claim made above, and a page can never file a result of its own. */
-  const keeper = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const keeper = createClient(Deno.env.get('SUPABASE_URL')!, secretKey());
   const done = (ok: boolean, result: unknown) => keeper.rpc('ai_check_done', { p_id: pressId, p_ok: ok, p_result: result, p_basis: ok ? basis : null })
     .then(() => null, () => null);
 
@@ -378,7 +379,7 @@ async function runNext(db: any, id: string, data: Record<string, unknown>, origi
   const started = Date.now();
   try {
     const res = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/meta-import', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: auth, apikey: Deno.env.get('SUPABASE_ANON_KEY') || '' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: auth, apikey: publicKey() },
       body: JSON.stringify({ action: 'daily', report_id: id }), signal: AbortSignal.timeout(20000)
     });
     const m = await res.json().catch(() => ({})) as Record<string, unknown>;
@@ -490,7 +491,7 @@ Deno.serve(async (req) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'bad-request' }, 400, origin);
 
   const auth = req.headers.get('Authorization') ?? '';
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publicKey(),
     { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
 
   const may = await db.rpc('allowed', { p_section: 'reports', p_level: 'work' });
