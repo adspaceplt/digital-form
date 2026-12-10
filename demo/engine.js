@@ -128,9 +128,9 @@
     sm_report_posts: 'id report_id platform_id posted_on title caption content_type url thumb_data views reach impressions interactions engagements likes comments shares saves notable observation position created_at',
     sm_report_versions: 'id report_id version_no snapshot published_by published_at withdrawn_at withdrawn_by withdraw_reason file_key file_at file_by doc_code file_by_id published_by_id withdrawn_by_id',
     sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id engagement_id',
-    team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at left_on last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
+    team_members: 'id name email role active created_at updated_at is_admin access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at left_on last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
     access_grid: 'id department_id level jobs ai_on email_on whatsapp_on client_scope',
-    team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to level jobs grid_cell'
+    team_roles: 'slug name is_admin position created_at access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to level jobs grid_cell'
   };
   var LIVE_FNS = {
 
@@ -2726,7 +2726,8 @@
     sessSeq += 1;
 
     var sid = window.__sessionMine || ('5e55' + ('0000' + sessSeq).slice(-4) + '-0000-4000-8000-' + ('000000000000' + Date.now()).slice(-12));
-    var claims = btoa(JSON.stringify({ sub: uidOf(email), session_id: sid })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+
+    var claims = btoa(JSON.stringify({ sub: uidOf(email), session_id: sid, amr: amr || [] })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
     var s = { user: { id: uidOf(email), email: email }, amr: amr || [], access_token: 'eyJhbGciOiJIUzI1NiJ9.' + claims + '.at-' + sessSeq, refresh_token: 'rt-' + sessSeq };
     SESS[s.refresh_token] = s;
     return s;
@@ -14619,17 +14620,26 @@ function opsCodeRange(cid, period, ty, src, seq) {
           .map(function (x) { return { id: x.id, device: x.device, created_at: x.created_at, last_at: x.last_at, mine: x.id === window.__sessionMine }; }))) }, error: null });
       }
       var ssMe = opsMe();
+      var ssGone = function () {
+        var had = (DB.passkeys || []).length;
+        DB.passkeys = (DB.passkeys || []).filter(function (x) { return String(x.owner || '').toLowerCase() !== ssKey; });
+        var n = had - DB.passkeys.length;
+        if (n) window.__persist();
+        return n;
+      };
 
       if (name === 'team_sessions_end_all') {
         if (!ssMe) return ssNo('denied');
         if (ssMe.id === ssRow.id || String(ssMe.email || '').toLowerCase() === ssKey) return ssNo('own-account');
         if (ssRow.system) return ssNo('system-account');
         if (ssRow.is_admin && !ssMe.is_admin) return ssNo('admin-only');
-        if (!ssList.length) return ssNo('none');
+
+        var ssPk = ssGone();
+        if (!ssList.length && !ssPk) return ssNo('none');
         ssAll[ssKey] = [];
         DB.activity_log.push({ id: nid('a'), actor: ssMe.name, action: 'team.changed', subject: 'Signed-in devices',
-          detail: ssRow.name + ' was signed out on ' + ssList.length + (ssList.length === 1 ? ' device.' : ' devices.'), created_at: new Date().toISOString() });
-        return Promise.resolve({ data: { ok: true, ended: ssList.length }, error: null });
+          detail: ssRow.name + ' was signed out on ' + ssList.length + (ssList.length === 1 ? ' device' : ' devices') + (ssPk ? ', and their passkeys were removed.' : '.'), created_at: new Date().toISOString() });
+        return Promise.resolve({ data: { ok: true, ended: ssList.length, passkeys: ssPk }, error: null });
       }
       if (ssRow.system && (!ssMe || ssMe.id !== ssRow.id)) return ssNo('system-account');
 
@@ -14638,9 +14648,10 @@ function opsCodeRange(cid, period, ty, src, seq) {
       var ssHit = ssList.filter(function (x) { return x.id === args.p_session; })[0];
       if (!ssHit) return ssNo('not-found');
       ssAll[ssKey] = ssList.filter(function (x) { return x !== ssHit; });
+      var ssPk1 = ssGone();
       DB.activity_log.push({ id: nid('a'), actor: ssMe.name, action: 'team.changed', subject: 'Signed-in devices',
-        detail: ssRow.name + ' was signed out on ' + ssHit.device + ' (' + String(ssHit.id).slice(0, 6) + ').', created_at: new Date().toISOString() });
-      return Promise.resolve({ data: { ok: true }, error: null });
+        detail: ssRow.name + ' was signed out on ' + ssHit.device + ' (' + String(ssHit.id).slice(0, 6) + ')' + (ssPk1 ? ', and their passkeys were removed.' : '.'), created_at: new Date().toISOString() });
+      return Promise.resolve({ data: { ok: true, passkeys: ssPk1 }, error: null });
     }
 
     if (name === 'client_entities_removed' || name === 'client_entity_delete') {
@@ -24829,6 +24840,8 @@ function opsCodeRange(cid, period, ty, src, seq) {
         if (repend) sx.status = 'pending';
         sx.updated_at = spNow.toISOString();
         if (args.p_form) { var uf = DB.supplier_forms.filter(function (f) { return f.id === args.p_form && f.supplier_id === sx.id && f.submitted_at; })[0]; if (uf) { uf.used_at = uf.used_at || spNow.toISOString(); uf.used_by = uf.used_by || spMe.id; } }
+
+        if (args.p_form && uf && sx.bank_changed_by_id === spMe.id && ['payee_name', 'bank_name', 'bank_account'].every(function (k) { return String(sx[k] == null ? '' : sx[k]) === String((uf.answers || {})[k] == null ? '' : uf.answers[k]); })) sx.bank_changed_by_id = null;
         if (moved.length) DB.activity_log.unshift({ id: nid('al'), actor: spMe.name, action: 'supplier.edited', subject: sx.name, detail: sx.code + ' · ' + moved.join(', ') + (repend ? ' · Active → Pending until approved again' : ''), created_at: spNow.toISOString() });
         return spOk({ repending: repend, supplier: spJson(sx, payView) });
       }
