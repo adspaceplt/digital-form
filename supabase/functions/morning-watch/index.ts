@@ -32,6 +32,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const text = (v: unknown, n: number) => String(v ?? '').replace(/\r/g, '').trim().slice(0, n);
@@ -170,7 +171,7 @@ Deno.serve(async (req) => {
 
   if (body && body.action === 'refresh') {
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
     const r = await db.rpc('morning_watch_refresh');
     if (r.error) return json({ error: 'needs-update' }, 200, origin);
     const got = (r.data || {}) as Record<string, unknown>;

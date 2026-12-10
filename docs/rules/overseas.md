@@ -42,5 +42,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-22 and read before the 
   Overseas approval (`abroad_days`, 14, 1 to 30, and the reminder hours,
   Business settings). An
   approval covers any country until its day. A VPN or roaming data reads as
-  where it exits; an edge function reads as where it runs (Singapore for a
-  colleague here). The stand-in reads `window.__country` (Malaysia unset).
+  where it exits. An edge function acting as the caller relays the caller's
+  country beside the relay secret (`_shared/caller.ts` `callerPlace`,
+  `x-adspace-country`), which `request_country()` reads first; nothing
+  relayed without the secret is read (2026-12-10, `tests/accessholdsql.js`,
+  `tests/callerfn.js`). The stand-in reads `window.__country` (Malaysia unset).

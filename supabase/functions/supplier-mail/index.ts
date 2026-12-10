@@ -92,6 +92,7 @@ import { moduleOff } from '../_shared/module.ts';
 import { resend, sender, queue } from '../_shared/mail.ts';
 import { renderMail } from '../_shared/mailrender.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 /* Who each email is from and where its replies go (EVERY EMAIL IN
@@ -180,7 +181,7 @@ Deno.serve(async (req) => {
     return json({ error: 'bad-request' }, 400, origin);
   }
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
 
   if (body.preview === true) {
     const prep = await db.rpc('supplier_email_prepare', { p_supplier: supplier, p_purpose: purpose, p_document: document });
@@ -265,7 +266,7 @@ async function clientMail(req: Request, body: Record<string, any>, origin: strin
     return json({ error: 'bad-request' }, 400, origin);
   }
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   const prep = await db.rpc('client_email_prepare', { p_kind: kind, p_ref: ref, p_contact: contact });
   if (prep.error) return json({ error: 'needs-update' }, 200, origin);
   const p = (prep.data || {}) as Record<string, any>;
@@ -296,7 +297,7 @@ async function clientMail(req: Request, body: Record<string, any>, origin: strin
   if (kind === 'quotation') {
     const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
     const asker = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerHeaders(req, svc)) } } });
+      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerHeaders(req, svc)), ...(await callerPlace(req)) } } });
     const link = await asker.rpc('quotation_link', { p_id: ref });
     const key = link.error ? '' : String(((link.data || {}) as Record<string, unknown>).key || '');
     if (key) quoteUrl = (await PORTAL()) + '/quote/?q=' + encodeURIComponent(key);
@@ -353,7 +354,7 @@ async function manualMail(req: Request, body: Record<string, any>, origin: strin
   }
   if (body.preview === true) {
     const pv = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
     const r = await pv.rpc('email_new_prepare', { p_audience: audience, p_client: client, p_supplier: supplier, p_to: String(body.to || ''),
       p_subject: String(body.subject || ''), p_body: String(body.body || '') });
     if (r.error) return json({ error: 'needs-update' }, 200, origin);
@@ -365,7 +366,7 @@ async function manualMail(req: Request, body: Record<string, any>, origin: strin
   const file = fileOf(body.file);
   if (file === 'bad-file' || file === 'too-big') return json({ error: file }, 200, origin);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   const ccs = Array.isArray(body.ccs) ? body.ccs.filter((x: unknown) => typeof x === 'string').slice(0, 6) : [];
   const begun = await db.rpc('email_new_begin', { p_audience: audience, p_client: client, p_supplier: supplier, p_template: template,
     p_to: String(body.to || ''), p_ccs: ccs, p_subject: String(body.subject || ''), p_body: String(body.body || ''),
@@ -403,7 +404,7 @@ async function feedbackMail(req: Request, body: Record<string, any>, origin: str
     if (!uuid.test(request)) return json({ error: 'bad-request' }, 400, origin);
   } else if (!uuid.test(client) || !['quick', 'review'].includes(kind)) return json({ error: 'bad-request' }, 400, origin);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   if (request) {
     const ag = await db.rpc('feedback_mail_again', { p_id: request });
     if (ag.error) return json({ error: 'needs-update' }, 200, origin);
@@ -467,7 +468,7 @@ async function quoteAskMail(req: Request, body: Record<string, any>, origin: str
   const id = String(body.quotation || '');
   if (!uuid.test(id)) return json({ error: 'bad-request' }, 400, origin);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   if (body.preview === true) {
     const fields = Array.isArray(body.fields) ? body.fields.filter((x: unknown) => typeof x === 'string').slice(0, 8) : [];
     const r = await db.rpc('quote_details_words', { p_id: id, p_fields: fields, p_note: body.note ? String(body.note) : null, p_due: null, p_channel: 'email' });

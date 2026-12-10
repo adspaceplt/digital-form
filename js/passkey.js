@@ -330,11 +330,36 @@
   }
   function shut() { window.ADspaceSheet.close(); }
 
+  /* A passkey is added only on a sign-in that proved an emailed code in
+     the last fifteen minutes: otherwise the code is sent and asked here
+     first (`ADspaceAdmin.reprove`), so a device signed in long ago adds none. */
+  function proved() {
+    return db.auth.getSession().then(function (r) {
+      var s = r && r.data && r.data.session, amr = [];
+      /* The sign-in's methods, as its token carries them (`amr`). */
+      try {
+        var part = String((s && s.access_token) || '').split('.')[1] || '';
+        amr = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4))).amr || [];
+      } catch (e) { amr = []; }
+      var since = Math.floor(Date.now() / 1000) - 900;
+      var fresh = Array.isArray(amr) && amr.some(function (a) {
+        return a && (a.method === 'otp' || a.method === 'magiclink') && +a.timestamp >= since;
+      });
+      if (fresh) return null;
+      return window.ADspaceAdmin.reprove(s && s.user && s.user.email, 'Enter it to add a passkey.');
+    });
+  }
   function add() {
     var b = $('pkAdd');
     b.disabled = true;
     say('pkMsg', '');
-    db.auth.registerPasskey().then(function (r) {
+    proved().then(function (err) {
+      if (err) { b.disabled = false; if (err !== 'cancelled') say('pkMsg', err); return null; }
+      return register(b);
+    }).catch(function () { b.disabled = false; say('pkMsg', 'Not added. Please try again.'); });
+  }
+  function register(b) {
+    return db.auth.registerPasskey().then(function (r) {
       b.disabled = false;
       if (r && r.error) { if (!cancelled(r.error)) say('pkMsg', said(r.error, 'add')); return; }
       load(function () { say('pkMsg', 'Added. Next time, sign in with a passkey.', 'ok'); });

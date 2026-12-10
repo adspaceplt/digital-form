@@ -30,6 +30,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* The answer once ready, the connection held open by a space every few
    seconds meanwhile (JSON allows leading whitespace). */
@@ -146,7 +147,7 @@ Deno.serve(async (req) => {
   const notes = scrub(text(body && body.notes, 2000));
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
   /* Its prompts from the template store, before a press is counted. */
   let P: Record<string, string>;
   try { P = await prompts(db, [SYSTEM]); }
@@ -198,7 +199,10 @@ Deno.serve(async (req) => {
     const t = answer ? tidy(answer, numbersOf(figures)) : null;
     if (!t || !t.whole) { await done(false); return { error: Date.now() - started > 120000 ? 'ai-slow' : 'ai-incomplete' }; }
     const analysis = { ...t.out, dropped: t.dropped, notes: notes || null };
-    const saved = await db.rpc('analytics_read_save', { p_press: pressId, p_period: period, p_figures: figures,
+    /* Filed by this function alone, as the colleague whose press it is
+       (SECURITY LOWS F): the database reads the press for who. */
+    const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const saved = await svc.rpc('analytics_read_save', { p_press: pressId, p_period: period, p_figures: figures,
       p_analysis: analysis, p_model: usedModel });
     const row = (saved.data || {}) as Record<string, unknown>;
     if (saved.error || row.error) { await done(false); return { error: saved.error ? 'needs-update' : String(row.error) }; }

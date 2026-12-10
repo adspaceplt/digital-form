@@ -340,8 +340,10 @@
   }
 
   /* ---- The editor -------------------------------------------------------- */
-  var KIND_FIELDS = { quote: 'quote', feedback: 'feedback', client: 'client', invoice: 'invoice', free: 'free', supplier: 'supplier', 'creator-details': 'creator-details', 'creator-booking': 'creator-booking', code: 'code', candidate: 'candidate' };
-  function fieldsOf(kind) { return st.fields[KIND_FIELDS[kind]] || []; }
+  /* A template's fields are the database's list under its own kind
+     (template_fields_all): no second map here, which once left the team
+     reminders, payments and signing with none, refusing every field. */
+  function fieldsOf(kind) { return (st.fields && st.fields[kind]) || []; }
   var last = null;
 
   function edit(item, btn) {

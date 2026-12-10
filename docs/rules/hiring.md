@@ -401,9 +401,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   emails", "the process should be continued, just to show an alert"): the
   invitation, confirmation, time changed, cancellation, thank-you and new decision date,
   both outcomes, an offer or contract sent and sent again, its confirmation
-  and its expiry. Their words are `hiring_email_templates` (Settings,
-  Messages: Candidate email templates; `team.settings`; each with its own
-  switch; fields `template_fields('candidate')`; seeded with hiring-mail's
+  and its expiry. Their words are `templates` rows `candidate.<kind>`, a
+  save adding the next version live from today, each switch kept in
+  `hiring_email_templates` until r16 (release 13.4, 2026-12-10; Settings,
+  Messages: Candidate email templates; `team.settings`; fields `template_fields('candidate')`; seeded with hiring-mail's
   words, byte for byte, `tests/hiringmailfn.js`), filled by hiring-mail
   (`fill`: a field left empty on its own paragraph leaves with it). A step's
   email goes only while `hiring_mail_gate` reads the portal's Email,

@@ -43,7 +43,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   colleague holding it; backfilled only where one colleague holds the name
   (2026-11-28, `colleagueidsql`, `owneridsql`). Every "by whom" name column
   keeps its `{column}_id` beside it, stamped by `whom_ids` (the trigger's
-  arguments are its pairs) from the caller alone; a new one joins its
+  arguments are its pairs) from the caller alone (an id a colleague's write gives is kept only where it is their own; the database's own writes keep theirs); a new one joins its
   table's trigger in the same push, and a page shows it through
   `ADspaceAdmin.whoIs(id, name)` (`whomidsql`). A page's own Activity line
   takes the caller's id whatever it wrote (`activity_log_stamp`; 2026-11-29,
@@ -123,6 +123,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   (security audit 2026-11-09: a colleague at Work filed approvals as the
   client's and stored any profile link); a post's `round` moves only by
   the database (`posts_round_guard`, run as the caller).
+- What an edge function files for a colleague (an AI result, a send's outcome, a Bukku invoice) is filed by a function closed to `authenticated` and granted to `service_role`, acting for them by `act_as(member id)`, the id read as the caller or from the press they made, never the page's word (SECURITY LOWS F, 2026-12-10).
 - A trigger that calls a function closed to `authenticated` is security
   definer itself (2026-11-09: the creator and campaign ID triggers called
   `id_take` as the colleague, so adding either failed).

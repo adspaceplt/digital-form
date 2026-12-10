@@ -48,6 +48,7 @@ import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { prompts, promptRefusal } from '../_shared/prompts.ts';
 import { agency, agencyProfile, zoneDay } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 /* A Business setting as app_setting(key, at) answers it: the newest row
    from on or before the day (app_settings_read lists them by key and day).
@@ -299,7 +300,7 @@ Deno.serve(async (req) => {
   };
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+    { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
 
   const may = await db.rpc('allowed', { p_section: 'clients.brand', p_level: 'view' });
   if (may.error || may.data !== true) return json({ error: 'denied' }, 200, origin);
@@ -671,7 +672,10 @@ Deno.serve(async (req) => {
       .slice(0, 15);
     basis.web_searches = searches;
 
-    const saved = await db.rpc('brand_analysis_save', { p_press: pressId, p_analysis: analysis, p_sources: sources,
+    /* Filed by this function alone, as the colleague whose press it is
+       (SECURITY LOWS F): the database reads the press for who. */
+    const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const saved = await service.rpc('brand_analysis_save', { p_press: pressId, p_analysis: analysis, p_sources: sources,
       p_basis: basis, p_hypothesis: hypothesis, p_model: usedModel });
     const row = (saved.data || {}) as Record<string, unknown>;
     if (saved.error || row.error) { await done(false); return { error: saved.error ? 'needs-update' : String(row.error) }; }

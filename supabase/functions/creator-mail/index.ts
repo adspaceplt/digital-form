@@ -53,6 +53,7 @@ import { renderMail, CREATOR_ACTIONS as ACTIONS } from '../_shared/mailrender.ts
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';
 import { cors, json as cjson } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 function secret(name: string): string { return (Deno.env.get(name) ?? '').trim(); }
 const PORTAL = async () => (secret('PORTAL_URL') || portalUrl(await agencyProfile())).replace(/\/+$/, '');
@@ -217,7 +218,7 @@ Deno.serve(async (req) => {
   /* Settings' check, as the colleague: the sheet's headers and what each holds. */
   if (body.action === 'check') {
     const me = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+      { global: { headers: { Authorization: req.headers.get('Authorization') ?? '', ...(await callerPlace(req)) } } });
     const g = await me.rpc('creator_sheet_get');
     if (g.error) return cjson({ error: 'needs-update' }, 200, origin);
     if (!g.data || g.data.error) return cjson({ error: (g.data && g.data.error) || 'denied' }, 200, origin);

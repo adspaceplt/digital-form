@@ -198,7 +198,8 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (the seven creator emails), Candidate email templates (the thirteen candidate
   emails, each with its own switch, `hiring_email_templates`, 2026-11-21)
   and Sign-in and codes (Verification code, the one
-  email every code the portal sends goes out in, `code_email_template`,
+  email every code the portal sends goes out in, `templates` rows `code`
+  and `code.foot` (the fine print, may be empty; release 13.5, 2026-12-10),
   its fields {name}, {code}, {minutes}, {purpose}, {code} never in the
   subject, read by `quote-request` and `hiring-mail` through
   `_shared/mail.ts` `codeEmail`, 2026-11-17, SEAL-SPEC decision 9; and
@@ -209,8 +210,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   reads only the opened recipient's lists. Each template saves through its
   own function, and one editor (`#mtEdSheet`): the words at the left, the
   email as it reads at the right (stacked under 720), the sender's fields
-  from `template_fields_all()` as chips inserting at the caret, a field it
-  cannot fill marked as it is typed; no test email (Send test to me
+  from `template_fields_all()` as chips inserting at the caret, read under
+  the template's own kind (no second map on the page; `tests/settings.js`),
+  a field it cannot fill marked as it is typed; no test email (Send test to me
   removed, the user, 2026-11-10; `2026-11-10-template-test-email-removed.sql`).
 - Every email the portal sends is in English alone, whatever the
   recipient's or client's language (the user, 2026-11-28: "email we only

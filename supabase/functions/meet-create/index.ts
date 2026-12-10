@@ -29,6 +29,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile } from '../_shared/agency.ts';
+import { callerPlace } from '../_shared/caller.ts';
 
 const CAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
@@ -127,7 +128,7 @@ Deno.serve(async (req) => {
       return json({ error: 'bad_span' }, 400, origin);
     }
     const asker = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-      { global: { headers: { Authorization: auth } } });
+      { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
     const may = await asker.rpc('hiring_busy_may');
     if (may.error || !may.data || (may.data as Record<string, unknown>).error) return json({ error: 'denied' }, 200, origin);
     const t = await googleToken();
@@ -147,7 +148,7 @@ Deno.serve(async (req) => {
      decides whether this person may work this month, as it does for every
      other write on it. */
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!,
-    { global: { headers: { Authorization: auth } } });
+    { global: { headers: { Authorization: auth, ...(await callerPlace(req)) } } });
   const prep = await db.rpc(PREP, { [KEY]: eid });
   if (prep.error) return json({ error: 'denied', detail: prep.error.message }, 200, origin);
   const m = prep.data as Record<string, string | number | null>;
