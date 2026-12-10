@@ -56,7 +56,16 @@ begin
   end if;
 end $$;
 
-drop function if exists public.client_billing(uuid[]);
+-- Dropped first while it still answers the typed copies: a changed return
+-- cannot be replaced in place.
+do $$
+begin
+  if exists (select 1 from pg_proc p
+              where p.oid = to_regprocedure('public.client_billing(uuid[])')
+                and pg_get_function_result(p.oid) like '%bill_contact_email%') then
+    drop function public.client_billing(uuid[]);
+  end if;
+end $$;
 create or replace function public.client_billing(p_ids uuid[] default null)
 returns table (id uuid, legal_name text, company_no text, company_no_old text, tin text,
                sst_no text, bill_contact_id uuid, finance_email text, billing_address text,

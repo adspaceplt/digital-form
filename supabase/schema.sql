@@ -9109,8 +9109,7 @@ end $$;
 drop function if exists public.client_billing(uuid[]);
 create or replace function public.client_billing(p_ids uuid[] default null)
 returns table (id uuid, legal_name text, company_no text, company_no_old text, tin text,
-               sst_no text, bill_contact_id uuid, bill_contact text, bill_contact_email text,
-               bill_contact_phone text, finance_email text, billing_address text,
+               sst_no text, bill_contact_id uuid, finance_email text, billing_address text,
                billing_missing text[])
 language sql stable security definer set search_path = public as $$
   select c.id,
@@ -9120,9 +9119,6 @@ language sql stable security definer set search_path = public as $$
          case when p.bill then c.tin end,
          case when p.bill then c.sst_no end,
          case when p.bill then c.bill_contact_id end,
-         case when p.bill then c.bill_contact end,
-         case when p.bill then c.bill_contact_email end,
-         case when p.bill then c.bill_contact_phone end,
          case when p.bill then c.finance_email end,
          case when p.bill or p.docs then c.billing_address end,
          array_remove(array[
@@ -106420,37 +106416,16 @@ begin
   end if;
 end $$;
 
-drop function if exists public.client_billing(uuid[]);
-create or replace function public.client_billing(p_ids uuid[] default null)
-returns table (id uuid, legal_name text, company_no text, company_no_old text, tin text,
-               sst_no text, bill_contact_id uuid, finance_email text, billing_address text,
-               billing_missing text[])
-language sql stable security definer set search_path = public as $$
-  select c.id,
-         case when p.bill or p.docs then c.legal_name end,
-         case when p.bill then c.company_no end,
-         case when p.bill then c.company_no_old end,
-         case when p.bill then c.tin end,
-         case when p.bill then c.sst_no end,
-         case when p.bill then c.bill_contact_id end,
-         case when p.bill then c.finance_email end,
-         case when p.bill or p.docs then c.billing_address end,
-         array_remove(array[
-           case when coalesce(btrim(c.legal_name), '') = '' then 'legal_name' end,
-           case when coalesce(btrim(c.company_no), '') = '' then 'company_no' end,
-           case when not exists (select 1 from public.client_contacts k
-                                  where k.client_id = c.id and k.archived_at is null
-                                    and (k.id = c.bill_contact_id or k.is_primary))
-                then 'bill_contact_id' end,
-           case when coalesce(btrim(c.billing_address), '') = '' then 'billing_address' end], null)
-    from public.clients c,
-         (select public.allowed('clients.billing', 'view') as bill,
-                 public.register_may('client', 'work') as docs,
-                 public.allowed('clients', 'view') as cv) p
-   where (p.bill or p.docs or p.cv)
-     and (p_ids is null or c.id = any(p_ids))
-     and public.client_seen(c.id, 'view')
-$$;
+-- Dropped first while it still answers the typed copies: a changed return
+-- cannot be replaced in place.
+do $$
+begin
+  if exists (select 1 from pg_proc p
+              where p.oid = to_regprocedure('public.client_billing(uuid[])')
+                and pg_get_function_result(p.oid) like '%bill_contact_email%') then
+    drop function public.client_billing(uuid[]);
+  end if;
+end $$;
 revoke all on function public.client_billing(uuid[]) from public, anon;
 grant execute on function public.client_billing(uuid[]) to authenticated;
 
