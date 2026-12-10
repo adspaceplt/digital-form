@@ -191,6 +191,16 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   taken; `creatorMatches`); the links are then made as Link only makes
   them (2026-11-11, the user: "yes link").
   Secrets `BUKKU_TOKEN`, `BUKKU_SUBDOMAIN` (Supabase only).
+  Every call to Bukku is paced by its own answer (QR, 2026-12-10: the
+  night of 9 Dec read every bill whole and Bukku answered 429 Too Many
+  Attempts. to every read after; Bukku publishes no figure): `bukku()`
+  keeps `X-RateLimit-Remaining` and waits for the window to turn with four
+  or fewer left; a 429 waits for `Retry-After` and is tried once more
+  where the wait fits (`pace.cap`: a press 8 seconds, the nightly run 20),
+  else ends `bukku-busy` (`ADspaceWords.line.bukkuBusy`, every map of
+  Bukku's refusals). The nightly run takes `bukku-busy` as partly read:
+  it stops, its beat ok with the detail said, what is left read at the
+  next run; a real error still fails it.
 - Overdue invoices (`js/invoices.js`, `2026-10-28-overdue-invoice-reminders.sql`;
   the user, 2026-10-28: "pull those overdues data from bukku and inside
   Portal and selectively send by users", Bukku's own reminder "fully bukku

@@ -486,6 +486,7 @@
     'bukku-not-set-up': W.line.bukkuNotSetUp,
     'bukku-token': W.line.bukkuDown,
     'bukku-unreachable': W.line.bukkuNoAnswer,
+    'bukku-busy': W.line.bukkuBusy,
     'bukku-refused': W.line.bukkuRefused,
     'not-found': 'No Bukku bill has this number. Check the number, then try again.',
     'no-bill': 'This bill is no longer in Bukku. Read the bills from Bukku, then try again.',
