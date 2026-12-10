@@ -199,8 +199,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   where the wait fits (`pace.cap`: a press 8 seconds, the nightly run 20),
   else ends `bukku-busy` (`ADspaceWords.line.bukkuBusy`, every map of
   Bukku's refusals). The nightly run takes `bukku-busy` as partly read:
-  it stops, its beat ok, "Partly read" its detail, what is left read at the
-  next run; a real error still fails it.
+  it stops, its beat ok and `partly` (`job_beat`'s `p_partly`), "Partly
+  read" its detail; a real error still fails it. A night not read whole is
+  tried again (QR, 2026-12-10: "You should have a fallback."): the same
+  hourly job acts where `bukku_nightly_due(6)`, the agency's 00:30 and each
+  hour to 06:30 while tonight's beat (since the agency's midnight) is
+  missing, failed or partly read, never after a complete run; `jobs_watch`
+  reads tonight's beat alone and names a night failed or partly read at its
+  last try (`2026-12-10-bukku-nightly-retried.sql`, `tests/bukkunightsql.js`).
 - Overdue invoices (`js/invoices.js`, `2026-10-28-overdue-invoice-reminders.sql`;
   the user, 2026-10-28: "pull those overdues data from bukku and inside
   Portal and selectively send by users", Bukku's own reminder "fully bukku
