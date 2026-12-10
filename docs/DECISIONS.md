@@ -13088,3 +13088,8 @@ QR, 10 Dec 2026 (phone): Messages › Email templates › Team › Daily reminde
 ### 2026-12-10 · Candidate emails on templates (audit 2 release 13.4)
 
 The sixteen candidate emails move into `templates` as `candidate.<kind>` (`2026-12-10-candidate-emails-on-templates.sql`), version 1 live from each one's last saved day. Each send switch stays in `hiring_email_templates` until r16. The list, the save and `hiring_mail_gate` read the version in force; the gate runs as the service role for hiring-mail, so it reads through `template_in_force`, never `template_render`, which refuses a caller with no colleague. Held by `candidateemailtplsql`.
+
+
+### 2026-12-10 · Code email on templates (audit 2 release 13.5)
+
+The verification code email moves into `templates` as `code` (subject and message) and `code.foot` (the fine print as its body, empty where cleared, as 13.2 allowed) (`2026-12-10-code-email-on-templates.sql`). The editor's read and save keep their keys, refusals and entry; `code_email_template_read`, the service role's for hiring-mail, quote-request and doc-sign, reads the version in force through `template_in_force`. Held by `codeemailtplsql`.
