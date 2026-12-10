@@ -588,7 +588,9 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Creator portal (`creator/`, `js/creator.js`):
   - Signs in with an eight-character code (`creators.access_code`, 31-character
     alphabet), carried in the link and kept in `localStorage`. Reset in the
-    record. Typed, it is a box a character (`js/otp.js`, `data-otp-chars`
+    record at Creators Work alone (`reset_creator_code`, `not-allowed`); a
+    booking sent on WhatsApp, which carries it, needs Creators read
+    (`wa_may_send` `creator`; SECURITY MEDIUMS C, 2026-12-10). Typed, it is a box a character (`js/otp.js`, `data-otp-chars`
     alnum; the user, 2026-11-22), in capitals, a deletion emptying the last;
     pasted as printed, `7K2M-9PQR`, the dash is dropped and never sent. Its eighth character, typed or
     pasted, checks it with no press (`js/otp.js`'s Enter on a whole code, the page's one check; Forget this device empties the field; the same code is not sent

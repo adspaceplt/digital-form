@@ -50,6 +50,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   (`mail_retention`). A new sender, queue or copy joins the table below in
   the push that builds it; `tests/sendguard.js` fails one that skips its
   log, and a copy of a link or reference joins its NOT_A_MESSAGE list.
+- A copy's live link (feedback, details form, quotation) reaches Messages
+  only for a colleague who may hand that link out from its record; anyone
+  else reads the words with `[Link not shown]` in its place (`wa_messages`;
+  SECURITY MEDIUMS C, 2026-12-10). A new copy carrying a link joins that list.
 
   | Send | To | Log | Messages |
   |---|---|---|---|
