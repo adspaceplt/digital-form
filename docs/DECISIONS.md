@@ -13063,3 +13063,7 @@ The empty-field choice (left to this release by the coordinator): a legal note o
 ### 2026-12-10 · Creator emails on templates (audit 2 release 13.3)
 
 The seven creator emails move into `templates` as `creator.<purpose>` (`2026-12-10-creator-emails-on-templates.sql`), version 1 live from each one's last saved day. Each send switch (`on_send`) and Details to review's finance address (`to_email`) stay in `creator_email_templates` with the row's last saved time and author, as QR's r13 proposal keeps them out until r16 (one switch per send); its subject and body are read by nothing. The list, the save (every row checked before any is written, a switch alone adding no version) and both senders (`creator_mail_queue`, `creator_mail_job`) read the version in force. Held by `creatoremailtplsql`.
+
+### 2026-12-10 · Candidate emails on templates (audit 2 release 13.4)
+
+The sixteen candidate emails move into `templates` as `candidate.<kind>` (`2026-12-10-candidate-emails-on-templates.sql`), version 1 live from each one's last saved day. Each send switch stays in `hiring_email_templates` until r16. The list, the save and `hiring_mail_gate` read the version in force; the gate runs as the service role for hiring-mail, so it reads through `template_in_force`, never `template_render`, which refuses a caller with no colleague. Held by `candidateemailtplsql`.
