@@ -673,8 +673,8 @@ Deno.serve(async (req) => {
 
     /* Filed by this function alone, as the colleague whose press it is
        (SECURITY LOWS F): the database reads the press for who. */
-    const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const saved = await svc.rpc('brand_analysis_save', { p_press: pressId, p_analysis: analysis, p_sources: sources,
+    const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const saved = await service.rpc('brand_analysis_save', { p_press: pressId, p_analysis: analysis, p_sources: sources,
       p_basis: basis, p_hypothesis: hypothesis, p_model: usedModel });
     const row = (saved.data || {}) as Record<string, unknown>;
     if (saved.error || row.error) { await done(false); return { error: saved.error ? 'needs-update' : String(row.error) }; }
