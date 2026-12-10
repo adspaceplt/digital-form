@@ -247,6 +247,10 @@
   function keepFile(v, clientId, bytes) {
     var s3 = (window.ADSPACE_CONFIG || {}).s3;
     if (!v || !v.id || keptOf(v) || !s3 || !s3.privateInvoices || !bridge.putToS3 || !may('work')) return Promise.resolve(null);
+    /* The copy kept as sent is filed by the version's publisher, or Manage
+       (`sm_report_keep_file`): anyone else's download is drawn, not kept. */
+    var mine = me();
+    if (!may('manage') && !(mine && v.published_by_id && v.published_by_id === mine.id)) return Promise.resolve(null);
     if (keeping[v.id]) return keeping[v.id];
     var job = db.functions.invoke(s3.functionName || 'sign-upload', {
       body: { ext: 'pdf', clientId: clientId, size: bytes.length, private: true, purpose: 'report', versionId: v.id }
@@ -308,7 +312,7 @@
   /* Right after Publish: the version drawn from its frozen snapshot and kept. */
   function keepPublished(vid, clientId) {
     if (!vid) return Promise.resolve(null);
-    return db.from('sm_report_versions').select('id, published_at, file_key, file_at, snapshot').eq('id', vid).maybeSingle().then(function (x) {
+    return db.from('sm_report_versions').select('id, published_at, published_by_id, file_key, file_at, snapshot').eq('id', vid).maybeSingle().then(function (x) {
       if (x.error || !x.data) throw new Error(x.error ? x.error.message : 'not-found');
       var v = x.data;
       if (keptOf(v)) return null;
@@ -7040,7 +7044,7 @@
       say($('rhBulkMsg'), 'Downloading ' + i + ' of ' + rows.length + '…');
       /* A published report: the file kept as it went out. */
       var get = r.status === 'published'
-        ? db.from('sm_report_versions').select('id, version_no, published_at, withdrawn_at, file_key, file_at').eq('report_id', r.id).order('version_no', { ascending: false }).then(function (x) {
+        ? db.from('sm_report_versions').select('id, version_no, published_at, published_by_id, withdrawn_at, file_key, file_at').eq('report_id', r.id).order('version_no', { ascending: false }).then(function (x) {
             if (x.error) throw new Error(x.error.message);
             var live = (x.data || []).filter(function (v) { return !v.withdrawn_at; })[0];
             if (!live) throw new Error('no published version');
@@ -7066,7 +7070,7 @@
   function keptPdf(reportId) {
     return Promise.all([
       db.from('sm_reports').select('id, client_id, kind, title, period_start, period_end, brand_id, brand_name, status').eq('id', reportId).maybeSingle(),
-      db.from('sm_report_versions').select('id, version_no, published_at, withdrawn_at, file_key, file_at').eq('report_id', reportId).order('version_no', { ascending: false })
+      db.from('sm_report_versions').select('id, version_no, published_at, published_by_id, withdrawn_at, file_key, file_at').eq('report_id', reportId).order('version_no', { ascending: false })
     ]).then(function (got) {
       if (got[0].error || got[1].error || !got[0].data) throw new Error('not-found');
       var r = got[0].data;

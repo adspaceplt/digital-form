@@ -199,7 +199,10 @@ Deno.serve(async (req) => {
     const t = answer ? tidy(answer, numbersOf(figures)) : null;
     if (!t || !t.whole) { await done(false); return { error: Date.now() - started > 120000 ? 'ai-slow' : 'ai-incomplete' }; }
     const analysis = { ...t.out, dropped: t.dropped, notes: notes || null };
-    const saved = await db.rpc('analytics_read_save', { p_press: pressId, p_period: period, p_figures: figures,
+    /* Filed by this function alone, as the colleague whose press it is
+       (SECURITY LOWS F): the database reads the press for who. */
+    const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const saved = await svc.rpc('analytics_read_save', { p_press: pressId, p_period: period, p_figures: figures,
       p_analysis: analysis, p_model: usedModel });
     const row = (saved.data || {}) as Record<string, unknown>;
     if (saved.error || row.error) { await done(false); return { error: saved.error ? 'needs-update' : String(row.error) }; }
