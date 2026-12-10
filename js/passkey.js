@@ -334,16 +334,19 @@
      the last fifteen minutes: otherwise the code is sent and asked here
      first (`ADspaceAdmin.reprove`), so a device signed in long ago adds none. */
   function proved() {
-    return Promise.resolve(API.claims ? API.claims() : {}).then(function (c) {
+    return db.auth.getSession().then(function (r) {
+      var s = r && r.data && r.data.session, amr = [];
+      /* The sign-in's methods, as its token carries them (`amr`). */
+      try {
+        var part = String((s && s.access_token) || '').split('.')[1] || '';
+        amr = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4))).amr || [];
+      } catch (e) { amr = []; }
       var since = Math.floor(Date.now() / 1000) - 900;
-      var fresh = Array.isArray(c.amr) && c.amr.some(function (a) {
+      var fresh = Array.isArray(amr) && amr.some(function (a) {
         return a && (a.method === 'otp' || a.method === 'magiclink') && +a.timestamp >= since;
       });
       if (fresh) return null;
-      return db.auth.getSession().then(function (r) {
-        var email = r && r.data && r.data.session && r.data.session.user && r.data.session.user.email;
-        return window.ADspaceAdmin.reprove(email, 'Enter it to add a passkey.');
-      });
+      return window.ADspaceAdmin.reprove(s && s.user && s.user.email, 'Enter it to add a passkey.');
     });
   }
   function add() {
