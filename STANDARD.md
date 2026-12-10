@@ -41,8 +41,11 @@ section holds only what is true of the project as a whole.
 ### Open security findings
 - The whole-portal audit of 2026-12-10 (2bed043): none open; every High,
   Medium and Low is fixed and merged. Its follow-up pass is closed by Key
-  tries 2, Dependencies 1 and 2, Sign-out 2 and Audit follow-up tidy;
-  libraries and API keys wait for a later release. The details live in
+  tries 2, Dependencies 1 and 2, Sign-out 2, Audit follow-up tidy and
+  Keys and libraries (2026-12-11). Left with QR: the links Worker's key
+  set to the publishable key in Cloudflare, then the legacy anon and
+  service_role keys and the legacy JWT secret turned off in the
+  dashboard. The details live in
   QR's private report alone.
 - What every audit found and closed (2026-09-27, 2026-10-10,
   2026-10-16 and its second batch, 2026-11-07 and its 2026-11-09 run, the

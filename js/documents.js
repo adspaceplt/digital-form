@@ -1030,7 +1030,7 @@
         };
         document.head.appendChild(s);
       });
-    })).then(function () {
+    }).concat(window.ADspaceQR ? [window.ADspaceQR.load().catch(function () { throw new Error(window.ADspaceWords.line.pdfLib); })] : [])).then(function () {
       if (!window.PDFLib) throw new Error(window.ADspaceWords.line.pdfLib);
       return window.PDFLib;
     }).catch(function (e) { libWait = null; throw e; });

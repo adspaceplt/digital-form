@@ -196,14 +196,27 @@ class BukkuError extends Error {
    with four or fewer left the next call waits for the window to turn
    (`X-RateLimit-Reset`, else a minute from the window's first call). A
    429 waits for `Retry-After` (else a minute) and is tried once more where
-   that fits the wait allowed (`paceCap`: a press 8 seconds, the nightly
-   run its own time left); else it ends as `bukku-busy`, which the nightly
-   run takes as partly read, never as failed. */
-export const pace = { remaining: Infinity, limit: 0, windowAt: 0, resetAt: 0, cap: 8000 };
+   that fits the wait allowed (`pace.cap`: a press 8 seconds; the nightly
+   run, `pace.until`, its own time left); else it ends as `bukku-busy`,
+   which the nightly run takes as partly read, never as failed.
+   The rate allowed (BUKKU NIGHTLY RESUMED, 2026-12-11: every retry of 11
+   Dec spent its first 30 seconds in a burst, met the limit and waited for
+   nothing): `pace.learned` calls a minute, Bukku's `X-RateLimit-Limit`
+   where it sends one, else measured at a 429 as nine tenths of the calls
+   made in the minute before it (from ten calls up; a 429 met at the rate
+   learned takes it down a fifth). With a rate known, each call takes the
+   next slot of the minute (`pace.slots`), spread evenly, never a burst; the
+   nightly run keeps the rate for the next run (`bukku_night_save`) and
+   logs what it measured (`pace.seen`, `pace.hit`). */
+const WINDOW = 60000;
+export const pace = { remaining: Infinity, limit: 0, windowAt: 0, resetAt: 0, cap: 8000, until: 0,
+  learned: 0, slots: [] as number[], calls: 0, seen: null as any, hit: null as any };
+const capNow = () => (pace.until ? Math.max(0, pace.until - Date.now()) : pace.cap);
 export function paceRead(h: Headers, now = Date.now(), status = 200): void {
   const num = (k: string) => { const v = h.get(k); return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
   const rem = num('x-ratelimit-remaining'), lim = num('x-ratelimit-limit'), reset = num('x-ratelimit-reset'), ra = num('retry-after');
-  if (lim != null) pace.limit = lim;
+  if (rem != null || lim != null || reset != null || ra != null) pace.seen = { limit: lim, remaining: rem, reset, retry_after: ra, status };
+  if (lim != null) { pace.limit = lim; if (lim > 0) pace.learned = lim; }
   if (rem != null) {
     if (pace.limit && rem >= pace.limit - 1) pace.windowAt = now;
     pace.remaining = rem;
@@ -211,18 +224,37 @@ export function paceRead(h: Headers, now = Date.now(), status = 200): void {
   if (status === 429) {
     pace.remaining = 0;
     pace.resetAt = now + (ra != null ? ra * 1000 : reset != null ? Math.max(0, reset * 1000 - now) : 60000);
+    /* The rate learned from the calls of the minute before it. */
+    const made = pace.slots.filter((t) => t > now - WINDOW && t <= now).length;
+    if (!pace.hit) pace.hit = { calls: made, retry_after: ra, limit: lim };
+    if (lim == null) {
+      const was = pace.learned;
+      let next = made >= 10 ? Math.floor(made * 0.9) : 0;
+      if (was && (!next || next >= was)) next = Math.floor(was * 0.8);
+      if (next) pace.learned = Math.max(10, next);
+    }
   } else if (reset != null) pace.resetAt = reset * 1000;
-  else if (rem != null && rem <= 4) pace.resetAt = Math.max(pace.resetAt, (pace.windowAt || now) + 60000);
+  else if (rem != null && rem <= 4) pace.resetAt = Math.max(pace.resetAt, (pace.windowAt || now) + WINDOW);
 }
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function paceSlot(): Promise<void> {
   const now = Date.now();
-  if (pace.remaining <= 4 && pace.resetAt > now) {
-    const wait = pace.resetAt - now;
-    if (wait > pace.cap) throw new BukkuError('bukku-busy', 429, 'Too Many Attempts.');
-    await pause(wait);
-    pace.remaining = Infinity;
-  } else if (pace.resetAt && pace.resetAt <= now && pace.remaining <= 4) pace.remaining = Infinity;
+  while (pace.slots.length && pace.slots[0] <= now - WINDOW) pace.slots.shift();
+  let at = now;
+  if (pace.remaining <= 4 && pace.resetAt > now) at = pace.resetAt;
+  else if (pace.resetAt && pace.resetAt <= now && pace.remaining <= 4) pace.remaining = Infinity;
+  if (pace.learned > 0) {
+    const n = pace.slots.length;
+    if (n) at = Math.max(at, pace.slots[n - 1] + Math.ceil(WINDOW / pace.learned));
+    if (n >= pace.learned) at = Math.max(at, pace.slots[n - pace.learned] + WINDOW);
+  }
+  const wait = at - now;
+  if (wait > capNow()) throw new BukkuError('bukku-busy', 429, 'Too Many Attempts.');
+  pace.slots.push(at);
+  if (pace.slots.length > 1 && at < pace.slots[pace.slots.length - 2]) pace.slots.sort((a, b) => a - b);
+  pace.calls++;
+  if (wait > 0) await pause(wait);
+  if (pace.remaining <= 4 && pace.resetAt && pace.resetAt <= Date.now()) pace.remaining = Infinity;
   if (pace.remaining !== Infinity) pace.remaining--;
 }
 async function bukku(method: string, path: string, body?: unknown, again = false): Promise<any> {
@@ -252,7 +284,7 @@ async function bukku(method: string, path: string, body?: unknown, again = false
   if (res.headers) paceRead(res.headers, Date.now(), res.status);
   if (res.status === 429) {
     const wait = Math.max(0, pace.resetAt - Date.now());
-    if (!again && wait <= pace.cap) { await pause(wait); pace.remaining = Infinity; return bukku(method, path, body, true); }
+    if (!again && wait <= capNow()) { await pause(wait); pace.remaining = Infinity; return bukku(method, path, body, true); }
     throw new BukkuError('bukku-busy', 429, 'Too Many Attempts.');
   }
   if (res.status === 401 || res.status === 403) throw new BukkuError('bukku-token', res.status, 'refused');
@@ -718,12 +750,22 @@ async function billingAction(action: string, kind: string, id: string, body: Rec
 }
 
 /* The nightly run (pg_cron at 00:30 MYT, again each hour to 06:30 while
-   not complete), 100 seconds in all. Creators'
-   bills and the months' invoices go first, each with its share of the time,
-   then every held link is read again, the oldest first, in what is left:
-   at a few hundred links the reads took the whole run and the bills and
-   invoices none (audit 2026-11-15). The run writes a beat when it ends
-   (`job_beat`), which the admins' morning check reads. */
+   not complete), 100 seconds in all, in six steps: creators' bills, the
+   months' invoices, the history of invoices, bills and money out, then
+   every held link read again, the oldest first. A step not yet finished
+   shares the time left equally with the ones after it, so one that ends
+   early gives its time on (at a few hundred links the reads once took the
+   whole run and the bills and invoices none: audit 2026-11-15).
+   A retry carries on where the last run stopped (BUKKU NIGHTLY RESUMED,
+   2026-12-11: every retry of 11 Dec read the same 91 bills and 39 invoices
+   again and met Bukku's limit at the same point): tonight's progress
+   (`bukku_night_read`, `bukku_night_save`) holds each step finished, the
+   creators, months and links done, and each history kind's list of what
+   to read whole with how far it has read. The run is complete when every
+   step is; until then its beat is partly read and the hourly job tries
+   again. The run writes a beat when it ends (`job_beat`), which the
+   admins' morning check reads. */
+const NIGHT_STEPS = ['bills', 'months', 'invoice', 'bill', 'expense', 'links'];
 async function nightly(req: Request, origin: string | null): Promise<Response> {
   const svc = svcDb();
   const ok = await svc.rpc('wake_secret_ok', { p_given: req.headers.get('x-adspace-wake') || '' });
@@ -739,75 +781,132 @@ async function nightly(req: Request, origin: string | null): Promise<Response> {
     }
     return !!stop;
   };
-  const capWas = pace.cap;
-  pace.cap = 20000;
+  /* Tonight's progress; where the database cannot keep it (before its
+     migration) every run reads from the start, as before. */
+  const nr = await svc.rpc('bukku_night_read');
+  const keeps = !nr.error && !!nr.data && typeof nr.data === 'object';
+  const steps: Record<string, any> = keeps && nr.data.steps && typeof nr.data.steps === 'object' && !Array.isArray(nr.data.steps) ? nr.data.steps : {};
+  const was = keeps && nr.data.pace ? Number(nr.data.pace.learned) : 0;
+  if (was > 0 && !pace.learned) pace.learned = Math.floor(was);
+  const step = (k: string) => (steps[k] = steps[k] && typeof steps[k] === 'object' ? steps[k] : {});
+  const done = (k: string) => !!(steps[k] && steps[k].done);
+  let savedAt = 0;
+  const save = async (force = false) => {
+    if (!keeps || (!force && Date.now() - savedAt < 3000)) return;
+    savedAt = Date.now();
+    const s = await svc.rpc('bukku_night_save', { p_steps: steps,
+      p_pace: pace.learned ? { learned: pace.learned, at: new Date().toISOString() } : null });
+    if (s.error) console.error('bukku-sync: nightly progress not kept', s.error.message);
+  };
+  /* A step's end: the time left shared equally with the unfinished steps after it. */
+  const endOf = (k: string) => {
+    const left = NIGHT_STEPS.slice(NIGHT_STEPS.indexOf(k)).filter((x) => !done(x)).length || 1;
+    return Math.min(until, Date.now() + Math.floor(Math.max(0, until - Date.now()) / left));
+  };
+  /* Each of a step's items once a night: `seen` the ones done (or failed,
+     never tried again tonight); one Bukku cut short is tried at the next run. */
+  const each = async (k: string, items: any[], key: (x: any) => string, work: (x: any) => Promise<void>, what: string) => {
+    const st = step(k);
+    const seen = new Set<string>((Array.isArray(st.seen) ? st.seen : []).map(String));
+    const end = endOf(k);
+    let cut = false;
+    for (const x of items) {
+      const id = key(x);
+      if (seen.has(id)) continue;
+      if (stop || busy || Date.now() > end) { cut = true; break; }
+      try { await work(x); }
+      catch (e) {
+        console.error('bukku-sync: nightly ' + what, id, String((e as Error).message || e));
+        if (halt(e)) { cut = true; break; }
+      }
+      seen.add(id);
+      st.seen = Array.from(seen);
+      await save();
+    }
+    return !cut;
+  };
+  pace.until = until;
+  pace.hit = null;
+  const callsWere = pace.calls;
   try {
   /* Creators' bills (2026-11-09): each creator with a booking posted and not
-     yet read Paid, in the first 35 seconds. */
+     yet read Paid. */
   let bills = 0;
-  const due = await svc.rpc('creator_bills_due');
-  for (const d of ((due.data || []) as any[])) {
-    if (stop || busy || Date.now() > began + 35000) break;
-    try { const r = await creatorBills(String(d.creator), Number(d.contact)); if (!r.error) bills++; }
-    catch (e) {
-      console.error('bukku-sync: nightly bills', d.creator, String((e as Error).message || e));
-      if (halt(e)) break;
-    }
+  let due: any = { data: [], error: null };
+  if (!done('bills') && !stop && !busy) {
+    due = await svc.rpc('creator_bills_due');
+    const all = await each('bills', (due.data || []) as any[], (d) => String(d.creator), async (d) => {
+      const r = await creatorBills(String(d.creator), Number(d.contact)); if (!r.error) bills++;
+    }, 'bills');
+    if (all && !due.error) step('bills').done = true;
+    await save(true);
   }
-  /* Months not yet matched to their invoice (2026-11-10), up to 60 seconds. */
+  /* Months not yet matched to their invoice (2026-11-10). */
   let months = 0;
-  const mdue = stop || busy ? { data: [], error: null } : await svc.rpc('ops_month_invoices_due');
-  for (const m of ((mdue.data || []) as any[])) {
-    if (stop || busy || Date.now() > began + 60000) break;
-    try {
+  let mdue: any = { data: [], error: null };
+  if (!done('months') && !stop && !busy) {
+    mdue = await svc.rpc('ops_month_invoices_due');
+    const all = await each('months', (mdue.data || []) as any[], (m) => String(m.engagement), async (m) => {
       const found = await monthInvoices((m.contacts || []).map(Number), String(m.from), String(m.to));
       const t = await svc.rpc('ops_month_invoice_take', { p_engagement: m.engagement, p_invoices: found });
       if (!t.error) months++;
-    } catch (e) {
-      console.error('bukku-sync: nightly month', m.engagement, String((e as Error).message || e));
-      if (halt(e)) break;
-    }
+    }, 'month');
+    if (all && !mdue.error) step('months').done = true;
+    await save(true);
   }
   /* Payment patterns (2026-11-19): the invoices', every vendor's bills' and
-     the expenses' history (CASH FLOW, 2026-12-01), up to 84 seconds. */
+     the expenses' history (CASH FLOW, 2026-12-01), each carrying on from
+     where tonight's last run stopped. */
   let history = '';
-  const ends = { invoice: 70000, bill: 78000, expense: 84000 };
   for (const kind of ['invoice', 'bill', 'expense'] as const) {
     if (stop || busy) break;
-    try { const h = await payHistory(kind, began + ends[kind]); if (h.error) history = h.error; }
-    catch (e) {
+    if (done(kind)) continue;
+    try {
+      const h = await payHistory(kind, endOf(kind), step(kind), save);
+      if (h.error) history = h.error; else if (!h.more) step(kind).done = true;
+    } catch (e) {
       console.error('bukku-sync: nightly history', kind, String((e as Error).message || e));
-      if (halt(e)) break;
-      history = 'failed';
+      if (!halt(e)) history = 'failed';
     }
+    await save(true);
   }
   /* Every held link read again, the oldest first, in the time left. */
   const list = await svc.rpc('bukku_held_links');
   const rows = (list.data || []) as any[];
   let read = 0, failed = 0;
-  for (const l of rows) {
-    if (stop || busy || Date.now() > until) break;
-    try {
-      const cur = await contactOf(Number(l.contact_id));
-      if (!cur) { failed++; continue; }
-      const vals = valuesOf(cur), portal = l.portal || {};
-      const t = await take(null, l.kind, l.id, vals, await hashOf(vals), differs(portal, vals, portal.country === 'SG' ? 'SG' : 'MY'), 'read');
-      if (t.error) failed++; else read++;
-    } catch (e) {
-      console.error('bukku-sync: nightly', l.kind, l.id, String((e as Error).message || e));
-      if (halt(e)) { if (!busy) failed++; break; }
-      failed++;
-    }
+  if (!done('links') && !stop && !busy) {
+    const all = await each('links', rows, (l) => l.kind + ':' + l.id, async (l) => {
+      try {
+        const cur = await contactOf(Number(l.contact_id));
+        if (!cur) { failed++; return; }
+        const vals = valuesOf(cur), portal = l.portal || {};
+        const t = await take(null, l.kind, l.id, vals, await hashOf(vals), differs(portal, vals, portal.country === 'SG' ? 'SG' : 'MY'), 'read');
+        if (t.error) failed++; else read++;
+      } catch (e) {
+        if (!(e instanceof BukkuError && e.code === 'bukku-busy')) failed++;
+        throw e;
+      }
+    }, 'link');
+    if (all && !list.error) step('links').done = true;
+    await save(true);
   }
+  const linksSeen = new Set<string>((Array.isArray(step('links').seen) ? step('links').seen : []).map(String));
+  const left = rows.filter((l) => !linksSeen.has(l.kind + ':' + l.id)).length;
   const bad = stop || (list.error || due.error || mdue.error ? 'the database did not answer' : '') ||
     (history ? 'the payment history was not saved' : '');
+  const complete = NIGHT_STEPS.every(done);
+  /* What Bukku allowed, for the next night's pacing and for whoever reads the logs. */
+  console.log('bukku-sync: nightly pace', JSON.stringify({ calls: pace.calls - callsWere, seconds: Math.round((Date.now() - began) / 1000),
+    learned: pace.learned || null, headers: pace.seen, first_429: pace.hit, steps: NIGHT_STEPS.filter(done) }));
   /* Partly read is its own flag: the hourly job tries a night again to
-     06:30 while its beat is failed or partly read (BUKKU NIGHTLY RETRIED). */
+     06:30 while its beat is failed or partly read (BUKKU NIGHTLY RETRIED),
+     until every step is done. */
+  const partly = !bad && !complete;
   await svc.rpc('job_beat', { p_job: 'bukku-nightly', p_ok: !bad,
-    p_detail: bad || (busy ? 'Partly read; Bukku asked the portal to slow down' : null), p_partly: !bad && busy });
+    p_detail: bad || (partly ? (busy ? 'Partly read; Bukku asked the portal to slow down' : 'Partly read; the run ran out of time') : null), p_partly: partly });
   if (list.error) return json({ error: 'needs-update' }, 200, origin);
-  return json({ ok: true, read, failed, left: rows.length - read - failed, bills, months, history: history || 'ok', partly: busy }, 200, origin);
-  } finally { pace.cap = capWas; }
+  return json({ ok: true, read, failed, left, bills, months, history: history || 'ok', partly, done: NIGHT_STEPS.filter(done) }, 200, origin);
+  } finally { pace.until = 0; }
 }
 
 // ---- Creators to their Bukku contacts (2026-11-11) --------------------------
@@ -1501,8 +1600,9 @@ async function chartAccounts(): Promise<any> {
    Each run, in the time it is given: the documents dated in the last 62
    days and every invoice still owing (the new and the moving), then a whole
    read of those whose due date or paid day is not yet known and of those
-   that stopped owing since (paid, else voided: let go), twenty-four a run,
-   then one month further back until 24 months are held. Bukku keeps a
+   that stopped owing since (paid, else voided: let go), every one while
+   the run has time (a night's retry carrying on from where the last run
+   stopped), then one month further back until 24 months are held. Bukku keeps a
    paid day nowhere in its lists: a document read alone lists what was
    applied to it, and the latest is the day it was paid (`paidOn`). */
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -1751,12 +1851,19 @@ async function assetBillByNumber(number: string): Promise<boolean> {
   if (t.error) throw new Error('not kept: ' + t.error.message);
   return true;
 }
-export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: number): Promise<any> {
+/* `st` a night's progress for this kind (BUKKU NIGHTLY RESUMED,
+   2026-12-11), `keep` its save: the new and the moving are listed once a
+   night and what is to be read whole kept as a queue (`queue`, its cursor
+   `at`), the reads kept twenty at a time and wherever Bukku stops the run,
+   so the next run carries on from the cursor. A press passes neither and
+   lists afresh. */
+export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: number,
+  st: Record<string, any> = {}, keep: (force?: boolean) => Promise<void> = async () => {}): Promise<any> {
   const svc = svcDb();
   const today = todayMY(), from = monthStart(today, 24);
   /* Every vendor's bills (CASH FLOW, 2026-12-01): a creator's bill is kept
      too and counted once by its Bukku id (`payments_book`). */
-  const keep = (_c: number) => true;
+  const keepAll = (_c: number) => true;
   /* The chart's names, for a bill's or an expense's account. */
   const names = kind === 'invoice' ? undefined : await chartNames();
   const docOf2 = (x: any, whole = false) => docOf(x, whole, kind, names);
@@ -1768,72 +1875,111 @@ export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: nu
     if (t.error) throw new Error('not kept: ' + t.error.message);
     return Number((t.data && t.data.kept) || 0);
   };
-  let kept = 0;
-  /* The new and the moving: the last 62 days, and every invoice still owing. */
-  const listed = await listDocs(kind, `date_from=${addDay(today, -62)}&date_to=${today}`, keep, until);
-  const recent = await cleanDocs(kind, listed.rows, left, until);
   /* An invoice's own payment term where it carries no instalments (2026-12-01). */
   const termed = async (rows: any[]) => (kind === 'invoice' ? await withBukkuTerms(rows) : rows);
-  await termed(recent.rows);
-  const owing = new Set<number>();
-  const fresh = new Map<number, any>();
-  const add = (x: any) => { const d = docOf2(x); if (d) fresh.set(d.id, d); };
-  recent.rows.forEach(add);
-  if (kind === 'invoice') {
-    for (const ps of ['OUTSTANDING', 'OVERDUE']) {
-      const o = await listDocs(kind, `payment_status=${ps}`, keep, until);
-      await termed(o.rows);
-      for (const x of o.rows) { owing.add(Number(x.id)); add(x); }
+  let kept = 0;
+  if (!st.listed || !Array.isArray(st.queue)) {
+    /* The new and the moving: the last 62 days, and every invoice still
+       owing. A row listed with its lines is kept now; one listed without
+       them (a bill, money out) waits in the queue to be read whole. */
+    const listed = await listDocs(kind, `date_from=${addDay(today, -62)}&date_to=${today}`, keepAll, until);
+    let complete = listed.done;
+    const recentIds = new Set<number>(listed.rows.map((x) => Number(x.id)));
+    const ready = kind === 'invoice' ? listed.rows : listed.rows.filter((x) => linesOf(x));
+    const bare = kind === 'invoice' ? [] : listed.rows.filter((x) => !linesOf(x)).map((x) => Number(x.id));
+    await termed(ready);
+    const owing = new Set<number>();
+    const fresh = new Map<number, any>();
+    const add = (x: any) => { const y = kind === 'invoice' ? x : withoutLeftOut(x, left); const d = y && docOf2(y); if (d) fresh.set(d.id, d); };
+    ready.forEach(add);
+    if (kind === 'invoice') {
+      for (const ps of ['OUTSTANDING', 'OVERDUE']) {
+        const o = await listDocs(kind, `payment_status=${ps}`, keepAll, until);
+        if (!o.done) complete = false;
+        await termed(o.rows);
+        for (const x of o.rows) { owing.add(Number(x.id)); add(x); }
+      }
     }
+    if (fresh.size) kept += await take(Array.from(fresh.values()));
+    if (!complete) return { ok: true, kept, settled: 0, back_to: null, read: 0, left: null, more: true };
+    /* Read whole what is not yet known (an owing invoice's open instalments
+       too), or stopped owing, and a bill's or an expense's account a list
+       did not name: every one while the run has time, the one read longest
+       ago first, so a press carries on past what the last one read (READ
+       EVERY BILL, 2026-12-09: twenty-four a run left 646 paid bills waiting
+       and every press answered that some were still to be read). */
+    const held: any[] = [];
+    for (let at = 0; at < 20000; at += 1000) {
+      const r = await svc.from('bukku_docs').select('doc_id, balance, paid_on, due_date, open_terms, category, read_at').eq('kind', kind).eq('gone', false)
+        .gte('doc_date', from).order('doc_id', { ascending: true }).range(at, at + 999);
+      if (r.error) return { error: 'needs-update' };
+      held.push(...(r.data || []));
+      if ((r.data || []).length < 1000) break;
+    }
+    const settle = held.filter((h) => (kind !== 'expense' && (h.due_date == null || (Number(h.balance) <= 0 && !h.paid_on) ||
+      (kind === 'invoice' && Number(h.balance) > 0 && h.open_terms == null) ||
+      (Number(h.balance) > 0 && (kind === 'bill' ? !recentIds.has(Number(h.doc_id)) : !owing.has(Number(h.doc_id)))))) ||
+      (kind !== 'invoice' && h.category == null))
+      .sort((a, b) => String(a.read_at || '').localeCompare(String(b.read_at || '')) || Number(a.doc_id) - Number(b.doc_id))
+      .map((h) => Number(h.doc_id));
+    st.queue = Array.from(new Set<number>(bare.concat(settle)));
+    st.at = 0;
+    st.listed = true;
+    await keep(true);
   }
-  if (fresh.size) kept += await take(Array.from(fresh.values()));
-  /* Read whole what is not yet known (an owing invoice's open instalments
-     too), or stopped owing, and a bill's or an expense's account a list
-     did not name: every one while the run has time, the one read longest
-     ago first, so a press carries on past what the last one read (READ
-     EVERY BILL, 2026-12-09: twenty-four a run left 646 paid bills waiting
-     and every press answered that some were still to be read). */
-  const held: any[] = [];
-  for (let at = 0; at < 20000; at += 1000) {
-    const r = await svc.from('bukku_docs').select('doc_id, balance, paid_on, due_date, open_terms, category, read_at').eq('kind', kind).eq('gone', false)
-      .gte('doc_date', from).order('doc_id', { ascending: true }).range(at, at + 999);
-    if (r.error) return { error: 'needs-update' };
-    held.push(...(r.data || []));
-    if ((r.data || []).length < 1000) break;
-  }
-  const settle = held.filter((h) => (kind !== 'expense' && (h.due_date == null || (Number(h.balance) <= 0 && !h.paid_on) ||
-    (kind === 'invoice' && Number(h.balance) > 0 && h.open_terms == null) ||
-    (Number(h.balance) > 0 && (kind === 'bill' ? !fresh.has(Number(h.doc_id)) : !owing.has(Number(h.doc_id)))))) ||
-    (kind !== 'invoice' && h.category == null))
-    .sort((a, b) => String(a.read_at || '').localeCompare(String(b.read_at || '')) || Number(a.doc_id) - Number(b.doc_id));
+  const queue: number[] = (st.queue as any[]).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  let at = Math.max(0, Math.min(queue.length, Math.floor(Number(st.at) || 0)));
+  const startAt = at;
   const base = DOC_PATH[kind] + '/';
-  const whole: any[] = [], gone: number[] = [], dropped: number[] = [];
-  let read = 0;
-  for (let i = 0; i < settle.length && Date.now() < until; i += 4) {
-    read = Math.min(settle.length, i + 4);
-    const got = await Promise.all(settle.slice(i, i + 4).map((h) => bukku('GET', base + Number(h.doc_id))
-      .then((r: any) => ({ h, x: (r && r.transaction) || null }))
-      .catch((e: unknown) => { if (e instanceof BukkuError && e.status === 404) return { h, x: null }; throw e; })));
-    await termed(got.map((g) => g.x).filter(Boolean));
-    for (const g of got) {
-      if (!liveDoc(g.x)) { gone.push(Number(g.h.doc_id)); continue; }
-      const sx = kind === 'invoice' ? g.x : withoutLeftOut(g.x, left);
-      /* All of it left out (payroll): its row goes, never kept. */
-      if (!sx) { dropped.push(Number(g.h.doc_id)); continue; }
-      const d = docOf2(sx, true);
-      if (d) whole.push(d);
+  let whole: any[] = [], gone: number[] = [], dropped: number[] = [];
+  let settled = 0;
+  /* What is read is kept as it goes, and where Bukku stops the run. */
+  const flush = async () => {
+    /* A document voided or gone from Bukku keeps its row, marked gone. */
+    if (gone.length) {
+      const g = await svc.from('bukku_docs').update({ gone: true }).eq('kind', kind).in('doc_id', gone);
+      if (g.error) throw new Error('not kept: ' + g.error.message);
     }
-  }
-  /* A document voided or gone from Bukku keeps its row, marked gone. */
-  if (gone.length) {
-    const g = await svc.from('bukku_docs').update({ gone: true }).eq('kind', kind).in('doc_id', gone);
-    if (g.error) throw new Error('not kept: ' + g.error.message);
-  }
-  if (dropped.length) {
-    const g = await svc.from('bukku_docs').delete().eq('kind', kind).in('doc_id', dropped);
-    if (g.error) throw new Error('not kept: ' + g.error.message);
-  }
-  if (whole.length) kept += await take(whole);
+    if (dropped.length) {
+      const g = await svc.from('bukku_docs').delete().eq('kind', kind).in('doc_id', dropped);
+      if (g.error) throw new Error('not kept: ' + g.error.message);
+    }
+    if (whole.length) kept += await take(whole);
+    settled += whole.length + gone.length;
+    whole = []; gone = []; dropped = [];
+    st.at = at;
+    await keep();
+  };
+  try {
+    while (at < queue.length && Date.now() < until) {
+      const ids = queue.slice(at, at + 4);
+      const res = await Promise.allSettled(ids.map((id) => bukku('GET', base + id)
+        .then((r: any) => ({ id, x: (r && r.transaction) || null }))
+        .catch((e: unknown) => { if (e instanceof BukkuError && e.status === 404) return { id, x: null }; throw e; })));
+      const got = res.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<any>).value);
+      const cut = res.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
+      await termed(got.map((g) => g.x).filter(Boolean));
+      for (const g of got) {
+        if (!liveDoc(g.x)) { gone.push(g.id); continue; }
+        const sx = kind === 'invoice' ? g.x : withoutLeftOut(g.x, left);
+        /* All of it left out (payroll): its row goes, never kept. */
+        if (!sx) { dropped.push(g.id); continue; }
+        const d = docOf2(sx, true);
+        if (d) whole.push(d);
+      }
+      /* Where Bukku stopped part of the four, the ones read are kept and
+         the rest stand next in the queue, so none is read twice. */
+      if (cut) {
+        const read = got.map((g) => g.id);
+        queue.splice(at, ids.length, ...read, ...ids.filter((id) => !read.includes(id)));
+        st.queue = queue;
+        at += read.length;
+        throw cut.reason;
+      }
+      at += ids.length;
+      if (whole.length + gone.length + dropped.length >= 20) await flush();
+    }
+  } finally { await flush(); }
   /* One month further back at a time, until 24 months are held: the month
      before the one read last, the current month first. */
   const mk = await svc.from('bukku_doc_marks').select('back_to').eq('kind', kind).maybeSingle();
@@ -1842,7 +1988,7 @@ export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: nu
   while (Date.now() < until && (!back || back > from) && months < 25) {
     const start = back ? monthStart(back, 1) : monthStart(today);
     const end = back ? addDay(back, -1) : today;
-    const lst = await listDocs(kind, `date_from=${start}&date_to=${end}`, keep, until);
+    const lst = await listDocs(kind, `date_from=${start}&date_to=${end}`, keepAll, until);
     if (!lst.done) break;
     const got = await cleanDocs(kind, lst.rows, left, until);
     if (!got.done) break;
@@ -1851,10 +1997,10 @@ export async function payHistory(kind: 'invoice' | 'bill' | 'expense', until: nu
     back = start; months++;
   }
   /* `read` the documents read whole this run, `left` those still waiting;
-     more while any wait, a list was cut short, or a month is still unread. */
-  const waiting = settle.length - read;
-  return { ok: true, kept, settled: whole.length + gone.length, back_to: back, read, left: waiting,
-    more: waiting > 0 || !listed.done || !recent.done || !back || back > from };
+     more while any wait or a month is still unread. */
+  const waiting = queue.length - at;
+  return { ok: true, kept, settled, back_to: back, read: at - startAt, left: waiting,
+    more: waiting > 0 || !back || back > from };
 }
 
 /* A contact counts for a client where it is the client's own, or its

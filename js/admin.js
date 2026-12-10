@@ -9912,18 +9912,12 @@
     return Array.from(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
   }
 
-  /* Draws into a fresh element every time. qrcodejs appends rather than
-     replaces, so reusing a node stacks images on top of each other. */
+  /* Drawn by the one QR maker (js/qr.js), which empties the box first;
+     a library that did not arrive is said in the box. */
   function drawQr(box, text, size) {
-    box.innerHTML = '';
-    if (!window.QRCode) {
-      box.innerHTML = '<span class="muted">QR codes could not be loaded. Refresh the page.</span>';
-      return;
-    }
-    new window.QRCode(box, {
-      text: text, width: size, height: size,
-      correctLevel: window.QRCode.CorrectLevel.H
-    });
+    var no = function () { box.innerHTML = '<span class="muted">QR codes could not be loaded. Refresh the page.</span>'; return null; };
+    if (!window.ADspaceQR) return Promise.resolve(no());
+    return window.ADspaceQR.draw(box, text, size, { level: 'H' }).catch(no);
   }
 
   /* Print wants far more than the screen does, so the file is rendered at a
@@ -9932,11 +9926,8 @@
     var tmp = document.createElement('div');
     tmp.style.cssText = 'position:fixed;left:-9999px;top:0';
     document.body.appendChild(tmp);
-    drawQr(tmp, qrUrl(slug, code), 1024);
-    setTimeout(function () {
-      var canvas = tmp.querySelector('canvas');
-      var img = tmp.querySelector('img');
-      var data = canvas ? canvas.toDataURL('image/png') : (img && img.src);
+    drawQr(tmp, qrUrl(slug, code), 1024).then(function (img) {
+      var data = img && img.src;
       if (data) {
         var a = document.createElement('a');
         a.href = data;
@@ -9946,7 +9937,7 @@
         a.remove();
       }
       tmp.remove();
-    }, 120);
+    });
   }
 
   function openQr(l) {

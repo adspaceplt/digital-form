@@ -1333,9 +1333,8 @@
   // ---- Chrome --------------------------------------------------------------
   $('qrBtn').addEventListener('click', function () {
     var target = $('qrTarget');
-    if (!target.hasChildNodes() && window.QRCode) {
-      new QRCode(target, { text: location.href, width: 190, height: 190,
-        colorDark: '#1a1a1a', colorLight: '#ffffff' });
+    if (!target.hasChildNodes() && window.ADspaceQR) {
+      window.ADspaceQR.draw(target, location.href, 190, { dark: '#1a1a1a', light: '#ffffff', level: 'H' }).catch(function () {});
     }
     $('qrModal').classList.add('is-open');
   });
