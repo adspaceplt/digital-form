@@ -39,7 +39,7 @@
  * Verify JWT: OFF. The candidate has no account; their page's key is the
  * access, as `careers_read`.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile, fillAgencyAll } from '../_shared/agency.ts';

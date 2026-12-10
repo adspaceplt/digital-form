@@ -20,7 +20,7 @@
  * reason as sign-upload: the browser's preflight carries no Authorization
  * header, and this function verifies the caller itself.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { esc, layout, resend, FONT, sender, fileSent, button as mailButton } from '../_shared/mail.ts';
 import { agencyProfile, portalUrl } from '../_shared/agency.ts';

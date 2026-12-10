@@ -25,7 +25,7 @@
  * preflight carries no Authorization header, and this function asks the
  * database about the caller itself.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { agencyProfile } from '../_shared/agency.ts';

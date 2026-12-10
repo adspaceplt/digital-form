@@ -37,7 +37,7 @@
  * Deploy with "Verify JWT" off: the client pages call it with the anon key
  * alone, and the platform check refuses the browser's CORS preflight.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json as send } from '../_shared/cors.ts';
 import { agencyProfile } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';

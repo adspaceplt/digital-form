@@ -105,7 +105,7 @@
  * Secrets: RESEND_API_KEY. Verify JWT off: the
  * function asks the caller's own token of the database.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json } from '../_shared/cors.ts';
 import { moduleOff } from '../_shared/module.ts';
 import { resend, codeEmail, sender, fileSent, callerEmail, callerId, queue } from '../_shared/mail.ts';

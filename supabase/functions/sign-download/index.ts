@@ -61,7 +61,7 @@
  * Deploy with "Verify JWT" off, as sign-upload: the platform check refuses the
  * browser's CORS preflight, and this function checks the caller itself.
  */
-import { AwsClient } from 'https://esm.sh/aws4fetch@1.0.20';
+import { AwsClient } from 'npm:aws4fetch@1.0.20';
 
 /* A file read from S3 is held to 20 seconds until S3 answers (the review of
    2026-11-25); the bytes then stream at their own pace, so a large file is
@@ -78,7 +78,7 @@ async function s3get(aws: AwsClient, url: string): Promise<Response | 'timeout'>
     clearTimeout(t);
   }
 }
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { cors, json as send } from '../_shared/cors.ts';
 import { agencyProfile } from '../_shared/agency.ts';
 import { callerPlace } from '../_shared/caller.ts';

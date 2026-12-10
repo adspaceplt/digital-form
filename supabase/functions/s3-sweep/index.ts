@@ -19,7 +19,7 @@
  * "Verify JWT" OFF: the caller is pg_cron with the sweep's own token, which
  * is not a JWT; the function checks it itself below.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import {
   sign, amzDateOf, parseList, plan, judged, decide, report, chunk, sameToken, uriEncode
 } from './logic.mjs';

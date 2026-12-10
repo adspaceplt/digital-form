@@ -48,7 +48,7 @@
  * Authorization header, and this function asks the database about the
  * caller itself.
  */
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2';
 import { platformsOf, platformWord } from '../_shared/platforms.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 import { cors, json } from '../_shared/cors.ts';
