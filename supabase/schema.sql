@@ -1326,6 +1326,18 @@ create table if not exists public.team_roles (
   created_at    timestamptz not null default now()
 );
 alter table public.team_roles enable row level security;
+/* Run again after THE RETIRED ACCESS SWITCHES DROPPED (2026-12-10): the
+   seeds and the backfill below name the first model's switches, so they
+   stand again here until that band, at the file's end, drops them. */
+alter table public.team_roles
+  add column if not exists can_clients   boolean not null default true,
+  add column if not exists can_review    boolean not null default true,
+  add column if not exists can_campaigns boolean not null default true,
+  add column if not exists can_links     boolean not null default true,
+  add column if not exists can_activity  boolean not null default false,
+  add column if not exists can_billing   boolean not null default true,
+  add column if not exists can_remove    boolean not null default false,
+  add column if not exists can_doc_void  boolean not null default false;
 /* The groups are seeded once, into a database that has none. A group deleted
    on the Team page is a decision, and `on conflict do nothing` does not keep
    a deleted row deleted: a row that is gone raises no conflict, so every
