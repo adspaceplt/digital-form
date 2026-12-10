@@ -330,7 +330,10 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
   English and Chinese, with the WhatsApp template `creator_changed` to the
   number on file (`creator_pay_changes`, the request's `changes`, read on
   the record and the review sheet; 2026-11-24, the code review); each
-  sent or not; Creators' Email templates, `team.settings`) and
+  sent or not; Creators' Email templates, `team.settings`; the words
+  `templates` rows `creator.<purpose>`, a save adding the next version live
+  from today, the switch and the finance address kept in
+  `creator_email_templates` until r16; release 13.3, 2026-12-10) and
   sent by the `creator-mail` edge function (woken by `creator_mail_kick`
   with the wake secret, and by pg_cron `creator-mail-drain` every five
   minutes while one waits; `creator_mail_claim`, `creator_mail_done`, the
