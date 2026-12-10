@@ -12996,3 +12996,12 @@ The client kept its billing contact twice: `bill_contact_id` since 2026-10-13, a
 ### 2026-12-10 · The nightly Bukku read tried again each hour to 06:30
 
 QR, 10 Dec: "You should have a fallback." `bukku-read-nightly` ran every hour but acted only at the agency's hour 0, so a night that failed, or that Bukku cut short with 429 (partly read, #1878), waited a whole day. Built: `job_beats.partly` (written by `job_beat`'s new `p_partly`, the three-argument form dropped since PostgREST cannot choose between overloads; `bukku-sync` sends it), `bukku_nightly_due(6)` in the same job's command (00:30, then 01:30 to 06:30 while tonight's beat is missing, failed or partly read), and `jobs_watch` reading tonight's beat alone: its 26-hour window reached yesterday's 06:30 try, so a night that never ran after a retried one would not have been named. The last hour stays in the job's command, beside the other jobs' hours, not a setting. Tested by `tests/bukkunightsql.js`, walked hour by hour.
+
+### 2026-12-10 · Security mediums D: HR, Documents and Services (whole-portal audit of 10 Dec; QR's go)
+
+Five Medium findings of the audit closed in one release (`2026-12-10-security-mediums-d.sql`, held by `tests/securitydsql.js`, the page by `quotesite`):
+- A quotation is signed only at the figures its link showed. Cause: since revisions keep one id (8 Dec), the code and the finish no longer saw a revision.
+- A document's signing email in Messages' Email log is read as its document is. Cause: the log guessed the family from the missing client; the email now keeps its document's id, earlier rows given it where one document alone holds the serial.
+- An HR letter takes a colleague's NRIC from Personnel only for Personnel at Work, filed as a reveal. Cause: the issue read the hidden field with HR letters' access alone.
+- An offer's or a contract's signed copy is read and removed by HR alone, sent back or not. Cause: the file check matched only a document's current paths, and the scan shared the CV's name pattern.
+- No install's spreadsheet id is seeded in the public schema; the live row keeps its value, set through Settings. Cause: an early seed typed this install's value.

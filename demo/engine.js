@@ -16258,7 +16258,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
 
     if (/^creator_sheet_/.test(name)) {
       var csA = args || {}, csOut;
-      DB.creator_sheet_settings = DB.creator_sheet_settings || { on_send: true, spreadsheet_id: '1UDXqCkUZQ-cyfB5j7dEvf2p7fmJZeIYZiWL6_byi-HA', tab: null };
+      DB.creator_sheet_settings = DB.creator_sheet_settings || { on_send: true, spreadsheet_id: 'SHEET_ID_EXAMPLE_0000000000000000000000', tab: null };
       DB.creator_sheet_rows = DB.creator_sheet_rows || [];
       var csS = DB.creator_sheet_settings;
       if (name === 'creator_sheet_claim' || name === 'creator_sheet_done') return Promise.resolve({ data: null, error: { code: '42501', message: 'permission denied for function ' + name } });
