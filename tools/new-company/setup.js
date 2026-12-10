@@ -161,25 +161,32 @@ begin
 
   -- The seeded words keep fields (AGENCY WORDING); where one wrote the code's
   -- own install's address or phone in a form of its own (a contract's
-  -- parties, the welcome kit), that form becomes the field. The old words
+  -- parties, the welcome kit; a document type's words, in the template
+  -- store since 11 Dec), that form becomes the field. The old words
   -- the code's install kept for its own rollback are not the company's.
+  -- The store keeps a live version as it went live, but for this first
+  -- run (templates_guard, off for the loop alone).
   delete from public.agency_wording_before;
-  for v_t in select * from (values ('doc_types', 'body_en'), ('doc_types', 'body_zh'), ('doc_types', 'body_ms'),
-                                   ('welcome_kit', 'sections')) v(t, c) loop
+  alter table public.templates disable trigger templates_guard;
+  for v_t in select * from (values ('templates', 'body', 'doctype'), ('welcome_kit', 'sections', null)) v(t, c, k) loop
     v_n := coalesce(array_length(v_addr, 1), 0);
     while v_n >= 3 loop
       v_re := array_to_string(array(select regexp_replace(w, '([.^$*+?()\\[\\]{}|\\\\-])', '\\\\\\1', 'g')
                                       from unnest(v_addr[1:v_n]) w), '[\\s,]+');
       execute format('update public.%I x set %I = regexp_replace(x.%I::text, %L, %L, %L)::%s where x.%I::text ~ %L',
-        v_t.t, v_t.c, v_t.c, v_re, '{agency address}', 'g', case when v_t.t = 'welcome_kit' then 'jsonb' else 'text' end, v_t.c, v_re);
+        v_t.t, v_t.c, v_t.c, v_re, '{agency address}', 'g', case when v_t.t = 'welcome_kit' then 'jsonb' else 'text' end, v_t.c, v_re)
+        || case when v_t.k is null then '' else format(' and x.kind = %L', v_t.k) end;
       v_n := v_n - 1;
     end loop;
     if length(v_tel) >= 8 then
       v_re := '\\+?' || array_to_string(regexp_split_to_array(v_tel, ''), '[\\s()-]*');
       execute format('update public.%I x set %I = regexp_replace(x.%I::text, %L, %L, %L)::%s where x.%I::text ~ %L',
-        v_t.t, v_t.c, v_t.c, v_re, '{agency phone}', 'g', case when v_t.t = 'welcome_kit' then 'jsonb' else 'text' end, v_t.c, v_re);
+        v_t.t, v_t.c, v_t.c, v_re, '{agency phone}', 'g', case when v_t.t = 'welcome_kit' then 'jsonb' else 'text' end, v_t.c, v_re)
+        || case when v_t.k is null then '' else format(' and x.kind = %L', v_t.k) end;
     end if;
   end loop;
+  alter table public.templates enable trigger templates_guard;
+  update public.templates x set placeholders = '{}' where x.kind = 'doctype';
   -- The short links the code seeds under its own name: the company's, the
   -- WhatsApp one opening the company's number (none where it has none).
   update public.links set created_by = v_name where created_by = v_old and v_old <> '';
