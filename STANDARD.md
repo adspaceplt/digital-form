@@ -39,7 +39,10 @@ section holds only what is true of the project as a whole.
   and 390 hold both sides of it; 2026-10-18, to keep the daily gate short).
 
 ### Open security findings
-- None open. What every audit found and closed (2026-09-27, 2026-10-10,
+- The whole-portal audit of 2026-12-10 (2bed043): 22 Medium and 88 Low
+  open, fixed in releases by area; their details live in QR's private
+  report alone. Its 2 High are closed.
+- What every audit found and closed (2026-09-27, 2026-10-10,
   2026-10-16 and its second batch, 2026-11-07 and its 2026-11-09 run, the
   client portal's sign-in hunt of 2026-11-24, 2026-12-10), and what the user declined
   (2026-10-16: 6, 15, most of 20, and any change to the root pages):
