@@ -38,10 +38,14 @@ Rules for this area, moved from CLAUDE.md §2 on 2026-11-17 and read before the 
 - Every email is one `email_log` row (section, kind, its recipient's own
   keyed column, `sent_by_id`, a section's own fields in `extra`; RLS on, no
   policy, no grant), its id the old log row's (ONE EMAIL LOG, release 18).
-  Until step 2 the six old logs stay what the functions write and read, and
-  each copies every insert, update and delete into it (`email_log_copy`);
-  `email_log_{section}` reads it back in each old log's shape
-  (`tests/emaillogsql.js`).
+  Every function and hiring-mail write it, `section` named in each where
+  (step 2). Until step 4 the six old logs stay real tables, what every
+  reader reads, kept level by `email_log_back` (the row written back through
+  `email_log_{section}`, its shape column for column, only the columns that
+  changed set, so the old logs' own triggers see what they saw); a write
+  still naming an old log is copied the other way (`email_log_copy`), one
+  transaction mark keeping the two from answering each other
+  (`tests/emaillogsql.js`, `tests/emaillogwritersql.js`).
 - No ghost sends (the user, 2026-12-01: "I cannot have ghost emails or ghost
   messages sent out without anyone of us knowing"): every email and
   WhatsApp the portal sends, or a colleague copies to send by hand, is in

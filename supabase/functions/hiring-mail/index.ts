@@ -477,8 +477,8 @@ Deno.serve(async (req) => {
     if (q) return json({ ok: true, queued: q }, 200, origin);
   }
   const { status, provider, error } = await resend(msg, idem, secret('RESEND_API_KEY'));
-  if (fid) await svc.from('system_emails').update({ status, provider_id: provider || null, error: error || null,
-    sent_at: status === 'sent' ? new Date().toISOString() : null }).eq('id', fid);
+  if (fid) await svc.from('email_log').update({ status, provider_id: provider || null, error: error || null,
+    sent_at: status === 'sent' ? new Date().toISOString() : null }).eq('id', fid).eq('section', 'system');
   else await fileSent({ ...filedAs, status, provider, error });
   await done(status, error || null);
   return json(status === 'sent' ? { ok: true } : { error: status === 'unknown' ? 'unknown' : 'not-sent' }, 200, origin);
