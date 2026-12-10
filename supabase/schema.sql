@@ -109624,6 +109624,29 @@ create unique index if not exists campaigns_bukku_invoice_uidx on public.campaig
 
 select public.functions_tidy();
 
+-- PUSH SESSION KEY -----------------------------------------------------------
+
+comment on column public.push_subscriptions.session_id is
+  'the auth session a colleague''s device was turned on under; its end ends the device (on delete cascade).';
+create index if not exists push_subscriptions_session_idx
+  on public.push_subscriptions (session_id) where session_id is not null;
+alter table public.push_subscriptions drop constraint if exists push_subscriptions_session_id_fkey;
+alter table public.push_subscriptions add constraint push_subscriptions_session_id_fkey
+  foreign key (session_id) references auth.sessions (id) on delete cascade not valid;
+
+do $psk$
+begin
+  if not exists (select 1 from public.push_subscriptions s
+                  where s.session_id is not null
+                    and not exists (select 1 from auth.sessions x where x.id = s.session_id)) then
+    alter table public.push_subscriptions validate constraint push_subscriptions_session_id_fkey;
+  end if;
+end $psk$;
+
+-- END OF PUSH SESSION KEY ---------------------------------------------------
+
+select public.functions_tidy();
+
 -- ===========================================================================
 -- APP FLAGS HOLD THE PAGES' STATE (audit 2, release 16a; QR, 2026-12-09;
 -- approved by the coordinator for QR, 2026-12-11)
