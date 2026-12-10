@@ -4818,9 +4818,9 @@ function cardSlugFree(name, self, email) {
     asset_dispute_days: ['Dispute window', ' days'], asset_deduct_months: ['Salary deduction, maximum months', ' months'], asset_deduct_max: ['Salary deduction, maximum per month', ''],
     asset_check_month: ['Yearly check month', ''], asset_check_days: ['Yearly check, days to answer', ' days'], team_mail_on: ['Team email reminders', ''], team_mail_at: ['Team email reminders time', ''],
     team_mail_urgent_hours: ['Urgent team email after', ' hours'], team_mail_default: ['Team email reminders default', ''], lead_followup_hours: ['Lead follow-up limit', ' hours'], proposal_followup_days: ['Proposal follow-up limit', ' days'],
-    fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'], sst_pct: ['SST', '%'],
-    term_1_3: ['Under 3 months', '%'], term_4_5: ['3-month commitment', '%'], term_6_11: ['6-month commitment', '%'], term_12_23: ['12-month commitment', '%'], term_18_23: ['18-month commitment', '%'],
-    term_24: ['24-month commitment', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
+    fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'],
+    term_1_3: ['Term discount, under 3 months', '%'], term_4_5: ['Term discount, 3 to 5 months', '%'], term_6_11: ['Term discount, 6 to 11 months', '%'], term_12_23: ['Term discount, 12 to 17 months', '%'], term_18_23: ['Term discount, 18 to 23 months', '%'],
+    term_24: ['Term discount, 24 months', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
     ai_price_in: ['AI input price per million tokens', ''], ai_price_out: ['AI output price per million tokens', ''], ai_price_search: ['AI web search price per thousand searches', ''], ai_price_image: ['AI price per scene picture', ''], meta_checks: ['Meta checks', ''], client_email_on: ['Send by email', ''], reach_allowance_pct: ['Reach allowance', '%'],
     approval_reminder_days: ['Approval reminder', ' days'],
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
@@ -4831,7 +4831,7 @@ function cardSlugFree(name, self, email) {
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
     cash_recurring_months: ['Cash flow: recurring after', ' months in a row'], cash_risk_days: ['Cash flow: high risk from average days late', ' days'],
-    cash_risk_late_pct: ['Cash flow: high risk from share paid late', '%'], cash_risk_top: ['Cash flow: high-risk payers highlighted', ' payers'],
+    cash_risk_late_pct: ['Cash flow: high risk from share of invoices paid late', '%'], cash_risk_top: ['Cash flow: high-risk payers highlighted', ' payers'],
     bench_cpr_low: ['Property cost per result, tier 1 from', ''], bench_cpr_mid: ['Property cost per result, tier 2 from', ''],
     bench_cpr_high: ['Property cost per result, tier 3 from', ''], bench_cpr_top: ['Property cost per result, tier 3 up to', ''],
     bench_msg_min: ['Messaging cost per result, low', ''], bench_msg_target: ['Messaging cost per result, target', ''], bench_msg_max: ['Messaging cost per result, high', ''],
@@ -4839,6 +4839,11 @@ function cardSlugFree(name, self, email) {
     bench_cpm_min: ['Cost per 1,000 impressions, low', ''], bench_cpm_max: ['Cost per 1,000 impressions, high', ''], bench_cpl_rise: ['Yearly rise in cost per lead', '%'],
     ad_prepay_pct: ['Next month\'s budget requested at', '%'], ad_credit_fee_pct: ['Agency Credit Term Fee', '%'],
     bench_reels_share: ['Reels share of impressions', '%'], bench_ad_spend_pct: ['Ad spend share of the budget', '%'], bench_adset_daily: ['Minimum daily budget per ad set', ''] };
+
+  Object.defineProperty(APP_WORD, 'sst_pct', { enumerable: true, get: function () {
+    var o = (typeof DB !== 'undefined' && DB.agency_profile) || {};
+    return [o.tax_label || (window.ADspaceAgency || {}).tax_label, '%'];
+  } });
   var APP_PRE = function (k) { return k === 'fx_sgd' ? 'RM ' : /^ai_price_/.test(k) ? 'US$' : /^bench_/.test(k) && APP_WORD[k][1] === '' ? 'RM ' : ''; };
   function appDb() {
     if (!DB.app_settings) DB.app_settings = [];
