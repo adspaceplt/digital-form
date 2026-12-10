@@ -135,38 +135,14 @@
       { status: r.status, statusText: r.statusText, headers: r.headers }));
   }
 
-  /* ---- Read only (VIEW AS, 2026-12-10) ----
-     While an admin views the console as a colleague, every request to the
-     database carries `x-adspace-read-only`, and the database runs it in a
-     read-only transaction (`request_read_only`, PostgREST's pre-request), so
-     no table and no function can write, whatever the screen asks. A table
-     write, a file write and an edge function that is not a read are
-     refused here before they leave, with the same answer. */
-  let readOnly = false;
-  const READ_FNS = /\/functions\/v1\/(sign-download|media-pass|analytics-read)(\?|$)/;
-  function readOnlyRefusal() {
-    return Promise.resolve(new Response(JSON.stringify({ code: 'read-only', message: 'read-only', error: 'read-only' }),
-      { status: 403, headers: { 'content-type': 'application/json' } }));
-  }
-  function readOnlyHold(input, init, method) {
-    const url = urlOf(input), read = method === 'GET' || method === 'HEAD';
-    if (url.indexOf('/rest/v1/') >= 0) {
-      if (!read && url.indexOf('/rest/v1/rpc/') < 0) return { refuse: true };
-      const h = new Headers((init && init.headers) || (input && input.headers) || undefined);
-      h.set('x-adspace-read-only', '1');
-      return { init: Object.assign({}, init || {}, { headers: h }) };
-    }
-    if (url.indexOf('/functions/v1/') >= 0 && !READ_FNS.test(url)) return { refuse: true };
-    if (url.indexOf('/storage/v1/') >= 0 && !read && url.indexOf('/storage/v1/object/sign/') < 0) return { refuse: true };
-    return { init: init };
-  }
+  /* View as (docs/rules/access.md): the console's hold over every request. */
+  let hold = null;
 
   function steadyFetch(input, init) {
     const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
-    if (readOnly) {
-      const held = readOnlyHold(input, init, method);
-      if (held.refuse) return readOnlyRefusal();
-      init = held.init;
+    if (hold) {
+      init = hold(urlOf(input), init, method);
+      if (init === null) return Promise.resolve(new Response('{"code":"read-only","message":"read-only"}', { status: 403 }));
     }
     const quiet = QUIET.test(urlOf(input));
     let opts = init;
@@ -624,7 +600,7 @@
     openStored,
     fileOf,
     steadyFetch,
-    readOnly: (on) => { if (on !== undefined) readOnly = Boolean(on); return readOnly; },
+    readOnly: (f) => { if (f !== undefined) hold = f || null; return Boolean(hold); },
     agencyFill,
     agencyFillAll,
     agencyRaw: (url) => RAW_READ.test(String(url || '')),

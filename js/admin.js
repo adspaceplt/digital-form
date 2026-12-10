@@ -978,6 +978,21 @@
     return Boolean(m && who && m.id !== who.id && m.active && !m.removed_at && !m.left_on &&
       !m.is_admin && m.role !== 'admin' && !m.system && !SYSTEM.ids[m.id]);
   }
+  /* Every database request marked read only, run so by the database
+     (`request_read_only`); a table write, a file write and a function that
+     is not a read never leave (`ADspaceAPI.readOnly`). */
+  function readOnlyHold(url, init, method) {
+    var read = /^(GET|HEAD)$/.test(method);
+    if (url.indexOf('/rest/v1/') >= 0) {
+      if (!read && url.indexOf('/rest/v1/rpc/') < 0) return null;
+      var h = new Headers((init && init.headers) || undefined);
+      h.set('x-adspace-read-only', '1');
+      return Object.assign({}, init, { headers: h });
+    }
+    if (url.indexOf('/functions/v1/') >= 0 ? !/\/functions\/v1\/(sign-download|media-pass|analytics-read)(\?|$)/.test(url)
+      : url.indexOf('/storage/v1/') >= 0 && !read && url.indexOf('/object/sign/') < 0) return null;
+    return init;
+  }
   function viewAsTake() {
     var id = viewAsId();
     if (!id) return null;
@@ -986,15 +1001,16 @@
     return db.rpc('team_rows').then(function (r) {
       var row = !r.error && Array.isArray(r.data) ? r.data.filter(function (x) { return x && x.id === id; })[0] : null;
       if (!viewAsOk(row) || !API || !API.readOnly) { viewAsDrop(); return; }
-      return db.from('team_roles').select('name').eq('slug', row.role).then(function (g) {
-        viewAsRole = (!g.error && g.data && g.data[0] && g.data[0].name) || '';
+      return db.from('team_roles').select('slug, name').then(function (g) {
+        var hit = (!g.error && g.data || []).filter(function (x) { return x.slug === row.role; })[0];
+        viewAsRole = (hit && hit.name) || '';
         return row;
       }, function () { return row; });
     }).then(function (row) {
       if (!row) return;
       realMe = me;
       me = row;
-      API.readOnly(true);
+      API.readOnly(readOnlyHold);
       document.documentElement.classList.add('is-viewas');
     }).catch(function () { viewAsDrop(); });
   }
