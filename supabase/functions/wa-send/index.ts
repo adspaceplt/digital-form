@@ -473,13 +473,19 @@ Deno.serve(async (req) => {
        first to be filed, then reads it, so the same message is refused while
        it is on its way (`sending`) and, unless the colleague answered Send
        again (`again`), once sent (`recent`, as wa_sent_recently answers). */
-    const begun = await db.rpc('wa_send_begin', { p_to_kind: toKind, p_to: toId, p_purpose: purpose, p_ref: ref, p_template: t.name,
+    /* Begun and closed by this function alone, for the caller by id
+       (SECURITY LOWS F): the outcome is what Meta answered here. */
+    const meR = await db.rpc('ops_me');
+    const actor = !meR.error && meR.data && (meR.data as Record<string, any>).id ? String((meR.data as Record<string, any>).id) : null;
+    if (!actor) return json({ error: 'denied' }, 200, origin);
+    const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const begun = await svc.rpc('wa_send_begin', { p_actor: actor, p_to_kind: toKind, p_to: toId, p_purpose: purpose, p_ref: ref, p_template: t.name,
       p_lang: t.language, p_category: t.category, p_params: values, p_again: body.again === true });
     if (begun.error) return json({ error: 'needs-update' }, 200, origin);
     const b = (begun.data || {}) as Record<string, any>;
     if (b.error) return json(b.error === 'recent' ? { error: 'recent', recent: b.recent } : { error: b.error }, 200, origin);
     const record = (ok: boolean, waId: string | null, error: string | null) =>
-      db.rpc('wa_send_done', { p_id: b.id, p_ok: ok, p_wa_id: waId, p_error: error });
+      svc.rpc('wa_send_done', { p_actor: actor, p_id: b.id, p_ok: ok, p_wa_id: waId, p_error: error });
 
     let doc: { id: string; filename: string } | undefined;
     if (bytes) {
