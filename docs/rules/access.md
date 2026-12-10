@@ -209,7 +209,7 @@ Moved from `CLAUDE.md` §2, Access, on 2026-11-23.
   `campaigns_finance_guard`; a page's write on `clients` without Clients at
   Work changes only the review columns (`client_review_columns`,
   `review-columns`).
-- Retired switches refuse:
+- Retired switches refuse (their `can_*` columns on `team_members` and `team_roles` dropped, `2026-12-10-access-switches-dropped.sql`):
   - `can_billing` → `clients.billing`;
   - `can_doc_void` → Clients Manage;
   - `hr` → `register.hr`.

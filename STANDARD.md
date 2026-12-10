@@ -126,9 +126,9 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
   grid's data) and 2 (Team › Access: the grid, a colleague's place,
   exceptions, Reports to) built, and 4 `campaigns.rate` (the client's price
   on a booking, Billing and invoices; access release C), and 3 View as {name}
-  (read only, 2026-12-10); the empty Intern and Team groups were retired by
-  the roles release (9 Dec); queued: 5 the drop of the `can_*` columns
-  (`clients.reports` and `perf_people.department` are already gone).
+  (read only, 2026-12-10) and 5 the `can_*` columns dropped (2026-12-10;
+  `clients.reports` and `perf_people.department` went earlier); the empty
+  Intern and Team groups were retired by the roles release (9 Dec). Done.
 - Overdue reminders on WhatsApp: built (2026-12-08, `docs/rules/messages.md`);
   waiting on QR to submit `invoice_payment_overdue` in WhatsApp Manager
   (`docs/WHATSAPP-SETUP.md`) and choose it in Settings once Meta approves.

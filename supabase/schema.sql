@@ -1024,10 +1024,6 @@ begin
     new.role := 'account';
   end if;
   new.is_admin      := r.is_admin;
-  new.can_clients   := r.can_clients;   new.can_review   := r.can_review;
-  new.can_campaigns := r.can_campaigns; new.can_links    := r.can_links;
-  new.can_activity  := r.can_activity;  new.can_billing  := r.can_billing;
-  new.can_remove    := r.can_remove;    new.can_doc_void := r.can_doc_void;
   new.access        := coalesce(r.access, '{}'::jsonb);
   new.client_scope  := coalesce(r.client_scope, 'all');
   /* The group's switches (GROUP SWITCHES, 2026-11-17); an admin holds all. */
@@ -1410,8 +1406,7 @@ create or replace function public.team_roles_guard()
 returns trigger language plpgsql as $$
 begin
   if old.slug = 'admin' then
-    if tg_op = 'DELETE' or not (new.is_admin and new.can_clients and new.can_review and new.can_campaigns
-       and new.can_links and new.can_activity and new.can_billing and new.can_remove) then
+    if tg_op = 'DELETE' or not new.is_admin then
       raise exception 'The Admin group cannot be changed.';
     end if;
   end if;
@@ -107033,4 +107028,50 @@ begin
 end $$;
 
 -- END OF VIEW AS: READ ONLY ---------------------------------------------------
+select public.functions_tidy();
+
+-- ===========================================================================
+-- THE RETIRED ACCESS SWITCHES DROPPED (2026-12-10)
+-- ===========================================================================
+-- The eight switches of the first access model (`can_*`) on `team_members`
+-- and `team_roles`, read by nothing, dropped (QR, access release 5);
+-- `team_role_defaults` no longer copies them, `team_roles_guard` holds the
+-- Admin group by `is_admin`, My Work's policies restated over `ops_me()`.
+-- Migration: 2026-12-10-access-switches-dropped.sql.
+-- ===========================================================================
+
+
+-- 2. The columns.
+alter table public.team_members
+  drop column if exists can_clients, drop column if exists can_review,
+  drop column if exists can_campaigns, drop column if exists can_links,
+  drop column if exists can_activity, drop column if exists can_billing,
+  drop column if exists can_remove, drop column if exists can_doc_void;
+alter table public.team_roles
+  drop column if exists can_clients, drop column if exists can_review,
+  drop column if exists can_campaigns, drop column if exists can_links,
+  drop column if exists can_activity, drop column if exists can_billing,
+  drop column if exists can_remove, drop column if exists can_doc_void;
+
+-- 3. My Work's policies read ops_me() afresh, its row now without them.
+drop policy if exists ops_work_sessions_read on public.ops_work_sessions;
+create policy ops_work_sessions_read on public.ops_work_sessions
+  for select to authenticated using (
+    public.ops_may_see_task(task_id)
+    and (team_member_id = (select id from public.ops_me())
+         or public.ops_granted('ops.all', 'view')
+         or public.ops_granted('ops.time', 'manage')));
+drop policy if exists ops_notifications_read on public.ops_notifications;
+create policy ops_notifications_read on public.ops_notifications
+  for select to authenticated using (team_member_id = (select id from public.ops_me()));
+drop policy if exists ops_notifications_mark on public.ops_notifications;
+create policy ops_notifications_mark on public.ops_notifications
+  for update to authenticated
+  using (team_member_id = (select id from public.ops_me()))
+  with check (team_member_id = (select id from public.ops_me()));
+
+-- 4. The API's view of the tables.
+notify pgrst, 'reload schema';
+
+-- END OF THE RETIRED ACCESS SWITCHES DROPPED -----------------------------------
 select public.functions_tidy();
