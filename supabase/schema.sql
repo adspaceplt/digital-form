@@ -108912,6 +108912,29 @@ create unique index if not exists campaigns_bukku_invoice_uidx on public.campaig
 
 select public.functions_tidy();
 
+-- PUSH SESSION KEY -----------------------------------------------------------
+
+comment on column public.push_subscriptions.session_id is
+  'the auth session a colleague''s device was turned on under; its end ends the device (on delete cascade).';
+create index if not exists push_subscriptions_session_idx
+  on public.push_subscriptions (session_id) where session_id is not null;
+alter table public.push_subscriptions drop constraint if exists push_subscriptions_session_id_fkey;
+alter table public.push_subscriptions add constraint push_subscriptions_session_id_fkey
+  foreign key (session_id) references auth.sessions (id) on delete cascade not valid;
+
+do $psk$
+begin
+  if not exists (select 1 from public.push_subscriptions s
+                  where s.session_id is not null
+                    and not exists (select 1 from auth.sessions x where x.id = s.session_id)) then
+    alter table public.push_subscriptions validate constraint push_subscriptions_session_id_fkey;
+  end if;
+end $psk$;
+
+-- END OF PUSH SESSION KEY ---------------------------------------------------
+
+select public.functions_tidy();
+
 -- ===========================================================================
 -- APP FLAGS HOLD THE PAGES' STATE (audit 2, release 16a; QR, 2026-12-09;
 -- approved by the coordinator for QR, 2026-12-11)
@@ -109312,6 +109335,7 @@ begin
                 where v_team or s.key in ('sst_pct', 'term_1_3', 'term_4_5', 'term_6_11', 'term_12_23', 'term_18_23', 'term_24', 'fx_sgd', 'ad_prepay_pct', 'ad_credit_fee_pct', 'quote_reply_days')),
                 '[]'::jsonb));
 end $$;
+grant execute on function public.app_settings_read() to anon, authenticated;
 create or replace function public.app_settings_set(p_from date, p_values jsonb)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -109614,6 +109638,8 @@ begin
   end loop;
   return public.app_settings_read() || jsonb_build_object('changed', to_jsonb(v_moved));
 end $$;
+revoke all on function public.app_settings_set(date, jsonb) from public, anon;
+grant execute on function public.app_settings_set(date, jsonb) to authenticated;
 create or replace function public.client_email_set(p_on boolean)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -109635,6 +109661,8 @@ begin
           case when v_to = 1 then 'On' else 'Off' end || ' · from ' || public.register_day(v_today));
   return jsonb_build_object('ok', true);
 end $$;
+revoke all on function public.client_email_set(boolean) from public, anon;
+grant execute on function public.client_email_set(boolean) to authenticated;
 create or replace function public.report_links_set(p_on boolean)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -109656,6 +109684,8 @@ begin
           case when v_to = 1 then 'On' else 'Off' end || ' · from ' || public.register_day(v_today));
   return jsonb_build_object('ok', true);
 end $$;
+revoke all on function public.report_links_set(boolean) from public, anon, authenticated;
+grant execute on function public.report_links_set(boolean) to authenticated;
 create or replace function public.creator_bill_auto_set(p_on boolean)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -109677,6 +109707,8 @@ begin
           case when v_to = 1 then 'On' else 'Off' end || ' · from ' || public.register_day(v_today));
   return jsonb_build_object('ok', true);
 end $$;
+revoke all on function public.creator_bill_auto_set(boolean) from public, anon, authenticated;
+grant execute on function public.creator_bill_auto_set(boolean) to authenticated;
 create or replace function public.payments_left_out()
 returns bigint[]
 language sql stable security definer set search_path = public as $$
@@ -109689,6 +109721,8 @@ language sql stable security definer set search_path = public as $$
      group by s.key) x
    where x.v = 1
 $$;
+revoke all on function public.payments_left_out() from public, anon, authenticated;
+grant execute on function public.payments_left_out() to service_role;
 create or replace function public.payments_left_out_read()
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -109699,6 +109733,8 @@ begin
   return jsonb_build_object('ok', true, 'accounts', to_jsonb(public.payments_left_out()),
     'saved', exists (select 1 from (select x.key, x.from_date, (x.value #>> '{}')::numeric as value, x.set_by_id as set_by, x.set_at from public.settings x where x.section = 'app') s where s.key = 'bukku_left_out_saved'));
 end $$;
+revoke all on function public.payments_left_out_read() from public, anon;
+grant execute on function public.payments_left_out_read() to authenticated;
 create or replace function public.payments_left_out_set(p_accounts jsonb)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -109737,6 +109773,8 @@ begin
   update public.bukku_doc_marks set back_to = null where kind in ('bill', 'expense');
   return jsonb_build_object('ok', true, 'accounts', to_jsonb(public.payments_left_out()), 'removed', v_gone);
 end $$;
+revoke all on function public.payments_left_out_set(jsonb) from public, anon;
+grant execute on function public.payments_left_out_set(jsonb) to authenticated;
 create or replace function public.auto_send_set(p_kind text, p_on boolean)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -109761,6 +109799,8 @@ begin
           ' · from ' || public.register_day(v_today));
   return jsonb_build_object('ok', true);
 end $$;
+revoke all on function public.auto_send_set(text, boolean) from public, anon;
+grant execute on function public.auto_send_set(text, boolean) to authenticated;
 create or replace function public.portal_switch_set(p_key text, p_on boolean)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -109784,6 +109824,8 @@ begin
           ' · from ' || public.register_day(v_today));
   return jsonb_build_object('ok', true);
 end $$;
+revoke all on function public.portal_switch_set(text, boolean) from public, anon;
+grant execute on function public.portal_switch_set(text, boolean) to authenticated;
 create or replace function public.manual_send_set(p_channel text, p_on boolean)
 returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
@@ -109808,6 +109850,8 @@ begin
           ' · from ' || public.register_day(v_today));
   return jsonb_build_object('ok', true);
 end $$;
+revoke all on function public.manual_send_set(text, boolean) from public, anon;
+grant execute on function public.manual_send_set(text, boolean) to authenticated;
 create or replace function public.perf_setting(p_key text, p_at date)
 returns numeric
 language sql stable security definer set search_path = public as $$
@@ -109816,6 +109860,7 @@ language sql stable security definer set search_path = public as $$
       order by s.from_period desc limit 1),
     (select s.value from (select x.key, x.from_date as from_period, (x.value #>> '{}')::numeric(14,2) as value, x.set_by_id as set_by, x.set_at from public.settings x where x.section = 'performance') s where s.key = p_key order by s.from_period limit 1))
 $$;
+revoke all on function public.perf_setting(text, date) from public, anon, authenticated;
 create or replace function public.perf_settings_read(p_token text)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -109834,6 +109879,8 @@ begin
       'period', (select max(r.period) from public.perf_rewards r where r.kind = 'period')),
     'events', public.perf_reward_events(array['settings_set'], null));
 end $$;
+revoke all on function public.perf_settings_read(text) from public, anon, authenticated;
+grant execute on function public.perf_settings_read(text) to authenticated;
 create or replace function public.perf_settings_set(p_token text, p_from date, p_values jsonb)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -109909,6 +109956,8 @@ begin
   end if;
   return public.perf_settings_read(p_token);
 end $$;
+revoke all on function public.perf_settings_set(text, date, jsonb) from public, anon, authenticated;
+grant execute on function public.perf_settings_set(text, date, jsonb) to authenticated;
 create or replace function public.personnel_settings_get()
 returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -109919,6 +109968,8 @@ begin
   return jsonb_build_object('ok', true, 'values', (select jsonb_object_agg(x.key, x.value) from (select distinct on (y.key) y.key, y.value #>> '{}' as value from public.settings y where y.section = 'personnel' order by y.key, y.from_date desc) x),
     'spec', public.personnel_setting_spec());
 end $$;
+revoke all on function public.personnel_settings_get() from public, anon;
+grant execute on function public.personnel_settings_get() to authenticated;
 create or replace function public.personnel_settings_set(p_values jsonb)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -109951,6 +110002,8 @@ begin
   end if;
   return public.personnel_settings_get();
 end $$;
+revoke all on function public.personnel_settings_set(jsonb) from public, anon;
+grant execute on function public.personnel_settings_set(jsonb) to authenticated;
 create or replace function public.personnel_export(p_token text)
 returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -109982,6 +110035,8 @@ begin
   return jsonb_build_object('ok', true, 'rows', rows,
     'settings', (select jsonb_object_agg(x.key, x.value) from (select distinct on (y.key) y.key, y.value #>> '{}' as value from public.settings y where y.section = 'personnel' order by y.key, y.from_date desc) x));
 end $$;
+revoke all on function public.personnel_export(text) from public, anon;
+grant execute on function public.personnel_export(text) to authenticated;
 
 -- END OF ONE SETTINGS TABLE --------------------------------------------------
 

@@ -2343,7 +2343,7 @@ body.is-plain .topbar { background: var(--chrome); }
 .switch[aria-checked="true"]:active::after { transform: translateX(12px); }
 .console-head {
   display: flex; align-items: center; gap: 12px;
-  padding: 0 28px; height: var(--head-h); flex: 0 0 auto;
+  padding: env(safe-area-inset-top, 0px) 28px 0; height: calc(var(--head-h) + env(safe-area-inset-top, 0px)); flex: 0 0 auto;
   border-bottom: 1px solid var(--line);
   background: var(--chrome); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   position: sticky; top: 0; z-index: var(--z-head);
