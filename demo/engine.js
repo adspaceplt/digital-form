@@ -128,9 +128,9 @@
     sm_report_posts: 'id report_id platform_id posted_on title caption content_type url thumb_data views reach impressions interactions engagements likes comments shares saves notable observation position created_at',
     sm_report_versions: 'id report_id version_no snapshot published_by published_at withdrawn_at withdrawn_by withdraw_reason file_key file_at file_by doc_code file_by_id published_by_id withdrawn_by_id',
     sm_reports: 'id client_id kind title period_start period_end headline intro insights rank_metric status version_no return_note submitted_by submitted_at confirmed_by confirmed_at created_by created_at updated_at first_month ads_totals lang reviewer_id late_reason gate_note brand_name label_client brand_id sent_on sent_by on_request next_batch next_batch_print sent_by_id engagement_id',
-    team_members: 'id name email role active created_at can_clients can_review can_campaigns can_links can_activity can_billing can_remove updated_at is_admin can_doc_void access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at left_on last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
+    team_members: 'id name email role active created_at updated_at is_admin access staff_code designation capacity_minutes_week wip_guidance department_id role_family access_until expired_at mobile card_email card_key card_on access_until_time card_slug card_mobile client_scope system removed_at erased_at left_on last_seen_at ai_on email_on whatsapp_on sensitive_on reports_to_id access_plus position_id',
     access_grid: 'id department_id level jobs ai_on email_on whatsapp_on client_scope',
-    team_roles: 'slug name is_admin can_clients can_review can_campaigns can_links can_activity can_billing can_remove position created_at can_doc_void access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to level jobs grid_cell'
+    team_roles: 'slug name is_admin position created_at access client_scope updated_at ai_on email_on whatsapp_on sensitive_on reports_to level jobs grid_cell'
   };
   var LIVE_FNS = {
 
