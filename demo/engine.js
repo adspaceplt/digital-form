@@ -48,7 +48,7 @@
     supplier_forms: 'id supplier_id access_key created_at created_by expires_at voided_at submitted_at answers used_at used_by purpose',
     quotations: 'id ref client_id brand version version_id selection lines totals status source issued_at valid_until made_by made_by_id submitted_by_id contact access_key requested_at idem removed_at removed_by proceed_at proceed_due proceed_start proceed_decider proceed_reminded_at replaces no_contact_at no_contact_by released_at released_by reply_due review_reminded_at signed_at signed submitted_at submitted_by reviewer_id reviewer_name reviewed_at reviewed_by reviewed_role returned_at return_note returned_by sign_history sent_out_at seal_key seal_sha seal_pages_sha sealed_at sealed_by declined_at decline_reason withdrawn_at withdrawn_on withdrawn_reason withdrawn_by withdrawn_lines doc_code commence_on confirmed_by_id details_asked_by_id no_contact_by_id released_by_id removed_by_id returned_by_id reviewed_by_id sealed_by_id withdrawn_by_id revision revised_at merged_into',
     client_touches: 'id client_id kind happened_at by_whom contact_name summary next_action next_at created_at archived_at done_at updated_at meet_at meet_minutes meet_link meet_event_id by_whom_id',
-    clients: 'id name logo_url access_token passcode active created_at drive_folder handle_ig handle_fb handle_tiktok handle_xhs stage industry industry_id owner owner_id market sst_applies company_no sst_no billing_address website source brand_notes updated_at legal_name company_no_old tin bill_contact bill_contact_email bill_contact_phone finance_email phone social_ig social_fb social_tiktok social_xhs review_hidden deal_value deal_note bill_contact_id slug stage_since stage_log commence client_code moved_token stage_reason stage_note white_label report_logo script_key brief restricted_platform restricted_since restricted_note vic_at vic_by vic_note bill_sgd sales_by owner_id commence_on portal_kept_at portal_kept_by stage_next stage_next_on stage_next_reason stage_next_note is_test',
+    clients: 'id name logo_url access_token passcode active created_at drive_folder handle_ig handle_fb handle_tiktok handle_xhs stage industry industry_id owner owner_id market sst_applies company_no sst_no billing_address website source brand_notes updated_at legal_name company_no_old tin finance_email phone social_ig social_fb social_tiktok social_xhs review_hidden deal_value deal_note bill_contact_id slug stage_since stage_log commence client_code moved_token stage_reason stage_note white_label report_logo script_key brief restricted_platform restricted_since restricted_note vic_at vic_by vic_note bill_sgd sales_by owner_id commence_on portal_kept_at portal_kept_by stage_next stage_next_on stage_next_reason stage_next_note is_test',
     creator_profile_changes: 'id creator_id source actor before after restored_from created_at actor_id',
     creator_profiles: 'id creator_id platform url handle created_at',
     creators: 'id name followers cost_rate client_rate industries notes active created_by created_at updated_at access_code code_issued_at whatsapp creator_code inactive_reason created_by_id',
@@ -399,7 +399,7 @@
     supplier_link: 'p_id p_reset',
     supplier_link_close: 'p_id',
     bukku_config: '', bukku_config_set: 'p_client p_supplier p_creator', bukku_link_get: 'p_kind p_id',
-    bukku_prepare: 'p_kind p_id', bukku_creator_link_prep: 'p_id', bukku_linked: 'p_kind p_id p_contact p_code', bukku_contact_check: 'p_kind p_id p_contact', bukku_contacts_held: 'p_kind p_id p_contacts', bukku_match_gaps: 'p_kind p_id', bukku_link_only: 'p_kind p_id p_contact p_code', bukku_unlink: 'p_kind p_id', bukku_unlink_undo: 'p_kind p_id p_stamp',
+    bukku_prepare: 'p_kind p_id', bukku_creator_link_prep: 'p_id', bukku_linked: 'p_kind p_id p_contact p_code', bukku_contact_check: 'p_kind p_id p_contact', bukku_link_only: 'p_kind p_id p_contact p_code', bukku_unlink: 'p_kind p_id', bukku_unlink_undo: 'p_kind p_id p_stamp',
     bukku_read_may: 'p_kind p_id p_level', bukku_prepare_with: 'p_kind p_id p_values',
     client_entities_list: 'p_client', billing_entities_find: 'p_q', client_entity_add: 'p_client p_entity p_values', client_entity_from_bukku: 'p_client p_contact p_code p_values', client_entity_save: 'p_client p_entity p_values p_expected', client_entity_main: 'p_client p_entity', client_entity_contact: 'p_client p_entity p_contact p_every', client_entity_remove: 'p_client p_entity', client_entities_removed: 'p_client', client_entity_delete: 'p_client p_entity p_name',
     supplier_save: 'p_id p_values p_form',
@@ -1396,7 +1396,7 @@
   var REVIEW_COLS = ['handle_ig', 'handle_fb', 'handle_tiktok', 'handle_xhs', 'logo_url', 'passcode',
     'access_token', 'review_hidden', 'drive_folder', 'updated_at'];
   var BILL_COLS = ['legal_name', 'company_no', 'company_no_old', 'tin', 'sst_no', 'bill_contact_id',
-    'bill_contact', 'bill_contact_email', 'bill_contact_phone', 'finance_email', 'billing_address'];
+    'finance_email', 'billing_address'];
   function billAsked(cols) {
     var want = String(cols || '*').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     return !want.length || want.some(function (k) { return k === '*' || BILL_COLS.indexOf(k) > -1; });
@@ -1668,17 +1668,6 @@
     }
     return true;
   }
-
-  function scopeFreeStub(level) {
-    var m = opsMe(); if (!m) return true;
-    var a = opsAccess(m); if (a.admin) return true;
-    var role = DB.team_roles.filter(function (x) { return x.slug === m.role; })[0];
-    if ((m.client_scope || (role && role.client_scope) || 'all') === 'own') return false;
-    return ['clients.leads', 'clients.past'].every(function (k) { var h = a.map[k]; if (h === undefined) h = a.map.clients;
-      return (RANK[h || 'none'] || 0) >= RANK[level || 'view']; });
-  }
-
-  function posSeen(x) { return x.client_id ? scopeSeen(x.client_id, 'view') : scopeFreeStub('view'); }
   function scopeSeen(clientId, level) {
     if (!clientId) return true;
     var c = scopeOne('clients', clientId);
@@ -4818,9 +4807,9 @@ function cardSlugFree(name, self, email) {
     asset_dispute_days: ['Dispute window', ' days'], asset_deduct_months: ['Salary deduction, maximum months', ' months'], asset_deduct_max: ['Salary deduction, maximum per month', ''],
     asset_check_month: ['Yearly check month', ''], asset_check_days: ['Yearly check, days to answer', ' days'], team_mail_on: ['Team email reminders', ''], team_mail_at: ['Team email reminders time', ''],
     team_mail_urgent_hours: ['Urgent team email after', ' hours'], team_mail_default: ['Team email reminders default', ''], lead_followup_hours: ['Lead follow-up limit', ' hours'], proposal_followup_days: ['Proposal follow-up limit', ' days'],
-    fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'],
-    term_1_3: ['Term discount, under 3 months', '%'], term_4_5: ['Term discount, 3 to 5 months', '%'], term_6_11: ['Term discount, 6 to 11 months', '%'], term_12_23: ['Term discount, 12 to 17 months', '%'], term_18_23: ['Term discount, 18 to 23 months', '%'],
-    term_24: ['Term discount, 24 months', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
+    fx_sgd: ['Singapore dollar rate', ' per S$1'], creator_pay_days_myr: ['Creator payment in MYR', ' working days'], creator_pay_days_other: ['Creator payment in other currencies', ' working days'], vic_lead_followup_hours: ['VIC lead follow-up limit', ' hours'], vic_proposal_followup_days: ['VIC proposal follow-up limit', ' days'], sst_pct: ['SST', '%'],
+    term_1_3: ['Under 3 months', '%'], term_4_5: ['3-month commitment', '%'], term_6_11: ['6-month commitment', '%'], term_12_23: ['12-month commitment', '%'], term_18_23: ['18-month commitment', '%'],
+    term_24: ['24-month commitment', '%'], report_due_days: ['Report due', ' days'], revision_due_days: ['Revision due', ' days'],
     ai_price_in: ['AI input price per million tokens', ''], ai_price_out: ['AI output price per million tokens', ''], ai_price_search: ['AI web search price per thousand searches', ''], ai_price_image: ['AI price per scene picture', ''], meta_checks: ['Meta checks', ''], client_email_on: ['Send by email', ''], reach_allowance_pct: ['Reach allowance', '%'],
     approval_reminder_days: ['Approval reminder', ' days'],
     priority_urgent_hours: ['Urgent deadline', ' hours'], priority_high_hours: ['High deadline', ' hours'], priority_medium_hours: ['Medium deadline', ' hours'],
@@ -4831,7 +4820,7 @@ function cardSlugFree(name, self, email) {
     analytics_from: ['Analytics counts from', ''], analytics_change_pct: ['Analytics change threshold', '%'],
     analytics_churn_pct: ['Analytics quarterly churn alert', '%'],
     cash_recurring_months: ['Cash flow: recurring after', ' months in a row'], cash_risk_days: ['Cash flow: high risk from average days late', ' days'],
-    cash_risk_late_pct: ['Cash flow: high risk from share of invoices paid late', '%'], cash_risk_top: ['Cash flow: high-risk payers highlighted', ' payers'],
+    cash_risk_late_pct: ['Cash flow: high risk from share paid late', '%'], cash_risk_top: ['Cash flow: high-risk payers highlighted', ' payers'],
     bench_cpr_low: ['Property cost per result, tier 1 from', ''], bench_cpr_mid: ['Property cost per result, tier 2 from', ''],
     bench_cpr_high: ['Property cost per result, tier 3 from', ''], bench_cpr_top: ['Property cost per result, tier 3 up to', ''],
     bench_msg_min: ['Messaging cost per result, low', ''], bench_msg_target: ['Messaging cost per result, target', ''], bench_msg_max: ['Messaging cost per result, high', ''],
@@ -4839,11 +4828,6 @@ function cardSlugFree(name, self, email) {
     bench_cpm_min: ['Cost per 1,000 impressions, low', ''], bench_cpm_max: ['Cost per 1,000 impressions, high', ''], bench_cpl_rise: ['Yearly rise in cost per lead', '%'],
     ad_prepay_pct: ['Next month\'s budget requested at', '%'], ad_credit_fee_pct: ['Agency Credit Term Fee', '%'],
     bench_reels_share: ['Reels share of impressions', '%'], bench_ad_spend_pct: ['Ad spend share of the budget', '%'], bench_adset_daily: ['Minimum daily budget per ad set', ''] };
-
-  Object.defineProperty(APP_WORD, 'sst_pct', { enumerable: true, get: function () {
-    var o = (typeof DB !== 'undefined' && DB.agency_profile) || {};
-    return [o.tax_label || (window.ADspaceAgency || {}).tax_label, '%'];
-  } });
   var APP_PRE = function (k) { return k === 'fx_sgd' ? 'RM ' : /^ai_price_/.test(k) ? 'US$' : /^bench_/.test(k) && APP_WORD[k][1] === '' ? 'RM ' : ''; };
   function appDb() {
     if (!DB.app_settings) DB.app_settings = [];
@@ -8265,7 +8249,7 @@ function cardSlugFree(name, self, email) {
       if (['receipt', 'photo', 'handover', 'return', 'damage', 'police', 'quote', 'proof'].indexOf(a.p_kind) < 0) return { error: 'bad-kind' };
       if (!new RegExp('^private/assets/' + fa.id + '/[0-9a-f-]{36}\\.(jpg|png|pdf)$').test(String(a.p_key || ''))) return { error: 'bad-key' };
       var fr = { id: nid('asf'), asset_id: fa.id, assignment_id: null, kind: a.p_kind, key: a.p_key, name: String(a.p_name || 'File').slice(0, 160), size: a.p_size || null,
-        made_by: me.name, made_by_id: me.id, created_at: now, removed_at: null };
+        made_by: me.name, created_at: now, removed_at: null };
       DB.asset_files.push(fr);
       logAct('asset.file', fa.ref, fa.name + ': ' + (a.p_kind === 'receipt' ? 'receipt' : 'photo') + ' added');
       return { ok: true, id: fr.id };
@@ -8391,9 +8375,6 @@ function cardSlugFree(name, self, email) {
       return { ok: true, id: r.id, ref: r.ref };
     };
     if (name === 'asset_report_mine') {
-
-      if ((a.p_files || []).some(function (fid) { return !DB.asset_files.some(function (x) { return x.id === fid && x.asset_id === a.p_asset &&
-          x.made_by_id === me.id && !x.removed_at && !x.report_id && !x.repair_id && !x.disposal_id; }); })) return { error: 'bad-file' };
       var holds = DB.asset_assignments.some(function (h) { return h.asset_id === a.p_asset && h.member_id === me.id && !h.returned_on; }) ||
         (DB.asset_loans || []).some(function (l) { return l.asset_id === a.p_asset && l.out_to === me.id && !l.back_at; });
       if (!holds) return { error: 'not-held' };
@@ -8515,8 +8496,6 @@ function cardSlugFree(name, self, email) {
       logAct('asset.report_deleted', r.ref, 'Damage report deleted');
       return { ok: true };
     }
-
-    if ((name === 'asset_report_recommend' || name === 'asset_report_decide' || name === 'asset_report_pay') && r.member_id === me.id) return { error: 'own-report' };
     if (name === 'asset_report_recommend' || name === 'asset_report_decide') {
       if (a.p_expected && r.updated_at !== a.p_expected) return { error: 'stale', row: astRepJson(r, true) };
       if (r.final) return { error: 'decided' };
@@ -8566,7 +8545,6 @@ function cardSlugFree(name, self, email) {
       return { ok: true };
     }
     if (name === 'asset_deduction_done') {
-      if (DB.asset_payments.some(function (p) { return (a.p_ids || []).indexOf(p.id) > -1 && (rep(p.report_id) || {}).member_id === me.id; })) return { error: 'own-report' };
       var n = 0;
       DB.asset_payments.forEach(function (p) { if ((a.p_ids || []).indexOf(p.id) > -1 && p.kind === 'salary' && !!p.done_at !== !!a.p_done) { p.done_at = a.p_done ? now : null; p.done_by = a.p_done ? me.name : null; n++; } });
       if (n) logAct('asset.deducted', 'Deductions', n + (n === 1 ? ' line' : ' lines') + (a.p_done ? ' marked as deducted' : ' unmarked'));
@@ -9097,8 +9075,6 @@ function cardSlugFree(name, self, email) {
     if (window.__persist) window.__persist();
   };
   function vsLive(c) { return !!c && !c.removed_at && ['new', 'invited', 'interview', 'offer'].indexOf(c.stage) > -1; }
-  function vsCap(s) { return s.call_cap == null ? 6 : s.call_cap; }
-  function vsAsked(s) { return Boolean(s.asked_at) || (DB.hiring_screen_answers || []).some(function (a) { return a.screen_id === s.id && a.source === 'voice'; }); }
   function vsScreenOf(c) {
     if (!vsLive(c)) return undefined;
 
@@ -9115,9 +9091,6 @@ function cardSlugFree(name, self, email) {
     if (st === 'written' && s.written_why) o.why = s.written_why;
 
     if (st === 'open' && s.trouble) o.trouble = s.trouble;
-
-    if (st === 'open' && vsAsked(s)) o.asked = true;
-    if (st === 'open' && s.state !== 'calling' && (s.calls || 0) >= vsCap(s)) o.used = true;
     if ((st === 'open' || st === 'declined') && vsRecLive()) o.record = true;
     if ((st === 'open' || st === 'written' || st === 'expired' || st === 'declined') && s.due_at) o.due_at = s.due_at;
     if (st === 'written') o.written_minutes = s.written_limit_s ? s.written_limit_s / 60 : Number(appSet('voice_written_minutes', appToday())) || 18;
@@ -21095,12 +21068,9 @@ function opsCodeRange(cid, period, ty, src, seq) {
           var dn = function (v) { v = v == null ? '' : String(v).trim(); return v || null; };
           var dks = (DB.client_contacts || []).filter(function (k) { return k.client_id === dcl.id && !k.archived_at; });
           var dbk = dks.filter(function (k) { return dcl.bill_contact_id && k.id === dcl.bill_contact_id; })[0], dc = {};
-          if (!dbk && dn((dcl.bill_contact || '') + (dcl.bill_contact_phone || '') + (dcl.bill_contact_email || ''))) dc = { name: dcl.bill_contact, phone: dcl.bill_contact_phone, email: dcl.bill_contact_email };
-          else {
-            dbk = dbk || dks.filter(function (k) { return k.is_primary; })[0];
-            if (dbk) dc = { salutation: dbk.salutation, name: dbk.name, email: dbk.email,
-              phone: dn(dbk.phone) || (/^\+?[0-9][0-9 -]{6,}$/.test(String(dbk.whatsapp || '').trim()) ? String(dbk.whatsapp).trim() : null) };
-          }
+          dbk = dbk || dks.filter(function (k) { return k.is_primary; })[0];
+          if (dbk) dc = { salutation: dbk.salutation, name: dbk.name, email: dbk.email,
+            phone: dn(dbk.phone) || (/^\+?[0-9][0-9 -]{6,}$/.test(String(dbk.whatsapp || '').trim()) ? String(dbk.whatsapp).trim() : null) };
           var dq = ((DB.quotations || []).filter(function (q) { return q.client_id === dcl.id && q.source === 'website' && !q.removed_at && q.contact; })
             .sort(function (x, y) { return String(y.issued_at || '').localeCompare(String(x.issued_at || '')); })[0] || {}).contact || {};
           var dpre = { legal_name: dn(dcl.legal_name) || dn(dq.legal), company_no: dn(dcl.company_no) || dn(dq.brn), company_no_old: dn(dcl.company_no_old),
@@ -21525,7 +21495,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
         var psWeek = psDay - (((psNow.getUTCDay() + 6) % 7) * 864e5);
         var psFrom = psA.p_range === 'all' ? -Infinity : psA.p_range === 'week' ? psWeek : psDay;
         var psQ = String(psA.p_q || '').trim().toLowerCase();
-        psRows = psRows.filter(posSeen);
         var psList = psRows.filter(function (x) { return !x.removed_at && Date.parse(x.created_at) >= psFrom &&
           (!psQ || [x.ref, x.client, x.payer_name, x.payer_email, x.invoice_no, x.by].join(' ').toLowerCase().indexOf(psQ) >= 0); })
           .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
@@ -21540,7 +21509,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
       if (name === 'pos_clients') return Promise.resolve({ data: { ok: true, rows: (DB.clients || []).filter(function (c) { return c.active !== false; })
         .map(function (c) { return { id: c.id, name: c.name }; }).sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; }) }, error: null });
       if (!psOne) return psNo('not-found');
-      if (!posSeen(psOne)) return psNo('denied');
       var psSt = posState(psOne);
       if (name === 'pos_get') return Promise.resolve({ data: { ok: true, payment: posRow(psOne) }, error: null });
       if (name === 'pos_check') {
@@ -22434,29 +22402,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
         return bkOk({ records: gone.length });
       }
       if (name === 'bukku_contact_check') return Promise.resolve({ data: bkTaken(args.p_kind, args.p_id, args.p_contact) ? { error: 'taken' } : { ok: true }, error: null });
-
-      if (name === 'bukku_match_gaps') {
-        if (!bkMay(args.p_kind, 'view', args.p_id)) return bkNo('denied');
-        var mgPd = (DB.personnel_records || []).filter(function (x) { return x.team_member_id === args.p_id; })[0];
-        return bkOk({ gaps: args.p_kind === 'member' && !String((mgPd && mgPd.data && mgPd.data.full_name) || '').trim() ? ['nric-name'] : [] });
-      }
-      if (name === 'bukku_contacts_held') {
-        if (!bkMay(args.p_kind, 'view', args.p_id)) return bkNo('denied');
-        var bhNames = scopeFreeStub('view');
-        var bhName = function (l) {
-          var one = function (t) { return (DB[t] || []).filter(function (x) { return x.id === l.record_id; })[0] || {}; };
-          return l.kind === 'client' ? one('clients').name || null : l.kind === 'entity' ? one('billing_entities').legal_name || 'Billing entity'
-            : l.kind === 'member' ? one('team_members').name || null : l.kind === 'creator' ? one('creators').name || one('creators').creator_code || null
-            : one('suppliers').name || one('suppliers').code || null;
-        };
-        var bhIds = [];
-        (Array.isArray(args.p_contacts) ? args.p_contacts : []).slice(0, 50).forEach(function (c) { if (c != null && bhIds.indexOf(Number(c)) < 0) bhIds.push(Number(c)); });
-        return bkOk({ held: bhIds.sort(function (x, y) { return x - y; }).filter(function (c) { return bkTaken(args.p_kind, args.p_id, c); }).map(function (c) {
-          var l = (DB.bukku_links || []).filter(function (y) { return Number(y.contact_id) === c && !(y.kind === args.p_kind && y.record_id === args.p_id); })
-            .sort(function (x, y) { return x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : String(x.record_id) < String(y.record_id) ? -1 : 1; })[0];
-          return { contact: c, by: bhNames && l ? bhName(l) : null };
-        }) });
-      }
       if ((name === 'bukku_linked' || name === 'bukku_link_only') && bkTaken(args.p_kind, args.p_id, args.p_contact))
         return Promise.resolve({ data: { error: 'taken' }, error: null });
       if (name === 'bukku_linked' || name === 'bukku_link_only') {
@@ -26748,7 +26693,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           if (vb.choice === 'written') {
             if (vsc3.state === 'declined') return vno('need-consent');
-            if (vsAsked(vsc3)) return vno('asked');
             if (vb.health !== true) return vno('need-declaration');
             vsc3.state = 'written'; vsc3.health_at = vnow; vsc3.written_at = vnow; vsc3.updated_at = vnow;
             return vyes({ mode: 'written', why: null });
@@ -26758,7 +26702,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
           }
           if (vb.consent !== true) return vno('need-consent');
           if (vsRecLive() && vb.record !== true) return vno('consent-changed');
-          if ((vsc3.calls || 0) >= vsCap(vsc3)) return vno('tries-used');
           var vlim = (JSON.parse(((DB.templates || []).filter(function (y) { return y.id === vsc3.template_id; })[0] || { body: '{}' }).body).limit || 10) * 60;
           if (vsc3.state === 'calling') {
             if (Date.parse(vsc3.call_started_at) + ((vsc3.limit_s || 600) + 120) * 1000 < Date.now()) return vno('calling');
@@ -27563,43 +27506,6 @@ function opsCodeRange(cid, period, ty, src, seq) {
             if (!p.field_id && p.kind !== 'member') return { data: { error: 'no-field' }, error: null };
             var byId = function (id) { return held.filter(function (c) { return c.id === Number(id); })[0]; };
             var nextC = function () { var f = (String(p.legal_name).match(/[A-Z0-9]/) || ['X'])[0]; return 'C-' + f + '0001'; };
-
-            var bkHeld = function (rows) {
-              if (!rows.length) return Promise.resolve(rows);
-              return rpc('bukku_contacts_held', { p_kind: bkb.kind, p_id: bkb.id, p_contacts: rows.map(function (x) { return Number(x.id); }) }).then(function (hr) {
-                var hd = hr.data || {};
-                if (hr.error || hd.error) return rows;
-                var by = {};
-                (hd.held || []).forEach(function (x) { by[x.contact] = x.by == null ? null : x.by; });
-                return rows.map(function (x) { return Object.prototype.hasOwnProperty.call(by, Number(x.id)) ? Object.assign({}, x, { taken: true, by: by[Number(x.id)] }) : x; });
-              });
-            };
-            var bkAll = function () { return rpc('invoice_scope', {}).then(function (sr) { return !sr.error && !!sr.data && sr.data.all === true; }); };
-            var bkQ = bkb.action === 'find' && typeof bkb.q === 'string' ? bkb.q.trim().slice(0, 80) : '';
-            if (bkQ) {
-              if (p.contact_id) return { data: { error: 'linked' }, error: null };
-              return bkAll().then(function (all) {
-                if (!all) return { data: { error: 'denied' }, error: null };
-                if (bkQ.length < 2) return { data: { ok: true, results: [], more: false }, error: null };
-                var low = function (v) { return String(v == null ? '' : v).toLowerCase(); };
-                var dg = function (v) { return String(v == null ? '' : v).replace(/[^0-9A-Za-z]/g, '').toUpperCase(); };
-                var lst = function (c, many, one) { return (Array.isArray(c[many]) ? c[many] : c[one] ? [c[one]] : []).map(function (x) { return String(x && typeof x === 'object' ? (x.email || x.phone || x.phone_no || x.number || x.value || '') : x || '').trim(); }).filter(Boolean); };
-                var toks = low(bkQ).split(/\s+/).filter(Boolean), qd = dg(bkQ), qn = bkQ.replace(/[^0-9]/g, ''), qp = qn.charAt(0) === '0' ? '60' + qn.slice(1) : qn;
-                var hits = held.filter(function (c) {
-                  var mails = lst(c, 'emails', 'email'), phones = lst(c, 'phones', 'phone_no');
-                  var hay = [c.legal_name, c.other_name, c.display_name, c.contact_code, c.reg_no, c.old_reg_no].concat(mails, phones).map(low).join('\n');
-                  if (toks.every(function (t) { return hay.indexOf(t) > -1; })) return true;
-                  if (qd.length >= 4 && [c.reg_no, c.old_reg_no, c.contact_code].some(function (v) { return dg(v).indexOf(qd) > -1; })) return true;
-                  return qn.length >= 6 && phones.some(function (ph) { var d = ph.replace(/[^0-9]/g, ''); return d.indexOf(qn) > -1 || d.indexOf(qp) > -1; });
-                });
-                var rk = function (c) { return (qd && dg(c.contact_code) === qd ? 0 : low(c.legal_name).indexOf(low(bkQ)) === 0 ? 2 : 4) + (c.is_archived ? 1 : 0); };
-                hits.sort(function (x, y) { return rk(x) - rk(y) || String(x.legal_name || '').localeCompare(String(y.legal_name || '')); });
-                return bkHeld(hits.slice(0, 20).map(function (c) { return { id: c.id, code: c.contact_code, name: c.legal_name, other: c.other_name || null,
-                  reg_no: c.reg_no || null, types: c.types || [], archived: !!c.is_archived, why: 'search' }; })).then(function (rows) {
-                  return { data: { ok: true, results: rows, more: hits.length > 20 }, error: null };
-                });
-              });
-            }
             if (bkb.action === 'find') {
               if (p.contact_id && byId(p.contact_id)) {
                 var lc = byId(p.contact_id);
@@ -27616,12 +27522,7 @@ function opsCodeRange(cid, period, ty, src, seq) {
                 .map(function (c) { return { id: c.id, code: c.contact_code, name: c.legal_name, types: c.types, why: 'job', job: byJob[c.id] }; })
                 .concat(held.filter(function (c) { return !byJob[c.id] && ((p.reg_no && c.reg_no === p.reg_no) || c.legal_name === p.legal_name); })
                 .map(function (c) { return { id: c.id, code: c.contact_code, name: c.legal_name, types: c.types, why: p.reg_no && c.reg_no === p.reg_no ? 'brn' : 'name' }; }));
-              var bkGaps = bkb.kind === 'member' ? rpc('bukku_match_gaps', { p_kind: bkb.kind, p_id: bkb.id }).then(function (g) {
-                return !g.error && g.data && Array.isArray(g.data.gaps) ? g.data.gaps : []; })
-                : Promise.resolve(/_COMPANY$/.test(String(p.entity_type || '')) && !String(p.reg_no || '').replace(/[^0-9A-Za-z]/g, '') ? ['reg-no'] : []);
-              return Promise.all([bkHeld(cands.slice(0, 5)), bkAll(), bkGaps]).then(function (ca) {
-                return { data: { ok: true, candidates: ca[0], next_code: nextC(), details: p.details !== false, search: ca[1], gaps: ca[2] }, error: null };
-              });
+              return { data: { ok: true, candidates: cands, next_code: nextC(), details: p.details !== false }, error: null };
             }
             if (!bkb.contact && p.contact_id) return { data: { error: 'linked' }, error: null };
 
