@@ -13016,3 +13016,21 @@ Five Medium findings of the audit closed in one release (`2026-12-10-security-me
 - An HR letter takes a colleague's NRIC from Personnel only for Personnel at Work, filed as a reveal. Cause: the issue read the hidden field with HR letters' access alone.
 - An offer's or a contract's signed copy is read and removed by HR alone, sent back or not. Cause: the file check matched only a document's current paths, and the scan shared the CV's name pattern.
 - No install's spreadsheet id is seeded in the public schema; the live row keeps its value, set through Settings. Cause: an early seed typed this install's value.
+
+### 2026-12-10 · Security lows G: creators, campaigns, content and devices (whole-portal audit of 10 Dec; QR's go)
+
+Low findings of the audit closed in one release (`2026-12-10-security-lows-g.sql`, `report-draft`, `js/admin.js`, `js/sheet.js`, `js/creator.js`; `tests/securitygsql.js`, `creator`, `push`, `phone`):
+- A figures check is kept only by report-draft through the service role, its result and basis held to a size. Cause: the keeping function was open to the colleague's own session.
+- A creator's file changed in address, round or booking voids its round's checks; an approved booking's file is never moved, readdressed or re-rounded from a page. Cause: the guards watched removal alone, and the new booking alone.
+- A scene picture is kept only at the profile's CDN in the script's client's folder. Cause: the check took any HTTPS host.
+- A creator's bills list names only bookings of clients in the reader's scope. Cause: the jobs list asked no scope.
+- A booking a creator no longer holds shows them its campaign and state alone. Cause: the page hid the details; the function still sent them.
+- Below `campaigns.rate` Edit a booking keeps its creator and campaign, and an agreed price is never changed by a direct write. Cause: the guard watched the price column alone.
+- A confirmation the team keys in is filed as keyed in, its source kept as chosen; only the client's own page files the client's acceptance. Cause: the source Portal filed the client's kind.
+- A confirmation's snapshot is read through the functions alone. Cause: the table was read whole while `campaign_options.rate` was withheld.
+- The retired Supabase `content` bucket takes no writes (its one file kept). Cause: its write policy outlived the move to S3.
+- A colleague's device ends with the sign-in it was turned on under, and every device once no sign-in is left (`auth_sessions_push_end`). Cause: ending sessions never touched the subscriptions.
+- Sign-out takes the Assistant's conversation and every sheet draft from the tab; a draft is put back only for the account that typed it. Cause: both lived in sessionStorage past the account.
+- A link with another creator code than the one a device keeps asks before switching, and a link whose code fails leaves the kept code. Cause: the page replaced or erased the stored code unasked.
+- Already held: a creator's code reset and deactivation end their devices (#1879), now also tested through `reset_creator_code`.
+- Left for QR: a shorter media pass, and a scoped colleague's pass per client folder (two live colleagues see their own clients; each change moves which files open, and the pass broke twice before).

@@ -643,6 +643,14 @@
         if (/^adspace-[a-z]+-(notes|inputs):|^adspace_drafts_/.test(k)) localStorage.removeItem(k);
       });
     } catch (e) { /* private mode */ }
+    /* What this tab kept for the colleague signing out: the Assistant's
+       conversation and a phone sheet's unsent typing, never handed to
+       whoever signs in next in the same tab. */
+    try {
+      Object.keys(sessionStorage).forEach(function (k) {
+        if (/^adspace-(agent|draft):/.test(k)) sessionStorage.removeItem(k);
+      });
+    } catch (e) { /* private mode */ }
     /* A PDF kept by an earlier visit is let go even where this visit never
        fetched js/documents.js. */
     return need(['documents']).then(function () {
