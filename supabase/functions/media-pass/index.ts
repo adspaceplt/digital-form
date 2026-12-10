@@ -1,7 +1,11 @@
 /*
  * media-pass — hands a browser the CloudFront signed cookies that open the
- * portal's media under `content/` for twelve hours (2026-10-03), each pass
- * held to the folders its caller may see (audit F3, 2026-10-10).
+ * portal's media under `content/` for thirty minutes, asked again by the
+ * page before they end (security lows I, 2026-12-10; twelve hours from
+ * 2026-10-03), each pass held to the folders its caller may see (audit F3,
+ * 2026-10-10). A removed colleague or contact, or a link whose access
+ * changed, is refused at the next ask, so their pass ends within the half
+ * hour.
  *
  * Content Review files, creator drafts and everything else uploaded to S3 sit
  * under `content/`. Once the CloudFront behaviour for `content/*` trusts the
@@ -18,6 +22,9 @@
  *   - nothing, signed in          an active colleague (team_members), or a
  *                                 client contact with live portal access
  *                                 (the client portal, 2026-10-08)
+ *     { want: [folder] }          beside a sign-in: folders a file that would
+ *                                 not open sits in, put first where the
+ *                                 caller's scope reaches them
  * Nothing here writes a record, and nothing deletes.
  *
  * Keys: the first call makes an RSA pair and keeps both halves in
@@ -41,16 +48,23 @@ const json = (body: unknown, status: number, origin: string | null) =>
 /* An email compared as itself, never as a pattern: `_` and `%` in an
    address are letters here, not wildcards (audit P2, 2026-10-10). */
 
-// Twelve hours: a working day, so a review left open does not lose its media.
-const HOURS = 12;
+/* Thirty minutes: the page asks again with ten minutes left, and a file that
+   fails asks once more and reloads, so a page left open keeps its media,
+   while a removal ends the pass within the half hour (security lows I,
+   2026-12-10). */
+const MINUTES = 30;
 /* A pass is one CloudFront policy a folder (a policy holds one statement),
    each set as cookies on that folder's own path, so a browser sends a
    folder's pass only to that folder: `content/{clientId}/` for what the team
    uploaded for a client, `content/creator/{optionId}/` for a booking's
-   drafts (docs/S3-STORAGE.md). A colleague's pass is the whole of content/.
-   A file name is no longer the only boundary between two clients. */
+   drafts (docs/S3-STORAGE.md). A colleague at every client takes the whole
+   of content/; a colleague held to their own clients takes the folders
+   `media_pass_folders` answers (security lows I, 2026-12-10). A file name
+   is no longer the only boundary between two clients. */
 const MAX_FOLDERS = 40;
-/* Bookings that hold no drafts take no folder, and the newest come first,
+/* Bookings that hold no drafts take no folder, and the newest come first
+   (by `added_at`: a booking has no `created_at`, and asking for one
+   answered no booking at all),
    so a campaign of forty creators or a creator of forty bookings never
    loses a live booking's folder to the cap (audit 2026-11-15). */
 const NO_DRAFTS = '(option,shortlisted,backup,withdrawn,replaced)';
@@ -131,7 +145,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, origin);
 
-  let body: { review?: string; campaign?: string; creator?: string; passcode?: string; publicKey?: boolean };
+  let body: { review?: string; campaign?: string; creator?: string; passcode?: string; publicKey?: boolean; want?: unknown };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400, origin); }
 
   const url = Deno.env.get('SUPABASE_URL')!;
@@ -170,7 +184,7 @@ Deno.serve(async (req) => {
       clientFolder(camp.client_id);
       const { data: o } = await admin.from('campaign_options').select('id')
         .eq('campaign_id', camp.id).not('state', 'in', NO_DRAFTS)
-        .order('created_at', { ascending: false }).limit(MAX_FOLDERS - 1);
+        .order('added_at', { ascending: false }).limit(MAX_FOLDERS - 1);
       (o || []).forEach((r: { id: string }) => optionFolder(r.id));
     }
   } else if (body.creator) {
@@ -184,7 +198,7 @@ Deno.serve(async (req) => {
     if (who) {
       const { data: o } = await admin.from('campaign_options').select('id')
         .eq('creator_id', who.id).not('state', 'in', NO_DRAFTS)
-        .order('created_at', { ascending: false }).limit(MAX_FOLDERS - 1);
+        .order('added_at', { ascending: false }).limit(MAX_FOLDERS - 1);
       (o || []).forEach((r: { id: string }) => optionFolder(r.id));
     }
   } else {
@@ -221,7 +235,22 @@ Deno.serve(async (req) => {
          database, so is_team() is asked as the caller (audit 2026-10-29, 6). */
       const { data: team } = await supa.rpc('is_team');
       if (team !== true) return json({ error: 'not_team' }, 403, origin);
-      folders = null;
+      /* The colleague's client scope (security lows I, 2026-12-10): the
+         database answers the whole of content/ for a colleague at every
+         client, else the folders their scope reaches, asked as the caller.
+         A failed or missing answer signs nothing: never wider than asked. */
+      const want = (Array.isArray(body.want) ? body.want : [])
+        .map((x: unknown) => String(x || '').replace(/^\//, ''))
+        .filter((x: string) => /^content\/(creator\/)?[0-9a-f-]{36}\/$/.test(x)).slice(0, 10);
+      const { data: scope, error: scopeErr } = await supa.rpc('media_pass_folders', { p_want: want });
+      if (scopeErr || !scope || scope.error) return json({ error: 'not_allowed' }, 403, origin);
+      if (scope.all === true) folders = null;
+      else {
+        (Array.isArray(scope.folders) ? scope.folders : []).forEach((f: unknown) => {
+          const v = String(f || '');
+          if (v === 'content/agency/' || /^content\/(creator\/)?[0-9a-f-]{36}\/$/.test(v)) folders!.push(v);
+        });
+      }
     }
   }
 
@@ -234,7 +263,7 @@ Deno.serve(async (req) => {
   //    CDN is the agency profile's; a profile that cannot be read signs none.
   const CDN = String((await agencyProfile()).cdn_base || '');
   if (!CDN) return json({ error: 'not-ready' }, 500, origin);
-  const expires = Math.floor(Date.now() / 1000) + HOURS * 3600;
+  const expires = Math.floor(Date.now() / 1000) + MINUTES * 60;
   const signer = await crypto.subtle.importKey('pkcs8', unpem(k.cf_media_private), ALG, false, ['sign']);
   const sign = async (folder: string) => {
     const policy = JSON.stringify({

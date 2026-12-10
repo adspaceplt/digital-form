@@ -221,33 +221,26 @@
     sendCode(email, b);
   });
   function sendCode(email, b) {
-    // A fixed URL, not location.href, so it matches the Supabase allow list exactly.
-    // Supabase silently falls back to its Site URL for anything not on that list.
     /* The console never makes an account (a colleague is added on the Team
        page), and it never says whether an address has one (the brief of
-       2026-09-26): an unknown address moves to the code step like any other,
-       so the page cannot be used to learn who is on the team. Only a fault
-       worth trying again says so, in our words. */
-    var opts = { shouldCreateUser: false, emailRedirectTo: location.origin + '/admin/' };
-    var go = window.ADspaceCaptcha ? window.ADspaceCaptcha.options(b, opts) : Promise.resolve(opts);
-    /* An active colleague added and never invited has no login yet: the
-       same function the client portal asks makes it on the way in, for an
-       active colleague's address alone (2026-11-11). Whatever it answers, the
-       code is asked for, so the page still never says who is on the team. */
-    var made = function (o) {
-      return ADspaceAPI.invokeFn('portal-login', { email: email }).then(function () { return o; }, function () { return o; });
-    };
-    go = go.then(made);
-    go.then(function (o) { return db.auth.signInWithOtp({ email: email, options: o }); }).then(function (r) {
+       2026-09-26): the code is asked of `portal-login`, which makes an
+       active colleague's login on the way in (2026-11-11) and has the code
+       emailed to an address it would make one for alone, answering every
+       address alike (security lows I, 2026-12-10), so the page cannot be
+       used to learn who is on the team. Only a fault worth trying again
+       says so, in our words: a Turnstile token refused or the function not
+       reached. */
+    var go = window.ADspaceCaptcha ? window.ADspaceCaptcha.options(b, {}) : Promise.resolve({});
+    go.then(function (o) {
+      return ADspaceAPI.invokeFn('portal-login', { email: email, send: 'admin', captchaToken: o.captchaToken || '' });
+    }).then(function (r) {
       b.disabled = false;
-      var m = String((r.error && r.error.message) || '');
-      if (r.error && /seconds|rate limit|too many/i.test(m)) { msg('authMsg', 'Please wait a minute before asking for another code.', 'err'); return; }
-      if (r.error && !/signup|sign up|not allowed|not found|no user|invalid/i.test(m)) { msg('authMsg', 'Not sent. Please try again.', 'err'); return; }
+      if (!r || r.error || !r.data || r.data.ok !== true) { msg('authMsg', 'Not sent. Please try again.', 'err'); return; }
       authEmailSent = email;
       $('authSent').textContent = ADspaceWords.line.codeSent.replace('{email}', email);
       msg('authMsg', '');
       authStep(true);
-    }, function () { b.disabled = false; msg('authMsg', 'Not sent. Please try again.', 'err'); });
+    }).catch(function () { b.disabled = false; msg('authMsg', 'Not sent. Please try again.', 'err'); });
   }
   $('authEmail').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') $('authSend').click();

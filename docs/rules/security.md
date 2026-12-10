@@ -18,9 +18,24 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
   (audit 2026-11-11).
 - An active colleague's first sign-in makes their login (2026-11-11, the
   user: one added with no invitation read Active and was sent no code): the
-  console asks `portal-login` before the code, which makes a login for a
+  console asks the code of `portal-login`, which makes a login for a
   live portal contact or an active colleague not removed or erased, and for
   nobody else, answering alike either way.
+- The console's and the client portal's sign-in code is asked of
+  `portal-login` (`{ email, send: 'admin' | 'client', captchaToken }`,
+  security lows I, 2026-12-10), never of Supabase Auth from the browser,
+  whose answer differs for an address with no login: the function has the
+  login service email the code (the public key, the page's Turnstile
+  token, `shouldCreateUser: false`, back to the asking page) for an address
+  it gives a login alone, asks Turnstile itself (`TURNSTILE_SECRET`) where
+  no code is sent, and answers `{ ok: true }` to every address, a refused
+  token `{ error: 'captcha' }` alike, in the same least time
+  (`SEND_FLOOR_MS`, 3,000 ms); a caller held by `key_try` is sent nothing.
+  The page reads anything but `ok` as Not sent (`tests/portalloginfn.js`).
+  The login service itself still answers differently when called directly
+  (STANDARD.md §24, Left with the owner). My records' and HR forms' codes,
+  asked by a colleague already signed in for their own address, stay on
+  Supabase Auth.
 - A sign-in email's button opens the portal's own page, never supabase.co
   (2026-11-18, Resend's check: a link off the sending domain reads as
   spam): `?token_hash=…&type=email` (an invitation `invite`) on the page
@@ -56,7 +71,7 @@ Moved from `CLAUDE.md` §2, Sign-in, security, secrets, on 2026-11-23. Secrets a
     same least time (`FLOOR_MS`, 1,500 ms, a slower run at the next whole
     step; a fault logged, never a 500), so
     the wait never says who is a client (2026-10-25, `tests/portalloginfn.js`).
-  - `signInWithOtp` with `shouldCreateUser: false`.
+  - The code is asked of `portal-login` with `send: 'client'` (above).
   - The email's code signs in on the page as well as its link (`#signCode`,
     6 to 10 digits, `verifyOtp` type `email`), with Use another email; a wrong
     code reads the same for every address.
