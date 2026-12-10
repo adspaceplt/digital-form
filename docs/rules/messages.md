@@ -540,7 +540,7 @@ Moved from DESIGN.md §4 on 2026-11-23.
   reminders and Automatic emails are on; once each (`team_mails`), from
   the team's sender, filed `team_digest` / `team_urgent` at Team View. Its
   words are Settings, Templates, Emails, Team email templates (kind
-  `team`; the daily one keeps `{list}`), its figures Settings, Work, My Work:
+  `team`, kept as `templates` rows `team.digest`, `team.urgent` and each `.button`, release 13.10, 2026-12-10; the daily one keeps `{list}`), its figures Settings, Work, My Work:
   Reminders. Every Open is the console on the portal's domain.
   The urgent check every ten minutes reads `team_mail_ack_detect` alone (the
   whole list once a day); a daily email past its day is skipped at the

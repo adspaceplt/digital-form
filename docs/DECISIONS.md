@@ -13119,3 +13119,8 @@ A payment's link and receipt emails (English) move into `templates` as `pos.link
 ### 2026-12-10 · Docsign emails on templates (audit 2 release 13.9)
 
 A document's request to sign and its signed copy (English) move into `templates` as `docsign.request` and `docsign.copy` (subject and message) and `docsign.request.button` and `docsign.copy.button` (the button's words as body) (`2026-12-10-docsign-emails-on-templates.sql`). The editor's list and save keep their keys, refusals and entry (the button part named Button label, as 13.6); `doc_sign_words` fills the version in force and `doc_sign_mail` checks it, their answers word for word the same. Held by `docsignemailtplsql`.
+
+
+### 2026-12-10 · Team emails on templates (audit 2 release 13.10)
+
+A colleague's Daily and Urgent reminders (English) move into `templates` as `team.digest` and `team.urgent` (subject and message) and `team.digest.button` and `team.urgent.button` (the button's words as body) (`2026-12-10-team-emails-on-templates.sql`). The editor's list and save keep their keys, refusals (the Daily reminder's `{list}` included) and entry (the button part named Button label, as 13.6); `team_mail_claim` fills the version in force, its answer word for word the same. The hotfix that lets the Daily reminder save `{count}` (#1894) stands. Held by `teamemailtplsql`.
