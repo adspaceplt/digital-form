@@ -29,34 +29,128 @@
 
 -- BUKKU LINK KEYS ------------------------------------------------------------
 
+-- bukku_links
+alter table public.bukku_links add column if not exists client_id uuid
+  generated always as (case when kind = 'client' then record_id end) stored;
+comment on column public.bukku_links.client_id is 'derived: the client a client link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_client_id_fkey;
+alter table public.bukku_links add constraint bukku_links_client_id_fkey
+  foreign key (client_id) references public.clients (id) on delete cascade not valid;
+create index if not exists bukku_links_client_id_idx on public.bukku_links (client_id) where client_id is not null;
+alter table public.bukku_links add column if not exists supplier_id uuid
+  generated always as (case when kind = 'supplier' then record_id end) stored;
+comment on column public.bukku_links.supplier_id is 'derived: the supplier a supplier link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_supplier_id_fkey;
+alter table public.bukku_links add constraint bukku_links_supplier_id_fkey
+  foreign key (supplier_id) references public.suppliers (id) on delete cascade not valid;
+create index if not exists bukku_links_supplier_id_idx on public.bukku_links (supplier_id) where supplier_id is not null;
+alter table public.bukku_links add column if not exists creator_id uuid
+  generated always as (case when kind = 'creator' then record_id end) stored;
+comment on column public.bukku_links.creator_id is 'derived: the creator a creator link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_creator_id_fkey;
+alter table public.bukku_links add constraint bukku_links_creator_id_fkey
+  foreign key (creator_id) references public.creators (id) on delete cascade not valid;
+create index if not exists bukku_links_creator_id_idx on public.bukku_links (creator_id) where creator_id is not null;
+alter table public.bukku_links add column if not exists entity_id uuid
+  generated always as (case when kind = 'entity' then record_id end) stored;
+comment on column public.bukku_links.entity_id is 'derived: the entity a entity link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_entity_id_fkey;
+alter table public.bukku_links add constraint bukku_links_entity_id_fkey
+  foreign key (entity_id) references public.billing_entities (id) on delete cascade not valid;
+create index if not exists bukku_links_entity_id_idx on public.bukku_links (entity_id) where entity_id is not null;
+alter table public.bukku_links add column if not exists member_id uuid
+  generated always as (case when kind = 'member' then record_id end) stored;
+comment on column public.bukku_links.member_id is 'derived: the member a member link names, generated from kind and record_id';
+alter table public.bukku_links drop constraint if exists bukku_links_member_id_fkey;
+alter table public.bukku_links add constraint bukku_links_member_id_fkey
+  foreign key (member_id) references public.team_members (id) on delete cascade not valid;
+create index if not exists bukku_links_member_id_idx on public.bukku_links (member_id) where member_id is not null;
+
+-- bukku_links_gone
+alter table public.bukku_links_gone add column if not exists client_id uuid
+  generated always as (case when kind = 'client' then record_id end) stored;
+comment on column public.bukku_links_gone.client_id is 'derived: the client a client link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_client_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_client_id_fkey
+  foreign key (client_id) references public.clients (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_client_id_idx on public.bukku_links_gone (client_id) where client_id is not null;
+alter table public.bukku_links_gone add column if not exists supplier_id uuid
+  generated always as (case when kind = 'supplier' then record_id end) stored;
+comment on column public.bukku_links_gone.supplier_id is 'derived: the supplier a supplier link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_supplier_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_supplier_id_fkey
+  foreign key (supplier_id) references public.suppliers (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_supplier_id_idx on public.bukku_links_gone (supplier_id) where supplier_id is not null;
+alter table public.bukku_links_gone add column if not exists creator_id uuid
+  generated always as (case when kind = 'creator' then record_id end) stored;
+comment on column public.bukku_links_gone.creator_id is 'derived: the creator a creator link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_creator_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_creator_id_fkey
+  foreign key (creator_id) references public.creators (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_creator_id_idx on public.bukku_links_gone (creator_id) where creator_id is not null;
+alter table public.bukku_links_gone add column if not exists entity_id uuid
+  generated always as (case when kind = 'entity' then record_id end) stored;
+comment on column public.bukku_links_gone.entity_id is 'derived: the entity a entity link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_entity_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_entity_id_fkey
+  foreign key (entity_id) references public.billing_entities (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_entity_id_idx on public.bukku_links_gone (entity_id) where entity_id is not null;
+alter table public.bukku_links_gone add column if not exists member_id uuid
+  generated always as (case when kind = 'member' then record_id end) stored;
+comment on column public.bukku_links_gone.member_id is 'derived: the member a member link names, generated from kind and record_id';
+alter table public.bukku_links_gone drop constraint if exists bukku_links_gone_member_id_fkey;
+alter table public.bukku_links_gone add constraint bukku_links_gone_member_id_fkey
+  foreign key (member_id) references public.team_members (id) on delete cascade not valid;
+create index if not exists bukku_links_gone_member_id_idx on public.bukku_links_gone (member_id) where member_id is not null;
+
+-- bukku_send_claims
+alter table public.bukku_send_claims add column if not exists client_id uuid
+  generated always as (case when kind = 'client' then record_id end) stored;
+comment on column public.bukku_send_claims.client_id is 'derived: the client a client link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_client_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_client_id_fkey
+  foreign key (client_id) references public.clients (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_client_id_idx on public.bukku_send_claims (client_id) where client_id is not null;
+alter table public.bukku_send_claims add column if not exists supplier_id uuid
+  generated always as (case when kind = 'supplier' then record_id end) stored;
+comment on column public.bukku_send_claims.supplier_id is 'derived: the supplier a supplier link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_supplier_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_supplier_id_fkey
+  foreign key (supplier_id) references public.suppliers (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_supplier_id_idx on public.bukku_send_claims (supplier_id) where supplier_id is not null;
+alter table public.bukku_send_claims add column if not exists creator_id uuid
+  generated always as (case when kind = 'creator' then record_id end) stored;
+comment on column public.bukku_send_claims.creator_id is 'derived: the creator a creator link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_creator_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_creator_id_fkey
+  foreign key (creator_id) references public.creators (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_creator_id_idx on public.bukku_send_claims (creator_id) where creator_id is not null;
+alter table public.bukku_send_claims add column if not exists entity_id uuid
+  generated always as (case when kind = 'entity' then record_id end) stored;
+comment on column public.bukku_send_claims.entity_id is 'derived: the entity a entity link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_entity_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_entity_id_fkey
+  foreign key (entity_id) references public.billing_entities (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_entity_id_idx on public.bukku_send_claims (entity_id) where entity_id is not null;
+alter table public.bukku_send_claims add column if not exists member_id uuid
+  generated always as (case when kind = 'member' then record_id end) stored;
+comment on column public.bukku_send_claims.member_id is 'derived: the member a member link names, generated from kind and record_id';
+alter table public.bukku_send_claims drop constraint if exists bukku_send_claims_member_id_fkey;
+alter table public.bukku_send_claims add constraint bukku_send_claims_member_id_fkey
+  foreign key (member_id) references public.team_members (id) on delete cascade not valid;
+create index if not exists bukku_send_claims_member_id_idx on public.bukku_send_claims (member_id) where member_id is not null;
+
+/* Each key validated where no row names a record gone. */
 do $blk$
-declare
-  t text;
-  k record;
-  v_clean boolean;
+declare k record; v_clean boolean;
 begin
-  foreach t in array array['bukku_links', 'bukku_links_gone', 'bukku_send_claims'] loop
-    for k in select * from (values ('client', 'client_id', 'clients'), ('supplier', 'supplier_id', 'suppliers'),
-                                   ('creator', 'creator_id', 'creators'), ('entity', 'entity_id', 'billing_entities'),
-                                   ('member', 'member_id', 'team_members')) v (kind, col, target) loop
-      execute format('alter table public.%I add column if not exists %I uuid generated always as '
-                     || '(case when kind = %L then record_id end) stored', t, k.col, k.kind);
-      execute format('comment on column public.%I.%I is %L', t, k.col,
-                     'derived: the ' || k.kind || ' a ' || k.kind || ' link names, generated from kind and record_id');
-      if not exists (select 1 from pg_constraint c where c.conname = t || '_' || k.col || '_fkey'
-                      and c.conrelid = ('public.' || t)::regclass) then
-        execute format('alter table public.%I add constraint %I foreign key (%I) references public.%I (id) '
-                       || 'on delete cascade not valid', t, t || '_' || k.col || '_fkey', k.col, k.target);
-      end if;
-      execute format('select not exists (select 1 from public.%I x where x.%I is not null '
-                     || 'and not exists (select 1 from public.%I y where y.id = x.%I))', t, k.col, k.target, k.col)
-        into strict v_clean;
-      if v_clean then
-        execute format('alter table public.%I validate constraint %I', t, t || '_' || k.col || '_fkey');
-      end if;
-      execute format('create index if not exists %I on public.%I (%I) where %I is not null',
-                     t || '_' || k.col || '_idx', t, k.col, k.col);
-    end loop;
+  for k in select c.conrelid::regclass::text as t, c.conname, a.attname as col, c.confrelid::regclass::text as target
+             from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+            where c.contype = 'f' and not c.convalidated
+              and c.conrelid in ('public.bukku_links'::regclass, 'public.bukku_links_gone'::regclass, 'public.bukku_send_claims'::regclass) loop
+    execute format('select not exists (select 1 from %s x where x.%I is not null and not exists (select 1 from %s y where y.id = x.%I))',
+                   k.t, k.col, k.target, k.col) into strict v_clean;
+    if v_clean then execute format('alter table %s validate constraint %I', k.t, k.conname); end if;
   end loop;
 end $blk$;
 
