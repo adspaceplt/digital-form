@@ -387,7 +387,7 @@ Deno.serve(async (req) => {
     : isScreen ? await db.rpc('voice_mail_prepare', { p_screen: id })
     : await db.rpc('hiring_mail_prepare', { p_interview: id, p_kind: kind });
   if (prep.error) return json({ error: 'denied' }, 200, origin);
-  const m = prep.data as Record<string, any>;
+  const m = prep.data && typeof prep.data === 'object' ? { ...(prep.data as Record<string, any>) } : null;
   if (!m || m.error) return json({ error: (m && m.error) || 'denied' }, 200, origin);
   if (!EMAIL.test(String(m.to || ''))) return json({ error: 'bad-email' }, 200, origin);
 
