@@ -30,6 +30,8 @@ single quiet run cannot clear it; the day's full gate reads each again.
   8:00am to 10:00pm…" fail after the day's last slot (10:00pm) and pass
   earlier the same day. The suite reads the real clock; its cause is in the
   suite, not the page.
+- Found reading code (audit 2 release 12c, 2026-12-10), no suite yet: a work order whose person in charge has left cannot be saved again. `js/workorders.js` still offers the former lead in the list, and `work_order_save` refuses a lead who is not active (`bad-lead`). To fix with the live-copy release that reads `work_orders.lead_name` from the colleague's row.
+- 2026-12-10, `levels`, found by the Bukku links release: "it runs twice, seeding 30 days once" and the 30-day sign-out checks fail on main since #1882; the suite's cut-down `job_beats` holds no `partly` column, which `job_beat` now writes. Its cause is in the suite's fixture, not the schema.
 - 2026-12-10 (MYT), `ops` (Security mediums C's run, and again on main at
   7c8605a): "a post with only its post date is made…" and "a date typed
   stands…" answer `no-tasks`; a later run of the same commit passed both.
