@@ -79,6 +79,8 @@
     return Promise.resolve(db.rpc('doc_sign_read', { p_key: KEY, p_device: window.ADspaceSeal.device() })).then(function (r) {
       var d = r.data || {};
       if (r.error) { cover(W.en.failTitle, W.en.failText); return; }
+      /* Too many links matching nothing from this network (KEY TRIES 2). */
+      if (d.error === 'locked') { cover(W.en.lockedTitle, W.lockedLine(W.en, d.minutes, W.en.keyLockedText), 'lock'); return; }
       if (d.error) { cover(W.en.notFound, W.en.notFoundText, 'linkoff'); return; }
       if (d.state === 'void') { cover(T.voidT, f(T.voidP, { a: AG.trading_name }), 'block'); return; }
       R = d;
