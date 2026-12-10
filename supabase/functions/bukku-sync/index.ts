@@ -634,6 +634,13 @@ export async function hashOf(v: Record<string, unknown>): Promise<string> {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 const svcDb = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+/* The caller's colleague id, read as the caller: what a service-role call
+   files for them (SECURITY LOWS F). */
+// deno-lint-ignore no-explicit-any
+async function actorOf(db: any): Promise<string | null> {
+  const r = await db.rpc('ops_me');
+  return !r.error && r.data && r.data.id ? String(r.data.id) : null;
+}
 async function contactOf(id: number): Promise<any | null> {
   return bukku('GET', `/contacts/${id}`).then((r) => (r && r.contact) || null)
     .catch((e) => { if (e instanceof BukkuError && e.status === 404) return null; throw e; });
@@ -2308,12 +2315,16 @@ Deno.serve(async (req) => {
       if (prep.error) return json({ error: 'needs-update' }, 200, origin);
       const p = prep.data || {};
       if (p.error) return json({ error: p.error, number: p.number }, 200, origin);
-      const letGo = () => db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: null, p_number: null, p_amount: null });
+      /* Filed by this function alone, for the caller by id (SECURITY LOWS F). */
+      const actor = await actorOf(db);
+      if (!actor) return json({ error: 'denied' }, 200, origin);
+      const svc = svcDb();
+      const letGo = () => svc.rpc('quotation_invoice_done', { p_actor: actor, p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: null, p_number: null, p_amount: null });
       let sent = false;
       try {
         const had = await invoiceHolding(Number(p.contact_id), String(p.ref));
         if (had) {
-          await db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: had.id, p_number: had.number,
+          await svc.rpc('quotation_invoice_done', { p_actor: actor, p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: had.id, p_number: had.number,
             p_amount: had.amount });
           return json({ ok: true, error: 'in-bukku', number: had.number }, 200, origin);
         }
@@ -2334,7 +2345,7 @@ Deno.serve(async (req) => {
         /* Filed only with the id Bukku gave it: none answered, the press
            stays held and Bukku is asked for the reference next time. */
         if (!Number(t.id)) return json({ error: 'not-confirmed' }, 200, origin);
-        const done = await db.rpc('quotation_invoice_done', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(t.id), p_number: num, p_amount: bukkuAmount(t) });
+        const done = await svc.rpc('quotation_invoice_done', { p_actor: actor, p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(t.id), p_number: num, p_amount: bukkuAmount(t) });
         if (done.error || (done.data && done.data.error)) return json({ error: 'not-filed', number: num }, 200, origin);
         return json({ ok: true, made: num }, 200, origin);
       } catch (e) {
@@ -2366,7 +2377,10 @@ Deno.serve(async (req) => {
         Number(x.contact_id) === contact && !['void', 'voided'].includes(String(x.status || '')));
       if (!hit) return json({ error: 'no-invoice', number: num }, 200, origin);
       const amount = bukkuAmount(hit);
-      const t = await db.rpc('quotation_invoice_link', { p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(hit.id),
+      /* Filed by this function alone, for the caller by id (SECURITY LOWS F). */
+      const actor = await actorOf(db);
+      if (!actor) return json({ error: 'denied' }, 200, origin);
+      const t = await svcDb().rpc('quotation_invoice_link', { p_actor: actor, p_id: qid, p_cycle: cyc, p_kind: kind, p_bukku: Number(hit.id),
         p_number: String(hit.number), p_amount: amount });
       if (t.error) return json({ error: 'needs-update' }, 200, origin);
       if (t.data && t.data.error) return json({ error: t.data.error, number: t.data.number, on: t.data.on }, 200, origin);
@@ -2687,7 +2701,7 @@ Deno.serve(async (req) => {
     /* A linked record is sent to its own contact alone, and a contact
        another record holds is never written over (BE-2, 2026-10-22). */
     if (contact !== null && p.contact_id && contact !== Number(p.contact_id)) return json({ error: 'linked' }, 200, origin);
-    if (contact !== null && (action === 'send' || action === 'link')) {
+    if (contact !== null && (action === 'send' || action === 'link' || action === 'preview')) {
       const free = await db.rpc('bukku_contact_check', { p_kind: kind, p_id: id, p_contact: contact });
       if (free.error) return json({ error: 'needs-update' }, 200, origin);
       if (free.data && free.data.error) return json({ error: free.data.error }, 200, origin);
