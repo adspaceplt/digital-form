@@ -122,9 +122,10 @@ Found by a test in code a release did not touch: `docs/rules/logged-defects.md` 
 - Access by department and level (QR, 2026-12-06; #1768): releases 1 (the
   grid's data) and 2 (Team › Access: the grid, a colleague's place,
   exceptions, Reports to) built, and 4 `campaigns.rate` (the client's price
-  on a booking, Billing and invoices; access release C); queued, each its own release: 3 View as
-  {name} (read only), 5 the drops (`can_*`, `clients.reports`,
-  `perf_people.department`), and retiring the empty Intern and Team groups.
+  on a booking, Billing and invoices; access release C), and 3 View as {name}
+  (read only, 2026-12-10); the empty Intern and Team groups were retired by
+  the roles release (9 Dec); queued: 5 the drop of the `can_*` columns
+  (`clients.reports` and `perf_people.department` are already gone).
 - Overdue reminders on WhatsApp: built (2026-12-08, `docs/rules/messages.md`);
   waiting on QR to submit `invoice_payment_overdue` in WhatsApp Manager
   (`docs/WHATSAPP-SETUP.md`) and choose it in Settings once Meta approves.
