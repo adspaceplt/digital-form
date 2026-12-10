@@ -143,6 +143,7 @@ Moved from `CLAUDE.md` §2, Writes, refusals, reversibility, on 2026-11-23: the 
   `authenticated`. A helper restated later keeps its revoke, never the
   grant of its first definition (2026-10-18: three were reopened so;
   `tests/sql.js` reads each helper's last word in the schema).
+- Every table in public holds a primary key, one unique index a set of columns, and what Postgres keeps of its own (`extensions.pg_stat_statements`) is read by no page's role (AUDIT FOLLOW-UP TIDY, 2026-12-10; `followtidysql`).
 - No table or view in public grants anon anything (`2026-11-15-database-safeguards.sql`,
   revoked on every pass, Supabase's default grants included; phase 2 audit
   19): a signed-out page reads through functions alone, and a table made

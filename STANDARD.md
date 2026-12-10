@@ -39,9 +39,11 @@ section holds only what is true of the project as a whole.
   and 390 hold both sides of it; 2026-10-18, to keep the daily gate short).
 
 ### Open security findings
-- The whole-portal audit of 2026-12-10 (2bed043): 2 Medium and 3 Low
-  open, fixed in releases by area; their details live in QR's private
-  report alone. Its 2 High are closed.
+- The whole-portal audit of 2026-12-10 (2bed043): none open; every High,
+  Medium and Low is fixed and merged. Its follow-up pass is closed by Key
+  tries 2, Dependencies 1 and 2, Sign-out 2 and Audit follow-up tidy;
+  libraries and API keys wait for a later release. The details live in
+  QR's private report alone.
 - What every audit found and closed (2026-09-27, 2026-10-10,
   2026-10-16 and its second batch, 2026-11-07 and its 2026-11-09 run, the
   client portal's sign-in hunt of 2026-11-24, 2026-12-10), and what the user declined
