@@ -114,8 +114,8 @@ Moved whole from `CLAUDE.md` §2, which keeps a one-line pointer here; read whol
   automated browser is not told unless it sets `window.__tzBar`
   (`tests/tzbar.js`).
 - Every page carries `viewport-fit=cover`. Sheets, feet, the confirm bar, the
-  console body and the rail pad by `env(safe-area-inset-*)`; a client page's `.topbar` pads its top by the top inset, and a sticky
-  block under it adds the inset to `--head-h` (`tests/backup.js`).
+  console body and the rail pad by `env(safe-area-inset-*)`; a client page's `.topbar` and the console's `.console-head` (and the console's `.confline` above it) pad their top by the top inset, and a sticky
+  block under either adds the inset to `--head-h` (`tests/backup.js`).
 - On iOS alone, `js/chrome.js` adds `maximum-scale=1` (stops the focus zoom,
   keeps pinch).
   - Never on Android.
